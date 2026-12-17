@@ -32,15 +32,20 @@ public enum JargonLibrary {
         CorePaths.configDir.appendingPathComponent("jargon.txt", isDirectory: false)
     }
 
-    /// Written when the user creates a list from the settings window: comments only, no entries.
-    public static let template = """
+    /// Written when the user creates a list from the settings window: comments only, no entries. The line that names the
+    /// command is in the interface language and names the command trigger, as they are when it is read.
+    public static var template: String {
+        let instruction = UIText.triggered(tr("# @improve 的提示词里提到「黑话」时，模型会优先用这里的词。",
+                                              "# When @improve's prompt mentions jargon, the model prefers the terms in this list."))
+        return """
         # AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。
-        # @improve 的提示词里提到「黑话」时，模型会优先用这里的词。
+        \(instruction)
         # 例：
         # bandwidth：精力、时间
         # 抓手：着力点
 
         """
+    }
 
     static let separators = ["：", ":", "=", "\t", " - ", " — ", " – "]
 

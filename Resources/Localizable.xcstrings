@@ -3160,6 +3160,53 @@
         }
       }
     },
+    "# When @improve's prompt mentions jargon, the model prefers the terms in this list." : {
+      "comment" : "# @improve 的提示词里提到「黑话」时，模型会优先用这里的词。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# Wenn der Prompt von @improve Jargon erwähnt, verwendet das Modell bevorzugt die Begriffe dieser Liste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# Cuando el prompt de @improve menciona jerga, el modelo prefiere los términos de esta lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# Quand le prompt de @improve mentionne du jargon, le modèle privilégie les termes de cette liste."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# @improve のプロンプトが業界用語に触れるとき、モデルはこのリストの用語を優先して使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# @improve의 프롬프트가 전문 용어를 언급하면 모델이 이 목록의 용어를 우선해서 씁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# Quando o prompt do @improve menciona jargão, o modelo prefere os termos desta lista."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "# @improve 的提示詞裡提到「黑話」時，模型會優先用這裡的詞。"
+          }
+        }
+      }
+    },
     "%@ · %@ for every place to continue" : {
       "comment" : "%@ · %@ 看所有可以接着聊的地方",
       "localizations" : {
