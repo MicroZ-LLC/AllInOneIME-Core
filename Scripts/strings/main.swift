@@ -4,7 +4,7 @@
 //   swift package --allow-writing-to-package-directory strings            updates the catalog
 //   swift package --allow-writing-to-package-directory strings --check    changes nothing; fails when the catalog is behind
 //
-// (the macOS shell's `make strings` and `make strings-check` run it in Core/, then in the shell).
+// (`make strings` and `make strings-check` run it here; the macOS shell's run it in the shell, the core a checkout).
 //
 // The interface text is written in the code as `tr("中文", "English")`. The English text, as a printf format ("%@" for
 // each interpolation, "%%" for "%": `UIString.format`), is the catalog's key; Simplified Chinese and English come from

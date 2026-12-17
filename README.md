@@ -1,5 +1,7 @@
 # AllInOneIME Core
 
+This repository is the source of the core, used by the macOS and Windows shells.
+
 The part of [AllInOneIME](https://github.com/MicroZ-LLC/AllInOneIME) that every platform shares: the two-level input
 state machine (`Composer`), the `@` commands, the AI providers and their prompts, the config, the extensions and
 plugins, the language packs' engines, the interface text. A Swift package with no user interface and no system code of
@@ -46,6 +48,9 @@ needs to: [docs/input-session.md](docs/input-session.md).
 ## Building and testing
 
 ```
+make lint                     # the static checks (SwiftLint, the size ratchet, the guards below, the String Catalog)
+make test                     # the core's build for iOS and in release, then Scripts/test.sh (macOS)
+make check                    # both: what every change passes (CI's "Quality gate")
 swift build --build-tests     # macOS, Linux, Windows
 swift test                    # the core's tests (the end-to-end ones run the input method: ALLINONEIME_TEST_BINARY)
 Scripts/test.sh               # the same, offline, as CI runs them on Linux and macOS (off macOS it skips the few of what only Apple's Foundation does)

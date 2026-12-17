@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// AllInOneIME's core: what every platform's shell shares (the macOS input method in the repository's root, Windows
+// AllInOneIME's core: what every platform's shell shares (the macOS input method in MicroZ-LLC/AllInOneIME, Windows
 // in MicroZ-LLC/AllInOneIME-Windows, later iOS and Android). Platform-neutral: what it needs of the system goes through `Platform`
 // (Sources/AllInOneIMECore/Platform/), with Apple's frameworks in Platform/Apple/ (each file under `#if canImport`);
 // Scripts/check-core-portable.sh keeps it so. No unsafe flags, so that a shell can depend on it by URL: the shell links
@@ -77,7 +77,8 @@ let package = Package(
         ),
 
         // librime's C API (its headers, from the official release, in include/); the library is the shell's to link
-        // (`-L`): on macOS, ThirdParty/librime from `make deps`; on Windows, rime.lib from AllInOneIME-Windows' Scripts/fetch-librime.sh.
+        // (`-L`): on macOS, ThirdParty/librime from the macOS shell's `make deps`; on Windows, rime.lib from
+        // AllInOneIME-Windows' Scripts/fetch-librime.sh.
         .systemLibrary(name: "CRime"),
 
         // Swift wrapper around librime: level one (local pinyin).
@@ -131,7 +132,7 @@ let package = Package(
     ]
 )
 
-// The core builds for iOS too (`make check-ios` in the repository's root).
+// The core builds for iOS too (`make check-ios`, part of `make test`).
 package.platforms?.append(.iOS(.v17))
 
 // Elsewhere (Linux, Windows, Android) the package is the core and its tests. librime is there on macOS and Windows,

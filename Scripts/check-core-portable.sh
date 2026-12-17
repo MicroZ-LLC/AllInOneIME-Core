@@ -18,7 +18,7 @@
 # guards nothing.
 # Scripts/check-core-portable-test.sh checks the check.
 #
-#   Scripts/check-core-portable.sh            check (run by `make test`)
+#   Scripts/check-core-portable.sh            check (run by `make lint`)
 #   Scripts/check-core-portable.sh --list     print every offence, one a line
 set -eu
 exec python3 "$(dirname "$0")/check-core-portable.py" "$@"

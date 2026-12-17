@@ -3,7 +3,7 @@
 # code to the core's goes, with `make strings` (the core's run, then the shell's with --move-to-base), to the core's
 # catalog with the shell's translations of it, and leaves the shell's; after that both catalogs pass --check and merge
 # into one. Without --move-to-base (a core that is a checkout of its repository) the key stays in both, and --check says
-# so. Run by the macOS shell's `make test`.
+# so. Run by `make lint`.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 swift build --package-path "$root" --product strings-tool >/dev/null

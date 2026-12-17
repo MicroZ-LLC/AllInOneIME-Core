@@ -1,0 +1,4 @@
+# For actionlint (https://github.com/rhysd/actionlint), which checks the workflows: the runner labels that aren't
+# GitHub's standard ones: the Mac mini's (review.yml) and GitHub's larger macOS runner with Xcode 27 (quality.yml).
+self-hosted-runner:
+  labels: [macmini-agent, xcode-27]

@@ -1,0 +1,251 @@
+# The gate every change passes before it merges into mainline or a release branch (the rules: the macOS shell's
+# AGENTS.md, which AGENTS.md here points to), all on GitHub's machines: `make lint` (the static checks, against their
+# baselines) on the xcode-27 macOS runner, and the core's tests, offline (no keys, no AWS files, no live tests):
+# core-test (macOS), `make test` (the core's build for iOS and in release, then its tests, but for those GitHub's
+# machine is too slow for: ALLINONEIME_CI_HOSTED=1), core-test (Linux), Scripts/test.sh, and on Windows the build and
+# the suites of what differs there. A pull request that changes only docs (the `changes` job, Scripts/test-scope.sh)
+# runs no tests; a push to mainline or a release branch runs them all. The tests that run the input method as their
+# child process (ALLINONEIME_TEST_BINARY) skip themselves here; the macOS shell's mac-test runs them, and those in
+# Scripts/hosted-runner-skips.txt, against the core it pins, on the Mac mini. Each test job keeps the names of the
+# tests that failed under load and passed alone (Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*.
+# Require the check "Quality gate": it passes only when lint passed and core-test (macOS) passed or wasn't needed (Linux
+# and Windows only warn), so a PR from a fork, which never runs here (its code isn't trusted there), fails it instead of
+# skipping it; a maintainer who has read such a change pushes it to a branch here to have it checked. A pipeline that
+# opens a PR with a token that starts no workflow starts this one itself (workflow_dispatch).
+name: Quality
+
+on:
+  pull_request:
+    branches: [mainline, "release-*"]
+  push:
+    branches: [mainline, "release-*"]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The branch the change goes into, whose baselines it may only lower (empty for none)
+        required: false
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The base whose baselines a change may only lower, and that the tests a change needs are worked out against: the
+  # PR's, or the dispatcher's (none for a push).
+  BASE: ${{ github.base_ref || inputs.base }}
+
+jobs:
+  lint:
+    name: "Quality gate: lint"
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # The macOS 27 SDK (Xcode 27), as the core's tests need: macos-26 ships Xcode 26.x.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0          # every branch, the base's baselines among them
+          persist-credentials: false
+      # GitHub's machine starts empty each time: SwiftLint (downloaded and checked by Scripts/swiftlint.sh into
+      # ~/.cache/allinoneime, per its pinned version) and the String Catalog tool's build (.build, for `make
+      # strings-check` and Scripts/strings-test.sh) come from the cache instead. The build's key is what it is built
+      # from (the package, its pins, the tool and its plugin), not the commit: a change that leaves those alone finds
+      # its key as it is and uploads nothing; one that changes them starts from the last build and keeps its own.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/allinoneime
+          key: lint-tools-${{ runner.os }}-${{ hashFiles('Scripts/swiftlint.sh') }}
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: >-
+            lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Scripts/strings/**',
+            'Scripts/StringsPlugin/**') }}
+          restore-keys: lint-build-${{ runner.os }}-
+      - name: make lint
+        run: make -k lint ${BASE:+LINT_BASE=origin/$BASE}
+
+  changes:
+    # Whether the change needs the test jobs. On GitHub's Linux machine: it only reads the paths the change touched.
+    name: "Quality gate: changes"
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tests: ${{ steps.scope.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0          # the base, to compare with
+          filter: blob:none       # the history's trees only: the paths are all it reads of them
+          persist-credentials: false
+      - id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] || [ -z "$BASE" ]; then
+            echo "A push to $GITHUB_REF_NAME, or no base to compare with: every test runs."
+            echo "tests=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only --no-renames "origin/$BASE...HEAD" > "$RUNNER_TEMP/changed"
+          echo "Changed since $BASE:"
+          sed 's/^/  /' "$RUNNER_TEMP/changed"
+          Scripts/test-scope.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+
+  core-test-macos:
+    # The core's tests on macOS, where it uses Apple's frameworks (JavaScriptCore, FoundationModels, the keychain), with
+    # the rest of `make test`: its build for iOS (check-ios) and in release (Scripts/check-core-standalone.sh
+    # --release).
+    name: "Quality gate: core-test (macOS)"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"   # GitHub's machines have few cores (Scripts/test.sh)
+      # This machine misses the bounds of the tests that time what they do to a fraction of a second, even with one run
+      # alone (spotlightIsAskedSoonAfterTheLastKey: under 100 ms, 120 to 200 ms here): Scripts/test.sh skips those
+      # (Scripts/hosted-runner-skips.txt) and the macOS shell's mac-test runs them on the Mac mini, their bounds as
+      # written.
+      ALLINONEIME_CI_HOSTED: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: core-test-macos-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: core-test-macos-${{ hashFiles('Package.resolved') }}-
+      # Offline: GitHub's machine has no key or account of ours (no secret is given to this job), and Scripts/test.sh
+      # points AWS's files at nothing.
+      - name: make test, offline
+        run: |
+          # The tests that failed under load and passed alone (Scripts/retry-failed-tests.sh); kept below.
+          export FLAKY_TESTS_FILE="$RUNNER_TEMP/flaky-tests/flaky-tests.txt"
+          mkdir -p "${FLAKY_TESTS_FILE%/*}" && echo "FLAKY_TESTS_FILE=$FLAKY_TESTS_FILE" >> "$GITHUB_ENV"
+          make test
+      - name: Keep the flaky tests' names (an artifact; a health report can count them)
+        if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: flaky-tests-core-macos-${{ github.run_attempt }}
+          path: ${{ env.FLAKY_TESTS_FILE }}
+          if-no-files-found: ignore
+          retention-days: 35
+
+  core-test-linux:
+    # The core's tests on Linux, where it uses no Apple framework (QuickJS for JavaScript, Tests/LinuxShims for what the
+    # tests import of Apple's). As a user of their own, not root (Scripts/test.sh says why): the checkout is that
+    # user's, and so are SwiftPM's locks of the build folder, in /tmp (root's from the build, which that user can't
+    # open, are removed first). Advisory: the gate warns when it fails.
+    name: "Quality gate: core-test (Linux)"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 60
+    env:
+      # At most 16 tests at once: all at once on the runner's 4 cores, the first minute of a run held a test up past
+      # what acceptance tests wait for (3 to 10 s).
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-
+      - name: Build the core's tests
+        run: swift build --build-tests
+      - name: The core's tests, offline
+        run: |
+          useradd --create-home tests
+          chown -R tests:tests .
+          rm -f /tmp/*_.build*.lock
+          # The tests that failed under load and passed alone (Scripts/retry-failed-tests.sh), a name a line, in a
+          # folder that user can write to; kept below.
+          flaky=$RUNNER_TEMP/flaky-tests/flaky-tests.txt
+          mkdir -p "${flaky%/*}" && chown tests:tests "${flaky%/*}"
+          echo "FLAKY_TESTS_FILE=$flaky" >> "$GITHUB_ENV"
+          su tests -c "FLAKY_TESTS_FILE='$flaky' Scripts/test.sh --skip-build"
+      - name: Keep the flaky tests' names (an artifact; a health report can count them)
+        if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: flaky-tests-core-linux-${{ github.run_attempt }}
+          path: ${{ env.FLAKY_TESTS_FILE }}
+          if-no-files-found: ignore
+          retention-days: 35
+
+  windows:
+    # windows-latest, Swift 6.4.1 from swift.org: the core and its tests build, and the suites of what differs on
+    # Windows run; the test files that call POSIX directly are left out there (Package.swift). The wire protocol's
+    # goldens run there too, on a checkout made with CRLF (core.autocrlf), but for what .gitattributes keeps LF. The
+    # Windows shell itself isn't built here (MicroZ-LLC/AllInOneIME-Windows, on hold). Advisory: the gate warns when it
+    # fails.
+    name: "Quality gate: Windows (build, tests of what differs)"
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@bbae8ce86bac5a3449f3992b3d88bc4ca25f2057  # v0.5.0
+        with:
+          swift-version: swift-6.4.1-release
+          swift-build: 6.4.1-RELEASE
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: windows-swift-6.4.1-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: windows-swift-6.4.1-${{ hashFiles('Package.resolved') }}-
+      # The image's Visual Studio is newer than this toolchain's Clang expects (STL1000 in swift-crypto's C++): the
+      # define lets its headers through. Drop it when the toolchain's Clang catches up.
+      - name: Build the core
+        run: swift build --target AllInOneIMECore -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      - name: Build the tests
+        run: swift build --build-tests -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
+      - name: Run the tests of what differs on Windows
+        run: swift test --skip-build -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH --filter 'PathCheckTests|SwapRecoveryTests|RedactionWordListTests|ScriptEngineTests|QuickJSEngineTests|OnQuickJSTests|AllInOneIMEWireTests'
+
+  gate:
+    # The one check to require. On GitHub's machine: it only reads the other jobs' results. A test job counts when it
+    # passed, or was skipped because the change doesn't need it (and only then); anything else, a failure or a
+    # cancellation among them, fails the gate. Linux and Windows only warn.
+    name: Quality gate
+    needs: [changes, lint, core-test-macos, core-test-linux, windows]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          CHANGES: ${{ needs.changes.result }}
+          LINT: ${{ needs.lint.result }}
+          CORE_MACOS: ${{ needs.core-test-macos.result }}
+          CORE_LINUX: ${{ needs.core-test-linux.result }}
+          WINDOWS: ${{ needs.windows.result }}
+          NEEDS_TESTS: ${{ needs.changes.outputs.tests }}
+        run: |
+          if [ "$FORK" = true ]; then
+            echo "::error::A PR from a fork doesn't run here. A maintainer who has read it pushes it to a branch here."
+            exit 1
+          fi
+          echo "changes: $CHANGES (tests needed: ${NEEDS_TESTS:-?})"
+          echo "make lint: $LINT; core-test: macOS $CORE_MACOS, Linux $CORE_LINUX; Windows: $WINDOWS"
+          passed() {  # RESULT NEEDED
+            [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
+          }
+          # Linux and Windows are advisory (owner, 2026-12-17: as Linux was in the macOS shell's gate): the core is kept
+          # portable, but the IME ships on macOS only (owner, 2026-11-14), and the Windows shell is on hold. A failure
+          # there warns; it doesn't block the merge.
+          passed "$CORE_LINUX" "$NEEDS_TESTS" || echo "::warning::core-test (Linux): $CORE_LINUX. It doesn't block; look at it."
+          passed "$WINDOWS" "$NEEDS_TESTS" || echo "::warning::Windows: $WINDOWS. It doesn't block; look at it."
+          [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$CORE_MACOS" "$NEEDS_TESTS"

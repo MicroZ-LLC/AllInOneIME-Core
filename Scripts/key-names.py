@@ -2,7 +2,7 @@
 """The keys' names in the interface languages the catalog translates, for the footer's key recognition.
 
 `PanelModel.isKey` knows the keys' names as the code writes them (`PanelModel.keyNames`: "Space", "Esc" …). A footer in
-another language names a key as its translation in Core/Resources/Localizable.xcstrings does ("Espace", "スペース",
+another language names a key as its translation in Resources/Localizable.xcstrings does ("Espace", "スペース",
 "空白鍵"). This writes those translations (one word each; a name of more words, "Enter 鍵", is left out) into
 Sources/AllInOneIMECore/Session/PanelModel+KeyNames.swift, so that a language the catalog adds is known with no list to
 keep by hand. `make strings` runs it; `make strings-check` runs it with --check, which fails when the file is behind.

@@ -2,7 +2,7 @@
 # Offline test of retry-failed-tests.sh, with a fake `swift` that prints fixed results: a test that fails once then
 # passes is run again alone and counts as passed; one that fails again, a build error, a crash, too many failures, a
 # name `swift test list` doesn't know, a failure the results don't hold and an XCTest failure each keep the first run's
-# failure. `make test-core` runs it.
+# failure. `make lint` runs it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-retry-test.XXXXXX")
