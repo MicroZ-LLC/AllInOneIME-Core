@@ -30,12 +30,13 @@ extension ICloudSyncEngine {
     /// the merge goes up; one stamped but not here is waited for.
     ///
     /// Each commit (`commitQuestions`) is made only if this Mac's file is still byte for byte what the run read (or last
-    /// wrote itself), "Remember recent questions" is still on and it isn't being turned off (no new forgotten mark):
+    /// wrote itself), "Remember recent questions" is still on and it isn't being turned off (`QuestionsSwitchOff`):
     /// otherwise the run commits nothing more and waits.
     func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
                        report: inout Report) -> QuestionsResult {
         let url = questionsURL
         let found = QuestionHistory.fileLock.withLock { StoreFile.read(url) }
+        afterQuestionsRead()
         var history = QuestionHistory()
         switch found {
         case .missing: break
@@ -49,8 +50,10 @@ extension ICloudSyncEngine {
             history = read.history
         }
         // Deleted without a Clear, or set aside unreadable when a question was saved (`QuestionHistory.write`): the marks
-        // are read after the file, so a deletion this run saw is always marked.
-        var marked = false
+        // are read after the file, so a deletion this run saw is always marked; a switch-off going on in this process
+        // too, whose mark may not be written yet (`forgetQuestionsSeen`). Reading a mark ends no switch-off.
+        var marked = QuestionsSwitchOff.isOn(url)
+        if marked { state.questionsSeen = [:] }
         for mark in marks {
             if let data = try? Data(contentsOf: mark) {
                 (state.questionsSeen, marked) = ([:], true)
@@ -134,23 +137,23 @@ extension ICloudSyncEngine {
 
     /// `write` done under `QuestionHistory.fileLock`, held through it, only when this Mac's questions file is still byte
     /// for byte `expected` (nil: no file), "Remember recent questions" is on in the config file now (not as the run
-    /// read it at the start), and there is no forgotten mark (`forgetQuestionsSeen`). The rule asks nothing about what
+    /// read it at the start), and it isn't being turned off (`QuestionsSwitchOff`). The rule asks nothing about what
     /// changed: a Clear, "Remember" turned off and a question simply asked during the run all change the file, and no
     /// attempt is made to tell them apart, which is what let earlier designs bring deleted questions back. A question
     /// asked during a run makes it wait; runs are short, and the next one syncs it.
     ///
-    /// The mark: turning "Remember" off marks first, then clears the file (queued: it waits for this lock), then saves
-    /// the switch, so a commit can come while the file and the config are both still as the run read them. The run
-    /// deleted the marks it read at its start (`syncQuestions`), so one here now was made during the run: refused as
-    /// "Remember" off (none seen), the mark left for the next run to read.
+    /// The switch-off: turning "Remember" off begins it (`forgetQuestionsSeen`), then clears the file (queued: it waits
+    /// for this lock), then saves the switch, so a commit can come while the file and the config are both still as the
+    /// run read them, or the file cleared and the config not saved yet. Refused as "Remember" off (none seen) until it is
+    /// complete, whatever the run did with the forgotten mark. A commit past these checks when it begins completes.
     private func commitQuestions(_ commit: QuestionsCommit, over expected: Data?,
                                  _ write: () throws -> Void) throws -> QuestionsCommitted {
         beforeQuestionsCommit(commit)
-        let url = questionsURL, configURL = configURL, forgottenURL = forgottenURL
+        let url = questionsURL, configURL = configURL
         return try QuestionHistory.fileLock.withLock {
             let found = StoreFile.read(url)
-            let forgotten = FileManager.default.fileExists(atPath: forgottenURL.path)
-            let remember = forgotten ? false : (try? Config.load(from: configURL))?.rememberQuestions
+            let config = (try? Config.load(from: configURL))?.rememberQuestions
+            let remember = switchOffHolds(found, remember: config) ? false : config
             let same: Bool
             switch found {
             case .missing: same = expected == nil
@@ -158,8 +161,35 @@ extension ICloudSyncEngine {
             case .unreadable, .undecodable: same = false
             }
             guard same, remember == true else { return .refused(remember: remember) }
+            questionsCommitChecked(commit)
             try write()
             return .done(StoreFile.read(url).value)
+        }
+    }
+
+    /// Whether a switch-off of "Remember recent questions" holds (`QuestionsSwitchOff`), with `QuestionHistory.fileLock`
+    /// held: ended once complete, this Mac's file (`found`) without a question and "Remember" off in the config
+    /// (`remember`), both as they are now. A file that can't be read may hold questions: it holds.
+    func switchOffHolds(_ found: StoreFile.Found<Data>, remember: Bool?) -> Bool {
+        guard QuestionsSwitchOff.isOn(questionsURL) else { return false }
+        let none: Bool
+        switch found {
+        case .missing: none = true
+        case let .value(data): none = Self.decodedQuestions(data)?.history.entries.isEmpty == true
+        case .unreadable, .undecodable: none = false
+        }
+        return QuestionsSwitchOff.holds(questionsURL, complete: none && remember == false)
+    }
+
+    /// The recent questions not synced in a run (not remembered, or the switch off): what went from here meanwhile is no
+    /// Clear (none seen), and a switch-off of "Remember" that is complete ends, as a commit ends it (`switchOffHolds`):
+    /// turned on again later, with no question asked meanwhile, they sync at once.
+    func questionsNotSynced(_ state: inout ICloudSync.State) {
+        state.questionsSeen = [:]
+        guard QuestionsSwitchOff.isOn(questionsURL) else { return }
+        let url = questionsURL, configURL = configURL
+        QuestionHistory.fileLock.withLock {
+            _ = switchOffHolds(StoreFile.read(url), remember: (try? Config.load(from: configURL))?.rememberQuestions)
         }
     }
 
@@ -178,6 +208,42 @@ extension ICloudSyncEngine {
     /// The marks of questions deleted without a Clear: `forgetQuestionsSeen`'s, and `QuestionHistory.write`'s when it
     /// set an unreadable file aside.
     var marks: [URL] { [forgottenURL, QuestionHistory.setAsideMark(of: questionsURL)] }
+
+    /// The recent questions are about to be deleted here without a Clear ("Remember recent questions" turned off): what
+    /// goes isn't cleared elsewhere, and nothing of them goes up meanwhile. Called before the file is cleared, from any
+    /// thread: it waits for no lock. Before it returns, the switch-off holds in this process (`QuestionsSwitchOff`): no
+    /// run's commit writes or uploads the questions, or merges iCloud's into this Mac's file, until it is complete (the
+    /// file without a question, the config saved with "Remember" off), whatever a run does with the mark. Then, on the
+    /// questions' file queue (`QuestionHistory.fileQueue`: before a clear the caller queues there after this), the mark
+    /// next to the record (`forgottenURL`) that a run reads after it reads the questions file, so no run, in this process
+    /// or after a relaunch, takes the deletion for a Clear. `marked` is called once, on that queue: nil when the mark was
+    /// written (or none is needed: sync off and no record yet), or the error.
+    public func forgetQuestionsSeen(marked: @escaping @Sendable (Error?) -> Void) {
+        QuestionsSwitchOff.begin(questionsURL)
+        // Also before the first sync has made a record, while sync is on: a run going on may be making it.
+        guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
+        else { return marked(nil) }
+        let mark = forgottenURL, now = Platform.current.clock.now
+        QuestionHistory.fileQueue.async {
+            do {
+                try FileManager.default.createDirectory(at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(ICloudSync.dateText(now).utf8).write(to: mark, options: .atomic)
+                marked(nil)
+            } catch {
+                marked(error)
+            }
+        }
+    }
+
+    /// `forgetQuestionsSeen(marked:)`, a mark that couldn't be written logged.
+    public func forgetQuestionsSeen() {
+        forgetQuestionsSeen { error in
+            if let error { StoreFile.log.error("recent questions: the mark of their deletion wasn't written: \(error)") }
+        }
+    }
+
+    /// The mark `forgetQuestionsSeen` leaves.
+    var forgottenURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten") }
 
     /// Whether questions dated `gone` left `history` only because newer ones pushed them out (it is full, and all of them
     /// are older than every question in it).

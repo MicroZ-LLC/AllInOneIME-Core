@@ -30,6 +30,13 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
     /// the app.
     public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
+    /// Called on the run's thread just after it read this Mac's questions file (`syncQuestions`, the lock released), before
+    /// it reads the forgotten marks: the tests' seam to turn "Remember" off at that point. Nothing in the app.
+    public var afterQuestionsRead: () -> Void = {}
+    /// Called on the run's thread in each commit of the recent questions, with `QuestionHistory.fileLock` held, once every
+    /// check passed, just before the write (`commitQuestions`): the tests' seam to turn "Remember" off while a commit is
+    /// past its checks. Nothing in the app.
+    public var questionsCommitChecked: (_ commit: QuestionsCommit) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
                 questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
@@ -166,7 +173,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if !config.rememberQuestions { categories.remove(.recentQuestions) }
         state.paused.formUnion(state.synced.subtracting(categories))
         // Recent questions not synced now (not remembered, or the switch off): what went from here meanwhile is no Clear.
-        if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
+        if !categories.contains(.recentQuestions) { questionsNotSynced(&state) }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
         for category in categories {
             modes[category] = !state.joined.contains(category) ? .joining : state.paused.contains(category) ? .rejoining : .normal
@@ -438,21 +445,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         state.questionsCleared = max(state.questionsCleared ?? date, date)
         try? state.write(to: stateURL)
     }
-
-    /// The recent questions are about to be deleted here without a Clear ("Remember recent questions" turned off): what
-    /// goes isn't cleared elsewhere. Called before the file is deleted, from any thread: it leaves a mark next to the
-    /// record (`forgottenURL`) that a run reads after it reads the questions file, so even a run going on meanwhile never
-    /// takes the deletion for a Clear.
-    public func forgetQuestionsSeen() {
-        // Also before the first sync has made a record, while sync is on: a run going on may be making it.
-        guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
-        else { return }
-        try? FileManager.default.createDirectory(at: forgottenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Data(ICloudSync.dateText(Platform.current.clock.now).utf8).write(to: forgottenURL, options: .atomic)
-    }
-
-    /// The mark `forgetQuestionsSeen` leaves.
-    var forgottenURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten") }
 
     /// How "Remove from iCloud…" for the hidden words or the recent questions went.
     public enum Removal: Equatable, Sendable {
