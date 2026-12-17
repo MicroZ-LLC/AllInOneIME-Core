@@ -160,3 +160,21 @@ extension ConfigWritersKeepTests {
         #expect(try profile(url, "not a bundle id") != nil)
     }
 }
+
+extension ConfigWritersKeepTests {
+    // MARK: - A stale copy
+
+    /// A Settings window opened earlier changes a field of an app whose profile the Assistant removed meanwhile (nothing
+    /// else in it): only the field it changed is written, never its copy's other fields: the app's No AI isn't put back.
+    @Test func aStaleCopyWritesOnlyWhatItChangedOfAnEntryRemovedMeanwhile() throws {
+        let url = try file(#"{ "appProfiles" : { "com.example.alpha" : { "noAI" : true }, "com.example.beta" : { "typeOut" : true } } }"#)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let window = SettingsStore(configURL: url)
+        _ = try AIConfig.applying([.app("com.example.alpha", .noAI(false))], at: url)
+        #expect(try profile(url, "com.example.alpha") == nil)
+        window.changeProfile("com.example.alpha") { $0.typeOut = false }
+        let alpha = try #require(try profile(url, "com.example.alpha"))
+        #expect(alpha["typeOut"] as? Bool == false && alpha["noAI"] == nil, "\(alpha)")
+        #expect(try profile(url, "com.example.beta")?["typeOut"] as? Bool == true)
+    }
+}

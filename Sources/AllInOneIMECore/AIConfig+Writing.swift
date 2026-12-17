@@ -40,8 +40,9 @@ extension AIConfig {
     /// value takes it, one `old` had and `new` doesn't goes); a field the writer left as it was keeps the file's value,
     /// and so does one neither knows. An object the writer no longer has (an app's profile left setting nothing, which
     /// isn't written) loses only the fields the writer had: what's left of it in the file (fields this version doesn't
-    /// know) stays, and it goes only when nothing is; one of `wholly` goes whole. A list of `itemIdentities` item by item
-    /// (`mergedItems`). Anything else is `new`'s.
+    /// know) stays, and it goes only when nothing is; one of `wholly` goes whole. Inside a key, an object the file no
+    /// longer has where the writer's copy had one (a stale copy) is written with only the fields the writer changed. A
+    /// list of `itemIdentities` item by item (`mergedItems`). Anything else is `new`'s.
     static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String] = [],
                        wholly: Set<[String]> = []) -> JSONValue? {
         switch (file, new) {
@@ -57,6 +58,13 @@ extension AIConfig {
             guard case .object? = old, !wholly.contains(path) else { return nil }
             let left = merged(file: file, old: old, new: .object([:]), at: path, wholly: wholly)
             return left == .object([:]) ? nil : left
+        case (nil, .object?) where path.count > 1:
+            // The writer's copy had it and the file no longer has it (removed meanwhile): only the fields the writer
+            // changed, never its copy's others. (Not a top-level key: there the copy's value may be a default the file
+            // never wrote.)
+            guard case .object? = old else { return new }
+            let changed = merged(file: .object([:]), old: old, new: new, at: path, wholly: wholly)
+            return changed == .object([:]) ? nil : changed
         case let (.array(had)?, .array(items)?):
             guard path.count == 1, let identity = itemIdentities[path[0]] else { return new }
             let oldItems: [JSONValue]
