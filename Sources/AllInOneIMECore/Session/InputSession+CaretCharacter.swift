@@ -57,7 +57,10 @@ extension InputSession {
     /// says, whoever typed it (nothing there: the start); where it says nothing (not read, a terminal, a password
     /// manager), what the session knows: the key typed straight in last, else the last text the input method put in
     /// (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as typed, punctuation).
-    /// Nil where none of these is known either: the list opens, as at the start.
+    /// Nil where none of these is known either: the list opens, as at the start. What the field says isn't believed
+    /// where it is a character ⌫ took out since the last one typed (`LastTyped.deleted`): what was typed is. Unless
+    /// the caret may have moved since (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field
+    /// decides.
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else {
@@ -66,7 +69,15 @@ extension InputSession {
         switch context.beforeCaret {
         case .unknown: return remembered(lastTyped.character) ?? remembered(lastTyped.insertedCharacter)
         case .nothing: return nil
-        case let .text(before): return before.last
+        case let .text(before):
+            // A field that still tells a character ⌫ just took out hasn't caught up with the ⌫ (Microsoft Teams's web
+            // view tells its caret where it was before it, 2.5 s later too: measured 2026-12-17): what was typed there
+            // is believed, as where the field tells nothing. One the run still ends with is the same either way.
+            if let told = before.last, lastTyped.deleted.contains(told), lastTyped.character != told,
+               !caretMovedSinceTyped {
+                return lastTyped.character
+            }
+            return before.last
         }
     }
 
@@ -83,9 +94,12 @@ extension InputSession {
 
     /// `character`, unless the caret may have moved since it was typed or put in: a mouse button or the wheel used since,
     /// but for the click that put it in (`LastTyped.clicked`).
-    private func remembered(_ character: Character?) -> Character? {
+    private func remembered(_ character: Character?) -> Character? { caretMovedSinceTyped ? nil : character }
+
+    /// Whether a mouse button or the wheel was used since the last key the memory knows (`LastTyped.time`), but for
+    /// the click that put the last text in (`LastTyped.clicked`).
+    private var caretMovedSinceTyped: Bool {
         let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick
-        guard let character, since <= 0 || !caretMayHaveMoved(within: since) else { return nil }
-        return character
+        return since > 0 && caretMayHaveMoved(within: since)
     }
 }
