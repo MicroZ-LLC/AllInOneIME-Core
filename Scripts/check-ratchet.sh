@@ -40,6 +40,11 @@ while [ $# -gt 0 ]; do
     *) break ;;
     esac
 done
+# Paths in the repository only: --base reads the same path at the base, and an absolute one has none there (the file
+# would then be compared with itself).
+for f in "$list" "$lint_baseline"; do
+    case $f in /*) echo "check-ratchet: $f: give a path in the repository, not an absolute one" >&2; exit 2 ;; esac
+done
 [ $# -gt 0 ] || set -- Sources
 for folder in "$@"; do
     [ -d "$folder" ] || { echo "check-ratchet: no folder $folder here (run it from its repository's root)" >&2; exit 2; }
