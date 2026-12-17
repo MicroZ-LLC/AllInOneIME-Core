@@ -221,14 +221,14 @@ struct SyncListMergeAcceptanceTests {
     /// run (its reload not landed yet) adds Y. Today `AIConfig.merged` writes Settings' list whole: X is dropped here,
     /// and goes from iCloud next run.
     @Test(arguments: SyncedListKey.all)
-    func aSettingsSaveFromACopyOlderThanTheRunKeepsTheItemTheRunAdded(_ list: SyncedListKey) {
+    func aSettingsSaveFromACopyOlderThanTheRunKeepsTheItemTheRunAdded(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "raceOut")
         #expect(p.ready, Comment(rawValue: "setup: \(p.report)"))
         p.a.edit(at: pt(10)) { list.add(&$0, list.x) }
         p.a.sync(at: pt(10))
         let shown = p.b.config  // what Settings shows on B, read before the run
         p.b.sync(at: pt(11))
-        p.b.save(from: shown, at: pt(11.5)) { list.add(&$0, list.y) }
+        try p.b.save(from: shown, at: pt(11.5)) { list.add(&$0, list.y) }
         p.settle(from: 12)
         expectProbe(p.both(list.x), "\(list.key): the run's addition \(list.x) survives the late save (\(p.report))")
         expectProbe(p.both(list.y), "\(list.key): Settings' addition \(list.y) is kept (\(p.report))")
@@ -250,14 +250,14 @@ struct SyncListMergeAcceptanceTests {
 
     /// The other writer order for a removal: the run removes the item, then a save from the older copy adds Y.
     @Test(arguments: SyncedListKey.all)
-    func aSettingsSaveFromACopyOlderThanTheRunDoesNotBringBackTheItemTheRunRemoved(_ list: SyncedListKey) {
+    func aSettingsSaveFromACopyOlderThanTheRunDoesNotBringBackTheItemTheRunRemoved(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "raceRmOut")
         #expect(p.ready, Comment(rawValue: "setup: \(p.report)"))
         p.a.edit(at: pt(10)) { list.remove(&$0, list.gone) }
         p.a.sync(at: pt(10))
         let shown = p.b.config
         p.b.sync(at: pt(11))
-        p.b.save(from: shown, at: pt(11.5)) { list.add(&$0, list.y) }
+        try p.b.save(from: shown, at: pt(11.5)) { list.add(&$0, list.y) }
         p.settle(from: 12)
         expectProbe(p.neither(list.gone), "\(list.key): \(list.gone) removed on A stays removed (\(p.report))")
         expectProbe(p.both(list.y), "\(list.key): Settings' addition \(list.y) is kept (\(p.report))")
@@ -268,7 +268,7 @@ struct SyncListMergeAcceptanceTests {
     /// `AIConfig.writing` from an older copy: only that writer's difference goes into the file's list.
     @Test(arguments: SyncedListKey.all)
     func aWriteFromAnOlderCopyAddsOnlyItsOwnItems(_ list: SyncedListKey) throws {
-        let url = SyncListFile.make(list.config(with: list.start))
+        let url = try SyncListFile.make(list.config(with: list.start))
         let old = list.config(with: list.start)
         try SyncListFile.write(list.config(with: list.start + [list.x]), from: old, to: url)  // another writer
         try SyncListFile.write(list.config(with: list.start + [list.y]), from: old, to: url)  // the older copy's save
@@ -280,7 +280,7 @@ struct SyncListMergeAcceptanceTests {
 
     @Test(arguments: SyncedListKey.all)
     func aWriteFromAnOlderCopyDoesNotBringBackAnItemRemovedMeanwhile(_ list: SyncedListKey) throws {
-        let url = SyncListFile.make(list.config(with: list.start))
+        let url = try SyncListFile.make(list.config(with: list.start))
         let old = list.config(with: list.start)
         var removed = old
         list.remove(&removed, list.gone)
@@ -296,7 +296,7 @@ struct SyncListMergeAcceptanceTests {
     @Test(arguments: SyncedListKey.all)
     func theRunsWriteAppliesItsDifferenceOnTopOfASettingsSave(_ list: SyncedListKey) throws {
         let old = list.config(with: list.start)
-        let url = SyncListFile.make(old)
+        let url = try SyncListFile.make(old)
         try SyncListFile.write(list.config(with: list.start + [list.y]), from: old, to: url)  // Settings
         let run = list.config(with: list.start + [list.x])
         let written = try ICloudSync.writeConfig(run, readAs: old, keys: AIConfig.changedKeys(old, run), at: url)
@@ -310,7 +310,7 @@ struct SyncListMergeAcceptanceTests {
     @Test(arguments: SyncedListKey.all)
     func aDifferenceAppliedTwiceAddsNothingTwice(_ list: SyncedListKey) throws {
         let old = list.config(with: list.start)
-        let url = SyncListFile.make(old)
+        let url = try SyncListFile.make(old)
         let new = list.config(with: list.start + [list.y])
         try SyncListFile.write(new, from: old, to: url)
         let once = list.items(try Config.load(from: url))
@@ -529,11 +529,11 @@ struct SyncListMergeItemAcceptanceTests {
 
 /// A config file in a temporary folder, and Settings' kind of write into it (`AIConfig.writing`, the changed keys).
 enum SyncListFile {
-    static func make(_ config: Config) -> URL {
+    static func make(_ config: Config) throws -> URL {
         let dir = TestScratch.temporary("aio-sync-list-\(UUID().uuidString)", isDirectory: true)
-        try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("config.json")
-        try! config.write(to: url)
+        try config.write(to: url)
         return url
     }
 
@@ -544,10 +544,10 @@ enum SyncListFile {
 
 extension ProbeMac {
     /// A Settings save of `change` made on `shown` (a copy read earlier), as `SettingsStore.save` writes it.
-    func save(from shown: Config, at: Date, _ change: (inout Config) -> Void) {
+    func save(from shown: Config, at: Date, _ change: (inout Config) -> Void) throws {
         var c = shown
         change(&c)
-        try! AIConfig.writing(c, from: shown, keys: AIConfig.changedKeys(shown, c), at: engine.configURL)
+        try AIConfig.writing(c, from: shown, keys: AIConfig.changedKeys(shown, c), at: engine.configURL)
         probeTouch(engine.configURL, at)
     }
 }
