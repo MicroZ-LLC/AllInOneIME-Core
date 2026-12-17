@@ -1359,7 +1359,7 @@ public final class Composer {
     func movePaletteHighlight(by steps: Int) {
         let count = paletteMatches.count
         guard count > 0 else { return }
-        paletteHighlight = ((paletteHighlighted + steps) % count + count) % count
+        paletteHighlight = (paletteHighlighted + steps % count + count) % count  // round the ends, any Int of steps
         paletteTop = paletteFirstVisible
     }
 
