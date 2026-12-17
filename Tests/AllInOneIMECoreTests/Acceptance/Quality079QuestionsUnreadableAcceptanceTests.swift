@@ -53,6 +53,10 @@ struct Quality079QuestionsUnreadableAcceptanceTests {
         let icloud = drive.appendingPathComponent("AllInOneIME").appendingPathComponent(ICloudSync.questionsFile)
         let up = try Data(contentsOf: icloud)
         let cleared = a.state.questionsCleared
+        // The questions A's record has seen (the review of PR #18): the recovery run below passes even if the waiting
+        // run emptied them, since both files still hold every question synced before; so they are compared right after.
+        let seen = a.state.questionsSeen
+        try #require(!seen.isEmpty, "the premise: A's record has seen the synced questions")
         let preFiles = Self.others(in: a.dir, except: url.lastPathComponent)
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
         try #require(!FileManager.default.isReadableFile(atPath: url.path), "setup: the 000 file is readable")
@@ -65,6 +69,7 @@ struct Quality079QuestionsUnreadableAcceptanceTests {
         #expect(report.waitingFor.contains(.recentQuestions), "the run doesn't say it waits for the questions (\(report.outcome), \(report.waitingFor))")
         #expect((try? Data(contentsOf: icloud)) == up, "iCloud's questions changed in a run that couldn't read this Mac's")
         #expect(a.state.questionsCleared == cleared, "a Clear was told from the unreadable file")
+        #expect(a.state.questionsSeen == seen, "the questions A's record has seen changed in the run that waited: \(a.state.questionsSeen.count) of \(seen.count)")
 
         // Readable again: the next run merges it and puts A's new question up; nothing was lost on either Mac.
         let next = a.sync(at: pt(8))
