@@ -15,11 +15,16 @@
 #     of exactly these tests; its own per-test timeouts are the tests' own.
 #   - The second run counts as passed only with its own passing result for each test: it exited 0, and its results file
 #     is read as XML (python3's expat, from PATH: without python3 nothing is accepted) and is well-formed, with no
-#     DOCTYPE or entity declaration; each test it was asked for is exactly one <testcase> element (the same decoded
-#     classname and name) child of a <testsuite> child of the root <testsuites>, with no <failure>, <error> or <skipped>
-#     child, and no other test is there (text, comments and CDATA are no evidence). Otherwise it's a real failure (the
-#     first run's status), and each thing not proven is named with the reason. The verdict is held in a variable that
-#     only these checks' own exit statuses set: no written file decides it, so a lost write can't make a pass.
+#     DOCTYPE or entity declaration; every <testcase> element in it is a child of a <testsuite> child of the root
+#     <testsuites> (one anywhere else, nested or misplaced, refuses the whole file); each test it was asked for is
+#     exactly one of them (the same decoded classname and name), finished (a `time` attribute that is a number,
+#     "0.0" or "9.4125e-05": Swift Testing writes it only when the test reached its end), with no <failure>, <error>
+#     or <skipped> child, and no other test is there (text, comments and CDATA are no evidence). Otherwise it's a real
+#     failure (the first run's status), and each thing not proven is named with the reason. The verdict is held in a
+#     variable that only these checks' own exit statuses set: no written file decides it, so a lost write can't make
+#     a pass.
+#   - Known limit: a test that cancels itself (Test.cancel(…)) is in the results as a plain passing entry, so it would
+#     count as passed; no test in this repository calls it.
 # Usage: retry-failed-tests.sh swift test [--package-path P] [--filter F] [--skip S] …
 set -u
 limit=${RETRY_LIMIT:-5}
@@ -146,10 +151,12 @@ elif ! command -v python3 > /dev/null 2>&1; then
 else
     # The reader (argv: the asked tests "classname<TAB>name<TAB>id", how many there must be, the results file) exits 0
     # only when the file is well-formed XML without a DOCTYPE or entity declaration (refused before anything is
-    # expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), and each
-    # asked test is exactly one <testcase> child of a <testsuite> child of the root <testsuites>, with no <failure>,
-    # <error> or <skipped> child, and no other test is there. Any other end (an exception, a crash) is non-zero.
+    # expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), every
+    # <testcase> is a child of a <testsuite> child of the root <testsuites>, and each asked test is exactly one of them,
+    # with a finished time, no <failure>, <error> or <skipped> child, and no other test is there. Any other end (an
+    # exception, a crash) is non-zero.
     python3 -I - "$work/asked.tsv" "$count" "$second_xml" <<'PY' || proven=0
+import re
 import sys
 from xml.parsers import expat
 
@@ -179,12 +186,22 @@ outcome = {}      # (classname, name) -> its first failure, error or skip
 extra = []        # tests not asked for, in the order found
 current = None    # the <testcase> open now, when it counts
 marks = {"failure": "failed", "error": "had an error", "skipped": "was skipped"}
+unfinished = set()  # (classname, name) of a <testcase> without a finished time
+# A finished test's time: Swift's Double description ("0.000207583", "9.4125e-05", "0.0"). Not float(): it takes
+# "nan", "inf", "1_0" and spaces. Swift Testing writes `time` only when the test reached its end.
+TIME = re.compile(r"[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?\Z")
 
 def start(name, attrs):
     global current
-    if name == "testcase" and path == ["testsuites", "testsuite"]:
+    if name == "testcase" and path != ["testsuites", "testsuite"]:
+        # Anywhere else (under the root, in <properties> or <system-out>, in a nested suite or test) it would be
+        # unseen by the checks below: the whole report is refused.
+        raise Refused("a <testcase> in <%s>" % "> <".join(path) if path else "a <testcase> as the root")
+    if name == "testcase":
         current = (attrs.get("classname", ""), attrs.get("name", ""))
         count[current] = count.get(current, 0) + 1
+        if not TIME.match(attrs.get("time", "")):
+            unfinished.add(current)
         if current not in asked and current not in extra:
             extra.append(current)
     elif name in marks and current is not None and len(path) == 3:
@@ -219,6 +236,8 @@ for key in order:
         say("%s: in the results %d times" % (asked[key], count[key]))
     elif key in outcome:
         say("%s: %s" % (asked[key], outcome[key]))
+    elif key in unfinished:
+        say("%s: no finished time in the results" % asked[key])
     else:
         continue
     ok = False
