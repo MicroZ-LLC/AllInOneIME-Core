@@ -9,13 +9,45 @@ cd "$work"    # where a command hidden in a test's id would leave its file
 
 # The fake: `swift test list` prints $FAKE/list (and keeps its arguments in $FAKE/list.args); `swift test … --xunit-output P` is run N (counted in $FAKE/runs), which
 # writes $FAKE/runN.xml to P-swift-testing.xml when there is one, prints $FAKE/runN.log, keeps its arguments in
-# $FAKE/runN.args and exits with $FAKE/runN.rc.
+# $FAKE/runN.args and exits with $FAKE/runN.rc. Like SwiftPM, it finds the built tests only in the build the first run
+# made (build_of below): `swift test list` or a later run given another fails as SwiftPM's do with --skip-build.
 cat > "$work/bin/swift" <<'FAKE'
 #!/bin/sh
-if [ "$1 $2" = "test list" ]; then printf '%s\n' "$@" > "$FAKE/list.args"; cat "$FAKE/list"; exit 0; fi
+# The build a command works in, where SwiftPM puts the built tests and looks for them: the options that choose it, as
+# one line (the last of each wins; --build-path is the old name of --scratch-path; "--opt V", "--opt=V" and "-c=V").
+build_of() {
+    package=. scratch=.build configuration=debug triple="" sdk="" system="" prev=""
+    for arg in "$@"; do
+        case $prev in
+            --package-path) package=$arg ;;
+            --scratch-path|--build-path) scratch=$arg ;;
+            -c|--configuration) configuration=$arg ;;
+            --triple) triple=$arg ;;
+            --swift-sdk) sdk=$arg ;;
+            --build-system) system=$arg ;;
+        esac
+        case $arg in
+            --package-path=*) package=${arg#*=} ;;
+            --scratch-path=*|--build-path=*) scratch=${arg#*=} ;;
+            -c=*|--configuration=*) configuration=${arg#*=} ;;
+            --triple=*) triple=${arg#*=} ;;
+            --swift-sdk=*) sdk=${arg#*=} ;;
+            --build-system=*) system=${arg#*=} ;;
+        esac
+        prev=$arg
+    done
+    echo "package=$package scratch=$scratch configuration=$configuration triple=$triple swift-sdk=$sdk build-system=$system"
+}
+not_built() { echo "error: Test build artifacts were not found in the build folder. ($(build_of "$@"))"; exit 1; }
+if [ "$1 $2" = "test list" ]; then
+    printf '%s\n' "$@" > "$FAKE/list.args"
+    [ ! -f "$FAKE/built" ] || [ "$(build_of "$@")" = "$(cat "$FAKE/built")" ] || not_built "$@" >&2
+    cat "$FAKE/list"; exit 0
+fi
 n=$(( $(cat "$FAKE/runs" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$FAKE/runs"
 printf '%s\n' "$@" > "$FAKE/run$n.args"
+if [ "$n" -eq 1 ]; then build_of "$@" > "$FAKE/built"; elif [ "$(build_of "$@")" != "$(cat "$FAKE/built")" ]; then not_built "$@"; fi
 xunit=""
 prev=""
 for arg in "$@"; do [ "$prev" = --xunit-output ] && xunit=$arg; prev=$arg; done

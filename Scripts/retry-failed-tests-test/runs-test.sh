@@ -19,13 +19,14 @@ grep -qx -- '--no-parallel' "$FAKE/run2.args" && grep -qx -- '--skip-build' "$FA
 [ "$(cat "$FAKE/flaky")" = "$(printf 'Mod.Suite/a()\nMod.Suite/Inner/b(_:)\nMod.c()')" ] && grep -q '::warning' "$FAKE/out" \
     || { echo "✘ the flaky tests weren't named"; failures=$((failures + 1)); }
 
-# A run that built in its own scratch folder: the list is asked there, and the second run builds nowhere else.
+# A run that built in its own scratch folder: the list is asked there (the fake finds the tests nowhere else), without
+# building, and the second run builds nowhere else. (list-test.sh: the other options that choose the build.)
 for extra in "--scratch-path /s" "--scratch-path=/s"; do
     case $extra in *=*) setup scratch-equals ;; *) setup scratch-apart ;; esac
     xml 'fail:Mod.Suite|a()' > "$FAKE/run1.xml"; printf '%s\n' "✘ Test a() failed after 1 seconds with 1 issue." "$ended" > "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
     xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
     check "the first run's scratch folder ($extra): the list and the second run use it" 0 2
-    [ "$(tr '\n' ' ' < "$FAKE/list.args")" = "test list --skip-build --package-path /p --scratch-path /s " ] \
+    grep -qx -- '--skip-build' "$FAKE/list.args" \
         && { grep -Fqx -- '--scratch-path=/s' "$FAKE/run2.args" || grep -Fqx /s "$FAKE/run2.args"; } \
         || { echo "✘ the scratch folder wasn't passed on:"; sed 's/^/    /' "$FAKE/list.args" "$FAKE/run2.args"; failures=$((failures + 1)); }
 done

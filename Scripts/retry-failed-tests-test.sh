@@ -4,6 +4,8 @@
 #   runs-test.sh      a test that fails once then passes is run again alone and counts as passed; one that fails
 #                     again, a build error, a crash, too many failures, a name `swift test list` doesn't know, a failure
 #                     the results don't hold and an XCTest failure each keep the first run's failure
+#   list-test.sh      `swift test list` is asked in the first run's build: its build path, configuration, triple…
+#                     ("list:"), and given none of the run's own options
 #   gate-test.sh      the retry gate: a retried test counts as passed only when the second run's results hold its own
 #                     <testcase> (classname and name), with no failure, error or skip, and nothing else ("gate:")
 #   xml-test.sh       the results are read as XML, so a comment, CDATA, a malformed file or a DOCTYPE proves nothing
