@@ -26,6 +26,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
+    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local` or
+    /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
+    /// the app.
+    public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
                 questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
@@ -100,8 +104,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         guard settings.enabled else {
             // Off: what it had synced rejoins when it is turned on again.
             var state = ICloudSync.State.load(from: stateURL)
-            if state.hasSynced, state.paused != state.joined {
-                state.paused = state.joined
+            if !state.synced.isEmpty, state.paused != state.synced {
+                state.paused = state.synced
                 try? state.write(to: stateURL)
             }
             return Report(outcome: .off)
@@ -160,7 +164,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var categories = settings.categories
         // Questions only where they are remembered at all.
         if !config.rememberQuestions { categories.remove(.recentQuestions) }
-        state.paused.formUnion(state.joined.subtracting(categories))
+        state.paused.formUnion(state.synced.subtracting(categories))
         // Recent questions not synced now (not remembered, or the switch off): what went from here meanwhile is no Clear.
         if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
@@ -172,15 +176,14 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         // This Mac's values: the config's synced keys, and the jargon list as its hash. The recent questions are merged
         // on their own (below).
         var local = ICloudSync.values(of: config, in: categories)
-        let jargonURL = config.jargonURL
-        let jargon = categories.contains(.jargon) ? try? Data(contentsOf: jargonURL) : nil
-        if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
-        let q = ICloudSync.questionsKey
+        let q = ICloudSync.questionsKey, jargonURL = config.jargonURL
         var theirs = remote.map { ICloudSync.collapsingAppKeys($0.entries) }
         let questionsEntry = theirs?[q]
         theirs?[q] = nil
         var known = state.entries
         known[q] = nil
+        let jargon = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
+        if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
         // A change is stamped when its file changed, at most now; not by the config file's time when that was sync's own
         // write.
@@ -191,6 +194,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
                                    ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
+        Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
+                                changedAt: dates.config)
+        Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         // Collections to merge with iCloud's (joining, or changed here while off).
         var merged: [String: AIConfig.JSONValue] = [:]
@@ -360,14 +366,12 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
 
         // Recent questions: always merged, both lists, newest first, a question once; a Clear anywhere drops every
         // question asked before it.
-        var questionsOut: Data?
         if categories.contains(.recentQuestions) {
             switch syncQuestions(remote: remote != nil, entry: questionsEntry, state: &state, now: now, report: &report) {
             case .skipped: break
             case let .done(changed, upload):
                 report.questionsChanged = changed
-                if let upload {
-                    questionsOut = upload
+                if let upload {  // put up already (`commitQuestions`): stamped with the rest
                     plan.outgoing[q] = ICloudSync.Entry(value: ICloudSync.fileValue(upload), stamp: .init(modified: now, by: state.macID))
                 }
             case .waiting: waiting.insert(.recentQuestions)
@@ -379,7 +383,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if let remote, !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
-                if let questionsOut { try folder.write(ICloudSync.questionsFile, questionsOut, private: true) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
                 report.uploaded = plan.outgoing.keys.sorted()
             } catch {
@@ -402,7 +405,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             // the others from counting as synced.
             let done = categories.subtracting(waiting)
             state.joined.formUnion(done)
-            state.paused.subtract(done)
+            state.unpause(done, of: categories)
             state.lastSync = now
             state.lastError = nil
         }
@@ -424,93 +427,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         return key
     }
 
-    /// How the recent questions went.
-    enum QuestionsResult {
-        /// Merged: whether this Mac's list changed, and `questions.json` to put up (nil: iCloud's is the same).
-        case done(changed: Bool, upload: Data?)
-        case waiting
-        /// This Mac's file couldn't be read: set aside, nothing merged this time.
-        case skipped
-        case failed(Error)
-    }
-
-    /// The recent questions merged with iCloud's `questions.json` (`{ "entries": […], "cleared": ISO 8601 }`): the
-    /// questions of both, newest first, a question once (its newest wording), at most `QuestionHistory.limit`, less every
-    /// one asked before the newest Clear.
-    ///
-    /// A Clear is recorded when the user clears them (`recordQuestionsClear`); one made while the input method wasn't
-    /// running is told from this Mac's record (`State.questionsSeen`): questions it had when it last synced that are gone
-    /// now, not pushed out by newer ones, dated by the newest of them. Questions deleted because "Remember recent
-    /// questions" was turned off are no Clear (`forgetQuestionsSeen`), nor those of a file set aside unreadable when a
-    /// question was saved (`QuestionHistory.write`, which marks it). A file here that can't be read is set aside and
-    /// nothing is merged this time (it is never taken as no questions); one in iCloud that can't be read is set aside as
-    /// `settings.json` is. iCloud's file, readable, is merged whatever its entry says (two Macs' files may have met), and
-    /// the merge goes up; one stamped but not here is waited for.
-    func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
-                       report: inout Report) -> QuestionsResult {
-        var history = QuestionHistory()
-        if FileManager.default.fileExists(atPath: questionsURL.path) {
-            guard let data = try? Data(contentsOf: questionsURL), let read = Self.decodedQuestions(data) else {
-                let folder = ICloudSyncFolder(url: questionsURL.deletingLastPathComponent())
-                report.questionsSetAside = try? folder.setAside(questionsURL.lastPathComponent, now: now)
-                state.questionsSeen = [:]
-                return .skipped
-            }
-            history = read.history
-        }
-        // Deleted without a Clear, or set aside unreadable when a question was saved (`QuestionHistory.write`): the marks
-        // are read after the file, so a deletion this run saw is always marked.
-        for url in [forgottenURL, QuestionHistory.setAsideMark(of: questionsURL)] {
-            if let mark = try? Data(contentsOf: url) {
-                state.questionsSeen = [:]
-                if (try? Data(contentsOf: url)) == mark { try? FileManager.default.removeItem(at: url) }
-            }
-        }
-        let mine = Dictionary(history.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
-        var cleared = state.questionsCleared
-        let gone = state.questionsSeen.filter { mine[$0.key] == nil }
-        let pushedOut = history.entries.count >= QuestionHistory.limit
-            && gone.values.allSatisfy { date in history.entries.allSatisfy { $0.date > date } }
-        if let newest = gone.values.max(), !pushedOut { cleared = max(cleared ?? newest, newest) }
-        state.questionsCleared = cleared
-        guard remote else { return .waiting }
-        var icloud: (history: QuestionHistory, cleared: Date?, data: Data)?
-        do {
-            switch try folder.read(ICloudSync.questionsFile) {
-            case let .data(data):
-                if let read = Self.decodedQuestions(data) {
-                    icloud = (read.history, read.cleared, data)
-                } else {
-                    report.setAside = try folder.setAside(ICloudSync.questionsFile, now: now)
-                }
-            case .placeholder: return .waiting
-            case .missing:
-                // Stamped, not here (maybe not listed here yet): waited for.
-                if entry != nil { return .waiting }
-            }
-        } catch {
-            return .failed(error)
-        }
-        let allCleared = [cleared, icloud?.cleared].compactMap { $0 }.max()
-        let entries = (history.entries + (icloud?.history.entries ?? [])).filter { entry in allCleared.map { entry.date > $0 } ?? true }
-        var merged = QuestionHistory(entries: entries.sorted { $0.date > $1.date })
-        var changed = false
-        if merged != history {
-            do {
-                // Written over what the file has now, not what it had: a question recorded meanwhile stays (`keeping`).
-                merged = try QuestionHistory.update(at: questionsURL) { [merged] in $0 = merged.keeping($0, readAs: history) }.history
-                changed = true
-            } catch {
-                return .failed(error)
-            }
-        }
-        state.questionsSeen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
-        state.questionsCleared = allCleared
-        let data = Self.encodedQuestions(merged, cleared: allCleared)
-        let unchanged = icloud.map { $0.data == data } ?? (merged.entries.isEmpty && allCleared == nil && entry == nil)
-        return .done(changed: changed, upload: unchanged ? nil : data)
-    }
-
     /// The user cleared the recent questions at `date` ("Clear" in Settings, not turning "Remember recent questions"
     /// off): every Mac drops the questions asked before it. Noted in this Mac's record, if it has one, and only while
     /// this Mac syncs the recent questions: a Clear made while it doesn't is this Mac's alone (turned on later, the other
@@ -528,7 +444,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// record (`forgottenURL`) that a run reads after it reads the questions file, so even a run going on meanwhile never
     /// takes the deletion for a Clear.
     public func forgetQuestionsSeen() {
-        guard FileManager.default.fileExists(atPath: stateURL.path) else { return }
+        // Also before the first sync has made a record, while sync is on: a run going on may be making it.
+        guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
+        else { return }
+        try? FileManager.default.createDirectory(at: forgottenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data(ICloudSync.dateText(Platform.current.clock.now).utf8).write(to: forgottenURL, options: .atomic)
     }
 
@@ -602,29 +521,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// and replace it, losing what this Mac added while off.
     public func forget() {
         try? ICloudSync.State().write(to: stateURL)
-    }
-
-    /// The questions as `questions.json` holds them (the same on every Mac for the same questions), with the newest Clear.
-    static func encodedQuestions(_ history: QuestionHistory, cleared: Date?) -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(history),
-              case var .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init) else { return Data() }
-        if let cleared { fields["cleared"] = .string(ICloudSync.dateText(cleared)) }
-        let out = JSONEncoder()
-        out.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return (try? out.encode(AIConfig.JSONValue.object(fields))) ?? Data()
-    }
-
-    static func decodedQuestions(_ data: Data) -> (history: QuestionHistory, cleared: Date?)? {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let history = try? decoder.decode(QuestionHistory.self, from: data) else { return nil }
-        var cleared: Date?
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let text = object["cleared"] as? String {
-            cleared = ICloudSync.date(text)
-        }
-        return (QuestionHistory(entries: history.entries), cleared)
     }
 
     static func modificationDate(_ url: URL) -> Date? {

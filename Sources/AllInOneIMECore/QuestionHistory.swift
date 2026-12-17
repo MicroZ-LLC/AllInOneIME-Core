@@ -109,11 +109,17 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return QuestionHistory(entries: history.entries)
     }
 
-    /// Writes the questions to `url`, readable only by the user; none: the file goes. A file there that can't be read
+    /// Writes the questions to `url`, readable only by the user, under `fileLock` (a sync run going on sees the change
+    /// before it commits: `ICloudSyncEngine.syncQuestions`); none: the file goes. A file there that can't be read
     /// (truncated, one entry bad) is set aside first, never written over: "recent-questions (unreadable 2026-11-06
     /// 120000).json" beside it, as the iCloud sync sets one aside. Its new name, if one was set aside.
     @discardableResult
     public func write(to url: URL = defaultURL) throws -> String? {
+        try Self.fileLock.withLock { try writeHeld(to: url) }
+    }
+
+    /// `write`, with `fileLock` held by the caller.
+    func writeHeld(to url: URL) throws -> String? {
         let files = FileManager.default
         guard !entries.isEmpty else {
             if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
@@ -141,7 +147,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         try fileLock.withLock {
             var history = load(from: url)
             change(&history)
-            let aside = try history.write(to: url)
+            let aside = try history.writeHeld(to: url)
             return (history, aside)
         }
     }
@@ -153,11 +159,11 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         fileQueue.async { done(Result { try update(at: url, change) }) }
     }
 
-    /// This merge, made from the file as it was read (`read`), with what the file has now (`now`) that it didn't then: a
-    /// question recorded or a conversation answered on meanwhile goes in too, by its time, never written over.
-    func keeping(_ now: QuestionHistory, readAs read: QuestionHistory) -> QuestionHistory {
-        let added = now.entries.filter { !read.entries.contains($0) }
-        return QuestionHistory(entries: (added + entries).sorted { $0.date > $1.date })
+    /// Where an earlier build of 0.7.9 kept a record of the questions' last deletion ("recent-questions-deleted" beside
+    /// the file). Nothing reads or writes it now; the acceptance tests still put things there, to show that nothing there
+    /// matters.
+    static func deletionsURL(of url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-deleted")
     }
 
     /// Moves the file at `url` aside if it is there and can't be read, marked first (`setAsideMark`) so that a sync

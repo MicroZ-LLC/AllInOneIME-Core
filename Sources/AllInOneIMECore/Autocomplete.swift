@@ -959,16 +959,12 @@ public final class AutocompleteStore: @unchecked Sendable {
     private let delay: TimeInterval
 
     public init(defaults: any KeyValueStore = MemoryKeyValueStore(), writeDelay: TimeInterval = AutocompleteStore.writeDelay) {
-        self.defaults = defaults
+        // A value that doesn't decode is set aside first, never written over (`kept`): one not set aside is held.
+        let found = Self.kept(in: defaults)
+        self.defaults = found.defaults
         delay = writeDelay
         var initial = State()
-        let decoder = JSONDecoder()
-        if let data = defaults.data(forKey: Self.learningKey), let learning = try? decoder.decode(Autocomplete.Learning.self, from: data) {
-            initial.learning = learning
-        }
-        if let data = defaults.data(forKey: Self.metricsKey), let metrics = try? decoder.decode(Autocomplete.Metrics.self, from: data) {
-            initial.metrics = metrics
-        }
+        (initial.learning, initial.metrics) = (found.learning ?? initial.learning, found.metrics ?? initial.metrics)
         initial.switchSeen = defaults.string(forKey: Self.switchKey).flatMap { ["on": true, "off": false][$0] }
         state = Locked(initialState: initial)
     }
