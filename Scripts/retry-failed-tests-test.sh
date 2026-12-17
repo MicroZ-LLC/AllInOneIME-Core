@@ -11,7 +11,7 @@
 #   evidence-test.sh  a passing entry needs a finished time ("evidence:"); real reports of the toolchain are accepted
 #                     or refused as they should be ("real:"); a suite whose totals say a test failed, had an error or
 #                     was skipped proves no pass ("totals:")
-#   write-test.sh     a failed write is never a pass ("write:")
+#   write-test.sh     a failed write is never a pass: the list of tests asked for lost or refused ("write:")
 #   python-test.sh    without a working python3 nothing is proven ("python:")
 # `make retry-test` (part of `make lint`) runs it.
 set -u
