@@ -36,9 +36,10 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
-    # The Mac mini's runners, in an organization runner group this repository may use (they were the macOS shell's
-    # repository's alone): the light part of their work here, no build or test.
-    runs-on: [self-hosted, macmini-agent]
+    # The Mac mini's runner for light work (`macmini-light`: no build, no test), in an organization runner group this
+    # repository may use. Not `macmini-agent`: that one runs the macOS shell's Mac tests and the agents' builds, one at
+    # a time (two Mac tests at once failed on timing), and a review must neither wait behind one nor hold one up.
+    runs-on: [self-hosted, macmini-light]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
