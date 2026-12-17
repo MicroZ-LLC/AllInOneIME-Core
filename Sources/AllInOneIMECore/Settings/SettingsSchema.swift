@@ -200,7 +200,7 @@ struct SettingsSchema {
     }
 
     static func bool(_ value: JSON) -> Bool { value.bool ?? false }
-    static func int(_ value: JSON) -> Int { Int(value.number ?? 0) }
+    static func int(_ value: JSON) -> Int { Int(clamping: value.number ?? 0, rounding: .towardZero) }
     static func strings(_ value: JSON) -> [String] { value.strings ?? [] }
 
     // MARK: General

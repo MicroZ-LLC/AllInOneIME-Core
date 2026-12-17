@@ -262,9 +262,9 @@ extension UIText {
 extension TypeOut {
     /// The typing speed as shown: "每秒 16 个字" / "16 a second", or slower than one a second "6 秒一个字" / "6 s each".
     public static func label(rate: Double) -> String {
-        if rate >= 1 { return tr("每秒 \(Int(rate.rounded())) 个字", "\(Int(rate.rounded())) a second") }
+        if rate >= 1 { return tr("每秒 \(Int(clamping: rate)) 个字", "\(Int(clamping: rate)) a second") }
         let seconds = 1 / rate
-        let shown = seconds < 2 ? String(format: "%.1f", seconds) : String(Int(seconds.rounded()))
+        let shown = seconds < 2 ? String(format: "%.1f", seconds) : String(Int(clamping: seconds))
         return tr("\(shown) 秒一个字", "\(shown) s each")
     }
 
