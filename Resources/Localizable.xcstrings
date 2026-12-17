@@ -11640,7 +11640,7 @@
       }
     },
     "action.removeKey" : {
-      "comment" : "删除…",
+      "comment" : "移除…",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11657,13 +11657,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar…"
+            "value" : "Quitar…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer…"
+            "value" : "Retirer…"
           }
         },
         "ja" : {
@@ -11675,7 +11675,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "삭제…"
+            "value" : "제거…"
           }
         },
         "pt-BR" : {
@@ -11687,7 +11687,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刪除…"
+            "value" : "移除…"
           }
         }
       }
@@ -21499,7 +21499,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retirer « {name} » ?"
+            "value" : "Retirer « {name} » ?"
           }
         },
         "ja" : {
@@ -22710,7 +22710,7 @@
       }
     },
     "Couldn't remove it from the Credential Manager: " : {
-      "comment" : "无法从凭据管理器里删除：",
+      "comment" : "无法从凭据管理器里移除：",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22721,13 +22721,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar del Administrador de credenciales: "
+            "value" : "No se pudo quitar del Administrador de credenciales: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la supprimer du Gestionnaire d’identification : "
+            "value" : "Impossible de la retirer du Gestionnaire d’identification : "
           }
         },
         "ja" : {
@@ -22757,7 +22757,7 @@
       }
     },
     "Couldn't remove it from the keychain: " : {
-      "comment" : "无法从钥匙串里删除：",
+      "comment" : "无法从钥匙串里移除：",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22768,13 +22768,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar del llavero: "
+            "value" : "No se pudo quitar del llavero: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la supprimer du trousseau : "
+            "value" : "Impossible de la retirer du trousseau : "
           }
         },
         "ja" : {
@@ -22815,13 +22815,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar el plugin: "
+            "value" : "No se pudo quitar el plugin: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de supprimer le plug-in : "
+            "value" : "Impossible de retirer le plug-in : "
           }
         },
         "ja" : {
@@ -23834,147 +23834,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預設：最快、最便宜"
-          }
-        }
-      }
-    },
-    "Delete “{name}”?" : {
-      "comment" : "删除「{name}」？",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„{name}“ löschen?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Eliminar «{name}»?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer « {name} » ?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「{name}」を削除しますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "‘{name}’을(를) 삭제할까요?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Excluir “{name}”?"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除「{name}」？"
-          }
-        }
-      }
-    },
-    "Delete…" : {
-      "comment" : "删除…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagar…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除⋯"
-          }
-        }
-      }
-    },
-    "Deleted" : {
-      "comment" : "已删除",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gelöscht"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimé"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "削除済み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "삭제됨"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagado"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已刪除"
           }
         }
       }
@@ -26147,7 +26006,7 @@
       }
     },
     "extensionKey.removeFailed" : {
-      "comment" : "没能从钥匙串里删除：",
+      "comment" : "没能从钥匙串里移除：",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26164,13 +26023,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar del llavero: "
+            "value" : "No se pudo quitar del llavero: "
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la supprimer du trousseau : "
+            "value" : "Impossible de la retirer du trousseau : "
           }
         },
         "ja" : {
@@ -39074,49 +38933,49 @@
         }
       }
     },
-    "Notion isn't set up: Settings → Plugins → Notes" : {
-      "comment" : "Notion 还没设置好：设置 → 插件 → 笔记",
+    "Notion isn't set up: Settings → Notes" : {
+      "comment" : "Notion 还没设置好：设置 → 笔记",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion ist nicht eingerichtet: Einstellungen → Plug-ins → Notizen"
+            "value" : "Notion ist nicht eingerichtet: Einstellungen → Notizen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion no está configurado: Ajustes → Plugins → Notas"
+            "value" : "Notion no está configurado: Ajustes → Notas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion n’est pas configuré : Réglages → Plug-ins → Notes"
+            "value" : "Notion n’est pas configuré : Réglages → Notes"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notionが設定されていません：設定 → プラグイン → メモ"
+            "value" : "Notionが設定されていません：設定 → メモ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion이 설정되지 않음: 설정 → 플러그인 → 메모"
+            "value" : "Notion이 설정되지 않음: 설정 → 메모"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Notion não está configurado: Ajustes → Plug-ins → Notas"
+            "value" : "O Notion não está configurado: Ajustes → Notas"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未設定 Notion：設定 → 外掛 → 筆記"
+            "value" : "尚未設定 Notion：設定 → 筆記"
           }
         }
       }
@@ -39169,7 +39028,8 @@
       }
     },
     "Notion refused the note: open Settings → Commands → Notes and press Test" : {
-      "comment" : "Notion 没有接受这条笔记：打开设置 → 命令 → 笔记，按「测试」",
+      "comment" : "Notion 没有接受这条笔记：打开设置 → 命令库 → 笔记，按「测试」",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39211,6 +39071,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notion 拒絕了這則筆記：請打開設定 → 指令 → 筆記，按「測試」"
+          }
+        }
+      }
+    },
+    "Notion refused the note: open Settings → Notes and press Test" : {
+      "comment" : "Notion 没有接受这条笔记：打开设置 → 笔记，按「测试」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion hat die Notiz abgelehnt: Öffne Einstellungen → Notizen und klicke auf „Testen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion rechazó la nota: abre Ajustes → Notas y pulsa “Probar”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion a refusé la note : ouvrez Réglages → Notes et cliquez sur « Tester »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notionがメモを受け付けませんでした：設定 → メモを開いて「テスト」をクリックしてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion에서 메모를 거부함: 설정 → 메모를 열고 테스트를 누르세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Notion recusou a nota: abra Ajustes → Notas e clique em Testar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion 拒絕了這則筆記：請打開設定 → 筆記，按「測試」"
           }
         }
       }
@@ -47202,7 +47109,7 @@
       }
     },
     "Remove “{name}”?" : {
-      "comment" : "删除「{name}」？",
+      "comment" : "移除「{name}」？",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47213,13 +47120,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eliminar «{name}»?"
+            "value" : "¿Quitar «{name}»?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer « {name} » ?"
+            "value" : "Retirer « {name} » ?"
           }
         },
         "ja" : {
@@ -47231,7 +47138,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘{name}’을(를) 삭제할까요?"
+            "value" : "‘{name}’을(를) 제거할까요?"
           }
         },
         "pt-BR" : {
@@ -47243,7 +47150,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刪除「{name}」？"
+            "value" : "移除「{name}」？"
           }
         }
       }
@@ -47260,13 +47167,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar los idiomas repetidos de config.json (no cambia nada más)"
+            "value" : "Quitar los idiomas repetidos de config.json (no cambia nada más)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer les langues en double de config.json (rien d’autre ne change)"
+            "value" : "Retirer les langues en double de config.json (rien d’autre ne change)"
           }
         },
         "ja" : {
@@ -47291,6 +47198,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除 config.json 中重複的語言（其他不變）"
+          }
+        }
+      }
+    },
+    "Remove…" : {
+      "comment" : "移除…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除⋯"
+          }
+        }
+      }
+    },
+    "Removed" : {
+      "comment" : "已移除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retiré"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除"
           }
         }
       }
@@ -61634,49 +61635,49 @@
         }
       }
     },
-    "The Notion token isn't valid: paste a new one in Settings → Plugins" : {
-      "comment" : "Notion 令牌无效：在设置 → 插件里粘贴新的",
+    "The Notion token isn't valid: paste a new one in Settings → Notes" : {
+      "comment" : "Notion 令牌无效：在设置 → 笔记里粘贴新的",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Notion-Token ist ungültig: in Einstellungen → Plug-ins ein neues einsetzen"
+            "value" : "Das Notion-Token ist ungültig: in Einstellungen → Notizen ein neues einsetzen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El token de Notion no es válido: pega uno nuevo en Ajustes → Plugins"
+            "value" : "El token de Notion no es válido: pega uno nuevo en Ajustes → Notas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le jeton Notion n’est pas valide : collez-en un nouveau dans Réglages → Plug-ins"
+            "value" : "Le jeton Notion n’est pas valide : collez-en un nouveau dans Réglages → Notes"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notionのトークンが無効です：設定 → プラグインで新しいトークンをペーストしてください"
+            "value" : "Notionのトークンが無効です：設定 → メモで新しいトークンをペーストしてください"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion 토큰이 유효하지 않음: 설정 → 플러그인에서 새 토큰을 붙여넣으세요"
+            "value" : "Notion 토큰이 유효하지 않음: 설정 → 메모에서 새 토큰을 붙여넣으세요"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O token do Notion não é válido: cole um novo em Ajustes → Plug-ins"
+            "value" : "O token do Notion não é válido: cole um novo em Ajustes → Notas"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion 權杖無效：請在設定 → 外掛中貼上新的權杖"
+            "value" : "Notion 權杖無效：請在設定 → 筆記中貼上新的權杖"
           }
         }
       }
@@ -62732,13 +62733,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "se pueden eliminar los repetidos sin cambiar nada más"
+            "value" : "se pueden quitar los repetidos sin cambiar nada más"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "les doublons peuvent être supprimés, rien d’autre ne change"
+            "value" : "les doublons peuvent être retirés, rien d’autre ne change"
           }
         },
         "ja" : {
@@ -63912,13 +63913,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "este ajuste no se puede eliminar"
+            "value" : "este ajuste no se puede quitar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ce réglage ne peut pas être supprimé"
+            "value" : "ce réglage ne peut pas être retiré"
           }
         },
         "ja" : {
@@ -65838,25 +65839,25 @@
         }
       }
     },
-    "Type @ and the name to use one. The presets can be renamed and edited too, and added back once deleted." : {
-      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，删掉后还能加回来。",
+    "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed." : {
+      "comment" : "打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe @ und den Namen, um einen zu verwenden. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Löschen wieder hinzufügen."
+            "value" : "Tippe @ und den Namen, um einen zu verwenden. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Entfernen wieder hinzufügen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de eliminarlos."
+            "value" : "Escribe @ y el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de quitarlos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tapez @ et le nom pour en utiliser une. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois supprimés."
+            "value" : "Tapez @ et le nom pour en utiliser une. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois retirés."
           }
         },
         "ja" : {
@@ -65868,19 +65869,66 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@와 이름을 입력해 사용하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 삭제한 뒤 다시 추가할 수 있습니다."
+            "value" : "@와 이름을 입력해 사용하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 제거한 뒤 다시 추가할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Digite @ e o nome para usar um. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de apagadas."
+            "value" : "Digite @ e o nome para usar um. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de removidas."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，刪除後還能加回來。"
+            "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，移除後還能加回來。"
+          }
+        }
+      }
+    },
+    "Type @ at the start of a line to see every command" : {
+      "comment" : "在行首打 @，可以看到全部命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe @ am Anfang einer Zeile, um alle Befehle zu sehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe @ al principio de una línea para ver todos los comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez @ en début de ligne pour voir toutes les commandes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行頭で @ を打つと、すべてのコマンドが表示されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "줄 맨 앞에 @를 입력하면 모든 명령을 볼 수 있어요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite @ no início de uma linha para ver todos os comandos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在行首打 @，可以看到全部指令"
           }
         }
       }
@@ -68059,6 +68107,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改寫、翻譯、續寫這些要快的，自動用「%@」。"
+          }
+        }
+      }
+    },
+    "What has to be fast (rewriting, translating) uses %@." : {
+      "comment" : "改写、翻译这些要快的，自动用「%@」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was schnell sein muss (Umschreiben, Übersetzen), nutzt %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que tiene que ser rápido (reescribir, traducir) usa %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui doit être rapide (réécriture, traduction) utilise %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速さが必要なもの（書き換え、翻訳）は %@ を使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빨라야 하는 작업(다시 쓰기, 번역)은 %@을(를) 씁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que precisa ser rápido (reescrever, traduzir) usa %@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改寫、翻譯這些要快的，自動用「%@」。"
           }
         }
       }

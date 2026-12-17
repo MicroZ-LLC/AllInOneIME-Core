@@ -357,17 +357,18 @@ public enum Doctor {
             // `fieldIsPrivate`, and autocomplete stops only for one known).
             // Then: not allowed for the build that runs, though System Settings may show the switch on: after an update
             // macOS can keep it for the previous build's signature.
-            let without = [
+            // The commands with the Magic key of the config checked, else the interface's.
+            let trigger = facts.config?.commandTrigger ?? UIText.commandTrigger, without = [
                 t.tr("列表用的键（↓ ↑ → ⏎ Tab Esc）有的 App 也会收到", "some apps can also get the keys a list takes (↓ ↑ → ⏎ Tab Esc)"),
                 t.tr("多行文字（AI 回答、片段、剪贴板历史）放进终端会变成一行",
                      "text of more than one line (AI answers, snippets, clipboard history) goes into terminals on one line"),
                 t.tr("剪贴板历史：在图片上按 ⏎ 只会放到剪贴板，要自己按 ⌘V；再按 ⌃V 在多数 App 里不会粘贴",
                      "clipboard history: ⏎ on an image only puts it on the clipboard, for your own ⌘V, and ⌃V again doesn't paste in most apps"),
-                t.tr("在 Chrome 和 Slack、VS Code 这类 App 里，@ 命令可能读不到选中的文字，⌃V 也可能打不开剪贴板历史",
-                     "in Chrome and apps like Slack or VS Code, @ commands may not read the selection, and ⌃V may not open clipboard history"),
+                UIText.triggered(t.tr("在 Chrome 和 Slack、VS Code 这类 App 里，@ 命令可能读不到选中的文字，⌃V 也可能打不开剪贴板历史",
+                     "in Chrome and apps like Slack or VS Code, @ commands may not read the selection, and ⌃V may not open clipboard history"), trigger: trigger),
                 t.tr("有的 App 里（多半是 Chrome 里的网页），列表可能不在光标旁边",
                      "in some apps (often Chrome's pages), a list may show away from the caret"),
-                t.tr("@agent 和 @reply 带不上 Chrome 里的网页", "@agent and @reply can't take the Chrome page along"),
+                UIText.triggered(t.tr("@agent 和 @reply 带不上 Chrome 里的网页", "@agent and @reply can't take the Chrome page along"), trigger: trigger),
                 t.tr("续写的灰字可能超出输入框", "autocomplete's gray text can run past the field's edge"),
                 t.tr("不会从你打的字里学英文词", "English words aren't learned from what you type"),
                 t.tr("少数密码框认不出来：续写可能把你在里面打的字发给 AI 服务，建议也可能出现在里面",
