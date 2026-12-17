@@ -217,14 +217,15 @@ extension ICloudSyncEngine {
     /// questions' file queue (`QuestionHistory.fileQueue`: before a clear the caller queues there after this), the mark
     /// next to the record (`forgottenURL`) that a run reads after it reads the questions file, so no run, in this process
     /// or after a relaunch, takes the deletion for a Clear. `marked` is called once, on that queue: nil when the mark was
-    /// written (or none is needed: sync off and no record yet), or the error.
+    /// written (or none is needed: sync off and no record yet), or the error. Nothing is read or written on the caller's
+    /// thread (the shell's main thread).
     public func forgetQuestionsSeen(marked: @escaping @Sendable (Error?) -> Void) {
         QuestionsSwitchOff.begin(questionsURL)
-        // Also before the first sync has made a record, while sync is on: a run going on may be making it.
-        guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
-        else { return marked(nil) }
-        let mark = forgottenURL, now = Platform.current.clock.now
+        let mark = forgottenURL, stateURL = stateURL, configURL = configURL, now = Platform.current.clock.now
         QuestionHistory.fileQueue.async {
+            // Also before the first sync has made a record, while sync is on: a run going on may be making it.
+            guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
+            else { return marked(nil) }
             do {
                 try FileManager.default.createDirectory(at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Data(ICloudSync.dateText(now).utf8).write(to: mark, options: .atomic)
