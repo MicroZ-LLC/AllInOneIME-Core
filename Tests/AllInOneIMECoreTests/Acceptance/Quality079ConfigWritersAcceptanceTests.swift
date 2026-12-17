@@ -89,10 +89,22 @@ struct Quality079ConfigWritersAcceptanceTests {
 
     """.utf8)
 
-    @Test(arguments: cases)
+    @Test(arguments: cases.filter { $0.1 == .notJSON })
     func noWriterReplacesAConfigItCouldNotRead(_ writer: Writer, _ damage: Damage) throws {
         // Expected to pass today for every writer: each reads with Config.load or AIConfig.patchingFile, which throw on
         // both damages (Config.swift:796-808, AIConfig.swift:575-579), and writes whole only when no file exists.
+        try Self.check(writer, damage)
+    }
+
+    /// The same with a config.json the process has no permission to read (000). Skipped, visibly, for root.
+    @Test(.enabled(if: Quality079Permissions.hold, "this process reads a 000 file (root): the case can't be made"),
+          arguments: cases.filter { $0.1 == .noReadPermission }.map(\.0))
+    func noWriterReplacesAConfigItHasNoPermissionToRead(_ writer: Writer) throws {
+        // Expected to pass today, as above.
+        try Self.check(writer, .noReadPermission)
+    }
+
+    static func check(_ writer: Writer, _ damage: Damage) throws {
         let folder = TestScratch.temporary("aio-quality079-config-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { Quality079StoresAcceptanceTests.Place.allowAll(in: folder) }
@@ -106,17 +118,66 @@ struct Quality079ConfigWritersAcceptanceTests {
             original = Self.userFile
             try original.write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
-            if FileManager.default.isReadableFile(atPath: url.path) { return }  // root reads a 000 file: can't be made
+            try #require(!FileManager.default.isReadableFile(atPath: url.path), "setup: the 000 file is readable")
         }
         let scratch = folder.appendingPathComponent("scratch", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         writer.run(at: url, scratch: scratch)
+        #expect(Self.survives(original, at: url, in: folder), "\(writer) wrote over a config.json it could not read (\(damage))")
+    }
+
+    static func survives(_ original: Data, at url: URL, in folder: URL) -> Bool {
         Quality079StoresAcceptanceTests.Place.allowAll(in: folder)
-        var kept = (try? Data(contentsOf: url)) == original
-        if !kept {
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-            kept = names.contains { (try? Data(contentsOf: folder.appendingPathComponent($0))) == original }
+        if (try? Data(contentsOf: url)) == original { return true }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.contains { (try? Data(contentsOf: folder.appendingPathComponent($0))) == original }
+    }
+
+    /// A sync run with a value coming in from another Mac (its config replacement really made: `writeConfig` called),
+    /// whose config.json becomes unreadable between the run's read and its write.
+    @Test func aSyncRunNeverReplacesAConfigThatBecameUnparsableBeforeItsWrite() throws {
+        // Expected to pass today: ICloudSync.writeConfig (ICloudSync.swift:690-700) writes through AIConfig.writing, whose
+        // patchingFile throws on a file it can't read or parse.
+        try Self.checkIncoming(.notJSON)
+    }
+
+    @Test(.enabled(if: Quality079Permissions.hold, "this process reads a 000 file (root): the case can't be made"))
+    func aSyncRunNeverReplacesAConfigThatLostItsReadPermissionBeforeItsWrite() throws {
+        try Self.checkIncoming(.noReadPermission)
+    }
+
+    final class Hook: @unchecked Sendable {
+        var called = false
+        var original: Data?
+    }
+
+    static func checkIncoming(_ damage: Damage) throws {
+        let world = ProbeWorld()
+        let drive = world.drive("quality079-config-incoming")
+        let a = ProbeMac("q079-cA", in: world, drive: drive), b = ProbeMac("q079-cB", in: world, drive: drive)
+        a.sync(at: pt(1)); b.sync(at: pt(2)); a.sync(at: pt(3))
+        b.edit(at: pt(4)) { $0.maxTokens = 3333 }
+        b.sync(at: pt(5))
+        var engine = a.engine
+        engine.now = { pt(6) }
+        let hook = Hook()
+        engine.writeConfig = { config, old, keys, url in
+            hook.called = true
+            let bytes = try Data(contentsOf: url)
+            switch damage {
+            case .notJSON:
+                hook.original = bytes.prefix(bytes.count / 2)
+                try hook.original?.write(to: url)
+            case .noReadPermission:
+                hook.original = bytes
+                try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+            }
+            return try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
         }
-        #expect(kept, "\(writer) wrote over a config.json it could not read (\(damage))")
+        let report = engine.run()
+        try #require(hook.called, "setup: the run wrote no incoming value (\(report.outcome))")
+        let original = try #require(hook.original)
+        #expect(Self.survives(original, at: engine.configURL, in: a.dir),
+                "the sync run wrote over a config.json it could not read (\(damage); \(report.outcome))")
     }
 }
