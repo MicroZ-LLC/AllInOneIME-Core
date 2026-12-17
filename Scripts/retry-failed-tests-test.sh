@@ -4,8 +4,10 @@
 # name `swift test list` doesn't know, a failure the results don't hold and an XCTest failure each keep the first run's
 # failure. And the retry gate: a retried test counts as passed only when the second run's results hold its own
 # <testcase> (classname and name), with no failure, error or skip, and nothing else (the "gate:" cases); the results
-# are read as XML, so a comment, CDATA, a malformed file or a DOCTYPE proves nothing ("xml:"); a failed write is never
-# a pass ("write:"); and without a working python3 nothing is proven ("python:"). `make lint` runs it.
+# are read as XML, so a comment, CDATA, a malformed file or a DOCTYPE proves nothing ("xml:"); a <testcase> element
+# outside `testsuites > testsuite` refuses the report ("misplaced:"); a passing entry needs a finished time
+# ("evidence:"); real reports of the toolchain are accepted or refused as they should be ("real:"); a failed write is
+# never a pass ("write:"); and without a working python3 nothing is proven ("python:"). `make lint` runs it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-retry-test.XXXXXX")
@@ -404,6 +406,130 @@ retry_setup xml-second-suite 'Mod.Suite|a()'
 printf '%s\n%s\n  <testsuite name="More">\n%s\n%s\n' "$head" "  </testsuite>" "$pass_a" "$tail" > "$FAKE/run2.xml"
 echo 0 > "$FAKE/run2.rc"
 retry_verdict "xml: the <testcase> in a second <testsuite>: passes" passed
+
+# Two passing entries for the same asked test are refused on their own (the duplicate check, without a <failure> to
+# hide behind; review 2 of #9).
+retry_setup xml-twice-passing 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the test twice in the retry, both passing: fails" rejected
+
+# A real <testcase> element anywhere but `testsuites > testsuite` makes the report not accepted, even beside a valid
+# passing entry for the same test (review 2 of #9: a failing duplicate there was ignored). Real reports never have one
+# elsewhere: Swift Testing's JUnit recorder (swift-testing 6.4.4, Event.JUnitXMLRecorder.swift) and SwiftPM's XCTest
+# xUnit writer both write one flat <testsuite name="TestResults">, no nested <testsuite>, no <properties>, one
+# <testcase> per test function (a parameterised test's cases are one entry, "param(n:)"). Each twin holds the same
+# shape with the misplaced <testcase> commented out: the place isn't refused, the element is.
+fail_a='<testcase classname="Mod.Suite" name="a()" time="1"><failure message="x" /></testcase>'
+misplaced() {    # misplaced NAME DESCRIPTION FORMAT: FORMAT's %s is the failing a(), then (twin) that in a comment
+    retry_setup "misplaced-$1" 'Mod.Suite|a()'
+    printf "$3" "$fail_a" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+    retry_verdict "misplaced: a failing a() $2, next to a passing one: fails" rejected
+    retry_setup "misplaced-$1-twin" 'Mod.Suite|a()'
+    printf "$3" "<!-- $fail_a -->" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+    retry_verdict "misplaced: the same with that a() in a comment: passes" passed
+}
+misplaced properties "inside the suite's <properties>" \
+    "$head\n    <properties>\n      <property name=\"x\" value=\"1\" />\n      %s\n    </properties>\n$pass_a\n$tail\n"
+misplaced under-root "directly under <testsuites>" "$head\n$pass_a\n  </testsuite>\n  %s\n</testsuites>\n"
+misplaced in-testcase "nested in the passing <testcase>" \
+    "$head\n    <testcase classname=\"Mod.Suite\" name=\"a()\" time=\"1\">\n      %s\n    </testcase>\n$tail\n"
+misplaced nested-suite "in a <testsuite> nested in the <testsuite>" \
+    "$head\n    <testsuite name=\"Inner\">\n      %s\n    </testsuite>\n$pass_a\n$tail\n"
+misplaced in-system-out "as an element in the suite's <system-out>" "$head\n$pass_a\n    <system-out>%s</system-out>\n$tail\n"
+# Nested in another asked test's passing <testcase> (b() is asked too, so only the misplaced a() decides).
+retry_setup misplaced-in-asked-testcase 'Mod.Suite|a()' 'Mod.Suite|b()'
+printf "$head\n$pass_a\n    <testcase classname=\"Mod.Suite\" name=\"b()\" time=\"1\">%s</testcase>\n$tail\n" "$fail_a" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "misplaced: a failing a() nested in asked b()'s passing <testcase>: fails" rejected
+retry_setup misplaced-in-asked-testcase-twin 'Mod.Suite|a()' 'Mod.Suite|b()'
+printf "$head\n$pass_a\n    <testcase classname=\"Mod.Suite\" name=\"b()\" time=\"1\"><!-- %s --></testcase>\n$tail\n" "$fail_a" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "misplaced: the same with that a() in a comment: passes" passed
+
+# A passing entry needs completion evidence: a `time` attribute (review 2 of #9). Swift Testing's JUnit recorder writes
+# `time="<seconds>" ` only for a test that reached its end event (`testData.endInstant`); a skipped test, or one that
+# never completed, has none. A test that ended always has it, so a real passing run always shows it. Its value is
+# Swift's Double description of the duration: "0.000207583", "1.273130416", and for a test under 0.1 ms an exponent,
+# "9.4125e-05" (seen in real reports here); a zero duration prints "0.0". So the evidence is a `time` that is a finite
+# number, zero or more, plain or with an exponent; anything else is no evidence.
+retry_setup evidence-none 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" />\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "evidence: the test's <testcase> has no time (never finished): fails" rejected
+
+retry_setup evidence-none-open 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" >\n    </testcase>\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "evidence: no time, open and closed tag: fails" rejected
+
+retry_setup evidence-none-other 'Mod.Suite|a()' 'Mod|c()'
+printf '%s\n%s\n    <testcase classname="Mod" name="c()" />\n%s\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "evidence: a() finished, c() has no time: fails" rejected
+
+retry_setup evidence-both 'Mod.Suite|a()' 'Mod|c()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="0.000207583" />\n    <testcase classname="Mod" name="c()" time="1.273130416" />\n%s\n' \
+    "$head" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "evidence: both finished, the real form (time=\"0.000207583\" />): passes" passed
+
+for time in 0.0 9.4125e-05 1e-09 1; do
+    retry_setup "evidence-ok-$time" 'Mod.Suite|a()'
+    printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="%s" />\n%s\n' "$head" "$time" "$tail" > "$FAKE/run2.xml"
+    echo 0 > "$FAKE/run2.rc"
+    retry_verdict "evidence: time=\"$time\": passes" passed
+done
+n=0
+for time in '' ' ' abc -1.0 -1e-05 NaN nan inf Infinity -inf 1_0 '1.0s' '0x1p-3'; do
+    n=$((n + 1))
+    retry_setup "evidence-bad-$n" 'Mod.Suite|a()'
+    printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="%s" />\n%s\n' "$head" "$time" "$tail" > "$FAKE/run2.xml"
+    echo 0 > "$FAKE/run2.rc"
+    retry_verdict "evidence: time=\"$time\" (not a finite number, zero or more): fails" rejected
+done
+
+# Real reports of this toolchain (Apple Swift 6.4.4, `swift test --xunit-output r.xml`, Swift Testing's file
+# r-swift-testing.xml; the only one this script reads), trimmed only of tests the case doesn't ask for.
+retry_setup real-pass 'ProbeTests|freeFunction()' 'ProbeTests.Outer|passes()' 'ProbeTests.Outer.Inner|nested()'
+cat > "$FAKE/run2.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="3" failures="0" skipped="0" time="0.000711666">
+    <testcase classname="ProbeTests" name="freeFunction()" time="0.0002245" />
+    <testcase classname="ProbeTests.Outer" name="passes()" time="9.4125e-05" />
+    <testcase classname="ProbeTests.Outer.Inner" name="nested()" time="8.4959e-05" />
+  </testsuite>
+</testsuites>
+EOF
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "real: a Swift Testing report of three passing tests (two times with an exponent): passes" passed
+
+retry_setup real-param 'ProbeTests.Outer|paramPass(n:)' 'ProbeTests.Outer|known()'
+cat > "$FAKE/run2.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="2" failures="0" skipped="0" time="0.001273892">
+    <testcase classname="ProbeTests.Outer" name="paramPass(n:)" time="0.000412834" />
+    <testcase classname="ProbeTests.Outer" name="known()" time="0.0006765" />
+  </testsuite>
+</testsuites>
+EOF
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "real: a parameterised test (2 cases, one entry) and one with a known issue, passing: passes" passed
+
+retry_setup real-skipped 'ProbeTests.Outer|disabledWithComment()'
+cat > "$FAKE/run2.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="1" failures="0" skipped="1" time="0.000301">
+    <testcase classname="ProbeTests.Outer" name="disabledWithComment()" >
+      <skipped>off</skipped>
+    </testcase>
+  </testsuite>
+</testsuites>
+EOF
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "real: a disabled test (no time, <skipped>), exit 0: fails" rejected
+
+retry_setup real-crash 'ProbeTests|crashes()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "real: the report a fatalError leaves (only its first two lines), exit 0: fails" rejected
 
 # A DOCTYPE (never written by SwiftPM) is rejected before anything in it is expanded: an entity must never turn into
 # the test's name or its <testcase>, and entities nested to a billion characters must end fast (the macOS
