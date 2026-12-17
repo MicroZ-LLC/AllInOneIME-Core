@@ -39,6 +39,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// check passed, just before the write (`commitQuestions`): the tests' seam to turn "Remember" off while a commit is
     /// past its checks. Nothing in the app.
     public var questionsCommitChecked: (_ commit: QuestionsCommit) -> Void = { _ in }
+    /// Called on the run's thread just before each check that this Mac's jargon file is still the one the run read,
+    /// ahead of replacing it (`takeJargon`): attempt 1, then each retry after a mismatch. The tests' seam to save the file
+    /// at that point. Nothing in the app.
+    public var beforeJargonCheck: (_ attempt: Int) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
                 questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
@@ -290,25 +294,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if let entry = plan.incoming[ICloudSync.jargonKey] ?? plan.merges[ICloudSync.jargonKey] {
             if case let .data(data)? = try? folder.read(ICloudSync.jargonFile), ICloudSync.fileValue(data) == entry.value,
                ICloudSync.problem(ICloudSync.jargonKey, entry.value, environment: environment) == nil {
-                var list = data
-                if plan.merges[ICloudSync.jargonKey] != nil, let jargon {
-                    list = Data(ICloudSync.mergedJargon(String(decoding: data, as: UTF8.self), String(decoding: jargon, as: UTF8.self)).utf8)
-                    let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: .init(modified: now, by: state.macID))
-                    plan.entries[ICloudSync.jargonKey] = list == data ? entry
-                        : plan.provisional.contains(ICloudSync.jargonKey) ? mine.provisional(on: state.macID) : mine
-                    if list != data {
-                        plan.outgoing[ICloudSync.jargonKey] = mine
-                        jargonOut = list
-                    }
-                }
-                if list != jargon {
-                    do {
-                        try SystemFileOps.createPrivateFolder(at: jargonURL.deletingLastPathComponent())
-                        try SystemFileOps.writeFollowingLinks(list, to: jargonURL, readFrom: jargonFile)
-                        report.jargonChanged = true
-                    } catch {
-                        return fail(error)
-                    }
+                do {
+                    report.jargonChanged = try takeJargon(data, entry: entry, read: jargon, from: jargonFile, at: jargonURL, plan: &plan,
+                                                          state: state, now: now, waiting: &waiting, out: &jargonOut)
+                } catch {
+                    return fail(error)
                 }
             } else {
                 // Not here yet: this Mac's own list stays, and nothing goes over iCloud's.
@@ -455,6 +445,13 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if done { state.pendingRemovals.remove(category) } else { state.pendingRemovals.insert(category) }
         try? state.write(to: stateURL)
         return done ? .removed : .waiting
+    }
+
+    /// This Mac's jargon list written (`takeJargon`): where it is read from, a link of the user's followed once and kept
+    /// (`SystemFileOps.writeFollowingLinks`' `readFrom`).
+    func writeJargon(_ list: Data, to url: URL, readFrom file: SystemFileOps.LinkTarget) throws {
+        try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
+        try SystemFileOps.writeFollowingLinks(list, to: url, readFrom: file)
     }
 
     /// Takes `category` out of iCloud; false while `settings.json` isn't downloaded yet.

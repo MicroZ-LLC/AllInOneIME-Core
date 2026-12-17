@@ -1,6 +1,6 @@
 import Foundation
 
-/// The jargon list in a run (`ICloudSyncEngine.run`): one here that can't be read.
+/// The jargon list in a run (`ICloudSyncEngine.run`): one here that can't be read, and one saved while the run goes on.
 extension ICloudSyncEngine {
     /// This Mac's jargon list, while jargon is synced (nil: none). One here that can't be read (permissions, a folder that
     /// can't be searched, a file not downloaded) is never taken for none, which iCloud's would replace: the list alone is
@@ -23,6 +23,76 @@ extension ICloudSyncEngine {
             StoreFile.log.error("iCloud sync: jargon file not readable; kept as it is, not synced this run")
         }
         return (found.value, file)
+    }
+
+    /// The most checks of this Mac's jargon file before it is replaced (`takeJargon`): a file that changes before each
+    /// of them is left as it is this run.
+    static let jargonChecks = 10
+
+    /// iCloud's jargon list (`icloud`, the file its `entry` stamps) taken in: in a join or a rejoin (`Plan.merges`) merged
+    /// with this Mac's (`mergedJargon`), else as it is, and written over this Mac's file (`url`) when that differs. The
+    /// run read the file once (`read`, nil: none), long before: just before the write the file is read again
+    /// (`beforeJargonCheck` first), and it is written only while it still holds those bytes. A file changed since (the
+    /// user's editor saved it) is merged again as it is now: in a join, `mergedJargon` with it; else line by line with
+    /// what iCloud's changed from the bytes the run read (`jargonMerged`). A result the file already holds isn't written;
+    /// one iCloud's lacks is this Mac's change, stamped now and put up (`out`). A file deleted meanwhile is as one the run
+    /// never had: iCloud's list comes in, nothing of the older read goes back or up. One that can't be read now, or keeps
+    /// changing (`jargonChecks`), is left as it is and out of this run (its record as it was, the category waiting), so
+    /// that the next run reads it again. Whether the file was written.
+    func takeJargon(_ icloud: Data, entry: ICloudSync.Entry, read: Data?, from link: SystemFileOps.LinkTarget, at url: URL, plan: inout ICloudSync.Plan,
+                    state: ICloudSync.State, now: Date, waiting: inout Set<ICloudSync.Category>, out: inout Data?) throws -> Bool {
+        let key = ICloudSync.jargonKey, merging = plan.merges[key] != nil, planned = plan.entries[key]
+        func record(_ list: Data) {
+            guard list != icloud else {
+                (plan.entries[key], plan.outgoing[key], out) = (merging ? entry : planned, nil, nil)
+                return
+            }
+            let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: .init(modified: now, by: state.macID))
+            plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: state.macID) : mine
+            (plan.outgoing[key], out) = (mine, list)
+        }
+        var list = icloud
+        if merging, let read {
+            list = Data(ICloudSync.mergedJargon(String(decoding: icloud, as: UTF8.self), String(decoding: read, as: UTF8.self)).utf8)
+            record(list)
+        }
+        var (expected, source) = (read, link)
+        for attempt in 1...Self.jargonChecks {
+            beforeJargonCheck(attempt)
+            let found: StoreFile.Found<Data>
+            do { found = .value(try source.read()) } catch { found = StoreFile.isNoSuchFile(error) ? .missing : .unreadable }
+            switch found {
+            case .missing where expected == nil, .value where found.value == expected:
+                guard list != expected else { return false }
+                try writeJargon(list, to: url, readFrom: source)
+                return true
+            case .missing:
+                // Deleted meanwhile: as a run that starts without it, iCloud's list comes in (checked again first).
+                (list, expected) = (icloud, nil)
+                record(list)
+            case let .value(file):
+                list = merging ? Data(ICloudSync.mergedJargon(String(decoding: icloud, as: UTF8.self), String(decoding: file, as: UTF8.self)).utf8)
+                    : ICloudSync.jargonMerged(file: file, old: read ?? Data(), new: icloud)
+                record(list)
+                if list == file { return false }
+                expected = file
+            case .unreadable, .undecodable:
+                StoreFile.log.error("iCloud sync: jargon file not readable before it was replaced; kept as it is, not synced this run")
+                return leaveJargonOut(&plan, state: state, waiting: &waiting, out: &out)
+            }
+        }
+        StoreFile.log.error("iCloud sync: jargon file kept changing during the run; kept as it is, synced next run")
+        return leaveJargonOut(&plan, state: state, waiting: &waiting, out: &out)
+    }
+
+    /// The jargon list left out of this run after it was planned (`takeJargon`): not written, nothing up, its record as it
+    /// was, the category waiting.
+    private func leaveJargonOut(_ plan: inout ICloudSync.Plan, state: ICloudSync.State, waiting: inout Set<ICloudSync.Category>,
+                                out: inout Data?) -> Bool {
+        waiting.insert(.jargon)
+        Self.keepJargonRecord(true, in: &plan, as: state.entries[ICloudSync.jargonKey])
+        out = nil
+        return false
     }
 
     /// The custom commands, when they joined while the jargon list waited (it couldn't be read, or hadn't come down):
