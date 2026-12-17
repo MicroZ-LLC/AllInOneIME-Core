@@ -49,6 +49,9 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     private static let shared = OSAllocatedUnfairLock(initialState: Table())
 
+    /// The shared table as it is now (a copy): for the stub's own tests.
+    static var sharedTable: Table { shared.withLock { $0 } }
+
     /// The `StubHTTP` this class serves (`StubHTTP.lane`); nil: the shared table.
     class var lane: Int? { nil }
 
