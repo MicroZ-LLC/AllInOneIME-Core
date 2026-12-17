@@ -48,7 +48,7 @@ struct DXSessionRig {
         let converter = Converter(
             client: BedrockClient(session: stub.session()), loadConfig: { fixed },
             loadCredentials: { _ in
-                AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: "AKIDDXSTEST", secretAccessKey: "s"), region: nil)
+                AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: DXS.accessKeyID, secretAccessKey: "s"), region: nil)
             },
             loadKey: { _, _ in DXS.key }, loadJargon: { _ in [] }, hasAWSProfile: { _ in true })
         var services = SessionServices(converter: converter, loadSettings: { fixed })

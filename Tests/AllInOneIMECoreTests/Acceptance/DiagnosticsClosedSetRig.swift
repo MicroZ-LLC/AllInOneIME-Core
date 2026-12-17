@@ -75,6 +75,8 @@ enum DXS {
     static let pastLimit = "DXSPAST19" + String(repeating: "y", count: 70_000)
     /// The key (`loadKey`), which a server echoes back.
     static let key = "sk-DXSKEY20-0123456789abcdef"
+    /// Bedrock's access key ID (the credential a SigV4 request carries in its `Authorization`).
+    static let accessKeyID = "AKIADXSKEY25QW7RT9LP"
 
     static let markers = ["DXSTYPE01", "DXSCODE02", "DXSMSG03", "DXSPARAM04", "DXSNEST05", "DXSHDR06", "DXSPLAIN07",
                           "DXSHTML08", "DXSBIG09", "DXSNL10", "DXSQ11", "DXSURL12", "DXSUNI13", "DXSLONG14", "DXSECHO15",
@@ -148,14 +150,14 @@ enum DXWire {
                                       messages: [.init(role: "user", text: DXS.echo)], inferenceConfig: .init(maxTokens: 100))
 
     /// The error `reply` makes `provider`'s stream end with (nil: none).
-    static func error(_ provider: Provider, _ reply: DXStub.Reply) async throws -> Error? {
+    static func error(_ provider: Provider, _ reply: DXStub.Reply, key: String = DXS.key) async throws -> Error? {
         if provider == .bedrock { return try await bedrockError(reply) }
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
         let host = DXStub.host(provider.rawValue)
         stub.serve(host, [reply])
         let settings = ProviderSettings(model: "dxs-model", baseURL: "https://\(host)" + (provider == .openai ? "/v1" : ""))
-        let request = try HTTPProviders.makeRequest(body, provider: provider, settings: settings, key: DXS.key,
+        let request = try HTTPProviders.makeRequest(body, provider: provider, settings: settings, key: key,
                                                     maxTokens: 100, timeout: 10)
         do {
             for try await _ in SSEStream.events(request, provider: provider, session: stub.session()) {}
@@ -165,13 +167,13 @@ enum DXWire {
         return nil
     }
 
-    static func bedrockError(_ reply: DXStub.Reply) async throws -> Error? {
+    static func bedrockError(_ reply: DXStub.Reply, accessKeyID: String = DXS.accessKeyID) async throws -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
         let region = "dxs-\(UUID().uuidString.prefix(8).lowercased())"
         stub.serve("bedrock-runtime.\(region).amazonaws.com", [reply])
         let stream = BedrockClient.converseStream(body, modelId: "dxs.model-v1", region: region,
-                                                  credentials: AWSCredentials(accessKeyId: "AKIDDXSTEST", secretAccessKey: "s"),
+                                                  credentials: AWSCredentials(accessKeyId: accessKeyID, secretAccessKey: "s"),
                                                   timeout: 10, session: stub.session())
         do {
             for try await _ in stream {}
@@ -182,13 +184,13 @@ enum DXWire {
     }
 
     /// The error Notion's answer `reply` to a note's save makes.
-    static func notionError(_ reply: DXStub.Reply) async -> Error? {
+    static func notionError(_ reply: DXStub.Reply, token: String = DXNotion.token) async -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
         stub.serve(NotionAPI.host, [reply])
         let target = NotionTarget(id: DXNotion.pageID, kind: .page, title: "Journal")
         do {
-            _ = try await NotionDestination(target: target, token: DXNotion.token, session: stub.session())
+            _ = try await NotionDestination(target: target, token: token, session: stub.session())
                 .save(NoteDraft(text: "milk"))
         } catch {
             return error
