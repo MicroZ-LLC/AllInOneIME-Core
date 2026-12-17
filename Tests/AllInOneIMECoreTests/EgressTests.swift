@@ -113,4 +113,20 @@ struct EgressTests {
             }
         }
     }
+
+    /// Autocomplete: a phrase with words before the caret and after it isn't sent, and the answer gets it back.
+    @Test func autocompleteHidesAPhraseAcrossTheCaretAndPutsItBack() async throws {
+        let model = ContinuingModel { prompt in prompt.contains("[ITEM_1]") ? " about [ITEM_1] soon." : " nowhere." }
+        var config = Config.default
+        config.provider = .apple
+        config.redaction = Self.words
+        let fixed = config
+        let converter = Converter(loadConfig: { fixed }, appleModel: model)
+        let answer = try await converter.autocomplete(Autocomplete.Context(before: "Write Zorquil ", after: "\nVexmar later"), app: nil)
+        let prompt = try #require(model.requests.first?.prompt)
+        #expect(!prompt.localizedCaseInsensitiveContains("Zorquil") && !prompt.localizedCaseInsensitiveContains("Vexmar"), "\(prompt)")
+        #expect(prompt.contains("<before>Write [ITEM_1]</before>"), "\(prompt)")
+        #expect(answer.text?.contains("Zorquil") == true && answer.text?.contains("[ITEM_1]") == false, "\(String(describing: answer.text))")
+        #expect(answer.before == "Write Zorquil ")
+    }
 }
