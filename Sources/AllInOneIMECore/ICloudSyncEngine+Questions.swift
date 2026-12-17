@@ -30,7 +30,8 @@ extension ICloudSyncEngine {
     /// the merge goes up; one stamped but not here is waited for.
     ///
     /// Each commit (`commitQuestions`) is made only if this Mac's file is still byte for byte what the run read (or last
-    /// wrote itself) and "Remember recent questions" is still on: otherwise the run commits nothing more and waits.
+    /// wrote itself), "Remember recent questions" is still on and it isn't being turned off (no new forgotten mark):
+    /// otherwise the run commits nothing more and waits.
     func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
                        report: inout Report) -> QuestionsResult {
         let url = questionsURL
@@ -132,18 +133,24 @@ extension ICloudSyncEngine {
     }
 
     /// `write` done under `QuestionHistory.fileLock`, held through it, only when this Mac's questions file is still byte
-    /// for byte `expected` (nil: no file) and "Remember recent questions" is on in the config file now (not as the run
-    /// read it at the start). The rule asks nothing about what changed: a Clear, "Remember" turned off and a question
-    /// simply asked during the run all change the file, and no attempt is made to tell them apart, which is what let
-    /// earlier designs bring deleted questions back. A question asked during a run makes it wait; runs are short, and
-    /// the next one syncs it.
+    /// for byte `expected` (nil: no file), "Remember recent questions" is on in the config file now (not as the run
+    /// read it at the start), and there is no forgotten mark (`forgetQuestionsSeen`). The rule asks nothing about what
+    /// changed: a Clear, "Remember" turned off and a question simply asked during the run all change the file, and no
+    /// attempt is made to tell them apart, which is what let earlier designs bring deleted questions back. A question
+    /// asked during a run makes it wait; runs are short, and the next one syncs it.
+    ///
+    /// The mark: turning "Remember" off marks first, then clears the file (queued: it waits for this lock), then saves
+    /// the switch, so a commit can come while the file and the config are both still as the run read them. The run
+    /// deleted the marks it read at its start (`syncQuestions`), so one here now was made during the run: refused as
+    /// "Remember" off (none seen), the mark left for the next run to read.
     private func commitQuestions(_ commit: QuestionsCommit, over expected: Data?,
                                  _ write: () throws -> Void) throws -> QuestionsCommitted {
         beforeQuestionsCommit(commit)
-        let url = questionsURL, configURL = configURL
+        let url = questionsURL, configURL = configURL, forgottenURL = forgottenURL
         return try QuestionHistory.fileLock.withLock {
             let found = StoreFile.read(url)
-            let remember = (try? Config.load(from: configURL))?.rememberQuestions
+            let forgotten = FileManager.default.fileExists(atPath: forgottenURL.path)
+            let remember = forgotten ? false : (try? Config.load(from: configURL))?.rememberQuestions
             let same: Bool
             switch found {
             case .missing: same = expected == nil
