@@ -41,7 +41,9 @@ struct Cleanup079SettingsReviewAcceptanceTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("config.json")
-        try Data("{}".utf8).write(to: url)
+        // The document's language is the config's `uiLanguage` (else the system's: `SettingsService`'s interfaceLanguage),
+        // so it is set here: the test doesn't depend on this computer's language.
+        try Data(#"{"uiLanguage": "\#(InterfaceLanguage.setting(for: language))"}"#.utf8).write(to: url)
         let library = PluginLibrary(directory: folder.appendingPathComponent("plugins", isDirectory: true))
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library, secrets: .inMemory())
         return await withInterfaceLanguage(language) { service.document() }
