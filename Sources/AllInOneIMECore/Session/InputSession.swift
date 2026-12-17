@@ -866,7 +866,7 @@ public final class InputSession {
            key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key) {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
-        wants.formUnion(digitPunctuationWants(for: key, context: context))
+        wants.formUnion(caretCharacterWants(for: key, context: context))
         // Suggestions: the selection where rows show, the field's words in Code (its word held too).
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants

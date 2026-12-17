@@ -45,7 +45,9 @@ it on. A shell where reading is cheap (or that has to send it all across a pipe)
 where it isn't asks `fieldWants(for:given:)` and reads what it says, asking again until it says nothing more (three
 times at most): first whether secure input is on (nothing else is read in a password field), then the marked text's
 length when something is composed, where the selection is while a command is written on it, the selection and the
-character before the caret when "@" may start a command, the text around the caret when `@reply` may run, and once a
+character before the caret when "@" may start a command, the character before the caret for `.` `,` `:` in pinyin and
+for the first character of a run typed straight in (what is before the run, should ⌫ take it all out again:
+`LastTyped.beforeRun`), the text around the caret when `@reply` may run, and once a
 field where suggestions may show, whether it's a password field all the same (`passwordField`, told in `field`'s
 `secure`: rows show only once it's known to be none, and autocomplete goes by the same answer). The Mac reads so: the
 selection with Accessibility, where the field doesn't tell it, only when "@" may use it; a password field where secure

@@ -10,13 +10,44 @@ extension InputSession {
         return (context.field ?? field).textStaysHere ? [.selectedRange] : [.selectedRange, .beforeCaret]
     }
 
+    /// What `key` reads of the field for the character before the caret: digit punctuation's (`digitPunctuationWants`),
+    /// and the character before the caret where the key may start a run of characters typed straight in
+    /// (`runStartWants`).
+    func caretCharacterWants(for key: KeyEvent, context: FieldContext) -> FieldContext.Parts {
+        digitPunctuationWants(for: key, context: context).union(runStartWants(for: key, context: context))
+    }
+
+    /// The character before the caret where `key` may start a run of characters typed straight in
+    /// (`LastTyped.startsRun`): what is before the run, where ⌫ takes it all out again and a field that hasn't caught up
+    /// tells one it took out (`LastTyped.beforeRun`). One read of a character, once a run, nothing composed: any key
+    /// in English input or with Caps Lock on; in any other input only a digit or a space, what goes straight in there
+    /// (a letter goes to the engine, punctuation is its own). None in a password field, nor where the field's text stays
+    /// here (a terminal, a password manager).
+    private func runStartWants(for key: KeyEvent, context: FieldContext) -> FieldContext.Parts {
+        let current = context.field ?? field
+        guard lastTyped.startsRun, let typed = key.printableText, !typed.isEmpty, !composer.isComposing,
+              !current.secure, !current.textStaysHere else { return [] }
+        let straightIn = composer.input == .language(.english) || key.modifiers.contains(.capsLock)
+            || typed.allSatisfy { ("0"..."9").contains($0) || $0 == " " }
+        return straightIn ? [.beforeCaret] : []
+    }
+
     /// `key` answered with `response`: what it typed or the input method put in with it is the last typed
-    /// (`LastTyped.answered`), unless a snippet's caret went back into it (its `{cursor}`): nothing of the character
-    /// before the caret is known then.
+    /// (`LastTyped.answered`, with what the field told before the caret for it), unless a snippet's caret went back into
+    /// it (its `{cursor}`): nothing of the character before the caret is known then.
     func lastTypedAnswered(_ key: KeyEvent, _ response: Composer.Response) {
         let inserted = response.effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }.last
-        lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime)
+        lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
+                           told: keyContext.map(toldBeforeCaret) ?? .unknown)
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
+    }
+
+    /// What `context` tells before the caret, where it tells it of the caret alone: not with a selection, nor where it
+    /// wasn't read or the field's text stays here.
+    private func toldBeforeCaret(_ context: FieldContext) -> FieldContext.BeforeCaret {
+        guard context.read.contains(.beforeCaret), !(context.field ?? field).textStaysHere,
+              context.selectedRange?.isEmpty != false else { return .unknown }
+        return context.beforeCaret
     }
 
     /// A candidate's row clicked (`SessionEvent.pick`): what it puts in is the character before the caret, as for one
@@ -58,9 +89,7 @@ extension InputSession {
     /// manager), what the session knows: the key typed straight in last, else the last text the input method put in
     /// (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as typed, punctuation).
     /// Nil where none of these is known either: the list opens, as at the start. What the field says isn't believed
-    /// where it is a character ⌫ took out since the last one typed (`LastTyped.deleted`): what was typed is. Unless
-    /// the caret may have moved since (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field
-    /// decides.
+    /// where it is a character ⌫ took out since the last one typed: the memory decides (`believed`).
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else {
@@ -69,27 +98,34 @@ extension InputSession {
         switch context.beforeCaret {
         case .unknown: return remembered(lastTyped.character) ?? remembered(lastTyped.insertedCharacter)
         case .nothing: return nil
-        case let .text(before):
-            // A field that still tells a character ⌫ just took out hasn't caught up with the ⌫ (Microsoft Teams's web
-            // view tells its caret where it was before it, 2.5 s later too: measured 2026-12-17): what was typed there
-            // is believed, as where the field tells nothing. One the run still ends with is the same either way.
-            if let told = before.last, lastTyped.deleted.contains(told), lastTyped.character != told,
-               !caretMovedSinceTyped {
-                return lastTyped.character
-            }
-            return before.last
+        case let .text(before): return believed(before.last)
         }
     }
 
+    /// What is before the caret for `.` `,` `:`: as for the magic key (a selection: nothing; what the field says, the
+    /// memory deciding where it tells a character ⌫ took out: `believed`), else the field's last ASCII digit the session
+    /// knows (`LastTyped.fieldCharacter`).
     private func characterBeforeDigitPunctuation(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
         if !(context.field ?? field).textStaysHere, context.read.contains(.text), let text = context.text {
-            return text.before.last
+            return believed(text.before.last)
         }
         if !(context.field ?? field).textStaysHere, case let .text(before) = context.beforeCaret,
-           context.read.contains(.beforeCaret) { return before.last }
+           context.read.contains(.beforeCaret) { return believed(before.last) }
         return remembered(lastTyped.fieldCharacter)
+    }
+
+    /// `told`, what the field tells before the caret, unless it is a character ⌫ took out since the last one typed
+    /// (`LastTyped.deleted`) and not the one the run still ends with: such a field hasn't caught up with the ⌫
+    /// (Microsoft Teams's web view tells its caret where it was before it, 2.5 s later too: measured 2026-12-17). What
+    /// was typed is believed then: the run's last character, or where ⌫ took the whole run out, what was before it
+    /// (`LastTyped.beforeRun`: text already there, a line's start; nil, the start, where it is nothing or not known).
+    /// Unless the caret may have moved since (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the
+    /// field decides. The same for the magic key and digit punctuation, in every field.
+    private func believed(_ told: Character?) -> Character? {
+        guard let told, lastTyped.deleted.contains(told), lastTyped.character != told, !caretMovedSinceTyped else { return told }
+        return lastTyped.character ?? lastTyped.beforeRun
     }
 
     /// `character`, unless the caret may have moved since it was typed or put in: a mouse button or the wheel used since,

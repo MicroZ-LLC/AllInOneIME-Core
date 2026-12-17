@@ -8,7 +8,8 @@ import Foundation
 /// typed: `typedIn`), nor in another text field. The exception is `insertedCharacter`: the last character of that text
 /// the input method inserted, kept until what forgets the rest (for the magic key, which opens the list only at the start).
 /// ⌫ alone, gone on to the app, takes the last one typed out again: the one typed before it is the last (`run`), and
-/// what it took out is kept (`deleted`) for a field that hasn't caught up (`InputSession.characterBeforeTrigger`).
+/// what it took out is kept (`deleted`) for a field that hasn't caught up (`InputSession.characterBeforeTrigger`), as is
+/// what was before the first one (`beforeRun`), where ⌫ takes them all out again.
 public struct LastTyped: Equatable, Sendable {
     public private(set) var character: Character?
     /// The characters typed straight in one after another, the last one `character` (the newest `runLimit` of them):
@@ -18,6 +19,11 @@ public struct LastTyped: Equatable, Sendable {
     /// that still tells one of these before the caret tells where its caret was before the ⌫ (Microsoft Teams's web
     /// view does). Empty after any other key.
     public private(set) var deleted: [Character] = []
+    /// The character before `run`'s first one: what the field told before the caret with the key that started it (a
+    /// character typed with nothing typed followed before it), else the last one the input method put in right before
+    /// it (`insertedCharacter`); one `run` let go of past `runLimit`. Where ⌫ took the whole run out again, the caret
+    /// is back after it. Nil: nothing there (the start), or not known; forgotten as `character` is.
+    public private(set) var beforeRun: Character?
     /// The most characters `run` and `deleted` keep.
     public static let runLimit = 64
     /// The field's last ASCII digit, including one committed by the input method for a different key.
@@ -41,7 +47,9 @@ public struct LastTyped: Equatable, Sendable {
 
     /// `key` was answered: it went on to the app (`passedOn`), and `inserted` is the last text the input method put in
     /// during it (nil: none). A committed digit is kept even when a candidate key did not itself type that digit.
-    public mutating func answered(_ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval) {
+    /// `told`: what the field told before the caret with the key, before it went in (`beforeRun`, where it starts a run).
+    public mutating func answered(_ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval,
+                                  told: FieldContext.BeforeCaret = .unknown) {
         let typed = key.printableText
         if passedOn, Self.deletesBackward(key) {
             // The last one typed is out again; nothing typed is left to take: nothing is known, as after any such key.
@@ -49,15 +57,37 @@ public struct LastTyped: Equatable, Sendable {
             deleted = Array((deleted + [taken]).suffix(Self.runLimit))
             (character, fieldCharacter, insertedCharacter, self.time) = (run.last, Self.asciiDigit(run.last.map(String.init)), nil, time)
         } else if passedOn {
+            beforeRun = typed?.last == nil ? nil : beforeRun(typing: told)
             run = typed?.last.map { Array((run + [$0]).suffix(Self.runLimit)) } ?? []
             (character, fieldCharacter, insertedCharacter, self.time, deleted) = (typed?.last, Self.asciiDigit(typed), nil, time, [])
         } else if let inserted {
             // What went in ends with the key's character: typed. Else it was a result or a conversion.
             character = typed.flatMap { inserted.hasSuffix($0) ? $0.last : nil }
             (fieldCharacter, insertedCharacter, self.time) = (Self.asciiDigit(inserted), inserted.last, time)
-            (run, deleted) = (character.map { [$0] } ?? [], [])
+            (run, deleted, beforeRun) = (character.map { [$0] } ?? [], [], character == nil ? nil : inserted.dropLast().last)
         }
         // Taken by the input method with nothing inserted (pinyin, a move in the list): the field is as it was.
+    }
+
+    /// Whether a character typed now starts a run: nothing typed is followed, nor did ⌫ take a run out since (the caret
+    /// is then back where that one started: `beforeRun` is still what is before it).
+    public var startsRun: Bool { run.isEmpty && deleted.isEmpty }
+
+    /// `beforeRun` once a character is typed, the field having told `told` before the caret: where it starts a run, what
+    /// the field told (nothing: the start), else the last the input method put in; where `run` lets its first go (past
+    /// `runLimit`), that one; else as it was.
+    private func beforeRun(typing told: FieldContext.BeforeCaret) -> Character? {
+        if startsRun { return Self.character(told) ?? insertedCharacter }
+        return run.count == Self.runLimit ? run.first : beforeRun
+    }
+
+    /// The character `told` says is before the caret (`.some(nil)`: nothing, the start); nil where it doesn't say.
+    private static func character(_ told: FieldContext.BeforeCaret) -> Character?? {
+        switch told {
+        case .unknown: return nil
+        case .nothing: return .some(nil)
+        case let .text(text): return .some(text.last)
+        }
     }
 
     /// What the input method just put in (`committed`) came from a click on a candidate's row: it is the character before
@@ -66,7 +96,10 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func clicked() { ownClick = Self.clickLetGo }
 
     /// The input method inserted text outside a key (a click on a result, dictation, after a key), or another text field.
-    public mutating func forget() { character = nil; fieldCharacter = nil; insertedCharacter = nil; run = []; deleted = [] }
+    public mutating func forget() {
+        (character, fieldCharacter, insertedCharacter, beforeRun) = (nil, nil, nil, nil)
+        (run, deleted) = ([], [])
+    }
 
     /// Whether `key` is ⌫ alone (Caps Lock aside): the key that takes out the character before the caret, one a time.
     /// Not ⌥⌫ or ⌘⌫ (a word, a line), nor ⌦.
@@ -85,7 +118,7 @@ public struct LastTyped: Equatable, Sendable {
     /// punctuation, and as `insertedCharacter`.
     public mutating func committed(_ text: String, at time: TimeInterval) {
         (character, fieldCharacter, insertedCharacter, self.time) = (nil, Self.asciiDigit(text), text.last, time)
-        (run, deleted) = ([], [])
+        (run, deleted, beforeRun) = ([], [], nil)
     }
 
     private static func asciiDigit(_ text: String?) -> Character? {
@@ -98,6 +131,6 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func typedIn(_ text: String, at time: TimeInterval) {
         guard let last = text.last else { return }
         (character, fieldCharacter, insertedCharacter, self.time) = (last, Self.asciiDigit(text), last, time)
-        (run, deleted) = ([last], [])
+        (run, deleted, beforeRun) = ([last], [], text.dropLast().last)
     }
 }
