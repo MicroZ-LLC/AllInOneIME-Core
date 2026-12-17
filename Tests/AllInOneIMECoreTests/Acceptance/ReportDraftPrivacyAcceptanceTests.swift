@@ -205,7 +205,7 @@ struct ReportDraftPrivacyAcceptanceTests {
             let span = rig.traceEntries.filter { $0.time > start }.map(\.event.name)
             #expect(span == ["paused"], "the No AI app's span in the trace: \(span)")
             #expect(rig.requests.isEmpty, "the AI was asked from an app with No AI")
-            #expect(StubURLProtocol.requests(host: HostedService.host ?? "hosted.invalid").isEmpty)
+            #expect(rig.http.allRequests.isEmpty, "sent from an app with No AI: \(rig.http.allRequests.map { $0.url?.absoluteString ?? "-" })")
             let (_, body) = try #require(rig.openedIssue, "no page opened in the No AI app: \(rig.host.opened)")
             #expect(body.contains("paused") && !body.contains("secretword") && !body.contains("你好"), "\(body)")
             // Back in an app with AI, events are kept again.
@@ -229,8 +229,11 @@ struct ReportDraftPrivacyAcceptanceTests {
             rig.open()
             #expect(rig.requests.count == 1)
             #expect(rig.requests.allSatisfy { $0.url?.host == rig.providerHost }, "\(rig.requests.map { $0.url?.absoluteString ?? "-" })")
+            // Everything the session sent, to any host: the one request, to the user's own provider.
+            #expect(rig.http.allRequests.map { $0.url?.host } == [rig.providerHost],
+                    "\(rig.http.allRequests.map { $0.url?.absoluteString ?? "-" })")
             for other in [HostedService.host ?? "hosted.invalid", "api.anthropic.com", "github.com", "api.github.com"] {
-                #expect(StubURLProtocol.requests(host: other).isEmpty, "a request to \(other)")
+                #expect(rig.http.requests(host: other).isEmpty, "a request to \(other)")
             }
         }
     }
