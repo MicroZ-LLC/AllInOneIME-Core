@@ -10,7 +10,11 @@
 #   - The tests are found in Swift Testing's xUnit results (--xunit-output): a test's suite (`classname`, the module then
 #     its types, "AllInOneIMECoreTests.Outer.Inner") and its function (`name`, "test(_:)"), which `swift test list` names
 #     "AllInOneIMECoreTests.Outer/Inner/test(_:)" ("AllInOneIMECoreTests.test()" outside a type). A run with an XCTest
-#     failure (none in this repository) isn't run again.
+#     failure (none in this repository) isn't run again. The results are read as XML, as the retry's are (python3's
+#     expat, from PATH; a report that isn't well-formed, or declares a DOCTYPE or an entity, runs nothing again): a
+#     test failed when its <testcase>, a child of a <testsuite>, has a <failure> or <error> child; text, CDATA and
+#     comments are no evidence. Without python3 a line scanner reads them (a line with "<testcase " opens a test, a
+#     later "<failure" or "<error" marks it failed), and the retry is then never accepted (below).
 #   - `swift test list --skip-build` looks for the built tests where its options say, so it is asked in the first run's
 #     build: it takes the first run's arguments (after `swift test`) without the run's own options, --filter, --skip,
 #     --xunit-output, --parallel/--no-parallel and --num-workers (either form, "--opt V" or "--opt=V", with its value),
@@ -76,21 +80,97 @@ grep -q "Test run with .* failed" "$work/first.log" || give_up "the run didn't e
 # XCTest's failures aren't in Swift Testing's results: one ("Executed 3 tests, with 1 failure") fails the run as it was.
 grep -Eq "Executed [0-9]+ tests?, with [1-9][0-9]* failures?" "$work/first.log" && give_up "an XCTest test failed"
 
+# xml_reader ARG… <<'PY' …: python3 (from PATH, isolated) runs the reader given on stdin with the arguments ARG…, after
+# the part both readers (the first run's, the retry's) share: say(text) names a problem on stderr, and
+# read_xml(file, start, end, path) reads the file through expat, calling start(name, attrs) and end(name) for each
+# element (path: the open elements, kept by the handlers), or names why it can't and exits 1: it isn't well-formed XML
+# (a file cut off, or with anything after its root), it declares a DOCTYPE or an entity (refused before anything is
+# expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), or a handler
+# raised Refused. Any other end of the reader (an exception, a crash) is non-zero too: the exit status is python3's.
+xml_reader() { xml_program | python3 -I - "$@"; }
+xml_program() {    # what xml_reader runs: the part shared, then the reader (this function's stdin)
+    cat <<'PY'
+import sys
+from xml.parsers import expat
+
+def say(text):
+    print("retry-failed-tests:   " + text, file=sys.stderr)
+
+class Refused(Exception):
+    pass
+
+def refuse(*_):
+    raise Refused("it declares a DOCTYPE or an entity")
+
+def read_xml(file, start, end, path):
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    try:
+        with open(file, "rb") as f:
+            parser.ParseFile(f)    # ends with a final parse: a file cut off, or with anything after the root, raises
+        if path:
+            raise Refused("it ends inside <%s>" % path[-1])
+    except (expat.ExpatError, Refused, ValueError) as error:
+        say("the results file is incomplete or not well-formed XML (%s)" % error)
+        sys.exit(1)
+PY
+    cat
+}
+
 # The failed tests: "classname<TAB>name", once each.
-# An attribute's value in a tag, its entities decoded.
-attr_fn='
-    function attr(line, key,    s) {
-        # " name=" and not the end of " classname=".
-        if (!match(line, " " key "=\"[^\"]*\"")) return ""
-        s = substr(line, RSTART + length(key) + 3, RLENGTH - length(key) - 4)
-        gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&amp;/, "\\&", s)
-        return s
-    }'
-awk "$attr_fn"'
-    /<testcase / { suite = attr($0, "classname"); test = attr($0, "name"); open = ($0 !~ /\/>[[:space:]]*$/); next }
-    /<failure/ || /<error/ { if (open && !((suite, test) in seen)) { seen[suite, test] = 1; print suite "\t" test } }
-    /<\/testcase>/ { open = 0 }
-' "$results" > "$work/failed.tsv"
+if command -v python3 > /dev/null 2>&1; then
+    # The reader (argv: the results file) prints them as an XML parse of the results says, reading a test's result as
+    # the retry's reader does (below): a test failed when its <testcase>, a child of a <testsuite>, has a <failure> or
+    # <error> child; its classname and name are those attributes' values, decoded. Text, CDATA, comments and other
+    # attributes' values are no evidence of a test or of a failure, nor is a <failure> further down or a <testcase>
+    # anywhere else. A report it can't read (see xml_reader), or a failed test whose classname or name holds a tab or a
+    # line break (it couldn't be one line of the list), says nothing: nothing is run again.
+    xml_reader "$results" > "$work/failed.tsv" <<'PY' || give_up "the first run's results couldn't be read as XML"
+path = []      # the open elements, the root first
+tests = []     # for each of them, the test it is when it's a <testcase> child of a <testsuite>, else None
+failed = []    # the failed tests, (classname, name), once each, in the order found
+
+def start(name, attrs):
+    test = None
+    if name == "testcase" and path[-1:] == ["testsuite"]:
+        test = (attrs.get("classname", ""), attrs.get("name", ""))
+    elif name in ("failure", "error") and tests and tests[-1] is not None and tests[-1] not in failed:
+        failed.append(tests[-1])
+    path.append(name)
+    tests.append(test)
+
+def end(name):
+    path.pop()
+    tests.pop()
+
+read_xml(sys.argv[1], start, end, path)
+for suite, test in failed:
+    if any(c in suite + test for c in "\t\r\n"):
+        say("a failed test's classname or name holds a tab or a line break: %r %r" % (suite, test))
+        sys.exit(1)
+    sys.stdout.buffer.write((suite + "\t" + test + "\n").encode("utf-8"))
+PY
+else
+    # Without python3, a line scanner (the retry is then never accepted: below): a line with "<testcase " opens a test,
+    # named by its classname and name on that line, and a later line with "<failure" or "<error" marks it failed.
+    # An attribute's value in a tag, its entities decoded.
+    attr_fn='
+        function attr(line, key,    s) {
+            # " name=" and not the end of " classname=".
+            if (!match(line, " " key "=\"[^\"]*\"")) return ""
+            s = substr(line, RSTART + length(key) + 3, RLENGTH - length(key) - 4)
+            gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&amp;/, "\\&", s)
+            return s
+        }'
+    awk "$attr_fn"'
+        /<testcase / { suite = attr($0, "classname"); test = attr($0, "name"); open = ($0 !~ /\/>[[:space:]]*$/); next }
+        /<failure/ || /<error/ { if (open && !((suite, test) in seen)) { seen[suite, test] = 1; print suite "\t" test } }
+        /<\/testcase>/ { open = 0 }
+    ' "$results" > "$work/failed.tsv"
+fi
 count=$(wc -l < "$work/failed.tsv" | tr -d ' ')
 [ "$count" -gt 0 ] || give_up "no failed test in the results"
 [ "$count" -le "$limit" ] || give_up "$count tests failed (more than $limit)"
@@ -168,18 +248,12 @@ elif ! command -v python3 > /dev/null 2>&1; then
     say "python3 is needed to read the retry's results as XML, and there is none on PATH: nothing is accepted"; proven=0
 else
     # The reader (argv: the asked tests "classname<TAB>name<TAB>id", how many there must be, the results file) exits 0
-    # only when the file is well-formed XML without a DOCTYPE or entity declaration (refused before anything is
-    # expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), every
-    # <testcase> is a child of a <testsuite> child of the root <testsuites>, and each asked test is exactly one of them,
-    # with a finished time, no <failure>, <error> or <skipped> child, and no other test is there, and no <testsuite>
-    # has a failures, errors or skipped total other than 0. Any other end (an exception, a crash) is non-zero.
-    python3 -I - "$work/asked.tsv" "$count" "$second_xml" <<'PY' || proven=0
+    # only when the file is well-formed XML without a DOCTYPE or entity declaration (see xml_reader), every <testcase>
+    # is a child of a <testsuite> child of the root <testsuites>, and each asked test is exactly one of them, with a
+    # finished time, no <failure>, <error> or <skipped> child, and no other test is there, and no <testsuite> has a
+    # failures, errors or skipped total other than 0. Any other end (an exception, a crash) is non-zero.
+    xml_reader "$work/asked.tsv" "$count" "$second_xml" <<'PY' || proven=0
 import re
-import sys
-from xml.parsers import expat
-
-def say(text):
-    print("retry-failed-tests:   " + text, file=sys.stderr)
 
 asked, order = {}, []
 with open(sys.argv[1], encoding="utf-8") as f:
@@ -191,12 +265,6 @@ with open(sys.argv[1], encoding="utf-8") as f:
 if len(order) != int(sys.argv[2]):    # the list of asked tests was not written whole
     say("the list of tests asked for holds %d, not %s" % (len(order), sys.argv[2]))
     sys.exit(1)
-
-class Refused(Exception):
-    pass
-
-def refuse(*_):
-    raise Refused("it declares a DOCTYPE or an entity")
 
 path = []         # the open elements, the root first
 count = {}        # (classname, name) -> how many <testcase> elements
@@ -246,19 +314,7 @@ def end(name):
     if len(path) == 2:
         current = None
 
-parser = expat.ParserCreate()
-parser.StartElementHandler = start
-parser.EndElementHandler = end
-parser.StartDoctypeDeclHandler = refuse
-parser.EntityDeclHandler = refuse
-try:
-    with open(sys.argv[3], "rb") as f:
-        parser.ParseFile(f)    # ends with a final parse: a file cut off, or with anything after the root, raises
-    if path:
-        raise Refused("it ends inside <%s>" % path[-1])
-except (expat.ExpatError, Refused, ValueError) as error:
-    say("the results file is incomplete or not well-formed XML (%s)" % error)
-    sys.exit(1)
+read_xml(sys.argv[3], start, end, path)
 
 ok = True
 for text in totals:
