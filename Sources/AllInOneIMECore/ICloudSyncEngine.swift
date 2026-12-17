@@ -202,7 +202,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var merged: [String: AIConfig.JSONValue] = [:]
         for (key, entry) in plan.merges where key != ICloudSync.jargonKey {
             guard let mine = local[key], let icloud = entry.value else { continue }
-            if key == ICloudSync.commandsKey {
+            if let result = plan.listMerged[key]?.value {
+                merged[key] = result  // changed on both Macs: merged already, item by item
+            } else if key == ICloudSync.commandsKey {
                 let result = ICloudSync.mergedCommands(icloud, mine)
                 merged[key] = result.value
                 report.replacedCommands = result.replaced
@@ -229,6 +231,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             let result = ICloudSync.applying(values, to: config, environment: environment)
             for (key, problem) in result.rejected {
                 plan.entries[key] = plan.kept[key] ?? state.entries[key]
+                if plan.listMerged[key] != nil, let mine = plan.kept[key], let theirs = plan.merges[key], mine.stamp > theirs.stamp {
+                    plan.outgoing[key] = mine  // both lists merged too long (the languages): the newer whole, as before
+                    continue
+                }
                 guard let stamp = (incoming[key] ?? plan.merges[key])?.stamp else { continue }
                 refused[key] = .init(stamp: stamp, problem: problem)
                 if state.rejected[key]?.stamp != stamp { report.rejected[key] = problem }
@@ -242,7 +248,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                         // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
                         plan.entries[key] = entry
                     } else {
-                        let mine = ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID))
+                        let mine = plan.listMerged[key].map { ICloudSync.Entry(value: after[key], stamp: $0.stamp, base: $0.base) }
+                            ?? ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID))
                         plan.outgoing[key] = mine
                         // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
                         // `base` is the stamp it goes up with (a change made on top of it isn't merged again).
@@ -281,11 +288,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 // joining stamp, never over iCloud's real ones); a collection, joining or rejoining, as this Mac's list
                 // with its joining stamp, so that the next run merges it with iCloud's again (never replaces it whole);
                 // anything else as it was recorded before.
-                // Known limit: Settings (and the input menu) saves a list whole. One saved in the moment between this
-                // run's read of the file and its write was made without what the run was applying, and in normal mode it
-                // goes up next run as this Mac's newer change and replaces iCloud's: an item another Mac added (a
-                // command, a hidden word, an output or input language, a rewrite style; any list saved whole) is lost on
-                // both Macs. The window is the few milliseconds a run takes from read to write.
+                // A synced list saved meanwhile holds the run's items too (`AIConfig.merged`), and goes up next run merged
+                // with iCloud's, item by item (`ICloudSync.listMerge`). Known limit: an object-valued key (the presets, the
+                // keyboard layouts, an app's settings) changed on two Macs between syncs is still the newer one's whole.
                 let current = (try? Config.load(from: configURL)).map {
                     ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys))
                 }

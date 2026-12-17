@@ -459,6 +459,9 @@ public enum ICloudSync {
         /// Of `merges`, those of a join: their result stays provisional (recorded with this Mac's joining stamp, so that
         /// it is merged again rather than replaced) until iCloud carries a list that holds all of this Mac's.
         public var provisional: Set<String> = []
+        /// Of `merges`, the lists changed both here and in iCloud since this Mac last synced them (`listMerge`): the
+        /// result, and the stamp it goes up with.
+        public var listMerged: [String: Entry] = [:]
     }
 
     /// The merge, key by key, of this Mac's values `local`, its record `known` (the keys' values and stamps when it last
@@ -640,6 +643,10 @@ public enum ICloudSync {
                     plan.entries[key] = entry
                     continue
                 }
+                if let mine, let record, let merged = listMerge(key, mine: mine, record: record, theirs: theirs, mac: mac, now: now) {
+                    plan.mergeList(key, merged, mine: mine, theirs: theirs)  // changed on both Macs: item by item
+                    continue
+                }
                 if let mine, mine.stamp >= theirs.stamp {
                     // The same stamp is the same change (as this version wrote it: a name it doesn't know left out).
                     if mine.stamp > theirs.stamp { plan.outgoing[key] = mine }
@@ -673,9 +680,10 @@ public enum ICloudSync {
     /// run. Field by field, at every depth: inside an object-valued key (`appProfiles` per app and per field, `redaction`
     /// per switch and its words, a provider's settings) only the fields Settings changed are left, and the run's other
     /// fields are written, so a save of one app's settings (or one switch) never keeps the run from writing another's.
-    /// A list or a plain value Settings changed is left whole (the languages with their companion). Which of the run's
-    /// sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`). The top-level keys written,
-    /// some maybe only in part.
+    /// A synced list goes in as the run's difference, on top of Settings' list (`AIConfig.merged`); another list or a plain
+    /// value Settings changed is left whole (and the one in use with the languages). Which of
+    /// the run's sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`). The top-level keys
+    /// written, some maybe only in part.
     @discardableResult
     public static func writeConfig(_ config: Config, readAs old: Config, keys: Set<String>, at url: URL) throws -> Set<String> {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // from the file's read to its write
@@ -693,9 +701,10 @@ public enum ICloudSync {
                 write.insert(key)
                 continue
             }
-            // Written with its companion, which Settings changed: both stay as Settings saved them.
-            guard companions.isEmpty else { continue }
-            let value = keepingChanges(new: values[key], old: then[key], file: now[key])
+            // Written with its companion, which Settings changed: both stay as Settings saved them; a list is merged (the
+            // one in use then leads it: `AIConfig.writing`).
+            guard companions.isEmpty || listItemKey(key) != nil else { continue }
+            let value = keepingChanges(new: values[key], old: then[key], file: now[key], key: key)
             values[key] = value
             if value != then[key] { write.insert(key) }
         }
@@ -707,92 +716,18 @@ public enum ICloudSync {
     /// `new` (a run's value of a key, read as `old`) with `old`'s value wherever `file` (the key in the file now) changed
     /// it since: fields of objects one by one, at every depth; anything else whole. Written from `old`, it leaves exactly
     /// the file's changes.
-    static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?) -> AIConfig.JSONValue? {
-        if new == old || file == old { return new }
+    static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
+        // A synced list goes in as its difference (`AIConfig.merged`): the run's items and Settings' both stay.
+        let lists = [new, old, file].allSatisfy { if case .array? = $0 { true } else { false } }
+        if new == old || file == old || lists && listItemKey(key) != nil { return new }
         guard case let .object(newFields)? = new, case let .object(oldFields)? = old, case let .object(fileFields)? = file else {
             return old
         }
         var out: [String: AIConfig.JSONValue] = [:]
         for name in Set(newFields.keys).union(oldFields.keys) {
-            out[name] = keepingChanges(new: newFields[name], old: oldFields[name], file: fileFields[name])
+            out[name] = keepingChanges(new: newFields[name], old: oldFields[name], file: fileFields[name], key: key + "." + name)
         }
         return .object(out)
-    }
-
-    // MARK: - Merging collections
-
-    /// Custom commands merged: iCloud's (`theirs`), then this Mac's whose name iCloud's lack; on a name in both, iCloud's.
-    /// The names of this Mac's commands that iCloud's replaced (they differed).
-    public static func mergedCommands(_ theirs: AIConfig.JSONValue, _ mine: AIConfig.JSONValue) -> (value: AIConfig.JSONValue, replaced: [String]) {
-        guard case let .array(icloud) = theirs, case let .array(local) = mine else { return (theirs, []) }
-        func name(_ command: AIConfig.JSONValue) -> String? {
-            if case let .object(fields) = command, case let .string(name)? = fields["name"] { return name.lowercased() }
-            return nil
-        }
-        var out = icloud
-        var names = Set(icloud.compactMap(name))
-        var replaced: [String] = []
-        for command in local {
-            guard let key = name(command) else { continue }
-            if names.insert(key).inserted {
-                out.append(command)
-            } else if !icloud.contains(command) {
-                replaced.append(key)
-            }
-        }
-        return (.array(out), replaced)
-    }
-
-    /// Hidden words merged: iCloud's, then this Mac's that iCloud's lack, as they are matched (`key`: ignoring case; the
-    /// English words added by their letters, `EnglishWords.key`; the candidates removed by their whole text, as shown).
-    public static func mergedWords(_ theirs: AIConfig.JSONValue, _ mine: AIConfig.JSONValue,
-                                   key: (String) -> String = { $0.lowercased() }) -> AIConfig.JSONValue {
-        let icloud = theirs.strings ?? [], local = mine.strings ?? []
-        var seen = Set(icloud.map(key))
-        return .array((icloud + local.filter { seen.insert(key($0)).inserted }).map { .string($0) })
-    }
-
-    /// English words merged: iCloud's, then this Mac's that iCloud's lack, by their letters (`EnglishWords.key`: "Hugging
-    /// Face" is "HuggingFace"), within `EnglishWords.maxWords`. Over it, words learned give way before those added
-    /// (`added`, both Macs'), this Mac's before iCloud's, the oldest first: the other Macs' next merge then finds all of
-    /// theirs in iCloud's, and settles.
-    public static func mergedEnglishWords(_ theirs: AIConfig.JSONValue, _ mine: AIConfig.JSONValue, added: [String]) -> AIConfig.JSONValue {
-        let icloud = theirs.strings ?? []
-        var seen = Set(icloud.map(EnglishWords.key))
-        let lacking = (mine.strings ?? []).filter { seen.insert(EnglishWords.key($0)).inserted }
-        let user = Set(added.map(EnglishWords.key))
-        var excess = icloud.count + lacking.count - EnglishWords.maxWords
-        // Which of each part go: this Mac's first, then iCloud's.
-        var gone: [Set<Int>] = [[], []]
-        for addedOnes in [false, true] {
-            for (part, words) in [lacking, icloud].enumerated() {
-                for (i, word) in words.enumerated() where excess > 0 && user.contains(EnglishWords.key(word)) == addedOnes {
-                    gone[part].insert(i)
-                    excess -= 1
-                }
-            }
-        }
-        let kept = icloud.indices.filter { !gone[1].contains($0) }.map { icloud[$0] }
-            + lacking.indices.filter { !gone[0].contains($0) }.map { lacking[$0] }
-        return .array(kept.map { .string($0) })
-    }
-
-    /// Whether the English words `after` hold a word (by its letters) that `before` lacks.
-    static func addsWords(_ after: AIConfig.JSONValue?, to before: AIConfig.JSONValue?) -> Bool {
-        let had = Set((before?.strings ?? []).map(EnglishWords.key))
-        return (after?.strings ?? []).contains { !had.contains(EnglishWords.key($0)) }
-    }
-
-    /// A jargon list merged: iCloud's text, then this Mac's lines that iCloud's lacks (each once, spaces at the ends aside).
-    public static func mergedJargon(_ theirs: String, _ mine: String) -> String {
-        var seen = Set(theirs.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) })
-        let added = mine.components(separatedBy: .newlines).filter { line in
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            return !trimmed.isEmpty && seen.insert(trimmed).inserted
-        }
-        guard !added.isEmpty else { return theirs }
-        let base = theirs.isEmpty || theirs.hasSuffix("\n") ? theirs : theirs + "\n"
-        return base + added.joined(separator: "\n") + "\n"
     }
 
     /// `remote` with one entry per app where several spell its bundle id differently (two Macs added it at once): the
