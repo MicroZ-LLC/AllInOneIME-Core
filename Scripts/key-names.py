@@ -68,12 +68,13 @@ def key_length(part, names):
 
 
 def footer_words(strings, names):
-    """Each word that a translated footer says after a key, with the footer it is in. A footer: an entry whose English
-    has " · " and a part that starts with a key ("Space pick · ⌫ erase", with or without Esc)."""
+    """Each word that a translated footer says after a key, with the footers it is in (each as its English and its
+    translation, both with %@ filled as a key). A footer: an entry whose English has a part that starts with a key
+    ("Space pick · ⌫ erase", with or without Esc; "%@ / Esc as typed", one part)."""
     filled = lambda text: re.sub(r"%(\d+\$)?@", "⏎", text)
     words = {}
     for key, entry in strings.items():
-        if " · " not in key or entry.get("extractionState") == "stale":
+        if entry.get("extractionState") == "stale":
             continue
         english = filled(key).split(" · ")
         if not any(key_length(part, names) for part in english):
@@ -89,13 +90,26 @@ def footer_words(strings, names):
                 continue
             for part, translation in zip(english, parts):
                 for word in translation.split(" ")[key_length(part, names):]:
-                    words.setdefault(nfc(word), filled(text))
+                    footers = words.setdefault(nfc(word), [])
+                    if (filled(key), filled(text)) not in footers:
+                        footers.append((filled(key), filled(text)))
     return words
 
 
+def mentions(text, word):
+    """How many times `text` says `word` as a word of its own (punctuation around it aside: "Espace." is "Espace")."""
+    return sum(1 for token in nfc(text).split(" ") if token.strip(".,;:!?…()（）「」“”„«»\"'\u00a0") == word)
+
+
+def is_word_after_key(value, keys, english, text):
+    """Whether the translation `text` of the footer `english` says `value` (a translation of the keys' names `keys`) as
+    an ordinary word. Not when it says it no more often than the English says those keys: then each time it is the
+    key itself, named later in a sentence ("Space picks words; … Space again runs it": "Espace … Espace")."""
+    return mentions(text, value) > sum(mentions(english, key) for key in keys)
+
 def translated(names):
     strings = json.loads(catalog.read_text(encoding="utf-8"))["strings"]
-    found = set()
+    found = {}
     for name in names:
         entry = strings.get(name)
         if not entry or entry.get("extractionState") == "stale":
@@ -103,10 +117,14 @@ def translated(names):
         for localization in entry.get("localizations", {}).values():
             value = nfc(localization.get("stringUnit", {}).get("value", ""))
             if value and " " not in value and value not in names:
-                found.add(value)
+                found.setdefault(value, set()).add(name)
     words = footer_words(strings, names)
-    clashes = {name: words[name] for name in found if name in words}
-    return sorted(found - set(clashes)), clashes
+    clashes = {}
+    for value, keys in found.items():
+        footers = [text for english, text in words.get(value, []) if is_word_after_key(value, keys, english, text)]
+        if footers:
+            clashes[value] = footers[0]
+    return sorted(set(found) - set(clashes)), clashes
 
 
 def swift(names):
