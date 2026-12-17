@@ -13,10 +13,13 @@
 #     failure (none in this repository) isn't run again.
 #   - The second run takes the first one's arguments without its --filter, plus --skip-build, --no-parallel and a filter
 #     of exactly these tests; its own per-test timeouts are the tests' own.
-#   - The second run counts as passed only with its own passing result for each test: it exited 0, its results file is
-#     whole (ends with </testsuites>), each test it was asked for has exactly one <testcase> there (the same decoded
-#     classname and name, attributes in any order) with no <failure, <error or <skipped in it, and no other test is
-#     there. Otherwise it's a real failure (the first run's status), and each test not proven is named with the reason.
+#   - The second run counts as passed only with its own passing result for each test: it exited 0, and its results file
+#     is read as XML (python3's expat, from PATH: without python3 nothing is accepted) and is well-formed, with no
+#     DOCTYPE or entity declaration; each test it was asked for is exactly one <testcase> element (the same decoded
+#     classname and name) child of a <testsuite> child of the root <testsuites>, with no <failure>, <error> or <skipped>
+#     child, and no other test is there (text, comments and CDATA are no evidence). Otherwise it's a real failure (the
+#     first run's status), and each thing not proven is named with the reason. The verdict is held in a variable that
+#     only these checks' own exit statuses set: no written file decides it, so a lost write can't make a pass.
 # Usage: retry-failed-tests.sh swift test [--package-path P] [--filter F] [--skip S] …
 set -u
 limit=${RETRY_LIMIT:-5}
@@ -59,7 +62,7 @@ grep -q "Test run with .* failed" "$work/first.log" || give_up "the run didn't e
 grep -Eq "Executed [0-9]+ tests?, with [1-9][0-9]* failures?" "$work/first.log" && give_up "an XCTest test failed"
 
 # The failed tests: "classname<TAB>name", once each.
-# An attribute's value in a tag, its entities decoded (shared by both awk programs below).
+# An attribute's value in a tag, its entities decoded.
 attr_fn='
     function attr(line, key,    s) {
         # " name=" and not the end of " classname=".
@@ -128,82 +131,104 @@ set --
 while IFS= read -r arg; do set -- "$@" "$arg"; done < "$work/args"
 second=0
 run_logged "$work/second.log" "$@" --skip-build --no-parallel --filter "$filter" --xunit-output "$work/second.xml" || second=$?
-# The gate: the second run proves each test passed only by its own result. Its exit status is 0; its results file is
-# whole (its last line ends with </testsuites>); each asked test has exactly one <testcase> there (decoded classname
-# and name, in any order of attributes), closed with no <failure, <error or <skipped in it; and no other test is there.
-# Prints one line for each thing not proven and exits 1 when there is one.
+# The gate: the second run proves each test passed only by its own result. The verdict is this variable, cleared by
+# each check that fails; diagnostics go straight to stderr, and nothing written to a file decides anything (a lost
+# write can only leave the verdict cleared, never set it). The checks: the retry exited 0; it wrote its results file;
+# python3 is on PATH; and the reader below exits 0.
 second_xml="$work/second-swift-testing.xml"
-: > "$work/unproven"
-[ "$second" -eq 0 ] || echo "the retry exited with $second" >> "$work/unproven"
-if [ -f "$second_xml" ]; then
-    awk -F '\t' "$attr_fn"'
-        # The line with every "…" value made "_…_" of the same length: its tags are found there, not in a test name.
-        function mask(s,    out, n, fill) {
-            out = ""
-            while (match(s, /"[^"]*"/)) {
-                fill = ""
-                for (n = RLENGTH - 2; n > 0; n--) fill = fill "_"
-                out = out substr(s, 1, RSTART - 1) "\"" fill "\""
-                s = substr(s, RSTART + RLENGTH)
-            }
-            return out s
-        }
-        function shown(key,    p) { split(key, p, SUBSEP); return p[1] " " p[2] }
-        function bad(key, what) { if (!(key in outcome)) outcome[key] = what }
-        NR == FNR { asked[$1, $2] = $3; order[++n] = $1 SUBSEP $2; next }
-        {
-            line = $0
-            m = mask(line)
-            if (m ~ /[^ \t\r]/) last = m
-            while (1) {
-                if (cur == "") {
-                    if (!match(m " ", "<testcase[ \t\r/>]")) break
-                    m = substr(m, RSTART); line = substr(line, RSTART)
-                    end = index(m, ">")
-                    if (end == 0) { broken = 1; break }    # a tag over more than one line: not written by Swift Testing
-                    key = attr(substr(line, 1, end), "classname") SUBSEP attr(substr(line, 1, end), "name")
-                    count[key]++
-                    if (!(key in asked) && !(key in extra)) { extra[key] = 1; extras[++nextra] = key }
-                    if (substr(m, end - 1, 1) == "/") closed[key] = 1; else cur = key
-                    m = substr(m, end + 1); line = substr(line, end + 1)
-                    continue
-                }
-                # In an open <testcase>: the first of its failure, error, skip, end, or a next <testcase> (no end).
-                first = 0; what = ""
-                split("<failure <error <skipped </testcase> <testcase", tokens, " ")
-                for (t = 1; t <= 5; t++) {
-                    p = index(m, tokens[t])
-                    if (p > 0 && (first == 0 || p < first)) { first = p; what = tokens[t] }
-                }
-                if (first == 0) break
-                if (what == "<testcase") { bad(cur, "its <testcase> is not closed"); cur = ""; m = substr(m, first); line = substr(line, first); continue }
-                if (what == "</testcase>") { closed[cur] = 1; cur = "" }
-                else if (what == "<failure") bad(cur, "failed")
-                else if (what == "<error") bad(cur, "had an error")
-                else bad(cur, "was skipped")
-                m = substr(m, first + length(what)); line = substr(line, first + length(what))
-            }
-        }
-        END {
-            if (cur != "") bad(cur, "its <testcase> is not closed")
-            if (broken) print "a <testcase> tag in the results is not on one line"
-            if (last !~ /<\/testsuites>[ \t\r]*$/) print "the results file is incomplete (it does not end with </testsuites>)"
-            for (i = 1; i <= n; i++) {
-                key = order[i]
-                if (!(key in count)) print asked[key] ": not in the results"
-                else if (count[key] > 1) print asked[key] ": in the results " count[key] " times"
-                else if (key in outcome) print asked[key] ": " outcome[key]
-                else if (!(key in closed)) print asked[key] ": its <testcase> is not closed"
-            }
-            for (i = 1; i <= nextra; i++) print "not asked for, but in the results: " shown(extras[i])
-        }
-    ' "$work/asked.tsv" "$second_xml" >> "$work/unproven" \
-        || echo "the results could not be read" >> "$work/unproven"
+proven=1
+say() { echo "retry-failed-tests:   $1" >&2; }
+[ "$second" -eq 0 ] || { say "the retry exited with $second"; proven=0; }
+if [ ! -f "$second_xml" ]; then
+    say "the retry wrote no results file"; proven=0
+elif ! command -v python3 > /dev/null 2>&1; then
+    say "python3 is needed to read the retry's results as XML, and there is none on PATH: nothing is accepted"; proven=0
 else
-    echo "the retry wrote no results file" >> "$work/unproven"
+    # The reader (argv: the asked tests "classname<TAB>name<TAB>id", how many there must be, the results file) exits 0
+    # only when the file is well-formed XML without a DOCTYPE or entity declaration (refused before anything is
+    # expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), and each
+    # asked test is exactly one <testcase> child of a <testsuite> child of the root <testsuites>, with no <failure>,
+    # <error> or <skipped> child, and no other test is there. Any other end (an exception, a crash) is non-zero.
+    python3 -I - "$work/asked.tsv" "$count" "$second_xml" <<'PY' || proven=0
+import sys
+from xml.parsers import expat
+
+def say(text):
+    print("retry-failed-tests:   " + text, file=sys.stderr)
+
+asked, order = {}, []
+with open(sys.argv[1], encoding="utf-8") as f:
+    for line in f:
+        suite, test, ident = line.rstrip("\n").split("\t")
+        if (suite, test) not in asked:
+            order.append((suite, test))
+        asked[(suite, test)] = ident
+if len(order) != int(sys.argv[2]):    # the list of asked tests was not written whole
+    say("the list of tests asked for holds %d, not %s" % (len(order), sys.argv[2]))
+    sys.exit(1)
+
+class Refused(Exception):
+    pass
+
+def refuse(*_):
+    raise Refused("it declares a DOCTYPE or an entity")
+
+path = []         # the open elements, the root first
+count = {}        # (classname, name) -> how many <testcase> elements
+outcome = {}      # (classname, name) -> its first failure, error or skip
+extra = []        # tests not asked for, in the order found
+current = None    # the <testcase> open now, when it counts
+marks = {"failure": "failed", "error": "had an error", "skipped": "was skipped"}
+
+def start(name, attrs):
+    global current
+    if name == "testcase" and path == ["testsuites", "testsuite"]:
+        current = (attrs.get("classname", ""), attrs.get("name", ""))
+        count[current] = count.get(current, 0) + 1
+        if current not in asked and current not in extra:
+            extra.append(current)
+    elif name in marks and current is not None and len(path) == 3:
+        outcome.setdefault(current, marks[name])
+    path.append(name)
+
+def end(name):
+    global current
+    path.pop()
+    if len(path) == 2:
+        current = None
+
+parser = expat.ParserCreate()
+parser.StartElementHandler = start
+parser.EndElementHandler = end
+parser.StartDoctypeDeclHandler = refuse
+parser.EntityDeclHandler = refuse
+try:
+    with open(sys.argv[3], "rb") as f:
+        parser.ParseFile(f)    # ends with a final parse: a file cut off, or with anything after the root, raises
+    if path:
+        raise Refused("it ends inside <%s>" % path[-1])
+except (expat.ExpatError, Refused, ValueError) as error:
+    say("the results file is incomplete or not well-formed XML (%s)" % error)
+    sys.exit(1)
+
+ok = True
+for key in order:
+    if key not in count:
+        say("%s: not in the results" % asked[key])
+    elif count[key] > 1:
+        say("%s: in the results %d times" % (asked[key], count[key]))
+    elif key in outcome:
+        say("%s: %s" % (asked[key], outcome[key]))
+    else:
+        continue
+    ok = False
+for key in extra:
+    say("not asked for, but in the results: %s %s" % key)
+    ok = False
+sys.exit(0 if ok else 1)
+PY
 fi
-if [ -s "$work/unproven" ]; then
-    sed 's/^/retry-failed-tests:   /' "$work/unproven" >&2
+if [ "$proven" -ne 1 ]; then
     echo "retry-failed-tests: the retry didn't show all $count passing: a real failure" >&2
     exit "$status"
 fi
