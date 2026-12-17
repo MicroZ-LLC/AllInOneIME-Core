@@ -524,8 +524,8 @@ public enum AIConfig {
 
     /// The config file at `url` as a JSON object, `change` made to its top-level keys, and written back with only the
     /// keys that changed rewritten (`JSONFileText.patched`): every other key keeps its text as it was, numbers too (a
-    /// large integer isn't turned into a float). Throws when it isn't a JSON object (nothing is written then). Under
-    /// `fileLock`.
+    /// large integer isn't turned into a float). Throws when it isn't a JSON object, or one that can't be changed in place
+    /// (nothing is written then). Under `fileLock`.
     public static func patchingFile(at url: URL, _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         let data = try Data(contentsOf: url)
@@ -536,13 +536,12 @@ public enum AIConfig {
         try change(&file)
         let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
         guard !changed.isEmpty else { return }
-        if let text = JSONFileText.patched(String(decoding: data, as: UTF8.self), setting: file, keys: changed) {
-            return try Data(text.utf8).write(to: url, options: .atomic)
+        // Text it can't patch in place (it parses, but not as expected): left as it is. Written whole it would lose what
+        // a `JSONValue` doesn't keep (a large integer's digits, the order and the layout), and a change is never worth that.
+        guard let text = JSONFileText.patched(String(decoding: data, as: UTF8.self), setting: file, keys: changed) else {
+            throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }
-        // Text it can't patch in place (it parses, but not as expected): written whole, as `Config.write` does.
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try encoder.encode(JSONValue.object(file)).write(to: url, options: .atomic)
+        try Data(text.utf8).write(to: url, options: .atomic)
     }
 
     /// `config` as its file holds it, key by key.
