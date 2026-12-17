@@ -204,6 +204,7 @@ public final class InputSession {
         composer.readSelection = { [weak self] in self?.readSelection() }
         composer.characterBeforeCaret = { [weak self] in self?.characterBeforeCaret() }
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
+        composer.redaction = { [weak self] in self?.services.loadSettings().redaction ?? RedactionSettings() }
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
         connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
@@ -1216,11 +1217,7 @@ public final class InputSession {
                 // A file (a script list's row) by its path, which isn't kept in @open's history.
                 emit(.open(url.isFileURL ? url.path : url.absoluteString))
             case let .startBackgroundAgent(prompt):
-                // Started even if the field is gone by the time the page is read (`waitsForPage`).
-                withPage(prompt) { [weak self] prompt, page in
-                    guard let self else { return }
-                    self.tasks.startAgent(prompt, page: page, with: self.services.startAgent)
-                }
+                runAgent(prompt, inBackground: true)  // InputSession+Egress.swift
             case .openSettings:
                 emit(.openSettings(nil))
             case let .openSettingsAt(place):
@@ -1233,22 +1230,7 @@ public final class InputSession {
                 }
                 tasks.listAgents(id: id, with: services.listAgents)
             case let .runInTerminal(prompt):
-                // A custom agent without a command isn't offered; one emptied meanwhile starts nothing.
-                guard let arguments = agent.terminalArguments(custom: agentCommand) else {
-                    log.error("@agent: no command for the custom agent")
-                    break
-                }
-                withPage(prompt) { [weak self] prompt, page in  // started even if the field is gone meanwhile (see above)
-                    guard let self else { return }
-                    do {
-                        try self.services.runInTerminal(arguments, prompt)
-                        self.log.notice("@agent: \(self.agent.rawValue) started in a terminal (\(prompt.count) chars)")
-                        if let page { self.say(self.composer.messages.openedTerminal + UIText.withPage(page)) }
-                    } catch {
-                        self.log.error("@agent: could not start the terminal: \(String(describing: error))")
-                        self.say(UIText.describe(error))
-                    }
-                }
+                runAgent(prompt, inBackground: false)
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
             case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
             case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
@@ -1669,7 +1651,7 @@ public final class InputSession {
     /// setting, the permission), read off the session's thread, as `render` puts them together (`@agent`'s:
     /// `PageContext.prompt`); `start` then gets it, with the page's title (nil: no page taken along, `prompt` as typed —
     /// at once). Until the page is in, the session waits (`waitsForPage`): the request starts even if the field is gone.
-    private func withPage(_ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
+    func withPage(_ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
                           _ start: @escaping (String, String?) -> Void) {
         guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(prompt, nil) }
         if wokenPage == nil { page.wake() }  // typed fast (or pasted): asked for now

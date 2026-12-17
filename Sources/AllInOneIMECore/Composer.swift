@@ -645,6 +645,9 @@ public final class Composer {
     /// commands are refused by the controller, which sends their requests; `@note` and `@reminder`
     /// stay on this Mac and go ahead, but for `@note` to Notion: `noteLeavesDevice`.)
     public var secureInputActive: () -> Bool = { false }
+    /// What hiding sensitive information hides (`Config.redaction`, as the input controller reads it when asked): what a
+    /// terminal command or a conversation handed on sends out goes through `Egress` with it. Off unless set.
+    public var redaction: () -> RedactionSettings = { RedactionSettings() }
     /// Whether `@note` sends the note off this Mac (`NoteDestination.leavesDevice`: Notion), as the controller sets it
     /// from where it saves: then it isn't saved while secure input is on (`Messages.secureInputNote`), its draft stays.
     public var noteLeavesDevice = false
@@ -3029,22 +3032,8 @@ public final class Composer {
         // Nothing after the command: a hint (the clipboard's text comes in with ⌃V or ⌘V).
         guard !input.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
-        if command.kind == .terminal {
-            guard !secureInputActive() else {
-                return .consumed([.updateMarkedText, .notice(command.custom == nil ? messages.secureInputTerminal : messages.secureInputCommand)])
-            }
-            // The session runs in its own window: nothing to wait for or insert here.
-            let usage = used(command)
-            if let custom = command.custom {
-                return .consumed(finish(committing: "") + [.launchInTerminal(argv: custom.arguments(for: input)),
-                                                           .notice(messages.ranInTerminal), usage])
-            }
-            if command == .agent, claudeInBackground {
-                return .consumed(finish(committing: "") + [.startBackgroundAgent(prompt: input),
-                                                           .notice(messages.startedInBackground), usage])
-            }
-            return .consumed(finish(committing: "") + [.runInTerminal(prompt: input), .notice(messages.openedTerminal), usage])
-        }
+        // `@agent` and custom terminal commands (Composer+Terminal.swift).
+        if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {
             // Saved on this Mac (Notes, a folder) and nothing goes to a model, so secure input doesn't hold it
             // back; but a note to Notion leaves the Mac. The controller says when it is saved, or why not.
