@@ -561,12 +561,12 @@ public enum AIConfig {
         let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
         guard !changed.isEmpty else { return }
         if let text = JSONFileText.patched(String(decoding: data, as: UTF8.self), setting: file, keys: changed) {
-            return try Data(text.utf8).write(to: url, options: .atomic)
+            return try Platform.current.files.writePrivate(Data(text.utf8), to: url)
         }
         // Text it can't patch in place (it parses, but not as expected): written whole, as `Config.write` does.
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try encoder.encode(JSONValue.object(file)).write(to: url, options: .atomic)
+        try Platform.current.files.writePrivate(encoder.encode(JSONValue.object(file)), to: url)
     }
 
     /// `config` as its file holds it, key by key.

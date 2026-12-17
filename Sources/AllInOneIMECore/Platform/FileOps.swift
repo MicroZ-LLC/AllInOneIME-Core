@@ -31,7 +31,9 @@ public protocol FileOps: Sendable {
     /// Writes `data` to a new file that is the user's only from the start, then renames it over `url` in one step: the
     /// data is never in a file others can read, and a file that was readable by others is replaced, not reused. The new
     /// file is made in `staging` (made if it isn't there; nil: `url`'s folder), which must be on `url`'s volume: a folder
-    /// others list (a cache's) then never shows it.
+    /// others list (a cache's) then never shows it. Outside Windows (`SystemFileOps.writePrivatePOSIX`): a file there
+    /// keeps its mode narrowed to the owner's read and write (0644 becomes 0600, 0400 stays 0400), and a link stays a
+    /// link: the file it points to is replaced, in its own folder, its mode as it was.
     func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws
     /// When the file at `path` (a link followed) last changed, to the precision the system keeps; nil when there's none.
     func modificationDate(atPath path: String) -> Date?
@@ -228,8 +230,8 @@ public struct SystemFileOps: FileOps {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             #endif
         }
-        let temporary = (staging ?? url.deletingLastPathComponent()).appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
         #if os(Windows)
+        let temporary = (staging ?? url.deletingLastPathComponent()).appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
         // Its access list, set as it is made, has one entry, the user's, and inherits none from the folder: Windows' 0600.
         let handle = try Self.userOnly { security in
             Self.path(temporary) {
@@ -256,22 +258,7 @@ public struct SystemFileOps: FileOps {
             throw error
         }
         #else
-        let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: temporary.path]) }
-        var written = fchmod(fd, 0o600) == 0  // whatever the umask
-        data.withUnsafeBytes { bytes in
-            var offset = 0
-            while written, offset < bytes.count {
-                let n = write(fd, bytes.baseAddress! + offset, bytes.count - offset)
-                if n <= 0 { written = false } else { offset += n }
-            }
-        }
-        written = fsync(fd) == 0 && written
-        close(fd)
-        guard written, rename(temporary.path, url.path) == 0 else {
-            unlink(temporary.path)
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path])
-        }
+        try Self.writePrivatePOSIX(data, to: url, stagingIn: staging)  // PrivateFiles.swift: modes, links
         #endif
     }
 

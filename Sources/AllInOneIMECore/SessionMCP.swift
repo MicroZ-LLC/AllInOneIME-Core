@@ -354,8 +354,11 @@ extension ClaudeSessionStore {
             let url = directory.appendingPathComponent(file.path)
             guard !file.content.isEmpty else { try? FileManager.default.removeItem(at: url); continue }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if (try? Data(contentsOf: url)) != Data(file.content.utf8) { try Data(file.content.utf8).write(to: url, options: .atomic) }
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            if (try? Data(contentsOf: url)) != Data(file.content.utf8) {
+                try Platform.current.files.writePrivate(Data(file.content.utf8), to: url)  // never readable by others, not for a moment
+            } else {
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)  // one an earlier version left 0644
+            }
         }
     }
 }

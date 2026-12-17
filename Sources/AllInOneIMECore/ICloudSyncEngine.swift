@@ -334,8 +334,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 }
                 if list != jargon {
                     do {
-                        try FileManager.default.createDirectory(at: jargonURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try list.write(to: jargonURL, options: .atomic)
+                        try SystemFileOps.createPrivateFolder(at: jargonURL.deletingLastPathComponent())
+                        try Platform.current.files.writePrivate(list, to: jargonURL)
                         report.jargonChanged = true
                     } catch {
                         return fail(error)

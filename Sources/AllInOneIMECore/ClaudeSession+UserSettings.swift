@@ -28,9 +28,11 @@ extension ClaudeSessionStore {
                 return nil
             }
             if (try? Data(contentsOf: providerSettingsFile)) != settings {
-                guard (try? settings.write(to: providerSettingsFile, options: .atomic)) != nil else { return nil }
+                // Never readable by others, not for a moment.
+                guard (try? Platform.current.files.writePrivate(settings, to: providerSettingsFile)) != nil else { return nil }
+            } else {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)  // an earlier version's 0644
             }
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
             return providerSettingsFile
         }
     }
