@@ -50,12 +50,51 @@ printf '%s\n' "$@" > "$FAKE/run$n.args"
 if [ "$n" -eq 1 ]; then build_of "$@" > "$FAKE/built"; elif [ "$(build_of "$@")" != "$(cat "$FAKE/built")" ]; then not_built "$@"; fi
 xunit=""
 prev=""
-for arg in "$@"; do [ "$prev" = --xunit-output ] && xunit=$arg; prev=$arg; done
-[ -f "$FAKE/run$n.xml" ] && [ -n "$xunit" ] && cp "$FAKE/run$n.xml" "${xunit%.xml}-swift-testing.xml"
+printf '' > "$FAKE/run$n.filters"
+for arg in "$@"; do
+    case $prev in --xunit-output) xunit=$arg ;; --filter) printf '%s\n' "$arg" >> "$FAKE/run$n.filters" ;; esac
+    case $arg in --filter=*) printf '%s\n' "${arg#--filter=}" >> "$FAKE/run$n.filters" ;; esac
+    prev=$arg
+done
+rc=0
+if [ -f "$FAKE/run$n.xml" ]; then
+    [ -n "$xunit" ] && cp "$FAKE/run$n.xml" "${xunit%.xml}-swift-testing.xml"
+elif [ "$n" -gt 1 ] && [ -f "$FAKE/alone" ] && [ -n "$xunit" ]; then
+    # A later run without its own runN.xml runs what it's asked, alone: each test of $FAKE/alone ("classname|name|pass"
+    # or "…|fail") whose id (as `swift test list` names it) a --filter matches, with that result; the ids in runN.ran.
+    printf '' > "$FAKE/run$n.ran"
+    {
+        printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="TestResults">\n'
+        while IFS='|' read -r suite fn result; do
+            module=${suite%%.*}
+            if [ "$module" = "$suite" ]; then id="$module.$fn"; else id="$module.$(printf '%s' "${suite#*.}" | tr . /)/$fn"; fi
+            printf '%s\n' "$id" | grep -Eqf "$FAKE/run$n.filters" || continue
+            printf '%s\n' "$id" >> "$FAKE/run$n.ran"
+            if [ "$result" = pass ]; then printf '    <testcase classname="%s" name="%s" time="1" />\n' "$suite" "$fn"
+            else printf '    <testcase classname="%s" name="%s" time="1" >\n      <failure message="x" />\n    </testcase>\n' "$suite" "$fn"; fi
+        done < "$FAKE/alone"
+        printf '  </testsuite>\n</testsuites>\n'
+    } > "${xunit%.xml}-swift-testing.xml"
+    ! grep -q '<failure' "${xunit%.xml}-swift-testing.xml" || rc=1
+fi
 [ -f "$FAKE/run$n.log" ] && cat "$FAKE/run$n.log"
-exit "$(cat "$FAKE/run$n.rc" 2>/dev/null || echo 0)"
+exit "$(cat "$FAKE/run$n.rc" 2>/dev/null || echo "$rc")"
 FAKE
 chmod +x "$work/bin/swift"
+
+# hide_python: $work/nopy, every command of the system folders but python3 (macOS has /usr/bin/python3), for a PATH
+# without it.
+hide_python() {
+    [ ! -d "$work/nopy" ] || return 0
+    mkdir "$work/nopy"
+    for nopy_dir in /usr/bin /bin /usr/sbin /sbin; do
+        for nopy_tool in "$nopy_dir"/*; do
+            nopy_name=${nopy_tool##*/}
+            case $nopy_name in python*) continue ;; esac
+            if [ -x "$nopy_tool" ] && [ ! -e "$work/nopy/$nopy_name" ]; then ln -s "$nopy_tool" "$work/nopy/$nopy_name"; fi
+        done
+    done
+}
 
 failures=0
 extra=""    # more arguments of the first run, for the cases that need them
