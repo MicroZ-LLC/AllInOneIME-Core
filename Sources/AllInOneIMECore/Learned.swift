@@ -27,6 +27,9 @@ public final class LearnedStore: @unchecked Sendable {
     private let learns = Locked(initialState: true)
     /// What was changed waits to be written (`keepSoon`).
     private let writeWaiting = Locked(initialState: false)
+    /// False when `file` was there but couldn't be read: this run keeps what it learns in memory only, and never writes
+    /// over the user's file (the next launch reads it again).
+    private let writable: Bool
     /// Where it is written: in order, off the caller's thread (a key's handling never waits for the disk).
     private static let writes = DispatchQueue(label: "com.allinoneime.learned.store", qos: .utility)
 
@@ -35,7 +38,9 @@ public final class LearnedStore: @unchecked Sendable {
         self.file = file
         self.autocomplete = autocomplete
         self.temperature = temperature
-        contents = Locked(initialState: file.flatMap(Self.read) ?? Contents())
+        let found = file.map(Self.load) ?? .missing
+        contents = Locked(initialState: found.value ?? Contents())
+        writable = found.writable
     }
 
     // MARK: The starting input (§3.1)
@@ -160,17 +165,19 @@ public final class LearnedStore: @unchecked Sendable {
     @discardableResult
     public func moveIn(typosOff apps: [String], picks: [SuggestionPick], at date: Date = Date()) -> Bool {
         guard !apps.isEmpty || !picks.isEmpty else { return true }
-        contents.withLock { contents in
+        // The picks moved in that are kept (more than `picksKept` in all: the newest, maybe none of them).
+        let moved = contents.withLock { contents in
             for app in apps where !app.isEmpty && contents.typosOff[app.lowercased()] == nil {
                 contents.typosOff[app.lowercased()] = TyposOff(app: app, since: date)
             }
             contents.picks = Array((picks + contents.picks).suffix(Self.picksKept))
+            return picks.filter(contents.picks.contains)
         }
         guard let file else { return true }
-        flush()
-        return Self.read(file).map { kept in
-            apps.allSatisfy { $0.isEmpty || kept.typosOff[$0.lowercased()] != nil } && kept.picks.count >= min(picks.count, Self.picksKept)
-        } ?? false
+        // True only when the file holds each of them now: the shell deletes where they were on true. A count or the apps
+        // already listed could pass for them while the write failed.
+        guard flush(), case let .value(kept) = Self.load(file) else { return false }
+        return apps.allSatisfy { $0.isEmpty || kept.typosOff[$0.lowercased()] != nil } && moved.allSatisfy(kept.picks.contains)
     }
 
     // MARK: Privacy → Learned…
@@ -257,6 +264,7 @@ public final class LearnedStore: @unchecked Sendable {
         writeWaiting.withLock { $0 = false }
         let kept = contents.withLock { $0 }
         guard let file else { return true }
+        guard writable else { return false }  // the user's file, unread: never written over (logged at load)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         do {
@@ -269,9 +277,23 @@ public final class LearnedStore: @unchecked Sendable {
         }
     }
 
-    private static func read(_ file: URL) -> Contents? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
-        return try? JSONDecoder().decode(Contents.self, from: data)
+    /// The file as it is found. One that doesn't decode is set aside (its bytes kept beside it) and the store starts
+    /// empty; one that can't be read is left as it is, and the store doesn't write (`writable`). Each logged once.
+    private static func load(_ file: URL) -> StoreFile.Found<Contents> {
+        let found = StoreFile.load(file) { try JSONDecoder().decode(Contents.self, from: $0) }
+        switch found {
+        case .unreadable:
+            log.error("learned: file not readable; kept as it is, nothing written over it this run")
+        case .undecodable:
+            guard StoreFile.setAside(file) != nil else {
+                log.error("learned: file not decodable and not set aside; nothing written over it this run")
+                return .unreadable
+            }
+            log.error("learned: file not decodable; set aside, starting empty")
+            return .missing
+        case .missing, .value: break
+        }
+        return found
     }
 
     static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")

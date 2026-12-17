@@ -9,6 +9,20 @@ struct QuestionHistoryTests {
         QuestionHistory.Entry(question: question, answer: answer, date: Date(timeIntervalSince1970: 1_800_000_000 + minute * 60))
     }
 
+    /// What a merge treats as removed while it ran (`lost`): a question cleared, not one asked again or pushed out.
+    @Test func lostIsARemovalNotANewQuestionOrOnePushedOut() {
+        var read = QuestionHistory()
+        for n in 1...5 { read.record(entry("q\(n)", minute: Double(n))) }
+        #expect(QuestionHistory().lost(since: read), "cleared")
+        var now = read
+        now.record(entry("q6", minute: 6))
+        #expect(!now.lost(since: read), "q1 pushed out by a newer one")
+        now = read
+        now.record(entry("Q3", "again", minute: 7))
+        #expect(!now.lost(since: read), "asked again")
+        #expect(QuestionHistory(entries: Array(read.entries.dropFirst())).lost(since: read), "one removed")
+    }
+
     @Test func newestFirstAtMostFiveTheSameQuestionOnce() {
         var history = QuestionHistory()
         for n in 1...6 { history.record(entry("q\(n)", minute: Double(n))) }

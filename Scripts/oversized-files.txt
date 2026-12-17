@@ -4,7 +4,7 @@
 505 Sources/AllInOneIMECore/AIConfig.swift
 553 Sources/AllInOneIMECore/AIConfigPreview.swift
 592 Sources/AllInOneIMECore/AWSCredentialResolver.swift
-929 Sources/AllInOneIMECore/Autocomplete.swift
+924 Sources/AllInOneIMECore/Autocomplete.swift
 415 Sources/AllInOneIMECore/ClaudeSession.swift
 977 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Sources/AllInOneIMECore/Command.swift
@@ -16,7 +16,7 @@
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
 797 Sources/AllInOneIMECore/ICloudSync.swift
-477 Sources/AllInOneIMECore/ICloudSyncEngine.swift
+422 Sources/AllInOneIMECore/ICloudSyncEngine.swift
 599 Sources/AllInOneIMECore/PersonalDictionary.swift
 476 Sources/AllInOneIMECore/Redaction.swift
 1107 Sources/AllInOneIMECore/Reminder.swift

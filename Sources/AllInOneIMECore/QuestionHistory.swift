@@ -160,6 +160,31 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return QuestionHistory(entries: (added + entries).sorted { $0.date > $1.date })
     }
 
+    /// The iCloud sync's `merge`, made from the file as it was `read`, written over the file at `url` under `fileLock`
+    /// with what was recorded since (`keeping`). Nil, nothing written, when a question went from the file since (a Clear,
+    /// the questions deleted as "Remember recent questions" was turned off: `lost`) or `stop` says so, checked under the
+    /// lock: a merge never writes back what the user removed while it ran. What was written.
+    static func write(merge: QuestionHistory, readAs read: QuestionHistory, at url: URL, unless stop: () -> Bool) throws
+        -> QuestionHistory? {
+        try fileLock.withLock {
+            let now = load(from: url)
+            guard !stop(), !now.lost(since: read) else { return nil }
+            let merged = merge.keeping(now, readAs: read)
+            try merged.write(to: url)
+            return merged
+        }
+    }
+
+    /// Whether a question of `read` is gone from these: not asked again (its question is still here, newer) nor pushed
+    /// out by newer ones past `limit`, so removed. A file that can't be read now loads as none: taken as removed too.
+    func lost(since read: QuestionHistory) -> Bool {
+        let here = Set(entries.map { Self.key($0.question) })
+        let gone = read.entries.filter { !here.contains(Self.key($0.question)) }
+        guard !gone.isEmpty else { return false }
+        let pushedOut = entries.count >= Self.limit && gone.allSatisfy { old in entries.allSatisfy { $0.date >= old.date } }
+        return !pushedOut
+    }
+
     /// Moves the file at `url` aside if it is there and can't be read, marked first (`setAsideMark`) so that a sync
     /// running meanwhile never takes the questions it held for a Clear; its new name. A mark that can't be written (a
     /// full disk) throws with the file left where it is, never moved unmarked: the sync then sets it aside itself.
