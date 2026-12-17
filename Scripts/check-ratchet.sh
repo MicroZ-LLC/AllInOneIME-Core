@@ -120,7 +120,8 @@ if [ "$mode" = --base ]; then
     git show "$base:./$list" >"$tmp/was.txt" 2>/dev/null || cp "$list" "$tmp/was.txt"
     entries "$tmp/was.txt" >"$tmp/was"
     awk '
-        NR == FNR { was[$2] = $1; files0++; lines0 += $1; next }
+        # By the file's name, not NR == FNR: with an empty list at the base that test holds for the second file too.
+        FILENAME == ARGV[1] { was[$2] = $1; files0++; lines0 += $1; next }
         { files1++; lines1 += $1; if (($2 in was) && $1 > was[$2]) printf "  %s: %d, was %d\n", $2, $1, was[$2] }
         END { if (files1 > files0) printf "  %d files listed, were %d\n", files1, files0
               if (lines1 > lines0) printf "  %d lines listed in all, were %d\n", lines1, lines0 }' \
