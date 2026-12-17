@@ -390,16 +390,8 @@ extension Converter {
     /// arrives as the result's one translation line (or, if the model ignored the format, its first version).
     public func translateMode(_ input: String, target: OutputLanguage,
                               app: String? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    try await self.runTranslateMode(input, target: target, app: app, continuation: continuation)
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
+        taskStream { continuation in
+            try await self.runTranslateMode(input, target: target, app: app, continuation: continuation)
         }
     }
 
@@ -424,24 +416,7 @@ extension Converter {
         }
         let request = Prompt.translateModeRequest(for: input, target: target, tone: tone, config: config)
         let stream = self.stream(redaction?.protect(request, sent: sent) ?? request, route)
-        var text = ""
-        var firstToken: TimeInterval?
-        var stopReason: String?
-        for try await event in stream {
-            if case let .messageStop(reason) = event { stopReason = reason }
-            if case let .textDelta(delta) = event {
-                text += delta
-            } else if case let .textReplaced(whole) = event {
-                text = whole
-            } else {
-                continue
-            }
-            if firstToken == nil { firstToken = elapsed() }
-            if text.utf8.count > Self.maxOutputBytes {
-                stopReason = "max_tokens"
-                break
-            }
-        }
+        let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started)
         try Task.checkCancellation()
         let parsed = Self.finalResult(text, stopReason: stopReason, output: nil, translations: [target])
         let final = redaction?.restore(parsed) ?? parsed
