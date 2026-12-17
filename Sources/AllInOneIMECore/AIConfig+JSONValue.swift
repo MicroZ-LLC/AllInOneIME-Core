@@ -46,12 +46,15 @@ extension AIConfig.JSONValue: Encodable {
         switch self {
         case .null: try c.encodeNil()
         case let .bool(value): try c.encode(value)
-        case let .number(value):
-            if value == value.rounded(), abs(value) < 1e15 { try c.encode(Int64(value)) } else { try c.encode(value) }
+        case let .number(value): try Self.encode(number: value, into: &c)
         case let .string(value): try c.encode(value)
         case let .array(items): try c.encode(items)
         case let .object(fields): try c.encode(fields)
         }
+    }
+
+    static func encode(number value: Double, into c: inout SingleValueEncodingContainer) throws {
+        if value == value.rounded(), abs(value) < 1e15 { try c.encode(Int64(value)) } else { try c.encode(value) }
     }
 }
 

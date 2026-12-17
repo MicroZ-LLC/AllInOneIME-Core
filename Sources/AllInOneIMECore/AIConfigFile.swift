@@ -16,6 +16,11 @@ enum JSONFileText {
     /// JSON object this can read member by member. A key the object has twice (a line pasted in by hand) is read as its
     /// first (Foundation's readers take the first): set, the first takes the value and the others go; removed, all go.
     static func patched(_ text: String, setting object: [String: AIConfig.JSONValue], keys: Set<String>) -> String? {
+        patched(text, writing: object.mapValues(AIConfig.FileJSON.init), keys: keys)
+    }
+
+    /// `patched`, with values as the file has them (`AIConfig.FileJSON`): an integer is written with its digits.
+    static func patched(_ text: String, writing object: [String: AIConfig.FileJSON], keys: Set<String>) -> String? {
         var bytes = Array(text.utf8)
         guard let (open, close, members) = scan(bytes) else { return nil }
         var first: [String: Int] = [:]
@@ -168,7 +173,7 @@ enum JSONFileText {
     }
 
     /// `value` as `Config.write` formats it (pretty, sorted keys), its lines after the first indented by `indent`.
-    static func encode(_ value: AIConfig.JSONValue, indent: String) -> String {
+    static func encode(_ value: AIConfig.FileJSON, indent: String) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let text = (try? encoder.encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
