@@ -30,6 +30,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
     /// the app.
     public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
+    /// Called on the run's thread just before each check that this Mac's jargon file is still the one the run read,
+    /// ahead of replacing it (`takeJargon`): attempt 1, then each retry after a mismatch. The tests' seam to save the file
+    /// at that point. Nothing in the app.
+    public var beforeJargonCheck: (_ attempt: Int) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
                 questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
@@ -325,26 +329,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if let entry = plan.incoming[ICloudSync.jargonKey] ?? plan.merges[ICloudSync.jargonKey] {
             if case let .data(data)? = try? folder.read(ICloudSync.jargonFile), ICloudSync.fileValue(data) == entry.value,
                ICloudSync.problem(ICloudSync.jargonKey, entry.value, environment: environment) == nil {
-                var list = data
-                if plan.merges[ICloudSync.jargonKey] != nil, let jargon {
-                    list = Data(ICloudSync.mergedJargon(String(decoding: data, as: UTF8.self), String(decoding: jargon, as: UTF8.self)).utf8)
-                    let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: .init(modified: now, by: state.macID))
-                    let provisional = ICloudSync.Entry(value: mine.value, stamp: .joining(state.macID), base: mine.stamp)
-                    plan.entries[ICloudSync.jargonKey] = list == data ? entry
-                        : plan.provisional.contains(ICloudSync.jargonKey) ? provisional : mine
-                    if list != data {
-                        plan.outgoing[ICloudSync.jargonKey] = mine
-                        jargonOut = list
-                    }
-                }
-                if list != jargon {
-                    do {
-                        try FileManager.default.createDirectory(at: jargonURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try list.write(to: jargonURL, options: .atomic)
-                        report.jargonChanged = true
-                    } catch {
-                        return fail(error)
-                    }
+                do {
+                    report.jargonChanged = try takeJargon(data, entry: entry, read: jargon, at: jargonURL, plan: &plan,
+                                                          state: state, now: now, waiting: &waiting, out: &jargonOut)
+                } catch {
+                    return fail(error)
                 }
             } else {
                 // Not here yet: this Mac's own list stays, and nothing goes over iCloud's.
