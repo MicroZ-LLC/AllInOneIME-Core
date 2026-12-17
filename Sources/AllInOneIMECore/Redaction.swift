@@ -427,15 +427,16 @@ public struct Redaction: Sendable {
         for (_, item) in ordered where !kept.contains(where: { NSIntersectionRange($0.range, item.range).length > 0 }) {
             kept.append(item)
         }
-        return kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) }
+        // Back in the original's ranges, those that meet in one of its Characters merged (`merged`).
+        return merged(kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) })
     }
 
     /// The user's word or phrase (folded like the text), in any case, any run of spaces or a line break between its
     /// words, as a whole word where it starts or ends with a Latin letter or digit ("Phoenix" not in "Phoenixes");
-    /// Chinese and other text has no spaces to tell words by.
+    /// Chinese and other text has no spaces to tell words by. Nil for a word with nothing that can be seen (`isVisible`).
     static func wordRegex(_ word: String) -> NSRegularExpression? {
         let folded = word.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !folded.isEmpty else { return nil }
+        guard folded.unicodeScalars.contains(where: isVisible) else { return nil }  // none of it can be seen: no word
         func latin(_ c: Character?) -> Bool { c.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
         let body = folded.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
             .joined(separator: #"\s+"#)

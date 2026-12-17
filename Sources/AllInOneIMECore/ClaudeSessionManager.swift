@@ -533,7 +533,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     }
 
     private static func ended(_ process: any ClaudeSessionProcess, within seconds: TimeInterval) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(seconds)
+        let deadline = ContinuousClock.now + .heldSeconds(seconds)
         while process.isRunning {
             guard ContinuousClock.now < deadline else { return false }
             do { try await Task.sleep(for: .milliseconds(20)) } catch { return !process.isRunning }

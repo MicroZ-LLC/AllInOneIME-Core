@@ -478,19 +478,19 @@ public enum Doctor {
         }
         guard let config else { return [] }
         var out: [Finding] = []
-        let raw = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let raw = data.flatMap { try? OutsideJSON.object(with: $0) as? [String: Any] } ?? [:]
         let unknown = Set(raw.keys).subtracting(knownConfigKeys).sorted()
         if !unknown.isEmpty {
             out.append(Finding(area: .config, status: .warning,
                                title: t.tr("config.json 里有不认识的键", "config.json has keys this version doesn't know"),
                                detail: unknown.prefix(5).joined(separator: ", ") + t.tr("（会被忽略）", " (ignored)")))
         }
-        if config.typeOutRate < TypeOut.slowestRate * 0.999 || config.typeOutRate > TypeOut.fastestRate {
+        // The file's own speed: the config holds it within the range (`Config.init(from:)`).
+        let told = (raw["typeOutRate"] as? NSNumber)?.doubleValue ?? config.typeOutRate
+        if told < TypeOut.slowestRate * 0.999 || told > TypeOut.fastestRate {
             // What the file says, and the range Settings' slider allows (characters a second).
-            func number(_ value: Double) -> String {
-                value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value)
-            }
-            let (rate, slowest, fastest) = ("\(config.typeOutRate)", number(TypeOut.slowestRate), number(TypeOut.fastestRate))
+            func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value) }
+            let (rate, slowest, fastest) = ("\(told)", number(TypeOut.slowestRate), number(TypeOut.fastestRate))
             out.append(Finding(area: .config, status: .problem, title: t.tr("打字速度超出范围", "The typing speed is out of range"),
                                detail: t.tr("每秒 \(rate) 个字（应在 \(slowest) 到 \(fastest) 之间）",
                                             "\(rate) characters a second (should be between \(slowest) and \(fastest))"),

@@ -436,7 +436,7 @@ extension Composer {
     public func handOff(digit: Int) -> [Effect] {
         if digit == 0 { return continueTarget.map { handOff(to: $0) } ?? [] }
         let choices = handoffShown
-        guard showsHandoff, choices.indices.contains(digit - 1) else { return [] }
+        guard showsHandoff, digit > 0, choices.indices.contains(digit - 1) else { return [] }
         return handOff(to: choices[digit - 1])
     }
 

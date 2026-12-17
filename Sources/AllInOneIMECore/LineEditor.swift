@@ -70,7 +70,8 @@ public struct LineEditor: Equatable, Sendable {
     @discardableResult
     public mutating func insert(_ string: String, as edit: Edit, limit: Int = .max) -> Bool {
         let place = insertion
-        let room = max(limit - (text.count - place.count), 0)
+        let used = text.count - place.count
+        let room = limit > used ? limit - used : 0  // never past Int's ends, whatever the limit
         let added = String(string.prefix(room))
         guard !added.isEmpty || !place.isEmpty else { return false }
         record(place.isEmpty ? edit : .other)

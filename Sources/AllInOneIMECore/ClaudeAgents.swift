@@ -63,7 +63,7 @@ public enum ClaudeAgents {
         // From the end: the first one found is the last, and the lines before it aren't parsed.
         for line in transcript.split(separator: "\n").reversed() {
             guard line.contains("\"assistant\""),
-                  let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  let object = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
                   object["type"] as? String == "assistant",
                   let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] else { continue }
             let parts = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }

@@ -50,7 +50,7 @@ enum WholeAnswer {
     /// `request` with `"stream": false` in its body, JSON accepted, and at least `minimumTimeout` to answer: nothing
     /// else changed.
     static func unstreamed(_ request: URLRequest, provider: Provider) throws -> URLRequest {
-        guard let data = request.httpBody, var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        guard let data = request.httpBody, var json = (try? OutsideJSON.object(with: data)) as? [String: Any] else {
             throw ProviderError.invalidResponse(provider, "no request body")
         }
         json["stream"] = false
@@ -76,7 +76,7 @@ enum WholeAnswer {
     /// streamed request: `StreamCheck`). Throws for an error or a problem object (`HTTPProviders.problem`), a refusal,
     /// and what isn't such a body.
     static func events(fromBody body: [UInt8], provider: Provider) throws -> [BedrockStreamEvent] {
-        guard let object = (try? JSONSerialization.jsonObject(with: Data(body))) as? [String: Any] else {
+        guard let object = (try? OutsideJSON.object(with: Data(body))) as? [String: Any] else {
             throw ProviderError.invalidResponse(provider, BedrockClient.capped(String(decoding: body.prefix(1000), as: UTF8.self), 200))
         }
         if let problem = HTTPProviders.problem(in: object, provider: provider) { throw problem }

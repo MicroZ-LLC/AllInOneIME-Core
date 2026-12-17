@@ -178,7 +178,7 @@ public enum AppleModel {
             // Asleep until the timeout would be reached, then again until the new one if a snapshot came meanwhile.
             let watchdog = Task {
                 func deadline() -> C.Instant {
-                    (lastActivity.withLock { $0 } ?? clock.now).advanced(by: .seconds(timeout))
+                    (lastActivity.withLock { $0 } ?? clock.now).advanced(by: .heldSeconds(timeout))
                 }
                 while !Task.isCancelled {
                     if clock.now >= deadline() {
@@ -306,7 +306,7 @@ public enum AppleModelError: Error, LocalizedError, Equatable {
         case .unsupportedLanguage:
             return "Apple Intelligence on this Mac doesn't support this language: use another provider for it"
         case .busy: return "Apple Intelligence is busy: try again in a moment"
-        case let .timedOut(seconds): return "Apple Intelligence didn't answer within \(Int(seconds)) seconds"
+        case let .timedOut(seconds): return "Apple Intelligence didn't answer within \(Int(clamping: seconds, rounding: .towardZero)) seconds"
         case let .failed(detail): return "Apple Intelligence: \(detail)"
         }
     }

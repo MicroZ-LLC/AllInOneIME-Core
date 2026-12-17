@@ -204,7 +204,7 @@ public enum HTTPProviders {
     static func httpError(provider: Provider, status: Int, body: [UInt8]) -> ProviderError {
         if provider == .hosted, status == 401 { return .signedOut }
         if provider == .hosted, status == 402 { return .quotaExhausted }
-        let object = try? JSONSerialization.jsonObject(with: Data(body)) as? [String: Any]
+        let object = try? OutsideJSON.object(with: Data(body)) as? [String: Any]
         let error = object?["error"] as? [String: Any]
         if provider == .hosted, status == 502, let type = error.flatMap(errorType), hostedRefusals.contains(type) {
             return .refused(.hosted)
@@ -355,7 +355,7 @@ extension BedrockStreamEvent {
 extension HTTPProviders {
     /// The Claude API's last event (`{"type": "message_stop"}`): nothing comes after it.
     static func isMessageStop(_ payload: String) -> Bool {
-        let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]
+        let object = try? OutsideJSON.object(with: Data(payload.utf8)) as? [String: Any]
         return object?["type"] as? String == "message_stop"
     }
 }
