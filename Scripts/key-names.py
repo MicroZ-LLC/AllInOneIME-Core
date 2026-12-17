@@ -68,9 +68,10 @@ def key_length(part, names):
 
 
 def footer_words(strings, names):
-    """Each word that a translated footer says after a key, with the footers it is in (each as its English and its
-    translation, both with %@ filled as a key). A footer: an entry whose English has a part that starts with a key
-    ("Space pick · ⌫ erase", with or without Esc; "%@ / Esc as typed", one part)."""
+    """Each word that a translated footer says after a key, with where it says it: the footer's translation, and the
+    part of the footer it is in, as the English and as the translation (all with %@ filled as a key). A footer: an
+    entry whose English has a part that starts with a key ("Space pick · ⌫ erase", with or without Esc; "%@ / Esc as
+    typed", one part)."""
     filled = lambda text: re.sub(r"%(\d+\$)?@", "⏎", text)
     words = {}
     for key, entry in strings.items():
@@ -90,9 +91,9 @@ def footer_words(strings, names):
                 continue
             for part, translation in zip(english, parts):
                 for word in translation.split(" ")[key_length(part, names):]:
-                    footers = words.setdefault(nfc(word), [])
-                    if (filled(key), filled(text)) not in footers:
-                        footers.append((filled(key), filled(text)))
+                    places = words.setdefault(nfc(word), [])
+                    if (filled(text), part, translation) not in places:
+                        places.append((filled(text), part, translation))
     return words
 
 
@@ -101,11 +102,14 @@ def mentions(text, word):
     return sum(1 for token in nfc(text).split(" ") if token.strip(".,;:!?…()（）「」“”„«»\"'\u00a0") == word)
 
 
-def is_word_after_key(value, keys, english, text):
-    """Whether the translation `text` of the footer `english` says `value` (a translation of the keys' names `keys`) as
-    an ordinary word. Not when it says it no more often than the English says those keys: then each time it is the
-    key itself, named later in a sentence ("Space picks words; … Space again runs it": "Espace … Espace")."""
-    return mentions(text, value) > sum(mentions(english, key) for key in keys)
+def is_word_after_key(value, keys, english, translation):
+    """Whether `translation`, a part of a translated footer, says `value` (a translation of the keys' names `keys`) as
+    an ordinary word, `english` being the same part of the English. Not when it says it no more often than that part
+    of the English says those keys: then each time it is the key itself, named later in a sentence ("Space picks words;
+    … Space again runs it": "Espace … Espace"). Part by part: a key the English names in one part is no key said as a
+    word in another ("Space picks · type @ first for commands": "Space sélectionne · Espace réservé aux commandes")."""
+    return mentions(translation, value) > sum(mentions(english, key) for key in keys)
+
 
 def translated(names):
     strings = json.loads(catalog.read_text(encoding="utf-8"))["strings"]
@@ -121,7 +125,8 @@ def translated(names):
     words = footer_words(strings, names)
     clashes = {}
     for value, keys in found.items():
-        footers = [text for english, text in words.get(value, []) if is_word_after_key(value, keys, english, text)]
+        footers = [text for text, english, translation in words.get(value, [])
+                   if is_word_after_key(value, keys, english, translation)]
         if footers:
             clashes[value] = footers[0]
     return sorted(set(found) - set(clashes)), clashes
