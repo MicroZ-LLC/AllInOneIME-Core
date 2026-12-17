@@ -73,24 +73,24 @@ struct StoreFileTests {
         Issue.record("a file in a folder that can't be searched can't be told missing")
     }
 
+    /// Through the store itself: launches that find the same damaged values (bytes cut off, a string) keep one copy of
+    /// each under a key named by what it holds, however many; the store then writes its own value; nothing else is added.
     @Test func aDamagedAutocompleteValueIsKeptOnceUnderAKeyNamedByWhatItHolds() {
-        let defaults = MemoryKeyValueStore()
+        let defaults = RecordingKeyValueStore()
         let bytes = Data(#"{"asked":4"#.utf8)
         defaults.set(bytes, forKey: AutocompleteStore.metricsKey)
-        let aside = AutocompleteStore.asideKey(AutocompleteStore.metricsKey, bytes)
-        var held = Set<String>()
-        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults, held: &held) == nil)
-        #expect(defaults.data(forKey: aside) == bytes)
-        // Found again at the next launch: the same key, nothing more.
-        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults, held: &held) == nil)
-        #expect(defaults.data(forKey: aside) == bytes)
-        // Another value never shares a key with it.
-        #expect(AutocompleteStore.asideKey(AutocompleteStore.metricsKey, Data(#"{"asked":5"#.utf8)) != aside)
-        // A value of another type is kept as it was.
         defaults.set("not data", forKey: AutocompleteStore.learningKey)
-        #expect(AutocompleteStore.kept(Autocomplete.Learning.self, AutocompleteStore.learningKey, in: defaults, held: &held) == nil)
-        let textAside = AutocompleteStore.asideKey(AutocompleteStore.learningKey, Data("not data".utf8))
-        #expect(defaults.string(forKey: textAside) == "not data")
-        #expect(held.isEmpty, "every copy read back: nothing held")
+        for _ in 0..<3 { _ = AutocompleteStore(defaults: defaults, writeDelay: 3600) }  // launches that save nothing
+        let metricsAside = AutocompleteStore.asideKey(AutocompleteStore.metricsKey, bytes)
+        let learningAside = AutocompleteStore.asideKey(AutocompleteStore.learningKey, Data("not data".utf8))
+        #expect(defaults.keys == [AutocompleteStore.learningKey, learningAside, AutocompleteStore.metricsKey, metricsAside].sorted(),
+                "one copy of each, whatever the launches: \(defaults.keys)")
+        let store = AutocompleteStore(defaults: defaults, writeDelay: 3600)
+        store.count { $0.asked += 1 }
+        store.flush()
+        #expect(defaults.data(forKey: metricsAside) == bytes && defaults.string(forKey: learningAside) == "not data")
+        #expect(defaults.data(forKey: AutocompleteStore.metricsKey) != bytes, "the store's own value written once copied")
+        #expect(defaults.keys.filter { $0.contains(".unreadable-") }.count == 2, "\(defaults.keys)")
+        #expect(AutocompleteStore.asideKey(AutocompleteStore.metricsKey, Data(#"{"asked":5"#.utf8)) != metricsAside)
     }
 }

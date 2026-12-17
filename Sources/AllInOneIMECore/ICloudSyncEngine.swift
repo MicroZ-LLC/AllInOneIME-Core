@@ -104,8 +104,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         guard settings.enabled else {
             // Off: what it had synced rejoins when it is turned on again.
             var state = ICloudSync.State.load(from: stateURL)
-            if state.hasSynced, state.paused != state.joined {
-                state.paused = state.joined
+            if !state.synced.isEmpty, state.paused != state.synced {
+                state.paused = state.synced
                 try? state.write(to: stateURL)
             }
             return Report(outcome: .off)
@@ -164,7 +164,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var categories = settings.categories
         // Questions only where they are remembered at all.
         if !config.rememberQuestions { categories.remove(.recentQuestions) }
-        state.paused.formUnion(state.joined.subtracting(categories))
+        state.paused.formUnion(state.synced.subtracting(categories))
         // Recent questions not synced now (not remembered, or the switch off): what went from here meanwhile is no Clear.
         if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
@@ -405,7 +405,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             // the others from counting as synced.
             let done = categories.subtracting(waiting)
             state.joined.formUnion(done)
-            state.paused.subtract(done)
+            state.unpause(done, of: categories)
             state.lastSync = now
             state.lastError = nil
         }
@@ -444,7 +444,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// record (`forgottenURL`) that a run reads after it reads the questions file, so even a run going on meanwhile never
     /// takes the deletion for a Clear.
     public func forgetQuestionsSeen() {
-        guard FileManager.default.fileExists(atPath: stateURL.path) else { return }
+        // Also before the first sync has made a record, while sync is on: a run going on may be making it.
+        guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
+        else { return }
+        try? FileManager.default.createDirectory(at: forgottenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data(ICloudSync.dateText(Platform.current.clock.now).utf8).write(to: forgottenURL, options: .atomic)
     }
 

@@ -22,7 +22,8 @@ extension ICloudSyncEngine {
     /// The custom commands, when they joined while the jargon list waited (it couldn't be read, or hadn't come down):
     /// the category isn't joined, but the commands have a record (`State.entries`, made only by a run that planned them
     /// with iCloud readable, so only by that join). They are planned again on their own as a joined category's are
-    /// (normal: each change wins or loses by the normal rule), while the list still joins: a second join would merge them
+    /// (normal: each change wins or loses by the normal rule; rejoining after the category was switched off, `State.synced`),
+    /// while the list still joins: a second join would merge them
     /// again, which brings back a command another Mac deleted since. Only while the run syncs the category: one switched
     /// off is never planned. No field of its own in the record, so a record of 0.7.8 in this state (its list waited) is
     /// read the same way: its commands did join once, and their record is what that join left.
@@ -33,7 +34,7 @@ extension ICloudSyncEngine {
         guard categories.contains(.jargon), !state.joined.contains(.jargon), known[key] != nil else { return }
         let apart = ICloudSync.plan(local: local.filter { $0.key == key }, known: known.filter { $0.key == key },
                                     remote: remote.map { $0.filter { $0.key == key } }, categories: [.jargon],
-                                    modes: [.jargon: .normal], mac: state.macID, now: now, changedAt: { _ in changedAt },
+                                    modes: [.jargon: state.paused.contains(.jargon) ? .rejoining : .normal], mac: state.macID, now: now, changedAt: { _ in changedAt },
                                     refused: state.rejected.mapValues(\.stamp).filter { $0.key == key })
         (plan.incoming[key], plan.outgoing[key], plan.entries[key]) = (apart.incoming[key], apart.outgoing[key], apart.entries[key])
         (plan.kept[key], plan.merges[key]) = (apart.kept[key], apart.merges[key])
@@ -48,5 +49,21 @@ extension ICloudSyncEngine {
         plan.outgoing[key] = nil
         plan.incoming[key] = nil
         plan.merges[key] = nil
+    }
+}
+
+extension ICloudSync.State {
+    /// The categories this Mac has synced: those joined, and the jargon category whose commands joined while its list
+    /// waited (they have a record: `ICloudSyncEngine.planJoinedCommands`). Switched off, they are paused, and rejoin.
+    var synced: Set<ICloudSync.Category> {
+        entries[ICloudSync.commandsKey] != nil ? joined.union([.jargon]) : joined
+    }
+
+    /// After a run that read iCloud: the categories `done` (joined or rejoined) no longer paused; nor the jargon category
+    /// synced (in `categories`) but not joined yet (its list waits), whose commands rejoined this run if it was paused:
+    /// they are planned as joined from now on (`ICloudSyncEngine.planJoinedCommands`).
+    mutating func unpause(_ done: Set<ICloudSync.Category>, of categories: Set<ICloudSync.Category>) {
+        paused.subtract(done)
+        if categories.contains(.jargon), !joined.contains(.jargon) { paused.remove(.jargon) }
     }
 }

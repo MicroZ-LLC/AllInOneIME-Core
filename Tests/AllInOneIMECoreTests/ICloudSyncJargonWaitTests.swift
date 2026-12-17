@@ -48,11 +48,18 @@ struct ICloudSyncJargonWaitTests {
             $0.iCloudSync.jargon = false
             $0.customCommands[0].prompt = "edited on A while off"
         }
-        b.edit(at: pt(4)) { $0.customCommands.append(probeCommand("new on B")) }
-        b.sync(at: pt(5))
-        let report = a.sync(at: pt(6))
+        // Nothing goes out: iCloud's commands are still B's entry (no deletion or edit stamped by A).
+        let icloud = { () throws -> ICloudSync.Entry? in
+            let data = try Data(contentsOf: a.engine.folder.url.appendingPathComponent(ICloudSync.settingsFile))
+            return try ICloudSync.RemoteSettings.parse(data).entries[ICloudSync.commandsKey]
+        }
+        let before = try icloud()
+        a.sync(at: pt(4))
+        #expect(try icloud() == before, "A put its commands up while their switch was off")
+        // Nothing comes in: B's newer change doesn't replace A's list.
+        b.edit(at: pt(5)) { $0.customCommands.append(probeCommand("new on B")) }
+        b.sync(at: pt(6))
+        let report = a.sync(at: pt(7))
         #expect(a.commands == ["shared"] && Self.prompt(a, "shared") == "edited on A while off", "A: \(a.commands) (\(report.outcome))")
-        b.sync(at: pt(7))
-        #expect(b.commands == ["new on B", "shared"] && Self.prompt(b, "shared") == "do shared", "B: \(b.commands)")
     }
 }

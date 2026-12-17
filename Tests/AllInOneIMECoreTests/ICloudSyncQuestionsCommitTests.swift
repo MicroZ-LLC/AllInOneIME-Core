@@ -53,7 +53,9 @@ struct ICloudSyncQuestionsCommitTests {
         #expect(!Self.uploaded(a).contains("Private second"), "cleared, but put up: \(Self.uploaded(a))")
         #expect(a.questions.isEmpty)
         #expect(report.outcome == .waiting && report.waitingFor.contains(.recentQuestions), "\(report.outcome)")
-        #expect(a.state.questionsSeen.isEmpty, "the questions cleared are not recorded as seen")
+        // The Clear's own record never made (a quit): the next run tells it from the questions the run had, and puts it up.
+        a.sync(at: pt(5))
+        #expect(Self.uploaded(a).isEmpty && a.questions.isEmpty, "after the next run: iCloud \(Self.uploaded(a)), A \(a.questions)")
         withExtendedLifetime(world) {}
     }
 
@@ -111,14 +113,13 @@ struct ICloudSyncQuestionsCommitTests {
         let world = ProbeWorld()
         let (a, b) = Self.macsWithAMergePending(world, "commit-ask-local")
         let url = a.engine.questionsURL
-        let seenBefore = a.state.questionsSeen
         let (report, commits) = Self.run(a, at: pt(6), before: .local) {
             _ = try? QuestionHistory.update(at: url) { $0.record(.init(question: "Asked meanwhile", answer: "an answer", date: pt(6.1))) }
         }
         #expect(commits == [.local], "no commit after the refused one: \(commits)")
         #expect(report.outcome == .waiting && report.waitingFor == [.recentQuestions], "\(report.outcome) \(report.waitingFor)")
         #expect(a.questions == ["Asked meanwhile", "Mine, not up yet", "Mine"], "the file as the user left it: \(a.questions)")
-        #expect(a.state.questionsSeen == seenBefore && a.state.questionsCleared == nil, "the record as before the run")
+        #expect(a.state.questionsCleared == nil, "a question asked is no Clear")
         #expect(!Self.uploaded(a).contains("Mine, not up yet"))
         a.sync(at: pt(7)); b.sync(at: pt(8))
         #expect(a.questions == ["Asked meanwhile", "Mine, not up yet", "From B", "Mine"], "A: \(a.questions)")
@@ -170,14 +171,47 @@ struct ICloudSyncQuestionsCommitTests {
         withExtendedLifetime(world) {}
     }
 
-    @Test func aRunWithNothingToCommitCommitsNothingAndRecordsWhatItSaw() {
+    @Test func aRunWithNothingToCommitCommitsNothingAndRecordsWhatItSaw() throws {
         let world = ProbeWorld()
         let (a, _) = Self.macsWithAMergePending(world, "commit-nothing")
         a.sync(at: pt(6))
+        // The record made to see nothing, so that only the next run can fill it.
+        var state = a.state
+        state.questionsSeen = [:]
+        try state.write(to: a.engine.stateURL)
         let (report, commits) = Self.run(a, at: pt(7), before: .local) {}
         #expect(commits.isEmpty, "\(commits)")
         #expect(report.outcome == .synced, "\(report.outcome)")
-        #expect(Set(a.state.questionsSeen.keys) == Set(a.questions.map(ICloudSyncEngine.questionHash)))
+        #expect(!a.questions.isEmpty && Set(a.state.questionsSeen.keys) == Set(a.questions.map(ICloudSyncEngine.questionHash)))
+        withExtendedLifetime(world) {}
+    }
+
+    /// The run read a mark of a deletion without a Clear (Remember being turned off, in the app's order: mark, delete,
+    /// save), wrote its merge, and the file went before the upload. Nothing is seen, so turned on again before any
+    /// other run, no Clear is told from the questions gone: B keeps its own.
+    @Test func aRunThatReadAMarkLeavesNothingSeenWhenItsUploadIsRefused() {
+        let world = ProbeWorld()
+        let (a, b) = Self.macsWithAMergePending(world, "commit-mark")
+        let url = a.engine.questionsURL
+        a.engine.forgetQuestionsSeen()
+        let (report, commits) = Self.run(a, at: pt(6), before: .upload) {
+            _ = try? QuestionHistory.update(at: url) { $0 = QuestionHistory() }
+        }
+        #expect(commits == [.local, .upload] && report.outcome == .waiting, "\(commits) \(report.outcome)")
+        #expect(a.state.questionsSeen.isEmpty && a.state.questionsCleared == nil, "a mark read: nothing seen, no Clear")
+        a.sync(at: pt(7)); b.sync(at: pt(8))
+        #expect(b.questions.contains("From B") && b.questions.contains("Mine"), "B: \(b.questions)")
+        withExtendedLifetime(world) {}
+    }
+
+    /// Remember turned off during a Mac's first sync (no record yet): the mark is left all the same, so the questions
+    /// deleted are never taken for a Clear.
+    @Test func forgettingBeforeTheFirstRecordLeavesTheMark() {
+        let world = ProbeWorld()
+        let a = ProbeMac("commit-first", in: world, drive: world.drive("commit-first")) { $0.iCloudSync = Self.on }
+        #expect(!FileManager.default.fileExists(atPath: a.engine.stateURL.path), "setup: no record yet")
+        a.engine.forgetQuestionsSeen()
+        #expect(FileManager.default.fileExists(atPath: a.engine.forgottenURL.path))
         withExtendedLifetime(world) {}
     }
 }

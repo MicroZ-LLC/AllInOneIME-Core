@@ -49,15 +49,19 @@ extension ICloudSyncEngine {
         }
         // Deleted without a Clear, or set aside unreadable when a question was saved (`QuestionHistory.write`): the marks
         // are read after the file, so a deletion this run saw is always marked.
+        var marked = false
         for mark in marks {
             if let data = try? Data(contentsOf: mark) {
-                state.questionsSeen = [:]
+                (state.questionsSeen, marked) = ([:], true)
                 if (try? Data(contentsOf: mark)) == data { try? FileManager.default.removeItem(at: mark) }
             }
         }
-        // What a commit refused leaves (`refused`).
-        let before = (seen: state.questionsSeen, cleared: state.questionsCleared)
         let mine = Dictionary(history.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
+        // What a commit refused before the local write leaves (`refused`): the record as the run found it, with the
+        // questions this Mac's file had as the run read it seen too (none when the run read a mark). A Clear made during
+        // the run, whose own record the app makes only after it (or never: a quit), is then told by the next run from
+        // them, as one made between two runs is. Nothing else: they are only seen, never taken for a Clear here.
+        let before = (seen: state.questionsSeen.merging(mine, uniquingKeysWith: max), cleared: state.questionsCleared, marked: marked)
         var cleared = state.questionsCleared
         let gone = state.questionsSeen.filter { mine[$0.key] == nil }
         if let newest = gone.values.max(), !Self.pushedOut(gone.values, by: history) { cleared = max(cleared ?? newest, newest) }
@@ -85,43 +89,46 @@ extension ICloudSyncEngine {
         let merged = QuestionHistory(entries: entries.sorted { $0.date > $1.date })
         let data = Self.encodedQuestions(merged, cleared: allCleared)
         let unchanged = icloud.map { $0.data == data } ?? (merged.entries.isEmpty && allCleared == nil && entry == nil)
-        let result = commitMerge(merged, read: (found.value, history), upload: unchanged ? nil : data, state: &state, before: before)
-        if case .done = result { state.questionsCleared = allCleared }
-        return result
+        return commitMerge((merged, allCleared), read: (found.value, history), upload: unchanged ? nil : data, state: &state,
+                           before: before)
     }
 
     /// The merge committed: written here when it changes this Mac's file (as `read`), then put up (`upload`), each
     /// through `commitQuestions`, against what this Mac's file holds as far as the run knows: what it read, then what it
     /// wrote. Done: the questions merged are seen.
-    private func commitMerge(_ merged: QuestionHistory, read: (data: Data?, history: QuestionHistory), upload data: Data?,
-                             state: inout ICloudSync.State, before: (seen: [String: Date], cleared: Date?)) -> QuestionsResult {
-        let url = questionsURL, folder = folder
-        var (expected, had) = read
+    private func commitMerge(_ merge: (history: QuestionHistory, cleared: Date?), read: (data: Data?, history: QuestionHistory),
+                             upload data: Data?, state: inout ICloudSync.State,
+                             before: (seen: [String: Date], cleared: Date?, marked: Bool)) -> QuestionsResult {
+        let url = questionsURL, folder = folder, merged = merge.history
+        // The record as of the last commit: as the run found it, then as after its local write (the merge seen, as the
+        // base records it after that write).
+        var expected = read.data, record = (seen: before.seen, cleared: before.cleared)
+        let seen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
         do {
             if merged != read.history {
                 switch try commitQuestions(.local, over: expected, { _ = try merged.writeHeld(to: url) }) {
-                case let .refused(now, remember): return refused(&state, before, had: had, now: now, remember: remember)
-                case let .done(written): (expected, had) = (written, merged)
+                case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
+                case let .done(written): (expected, record) = (written, (seen, merge.cleared))
                 }
             }
             if let data {
                 switch try commitQuestions(.upload, over: expected, { try folder.write(ICloudSync.questionsFile, data, private: true) }) {
-                case let .refused(now, remember): return refused(&state, before, had: had, now: now, remember: remember)
+                case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
                 case .done: break
                 }
             }
         } catch {
             return .failed(error)
         }
-        state.questionsSeen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
+        (state.questionsSeen, state.questionsCleared) = (seen, merge.cleared)
         return .done(changed: merged != read.history, upload: data)
     }
 
-    /// How a commit went: done (this Mac's file as it is after it), or refused (the file as found, and whether
-    /// "Remember recent questions" is on).
+    /// How a commit went: done (this Mac's file as it is after it), or refused (whether "Remember recent questions" is
+    /// on: nil when the config couldn't be read).
     enum QuestionsCommitted {
         case done(Data?)
-        case refused(StoreFile.Found<Data>, remember: Bool?)
+        case refused(remember: Bool?)
     }
 
     /// `write` done under `QuestionHistory.fileLock`, held through it, only when this Mac's questions file is still byte
@@ -143,42 +150,21 @@ extension ICloudSyncEngine {
             case let .value(data): same = expected == data
             case .unreadable, .undecodable: same = false
             }
-            guard same, remember == true else { return .refused(found, remember: remember) }
+            guard same, remember == true else { return .refused(remember: remember) }
             try write()
             return .done(StoreFile.read(url).value)
         }
     }
 
-    /// A commit refused: the run commits nothing more, and waits. The record of the questions seen is left as the run
-    /// found it (`before`), so the next run tells what happened as for a change made between two runs; with one
-    /// exception, the base's own rule applied at once: questions this run had in the file (`had`) or had seen that are gone
-    /// from it now (`now`), not pushed out, are a Clear dated by the newest of them, and are seen no more (a Clear made
-    /// during a run survives a quit before the app records it). Never with "Remember recent questions" off, a mark of a
-    /// deletion without a Clear (`marks`), or no record yet (the app's own Clear and the marks are made only where there
-    /// is one): those are no Clear, and nothing is seen.
-    private func refused(_ state: inout ICloudSync.State, _ before: (seen: [String: Date], cleared: Date?), had: QuestionHistory,
-                         now: StoreFile.Found<Data>, remember: Bool?) -> QuestionsResult {
-        (state.questionsSeen, state.questionsCleared) = before
-        guard remember != nil else { return .waiting }  // the config couldn't be read: nothing told
-        guard remember == true, FileManager.default.fileExists(atPath: stateURL.path),
-              !marks.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
-            state.questionsSeen = [:]
-            return .waiting
-        }
-        var left = QuestionHistory()
-        switch now {
-        case .missing: break
-        case let .value(data): left = Self.decodedQuestions(data)?.history ?? QuestionHistory()
-        case .unreadable, .undecodable: return .waiting
-        }
-        let there = Set(left.entries.map { Self.questionHash($0.question) })
-        var gone = state.questionsSeen.filter { !there.contains($0.key) }
-        for entry in had.entries where !there.contains(Self.questionHash(entry.question)) {
-            gone[Self.questionHash(entry.question)] = max(gone[Self.questionHash(entry.question)] ?? entry.date, entry.date)
-        }
-        guard let newest = gone.values.max(), !Self.pushedOut(gone.values, by: left) else { return .waiting }
-        state.questionsCleared = max(state.questionsCleared ?? newest, newest)
-        state.questionsSeen = state.questionsSeen.filter { there.contains($0.key) }
+    /// A commit refused: the run commits nothing more, and waits, with the record of the questions seen as of its last
+    /// commit (`record`: as the run found it, or as after its local write). Nothing is told from what changed: the next
+    /// run applies the rule for a change made between two runs. None is seen (`forget`) when "Remember recent questions"
+    /// is off now, or the run read a mark of a deletion without a Clear (`marks`): those are no Clear, as in a run that
+    /// doesn't sync the questions.
+    private func refused(_ state: inout ICloudSync.State, _ record: (seen: [String: Date], cleared: Date?),
+                         forget: Bool) -> QuestionsResult {
+        (state.questionsSeen, state.questionsCleared) = record
+        if forget { state.questionsSeen = [:] }
         return .waiting
     }
 
