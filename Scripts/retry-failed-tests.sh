@@ -13,6 +13,10 @@
 #     failure (none in this repository) isn't run again.
 #   - The second run takes the first one's arguments without its --filter, plus --skip-build, --no-parallel and a filter
 #     of exactly these tests; its own per-test timeouts are the tests' own.
+#   - The second run counts as passed only with its own passing result for each test: it exited 0, its results file is
+#     whole (ends with </testsuites>), each test it was asked for has exactly one <testcase> there (the same decoded
+#     classname and name, attributes in any order) with no <failure, <error or <skipped in it, and no other test is
+#     there. Otherwise it's a real failure (the first run's status), and each test not proven is named with the reason.
 # Usage: retry-failed-tests.sh swift test [--package-path P] [--filter F] [--skip S] …
 set -u
 limit=${RETRY_LIMIT:-5}
@@ -55,14 +59,16 @@ grep -q "Test run with .* failed" "$work/first.log" || give_up "the run didn't e
 grep -Eq "Executed [0-9]+ tests?, with [1-9][0-9]* failures?" "$work/first.log" && give_up "an XCTest test failed"
 
 # The failed tests: "classname<TAB>name", once each.
-awk '
+# An attribute's value in a tag, its entities decoded (shared by both awk programs below).
+attr_fn='
     function attr(line, key,    s) {
         # " name=" and not the end of " classname=".
         if (!match(line, " " key "=\"[^\"]*\"")) return ""
         s = substr(line, RSTART + length(key) + 3, RLENGTH - length(key) - 4)
         gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&amp;/, "\\&", s)
         return s
-    }
+    }'
+awk "$attr_fn"'
     /<testcase / { suite = attr($0, "classname"); test = attr($0, "name"); open = ($0 !~ /\/>[[:space:]]*$/); next }
     /<failure/ || /<error/ { if (open && !((suite, test) in seen)) { seen[suite, test] = 1; print suite "\t" test } }
     /<\/testcase>/ { open = 0 }
@@ -103,11 +109,13 @@ swift test list --skip-build ${package:+--package-path "$package"} ${scratch:+--
 
 filter=""
 : > "$work/ids"
+: > "$work/asked.tsv"
 while IFS="$(printf '\t')" read -r suite test; do
     module=${suite%%.*}
     if [ "$module" = "$suite" ]; then id="$module.$test"; else id="$module.$(printf '%s' "${suite#*.}" | tr . /)/$test"; fi
     grep -Fxq "$id" "$listed" || give_up "\"$id\" (from $suite $test) isn't in swift test list"
     printf '%s\n' "$id" >> "$work/ids"
+    printf '%s\t%s\t%s\n' "$suite" "$test" "$id" >> "$work/asked.tsv"
     escaped=$(printf '%s' "$id" | sed 's/[][\\.*^$+?(){}|]/\\&/g')
     filter="${filter:+$filter|}^$escaped"
 done < "$work/failed.tsv"
@@ -120,10 +128,83 @@ set --
 while IFS= read -r arg; do set -- "$@" "$arg"; done < "$work/args"
 second=0
 run_logged "$work/second.log" "$@" --skip-build --no-parallel --filter "$filter" --xunit-output "$work/second.xml" || second=$?
-ran=$(grep -c "<testcase " "$work/second-swift-testing.xml" 2>/dev/null) || true
-ran=${ran:-0}
-if [ "$second" -ne 0 ] || [ "$ran" -lt "$count" ]; then
-    echo "retry-failed-tests: they failed again ($ran of $count run): a real failure" >&2
+# The gate: the second run proves each test passed only by its own result. Its exit status is 0; its results file is
+# whole (its last line ends with </testsuites>); each asked test has exactly one <testcase> there (decoded classname
+# and name, in any order of attributes), closed with no <failure, <error or <skipped in it; and no other test is there.
+# Prints one line for each thing not proven and exits 1 when there is one.
+second_xml="$work/second-swift-testing.xml"
+: > "$work/unproven"
+[ "$second" -eq 0 ] || echo "the retry exited with $second" >> "$work/unproven"
+if [ -f "$second_xml" ]; then
+    awk -F '\t' "$attr_fn"'
+        # The line with every "…" value made "_…_" of the same length: its tags are found there, not in a test name.
+        function mask(s,    out, n, fill) {
+            out = ""
+            while (match(s, /"[^"]*"/)) {
+                fill = ""
+                for (n = RLENGTH - 2; n > 0; n--) fill = fill "_"
+                out = out substr(s, 1, RSTART - 1) "\"" fill "\""
+                s = substr(s, RSTART + RLENGTH)
+            }
+            return out s
+        }
+        function shown(key,    p) { split(key, p, SUBSEP); return p[1] " " p[2] }
+        function bad(key, what) { if (!(key in outcome)) outcome[key] = what }
+        NR == FNR { asked[$1, $2] = $3; order[++n] = $1 SUBSEP $2; next }
+        {
+            line = $0
+            m = mask(line)
+            if (m ~ /[^ \t\r]/) last = m
+            while (1) {
+                if (cur == "") {
+                    if (!match(m " ", "<testcase[ \t\r/>]")) break
+                    m = substr(m, RSTART); line = substr(line, RSTART)
+                    end = index(m, ">")
+                    if (end == 0) { broken = 1; break }    # a tag over more than one line: not written by Swift Testing
+                    key = attr(substr(line, 1, end), "classname") SUBSEP attr(substr(line, 1, end), "name")
+                    count[key]++
+                    if (!(key in asked) && !(key in extra)) { extra[key] = 1; extras[++nextra] = key }
+                    if (substr(m, end - 1, 1) == "/") closed[key] = 1; else cur = key
+                    m = substr(m, end + 1); line = substr(line, end + 1)
+                    continue
+                }
+                # In an open <testcase>: the first of its failure, error, skip, end, or a next <testcase> (no end).
+                first = 0; what = ""
+                split("<failure <error <skipped </testcase> <testcase", tokens, " ")
+                for (t = 1; t <= 5; t++) {
+                    p = index(m, tokens[t])
+                    if (p > 0 && (first == 0 || p < first)) { first = p; what = tokens[t] }
+                }
+                if (first == 0) break
+                if (what == "<testcase") { bad(cur, "its <testcase> is not closed"); cur = ""; m = substr(m, first); line = substr(line, first); continue }
+                if (what == "</testcase>") { closed[cur] = 1; cur = "" }
+                else if (what == "<failure") bad(cur, "failed")
+                else if (what == "<error") bad(cur, "had an error")
+                else bad(cur, "was skipped")
+                m = substr(m, first + length(what)); line = substr(line, first + length(what))
+            }
+        }
+        END {
+            if (cur != "") bad(cur, "its <testcase> is not closed")
+            if (broken) print "a <testcase> tag in the results is not on one line"
+            if (last !~ /<\/testsuites>[ \t\r]*$/) print "the results file is incomplete (it does not end with </testsuites>)"
+            for (i = 1; i <= n; i++) {
+                key = order[i]
+                if (!(key in count)) print asked[key] ": not in the results"
+                else if (count[key] > 1) print asked[key] ": in the results " count[key] " times"
+                else if (key in outcome) print asked[key] ": " outcome[key]
+                else if (!(key in closed)) print asked[key] ": its <testcase> is not closed"
+            }
+            for (i = 1; i <= nextra; i++) print "not asked for, but in the results: " shown(extras[i])
+        }
+    ' "$work/asked.tsv" "$second_xml" >> "$work/unproven" \
+        || echo "the results could not be read" >> "$work/unproven"
+else
+    echo "the retry wrote no results file" >> "$work/unproven"
+fi
+if [ -s "$work/unproven" ]; then
+    sed 's/^/retry-failed-tests:   /' "$work/unproven" >&2
+    echo "retry-failed-tests: the retry didn't show all $count passing: a real failure" >&2
     exit "$status"
 fi
 while IFS= read -r id; do
