@@ -37,7 +37,7 @@ extension ICloudSyncEngine {
                                     modes: [.jargon: state.paused.contains(.jargon) ? .rejoining : .normal], mac: state.macID, now: now, changedAt: { _ in changedAt },
                                     refused: state.rejected.mapValues(\.stamp).filter { $0.key == key })
         (plan.incoming[key], plan.outgoing[key], plan.entries[key]) = (apart.incoming[key], apart.outgoing[key], apart.entries[key])
-        (plan.kept[key], plan.merges[key]) = (apart.kept[key], apart.merges[key])
+        (plan.kept[key], plan.merges[key], plan.listMerged[key]) = (apart.kept[key], apart.merges[key], apart.listMerged[key])
         if apart.provisional.contains(key) { plan.provisional.insert(key) } else { plan.provisional.remove(key) }
     }
 

@@ -430,8 +430,11 @@ public enum ICloudSync {
         /// they never beat a real change. Collections (`mergedOnJoin`) are merged with iCloud's instead.
         case joining
         /// Synced before, then turned off, now on again: a key iCloud changed meanwhile takes iCloud's value (also when
-        /// this Mac changed it too); a key only this Mac changed goes up, stamped now; a collection this Mac changed
-        /// meanwhile is merged with iCloud's, so that it never drops what it added.
+        /// this Mac changed it too); a key only this Mac changed goes up, stamped now. A synced list (`listItemKey`) with
+        /// a record (kept while off: the list as both Macs last had it in common) syncs as in a normal run: changed on
+        /// both Macs meanwhile, it is merged item by item (`listMerge`), so that what either Mac added stays and what
+        /// either removed stays removed. A collection with no record that this Mac changed meanwhile is merged with
+        /// iCloud's as on a join (`mergedOnJoin`), so that it never drops what it added; so is the jargon list.
         case rejoining
         /// Each key's newest change wins.
         case normal
@@ -454,7 +457,8 @@ public enum ICloudSync {
         /// entry; `kept` is what to record instead when it isn't put in (refused, or a file not downloaded yet).
         public var entries: [String: Entry] = [:]
         public var kept: [String: Entry] = [:]
-        /// Collections to merge with iCloud's (`mergedOnJoin`), with iCloud's entry: joining, or changed here while off.
+        /// Collections to merge with iCloud's (`mergedOnJoin`), with iCloud's entry: joining, or changed here while off
+        /// with no record (`Mode.rejoining`); and the lists of `listMerged`.
         public var merges: [String: Entry] = [:]
         /// Of `merges`, those of a join: their result stays provisional (recorded with this Mac's joining stamp, so that
         /// it is merged again rather than replaced) until iCloud carries a list that holds all of this Mac's.
@@ -528,18 +532,7 @@ public enum ICloudSync {
                 if provisional { plan.provisional.insert(key) }
                 plan.kept[key] = keeping
             }
-            // A key every Mac of this version has (`defaults`) that this Mac has no record of, in a category it synced:
-            // the record was made by an older version, which didn't sync it (0.6.5: the English words, the switch that
-            // learns them). Its value here at the default (never set here), or a collection iCloud has, joins as a
-            // joining Mac's values do: never over a change made elsewhere (this version's defaults over the words another
-            // Mac added, or its learning turned off), the collection merged. Any other value set here since is a change,
-            // and the newer wins, as for a key both Macs set for the first time (an app's settings, the jargon list).
-            var mode = modes[category] ?? .normal
-            if mode != .joining, record == nil, let value, let unset = defaults[key],
-               value == unset || mergedOnJoin.contains(key) && theirs != nil {
-                mode = .joining
-            }
-            switch mode {
+            switch mode(of: key, modes[category] ?? .normal, record: record, value: value, theirs: theirs, defaults: defaults) {
             case .joining:
                 // Nothing recorded until iCloud can be read: the category stays joining.
                 guard remote != nil else { continue }
@@ -586,18 +579,9 @@ public enum ICloudSync {
                     plan.entries[key] = entry
                 }
             case .normal:
-                var mine: Entry?
-                if let record {
-                    // Stamped when the file changed if that is known, never later than now nor before the value it
-                    // replaces.
-                    let at = max(min(changedAt(key) ?? now, now), record.stamp.modified.addingTimeInterval(0.001))
-                    mine = record.value == value || absent ? record
-                        : Entry(value: value, stamp: Stamp(modified: at, by: mac), base: changeBase(key, record))
-                } else if let value {
-                    mine = Entry(value: value, stamp: Stamp(modified: min(changedAt(key) ?? now, now), by: mac))
-                }
+                let mine = localEntry(key, value, record: record, absent: absent, mac: mac, now: now, changedAt: changedAt(key))
                 guard remote != nil else {
-                    plan.entries[key] = mine
+                    plan.entries[key] = waitingRecord(key, mine: mine, record: record)
                     continue
                 }
                 guard let theirs else {
@@ -680,8 +664,9 @@ public enum ICloudSync {
     /// run. Field by field, at every depth: inside an object-valued key (`appProfiles` per app and per field, `redaction`
     /// per switch and its words, a provider's settings) only the fields Settings changed are left, and the run's other
     /// fields are written, so a save of one app's settings (or one switch) never keeps the run from writing another's.
-    /// A synced list goes in as the run's difference, on top of Settings' list (`AIConfig.merged`); another list or a plain
-    /// value Settings changed is left whole (and the one in use with the languages). Which of
+    /// A synced list goes in as the run's difference, on top of Settings' list, Settings' version of an item both changed
+    /// kept (`keepingChanges`: the edit saved during the run is the newer); another list or a plain value Settings
+    /// changed is left whole (and the one in use with the languages). Which of
     /// the run's sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`). The top-level keys
     /// written, some maybe only in part.
     @discardableResult
@@ -715,11 +700,11 @@ public enum ICloudSync {
 
     /// `new` (a run's value of a key, read as `old`) with `old`'s value wherever `file` (the key in the file now) changed
     /// it since: fields of objects one by one, at every depth; anything else whole. Written from `old`, it leaves exactly
-    /// the file's changes.
+    /// the file's changes. A synced list is the file's with the run's difference applied, the file's version of an item
+    /// both changed kept (`listMerged`, `fileWins`): written from `old` (`AIConfig.merged`), it stays so.
     static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
-        // A synced list goes in as its difference (`AIConfig.merged`): the run's items and Settings' both stay.
-        let lists = [new, old, file].allSatisfy { if case .array? = $0 { true } else { false } }
-        if new == old || file == old || lists && listItemKey(key) != nil { return new }
+        if new == old || file == old { return new }
+        if let list = listMerged(file: file, old: old, new: new, key: key, fileWins: true) { return list }
         guard case let .object(newFields)? = new, case let .object(oldFields)? = old, case let .object(fileFields)? = file else {
             return old
         }

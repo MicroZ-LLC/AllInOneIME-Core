@@ -199,28 +199,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         // Collections to merge with iCloud's (joining, or changed here while off).
-        var merged: [String: AIConfig.JSONValue] = [:]
-        for (key, entry) in plan.merges where key != ICloudSync.jargonKey {
-            guard let mine = local[key], let icloud = entry.value else { continue }
-            if let result = plan.listMerged[key]?.value {
-                merged[key] = result  // changed on both Macs: merged already, item by item
-            } else if key == ICloudSync.commandsKey {
-                let result = ICloudSync.mergedCommands(icloud, mine)
-                merged[key] = result.value
-                report.replacedCommands = result.replaced
-            } else if key == ICloudSync.englishWordsKey {
-                // Those added on either Mac stay within the limit before the words learned.
-                let addedKey = ICloudSync.addedEnglishWordsKey
-                let added = (local[addedKey]?.strings ?? []) + (theirs?[addedKey]?.value?.strings ?? [])
-                merged[key] = ICloudSync.mergedEnglishWords(icloud, mine, added: added)
-            } else if key == ICloudSync.removedCandidatesKey {
-                // Each as it was shown, removed on either Mac (within the limit as the config reads it, the newest kept).
-                merged[key] = ICloudSync.mergedWords(icloud, mine, key: { $0 })
-            } else {
-                merged[key] = key == ICloudSync.addedEnglishWordsKey
-                    ? ICloudSync.mergedWords(icloud, mine, key: EnglishWords.key) : ICloudSync.mergedWords(icloud, mine)
-            }
-        }
+        let merged = Self.mergedCollections(plan, local: local, theirs: theirs, replaced: &report.replacedCommands)
 
         // Values from iCloud (and merged ones) into the config, each checked as Settings checks it.
         let incoming = plan.incoming.filter { $0.key != ICloudSync.jargonKey }
@@ -231,8 +210,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             let result = ICloudSync.applying(values, to: config, environment: environment)
             for (key, problem) in result.rejected {
                 plan.entries[key] = plan.kept[key] ?? state.entries[key]
-                if plan.listMerged[key] != nil, let mine = plan.kept[key], let theirs = plan.merges[key], mine.stamp > theirs.stamp {
-                    plan.outgoing[key] = mine  // both lists merged too long (the languages): the newer whole, as before
+                // Both lists merged too long (the languages): the newer whole, as before; never over a list of iCloud's
+                // refused here itself (a command this Mac can't run): that one waits, as any refused value does.
+                if plan.listMerged[key] != nil, let mine = plan.kept[key], let theirs = plan.merges[key], mine.stamp > theirs.stamp,
+                   ICloudSync.problem(key, theirs.value, environment: environment, in: config) == nil {
+                    plan.outgoing[key] = mine
                     continue
                 }
                 guard let stamp = (incoming[key] ?? plan.merges[key])?.stamp else { continue }
@@ -284,13 +266,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 // Read back, sync key by sync key: `writeConfig` writes every item Settings didn't change (another app's
                 // settings, a redaction switch, the hidden words are each their own), so a key the file doesn't hold as
                 // the run wrote it is one Settings changed itself. That save stays, and goes up as this Mac's change next
-                // run, recorded as the run found it: in a join, as the join keeps this Mac's value (`Plan.kept`: a
-                // joining stamp, never over iCloud's real ones); a collection, joining or rejoining, as this Mac's list
-                // with its joining stamp, so that the next run merges it with iCloud's again (never replaces it whole);
-                // anything else as it was recorded before.
-                // A synced list saved meanwhile holds the run's items too (`AIConfig.merged`), and goes up next run merged
-                // with iCloud's, item by item (`ICloudSync.listMerge`). Known limit: an object-valued key (the presets, the
-                // keyboard layouts, an app's settings) changed on two Macs between syncs is still the newer one's whole.
+                // run, recorded as the run found it (`savedRecord`).
+                // A synced list saved meanwhile holds the run's items too, Settings' version of an item both changed
+                // (`ICloudSync.writeConfig`), and goes up next run merged with iCloud's, item by item, on the record it
+                // had (`savedRecord`). Known limit: an object-valued key (the presets, the keyboard layouts, an app's
+                // settings) changed on two Macs between syncs is still the newer one's whole.
                 let current = (try? Config.load(from: configURL)).map {
                     ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys))
                 }
@@ -302,14 +282,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                     }
                     skipped.insert(key)
                     plan.outgoing[key] = nil
-                    let mode = ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal
-                    if mode != .normal, ICloudSync.mergedOnJoin.contains(key), let value = local[key] {
-                        plan.entries[key] = ICloudSync.Entry(value: value, stamp: .joining(state.macID))
-                    } else if mode == .joining {
-                        plan.entries[key] = plan.kept[key]
-                    } else {
-                        plan.entries[key] = state.entries[key]
-                    }
+                    plan.entries[key] = Self.savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal,
+                                                         plan: plan, local: local, state: state)
                 }
             }
             report.applied = result.applied.filter { incoming[$0] != nil && written.contains(Self.topKey($0)) && !skipped.contains($0) }

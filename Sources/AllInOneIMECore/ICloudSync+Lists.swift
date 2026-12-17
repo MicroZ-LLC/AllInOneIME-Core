@@ -104,15 +104,17 @@ extension ICloudSync {
     /// items it had of `old`, `new`'s, with `file`'s own items after the one they follow in `file`. Items told apart as
     /// the same, twice in `new` (or in `file` while `new`'s order is used), count once. A list only one side changed is
     /// that side's whole, and so is `new` when `file` only holds `old`'s items in another order and `wholeOnReorder` (a
-    /// writer of the config file). Applied twice, the same change adds nothing. Nil when `key` isn't a synced list or a
-    /// value isn't a list (a type changed, a corrupt file): the caller does what it did before.
+    /// writer of the config file). With `fileWins` (a run's write over a list Settings saved during the run), an item
+    /// both changed keeps `file`'s version: the edit saved here is the newer. Applied twice, the same change adds nothing.
+    /// Nil when `key` isn't a synced list or a value isn't a list (a type changed, a corrupt file): the caller does what
+    /// it did before.
     static func listMerged(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
-                           wholeOnReorder: Bool = false) -> AIConfig.JSONValue? {
+                           wholeOnReorder: Bool = false, fileWins: Bool = false) -> AIConfig.JSONValue? {
         guard let itemKey = listItemKey(key), case let .array(fileItems)? = file, case let .array(oldItems)? = old,
               case let .array(newItems)? = new else { return nil }
         if newItems == oldItems { return file }
         if fileItems == oldItems { return new }
-        let change = ListChange(file: fileItems, old: oldItems, new: newItems, itemKey: itemKey)
+        let change = ListChange(file: fileItems, old: oldItems, new: newItems, itemKey: itemKey, fileWins: fileWins)
         // A writer's file holding `old`'s items in another order only (a command this version can't read is put last
         // when the config is written): `new` whole, as before.
         if wholeOnReorder, fileItems.count == oldItems.count, change.inFile == change.inOld { return new }
@@ -125,9 +127,11 @@ extension ICloudSync {
     /// both to go up (`mine` as it is when it is the newer and holds all of iCloud's). Nil when it doesn't apply: not a
     /// list key, no change here, the same value, a record from a join (merged as a join's), or a value that isn't a list
     /// (newest wins, as before). The stamps' order (the Mac id when the times are equal) is the same on every Mac, so any
-    /// Mac merges to the same list.
+    /// Mac merges to the same list. A record from a join is the common copy too (every Mac that joined recorded the
+    /// value iCloud held: the first Mac's list put up as it joined, or another Mac's), unless it is still provisional
+    /// (`isProvisional`: this Mac's own join merge, which no other Mac has seen): that one is merged again as a join's.
     static func listMerge(_ key: String, mine: Entry, record: Entry, theirs: Entry, mac: String, now: Date) -> Entry? {
-        guard listItemKey(key) != nil, !record.stamp.isJoining, mine.value != record.value, theirs.value != mine.value,
+        guard listItemKey(key) != nil, !record.isProvisional(on: mac), mine.value != record.value, theirs.value != mine.value,
               theirs.stamp != mine.stamp else { return nil }
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
         guard let value = listMerged(file: older.value, old: record.value, new: newer.value, key: key) else { return nil }
@@ -135,6 +139,15 @@ extension ICloudSync {
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
         return Entry(value: value, stamp: stamp, base: changeBase(key, record))
+    }
+}
+
+extension ICloudSync.Entry {
+    /// A record of this Mac's own join merge, not yet carried by iCloud (`ICloudSyncEngine.run`: recorded with this
+    /// Mac's joining stamp, its `base` the real stamp it went up with). Not a list this Mac put up as it joined (`base`
+    /// its joining stamp itself, or none) nor one taken from another Mac: those are what every Mac recorded.
+    func isProvisional(on mac: String) -> Bool {
+        stamp == .joining(mac) && base.map { $0 != stamp } ?? false
     }
 }
 
@@ -177,10 +190,12 @@ extension AIConfig {
 private struct ListChange {
     typealias Item = AIConfig.JSONValue
     let file: [Item], new: [Item]
+    /// An item both changed keeps the file's version (`ICloudSync.listMerged`).
+    let fileWins: Bool
     let fileIDs: [String], oldIDs: [String], newIDs: [String]
     let inFile: [String: Item], inOld: [String: Item], inNew: [String: Item]
 
-    init(file: [Item], old: [Item], new: [Item], itemKey: (Item) -> String?) {
+    init(file: [Item], old: [Item], new: [Item], itemKey: (Item) -> String?, fileWins: Bool = false) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         // An item with no identity of its own (no name, no letters) is told by its whole value.
@@ -193,7 +208,7 @@ private struct ListChange {
             for (i, item) in zip(ids, items) where byID[i] == nil { byID[i] = item }
             return byID
         }
-        (self.file, self.new) = (file, new)
+        (self.file, self.new, self.fileWins) = (file, new, fileWins)
         (fileIDs, oldIDs, newIDs) = (file.map(id), old.map(id), new.map(id))
         (inFile, inOld, inNew) = (firsts(fileIDs, file), firsts(oldIDs, old), firsts(newIDs, new))
     }
@@ -201,9 +216,10 @@ private struct ListChange {
     /// A file item stays unless `new` removed it and the file has it as `old` had it (an edit is never lost).
     func kept(_ i: String, _ item: Item) -> Bool { !(inNew[i] == nil && inOld[i] == item) }
 
-    /// `new`'s version where it added or changed the item, else the file's.
+    /// `new`'s version where it added or changed the item (unless the file changed it too and `fileWins`), else the
+    /// file's.
     func value(_ i: String, _ item: Item) -> Item {
-        if let mine = inNew[i], mine != inOld[i] { return mine }
+        if let mine = inNew[i], mine != inOld[i], !(fileWins && item != inOld[i]) { return mine }
         return item
     }
 
