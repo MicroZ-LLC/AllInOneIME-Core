@@ -1,0 +1,105 @@
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+
+/// Quality review 0.7.9, plan row 9, round 3 (outside review of the store fixes, finding 4): the upload of the recent
+/// questions to iCloud is guarded like the local write. A run read this Mac's questions; before it puts them up, the user
+/// clears them, or turns "Remember recent questions" off. Correct, when the run ends: none of the questions there before
+/// is in iCloud's `questions.json` unless it was there already (the run uploads none of them), and the run records none
+/// of them as seen. After a Clear, a question asked after it stays in this Mac's file, and the next run puts it up.
+///
+/// Two windows: a run that only uploads (this Mac's file already holds the merge), and the moment between a run's
+/// successful write of its merge into this Mac's file and its upload. The user acts at the engine's seam
+/// `beforeQuestionsCommit(.upload)`, on the run's own thread: no lock held, nothing waited for. Through the sync review's
+/// rig (`ProbeWorld`, `ProbeMac`).
+@Suite(.serialized)
+struct Quality079Round3UploadAcceptanceTests {
+    enum Action: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        case clear, rememberOff
+        var testDescription: String { rawValue }
+    }
+
+    enum Window: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        /// The merge is what this Mac's file has already: the run only uploads.
+        case uploadOnly
+        /// The run writes its merge into this Mac's file, then uploads.
+        case afterTheLocalWrite
+        var testDescription: String { rawValue }
+    }
+
+    static let questionsOn = ICloudSyncSettings(enabled: true, recentQuestions: true)
+
+    /// The questions in iCloud's questions.json (none: there is none, or it can't be read).
+    static func icloudQuestions(_ drive: URL) -> [String] {
+        let url = drive.appendingPathComponent("AllInOneIME").appendingPathComponent(ICloudSync.questionsFile)
+        guard let data = try? Data(contentsOf: url), let read = ICloudSyncEngine.decodedQuestions(data) else { return [] }
+        return read.history.entries.map(\.question)
+    }
+
+    @Test(arguments: Action.allCases, Window.allCases)
+    func nothingTheUserRemovedIsUploadedByARunGoingOn(_ action: Action, _ window: Window) throws {
+        // Why this catches an unguarded upload: in both windows the run's merge differs from iCloud's questions.json (it
+        // holds "Private on A", which iCloud never had), so the run reaches its upload (ICloudSyncEngine+Questions.swift:
+        // 103-110). Without the deletion check under the lock there (:107), `folder.write` (:108) puts "Private on A" up
+        // and the first expectation below fails; the run would then record it as seen (:113) and the second fails too.
+        let world = ProbeWorld()
+        let drive = world.drive("quality079-r3-\(action)-\(window)")
+        let a = ProbeMac("q079-r3A", in: world, drive: drive) { $0.iCloudSync = Self.questionsOn }
+        let b = ProbeMac("q079-r3B", in: world, drive: drive) { $0.iCloudSync = Self.questionsOn }
+        a.ask("Shared one", at: pt(1))
+        a.sync(at: pt(2)); b.sync(at: pt(3))
+        if window == .afterTheLocalWrite {
+            b.ask("Asked on B", at: pt(4))  // A's run merges it into A's file first
+            b.sync(at: pt(5))
+        }
+        a.ask("Private on A", at: pt(6))  // never in iCloud
+        let before = Set(a.questions + Self.icloudQuestions(drive))
+        let icloudBefore = Set(Self.icloudQuestions(drive))
+        #expect(!icloudBefore.contains("Private on A"), "setup")
+
+        let url = a.engine.questionsURL
+        var engine = a.engine
+        engine.now = { pt(7) }
+        var localWrites = 0
+        let hook = Quality079Round2SyncAcceptanceTests.Hook()
+        engine.beforeQuestionsCommit = { commit in
+            if commit == .local { localWrites += 1 }
+            guard commit == .upload, !hook.called else { return }
+            hook.called = true
+            do {
+                switch action {
+                case .clear:
+                    try QuestionHistory.update(at: url) { $0 = QuestionHistory() }
+                    try QuestionHistory.update(at: url) {
+                        $0.record(.init(question: "Asked after the Clear", answer: "a new answer", date: pt(7.5)))
+                    }
+                case .rememberOff:
+                    try Quality079Round2SyncAcceptanceTests.turnRememberOff(a, at: pt(7))
+                }
+            } catch { hook.problem = error }
+        }
+        let report = engine.run()
+        try #require(hook.called, "setup: the run had nothing to upload (\(report.outcome))")
+        try #require(hook.problem == nil, "setup: \(String(describing: hook.problem))")
+        #expect(localWrites == (window == .afterTheLocalWrite ? 1 : 0), "setup: the window (\(localWrites) local writes)")
+
+        let uploaded = Set(Self.icloudQuestions(drive)).subtracting(icloudBefore).intersection(before)
+        #expect(uploaded.isEmpty, "removed by the user during the run, but uploaded: \(uploaded.sorted()) (\(report.outcome))")
+        let seen = Set(a.state.questionsSeen.keys)
+        let seenRemoved = before.filter { seen.contains(ICloudSyncEngine.questionHash($0)) }
+        #expect(seenRemoved.isEmpty, "removed by the user during the run, but recorded as seen: \(seenRemoved.sorted())")
+        switch action {
+        case .rememberOff:
+            #expect(a.questions.isEmpty, "Remember off, but this Mac's file has \(a.questions)")
+        case .clear:
+            #expect(a.questions == ["Asked after the Clear"], "after the Clear this Mac's file has \(a.questions)")
+            // The Clear's record, queued behind the run in the app, made now; the next run puts the new question up.
+            a.engine.recordQuestionsClear(at: pt(7.2))
+            let next = a.sync(at: pt(8))
+            #expect(Self.icloudQuestions(drive).contains("Asked after the Clear"),
+                    "the question asked after the Clear didn't reach iCloud on the next run (\(next.outcome)): \(Self.icloudQuestions(drive))")
+            #expect(a.questions == ["Asked after the Clear"], "after the next run this Mac's file has \(a.questions)")
+        }
+    }
+}

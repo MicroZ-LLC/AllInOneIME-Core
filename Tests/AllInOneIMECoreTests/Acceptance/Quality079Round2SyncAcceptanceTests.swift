@@ -10,8 +10,9 @@ import Testing
 /// What the user does while a run is going on is put at a point of the run by the engine's own seams, never by time:
 /// - before the run reads the questions: inside its config write (`ICloudSyncEngine.writeConfig`, which a run calls once a
 ///   value came in from another Mac, after it read the config and before it reads the questions);
-/// - between its read of the questions and its write: the questions file's lock (`QuestionHistory.fileLock`) held from
-///   before the run starts, and a set-aside mark next to the file that the run deletes only after it read the file.
+/// - between its read of the questions and its commit: the engine's `beforeQuestionsCommit`, called on the run's own
+///   thread just before it writes its merge into this Mac's file (`.local`) or puts it up (`.upload`).
+/// Every run is on the test's own thread; the test holds no lock and waits for nothing.
 @Suite(.serialized)
 struct Quality079Round2SyncAcceptanceTests {
     static let questionsOn = ICloudSyncSettings(enabled: true, recentQuestions: true)
@@ -21,30 +22,20 @@ struct Quality079Round2SyncAcceptanceTests {
         var problem: Error?
     }
 
-    /// `engine` run on another thread; `during` done once it has read the questions file and before it writes it (the
-    /// lock held meanwhile, `during` too: it writes the file directly, as a change under the lock does).
-    static func run(_ engine: ICloudSyncEngine, during: () throws -> Void) throws -> ICloudSyncEngine.Report? {
-        let url = engine.questionsURL
-        let mark = QuestionHistory.setAsideMark(of: url)
-        try Data("2027-01-15T08:00:00Z".utf8).write(to: mark)
-        QuestionHistory.fileLock.lock()
-        var locked = true
-        defer { if locked { QuestionHistory.fileLock.unlock() } }
-        let outcome = Quality079QuestionsOffAcceptanceTests.Outcome()
-        DispatchQueue.global().async {
-            outcome.report = engine.run()
-            outcome.finished.signal()
+    /// `engine` run, `during` done once just before its first commit of the kind `commit` (on the run's thread). Whether
+    /// that commit came.
+    static func run(_ engine: ICloudSyncEngine, before commit: ICloudSyncEngine.QuestionsCommit,
+                    during: @escaping () throws -> Void) throws -> (report: ICloudSyncEngine.Report, called: Bool) {
+        var engine = engine
+        let hook = Hook()
+        engine.beforeQuestionsCommit = { kind in
+            guard kind == commit, !hook.called else { return }
+            hook.called = true
+            do { try during() } catch { hook.problem = error }
         }
-        let deadline = Date().addingTimeInterval(30)
-        while FileManager.default.fileExists(atPath: mark.path), Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.002)
-        }
-        try #require(!FileManager.default.fileExists(atPath: mark.path), "the run never read the questions file")
-        try during()
-        QuestionHistory.fileLock.unlock()
-        locked = false
-        try #require(outcome.finished.wait(timeout: .now() + 60) == .success, "the run didn't finish")
-        return outcome.report
+        let report = engine.run()
+        try #require(hook.problem == nil, "setup: \(String(describing: hook.problem))")
+        return (report, hook.called)
     }
 
     /// "Remember recent questions" turned off as Settings does it: the switch saved, the deletion marked as no Clear,
@@ -130,15 +121,16 @@ struct Quality079Round2SyncAcceptanceTests {
         var engine = a.engine
         engine.now = { pt(6) }
         let url = a.engine.questionsURL
-        let report = try Self.run(engine) {
+        let (report, called) = try Self.run(engine, before: .local) {
             _ = try QuestionHistory().write(to: url)  // Clear (its record, `recordQuestionsClear`, is queued behind the run)
             var again = QuestionHistory()
             again.record(.init(question: "Same question", answer: "the answer after the Clear", date: pt(6.5)))
             _ = try again.write(to: url)
         }
+        try #require(called, "setup: the run made no merge to write (\(report.outcome))")
         let left = QuestionHistory.load(from: url).entries
         #expect(left.map(\.question) == ["Same question"] && left.first?.answer == "the answer after the Clear",
-                "after the Clear the file has \(left.map { "\($0.question) (\($0.answer))" }) (\(String(describing: report?.outcome)))")
+                "after the Clear the file has \(left.map { "\($0.question) (\($0.answer))" }) (\(report.outcome))")
     }
 
     // MARK: Finding 5: an unreadable jargon list stops no other sync

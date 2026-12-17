@@ -8,23 +8,15 @@ import Testing
 /// deletion as no Clear, `forgetQuestionsSeen`, then clears the file), and the run then writes the merge it made from
 /// what it read. Correct: once the switch is off, no question is in the file, also after the run finishes.
 ///
-/// The order is made by the lock every change to the questions file goes under (`QuestionHistory.fileLock`), not by
-/// time: the test holds it before the run starts, so the run's write waits for it. That the run has read the file is seen
-/// on disk: a set-aside mark (`QuestionHistory.setAsideMark`) is put next to the file first, and the run deletes it only
-/// after it read the file (ICloudSyncEngine.swift:463-467). Then, still holding the lock, the test does what turning the
-/// switch off does (the config saved, the mark written, the file cleared as `QuestionHistoryStore.clear` clears it under
-/// the lock), and lets the run go on. Through the sync review's rig (`ProbeWorld`, `ProbeMac`).
+/// The order is made by the engine's seam `beforeQuestionsCommit`, called on the run's own thread after the run read the
+/// questions and before it commits them (here: before it writes its merge into this Mac's file). The test turns the switch
+/// off there, as Settings does. Nothing waits and no lock is held by the test. Through the sync review's rig
+/// (`ProbeWorld`, `ProbeMac`).
 @Suite(.serialized)
 struct Quality079QuestionsOffAcceptanceTests {
-    /// What the run returned, from its thread.
-    final class Outcome: @unchecked Sendable {
-        let finished = DispatchSemaphore(value: 0)
-        var report: ICloudSyncEngine.Report?
-    }
-
     @Test func questionsAreNotWrittenBackAfterRememberIsTurnedOffDuringASync() throws {
-        // Fails today: the run reads the file at ICloudSyncEngine.swift:451-459 and writes `merged.keeping(now, readAs:
-        // history)` at :501; `keeping` (QuestionHistory.swift:158-161) adds what appeared since but never drops what went.
+        // Failed before the fix: the run read the file and wrote `merged.keeping(now, readAs: history)`; `keeping`
+        // (QuestionHistory.swift:158-161) adds what appeared since but never drops what went.
         let world = ProbeWorld()
         let on = ICloudSyncSettings(enabled: true, recentQuestions: true)
         let drive = world.drive("quality079-questions")
@@ -39,35 +31,19 @@ struct Quality079QuestionsOffAcceptanceTests {
         let url = a.engine.questionsURL
         #expect(a.questions == ["Secret one"], "setup")
 
-        let mark = QuestionHistory.setAsideMark(of: url)
-        try Data("2027-01-15T08:00:00Z".utf8).write(to: mark)
-        QuestionHistory.fileLock.lock()
-        var locked = true
-        defer { if locked { QuestionHistory.fileLock.unlock() } }
         var engine = a.engine
         engine.now = { pt(6) }
-        let run = engine, outcome = Outcome()
-        DispatchQueue.global().async {
-            outcome.report = run.run()
-            outcome.finished.signal()
+        let hook = Quality079Round2SyncAcceptanceTests.Hook()
+        engine.beforeQuestionsCommit = { commit in
+            guard commit == .local, !hook.called else { return }
+            hook.called = true
+            // "Remember recent questions" turned off now, as Settings does it.
+            do { try Quality079Round2SyncAcceptanceTests.turnRememberOff(a, at: pt(6)) } catch { hook.problem = error }
         }
-        // The run has read the questions file once it took the mark away.
-        let deadline = Date().addingTimeInterval(30)
-        while FileManager.default.fileExists(atPath: mark.path), Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.002)
-        }
-        try #require(!FileManager.default.fileExists(atPath: mark.path), "the run never read the questions file")
-
-        // "Remember recent questions" turned off now, as Settings does it.
-        a.edit(at: pt(6)) { $0.rememberQuestions = false }
-        a.engine.forgetQuestionsSeen()
-        _ = try QuestionHistory().write(to: url)  // QuestionHistoryStore.clear, under the lock it takes
-        #expect(QuestionHistory.load(from: url).entries.isEmpty, "setup: cleared")
-        QuestionHistory.fileLock.unlock()
-        locked = false
-
-        try #require(outcome.finished.wait(timeout: .now() + 60) == .success, "the run didn't finish")
+        let report = engine.run()
+        try #require(hook.called, "setup: the run made no merge to write (\(report.outcome))")
+        try #require(hook.problem == nil, "setup: \(String(describing: hook.problem))")
         let left = QuestionHistory.load(from: url).entries.map(\.question)
-        #expect(left.isEmpty, "turned off, but the run wrote the questions back: \(left) (\(String(describing: outcome.report?.outcome)))")
+        #expect(left.isEmpty, "turned off, but the run wrote the questions back: \(left) (\(report.outcome))")
     }
 }
