@@ -9,7 +9,8 @@ import AllInOneIMETestSupport
 // The rig for the acceptance tests of the auto-drafted issue report (0.7.8, `@reportissue`; ReportDraft*AcceptanceTests).
 // A real `InputSession` in a fake field (`FakeHost`), a stand-in pinyin engine (`FakeEngine`: "nihao" gives 你好 / 拟好),
 // the session's clock moved by the test, and the user's own AI provider (the Claude API at a test host of its own),
-// served by `StubURLProtocol`: every request it gets is kept, nothing leaves the Mac, nothing is paid for.
+// served by the rig's own `StubHTTP`: every request it gets is kept, nothing leaves the Mac, nothing is paid for, and
+// no other test's request is seen or answered.
 
 /// The session's clock (`SessionServices.uptime`), moved by the test.
 final class ReportDraftClock: @unchecked Sendable {
@@ -29,6 +30,8 @@ enum ReportDraftAnswer {
 
 struct ReportDraftRig {
     let host: FakeHost
+    /// The test's own HTTP server: every request the session's AI provider client sent, to any host, and nothing else.
+    let http = StubHTTP()
     let engine: FakeEngine
     let clock: ReportDraftClock
     /// The AI provider's host (the user's own: `Config.anthropic.baseURL`).
@@ -71,9 +74,9 @@ struct ReportDraftRig {
          change: (inout Config) -> Void = { _ in }) {
         providerHost = "report-draft-\(UUID().uuidString.prefix(8).lowercased()).test"
         if answers.contains(where: { if case .unanswered = $0 { true } else { false } }) {
-            StubURLProtocol.register(host: providerHost, [])
+            http.register(host: providerHost, [])
         } else {
-            StubURLProtocol.register(host: providerHost, answers.map(Self.response))
+            http.register(host: providerHost, answers.map(Self.response))
         }
         var config = Config.default
         config.uiLanguage = uiLanguage
@@ -85,7 +88,7 @@ struct ReportDraftRig {
         change(&config)
         let fixed = config
         self.config = fixed
-        let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { fixed },
+        let converter = Converter(client: BedrockClient(session: http.session()), loadConfig: { fixed },
                                   loadCredentials: { _ in throw ProviderError.missingKey(.bedrock) },
                                   loadKey: { _, _ in "sk-test" }, loadJargon: { _ in [] }, hasAWSProfile: { _ in false })
         let clock = ReportDraftClock()
@@ -167,7 +170,7 @@ struct ReportDraftRig {
     // MARK: What came out
 
     /// Every request the provider got.
-    var requests: [URLRequest] { StubURLProtocol.requests(host: providerHost) }
+    var requests: [URLRequest] { http.requests(host: providerHost) }
     /// Every request's body, as sent.
     var requestBodies: [String] { requests.map { RedactionTests.body($0) } }
     /// Each request's body with JSON's escapes undone (`\n`, `\"`, `\uXXXX`): what the model reads.
