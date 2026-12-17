@@ -94,22 +94,27 @@ struct SyncedListKey: Sendable, CustomTestStringConvertible {
     }
 }
 
-/// Two Macs that synced `list.start` both ways: every record a real stamp (not a join's), nothing pending.
+/// Two Macs that synced `list.start` both ways: every record a real stamp (not a join's), nothing pending. With
+/// `stampedEdit` false (round 2), the Macs only joined: A put `list.start` up as it joined and B took it, so both
+/// records are A's joining stamp (the shared snapshot a join leaves, `Stamp.joining`), and nothing was changed since.
 struct SyncedPair {
     let world: ProbeWorld
+    /// The "iCloud Drive" both Macs share.
+    let drive: URL
     let a: ProbeMac, b: ProbeMac
     let list: SyncedListKey
 
-    init(_ list: SyncedListKey, _ name: String) {
+    init(_ list: SyncedListKey, _ name: String, stampedEdit: Bool = true) {
         self.list = list
         world = ProbeWorld()
-        let drive = world.drive(name)
+        drive = world.drive(name)
         a = ProbeMac("\(name)-A", in: world, drive: drive) { c in
             list.prepare(&c)
-            for item in list.start.dropLast() where !list.items(c).contains(item) { list.add(&c, item) }
+            for item in (stampedEdit ? list.start.dropLast() : list.start[...]) where !list.items(c).contains(item) { list.add(&c, item) }
         }
         b = ProbeMac("\(name)-B", in: world, drive: drive) { list.prepare(&$0) }
         a.sync(at: pt(1)); b.sync(at: pt(2)); a.sync(at: pt(3))
+        guard stampedEdit else { return }
         // A real change on top of the join, so that the scenarios start from a normal run.
         a.edit(at: pt(4)) { list.add(&$0, list.start.last!) }
         a.sync(at: pt(4)); b.sync(at: pt(5)); a.sync(at: pt(6))
