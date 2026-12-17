@@ -453,14 +453,9 @@ struct WeekStatsWords: Sendable {
                              ", %@ fois au total", ", %@ veces en total", ", %@ vezes no total"])
         return first + second
     }
-    /// With the user's command trigger in place of "@" (`UIText.triggered`).
+    /// With the user's command trigger in place of "@" (`UIText.triggered`); from the String Catalog.
     var hint: String {
-        UIText.triggered(pick(["在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command",
-              "在行首打 @，可以看到全部指令", "行頭で @ を打つと、すべてのコマンドが表示されます",
-              "줄 맨 앞에 @를 입력하면 모든 명령을 볼 수 있어요", "Tippe @ am Anfang einer Zeile, um alle Befehle zu sehen",
-              "Tapez @ en début de ligne pour voir toutes les commandes",
-              "Escribe @ al principio de una línea para ver todos los comandos",
-              "Digite @ no início de uma linha para ver todos os comandos"]))
+        UIText.triggered(InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command"))
     }
 
     var from: String { pick(["来自", "From", "來自", "内訳", "출처", "Herkunft", "Provenance", "Origen", "Origem"]) }

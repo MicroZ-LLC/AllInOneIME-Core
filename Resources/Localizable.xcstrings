@@ -38933,49 +38933,49 @@
         }
       }
     },
-    "Notion isn't set up: Settings → Commands → Notes" : {
-      "comment" : "Notion 还没设置好：设置 → 命令库 → 笔记",
+    "Notion isn't set up: Settings → Notes" : {
+      "comment" : "Notion 还没设置好：设置 → 笔记",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion ist nicht eingerichtet: Einstellungen → Befehle → Notizen"
+            "value" : "Notion ist nicht eingerichtet: Einstellungen → Notizen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion no está configurado: Ajustes → Comandos → Notas"
+            "value" : "Notion no está configurado: Ajustes → Notas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion n’est pas configuré : Réglages → Commandes → Notes"
+            "value" : "Notion n’est pas configuré : Réglages → Notes"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notionが設定されていません：設定 → コマンド → メモ"
+            "value" : "Notionが設定されていません：設定 → メモ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion이 설정되지 않음: 설정 → 명령 → 메모"
+            "value" : "Notion이 설정되지 않음: 설정 → 메모"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Notion não está configurado: Ajustes → Comandos → Notas"
+            "value" : "O Notion não está configurado: Ajustes → Notas"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "尚未設定 Notion：設定 → 指令 → 筆記"
+            "value" : "尚未設定 Notion：設定 → 筆記"
           }
         }
       }
@@ -39029,6 +39029,7 @@
     },
     "Notion refused the note: open Settings → Commands → Notes and press Test" : {
       "comment" : "Notion 没有接受这条笔记：打开设置 → 命令库 → 笔记，按「测试」",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39070,6 +39071,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notion 拒絕了這則筆記：請打開設定 → 指令 → 筆記，按「測試」"
+          }
+        }
+      }
+    },
+    "Notion refused the note: open Settings → Notes and press Test" : {
+      "comment" : "Notion 没有接受这条笔记：打开设置 → 笔记，按「测试」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion hat die Notiz abgelehnt: Öffne Einstellungen → Notizen und klicke auf „Testen“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion rechazó la nota: abre Ajustes → Notas y pulsa “Probar”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion a refusé la note : ouvrez Réglages → Notes et cliquez sur « Tester »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notionがメモを受け付けませんでした：設定 → メモを開いて「テスト」をクリックしてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion에서 메모를 거부함: 설정 → 메모를 열고 테스트를 누르세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Notion recusou a nota: abra Ajustes → Notas e clique em Testar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion 拒絕了這則筆記：請打開設定 → 筆記，按「測試」"
           }
         }
       }
@@ -61587,49 +61635,49 @@
         }
       }
     },
-    "The Notion token isn't valid: paste a new one in Settings → Commands → Notes" : {
-      "comment" : "Notion 令牌无效：在设置 → 命令库 → 笔记里粘贴新的",
+    "The Notion token isn't valid: paste a new one in Settings → Notes" : {
+      "comment" : "Notion 令牌无效：在设置 → 笔记里粘贴新的",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Notion-Token ist ungültig: in Einstellungen → Befehle → Notizen ein neues einsetzen"
+            "value" : "Das Notion-Token ist ungültig: in Einstellungen → Notizen ein neues einsetzen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El token de Notion no es válido: pega uno nuevo en Ajustes → Comandos → Notas"
+            "value" : "El token de Notion no es válido: pega uno nuevo en Ajustes → Notas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le jeton Notion n’est pas valide : collez-en un nouveau dans Réglages → Commandes → Notes"
+            "value" : "Le jeton Notion n’est pas valide : collez-en un nouveau dans Réglages → Notes"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notionのトークンが無効です：設定 → コマンド → メモで新しいトークンをペーストしてください"
+            "value" : "Notionのトークンが無効です：設定 → メモで新しいトークンをペーストしてください"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion 토큰이 유효하지 않음: 설정 → 명령 → 메모에서 새 토큰을 붙여넣으세요"
+            "value" : "Notion 토큰이 유효하지 않음: 설정 → 메모에서 새 토큰을 붙여넣으세요"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O token do Notion não é válido: cole um novo em Ajustes → Comandos → Notas"
+            "value" : "O token do Notion não é válido: cole um novo em Ajustes → Notas"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notion 權杖無效：請在設定 → 指令 → 筆記中貼上新的權杖"
+            "value" : "Notion 權杖無效：請在設定 → 筆記中貼上新的權杖"
           }
         }
       }
@@ -65834,6 +65882,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，移除後還能加回來。"
+          }
+        }
+      }
+    },
+    "Type @ at the start of a line to see every command" : {
+      "comment" : "在行首打 @，可以看到全部命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe @ am Anfang einer Zeile, um alle Befehle zu sehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe @ al principio de una línea para ver todos los comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez @ en début de ligne pour voir toutes les commandes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行頭で @ を打つと、すべてのコマンドが表示されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "줄 맨 앞에 @를 입력하면 모든 명령을 볼 수 있어요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite @ no início de uma linha para ver todos os comandos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在行首打 @，可以看到全部指令"
           }
         }
       }

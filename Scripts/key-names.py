@@ -9,7 +9,8 @@ keep by hand. `make strings` runs it; `make strings-check` runs it with --check,
 
 A translation that a footer of its language says as a word after a key ("⌫ supprimer", where English says "⌫ delete")
 is an ordinary word, not a key's name: drawn as a keycap, it would break that footer. Such a name is left out of the file,
-and --check fails naming the word, so that the catalog's entry is looked at.
+and --check fails naming the word, so that the catalog's entry is looked at. Names and words are compared, and
+written, in Unicode's composed form (NFC): Swift takes "löschen" with a precomposed ö and with o + U+0308 as one word.
 
     key-names.py           write the file
     key-names.py --check   fail (exit 1) when it differs from what the catalog gives
@@ -18,6 +19,7 @@ import json
 import pathlib
 import re
 import sys
+import unicodedata
 
 core = pathlib.Path(__file__).resolve().parent.parent
 catalog = core / "Resources" / "Localizable.xcstrings"
@@ -33,6 +35,10 @@ def english_names():
 
 
 SYMBOLS = "⌘⌥⇧⌃⏎↩⌫⌦⇥⎋→←↑↓"
+
+
+def nfc(text):
+    return unicodedata.normalize("NFC", text)
 
 
 def is_english_key(word, names):
@@ -83,7 +89,7 @@ def footer_words(strings, names):
                 continue
             for part, translation in zip(english, parts):
                 for word in translation.split(" ")[key_length(part, names):]:
-                    words.setdefault(word, filled(text))
+                    words.setdefault(nfc(word), filled(text))
     return words
 
 
@@ -95,7 +101,7 @@ def translated(names):
         if not entry or entry.get("extractionState") == "stale":
             continue
         for localization in entry.get("localizations", {}).values():
-            value = localization.get("stringUnit", {}).get("value", "")
+            value = nfc(localization.get("stringUnit", {}).get("value", ""))
             if value and " " not in value and value not in names:
                 found.add(value)
     words = footer_words(strings, names)

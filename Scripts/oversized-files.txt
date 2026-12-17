@@ -33,7 +33,7 @@
 439 Sources/AllInOneIMECore/Suggestions/SuggestionsStore.swift
 428 Sources/AllInOneIMECore/TypeOut.swift
 445 Sources/AllInOneIMECore/WeekStats.swift
-486 Sources/AllInOneIMECore/WeekStatsText.swift
+481 Sources/AllInOneIMECore/WeekStatsText.swift
 464 Sources/AllInOneIMERime/Rime.swift
 632 Sources/AllInOneIMEWire/WireMessages.swift
 633 Sources/AllInOneIMEWire/WireServer.swift
