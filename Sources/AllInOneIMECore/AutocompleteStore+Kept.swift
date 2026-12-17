@@ -1,22 +1,34 @@
+import Crypto
 import Foundation
 
 extension AutocompleteStore {
-    /// The value kept under `key` in `defaults`, if there is one that decodes. One that doesn't (cut off, from a version
-    /// that kept it otherwise) is copied first to a key of its own beside it ("autocompleteMetrics.unreadable-<UTC seconds>"),
-    /// never removed, so the store's next write under `key` loses none of the user's bytes. A key-value store has no read
-    /// error: a value is there or not.
-    static func kept<T: Decodable>(_ type: T.Type, _ key: String, in defaults: any KeyValueStore,
-                                   now: Date = Platform.current.clock.now) -> T? {
-        guard let data = defaults.data(forKey: key) else { return nil }
-        if let value = try? JSONDecoder().decode(type, from: data) { return value }
-        let stem = "\(key).unreadable-\(Int(now.timeIntervalSince1970))"
-        var aside = stem, attempt = 1
-        while defaults.data(forKey: aside) != nil, attempt < 100 {  // never over another set aside (a clock set back)
-            attempt += 1
-            aside = "\(stem)-\(attempt)"
+    /// The value kept under `key` in `defaults`, if there is one that decodes. Anything else there (bytes that don't
+    /// decode: cut off, from a version that kept it otherwise; or a value of another type, a string from a hand edit) is
+    /// the user's, and copied first to a key of its own beside it (`asideKey`), never removed, so the store's next write
+    /// under `key` loses none of it. A key-value store has no read error: a value is there or not.
+    static func kept<T: Decodable>(_ type: T.Type, _ key: String, in defaults: any KeyValueStore) -> T? {
+        if let data = defaults.data(forKey: key) {
+            if let value = try? JSONDecoder().decode(type, from: data) { return value }
+            setAside(key, data, in: defaults) { defaults.set(data, forKey: $0) }
+        } else if let text = defaults.string(forKey: key) {
+            setAside(key, Data(text.utf8), in: defaults) { defaults.set(text, forKey: $0) }
         }
-        defaults.set(data, forKey: aside)
-        StoreFile.log.error("autocomplete: \(key) not decodable; set aside under its own key, starting empty")
         return nil
+    }
+
+    /// The side key for a value under `key` whose bytes are `bytes`: "autocompleteMetrics.unreadable-<SHA-256 of the
+    /// bytes>". Named by what it holds, not by the time, so the same damaged value found at every launch is kept once,
+    /// and two different values never share a key: no copy is ever written over by another, and there is one per
+    /// distinct damaged value, however many launches find it.
+    static func asideKey(_ key: String, _ bytes: Data) -> String {
+        "\(key).unreadable-" + SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// `copy` to `asideKey`, unless a copy is there already (the same bytes: its name says so); logged when it is made.
+    private static func setAside(_ key: String, _ bytes: Data, in defaults: any KeyValueStore, copy: (String) -> Void) {
+        let aside = asideKey(key, bytes)
+        guard defaults.data(forKey: aside) == nil, defaults.string(forKey: aside) == nil else { return }
+        copy(aside)
+        StoreFile.log.error("autocomplete: \(key) not decodable; set aside under its own key, starting empty")
     }
 }

@@ -22,9 +22,18 @@ public enum StoreFile {
         do {
             return .value(try Data(contentsOf: url))
         } catch {
-            // Asked after the read failed, so a file there that can't be read is never taken for one that isn't there.
-            return FileManager.default.fileExists(atPath: url.path) ? .unreadable : .missing
+            // Missing only when the system says there is no such file. Any other failure is unreadable: a folder that
+            // can't be searched fails `fileExists` too, and taking it for missing let the first save replace the file.
+            return isNoSuchFile(error) ? .missing : .unreadable
         }
+    }
+
+    /// Whether `error` says there is no file at the path (as `PersonalDictionary` tells it), and nothing else.
+    static func isNoSuchFile(_ error: Error) -> Bool {
+        if let error = error as? CocoaError, error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return true }
+        if let error = error as? POSIXError { return error.code == .ENOENT }
+        let error = error as NSError
+        return error.domain == NSPOSIXErrorDomain && error.code == Int(ENOENT)
     }
 
     /// The file at `url` decoded by `decode` (which throws for bytes it doesn't take).

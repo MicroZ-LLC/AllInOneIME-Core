@@ -26,6 +26,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
+    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local` or
+    /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
+    /// the app.
+    public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
                 questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
@@ -90,6 +94,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// One run, now.
     public func run() -> Report {
         let now = self.now()
+        // The questions' deletions as the run begins, with its first look at the config (`commitQuestions`).
+        let deletions = QuestionHistory.deletions(of: questionsURL)
         let config: Config
         do {
             config = try Config.load(from: configURL)
@@ -160,9 +166,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var categories = settings.categories
         // Questions only where they are remembered at all.
         if !config.rememberQuestions { categories.remove(.recentQuestions) }
-        let jargonURL = config.jargonURL
-        let jargon = Self.localJargon(at: jargonURL, categories: &categories, waiting: &waiting)
-        state.paused.formUnion(state.joined.subtracting(categories).subtracting(waiting))
+        state.paused.formUnion(state.joined.subtracting(categories))
         // Recent questions not synced now (not remembered, or the switch off): what went from here meanwhile is no Clear.
         if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
@@ -174,13 +178,14 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         // This Mac's values: the config's synced keys, and the jargon list as its hash. The recent questions are merged
         // on their own (below).
         var local = ICloudSync.values(of: config, in: categories)
-        if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
-        let q = ICloudSync.questionsKey
+        let q = ICloudSync.questionsKey, jargonURL = config.jargonURL
         var theirs = remote.map { ICloudSync.collapsingAppKeys($0.entries) }
         let questionsEntry = theirs?[q]
         theirs?[q] = nil
         var known = state.entries
         known[q] = nil
+        let jargon = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
+        if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
         // A change is stamped when its file changed, at most now; not by the config file's time when that was sync's own
         // write.
@@ -191,6 +196,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
                                    ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
+        Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         // Collections to merge with iCloud's (joining, or changed here while off).
         var merged: [String: AIConfig.JSONValue] = [:]
@@ -360,14 +366,13 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
 
         // Recent questions: always merged, both lists, newest first, a question once; a Clear anywhere drops every
         // question asked before it.
-        var questionsOut: Data?
         if categories.contains(.recentQuestions) {
-            switch syncQuestions(remote: remote != nil, entry: questionsEntry, state: &state, now: now, report: &report) {
+            switch syncQuestions(remote: remote != nil, entry: questionsEntry, deletions: deletions, state: &state, now: now,
+                                 report: &report) {
             case .skipped: break
             case let .done(changed, upload):
                 report.questionsChanged = changed
-                if let upload {
-                    questionsOut = upload
+                if let upload {  // put up already (`commitQuestions`): stamped with the rest
                     plan.outgoing[q] = ICloudSync.Entry(value: ICloudSync.fileValue(upload), stamp: .init(modified: now, by: state.macID))
                 }
             case .waiting: waiting.insert(.recentQuestions)
@@ -379,7 +384,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if let remote, !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
-                if let questionsOut { try folder.write(ICloudSync.questionsFile, questionsOut, private: true) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
                 report.uploaded = plan.outgoing.keys.sorted()
             } catch {
@@ -414,21 +418,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             return Report(outcome: .failed(Self.describe(error)))
         }
         return report
-    }
-
-    /// This Mac's jargon list, while jargon is synced (nil: none). One here that can't be read (permissions; a file not
-    /// downloaded) is never taken for none, which iCloud's would replace: jargon is left out of this run (out of
-    /// `categories`, in `waiting`: neither paused nor recorded as synced), the file left as it is, tried next run.
-    static func localJargon(at url: URL, categories: inout Set<ICloudSync.Category>, waiting: inout Set<ICloudSync.Category>)
-        -> Data? {
-        guard categories.contains(.jargon) else { return nil }
-        let found = StoreFile.read(url)
-        if case .unreadable = found {
-            categories.remove(.jargon)
-            waiting.insert(.jargon)
-            StoreFile.log.error("iCloud sync: jargon file not readable; kept as it is, not synced this run")
-        }
-        return found.value
     }
 
     /// The config file's top-level key a sync key is in ("appProfiles" for "appProfiles.<id>", "redaction" for the hidden

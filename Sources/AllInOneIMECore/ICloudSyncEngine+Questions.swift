@@ -12,6 +12,10 @@ extension ICloudSyncEngine {
         case failed(Error)
     }
 
+    /// A commit of the recent questions in a run (`beforeQuestionsCommit`): the merge written into this Mac's file, or
+    /// `questions.json` put up in iCloud.
+    public enum QuestionsCommit: Sendable { case local, upload }
+
     /// The recent questions merged with iCloud's `questions.json` (`{ "entries": […], "cleared": ISO 8601 }`): the
     /// questions of both, newest first, a question once (its newest wording), at most `QuestionHistory.limit`, less every
     /// one asked before the newest Clear.
@@ -23,8 +27,9 @@ extension ICloudSyncEngine {
     /// question was saved (`QuestionHistory.write`, which marks it). A file here that can't be read is set aside and
     /// nothing is merged this time (it is never taken as no questions); one in iCloud that can't be read is set aside as
     /// `settings.json` is. iCloud's file, readable, is merged whatever its entry says (two Macs' files may have met), and
-    /// the merge goes up; one stamped but not here is waited for.
-    func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
+    /// the merge goes up; one stamped but not here is waited for. Nothing is committed once the questions were deleted
+    /// here since the run began (`deletions`, `commitQuestions`).
+    func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, deletions: String?, state: inout ICloudSync.State, now: Date,
                        report: inout Report) -> QuestionsResult {
         var history = QuestionHistory()
         if FileManager.default.fileExists(atPath: questionsURL.path) {
@@ -71,37 +76,56 @@ extension ICloudSyncEngine {
         }
         let allCleared = [cleared, icloud?.cleared].compactMap { $0 }.max()
         let entries = (history.entries + (icloud?.history.entries ?? [])).filter { entry in allCleared.map { entry.date > $0 } ?? true }
-        var merged = QuestionHistory(entries: entries.sorted { $0.date > $1.date })
-        var changed = false
-        if merged != history {
-            do {
-                guard let written = try writeMerge(merged, readAs: history, state: &state) else { return .waiting }
-                merged = written
-                changed = true
-            } catch {
-                return .failed(error)
-            }
-        }
-        state.questionsSeen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
-        state.questionsCleared = allCleared
-        let data = Self.encodedQuestions(merged, cleared: allCleared)
-        let unchanged = icloud.map { $0.data == data } ?? (merged.entries.isEmpty && allCleared == nil && entry == nil)
-        return .done(changed: changed, upload: unchanged ? nil : data)
+        let merged = QuestionHistory(entries: entries.sorted { $0.date > $1.date })
+        return commitQuestions(merged, readAs: history, cleared: allCleared, icloud: icloud?.data, entry: entry,
+                               deletions: deletions, state: &state)
     }
 
-    /// The merge written over the questions file (`QuestionHistory.write(merge:readAs:at:unless:)`): over what the file has
-    /// now, not what it had, so a question recorded meanwhile stays (`keeping`). Not written at all (nil) when questions
-    /// went from it meanwhile (a Clear), or "Remember recent questions" was turned off (its mark is there again, after the
-    /// run took it away): what the run read must not come back. The next run merges again from what is there then.
-    private func writeMerge(_ merged: QuestionHistory, readAs history: QuestionHistory, state: inout ICloudSync.State) throws
-        -> QuestionHistory? {
-        let forgotten = forgottenURL
-        let written = try QuestionHistory.write(merge: merged, readAs: history, at: questionsURL,
-                                                unless: { FileManager.default.fileExists(atPath: forgotten.path) })
-        // A Clear recorded meanwhile went into the record on disk, which this run writes over later: kept.
-        if written == nil, let recorded = ICloudSync.State.load(from: stateURL).questionsCleared {
+    /// The merge committed: written over this Mac's file when it changes it (over what the file has now, so a question
+    /// recorded meanwhile stays: `QuestionHistory.write(merge:readAs:at:since:)`), then put up as `questions.json` when
+    /// iCloud's isn't the same. Each just after checking, under `QuestionHistory.fileLock`, that the questions weren't
+    /// deleted here (Clear, "Remember recent questions" turned off) since the run began (`deletions`): told by the
+    /// deletion itself, never guessed from which questions are there or from their times. Deleted: nothing more is
+    /// committed anywhere, and the run waits; the next starts from what is there then.
+    private func commitQuestions(_ merge: QuestionHistory, readAs history: QuestionHistory, cleared: Date?, icloud: Data?,
+                                 entry: ICloudSync.Entry?, deletions: String?, state: inout ICloudSync.State) -> QuestionsResult {
+        var merged = merge, changed = false
+        do {
+            if merged != history {
+                beforeQuestionsCommit(.local)
+                guard let written = try QuestionHistory.write(merge: merged, readAs: history, at: questionsURL, since: deletions) else {
+                    return deletedMeanwhile(&state)
+                }
+                (merged, changed) = (written, true)
+            }
+            let data = Self.encodedQuestions(merged, cleared: cleared)
+            let unchanged = icloud.map { $0 == data } ?? (merged.entries.isEmpty && cleared == nil && entry == nil)
+            if !unchanged {
+                beforeQuestionsCommit(.upload)
+                let url = questionsURL, folder = folder
+                let uploaded = try QuestionHistory.fileLock.withLock {
+                    guard QuestionHistory.deletions(of: url) == deletions else { return false }
+                    try folder.write(ICloudSync.questionsFile, data, private: true)
+                    return true
+                }
+                guard uploaded else { return deletedMeanwhile(&state) }
+            }
+            state.questionsSeen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
+            state.questionsCleared = cleared
+            return .done(changed: changed, upload: unchanged ? nil : data)
+        } catch {
+            return .failed(error)
+        }
+    }
+
+    /// The questions deleted here while the run went on: none committed. The record keeps no questions as seen, so the
+    /// next run infers no Clear from them (one made is recorded as one: `recordQuestionsClear`, kept here if it already
+    /// was, as this run writes the record over).
+    private func deletedMeanwhile(_ state: inout ICloudSync.State) -> QuestionsResult {
+        state.questionsSeen = [:]
+        if let recorded = ICloudSync.State.load(from: stateURL).questionsCleared {
             state.questionsCleared = max(state.questionsCleared ?? recorded, recorded)
         }
-        return written
+        return .waiting
     }
 }

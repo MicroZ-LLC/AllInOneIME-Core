@@ -9,18 +9,29 @@ struct QuestionHistoryTests {
         QuestionHistory.Entry(question: question, answer: answer, date: Date(timeIntervalSince1970: 1_800_000_000 + minute * 60))
     }
 
-    /// What a merge treats as removed while it ran (`lost`): a question cleared, not one asked again or pushed out.
-    @Test func lostIsARemovalNotANewQuestionOrOnePushedOut() {
-        var read = QuestionHistory()
-        for n in 1...5 { read.record(entry("q\(n)", minute: Double(n))) }
-        #expect(QuestionHistory().lost(since: read), "cleared")
-        var now = read
-        now.record(entry("q6", minute: 6))
-        #expect(!now.lost(since: read), "q1 pushed out by a newer one")
-        now = read
-        now.record(entry("Q3", "again", minute: 7))
-        #expect(!now.lost(since: read), "asked again")
-        #expect(QuestionHistory(entries: Array(read.entries.dropFirst())).lost(since: read), "one removed")
+    /// A deletion (writing none: Clear, "Remember recent questions" off) changes `deletions`, a merge's write of none
+    /// doesn't, and a merge whose run began before a deletion writes nothing.
+    @Test func aDeletionIsRecordedAndStopsAMergeBegunBeforeIt() throws {
+        let folder = TestScratch.temporary("aio-question-deletions-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("recent-questions.json")
+        #expect(QuestionHistory.deletions(of: url) == nil, "none before the first")
+        var history = QuestionHistory()
+        history.record(entry("mine"))
+        try history.write(to: url)
+        let begun = QuestionHistory.deletions(of: url)
+        _ = try QuestionHistory().write(to: url, deleting: false)  // a merge leaving none: not a deletion here
+        #expect(QuestionHistory.deletions(of: url) == begun)
+        try QuestionHistory().write(to: url)  // Clear
+        let afterClear = QuestionHistory.deletions(of: url)
+        #expect(afterClear != begun)
+        try QuestionHistory().write(to: url)  // and again: each deletion its own
+        #expect(QuestionHistory.deletions(of: url) != afterClear)
+        #expect(try QuestionHistory.write(merge: history, readAs: QuestionHistory(), at: url, since: begun) == nil)
+        #expect(QuestionHistory.load(from: url).entries.isEmpty, "the merge begun before the Clear wrote nothing")
+        let now = QuestionHistory.deletions(of: url)
+        #expect(try QuestionHistory.write(merge: history, readAs: QuestionHistory(), at: url, since: now)?.entries.count == 1)
     }
 
     @Test func newestFirstAtMostFiveTheSameQuestionOnce() {

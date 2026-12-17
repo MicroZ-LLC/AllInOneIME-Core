@@ -61,14 +61,34 @@ struct StoreFileTests {
         #expect(second != aside)
     }
 
-    @Test func anAutocompleteValueThatDoesNotDecodeIsKeptUnderAKeyOfItsOwn() {
+    @Test func aFileInAFolderThatCannotBeSearchedIsUnreadableNotMissing() throws {
+        let folder = try Self.folder()
+        defer { Self.clean(folder) }
+        let url = folder.appendingPathComponent("picks.json")
+        try Data("[1]".utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+        if FileManager.default.isReadableFile(atPath: url.path) { return }  // root searches a 000 folder: can't be made
+        guard case .unreadable = StoreFile.read(url) else { Issue.record("a file behind a 000 folder is unreadable"); return }
+        guard case .missing = StoreFile.read(folder.appendingPathComponent("none/picks.json")) else { return }
+        Issue.record("a file in a folder that can't be searched can't be told missing")
+    }
+
+    @Test func aDamagedAutocompleteValueIsKeptOnceUnderAKeyNamedByWhatItHolds() {
         let defaults = MemoryKeyValueStore()
         let bytes = Data(#"{"asked":4"#.utf8)
         defaults.set(bytes, forKey: AutocompleteStore.metricsKey)
-        let now = Date(timeIntervalSince1970: 1_000)
-        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults, now: now) == nil)
-        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults, now: now) == nil)
-        #expect(defaults.data(forKey: "\(AutocompleteStore.metricsKey).unreadable-1000") == bytes)
-        #expect(defaults.data(forKey: "\(AutocompleteStore.metricsKey).unreadable-1000-2") == bytes, "the second, beside the first")
+        let aside = AutocompleteStore.asideKey(AutocompleteStore.metricsKey, bytes)
+        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults) == nil)
+        #expect(defaults.data(forKey: aside) == bytes)
+        // Found again at the next launch: the same key, nothing more.
+        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults) == nil)
+        #expect(defaults.data(forKey: aside) == bytes)
+        // Another value never shares a key with it.
+        #expect(AutocompleteStore.asideKey(AutocompleteStore.metricsKey, Data(#"{"asked":5"#.utf8)) != aside)
+        // A value of another type is kept as it was.
+        defaults.set("not data", forKey: AutocompleteStore.learningKey)
+        #expect(AutocompleteStore.kept(Autocomplete.Learning.self, AutocompleteStore.learningKey, in: defaults) == nil)
+        let textAside = AutocompleteStore.asideKey(AutocompleteStore.learningKey, Data("not data".utf8))
+        #expect(defaults.string(forKey: textAside) == "not data")
     }
 }

@@ -16,7 +16,7 @@
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
 797 Sources/AllInOneIMECore/ICloudSync.swift
-422 Sources/AllInOneIMECore/ICloudSyncEngine.swift
+411 Sources/AllInOneIMECore/ICloudSyncEngine.swift
 599 Sources/AllInOneIMECore/PersonalDictionary.swift
 476 Sources/AllInOneIMECore/Redaction.swift
 1107 Sources/AllInOneIMECore/Reminder.swift
