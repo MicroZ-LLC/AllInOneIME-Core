@@ -19,10 +19,13 @@
 #     <testsuites> (one anywhere else, nested or misplaced, refuses the whole file); each test it was asked for is
 #     exactly one of them (the same decoded classname and name), finished (a `time` attribute that is a number,
 #     "0.0" or "9.4125e-05": Swift Testing writes it only when the test reached its end), with no <failure>, <error>
-#     or <skipped> child, and no other test is there (text, comments and CDATA are no evidence). Otherwise it's a real
-#     failure (the first run's status), and each thing not proven is named with the reason. The verdict is held in a
-#     variable that only these checks' own exit statuses set: no written file decides it, so a lost write can't make
-#     a pass.
+#     or <skipped> child, and no other test is there (text, comments and CDATA are no evidence); and no <testsuite>
+#     says a test didn't pass: its failures, errors and skipped totals (Swift Testing writes all three on each) are 0
+#     where they are there (one left out says nothing; one that isn't a count, digits only, proves no pass either).
+#     Otherwise it's a real failure (the first run's status), and each thing not proven is named with the reason. The
+#     verdict is held in a variable that only these checks' own exit statuses set: no written file decides it, so a
+#     lost write can't make a pass. A list in its work folder that can't be written at all ends it before the retry,
+#     with the first run's status.
 #   - Known limit: a test that cancels itself (Test.cancel(…)) is in the results as a plain passing entry, so it would
 #     count as passed; no test in this repository calls it.
 # Usage: retry-failed-tests.sh swift test [--package-path P] [--filter F] [--skip S] …
@@ -96,7 +99,9 @@ skip_next=0
 package=""
 scratch=""
 prev=""
-: > "$work/args"
+# Each list is started with a plain command, never `: >`: a POSIX shell exits on a special built-in's failed
+# redirection (status 1 on macOS's sh, 2 on dash, and no word), where this gives up with the first run's status.
+printf '' > "$work/args" || give_up "can't write $work/args"
 for arg in "$@"; do
     case $prev in --package-path) package=$arg ;; --scratch-path) scratch=$arg ;; esac
     prev=$arg
@@ -116,8 +121,8 @@ swift test list --skip-build ${package:+--package-path "$package"} ${scratch:+--
     2>/dev/null || give_up "swift test list failed"
 
 filter=""
-: > "$work/ids"
-: > "$work/asked.tsv"
+printf '' > "$work/ids" || give_up "can't write $work/ids"
+printf '' > "$work/asked.tsv" || give_up "can't write $work/asked.tsv"
 while IFS="$(printf '\t')" read -r suite test; do
     module=${suite%%.*}
     if [ "$module" = "$suite" ]; then id="$module.$test"; else id="$module.$(printf '%s' "${suite#*.}" | tr . /)/$test"; fi
@@ -153,8 +158,8 @@ else
     # only when the file is well-formed XML without a DOCTYPE or entity declaration (refused before anything is
     # expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), every
     # <testcase> is a child of a <testsuite> child of the root <testsuites>, and each asked test is exactly one of them,
-    # with a finished time, no <failure>, <error> or <skipped> child, and no other test is there. Any other end (an
-    # exception, a crash) is non-zero.
+    # with a finished time, no <failure>, <error> or <skipped> child, and no other test is there, and no <testsuite>
+    # has a failures, errors or skipped total other than 0. Any other end (an exception, a crash) is non-zero.
     python3 -I - "$work/asked.tsv" "$count" "$second_xml" <<'PY' || proven=0
 import re
 import sys
@@ -187,9 +192,11 @@ extra = []        # tests not asked for, in the order found
 current = None    # the <testcase> open now, when it counts
 marks = {"failure": "failed", "error": "had an error", "skipped": "was skipped"}
 unfinished = set()  # (classname, name) of a <testcase> without a finished time
+totals = []       # what a <testsuite>'s totals say against a pass, in the order found
 # A finished test's time: Swift's Double description ("0.000207583", "9.4125e-05", "0.0"). Not float(): it takes
 # "nan", "inf", "1_0" and spaces. Swift Testing writes `time` only when the test reached its end.
 TIME = re.compile(r"[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?\Z")
+COUNT = re.compile(r"[0-9]+\Z")    # a suite's total, as Swift Testing writes it ("0"); not int(): it takes " 1", "+0"
 
 def start(name, attrs):
     global current
@@ -206,6 +213,18 @@ def start(name, attrs):
             extra.append(current)
     elif name in marks and current is not None and len(path) == 3:
         outcome.setdefault(current, marks[name])
+    elif name == "testsuite":
+        # Its totals are the report's own word on its tests, even where no <testcase> has a <failure>, <error> or
+        # <skipped> child: one above 0 says a test didn't pass. A total left out says nothing.
+        for key in ("failures", "errors", "skipped"):
+            value = attrs.get(key)
+            if value is None:
+                continue
+            if not COUNT.match(value):
+                totals.append('the suite "%s" has %s="%s", not a count' % (attrs.get("name", ""), key, value))
+            elif int(value) != 0:
+                totals.append('the suite "%s" says %s="%s": a test in it didn\'t pass'
+                              % (attrs.get("name", ""), key, value))
     path.append(name)
 
 def end(name):
@@ -229,6 +248,9 @@ except (expat.ExpatError, Refused, ValueError) as error:
     sys.exit(1)
 
 ok = True
+for text in totals:
+    say(text)
+    ok = False
 for key in order:
     if key not in count:
         say("%s: not in the results" % asked[key])
