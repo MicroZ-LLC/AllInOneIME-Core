@@ -9,12 +9,12 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-retry-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
 
-# The fake: `swift test list` prints $FAKE/list; `swift test … --xunit-output P` is run N (counted in $FAKE/runs), which
+# The fake: `swift test list` prints $FAKE/list (and keeps its arguments in $FAKE/list.args); `swift test … --xunit-output P` is run N (counted in $FAKE/runs), which
 # writes $FAKE/runN.xml to P-swift-testing.xml when there is one, prints $FAKE/runN.log, keeps its arguments in
 # $FAKE/runN.args and exits with $FAKE/runN.rc.
 cat > "$work/bin/swift" <<'FAKE'
 #!/bin/sh
-if [ "$1 $2" = "test list" ]; then cat "$FAKE/list"; exit 0; fi
+if [ "$1 $2" = "test list" ]; then printf '%s\n' "$@" > "$FAKE/list.args"; cat "$FAKE/list"; exit 0; fi
 n=$(( $(cat "$FAKE/runs" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$FAKE/runs"
 printf '%s\n' "$@" > "$FAKE/run$n.args"
@@ -28,6 +28,7 @@ FAKE
 chmod +x "$work/bin/swift"
 
 failures=0
+extra=""    # more arguments of the first run, for the cases that need them
 # case NAME EXPECTED_STATUS EXPECTED_RUNS [VAR=VALUE …]: runs the script in $FAKE (set up before) and checks its status
 # and how many times `swift test` ran.
 check() {
@@ -35,7 +36,7 @@ check() {
     shift 3
     status=0
     env PATH="$work/bin:$PATH" FAKE="$FAKE" GITHUB_STEP_SUMMARY= FLAKY_TESTS_FILE="$FAKE/flaky" "$@" \
-        "$here/retry-failed-tests.sh" swift test --package-path /p --filter Original --skip Skipped > "$FAKE/out" 2>&1 \
+        "$here/retry-failed-tests.sh" swift test --package-path /p $extra --filter Original --skip Skipped > "$FAKE/out" 2>&1 \
         || status=$?
     ran=$(cat "$FAKE/runs" 2>/dev/null || echo 0)
     if [ "$status" -ne "$expected" ] || [ "$ran" -ne "$runs" ]; then
@@ -75,6 +76,18 @@ grep -qx -- '--no-parallel' "$FAKE/run2.args" && grep -qx -- '--skip-build' "$FA
     || { echo "✘ the second run's arguments:"; sed 's/^/    /' "$FAKE/run2.args"; failures=$((failures + 1)); }
 [ "$(cat "$FAKE/flaky")" = "$(printf 'Mod.Suite/a()\nMod.Suite/Inner/b(_:)\nMod.c()')" ] && grep -q '::warning' "$FAKE/out" \
     || { echo "✘ the flaky tests weren't named"; failures=$((failures + 1)); }
+
+# A run that built in its own scratch folder: the list is asked there, and the second run builds nowhere else.
+for extra in "--scratch-path /s" "--scratch-path=/s"; do
+    case $extra in *=*) setup scratch-equals ;; *) setup scratch-apart ;; esac
+    xml 'fail:Mod.Suite|a()' > "$FAKE/run1.xml"; printf '%s\n' "✘ Test a() failed after 1 seconds with 1 issue." "$ended" > "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
+    xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+    check "the first run's scratch folder ($extra): the list and the second run use it" 0 2
+    [ "$(tr '\n' ' ' < "$FAKE/list.args")" = "test list --skip-build --package-path /p --scratch-path /s " ] \
+        && { grep -Fqx -- '--scratch-path=/s' "$FAKE/run2.args" || grep -Fqx /s "$FAKE/run2.args"; } \
+        || { echo "✘ the scratch folder wasn't passed on:"; sed 's/^/    /' "$FAKE/list.args" "$FAKE/run2.args"; failures=$((failures + 1)); }
+done
+extra=""
 
 setup real
 xml 'fail:Mod.Suite|a()' > "$FAKE/run1.xml"; printf '%s\n' "✘ Test a() failed after 1 seconds with 1 issue." "$ended" > "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
