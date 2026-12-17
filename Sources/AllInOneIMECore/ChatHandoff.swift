@@ -3,9 +3,10 @@ import Foundation
 /// Going on with an `@question` conversation elsewhere (`QuestionChat`): at any round, with ⌘⏎ (the conversation has no
 /// last round), the panel offers the coding agents installed here (the one `@agent` hands to first, then the others),
 /// Claude, ChatGPT or Gemini on the web, or copying the conversation, picked with ⌥1–⌥9
-/// (`Config.questionContinueIn` says which, in which order). The text goes to the service the user picks, as it was
-/// shown: values hidden from our own requests (`Redaction`) are in it as they are, since the user chooses to send it
-/// there.
+/// (`Config.questionContinueIn` says which, in which order). A coding agent and a web chat get the conversation as it
+/// was sent (`Egress`, `Composer.handOff(to:)`): what hiding sensitive information hid from our own requests
+/// (`Redaction`) is a placeholder there too, the answers' values put back in the panel hidden again, and stays one (nothing
+/// comes back to put it back in). Copying gives it as shown: the clipboard is the user's own.
 public enum ChatHandoff {
     public enum Destination: String, Codable, CaseIterable, Equatable, Sendable {
         /// Whatever `@agent` hands to (`Config.agent`), by that agent's name: a list with it follows the agent picked

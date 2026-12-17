@@ -463,10 +463,10 @@ extension Composer {
 
     /// Goes on with the conversation in `destination`: the selected text, the screenshot's text or the window in front's
     /// the first question was about (if any: the window's as that request had it, never read again; owner 2026-12-15,
-    /// was R10.11's nothing of it), the rounds so far as they were shown, "Let's continue this discussion." and the next
-    /// question typed, if any (`ChatHandoff`). The panel closes and nothing is inserted (a selection stays as it is). Only
-    /// copying works during secure input or in an app with no AI. `.atAgent` is the agent `@agent` hands to
-    /// (`pickedAgent`); with none installed, nothing happens.
+    /// was R10.11's nothing of it), the rounds so far as they were sent (copying: as shown), "Let's continue this
+    /// discussion." and the next question typed, if any (`ChatHandoff`); what was hidden is said with the notice. The panel
+    /// closes and nothing is inserted (a selection stays as it is). Only copying works during secure input or in an app
+    /// with no AI. `.atAgent` is the agent `@agent` hands to (`pickedAgent`); with none installed, nothing happens.
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
         guard isQuestionChat, phase == .choosing, destination != .claudeSession || offersSession else { return [] }
         // Pinyin still being typed goes in the follow-up first.
@@ -503,9 +503,16 @@ extension Composer {
         var front: FrontContext?
         if case let .front(.ready(read))? = attachment { front = read }
         let limit = FrontContext.limit(provider)  // as much of it as went (`frontText`)
+        // What goes to a coding agent or a web chat (the address, the clipboard to paste there) is the conversation as it
+        // was sent (`Egress`): what was hidden from the requests, the answers' put back as shown, are placeholders again,
+        // which stay. Copying it is for the user's own clipboard: as shown.
+        var hidden = Egress.Verdict.asIs
         func handoffPrompt(guide: String? = nil) -> String {
-            ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, front: front, limit: limit,
-                               guide: guide)
+            let shown = ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, front: front,
+                                           limit: limit, guide: guide)
+            guard destination != .copy else { return shown }
+            hidden = sending([shown], to: .handOff)
+            return hidden.sent([shown])?.first ?? ""
         }
         guard let action = ChatHandoff.action(destination, prompt: handoffPrompt(),
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
@@ -522,13 +529,14 @@ extension Composer {
             let prompt = guided(sent)
             // Claude Code by its own effect (the one it always had); the others by theirs.
             let start: Effect = agent == .claude ? .continueInClaudeCode(prompt: prompt) : .continueInAgent(agent, prompt: prompt)
-            return done + [start, .notice(messages.opened(agent))]
+            return done + [start, .notice(told(messages.opened(agent), hidden) ?? "")]
         case let .codex(sent):
-            return done + [.continueInCodex(prompt: guided(sent)), .notice(messages.opened(named: SessionAgent.codex.displayName))]
+            let prompt = guided(sent)
+            return done + [.continueInCodex(prompt: prompt), .notice(told(messages.opened(named: SessionAgent.codex.displayName), hidden) ?? "")]
         case let .open(url, clipboard?):
-            return done + [.copy(clipboard), .openLink(url), .notice(chatMessages.pasteIt)]
+            return done + [.copy(clipboard), .openLink(url), .notice(told(chatMessages.pasteIt, hidden) ?? "")]
         case let .open(url, nil):
-            return done + [.openLink(url)]
+            return done + [.openLink(url)] + (told(nil, hidden).map { [.notice($0)] } ?? [])
         case let .copy(text):
             return done + [.copy(text), .notice(chatMessages.copiedConversation)]
         }

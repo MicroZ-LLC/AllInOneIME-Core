@@ -88,4 +88,29 @@ struct EgressTests {
             #expect(rig.host.session.notice == rig.composer.messages.ranInTerminal + " · 1 item hidden from the AI")
         }
     }
+
+    /// A conversation handed to the web goes as it was sent (its address holds the placeholder) and the notice says so;
+    /// copying it gives it as shown.
+    @Test func aConversationHandedToTheWebGoesAsSentAndCopyingAsShown() async {
+        await withInterfaceLanguage("en") {
+            for destination in [ChatHandoff.Destination.claudeWeb, .copy] {
+                let rig = ESRig(words: ["Zorquil"], answer: "Here is [ITEM_1] again.", app: ESRig.chatApp)
+                rig.edit { $0.questionContinueIn = [destination] }
+                rig.pick("question")
+                rig.host.type("explain Zorquil")
+                rig.send()
+                rig.host.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
+                rig.host.press(AskRowsRig.optionDigit(1))
+                rig.wait(0.2)
+                if destination == .copy {
+                    #expect(rig.host.copied.last?.contains("explain Zorquil") == true && rig.host.copied.last?.contains("Here is Zorquil again.") == true)
+                    #expect(rig.host.session.notice == Composer.ChatMessages.english.copiedConversation)
+                } else {
+                    let opened = rig.host.opened.last?.removingPercentEncoding ?? ""
+                    #expect(opened.contains("explain [ITEM_1]") && opened.contains("Here is [ITEM_1] again.") && !opened.contains("Zorquil"), "\(opened)")
+                    #expect(rig.host.session.notice == "1 item hidden from the AI")
+                }
+            }
+        }
+    }
 }
