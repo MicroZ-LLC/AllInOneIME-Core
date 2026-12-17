@@ -1,0 +1,114 @@
+# Sourced by each of the tests of retry-failed-tests.sh in this folder (*-test.sh; Scripts/retry-failed-tests-test.sh
+# runs them all): a fake `swift` that prints fixed results, the cases' helpers and a work folder of the test's own,
+# removed at its end. `finish` ends a test: its count, and its status.
+here=$(cd "$(dirname "$0")/.." && pwd)    # Scripts, where retry-failed-tests.sh is
+work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-retry-test.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin"
+cd "$work"    # where a command hidden in a test's id would leave its file
+
+# The fake: `swift test list` prints $FAKE/list (and keeps its arguments in $FAKE/list.args); `swift test … --xunit-output P` is run N (counted in $FAKE/runs), which
+# writes $FAKE/runN.xml to P-swift-testing.xml when there is one, prints $FAKE/runN.log, keeps its arguments in
+# $FAKE/runN.args and exits with $FAKE/runN.rc.
+cat > "$work/bin/swift" <<'FAKE'
+#!/bin/sh
+if [ "$1 $2" = "test list" ]; then printf '%s\n' "$@" > "$FAKE/list.args"; cat "$FAKE/list"; exit 0; fi
+n=$(( $(cat "$FAKE/runs" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$FAKE/runs"
+printf '%s\n' "$@" > "$FAKE/run$n.args"
+xunit=""
+prev=""
+for arg in "$@"; do [ "$prev" = --xunit-output ] && xunit=$arg; prev=$arg; done
+[ -f "$FAKE/run$n.xml" ] && [ -n "$xunit" ] && cp "$FAKE/run$n.xml" "${xunit%.xml}-swift-testing.xml"
+[ -f "$FAKE/run$n.log" ] && cat "$FAKE/run$n.log"
+exit "$(cat "$FAKE/run$n.rc" 2>/dev/null || echo 0)"
+FAKE
+chmod +x "$work/bin/swift"
+
+failures=0
+extra=""    # more arguments of the first run, for the cases that need them
+within=""   # "run_within SECONDS" for a case that must end in time (run_within is defined with those cases)
+# case NAME EXPECTED_STATUS EXPECTED_RUNS [VAR=VALUE …]: runs the script in $FAKE (set up before) and checks its status
+# and how many times `swift test` ran.
+check() {
+    name=$1 expected=$2 runs=$3
+    shift 3
+    status=0
+    $within env PATH="$work/bin:$PATH" FAKE="$FAKE" GITHUB_STEP_SUMMARY= FLAKY_TESTS_FILE="$FAKE/flaky" "$@" \
+        "$here/retry-failed-tests.sh" swift test --package-path /p $extra --filter Original --skip Skipped > "$FAKE/out" 2>&1 \
+        || status=$?
+    ran=$(cat "$FAKE/runs" 2>/dev/null || echo 0)
+    if [ "$status" -ne "$expected" ] || [ "$ran" -ne "$runs" ]; then
+        echo "✘ $name: status $status (expected $expected), swift test ran $ran times (expected $runs)"
+        sed 's/^/    /' "$FAKE/out"
+        failures=$((failures + 1))
+    else
+        echo "✔ $name"
+    fi
+}
+setup() {
+    FAKE="$work/$1"
+    mkdir "$FAKE"
+    printf '%s\n' 'Mod.Suite/a()' 'Mod.Suite/Inner/b(_:)' 'Mod.c()' 'Mod.Suite/passes()' > "$FAKE/list"
+}
+xml() {
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="TestResults">\n'
+    for test in "$@"; do
+        case $test in
+            fail:*) set -- "${test#fail:}"; printf '    <testcase classname="%s" name="%s" time="1" >\n      <failure message="x" />\n    </testcase>\n' "${1%%|*}" "${1#*|}" ;;
+            pass:*) set -- "${test#pass:}"; printf '    <testcase classname="%s" name="%s" time="1" />\n' "${1%%|*}" "${1#*|}" ;;
+        esac
+    done
+    printf '  </testsuite>\n</testsuites>\n'
+}
+ended="✘ Test run with 4 tests in 2 suites failed after 1 seconds with 3 issues."
+
+# retry_setup NAME ID…: the first run fails these tests ("classname|name") and only these; `swift test list` knows them.
+retry_setup() {
+    setup "$1"
+    shift
+    for test in "$@"; do
+        suite=${test%%|*} fn=${test#*|} module=${suite%%.*}
+        if [ "$module" = "$suite" ]; then printf '%s.%s\n' "$module" "$fn"; else printf '%s.%s/%s\n' "$module" "$(printf '%s' "${suite#*.}" | tr . /)" "$fn"; fi >> "$FAKE/list"
+    done
+    : > "$FAKE/run1.log"
+    for test in "$@"; do printf '✘ Test %s failed after 1 seconds with 1 issue.\n' "${test#*|}" >> "$FAKE/run1.log"; done
+    for test in "$@"; do shift; set -- "$@" "fail:$test"; done
+    xml "$@" > "$FAKE/run1.xml"
+    echo "$ended" >> "$FAKE/run1.log"
+    echo 1 > "$FAKE/run1.rc"
+}
+# retry_verdict NAME passed|rejected [STATUS [VAR=VALUE …]]: runs the script (after retry_setup and the second run's
+# run2.xml/run2.rc, with these variables) and checks its status (when rejected: STATUS, the first run's, default 1),
+# that it ran `swift test` twice, and what it said.
+retry_verdict() {
+    verdict_name=$1 verdict=$2 first=${3:-1}
+    shift 2; [ $# -eq 0 ] || shift
+    if [ "$verdict" = passed ]; then check "$verdict_name" 0 2 "$@"; else check "$verdict_name" "$first" 2 "$@"; fi
+    set -- "$verdict_name" "$verdict"
+    if [ "$2" = passed ]; then
+        grep -q '^retry-failed-tests: all .* passed alone; counted as passed' "$FAKE/out" && [ -s "$FAKE/flaky" ] \
+            || { echo "✘ $1: not counted as passed, or nobody named as flaky"; failures=$((failures + 1)); }
+    else
+        if grep -q 'counted as passed' "$FAKE/out" || grep -q '::warning' "$FAKE/out" || [ -s "$FAKE/flaky" ]; then
+            echo "✘ $1: counted as passed (or named as flaky) though the retry didn't show the test passing"
+            failures=$((failures + 1))
+        elif ! grep -q '^retry-failed-tests: .*a real failure' "$FAKE/out"; then
+            echo "✘ $1: rejected without a \"retry-failed-tests: … a real failure\" line:"
+            sed 's/^/    /' "$FAKE/out"
+            failures=$((failures + 1))
+        fi
+    fi
+}
+# The failing first run's lines, in xml()'s format, written raw for the cases xml() can't express.
+head='<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults">'
+tail='  </testsuite>
+</testsuites>'
+pass_a='    <testcase classname="Mod.Suite" name="a()" time="1" />'
+
+finish() {
+    [ "$failures" -eq 0 ] || { echo "${0##*/}: $failures failed"; exit 1; }
+    echo "${0##*/}: all passed"
+}
