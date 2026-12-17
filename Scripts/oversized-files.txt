@@ -26,7 +26,7 @@
 494 Sources/AllInOneIMECore/Session/SessionTasks.swift
 701 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 697 Sources/AllInOneIMECore/Settings/SettingsService.swift
-424 Sources/AllInOneIMECore/Settings/SettingsStore.swift
+417 Sources/AllInOneIMECore/Settings/SettingsStore.swift
 589 Sources/AllInOneIMECore/Suggestions/ExtensionCompletions.swift
 416 Sources/AllInOneIMECore/Suggestions/SuggestionRows.swift
 439 Sources/AllInOneIMECore/Suggestions/SuggestionsStore.swift
