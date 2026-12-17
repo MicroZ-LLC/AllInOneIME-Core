@@ -209,6 +209,6 @@ final class ClaudeStreamDriver: SessionDriver {
     }
 
     private static func isStreamJSON(_ line: Data) -> Bool {
-        (try? JSONSerialization.jsonObject(with: line) as? [String: Any])?["type"] is String
+        (try? OutsideJSON.object(with: line) as? [String: Any])?["type"] is String
     }
 }

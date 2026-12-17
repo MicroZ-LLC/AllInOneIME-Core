@@ -801,7 +801,7 @@ public struct Config: Codable, Equatable, Sendable {
             return .fresh
         }
         do {
-            return try JSONDecoder().decode(Config.self, from: data)
+            return try OutsideJSON.decode(Config.self, from: data)
         } catch {
             throw ConfigError.malformed(path: url.path, detail: String(describing: error))
         }

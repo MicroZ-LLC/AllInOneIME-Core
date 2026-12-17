@@ -166,30 +166,6 @@ public enum AIConfig {
         case array([JSONValue])
         case object([String: JSONValue])
 
-        init?(_ any: Any) {
-            switch any {
-            case is NSNull: self = .null
-            case let number as NSNumber:
-                self = number.isBoolean ? .bool(number.boolValue) : .number(number.doubleValue)
-            case let string as String: self = .string(string)
-            case let array as [Any]:
-                var items: [JSONValue] = []
-                for item in array {
-                    guard let value = JSONValue(item) else { return nil }
-                    items.append(value)
-                }
-                self = .array(items)
-            case let object as [String: Any]:
-                var fields: [String: JSONValue] = [:]
-                for (key, item) in object {
-                    guard let value = JSONValue(item) else { return nil }
-                    fields[key] = value
-                }
-                self = .object(fields)
-            default: return nil
-            }
-        }
-
         var foundation: Any {
             switch self {
             case .null: return NSNull()
@@ -255,7 +231,7 @@ public enum AIConfig {
     public static func parse(_ text: String) throws -> Proposal {
         let body = unfenced(text)
         guard let data = body.data(using: .utf8),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
               Set(object.keys).isSubset(of: ["changes", "note"]),
               let list = object["changes"] as? [Any] else { throw ParseError.unreadable }
         var note: String?
@@ -553,7 +529,7 @@ public enum AIConfig {
     public static func patchingFile(at url: URL, _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         let data = try Data(contentsOf: url)
-        guard case var .object(file)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(JSONValue.init) else {
+        guard case var .object(file)? = (try? OutsideJSON.object(with: data)).flatMap(JSONValue.init) else {
             throw ConfigError.malformed(path: url.path, detail: "not a JSON object")
         }
         let before = file
@@ -571,7 +547,7 @@ public enum AIConfig {
 
     /// `config` as its file holds it, key by key.
     static func encoded(_ config: Config) -> [String: JSONValue] {
-        guard let data = try? JSONEncoder().encode(config), case let .object(object)? = (try? JSONSerialization.jsonObject(with: data))
+        guard let data = try? JSONEncoder().encode(config), case let .object(object)? = (try? OutsideJSON.object(with: data))
             .flatMap(JSONValue.init) else { return [:] }
         return object
     }
@@ -621,42 +597,6 @@ public enum AIConfig {
         case .gemini: config.gemini.model = model
         case .openai: config.openai.model = model
         case .hosted, .apple: break
-        }
-    }
-}
-
-extension AIConfig.JSONValue: Encodable {
-    /// As JSON: whole numbers without a fraction (as `Config` writes its counts), the rest as they are.
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
-        switch self {
-        case .null: try c.encodeNil()
-        case let .bool(value): try c.encode(value)
-        case let .number(value):
-            if value == value.rounded(), abs(value) < 1e15 { try c.encode(Int64(value)) } else { try c.encode(value) }
-        case let .string(value): try c.encode(value)
-        case let .array(items): try c.encode(items)
-        case let .object(fields): try c.encode(fields)
-        }
-    }
-}
-
-extension AIConfig.JSONValue: Decodable {
-    /// Any JSON value, as it is (an entry a later version wrote, kept to be written back: `Config.unreadCustomCommands`).
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if c.decodeNil() {
-            self = .null
-        } else if let value = try? c.decode(Bool.self) {
-            self = .bool(value)
-        } else if let value = try? c.decode(Double.self) {
-            self = .number(value)
-        } else if let value = try? c.decode(String.self) {
-            self = .string(value)
-        } else if let items = try? c.decode([AIConfig.JSONValue].self) {
-            self = .array(items)
-        } else {
-            self = .object(try c.decode([String: AIConfig.JSONValue].self))
         }
     }
 }

@@ -100,7 +100,7 @@ public struct ExtensionBundle: Hashable, Sendable {
         -> Result<(bundle: ExtensionBundle, commands: [[String: String]], snippets: [[String: String]],
                    problems: [ScriptCommand.Problem]), ScriptCommand.Problem> {
         guard data.count <= maxManifestBytes else { return .failure(.badBundle(.tooLarge)) }
-        guard let json = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]).map(withoutNulls) else {
+        guard let json = ((try? OutsideJSON.object(with: data)) as? [String: Any]).map(withoutNulls) else {
             return .failure(.badBundle(.notJSON))
         }
         guard let version = json["schemaVersion"] as? Int else { return .failure(.missing("schemaVersion")) }

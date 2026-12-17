@@ -98,7 +98,7 @@ public struct CodexBackend: SessionBackend {
     }
 
     public func signedIn(line: Data) -> Bool? {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any],
               object["method"] == nil, object["id"] as? Int == Self.accountRequest else { return nil }
         guard let result = object["result"] as? [String: Any] else { return false }
         return result["account"] is [String: Any] || result["requiresOpenaiAuth"] as? Bool == false
@@ -202,7 +202,7 @@ final class CodexDriver: SessionDriver {
     }
 
     func received(_ line: Data) -> (events: [ClaudeSession.Event], replies: [Data]) {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return ([], []) }
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any] else { return ([], []) }
         let method = object["method"] as? String
         if let method, let id = object["id"] {
             return ([.permissionRequest(id: "\(id)")], [Self.line(["id": id].merging(Self.refusal(method)) { $1 })])

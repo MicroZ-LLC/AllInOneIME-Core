@@ -562,7 +562,7 @@ extension ScriptCommand {
     /// An `argumentN` value: `{"type": "dropdown", "placeholder": "unit", "data": [{"title": "Celsius", "value": "c"}]}`.
     /// Raycast's older `"secure": true` is a password.
     static func argument(_ json: String) -> Argument? {
-        guard let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
+        guard let object = (try? OutsideJSON.object(with: Data(json.utf8))) as? [String: Any] else { return nil }
         guard let kind = Argument.Kind(rawValue: object["type"] as? String ?? "text") else { return nil }
         var argument = Argument(kind: (object["secure"] as? Bool) == true ? .password : kind,
                                 placeholder: object["placeholder"] as? String ?? "",

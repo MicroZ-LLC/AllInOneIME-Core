@@ -28,7 +28,7 @@ extension CompletionDeclaration {
         func refuse(_ reason: String) -> Result<CompletionSource, CompletionRefusal> {
             .failure(CompletionRefusal(name: name, reason: reason))
         }
-        guard let object = try? JSONSerialization.jsonObject(with: Data(json.utf8), options: [.fragmentsAllowed]),
+        guard let object = try? OutsideJSON.object(with: Data(json.utf8), options: [.fragmentsAllowed]),
               case var .object(fields)? = JSON(object) else { return refuse(tr("completion 必须是 JSON 对象", "completion must be a JSON object")) }
         fields["name"] = .string(name)
         fields["title"] = .string(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? name : title)

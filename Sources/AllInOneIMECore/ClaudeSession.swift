@@ -247,7 +247,7 @@ public enum ClaudeSession {
     /// `settings` (a settings.json's content) with only `providerSettingKeys`, as JSON; nil when it isn't a JSON
     /// object or holds none of them (an empty `env` counts as none).
     public static func providerSettings(_ settings: Data) -> Data? {
-        guard let object = try? JSONSerialization.jsonObject(with: settings) as? [String: Any] else { return nil }
+        guard let object = try? OutsideJSON.object(with: settings) as? [String: Any] else { return nil }
         var kept: [String: Any] = [:]
         for key in providerSettingKeys {
             guard let value = object[key], !(value is NSNull) else { continue }
@@ -350,7 +350,7 @@ public enum ClaudeSession {
 
     /// The event in one line of output (`other` for anything else, a line that isn't JSON too).
     public static func event(_ line: Data) -> Event {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return .other }
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any] else { return .other }
         switch object["type"] as? String {
         case "system":
             switch object["subtype"] as? String {
@@ -394,7 +394,7 @@ public enum ClaudeSession {
     /// The tokens a `result` line says its turn used (`usage`: the input, read from and written to the cache or not, and
     /// the output); nil for any other line, or one without.
     public static func usage(_ line: Data) -> Int? {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any], object["type"] as? String == "result",
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any], object["type"] as? String == "result",
               let usage = object["usage"] as? [String: Any] else { return nil }
         let counts = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"]
             .compactMap { (usage[$0] as? NSNumber)?.intValue }
@@ -403,7 +403,7 @@ public enum ClaudeSession {
 
     /// Whether `claude auth status` (JSON) says it is signed in; nil when it can't be read.
     public static func signedIn(authStatus: Data) -> Bool? {
-        (try? JSONSerialization.jsonObject(with: authStatus) as? [String: Any])?["loggedIn"] as? Bool
+        (try? OutsideJSON.object(with: authStatus) as? [String: Any])?["loggedIn"] as? Bool
     }
 
     /// Whether `claude` can answer questions here, as last looked at (`ClaudeSessionManager.availability`).

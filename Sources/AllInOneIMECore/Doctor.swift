@@ -478,7 +478,7 @@ public enum Doctor {
         }
         guard let config else { return [] }
         var out: [Finding] = []
-        let raw = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let raw = data.flatMap { try? OutsideJSON.object(with: $0) as? [String: Any] } ?? [:]
         let unknown = Set(raw.keys).subtracting(knownConfigKeys).sorted()
         if !unknown.isEmpty {
             out.append(Finding(area: .config, status: .warning,

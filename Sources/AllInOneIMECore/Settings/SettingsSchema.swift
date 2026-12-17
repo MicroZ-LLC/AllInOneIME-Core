@@ -699,7 +699,7 @@ struct SettingsSchema {
         }
         // A prompt command is an AI command: listed in AI → AI commands (`aiCommands`), not here (owner, 0.7.8).
         list.items = config.customCommands.filter { $0.type != .prompt }.map { command in
-            let value = (try? JSONEncoder().encode(command)).flatMap { try? JSONSerialization.jsonObject(with: $0) }.flatMap(JSON.init)
+            let value = (try? JSONEncoder().encode(command)).flatMap { try? OutsideJSON.object(with: $0) }.flatMap(JSON.init)
             // A suggestion source: how it is doing, or why it isn't used.
             let key = CompletionSourceKey(command: command.name)
             let state = command.suggestionsState(config, status: suggestionStatuses.first { $0.plugin == key.plugin && $0.source == key.source })

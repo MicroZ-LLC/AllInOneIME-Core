@@ -257,7 +257,7 @@ final class ACPDriver: SessionDriver {
     }
 
     func received(_ line: Data) -> (events: [ClaudeSession.Event], replies: [Data]) {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return ([], []) }
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any] else { return ([], []) }
         let method = object["method"] as? String
         // What the agent asks: refused (a tool's permission: cancelled, i.e. denied; anything else: no such method).
         if let method, let id = object["id"] {

@@ -328,7 +328,7 @@ public enum AIConfigPrompt {
     /// is returned as it is (and refused by `AIConfig.parse`).
     public static func canonical(_ text: String) -> String {
         guard let data = AIConfig.unfenced(text).data(using: .utf8),
-              var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              var object = (try? OutsideJSON.object(with: data)) as? [String: Any],
               let changes = object["changes"] as? [Any] else { return text }
         object["changes"] = changes.map { item -> Any in
             guard var change = item as? [String: Any], let key = change["key"] as? String, key.contains(".*.") else { return item }
