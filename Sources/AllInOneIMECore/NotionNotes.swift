@@ -370,8 +370,8 @@ public enum NotionAPI {
         case 429: return .notionBusy
         case 400..<500:
             let answer = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
-            let code = (answer?["code"] as? String).flatMap { $0.isEmpty ? nil : String(CredentialMask(token).masked($0).prefix(60)) }
-            return .notionRefused(code: code ?? "HTTP \(status)")
+            guard let code = answer?["code"] as? String, !code.isEmpty else { return .notionRefusedHTTP(status: status) }
+            return .notionRefused(code: String(CredentialMask(token).masked(code).prefix(60)))
         default: return .notionTrouble(status: status)
         }
     }

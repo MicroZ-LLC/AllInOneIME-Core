@@ -19,8 +19,8 @@ extension InputSession {
         case let ProviderError.refused(provider): return "\(provider.rawValue) refused"
         case ProviderError.signedOut: return "hosted signed out"
         case ProviderError.quotaExhausted: return "hosted quota exhausted"
-        case let NoteError.notionRefused(code):  // "HTTP 400" is ours, for an answer with no code (`NotionAPI.error`)
-            return "notion refused \(code.hasPrefix("HTTP ") && Int(code.dropFirst(5)) != nil ? code : closedSet(code))"
+        case let NoteError.notionRefused(code): return "notion refused \(closedSet(code))"
+        case let NoteError.notionRefusedHTTP(status): return "notion refused HTTP \(status)"
         case let NoteError.notionTrouble(status): return "notion http \(status)"
         case let error as NoteError: return "note \(String(describing: error).prefix { $0 != "(" })"
         case let urlError as URLError: return "url \(urlError.code.rawValue)"
