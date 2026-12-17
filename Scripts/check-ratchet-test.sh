@@ -1,0 +1,163 @@
+#!/bin/sh
+# Scripts/check-ratchet.sh --base against small repositories of real commits: since the base, the list of oversized
+# files may only go down, and a path it names that the base's list didn't is only a file the base's list named under
+# another path, renamed (as git sees it), at no more than that file's number. So a new oversized file can't take the
+# line of a file that was deleted or went under the limit, however the totals come out ("caught"), and a file renamed
+# with its line renamed passes ("allowed"). Run by `make lint`.
+#
+#   Scripts/check-ratchet-test.sh
+set -eu
+script="$(cd "$(dirname "$0")" && pwd)/check-ratchet.sh"
+work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-ratchet-test.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+# The fixtures' commits: a made-up author, and none of this machine's git settings (hooks, signing, rename detection).
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+export GIT_AUTHOR_NAME="Alex Chen" GIT_AUTHOR_EMAIL=alex.chen@example.com
+export GIT_COMMITTER_NAME="Alex Chen" GIT_COMMITTER_EMAIL=alex.chen@example.com
+failures=0 cases=0 n=0
+
+# code NAME N: a Swift file of N lines of code. NAME is in every line, so files of different names share no line and
+# git sees no rename between them; the same NAME, more or fewer lines, is the same file grown or shrunk.
+code() { awk -v name="$1" -v n="$2" 'BEGIN { for (i = 1; i <= n; i++) printf "let %s%d = %d\n", name, i, i }'; }
+# list "SIZE PATH" ...: the repository's Scripts/oversized-files.txt.
+list() { { echo '# The oversized files: "SIZE PATH".'; printf '%s\n' "$@"; } > Scripts/oversized-files.txt; }
+commit() { git add -A && git commit -q -m "$1"; }
+# start: a fresh repository, the current folder, whose one commit ($base) lists Sources/Dropped.swift (500 lines of
+# code) and Sources/Other.swift (450); Sources/Small.swift (20) is under the limit. Rename detection is off in its
+# settings, as a machine's own may have it: what the script needs of git, it asks for.
+start() {
+    n=$((n + 1))
+    mkdir -p "$work/$n/Sources" "$work/$n/Scripts"
+    cd "$work/$n"
+    git init -q .
+    git config diff.renames false
+    code dropped 500 > Sources/Dropped.swift
+    code other 450 > Sources/Other.swift
+    code small 20 > Sources/Small.swift
+    list "500 Sources/Dropped.swift" "450 Sources/Other.swift"
+    echo '[]' > .swiftlint.baseline.json
+    commit "The base"
+    base=$(git rev-parse HEAD)
+}
+# expect pass NAME | expect fail NAME PATH: the script with --base $base, on the repository as it is now, passes; or
+# fails (status 1) and names PATH.
+expect() {
+    cases=$((cases + 1))
+    status=0
+    "$script" --base "$base" Sources > "$work/out" 2>&1 || status=$?
+    if [ "$1" = pass ] && [ "$status" -eq 0 ]; then
+        echo "✔ $2"
+    elif [ "$1" = fail ] && [ "$status" -eq 1 ] && grep -qF "$3" "$work/out"; then
+        echo "✔ $2"
+    else
+        if [ "$1" = pass ]; then echo "✘ $2: exit $status, not 0"; else echo "✘ $2: exit $status, not 1 naming $3"; fi
+        sed 's/^/    /' "$work/out"
+        failures=$((failures + 1))
+    fi
+}
+
+# MARK: - Caught: a file the base's list didn't name, in another's place
+
+start
+git rm -q Sources/Dropped.swift
+code newcomer 500 > Sources/Newcomer.swift
+list "500 Sources/Newcomer.swift" "450 Sources/Other.swift"
+commit "A new file in a deleted file's line"
+expect fail "caught: a new file takes a deleted file's line, at its number" Sources/Newcomer.swift
+
+start
+git rm -q Sources/Dropped.swift
+code newcomer 450 > Sources/Newcomer.swift
+list "450 Sources/Newcomer.swift" "450 Sources/Other.swift"
+commit "A new file in a deleted file's line"
+expect fail "caught: a new file takes a deleted file's line, under its number" Sources/Newcomer.swift
+
+start
+git rm -q Sources/Dropped.swift
+commit "Drop a file"
+code newcomer 500 > Sources/Newcomer.swift
+list "500 Sources/Newcomer.swift" "450 Sources/Other.swift"
+commit "A new file"
+expect fail "caught: a file deleted in one commit, a new file in its line in the next" Sources/Newcomer.swift
+
+start
+code dropped 390 > Sources/Dropped.swift
+code newcomer 480 > Sources/Newcomer.swift
+list "480 Sources/Newcomer.swift" "450 Sources/Other.swift"
+commit "A new file in the line of a file that went under the limit"
+expect fail "caught: a new file takes the line of a file that went under the limit" Sources/Newcomer.swift
+
+start
+git mv Sources/Dropped.swift Sources/Renamed.swift
+code dropped 520 > Sources/Renamed.swift
+code other 430 > Sources/Other.swift
+list "520 Sources/Renamed.swift" "430 Sources/Other.swift"
+commit "A renamed file grows, another shrinks as much"
+expect fail "caught: a renamed file's number goes up, another file's going down as much" Sources/Renamed.swift
+
+# MARK: - Allowed: what passed before, and still must
+
+start
+code small 30 > Sources/Small.swift
+commit "A small file grows, under the limit"
+expect pass "allowed: the list unchanged"
+
+start
+git mv Sources/Dropped.swift Sources/Renamed.swift
+list "500 Sources/Renamed.swift" "450 Sources/Other.swift"
+commit "Rename a file"
+expect pass "allowed: a file renamed, its line renamed"
+
+start
+git mv Sources/Dropped.swift Sources/Renamed.swift
+code dropped 480 > Sources/Renamed.swift
+list "480 Sources/Renamed.swift" "450 Sources/Other.swift"
+commit "Rename a file, and shrink it"
+expect pass "allowed: a file renamed and smaller, its line renamed and lowered"
+
+start
+git mv Sources/Dropped.swift Sources/Renamed.swift
+list "500 Sources/Renamed.swift" "450 Sources/Other.swift"
+commit "Rename a file"
+code small 30 > Sources/Small.swift
+commit "A small file grows, under the limit"
+expect pass "allowed: a file renamed in an earlier commit than the last"
+
+start
+git mv Sources/Dropped.swift Sources/Renamed.swift
+git rm -q Sources/Other.swift
+list "500 Sources/Renamed.swift"
+commit "Rename a file, delete another"
+expect pass "allowed: a file renamed, another deleted, both lines updated"
+
+start
+code other 430 > Sources/Other.swift
+list "500 Sources/Dropped.swift" "430 Sources/Other.swift"
+commit "Shrink a file"
+expect pass "allowed: a number lowered"
+
+start
+git rm -q Sources/Dropped.swift
+list "450 Sources/Other.swift"
+commit "Delete a file"
+expect pass "allowed: a deleted file's line dropped"
+
+start
+code dropped 390 > Sources/Dropped.swift
+list "450 Sources/Other.swift"
+commit "A file goes under the limit"
+expect pass "allowed: the line of a file that went under the limit dropped"
+
+# MARK: - Caught before: a number raised
+
+start
+code other 460 > Sources/Other.swift
+list "500 Sources/Dropped.swift" "460 Sources/Other.swift"
+commit "A file grows, its number raised"
+expect fail "caught: a number raised" Sources/Other.swift
+
+if [ "$failures" -gt 0 ]; then
+    echo "check-ratchet-test: $failures of $cases cases failed"
+    exit 1
+fi
+echo "check-ratchet-test: all $cases cases pass"
