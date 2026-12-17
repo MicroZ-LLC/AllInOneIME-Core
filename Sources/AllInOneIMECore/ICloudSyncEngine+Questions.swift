@@ -12,9 +12,9 @@ extension ICloudSyncEngine {
         case failed(Error)
     }
 
-    /// A commit of the recent questions in a run (`beforeQuestionsCommit`): the merge written into this Mac's file, or
-    /// `questions.json` put up in iCloud.
-    public enum QuestionsCommit: Sendable { case local, upload }
+    /// A commit of the recent questions in a run (`beforeQuestionsCommit`): the merge written into this Mac's file,
+    /// `questions.json` put up in iCloud, or this Mac's file, which isn't a questions file, set aside.
+    public enum QuestionsCommit: Sendable { case local, upload, setAside }
 
     /// The recent questions merged with iCloud's `questions.json` (`{ "entries": […], "cleared": ISO 8601 }`): the
     /// questions of both, newest first, a question once (its newest wording), at most `QuestionHistory.limit`, less every
@@ -30,8 +30,9 @@ extension ICloudSyncEngine {
     /// merged whatever its entry says (two Macs' files may have met), and the merge goes up; one stamped but not here is
     /// waited for.
     ///
-    /// Each commit (`commitQuestions`) is made only if this Mac's file is still byte for byte what the run read (or last
-    /// wrote itself) and "Remember recent questions" is still on: otherwise the run commits nothing more and waits.
+    /// Each commit (`commitQuestions`), setting this Mac's file aside too, is made only if this Mac's file is still byte
+    /// for byte what the run read (or last wrote itself) and "Remember recent questions" is still on: otherwise the run
+    /// commits nothing more and waits.
     func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
                        report: inout Report) -> QuestionsResult {
         let url = questionsURL
@@ -43,10 +44,7 @@ extension ICloudSyncEngine {
         case .unreadable: return .waiting
         default:
             guard let data = found.value, let read = Self.decodedQuestions(data) else {
-                let folder = ICloudSyncFolder(url: url.deletingLastPathComponent())
-                report.questionsSetAside = try? folder.setAside(url.lastPathComponent, now: now)
-                state.questionsSeen = [:]
-                return .skipped
+                return setAsideQuestions(read: found.value, state: &state, now: now, report: &report)
             }
             history = read.history
         }
@@ -94,6 +92,26 @@ extension ICloudSyncEngine {
         let unchanged = icloud.map { $0.data == data } ?? (merged.entries.isEmpty && allCleared == nil && entry == nil)
         return commitMerge((merged, allCleared), read: (found.value, history), upload: unchanged ? nil : data, state: &state,
                            before: before)
+    }
+
+    /// This Mac's file, which isn't a questions file (`read`: its bytes as the run read them), set aside through
+    /// `commitQuestions`: only while it still holds those bytes, so that a question saved since (which sets them aside
+    /// itself and writes a new file) is never moved with them. Refused: nothing is moved, and the run waits with the
+    /// record as it found it (none seen when "Remember recent questions" is off now, as in `refused`); the next run reads
+    /// what is there then. A move that fails is left for the next run, as before.
+    private func setAsideQuestions(read: Data?, state: inout ICloudSync.State, now: Date, report: inout Report) -> QuestionsResult {
+        let url = questionsURL
+        let folder = ICloudSyncFolder(url: url.deletingLastPathComponent())
+        var aside: String?
+        if case let .refused(remember)? = try? commitQuestions(.setAside, over: read, {
+            aside = try? folder.setAside(url.lastPathComponent, now: now)
+        }) {
+            if remember == false { state.questionsSeen = [:] }
+            return .waiting
+        }
+        report.questionsSetAside = aside
+        state.questionsSeen = [:]
+        return .skipped
     }
 
     /// The merge committed: written here when it changes this Mac's file (as `read`), then put up (`upload`), each

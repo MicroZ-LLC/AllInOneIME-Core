@@ -26,9 +26,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
-    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local` or
-    /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
-    /// the app.
+    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local`,
+    /// `.upload` or `.setAside` (`commitQuestions`), before the lock is taken: the tests' seam to change them at that
+    /// point. Nothing in the app.
     public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
