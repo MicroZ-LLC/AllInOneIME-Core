@@ -31,9 +31,11 @@ public protocol FileOps: Sendable {
     /// Writes `data` to a new file that is the user's only from the start, then renames it over `url` in one step: the
     /// data is never in a file others can read, and a file that was readable by others is replaced, not reused. The new
     /// file is made in `staging` (made if it isn't there; nil: `url`'s folder), which must be on `url`'s volume: a folder
-    /// others list (a cache's) then never shows it. Outside Windows (`SystemFileOps.writePrivatePOSIX`): a file there
-    /// keeps its mode narrowed to the owner's read and write (0644 becomes 0600, 0400 stays 0400), and a link stays a
-    /// link: the file it points to is replaced, in its own folder, its mode as it was.
+    /// others list (a cache's) then never shows it. A link at `url` is never followed: it is replaced by the new file, and
+    /// the file it points to is never opened or changed (the files the user manages and may link elsewhere, config.json
+    /// and the jargon list, are written with `SystemFileOps.writeFollowingLinks` instead: PrivateFiles.swift). Outside
+    /// Windows (`SystemFileOps.writePrivatePOSIX`): a file there keeps its mode narrowed to the owner's read and write
+    /// (0644 becomes 0600, 0400 stays 0400); a link, or nothing there, gives 0600.
     func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws
     /// When the file at `path` (a link followed) last changed, to the precision the system keeps; nil when there's none.
     func modificationDate(atPath path: String) -> Date?
@@ -231,32 +233,7 @@ public struct SystemFileOps: FileOps {
             #endif
         }
         #if os(Windows)
-        let temporary = (staging ?? url.deletingLastPathComponent()).appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
-        // Its access list, set as it is made, has one entry, the user's, and inherits none from the folder: Windows' 0600.
-        let handle = try Self.userOnly { security in
-            Self.path(temporary) {
-                CreateFileW($0, DWORD(GENERIC_WRITE), 0, &security, DWORD(CREATE_NEW), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
-            }
-        }
-        guard let handle, handle != INVALID_HANDLE_VALUE else { throw Self.lastError(temporary) }
-        var written = data.withUnsafeBytes { bytes in
-            var offset = 0
-            while offset < bytes.count {
-                var n: DWORD = 0
-                guard WriteFile(handle, bytes.baseAddress! + offset, DWORD(min(bytes.count - offset, 1 << 30)), &n, nil), n > 0 else { return false }
-                offset += Int(n)
-            }
-            return true
-        }
-        written = FlushFileBuffers(handle) && written
-        CloseHandle(handle)
-        do {
-            guard written else { throw Self.lastError(temporary) }
-            try Self.move(temporary, to: url, replacing: true)
-        } catch {
-            _ = Self.path(temporary) { DeleteFileW($0) }
-            throw error
-        }
+        try Self.writeUserOnly(data, over: url, madeIn: staging ?? url.deletingLastPathComponent())
         #else
         try Self.writePrivatePOSIX(data, to: url, stagingIn: staging)  // PrivateFiles.swift: modes, links
         #endif
@@ -343,6 +320,39 @@ extension SystemFileOps {
     /// `url`'s path as Windows' wide-character calls take it ("C:\…").
     private static func path<T>(_ url: URL, _ body: (UnsafePointer<WCHAR>) throws -> T) rethrows -> T {
         try url.withUnsafeFileSystemRepresentation { String(cString: $0!) }.withCString(encodedAs: UTF16.self, body)
+    }
+
+    /// `data` in a new file only the user may open, made in `folder` (on `destination`'s volume), on disk, then renamed
+    /// over `destination` itself in one step: whatever is there is replaced, a link too (the rename replaces the link,
+    /// never the file it points to). Windows' private write: `writePrivate`'s, and PrivateFiles.swift's
+    /// `writeFollowingLinks` (given the file a link points to) and `writeCredential`.
+    static func writeUserOnly(_ data: Data, over destination: URL, madeIn folder: URL) throws {
+        let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
+        // Its access list, set as it is made, has one entry, the user's, and inherits none from the folder: Windows' 0600.
+        let handle = try Self.userOnly { security in
+            Self.path(temporary) {
+                CreateFileW($0, DWORD(GENERIC_WRITE), 0, &security, DWORD(CREATE_NEW), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
+            }
+        }
+        guard let handle, handle != INVALID_HANDLE_VALUE else { throw Self.lastError(temporary) }
+        var written = data.withUnsafeBytes { bytes in
+            var offset = 0
+            while offset < bytes.count {
+                var n: DWORD = 0
+                guard WriteFile(handle, bytes.baseAddress! + offset, DWORD(min(bytes.count - offset, 1 << 30)), &n, nil), n > 0 else { return false }
+                offset += Int(n)
+            }
+            return true
+        }
+        written = FlushFileBuffers(handle) && written
+        CloseHandle(handle)
+        do {
+            guard written else { throw Self.lastError(temporary) }
+            try Self.move(temporary, to: destination, replacing: true)
+        } catch {
+            _ = Self.path(temporary) { DeleteFileW($0) }
+            throw error
+        }
     }
 
     /// Renames `from` to `to` on one volume (nothing is copied); over what is at `to` only when `replacing`.

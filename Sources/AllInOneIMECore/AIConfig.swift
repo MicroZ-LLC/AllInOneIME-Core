@@ -549,10 +549,11 @@ public enum AIConfig {
     /// The config file at `url` as a JSON object, `change` made to its top-level keys, and written back with only the
     /// keys that changed rewritten (`JSONFileText.patched`): every other key keeps its text as it was, numbers too (a
     /// large integer isn't turned into a float). Throws when it isn't a JSON object (nothing is written then). Under
-    /// `fileLock`.
+    /// `fileLock`. A link at `url` (the user's dotfiles) is followed once: the file read is the file written, and a link
+    /// re-pointed between the two refuses the save (`SystemFileOps.writeFollowingLinks`): no file gets another's bytes.
     public static func patchingFile(at url: URL, _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
-        let data = try Data(contentsOf: url)
+        let (data, source) = try SystemFileOps.readFollowingLinks(url)
         guard case var .object(file)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(JSONValue.init) else {
             throw ConfigError.malformed(path: url.path, detail: "not a JSON object")
         }
@@ -561,12 +562,12 @@ public enum AIConfig {
         let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
         guard !changed.isEmpty else { return }
         if let text = JSONFileText.patched(String(decoding: data, as: UTF8.self), setting: file, keys: changed) {
-            return try Platform.current.files.writePrivate(Data(text.utf8), to: url)
+            return try SystemFileOps.writeFollowingLinks(Data(text.utf8), to: url, readFrom: source)
         }
         // Text it can't patch in place (it parses, but not as expected): written whole, as `Config.write` does.
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try Platform.current.files.writePrivate(encoder.encode(JSONValue.object(file)), to: url)
+        try SystemFileOps.writeFollowingLinks(encoder.encode(JSONValue.object(file)), to: url, readFrom: source)
     }
 
     /// `config` as its file holds it, key by key.

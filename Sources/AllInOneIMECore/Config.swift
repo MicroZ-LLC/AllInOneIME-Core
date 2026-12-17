@@ -812,7 +812,7 @@ public struct Config: Codable, Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
-        try Platform.current.files.writePrivate(encoder.encode(self), to: url)  // the user's only; a link stays a link
+        try SystemFileOps.writeFollowingLinks(encoder.encode(self), to: url)  // the user's only; their link stays a link
     }
 
     /// `self` written whole (`write`) where there is no file at `url` yet, decided under `AIConfig.fileLock` with the

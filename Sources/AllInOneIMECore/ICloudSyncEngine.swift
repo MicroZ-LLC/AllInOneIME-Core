@@ -174,15 +174,16 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         report.joining = Set(modes.filter { $0.value == .joining }.keys)
 
         // This Mac's values: the config's synced keys, and the jargon list as its hash. The recent questions are merged
-        // on their own (below).
+        // on their own (below). The list is the user's file, maybe a link to their dotfiles: followed once (`jargonFile`),
+        // read there, and a list written below goes there, or nowhere if a link was re-pointed meanwhile.
         var local = ICloudSync.values(of: config, in: categories)
-        let q = ICloudSync.questionsKey, jargonURL = config.jargonURL
+        let q = ICloudSync.questionsKey, jargonURL = config.jargonURL, jargonFile = (try? SystemFileOps.linkedFile(jargonURL)) ?? jargonURL
         var theirs = remote.map { ICloudSync.collapsingAppKeys($0.entries) }
         let questionsEntry = theirs?[q]
         theirs?[q] = nil
         var known = state.entries
         known[q] = nil
-        let jargon = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
+        let jargon = Self.localJargon(at: jargonFile, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
         // A change is stamped when its file changed, at most now; not by the config file's time when that was sync's own
@@ -335,7 +336,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 if list != jargon {
                     do {
                         try SystemFileOps.createPrivateFolder(at: jargonURL.deletingLastPathComponent())
-                        try Platform.current.files.writePrivate(list, to: jargonURL)
+                        try SystemFileOps.writeFollowingLinks(list, to: jargonURL, readFrom: jargonFile)
                         report.jargonChanged = true
                     } catch {
                         return fail(error)

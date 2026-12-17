@@ -5,8 +5,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The cases of `writePrivate` the acceptance suites (Quality079PrivateConfigFiles…) don't reach: links that chain, are
-/// relative or point to nothing, a link whose file's folder can't be written, hard links, a staging folder with a link.
+/// The cases of `writePrivate`, and of `writeFollowingLinks` (its opt-in to follow a link, for the files the user
+/// manages), the acceptance suites (Quality079PrivateConfigFiles…, Quality079ConfigLinks…) don't reach: links that chain,
+/// are relative or point to nothing, a link whose file's folder can't be written, hard links, a staging folder with a
+/// link; a save refused when its link was re-pointed; what a credential's write does with a folder that is a link and a
+/// file with a second name.
 struct PrivateFilesTests {
     let files = SystemFileOps()
     let fm = FileManager.default
@@ -28,7 +31,7 @@ struct PrivateFilesTests {
         let middle = root.appendingPathComponent("middle.json"), link = root.appendingPathComponent("link.json")
         try fm.createSymbolicLink(atPath: middle.path, withDestinationPath: "dotfiles/config.json")
         try fm.createSymbolicLink(atPath: link.path, withDestinationPath: "middle.json")
-        try files.writePrivate(Data("new".utf8), to: link)
+        try SystemFileOps.writeFollowingLinks(Data("new".utf8), to: link)
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == "middle.json")
         #expect(try fm.destinationOfSymbolicLink(atPath: middle.path) == "dotfiles/config.json")
         #expect(try String(contentsOf: real, encoding: .utf8) == "new")
@@ -40,7 +43,7 @@ struct PrivateFilesTests {
         let root = try folder("dangling")
         let real = root.appendingPathComponent("real.json"), link = root.appendingPathComponent("link.json")
         try fm.createSymbolicLink(at: link, withDestinationURL: real)
-        try files.writePrivate(Data("new".utf8), to: link)
+        try SystemFileOps.writeFollowingLinks(Data("new".utf8), to: link)
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == real.path)
         #expect(try String(contentsOf: real, encoding: .utf8) == "new")
         #expect(mode(real) == 0o600)
@@ -55,7 +58,7 @@ struct PrivateFilesTests {
         try fm.createSymbolicLink(at: link, withDestinationURL: real)
         try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
         defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
-        #expect(throws: CocoaError.self) { try files.writePrivate(Data("new".utf8), to: link) }
+        #expect(throws: CocoaError.self) { try SystemFileOps.writeFollowingLinks(Data("new".utf8), to: link) }
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == real.path)
         #expect(try String(contentsOf: real, encoding: .utf8) == "old")
     }
@@ -67,7 +70,7 @@ struct PrivateFilesTests {
         try Data("old".utf8).write(to: real)
         try fm.createSymbolicLink(at: link, withDestinationURL: real)
         let staging = root.appendingPathComponent("staging", isDirectory: true)
-        try files.writePrivate(Data("new".utf8), to: link, stagingIn: staging)
+        try SystemFileOps.writeFollowingLinks(Data("new".utf8), to: link, stagingIn: staging)
         #expect(try String(contentsOf: real, encoding: .utf8) == "new")
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == real.path)
     }
@@ -82,6 +85,63 @@ struct PrivateFilesTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == "new")
         #expect(try String(contentsOf: other, encoding: .utf8) == "old")
         #expect(mode(file) == 0o600)
+    }
+
+    /// A save bound to the file it read (`readFrom`, as `AIConfig.patchingFile` and a sync run's jargon list are): its link
+    /// re-pointed meanwhile, the save is refused, and neither file changes; the link stays as it was re-pointed.
+    @Test func aSaveWhoseLinkWasRepointedSinceItsReadIsRefused() throws {
+        let root = try folder("repointed")
+        let a = root.appendingPathComponent("a.txt"), b = root.appendingPathComponent("b.txt"), link = root.appendingPathComponent("link.txt")
+        try Data("a".utf8).write(to: a)
+        try Data("b".utf8).write(to: b)
+        try fm.createSymbolicLink(at: link, withDestinationURL: a)
+        let (read, source) = try SystemFileOps.readFollowingLinks(link)
+        #expect(read == Data("a".utf8) && source.path == a.path)
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(at: link, withDestinationURL: b)
+        #expect(throws: CocoaError.self) { try SystemFileOps.writeFollowingLinks(Data("a, changed".utf8), to: link, readFrom: source) }
+        #expect(try String(contentsOf: a, encoding: .utf8) == "a")
+        #expect(try String(contentsOf: b, encoding: .utf8) == "b")
+        #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == b.path)
+        // Not re-pointed: written into the file it read, the link kept.
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(at: link, withDestinationURL: a)
+        try SystemFileOps.writeFollowingLinks(Data("a, changed".utf8), to: link, readFrom: source)
+        #expect(try String(contentsOf: a, encoding: .utf8) == "a, changed")
+        #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == a.path)
+    }
+
+    /// A credential's folder that is a link (the user's) is never followed to be narrowed: what it points to keeps its
+    /// mode, and the file written in it is 0600 all the same.
+    @Test func aCredentialFolderThatIsALinkIsLeftAsItIs() throws {
+        let root = try folder("credential-folder-link")
+        let real = root.appendingPathComponent("real", isDirectory: true), session = root.appendingPathComponent("session")
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: real.path)
+        try fm.createSymbolicLink(at: session, withDestinationURL: real)
+        try SystemFileOps.writeCredential(Data("key".utf8), to: session.appendingPathComponent("settings.json"))
+        #expect(mode(real) == 0o755)
+        #expect(try String(contentsOf: real.appendingPathComponent("settings.json"), encoding: .utf8) == "key")
+        #expect(mode(real.appendingPathComponent("settings.json")) == 0o600)
+    }
+
+    /// A credential file that holds the same bytes but has a second name (a hard link elsewhere) is replaced, not narrowed
+    /// in place: the other name keeps its mode. One with no other name is narrowed in place (the same file).
+    @Test func aCredentialFileWithASecondNameIsReplacedNotNarrowed() throws {
+        let root = try folder("credential-hard-link")
+        let file = root.appendingPathComponent("settings.json"), other = root.appendingPathComponent("other.json")
+        try Data("key".utf8).write(to: file)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        try fm.linkItem(at: file, to: other)
+        try SystemFileOps.writeCredential(Data("key".utf8), to: file)
+        #expect(mode(file) == 0o600 && mode(other) == 0o644)
+        let number = { (url: URL) in (try? fm.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int }
+        #expect(number(file) != number(other), "the shared file was narrowed in place")
+        try fm.removeItem(at: other)
+        try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        let before = number(file)
+        try SystemFileOps.writeCredential(Data("key".utf8), to: file)
+        #expect(mode(file) == 0o600 && number(file) == before, "the file was written again, not narrowed in place")
     }
 
     @Test func aPrivateFolderIsMadeOnlyAtItsLeaf() throws {

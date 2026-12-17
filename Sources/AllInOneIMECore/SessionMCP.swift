@@ -348,17 +348,13 @@ enum TOMLLine {
 
 extension ClaudeSessionStore {
     /// The MCP servers' files (`SessionBackend.mcpFiles`): each written readable by the user only (a server's `env` may
-    /// hold a key), one with no content removed.
+    /// hold a key), in a folder of theirs alone, a link in its place replaced, never written through
+    /// (`SystemFileOps.writeCredential`); one with no content removed.
     public func writeMCP(_ files: [SessionFile]) throws {
         for file in files {
             let url = directory.appendingPathComponent(file.path)
             guard !file.content.isEmpty else { try? FileManager.default.removeItem(at: url); continue }
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if (try? Data(contentsOf: url)) != Data(file.content.utf8) {
-                try Platform.current.files.writePrivate(Data(file.content.utf8), to: url)  // never readable by others, not for a moment
-            } else {
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)  // one an earlier version left 0644
-            }
+            try SystemFileOps.writeCredential(Data(file.content.utf8), to: url)
         }
     }
 }

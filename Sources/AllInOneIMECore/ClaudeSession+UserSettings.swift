@@ -17,22 +17,18 @@ extension ClaudeSessionStore {
     private static let writing = NSLock()
 
     /// The provider settings in `user` (the user's settings.json) written for `--settings`, readable by the user only
-    /// (an `env` may hold a key); nil, and no file, when there are none or `user` can't be read. One at a time, from the
-    /// read of `user` to the write: two starts at once (a prewarm's and a question's) each wrote it, and one that read
-    /// `user` before the user changed it and wrote last left the settings from before the change for every start after.
+    /// (an `env` may hold a key), in a folder of theirs alone; nil, and no file, when there are none or `user` can't be
+    /// read; nil too when the write fails. One at a time, from the read of `user` to the write: two starts at once (a
+    /// prewarm's and a question's) each wrote it, and one that read `user` before the user changed it and wrote last left
+    /// the settings from before the change for every start after. A link in the file's place is replaced, never written
+    /// through (`SystemFileOps.writeCredential`): the key never lands in a file the link points to.
     public func writeProviderSettings(from user: URL) -> URL? {
         Self.writing.withLock {
-            guard let settings = (try? Data(contentsOf: user)).flatMap(ClaudeSession.providerSettings),
-                  (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
+            guard let settings = (try? Data(contentsOf: user)).flatMap(ClaudeSession.providerSettings) else {
                 try? FileManager.default.removeItem(at: providerSettingsFile)
                 return nil
             }
-            if (try? Data(contentsOf: providerSettingsFile)) != settings {
-                // Never readable by others, not for a moment.
-                guard (try? Platform.current.files.writePrivate(settings, to: providerSettingsFile)) != nil else { return nil }
-            } else {
-                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)  // an earlier version's 0644
-            }
+            guard (try? SystemFileOps.writeCredential(settings, to: providerSettingsFile)) != nil else { return nil }
             return providerSettingsFile
         }
     }
