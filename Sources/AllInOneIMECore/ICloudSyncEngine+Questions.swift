@@ -7,7 +7,7 @@ extension ICloudSyncEngine {
         /// Merged: whether this Mac's list changed, and `questions.json` put up (nil: iCloud's is the same).
         case done(changed: Bool, upload: Data?)
         case waiting
-        /// This Mac's file couldn't be read: set aside, nothing merged this time.
+        /// This Mac's file isn't a questions file: set aside, nothing merged this time.
         case skipped
         case failed(Error)
     }
@@ -24,10 +24,11 @@ extension ICloudSyncEngine {
     /// running is told from this Mac's record (`State.questionsSeen`): questions it had when it last synced that are gone
     /// now, not pushed out by newer ones, dated by the newest of them. Questions deleted because "Remember recent
     /// questions" was turned off are no Clear (`forgetQuestionsSeen`), nor those of a file set aside unreadable when a
-    /// question was saved (`QuestionHistory.write`, which marks it). A file here that can't be read is set aside and
-    /// nothing is merged this time (it is never taken as no questions); one in iCloud that can't be read is set aside as
-    /// `settings.json` is. iCloud's file, readable, is merged whatever its entry says (two Macs' files may have met), and
-    /// the merge goes up; one stamped but not here is waited for.
+    /// question was saved (`QuestionHistory.write`, which marks it). A file here that isn't a questions file is set aside
+    /// and nothing is merged this time (it is never taken as no questions); one that can't be read now is left as it is
+    /// and waited for; one in iCloud that can't be read is set aside as `settings.json` is. iCloud's file, readable, is
+    /// merged whatever its entry says (two Macs' files may have met), and the merge goes up; one stamped but not here is
+    /// waited for.
     ///
     /// Each commit (`commitQuestions`) is made only if this Mac's file is still byte for byte what the run read (or last
     /// wrote itself) and "Remember recent questions" is still on: otherwise the run commits nothing more and waits.
@@ -38,6 +39,8 @@ extension ICloudSyncEngine {
         var history = QuestionHistory()
         switch found {
         case .missing: break
+        // There but not readable now: left as it is, the record too, and waited for (`StoreFile.Found.unreadable`).
+        case .unreadable: return .waiting
         default:
             guard let data = found.value, let read = Self.decodedQuestions(data) else {
                 let folder = ICloudSyncFolder(url: url.deletingLastPathComponent())

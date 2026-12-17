@@ -100,8 +100,9 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         CorePaths.dataDir.appendingPathComponent("recent-questions.json")
     }
 
-    /// What `url` holds: nothing when there's no file or it can't be read (it's only a convenience; `write` sets such a
-    /// file aside).
+    /// What `url` holds: nothing when there's no file or it can't be read (it's only a convenience: what changes the file
+    /// reads it through `update`, which never writes over one it can't read, and `write` sets aside one that isn't a
+    /// questions file).
     public static func load(from url: URL = defaultURL) -> QuestionHistory {
         guard let data = try? Data(contentsOf: url), let history = try? decoder.decode(QuestionHistory.self, from: data) else {
             return QuestionHistory()
@@ -109,10 +110,15 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return QuestionHistory(entries: history.entries)
     }
 
+    /// The questions file is there but its bytes can't be read now (`StoreFile.Found.unreadable`: permissions, an I/O
+    /// error): nothing was written, marked, moved or removed. The file is used again once it can be read.
+    public struct UnreadableFile: Error, Sendable {}
+
     /// Writes the questions to `url`, readable only by the user, under `fileLock` (a sync run going on sees the change
-    /// before it commits: `ICloudSyncEngine.syncQuestions`); none: the file goes. A file there that can't be read
-    /// (truncated, one entry bad) is set aside first, never written over: "recent-questions (unreadable 2026-11-06
-    /// 120000).json" beside it, as the iCloud sync sets one aside. Its new name, if one was set aside.
+    /// before it commits: `ICloudSyncEngine.syncQuestions`); none: the file goes. A file there whose bytes aren't a
+    /// questions file (truncated, one entry bad) is set aside first, never written over: "recent-questions (unreadable
+    /// 2026-11-06 120000).json" beside it, as the iCloud sync sets one aside. Its new name, if one was set aside. A file
+    /// there whose bytes can't be read throws `UnreadableFile`, left as it is.
     @discardableResult
     public func write(to url: URL = defaultURL) throws -> String? {
         try Self.fileLock.withLock { try writeHeld(to: url) }
@@ -120,6 +126,8 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
 
     /// `write`, with `fileLock` held by the caller.
     func writeHeld(to url: URL) throws -> String? {
+        let found = StoreFile.read(url)
+        guard found.writable else { throw UnreadableFile() }
         let files = FileManager.default
         guard !entries.isEmpty else {
             if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
@@ -127,7 +135,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         }
         let folder = url.deletingLastPathComponent()
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
-        let aside = try Self.setAsideIfUnreadable(url)
+        let aside = try Self.setAsideIfUnreadable(url, found: found)
         try Self.replace(url, with: Self.encoder.encode(self))
         return aside
     }
@@ -140,12 +148,19 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     /// Changes the questions in the file at `url` by `change` and writes them (`write`), read and written under one
     /// lock: a question recorded (`updateLater`, on `fileQueue`) and the iCloud sync's merge (on its own queue) never
     /// write over each other, so neither loses what the other wrote. Not on the main thread: it may wait for a merge.
-    /// What was written.
+    /// What was written. A file that can't be read throws `UnreadableFile`, nothing changed: `change` is never made on
+    /// an empty history in its place (deleting one question would delete the file).
     @discardableResult
     public static func update(at url: URL = defaultURL, _ change: (inout QuestionHistory) -> Void) throws
         -> (history: QuestionHistory, setAside: String?) {
         try fileLock.withLock {
-            var history = load(from: url)
+            var history = QuestionHistory()
+            switch StoreFile.read(url) {
+            case .unreadable: throw UnreadableFile()
+            case let .value(data):
+                if let read = try? decoder.decode(QuestionHistory.self, from: data) { history = QuestionHistory(entries: read.entries) }
+            case .missing, .undecodable: break
+            }
             change(&history)
             let aside = try history.writeHeld(to: url)
             return (history, aside)
@@ -166,13 +181,13 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-deleted")
     }
 
-    /// Moves the file at `url` aside if it is there and can't be read, marked first (`setAsideMark`) so that a sync
-    /// running meanwhile never takes the questions it held for a Clear; its new name. A mark that can't be written (a
-    /// full disk) throws with the file left where it is, never moved unmarked: the sync then sets it aside itself.
-    static func setAsideIfUnreadable(_ url: URL) throws -> String? {
+    /// Moves the file at `url` aside if its bytes (`found`, as read) aren't a questions file, marked first (`setAsideMark`)
+    /// so that a sync running meanwhile never takes the questions it held for a Clear; its new name. Only bytes it could
+    /// read: a file that can't be read is never moved (`writeHeld` throws first). A mark that can't be written (a full
+    /// disk) throws with the file left where it is, never moved unmarked: the sync then sets it aside itself.
+    static func setAsideIfUnreadable(_ url: URL, found: StoreFile.Found<Data>) throws -> String? {
         let files = FileManager.default
-        guard files.fileExists(atPath: url.path),
-              (try? Data(contentsOf: url)).flatMap({ try? decoder.decode(QuestionHistory.self, from: $0) }) == nil else { return nil }
+        guard let data = found.value, (try? decoder.decode(QuestionHistory.self, from: data)) == nil else { return nil }
         try Data(ICloudSync.dateText(Platform.current.clock.now).utf8).write(to: setAsideMark(of: url), options: .atomic)
         do {
             return try ICloudSyncFolder(url: url.deletingLastPathComponent()).setAside(url.lastPathComponent)
