@@ -113,6 +113,9 @@ struct Quality079QuestionsForgetAcceptanceTests {
     /// What one raced run left: this Mac's questions once the switch-off is done, whether iCloud's file changed in the run,
     /// what B has after its next run, and this Mac's after its own next run (Remember off).
     struct Outcome {
+        /// This Mac's file before the run, and as the run left it, before the steps left (the queued clear, the save).
+        var fileBefore: Data?
+        var fileAfterRun: Data?
         var file: [String]
         var uploadChanged: Bool
         var icloud: [String]
@@ -126,17 +129,18 @@ struct Quality079QuestionsForgetAcceptanceTests {
     /// the steps are done once the run ends (in the app the clear waits for the commit's lock; the save follows).
     static func race(_ step: Step, at commit: Commit, name: String) throws -> Outcome {
         let m = macs(name)
-        let before = icloudData(m.drive)
+        let before = icloudData(m.drive), fileBefore = try? Data(contentsOf: m.a.engine.questionsURL)
         var rest: () throws -> Void = {}
         let (report, called) = try run(m.a, at: pt(7), before: commit.kind) { rest = try turnOff(m.a, step, at: pt(7)) }
+        let fileAfterRun = try? Data(contentsOf: m.a.engine.questionsURL)
         try rest()
         let file = m.a.questions
         let uploadChanged = icloudData(m.drive) != before
         let icloud = icloudQuestions(m.drive)
         m.b.sync(at: pt(8))
         m.a.sync(at: pt(9))
-        return Outcome(file: file, uploadChanged: uploadChanged, icloud: icloud, onB: m.b.questions, fileLater: m.a.questions,
-                       called: called, outcome: "\(report.outcome)")
+        return Outcome(fileBefore: fileBefore, fileAfterRun: fileAfterRun, file: file, uploadChanged: uploadChanged, icloud: icloud,
+                       onB: m.b.questions, fileLater: m.a.questions, called: called, outcome: "\(report.outcome)")
     }
 
     // MARK: (1) Turned off on this Mac during the run
@@ -149,6 +153,11 @@ struct Quality079QuestionsForgetAcceptanceTests {
         // but iCloud and B keep `secret`.
         let o = try Self.race(step, at: commit, name: "1-\(step)-\(commit)")
         try #require(o.called, "setup: the run made no \(commit) commit (\(o.outcome))")
+        if step == .markOnly, commit == .local {
+            // The clear queued behind the commit would hide a merge the run wrongly wrote: the file as the run left it (at
+            // the .upload commit the run's .local write, made before the switch-off, is in it).
+            #expect(o.fileAfterRun == o.fileBefore, "only the mark there, but the run wrote this Mac's file (\(o.outcome))")
+        }
         #expect(o.file.isEmpty, "Remember off, but this Mac's file has \(o.file) (\(o.outcome))")
         #expect(!o.uploadChanged, "Remember off during the run, but the run changed iCloud's questions: \(o.icloud) (\(o.outcome))")
         #expect(!o.icloud.contains(Self.secret), "a question of this Mac went up after Remember was turned off: \(o.icloud)")
@@ -290,7 +299,7 @@ struct Quality079QuestionsForgetAcceptanceTests {
             let commit = Commit.allCases[(i / Step.allCases.count) % Commit.allCases.count]
             let o = try Self.race(step, at: commit, name: "6-\(i)")
             if !o.called { missed += 1 }
-            if !o.file.isEmpty || !o.fileLater.isEmpty { inFile += 1 }
+            if !o.file.isEmpty || !o.fileLater.isEmpty || (step == .markOnly && commit == .local && o.fileAfterRun != o.fileBefore) { inFile += 1 }
             if o.uploadChanged || o.icloud.contains(Self.secret) { uploaded += 1 }
             if o.onB.contains(Self.secret) { onB += 1 }
             if (o.uploadChanged || !o.file.isEmpty || o.onB.contains(Self.secret)) && first.count < 4 { first.append("\(i) \(step)/\(commit)") }
