@@ -1,7 +1,7 @@
 # The core's tests that bound what they time in wall-clock time to a fraction of a second: GitHub's hosted macOS runner
 # misses such a bound even with the test run alone (spotlightIsAskedSoonAfterTheLastKey: under 100 ms, 120 to 200 ms
 # there), so running it again (retry-failed-tests.sh) doesn't help. With ALLINONEIME_CI_HOSTED=1 (quality.yml's
-# core-test (macOS)) Core/Scripts/test.sh skips them, and `make test-mac` runs them on the Mac mini (mac-test) instead:
+# core-test (macOS)) Scripts/test.sh skips them, and `make test-mac` runs them on the Mac mini (mac-test) instead:
 # the bounds stay as written (an acceptance test isn't loosened: AGENTS.md rule 11), checked on a machine as fast as a
 # user's. A bound of seconds isn't here (a busy runner's misses pass when run again alone), nor one on CPU time
 # (`Timing.cpuTime`), which waiting for a turn doesn't add to.

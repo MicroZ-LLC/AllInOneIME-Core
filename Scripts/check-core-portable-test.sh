@@ -1,6 +1,6 @@
 #!/bin/sh
 # Checks the core's lint guard (Scripts/check-core-portable.py) against small trees of one or two files: what it must
-# catch (each way around it found so far) and what it must let through. Run by `make test`.
+# catch (each way around it found so far) and what it must let through. Run by `make lint`.
 set -eu
 checker="$(cd "$(dirname "$0")" && pwd)/check-core-portable.py"
 root=$(mktemp -d "${TMPDIR:-/tmp}/core-portable-test.XXXXXX")
