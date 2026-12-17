@@ -11,6 +11,13 @@
 #     its types, "AllInOneIMECoreTests.Outer.Inner") and its function (`name`, "test(_:)"), which `swift test list` names
 #     "AllInOneIMECoreTests.Outer/Inner/test(_:)" ("AllInOneIMECoreTests.test()" outside a type). A run with an XCTest
 #     failure (none in this repository) isn't run again.
+#   - `swift test list --skip-build` looks for the built tests where its options say, so it is asked in the first run's
+#     build: it takes the first run's arguments (after `swift test`) without the run's own options, --filter, --skip,
+#     --xunit-output, --parallel/--no-parallel and --num-workers (either form, "--opt V" or "--opt=V", with its value),
+#     which choose which tests run, where a report goes and how a run runs, not where the build is. The options that
+#     choose the build (--package-path, --scratch-path or its old name --build-path, -c/--configuration, --triple,
+#     --swift-sdk, --build-system, in whatever form given) reach it: without them it finds none of the tests of a run
+#     built elsewhere, and nothing is run again.
 #   - The second run takes the first one's arguments without its --filter, plus --skip-build, --no-parallel and a filter
 #     of exactly these tests; its own per-test timeouts are the tests' own.
 #   - The second run counts as passed only with its own passing result for each test: it exited 0, and its results file
@@ -92,33 +99,39 @@ count=$(wc -l < "$work/failed.tsv" | tr -d ' ')
 printed=$(grep -E '^✘ Test .*failed after' "$work/first.log" | grep -vc '^✘ Test run with') || true
 [ "${printed:-0}" -eq "$count" ] || give_up "the run printed ${printed:-0} failed tests, its results $count"
 
-# The first run's arguments without its --filter and --xunit-output, one per line, for the second run; its package path
-# and its scratch path for `swift test list` (which looks for the built tests there: without the scratch path it finds
-# none of a run that built somewhere else, and nothing is run again).
+# The first run's arguments without its --filter and --xunit-output, one per line, for the second run.
 skip_next=0
-package=""
-scratch=""
-prev=""
 # Each list is started with a plain command, never `: >`: a POSIX shell exits on a special built-in's failed
 # redirection (status 1 on macOS's sh, 2 on dash, and no word), where this gives up with the first run's status.
 printf '' > "$work/args" || give_up "can't write $work/args"
 for arg in "$@"; do
-    case $prev in --package-path) package=$arg ;; --scratch-path) scratch=$arg ;; esac
-    prev=$arg
     if [ "$skip_next" -eq 1 ]; then skip_next=0; continue; fi
     case $arg in
         --filter|--xunit-output) skip_next=1; continue ;;
         --filter=*|--xunit-output=*) continue ;;
-        --package-path=*) package=${arg#--package-path=} ;;
-        --scratch-path=*) scratch=${arg#--scratch-path=} ;;
     esac
     printf '%s\n' "$arg" >> "$work/args"
 done
 
-# Each failed test's id, as `swift test list` prints it, found there.
+# Each failed test's id, as `swift test list` prints it, found there. The list is asked in the first run's build:
+# list_tests ARG… (the first run's, `swift test …`) runs it with them, past `swift test` and without the run's own
+# options (in the header), each with its value.
+list_tests() {
+    shift 2    # swift test
+    value=0    # 1: this argument is the value of an option left out
+    for arg in "$@"; do    # each taken off the front and, when kept, put back at the end
+        shift
+        if [ "$value" -eq 1 ]; then value=0; continue; fi
+        case $arg in
+            --filter|--skip|--xunit-output|--num-workers) value=1; continue ;;
+            --filter=*|--skip=*|--xunit-output=*|--num-workers=*|--parallel|--no-parallel) continue ;;
+        esac
+        set -- "$@" "$arg"
+    done
+    swift test list --skip-build "$@"
+}
 listed="$work/listed"
-swift test list --skip-build ${package:+--package-path "$package"} ${scratch:+--scratch-path "$scratch"} > "$listed" \
-    2>/dev/null || give_up "swift test list failed"
+list_tests "$@" > "$listed" 2>/dev/null || give_up "swift test list failed"
 
 filter=""
 printf '' > "$work/ids" || give_up "can't write $work/ids"
