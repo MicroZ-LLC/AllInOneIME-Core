@@ -11,6 +11,8 @@ import AllInOneIMETestSupport
 
 /// A session whose AI provider is `provider` at a host of its own, answering `replies` in turn (the last again after them).
 struct DXSessionRig {
+    /// The test's own stub server: the provider's host and Notion's.
+    let stub: DXStub
     let host: FakeHost
     let providerHost: String
     let log: DXLog
@@ -38,11 +40,13 @@ struct DXSessionRig {
             }
         }
         if notion != nil { config.notes = DXNotion.settings() }
-        DXStub.serve(providerHost, replies)
-        if let notion { DXStub.serve(NotionAPI.host, [notion]) }
+        let stub = DXStub()
+        self.stub = stub
+        stub.serve(providerHost, replies)
+        if let notion { stub.serve(NotionAPI.host, [notion]) }
         let fixed = config
         let converter = Converter(
-            client: BedrockClient(session: DXStub.session()), loadConfig: { fixed },
+            client: BedrockClient(session: stub.session()), loadConfig: { fixed },
             loadCredentials: { _ in
                 AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: "AKIDDXSTEST", secretAccessKey: "s"), region: nil)
             },
@@ -50,7 +54,7 @@ struct DXSessionRig {
         var services = SessionServices(converter: converter, loadSettings: { fixed })
         services.reportTrace = ReportTraceRecorder()
         services.noteDestination = { notes in
-            NotionDestination(target: notes.notion, token: DXNotion.token, session: DXStub.session())
+            NotionDestination(target: notes.notion, token: DXNotion.token, session: stub.session())
         }
         let engine = FakeEngine()
         services.levelOne = { .engine(engine) }
@@ -84,13 +88,13 @@ struct DXSessionRig {
     func askAndFail() {
         run("zebra", DXS.echo) {
             if case .translating = composer.phase { return false }
-            return !DXStub.requests(providerHost).isEmpty
+            return !stub.requests(providerHost).isEmpty
         }
     }
 
     /// `@reportissue` ⏎, its draft in (or given up), ⏎ again: the page opened. The surfaces then.
     func report() -> DXSurfaces {
-        let sentBefore = DXStub.requests(providerHost).count
+        let sentBefore = stub.requests(providerHost).count
         if let last = host.document.last, !last.isNewline { host.document += "\n" }
         host.type("@reportissue")
         host.press(FakeHost.enter)
@@ -100,7 +104,7 @@ struct DXSessionRig {
         }
         let issue = composer.pendingIssue
         host.press(FakeHost.enter)
-        let sent = DXStub.requests(providerHost).dropFirst(sentBefore).map { RedactionTests.body($0) }
+        let sent = stub.requests(providerHost).dropFirst(sentBefore).map { RedactionTests.body($0) }
         let pages = host.opened.filter { $0.hasPrefix(IssueReport.newIssueAddress) }
         #expect(!pages.isEmpty, "no new-issue page opened")
         #expect(issue != nil, "no report pending")

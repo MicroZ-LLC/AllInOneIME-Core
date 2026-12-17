@@ -15,13 +15,16 @@ import AllInOneIMETestSupport
 // Every outside-controlled field carries a sentinel of its own; each sentinel holds a marker ("DXS…") the surfaces are
 // searched for, so a cut, an escape or a percent-encoding of the rest can't hide it.
 
-/// The stub server: `StubURLProtocol` (shared, keyed by host) today. When the per-test `StubHTTP` lands, these lines are
-/// all that change; until then the suites are `.serialized` and every host is one no other test uses.
-enum DXStub {
+/// The stub server: one `StubHTTP` of the test's own (a test's sessions reach its server alone, so the two diagnostics
+/// suites, which both answer for `api.notion.com`, can't replace each other's replies). Keep it for as long as its
+/// sessions send.
+final class DXStub: Sendable {
     typealias Reply = StubURLProtocol.Response
-    static func serve(_ host: String, _ replies: [Reply]) { StubURLProtocol.register(host: host, replies) }
-    static func session() -> URLSession { StubURLProtocol.session() }
-    static func requests(_ host: String) -> [URLRequest] { StubURLProtocol.requests(host: host) }
+    let server = StubHTTP()
+
+    func serve(_ host: String, _ replies: [Reply]) { server.register(host: host, replies) }
+    func session() -> URLSession { server.session() }
+    func requests(_ host: String) -> [URLRequest] { server.requests(host: host) }
 
     /// A host of the test's own.
     static func host(_ name: String) -> String { "dxs-\(name)-\(UUID().uuidString.prefix(8).lowercased()).test" }
@@ -147,13 +150,15 @@ enum DXWire {
     /// The error `reply` makes `provider`'s stream end with (nil: none).
     static func error(_ provider: Provider, _ reply: DXStub.Reply) async throws -> Error? {
         if provider == .bedrock { return try await bedrockError(reply) }
+        let stub = DXStub()
+        defer { withExtendedLifetime(stub) {} }
         let host = DXStub.host(provider.rawValue)
-        DXStub.serve(host, [reply])
+        stub.serve(host, [reply])
         let settings = ProviderSettings(model: "dxs-model", baseURL: "https://\(host)" + (provider == .openai ? "/v1" : ""))
         let request = try HTTPProviders.makeRequest(body, provider: provider, settings: settings, key: DXS.key,
                                                     maxTokens: 100, timeout: 10)
         do {
-            for try await _ in SSEStream.events(request, provider: provider, session: DXStub.session()) {}
+            for try await _ in SSEStream.events(request, provider: provider, session: stub.session()) {}
         } catch {
             return error
         }
@@ -161,11 +166,13 @@ enum DXWire {
     }
 
     static func bedrockError(_ reply: DXStub.Reply) async throws -> Error? {
+        let stub = DXStub()
+        defer { withExtendedLifetime(stub) {} }
         let region = "dxs-\(UUID().uuidString.prefix(8).lowercased())"
-        DXStub.serve("bedrock-runtime.\(region).amazonaws.com", [reply])
+        stub.serve("bedrock-runtime.\(region).amazonaws.com", [reply])
         let stream = BedrockClient.converseStream(body, modelId: "dxs.model-v1", region: region,
                                                   credentials: AWSCredentials(accessKeyId: "AKIDDXSTEST", secretAccessKey: "s"),
-                                                  timeout: 10, session: DXStub.session())
+                                                  timeout: 10, session: stub.session())
         do {
             for try await _ in stream {}
         } catch {
@@ -176,10 +183,12 @@ enum DXWire {
 
     /// The error Notion's answer `reply` to a note's save makes.
     static func notionError(_ reply: DXStub.Reply) async -> Error? {
-        DXStub.serve(NotionAPI.host, [reply])
+        let stub = DXStub()
+        defer { withExtendedLifetime(stub) {} }
+        stub.serve(NotionAPI.host, [reply])
         let target = NotionTarget(id: DXNotion.pageID, kind: .page, title: "Journal")
         do {
-            _ = try await NotionDestination(target: target, token: DXNotion.token, session: DXStub.session())
+            _ = try await NotionDestination(target: target, token: DXNotion.token, session: stub.session())
                 .save(NoteDraft(text: "milk"))
         } catch {
             return error
