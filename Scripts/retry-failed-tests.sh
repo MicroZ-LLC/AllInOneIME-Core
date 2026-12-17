@@ -76,26 +76,30 @@ printed=$(grep -E '^✘ Test .*failed after' "$work/first.log" | grep -vc '^✘ 
 [ "${printed:-0}" -eq "$count" ] || give_up "the run printed ${printed:-0} failed tests, its results $count"
 
 # The first run's arguments without its --filter and --xunit-output, one per line, for the second run; its package path
-# for `swift test list`.
+# and its scratch path for `swift test list` (which looks for the built tests there: without the scratch path it finds
+# none of a run that built somewhere else, and nothing is run again).
 skip_next=0
 package=""
+scratch=""
 prev=""
 : > "$work/args"
 for arg in "$@"; do
-    case $prev in --package-path) package=$arg ;; esac
+    case $prev in --package-path) package=$arg ;; --scratch-path) scratch=$arg ;; esac
     prev=$arg
     if [ "$skip_next" -eq 1 ]; then skip_next=0; continue; fi
     case $arg in
         --filter|--xunit-output) skip_next=1; continue ;;
         --filter=*|--xunit-output=*) continue ;;
         --package-path=*) package=${arg#--package-path=} ;;
+        --scratch-path=*) scratch=${arg#--scratch-path=} ;;
     esac
     printf '%s\n' "$arg" >> "$work/args"
 done
 
 # Each failed test's id, as `swift test list` prints it, found there.
 listed="$work/listed"
-swift test list --skip-build ${package:+--package-path "$package"} > "$listed" 2>/dev/null || give_up "swift test list failed"
+swift test list --skip-build ${package:+--package-path "$package"} ${scratch:+--scratch-path "$scratch"} > "$listed" \
+    2>/dev/null || give_up "swift test list failed"
 
 filter=""
 : > "$work/ids"
