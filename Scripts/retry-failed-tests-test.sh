@@ -3,7 +3,9 @@
 # passes is run again alone and counts as passed; one that fails again, a build error, a crash, too many failures, a
 # name `swift test list` doesn't know, a failure the results don't hold and an XCTest failure each keep the first run's
 # failure. And the retry gate: a retried test counts as passed only when the second run's results hold its own
-# <testcase> (classname and name), with no failure, error or skip, and nothing else (the "gate:" cases). `make lint` runs it.
+# <testcase> (classname and name), with no failure, error or skip, and nothing else (the "gate:" cases); the results
+# are read as XML, so a comment, CDATA, a malformed file or a DOCTYPE proves nothing ("xml:"); a failed write is never
+# a pass ("write:"); and without a working python3 nothing is proven ("python:"). `make lint` runs it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-retry-test.XXXXXX")
@@ -31,13 +33,14 @@ chmod +x "$work/bin/swift"
 
 failures=0
 extra=""    # more arguments of the first run, for the cases that need them
+within=""   # "run_within SECONDS" for a case that must end in time (run_within is defined with those cases)
 # case NAME EXPECTED_STATUS EXPECTED_RUNS [VAR=VALUE …]: runs the script in $FAKE (set up before) and checks its status
 # and how many times `swift test` ran.
 check() {
     name=$1 expected=$2 runs=$3
     shift 3
     status=0
-    env PATH="$work/bin:$PATH" FAKE="$FAKE" GITHUB_STEP_SUMMARY= FLAKY_TESTS_FILE="$FAKE/flaky" "$@" \
+    $within env PATH="$work/bin:$PATH" FAKE="$FAKE" GITHUB_STEP_SUMMARY= FLAKY_TESTS_FILE="$FAKE/flaky" "$@" \
         "$here/retry-failed-tests.sh" swift test --package-path /p $extra --filter Original --skip Skipped > "$FAKE/out" 2>&1 \
         || status=$?
     ran=$(cat "$FAKE/runs" 2>/dev/null || echo 0)
@@ -149,10 +152,14 @@ retry_setup() {
     echo "$ended" >> "$FAKE/run1.log"
     echo 1 > "$FAKE/run1.rc"
 }
-# retry_verdict NAME passed|rejected: runs the script (after retry_setup and the second run's run2.xml/run2.rc) and
-# checks its status, that it ran `swift test` twice, and what it said.
+# retry_verdict NAME passed|rejected [STATUS [VAR=VALUE …]]: runs the script (after retry_setup and the second run's
+# run2.xml/run2.rc, with these variables) and checks its status (when rejected: STATUS, the first run's, default 1),
+# that it ran `swift test` twice, and what it said.
 retry_verdict() {
-    if [ "$2" = passed ]; then check "$1" 0 2; else check "$1" 1 2; fi
+    verdict_name=$1 verdict=$2 first=${3:-1}
+    shift 2; [ $# -eq 0 ] || shift
+    if [ "$verdict" = passed ]; then check "$verdict_name" 0 2 "$@"; else check "$verdict_name" "$first" 2 "$@"; fi
+    set -- "$verdict_name" "$verdict"
     if [ "$2" = passed ]; then
         grep -q '^retry-failed-tests: all .* passed alone; counted as passed' "$FAKE/out" && [ -s "$FAKE/flaky" ] \
             || { echo "✘ $1: not counted as passed, or nobody named as flaky"; failures=$((failures + 1)); }
@@ -288,6 +295,232 @@ retry_setup gate-special-near "Mod.Suite|$special"
 sed 's/&/\&amp;/g' "$FAKE/run1.xml" > "$FAKE/run1.tmp" && mv "$FAKE/run1.tmp" "$FAKE/run1.xml"
 xml 'pass:Mod.Suite|`aXbb x] & y`()' | sed 's/&/\&amp;/g' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
 retry_verdict "gate: an id with special characters, a near name passed instead: fails" rejected
+
+# The retry's results are read as XML (review of 59891e1): what proves a test passed is a <testcase> element in a
+# well-formed document, not text shaped like one. The rule pinned here, from how SwiftPM writes both Swift Testing's
+# and XCTest's xUnit files (<testsuites> holding <testsuite name="TestResults"> holding one <testcase> per test, see
+# xml() above): a test's evidence is a <testcase> child of a <testsuite> child of the root <testsuites> (any number of
+# <testsuite>); a <testcase> anywhere else, in a comment, in CDATA or as text is no evidence; a testcase passes when it
+# has no <failure>, <error> or <skipped> child (other children such as <system-out> are ignored, their text too); a
+# document that isn't well-formed, or that declares a DOCTYPE or an entity, proves nothing. Each rejected case's
+# twin (marked "passes") shows the reader isn't merely stricter than asked.
+pass_a='    <testcase classname="Mod.Suite" name="a()" time="1" />'
+
+retry_setup xml-comment-only 'Mod.Suite|a()'
+printf '%s\n    <!-- %s -->\n%s\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the test's only <testcase> is in a comment: fails" rejected
+
+retry_setup xml-comment-twin 'Mod.Suite|a()'
+printf '%s\n%s\n    <!-- <testcase classname="Mod.Suite" name="a()" time="1"><failure message="x" /></testcase> -->\n%s\n' \
+    "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a passing <testcase> and a failing one commented out: passes (a comment is ignored)" passed
+
+retry_setup xml-cdata-only 'Mod.Suite|a()'
+printf '%s\n    <system-out><![CDATA[%s]]></system-out>\n%s\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the test's only <testcase> is CDATA text in the suite's <system-out>: fails" rejected
+
+retry_setup xml-system-out-other 'Mod.Suite|a()' 'Mod|c()'
+printf '%s\n    <testcase classname="Mod" name="c()" time="1">\n      <system-out><![CDATA[%s]]></system-out>\n    </testcase>\n%s\n' \
+    "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a() only as CDATA text in c()'s <system-out>: fails" rejected
+
+retry_setup xml-system-out-twin 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1">\n      <system-out><![CDATA[printed: <failure message="x" /> <testcase name="z()">]]></system-out>\n    </testcase>\n%s\n' \
+    "$head" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a passing <testcase> whose <system-out> prints tag-shaped text: passes (text isn't an element)" passed
+
+retry_setup xml-no-testsuite-end 'Mod.Suite|a()'
+printf '%s\n%s\n</testsuites>\n' "$head" "$pass_a" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: no </testsuite>, but </testsuites> at the end: fails (malformed)" rejected
+
+retry_setup xml-mismatched 'Mod.Suite|a()'
+printf '%s\n%s\n  </testsuit>\n</testsuites>\n' "$head" "$pass_a" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a mismatched end tag (</testsuit>): fails (malformed)" rejected
+
+retry_setup xml-unclosed 'Mod.Suite|a()'
+printf '%s\n    <properties>\n%s\n%s\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: an element never closed (<properties>): fails (malformed)" rejected
+
+retry_setup xml-two-roots 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites></testsuites>\n<testsuites>\n  <testsuite name="TestResults">\n%s\n%s\n' \
+    "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: two root elements: fails (malformed)" rejected
+
+retry_setup xml-garbage-after 'Mod.Suite|a()'
+printf '%s\n%s\n%s\ngarbage</testsuites>\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: garbage after the root, the file still ending with </testsuites>: fails (malformed)" rejected
+
+retry_setup xml-garbage-line 'Mod.Suite|a()'
+printf '%s\n%s\n%s\ngarbage\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a garbage line after the root: fails (malformed)" rejected
+
+retry_setup xml-raw-amp 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1" note="R&D" />\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: an unescaped & in an attribute: fails (malformed)" rejected
+
+retry_setup xml-escaped-amp 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1" note="R&amp;D &lt;x&gt;" />\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: an escaped &amp; and &lt; in another attribute: passes" passed
+
+retry_setup xml-raw-lt 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1" note="a<b" />\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: an unescaped < in an attribute: fails (malformed)" rejected
+
+retry_setup xml-wrong-encoding 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-16"?>\n<testsuites>\n  <testsuite name="TestResults">\n%s\n%s\n' "$pass_a" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: declared UTF-16, written as 8-bit text: fails (malformed)" rejected
+
+retry_setup xml-bad-utf8 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="Test\377Results">\n%s\n%s\n' "$pass_a" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a byte that isn't UTF-8 (0xFF) in a UTF-8 file: fails (malformed)" rejected
+retry_setup xml-bad-utf8-c 'Mod.Suite|a()'
+cp "$work/xml-bad-utf8/run2.xml" "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a byte that isn't UTF-8 (0xFF) in a UTF-8 file, in the C locale: fails (malformed)" rejected 1 LC_ALL=C
+
+retry_setup xml-utf8-twin 'Mod.Suite|测试()'
+xml 'pass:Mod.Suite|测试()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a test named in UTF-8 (测试()), passing: passes" passed
+
+retry_setup xml-under-root 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n%s\n</testsuites>\n' "$pass_a" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the <testcase> right under <testsuites> (no <testsuite>): fails" rejected
+
+retry_setup xml-in-properties 'Mod.Suite|a()'
+printf '%s\n    <properties>\n  %s\n    </properties>\n%s\n' "$head" "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the <testcase> inside the suite's <properties>: fails" rejected
+
+retry_setup xml-root-testsuite 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="TestResults">\n%s\n</testsuite>\n' "$pass_a" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: a <testsuite> root without <testsuites>: fails" rejected
+
+retry_setup xml-second-suite 'Mod.Suite|a()'
+printf '%s\n%s\n  <testsuite name="More">\n%s\n%s\n' "$head" "  </testsuite>" "$pass_a" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the <testcase> in a second <testsuite>: passes" passed
+
+# A DOCTYPE (never written by SwiftPM) is rejected before anything in it is expanded: an entity must never turn into
+# the test's name or its <testcase>, and entities nested to a billion characters must end fast (the macOS
+# /usr/bin/python3 links expat 2.2.8, older than expat's own guard against this, 2.4.0).
+retry_setup xml-entity-name 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE testsuites [ <!ENTITY fn "a()"> ]>\n<testsuites>\n  <testsuite name="TestResults">\n    <testcase classname="Mod.Suite" name="&fn;" time="1" />\n%s\n' \
+    "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the test's name from a DOCTYPE entity: fails" rejected
+
+retry_setup xml-entity-element 'Mod.Suite|a()'
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE testsuites [ <!ENTITY tc '"'"'%s'"'"'> ]>\n<testsuites>\n  <testsuite name="TestResults">\n    &tc;\n%s\n' \
+    "$pass_a" "$tail" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "xml: the test's <testcase> from a DOCTYPE entity: fails" rejected
+
+# run_within SECONDS COMMAND…: runs the command in its own process group, killed whole (exit 124) after SECONDS.
+run_within() {
+    perl -e '$s = shift; $p = fork; if (!$p) { setpgrp(0, 0); exec @ARGV; exit 127 }
+        $SIG{ALRM} = sub { kill "KILL", -$p; exit 124 }; alarm $s; waitpid($p, 0);
+        exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"
+}
+retry_setup xml-laughs 'Mod.Suite|a()'
+{
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE testsuites [\n  <!ENTITY l0 "lol">\n'
+    for i in 1 2 3 4 5 6 7 8 9; do
+        printf '  <!ENTITY l%s "' "$i"; for j in 1 2 3 4 5 6 7 8 9 10; do printf '&l%s;' $((i - 1)); done; printf '">\n'
+    done
+    printf ']>\n<testsuites>\n  <testsuite name="&l9;">\n%s\n%s\n' "$pass_a" "$tail"
+} > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+within="run_within 20"
+retry_verdict "xml: entities nested to a billion characters (\"billion laughs\"): fails within 20 seconds" rejected
+within=""
+
+# A failed write is never a pass: the verdict comes from the retry's exit status, its results file and the reader's
+# own exit status, not from whether a diagnostics file holds text. Provoked from outside through a `mktemp` earlier on
+# PATH that makes the script's work folder's diagnostics file `unproven` (its name at 59891e1) lose every write (a link
+# to /dev/null: a full disk after the file was made) or refuse it (read-only). The first run exits 3 here, so "the
+# first run's status" can't be mistaken for an accidental 1.
+real_mktemp=$(command -v mktemp)
+sabotage() {    # sabotage NAME null|readonly: $work/NAME-bin/mktemp, whose work folder's `unproven` is spoilt so
+    mkdir -p "$work/$1-bin"
+    cat > "$work/$1-bin/mktemp" <<EOF
+#!/bin/sh
+dir=\$("$real_mktemp" "\$@") || exit 1
+case \$dir in
+    */allinoneime-retry.*)
+        if [ "$2" = null ]; then ln -s /dev/null "\$dir/unproven"; else : > "\$dir/unproven"; chmod a-w "\$dir/unproven"; fi ;;
+esac
+printf '%s\n' "\$dir"
+EOF
+    chmod +x "$work/$1-bin/mktemp"
+}
+sabotage lost null
+sabotage refused readonly
+
+retry_setup write-lost-crash 'Mod.Suite|a()'
+echo 3 > "$FAKE/run1.rc"; echo 134 > "$FAKE/run2.rc"
+retry_verdict "write: the diagnostics are lost, the retry crashed (134) with no results: fails with the first run's 3" \
+    rejected 3 PATH="$work/lost-bin:$work/bin:$PATH"
+
+retry_setup write-lost-nofile 'Mod.Suite|a()'
+echo 3 > "$FAKE/run1.rc"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "write: the diagnostics are lost, the retry wrote no results (exit 0): fails with the first run's 3" \
+    rejected 3 PATH="$work/lost-bin:$work/bin:$PATH"
+
+retry_setup write-lost-failed 'Mod.Suite|a()'
+echo 3 > "$FAKE/run1.rc"; xml 'fail:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 1 > "$FAKE/run2.rc"
+retry_verdict "write: the diagnostics are lost, the retry failed again: fails with the first run's 3" \
+    rejected 3 PATH="$work/lost-bin:$work/bin:$PATH"
+
+retry_setup write-lost-twin 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "write: the diagnostics are lost, the retry passed: passes (nothing to write down)" passed \
+    1 PATH="$work/lost-bin:$work/bin:$PATH"
+
+retry_setup write-refused-crash 'Mod.Suite|a()'
+echo 3 > "$FAKE/run1.rc"; echo 134 > "$FAKE/run2.rc"
+retry_verdict "write: the diagnostics file is read-only, the retry crashed (134): fails with the first run's 3" \
+    rejected 3 PATH="$work/refused-bin:$work/bin:$PATH"
+
+setup write-tmpdir
+mkdir "$FAKE/readonly"; chmod a-w "$FAKE/readonly"
+xml 'fail:Mod.Suite|a()' > "$FAKE/run1.xml"; printf '%s\n' "✘ Test a() failed after 1 seconds with 1 issue." "$ended" > "$FAKE/run1.log"
+echo 3 > "$FAKE/run1.rc"; xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+status=0
+env PATH="$work/bin:$PATH" FAKE="$FAKE" GITHUB_STEP_SUMMARY= FLAKY_TESTS_FILE="$FAKE/flaky" TMPDIR="$FAKE/readonly" \
+    "$here/retry-failed-tests.sh" swift test --package-path /p --filter Original > "$FAKE/out" 2>&1 || status=$?
+chmod u+w "$FAKE/readonly"
+if [ "$status" -eq 0 ] || grep -q 'counted as passed' "$FAKE/out" || [ -s "$FAKE/flaky" ]; then
+    echo "✘ write: a read-only TMPDIR (no work folder): counted as passed (status $status)"; sed 's/^/    /' "$FAKE/out"
+    failures=$((failures + 1))
+else
+    echo "✔ write: a read-only TMPDIR (no work folder): not a pass"
+fi
+
+# python3 reads the results (decided-behaviour cases: today's script needs no python3, so these fail before the
+# fix). Without python3 on PATH, or when it fails, nothing is proven: the retry isn't accepted, and the message says
+# python3 is needed. The PATH below has every command of the system folders but python3 (macOS has /usr/bin/python3).
+mkdir "$work/nopy"
+for dir in /usr/bin /bin /usr/sbin /sbin; do
+    for tool in "$dir"/*; do
+        name=${tool##*/}
+        case $name in python*) continue ;; esac
+        if [ -x "$tool" ] && [ ! -e "$work/nopy/$name" ]; then ln -s "$tool" "$work/nopy/$name"; fi
+    done
+done
+retry_setup python-missing 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "python: no python3 on PATH, a perfect retry: not accepted" rejected 1 PATH="$work/bin:$work/nopy"
+grep -q 'python3' "$FAKE/out" \
+    || { echo "✘ python: no python3, and the message doesn't say python3 is needed:"; sed 's/^/    /' "$FAKE/out"; failures=$((failures + 1)); }
+
+mkdir "$work/crashpy"
+printf '#!/bin/sh\nkill -SEGV $$\n' > "$work/crashpy/python3"; chmod +x "$work/crashpy/python3"
+retry_setup python-crash 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "python: python3 crashes (no output), a perfect retry: not accepted" rejected 1 PATH="$work/crashpy:$work/bin:$PATH"
 
 [ "$failures" -eq 0 ] || { echo "retry-failed-tests-test: $failures failed"; exit 1; }
 echo "retry-failed-tests-test: all passed"
