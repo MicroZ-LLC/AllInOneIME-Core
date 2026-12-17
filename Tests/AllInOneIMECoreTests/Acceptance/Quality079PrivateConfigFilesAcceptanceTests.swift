@@ -39,9 +39,10 @@ import Musl
 /// writes, and the migrations (renames, Gemini CLI session, rewrite styles, repeated languages). jargon.txt is written by
 /// the core only in a sync run (Settings' "create a list" is the app's).
 ///
-/// The suite changes the process's umask for one write in two tests (and puts it back at once); it is serialized so its
-/// own tests never overlap that.
-@Suite(.serialized)
+/// The umask is the process's: set in the test process, it applies to every suite running meanwhile (`.serialized` only
+/// orders this suite's own tests). So the tests of a umask set it in a child process of their own (Swift Testing's exit
+/// test), which writes into this test's folder and ends; this process then reads the modes. The process's umask is
+/// never changed.
 struct Quality079PrivateConfigFilesAcceptanceTests {
     typealias Writer = Quality079ConfigWritersAcceptanceTests.Writer
 
@@ -92,11 +93,42 @@ struct Quality079PrivateConfigFilesAcceptanceTests {
         return (object["maxTokens"] as? Int) == 1234
     }
 
-    /// `body` run with the process's umask `mask`, put back after.
-    static func withUmask<T>(_ mask: mode_t, _ body: () throws -> T) rethrows -> T {
-        let old = umask(mask)
-        defer { umask(old) }
-        return try body()
+    /// What a child process runs under a umask of its own (`underUmask`).
+    enum UmaskWrite: String, Codable, Sendable {
+        /// `Config.write` of the default config to the path given.
+        case configWrite
+        /// Settings' save (`SettingsStore.save`, a patch in place) of `typeOut` into the config.json at the path given.
+        case settingsSave
+    }
+
+    /// `write` done in a child process whose umask is `mask` (an exit test), at `path`; this process's umask untouched.
+    /// The child exits 0 when the write didn't fail (Settings' save: no `saveError`). The modes are the caller's to read.
+    static func underUmask(_ mask: Int, _ write: UmaskWrite, at path: String) async {
+        await #expect(processExitsWith: .success, "\(write) under umask \(octal(mask)) failed in its child process") { [mask, write, path] in
+            umask(mode_t(mask))
+            let url = URL(fileURLWithPath: path)
+            switch write {
+            case .configWrite:
+                do { try Config.default.write(to: url) } catch { exit(EXIT_FAILURE) }
+            case .settingsSave:
+                let store = SettingsStore(configURL: url)
+                store.config.typeOut = true
+                store.save()
+                if store.saveError != nil { exit(EXIT_FAILURE) }
+            }
+            exit(EXIT_SUCCESS)
+        }
+    }
+
+    /// The writer's own change is in config.json: `typeOut` on (Settings' save, `Config.change`, the Assistant, iCloud
+    /// sync's write), or the word learned (English words). What tells a write from no write at all.
+    static func changed(_ url: URL, by writer: Writer) -> Bool {
+        guard let data = try? Data(contentsOf: url),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        switch writer {
+        case .englishWordsWrite: return (object[Config.englishWordsKey] as? [String])?.contains("Quokkaword") == true
+        default: return object["typeOut"] as? Bool == true
+        }
     }
 
     // MARK: - config.json: a fresh write
@@ -120,25 +152,25 @@ struct Quality079PrivateConfigFilesAcceptanceTests {
         #expect(Self.mode(place.folder) == 0o755, "the folder that was there is now \(Self.octal(Self.mode(place.folder)))")
     }
 
-    /// Whatever the umask the input method is started with: 000 (everything readable and writable by all) and 077.
+    /// Whatever the umask the input method is started with: 000 (everything readable and writable by all), 077, 022.
+    /// Each in a child process of its own (`underUmask`).
     @Test(arguments: [mode_t(0o000), mode_t(0o077), mode_t(0o022)])
-    func aFreshConfigIs0600WhateverTheUmask(_ mask: mode_t) throws {
+    func aFreshConfigIs0600WhateverTheUmask(_ mask: mode_t) async throws {
         let place = try Self.place("umask-\(mask)", make: false)
-        try Self.withUmask(mask) { try Config.default.write(to: place.config) }
+        await Self.underUmask(Int(mask), .configWrite, at: place.config.path)
         #expect(Self.mode(place.config) == 0o600, "umask \(Self.octal(Int(mask))): config.json is \(Self.octal(Self.mode(place.config)))")
         #expect(Self.mode(place.folder) == 0o700, "umask \(Self.octal(Int(mask))): the folder is \(Self.octal(Self.mode(place.folder)))")
     }
 
-    /// Settings' save into a config.json that is there (a patch in place, not a whole write), under umask 000 and 077.
+    /// Settings' save into a config.json that is there (a patch in place, not a whole write), under umask 000 and 077,
+    /// each in a child process of its own: 0600, its change in, the user's other settings kept.
     @Test(arguments: [mode_t(0o000), mode_t(0o077)])
-    func aSettingsSaveGives0600WhateverTheUmask(_ mask: mode_t) throws {
+    func aSettingsSaveGives0600WhateverTheUmask(_ mask: mode_t) async throws {
         let place = try Self.place("umask-save-\(mask)")
         try Self.userConfig(at: place.config, mode: 0o644)
-        let store = SettingsStore(configURL: place.config)
-        store.config.typeOut = true
-        Self.withUmask(mask) { store.save() }
-        #expect(store.saveError == nil, "the save failed: \(String(describing: store.saveError))")
+        await Self.underUmask(Int(mask), .settingsSave, at: place.config.path)
         #expect(Self.mode(place.config) == 0o600, "umask \(Self.octal(Int(mask))): config.json is \(Self.octal(Self.mode(place.config)))")
+        #expect(Self.changed(place.config, by: .settingsStoreSave), "umask \(Self.octal(Int(mask))): the save's change isn't in config.json")
         #expect(Self.intact(place.config), "the user's other settings are gone")
     }
 
@@ -236,14 +268,17 @@ struct Quality079PrivateConfigFilesAcceptanceTests {
 
     /// The user made config.json read-only (0400). It can be read, so it is written as today (PR #4's "never written
     /// over" is for a file that can't be read: Quality079ConfigWritersAcceptanceTests), and it stays 0400: no
-    /// permission is added, not even the owner's write. Expected to pass today: Foundation's atomic write keeps the mode
-    /// of the file it replaces on Apple's systems.
+    /// permission is added, not even the owner's write. The writer's change is in the file: a writer that did nothing
+    /// would leave a 0400 file with the user's settings too, so the mode and the settings alone prove nothing (PR #17's
+    /// review, round 2). Expected to pass today (a control): the private write keeps a narrower mode and writes.
     @Test(arguments: [Writer.settingsStoreSave, .configChange, .englishWordsWrite, .iCloudWriteConfig])
-    func aReadOnlyConfigIsNotWidened(_ writer: Writer) throws {
+    func aReadOnlyConfigIsWrittenAndNotWidened(_ writer: Writer) throws {
         let place = try Self.place("readonly-\(writer.rawValue)")
         defer { try? Self.setMode(0o600, place.config) }
         try Self.userConfig(at: place.config, mode: 0o400)
+        try #require(!Self.changed(place.config, by: writer), "setup: the file already has \(writer)'s change")
         writer.run(at: place.config, scratch: place.scratch)
+        #expect(Self.changed(place.config, by: writer), "\(writer)'s change isn't in a read-only config.json: the save did nothing")
         #expect(Self.intact(place.config), "\(writer) lost the user's settings in a read-only config.json")
         #expect(Self.mode(place.config) == 0o400, "\(writer) made a 0400 config.json \(Self.octal(Self.mode(place.config)))")
     }
