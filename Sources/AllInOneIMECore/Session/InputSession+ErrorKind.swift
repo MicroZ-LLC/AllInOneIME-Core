@@ -31,7 +31,8 @@ extension InputSession {
     /// A server's error type or code as it may go on to the diagnostics (the public log, `@reportissue`'s trace, the
     /// issue's draft and address): itself when it is a short code (`^[A-Za-z0-9_.:-]{1,40}$`), else `other`; never cut
     /// short (a cut type still carries the server's words). The errors keep the raw type for all else (the hosted
-    /// service's refusals, the notices). Known gap, accepted (0.7.9 quality plan, row 6): one word the server echoes
+    /// service's refusals, the notices), but for a credential of the request in it: masked ("***", `CredentialMask`), so
+    /// such a type is `other` here. Known gap, accepted (0.7.9 quality plan, row 6): one word the server echoes
     /// that fits the set (a name, "hello") passes; an allow-list of each provider's codes would close it.
     static func closedSet(_ value: String) -> String {
         // Its bytes, not its characters: a letter with a combining mark is no ASCII letter.
