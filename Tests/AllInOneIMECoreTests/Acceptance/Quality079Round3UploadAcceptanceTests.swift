@@ -43,9 +43,9 @@ struct Quality079Round3UploadAcceptanceTests {
     @Test(arguments: Action.allCases, Window.allCases)
     func nothingTheUserRemovedIsUploadedByARunGoingOn(_ action: Action, _ window: Window) throws {
         // Why this catches an unguarded upload: in both windows the run's merge differs from iCloud's questions.json (it
-        // holds "Private on A", which iCloud never had), so the run reaches its upload (ICloudSyncEngine+Questions.swift:
-        // 103-110). Without the deletion check under the lock there (:107), `folder.write` (:108) puts "Private on A" up
-        // and the first expectation below fails; the run would then record it as seen (:113) and the second fails too.
+        // holds "Private on A", which iCloud never had), so the run reaches its upload (`commitQuestions(.upload, …)`,
+        // ICloudSyncEngine+Questions.swift:108). Without the check under the lock before it (:137-146), `folder.write`
+        // puts "Private on A" up and the first expectation below fails.
         let world = ProbeWorld()
         let drive = world.drive("quality079-r3-\(action)-\(window)")
         let a = ProbeMac("q079-r3A", in: world, drive: drive) { $0.iCloudSync = Self.questionsOn }
@@ -59,6 +59,7 @@ struct Quality079Round3UploadAcceptanceTests {
         a.ask("Private on A", at: pt(6))  // never in iCloud
         let before = Set(try a.questions + Self.icloudQuestions(drive))
         let icloudBefore = Set(try Self.icloudQuestions(drive))
+        let bHad = Set(b.questions)
         #expect(!icloudBefore.contains("Private on A"), "setup")
 
         let url = a.engine.questionsURL
@@ -89,21 +90,29 @@ struct Quality079Round3UploadAcceptanceTests {
 
         let uploaded = Set(try Self.icloudQuestions(drive)).subtracting(icloudBefore).intersection(before)
         #expect(uploaded.isEmpty, "removed by the user during the run, but uploaded: \(uploaded.sorted()) (\(report.outcome))")
-        let seen = Set(a.state.questionsSeen.keys)
-        let seenRemoved = before.filter { seen.contains(ICloudSyncEngine.questionHash($0)) }
-        #expect(seenRemoved.isEmpty, "removed by the user during the run, but recorded as seen: \(seenRemoved.sorted())")
         switch action {
         case .rememberOff:
             #expect(a.questions.isEmpty, "Remember off, but this Mac's file has \(a.questions)")
+            // Turning Remember off is no Clear: on again later, B still has every question it had, and A's private one
+            // never went anywhere.
+            a.edit(at: pt(9)) { $0.rememberQuestions = true }
+            // (The switch reaches B with the settings: B syncs its questions again from its second run.)
+            a.sync(at: pt(9)); b.sync(at: pt(10)); a.sync(at: pt(11)); b.sync(at: pt(12))
+            #expect(Set(b.questions).isSuperset(of: bHad), "B lost questions to Remember turned off on A: \(b.questions)")
+            #expect(!b.questions.contains("Private on A") && !a.questions.contains("Private on A"),
+                    "A's private question went up: A \(a.questions), B \(b.questions)")
         case .clear:
             #expect(a.questions == ["Asked after the Clear"], "after the Clear this Mac's file has \(a.questions)")
-            // The Clear's record, queued behind the run in the app, made now; the next run puts the new question up.
-            a.engine.recordQuestionsClear(at: pt(7.2))
+            // No Clear record is made here (the app's, queued behind the run, may never come: a quit). The next runs: the
+            // question asked after the Clear goes up, nothing from before it comes back, and the Clear reaches B.
             let next = a.sync(at: pt(8))
+            b.sync(at: pt(9)); a.sync(at: pt(10))
             let cloud = try Self.icloudQuestions(drive)
             #expect(cloud.contains("Asked after the Clear"),
                     "the question asked after the Clear didn't reach iCloud on the next run (\(next.outcome)): \(cloud)")
-            #expect(a.questions == ["Asked after the Clear"], "after the next run this Mac's file has \(a.questions)")
+            #expect(a.questions == ["Asked after the Clear"], "after the next runs this Mac's file has \(a.questions)")
+            #expect(Set(b.questions).isDisjoint(with: before), "the Clear didn't reach B: \(b.questions)")
+            #expect(Set(cloud).isDisjoint(with: before), "cleared questions in iCloud: \(cloud)")
         }
     }
 }
