@@ -109,23 +109,23 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return QuestionHistory(entries: history.entries)
     }
 
-    /// Writes the questions to `url`, readable only by the user; none: the file goes, a deletion (Clear, "Remember recent
-    /// questions" turned off), marked as one first (`deletions`). A file there that can't be read (truncated, one entry
+    /// Writes the questions to `url`, readable only by the user, under `fileLock`; none: the file goes, a deletion (Clear,
+    /// "Remember recent questions" turned off), recorded first (`QuestionDeletion`). A file there that can't be read (truncated, one entry
     /// bad) is set aside first, never written over: "recent-questions (unreadable 2026-11-06 120000).json" beside it, as
     /// the iCloud sync sets one aside. Its new name, if one was set aside.
     @discardableResult
     public func write(to url: URL = defaultURL) throws -> String? {
-        try write(to: url, deleting: true)
+        try Self.fileLock.withLock { try write(to: url, deleting: true) }
     }
 
     /// `write`; `deleting` false for the iCloud sync's merge, which leaves no questions when another Mac's Clear dropped
-    /// them all: not a deletion made here, so no run of its own is stopped by it.
+    /// them all: not a deletion made here, so no run of its own is stopped by it. Under `fileLock`, taken by the caller.
     func write(to url: URL, deleting: Bool) throws -> String? {
         let files = FileManager.default
         guard !entries.isEmpty else {
-            // Marked before the file goes, the user's only as every file here is. Best effort: a full disk keeps the mark
-            // from being written, never the user's deletion from being made.
-            if deleting { try? Platform.current.files.writePrivate(Data(UUID().uuidString.utf8), to: Self.deletionsURL(of: url)) }
+            // Recorded before the file goes. Not recorded (a full disk): the file goes all the same (the user asked for
+            // it), and the questions' sync holds in this process (`QuestionDeletion.unrecorded`).
+            if deleting { QuestionDeletion.record(Self.load(from: url), at: url) }
             if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
             return nil
         }
@@ -151,7 +151,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         try fileLock.withLock {
             var history = load(from: url)
             change(&history)
-            let aside = try history.write(to: url)
+            let aside = try history.write(to: url, deleting: true)
             return (history, aside)
         }
     }
@@ -171,27 +171,26 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     }
 
     /// The iCloud sync's `merge`, made from the file as it was `read`, written over the file at `url` under `fileLock`
-    /// with what was recorded since (`keeping`). Nil, nothing written, when the questions were deleted since the run
-    /// began (`deletions` isn't the one it read then): what the user removed never comes back. What was written.
-    static func write(merge: QuestionHistory, readAs read: QuestionHistory, at url: URL, since deletions: String?) throws
-        -> QuestionHistory? {
+    /// with what was recorded since (`keeping`). Nil, nothing written, when the questions were deleted since the run's
+    /// first look (`unchanged`): what the user removed never comes back. What was written.
+    static func write(merge: QuestionHistory, readAs read: QuestionHistory, at url: URL,
+                      since deletions: QuestionDeletion.Snapshot) throws -> QuestionHistory? {
         try fileLock.withLock {
-            guard Self.deletions(of: url) == deletions else { return nil }
+            guard unchanged(at: url, since: deletions, holding: read) else { return nil }
             let merged = merge.keeping(load(from: url), readAs: read)
             _ = try merged.write(to: url, deleting: false)
             return merged
         }
     }
 
-    /// The questions at `url` deleted (`write` of none: Clear, "Remember recent questions" turned off), as a token that
-    /// changes with each deletion: nil before the first. Kept in a file beside them (`deletionsURL`), so it holds across
-    /// launches and on a Mac that never synced. A sync run reads it as it begins and commits no questions (written here,
-    /// uploaded) once it changed: a run never brings back what was deleted while it ran, whatever is in the file by then.
-    public static func deletions(of url: URL = defaultURL) -> String? {
-        (try? Data(contentsOf: deletionsURL(of: url))).map { String(decoding: $0, as: UTF8.self) }
+    /// Whether no deletion was made at `url` since a run's first look, which saw the record as `deletions` and the file
+    /// holding `read`: the record is the same, and the file it read with questions is still there (a deletion begun
+    /// before that look and finished after it changes no record the run hasn't seen). Under `fileLock`.
+    static func unchanged(at url: URL, since deletions: QuestionDeletion.Snapshot, holding read: QuestionHistory) -> Bool {
+        QuestionDeletion.snapshot(of: url) == deletions && (read.entries.isEmpty || FileManager.default.fileExists(atPath: url.path))
     }
 
-    /// Where `deletions` is kept: "recent-questions-deleted" beside the file.
+    /// Where its `QuestionDeletion` is kept: "recent-questions-deleted" beside the file.
     static func deletionsURL(of url: URL) -> URL {
         url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-deleted")
     }

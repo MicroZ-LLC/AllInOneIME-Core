@@ -295,6 +295,10 @@ public enum ICloudSync {
         public var setAside: String?
         /// The categories this Mac has synced (its first sync of each done: it joined); the others join on their next sync.
         public var joined: Set<Category> = []
+        /// The categories whose other values joined while their file still waited (the custom commands, while the jargon
+        /// list couldn't be read or hadn't come down): not joined yet, they rejoin rather than join (`mode(of:)`), so
+        /// the values that joined aren't merged again (which brings back what another Mac deleted since).
+        public var partlyJoined: Set<Category> = []
         /// The categories it had synced and stopped syncing (sync turned off, or the category's switch): turned on
         /// again, they rejoin (`Mode.rejoining`).
         public var paused: Set<Category> = []
@@ -331,6 +335,7 @@ public enum ICloudSync {
             if case let .string(text)? = fields["machine"] { state.machine = text }
             if let names = fields["joined"]?.strings { state.joined = Set(names.compactMap(Category.init(rawValue:))) }
             if let names = fields["paused"]?.strings { state.paused = Set(names.compactMap(Category.init(rawValue:))) }
+            state.partlyJoined = Set((fields["partlyJoined"]?.strings ?? []).compactMap(Category.init(rawValue:)))
             if case let .string(text)? = fields["ownConfigWrite"] { state.ownConfigWrite = ICloudSync.date(text) }
             if case let .object(seen)? = fields["questionsSeen"] {
                 state.questionsSeen = seen.compactMapValues { if case let .string(text) = $0 { return ICloudSync.date(text) } else { return nil } }
@@ -356,6 +361,7 @@ public enum ICloudSync {
             if let machine { fields["machine"] = .string(machine) }
             if !joined.isEmpty { fields["joined"] = .array(joined.map(\.rawValue).sorted().map { .string($0) }) }
             if !paused.isEmpty { fields["paused"] = .array(paused.map(\.rawValue).sorted().map { .string($0) }) }
+            if !partlyJoined.isEmpty { fields["partlyJoined"] = .array(partlyJoined.map(\.rawValue).sorted().map { .string($0) }) }
             if let ownConfigWrite { fields["ownConfigWrite"] = .string(ICloudSync.dateText(ownConfigWrite)) }
             if !questionsSeen.isEmpty { fields["questionsSeen"] = .object(questionsSeen.mapValues { .string(ICloudSync.dateText($0)) }) }
             if let questionsCleared { fields["questionsCleared"] = .string(ICloudSync.dateText(questionsCleared)) }
@@ -370,12 +376,6 @@ public enum ICloudSync {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try encoder.encode(AIConfig.JSONValue.object(fields)).write(to: url, options: .atomic)
-        }
-
-        /// iCloudSync/state.json in the app's data folder (`CorePaths.dataDir`: ~/Library/Application Support/AllInOneIME
-        /// on a Mac).
-        public static var defaultURL: URL {
-            CorePaths.dataDir.appendingPathComponent("iCloudSync/state.json")
         }
     }
 

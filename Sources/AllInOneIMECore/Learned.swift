@@ -161,19 +161,19 @@ public final class LearnedStore: @unchecked Sendable {
 
     /// What this device learned before this store kept it (0.6.6 and earlier: the Mac's apps where typos couldn't be
     /// fixed and its suggestion-picks.json), moved in: added to what is here (the picks before it first), written at once.
-    /// True when it is in the file now (or the store keeps no file): the shell may remove where it was. Run again with
-    /// the same picks (the shell couldn't remove them after a true), they aren't added twice.
+    /// True when it is in the file now (or the store keeps no file): the shell may remove where it was. The move is
+    /// known by what was moved (`Contents.movedIn`, written with the picks): run again with the same (the shell couldn't
+    /// remove them after a true), nothing is added twice, and picks the user made that equal them are theirs, kept.
     @discardableResult
     public func moveIn(typosOff apps: [String], picks: [SuggestionPick], at date: Date = Date()) -> Bool {
         guard !apps.isEmpty || !picks.isEmpty else { return true }
-        let added = contents.withLock { $0.moveIn(apps, picks, at: date) }
+        let source = Contents.source(apps, picks)
+        let added = contents.withLock { $0.moveIn(apps, picks, from: source, at: date) }
         guard let file else { return true }
-        // True only when the file holds each of them now: the shell deletes where they were on true. A count or the apps
-        // already listed could pass for them while the write failed.
-        let inMemory = contents.withLock { $0.picks }
-        let moved = picks.filter(inMemory.contains)
-        if flush(), case let .value(kept) = Self.load(file),
-           apps.allSatisfy({ $0.isEmpty || kept.typosOff[$0.lowercased()] != nil }), moved.allSatisfy(kept.picks.contains) {
+        // True only when the file holds the move now (its mark is written with the picks): the shell deletes where they
+        // were on true. A count or the apps already listed could pass for them while the write failed.
+        if flush(), case let .value(kept) = Self.load(file), kept.movedIn.contains(source),
+           apps.allSatisfy({ $0.isEmpty || kept.typosOff[$0.lowercased()] != nil }) {
             return true
         }
         // Not written: taken out of memory again, so that no later save writes them while the shell keeps them where they
@@ -311,11 +311,13 @@ public final class LearnedStore: @unchecked Sendable {
         var selectionOff: [String: SelectionOff] = [:]
         /// The language each conversation was last typed in, by its key (`AutoLanguage.conversationKey`: a hash).
         var conversations: [String: ConversationLanguage] = [:]
+        /// The moves of what was learned before (`moveIn`) made into this file: each by a hash of what it moved.
+        var movedIn: [String] = []
 
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case startingInputs, streaks, typosOff, picks, selectionOff, conversations
+            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, movedIn
         }
 
         /// Each part on its own, each entry on its own: one this version can't read (an input it doesn't know) is left
@@ -331,6 +333,7 @@ public final class LearnedStore: @unchecked Sendable {
             typosOff = entries(.typosOff)
             selectionOff = entries(.selectionOff)
             conversations = entries(.conversations)
+            movedIn = (try? c.decodeIfPresent([String].self, forKey: .movedIn)).flatMap { $0 } ?? []
             picks = ((try? c.decodeIfPresent([Lenient<SuggestionPick>].self, forKey: .picks)).flatMap { $0 } ?? []).compactMap(\.value)
         }
     }
@@ -367,6 +370,7 @@ public final class LearnedStore: @unchecked Sendable {
 
     /// What `Contents.moveIn` added: the apps, and the picks put first.
     struct MovedIn {
+        var source: String?
         var apps: [String: TyposOff] = [:]
         var picks: [SuggestionPick] = []
     }

@@ -41,7 +41,8 @@ struct ICloudSyncQuestionsRaceTests {
                                                                  date: t0.addingTimeInterval(Double(turn)))])
                     try? ICloudSyncEngine.encodedQuestions(theirs, cleared: nil).write(to: cloud, options: .atomic)
                     var report = ICloudSyncEngine.Report(outcome: .synced)
-                    _ = engine.value.syncQuestions(remote: true, entry: nil, deletions: QuestionHistory.deletions(of: url), state: &state, now: t0.addingTimeInterval(86_400),
+                    var deletions = engine.value.firstLook(syncing: true)
+                    _ = engine.value.syncQuestions(remote: true, entry: nil, deletions: &deletions, state: &state, now: t0.addingTimeInterval(86_400),
                                                    report: &report)
                 }
                 done.signal()

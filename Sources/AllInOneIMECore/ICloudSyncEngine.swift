@@ -94,14 +94,14 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// One run, now.
     public func run() -> Report {
         let now = self.now()
-        // The questions' deletions as the run begins, with its first look at the config (`commitQuestions`).
-        let deletions = QuestionHistory.deletions(of: questionsURL)
         let config: Config
         do {
             config = try Config.load(from: configURL)
         } catch {
             return Report(outcome: .failed(Self.describe(error)))
         }
+        // The questions' last deletion as the run first sees it, with the config (`syncQuestions`).
+        var deletions = firstLook(for: config)
         let settings = config.iCloudSync
         guard settings.enabled else {
             // Off: what it had synced rejoins when it is turned on again.
@@ -171,7 +171,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
         for category in categories {
-            modes[category] = !state.joined.contains(category) ? .joining : state.paused.contains(category) ? .rejoining : .normal
+            modes[category] = state.mode(of: category)
         }
         report.joining = Set(modes.filter { $0.value == .joining }.keys)
 
@@ -196,6 +196,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
                                    ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
+        Self.planCommandsApart(&plan, state: state, local: local, known: known, remote: theirs, now: now, changedAt: dates.config)
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         // Collections to merge with iCloud's (joining, or changed here while off).
@@ -367,7 +368,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         // Recent questions: always merged, both lists, newest first, a question once; a Clear anywhere drops every
         // question asked before it.
         if categories.contains(.recentQuestions) {
-            switch syncQuestions(remote: remote != nil, entry: questionsEntry, deletions: deletions, state: &state, now: now,
+            switch syncQuestions(remote: remote != nil, entry: questionsEntry, deletions: &deletions, state: &state, now: now,
                                  report: &report) {
             case .skipped: break
             case let .done(changed, upload):
@@ -405,8 +406,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             // Each category synced (none of its files still coming down) has joined, or rejoined; one waiting doesn't keep
             // the others from counting as synced.
             let done = categories.subtracting(waiting)
-            state.joined.formUnion(done)
-            state.paused.subtract(done)
+            state.settleJoins(done, waiting: waiting)
             state.lastSync = now
             state.lastError = nil
         }
@@ -519,29 +519,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// and replace it, losing what this Mac added while off.
     public func forget() {
         try? ICloudSync.State().write(to: stateURL)
-    }
-
-    /// The questions as `questions.json` holds them (the same on every Mac for the same questions), with the newest Clear.
-    static func encodedQuestions(_ history: QuestionHistory, cleared: Date?) -> Data {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(history),
-              case var .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init) else { return Data() }
-        if let cleared { fields["cleared"] = .string(ICloudSync.dateText(cleared)) }
-        let out = JSONEncoder()
-        out.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return (try? out.encode(AIConfig.JSONValue.object(fields))) ?? Data()
-    }
-
-    static func decodedQuestions(_ data: Data) -> (history: QuestionHistory, cleared: Date?)? {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let history = try? decoder.decode(QuestionHistory.self, from: data) else { return nil }
-        var cleared: Date?
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let text = object["cleared"] as? String {
-            cleared = ICloudSync.date(text)
-        }
-        return (QuestionHistory(entries: history.entries), cleared)
     }
 
     static func modificationDate(_ url: URL) -> Date? {

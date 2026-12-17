@@ -78,17 +78,19 @@ struct StoreFileTests {
         let bytes = Data(#"{"asked":4"#.utf8)
         defaults.set(bytes, forKey: AutocompleteStore.metricsKey)
         let aside = AutocompleteStore.asideKey(AutocompleteStore.metricsKey, bytes)
-        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults) == nil)
+        var held = Set<String>()
+        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults, held: &held) == nil)
         #expect(defaults.data(forKey: aside) == bytes)
         // Found again at the next launch: the same key, nothing more.
-        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults) == nil)
+        #expect(AutocompleteStore.kept(Autocomplete.Metrics.self, AutocompleteStore.metricsKey, in: defaults, held: &held) == nil)
         #expect(defaults.data(forKey: aside) == bytes)
         // Another value never shares a key with it.
         #expect(AutocompleteStore.asideKey(AutocompleteStore.metricsKey, Data(#"{"asked":5"#.utf8)) != aside)
         // A value of another type is kept as it was.
         defaults.set("not data", forKey: AutocompleteStore.learningKey)
-        #expect(AutocompleteStore.kept(Autocomplete.Learning.self, AutocompleteStore.learningKey, in: defaults) == nil)
+        #expect(AutocompleteStore.kept(Autocomplete.Learning.self, AutocompleteStore.learningKey, in: defaults, held: &held) == nil)
         let textAside = AutocompleteStore.asideKey(AutocompleteStore.learningKey, Data("not data".utf8))
         #expect(defaults.string(forKey: textAside) == "not data")
+        #expect(held.isEmpty, "every copy read back: nothing held")
     }
 }
