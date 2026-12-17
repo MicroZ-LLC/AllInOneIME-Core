@@ -82,6 +82,19 @@ struct Cleanup079KeyNamesAcceptanceTests {
 
     static func realCatalog() throws -> Data { try Data(contentsOf: core.appendingPathComponent(catalog)) }
 
+    /// The copy's script run to write the file, from no generated file (the copy's is removed first, so that a write
+    /// that fails or does nothing leaves nothing to read): it must succeed and write one. The file written.
+    /// (Addendum after the review of PR #8: the collision tests read a copy of the repository's file, which already
+    /// lacks the injected words, and didn't look at the write's exit status.)
+    static func writeFresh(_ root: URL) throws -> String {
+        let file = root.appendingPathComponent("Core").appendingPathComponent(generated)
+        try FileManager.default.removeItem(at: file)
+        let write = try run(root, [])
+        try #require(write.status == 0, "the write failed: \(write.output)")
+        try #require(FileManager.default.fileExists(atPath: file.path), "the write wrote no file: \(write.output)")
+        return try String(contentsOf: file, encoding: .utf8)
+    }
+
     /// The word each language's footer "%@ delete · Esc close" says after ⌫ (one word: "削除", "supprimer" …).
     static func wordsAfterBackspace() throws -> [String: String] {
         let root = try #require(try JSONSerialization.jsonObject(with: realCatalog()) as? [String: Any])
@@ -105,9 +118,7 @@ struct Cleanup079KeyNamesAcceptanceTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let check = try Self.run(root, ["--check"])
         #expect(check.status == 0, "--check on today's catalog: \(check.output)")
-        let write = try Self.run(root, [])
-        #expect(write.status == 0, "\(write.output)")
-        let written = try String(contentsOf: root.appendingPathComponent("Core").appendingPathComponent(Self.generated), encoding: .utf8)
+        let written = try Self.writeFresh(root)
         let repository = try String(contentsOf: Self.core.appendingPathComponent(Self.generated), encoding: .utf8)
         #expect(written == repository, "written:\n\(written)")
     }
@@ -134,8 +145,7 @@ struct Cleanup079KeyNamesAcceptanceTests {
         for (language, word) in words.sorted(by: { $0.key < $1.key }) {
             #expect(check.output.contains(word), "--check doesn't name \(language)'s \"\(word)\": \(check.output)")
         }
-        _ = try Self.run(folder, [])
-        let written = (try? String(contentsOf: folder.appendingPathComponent("Core").appendingPathComponent(Self.generated), encoding: .utf8)) ?? ""
+        let written = try Self.writeFresh(folder)
         for (language, word) in words.sorted(by: { $0.key < $1.key }) {
             #expect(!written.contains("\"\(word)\""), "\(language)'s \"\(word)\" generated as a key name:\n\(written)")
         }
@@ -173,11 +183,39 @@ struct Cleanup079KeyNamesAcceptanceTests {
         for (language, word) in words.sorted(by: { $0.key < $1.key }) {
             #expect(check.output.contains(word), "--check doesn't name \(language)'s \"\(word)\": \(check.output)")
         }
-        _ = try Self.run(folder, [])
-        let written = (try? String(contentsOf: folder.appendingPathComponent("Core").appendingPathComponent(Self.generated), encoding: .utf8)) ?? ""
+        let written = try Self.writeFresh(folder)
         for (language, word) in words.sorted(by: { $0.key < $1.key }) {
             #expect(!written.contains("\"\(word)\""), "\(language)'s \"\(word)\" generated as a key name:\n\(written)")
         }
+    }
+
+    /// Addendum after the review of PR #8: a translation of a key's name in another Unicode form than the footer's word
+    /// (decomposed "lo\u{0308}schen" against the German footer's precomposed "löschen", "⌫ löschen · Esc schließen") is
+    /// the same word to Swift (`Set<Substring>` compares canonically, as `PanelModel.isKey` reads it): the check fails
+    /// naming it, and it isn't generated in either form.
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func aKeyNameInAnotherUnicodeFormOfAFootersWordIsCaught() throws {
+        let precomposed = "l\u{00F6}schen", decomposed = "lo\u{0308}schen"
+        try #require(Array(precomposed.unicodeScalars) != Array(decomposed.unicodeScalars) && precomposed == decomposed,
+                     "the premise: two spellings Swift takes as one")
+        try #require(try Self.wordsAfterBackspace()["de"].map { Array($0.unicodeScalars) } == Array(precomposed.unicodeScalars),
+                     "the premise: the German footer says the precomposed \"löschen\" after ⌫")
+        var root = try #require(try JSONSerialization.jsonObject(with: Self.realCatalog()) as? [String: Any])
+        var strings = try #require(root["strings"] as? [String: Any])
+        try #require(strings["Delete"] == nil, "the premise: the core's catalog has no entry \"Delete\" today")
+        strings["Delete"] = ["comment": "删除", "localizations": ["de": ["stringUnit": ["state": "translated", "value": decomposed]]]] as [String: Any]
+        root["strings"] = strings
+        let catalog = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        try #require(String(decoding: catalog, as: UTF8.self).unicodeScalars.contains("\u{0308}"), "the premise: the copy keeps the decomposed form")
+        let folder = try Self.layout(catalog: catalog)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let check = try Self.run(folder, ["--check"])
+        let named = check.output.precomposedStringWithCanonicalMapping
+        #expect(check.status != 0 && named.range(of: precomposed, options: .literal) != nil,
+                "--check doesn't name \"löschen\" written decomposed: \(check.output)")
+        let written = try Self.writeFresh(folder).precomposedStringWithCanonicalMapping
+        #expect(written.range(of: "\"\(precomposed)\"", options: .literal) == nil, "\"löschen\" generated as a key name:\n\(written)")
     }
 
     // MARK: - 2. Today's generated list against today's footers

@@ -11,7 +11,8 @@ import Testing
 //   Row 1   `AIChoice.fallbackNote`, under a CLI's card in Settings › AI: with AllInOneIME Cloud the fast AI, autocomplete
 //           isn't named (autocomplete never asks the Cloud: `Autocomplete.offersCloud`); every other fast AI, and no fast
 //           AI, as today.
-//   Rows 2, 3, 3b  Notion's messages name Settings → Commands → Notes (命令库 → 笔记).
+//   Rows 2, 3, 3b  Notion's messages no longer name Settings → Plugins. (Superseded by the review of PR #8: they no longer
+//           name "Commands → Notes" either, but the Notes section with no parent: Cleanup079SettingsReviewAcceptanceTests.)
 //   Rows 4, 5  Troubleshoot's "Accessibility isn't allowed" names the commands with the Magic key (`UIText.triggered`).
 //   Row 6   This Week's hint: "at the start of a line", in its 9 languages.
 //   Row 10  The template of a new jargon file: the line that named the removed "jargon" rewrite style.
@@ -56,20 +57,6 @@ struct Cleanup079FalseTextAcceptanceTests {
     }
 
     // MARK: - Rows 2, 3, 3b: Notion's messages
-
-    @Test func notionsMessagesNameCommandsAndNotes() {
-        let expected: [(NoteError, en: String, zh: String)] = [
-            (.notionUnauthorized, "The Notion token isn't valid: paste a new one in Settings → Commands → Notes",
-             "Notion 令牌无效：在设置 → 命令库 → 笔记里粘贴新的"),
-            (.notionNotSetUp, "Notion isn't set up: Settings → Commands → Notes", "Notion 还没设置好：设置 → 命令库 → 笔记"),
-            (.notionDatabaseRefused, "Notion refused the note: open Settings → Commands → Notes and press Test",
-             "Notion 没有接受这条笔记：打开设置 → 命令库 → 笔记，按「测试」"),
-        ]
-        for (error, en, zh) in expected {
-            #expect(error.message(language: "en") == en, "\(error) in English: \(error.message(language: "en"))")
-            #expect(error.message(language: "zh-Hans") == zh, "\(error) in Chinese: \(error.message(language: "zh-Hans"))")
-        }
-    }
 
     /// Must not change: Notion's other messages.
     @Test func notionsOtherMessagesAreAsToday() {
@@ -156,8 +143,9 @@ struct Cleanup079FalseTextAcceptanceTests {
     @Test func thisWeeksHintSaysTheStartOfALine() {
         #expect(weekHint("en") == "Type @ at the start of a line to see every command", "\(String(describing: weekHint("en")))")
         #expect(weekHint("zh-Hans") == "在行首打 @，可以看到全部命令", "\(String(describing: weekHint("zh-Hans")))")
-        // Addendum after the review of group B: zh-Hant keeps its word 指令.
-        #expect(weekHint("zh-Hant") == "在行首打 @，可以看到全部指令", "\(String(describing: weekHint("zh-Hant")))")
+        // Addendum after the review of group B: zh-Hant keeps its word 指令. After the review of PR #8 the hint comes from
+        // the catalog, which the core's tests have no translations of: that is read from the catalog
+        // (Cleanup079SettingsReviewAcceptanceTests.theCatalogHoldsThisWeeksHintInEveryLanguage).
         for (language, old) in Self.oldHints.sorted(by: { $0.key < $1.key }) {
             let hint = weekHint(language)
             #expect(hint != nil && hint != old, "\(language): still 0.7.8's \"\(old)\"")
@@ -169,12 +157,12 @@ struct Cleanup079FalseTextAcceptanceTests {
 
     @Test func theJargonTemplateNoLongerNamesTheRemovedStyle() {
         let lines = JargonLibrary.template.components(separatedBy: "\n")
-        #expect(lines.contains("# @improve 的提示词里提到「黑话」时，模型会优先用这里的词；候选里会注明用到的词是什么意思。"), "\(lines)")
+        // The new line's wording is superseded by the review of PR #8 (it may promise nothing the panel doesn't show:
+        // Cleanup079SettingsReviewAcceptanceTests): only that the removed style isn't named.
         #expect(!JargonLibrary.template.contains("改写风格"), "\(JargonLibrary.template)")
         // Must not change: the other lines.
         #expect(lines.first == "# AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。")
         for line in ["# 例：", "# bandwidth：精力、时间", "# 抓手：着力点"] { #expect(lines.contains(line), "\(line)") }
-        #expect(lines.filter { $0.hasPrefix("#") }.count == 5, "\(lines)")
     }
 
     // MARK: - Rule 3: the catalog entry replaced, translated
@@ -209,10 +197,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         let strings = try Self.strings()
         let changed: [(old: String?, new: String, chinese: String)] = [
             (nil, "What has to be fast (rewriting, translating) uses %@.", "改写、翻译这些要快的，自动用「%@」。"),
-            ("The Notion token isn't valid: paste a new one in Settings → Plugins",
-             "The Notion token isn't valid: paste a new one in Settings → Commands → Notes", "Notion 令牌无效：在设置 → 命令库 → 笔记里粘贴新的"),
-            ("Notion isn't set up: Settings → Plugins → Notes", "Notion isn't set up: Settings → Commands → Notes", "Notion 还没设置好：设置 → 命令库 → 笔记"),
-            (nil, "Notion refused the note: open Settings → Commands → Notes and press Test", "Notion 没有接受这条笔记：打开设置 → 命令库 → 笔记，按「测试」"),
         ]
         for (old, new, chinese) in changed {
             if let old { #expect(Self.entry(old, in: strings) == nil, "the old key is still in the catalog: \(old)") }
