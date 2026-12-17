@@ -56,3 +56,54 @@ struct ConfigWritersKeepTests {
         #expect(written.contains("\"a2\"") && written.contains("\"c\""))
     }
 }
+
+extension ConfigWritersKeepTests {
+    // MARK: - Lists of commands and sources
+
+    static let commands = #"""
+    { "customCommands" : [
+        { "name" : "alpha", "type" : "prompt", "prompt" : "do alpha", "later" : { "n" : 9007199254740993 } },
+        { "name" : "beta", "type" : "prompt", "prompt" : "do beta", "later" : "b" },
+        { "name" : "gamma", "type" : "prompt", "prompt" : "do gamma", "later" : "g" }
+    ] }
+    """#
+
+    func commandsField(_ url: URL, _ field: String) throws -> [String] {
+        let list = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])["customCommands"] as? [[String: Any]]
+        return (list ?? []).map { $0[field].map { "\($0)" } ?? "-" }
+    }
+
+    /// A command renamed in Settings keeps the fields this version doesn't know (the item it was, where it was); the others
+    /// keep theirs.
+    @Test func aCommandRenamedKeepsWhatThisVersionDoesNotKnow() throws {
+        let url = try file(Self.commands)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = SettingsStore(configURL: url)
+        let shown = try #require(store.config.customCommands.first { $0.name == "beta" })
+        var renamed = shown
+        renamed.name = "delta"
+        #expect(store.saveCommand(renamed, editing: "beta", shown: shown))
+        #expect(try commandsField(url, "name") == ["alpha", "delta", "gamma"])
+        #expect(try commandsField(url, "later").dropFirst() == ["b", "g"] && text(url).contains("\"n\" : 9007199254740993"))
+    }
+
+    /// A command deleted goes, and so does its place: the others follow in order, each with what this version doesn't know.
+    @Test func aCommandDeletedGoesTheOthersKeepTheirFields() throws {
+        let url = try file(Self.commands)
+        defer { try? FileManager.default.removeItem(at: url) }
+        SettingsStore(configURL: url).deleteCommand(named: "beta")
+        #expect(try commandsField(url, "name") == ["alpha", "gamma"])
+        #expect(try commandsField(url, "later").last == "g" && text(url).contains("9007199254740993"))
+    }
+
+    /// An extension source enabled is added; those there keep the fields this version doesn't know.
+    @Test func aSourceEnabledLeavesTheOthersFieldsAlone() throws {
+        let root = TestScratch.temporary("config-writers-keep-root-\(UUID().uuidString)", isDirectory: true)
+        let url = try file(#"{ "extensionSources" : [ { "url" : "https://example.com/a.git", "later" : 9007199254740993 } ] }"#)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try ExtensionSources.enableInConfigFile(ExtensionSource(url: "https://example.com/b.git"), at: url, quarantining: [:], root: root)
+        let list = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])["extensionSources"] as? [[String: Any]]
+        #expect(list?.map { $0["url"] as? String } == ["https://example.com/a.git", "https://example.com/b.git"])
+        #expect(try text(url).contains("\"later\" : 9007199254740993"))
+    }
+}
