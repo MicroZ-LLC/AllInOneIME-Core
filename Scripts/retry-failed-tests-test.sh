@@ -2,12 +2,14 @@
 # Offline test of retry-failed-tests.sh, with a fake `swift` that prints fixed results: a test that fails once then
 # passes is run again alone and counts as passed; one that fails again, a build error, a crash, too many failures, a
 # name `swift test list` doesn't know, a failure the results don't hold and an XCTest failure each keep the first run's
-# failure. `make lint` runs it.
+# failure. And the retry gate: a retried test counts as passed only when the second run's results hold its own
+# <testcase> (classname and name), with no failure, error or skip, and nothing else (the "gate:" cases). `make lint` runs it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-retry-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
+cd "$work"    # where a command hidden in a test's id would leave its file
 
 # The fake: `swift test list` prints $FAKE/list (and keeps its arguments in $FAKE/list.args); `swift test … --xunit-output P` is run N (counted in $FAKE/runs), which
 # writes $FAKE/runN.xml to P-swift-testing.xml when there is one, prints $FAKE/runN.log, keeps its arguments in
@@ -126,6 +128,166 @@ check "a failure the results don't hold: not run again" 1 1
 setup passes
 echo 0 > "$FAKE/run1.rc"
 check "passing: run once" 0 1
+
+# The retry gate (plan row 12; a failed retest once counted as a pass, bc7b2ef7). A retried test passes only when the
+# second run's results hold a <testcase> with its own classname and name and no <failure>, <error> or <skipped>; the
+# second run's exit status and how many <testcase> lines it wrote are not enough. Anything else is a real failure: the
+# first run's status, no "counted as passed", nobody named as flaky, and a "retry-failed-tests: … a real failure" line.
+#
+# retry_setup NAME ID…: the first run fails these tests ("classname|name") and only these; `swift test list` knows them.
+retry_setup() {
+    setup "$1"
+    shift
+    for test in "$@"; do
+        suite=${test%%|*} fn=${test#*|} module=${suite%%.*}
+        if [ "$module" = "$suite" ]; then printf '%s.%s\n' "$module" "$fn"; else printf '%s.%s/%s\n' "$module" "$(printf '%s' "${suite#*.}" | tr . /)" "$fn"; fi >> "$FAKE/list"
+    done
+    : > "$FAKE/run1.log"
+    for test in "$@"; do printf '✘ Test %s failed after 1 seconds with 1 issue.\n' "${test#*|}" >> "$FAKE/run1.log"; done
+    for test in "$@"; do shift; set -- "$@" "fail:$test"; done
+    xml "$@" > "$FAKE/run1.xml"
+    echo "$ended" >> "$FAKE/run1.log"
+    echo 1 > "$FAKE/run1.rc"
+}
+# retry_verdict NAME passed|rejected: runs the script (after retry_setup and the second run's run2.xml/run2.rc) and
+# checks its status, that it ran `swift test` twice, and what it said.
+retry_verdict() {
+    if [ "$2" = passed ]; then check "$1" 0 2; else check "$1" 1 2; fi
+    if [ "$2" = passed ]; then
+        grep -q '^retry-failed-tests: all .* passed alone; counted as passed' "$FAKE/out" && [ -s "$FAKE/flaky" ] \
+            || { echo "✘ $1: not counted as passed, or nobody named as flaky"; failures=$((failures + 1)); }
+    else
+        if grep -q 'counted as passed' "$FAKE/out" || grep -q '::warning' "$FAKE/out" || [ -s "$FAKE/flaky" ]; then
+            echo "✘ $1: counted as passed (or named as flaky) though the retry didn't show the test passing"
+            failures=$((failures + 1))
+        elif ! grep -q '^retry-failed-tests: .*a real failure' "$FAKE/out"; then
+            echo "✘ $1: rejected without a \"retry-failed-tests: … a real failure\" line:"
+            sed 's/^/    /' "$FAKE/out"
+            failures=$((failures + 1))
+        fi
+    fi
+}
+# The failing first run's lines, in xml()'s format, written raw for the cases xml() can't express.
+head='<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults">'
+tail='  </testsuite>
+</testsuites>'
+
+retry_setup gate-pass 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the retry holds the test, passing: passes" passed
+
+retry_setup gate-order 'Mod.Suite|a()'
+printf '%s\n    <testcase name="a()" time="1" classname="Mod.Suite"></testcase>\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: name before classname, open and closed tag, passing: passes" passed
+
+retry_setup gate-nothing 'Mod.Suite|a()'
+xml > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the filter matched nothing (no <testcase>), exit 0: fails" rejected
+
+retry_setup gate-skipped 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="0">\n      <skipped />\n    </testcase>\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the test was skipped in the retry: fails" rejected
+
+retry_setup gate-skipped-message 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="0">\n      <skipped message="disabled" />\n    </testcase>\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the test was skipped with a message in the retry: fails" rejected
+
+retry_setup gate-failure 'Mod.Suite|a()'
+xml 'fail:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the retry's <testcase> has a <failure> (exit 0): fails" rejected
+
+retry_setup gate-error 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1">\n      <error message="x" />\n    </testcase>\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the retry's <testcase> has an <error> (exit 0): fails" rejected
+
+retry_setup gate-twice 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' 'fail:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the test twice in the retry, once failed: fails" rejected
+
+retry_setup gate-other-suite 'Mod.Suite|a()'
+xml 'pass:Mod.Suite.Inner|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the same function in another suite passed instead: fails" rejected
+
+retry_setup gate-prefix-suite 'Mod.Suite|a()'
+xml 'pass:Mod.SuiteTwo|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: a suite whose name starts with the suite's passed instead: fails" rejected
+
+retry_setup gate-arguments 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a(_:)' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: a parameterised a(_:) passed instead of a(): fails" rejected
+
+retry_setup gate-contained 'Mod.Suite|ab()'
+xml 'pass:Mod.Suite|b()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: a test whose name is contained in the id passed instead: fails" rejected
+
+retry_setup gate-regex-near 'Mod.Suite|a.b()'
+xml 'pass:Mod.Suite|aXb()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: a name the id matches as a regex (a.b vs aXb) passed instead: fails" rejected
+
+retry_setup gate-one-of-two 'Mod.Suite|a()' 'Mod|c()'
+xml 'pass:Mod.Suite|a()' 'pass:Mod.Other|z()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: two retried, one passed and another test in place of the second: fails" rejected
+
+retry_setup gate-more 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' 'pass:Mod.Suite|passes()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: the filter matched more than asked: fails" rejected
+
+retry_setup gate-empty 'Mod.Suite|a()'
+: > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: an empty result file, exit 0: fails" rejected
+
+retry_setup gate-truncated 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1" >\n' "$head" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: a result file cut off inside the test's <testcase>, exit 0: fails" rejected
+
+retry_setup gate-truncated-after 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="1" />\n' "$head" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: a result file cut off after the test (no </testsuites>), exit 0: fails" rejected
+
+retry_setup gate-no-file 'Mod.Suite|a()'
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: no result file at all, exit 0: fails" rejected
+
+retry_setup gate-crash-before 'Mod.Suite|a()'
+echo 134 > "$FAKE/run2.rc"
+retry_verdict "gate: the retry crashed before the test ran (no result file): fails" rejected
+
+retry_setup gate-crash-after 'Mod.Suite|a()'
+xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 134 > "$FAKE/run2.rc"
+retry_verdict "gate: a passing result left behind, but the retry crashed (exit 134): fails" rejected
+
+setup gate-limit
+for fn in a b c d e f; do xml "fail:Mod.Suite|$fn()"; done | grep '<testcase\|<failure\|</testcase' > "$FAKE/cases"
+{ echo "$head"; cat "$FAKE/cases"; echo "$tail"; } > "$FAKE/run1.xml"
+for fn in a b c d e f; do echo "✘ Test $fn() failed after 1 seconds with 1 issue."; done > "$FAKE/run1.log"
+echo "$ended" >> "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
+check "gate: 6 failed, more than the default limit of 5: not run again" 1 1
+grep -q '^retry-failed-tests: not run again: 6 tests failed (more than 5)' "$FAKE/out" \
+    || { echo "✘ gate: more than the limit, without its message"; failures=$((failures + 1)); }
+
+# An id with characters that mean something to a regex, to the shell and to XML (a raw identifier): the filter is
+# escaped, nothing in it is run, and the result's &amp; is read back as "&".
+special='`a.b*+?[x] $(touch PWNED) & ^|{y}`()'
+retry_setup gate-special "Mod.Suite|$special"
+sed 's/&/\&amp;/g' "$FAKE/run1.xml" > "$FAKE/run1.tmp" && mv "$FAKE/run1.tmp" "$FAKE/run1.xml"
+xml "pass:Mod.Suite|$special" | sed 's/&/\&amp;/g' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: an id with regex, shell and XML characters, passing: passes" passed
+[ ! -e "$work/PWNED" ] || { echo "✘ gate: the id was run as a command"; failures=$((failures + 1)); }
+grep -Fqx -- '^Mod\.Suite/`a\.b\*\+\?\[x\] \$\(touch PWNED\) & \^\|\{y\}`\(\)' "$FAKE/run2.args" \
+    || { echo "✘ gate: the special id's filter isn't escaped:"; sed 's/^/    /' "$FAKE/run2.args"; failures=$((failures + 1)); }
+
+retry_setup gate-special-near "Mod.Suite|$special"
+sed 's/&/\&amp;/g' "$FAKE/run1.xml" > "$FAKE/run1.tmp" && mv "$FAKE/run1.tmp" "$FAKE/run1.xml"
+xml 'pass:Mod.Suite|`aXbb x] & y`()' | sed 's/&/\&amp;/g' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "gate: an id with special characters, a near name passed instead: fails" rejected
 
 [ "$failures" -eq 0 ] || { echo "retry-failed-tests-test: $failures failed"; exit 1; }
 echo "retry-failed-tests-test: all passed"
