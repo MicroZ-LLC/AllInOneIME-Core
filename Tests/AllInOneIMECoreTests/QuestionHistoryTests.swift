@@ -9,40 +9,6 @@ struct QuestionHistoryTests {
         QuestionHistory.Entry(question: question, answer: answer, date: Date(timeIntervalSince1970: 1_800_000_000 + minute * 60))
     }
 
-    /// A deletion (writing none: Clear, "Remember recent questions" off) is recorded, with the questions it removed, as a
-    /// pending Clear; a merge's write of none isn't; a merge whose run first looked before a deletion writes nothing; a
-    /// deletion that can't be recorded holds every later merge in this process.
-    @Test func aDeletionIsRecordedAndStopsAMergeBegunBeforeIt() throws {
-        let folder = TestScratch.temporary("aio-question-deletions-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("recent-questions.json")
-        func look() -> QuestionDeletion.Snapshot { QuestionHistory.fileLock.withLock { QuestionDeletion.snapshot(of: url) } }
-        #expect(look() == .none, "none before the first")
-        var history = QuestionHistory()
-        history.record(entry("mine", minute: 3))
-        try history.write(to: url)
-        let begun = look()
-        _ = try QuestionHistory.fileLock.withLock { try QuestionHistory().write(to: url, deleting: false) }  // a merge's
-        #expect(look() == begun)
-        try history.write(to: url)
-        try QuestionHistory().write(to: url)  // Clear
-        let afterClear = look()
-        #expect(afterClear != begun)
-        let record = try #require(afterClear.deletion)
-        #expect(record.pending && record.removed[ICloudSyncEngine.questionHash("mine")] == entry("mine", minute: 3).date)
-        #expect(try QuestionHistory.write(merge: history, readAs: QuestionHistory(), at: url, since: begun) == nil)
-        #expect(QuestionHistory.load(from: url).entries.isEmpty, "the merge begun before the Clear wrote nothing")
-        #expect(try QuestionHistory.write(merge: history, readAs: QuestionHistory(), at: url, since: afterClear)?.entries.count == 1)
-        // The record can't be written (a folder stands where it goes): the deletion is made, and every look is unknown.
-        try FileManager.default.removeItem(at: QuestionHistory.deletionsURL(of: url))
-        try FileManager.default.createDirectory(at: QuestionHistory.deletionsURL(of: url), withIntermediateDirectories: true)
-        try QuestionHistory().write(to: url)
-        #expect(!FileManager.default.fileExists(atPath: url.path), "the deletion made all the same")
-        #expect(!look().isKnown)
-        QuestionDeletion.unrecorded.withLock { _ = $0.remove(url.path) }
-    }
-
     @Test func newestFirstAtMostFiveTheSameQuestionOnce() {
         var history = QuestionHistory()
         for n in 1...6 { history.record(entry("q\(n)", minute: Double(n))) }

@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The engine's seam before each commit of the recent questions (`ICloudSyncEngine.beforeQuestionsCommit`), and what
-/// it guards: questions deleted here after the run began (Clear, "Remember recent questions" off) are neither written
-/// back nor put up in iCloud, also when the run had nothing to write here (an upload alone).
+/// The engine's seam before each commit of the recent questions (`ICloudSyncEngine.beforeQuestionsCommit`), and the
+/// rule it shows: a run commits questions (its merge written here, `questions.json` put up) only while this Mac's file is
+/// what the run read, or last wrote itself, and "Remember recent questions" is on in the config file at that moment.
+/// Otherwise it commits nothing more and waits; the next run syncs what changed.
 @Suite(.serialized)
 struct ICloudSyncQuestionsCommitTests {
     static let on = ICloudSyncSettings(enabled: true, recentQuestions: true)
@@ -77,6 +78,106 @@ struct ICloudSyncQuestionsCommitTests {
         #expect(seen.value == [.local], "stopped at the first commit: \(seen.value)")
         #expect(a.questions.isEmpty, "cleared, but written back: \(a.questions)")
         #expect(report.outcome == .waiting)
+        withExtendedLifetime(world) {}
+    }
+
+    /// Two Macs; B has a question A's next run merges into A's file, then puts up.
+    static func macsWithAMergePending(_ world: ProbeWorld, _ name: String) -> (a: ProbeMac, b: ProbeMac) {
+        let drive = world.drive(name)
+        let a = ProbeMac("commit-A", in: world, drive: drive) { $0.iCloudSync = Self.on }
+        let b = ProbeMac("commit-B", in: world, drive: drive) { $0.iCloudSync = Self.on }
+        a.ask("Mine", at: pt(1))
+        a.sync(at: pt(2)); b.sync(at: pt(3))
+        b.ask("From B", at: pt(4))
+        b.sync(at: pt(5))
+        a.ask("Mine, not up yet", at: pt(5.5))
+        return (a, b)
+    }
+
+    /// `mac`'s engine at `date`, `act` done before each commit of the kind `at`, on the run's thread. The commits come.
+    static func run(_ mac: ProbeMac, at date: Date, before kind: ICloudSyncEngine.QuestionsCommit,
+                    _ act: @escaping () -> Void) -> (report: ICloudSyncEngine.Report, commits: [ICloudSyncEngine.QuestionsCommit]) {
+        var engine = mac.engine
+        engine.now = { date }
+        let commits = ICloudSyncQuestionsRaceTests.Box<[ICloudSyncEngine.QuestionsCommit]>([])
+        engine.beforeQuestionsCommit = { commit in
+            commits.value.append(commit)
+            if commit == kind { act() }
+        }
+        return (engine.run(), commits.value)
+    }
+
+    @Test func aQuestionAskedBeforeTheLocalWriteMakesTheRunWaitAndTheNextRunSyncsIt() {
+        let world = ProbeWorld()
+        let (a, b) = Self.macsWithAMergePending(world, "commit-ask-local")
+        let url = a.engine.questionsURL
+        let seenBefore = a.state.questionsSeen
+        let (report, commits) = Self.run(a, at: pt(6), before: .local) {
+            _ = try? QuestionHistory.update(at: url) { $0.record(.init(question: "Asked meanwhile", answer: "an answer", date: pt(6.1))) }
+        }
+        #expect(commits == [.local], "no commit after the refused one: \(commits)")
+        #expect(report.outcome == .waiting && report.waitingFor == [.recentQuestions], "\(report.outcome) \(report.waitingFor)")
+        #expect(a.questions == ["Asked meanwhile", "Mine, not up yet", "Mine"], "the file as the user left it: \(a.questions)")
+        #expect(a.state.questionsSeen == seenBefore && a.state.questionsCleared == nil, "the record as before the run")
+        #expect(!Self.uploaded(a).contains("Mine, not up yet"))
+        a.sync(at: pt(7)); b.sync(at: pt(8))
+        #expect(a.questions == ["Asked meanwhile", "Mine, not up yet", "From B", "Mine"], "A: \(a.questions)")
+        #expect(b.questions == a.questions, "B: \(b.questions)")
+        withExtendedLifetime(world) {}
+    }
+
+    @Test func aQuestionAskedBetweenTheLocalWriteAndTheUploadMakesTheRunWaitAndTheNextRunSyncsIt() {
+        let world = ProbeWorld()
+        let (a, b) = Self.macsWithAMergePending(world, "commit-ask-upload")
+        let url = a.engine.questionsURL
+        let (report, commits) = Self.run(a, at: pt(6), before: .upload) {
+            _ = try? QuestionHistory.update(at: url) { $0.record(.init(question: "Asked meanwhile", answer: "an answer", date: pt(6.1))) }
+        }
+        #expect(commits == [.local, .upload], "\(commits)")
+        #expect(report.outcome == .waiting && report.waitingFor == [.recentQuestions], "\(report.outcome)")
+        #expect(a.questions == ["Asked meanwhile", "Mine, not up yet", "From B", "Mine"], "the merge and the question: \(a.questions)")
+        #expect(!Self.uploaded(a).contains("Mine, not up yet"), "put up after the file changed: \(Self.uploaded(a))")
+        #expect(a.state.questionsCleared == nil, "a question asked is no Clear")
+        a.sync(at: pt(7)); b.sync(at: pt(8))
+        #expect(b.questions == a.questions, "B: \(b.questions), A: \(a.questions)")
+        withExtendedLifetime(world) {}
+    }
+
+    @Test func rememberTurnedOffInTheConfigFileStopsTheCommitWithTheFileUnchanged() {
+        let world = ProbeWorld()
+        let (a, _) = Self.macsWithAMergePending(world, "commit-switch")
+        let (report, commits) = Self.run(a, at: pt(6), before: .local) {
+            a.edit(at: pt(6)) { $0.rememberQuestions = false }  // the switch alone: the file is as the run read it
+        }
+        #expect(commits == [.local])
+        #expect(report.outcome == .waiting, "\(report.outcome)")
+        #expect(a.questions == ["Mine, not up yet", "Mine"], "nothing merged into the file: \(a.questions)")
+        #expect(!Self.uploaded(a).contains("Mine, not up yet"))
+        #expect(a.state.questionsSeen.isEmpty && a.state.questionsCleared == nil, "Remember off is no Clear")
+        withExtendedLifetime(world) {}
+    }
+
+    @Test func theUploadIsCheckedAgainstWhatTheRunWroteItself() {
+        let world = ProbeWorld()
+        let (a, b) = Self.macsWithAMergePending(world, "commit-own-write")
+        let (report, commits) = Self.run(a, at: pt(6), before: .upload) {}
+        #expect(commits == [.local, .upload])
+        #expect(report.outcome == .synced, "\(report.outcome)")
+        #expect(Self.uploaded(a) == ["Mine, not up yet", "From B", "Mine"], "\(Self.uploaded(a))")
+        #expect(Set(a.state.questionsSeen.keys) == Set(a.questions.map(ICloudSyncEngine.questionHash)))
+        b.sync(at: pt(7))
+        #expect(b.questions == a.questions)
+        withExtendedLifetime(world) {}
+    }
+
+    @Test func aRunWithNothingToCommitCommitsNothingAndRecordsWhatItSaw() {
+        let world = ProbeWorld()
+        let (a, _) = Self.macsWithAMergePending(world, "commit-nothing")
+        a.sync(at: pt(6))
+        let (report, commits) = Self.run(a, at: pt(7), before: .local) {}
+        #expect(commits.isEmpty, "\(commits)")
+        #expect(report.outcome == .synced, "\(report.outcome)")
+        #expect(Set(a.state.questionsSeen.keys) == Set(a.questions.map(ICloudSyncEngine.questionHash)))
         withExtendedLifetime(world) {}
     }
 }

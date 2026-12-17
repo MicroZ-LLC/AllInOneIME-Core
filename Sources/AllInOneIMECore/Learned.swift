@@ -161,24 +161,23 @@ public final class LearnedStore: @unchecked Sendable {
 
     /// What this device learned before this store kept it (0.6.6 and earlier: the Mac's apps where typos couldn't be
     /// fixed and its suggestion-picks.json), moved in: added to what is here (the picks before it first), written at once.
-    /// True when it is in the file now (or the store keeps no file): the shell may remove where it was. The move is
-    /// known by what was moved (`Contents.movedIn`, written with the picks): run again with the same (the shell couldn't
-    /// remove them after a true), nothing is added twice, and picks the user made that equal them are theirs, kept.
+    /// True when it is in the file now (or the store keeps no file): the shell may remove where it was. False when the
+    /// write failed: what it added is taken out again, so no later save writes it while the shell keeps it where it was,
+    /// and the next launch moves it in once. Taking it out by restoring what was there is safe because the shell calls this
+    /// at launch, before any input: nothing else changed the store meanwhile.
     @discardableResult
     public func moveIn(typosOff apps: [String], picks: [SuggestionPick], at date: Date = Date()) -> Bool {
         guard !apps.isEmpty || !picks.isEmpty else { return true }
-        let source = Contents.source(apps, picks)
-        let added = contents.withLock { $0.moveIn(apps, picks, from: source, at: date) }
-        guard let file else { return true }
-        // True only when the file holds the move now (its mark is written with the picks): the shell deletes where they
-        // were on true. A count or the apps already listed could pass for them while the write failed.
-        if flush(), case let .value(kept) = Self.load(file), kept.movedIn.contains(source),
-           apps.allSatisfy({ $0.isEmpty || kept.typosOff[$0.lowercased()] != nil }) {
-            return true
+        let before = contents.withLock { contents -> Contents in
+            let before = contents
+            for app in apps where !app.isEmpty && contents.typosOff[app.lowercased()] == nil {
+                contents.typosOff[app.lowercased()] = TyposOff(app: app, since: date)
+            }
+            contents.picks = Array((picks + contents.picks).suffix(Self.picksKept))
+            return before
         }
-        // Not written: taken out of memory again, so that no later save writes them while the shell keeps them where they
-        // were (the next launch moves them in again: once).
-        contents.withLock { $0.undo(added) }
+        guard file != nil, !flush() else { return true }
+        contents.withLock { $0 = before }
         return false
     }
 
@@ -311,13 +310,11 @@ public final class LearnedStore: @unchecked Sendable {
         var selectionOff: [String: SelectionOff] = [:]
         /// The language each conversation was last typed in, by its key (`AutoLanguage.conversationKey`: a hash).
         var conversations: [String: ConversationLanguage] = [:]
-        /// The moves of what was learned before (`moveIn`) made into this file: each by a hash of what it moved.
-        var movedIn: [String] = []
 
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, movedIn
+            case startingInputs, streaks, typosOff, picks, selectionOff, conversations
         }
 
         /// Each part on its own, each entry on its own: one this version can't read (an input it doesn't know) is left
@@ -333,7 +330,6 @@ public final class LearnedStore: @unchecked Sendable {
             typosOff = entries(.typosOff)
             selectionOff = entries(.selectionOff)
             conversations = entries(.conversations)
-            movedIn = (try? c.decodeIfPresent([String].self, forKey: .movedIn)).flatMap { $0 } ?? []
             picks = ((try? c.decodeIfPresent([Lenient<SuggestionPick>].self, forKey: .picks)).flatMap { $0 } ?? []).compactMap(\.value)
         }
     }
@@ -366,13 +362,6 @@ public final class LearnedStore: @unchecked Sendable {
             try c.encode(input.rawValue, forKey: .input)
             try c.encode(learned, forKey: .learned)
         }
-    }
-
-    /// What `Contents.moveIn` added: the apps, and the picks put first.
-    struct MovedIn {
-        var source: String?
-        var apps: [String: TyposOff] = [:]
-        var picks: [SuggestionPick] = []
     }
 
     /// An app's fields corrected to `input` in a row: how many, the last when.

@@ -100,8 +100,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         } catch {
             return Report(outcome: .failed(Self.describe(error)))
         }
-        // The questions' last deletion as the run first sees it, with the config (`syncQuestions`).
-        var deletions = firstLook(for: config)
         let settings = config.iCloudSync
         guard settings.enabled else {
             // Off: what it had synced rejoins when it is turned on again.
@@ -171,7 +169,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
         for category in categories {
-            modes[category] = state.mode(of: category)
+            modes[category] = !state.joined.contains(category) ? .joining : state.paused.contains(category) ? .rejoining : .normal
         }
         report.joining = Set(modes.filter { $0.value == .joining }.keys)
 
@@ -196,7 +194,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
                                    ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
-        Self.planCommandsApart(&plan, state: state, local: local, known: known, remote: theirs, now: now, changedAt: dates.config)
+        Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
+                                changedAt: dates.config)
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         // Collections to merge with iCloud's (joining, or changed here while off).
@@ -368,8 +367,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         // Recent questions: always merged, both lists, newest first, a question once; a Clear anywhere drops every
         // question asked before it.
         if categories.contains(.recentQuestions) {
-            switch syncQuestions(remote: remote != nil, entry: questionsEntry, deletions: &deletions, state: &state, now: now,
-                                 report: &report) {
+            switch syncQuestions(remote: remote != nil, entry: questionsEntry, state: &state, now: now, report: &report) {
             case .skipped: break
             case let .done(changed, upload):
                 report.questionsChanged = changed
@@ -406,7 +404,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             // Each category synced (none of its files still coming down) has joined, or rejoined; one waiting doesn't keep
             // the others from counting as synced.
             let done = categories.subtracting(waiting)
-            state.settleJoins(done, waiting: waiting)
+            state.joined.formUnion(done)
+            state.paused.subtract(done)
             state.lastSync = now
             state.lastError = nil
         }
