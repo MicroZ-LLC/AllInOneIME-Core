@@ -15,7 +15,7 @@
 407 Sources/AllInOneIMECore/EnglishWordsEngine.swift
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
-731 Sources/AllInOneIMECore/ICloudSync.swift
+719 Sources/AllInOneIMECore/ICloudSync.swift
 599 Sources/AllInOneIMECore/PersonalDictionary.swift
 476 Sources/AllInOneIMECore/Redaction.swift
 1107 Sources/AllInOneIMECore/Reminder.swift
