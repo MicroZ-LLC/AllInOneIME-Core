@@ -61,7 +61,12 @@ struct Quality079Round2StoresAcceptanceTests {
         }
         let copies = Self.copies(of: damaged, in: defaults, besides: AutocompleteStore.learningKey)
         #expect(copies.count <= 1, "5 launches kept \(copies.count) copies of the same value: \(copies)")
-        #expect(defaults.holds(damaged), "and it is kept at least once")
+        // Then a launch whose store writes (autocomplete used): the value is still kept, and still once.
+        let used = Self.at(start.addingTimeInterval(6 * 3600)) { AutocompleteStore(defaults: defaults, writeDelay: 3600) }
+        used.learn { $0.restart() }
+        used.flush()
+        let after = Self.copies(of: damaged, in: defaults, besides: "")
+        #expect(after.count == 1, "after the store wrote, the damaged value is kept \(after.count) times: \(after)")
     }
 
     /// Many different damaged values set aside at one time (a clock that stands still or was set back): each kept, none
@@ -114,6 +119,11 @@ struct Quality079Round2StoresAcceptanceTests {
         Place.allowAll(in: place.folder)
         launch1.conversationTyped("quality079-later", in: .english)
         launch1.flush()  // an ordinary save, later in the same run
+        // A migration that failed has no effect: the ordinary save doesn't write the legacy picks (they are still only
+        // where they were, for the next launch).
+        let saved = Self.learnedStore(url).picks
+        #expect(!saved.contains(Self.pick(7)) && !saved.contains(Self.pick(8)),
+                "the failed migration's picks were saved later anyway: \(saved.map(\.match))")
         let launch2 = Self.learnedStore(url)
         #expect(launch2.moveIn(typosOff: [], picks: legacy), "the second migration")
         let picks = Self.learnedStore(url).picks

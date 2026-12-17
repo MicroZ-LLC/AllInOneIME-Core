@@ -38,19 +38,29 @@ struct Quality079Round2SyncAcceptanceTests {
         return (report, hook.called)
     }
 
-    /// "Remember recent questions" turned off as Settings does it: the switch saved, the deletion marked as no Clear,
-    /// the file cleared under its lock (`QuestionHistoryStore.clear`).
-    static func turnRememberOff(_ mac: ProbeMac, at date: Date) throws {
-        mac.edit(at: date) { $0.rememberQuestions = false }
+    /// The order of the two steps of turning Remember off. The Mac's handler today deletes first and saves the switch
+    /// after (review 2, finding 5: the shell is to save first); both are tested where a run can't fall between them.
+    enum Order: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        case saveFirst, deleteFirst
+        var testDescription: String { rawValue }
+    }
+
+    /// "Remember recent questions" turned off as Settings does it: the switch saved, and the deletion (marked as no
+    /// Clear, the file cleared under its lock: `QuestionHistoryStore.clear`), in `order`.
+    static func turnRememberOff(_ mac: ProbeMac, at date: Date, order: Order = .saveFirst) throws {
+        func save() { mac.edit(at: date) { $0.rememberQuestions = false } }
+        if order == .saveFirst { save() }
         mac.engine.forgetQuestionsSeen()
         try QuestionHistory.update(at: mac.engine.questionsURL) { $0 = QuestionHistory() }
+        if order == .deleteFirst { save() }
     }
 
     // MARK: Finding 2: Remember turned off before the run reads the questions
 
     /// A synced Mac; the run has read the config (Remember on) when the user turns Remember off, before the run reads the
     /// questions. When the run ends, none of the questions is in this Mac's file.
-    @Test func rememberTurnedOffBeforeTheRunReadsTheQuestionsLeavesNoneInTheFile() throws {
+    @Test(arguments: Order.allCases)
+    func rememberTurnedOffBeforeTheRunReadsTheQuestionsLeavesNoneInTheFile(_ order: Order) throws {
         // Fails today: the run reads the cleared file as no questions and takes the forgotten mark away
         // (ICloudSyncEngine+Questions.swift:30-46); writeMerge's checks (:99-100, QuestionHistory.swift:167-176) then see
         // neither the mark nor a question gone, and iCloud's questions are written into the file.
@@ -63,11 +73,12 @@ struct Quality079Round2SyncAcceptanceTests {
         b.ask("Asked on B", at: pt(4))
         b.edit(at: pt(4)) { $0.maxTokens = 3333 }  // a value coming in: A's run writes its config
         b.sync(at: pt(5))
-        try Self.checkOffBeforeRead(a, at: pt(6))
+        try Self.checkOffBeforeRead(a, at: pt(6), order: order)
     }
 
     /// The same on this Mac's first sync (no sync record yet).
-    @Test func rememberTurnedOffBeforeTheFirstSyncReadsTheQuestionsLeavesNoneInTheFile() throws {
+    @Test(arguments: Order.allCases)
+    func rememberTurnedOffBeforeTheFirstSyncReadsTheQuestionsLeavesNoneInTheFile(_ order: Order) throws {
         // Fails today: as above; and `forgetQuestionsSeen` (ICloudSyncEngine.swift:458-461) writes no mark without a record.
         let world = ProbeWorld()
         let drive = world.drive("quality079-r2-off-first")
@@ -82,17 +93,17 @@ struct Quality079Round2SyncAcceptanceTests {
             $0.customCommands = [probeCommand("beta")]  // merged with B's in the join: A's run writes its config
         }
         a.ask("Secret one", at: pt(3))
-        try Self.checkOffBeforeRead(a, at: pt(4))
+        try Self.checkOffBeforeRead(a, at: pt(4), order: order)
     }
 
-    static func checkOffBeforeRead(_ a: ProbeMac, at date: Date) throws {
+    static func checkOffBeforeRead(_ a: ProbeMac, at date: Date, order: Order) throws {
         var engine = a.engine
         engine.now = { date }
         let hook = Hook()
         engine.writeConfig = { config, old, keys, url in
             if !hook.called {
                 hook.called = true
-                do { try Self.turnRememberOff(a, at: date) } catch { hook.problem = error }
+                do { try Self.turnRememberOff(a, at: date, order: order) } catch { hook.problem = error }
             }
             return try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
         }
@@ -131,6 +142,13 @@ struct Quality079Round2SyncAcceptanceTests {
         let left = QuestionHistory.load(from: url).entries
         #expect(left.map(\.question) == ["Same question"] && left.first?.answer == "the answer after the Clear",
                 "after the Clear the file has \(left.map { "\($0.question) (\($0.answer))" }) (\(report.outcome))")
+        // And after the next runs (the Clear's record, queued behind the run in the app, made now): the Clear reaches B,
+        // and the question asked after it reaches B too.
+        a.engine.recordQuestionsClear(at: pt(6.2))
+        a.sync(at: pt(7)); b.sync(at: pt(8)); a.sync(at: pt(9))
+        #expect(a.questions == ["Same question"] && QuestionHistory.load(from: url).entries.first?.answer == "the answer after the Clear",
+                "A after the next runs: \(a.questions)")
+        #expect(b.questions == ["Same question"], "B after the next runs: \(b.questions)")
     }
 
     // MARK: Finding 5: an unreadable jargon list stops no other sync

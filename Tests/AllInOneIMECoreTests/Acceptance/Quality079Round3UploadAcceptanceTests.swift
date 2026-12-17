@@ -30,10 +30,13 @@ struct Quality079Round3UploadAcceptanceTests {
 
     static let questionsOn = ICloudSyncSettings(enabled: true, recentQuestions: true)
 
-    /// The questions in iCloud's questions.json (none: there is none, or it can't be read).
-    static func icloudQuestions(_ drive: URL) -> [String] {
+    /// The questions in iCloud's questions.json, which must be there and readable: one lost or damaged is a failure, never
+    /// taken for none.
+    static func icloudQuestions(_ drive: URL, sourceLocation: SourceLocation = #_sourceLocation) throws -> [String] {
         let url = drive.appendingPathComponent("AllInOneIME").appendingPathComponent(ICloudSync.questionsFile)
-        guard let data = try? Data(contentsOf: url), let read = ICloudSyncEngine.decodedQuestions(data) else { return [] }
+        let data = try #require(try? Data(contentsOf: url), "iCloud's questions.json is gone", sourceLocation: sourceLocation)
+        let read = try #require(ICloudSyncEngine.decodedQuestions(data), "iCloud's questions.json can't be read",
+                                sourceLocation: sourceLocation)
         return read.history.entries.map(\.question)
     }
 
@@ -54,8 +57,8 @@ struct Quality079Round3UploadAcceptanceTests {
             b.sync(at: pt(5))
         }
         a.ask("Private on A", at: pt(6))  // never in iCloud
-        let before = Set(a.questions + Self.icloudQuestions(drive))
-        let icloudBefore = Set(Self.icloudQuestions(drive))
+        let before = Set(try a.questions + Self.icloudQuestions(drive))
+        let icloudBefore = Set(try Self.icloudQuestions(drive))
         #expect(!icloudBefore.contains("Private on A"), "setup")
 
         let url = a.engine.questionsURL
@@ -84,7 +87,7 @@ struct Quality079Round3UploadAcceptanceTests {
         try #require(hook.problem == nil, "setup: \(String(describing: hook.problem))")
         #expect(localWrites == (window == .afterTheLocalWrite ? 1 : 0), "setup: the window (\(localWrites) local writes)")
 
-        let uploaded = Set(Self.icloudQuestions(drive)).subtracting(icloudBefore).intersection(before)
+        let uploaded = Set(try Self.icloudQuestions(drive)).subtracting(icloudBefore).intersection(before)
         #expect(uploaded.isEmpty, "removed by the user during the run, but uploaded: \(uploaded.sorted()) (\(report.outcome))")
         let seen = Set(a.state.questionsSeen.keys)
         let seenRemoved = before.filter { seen.contains(ICloudSyncEngine.questionHash($0)) }
@@ -97,8 +100,9 @@ struct Quality079Round3UploadAcceptanceTests {
             // The Clear's record, queued behind the run in the app, made now; the next run puts the new question up.
             a.engine.recordQuestionsClear(at: pt(7.2))
             let next = a.sync(at: pt(8))
-            #expect(Self.icloudQuestions(drive).contains("Asked after the Clear"),
-                    "the question asked after the Clear didn't reach iCloud on the next run (\(next.outcome)): \(Self.icloudQuestions(drive))")
+            let cloud = try Self.icloudQuestions(drive)
+            #expect(cloud.contains("Asked after the Clear"),
+                    "the question asked after the Clear didn't reach iCloud on the next run (\(next.outcome)): \(cloud)")
             #expect(a.questions == ["Asked after the Clear"], "after the next run this Mac's file has \(a.questions)")
         }
     }
