@@ -114,9 +114,14 @@ enum Fuzz {
     static func run(_ name: String, seed: UInt64, count: Int, run: Int32,
                     _ body: (_ generator: inout SplitMix64, _ index: Int, _ findings: Findings) throws -> Void) rethrows {
         // The child's standard error to a file the parent reads: a trap's message names its line. (Swift Testing gives
-        // the parent a failed exit test's result as nil, without what it observed.)
-        fflush(stderr)
-        _ = freopen(file(name, "stderr", run: run).path, "w", stderr)
+        // the parent a failed exit test's result as nil, without what it observed.) Descriptor 2 is pointed at the file
+        // (`dup2`), not the C global `stderr` reopened: Swift 6 on Linux rejects that global as not concurrency-safe.
+        fflush(nil)
+        let descriptor = open(file(name, "stderr", run: run).path, O_WRONLY | O_CREAT | O_TRUNC, 0o666)
+        if descriptor >= 0, descriptor != STDERR_FILENO {
+            dup2(descriptor, STDERR_FILENO)
+            close(descriptor)
+        }
         let progress = Progress(file(name, "progress", run: run))
         let findings = Findings(file(name, "findings", run: run))
         // FUZZ_FROM: start at that case (to run one again alone: FUZZ_FROM=N FUZZ_CASES=N+1).
