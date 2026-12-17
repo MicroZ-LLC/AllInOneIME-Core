@@ -1,6 +1,6 @@
 #!/bin/sh
-# What proves that a retried test finished, passing: its entry's `time` ("evidence:"), and real reports of the
-# toolchain accepted or refused as they should be ("real:").
+# What proves that a retried test finished, passing: its entry's `time` ("evidence:"), real reports of the toolchain
+# accepted or refused as they should be ("real:"), and suite totals that say no test failed ("totals:").
 set -eu
 . "$(dirname "$0")/harness.sh"
 
@@ -88,5 +88,35 @@ retry_verdict "real: a disabled test (no time, <skipped>), exit 0: fails" reject
 retry_setup real-crash 'ProbeTests|crashes()'
 printf '<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
 retry_verdict "real: the report a fatalError leaves (only its first two lines), exit 0: fails" rejected
+
+# A <testsuite>'s totals are the report's own word on its tests (review 3 of #9): Swift Testing writes errors, tests,
+# failures and skipped on each (see "real:" above), all 0 when its tests passed. A suite whose failures, errors or
+# skipped is more than 0 says a test didn't pass, so the report proves no pass, even when no <testcase> in it has a
+# <failure>, <error> or <skipped> child (the report contradicts itself). The twins, the same totals at 0, pass.
+# totals NAME passed|rejected DESCRIPTION ATTRIBUTES [SUITE]: a() passing in a suite with ATTRIBUTES, then SUITE.
+totals() {
+    retry_setup "totals-$1" 'Mod.Suite|a()'
+    printf '%s\n  <testsuite name="TestResults" %s>\n%s\n  </testsuite>\n%s</testsuites>\n' \
+        '<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>' "$4" "$pass_a" "${5:-}" > "$FAKE/run2.xml"
+    echo 0 > "$FAKE/run2.rc"
+    retry_verdict "totals: $3" "$2"
+}
+totals zero passed 'every total 0 (the real form), a() passing: passes' \
+    'errors="0" tests="1" failures="0" skipped="0" time="0.000301"'
+totals failures rejected 'the suite says failures="1", a() passing with no <failure>: fails' \
+    'errors="0" tests="1" failures="1" skipped="0" time="0.000301"'
+totals errors rejected 'the suite says errors="1", a() passing with no <error>: fails' \
+    'errors="1" tests="1" failures="0" skipped="0" time="0.000301"'
+totals skipped rejected 'the suite says skipped="1", a() passing with no <skipped>: fails' \
+    'errors="0" tests="1" failures="0" skipped="1" time="0.000301"'
+totals second-suite-zero passed 'a second, empty <testsuite>, every total 0: passes' \
+    'errors="0" tests="1" failures="0" skipped="0" time="0.000301"' \
+    '  <testsuite name="More" errors="0" tests="0" failures="0" skipped="0" time="0.0" />
+'
+totals second-suite rejected 'a second, empty <testsuite> says failures="2": fails' \
+    'errors="0" tests="1" failures="0" skipped="0" time="0.000301"' \
+    '  <testsuite name="More" errors="0" tests="0" failures="2" skipped="0" time="0.0" />
+'
 
 finish
