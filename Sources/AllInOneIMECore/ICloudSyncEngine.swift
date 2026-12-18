@@ -230,7 +230,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                         // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
                         plan.entries[key] = entry
                     } else {
-                        let mine = plan.listMerged[key].map { ICloudSync.Entry(value: after[key], stamp: $0.stamp, base: $0.base) }
+                        let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
                             ?? ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID))
                         plan.outgoing[key] = mine
                         // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
@@ -239,15 +239,15 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                             ? ICloudSync.Entry(value: after[key], stamp: .joining(state.macID), base: mine.stamp) : mine
                     }
                 } else if let entry = incoming[key] {
-                    // With the merge it derives from (`Entry.base`), for a change made here on top of it.
-                    plan.entries[key] = ICloudSync.Entry(value: after[key], stamp: entry.stamp, base: entry.base)
+                    // With the merge it derives from (`Entry.base`) and its items' times, for a change made here on top.
+                    plan.entries[key] = entry.with(value: after[key])
                 }
                 // The English words given back those added (`ICloudSync.applying`): a change made here on top of what the
                 // run had, stamped now, and up, so that every Mac offers them.
                 if key == ICloudSync.englishWordsKey, plan.merges[key] == nil,
                    ICloudSync.addsWords(after[key], to: incoming[key]?.value ?? local[key]) {
-                    let mine = ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID),
-                                                base: ICloudSync.changeBase(key, plan.entries[key]))
+                    let mine = ICloudSync.change(key, after[key], stamp: .init(modified: now, by: state.macID),
+                                                 on: incoming[key] ?? plan.entries[key])
                     plan.outgoing[key] = mine
                     plan.entries[key] = mine
                 }

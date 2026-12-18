@@ -56,7 +56,7 @@ extension ICloudSync {
     /// both changed kept (`listMerged`, `fileWins`): written from `old` (`AIConfig.merged`), it stays so.
     static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
         if new == old || file == old { return new }
-        if let list = listMerged(file: file, old: old, new: new, key: key, fileWins: true) { return list }
+        if let list = listMerged(file: file, old: old, new: new, key: key, fileWins: { _ in true }) { return list }
         guard case let .object(newFields)? = new, case let .object(oldFields)? = old, case let .object(fileFields)? = file else {
             return old
         }

@@ -27,7 +27,8 @@ extension ICloudSync {
 
     /// This Mac's `value` of `key` in a normal run, as an entry: its `record` when it hasn't changed (or is `absent` and
     /// that is ignored), else a change stamped by `mac` when its file changed (`changedAt`, if known), never later than
-    /// `now` nor before the value it replaces. Nil: no value and no record.
+    /// `now` nor before the value it replaces; a list's items it added or changed as old as that (`change`). Nil: no
+    /// value and no record.
     static func localEntry(_ key: String, _ value: AIConfig.JSONValue?, record: Entry?, absent: Bool, mac: String, now: Date,
                            changedAt: Date?) -> Entry? {
         guard let record else {
@@ -35,7 +36,7 @@ extension ICloudSync {
         }
         if record.value == value || absent { return record }
         let at = max(min(changedAt ?? now, now), record.stamp.modified.addingTimeInterval(0.001))
-        return Entry(value: value, stamp: Stamp(modified: at, by: mac), base: changeBase(key, record))
+        return change(key, value, stamp: Stamp(modified: at, by: mac), on: record)
     }
 
     /// What a normal run that can't read iCloud (`settings.json` not downloaded) records of `key`: this Mac's entry

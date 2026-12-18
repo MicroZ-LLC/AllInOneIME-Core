@@ -56,4 +56,34 @@ struct ICloudSyncListMergeTests {
         let both = ICloudSync.listMerged(file: fileEdited, old: old, new: .array([c("Alpha", "new"), c("beta", "1")]), key: ICloudSync.commandsKey)
         #expect(both == .array([c("Alpha", "new"), c("beta", "1")]))
     }
+
+    @Test("an entry's items' times go into settings.json and come back; an older version's entry, with none, has each item as old as its list")
+    func itemTimesInAnEntry() throws {
+        let stamp = ICloudSync.Stamp(modified: Date(timeIntervalSince1970: 1_800_000_000), by: "A")
+        let earlier = Date(timeIntervalSince1970: 1_799_990_000)
+        let entry = ICloudSync.Entry(value: Self.words(["Acme", "Bolt"]), stamp: stamp, itemTimes: ["acme": earlier])
+        let read = try #require(ICloudSync.Entry(json: entry.json))
+        #expect(read.itemTimes == ["acme": earlier] && read.time(of: "acme") == earlier && read.time(of: "bolt") == stamp.modified)
+        guard case var .object(fields) = entry.json else { throw CocoaError(.fileReadCorruptFile) }
+        fields["itemsModified"] = nil  // as a version before 0.7.9 writes it
+        let older = try #require(ICloudSync.Entry(json: .object(fields)))
+        #expect(older == read && older.itemTimes == nil && older.time(of: "acme") == stamp.modified)
+        // Never later than its list's stamp.
+        let ahead = ICloudSync.Entry(value: nil, stamp: stamp, itemTimes: ["acme": stamp.modified.addingTimeInterval(60)])
+        #expect(ahead.time(of: "acme") == stamp.modified)
+    }
+
+    @Test("a change keeps the times of the items it holds as they were, the others are as old as the change; lists of whole texts have none")
+    func itemTimesOfAChange() {
+        let stamp = ICloudSync.Stamp(modified: Date(timeIntervalSince1970: 1_800_000_000), by: "A")
+        let earlier = Date(timeIntervalSince1970: 1_799_990_000)
+        let record = ICloudSync.Entry(value: Self.words(["Acme", "Bolt", "Dune"]), stamp: stamp, itemTimes: ["acme": earlier, "bolt": earlier])
+        let later = ICloudSync.Stamp(modified: stamp.modified.addingTimeInterval(60), by: "B")
+        // Acme's case changed and Cobalt added: as old as the change (no time of their own); Bolt and Dune as they were.
+        let change = ICloudSync.change(ICloudSync.hiddenWordsKey, Self.words(["ACME", "Bolt", "Cobalt", "Dune"]), stamp: later, on: record)
+        #expect(change.itemTimes == ["bolt": earlier, "dune": stamp.modified])
+        #expect(change.time(of: "acme") == later.modified && change.time(of: "cobalt") == later.modified)
+        let removed = ICloudSync.Entry(value: Self.words(["你好"]), stamp: stamp)
+        #expect(ICloudSync.change(ICloudSync.removedCandidatesKey, Self.words(["你好", "再见"]), stamp: later, on: removed).itemTimes == nil)
+    }
 }

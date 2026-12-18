@@ -55,15 +55,16 @@ extension ICloudSyncEngine {
     }
 
     /// iCloud's list `key` as the run took it into the config file (`config` as the run read it, `after` as it wrote it):
-    /// iCloud's entry, with its value as this Mac writes it (a name this version doesn't know left out), as it is recorded
-    /// when nothing is saved during the run. Taken whole (`Plan.incoming`), or merged with this Mac's change item by item
-    /// (`Plan.listMerged`: iCloud's part of the merge). Nil when the run took none of it (a join's merge is merged again).
+    /// iCloud's entry (its stamps, its items' times), with its value as this Mac writes it (a name this version doesn't
+    /// know left out), as it is recorded when nothing is saved during the run. Taken whole (`Plan.incoming`), or merged
+    /// with this Mac's change item by item (`Plan.listMerged`: iCloud's part of the merge). Nil when the run took none of
+    /// it (a join's merge is merged again).
     func snapshot(_ key: String, plan: ICloudSync.Plan, after: [String: AIConfig.JSONValue], read config: Config,
                   in categories: Set<ICloudSync.Category>) -> ICloudSync.Entry? {
-        if let theirs = plan.incoming[key] { return ICloudSync.Entry(value: after[key], stamp: theirs.stamp, base: theirs.base) }
+        if let theirs = plan.incoming[key] { return theirs.with(value: after[key]) }
         guard plan.listMerged[key] != nil, let theirs = plan.merges[key] else { return nil }
         let taken = ICloudSync.applying([key: theirs.value], to: config, environment: environment)
         guard taken.applied.contains(key) else { return nil }
-        return ICloudSync.Entry(value: ICloudSync.values(of: taken.config, in: categories)[key], stamp: theirs.stamp, base: theirs.base)
+        return theirs.with(value: ICloudSync.values(of: taken.config, in: categories)[key])
     }
 }

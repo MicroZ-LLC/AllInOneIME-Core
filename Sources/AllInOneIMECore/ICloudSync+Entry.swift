@@ -16,31 +16,57 @@ extension ICloudSync {
     /// base it came with. A merge's result has none: each merge starts anew. A version that doesn't know `base` (0.6.4)
     /// ignores it, and drops it when it writes the entry: the Mac then merges again, as it did before (a delete made on
     /// top of a provisional merge comes back once; made again, it sticks). Two entries are the same whatever their `base`.
+    ///
+    /// A synced list whose items can be edited (`itemTimedKeys`: the custom commands, the hidden words, the English
+    /// words) also carries when each of its items was last changed, `"itemsModified": { "<item>": "<ISO 8601>" }`, by
+    /// what tells the item apart (`listItemKey`: a command's name, a word's letters): on an item two Macs changed, the
+    /// one changed last wins (`listMerge`), whenever its list was stamped. An item it doesn't name was changed when its
+    /// list was (`time(of:)`), so an entry only names the items changed before. Kept in this Mac's record too, and carried
+    /// along every change and merge (`itemTimes`). A version before 0.7.9 ignores the field (it reads the entry as it
+    /// always did), and drops it when it writes the entry (or, with a file it can't patch in place, every entry's):
+    /// every item of that entry is then as old as its list's stamp, as before 0.7.9. Two entries are the same whatever
+    /// their items' times.
     public struct Entry: Equatable, Sendable {
         public var value: AIConfig.JSONValue?
         public var stamp: Stamp
         public var base: Stamp?
+        /// When each item was last changed, by what tells it apart (`ICloudSync.listItemKey`): those changed before the
+        /// list's stamp only (`time(of:)`).
+        public var itemTimes: [String: Date]?
 
-        public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil) {
+        public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil, itemTimes: [String: Date]? = nil) {
             self.value = value
             self.stamp = stamp
             self.base = base
+            self.itemTimes = itemTimes
         }
 
         public var isTombstone: Bool { value == nil }
 
         public static func == (a: Entry, b: Entry) -> Bool { a.value == b.value && a.stamp == b.stamp }
 
+        /// When the item `id` (what tells it apart, `ICloudSync.listItemKey`) was last changed: its own time, else
+        /// (none, or an entry of a version that doesn't know them) its list's stamp's. Never after the list's stamp.
+        public func time(of id: String) -> Date { min(itemTimes?[id] ?? stamp.modified, stamp.modified) }
+
+        /// This entry with `value` (the same value as this Mac writes it): its stamps and items' times as they are.
+        func with(value: AIConfig.JSONValue?) -> Entry {
+            var entry = self
+            entry.value = value
+            return entry
+        }
+
         /// As `settings.json` holds it.
         public var json: AIConfig.JSONValue {
             var fields: [String: AIConfig.JSONValue] = ["modified": .string(ICloudSync.dateText(stamp.modified)), "by": .string(stamp.by)]
             if let value { fields["value"] = value } else { fields["deleted"] = .bool(true) }
             if let base { fields["base"] = .object(["modified": .string(ICloudSync.dateText(base.modified)), "by": .string(base.by)]) }
+            if let itemTimes, !itemTimes.isEmpty { fields["itemsModified"] = .object(itemTimes.mapValues { .string(ICloudSync.dateText($0)) }) }
             return .object(fields)
         }
 
         /// An entry of `settings.json`; nil when it isn't one (no stamp, a value and a tombstone at once …). A `base`
-        /// that isn't a stamp is left out.
+        /// that isn't a stamp is left out, and so is an item's time that isn't a date.
         public init?(json: AIConfig.JSONValue) {
             guard case let .object(fields) = json, let stamp = Self.stamp(fields) else { return nil }
             var base: Stamp?
@@ -50,6 +76,9 @@ extension ICloudSync {
             case (let value?, false): self.init(value: value, stamp: stamp, base: base)
             case (nil, true): self.init(value: nil, stamp: stamp, base: base)
             default: return nil
+            }
+            if case let .object(times)? = fields["itemsModified"] {
+                itemTimes = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
             }
         }
 
