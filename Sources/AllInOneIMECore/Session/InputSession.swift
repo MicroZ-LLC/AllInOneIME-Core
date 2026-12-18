@@ -265,7 +265,7 @@ public final class InputSession {
                 takeRemovedCandidates(services.loadSettings().removedCandidates, unwritten: unwritten)
                 releasePage()  // `@agent` asked for a page it didn't send
                 fieldLeft()
-                lastTyped.forget()
+                lastTyped.blurred(app: field.app)
             case .commit, .cancel, .pointerDown:
                 left(event)
                 lastTyped.forget()
@@ -396,7 +396,7 @@ public final class InputSession {
 
     private func focus(_ info: FieldInfo) {
         learnTypedInEnglish(englishModeWords.leftField())  // the field's before: by what it is
-        lastTyped.forget()
+        lastTyped.focused(app: info.app)
         fieldText = nil
         fieldSession += 1
         field = info
@@ -877,7 +877,7 @@ public final class InputSession {
            key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key) {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
-        wants.formUnion(digitPunctuationWants(for: key, context: context))
+        wants.formUnion(digitPunctuationWants(for: key, context: context).union(putInWants(for: key, given: context)))
         // Suggestions: the selection where rows show, the field's words in Code (its word held too).
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
@@ -937,7 +937,7 @@ public final class InputSession {
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).
-        if let taken = clipboardBeforeKey(event, context) { lastTyped.forget(); return taken }
+        if let taken = clipboardBeforeKey(event, context) { return taken }
         // Suggestions' rows take their keys (the arrows, Tab, Return, →, Esc: the same in every app).
         if let taken = suggestionsBeforeKey(event, context) { return taken }
         ensureLevelOne()
@@ -1113,7 +1113,7 @@ public final class InputSession {
     // MARK: - Effects
 
     /// Does what the composer answered (and what autocomplete's Tab puts in, as a commit of the input method's own).
-    func perform(_ effects: [Composer.Effect]) {
+    func perform(_ effects: [Composer.Effect], answeringKey: Bool = false) {
         defer {
             wakePageIfAgent()
             warmModelAhead()  // the draft an AI command: its model made ready by ⏎
@@ -1137,7 +1137,7 @@ public final class InputSession {
                 let text = intoField(text)
                 emit(.commit(text))
                 lastInserted = text
-                lastTyped.committed(text, at: ProcessInfo.processInfo.systemUptime)
+                if !answeringKey { lastTyped.committed(text, at: ProcessInfo.processInfo.systemUptime) }  // a key's: `lastTypedAnswered`
                 followEnglishInserted(text)
             case let .commitAfterKey(text):
                 // Once this key is done: a terminal would send what is inserted during it in the key's place.

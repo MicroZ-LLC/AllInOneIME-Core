@@ -771,7 +771,7 @@ extension InputSession {
             perform(composer.endCodeWord(inserting: text))
         } else if !rest.isEmpty {
             emit(.commit(intoField(rest)))
-            lastTyped.forget(after: intoField(rest), at: ProcessInfo.processInfo.systemUptime)  // its last character the field's
+            lastTypedPutIn(intoField(rest), byKey: key != nil)  // a run as typed ones are; a click's, its last character the field's
             followEnglishInserted(rest)
         }
         if row.caretBack > 0, suggesting.ranges, !rest.isEmpty {
