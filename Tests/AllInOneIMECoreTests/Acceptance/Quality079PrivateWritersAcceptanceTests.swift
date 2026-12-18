@@ -286,12 +286,13 @@ struct Quality079PrivateWritersAcceptanceTests {
         // The private writers under their own names (they call `writePrivate`).
         .init(path: "AllInOneIMECore/Settings/SettingsStore.swift", fragment: "config.write(to: configURL)", why: "Config.write: private"),
         .init(path: "AllInOneIMECore/AIConfig.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
-        .init(path: "AllInOneIMECore/ICloudSync.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
+        .init(path: "AllInOneIMECore/ICloudSync+WriteConfig.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
         .init(path: "AllInOneIMECore/EnglishWords.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
         .init(path: "AllInOneIMECore/ICloudSyncEngine.swift", fragment: "state.write(to: stateURL)", why: "ICloudSync.State.write: private"),
+        .init(path: "AllInOneIMECore/ICloudSyncEngine+Lists.swift", fragment: "state.write(to: stateURL)", why: "ICloudSync.State.write: private"),
         .init(path: "AllInOneIMECore/ICloudSyncEngine.swift", fragment: "ICloudSync.State().write(to: stateURL)", why: "ICloudSync.State.write: private"),
         // Dates, versions, names, marks.
-        .init(path: "AllInOneIMECore/ICloudSyncEngine.swift", fragment: "write(to: forgottenURL", why: "a date: when the questions were forgotten"),
+        .init(path: "AllInOneIMECore/ICloudSyncEngine+Questions.swift", fragment: "write(to: mark, options: .atomic)", why: "a date: when the questions were forgotten"),
         .init(path: "AllInOneIMECore/QuestionHistory.swift", fragment: "write(to: setAsideMark(of: url)", why: "a date: a questions file set aside"),
         .init(path: "AllInOneIMECore/LanguagePackAutoUpdate.swift", fragment: "encode(record).write(to: file", why: "the packs' update record: versions, dates"),
         .init(path: "AllInOneIMECore/Update.swift", fragment: "encoder.encode(self).write(to: url", why: "the update check's state: versions, dates"),
