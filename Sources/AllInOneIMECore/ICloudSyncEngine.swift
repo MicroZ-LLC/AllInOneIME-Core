@@ -284,6 +284,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                     plan.entries[key] = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
                                                     after: after, read: config, in: categories, local: local, state: state)
                 }
+                // A save met the write: what it changed is as old as the run, not the next one (`dateSavedFile`).
+                dateSavedFile(met: !skipped.isEmpty || current.map { $0 != after } == true, now: now, state: &state)
                 // The notice of the commands this run marked, as the file has them (Settings may have saved meanwhile).
                 if written.contains(ICloudSync.marksKey) { report.unconfirmedCommands = (file ?? result.config).marked(since: config) }
             }

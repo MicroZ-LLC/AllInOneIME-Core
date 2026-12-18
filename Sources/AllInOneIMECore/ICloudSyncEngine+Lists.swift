@@ -1,7 +1,7 @@
 import Foundation
 
 /// The collections in a run (`ICloudSyncEngine.run`): merged with iCloud's, and what is recorded of one Settings saved
-/// during the run.
+/// during the run, and when.
 extension ICloudSyncEngine {
     /// The collections of `plan.merges` (joining, changed here while off with no record, or changed on both Macs) merged
     /// with iCloud's: a list changed on both Macs as merged already, item by item (`Plan.listMerged`); else as on a join.
@@ -31,6 +31,19 @@ extension ICloudSyncEngine {
             }
         }
         return merged
+    }
+
+    /// The config file after the run's write met a save in Settings (`met`: the file doesn't hold the synced values as
+    /// the run wrote them): dated `now`, the run's time, and not taken for the run's own write (`State.ownConfigWrite`).
+    /// The next run then stamps what changed here (the save, and an edit made before the run that the run merged in) as
+    /// made at this run's time, as the file's date says: never later than the run it met, so that an edit of the same
+    /// item made on another Mac after the run wins (`ICloudSync.listMerge`). Taken for the run's own write (the save is
+    /// under the write's date, or the date is the save's), it would be stamped with the next run's time. A file that
+    /// can't be dated keeps its own date (the write's or the save's), which is then taken as the change's.
+    func dateSavedFile(met: Bool, now: Date, state: inout ICloudSync.State) {
+        guard met else { return }
+        try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: configURL.path)
+        state.ownConfigWrite = nil
     }
 
     /// The record of `key` after Settings saved it in the config file during the run (the run's value not written as
