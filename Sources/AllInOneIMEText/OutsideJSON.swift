@@ -28,32 +28,55 @@ public enum OutsideJSON {
         DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "The JSON is nested deeper than \(maximumDepth) levels."))
     }
 
-    /// Whether `data` nests objects and arrays at most `limit` deep: one pass over the bytes, the brackets inside strings
-    /// (and escaped quotes) not counted. Says nothing else of whether it is valid JSON: the parser after it does.
+    /// Whether `data` nests objects and arrays at most `limit` deep: one pass over its code units (UTF-16's, as the
+    /// readers tell it, `utf16Units`; else the bytes), the brackets inside strings (and escaped quotes) not counted. Says
+    /// nothing else of whether it is valid JSON: the parser after it does.
     public static func isShallow(_ data: Data, limit: Int = maximumDepth) -> Bool {
-        data.withUnsafeBytes { bytes in
-            var depth = 0, inString = false, escaped = false
-            for byte in bytes {
-                if inString {
-                    if escaped {
-                        escaped = false
-                    } else if byte == UInt8(ascii: "\\") {
-                        escaped = true
-                    } else if byte == UInt8(ascii: "\"") {
-                        inString = false
-                    }
-                    continue
+        if let units = utf16Units(of: data) { return isShallow(units, limit: limit) }
+        return data.withUnsafeBytes { isShallow($0, limit: limit) }
+    }
+
+    /// `isShallow` of code units. JSON's syntax is ASCII, one unit in UTF-8 and in UTF-16, and no unit of another
+    /// character is one of it: a UTF-8 byte of one is 0x80 or more, and a UTF-16 unit is read whole (丢, U+4E22, holds a
+    /// byte 22, a quote, but isn't one).
+    static func isShallow<Units: Sequence>(_ units: Units, limit: Int) -> Bool where Units.Element: FixedWidthInteger {
+        var depth = 0, inString = false, escaped = false
+        for unit in units {
+            let byte = UInt8(exactly: unit) ?? .max  // a UTF-16 unit past ASCII: no syntax
+            if inString {
+                if escaped {
+                    escaped = false
+                } else if byte == UInt8(ascii: "\\") {
+                    escaped = true
+                } else if byte == UInt8(ascii: "\"") {
+                    inString = false
                 }
-                switch byte {
-                case UInt8(ascii: "\""): inString = true
-                case UInt8(ascii: "{"), UInt8(ascii: "["):
-                    depth += 1
-                    if depth > limit { return false }
-                case UInt8(ascii: "}"), UInt8(ascii: "]"): depth -= 1
-                default: continue
-                }
+                continue
             }
-            return true
+            switch byte {
+            case UInt8(ascii: "\""): inString = true
+            case UInt8(ascii: "{"), UInt8(ascii: "["):
+                depth += 1
+                if depth > limit { return false }
+            case UInt8(ascii: "}"), UInt8(ascii: "]"): depth -= 1
+            default: continue
+            }
+        }
+        return true
+    }
+
+    /// `data`'s UTF-16 code units when it is UTF-16 as the config loader tells it (Windows' Notepad saves it; the config
+    /// patcher's `JSONFileText.text` reads it so too): by its byte order mark (FE FF big-endian, FF FE little-endian, but
+    /// not FF FE 00 00, UTF-32's), or without one by which of the first two bytes is a NUL (JSON text starts with an ASCII
+    /// character). The mark isn't one of them, nor an odd last byte. Nil for anything else (UTF-8).
+    package static func utf16Units(of data: Data) -> [UInt16]? {
+        let head = Array(data.prefix(4))
+        let marked = head.starts(with: [0xFE, 0xFF]) || head.starts(with: [0xFF, 0xFE]) && !head.starts(with: [0xFF, 0xFE, 0, 0])
+        guard marked || head.count >= 2 && (head[0] == 0) != (head[1] == 0) else { return nil }
+        let bigEndian = marked ? head[0] == 0xFE : head[0] == 0
+        let body = Array(data.dropFirst(marked ? 2 : 0))
+        return stride(from: 0, to: body.count - 1, by: 2).map { i in
+            bigEndian ? UInt16(body[i]) << 8 | UInt16(body[i + 1]) : UInt16(body[i + 1]) << 8 | UInt16(body[i])
         }
     }
 

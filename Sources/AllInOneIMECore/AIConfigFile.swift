@@ -13,21 +13,16 @@ enum JSONFileText {
     }
 
     /// The config file's text, to patch and write back as UTF-8. UTF-16, which the config loader reads too (Windows'
-    /// Notepad saves it), is told as the loader tells it: by its byte order mark (FE FF big-endian, FF FE little-endian),
-    /// or without one by which of the first two bytes is a NUL (JSON text starts with an ASCII character). Its mark isn't
-    /// kept (UTF-8 has no byte order; `Config.write` writes no mark); nil when it isn't valid UTF-16 (an odd number of
-    /// bytes, a lone surrogate). Anything else is UTF-8, a UTF-8 mark kept (`scan` skips it); UTF-32 (FF FE 00 00 …)
-    /// too, which then isn't patched, as before. Decoded here, not by Foundation, whose decoders differ by platform.
+    /// Notepad saves it), is told as the loader tells it (`OutsideJSON.utf16Units`: by its byte order mark, or without
+    /// one by which of the first two bytes is a NUL). Its mark isn't kept (UTF-8 has no byte order; `Config.write` writes
+    /// no mark); nil when it isn't valid UTF-16 (an odd number of bytes, a lone surrogate). Anything else is UTF-8, a
+    /// UTF-8 mark kept (`scan` skips it); UTF-32 (FF FE 00 00 …) too, which then isn't patched, as before. Decoded here,
+    /// not by Foundation, whose decoders differ by platform.
     static func text(of data: Data) -> String? {
-        let bytes = Array(data)
-        let marked = bytes.starts(with: [0xFE, 0xFF]) || bytes.starts(with: [0xFF, 0xFE]) && !bytes.starts(with: [0xFF, 0xFE, 0, 0])
-        guard marked || bytes.count >= 2 && (bytes[0] == 0) != (bytes[1] == 0) else { return String(decoding: bytes, as: UTF8.self) }
-        let bigEndian = marked ? bytes[0] == 0xFE : bytes[0] == 0
-        let body = bytes.dropFirst(marked ? 2 : 0)
-        guard body.count.isMultiple(of: 2) else { return nil }
-        var units = stride(from: body.startIndex, to: body.endIndex, by: 2).map { i -> UInt16 in
-            bigEndian ? UInt16(body[i]) << 8 | UInt16(body[i + 1]) : UInt16(body[i + 1]) << 8 | UInt16(body[i])
-        }.makeIterator()
+        guard let utf16 = OutsideJSON.utf16Units(of: data) else { return String(decoding: data, as: UTF8.self) }
+        // The mark is two bytes: an odd count is an odd last byte, which `utf16Units` leaves out.
+        guard data.count.isMultiple(of: 2) else { return nil }
+        var units = utf16.makeIterator()
         var codec = UTF16(), text = String.UnicodeScalarView()
         while true {
             switch codec.decode(&units) {
