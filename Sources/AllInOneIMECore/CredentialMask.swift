@@ -5,26 +5,34 @@ import Foundation
 /// text a server's error brings back: its type, code, status, title and message, each read as it was decoded, and what
 /// a notice shows as it came read with its JSON escapes or its percent-encoding undone, or both, so an escape in the
 /// JSON (`sk-…`, `\/`, `\\`) or a URL's (`%2F`) can't hide a key, and a part of one (a long key's last characters) is
-/// caught too. Every run of `least` characters that is in a credential is masked, and a shorter credential wherever it
-/// is whole, in a longer word too ("***", as `HTTPProviders.hiding` writes the whole key); so a type or code that held
-/// one is `other` in the diagnostics (`InputSession.closedSet`: no code a provider sends has a `*`), and the notice
-/// never shows it. Each client masks the errors it throws with the credentials of its request: `SSEStream.events`,
-/// `WholeAnswer.events`, `BedrockClient.converseStream`, `HostedAccount.call`, `NotionAPI.error`; once, where it hands
-/// them out (`hiding(_:)` a stream), around what decides on the error as the server said it (`TemperatureSupport`,
-/// `StreamingSupport`, `ChatClient.bedrockStream`'s refresh and model-region errors).
+/// caught too. Every run of `least` characters that is in a credential is masked, a shorter credential wherever it is
+/// whole, in a longer word too, and the start of one a cap cut (`leastCut`) ("***", as `HTTPProviders.hiding` writes
+/// the whole key); so a type or code that held one is `other` in the diagnostics (`InputSession.closedSet`: no code a
+/// provider sends has a `*`), and the notice never shows it. Each client masks the errors it throws with the
+/// credentials of its request: `SSEStream.events`, `WholeAnswer.events`, `BedrockClient.converseStream`,
+/// `HostedAccount.call`, `NotionAPI.error`; once, where it hands them out (`hiding(_:)` a stream), around what decides
+/// on the error as the server said it (`TemperatureSupport`, `StreamingSupport`, `ChatClient.bedrockStream`'s refresh
+/// and model-region errors).
 struct CredentialMask: Sendable {
     /// The run of a credential masked wherever it is, in a longer text: a part of a key this long is enough to know it
     /// by. A credential shorter than this (a local server's or a proxy's key) is masked where it is whole.
     static let least = 8
 
+    /// The start of a credential masked where a cap cut the text after it (`BedrockClient.capped` ends it with "…"):
+    /// shorter than `least`, so no run of `pieces`, but still the start of the key.
+    static let leastCut = 4
+
     /// Every run of `least` characters of each credential, and each shorter credential whole.
     private let pieces: Set<String>
     /// The lengths of `pieces`, shortest first.
     private let lengths: [Int]
+    /// Each credential's starts from `leastCut` characters up to the shorter of `least` and its whole: what a cap leaves
+    /// of it that `pieces` doesn't find.
+    private let starts: Set<String>
 
     /// `credentials` of any length; nil and empty ones are none.
     init(_ credentials: String?...) {
-        var pieces = Set<String>(), lengths = Set<Int>()
+        var pieces = Set<String>(), lengths = Set<Int>(), starts = Set<String>()
         for credential in credentials.compactMap({ $0 }) where !credential.isEmpty {
             let characters = Array(credential)
             let length = min(characters.count, Self.least)
@@ -32,9 +40,11 @@ struct CredentialMask: Sendable {
             for start in 0...(characters.count - length) {
                 pieces.insert(String(characters[start..<(start + length)]))
             }
+            for end in Self.leastCut..<max(length, Self.leastCut) { starts.insert(String(characters[..<end])) }
         }
         self.pieces = pieces
         self.lengths = lengths.sorted()
+        self.starts = starts
     }
 
     /// `text` with every run it shares with a credential (`least` characters, or a shorter credential whole) as "***";
@@ -66,7 +76,8 @@ struct CredentialMask: Sendable {
     /// escape).
     private typealias Reading = [(character: Character, from: Range<Int>)]
 
-    /// Marks in `covered` what each run of `reading` that is in a credential is written with.
+    /// Marks in `covered` what each run of `reading` that is in a credential is written with, and the start of one a cap
+    /// cut (`starts`, just before the "…" the cap ends the text with).
     private func cover(_ reading: Reading, in covered: inout [Bool]) {
         for length in lengths where reading.count >= length {
             for start in 0...(reading.count - length)
@@ -74,6 +85,14 @@ struct CredentialMask: Sendable {
                 for read in reading[start..<(start + length)] {
                     for index in read.from { covered[index] = true }
                 }
+            }
+        }
+        guard reading.last?.character == "…" else { return }
+        let end = reading.count - 1
+        for length in Self.leastCut..<Self.least where end >= length
+        && starts.contains(String(reading[(end - length)..<end].map { $0.character })) {
+            for read in reading[(end - length)..<end] {
+                for index in read.from { covered[index] = true }
             }
         }
     }
