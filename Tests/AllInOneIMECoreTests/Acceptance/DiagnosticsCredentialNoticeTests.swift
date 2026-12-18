@@ -17,6 +17,10 @@ import AllInOneIMETestSupport
 // Covered: the rig's paths, keys and escapes (its 51 escaped-key and 36 key-shape cases); Bedrock's session token (a
 // temporary credential's, sent as `X-Amz-Security-Token`); the OpenAI-compatible retry without streaming (`WholeAnswer`);
 // the hosted service's session token (`HostedAccount.call`, /me); Notion's Settings → Notes → Test (`NotionAPI.resolve`).
+//
+// Decided beyond round 2 (DiagnosticsIDTokenAndRawAnswerTests): the ID token /login sends in its body is a credential the
+// request carries, as any other; and an answer in JSON the notice shows as it came (no message where the client reads
+// one: the raw body, capped) still holds the key when JSON escapes it, for reading it back is all it takes.
 
 /// The credentials no rig file has: each with a marker, of its real shape.
 enum DXCredential {
@@ -32,6 +36,8 @@ enum DXCredential {
 
     /// The hosted service's session token ("v1.<payload>.<mac>", `HostedAccount.sessionSubject`), sent to /me.
     static let hostedSession = "v1.eyJzdWIiOiIxMDAxIiwiZXhwIjoxNzk5OTk5OTk5fQ.DXKEY28Zr5Tq8Wn2Lp7Xk4Vb9Hc3Jd6Mf1Ns0Pg"
+    /// The user pool's ID token (a JWT), sent in /login's body to sign in.
+    static let idToken = "eyJraWQiOiJkeHMyOSIsImFsZyI6IlJTMjU2In0.eyJ0b2tlbl91c2UiOiJpZCJ9.DXKEY29Hq3Lm7Pz2Wc5Ry8Tb4Nk1Vf6Xd0Sg9Ja"
 }
 
 /// What the user is shown of an error.
@@ -141,6 +147,20 @@ enum DXShownWire {
         do {
             _ = try await HostedAccount.call("/me", method: "GET", body: nil, token: token, baseURL: "https://\(host)",
                                              session: stub.session())
+        } catch {
+            return error
+        }
+        return nil
+    }
+
+    /// Signing in (/login) with `idToken`. Only refusals are served: no session token reaches the keychain.
+    static func signIn(_ reply: DXStub.Reply, idToken: String = DXCredential.idToken) async -> Error? {
+        let stub = DXStub()
+        defer { withExtendedLifetime(stub) {} }
+        let host = DXStub.host("login")
+        stub.serve(host, [reply])
+        do {
+            _ = try await HostedAccount.signIn(idToken: idToken, baseURL: "https://\(host)", session: stub.session())
         } catch {
             return error
         }
@@ -399,5 +419,55 @@ struct DXEcho: Sendable {
         let error = try #require(made, "\(name): no error")
         #expect(DXShown.texts(error) == control.texts, "\(name)")
         #expect(InputSession.errorKind(error) == control.kind, "\(name)")
+    }
+}
+
+/// Decided beyond round 2 (see the top of the file).
+@Suite struct DiagnosticsIDTokenAndRawAnswerTests {
+    /// Signing in: /login's ID token, which a refusal echoes in its type and its message, as it is and escaped.
+    @Test(arguments: [DXEscape.none, .everyCharacter])
+    func theIDTokenSignInSendsIsNotShown(_ escape: DXEscape) async {
+        let value = escape.json(DXCredential.idToken)
+        let reply = DXKeyPath.body(400, #"{"error":{"type":"\#(value)","message":"id token \#(value) is not valid"}}"#)
+        let error = await DXShownWire.signIn(reply)
+        DXShown.expectNoKey(error, key: DXCredential.idToken, inType: true, "sign-in \(escape)")
+    }
+
+    /// An answer in JSON with no message where its client reads one, which the notice shows as it came (the raw body or
+    /// event, capped): the key in it escaped (as the rig escapes it); and, the control, part of it as it is.
+    static let raw: [(name: String, key: String, error: @Sendable () async throws -> Error?)] = {
+        let short = DXKey.short, akid = DXKey.accessKeyID, session = DXCredential.hostedSession
+        return [
+            ("anthropic http, the key escaped in a field of its own", short, {
+                let value = DXEscape.everyCharacter.json(short)
+                return try await DXWire.error(.anthropic, DXKeyPath.body(403, #"{"type":"error","error":{"type":"permission_error","detail":"\#(value)"}}"#), key: short)
+            }),
+            ("openai http, FastAPI's detail, the key escaped", short, {
+                let value = DXEscape.mixedCaseHex.json(short)
+                return try await DXWire.error(.openai, DXKeyPath.body(401, #"{"detail":"Invalid key: \#(value)"}"#), key: short)
+            }),
+            ("bedrock http, the access key ID escaped in a body with no message", akid, {
+                try await DXWire.bedrockError(DXKeyPath.body(403, #"{"Reason":"\#(DXEscape.everyCharacter.json(akid))"}"#))
+            }),
+            ("bedrock stream exception, the access key ID escaped in a payload with no message", akid, {
+                try await DXWire.bedrockError(DXWire.bedrockFrame([(":message-type", "exception"), (":exception-type", "ValidationException"),
+                                                                    (":content-type", "application/json")],
+                                                                   #"{"reason":"\#(DXEscape.everyCharacter.json(akid))"}"#))
+            }),
+            ("hosted me, the session token escaped in an error with no message", session, {
+                await DXShownWire.hostedMe(DXKeyPath.body(500, #"{"error":{"type":"internal_error","detail":"\#(DXEscape.everyCharacter.json(session))"}}"#))
+            }),
+            ("openai http, FastAPI's detail, the long key's last 24 characters as they are (the control)", DXKey.long, {
+                let tail = String(DXKey.long.suffix(24))
+                return try await DXWire.error(.openai, DXKeyPath.body(401, #"{"detail":"Invalid key: ...\#(tail)"}"#), key: DXKey.long)
+            }),
+        ]
+    }()
+
+    @Test(arguments: raw.map(\.name))
+    func aKeyInAnAnswerShownAsItCameIsNotShown(_ name: String) async throws {
+        let item = try #require(Self.raw.first { $0.name == name })
+        let error = try await item.error()
+        DXShown.expectNoKey(error, key: item.key, masked: false, name)
     }
 }
