@@ -209,13 +209,22 @@ public struct BedrockClient: Sendable {
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout, masking: true)
+    }
+
+    /// `masking` false: the error as Bedrock said it, for `ChatClient.bedrockStream` to decide on (a refresh, a model
+    /// the region doesn't serve) before it masks it.
+    func converseStream(
+        _ body: ConverseRequest, modelId: String, region: String,
+        credentials: AWSCredentials, timeout: TimeInterval, masking: Bool
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let (session, warmth) = (session, warmth)
         warmth.sending(to: try? Self.origin(region: region))
         guard body.inferenceConfig.temperature != nil else {
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth)
+                                       session: session, warmth: warmth, masking: masking)
         }
-        let carried = CredentialMask(credentials.accessKeyId, credentials.sessionToken)
+        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : CredentialMask()
         return carried.hiding(temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
             var body = body
             if withoutTemperature { body.inferenceConfig.temperature = nil }

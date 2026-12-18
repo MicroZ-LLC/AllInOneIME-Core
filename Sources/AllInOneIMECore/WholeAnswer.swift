@@ -18,7 +18,7 @@ enum WholeAnswer {
     /// `SSEStream.events`.
     static func events(_ streamed: URLRequest, provider: Provider, session: URLSession,
                        warmth: ConnectionWarmth? = nil, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        let secret = HTTPProviders.secret(of: streamed), credentials = masking ? CredentialMask(secret) : CredentialMask()
+        let secret = masking ? HTTPProviders.secret(of: streamed) : nil, credentials = CredentialMask(secret)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {

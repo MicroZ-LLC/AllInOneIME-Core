@@ -129,7 +129,8 @@ public final class TemperatureSupport: Sendable {
     /// Whether `error` refused the request for its temperature, or for top_p, which some models won't take along with
     /// one: a validation error that names either. With an HTTP status, 400 or 422 (Bedrock's ValidationException, the
     /// Claude API's and OpenAI's invalid_request_error, a compatible service's bad request); in the stream, an error of a
-    /// type that says so (Bedrock's validationException).
+    /// type that says so (Bedrock's validationException). Named as a word of its own, decided on the error as the server
+    /// said it: not a part of a longer one (a key the server echoes with the word in it, `sk-local-temperature-…`).
     static func refuses(_ error: Error) -> Bool {
         let status: Int?, type: String?, message: String
         if case let .http(code, kind, text)? = error as? BedrockError {
@@ -143,8 +144,9 @@ public final class TemperatureSupport: Sendable {
         } else {
             return false
         }
-        let text = message.lowercased()
-        guard ["temperature", "top_p", "top-p", "topp"].contains(where: text.contains) else { return false }
+        // A word: a run of ASCII letters, digits, `_` and `-` (any other character, Chinese too, is between words).
+        let words = message.lowercased().split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-")) }
+        guard !Set(words).isDisjoint(with: ["temperature", "top_p", "top-p", "topp"]) else { return false }
         if let status { return status == 400 || status == 422 }
         let kind = (type ?? "").lowercased()
         return ["validation", "invalid", "bad_request", "badrequest"].contains(where: kind.contains)

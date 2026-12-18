@@ -235,15 +235,16 @@ enum SSEStream {
     /// `warmth` told of an answer (`ConnectionWarmth.answered`). `throwingUnanswered`: an OpenAI-compatible stream in
     /// #248's pattern ends with `UnansweredStream` (asked again without streaming, `StreamingSupport`): one of Chat
     /// Completions chunks with no text in any, not with nothing; one with an error in an object outside the `data:` lines,
-    /// with that error in it. `masking` false: the error is as the server said it but for the whole key in a raw body
-    /// (for `TemperatureSupport` and `StreamingSupport` to decide on), masked by the caller where it hands it out
-    /// (`CredentialMask.hiding(_:)` a stream).
+    /// with that error in it. `masking` false: the error is as the server said it, nothing of its answer rewritten (for
+    /// `TemperatureSupport` and `StreamingSupport` to decide on: a key that is the word "temperature" still asks again
+    /// without it), masked by the caller where it hands it out (`CredentialMask.hiding(_:)` a stream).
     static func events(_ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
                        throwingUnanswered: Bool = false, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         // Never in an error, even where a service echoes it: masked in the raw body (the whole key, before a cap can cut
-        // it), and in every error thrown (any run of it, after the JSON is decoded: `CredentialMask`).
-        let secret = HTTPProviders.secret(of: request)
-        return taskStream(hiding: masking ? CredentialMask(secret) : CredentialMask()) { continuation in
+        // it), and in every error thrown (any run of it, after the JSON is decoded: `CredentialMask`). Not masking, the
+        // caller's mask still finds what a cap leaves of it (`least` characters in a row).
+        let secret = masking ? HTTPProviders.secret(of: request) : nil
+        return taskStream(hiding: CredentialMask(secret)) { continuation in
             // Every redirect is refused: the key (in a header) and the text reach the base URL's host and no
             // other. The redirect comes back as the answer, an HTTP error.
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
