@@ -174,8 +174,9 @@ public final class InputSession {
     var wokenPage: PageSource?
     var pageLookedFor = -1
     var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
-    /// The fields (`fieldSession`) told a password field while an `@agent` launch written there waited for the page: it
-    /// doesn't start (`withPage`, InputSession+Egress.swift).
+    /// The fields (`fieldSession`) told a password field while an `@agent` or `@reply` launch written there waited for
+    /// the page, the focus there or not any more: it doesn't start (`withPage`, InputSession+Egress.swift;
+    /// `readPageContext`).
     var launchesWithheld = Set<Int>()
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
     var replyWithPage: (input: String, full: PromptText)?
@@ -1355,8 +1356,10 @@ public final class InputSession {
     /// field where it isn't (`nothingLeavesDevice`), nothing is sent off the device: the request fails at once. True if
     /// refused. In a field known as a password field, the key that ran it then ends it as where secure input is on in the
     /// field itself (`passwordFieldRefusal`): what was typed goes in as typed, and the key goes on to the field.
-    private func refusedForSecureInput(id: Int, running: Bool = false) -> Bool {
-        guard nothingLeavesDevice() else { return false }
+    /// `withheld`: refused all the same, long after its key, its field told a password field while it waited for the page
+    /// (`readPageContext`).
+    func refusedForSecureInput(id: Int, running: Bool = false, withheld: Bool = false) -> Bool {
+        guard withheld || nothingLeavesDevice() else { return false }
         log.info("conversion \(id) not sent: secure input or a password field")
         let message = running
             ? tr("系统安全输入已开启（密码框或锁屏），没有运行命令",
@@ -1364,7 +1367,7 @@ public final class InputSession {
             : tr("系统安全输入已开启（密码框或锁屏），未发送给 AI",
                  "Secure input is on (a password field or the lock screen): nothing was sent to the AI")
         perform(composer.fail(message, id: id))
-        if !secureInputActive() { passwordFieldRefusal = message }
+        if !secureInputActive(), !withheld { passwordFieldRefusal = message }
         return true
     }
 

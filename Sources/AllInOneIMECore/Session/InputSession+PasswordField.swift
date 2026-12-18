@@ -285,8 +285,11 @@ extension InputSession {
 
     /// The shell's answer for the field that had the focus when it was asked (`SessionEvent.passwordField`, `focus`; nil:
     /// it couldn't tell), taken unless that field has lost the focus since; told just now, the rows for what is typed show
-    /// where they may (none did until then), or none in a password field.
+    /// where they may (none did until then), or none in a password field. A launch written in that field that waits for
+    /// the page (`@agent`, `@reply`) goes by it all the same: told a password field after the focus left, it doesn't start
+    /// (`launchesWithheld`), as where the field kept the focus (`withholdLaunches`).
     func passwordFieldTold(_ told: Bool?, focus: Int) {
+        if told == true, focus != fieldSession, waitsForPage { launchesWithheld.insert(focus) }
         guard focus == fieldSession else { return }
         let before = passwordField
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)

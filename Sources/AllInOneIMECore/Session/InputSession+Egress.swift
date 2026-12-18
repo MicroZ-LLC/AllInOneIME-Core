@@ -52,9 +52,7 @@ extension InputSession {
         let (log, focus) = (self.log, fieldSession)
         pageWaiters[tasks.readPage(page.reader())] = { [weak self] context in
             guard let self else { return }
-            let withheld = self.launchesWithheld.contains(focus)
-            if !self.waitsForPage { self.launchesWithheld = [] }  // no launch waits any more
-            guard !withheld else {
+            guard !self.launchWithheld(focus) else {
                 log.notice("@agent: not started: its field was told a password field")
                 return self.say(self.composer.messages.secureInputTerminal)
             }
@@ -69,11 +67,19 @@ extension InputSession {
     }
 
     /// The field that has the focus was told a password field just now (`takePasswordField`): a launch written in it that
-    /// waits for the page doesn't start (`withPage`). One written in a field left before it was told never learns it
-    /// (`passwordFieldTold` takes no answer for a field the focus left), and secure input coming on elsewhere, or another
-    /// field told one, holds back no launch: neither is where it was written.
+    /// waits for the page doesn't start (`withPage`, `readPageContext`). One written in a field the focus left since learns
+    /// it too (`passwordFieldTold` marks that field so); secure input coming on elsewhere, or another field told one, holds
+    /// back no launch: neither is where it was written.
     func withholdLaunches() {
         if waitsForPage { launchesWithheld.insert(fieldSession) }
+    }
+
+    /// Whether a launch written in the field `focus` that waited for the page, the page in now, is held back
+    /// (`withholdLaunches`). The fields marked are forgotten once no launch waits any more (each read it first).
+    func launchWithheld(_ focus: Int) -> Bool {
+        let withheld = launchesWithheld.contains(focus)
+        if !waitsForPage { launchesWithheld = [] }
+        return withheld
     }
 
     /// `prompt`, the page in it, as it may go to the agent (`Egress`, a hand-off: placeholders that stay), and what was
