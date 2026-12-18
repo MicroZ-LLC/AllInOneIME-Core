@@ -21,6 +21,11 @@
 #                     first report and crashes reading the retry's proves nothing either
 #   agree-test.sh     the first run's log and report name the same failed tests ("agree:"), and the report's suite
 #                     totals agree with its tests ("first totals:"), or no retry clears the failure
+#   skipped-test.sh   a skipped test, a <testcase> counted in its suite's skipped total and not its tests total (as Swift
+#                     Testing counts it), leaves the first report readable; totals that still don't add up to its
+#                     <testcase> children refuse it ("skipped:")
+#   same-name-test.sh a failed test whose name a test of another suite has, passing, in the first report: the log can't
+#                     say which failed, so no retry clears it ("same name:")
 # `make retry-test` (part of `make lint`) runs it.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
