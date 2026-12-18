@@ -115,10 +115,11 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     public struct UnreadableFile: Error, Sendable {}
 
     /// Writes the questions to `url`, readable only by the user, under `fileLock` (a sync run going on sees the change
-    /// before it commits: `ICloudSyncEngine.syncQuestions`); none: the file goes. A file there whose bytes aren't a
+    /// before it commits: `ICloudSyncEngine.syncQuestions`); none: the file goes, without being read (every question
+    /// deleted: nothing of it is kept, so one that can't be read now goes too). A file there whose bytes aren't a
     /// questions file (truncated, one entry bad) is set aside first, never written over: "recent-questions (unreadable
     /// 2026-11-06 120000).json" beside it, as the iCloud sync sets one aside. Its new name, if one was set aside. A file
-    /// there whose bytes can't be read throws `UnreadableFile`, left as it is.
+    /// there whose bytes can't be read throws `UnreadableFile` for a save, left as it is.
     @discardableResult
     public func write(to url: URL = defaultURL) throws -> String? {
         try Self.fileLock.withLock { try writeHeld(to: url) }
@@ -126,13 +127,17 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
 
     /// `write`, with `fileLock` held by the caller.
     func writeHeld(to url: URL) throws -> String? {
-        let found = StoreFile.read(url)
-        guard found.writable else { throw UnreadableFile() }
         let files = FileManager.default
         guard !entries.isEmpty else {
-            if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+            do {
+                try files.removeItem(at: url)
+            } catch {
+                if !StoreFile.isNoSuchFile(error) { throw error }  // none there: nothing to delete
+            }
             return nil
         }
+        let found = StoreFile.read(url)
+        guard found.writable else { throw UnreadableFile() }
         let folder = url.deletingLastPathComponent()
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let aside = try Self.setAsideIfUnreadable(url, found: found)
@@ -142,14 +147,15 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
 
     /// The one lock every change to a questions file goes under (`update`); never taken on the main thread.
     static let fileLock = NSLock()
-    /// Where the input method's own changes are made (`updateLater`), off the main thread.
+    /// Where the input method's own changes are made (`updateLater`, `clearLater`), off the main thread.
     static let fileQueue = DispatchQueue(label: "com.allinoneime.recent-questions", qos: .utility)
 
     /// Changes the questions in the file at `url` by `change` and writes them (`write`), read and written under one
     /// lock: a question recorded (`updateLater`, on `fileQueue`) and the iCloud sync's merge (on its own queue) never
     /// write over each other, so neither loses what the other wrote. Not on the main thread: it may wait for a merge.
     /// What was written. A file that can't be read throws `UnreadableFile`, nothing changed: `change` is never made on
-    /// an empty history in its place (deleting one question would delete the file).
+    /// an empty history in its place (deleting one question would delete the file). Deleting every question isn't a
+    /// change of what was read: `clearLater`.
     @discardableResult
     public static func update(at url: URL = defaultURL, _ change: (inout QuestionHistory) -> Void) throws
         -> (history: QuestionHistory, setAside: String?) {
@@ -167,11 +173,18 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         }
     }
 
-    /// `update` on `fileQueue`, not waited for: what the main thread does (`@question` recording a question, Clear), so a
-    /// merge going on never holds typing up. `done` gets the outcome, on that queue.
+    /// `update` on `fileQueue`, not waited for: what the main thread does (`@question` recording a question, deleting
+    /// one), so a merge going on never holds typing up. `done` gets the outcome, on that queue.
     public static func updateLater(at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
                                    done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }) {
         fileQueue.async { done(Result { try update(at: url, change) }) }
+    }
+
+    /// Every question deleted (Clear, "Remember recent questions" turned off) on `fileQueue`, not waited for: `write` of
+    /// none, which removes the file under `fileLock` without reading it, so one that can't be read now goes too (`update`
+    /// would throw `UnreadableFile` and keep it). `done` gets the outcome, on that queue.
+    public static func clearLater(at url: URL = defaultURL, done: @escaping @Sendable (Result<Void, Error>) -> Void = { _ in }) {
+        fileQueue.async { done(Result { _ = try QuestionHistory().write(to: url) }) }
     }
 
     /// Where an earlier build of 0.7.9 kept a record of the questions' last deletion ("recent-questions-deleted" beside
