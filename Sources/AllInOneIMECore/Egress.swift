@@ -76,8 +76,9 @@ public enum Egress {
 
     /// `texts` hidden by `redaction` (numbered across them): each as it is hidden on its own, and with them a value found
     /// only with the texts read as one, across where one ends, unless it would cut one a text hides on its own (a card
-    /// number ending the line before the caret, the next line starting with digits: read as one, 17 digits and no card).
-    /// Such a value goes whole, as its placeholder, with the text it starts in.
+    /// number ending the line before the caret, the next line starting with digits: read as one, 17 digits and no card),
+    /// in which case the shorter values across it are looked for again around what is kept. Such a value goes whole, as
+    /// its placeholder, with the text it starts in.
     static func hide(_ texts: [String], with redaction: inout Redaction) -> [String] {
         guard texts.count > 1 else { return redaction.hide(texts) }
         let (settings, joined) = (redaction.settings, texts.joined() as NSString)
@@ -87,11 +88,20 @@ public enum Egress {
             Redaction.find(text, settings: settings).map { Redaction.Found(kind: $0.kind, range: NSRange(location: start + $0.range.location, length: $0.range.length)) }
         }
         let cuts = starts.dropFirst().dropLast()
-        let across = Redaction.find(joined as String, settings: settings).filter { item in
-            cuts.contains { item.range.location < $0 && NSMaxRange(item.range) > $0 } && own.allSatisfy {
+        func crosses(_ item: Redaction.Found) -> Bool { cuts.contains { item.range.location < $0 && NSMaxRange(item.range) > $0 } }
+        let crossing = Redaction.find(joined as String, settings: settings).filter(crosses)
+        var across = crossing.filter { item in
+            own.allSatisfy {
                 let common = NSIntersectionRange($0.range, item.range)
                 return common.length == 0 || common == $0.range
             }
+        }
+        // One left out so may have kept a shorter one across from being found (of two that overlap, `find` keeps the
+        // longer: "A B C" over "B C", "W A" hidden before the caret): found again with what is kept masked.
+        if across.count < crossing.count {
+            let masked = NSMutableString(string: joined as String)
+            for item in own + across { masked.replaceCharacters(in: item.range, with: String(repeating: "\u{FFFC}", count: item.range.length)) }
+            across += Redaction.find(masked as String, settings: settings).filter(crosses)
         }
         guard !across.isEmpty else { return redaction.hide(texts) }
         let found = (across + own.filter { mine in !across.contains { NSIntersectionRange($0.range, mine.range).length > 0 } })
