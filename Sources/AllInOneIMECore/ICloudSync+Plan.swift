@@ -29,11 +29,11 @@ extension ICloudSync {
     /// that is ignored), else a change stamped by `mac` when its file changed (`changedAt`, if known), never later than
     /// `now` nor before the value it replaces; a list's items it added or changed as old as that (`change`), but those
     /// a run that couldn't reach iCloud found changed already (`waited`, `State.pending`): as old as they are there.
-    /// Nil: no value and no record.
+    /// With no record, every item is as old as the value (`change` on none). Nil: no value and no record.
     static func localEntry(_ key: String, _ value: AIConfig.JSONValue?, record: Entry?, absent: Bool, mac: String, now: Date,
                            changedAt: Date?, waited: Entry? = nil) -> Entry? {
         guard let record else {
-            return value.map { Entry(value: $0, stamp: Stamp(modified: min(changedAt ?? now, now), by: mac)) }
+            return value.map { change(key, $0, stamp: Stamp(modified: min(changedAt ?? now, now), by: mac), on: nil) }
         }
         if record.value == value || absent { return record }
         let at = max(min(changedAt ?? now, now), record.stamp.modified.addingTimeInterval(0.001))

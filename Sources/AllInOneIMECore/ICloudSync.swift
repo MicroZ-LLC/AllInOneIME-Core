@@ -520,7 +520,7 @@ public enum ICloudSync {
                 } else if let theirs, changedThere {
                     take(theirs, keeping: held ?? record)
                 } else if changedHere {
-                    put(Entry(value: value, stamp: Stamp(modified: now, by: mac), base: changeBase(key, record)))
+                    put(change(key, value, stamp: Stamp(modified: now, by: mac), on: record))
                 } else if let record {
                     let entry = theirs == nil || filler ? real(record, key) : record
                     if let theirs, filler, entry.stamp.isJoining {
@@ -593,10 +593,11 @@ public enum ICloudSync {
                 take(theirs, keeping: mine)
             }
         }
-        // Fields of an object a newer version added (in iCloud's entry, unknown here) go back up with this Mac's edit.
+        // Fields of an object a newer version added (in iCloud's entry, unknown here) go back up with this Mac's edit (its
+        // stamps and items' times as they are).
         for (key, entry) in plan.outgoing {
             if let carried = carryingUnknownFields(of: remote?[key]?.value, into: entry.value, key: key) {
-                plan.outgoing[key] = Entry(value: carried, stamp: entry.stamp, base: entry.base)
+                plan.outgoing[key] = entry.with(value: carried)
             }
         }
         return plan

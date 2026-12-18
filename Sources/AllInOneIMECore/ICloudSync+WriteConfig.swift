@@ -13,8 +13,8 @@ extension ICloudSync {
     /// awaiting confirmation go in as one: the marks worked out from the commands the file will hold and the approvals it
     /// holds (`marked`), as a change from the file's marks (`marks`), not from those the run read: a mark the run read and
     /// Settings took away meanwhile (a Delete of a command the merge brings back) is written again. Which of the run's
-    /// sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`). The top-level keys written,
-    /// some maybe only in part.
+    /// sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`), and when Settings saved
+    /// what it finds (`saveMet(at:)`). The top-level keys written, some maybe only in part.
     @discardableResult
     public static func writeConfig(_ config: Config, readAs old: Config, keys: Set<String>, at url: URL) throws -> Set<String> {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // from the file's read to its write
@@ -24,6 +24,8 @@ extension ICloudSync {
         }
         let current = (try? Config.load(from: url)) ?? old
         let now = AIConfig.encoded(current), then = AIConfig.encoded(old)
+        // Saved since the run read it: when, as the file's date says before this write dates it.
+        savesMet.withLock { $0[url.path] = now == then ? nil : ICloudSyncEngine.modificationDate(url) }
         var values = AIConfig.encoded(config)
         var write = Set<String>()
         for key in keys {
@@ -72,6 +74,17 @@ extension ICloudSync {
             out[name] = keepingChanges(new: newFields[name], old: oldFields[name], file: fileFields[name], key: key + "." + name)
         }
         return .object(out)
+    }
+
+    /// When another writer (Settings) saved the config file, by its path, as `writeConfig` found it under the lock (the
+    /// file changed since the run read it): the time of what the save changed, kept apart from the run's own write, which
+    /// dates the file later. Until the run takes it (`saveMet(at:)`).
+    private static let savesMet = Locked(initialState: [String: Date]())
+
+    /// The time of the save `writeConfig` last found in the config file at `url` (`savesMet`), taken; nil when it found
+    /// none.
+    static func saveMet(at url: URL) -> Date? {
+        savesMet.withLock { $0.removeValue(forKey: url.path) }
     }
 
     /// The key of this Mac's marks of the custom commands from other Macs awaiting confirmation here

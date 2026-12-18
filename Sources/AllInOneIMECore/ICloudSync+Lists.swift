@@ -101,21 +101,25 @@ extension ICloudSync {
     /// `file` has already takes `new`'s version), those it changed (`new`'s version), and those it removed (unless `file`
     /// changed them since `old`: an edit is never lost to a removal). An item `file` removed stays removed unless `new`
     /// changed it. The order is `file`'s, an item added put after the one it follows in `new`; when `new` reordered the
-    /// items it had of `old`, `new`'s, with `file`'s own items after the one they follow in `file`. Items told apart as
-    /// the same, twice in `new` (or in `file` while `new`'s order is used), count once. A list only one side changed is
-    /// that side's whole, and so is `new` when `file` only holds `old`'s items in another order and `wholeOnReorder` (a
-    /// writer of the config file). An item both changed takes `new`'s version, unless `fileWins` says `file`'s, given
-    /// what tells the item apart (a run's write over a list Settings saved during the run: always, the edit saved here
-    /// is the newer; two Macs' lists: the one changed last, `listMerge`). Applied twice, the same change adds nothing.
-    /// Nil when `key` isn't a synced list or a value isn't a list (a type changed, a corrupt file): the caller does what
-    /// it did before.
+    /// items it had of `order` (the list both sides had in common, `old` unless given: two Macs' merge on the record,
+    /// whose common copy leaves out the items either changed, `listMerge`), `new`'s, with `file`'s own items after the
+    /// one they follow in `file`. Items told apart as the same, twice in `new` (or in `file` while `new`'s order is
+    /// used), count once. A list only one side changed is that side's whole, and so is `new` when `file` only holds
+    /// `old`'s items in another order and `wholeOnReorder` (a writer of the custom commands). An item both changed takes
+    /// `new`'s version, unless `fileWins` says `file`'s, given what tells the item apart (a run's write over a list
+    /// Settings saved during the run: always, the edit saved here is the newer; two Macs' lists: the one changed last,
+    /// `listMerge`). Applied twice, the same change adds nothing. Nil when `key` isn't a synced list or a value isn't a
+    /// list (a type changed, a corrupt file): the caller does what it did before.
     static func listMerged(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
-                           wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false }) -> AIConfig.JSONValue? {
+                           order: AIConfig.JSONValue? = nil, wholeOnReorder: Bool = false,
+                           fileWins: @escaping (String) -> Bool = { _ in false }) -> AIConfig.JSONValue? {
         guard let itemKey = listItemKey(key), case let .array(fileItems)? = file, case let .array(oldItems)? = old,
               case let .array(newItems)? = new else { return nil }
         if newItems == oldItems { return file }
         if fileItems == oldItems { return new }
-        let change = ListChange(file: fileItems, old: oldItems, new: newItems, itemKey: itemKey, fileWins: fileWins)
+        var common = oldItems
+        if case let .array(items)? = order { common = items }
+        let change = ListChange(file: fileItems, old: oldItems, new: newItems, order: common, itemKey: itemKey, fileWins: fileWins)
         // A writer's file holding `old`'s items in another order only (a command this version can't read is put last
         // when the config is written): `new` whole, as before.
         if wholeOnReorder, fileItems.count == oldItems.count, change.inFile == change.inOld { return new }
@@ -161,9 +165,11 @@ extension ICloudSync {
         let common = !record.isProvisional(on: mac) || (theirs.base != nil && theirs.base == record.base)
         guard listItemKey(key) != nil, common, mine.value != record.value, theirs.value != mine.value,
               theirs.stamp != mine.stamp, theirs.stamp >= record.stamp else { return nil }
+        let theirs = timedByValue(theirs, on: record, key: key)
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
+        // The order on the record's whole list: an item either Mac changed, left out of the common copy, still has its place.
         guard let value = listMerged(file: older.value, old: commonItems(key, record, mine: mine, theirs: theirs), new: newer.value,
-                                     key: key, fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
+                                     key: key, order: record.value, fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
         if value == mine.value, mine.stamp > theirs.stamp { return mine }  // nothing of iCloud's to add: up as it is
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
@@ -175,10 +181,9 @@ extension ICloudSync {
     /// (`mine`) or iCloud's (`theirs`) holds changed since by its own time (`Entry.time(of:)` later than the record's),
     /// whatever its version there: one put back to the version both Macs had (an edit undone) is a change all the same,
     /// and with no common version, each side's counts as a change of it, the one made last winning (`listMerged`'s
-    /// `fileWins`). Only an entry known to name its items' times tells: `theirs` when it names one (one of a version
-    /// before 0.7.9's names none, each item as old as its list), and `mine` always, a change made here by this version
-    /// (`change`), which names none when it changed every item it holds (a list of one item just changed). A list whose
-    /// items aren't timed (`itemTimedKeys`: an item is its whole text, never put back) has the record as it is.
+    /// `fileWins`). Only an entry known to name its items' times tells: `theirs` when it does (`listMerge` gives it timed
+    /// by value where it doesn't, `timedByValue`), and `mine` always, a change made here by this version (`change`). A
+    /// list whose items aren't timed (`itemTimedKeys`: an item is its whole text, never put back) has the record as it is.
     static func commonItems(_ key: String, _ record: Entry, mine: Entry, theirs: Entry) -> AIConfig.JSONValue? {
         guard itemTimedKeys.contains(key), let itemKey = listItemKey(key), case let .array(items)? = record.value else { return record.value }
         let timed: [(entry: Entry, holds: Set<String>)] = [(mine, true), (theirs, theirs.itemTimes != nil)].compactMap { entry, known in
@@ -200,26 +205,53 @@ extension ICloudSync {
     /// whole text, only ever added or removed.
     static let itemTimedKeys: Set<String> = [commandsKey, hiddenWordsKey, englishWordsKey, addedEnglishWordsKey]
 
+    /// The time an entry names for an item whose own time isn't known (the joining stamp's, older than any change): one
+    /// carried as it was from an entry that names none, a version's before 0.7.9 (its list's stamp says when any of its
+    /// items last changed, `itemTimes`), or as old as a join. Another Mac tells by its value whether it changed it
+    /// (`timedByValue`).
+    static let unknownTime = Date(timeIntervalSince1970: 0)
+
     /// When each item of `value` (`key`'s list, going up or recorded with `stamp`) was last changed: an item one of
-    /// `sources` holds as it is, when it was changed there (the latest, `Entry.time(of:)`); one none holds so (added or
-    /// changed since), `stamp`, left out (`Entry.time(of:)` gives it). Nil when there is none to name, or `key` isn't
-    /// one of `itemTimedKeys`.
+    /// `sources` holds as it is, when it was changed there (the latest, `Entry.time(of:)`; `unknownTime` in a source
+    /// that names none); one none holds so (added or changed since), `stamp`, left out (`Entry.time(of:)` gives it).
+    /// Empty when there is none to name (written all the same: `Entry.json`); nil when `key` isn't one of
+    /// `itemTimedKeys`.
     static func itemTimes(_ key: String, _ value: AIConfig.JSONValue?, stamp: Date, from sources: [Entry]) -> [String: Date]? {
         guard itemTimedKeys.contains(key), let itemKey = listItemKey(key), case let .array(items)? = value else { return nil }
-        let held = sources.map { source in
-            var byID: [String: AIConfig.JSONValue] = [:]
-            if case let .array(list)? = source.value {
-                for item in list { if let id = itemKey(item), byID[id] == nil { byID[id] = item } }
-            }
-            return (source, byID)
-        }
+        let held = sources.map { source in (source, firstItems(source.value, itemKey)) }
         var times: [String: Date] = [:]
         for item in items {
             guard let id = itemKey(item), !id.isEmpty, times[id] == nil,
-                  let time = held.filter({ $0.1[id] == item }).map({ $0.0.time(of: id) }).max(), time < stamp else { continue }
+                  let time = held.filter({ $0.1[id] == item }).map({ $0.0.itemTimes == nil ? unknownTime : $0.0.time(of: id) }).max(),
+                  time < stamp else { continue }
             times[id] = time
         }
-        return times.isEmpty ? nil : times
+        return times
+    }
+
+    /// `theirs` (iCloud's list, merged on this Mac's `record`: `listMerge`) with each item whose time it doesn't know
+    /// (it names none at all, a version's before 0.7.9, or `unknownTime`) timed by its value: held as the record holds
+    /// it, not changed since (`unknownTime`); else changed, as old as its list (as before 0.7.9: the newer list's
+    /// version of an item both changed wins).
+    static func timedByValue(_ theirs: Entry, on record: Entry, key: String) -> Entry {
+        guard itemTimedKeys.contains(key), let itemKey = listItemKey(key), case let .array(items)? = theirs.value else { return theirs }
+        let recorded = firstItems(record.value, itemKey)
+        var out = theirs
+        out.itemTimes = theirs.itemTimes ?? [:]
+        for item in items {
+            guard let id = itemKey(item), !id.isEmpty, theirs.itemTimes == nil || theirs.time(of: id) == unknownTime else { continue }
+            out.itemTimes?[id] = recorded[id] == item ? unknownTime : nil
+        }
+        return out
+    }
+
+    /// The items of the list `value` by what tells them apart (`itemKey`), the first of each.
+    private static func firstItems(_ value: AIConfig.JSONValue?, _ itemKey: (AIConfig.JSONValue) -> String?) -> [String: AIConfig.JSONValue] {
+        var byID: [String: AIConfig.JSONValue] = [:]
+        if case let .array(list)? = value {
+            for item in list { if let id = itemKey(item), byID[id] == nil { byID[id] = item } }
+        }
+        return byID
     }
 
     /// `value` of `key` as a change made on this Mac on top of `record`, stamped `stamp`: based on what the record
@@ -277,9 +309,12 @@ extension AIConfig {
     /// (`key`, the path of the field: "redaction.customWords") takes only what changed from `old` to `new`
     /// (`ICloudSync.listMerged`): an item another writer (a sync run, Settings) added or removed meanwhile stays so; a
     /// list the file leaves out while it's empty is one (`ICloudSync.writersList`), and one merged past its limit (two
-    /// fifth languages) is `new`, the writer's, whole. Anything else is `new`'s.
+    /// fifth languages) is `new`, the writer's, whole. Anything else is `new`'s. Only the custom commands are `new`'s
+    /// whole when the file holds the same ones in another order (a command this version can't read put last as the
+    /// config was written); another list keeps the file's order (a language another writer put first stays first).
     static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, key: String) -> JSONValue? {
-        if let list = ICloudSync.writersList(file: file, old: old, new: new, key: key, wholeOnReorder: true, newer: new) { return list }
+        if let list = ICloudSync.writersList(file: file, old: old, new: new, key: key, wholeOnReorder: key == ICloudSync.commandsKey,
+                                             newer: new) { return list }
         guard case let .object(newFields)? = new, case var .object(fields)? = file else { return new }
         let oldFields: [String: JSONValue]
         if case let .object(known)? = old { oldFields = known } else { oldFields = [:] }
@@ -300,8 +335,10 @@ private struct ListChange {
     let fileWins: (String) -> Bool
     let fileIDs: [String], oldIDs: [String], newIDs: [String]
     let inFile: [String: Item], inOld: [String: Item], inNew: [String: Item]
+    /// What tells apart the items of the list whose order `new` may have changed (`reordersOld`).
+    let orderIDs: [String]
 
-    init(file: [Item], old: [Item], new: [Item], itemKey: (Item) -> String?, fileWins: @escaping (String) -> Bool) {
+    init(file: [Item], old: [Item], new: [Item], order: [Item], itemKey: (Item) -> String?, fileWins: @escaping (String) -> Bool) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         // An item with no identity of its own (no name, no letters) is told by its whole value.
@@ -317,6 +354,7 @@ private struct ListChange {
         (self.file, self.new, self.fileWins) = (file, new, fileWins)
         (fileIDs, oldIDs, newIDs) = (file.map(id), old.map(id), new.map(id))
         (inFile, inOld, inNew) = (firsts(fileIDs, file), firsts(oldIDs, old), firsts(newIDs, new))
+        orderIDs = order.map(id)
     }
 
     /// A file item stays unless `new` removed it and the file has it as `old` had it (an edit is never lost).
@@ -334,12 +372,14 @@ private struct ListChange {
     /// Brought in from `new`: an item the file lacks that `new` added, or changed (while the file removed it).
     func brought(_ i: String) -> Bool { inFile[i] == nil && inNew[i] != nil && inNew[i] != inOld[i] }
 
-    /// Whether `new` holds the items it kept of `old` in another order than `old`'s.
+    /// Whether `new` holds the items it kept of the common list (`orderIDs`: `old`'s, or the list `old` was taken from)
+    /// in another order than that list's.
     var reordersOld: Bool {
+        let had = Set(orderIDs)
         var seen = Set<String>()
-        let shared = newIDs.filter { inOld[$0] != nil && seen.insert($0).inserted }
+        let shared = newIDs.filter { had.contains($0) && seen.insert($0).inserted }
         seen = []
-        return shared != oldIDs.filter { inNew[$0] != nil && seen.insert($0).inserted }
+        return shared != orderIDs.filter { inNew[$0] != nil && seen.insert($0).inserted }
     }
 
     /// The file's order (an item twice there stays twice), each item `new` brings after the one it follows in `new`.

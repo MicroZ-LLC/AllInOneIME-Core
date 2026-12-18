@@ -56,15 +56,19 @@ extension ICloudSyncEngine {
     }
 
     /// The config file after the run's write met a save in Settings (`met`: the file doesn't hold the synced values as
-    /// the run wrote them): dated `now`, the run's time, and not taken for the run's own write (`State.ownConfigWrite`).
+    /// the run wrote them): dated when the save was made, and not taken for the run's own write (`State.ownConfigWrite`).
     /// The next run then stamps what changed here (the save, and an edit made before the run that the run merged in) as
-    /// made at this run's time, as the file's date says: never later than the run it met, so that an edit of the same
-    /// item made on another Mac after the run wins (`ICloudSync.listMerge`). Taken for the run's own write (the save is
-    /// under the write's date, or the date is the save's), it would be stamped with the next run's time. A file that
-    /// can't be dated keeps its own date (the write's or the save's), which is then taken as the change's.
+    /// made then, as the file's date says: an edit of the same item made on another Mac after the save wins, and one
+    /// made before it loses (`ICloudSync.listMerge`). The save's time is the file's date as the run's write found it
+    /// under the lock (`ICloudSync.saveMet(at:)`: the write dates the file later), or, saved after the write, the file's
+    /// date now; never before the run (`now`). Taken for the run's own write, it would be stamped with the next run's
+    /// time. A file that can't be dated keeps its own date (the write's or the save's), which is then taken as the
+    /// change's.
     func dateSavedFile(met: Bool, now: Date, state: inout ICloudSync.State) {
+        let saved = ICloudSync.saveMet(at: configURL)
         guard met else { return }
-        try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: configURL.path)
+        let date = max(now, saved ?? Self.modificationDate(configURL) ?? now)
+        try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: configURL.path)
         state.ownConfigWrite = nil
     }
 

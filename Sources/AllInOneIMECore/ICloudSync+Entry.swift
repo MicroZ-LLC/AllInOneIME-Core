@@ -22,17 +22,19 @@ extension ICloudSync {
     /// words) also carries when each of its items was last changed, `"itemsModified": { "<item>": "<ISO 8601>" }`, by
     /// what tells the item apart (`listItemKey`: a command's name, a word's letters): on an item two Macs changed, the
     /// one changed last wins (`listMerge`), whenever its list was stamped. An item it doesn't name was changed when its
-    /// list was (`time(of:)`), so an entry only names the items changed before. Kept in this Mac's record too, and carried
-    /// along every change and merge (`itemTimes`). A version before 0.7.9 ignores the field (it reads the entry as it
-    /// always did), and drops it when it writes the entry (or, with a file it can't patch in place, every entry's):
-    /// every item of that entry is then as old as its list's stamp, as before 0.7.9. Two entries are the same whatever
-    /// their items' times.
+    /// list was (`time(of:)`), so an entry only names the items changed before; this version writes the field even when
+    /// it names none (`{}`), so that an entry without it is known for a previous version's. Kept in this Mac's record
+    /// too, and carried along every change and merge (`itemTimes`). A version before 0.7.9 ignores the field (it reads
+    /// the entry as it always did), and drops it when it writes the entry (or, with a file it can't patch in place,
+    /// every entry's): every item of that entry is then as old as its list's stamp, as before 0.7.9, a time a change made
+    /// on top of it doesn't carry as the item's own (`ICloudSync.unknownTime`). Two entries are the same whatever their
+    /// items' times.
     public struct Entry: Equatable, Sendable {
         public var value: AIConfig.JSONValue?
         public var stamp: Stamp
         public var base: Stamp?
         /// When each item was last changed, by what tells it apart (`ICloudSync.listItemKey`): those changed before the
-        /// list's stamp only (`time(of:)`).
+        /// list's stamp only (`time(of:)`). Nil: none known (an entry of a version before 0.7.9, a join's).
         public var itemTimes: [String: Date]?
 
         public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil, itemTimes: [String: Date]? = nil) {
@@ -67,7 +69,7 @@ extension ICloudSync {
             var fields: [String: AIConfig.JSONValue] = ["modified": .string(ICloudSync.dateText(stamp.modified)), "by": .string(stamp.by)]
             if let value { fields["value"] = value } else { fields["deleted"] = .bool(true) }
             if let base { fields["base"] = .object(["modified": .string(ICloudSync.dateText(base.modified)), "by": .string(base.by)]) }
-            if let itemTimes, !itemTimes.isEmpty { fields["itemsModified"] = .object(itemTimes.mapValues { .string(ICloudSync.dateText($0)) }) }
+            if let itemTimes { fields["itemsModified"] = .object(itemTimes.mapValues { .string(ICloudSync.dateText($0)) }) }
             return .object(fields)
         }
 

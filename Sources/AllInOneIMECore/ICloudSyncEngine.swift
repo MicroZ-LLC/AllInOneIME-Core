@@ -352,8 +352,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             }
         }
 
-        // Out: the files first, then the entries that stamp them, then only the entries this Mac writes.
-        if let remote, !plan.outgoing.isEmpty {
+        // Out: the files first, then the entries that stamp them, then only the entries this Mac writes, into the file as it
+        // is now: what another Mac's run wrote since this run read it stays (`settingsNow`).
+        if let remote = remote.map({ settingsNow($0, plan: &plan, state: state) }), !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
@@ -391,6 +392,21 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             return Report(outcome: .failed(Self.describe(error)))
         }
         return report
+    }
+
+    /// settings.json as it is now, for the run's entries (`plan.outgoing`) to go into; `read`, as the run read it, when it
+    /// is the same or can't be read now. Another Mac's run that read it too wrote it meanwhile: its entries stay, and an
+    /// entry of this run's of a key it changed isn't put over it, nor recorded as synced (the record before the run,
+    /// `state`, stays), so that the next run finds this Mac's change still to go up and merges it with that Mac's (a list
+    /// item by item, `ICloudSync.listMerge`). Not the recent questions: put up already, under their own lock.
+    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, state: ICloudSync.State) -> ICloudSync.RemoteSettings {
+        guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
+              let now = try? ICloudSync.RemoteSettings.parse(data), now != read else { return read }
+        for key in plan.outgoing.keys where key != ICloudSync.questionsKey && now.entries[key] != read.entries[key] {
+            plan.outgoing[key] = nil
+            plan.entries[key] = state.entries[key]
+        }
+        return now
     }
 
     /// The config file's top-level key a sync key is in ("appProfiles" for "appProfiles.<id>", "redaction" for the hidden
