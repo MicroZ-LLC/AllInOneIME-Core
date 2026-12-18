@@ -5,12 +5,14 @@ import Foundation
 /// (`ICloudSyncEngine.commitQuestions`), whatever the run did with the forgotten mark (read it, deleted it), until the
 /// switch-off is over:
 /// - done: its own clear (the file written with no question, `written`) and the switch saved off (the config file
-///   written with "Remember" off, `configSaved`), both after it began, in either order. Turned on again after that, the
-///   questions sync at the next run, no question asked;
+///   written with "Remember" off, `configSaved`), or its save failed (Settings back to "Remember" on, `saveFailed`),
+///   both after it began, in either order. Turned on again after that, the questions sync at the next run, no question
+///   asked;
 /// - complete: this Mac's file holds no question (missing, or none in it) and the config says "Remember" off, both read
 ///   at one moment under `QuestionHistory.fileLock` by a commit or by a run that doesn't sync the questions
-///   (`ICloudSyncEngine.switchOffHolds`), and every write queued for the file before it began has run (an older Clear
-///   leaves the file without a question, but a question's save queued after that Clear would put one back);
+///   (`ICloudSyncEngine.switchOffHolds`), and every write queued for the file has run: one queued before it began (an
+///   older Clear leaves the file without a question, but a question's save queued after that Clear would put one back),
+///   and one after (its own clear, still to come: an empty file read before it is not its end);
 /// - or turned on again: a question written into the file after it was cleared (`written`). A question is recorded
 ///   only with "Remember" on, and one recorded after the switch goes off is queued behind its clear
 ///   (`QuestionHistory.fileQueue`), after its save.
@@ -90,6 +92,12 @@ enum QuestionsSwitchOff {
         }
     }
 
+    /// The save of "Remember" off in the config file at `url` failed (`SettingsStore.save`: Settings shows it on again).
+    /// Every switch-off saved there ends with its clear (at once if that is done): turned on again, as if saved.
+    static func saveFailed(_ url: URL) {
+        configSaved(url, remember: false)
+    }
+
     /// The config file at `url` written with "Remember" on or off (`AIConfig.writing`, `Config.write`), once written. Off:
     /// the switch of every switch-off saved there is saved (over if its clear is done too). Takes no other lock: called
     /// with `AIConfig.fileLock` held.
@@ -105,13 +113,15 @@ enum QuestionsSwitchOff {
     }
 
     /// Whether one holds for the file at `url`, `complete` as read now under `QuestionHistory.fileLock` (no question in
-    /// the file, "Remember" off in the config): ended then, unless a write queued for the file before it began hasn't run
-    /// yet (a question's save queued after an older Clear would put a question back).
+    /// the file, "Remember" off in the config): ended then, unless a write queued for the file hasn't run yet: one queued
+    /// before it began (a question's save queued after an older Clear would put a question back), or its own clear (an
+    /// empty file before it isn't the end: turned on again meanwhile, a run would restore iCloud's questions only for
+    /// that clear to delete them, and the next run to take that for a Clear).
     static func holds(_ url: URL, complete: Bool) -> Bool {
         state.withLock { state in
             let key = key(url)
-            guard let off = state.offs[key] else { return false }
-            guard complete, !state.pending.contains(where: { $0.key <= off.older && $0.value == key }) else { return true }
+            guard state.offs[key] != nil else { return false }
+            guard complete, !state.pending.values.contains(key) else { return true }
             state.offs[key] = nil
             return false
         }

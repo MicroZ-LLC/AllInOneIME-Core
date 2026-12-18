@@ -100,33 +100,35 @@ extension ICloudSyncEngine {
     /// The merge committed: written here when it changes this Mac's file (as `read`), then put up (`upload`), each
     /// through `commitQuestions`, against what this Mac's file holds as far as the run knows: what it read, then what it
     /// wrote. Done: the questions merged are seen, none when the run read a mark or a switch-off was going on
-    /// (`before.marked`): the file it read may be from before their deletion, which is no Clear, also with nothing to
-    /// commit.
+    /// (`before.marked`) and committed nothing: the file it read may be from before their deletion, which is no Clear.
+    /// Done with a commit made, the file was what the run read (or wrote) after the mark, with "Remember" on and no
+    /// switch-off: what it merged is seen, so a deletion before the next run is a Clear, as after any run. Refused, none
+    /// is seen when it read a mark (`refused`).
     private func commitMerge(_ merge: (history: QuestionHistory, cleared: Date?), read: (data: Data?, history: QuestionHistory),
                              upload data: Data?, state: inout ICloudSync.State,
                              before: (seen: [String: Date], cleared: Date?, marked: Bool)) -> QuestionsResult {
         let url = questionsURL, folder = folder, merged = merge.history
         // The record as of the last commit: as the run found it, then as after its local write (the merge seen, as the
         // base records it after that write).
-        var expected = read.data, record = (seen: before.seen, cleared: before.cleared)
+        var expected = read.data, record = (seen: before.seen, cleared: before.cleared), committed = false
         let seen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
         do {
             if merged != read.history {
                 switch try commitQuestions(.local, over: expected, { _ = try merged.writeHeld(to: url) }) {
                 case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
-                case let .done(written): (expected, record) = (written, (seen, merge.cleared))
+                case let .done(written): (expected, record, committed) = (written, (seen, merge.cleared), true)
                 }
             }
             if let data {
                 switch try commitQuestions(.upload, over: expected, { try folder.write(ICloudSync.questionsFile, data, private: true) }) {
                 case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
-                case .done: break
+                case .done: committed = true
                 }
             }
         } catch {
             return .failed(error)
         }
-        (state.questionsSeen, state.questionsCleared) = (before.marked ? [:] : seen, merge.cleared)
+        (state.questionsSeen, state.questionsCleared) = (before.marked && !committed ? [:] : seen, merge.cleared)
         return .done(changed: merged != read.history, upload: data)
     }
 
