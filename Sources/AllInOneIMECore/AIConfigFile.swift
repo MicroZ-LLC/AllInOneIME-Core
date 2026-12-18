@@ -12,6 +12,27 @@ enum JSONFileText {
         var valueEnd: Int
     }
 
+    /// The config file's text, to patch and write back as UTF-8. UTF-16, which the config loader reads too (Windows'
+    /// Notepad saves it), is told as the loader tells it (`OutsideJSON.utf16Units`: by its byte order mark, or without
+    /// one by which of the first two bytes is a NUL). Its mark isn't kept (UTF-8 has no byte order; `Config.write` writes
+    /// no mark); nil when it isn't valid UTF-16 (an odd number of bytes, a lone surrogate). Anything else is UTF-8, a
+    /// UTF-8 mark kept (`scan` skips it); UTF-32 (FF FE 00 00 …) too, which then isn't patched, as before. Decoded here,
+    /// not by Foundation, whose decoders differ by platform.
+    static func text(of data: Data) -> String? {
+        guard let utf16 = OutsideJSON.utf16Units(of: data) else { return String(decoding: data, as: UTF8.self) }
+        // The mark is two bytes: an odd count is an odd last byte, which `utf16Units` leaves out.
+        guard data.count.isMultiple(of: 2) else { return nil }
+        var units = utf16.makeIterator()
+        var codec = UTF16(), text = String.UnicodeScalarView()
+        while true {
+            switch codec.decode(&units) {
+            case let .scalarValue(scalar): text.append(scalar)
+            case .emptyInput: return String(text)
+            case .error: return nil
+            }
+        }
+    }
+
     /// `text` with each of `keys` set to its value in `object` (removed where it has none), or nil when the text isn't a
     /// JSON object this can read member by member. A key the object has twice (a line pasted in by hand) is read as its
     /// first (Foundation's readers take the first): set, the first takes the value and the others go; removed, all go.

@@ -9,7 +9,7 @@
 554 Sources/AllInOneIMECore/Command.swift
 2484 Sources/AllInOneIMECore/Composer.swift
 604 Sources/AllInOneIMECore/Config.swift
-683 Sources/AllInOneIMECore/Doctor.swift
+682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift
 407 Sources/AllInOneIMECore/EnglishWordsEngine.swift
 783 Sources/AllInOneIMECore/ExtensionSources.swift

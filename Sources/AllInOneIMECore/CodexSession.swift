@@ -245,12 +245,16 @@ final class CodexDriver: SessionDriver {
         case "thread/compacted":
             return [.compacting]
         case "thread/tokenUsage/updated":
-            // The thread's total so far, less what it had before the turn: the turn's.
+            // The thread's total so far, less what it had before the turn: the turn's. None where a difference doesn't
+            // fit in an Int (malformed counts): no usage, never a trap.
             let usage = params["tokenUsage"] as? [String: Any]
             func tokens(_ key: String) -> Int? { ((usage?[key] as? [String: Any])?["totalTokens"] as? NSNumber)?.intValue }
             guard let total = tokens("total") else { return [] }
-            if tokensBefore == nil { tokensBefore = total - (tokens("last") ?? 0) }
-            return [.usage(total - (tokensBefore ?? 0))]
+            if tokensBefore == nil, case let (before, false) = total.subtractingReportingOverflow(tokens("last") ?? 0) {
+                tokensBefore = before
+            }
+            guard let before = tokensBefore, case let (turn, false) = total.subtractingReportingOverflow(before) else { return [] }
+            return [.usage(turn)]
         case "item/reasoning/summaryTextDelta", "item/reasoning/textDelta", "item/reasoning/summaryPartAdded":
             return [.working]
         case "turn/completed":

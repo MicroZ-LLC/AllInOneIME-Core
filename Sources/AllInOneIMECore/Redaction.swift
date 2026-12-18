@@ -433,10 +433,10 @@ public struct Redaction: Sendable {
 
     /// The user's word or phrase (folded like the text), in any case, any run of spaces or a line break between its
     /// words, as a whole word where it starts or ends with a Latin letter or digit ("Phoenix" not in "Phoenixes");
-    /// Chinese and other text has no spaces to tell words by. Nil for a word with nothing that can be seen (`isVisible`).
+    /// Chinese and other text has no spaces to tell words by.
     static func wordRegex(_ word: String) -> NSRegularExpression? {
         let folded = word.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard folded.unicodeScalars.contains(where: isVisible) else { return nil }  // none of it can be seen: no word
+        guard !folded.isEmpty else { return nil }
         func latin(_ c: Character?) -> Bool { c.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
         let body = folded.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
             .joined(separator: #"\s+"#)

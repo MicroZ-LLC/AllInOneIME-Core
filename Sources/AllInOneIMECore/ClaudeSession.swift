@@ -392,13 +392,13 @@ public enum ClaudeSession {
     }
 
     /// The tokens a `result` line says its turn used (`usage`: the input, read from and written to the cache or not, and
-    /// the output); nil for any other line, or one without.
+    /// the output, summed by `tokens`); nil for any other line, one without, or one whose counts are malformed.
     public static func usage(_ line: Data) -> Int? {
         guard let object = try? OutsideJSON.object(with: line) as? [String: Any], object["type"] as? String == "result",
               let usage = object["usage"] as? [String: Any] else { return nil }
         let counts = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"]
             .compactMap { (usage[$0] as? NSNumber)?.intValue }
-        return counts.isEmpty ? nil : counts.reduce(0, +)
+        return tokens(counts)
     }
 
     /// Whether `claude auth status` (JSON) says it is signed in; nil when it can't be read.

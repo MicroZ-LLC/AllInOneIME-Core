@@ -140,6 +140,22 @@ extension SessionDriver {
     public func refusal() -> ClaudeSessionError? { nil }
 }
 
+extension ClaudeSession {
+    /// A turn's tokens, the sum of the counts an agent's `usage` gave (Claude Code's, an ACP agent's); nil when it gave
+    /// none, or they are malformed: a count below zero, or a sum that doesn't fit in an Int. No usage then, never a trap;
+    /// the answer is kept.
+    static func tokens(_ counts: [Int]) -> Int? {
+        var sum = 0
+        for count in counts {
+            guard count >= 0 else { return nil }
+            let (next, overflow) = sum.addingReportingOverflow(count)
+            guard !overflow else { return nil }
+            sum = next
+        }
+        return counts.isEmpty ? nil : sum
+    }
+}
+
 // MARK: - Claude Code
 
 /// Claude Code over stream-json (`ClaudeSession`): the session id is the input method's own.
