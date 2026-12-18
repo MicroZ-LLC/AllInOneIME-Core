@@ -9,14 +9,15 @@
 # declares a DOCTYPE or an entity (SwiftPM never writes one; the gate's reader refuses it too), says nothing: nothing
 # is run again. That is with python3 on PATH; without it, the line scanner reads the report as before (and the retry
 # is then never accepted: python-test.sh).
-# Each case: the first run fails with a report, its log printing as many failed tests as the XML holds; each test then
-# run alone (harness.sh's $FAKE/alone, the second run's report following its --filter) passes, unless the case says
-# a() fails again. Checked: the script's status, how many times `swift test` ran, and which tests the second run ran.
+# Each case: the first run fails with a report, its log printing by name the failed tests the XML holds (a log that
+# names other tests than its report contradicts it: agree-test.sh); each test then run alone (harness.sh's
+# $FAKE/alone, the second run's report following its --filter) passes, unless the case says a() fails again. Checked:
+# the script's status, how many times `swift test` ran, and which tests the second run ran.
 set -eu
 . "$(dirname "$0")/harness.sh"
 
 fails_alone=""    # "classname|name" of a test that fails again alone (none: every test passes alone)
-printed=""        # how many failed tests the first run's log prints (none: one for each ID)
+printed=""        # the failed tests the first run's log prints, by name (none: each ID's, "a()" for Mod.Suite/a())
 first_path=""     # the PATH the script runs with (none: the fake `swift`, then this one's)
 # first NAME STATUS RUNS DESCRIPTION REPORT [ID…]: the script, on a first run that fails with REPORT (the lines between
 # $head and $tail; a whole file when it starts with "<?xml"). Checks its STATUS, that `swift test` ran RUNS times and
@@ -29,8 +30,9 @@ first() {
         '<?xml'*) printf '%s\n' "$report" ;;
         *) printf '%s\n%s\n%s\n' "$head" "$report" "$tail" ;;
     esac > "$FAKE/run1.xml"
-    i=0
-    while [ "$i" -lt "${printed:-$#}" ]; do i=$((i + 1)); echo "✘ Test t$i() failed after 1 seconds with 1 issue."; done > "$FAKE/run1.log"
+    names=$printed
+    if [ -z "$names" ]; then for id in "$@"; do fn=${id##*/}; names="$names ${fn#*.}"; done; fi
+    for fn in $names; do echo "✘ Test $fn failed after 1 seconds with 1 issue."; done > "$FAKE/run1.log"
     echo "$ended" >> "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
     for test in 'Mod.Suite|a()' 'Mod.Suite.Inner|b(_:)' 'Mod|c()' 'Mod.Suite|passes()'; do
         if [ "$test" = "$fails_alone" ]; then echo "$test|fail"; else echo "$test|pass"; fi
@@ -149,7 +151,7 @@ first character-references 0 2 "a()'s classname and name in character references
     </testcase>' 'Mod.Suite/a()'
 
 # A report an XML parse refuses says nothing, though the run printed a failed test.
-printed=1
+printed="a()"
 first not-well-formed 1 1 "the first report isn't well-formed (a raw & in another attribute of a()'s): nothing is run again" \
 '    <testcase classname="Mod.Suite" name="a()" time="1" note="R&D" >
       <failure message="x" />
@@ -170,38 +172,38 @@ printed=""
 # the retry's (xml-test.sh, "misplaced:"; review of #23, F2): nothing is run again. Checking only a test's parent let a
 # <testcase> in a <testsuite> nested under <properties>, or in another <testsuite>, name a test to run again; and as the
 # log check compares only how many failed, such an entry chose which test was run. Real reports never have one there
-# (xml-test.sh). In each case the log prints as many failed tests as a reader that checks only the parent finds (2
-# where it takes the misplaced c(), 1 where it passes over it), so the log check can't refuse the report for the
-# reader: only the reader can. Each twin holds the same report with the misplaced <testcase> in a comment: the place
-# isn't refused (an empty nested <testsuite> stays), the element is, and the well-placed failing a() is run again.
+# (xml-test.sh). In each case the log prints, by name, the failed tests a reader that checks only the parent finds
+# (a() and c() where it takes the misplaced c(), a() where it passes over it), so the log check can't refuse the report
+# for the reader: only the reader can. Each twin holds the same report with the misplaced <testcase> in a comment: the
+# place isn't refused (an empty nested <testsuite> stays), the element is, and the well-placed failing a() is run again.
 mis_c='<testcase classname="Mod" name="c()" time="1"><failure message="x" /></testcase>'
 # first_misplaced NAME PRINTED WHERE FORMAT: a failing a() well placed and a failing c() WHERE; FORMAT, a whole report,
-# holds both (its %s: c()); PRINTED, how many failed tests the log prints.
+# holds both (its %s: c()); PRINTED, the failed tests the log prints.
 first_misplaced() {
     printed=$2
     first "misplaced-$1" 1 1 "a failing c() $3, beside a failing a(): nothing is run again" "$(printf "$4" "$mis_c")"
-    printed=1
+    printed="a()"
     first "misplaced-$1-twin" 0 2 "the same with that c() in a comment: a() run again (control)" \
         "$(printf "$4" "<!-- $mis_c -->")" 'Mod.Suite/a()'
     printed=""
 }
-first_misplaced in-properties-suite 2 "in a <testsuite> nested in the suite's <properties>" \
+first_misplaced in-properties-suite "a() c()" "in a <testsuite> nested in the suite's <properties>" \
     "$head\n    <properties>\n      <testsuite name=\"Misplaced\">%s</testsuite>\n    </properties>\n$fail_a\n$tail"
-first_misplaced nested-suite 2 "in a <testsuite> nested in the <testsuite>" \
+first_misplaced nested-suite "a() c()" "in a <testsuite> nested in the <testsuite>" \
     "$head\n    <testsuite name=\"Inner\">%s</testsuite>\n$fail_a\n$tail"
-first_misplaced suite-in-testcase 2 "in a <testsuite> nested in a passing passes()'s <testcase>" \
+first_misplaced suite-in-testcase "a() c()" "in a <testsuite> nested in a passing passes()'s <testcase>" \
     "$head\n    <testcase classname=\"Mod.Suite\" name=\"passes()\" time=\"1\"><testsuite name=\"Inner\">%s</testsuite></testcase>\n$fail_a\n$tail"
-first_misplaced in-properties 1 "inside the suite's <properties>" \
+first_misplaced in-properties "a()" "inside the suite's <properties>" \
     "$head\n    <properties>%s</properties>\n$fail_a\n$tail"
-first_misplaced under-root 1 "directly under <testsuites>" "$head\n$fail_a\n  </testsuite>\n  %s\n</testsuites>"
-first_misplaced in-testcase 1 "nested in a passing passes()'s <testcase>" \
+first_misplaced under-root "a()" "directly under <testsuites>" "$head\n$fail_a\n  </testsuite>\n  %s\n</testsuites>"
+first_misplaced in-testcase "a()" "nested in a passing passes()'s <testcase>" \
     "$head\n    <testcase classname=\"Mod.Suite\" name=\"passes()\" time=\"1\">%s</testcase>\n$fail_a\n$tail"
-first_misplaced in-system-out 1 "as an element in the suite's <system-out>" \
+first_misplaced in-system-out "a()" "as an element in the suite's <system-out>" \
     "$head\n$fail_a\n    <system-out>%s</system-out>\n$tail"
 # The misplaced entry is the run's only failure: the run printed one failed test, and the report's one failing entry
 # is a() in a <testsuite> under <properties>, every well-placed test passing. Taking it ran a() again, and a pass alone
 # turned the failed run into a pass.
-printed=1
+printed="a()"
 first misplaced-only-failure 1 1 "the only failing <testcase> is a() in a <testsuite> under <properties>: nothing is run again" \
 "    <properties>
       <testsuite name=\"Misplaced\">$fail_a</testsuite>

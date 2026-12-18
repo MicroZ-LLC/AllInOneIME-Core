@@ -17,7 +17,10 @@
 #                     or refused as they should be ("real:"); a suite whose totals say a test failed, had an error or
 #                     was skipped, or whose tests total isn't the number of its tests, proves no pass ("totals:")
 #   write-test.sh     a failed write is never a pass: the list of tests asked for lost or refused ("write:")
-#   python-test.sh    without a working python3 nothing is proven ("python:")
+#   python-test.sh    without a working python3 nothing is proven ("python:"); python-retry-test.sh: one that reads the
+#                     first report and crashes reading the retry's proves nothing either
+#   agree-test.sh     the first run's log and report name the same failed tests ("agree:"), and the report's suite
+#                     totals agree with its tests ("first totals:"), or no retry clears the failure
 # `make retry-test` (part of `make lint`) runs it.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

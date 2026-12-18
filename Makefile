@@ -37,6 +37,7 @@ ratchet:
 # those repositories kept to themselves when git's repository variables are exported (a hook's GIT_INDEX_FILE).
 ratchet-test:
 	Scripts/check-ratchet-test.sh
+	Scripts/check-ratchet-replaced-test.sh
 	Scripts/check-ratchet-fixtures-test.sh
 
 # The core stays platform-neutral (Scripts/check-core-portable.sh, and its own tests) and standalone: nothing in it
