@@ -646,8 +646,13 @@ public final class Composer {
     /// stay on this Mac and go ahead, but for `@note` to Notion: `noteLeavesDevice`.)
     public var secureInputActive: () -> Bool = { false }
     /// What hiding sensitive information hides (`Config.redaction`, as the input controller reads it when asked): what a
-    /// terminal command or a conversation handed on sends out goes through `Egress` with it. Off unless set.
-    public var redaction: () -> RedactionSettings = { RedactionSettings() }
+    /// terminal command or a conversation handed on sends out goes through `Egress` with it. Off unless set. Nil while
+    /// the settings can't be read (`Egress.Verdict.unreadable`): nothing goes then.
+    public var redaction: () -> RedactionSettings? = { RedactionSettings() }
+    /// What starts a custom terminal command's program on its text once that is checked as it leaves (`Egress`), off the
+    /// key's thread (the session's: `InputSession.launch(_:on:)`). Nil: checked as the key is handled, the program started
+    /// by `Effect.launchInTerminal` (`startInTerminal`).
+    public var launchesChecked: ((_ command: CustomCommand, _ input: String) -> Void)?
     /// Whether `@note` sends the note off this Mac (`NoteDestination.leavesDevice`: Notion), as the controller sets it
     /// from where it saves: then it isn't saved while secure input is on (`Messages.secureInputNote`), its draft stays.
     public var noteLeavesDevice = false
@@ -2404,12 +2409,7 @@ public final class Composer {
         return out
     }
 
-    /// Whether `text` typed into a terminal would do something there besides go in: a line break is Return (the shell
-    /// runs the line), a tab completion, another control character a key of its own (ESC, ^C, ^D: an empty shell
-    /// closes). What `oneLine` takes out.
-    public static func actsInTerminal(_ text: String) -> Bool {
-        text.unicodeScalars.contains { [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) }
-    }
+    // Whether text typed into a terminal would do something there besides go in: `actsInTerminal`, Composer+Terminal.swift.
 
     /// Chinese, Japanese and Korean characters and full-width punctuation: where a word may start (`EnglishModeWords`).
     static func isCJK(_ c: Character) -> Bool {

@@ -137,25 +137,28 @@ extension InputSession {
     }
 
     /// Reads the browser page context (if `@reply` or `@agent` applies), passing the raw `PageContext` (or nil). As
-    /// `@agent`'s (`withPage`): the field it was written in told a password field meanwhile, nothing goes to the AI and
-    /// request `id` fails as one refused there would have (`refusedForSecureInput`).
+    /// `@agent`'s (`withPage`): it waits for the shell's answer for the field it was written in too, where that is on
+    /// its way (`afterFieldTold`); that field told a password field meanwhile, nothing goes to the AI and request `id`
+    /// fails as one refused there would have (`refusedForSecureInput`).
     func readPageContext(id: Int, _ start: @escaping (PageContext?) -> Void) {
         guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(nil) }
         if wokenPage == nil { page.wake() }
         wokenPage = nil
         pageLookedFor = -1
-        let (log, focus) = (self.log, fieldSession)
+        let (log, focus) = (self.log, untoldLaunchField())
         pageWaiters[tasks.readPage(page.reader())] = { [weak self] context in
-            if let self, self.launchWithheld(focus) {
-                log.notice("@reply: not sent: its field was told a password field")
-                _ = self.refusedForSecureInput(id: id, withheld: true)
-                return
+            self?.afterFieldTold(focus) { [weak self] in
+                if let self, self.launchWithheld(focus) {
+                    log.notice("@reply: not sent: its field was told a password field")
+                    _ = self.refusedForSecureInput(id: id, withheld: true)
+                    return
+                }
+                guard let context, !context.isEmpty else {
+                    log.notice("@agent: no page context")
+                    return start(nil)
+                }
+                start(context)
             }
-            guard let context, !context.isEmpty else {
-                log.notice("@agent: no page context")
-                return start(nil)
-            }
-            start(context)
         }
     }
 

@@ -24,13 +24,16 @@ public enum Egress {
         case hidden([String], count: Int, restore: Redaction?)
         /// Nothing may go: secure input is on, or the field is a password field.
         case refused
+        /// Nothing may go: the settings can't be read (their file doesn't parse, an edit under way), so what the user
+        /// hides isn't known. Fail closed: the settings read in their place are the defaults, which hide nothing.
+        case unreadable
 
         /// What goes of `texts` (those given to `check`): as they are, or hidden; nil when refused.
         public func sent(_ texts: [String]) -> [String]? {
             switch self {
             case .asIs: return texts
             case let .hidden(hidden, _, _): return hidden
-            case .refused: return nil
+            case .refused, .unreadable: return nil
             }
         }
 
@@ -47,13 +50,15 @@ public enum Egress {
         }
     }
 
-    /// `texts` checked as they leave for `sink`, with `settings` the user's hiding and `secret` whether nothing may leave
-    /// (secure input, a password field). Each text hides what it hides on its own, and what is found only with the texts
-    /// read as one, a value that runs from one into the next (a phrase before the caret and after it), goes too, as its
-    /// placeholder, with the text it starts in (`hide`). Hidden as for a provider's request (`Redaction.hide`), so in
-    /// every form it finds there: escaped, full-width, split over lines.
-    public static func check(_ texts: [String], to sink: Sink, settings: RedactionSettings, secret: Bool = false) -> Verdict {
+    /// `texts` checked as they leave for `sink`, with `settings` the user's hiding (nil: the settings can't be read,
+    /// `.unreadable`) and `secret` whether nothing may leave (secure input, a password field). Each text hides what it
+    /// hides on its own, and what is found only with the texts read as one, a value that runs from one into the next (a
+    /// phrase before the caret and after it), goes too, as its placeholder, with the text it starts in (`hide`). Hidden
+    /// as for a provider's request (`Redaction.hide`), so in every form it finds there: escaped, full-width, split over
+    /// lines.
+    public static func check(_ texts: [String], to sink: Sink, settings: RedactionSettings?, secret: Bool = false) -> Verdict {
         if secret { return .refused }
+        guard let settings else { return .unreadable }
         guard var redaction = Redaction(settings) else { return .asIs }
         let hidden = hide(texts, with: &redaction)
         guard !redaction.hidden.isEmpty else { return .asIs }
@@ -64,9 +69,10 @@ public enum Egress {
     /// the selection, the screenshot's text, the window's) hidden before it puts them together, then the whole, by one
     /// `Redaction` (one placeholder a value, one count): a value over two lines of a part is still found where the whole
     /// quotes the part ("> " before each line). As is (`.asIs`): `compose { $0 }`.
-    public static func check(to sink: Sink, settings: RedactionSettings, secret: Bool = false,
+    public static func check(to sink: Sink, settings: RedactionSettings?, secret: Bool = false,
                              composing compose: (_ hide: (String) -> String) -> String) -> Verdict {
         if secret { return .refused }
+        guard let settings else { return .unreadable }
         guard var redaction = Redaction(settings) else { return .asIs }
         let composed = compose { redaction.hide($0) }
         let hidden = redaction.hide(composed)
@@ -123,5 +129,11 @@ public enum Egress {
         let line = PanelRedaction.hiddenLine(count, language: language)
         guard let notice, !notice.isEmpty else { return line }
         return notice + " · " + line
+    }
+
+    /// What is said where nothing went because the settings can't be read (`Verdict.unreadable`), in `language`.
+    public static func unreadable(language: String) -> String {
+        InterfaceWords(language: language).tr("配置文件读不了，要对 AI 隐藏的内容藏不住：没有发出去",
+                                              "The config file can't be read, so what you hide from the AI can't be hidden: nothing was sent")
     }
 }

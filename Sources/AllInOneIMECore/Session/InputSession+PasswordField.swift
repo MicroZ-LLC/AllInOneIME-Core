@@ -261,7 +261,7 @@ extension InputSession {
 
     /// Whether the shell was asked about this field (`askPasswordField`: as it took the focus, mostly) and hasn't
     /// answered yet.
-    private var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
+    var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
 
     /// A field took the focus: nothing is told of it yet, and the shell is asked at once (`askPasswordField`, off the
     /// main thread on the Mac), so that the answer is usually back before the first key: an "@" pressed first in a field
@@ -287,9 +287,11 @@ extension InputSession {
     /// it couldn't tell), taken unless that field has lost the focus since; told just now, the rows for what is typed show
     /// where they may (none did until then), or none in a password field. A launch written in that field that waits for
     /// the page (`@agent`, `@reply`) goes by it all the same: told a password field after the focus left, it doesn't start
-    /// (`launchesWithheld`), as where the field kept the focus (`withholdLaunches`).
+    /// (`launchesWithheld`), as where the field kept the focus (`withholdLaunches`); one whose page came in before this
+    /// answer waited for it, and goes on now by it (`releaseLaunches`), whichever field has the focus.
     func passwordFieldTold(_ told: Bool?, focus: Int) {
         if told == true, focus != fieldSession, waitsForPage { launchesWithheld.insert(focus) }
+        defer { releaseLaunches(focus) }  // once what it is told is taken
         guard focus == fieldSession else { return }
         let before = passwordField
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)

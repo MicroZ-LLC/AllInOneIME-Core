@@ -2,10 +2,10 @@ import Foundation
 
 /// What the composer sends out of the core to a coding agent or a program in Terminal, and with a conversation handed
 /// on, checked as it goes (`Egress`): what hiding sensitive information hides goes as placeholders, which stay there;
-/// nothing goes during secure input.
+/// nothing goes during secure input, nor while the settings can't be read.
 extension Composer {
-    /// `texts` as they may go to `sink` (`Egress.check`): with the user's hiding (`redaction`), nothing during secure
-    /// input or in a password field (`secureInputActive`).
+    /// `texts` as they may go to `sink` (`Egress.check`): with the user's hiding (`redaction`; nil: the settings can't be
+    /// read), nothing during secure input or in a password field (`secureInputActive`).
     func sending(_ texts: [String], to sink: Egress.Sink) -> Egress.Verdict {
         Egress.check(texts, to: sink, settings: redaction(), secret: secureInputActive())
     }
@@ -20,19 +20,36 @@ extension Composer {
         Egress.told(notice, hidden: verdict.hiddenCount, language: messages.language)
     }
 
+    /// Why `verdict` let nothing go: the settings can't be read (`Egress.unreadable`), else `secure` (secure input, a
+    /// password field).
+    func refusal(_ verdict: Egress.Verdict, secure: String) -> String {
+        if case .unreadable = verdict { return Egress.unreadable(language: messages.language) }
+        return secure
+    }
+
     /// A terminal command on `input`: `@agent` (in Terminal, or in the background with `claudeInBackground`) or a custom
     /// one (its program in Terminal, `input` in its arguments). During secure input nothing starts and the draft stays.
-    /// A custom command's text is hidden here, never its own arguments (the user's, which its program needs as written);
-    /// the agent's prompt is hidden where it leaves, with the page it may take along (`InputSession.runAgent`): its
-    /// notice comes first, so that what was hidden is said after it.
+    /// What either sends is checked off the key's thread where the session is (the hidden words and the key detectors
+    /// over a long text): the agent's prompt where it leaves, with the page it may take along (`InputSession.runAgent`),
+    /// its notice first so that what was hidden is said after it; a custom command's text as its arguments get it
+    /// (`CustomCommand.substituted`), never its own arguments (the user's, which its program needs as written), by
+    /// `launchesChecked`. Without one (the composer alone) that text is checked here.
     func startInTerminal(_ command: Command, input: String) -> Response {
-        let verdict = sending([input], to: .handOff)
-        guard let sent = verdict.sent([input])?.first else {
+        guard !secureInputActive() else {
             return .consumed([.updateMarkedText, .notice(command.custom == nil ? messages.secureInputTerminal : messages.secureInputCommand)])
         }
         // The session runs in its own window: nothing to wait for or insert here.
         let usage = used(command)
         if let custom = command.custom {
+            if let launch = launchesChecked {
+                launch(custom, input)
+                return .consumed(finish(committing: "") + [usage])
+            }
+            let text = custom.substituted(input)
+            let verdict = sending([text], to: .handOff)
+            guard let sent = verdict.sent([text])?.first else {
+                return .consumed([.updateMarkedText, .notice(refusal(verdict, secure: messages.secureInputCommand))])
+            }
             return .consumed(finish(committing: "") + [.launchInTerminal(argv: custom.arguments(for: sent)),
                                                        .notice(told(messages.ranInTerminal, verdict) ?? ""), usage])
         }
@@ -40,5 +57,22 @@ extension Composer {
             return .consumed(finish(committing: "") + [.notice(messages.startedInBackground), .startBackgroundAgent(prompt: input), usage])
         }
         return .consumed(finish(committing: "") + [.notice(messages.openedTerminal), .runInTerminal(prompt: input), usage])
+    }
+
+    /// Whether `text` typed into a terminal would do something there besides go in: a line break is Return (the shell
+    /// runs the line), a tab completion, another control character a key of its own (ESC, ^C, ^D: an empty shell
+    /// closes). What `oneLine` takes out.
+    public static func actsInTerminal(_ text: String) -> Bool {
+        text.unicodeScalars.contains { [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) }
+    }
+}
+
+extension CustomCommand {
+    /// `input` as `arguments(for:)` puts it in the arguments and `standardInput(for:)` in what its program reads: its
+    /// full-width punctuation as ASCII where it types Latin (`halfWidth`). What is checked as it leaves (`Egress`), so
+    /// that a hidden phrase written with straight quotes and typed with curly ones (or "。" for ".") is found as its
+    /// program gets it.
+    func substituted(_ input: String) -> String {
+        typesLatin ? Self.halfWidth(input) : input
     }
 }

@@ -49,9 +49,10 @@ public final class InputSession {
     public private(set) var typeOutRate = TypeOut.defaultRate
     public private(set) var typeOutVaries = false
     public private(set) var typeOutMistakes = false
-    /// Waiting for the web page a request takes along (`withPage`): a shell keeps the session until it's in, so the request
-    /// starts even if the field is gone meanwhile.
-    public var waitsForPage: Bool { !pageWaiters.isEmpty }
+    /// Waiting for the web page a request takes along (`withPage`), then for the password check of the field it was
+    /// written in (`launchesHeld`), or for what a launch sends to be checked (`leaving`): a shell keeps the session until
+    /// it's in, so the request starts even if the field is gone meanwhile.
+    public var waitsForPage: Bool { !pageWaiters.isEmpty || !checkWaiters.isEmpty || launchesHeld.values.contains { !$0.isEmpty } }
 
     /// The longest 「正在存到…」 / 「正在加到提醒事项…」 stays up: the outcome replaces it, but that can take a while (an
     /// app launching, a permission prompt). A test shortens it.
@@ -174,10 +175,15 @@ public final class InputSession {
     var wokenPage: PageSource?
     var pageLookedFor = -1
     var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
+    /// What waits for what a launch sends to be checked off the key's thread (`leaving`, InputSession+Egress.swift).
+    var checkWaiters: [TaskID: (Egress.Verdict) -> Void] = [:]
     /// The fields (`fieldSession`) told a password field while an `@agent` or `@reply` launch written there waited for
     /// the page, the focus there or not any more: it doesn't start (`withPage`, InputSession+Egress.swift;
     /// `readPageContext`).
     var launchesWithheld = Set<Int>()
+    /// The fields (`fieldSession`) a launch was written in while the shell's answer for them (`askPasswordField`) was on
+    /// its way, and the launches whose page is in that wait for it (`afterFieldTold`, InputSession+Egress.swift).
+    var launchesHeld: [Int: [() -> Void]] = [:]
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
     var replyWithPage: (input: String, full: PromptText)?
     /// What the model was last made ready for (InputSession+Warming.swift): the AI command the draft is, or Translate as
@@ -208,7 +214,7 @@ public final class InputSession {
         composer.readSelection = { [weak self] in self?.readSelection() }
         composer.characterBeforeCaret = { [weak self] in self?.characterBeforeCaret() }
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
-        composer.redaction = { [weak self] in self?.services.loadSettings().redaction ?? RedactionSettings() }
+        connectEgress()  // what hiding hides, and a terminal command checked off the key's thread (InputSession+Egress.swift)
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
         connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
@@ -1264,14 +1270,7 @@ public final class InputSession {
                 // Kept only on this device, never while secure input is on, nor in a password field (the composer checks too).
                 guard services.loadSettings().rememberQuestions, !nothingLeavesDevice() else { break }
                 services.recordQuestion(entry)
-            case let .launchInTerminal(argv):
-                do {
-                    try services.launchInTerminal(argv)
-                    log.notice("custom command: terminal started (\(argv.count) arguments)")
-                } catch {
-                    log.error("custom command: could not start the terminal: \(String(describing: error))")
-                    say(UIText.describe(error))
-                }
+            case let .launchInTerminal(argv): launchInTerminal(argv)  // InputSession+Egress.swift
             case let .saveNote(text):
                 // Nothing goes to a model: kept on this device (Notes, a folder), not refused while secure input is on,
                 // unlike the requests above; to Notion it is (the composer refuses it, and so does `saveToNotes`).
@@ -1487,9 +1486,8 @@ public final class InputSession {
             perform(composer.receiveOneAtFiles(results, for: query))
         case let .recipients(found, note, query):
             perform(composer.receiveRecipients(found, note: note, for: query))
-        case let .page(context):
-            // Who the user is on it (`Config.yourName`), said with it (`PageContext.prompt`, `Prompt.replyMessage(_:page:)`).
-            pageWaiters.removeValue(forKey: id)?(context?.with(yourName: services.loadSettings().yourName))
+        case let .page(context): pageRead(context, from: id)  // to what waits for it (InputSession+Egress.swift)
+        case let .checked(verdict): checkWaiters.removeValue(forKey: id)?(verdict)
         case let .notice(text):
             say(text)
         case let .agentStarted(page):
