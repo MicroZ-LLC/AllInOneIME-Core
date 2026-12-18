@@ -389,7 +389,9 @@ public struct Redaction: Sendable {
     }
 
     /// The values `settings` hides in `text`, in order, none overlapping: of two that overlap, the longer (an email
-    /// over the user's word inside it). Found in the folded text (`Folded`); the ranges are the original's.
+    /// over the user's word inside it). Found in the folded text (`Folded`); the ranges are the original's. The user's
+    /// words are found in a web address as it reads too ("%20" between them: `wordsInAddresses`), and a key with a known
+    /// prefix wrapped over a line break (`wrappedKeys`), as cards, phones and the user's words are.
     public static func find(_ text: String, settings: RedactionSettings) -> [Found] {
         let folded = Folded(text)
         let ns = folded.text as NSString
@@ -401,8 +403,10 @@ public struct Redaction: Sendable {
             }
         }
         for regex in wordRegexes(settings.customWords) { add(.item, regex) }
+        found += wordsInAddresses(folded.text, words: settings.customWords)
         if settings.keys {
             add(.key, keyPrefixes)
+            found += wrappedKeys(folded.text)
             add(.key, privateKey)
             add(.key, hex, isHexKey)
             for match in run.matches(in: folded.text, range: all) {
@@ -430,33 +434,6 @@ public struct Redaction: Sendable {
         }
         return kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) }
     }
-
-    /// The user's word or phrase (folded like the text), in any case, any run of spaces or a line break between its
-    /// words, as a whole word where it starts or ends with a Latin letter or digit ("Phoenix" not in "Phoenixes");
-    /// Chinese and other text has no spaces to tell words by.
-    static func wordRegex(_ word: String) -> NSRegularExpression? {
-        let folded = word.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !folded.isEmpty else { return nil }
-        func latin(_ c: Character?) -> Bool { c.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
-        let body = folded.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
-            .joined(separator: #"\s+"#)
-        let pattern = (latin(folded.first) ? "(?<![A-Za-z0-9_])" : "") + body + (latin(folded.last) ? "(?![A-Za-z0-9_])" : "")
-        return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
-    }
-
-    /// `wordRegex` of each of `words` that has one, in order, made again only for another list than the last one's:
-    /// every `find` of a request (its texts, the scrubs of `protect`, each jargon entry `allows`) and of each word typed
-    /// that may be learned (`EnglishWords.looksSecret`) is given the same list, the user's.
-    static func wordRegexes(_ words: [String]) -> [NSRegularExpression] {
-        guard !words.isEmpty else { return [] }
-        if let last = lastWords.withLock({ $0 }), last.words == words { return last.regexes }
-        let regexes = customWordRegexes(words)
-        lastWords.withLock { $0 = (words, regexes) }
-        return regexes
-    }
-
-    /// The list `wordRegexes` made last, and what it made.
-    private static let lastWords = Locked<(words: [String], regexes: [NSRegularExpression])?>(initialState: nil)
 
     /// Not an address in a git remote ("git@github.com:org/repo") or a URL's user right after its scheme
     /// ("https://user@host"); after any other "/" it is one ("support@corp.com/sales@corp.com").
