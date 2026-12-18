@@ -166,16 +166,26 @@ struct Cleanup079SettingsReviewAcceptanceTests {
         #expect(translated["zh-Hant"] == "在行首打 @，可以看到全部指令", "zh-Hant: \(translated["zh-Hant"] ?? "none")")
     }
 
-    /// The hint is the catalog's text through the product's translation (`InterfaceWords.tr`), whatever translations the
-    /// process has: in the core's tests none (`InterfaceText.lookup`), so in the 7 other languages that is the English, as
-    /// for every catalog text; in a shell, the catalog's translation. Today it is a hard-coded text of its own in each.
-    @Test func thisWeeksHintIsTheCatalogsTextInEachLanguage() {
-        for language in Self.languages {
-            let hint = UIText.$scopedCommandTrigger.withValue("@") {
+    /// The hint is the catalog's text through the product's translation (`InterfaceWords.tr`): with the catalog's
+    /// translations installed in the process's lookup (as a shell installs them; `CatalogLookupForTests` serves this one
+    /// key, so the tests running alongside keep their English), the hint in each of the 7 other languages is that
+    /// language's translation, which differs from the English. Chinese and English are the code's own.
+    ///
+    /// Addendum after the independent review of PR #8: this test used to compare two English fallbacks in the 7 languages
+    /// (the core's tests install no translations), so a hint hard-coded in Chinese and English passed it.
+    @Test func thisWeeksHintIsTheCatalogsTextInEachLanguage() throws {
+        CatalogLookupForTests.serve([Self.hintKey], in: Set(Cleanup079FalseTextAcceptanceTests.others))
+        let hint = { (language: String) in
+            UIText.$scopedCommandTrigger.withValue("@") {
                 WeekStatsText(WeekStats(salt: Data(repeating: 0x5A, count: 32)).snapshot(for: .current), language: language).commandHint
             }
-            let catalog = InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command")
-            #expect(hint == catalog, "\(language): the hint \"\(hint ?? "none")\", the catalog's text \"\(catalog)\"")
+        }
+        #expect(hint("zh-Hans") == "在行首打 @，可以看到全部命令", "zh-Hans: \(hint("zh-Hans") ?? "none")")
+        #expect(hint("en") == Self.hintKey, "en: \(hint("en") ?? "none")")
+        for language in Cleanup079FalseTextAcceptanceTests.others {
+            let translated = try #require(CatalogLookupForTests.tables[language]?[Self.hintKey], "\(language): no translation in the catalog")
+            try #require(translated != Self.hintKey, "the premise: \(language)'s translation isn't the English")
+            #expect(hint(language) == translated, "\(language): the hint \"\(hint(language) ?? "none")\", the catalog's \"\(translated)\"")
         }
     }
 }

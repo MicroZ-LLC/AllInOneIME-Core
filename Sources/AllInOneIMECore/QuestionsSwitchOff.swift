@@ -18,9 +18,9 @@ import Foundation
 ///   (`QuestionHistory.fileQueue`), after its save.
 ///
 /// A write queued on the questions' file queue before the switch-off began (a Clear, a question's save, an earlier
-/// switch-off's clear) is neither its clear nor a question asked after it: each write queued (`QuestionHistory.updateLater`)
-/// takes a ticket, a switch-off keeps the last one given before it began, and only writes with a later one count. A write
-/// made at once (`QuestionHistory.write`, `update`, a sync's merge) is the latest.
+/// switch-off's clear) is neither its clear nor a question asked after it: each write queued
+/// (`QuestionHistory.updateLater`, `clearLater`) takes a ticket, a switch-off keeps the last one given before it began,
+/// and only writes with a later one count. A write made at once (`QuestionHistory.write`, `update`, a sync's merge) is the latest.
 ///
 /// Until then a commit refuses whatever the file holds: also a merge of iCloud's questions into a file already
 /// cleared, the config not saved yet, which would leave them here once "Remember" is saved off. A commit past its

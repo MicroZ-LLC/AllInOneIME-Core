@@ -26,9 +26,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
-    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local` or
-    /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
-    /// the app.
+    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local`,
+    /// `.upload` or `.setAside` (`commitQuestions`), before the lock is taken: the tests' seam to change them at that
+    /// point. Nothing in the app.
     public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
     /// Called on the run's thread just after it read this Mac's questions file (`syncQuestions`, the lock released), before
     /// it reads the forgotten marks: the tests' seam to turn "Remember" off at that point. Nothing in the app.
@@ -88,6 +88,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         public var newMachine = false
         /// The recent-questions file on this Mac couldn't be read: set aside under this name, the questions not merged.
         public var questionsSetAside: String?
+        /// Why that file, which isn't a questions file, couldn't be set aside this run (the folder can't be written): the
+        /// questions wait (`waitingFor`), the other categories synced, and the next run tries again.
+        public var questionsError: String?
         /// This Mac's custom commands that iCloud's of the same name replaced when they were merged (logged).
         public var replacedCommands: [String] = []
         /// The custom `suggestions` commands that came from another Mac this run with a program this Mac doesn't run yet,
