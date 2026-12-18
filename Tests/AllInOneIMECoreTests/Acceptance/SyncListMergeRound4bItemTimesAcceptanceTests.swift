@@ -44,8 +44,12 @@ enum ListPutUp: String, CaseIterable, Sendable, CustomTestStringConvertible {
     /// A turned sync off, added `delta`, and turned it on again: the rejoin puts A's list up. A list with a record
     /// rejoins as in a normal run (`ICloudSync.mode(of:)`): its entry names its items' times, as `thisVersion`'s.
     case rejoin
-    /// A ran the previous version (0.7.8): no item's time in its entry; both Macs upgrade right after.
+    /// Both Macs ran the previous version (0.7.8): no item's time in A's entry, nor in either record; both upgrade right
+    /// after.
     case previousVersion
+    /// The review's trace: A ran the previous version and upgrades right after; B ran this version all along (its record
+    /// names its items' times).
+    case previousVersionOnA
     /// Both Macs only joined (their records the list as A put it up joining); iCloud lost settings.json; A's run puts
     /// its list back up as it is, with a real stamp and no item's time (`ICloudSync.plan`, `real`); then A adds `delta`.
     case afterICloudLostIt
@@ -53,7 +57,7 @@ enum ListPutUp: String, CaseIterable, Sendable, CustomTestStringConvertible {
     var testDescription: String { rawValue }
 
     /// The ways that leave an entry naming no item's time (A's list after it, so A's change on top of it).
-    static let withoutItemTimes: [ListPutUp] = [.previousVersion, .afterICloudLostIt]
+    static let withoutItemTimes: [ListPutUp] = [.previousVersion, .previousVersionOnA, .afterICloudLostIt]
     /// Those that don't.
     static let withItemTimes: [ListPutUp] = [.thisVersion, .rejoin]
 }
@@ -84,10 +88,11 @@ extension SyncedPair {
     /// A adds `name` at 10 and puts its list up (`how`).
     func aAdds(_ name: String, _ how: ListPutUp) throws {
         switch how {
-        case .thisVersion, .previousVersion:
+        case .thisVersion, .previousVersion, .previousVersionOnA:
             a.edit(at: pt(10)) { $0.customCommands.append(probeCommand(name)) }
             a.sync(at: pt(10))
             if how == .previousVersion { try asThePreviousVersionLeftThem() }
+            if how == .previousVersionOnA { try asThePreviousVersionLeftThem(onlyOn: a) }
         case .rejoin:
             a.edit(at: pt(9)) { $0.iCloudSync.enabled = false }
             let off = a.sync(at: pt(9))
@@ -106,6 +111,15 @@ extension SyncedPair {
         let theirs = try #require(remote?.entries[ICloudSync.commandsKey], "setup: iCloud has the custom commands")
         let names = theirs.value.flatMap { ICloudSync.decodes([CustomCommand].self, $0) }?.map(\.name) ?? []
         try #require(names.contains(name) && theirs.stamp.by == a.state.macID, "setup: A's list with \(name) is up (\(names), \(theirs.stamp))")
+    }
+
+    /// `mac`'s record and iCloud's settings.json as the previous version left them (`mac` ran it, and wrote the file
+    /// last; it upgrades right now), the other Mac's record as this version left it.
+    func asThePreviousVersionLeftThem(onlyOn mac: ProbeMac) throws {
+        var state = try Self.object(at: mac.engine.stateURL).filter { Self.previousStateFields.contains($0.key) }
+        if case let .object(entries)? = state["entries"] { state["entries"] = .object(Self.previousEntries(entries)) }
+        try Self.write(state, to: mac.engine.stateURL)
+        try Self.write(Self.previousEntries(try Self.object(at: settingsURL)), to: settingsURL)
     }
 
     /// Each Mac's custom commands, alpha's and gamma's prompts.
@@ -175,23 +189,24 @@ struct SyncListMergeRound4bItemTimesAcceptanceTests {
     /// A Mac of the previous version really changed the item, after B's offline change of it: B edits gamma (or deletes
     /// beta) at 8; A, on 0.7.8, edits that item at 10 and syncs; both upgrade; A edits alpha at 12; B syncs at 13. A's
     /// edit, the newer (or an edit against a deletion), is on both Macs: the list's stamp is its only time, and it holds.
-    @Test(arguments: OfflineListChange.allCases)
-    func anItemAPreviousVersionsMacChangedAfterThisMacStillWins(_ change: OfflineListChange) throws {
-        let p = SyncedPair(.commands, "r4b-previousNewer-\(change)")
+    /// B on the previous version too, or on this one all along.
+    @Test(arguments: OfflineListChange.allCases, [ListPutUp.previousVersion, .previousVersionOnA])
+    func anItemAPreviousVersionsMacChangedAfterThisMacStillWins(_ change: OfflineListChange, _ how: ListPutUp) throws {
+        let p = SyncedPair(.commands, "r4b-previousNewer-\(change)-\(how)")
         try #require(p.ready, "setup: \(p.report)")
         let item = change == .editGamma ? "gamma" : "beta"
         p.b.edit(at: pt(8)) { change.apply(&$0) }
         p.a.edit(at: pt(10)) { $0.customCommands.update(item) { $0.prompt = "edited on the previous version" } }
         p.a.sync(at: pt(10))
-        try p.asThePreviousVersionLeftThem()
+        if how == .previousVersionOnA { try p.asThePreviousVersionLeftThem(onlyOn: p.a) } else { try p.asThePreviousVersionLeftThem() }
         p.a.edit(at: pt(12)) { $0.customCommands.update("alpha") { $0.prompt = "edited on A" } }
         p.a.sync(at: pt(12))
         p.b.sync(at: pt(13))
         p.settle(from: 14)
         let edited = [p.a, p.b].map { "\($0.name): \($0.command(item)?.prompt ?? "-")" }
         expectProbe([p.a, p.b].allSatisfy { $0.command(item)?.prompt == "edited on the previous version" },
-                    "\(change): A's edit of \(item) at 10 on both Macs (\(edited); \(p.prompts))")
-        expectProbe([p.a, p.b].allSatisfy { $0.command("alpha")?.prompt == "edited on A" }, "\(change): A's alpha on both Macs (\(p.prompts))")
+                    "\(change), \(how): A's edit of \(item) at 10 on both Macs (\(edited); \(p.prompts))")
+        expectProbe([p.a, p.b].allSatisfy { $0.command("alpha")?.prompt == "edited on A" }, "\(change), \(how): A's alpha on both Macs (\(p.prompts))")
     }
 
     /// An item put back, then carried along by a later change of another item: A edits the item at 10 and syncs; B edits
