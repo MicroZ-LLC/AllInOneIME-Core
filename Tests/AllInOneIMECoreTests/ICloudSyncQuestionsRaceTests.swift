@@ -21,8 +21,9 @@ struct ICloudSyncQuestionsRaceTests {
 
     /// `record`, waited for (its `done`) at most `deadline`, on the test's thread: nil once the question is in the file,
     /// else what went wrong. Something holding the file's lock all that time (a merge stuck in its commit) fails the
-    /// round here instead of hanging it.
-    static func written(_ entry: QuestionHistory.Entry, at url: URL, within deadline: TimeInterval) -> String? {
+    /// round here instead of hanging it; the write, still queued, is handed back in `pending`, to be waited for.
+    static func written(_ entry: QuestionHistory.Entry, at url: URL, within deadline: TimeInterval,
+                        pending: inout [Pending]) -> String? {
         let finished = DispatchSemaphore(value: 0)
         let failure = Box<Error?>(nil)  // set before `finished` is signalled, read after it
         record(entry, at: url) { result in
@@ -30,6 +31,7 @@ struct ICloudSyncQuestionsRaceTests {
             finished.signal()
         }
         guard finished.wait(timeout: .now() + deadline) == .success else {
+            pending.append(("the write of \"\(entry.question)\"", finished))  // still queued: handed back
             return "the question was not written within \(deadline) s: the file's lock (or its queue) was held all that time"
         }
         return failure.value.map { "the question was not written: \($0)" }
@@ -37,19 +39,25 @@ struct ICloudSyncQuestionsRaceTests {
 
     /// What a round saw: the merges a question was recorded in the middle of (after the merge read this Mac's file,
     /// before it committed), the merges that completed (`.done`), and what went wrong, in words. `abandoned`: the
-    /// merges it stopped waiting for (not finished within the deadline), still running on their own thread: whoever let
-    /// them go waits for them (`ended`) before the test's folder goes, or they read and write it as it is removed.
+    /// merges it stopped waiting for (not finished within the deadline), still running on their own thread; `unwritten`:
+    /// the questions' writes it stopped waiting for (`written`), still queued: whoever let them go waits for them
+    /// (`ended`) before the test's folder goes, or they read and write it as it is removed (a write makes it again).
     struct Round {
         var overlapped = 0
         var done = 0
         var problems: [String] = []
         var abandoned: [Merge] = []
+        var unwritten: [Pending] = []
     }
 
-    /// The merges a round abandoned, waited for at most `deadline` each (after whatever held them was let go): the names
-    /// of those still running then.
+    /// Something a round let go still running: its name, and what it signals once it ends.
+    typealias Pending = (name: String, finished: DispatchSemaphore)
+
+    /// The merges and the questions' writes a round abandoned, waited for at most `deadline` each (after whatever held
+    /// them was let go): the names of those still running then.
     static func ended(_ outcome: Round, within deadline: TimeInterval = 10) -> [String] {
-        outcome.abandoned.filter { $0.finished.wait(timeout: .now() + deadline) != .success }.map(\.name)
+        let pending: [Pending] = outcome.abandoned.map { ($0.name, $0.finished) } + outcome.unwritten
+        return pending.filter { $0.finished.wait(timeout: .now() + deadline) != .success }.map { $0.name }
     }
 
     /// The race made real, round after round. Each question is recorded on the file's queue while a merge on another
@@ -224,7 +232,7 @@ struct ICloudSyncQuestionsRaceTests {
                 outcome.problems.append("\(merge.name): never reached that commit within \(deadline) s, so nothing overlapped it")
             } else {
                 let entry = QuestionHistory.Entry(question: question, answer: "an answer", date: t0.addingTimeInterval(3_600 + Double(index)))
-                if let problem = Self.written(entry, at: url, within: deadline) {
+                if let problem = Self.written(entry, at: url, within: deadline, pending: &outcome.unwritten) {
                     outcome.problems.append("\(merge.name): \(problem)")
                 } else {
                     recorded.signal()
