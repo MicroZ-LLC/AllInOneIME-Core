@@ -109,15 +109,17 @@ extension AIConfig {
     }
 
     /// For each of `items` (`ids`: their identities), the index of the item of `had` (`hadIDs`) it is, among those of its
-    /// identity: one that has each of its fields with its value first (the same item, as `Config` writes what it read of
-    /// it, with the fields it doesn't know: a working command and a refused one of the same name told apart), else the
-    /// first left (the n-th of a name is the n-th). Each of `had` is matched once; nil: none of its identity is left.
+    /// identity, in three passes, each over every item before the next starts: one equal to it (the same item, as `Config`
+    /// writes what it read of it: a refused entry as the file has it, never paired with a working command whose fields it
+    /// has), then one that has each of its fields with its value (the same item with fields this version doesn't know),
+    /// then the first left (the n-th of a name is the n-th). Each of `had` is matched once; nil: none of its identity is left.
     static func matched(_ items: [JSONValue], _ ids: [JSONValue?], in had: [JSONValue], _ hadIDs: [JSONValue?]) -> [Int?] {
         var left = hadIDs.indices.reduce(into: [JSONValue: [Int]]()) { out, j in if let key = hadIDs[j] { out[key, default: []].append(j) } }
         var pairs = [Int?](repeating: nil, count: items.count)
-        for byFields in [true, false] {
+        for pass in 0..<3 {
             for i in items.indices where pairs[i] == nil {
-                guard let key = ids[i], let free = left[key], let j = free.first(where: { !byFields || has(had[$0], items[i]) }) else { continue }
+                guard let key = ids[i], let free = left[key],
+                      let j = free.first(where: { pass == 2 || (pass == 0 ? had[$0] == items[i] : has(had[$0], items[i])) }) else { continue }
                 pairs[i] = j
                 left[key] = free.filter { $0 != j }
             }
