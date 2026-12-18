@@ -18,6 +18,11 @@ import AllInOneIMETestSupport
 // 2. The page's address goes to the agent as the page has it (`PageContext.prompt`'s `<page url=…>`): a hidden phrase in
 //    it written as an address writes it ("%20" or "+" between the words, a Chinese word percent-encoded) isn't found and
 //    leaves in clear; the scan reads the address decoded, as whoever opens it does.
+// N1. The same, in an address nested in the page's (a sign-in page's `continue=`, `returnTo=`): one decoding reads
+//    "q=orion+research" two levels down (the "+", written "%2B", taken as written) or "Orion%20Research" ("%2520"), so
+//    the phrase leaves in clear; it is read as each page the address leads to reads it, up to three levels down, and
+//    hidden where it is written. The control: one level (found today), and "%2B" meant as a plus with no hidden phrase,
+//    left as it is.
 // 3. A key with a known prefix wrapped over a line break, neither line a key alone ("sk-" and 12 characters, then 12):
 //    autocomplete sends it with the caret between the lines, and it isn't found in one text either (`Redaction.find`
 //    wraps cards, phones and the user's words over one line break, no key): the same gap, two places.
@@ -168,17 +173,23 @@ struct Quality079EgressReview2AcceptanceTests {
         /// typed into a search box (a hidden phrase is found in any case). (In capitals, "q=Zorquil…+Vexmar…" would be
         /// hidden whole by the key detector, a run of key characters in both cases: not what this is about.)
         func make() -> (value: String, url: String) {
+            let made = makeWritten()
+            return (made.value, made.url)
+        }
+
+        /// `make`, and the value as the address writes it: what is hidden, as written ("zorquil…%20vexmar…", "%E4…").
+        func makeWritten() -> (value: String, url: String, written: String) {
             switch self {
             case .percentEncodedSpace, .plusForSpace:
                 let (first, second) = ("Zorquil" + ESSentinel.letters(4), "Vexmar" + ESSentinel.letters(4))
                 let space = self == .plusForSpace ? "+" : "%20"
                 let query = (first + space + second).lowercased()
-                return (first + " " + second, "https://www.example.com/search?q=\(query)&page=2")
+                return (first + " " + second, "https://www.example.com/search?q=\(query)&page=2", query)
             case .percentEncodedChinese:
                 var generator = SystemRandomNumberGenerator()
                 let word = String((0..<4).map { _ in Character(UnicodeScalar(0x4E00 + UInt32(generator.next() % 0x51A5))!) })
                 let path = word.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!
-                return (word, "https://example.com/wiki/\(path)?from=7")
+                return (word, "https://example.com/wiki/\(path)?from=7", path)
             }
         }
     }
@@ -202,6 +213,154 @@ struct Quality079EgressReview2AcceptanceTests {
             let leaks = sinks.leaks(of: value, ignoring: Review.ownStores)
             let addresses = started.flatMap { $0.components(separatedBy: "\n").filter { $0.contains("<page url=") } }
             #expect(leaks.isEmpty, "\(launch) × \(form): the hidden value left in the page's address: \(addresses); \(leaks)")
+        }
+    }
+
+    // MARK: - N1. A hidden phrase in an address nested in the page's address
+
+    /// The page's address as a sign-in or redirect page has it: the address holding the hidden value (`AddressForm`,
+    /// `levels` 1: the cases above) put in another's query (`continue=`, `next=`), percent-encoded once more at each
+    /// level as a value in a query is ("%" as "%25": "%20" reads "%2520" one level up; "+" as "%2B").
+    struct NestedAddress: CustomTestStringConvertible, Sendable {
+        let form: AddressForm
+        let levels: Int
+        var testDescription: String { "\(form) \(levels) level\(levels == 1 ? "" : "s") down" }
+
+        /// Each form at one level (found today: the control), two and three.
+        static let all = AddressForm.allCases.flatMap { form in (1...3).map { NestedAddress(form: form, levels: $0) } }
+
+        /// The addresses the one below is put in, from the innermost out.
+        static let outer = ["https://accounts.example.com/login?continue=", "https://sso.example.com/start?next="]
+
+        /// `text` as a value in a query: all but ASCII letters, digits and "-._~" percent-encoded.
+        static func queryValue(_ text: String) -> String {
+            text.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn:
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"))!
+        }
+
+        /// The hidden value, the page's address, and the value as that address writes it (percent-encoding is one
+        /// character at a time: the value's run, encoded `levels - 1` times more).
+        func make() -> (value: String, url: String, written: String) {
+            let made = form.makeWritten()
+            var (url, written) = (made.url, made.written)
+            for level in 1..<levels {
+                url = Self.outer[level - 1] + Self.queryValue(url) + "&hl=en"
+                written = Self.queryValue(written)
+            }
+            return (made.value, url, written)
+        }
+    }
+
+    /// Whether `value` can be read in `text` by whoever follows an address in it to the page it leads to, and on: each
+    /// run without a space, quote or angle bracket that holds "%" or "+", decoded again and again ("+" a space, "%XX" a
+    /// byte) up to four times, each reading as `ESScan.holds` reads (it decodes once).
+    static func holdsNested(_ text: String, _ value: String) -> Bool {
+        if ESScan.holds(text, value) { return true }
+        for run in text.components(separatedBy: CharacterSet(charactersIn: " \t\r\n\"'<>")) where run.contains("%") || run.contains("+") {
+            var reading = run
+            for _ in 0..<4 {
+                guard let next = reading.replacingOccurrences(of: "+", with: " ").removingPercentEncoding, next != reading else { break }
+                reading = next
+                if ESScan.holds(reading, value) { return true }
+            }
+        }
+        return false
+    }
+
+    /// `@agent` in a browser whose page's address holds the hidden value in an address nested in it, one to three
+    /// levels down: the agent gets the prompt with the page, and the value can't be read in anything that left, the
+    /// address decoded as each page it leads to decodes its own.
+    @Test(arguments: Review.Launch.allCases, NestedAddress.all)
+    func aHiddenValueInAnAddressNestedInThePagesAddressDoesNotLeaveInClear(_ launch: Review.Launch, _ nested: NestedAddress) async {
+        await withInterfaceLanguage("en") {
+            let (value, url, _) = nested.make()
+            // The premise: one decoding reads the value at one level only; following the address, at every level.
+            #expect(ESScan.holds(url, value) == (nested.levels == 1) && Self.holdsNested(url, value), "the premise: \(url)")
+            let (control, onPage) = (Review.control(), Review.control())
+            let page = Review.HeldPage(PageContext(url: url, title: "Sign in", visible: "Sign in: \(onPage) to continue"), held: false)
+            let rig = Review.agentRig(launch, page: page, words: [value])
+            Review.submitAgent(rig, "\(control) fix it")
+            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
+            rig.wait(0.2)
+            let sinks = rig.sinks()
+            let started = sinks.entries.filter { $0.sink == launch.sink }.map(\.text)
+            #expect(started.count == 1 && started.allSatisfy { ESScan.holds($0, control) && ESScan.holds($0, onPage) },
+                    "\(launch) × \(nested): the agent didn't get the prompt with the page: \(sinks.entries.map(\.sink))")
+            let leaks = sinks.entries.filter { entry in !Review.ownStores.contains { entry.sink.hasPrefix($0) } && Self.holdsNested(entry.text, value) }
+                .map { "\($0.sink): \($0.text.prefix(160))" }
+            let addresses = started.flatMap { $0.components(separatedBy: "\n").filter { $0.contains("<page url=") } }
+            #expect(leaks.isEmpty, "\(launch) × \(nested): the hidden value left in the page's address: \(addresses); \(leaks)")
+        }
+    }
+
+    /// At `Redaction.find` and `Egress.check`: the value is found where the nested address writes it (its run alone,
+    /// "zorquil…%252Bvexmar…" three levels down), hidden there, the rest of the address as it was.
+    @Test(arguments: NestedAddress.all)
+    func aHiddenValueInANestedAddressIsFoundWhereItIsWritten(_ nested: NestedAddress) {
+        let (value, url, written) = nested.make()
+        Self.expectHiddenWhereWritten("Open \(url) to continue", words: [value], written: written, "\(nested)")
+    }
+
+    /// The reviewer's addresses (N1), the hidden phrase "Orion Research": two levels down, the "+" written "%2B" (one
+    /// decoding reads "orion+research", the "+" as written) and the "%20" written "%2520" (one decoding reads
+    /// "Orion%20Research"); three levels down; and both at one level, found today (the control).
+    @Test(arguments: [
+        ("https://accounts.example.com/login?continue=https%3A%2F%2Fapp.example.com%2Fsearch%3Fq%3Dorion%2Bresearch", "orion%2Bresearch"),
+        ("https://app.example.com/signin?returnTo=%2Fsearch%3Fq%3DOrion%2520Research", "Orion%2520Research"),
+        ("https://sso.example.com/start?next=https%3A%2F%2Faccounts.example.com%2Flogin%3Fcontinue%3Dhttps%253A%252F%252F"
+            + "app.example.com%252Fsearch%253Fq%253Dorion%252Bresearch", "orion%252Bresearch"),
+        ("https://sso.example.com/start?next=%2Fsignin%3FreturnTo%3D%252Fsearch%253Fq%253DOrion%252520Research", "Orion%252520Research"),
+        ("https://app.example.com/search?q=orion+research", "orion+research"),
+        ("https://app.example.com/search?q=Orion%20Research", "Orion%20Research"),
+    ])
+    func theReviewersNestedAddressesHideThePhraseWhereItIsWritten(_ url: String, _ written: String) {
+        Self.expectHiddenWhereWritten("Open \(url) to continue", words: ["Orion Research"], written: written, url)
+    }
+
+    /// `text` holds one of `words`, written `written` in an address: `Redaction.find` finds that run and nothing else,
+    /// and `Egress.check` sends `text` with that run a placeholder, nothing else changed, the value unreadable at any level.
+    static func expectHiddenWhereWritten(_ text: String, words: [String], written: String, _ label: String) {
+        let settings = RedactionSettings(enabled: true, customWords: words)
+        let ns = text as NSString
+        let found = Redaction.find(text, settings: settings).map { "\($0.kind.rawValue) \(ns.substring(with: $0.range))" }
+        #expect(found == ["ITEM \(written)"], "\(label): found \(found)")
+        let sent = Egress.check([text], to: .provider, settings: settings).sent([text]) ?? []
+        let shown = sent.map { $0.replacingOccurrences(of: #"\[ITEM_\d+\]"#, with: written, options: .regularExpression) }
+        #expect(sent.count == 1 && shown == [text] && !words.contains { holdsNested(sent.joined(), $0) }, "\(label): sent \(sent)")
+    }
+
+    /// The control: addresses with "%2B" meant as a plus ("2+2", "c++", one level down too), one of them nesting an
+    /// address with half the phrase; the hidden phrase "Orion Research" in none.
+    static let plusAddresses = [
+        "https://calc.example.com/eval?expr=2%2B2%3D4&lang=c%2B%2B",
+        "https://accounts.example.com/login?continue=https%3A%2F%2Fapp.example.com%2Fsearch%3Fq%3Dorion%2Bnebula%26tag%3Dc%252B%252B",
+    ]
+
+    /// Nothing found in them, each sent as it is (`Redaction.find`, `Egress.check`).
+    @Test(arguments: plusAddresses)
+    func anAddressWithAnEncodedPlusMeantAsAPlusIsLeftAsItIs(_ url: String) {
+        let text = "Open \(url) to continue"
+        let settings = RedactionSettings(enabled: true, customWords: ["Orion Research"])
+        let ns = text as NSString
+        let found = Redaction.find(text, settings: settings).map { "\($0.kind.rawValue) \(ns.substring(with: $0.range))" }
+        #expect(found.isEmpty, "\(url): found \(found)")
+        #expect(Egress.check([text], to: .provider, settings: settings).sent([text]) == [text], "\(url)")
+    }
+
+    /// End to end: the page's address goes to the agent as the page has it (XML-escaped in its attribute).
+    @Test(arguments: Review.Launch.allCases, plusAddresses)
+    func anAddressWithAnEncodedPlusMeantAsAPlusGoesToTheAgentAsItIs(_ launch: Review.Launch, _ url: String) async {
+        await withInterfaceLanguage("en") {
+            let control = Review.control()
+            let page = Review.HeldPage(PageContext(url: url, title: "Sign in", visible: "Sign in to continue"), held: false)
+            let rig = Review.agentRig(launch, page: page, words: ["Orion Research"])
+            Review.submitAgent(rig, "\(control) fix it")
+            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
+            let started = rig.sinks().entries.filter { $0.sink == launch.sink }.map(\.text)
+            let attribute = "<page url=\"\(url.replacingOccurrences(of: "&", with: "&amp;"))\""
+            let addresses = started.flatMap { $0.components(separatedBy: "\n").filter { $0.contains("<page url=") } }
+            #expect(started.count == 1 && started.allSatisfy { $0.contains(attribute) },
+                    "\(launch): the address didn't go as the page has it: \(addresses)")
         }
     }
 
