@@ -310,8 +310,8 @@ public enum ICloudSync {
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(AIConfig.JSONValue.object(fields)).write(to: url, options: .atomic)
+            try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
+            try Platform.current.files.writePrivate(encoder.encode(AIConfig.JSONValue.object(fields)), to: url)  // values the config has
         }
 
         /// iCloudSync/state.json in the app's data folder (`CorePaths.dataDir`: ~/Library/Application Support/AllInOneIME

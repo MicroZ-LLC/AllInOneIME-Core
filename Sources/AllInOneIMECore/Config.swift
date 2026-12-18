@@ -811,9 +811,8 @@ public struct Config: Codable, Equatable, Sendable {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // not between another writer's read and write
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(self).write(to: url, options: .atomic)
+        try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
+        try SystemFileOps.writeFollowingLinks(encoder.encode(self), to: url)  // the user's only; their link stays a link
     }
 
     /// `self` written whole (`write`) where there is no file at `url` yet, decided under `AIConfig.fileLock` with the
