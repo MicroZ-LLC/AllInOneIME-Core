@@ -248,7 +248,7 @@ public final class InputSession {
                 // Keys see to autocomplete's suggestion themselves (`autocompleteAfterKey`).
                 if case .key = event {} else { autocompleteSettle() }
             }
-            switch event {
+            switch event.bounded {  // the shell's numbers made sane (SessionEvent+Bounds)
             case let .key(key, context):
                 keptDraftTypedIn(context)  // a key with no focus told first: the field is typed in again
                 handled = self.key(key, context)

@@ -525,6 +525,8 @@ public struct Config: Codable, Equatable, Sendable {
         // A file from before the slider: "slow", "normal", "fast" or "random" (normal, varying).
         let older = try? c.decodeIfPresent(String.self, forKey: .typeOutSpeed)
         let olderRate: Double? = ["slow": 8, "normal": 16, "fast": 32, "random": 16][older ?? ""]
+        // The file's own number, out of the slider's range too: Doctor reports it, the Assistant's preview shows it, an
+        // Undo puts it back. Where it is used it is held in the range (`TypeOut`), and shown without a trap (`TypeOut.label`).
         typeOutRate = try c.decodeIfPresent(Double.self, forKey: .typeOutRate) ?? olderRate ?? d.typeOutRate
         typeOutVaries = try c.decodeIfPresent(Bool.self, forKey: .typeOutVaries) ?? (older == "random")
         typeOutMistakes = try c.decodeIfPresent(Bool.self, forKey: .typeOutMistakes) ?? d.typeOutMistakes
@@ -801,7 +803,7 @@ public struct Config: Codable, Equatable, Sendable {
             return .fresh
         }
         do {
-            return try JSONDecoder().decode(Config.self, from: data)
+            return try OutsideJSON.decode(Config.self, from: data)
         } catch {
             throw ConfigError.malformed(path: url.path, detail: String(describing: error))
         }

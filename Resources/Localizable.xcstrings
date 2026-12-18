@@ -20222,6 +20222,53 @@
         }
       }
     },
+    "Claude Code's settings file (settings.json) couldn't be read or passed on to it, so it wasn't asked" : {
+      "comment" : "读不了 Claude Code 的设置文件（settings.json），或没法把其中的设置交给它，所以没有问它",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstellungsdatei von Claude Code (settings.json) konnte nicht gelesen oder an Claude Code weitergegeben werden, deshalb wurde Claude Code nicht gefragt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el archivo de ajustes de Claude Code (settings.json) ni pasárselo, así que no se le preguntó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de réglages de Claude Code (settings.json) n’a pas pu être lu ni lui être transmis : Claude Code n’a donc pas été interrogé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code の設定ファイル（settings.json）を読み取れなかったか、その設定を渡せなかったため、質問しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code의 설정 파일(settings.json)을 읽거나 그 설정을 전달할 수 없어 묻지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o arquivo de configurações do Claude Code (settings.json) nem repassá-lo, então o Claude Code não foi consultado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不了 Claude Code 的設定檔（settings.json），或沒法把其中的設定交給它，所以沒有問它"
+          }
+        }
+      }
+    },
     "Claude session (your Claude subscription)" : {
       "comment" : "Claude 会话（你的 Claude 订阅）",
       "extractionState" : "stale",

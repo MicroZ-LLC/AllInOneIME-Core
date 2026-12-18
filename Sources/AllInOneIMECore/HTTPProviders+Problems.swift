@@ -7,7 +7,7 @@ import FoundationNetworking
 extension HTTPProviders {
     /// The JSON object of one `data:` payload. Throws for what isn't one, and for an error or a problem it says.
     static func streamObject(fromData payload: String, provider: Provider) throws -> [String: Any] {
-        guard let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else {
+        guard let object = try? OutsideJSON.object(with: Data(payload.utf8)) as? [String: Any] else {
             throw ProviderError.invalidResponse(provider, BedrockClient.capped(payload, 200))
         }
         if let problem = problem(in: object, provider: provider) { throw problem }
@@ -124,7 +124,7 @@ struct StreamCheck {
         }
         guard trimmed.hasSuffix("}") else { return [] }
         let body = lines.joined(separator: "\n"), text = HTTPProviders.hiding(secret, in: body)
-        guard let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return [] }
+        guard let object = (try? OutsideJSON.object(with: Data(text.utf8))) as? [String: Any] else { return [] }
         (lines, size) = ([], 0)
         if let problem = HTTPProviders.problem(in: object, provider: provider) { throw problem }
         // An answer's text is read as it is, the key not masked.

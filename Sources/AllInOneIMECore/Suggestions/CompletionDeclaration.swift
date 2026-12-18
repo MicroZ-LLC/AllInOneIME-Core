@@ -164,8 +164,13 @@ enum CompletionDeclaration {
         }
     }
 
-    /// "90s", "15m", "1h", "7d" in seconds; nil for anything else.
+    /// "90s", "15m", "1h", "7d" in seconds; nil for anything else. A year at most (`longestOutsideTime`): a count near
+    /// Int.max of days is no time any timer or Int takes.
     static func duration(_ text: String) -> TimeInterval? {
+        duration(unbounded: text).map { min($0, .longestOutsideTime) }
+    }
+
+    private static func duration(unbounded text: String) -> TimeInterval? {
         guard let unit = text.last, let count = Int(text.dropLast()), count > 0, text.dropLast().allSatisfy(\.isASCII) else { return nil }
         switch unit {
         case "s": return TimeInterval(count)
@@ -178,7 +183,7 @@ enum CompletionDeclaration {
 
     /// `seconds` as `duration` reads it, in the largest unit that fits whole.
     static func durationText(_ seconds: TimeInterval) -> String {
-        let whole = Int(seconds)
+        let whole = Int(clamping: seconds, rounding: .towardZero)  // a source's, any number
         if whole % 86400 == 0 { return "\(whole / 86400)d" }
         if whole % 3600 == 0 { return "\(whole / 3600)h" }
         if whole % 60 == 0 { return "\(whole / 60)m" }

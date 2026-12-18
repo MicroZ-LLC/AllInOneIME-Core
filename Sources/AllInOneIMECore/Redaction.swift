@@ -432,7 +432,8 @@ public struct Redaction: Sendable {
         for (_, item) in ordered where !kept.contains(where: { NSIntersectionRange($0.range, item.range).length > 0 }) {
             kept.append(item)
         }
-        return kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) }
+        // Back in the original's ranges, those that meet in one of its Characters merged (`merged`).
+        return merged(kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) })
     }
 
     /// Not an address in a git remote ("git@github.com:org/repo") or a URL's user right after its scheme

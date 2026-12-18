@@ -44,7 +44,7 @@ extension UIText {
             case let .failed(status, message):
                 return message.isEmpty ? tr("程序出错（退出码 \(status)）", "The program failed (exit status \(status))") : message
             case let .timedOut(seconds):
-                let n = Int(seconds.rounded())
+                let n = Int(clamping: seconds)
                 return tr("运行超过 \(n) 秒，已停止", "Stopped after \(n) seconds")
             case .tooMuchOutput: return tr("输出太多，已停止", "Stopped: too much output")
             }
@@ -156,7 +156,7 @@ extension UIText {
         case .contextExceeded: return describe(error)
         case .unsupportedLanguage: return "本机的 Apple Intelligence 不支持这种语言：这种语言请换一个 AI 服务"
         case .busy: return "Apple Intelligence 正忙：稍后再试"
-        case let .timedOut(seconds): return "Apple Intelligence \(Int(seconds)) 秒内没有回应"
+        case let .timedOut(seconds): return "Apple Intelligence \(Int(clamping: seconds, rounding: .towardZero)) 秒内没有回应"
         case let .failed(detail): return "Apple Intelligence：\(detail)"
         }
     }

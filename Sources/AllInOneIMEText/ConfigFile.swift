@@ -17,7 +17,7 @@ public enum ConfigFile {
     /// (read even where the whole config can't be decoded).
     public static func uiLanguage(from url: URL = userURL) -> String? {
         guard let data = try? Data(contentsOf: url),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let json = try? OutsideJSON.object(with: data) as? [String: Any],
               let value = json["uiLanguage"] as? String, !value.isEmpty else { return nil }
         return value
     }
