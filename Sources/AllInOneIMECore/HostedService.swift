@@ -193,7 +193,11 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             let raw = [token, credential].reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }
-            throw CredentialMask(token, credential).hiding(HTTPProviders.httpError(provider: .hosted, status: status, body: raw))
+            // Its texts whole, capped once masked (`CredentialMask.capsLater`).
+            let error = CredentialMask.$capsLater.withValue(true) {
+                HTTPProviders.httpError(provider: .hosted, status: status, body: raw)
+            }
+            throw CredentialMask(token, credential).hiding(error)
         }
         return object
     }

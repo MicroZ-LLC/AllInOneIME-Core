@@ -224,13 +224,13 @@ public struct BedrockClient: Sendable {
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
                                        session: session, warmth: warmth, masking: masking)
         }
-        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : CredentialMask()
-        return carried.hiding(temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
+        let adapted = temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
             var body = body
             if withoutTemperature { body.inferenceConfig.temperature = nil }
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
                                        session: session, warmth: warmth, masking: false)
-        })
+        }
+        return masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken).hiding(adapted) : adapted
     }
 
     /// One request, `body` as it is.
@@ -243,8 +243,9 @@ public struct BedrockClient: Sendable {
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         // What the request carries (SigV4: the access key ID, a session token; never the secret key), which a server may
         // echo in its error's type or message.
-        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : CredentialMask()
-        return taskStream(hiding: carried) { continuation in
+        // Its errors' texts whole (`CredentialMask.capsLater`), masked and capped by `carried`, else by the caller.
+        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : nil
+        return taskStream(hiding: carried, cappingLater: true) { continuation in
             let request = try Self.makeRequest(
                 body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
@@ -337,8 +338,14 @@ public struct BedrockClient: Sendable {
         }
     }
 
-    /// Server-provided text ends up in the candidate panel; keep it short.
+    /// Server-provided text ends up in the candidate panel; keep it short (`cut`). Whole inside a client whose errors a
+    /// mask caps once masked (`CredentialMask.capsLater`).
     static func capped(_ s: String, _ limit: Int = 300) -> String {
+        CredentialMask.capsLater ? s : cut(s, limit)
+    }
+
+    /// `s` in at most `limit` characters, and "…" after them if it was longer.
+    static func cut(_ s: String, _ limit: Int) -> String {
         s.count <= limit ? s : String(s.prefix(limit)) + "…"
     }
 

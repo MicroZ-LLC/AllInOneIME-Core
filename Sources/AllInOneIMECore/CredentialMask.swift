@@ -6,9 +6,10 @@ import Foundation
 /// a notice shows as it came read with its JSON escapes or its percent-encoding undone, or both, so an escape in the
 /// JSON (`sk-…`, `\/`, `\\`) or a URL's (`%2F`) can't hide a key, and a part of one (a long key's last characters) is
 /// caught too. Every run of `least` characters that is in a credential is masked, a shorter credential wherever it is
-/// whole, in a longer word too, and the start of one a cap cut (`leastCut`) ("***", as `HTTPProviders.hiding` writes
-/// the whole key); so a type or code that held one is `other` in the diagnostics (`InputSession.closedSet`: no code a
-/// provider sends has a `*`), and the notice never shows it. Each client masks the errors it throws with the
+/// whole, in a longer word too ("***", as `HTTPProviders.hiding` writes the whole key); so a type or code that held one
+/// is `other` in the diagnostics (`InputSession.closedSet`: no code a provider sends has a `*`), and the notice never
+/// shows it. Masked whole, then capped (`capsLater`): a cap can't leave the start of a key, or of an escape in it, that
+/// no reading finds. Each client masks the errors it throws with the
 /// credentials of its request: `SSEStream.events`, `WholeAnswer.events`, `BedrockClient.converseStream`,
 /// `HostedAccount.call`, `NotionAPI.error`; once, where it hands them out (`hiding(_:)` a stream), around what decides
 /// on the error as the server said it (`TemperatureSupport`, `StreamingSupport`, `ChatClient.bedrockStream`'s refresh
@@ -18,21 +19,19 @@ struct CredentialMask: Sendable {
     /// by. A credential shorter than this (a local server's or a proxy's key) is masked where it is whole.
     static let least = 8
 
-    /// The start of a credential masked where a cap cut the text after it (`BedrockClient.capped` ends it with "…"):
-    /// shorter than `least`, so no run of `pieces`, but still the start of the key.
-    static let leastCut = 4
+    /// Inside a client's request (`taskStream`'s `cappingLater`): `BedrockClient.capped` leaves an error's texts
+    /// whole, for `hiding` to cap once masked (the client's, or with `masking` false its caller's), and for what decides
+    /// on the error before (`TemperatureSupport`) to read all the server said: an echo of the key the cap would cut too.
+    @TaskLocal static var capsLater = false
 
     /// Every run of `least` characters of each credential, and each shorter credential whole.
     private let pieces: Set<String>
     /// The lengths of `pieces`, shortest first.
     private let lengths: [Int]
-    /// Each credential's starts from `leastCut` characters up to the shorter of `least` and its whole: what a cap leaves
-    /// of it that `pieces` doesn't find.
-    private let starts: Set<String>
 
     /// `credentials` of any length; nil and empty ones are none.
     init(_ credentials: String?...) {
-        var pieces = Set<String>(), lengths = Set<Int>(), starts = Set<String>()
+        var pieces = Set<String>(), lengths = Set<Int>()
         for credential in credentials.compactMap({ $0 }) where !credential.isEmpty {
             let characters = Array(credential)
             let length = min(characters.count, Self.least)
@@ -40,11 +39,9 @@ struct CredentialMask: Sendable {
             for start in 0...(characters.count - length) {
                 pieces.insert(String(characters[start..<(start + length)]))
             }
-            for end in Self.leastCut..<max(length, Self.leastCut) { starts.insert(String(characters[..<end])) }
         }
         self.pieces = pieces
         self.lengths = lengths.sorted()
-        self.starts = starts
     }
 
     /// `text` with every run it shares with a credential (`least` characters, or a shorter credential whole) as "***";
@@ -76,8 +73,7 @@ struct CredentialMask: Sendable {
     /// escape).
     private typealias Reading = [(character: Character, from: Range<Int>)]
 
-    /// Marks in `covered` what each run of `reading` that is in a credential is written with, and the start of one a cap
-    /// cut (`starts`, just before the "…" the cap ends the text with).
+    /// Marks in `covered` what each run of `reading` that is in a credential is written with.
     private func cover(_ reading: Reading, in covered: inout [Bool]) {
         for length in lengths where reading.count >= length {
             for start in 0...(reading.count - length)
@@ -85,14 +81,6 @@ struct CredentialMask: Sendable {
                 for read in reading[start..<(start + length)] {
                     for index in read.from { covered[index] = true }
                 }
-            }
-        }
-        guard reading.last?.character == "…" else { return }
-        let end = reading.count - 1
-        for length in Self.leastCut..<Self.least where end >= length
-        && starts.contains(String(reading[(end - length)..<end].map { $0.character })) {
-            for read in reading[(end - length)..<end] {
-                for index in read.from { covered[index] = true }
             }
         }
     }
@@ -161,10 +149,10 @@ struct CredentialMask: Sendable {
         return (Character(Unicode.Scalar(byte)), 3)
     }
 
-    /// `error` with what the server said masked (`masked`): a provider's or Bedrock's error, and the problem a stream that
-    /// went unanswered had (`UnansweredStream`). Any other error carries no server text and is itself.
+    /// `error` with what the server said masked (`masked`), then capped (`shown`): a provider's or Bedrock's error, and
+    /// the problem a stream that went unanswered had (`UnansweredStream`). Any other error carries no server text and is
+    /// itself.
     func hiding(_ error: Error) -> Error {
-        guard !pieces.isEmpty else { return error }
         switch error {
         case let error as ProviderError: return hiding(error)
         case let error as BedrockError: return hiding(error)
@@ -176,8 +164,7 @@ struct CredentialMask: Sendable {
     /// `stream`, the error it ends with masked (`hiding`): where a client hands out a stream whose own requests' errors
     /// were read as the server said them (`TemperatureSupport` and `StreamingSupport` decide on them inside).
     func hiding<Element: Sendable>(_ stream: AsyncThrowingStream<Element, Error>) -> AsyncThrowingStream<Element, Error> {
-        guard !pieces.isEmpty else { return stream }
-        return taskStream(hiding: self) { continuation in
+        taskStream(hiding: self) { continuation in
             for try await element in stream { continuation.yield(element) }
         }
     }
@@ -185,20 +172,24 @@ struct CredentialMask: Sendable {
     func hiding(_ error: ProviderError) -> ProviderError {
         switch error {
         case let .http(provider, status, type, message):
-            return .http(provider: provider, status: status, type: type.map(masked), message: masked(message))
+            return .http(provider: provider, status: status, type: type.map { shown($0, 100) }, message: shown(message))
         case let .stream(provider, type, message):
-            return .stream(provider: provider, type: masked(type), message: masked(message))
-        case let .invalidResponse(provider, detail): return .invalidResponse(provider, masked(detail))
+            return .stream(provider: provider, type: shown(type, 100), message: shown(message))
+        case let .invalidResponse(provider, detail): return .invalidResponse(provider, shown(detail, 200))
         default: return error
         }
     }
 
     func hiding(_ error: BedrockError) -> BedrockError {
         switch error {
-        case let .http(status, type, message): return .http(status: status, type: type.map(masked), message: masked(message))
-        case let .stream(type, message): return .stream(type: masked(type), message: masked(message))
-        case let .invalidResponse(detail): return .invalidResponse(masked(detail))
+        case let .http(status, type, message):
+            return .http(status: status, type: type.map { shown($0, 100) }, message: shown(message))
+        case let .stream(type, message): return .stream(type: shown(type, 100), message: shown(message))
+        case let .invalidResponse(detail): return .invalidResponse(shown(detail, 200))
         default: return error
         }
     }
+
+    /// `text` masked, then capped as the parser caps it (`BedrockClient.capped`: a message 300 characters, a type 100).
+    private func shown(_ text: String, _ limit: Int = 300) -> String { BedrockClient.cut(masked(text), limit) }
 }

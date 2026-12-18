@@ -131,9 +131,9 @@ public final class TemperatureSupport: Sendable {
     /// one: a validation error that names either. With an HTTP status, 400 or 422 (Bedrock's ValidationException, the
     /// Claude API's and OpenAI's invalid_request_error, a compatible service's bad request); in the stream, an error of a
     /// type that says so (Bedrock's validationException). Named as a word of its own, decided on the error as the server
-    /// said it: not a part of a longer one (a key the server echoes with the word in it, `sk-local-temperature-…`), nor
-    /// in an echo of the request's `key` longer than it (`sk.local.temperature.proxy`; a key that is the word itself
-    /// can't tell its echo from the word).
+    /// said it, whole: not a part of a longer word (`temperatureWE` in a session token), nor in an echo of the
+    /// request's `key` longer than it (`sk-local-temperature-…`, `sk.local.temperature.proxy`; a key that is the word
+    /// itself can't tell its echo from the word).
     static func refuses(_ error: Error, key: String? = nil) -> Bool {
         let status: Int?, type: String?, message: String
         if case let .http(code, kind, text)? = error as? BedrockError {
@@ -154,7 +154,9 @@ public final class TemperatureSupport: Sendable {
     }
 
     /// Whether `message` names the temperature or top_p as a word, not inside an echo of `key` longer than the word. A
-    /// word: a run of ASCII letters, digits, `_` and `-` (any other character, Chinese too, is between words).
+    /// word: a run of ASCII letters, digits and `_` (any other character, `-` and Chinese too, is between words), so
+    /// hyphenated prose ("temperature-related") names it; "top-p" is two words with the hyphen between. The message is
+    /// as the server said it, not capped (`CredentialMask.capsLater`): an echo of the key is found whole.
     private static func names(in message: String, outside key: String?) -> Bool {
         var echoes: [Range<String.Index>] = []
         if let key, !key.isEmpty {
@@ -164,12 +166,21 @@ public final class TemperatureSupport: Sendable {
                 from = message.index(after: echo.lowerBound)
             }
         }
-        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-")) }
-        return words.contains { word in
-            let inEcho = echoes.contains { echo in
-                echo.contains(word.startIndex) && word.endIndex <= echo.upperBound && message[echo].count > word.count
+        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_")) }
+        let named: [Range<String.Index>] = words.indices.compactMap { index in
+            let word = words[index], lower = word.lowercased()
+            if ["temperature", "top_p", "topp"].contains(lower) { return word.startIndex..<word.endIndex }
+            // "top-p": "top", a hyphen, then "p".
+            guard lower == "top", index + 1 < words.count, case let next = words[index + 1], next.lowercased() == "p",
+                  message[word.endIndex...].hasPrefix("-"), message.index(after: word.endIndex) == next.startIndex
+            else { return nil }
+            return word.startIndex..<next.endIndex
+        }
+        return named.contains { name in
+            !echoes.contains { echo in
+                echo.contains(name.lowerBound) && name.upperBound <= echo.upperBound
+                    && message[echo].count > message[name].count
             }
-            return !inEcho && ["temperature", "top_p", "top-p", "topp"].contains(word.lowercased())
         }
     }
 }

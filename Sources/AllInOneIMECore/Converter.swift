@@ -405,19 +405,20 @@ public final class Converter: Sendable {
 }
 
 /// A stream of what `produce` yields, run in a task of its own: it finishes when `produce` returns, with the error
-/// `produce` throws (the credentials of its request masked in it, `credentials`), and stopping the stream (its consumer
-/// cancelled, or done with it) cancels the task.
+/// `produce` throws (the credentials of its request masked in it, `credentials`; nil: as it was thrown), and stopping
+/// the stream (its consumer cancelled, or done with it) cancels the task. `cappingLater`: a client's request, its
+/// errors' texts whole (`CredentialMask.capsLater`) for `credentials` to cap once masked, or with none its caller's.
 func taskStream<Element: Sendable>(
-    hiding credentials: CredentialMask = CredentialMask(),
+    hiding credentials: CredentialMask? = nil, cappingLater: Bool = false,
     _ produce: @escaping @Sendable (AsyncThrowingStream<Element, Error>.Continuation) async throws -> Void
 ) -> AsyncThrowingStream<Element, Error> {
     AsyncThrowingStream { continuation in
         let task = Task {
             do {
-                try await produce(continuation)
+                try await CredentialMask.$capsLater.withValue(cappingLater) { try await produce(continuation) }
                 continuation.finish()
             } catch {
-                continuation.finish(throwing: credentials.hiding(error))
+                continuation.finish(throwing: credentials?.hiding(error) ?? error)
             }
         }
         continuation.onTermination = { _ in task.cancel() }
