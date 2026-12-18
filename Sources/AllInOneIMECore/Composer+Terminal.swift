@@ -38,6 +38,11 @@ extension Composer {
         guard !secureInputActive() else {
             return .consumed([.updateMarkedText, .notice(command.custom == nil ? messages.secureInputTerminal : messages.secureInputCommand)])
         }
+        // Settings that can't be read refuse every launch (`Egress.check`): said here, before the draft is cleared, so the
+        // user can mend the file and press again. Read again where it leaves, the backstop if it breaks in between.
+        if case .unreadable = sending([], to: .handOff) {
+            return .consumed([.updateMarkedText, .notice(Egress.unreadable(language: messages.language))])
+        }
         // The session runs in its own window: nothing to wait for or insert here.
         let usage = used(command)
         if let custom = command.custom {
