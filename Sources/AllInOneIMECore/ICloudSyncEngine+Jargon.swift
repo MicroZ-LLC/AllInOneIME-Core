@@ -6,17 +6,23 @@ extension ICloudSyncEngine {
     /// can't be searched, a file not downloaded) is never taken for none, which iCloud's would replace: the list alone is
     /// left out of this run (its key out of `theirs` and `known`, so the plan neither takes iCloud's nor sends one), the
     /// file left as it is; the category waits (not recorded as synced) and the rest of it, the custom commands, syncs.
+    /// The list is the user's file at `url`, maybe a link to their dotfiles: followed once, read there, and given back
+    /// with where it was read (`SystemFileOps.LinkTarget`: its folder and the file, by identity), for a list written
+    /// back (`writeFollowingLinks`' `readFrom`). A folder link on the path switched as it is read makes it unreadable.
     static func localJargon(at url: URL, in categories: Set<ICloudSync.Category>, waiting: inout Set<ICloudSync.Category>,
-                            theirs: inout [String: ICloudSync.Entry]?, known: inout [String: ICloudSync.Entry]) -> Data? {
-        guard categories.contains(.jargon) else { return nil }
-        let found = StoreFile.read(url)
+                            theirs: inout [String: ICloudSync.Entry]?,
+                            known: inout [String: ICloudSync.Entry]) -> (Data?, SystemFileOps.LinkTarget) {
+        var file = SystemFileOps.LinkTarget((try? SystemFileOps.linkedFile(url)) ?? url)
+        guard categories.contains(.jargon) else { return (nil, file) }
+        let found: StoreFile.Found<Data>
+        do { found = .value(try file.read()) } catch { found = StoreFile.isNoSuchFile(error) ? .missing : .unreadable }
         if case .unreadable = found {
             waiting.insert(.jargon)
             theirs?[ICloudSync.jargonKey] = nil
             known[ICloudSync.jargonKey] = nil
             StoreFile.log.error("iCloud sync: jargon file not readable; kept as it is, not synced this run")
         }
-        return found.value
+        return (found.value, file)
     }
 
     /// The custom commands, when they joined while the jargon list waited (it couldn't be read, or hadn't come down):

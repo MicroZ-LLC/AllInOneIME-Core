@@ -23,17 +23,22 @@ import Android
 ///   step on its volume), with that file's mode as it was (a file outside the folder may be shared on purpose). A link
 ///   to nothing makes that file, 0600. A folder of that file's that can't be written fails the write; the link is never
 ///   replaced instead. More than 32 links (as many as the system follows) fail the write, every link as it was. A save
-///   that read the file first (`readFollowingLinks`) writes where its bytes came from, and is refused when a link was
-///   re-pointed meanwhile: one file's bytes never go into another.
+///   that read the file first (`readFollowingLinks`: a `LinkTarget`) writes where its bytes came from, and is refused
+///   when a link was re-pointed meanwhile, a folder's on the path too (`profiles/current` switched to another profile):
+///   one file's bytes never go into another.
 ///
 /// The rules of the write itself (POSIX file modes):
 /// - A new file is 0600 whatever the umask. A file that is there is replaced by a new one whose mode is the old one's
 ///   with the group's and others' bits and the owner's execute bit dropped (0644 and 0640 become 0600; 0400 stays
 ///   0400): never widened. A credential file is 0600 whatever it was; a linked file the user manages keeps its mode.
-/// - The new file has its final mode before a byte is in it (`open` with the mode, then `fchmod` past the umask), its
-///   data is on disk (`fsync`) before the rename, and the rename replaces the old file in one step: a crash leaves the
-///   old file whole or the new one, never a part. (As Foundation's atomic write: a hard link to the old file keeps the
-///   old content, the new file is the writer's, extended attributes and an access list aren't carried over.)
+/// - The new file has its final mode before a byte is in it (`open` with the mode, then `fchmod` past the umask), and no
+///   access list: on the Mac a folder's may pass entries on to what is made in it (`chmod +a … file_inherit`), which the
+///   mode bits don't override; they are taken off before the first byte too (`clearAccessList`), and a file whose list
+///   can't be emptied isn't written. (A linked file the user manages keeps what its folder gives it, as its mode.) The
+///   folder `createPrivateFolder` makes is emptied of them the same way. Its data is on disk (`fsync`) before the
+///   rename, and the rename replaces the old file in one step: a crash leaves the old file whole or the new one, never a
+///   part. (As Foundation's atomic write: a hard link to the old file keeps the old content, the new file is the
+///   writer's, extended attributes and an access list aren't carried over.)
 /// - A path that may be a link is never given a mode by its path (`chmod` follows a link, and Linux has no `lchmod`): it
 ///   is opened without following one (`O_NOFOLLOW`), then changed through what was opened (`fchmod`).
 ///
@@ -42,28 +47,86 @@ import Android
 /// linked file the user manages gets that access list too, not the one it had (narrowed, never widened); a credential's
 /// folder is as `createDirectory` makes it (the file in it is the user's alone all the same); and a credential file is
 /// written again even when it holds the same bytes (there is no mode to narrow in place). Links are followed there as
-/// here (`linkedFile`, the same limit of 32), which no test can check on this Mac.
+/// here (`linkedFile`, the same limit of 32), which no test can check on this Mac; a save that read the file first is
+/// bound to it by its path alone there (`LinkTarget` keeps no identity): a folder junction on the path switched between
+/// the read and the write isn't seen.
 extension SystemFileOps {
     /// `writePrivate` for a file the user manages (config.json, the jargon list): a link at `url` is followed (see above);
-    /// `staging` is used only when there is none. `source`, when given: the file a save read the bytes it changed from
-    /// (`readFollowingLinks`); they are written there, and the write is refused (it throws, nothing written) when `url`
-    /// no longer leads to it.
-    static func writeFollowingLinks(_ data: Data, to url: URL, stagingIn staging: URL? = nil, readFrom source: URL? = nil) throws {
+    /// `staging` is used only when there is none and no `source`. `source`, when given: the file a save read the bytes it
+    /// changed from (`readFollowingLinks`); they are written there, and the write is refused (it throws, nothing written)
+    /// when `url` no longer leads to it: another path, or (outside Windows) another folder or file by the same path, a
+    /// folder link on it switched. Its new file is made and renamed in the folder it found, opened, never by its path
+    /// again: a link switched once it was found changes nothing.
+    static func writeFollowingLinks(_ data: Data, to url: URL, stagingIn staging: URL? = nil, readFrom source: LinkTarget? = nil) throws {
         let linked = try linkedFile(url)
         if let source, (linked ?? url).path != source.path { throw linkError(url, tooMany: false) }  // re-pointed since the read
+        #if !os(Windows)
+        if let source, let folder = source.folder {
+            let file = linked ?? url
+            let directory = try openFolder(of: file, as: folder)
+            defer { close(directory) }
+            if let read = source.file, try entry(file, in: directory).map(FileIdentity.init) != read {
+                throw linkError(url, tooMany: false)  // another file by that name now
+            }
+            return try replace(file, with: data, mode: replacementMode(for: file, keeping: linked != nil, in: directory),
+                               madeIn: file.deletingLastPathComponent(), in: directory, shared: linked != nil)
+        }
+        #endif
         guard let linked else { return try SystemFileOps().writePrivate(data, to: url, stagingIn: staging) }
         #if os(Windows)
         try writeUserOnly(data, over: linked, madeIn: linked.deletingLastPathComponent())
         #else
-        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent())
+        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent(),
+                    shared: true)
         #endif
     }
 
     /// The bytes of the file the user manages at `url` (config.json), a link there followed once, and the file they came
     /// from: a save of them goes there (`writeFollowingLinks`' `readFrom`), never into a file a link points to by then.
-    static func readFollowingLinks(_ url: URL) throws -> (data: Data, file: URL) {
-        let file = try linkedFile(url) ?? url
-        return (try Data(contentsOf: file), file)
+    static func readFollowingLinks(_ url: URL) throws -> (data: Data, file: LinkTarget) {
+        var file = LinkTarget(try linkedFile(url) ?? url)
+        let data = try file.read()
+        return (data, file)
+    }
+
+    /// A file the user manages as a save finds it (`readFollowingLinks`; the jargon list a sync run reads): the file a
+    /// link at its path leads to (`url`, links followed: `linkedFile`), and outside Windows the folder it is in and the
+    /// file read, each by device and inode. A folder link on the path switched (`profiles/current` to another profile)
+    /// leaves the path as it was, not them: a save of its bytes goes into that folder over that file, or is refused.
+    struct LinkTarget: Sendable {
+        let url: URL
+        var path: String { url.path }
+        #if !os(Windows)
+        /// The folder as found (nil: none there then), then as read from; the file read (nil: not read, or none there).
+        private(set) var folder: FileIdentity?
+        private(set) var file: FileIdentity?
+        #endif
+
+        init(_ url: URL) {
+            self.url = url
+            #if !os(Windows)
+            var info = stat()
+            folder = stat(url.deletingLastPathComponent().path, &info) == 0 ? FileIdentity(info) : nil
+            #endif
+        }
+
+        /// The file's bytes, read in the folder as found (refused, EAGAIN, when a folder link on the path leads to another
+        /// one now), both remembered. Throws as `Data(contentsOf:)` does (no file: `fileReadNoSuchFile`).
+        mutating func read() throws -> Data {
+            #if os(Windows)
+            return try Data(contentsOf: url)
+            #else
+            let directory = try SystemFileOps.openFolder(of: url, as: folder, reading: true)
+            defer { close(directory) }
+            let fd = openat(directory, url.lastPathComponent, O_RDONLY | O_NOFOLLOW)  // a link there now: re-pointed
+            guard fd >= 0 else { throw SystemFileOps.readError(errno, url) }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            var info = stat(), held = stat()
+            guard fstat(fd, &info) == 0, fstat(directory, &held) == 0 else { throw SystemFileOps.readError(errno, url) }
+            (folder, file) = (FileIdentity(held), FileIdentity(info))
+            return try handle.readToEnd() ?? Data()
+            #endif
+        }
     }
 
     /// The file `url` points to in the end when it is a link (relative links read from their own folder); nil when `url`
@@ -120,26 +183,55 @@ extension SystemFileOps {
         try replace(url, with: data, mode: replacementMode(for: url, keeping: false), madeIn: staging ?? url.deletingLastPathComponent())
     }
 
-    /// The mode of a new file that replaces what is at `url` (not followed): a file's own with the group's and others'
-    /// bits and the owner's execute bit dropped, or as it is when `keeping` (a linked file the user manages); 0600 when
-    /// nothing is there, or a link, or anything but a file.
-    static func replacementMode(for url: URL, keeping: Bool) throws -> mode_t {
-        var info = stat()
-        guard lstat(url.path, &info) == 0 else {
-            guard errno == ENOENT else { throw writeError(errno, url) }
-            return 0o600
-        }
+    /// The mode of a new file that replaces what is at `url` (not followed; `in`: as for `replace`): a file's own with the
+    /// group's and others' bits and the owner's execute bit dropped, or as it is when `keeping` (a linked file the user
+    /// manages); 0600 when nothing is there, or a link, or anything but a file.
+    static func replacementMode(for url: URL, keeping: Bool, in directory: Int32 = AT_FDCWD) throws -> mode_t {
+        guard let info = try entry(url, in: directory) else { return 0o600 }
         guard info.st_mode & 0o170_000 == 0o100_000 else { return 0o600 }  // S_IFMT is S_IFREG: a file
         return info.st_mode & (keeping ? 0o777 : 0o600)
     }
 
+    /// What is at `url` (not followed; `in`: as for `replace`), nil when nothing is.
+    static func entry(_ url: URL, in directory: Int32 = AT_FDCWD) throws -> stat? {
+        var info = stat()
+        guard fstatat(directory, name(url, in: directory), &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            guard errno == ENOENT else { throw writeError(errno, url) }
+            return nil
+        }
+        return info
+    }
+
+    /// `url` as the calls `in` a folder opened take it: its name there, or (`AT_FDCWD`) its path.
+    static func name(_ url: URL, in directory: Int32) -> String { directory == AT_FDCWD ? url.path : url.lastPathComponent }
+
+    /// The folder `file` is in, opened (links on its path followed), refused (EAGAIN: a link on the path switched) when
+    /// it isn't `identity` (when given): a save goes into the folder it read from or nowhere.
+    static func openFolder(of file: URL, as identity: FileIdentity?, reading: Bool = false) throws -> Int32 {
+        let fd = open(file.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY)
+        guard fd >= 0 else { throw reading ? readError(errno, file) : writeError(errno, file) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, identity == nil || FileIdentity(info) == identity else {
+            let code = identity == nil ? errno : EAGAIN
+            close(fd)
+            throw reading ? readError(code, file) : writeError(code, file)
+        }
+        return fd
+    }
+
     /// `data` in a new file of `mode` made in `folder` (on `destination`'s volume), renamed over `destination` itself:
-    /// whatever is there (a file; a link, never what it points to) is replaced in one step.
-    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL) throws {
+    /// whatever is there (a file; a link, never what it points to) is replaced in one step. `directory`: the folder of
+    /// both, opened (`openFolder`), the new file made and renamed in it by name; `AT_FDCWD`, by their paths. The new file
+    /// has no access list (`clearAccessList`) before its first byte, unless `shared` (a linked file the user manages:
+    /// what its folder gives it, as its mode).
+    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD,
+                        shared: Bool = false) throws {
         let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
-        let fd = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, mode)
+        let (made, path) = (name(temporary, in: directory), name(destination, in: directory))
+        let fd = openat(directory, made, O_WRONLY | O_CREAT | O_EXCL, mode)
         guard fd >= 0 else { throw Self.writeError(errno, temporary) }
         var failure: Int32 = fchmod(fd, mode) == 0 ? 0 : errno  // whatever the umask, before any byte
+        if failure == 0, !shared { failure = clearAccessList(fd) }  // whatever the folder passes on, before any byte
         data.withUnsafeBytes { bytes in
             guard let start = bytes.baseAddress else { return }  // no bytes
             var offset = 0
@@ -150,11 +242,26 @@ extension SystemFileOps {
         }
         if failure == 0, fsync(fd) != 0 { failure = errno }
         close(fd)
-        if failure == 0, rename(temporary.path, destination.path) != 0 { failure = errno }
+        if failure == 0, renameat(directory, made, directory, path) != 0 { failure = errno }
         guard failure == 0 else {
-            unlink(temporary.path)
+            unlinkat(directory, made, 0)
             throw Self.writeError(failure, destination)
         }
+    }
+
+    /// The access list of what is open as `fd` emptied: 0, or the error (`errno`); 0 when it has none (or its volume
+    /// keeps none). The Mac's: entries a folder passes on to what is made in it (`file_inherit`), which mode bits don't
+    /// override. Elsewhere nothing to do: Linux's POSIX lists are kept to the mode by their mask (0600: nothing to others).
+    static func clearAccessList(_ fd: Int32) -> Int32 {
+        #if canImport(Darwin)
+        guard let list = acl_get_fd_np(fd, ACL_TYPE_EXTENDED) else { return 0 }  // none (ENOENT), or none kept
+        acl_free(UnsafeMutableRawPointer(list))
+        guard let empty = acl_init(0) else { return errno }
+        defer { acl_free(UnsafeMutableRawPointer(empty)) }
+        return acl_set_fd_np(fd, empty, ACL_TYPE_EXTENDED) == 0 ? 0 : errno
+        #else
+        return 0
+        #endif
     }
 
     /// The folder at `url` narrowed to its owner's bits (0755 becomes 0700) through the folder opened, never a link
@@ -169,8 +276,9 @@ extension SystemFileOps {
     }
 
     /// Whether the file at `url` (not followed: a link there isn't the core's) is this user's, with no other name (a hard
-    /// link's mode is that file's too), and holds `data` already: then it is narrowed to 0600 through the file opened.
-    /// False, nothing changed, for anything else (nothing there, a link, other bytes, a file that can't be read or changed).
+    /// link's mode is that file's too), and holds `data` already: then it is narrowed to 0600, its access list emptied
+    /// (`clearAccessList`), through the file opened. False for anything else (nothing there, a link, other bytes, a file
+    /// that can't be read or changed: maybe an access list taken off, nothing more).
     static func narrowedInPlace(_ url: URL, holding data: Data) -> Bool {
         let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)  // non-blocking: a pipe put there doesn't hold the open
         guard fd >= 0 else { return false }
@@ -179,8 +287,20 @@ extension SystemFileOps {
         guard fstat(fd, &info) == 0, info.st_mode & 0o170_000 == 0o100_000, info.st_nlink == 1, info.st_uid == geteuid(),
               Int(info.st_size) == data.count else { return false }
         let held = (try? FileHandle(fileDescriptor: fd, closeOnDealloc: false).read(upToCount: data.count + 1)) ?? Data()
-        guard held == data else { return false }
+        guard held == data, clearAccessList(fd) == 0 else { return false }
         return info.st_mode & 0o777 == 0o600 || fchmod(fd, 0o600) == 0
+    }
+
+    /// `code` (an `errno`) of a read as Foundation's file errors say it (`Data(contentsOf:)`'s), the POSIX error underneath.
+    static func readError(_ code: Int32, _ url: URL) -> CocoaError {
+        let kind: CocoaError.Code
+        switch code {
+        case EACCES, EPERM: kind = .fileReadNoPermission
+        case ENOENT, ENOTDIR: kind = .fileReadNoSuchFile
+        default: kind = .fileReadUnknown
+        }
+        return CocoaError(kind, userInfo: [NSFilePathErrorKey: url.path,
+                                           NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
     }
 
     /// `code` (an `errno`) as Foundation's file errors say it, the POSIX error underneath.
@@ -197,12 +317,21 @@ extension SystemFileOps {
                                            NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
     }
 }
+
+/// Which file or folder it is (`stat`'s device and inode), whatever path leads to it.
+struct FileIdentity: Equatable, Sendable {
+    let device: UInt64, inode: UInt64
+
+    init(_ info: stat) {
+        (device, inode) = (UInt64(truncatingIfNeeded: info.st_dev), UInt64(truncatingIfNeeded: info.st_ino))
+    }
+}
 #endif
 
 extension SystemFileOps {
     /// The folder at `url` made when nothing is there (followed if a link): its missing parents as `FileManager` makes
-    /// folders, the folder itself the user's only (0700 whatever the umask; on Windows as its parent's, as before). A
-    /// folder that is there keeps its mode.
+    /// folders, the folder itself the user's only (0700 whatever the umask, no access list: `clearAccessList`, or it is
+    /// taken back and the write fails; on Windows as its parent's, as before). A folder that is there keeps its mode.
     public static func createPrivateFolder(at url: URL) throws {
         let files = FileManager.default
         guard !files.fileExists(atPath: url.path) else { return }
@@ -215,6 +344,13 @@ extension SystemFileOps {
             throw writeError(errno, url)
         }
         _ = chmod(url.path, 0o700)  // past a umask that took the owner's bits
+        let fd = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        let failure = fd < 0 ? errno : clearAccessList(fd)  // what its folder passes on to new folders
+        if fd >= 0 { close(fd) }
+        guard failure == 0 else {
+            rmdir(url.path)
+            throw writeError(failure, url)
+        }
         #endif
     }
 }

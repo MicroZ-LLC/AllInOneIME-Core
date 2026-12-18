@@ -357,4 +357,20 @@ extension ClaudeSessionStore {
             try SystemFileOps.writeCredential(Data(file.content.utf8), to: url)
         }
     }
+
+    /// Held while a start writes the MCP servers' files (`writeMCP(_:while:)`), where it reads what it needs (off the
+    /// main thread: `ClaudeSessionManager.launchInputs`); never with a session's state lock held, never by a stop.
+    private static let mcpWriting = NSLock()
+
+    /// `writeMCP` as a session's start does it, before it takes its state lock (a new file is flushed to disk: a slow
+    /// disk would hold up Esc and Settings, which take that lock on the main thread): one start's files at a time, and
+    /// only while `current` (no stop came since the start began: `ClaudeSessionManager`'s count of them). A start given
+    /// up so writes nothing, so its files never land after those of the start that came after it, its servers' keys
+    /// with them (a server unchecked since). Nothing written then.
+    func writeMCP(_ files: [SessionFile], while current: () -> Bool) throws {
+        Self.mcpWriting.lock()
+        defer { Self.mcpWriting.unlock() }
+        guard current() else { return }
+        try writeMCP(files)
+    }
 }
