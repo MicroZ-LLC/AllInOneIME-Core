@@ -184,6 +184,11 @@ extension ICloudSync {
     /// `fileWins`). Only an entry known to name its items' times tells: `theirs` when it does (`listMerge` gives it timed
     /// by value where it doesn't, `timedByValue`), and `mine` always, a change made here by this version (`change`). A
     /// list whose items aren't timed (`itemTimedKeys`: an item is its whole text, never put back) has the record as it is.
+    /// An item whose time the record doesn't know (`unknownTime`: carried from a previous version's entry, or a join's)
+    /// was last changed when its list was at the latest (`time(of:)`'s bound, the record's stamp): a side that holds it
+    /// with a time no later than that (the other Mac's real time for it, from its own record) holds the record's own
+    /// version, not a change; one that holds another version changed it whatever its time (`listMerged` tells it from
+    /// the record's); one put back since, its time later, changed it.
     static func commonItems(_ key: String, _ record: Entry, mine: Entry, theirs: Entry) -> AIConfig.JSONValue? {
         guard itemTimedKeys.contains(key), let itemKey = listItemKey(key), case let .array(items)? = record.value else { return record.value }
         let timed: [(entry: Entry, holds: Set<String>)] = [(mine, true), (theirs, theirs.itemTimes != nil)].compactMap { entry, known in
@@ -191,9 +196,11 @@ extension ICloudSync {
             return (entry, Set(list.compactMap(itemKey)))
         }
         guard !timed.isEmpty else { return record.value }
+        var bound = record  // the record, its items of unknown time as old as its list
+        bound.itemTimes = record.itemTimes?.filter { $0.value != unknownTime }
         return .array(items.filter { item in
             guard let id = itemKey(item), !id.isEmpty else { return true }
-            return !timed.contains { $0.holds.contains(id) && $0.entry.time(of: id) > record.time(of: id) }
+            return !timed.contains { $0.holds.contains(id) && $0.entry.time(of: id) > bound.time(of: id) }
         })
     }
 

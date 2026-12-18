@@ -1,7 +1,8 @@
 import Foundation
 
 /// The collections in a run (`ICloudSyncEngine.run`): merged with iCloud's, what is recorded of one Settings saved
-/// during the run, and when, and of one changed while iCloud can't be reached.
+/// during the run, and when (and of a change whose upload another Mac's run made the run drop), and of one changed while
+/// iCloud can't be reached.
 extension ICloudSyncEngine {
     /// The collections of `plan.merges` (joining, changed here while off with no record, or changed on both Macs) merged
     /// with iCloud's: a list changed on both Macs as merged already, item by item (`Plan.listMerged`); else as on a join.
@@ -69,6 +70,19 @@ extension ICloudSyncEngine {
         guard met else { return }
         let date = max(now, saved ?? Self.modificationDate(configURL) ?? now)
         try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: configURL.path)
+        state.ownConfigWrite = nil
+    }
+
+    /// The config file after `settingsNow` dropped this Mac's changes `dropped` (another Mac's run wrote their keys
+    /// meanwhile), which go up next run. While its date is sync's own write (`State.ownConfigWrite`: this run's, or an
+    /// earlier one's), which dates no change, the next run would stamp them with its own time, and an older change would
+    /// win over an edit another Mac made after it: the file is dated as the latest of them (never after the run, `now`),
+    /// and no longer taken for sync's own write. A save the run's write met dated it already (`dateSavedFile`: the save's
+    /// time, never before the run), and keeps that date. A joining stamp dates nothing.
+    func dateDropped(_ dropped: [ICloudSync.Entry], now: Date, state: inout ICloudSync.State) {
+        guard state.ownConfigWrite != nil, configChangeDate(state) == nil,
+              let latest = dropped.map(\.stamp).filter({ !$0.isJoining }).map(\.modified).max() else { return }
+        try? FileManager.default.setAttributes([.modificationDate: min(latest, now)], ofItemAtPath: configURL.path)
         state.ownConfigWrite = nil
     }
 

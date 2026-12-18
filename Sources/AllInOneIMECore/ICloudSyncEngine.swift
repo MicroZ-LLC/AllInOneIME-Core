@@ -199,7 +199,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
 
         // Values from iCloud (and merged ones) into the config, each checked as Settings checks it.
         let incoming = plan.incoming.filter { $0.key != ICloudSync.jargonKey }
-        var refused: [String: ICloudSync.State.Rejection] = [:]
+        // `dropping`: the record of each key the run put in the config file as planned, should its upload be dropped
+        // (`settingsNow`), as one a save met is recorded (`savedRecord`; nil: none).
+        var refused: [String: ICloudSync.State.Rejection] = [:], dropping: [String: ICloudSync.Entry?] = [:]
         if !incoming.isEmpty || !merged.isEmpty {
             var values = incoming.mapValues(\.value)
             for (key, value) in merged { values[key] = value }
@@ -270,15 +272,16 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 let file = try? Config.load(from: configURL)
                 let current = file.map { ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys)) }
                 for key in result.applied where keys.contains(Self.topKey(key)) {
-                    if let current {
-                        if current[key] == after[key] { continue }
-                    } else if written.contains(Self.topKey(key)) {
-                        continue  // unreadable now: taken as written
+                    let record = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
+                                             after: after, read: config, in: categories, local: local, state: state)
+                    // As written (unreadable now: taken as written): recorded as planned, unless its upload is dropped.
+                    if current.map({ $0[key] == after[key] }) ?? written.contains(Self.topKey(key)) {
+                        dropping[key] = record
+                        continue
                     }
                     skipped.insert(key)
                     plan.outgoing[key] = nil
-                    plan.entries[key] = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
-                                                    after: after, read: config, in: categories, local: local, state: state)
+                    plan.entries[key] = record
                 }
                 // A save met the write: what it changed is as old as the run, not the next one (`dateSavedFile`).
                 dateSavedFile(met: !skipped.isEmpty || current.map { $0 != after } == true, now: now, state: &state)
@@ -354,7 +357,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
 
         // Out: the files first, then the entries that stamp them, then only the entries this Mac writes, into the file as it
         // is now: what another Mac's run wrote since this run read it stays (`settingsNow`).
-        if let remote = remote.map({ settingsNow($0, plan: &plan, state: state) }), !plan.outgoing.isEmpty {
+        if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, now: now, state: &state) }), !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
@@ -396,17 +399,24 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
 
     /// settings.json as it is now, for the run's entries (`plan.outgoing`) to go into; `read`, as the run read it, when it
     /// is the same or can't be read now. Another Mac's run that read it too wrote it meanwhile: its entries stay, and an
-    /// entry of this run's of a key it changed isn't put over it, nor recorded as synced (the record before the run,
-    /// `state`, stays), so that the next run finds this Mac's change still to go up and merges it with that Mac's (a list
-    /// item by item, `ICloudSync.listMerge`). Not the recent questions: put up already, under their own lock.
-    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, state: ICloudSync.State) -> ICloudSync.RemoteSettings {
+    /// entry of this run's of a key it changed isn't put over it, nor recorded as synced, so that the next run finds this
+    /// Mac's change still to go up and merges it with that Mac's (a list item by item, `ICloudSync.listMerge`). Recorded
+    /// as the run found it: a key the run put in the config file as one a save met is (`records`, `savedRecord`: a list as
+    /// iCloud's the run took, never the record from before the run, on which what the run brought would pass for this
+    /// Mac's own addition and come back after that Mac deleted it), any other as before the run (`state`); and dated when
+    /// it was made (`dateDropped`). Not the recent questions: put up already, under their own lock.
+    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], now: Date,
+                     state: inout ICloudSync.State) -> ICloudSync.RemoteSettings {
         guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
-              let now = try? ICloudSync.RemoteSettings.parse(data), now != read else { return read }
-        for key in plan.outgoing.keys where key != ICloudSync.questionsKey && now.entries[key] != read.entries[key] {
+              let current = try? ICloudSync.RemoteSettings.parse(data), current != read else { return read }
+        var dropped: [ICloudSync.Entry] = []
+        for key in plan.outgoing.keys where key != ICloudSync.questionsKey && current.entries[key] != read.entries[key] {
+            if key != ICloudSync.jargonKey, let entry = plan.outgoing[key] { dropped.append(entry) }  // the jargon: its own file's date
             plan.outgoing[key] = nil
-            plan.entries[key] = state.entries[key]
+            plan.entries[key] = records[key] ?? state.entries[key]
         }
-        return now
+        dateDropped(dropped, now: now, state: &state)
+        return current
     }
 
     /// The config file's top-level key a sync key is in ("appProfiles" for "appProfiles.<id>", "redaction" for the hidden

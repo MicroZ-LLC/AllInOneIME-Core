@@ -240,8 +240,8 @@ public enum ICloudSync {
         /// again, they rejoin (`Mode.rejoining`).
         public var paused: Set<Category> = []
         /// The config file's modification date right after this Mac's sync wrote it: a change can't be dated by a write
-        /// that was sync's own. None after a write that met a save in Settings: the file is then dated as the run
-        /// (`ICloudSyncEngine.dateSavedFile`), and that date is the save's.
+        /// that was sync's own. None after a write that met a save in Settings, or a run that dropped an upload of this
+        /// Mac's: the file is then dated as the save (`ICloudSyncEngine.dateSavedFile`) or the change (`dateDropped`).
         public var ownConfigWrite: Date?
         /// The recent questions as they were when this Mac last synced them (a hash of each question's key, never the
         /// text, and when it was asked), to tell a Clear here; and the newest Clear known (`questionsFile`).
