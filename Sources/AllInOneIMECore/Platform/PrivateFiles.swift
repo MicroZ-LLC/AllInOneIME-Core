@@ -156,12 +156,13 @@ extension SystemFileOps {
             #endif
         }
 
-        /// Whether this file, as read, is where `other` was read: the same path, and (outside Windows) the same folder.
+        /// Whether this file, as read, is where `other` was read: the same path, and (outside Windows) the same folder, or
+        /// any folder when `other` found neither file nor folder (a new user's: another writer may have made both since).
         func isPlace(of other: LinkTarget) -> Bool {
             #if os(Windows)
             return path == other.path
             #else
-            return path == other.path && folder == other.folder
+            return path == other.path && (folder == other.folder || (other.folder == nil && !other.found))
             #endif
         }
     }
