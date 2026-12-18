@@ -81,6 +81,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         public var newMachine = false
         /// The recent-questions file on this Mac couldn't be read: set aside under this name, the questions not merged.
         public var questionsSetAside: String?
+        /// Why that file, which isn't a questions file, couldn't be set aside this run (the folder can't be written): the
+        /// questions wait (`waitingFor`), the other categories synced, and the next run tries again.
+        public var questionsError: String?
         /// This Mac's custom commands that iCloud's of the same name replaced when they were merged (logged).
         public var replacedCommands: [String] = []
         /// The custom `suggestions` commands that came from another Mac this run with a program this Mac doesn't run yet,

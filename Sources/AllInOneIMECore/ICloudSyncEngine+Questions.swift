@@ -98,8 +98,9 @@ extension ICloudSyncEngine {
     /// `commitQuestions`: only while it still holds those bytes, so that a question saved since (which sets them aside
     /// itself and writes a new file) is never moved with them. Refused: nothing is moved, and the run waits with the
     /// record as it found it (none seen when "Remember recent questions" is off now, as in `refused`); the next run reads
-    /// what is there then. A move that fails (the folder can't be written) is no set-aside: the run fails with its error,
-    /// the file and the record left as they were, for the next run.
+    /// what is there then. A move that fails (the folder can't be written) is no set-aside: the questions wait, with its
+    /// error in the report (`questionsError`), the file and the record left as they were, for the next run; the other
+    /// categories sync as in any run (one file of this Mac's never stops the rest).
     private func setAsideQuestions(read: Data?, state: inout ICloudSync.State, now: Date, report: inout Report) -> QuestionsResult {
         let url = questionsURL
         let folder = ICloudSyncFolder(url: url.deletingLastPathComponent())
@@ -108,7 +109,8 @@ extension ICloudSyncEngine {
         do {
             committed = try commitQuestions(.setAside, over: read) { aside = try folder.setAside(url.lastPathComponent, now: now) }
         } catch {
-            return .failed(error)
+            report.questionsError = Self.describe(error)
+            return .waiting
         }
         if case let .refused(remember) = committed {
             if remember == false { state.questionsSeen = [:] }
