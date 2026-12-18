@@ -10,8 +10,11 @@ extension ICloudSync {
     /// A synced list goes in as the run's difference, on top of Settings' list, Settings' version of an item both changed
     /// kept (`keepingChanges`: the edit saved during the run is the newer); another list or a plain value Settings
     /// changed is left whole (and the one in use with the languages). The custom commands and this Mac's marks of those
-    /// awaiting confirmation go in as one (`marks`). Which of the run's sync keys the file holds as written is for the
-    /// run to read back (`ICloudSyncEngine`). The top-level keys written, some maybe only in part.
+    /// awaiting confirmation go in as one: the marks worked out from the commands the file will hold and the approvals it
+    /// holds (`marked`), as a change from the file's marks (`marks`), not from those the run read: a mark the run read and
+    /// Settings took away meanwhile (a Delete of a command the merge brings back) is written again. Which of the run's
+    /// sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`). The top-level keys written,
+    /// some maybe only in part.
     @discardableResult
     public static func writeConfig(_ config: Config, readAs old: Config, keys: Set<String>, at url: URL) throws -> Set<String> {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // from the file's read to its write
@@ -46,7 +49,10 @@ extension ICloudSync {
             if values[marksKey] == now[marksKey] { write.remove(marksKey) } else { write.insert(marksKey) }
         }
         guard !write.isEmpty else { return [] }
-        try AIConfig.writing(values, from: then, keys: write, at: url)
+        // The run's marks are the whole set, not a change of those it read: written as a change of the file's (`following`).
+        var from = then
+        from[marksKey] = now[marksKey]
+        try AIConfig.writing(values, from: from, keys: write, at: url)
         return write
     }
 

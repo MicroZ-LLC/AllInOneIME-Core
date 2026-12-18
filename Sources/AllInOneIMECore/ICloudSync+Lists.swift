@@ -162,7 +162,7 @@ extension ICloudSync {
         guard listItemKey(key) != nil, common, mine.value != record.value, theirs.value != mine.value,
               theirs.stamp != mine.stamp, theirs.stamp >= record.stamp else { return nil }
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
-        guard let value = listMerged(file: older.value, old: commonItems(key, record, changedOn: [older, newer]), new: newer.value,
+        guard let value = listMerged(file: older.value, old: commonItems(key, record, mine: mine, theirs: theirs), new: newer.value,
                                      key: key, fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
         if value == mine.value, mine.stamp > theirs.stamp { return mine }  // nothing of iCloud's to add: up as it is
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
@@ -171,15 +171,18 @@ extension ICloudSync {
                      itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
     }
 
-    /// The record's list (`record`, the common copy of a list merged, `listMerge`) without the items one of `entries`
-    /// holds changed since by its own time (`Entry.time(of:)` later than the record's), whatever its version there: one
-    /// put back to the version both Macs had (an edit undone) is a change all the same, and with no common version,
-    /// each side's counts as a change of it, the one made last winning (`listMerged`'s `fileWins`). Only an entry that
-    /// names its items' times tells (one of a version before 0.7.9's names none, each item as old as its list).
-    static func commonItems(_ key: String, _ record: Entry, changedOn entries: [Entry]) -> AIConfig.JSONValue? {
-        guard let itemKey = listItemKey(key), case let .array(items)? = record.value else { return record.value }
-        let timed: [(entry: Entry, holds: Set<String>)] = entries.compactMap { entry in
-            guard entry.itemTimes != nil, case let .array(list)? = entry.value else { return nil }
+    /// The record's list (`record`, the common copy of a list merged, `listMerge`) without the items this Mac's change
+    /// (`mine`) or iCloud's (`theirs`) holds changed since by its own time (`Entry.time(of:)` later than the record's),
+    /// whatever its version there: one put back to the version both Macs had (an edit undone) is a change all the same,
+    /// and with no common version, each side's counts as a change of it, the one made last winning (`listMerged`'s
+    /// `fileWins`). Only an entry known to name its items' times tells: `theirs` when it names one (one of a version
+    /// before 0.7.9's names none, each item as old as its list), and `mine` always, a change made here by this version
+    /// (`change`), which names none when it changed every item it holds (a list of one item just changed). A list whose
+    /// items aren't timed (`itemTimedKeys`: an item is its whole text, never put back) has the record as it is.
+    static func commonItems(_ key: String, _ record: Entry, mine: Entry, theirs: Entry) -> AIConfig.JSONValue? {
+        guard itemTimedKeys.contains(key), let itemKey = listItemKey(key), case let .array(items)? = record.value else { return record.value }
+        let timed: [(entry: Entry, holds: Set<String>)] = [(mine, true), (theirs, theirs.itemTimes != nil)].compactMap { entry, known in
+            guard known, case let .array(list)? = entry.value else { return nil }
             return (entry, Set(list.compactMap(itemKey)))
         }
         guard !timed.isEmpty else { return record.value }

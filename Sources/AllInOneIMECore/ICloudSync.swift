@@ -448,10 +448,12 @@ public enum ICloudSync {
         // This Mac's own, put up again with a real stamp (now) when it went up as a joining Mac's (`Stamp.joining`): but
         // for a value at this version's default (`defaults`), which nobody set here. Stamped now, it would look like a
         // change, and go over one another Mac made meanwhile and hasn't put up yet (two Macs upgraded from 0.6.5 at once,
-        // each with its default up as a joining Mac's, the switch that learns English words turned off on a third).
+        // each with its default up as a joining Mac's, the switch that learns English words turned off on a third). Its
+        // items as old as they were as it joined (`itemTimes`), not as the new stamp: a change made on top of it would
+        // name each with that stamp, and win over an older edit another Mac made of an item it never changed.
         func real(_ entry: Entry, _ key: String) -> Entry {
             guard entry.stamp.isJoining, entry.value != defaults[key] else { return entry }
-            return Entry(value: entry.value, stamp: Stamp(modified: now, by: mac))
+            return Entry(value: entry.value, stamp: Stamp(modified: now, by: mac), itemTimes: itemTimes(key, entry.value, stamp: now, from: [entry]))
         }
         for key in all.sorted() {
             guard let category = category(of: key), categories.contains(category) else {
