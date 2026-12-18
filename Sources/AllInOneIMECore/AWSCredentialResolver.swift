@@ -457,7 +457,7 @@ public final class AWSCredentialResolver: Sendable {
         } catch AWSProcessError.notFound {
             throw AWSCredentialError.processNotFound(profile: profile, program: program)
         } catch let AWSProcessError.timedOut(seconds) {
-            throw AWSCredentialError.processTimedOut(profile: profile, program: program, seconds: Int(seconds.rounded()))
+            throw AWSCredentialError.processTimedOut(profile: profile, program: program, seconds: Int(clamping: seconds))
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as AWSCredentialError {

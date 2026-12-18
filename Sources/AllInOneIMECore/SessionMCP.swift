@@ -158,7 +158,7 @@ public enum MCPServers {
 
     /// The servers of a JSON config's `mcpServers` (Claude Code's, Kiro's), by name.
     static func fromJSON(_ data: Data?) -> [MCPServer] {
-        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let data, let object = try? OutsideJSON.object(with: data) as? [String: Any],
               let servers = object["mcpServers"] as? [String: Any] else { return [] }
         return servers.compactMap { name, value in
             guard let entry = value as? [String: Any], entry["disabled"] as? Bool != true else { return nil }

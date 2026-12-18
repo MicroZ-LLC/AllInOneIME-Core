@@ -536,7 +536,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     }
 
     private static func ended(_ process: any ClaudeSessionProcess, within seconds: TimeInterval) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(seconds)
+        let deadline = ContinuousClock.now + .heldSeconds(seconds)
         while process.isRunning {
             guard ContinuousClock.now < deadline else { return false }
             do { try await Task.sleep(for: .milliseconds(20)) } catch { return !process.isRunning }
@@ -672,10 +672,12 @@ public final class ClaudeSessionManager: @unchecked Sendable {
 
     /// The arguments of the command that says whether the agent is signed in, as the session will find it (Claude
     /// Code's `claude auth status`, `ClaudeSession.authStatusArguments`; `kiro-cli whoami`), run in `store.directory`;
-    /// the folder and its provider settings are written first. Its exit status and output: `backend.signedIn`.
+    /// the folder and its provider settings are written first (none when the user's can't be read: Claude Code's own
+    /// sign-in is checked then, while a question isn't asked, `ClaudeSessionError.settingsUnreadable`). Its exit status and
+    /// output: `backend.signedIn`.
     public func authStatusArguments() -> [String] {
         try? store.prepare()
-        return backend.availabilityArguments(settings: providerSettings())
+        return backend.availabilityArguments(settings: try? providerSettings())
     }
 
     // MARK: - What the session was told
@@ -842,12 +844,15 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     /// handshake), with the web tools `wanted` (as for `follow`); one whose agent can't be kept to them isn't started
     /// (`notWebOnly`: the provider answers). Its conversation's lock is held until it ends (`ConversationLocks`). Nil when
     /// none runs and what starting one reads wasn't read yet (`inputs`; its MCP servers, for open web tools): read first,
-    /// with the lock let go (`.launch`).
+    /// with the lock let go (`.launch`). The user's provider settings not had (`LaunchInputs.settings`): throws that
+    /// first, nothing launched, before the folder's own errors (the same unwritable folder) can hide it: those let the
+    /// provider answer, this doesn't (`FastRoute.fallbackNote`).
     private func start(_ state: inout State, web wanted: SessionWeb, _ inputs: LaunchInputs?) throws -> (Running, opening: [Action])? {
         if let running = state.running { return (running, []) }
         guard let web = backend.effective(wanted) else { throw ClaudeSessionError.notWebOnly }
         // The MCP servers' files are written as what it reads is (`launch`): for open web tools' servers, or none.
         guard let inputs, (web == .open) == (inputs.mcp != nil) else { return nil }
+        let settings = try inputs.settings.get()
         let held = HeldLock()
         do {
             try store.prepare()
@@ -857,8 +862,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             state.generation += 1
             let generation = state.generation
             let servers = try inputs.mcp?.get() ?? .none  // their files written, or the error that kept them from it
-            let arguments = backend.arguments(sessionID: id, resume: resume, settings: inputs.settings, web: web, mcp: servers,
-                                              directory: store.directory)
+            let arguments = backend.arguments(sessionID: id, resume: resume, settings: settings, web: web, mcp: servers, directory: store.directory)
             let driver = backend.driver(sessionID: id, agentSessionID: store.agentSessionID(), resume: resume,
                                         directory: store.directory, web: web, mcp: servers)
             let process = try inputs.launcher.start(arguments, in: store.directory, extraEnvironment: backend.environment(for: web),
@@ -1333,14 +1337,18 @@ extension ClaudeSessionManager {
         /// none, removed, are written all the same). Else the servers, their files written, or the error that kept them
         /// from being written: the start fails so.
         var mcp: Result<SessionMCP, any Error>?
-        var settings: URL?
+        /// A failure: the user's settings there but unreadable, or not written (`providerSettings`); no process starts with
+        /// it (`start` throws it before the launcher is asked), not even a prewarm's: one without them may go around the
+        /// gateway they set.
+        var settings: Result<URL?, Error>
     }
 
-    /// The user's provider settings written into the session's folder, nil when there are none (or the agent takes none).
-    /// Their file is read, never under the state's lock (`LaunchInputs`).
-    private func providerSettings() -> URL? {
+    /// The user's provider settings written into the session's folder, nil when there are none (or the agent takes none);
+    /// throws when their file is there but can't be read whole, or they can't be written
+    /// (`ClaudeSessionStore.copyProviderSettings`). Their file is read, never under the state's lock (`LaunchInputs`).
+    private func providerSettings() throws -> URL? {
         guard backend.usesProviderSettings else { return nil }
-        return userSettings().flatMap { store.writeProviderSettings(from: $0) }
+        return try userSettings().flatMap { try store.copyProviderSettings(from: $0) }
     }
 
     /// `.launch`: what a start with the web tools `wanted` reads read with the lock let go, then, under it, the process
@@ -1349,7 +1357,7 @@ extension ClaudeSessionManager {
     /// did what this one was for, and the files there are its process's.
     private func launch(_ wanted: SessionWeb) -> [Action] {
         let begun = startsAndStops.withLock { $0 }, current = { self.startsAndStops.withLock { $0 } == begun }
-        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved(), settings = providerSettings()
+        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved(), settings = Result { try providerSettings() }
         // The files made with no lock of the session's held; written, and the process started with them, under the files'
         // lock (`writeMCP(_:while:then:)`, then the state's): no other start's files land between this one's and its start.
         return store.writeMCP(backend.mcpFiles(servers ?? .none), while: current) { written in

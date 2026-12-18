@@ -158,7 +158,8 @@ extension Composer {
         let rows = oneAtRows, count = rows.count
         guard count > 0 else { return }
         let current = oneAtHighlighted
-        oneAtHighlight = wraps ? ((current + steps) % count + count) % count : min(max(current + steps, 0), count - 1)
+        // `steps` as the shell told it (any Int): round the ends by its remainder, else held at them, never past Int's ends.
+        oneAtHighlight = wraps ? (current + steps % count + count) % count : min(max(current.saturatingAdding(steps), 0), count - 1)
         oneAtTop = oneAtFirstVisible
         oneAtHighlightMoved = true
         oneAtHighlightedID = rows[oneAtHighlight].id

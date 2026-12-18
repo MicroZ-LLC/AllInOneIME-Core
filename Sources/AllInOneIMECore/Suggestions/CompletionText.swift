@@ -158,7 +158,7 @@ public enum CompletionOutput {
     /// whose matches are digits.
     public static func read(_ data: Data, digitsOnly: Bool = false) -> Result<CompletionList, Failure> {
         guard data.count <= CompletionList.maxBytes else { return .failure(.tooLarge(bytes: data.count)) }
-        guard let object = (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) as? [String: Any],
+        guard let object = (try? OutsideJSON.object(with: data, options: [.fragmentsAllowed])) as? [String: Any],
               let entries = object["items"] as? [Any] else { return .failure(.notAList) }
         guard entries.count <= CompletionList.maxItems else { return .failure(.tooManyItems(entries.count)) }
         var items: [CompletionItem] = []

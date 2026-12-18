@@ -184,7 +184,7 @@ public struct AntigravityBackend: SessionBackend {
     static func signedIn(environment: [String: String], home: URL, keychain: () -> Bool) -> Bool {
         let settings = home.appendingPathComponent(".gemini/antigravity-cli/settings.json")
         let object = (try? Data(contentsOf: settings))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            .flatMap { try? OutsideJSON.object(with: $0) as? [String: Any] } ?? [:]
         if object["gcp"] != nil { return true }
         if object["modelProvider"] as? String == "gemini" {
             return !(environment["GEMINI_API_KEY"] ?? "").isEmpty || !(environment["GOOGLE_API_KEY"] ?? "").isEmpty
@@ -278,7 +278,7 @@ final class AntigravityDriver: SessionDriver {
     func refusal() -> ClaudeSessionError? { permissionFiles.kept(in: directory) ? nil : .notWebOnly }
 
     func received(_ line: Data) -> (events: [ClaudeSession.Event], replies: [Data]) {
-        let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] ?? [:]
+        let object = (try? OutsideJSON.object(with: line)) as? [String: Any] ?? [:]
         if let setting, object["method"] == nil, object["id"] as? String == setting {
             self.setting = nil
             let (events, lines) = (heldEvents, heldLines)
@@ -314,7 +314,7 @@ final class AntigravityDriver: SessionDriver {
     /// The lines sent by the inner driver, their requests noted; held while the model is being set.
     private func pass(_ lines: [Data]) -> [Data] {
         for line in lines {
-            guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+            guard let object = (try? OutsideJSON.object(with: line)) as? [String: Any],
                   let id = object["id"] as? Int, let method = object["method"] as? String else { continue }
             sent[id] = (method, (object["params"] as? [String: Any])?["sessionId"] as? String)
             if method == "session/load" { loading = true }
@@ -360,7 +360,7 @@ extension Config {
     public static func migrateGeminiCLISession(at url: URL = defaultURL, antigravityInstalled: () -> Bool) throws -> Bool {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }
         guard let data = try? Data(contentsOf: url),
-              let file = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let file = (try? OutsideJSON.object(with: data)) as? [String: Any],
               file["questionBackend"] as? String == QuestionBackend.geminiCLISession else { return false }
         let old = try load(from: url)
         var new = old

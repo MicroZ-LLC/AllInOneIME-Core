@@ -15,7 +15,7 @@ extension Config {
     /// The config in `data`, the bytes of the file at `url` (`load`); `ConfigError.malformed` when they aren't one.
     static func decoded(_ data: Data, from url: URL) throws -> Config {
         do {
-            return try JSONDecoder().decode(Config.self, from: data)
+            return try OutsideJSON.decode(Config.self, from: data)
         } catch {
             throw ConfigError.malformed(path: url.path, detail: String(describing: error))
         }

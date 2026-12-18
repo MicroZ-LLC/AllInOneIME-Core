@@ -18,7 +18,7 @@ public enum CommandRunner {
             switch self {
             case let .notFound(program): return "Program not found: \(program)"
             case let .failed(status, message): return message.isEmpty ? "The program failed (exit status \(status))" : message
-            case let .timedOut(seconds): return "Stopped after \(Int(seconds.rounded())) seconds"
+            case let .timedOut(seconds): return "Stopped after \(Int(clamping: seconds)) seconds"
             case .tooMuchOutput: return "Stopped: too much output"
             }
         }
