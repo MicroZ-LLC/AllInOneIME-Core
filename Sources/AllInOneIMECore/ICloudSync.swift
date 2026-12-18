@@ -249,6 +249,10 @@ public enum ICloudSync {
         public var questionsCleared: Date?
         /// "Remove from iCloud…" asked while `settings.json` wasn't downloaded: done by the next run that can read it.
         public var pendingRemovals: Set<Category> = []
+        /// This Mac's changes of the lists whose items have times (`itemTimedKeys`) as the runs that couldn't reach iCloud
+        /// found them, until a run that can puts them up: each item changed as old as when a run first found it so (its
+        /// file's date then), whatever else is saved before it goes up (`localEntry`, `waitingRecord`).
+        public var pending: [String: Entry] = [:]
 
         public init(macID: String = UUID().uuidString) { self.macID = macID }
 
@@ -279,6 +283,7 @@ public enum ICloudSync {
             }
             if case let .string(text)? = fields["questionsCleared"] { state.questionsCleared = ICloudSync.date(text) }
             if let names = fields["pendingRemovals"]?.strings { state.pendingRemovals = Set(names.compactMap(Category.init(rawValue:))) }
+            state.pending = Entry.all(in: fields["pending"])
             if case let .object(rejected)? = fields["rejected"] {
                 for (key, value) in rejected {
                     guard case let .object(f) = value, case let .string(modified)? = f["modified"], let date = ICloudSync.date(modified),
@@ -302,6 +307,7 @@ public enum ICloudSync {
             if !questionsSeen.isEmpty { fields["questionsSeen"] = .object(questionsSeen.mapValues { .string(ICloudSync.dateText($0)) }) }
             if let questionsCleared { fields["questionsCleared"] = .string(ICloudSync.dateText(questionsCleared)) }
             if !pendingRemovals.isEmpty { fields["pendingRemovals"] = .array(pendingRemovals.map(\.rawValue).sorted().map { .string($0) }) }
+            if !pending.isEmpty { fields["pending"] = .object(pending.mapValues(\.json)) }
             if !rejected.isEmpty {
                 fields["rejected"] = .object(rejected.mapValues { rejection in
                     .object(["modified": .string(ICloudSync.dateText(rejection.stamp.modified)), "by": .string(rejection.stamp.by),
@@ -408,6 +414,8 @@ public enum ICloudSync {
         /// Of `merges`, the lists changed both here and in iCloud since this Mac last synced them (`listMerge`): the
         /// result, and the stamp it goes up with.
         public var listMerged: [String: Entry] = [:]
+        /// With iCloud not read: this Mac's changes to keep until they go up (`State.pending`, `waitingRecord`).
+        public var pending: [String: Entry] = [:]
     }
 
     /// The merge, key by key, of this Mac's values `local`, its record `known` (the keys' values and stamps when it last
@@ -426,11 +434,12 @@ public enum ICloudSync {
     /// this version's default it joined with, unchanged since, is never made a change: it goes back up as it joined, and
     /// iCloud's is taken when that is another joining Mac's (Macs that joined, or upgraded, at once). A value of iCloud's
     /// refused here (`refused`, by its stamp) is checked again each run, and this Mac's never goes over it unless changed
-    /// here.
+    /// here. A list item changed here that runs found while iCloud couldn't be read (`waited`, `State.pending`) is as old
+    /// as when they first found it.
     public static func plan(local: [String: AIConfig.JSONValue], known: [String: Entry], remote: [String: Entry]?,
                             categories: Set<Category>, modes: [Category: Mode] = [:], mac: String, now: Date,
                             changedAt: (String) -> Date? = { _ in nil }, ignoringLocalAbsence: Set<String> = [],
-                            refused: [String: Stamp] = [:]) -> Plan {
+                            refused: [String: Stamp] = [:], waited: [String: Entry] = [:]) -> Plan {
         var plan = Plan()
         var all = Set(local.keys).union(known.keys)
         if let remote { all.formUnion(remote.keys) }
@@ -521,9 +530,9 @@ public enum ICloudSync {
                     plan.entries[key] = entry
                 }
             case .normal:
-                let mine = localEntry(key, value, record: record, absent: absent, mac: mac, now: now, changedAt: changedAt(key))
+                let mine = localEntry(key, value, record: record, absent: absent, mac: mac, now: now, changedAt: changedAt(key), waited: waited[key])
                 guard remote != nil else {
-                    plan.entries[key] = waitingRecord(key, mine: mine, record: record)
+                    (plan.entries[key], plan.pending[key]) = waitingRecord(key, mine: mine, record: record)
                     continue
                 }
                 guard let theirs else {
@@ -597,34 +606,6 @@ public enum ICloudSync {
     static func changeBase(_ key: String, _ record: Entry?) -> Stamp? {
         guard mergedOnJoin.contains(key), let record else { return nil }
         return record.base ?? record.stamp
-    }
-
-    /// `remote` with one entry per app where several spell its bundle id differently (two Macs added it at once): the
-    /// newest. The others stay in the file as they are and are ignored.
-    public static func collapsingAppKeys(_ remote: [String: Entry]) -> [String: Entry] {
-        var newest: [String: String] = [:]
-        for key in remote.keys.sorted() where key.hasPrefix(appPrefix) {
-            let id = key.lowercased()
-            if let other = newest[id], let a = remote[other], let b = remote[key], a.stamp >= b.stamp { continue }
-            newest[id] = key
-        }
-        return remote.filter { !$0.key.hasPrefix(appPrefix) || newest[$0.key.lowercased()] == $0.key }
-    }
-
-    /// `local`'s app keys spelled as `known` spells them where they differ only in case (bundle ids are matched ignoring
-    /// case, as the config does): "appProfiles.com.apple.Mail" here is iCloud's "appProfiles.com.apple.mail".
-    public static func matchingAppKeys(_ local: [String: AIConfig.JSONValue], to known: some Sequence<String>) -> [String: AIConfig.JSONValue] {
-        var spelled: [String: String] = [:]
-        for key in known.sorted() where key.hasPrefix(appPrefix) { spelled[key.lowercased()] = spelled[key.lowercased()] ?? key }
-        var out: [String: AIConfig.JSONValue] = [:]
-        for (key, value) in local {
-            guard key.hasPrefix(appPrefix), let other = spelled[key.lowercased()], other != key, local[other] == nil else {
-                out[key] = value
-                continue
-            }
-            out[other] = value
-        }
-        return out
     }
 
     // MARK: - Checks

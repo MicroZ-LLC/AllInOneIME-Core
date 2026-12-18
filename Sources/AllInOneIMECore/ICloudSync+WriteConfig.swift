@@ -53,10 +53,11 @@ extension ICloudSync {
     /// `new` (a run's value of a key, read as `old`) with `old`'s value wherever `file` (the key in the file now) changed
     /// it since: fields of objects one by one, at every depth; anything else whole. Written from `old`, it leaves exactly
     /// the file's changes. A synced list is the file's with the run's difference applied, the file's version of an item
-    /// both changed kept (`listMerged`, `fileWins`): written from `old` (`AIConfig.merged`), it stays so.
+    /// both changed kept (`writersList`, `fileWins`): written from `old` (`AIConfig.merged`), it stays so; merged past
+    /// its limit (two fifth languages), it is `old`, which leaves the file's list, Settings' newer change, whole.
     static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
         if new == old || file == old { return new }
-        if let list = listMerged(file: file, old: old, new: new, key: key, fileWins: { _ in true }) { return list }
+        if let list = writersList(file: file, old: old, new: new, key: key, fileWins: { _ in true }, newer: old) { return list }
         guard case let .object(newFields)? = new, case let .object(oldFields)? = old, case let .object(fileFields)? = file else {
             return old
         }
@@ -71,6 +72,32 @@ extension ICloudSync {
     /// (`Config.unconfirmedCommands`, decision 26): this Mac's own, never synced.
     static let marksKey = "unconfirmedCommands"
 
+    /// The marks (`marksKey`) a writer's save leaves in the config file, `file` (the save's other keys written into it,
+    /// its custom commands merged), the save changing them from `old` to `new` with its custom commands `saved`: the
+    /// file's, with that change applied, never the save's whole over a mark another writer put in meanwhile (a run's
+    /// of a command it brought, `writeConfig`, between Settings' read and its save). A mark the save took away goes
+    /// where the save holds the command it marks (with that program: an Allow, an edit, which confirm it); taken away
+    /// with its command (a Delete), it stays as long as the file holds that command (one another Mac edited, which the
+    /// merge kept). A mark of no command the file holds goes. Left out when none is left, as the config file does.
+    static func marks(_ file: [String: AIConfig.JSONValue], old: AIConfig.JSONValue?, new: AIConfig.JSONValue?,
+                      saved: AIConfig.JSONValue?) -> AIConfig.JSONValue? {
+        func read(_ value: AIConfig.JSONValue?) -> [CustomCommand.Unconfirmed] {
+            value.flatMap { decodes([CustomCommand.Unconfirmed].self, $0) } ?? []
+        }
+        func commands(_ value: AIConfig.JSONValue?) -> [CustomCommand] {
+            value.flatMap { decodes([CustomCommand.Entry].self, $0) }?.compactMap(\.command) ?? []
+        }
+        let (before, after, saving) = (read(old), read(new), commands(saved))
+        var ending = read(file[marksKey]).filter { mark in
+            after.contains(mark) || !before.contains(mark) || !saving.contains(where: mark.marks)
+        }
+        ending += after.filter { !before.contains($0) && !ending.contains($0) }
+        let held = commands(file[commandsKey])
+        var config = Config.default
+        config.unconfirmedCommands = ending.filter { mark in held.contains(where: mark.marks) }
+        return AIConfig.encoded(config)[marksKey]
+    }
+
     /// `file` (the config file as a run writes it) read as a config, its custom commands marked (`marksKey`) from those
     /// commands and the approvals of `approved` (the file as it is when the run writes): each `suggestions` command is
     /// marked unless its program is one `approved` runs, made, saved or allowed on this Mac (`Config.unconfirmed(after:)`:
@@ -81,5 +108,25 @@ extension ICloudSync {
         guard var ending = decodes(Config.self, .object(file)) else { return nil }
         ending.unconfirmedCommands = ending.unconfirmed(after: approved)
         return ending
+    }
+}
+
+extension AIConfig {
+    /// What follows from the keys `written` into `file` by a writer (`writing`; `before` and `values` its config before
+    /// and after its change, as the file holds them): the one in use leads its list (a list merged with the file's may
+    /// start with another than the writer's); and the marks of the custom commands awaiting confirmation, written, are
+    /// the writer's change of them (`ICloudSync.marks`), never its marks whole.
+    static func following(_ file: inout [String: JSONValue], written: Set<String>, from before: [String: JSONValue],
+                          values: [String: JSONValue]) {
+        if written.contains("outputLanguages"), case let .array(codes)? = file["outputLanguages"], let first = codes.first {
+            file["outputLanguage"] = first
+        }
+        if written.contains("inputLanguages"), let first = file["inputLanguages"]?.strings?.first(where: { Language(rawValue: $0) != nil }) {
+            file["defaultInput"] = .string(first)
+        }
+        let marks = ICloudSync.marksKey
+        if written.contains(marks) {
+            file[marks] = ICloudSync.marks(file, old: before[marks], new: values[marks], saved: values[ICloudSync.commandsKey])
+        }
     }
 }

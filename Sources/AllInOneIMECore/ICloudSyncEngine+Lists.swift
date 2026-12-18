@@ -1,7 +1,7 @@
 import Foundation
 
-/// The collections in a run (`ICloudSyncEngine.run`): merged with iCloud's, and what is recorded of one Settings saved
-/// during the run, and when.
+/// The collections in a run (`ICloudSyncEngine.run`): merged with iCloud's, what is recorded of one Settings saved
+/// during the run, and when, and of one changed while iCloud can't be reached.
 extension ICloudSyncEngine {
     /// The collections of `plan.merges` (joining, changed here while off with no record, or changed on both Macs) merged
     /// with iCloud's: a list changed on both Macs as merged already, item by item (`Plan.listMerged`); else as on a join.
@@ -31,6 +31,28 @@ extension ICloudSyncEngine {
             }
         }
         return merged
+    }
+
+    /// When this Mac's changes in the config file were made, as its date says (`ICloudSync.localEntry`): nil when that
+    /// is the date of sync's own write (`State.ownConfigWrite`), which dates no change.
+    func configChangeDate(_ state: ICloudSync.State) -> Date? {
+        guard let date = Self.modificationDate(configURL) else { return nil }
+        return state.ownConfigWrite.map { abs(date.timeIntervalSince($0)) < 0.002 } == true ? nil : date
+    }
+
+    /// A run that can't reach iCloud Drive (`Report.Outcome.unavailable`: turned off, signed out): nothing of iCloud read
+    /// or written, but this Mac's changes of the lists whose items have times kept as the run finds them
+    /// (`ICloudSync.pending`, `State.pending`), each item as old as when a run first found it changed (the config file's
+    /// date then): a save of something else before iCloud is back never makes that change newer than it is.
+    func unavailable(_ config: Config, now: Date) -> Report {
+        var state = ICloudSync.State.load(from: stateURL)
+        let pending = ICloudSync.pending(local: ICloudSync.values(of: config, in: config.iCloudSync.categories), known: state.entries,
+                                         waited: state.pending, mac: state.macID, now: now, changedAt: configChangeDate(state))
+        if pending.mapValues(\.json) != state.pending.mapValues(\.json) {
+            state.pending = pending
+            try? state.write(to: stateURL)
+        }
+        return Report(outcome: .unavailable)
     }
 
     /// The config file after the run's write met a save in Settings (`met`: the file doesn't hold the synced values as

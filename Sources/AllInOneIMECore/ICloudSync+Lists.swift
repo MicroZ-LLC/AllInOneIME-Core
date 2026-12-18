@@ -122,6 +122,25 @@ extension ICloudSync {
         return .array(change.reordersOld ? change.inNewOrder() : change.inFileOrder())
     }
 
+    /// The synced lists config.json leaves out while they are empty (`Config.encode`).
+    static let leftOutWhenEmpty: Set<String> = [englishWordsKey, addedEnglishWordsKey, removedCandidatesKey]
+
+    /// A writer's merge of the synced list `key` (`listMerged`, for `AIConfig.merged` and `keepingChanges`), as the
+    /// config file holds it: a list it leaves out while empty (`leftOutWhenEmpty`) is an empty one, and the merge is
+    /// left out (nil) when it is empty. A list of languages merged past the number the config keeps (two Macs' fifth
+    /// output language: six, which every other Mac refuses) is `newer`, the newer change's list whole, as a run does with
+    /// two lists merged too long (`ICloudSyncEngine.run`). Nil (none at all) when it isn't a list merge.
+    static func writersList(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
+                            wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false },
+                            newer: AIConfig.JSONValue?) -> AIConfig.JSONValue?? {
+        let empty = leftOutWhenEmpty.contains(key) ? AIConfig.JSONValue.array([]) : nil
+        guard let list = listMerged(file: file ?? empty, old: old ?? empty, new: new ?? empty, key: key,
+                                    wholeOnReorder: wholeOnReorder, fileWins: fileWins) else { return nil }
+        let limit = ["outputLanguages": AIConfig.maxOutputLanguages, "inputLanguages": Config.maxInputLanguages][key]
+        if let limit, Set(list.strings ?? []).count > limit { return .some(newer) }
+        return .some(list == empty ? nil : list)
+    }
+
     /// In a normal run, a list changed both here (`mine`, from `record`) and in iCloud (`theirs`) since this Mac last
     /// synced it: both changes, merged (`listMerged`: the older of the two lists with the newer's difference from
     /// `record` applied), stamped after both to go up (`mine` as it is when it is the newer and holds all of iCloud's).
@@ -135,19 +154,39 @@ extension ICloudSync {
     /// value iCloud held: the first Mac's list put up as it joined, or another Mac's). So is one still provisional
     /// (`isProvisional`: this Mac's own join merge) when iCloud's was changed from it (`theirs.base` is the stamp the
     /// merge went up with: that Mac took it, and both changes were made on the value it recorded); otherwise no other
-    /// Mac has seen it, and it is merged again as a join's (`plan`).
+    /// Mac has seen it, and it is merged again as a join's (`plan`). Nor is iCloud's entry older than the record (iCloud
+    /// fell back to an older copy of settings.json): it holds no change made since, and this Mac's list, the newer, goes
+    /// up as it is. An item put back since to the record's version is a change all the same (`commonItems`).
     static func listMerge(_ key: String, mine: Entry, record: Entry, theirs: Entry, mac: String, now: Date) -> Entry? {
         let common = !record.isProvisional(on: mac) || (theirs.base != nil && theirs.base == record.base)
         guard listItemKey(key) != nil, common, mine.value != record.value, theirs.value != mine.value,
-              theirs.stamp != mine.stamp else { return nil }
+              theirs.stamp != mine.stamp, theirs.stamp >= record.stamp else { return nil }
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
-        guard let value = listMerged(file: older.value, old: record.value, new: newer.value, key: key,
-                                     fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
+        guard let value = listMerged(file: older.value, old: commonItems(key, record, changedOn: [older, newer]), new: newer.value,
+                                     key: key, fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
         if value == mine.value, mine.stamp > theirs.stamp { return mine }  // nothing of iCloud's to add: up as it is
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
         return Entry(value: value, stamp: stamp, base: changeBase(key, record),
                      itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
+    }
+
+    /// The record's list (`record`, the common copy of a list merged, `listMerge`) without the items one of `entries`
+    /// holds changed since by its own time (`Entry.time(of:)` later than the record's), whatever its version there: one
+    /// put back to the version both Macs had (an edit undone) is a change all the same, and with no common version,
+    /// each side's counts as a change of it, the one made last winning (`listMerged`'s `fileWins`). Only an entry that
+    /// names its items' times tells (one of a version before 0.7.9's names none, each item as old as its list).
+    static func commonItems(_ key: String, _ record: Entry, changedOn entries: [Entry]) -> AIConfig.JSONValue? {
+        guard let itemKey = listItemKey(key), case let .array(items)? = record.value else { return record.value }
+        let timed: [(entry: Entry, holds: Set<String>)] = entries.compactMap { entry in
+            guard entry.itemTimes != nil, case let .array(list)? = entry.value else { return nil }
+            return (entry, Set(list.compactMap(itemKey)))
+        }
+        guard !timed.isEmpty else { return record.value }
+        return .array(items.filter { item in
+            guard let id = itemKey(item), !id.isEmpty else { return true }
+            return !timed.contains { $0.holds.contains(id) && $0.entry.time(of: id) > record.time(of: id) }
+        })
     }
 
     // MARK: - Lists: when each item was last changed
@@ -182,10 +221,11 @@ extension ICloudSync {
 
     /// `value` of `key` as a change made on this Mac on top of `record`, stamped `stamp`: based on what the record
     /// derives from (`changeBase`), each item the record holds as it is as old as it is there, and one added or changed
-    /// as old as the change (`itemTimes`).
-    static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?) -> Entry {
+    /// as old as the change (`itemTimes`), or as it is in `waited` (the change as a run that couldn't reach iCloud found
+    /// it, `State.pending`) when that holds it as it is.
+    static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?, waited: Entry? = nil) -> Entry {
         Entry(value: value, stamp: stamp, base: changeBase(key, record),
-              itemTimes: itemTimes(key, value, stamp: stamp.modified, from: record.map { [$0] } ?? []))
+              itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [record, waited].compactMap { $0 }))
     }
 
     /// `value` of `key`, this Mac's list merged with iCloud's (`theirs`) as on a join (`mergedOnJoin`), going up stamped
@@ -232,10 +272,11 @@ extension AIConfig {
     /// changed from `old` to `new` written (one `new` has with another value takes it, one `old` had and `new` doesn't
     /// goes); a field the writer left as it was keeps the file's value, and so does one neither knows. A synced list
     /// (`key`, the path of the field: "redaction.customWords") takes only what changed from `old` to `new`
-    /// (`ICloudSync.listMerged`): an item another writer (a sync run, Settings) added or removed meanwhile stays so.
-    /// Anything else is `new`'s.
+    /// (`ICloudSync.listMerged`): an item another writer (a sync run, Settings) added or removed meanwhile stays so; a
+    /// list the file leaves out while it's empty is one (`ICloudSync.writersList`), and one merged past its limit (two
+    /// fifth languages) is `new`, the writer's, whole. Anything else is `new`'s.
     static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, key: String) -> JSONValue? {
-        if let list = ICloudSync.listMerged(file: file, old: old, new: new, key: key, wholeOnReorder: true) { return list }
+        if let list = ICloudSync.writersList(file: file, old: old, new: new, key: key, wholeOnReorder: true, newer: new) { return list }
         guard case let .object(newFields)? = new, case var .object(fields)? = file else { return new }
         let oldFields: [String: JSONValue]
         if case let .object(known)? = old { oldFields = known } else { oldFields = [:] }

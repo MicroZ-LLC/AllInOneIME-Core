@@ -505,6 +505,8 @@ public enum AIConfig {
     /// version doesn't know too. Inside an object-valued key (`appProfiles` per app, `redaction` per field, `openai` …)
     /// only what changed from `old` to `config` is written (`merged`; a synced list item by item): a field written meanwhile by something else (a
     /// Settings window's save over the Assistant's write, or the other way round) and fields this version doesn't know stay.
+    /// So do the marks of custom commands awaiting confirmation the writer didn't take away (`following`: a sync run's of
+    /// a command it brought since the writer read the file, which its save must not let run unconfirmed).
     /// `old` is the config the writer last read or wrote. A missing file is written whole (`Config.write`): whether
     /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
     /// (an English word learned on a fresh install while Settings saves) is patched, never written over.
@@ -519,16 +521,12 @@ public enum AIConfig {
         guard !keys.isEmpty else { return }
         try patchingFile(at: url) { file in
             let written = keys.union(keys.flatMap { companions[$0] ?? [] })
-            for key in written {
+            // The marks of the commands awaiting confirmation, as the writer changed them, once the commands are written
+            // (`following`).
+            for key in written where key != ICloudSync.marksKey {
                 file[key] = merged(file: file[key], old: before[key], new: values[key], key: key)
             }
-            // The one in use leads its list: a list merged with the file's may start with another than the writer's.
-            if written.contains("outputLanguages"), case let .array(codes)? = file["outputLanguages"], let first = codes.first {
-                file["outputLanguage"] = first
-            }
-            if written.contains("inputLanguages"), let first = file["inputLanguages"]?.strings?.first(where: { Language(rawValue: $0) != nil }) {
-                file["defaultInput"] = .string(first)
-            }
+            following(&file, written: written, from: before, values: values)
         }
     }
 

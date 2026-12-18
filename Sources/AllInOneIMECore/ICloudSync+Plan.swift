@@ -27,24 +27,42 @@ extension ICloudSync {
 
     /// This Mac's `value` of `key` in a normal run, as an entry: its `record` when it hasn't changed (or is `absent` and
     /// that is ignored), else a change stamped by `mac` when its file changed (`changedAt`, if known), never later than
-    /// `now` nor before the value it replaces; a list's items it added or changed as old as that (`change`). Nil: no
-    /// value and no record.
+    /// `now` nor before the value it replaces; a list's items it added or changed as old as that (`change`), but those
+    /// a run that couldn't reach iCloud found changed already (`waited`, `State.pending`): as old as they are there.
+    /// Nil: no value and no record.
     static func localEntry(_ key: String, _ value: AIConfig.JSONValue?, record: Entry?, absent: Bool, mac: String, now: Date,
-                           changedAt: Date?) -> Entry? {
+                           changedAt: Date?, waited: Entry? = nil) -> Entry? {
         guard let record else {
             return value.map { Entry(value: $0, stamp: Stamp(modified: min(changedAt ?? now, now), by: mac)) }
         }
         if record.value == value || absent { return record }
         let at = max(min(changedAt ?? now, now), record.stamp.modified.addingTimeInterval(0.001))
-        return change(key, value, stamp: Stamp(modified: at, by: mac), on: record)
+        return change(key, value, stamp: Stamp(modified: at, by: mac), on: record, waited: waited)
     }
 
     /// What a normal run that can't read iCloud (`settings.json` not downloaded) records of `key`: this Mac's entry
     /// (`mine`), but for a synced list with a record, the record: the list as it last synced stays the base of the merge
     /// with iCloud's (`listMerge`) until this Mac's change has gone up. The change itself is stamped again in the run
-    /// that can read iCloud (its file's date), however many runs waited.
-    static func waitingRecord(_ key: String, mine: Entry?, record: Entry?) -> Entry? {
-        guard listItemKey(key) != nil, let record else { return mine }
-        return record
+    /// that can read iCloud (its file's date), however many runs waited; its items' times are kept (`pending`, a list
+    /// changed here whose items have times: `State.pending`), so an item is as old as when a run first found it changed,
+    /// not as the file's last save, which may be of something else.
+    static func waitingRecord(_ key: String, mine: Entry?, record: Entry?) -> (record: Entry?, pending: Entry?) {
+        guard listItemKey(key) != nil, let record else { return (mine, nil) }
+        return (record, itemTimedKeys.contains(key) && mine != record ? mine : nil)
+    }
+
+    /// What a run that can't reach iCloud at all (iCloud Drive off, signed out: `ICloudSyncEngine`) keeps of this Mac's
+    /// values `local` (`State.pending`), as one that can't read `settings.json` does (`waitingRecord`): its changes of the
+    /// lists whose items have times since `known` (its record), made when the config file changed (`changedAt`), those
+    /// found before (`waited`) as old as they were found.
+    static func pending(local: [String: AIConfig.JSONValue], known: [String: Entry], waited: [String: Entry], mac: String,
+                        now: Date, changedAt: Date?) -> [String: Entry] {
+        var out: [String: Entry] = [:]
+        for key in itemTimedKeys {
+            guard let value = local[key], let record = known[key] else { continue }
+            let mine = localEntry(key, value, record: record, absent: false, mac: mac, now: now, changedAt: changedAt, waited: waited[key])
+            out[key] = waitingRecord(key, mine: mine, record: record).pending
+        }
+        return out
     }
 }

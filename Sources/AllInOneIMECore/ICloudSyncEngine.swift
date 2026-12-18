@@ -110,7 +110,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             }
             return Report(outcome: .off)
         }
-        guard folder.isAvailable else { return Report(outcome: .unavailable) }
+        guard folder.isAvailable else { return unavailable(config, now: now) }
         var state = ICloudSync.State.load(from: stateURL)
         var report = Report(outcome: .synced)
         // A record copied from another Mac (Migration Assistant): this Mac gets an id of its own.
@@ -185,15 +185,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         let jargon = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
-        // A change is stamped when its file changed, at most now; not by the config file's time when that was sync's own
-        // write.
-        let configDate = Self.modificationDate(configURL)
-        var own = false
-        if let configDate, let written = state.ownConfigWrite { own = abs(configDate.timeIntervalSince(written)) < 0.002 }
-        let dates = (config: own ? nil : configDate, jargon: Self.modificationDate(jargonURL))
+        // A change is stamped when its file changed, at most now (`configChangeDate`).
+        let dates = (config: configChangeDate(state), jargon: Self.modificationDate(jargonURL))
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
-                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
+                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp), waited: state.pending)
         Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
                                 changedAt: dates.config)
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
@@ -367,7 +363,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             }
         }
 
-        state.entries = plan.entries
+        // The changes not up yet, while iCloud can't be read (none once it can: they are in the record, or up).
+        (state.entries, state.pending) = (plan.entries, plan.pending)
         if let entry = plan.outgoing[q] ?? questionsEntry { state.entries[q] = entry }
         // Refused values are checked again each run (a key saved since lets one in); while iCloud can't be read, the last
         // ones stand.

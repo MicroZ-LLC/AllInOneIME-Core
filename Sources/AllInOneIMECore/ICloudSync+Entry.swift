@@ -88,6 +88,12 @@ extension ICloudSync {
             }
         }
 
+        /// The entries of `json`, an object of them by key (`State`'s record): those it can read; none when it is no object.
+        static func all(in json: AIConfig.JSONValue?) -> [String: Entry] {
+            guard case let .object(fields)? = json else { return [:] }
+            return fields.compactMapValues(Entry.init(json:))
+        }
+
         private static func stamp(_ fields: [String: AIConfig.JSONValue]) -> Stamp? {
             guard case let .string(modified)? = fields["modified"], let date = ICloudSync.date(modified),
                   case let .string(by)? = fields["by"], !by.isEmpty else { return nil }
