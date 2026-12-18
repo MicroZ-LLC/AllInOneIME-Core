@@ -68,45 +68,73 @@ def key_length(part, names):
 
 
 def footer_words(strings, names):
-    """Each word that a translated footer says after a key, with the footer it is in. A footer: an entry whose English
-    has " · " and a part that starts with a key ("Space pick · ⌫ erase", with or without Esc)."""
+    """Each word that a translated footer says after a key, with where it says it: the footer's translation, the part
+    of the footer it is in, as the English and as the translation (all with %@ filled as a key), and the translation's
+    language (the Chinese comment, the code's own Simplified Chinese, is "zh-Hans"). A footer: an entry whose English
+    has a part that starts with a key ("Space pick · ⌫ erase", with or without Esc; "%@ / Esc as typed", one part)."""
     filled = lambda text: re.sub(r"%(\d+\$)?@", "⏎", text)
     words = {}
     for key, entry in strings.items():
-        if " · " not in key or entry.get("extractionState") == "stale":
+        if entry.get("extractionState") == "stale":
             continue
         english = filled(key).split(" · ")
         if not any(key_length(part, names) for part in english):
             continue
-        texts = [localization.get("stringUnit", {}).get("value", "") for language, localization
+        texts = [(language, localization.get("stringUnit", {}).get("value", "")) for language, localization
                  in entry.get("localizations", {}).items() if language != "en"]
         comment = entry.get("comment", "")
         if any("\u4e00" <= c <= "\u9fff" for c in comment):
-            texts.append(comment)
-        for text in filter(None, texts):
+            texts.append(("zh-Hans", comment))
+        for language, text in texts:
             parts = filled(text).split(" · ")
-            if len(parts) != len(english):
+            if not text or len(parts) != len(english):
                 continue
             for part, translation in zip(english, parts):
                 for word in translation.split(" ")[key_length(part, names):]:
-                    words.setdefault(nfc(word), filled(text))
+                    places = words.setdefault(nfc(word), [])
+                    if (filled(text), part, translation, language) not in places:
+                        places.append((filled(text), part, translation, language))
     return words
 
 
+def mentions(text, word):
+    """How many times `text` says `word` as a word of its own: the word exactly ("Suppr.", a name ending in a period),
+    or with the punctuation around it aside ("Espace." is "Espace")."""
+    return sum(1 for token in nfc(text).split(" ")
+               if token == word or token.strip(".,;:!?…()（）「」“”„«»\"'\u00a0") == word)
+
+
+def is_word_after_key(value, keys, english, translation):
+    """Whether `translation`, a part of a translated footer, says `value` (a translation of the keys' names `keys`) as
+    an ordinary word, `english` being the same part of the English. Not when it says it no more often than that part
+    of the English says those keys: then each time it is the key itself, named later in a sentence ("Space picks words;
+    … Space again runs it": "Espace … Espace"). Part by part: a key the English names in one part is no key said as a
+    word in another ("Space picks · type @ first for commands": "Space sélectionne · Espace réservé aux commandes")."""
+    return mentions(translation, value) > sum(mentions(english, key) for key in keys)
+
+
 def translated(names):
+    """The translated names, one set for every language (the panel knows them all, whatever the footer's language), and
+    the clashes. A footer's word is excused (`is_word_after_key`) only by the keys its own language translates as that
+    word: "Espace" in a French footer by Space, never by a key another language happens to translate "Espace"."""
     strings = json.loads(catalog.read_text(encoding="utf-8"))["strings"]
-    found = set()
+    found = {}
     for name in names:
         entry = strings.get(name)
         if not entry or entry.get("extractionState") == "stale":
             continue
-        for localization in entry.get("localizations", {}).values():
+        for language, localization in entry.get("localizations", {}).items():
             value = nfc(localization.get("stringUnit", {}).get("value", ""))
             if value and " " not in value and value not in names:
-                found.add(value)
+                found.setdefault(value, {}).setdefault(language, set()).add(name)
     words = footer_words(strings, names)
-    clashes = {name: words[name] for name in found if name in words}
-    return sorted(found - set(clashes)), clashes
+    clashes = {}
+    for value, keys in found.items():
+        footers = [text for text, english, translation, language in words.get(value, [])
+                   if is_word_after_key(value, keys.get(language, set()), english, translation)]
+        if footers:
+            clashes[value] = footers[0]
+    return sorted(set(found) - set(clashes)), clashes
 
 
 def swift(names):

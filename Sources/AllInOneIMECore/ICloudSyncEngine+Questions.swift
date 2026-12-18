@@ -7,14 +7,14 @@ extension ICloudSyncEngine {
         /// Merged: whether this Mac's list changed, and `questions.json` put up (nil: iCloud's is the same).
         case done(changed: Bool, upload: Data?)
         case waiting
-        /// This Mac's file couldn't be read: set aside, nothing merged this time.
+        /// This Mac's file isn't a questions file: set aside, nothing merged this time.
         case skipped
         case failed(Error)
     }
 
-    /// A commit of the recent questions in a run (`beforeQuestionsCommit`): the merge written into this Mac's file, or
-    /// `questions.json` put up in iCloud.
-    public enum QuestionsCommit: Sendable { case local, upload }
+    /// A commit of the recent questions in a run (`beforeQuestionsCommit`): the merge written into this Mac's file,
+    /// `questions.json` put up in iCloud, or this Mac's file, which isn't a questions file, set aside.
+    public enum QuestionsCommit: Sendable { case local, upload, setAside }
 
     /// The recent questions merged with iCloud's `questions.json` (`{ "entries": […], "cleared": ISO 8601 }`): the
     /// questions of both, newest first, a question once (its newest wording), at most `QuestionHistory.limit`, less every
@@ -24,13 +24,15 @@ extension ICloudSyncEngine {
     /// running is told from this Mac's record (`State.questionsSeen`): questions it had when it last synced that are gone
     /// now, not pushed out by newer ones, dated by the newest of them. Questions deleted because "Remember recent
     /// questions" was turned off are no Clear (`forgetQuestionsSeen`), nor those of a file set aside unreadable when a
-    /// question was saved (`QuestionHistory.write`, which marks it). A file here that can't be read is set aside and
-    /// nothing is merged this time (it is never taken as no questions); one in iCloud that can't be read is set aside as
-    /// `settings.json` is. iCloud's file, readable, is merged whatever its entry says (two Macs' files may have met), and
-    /// the merge goes up; one stamped but not here is waited for.
+    /// question was saved (`QuestionHistory.write`, which marks it). A file here that isn't a questions file is set aside
+    /// and nothing is merged this time (it is never taken as no questions); one that can't be read now is left as it is
+    /// and waited for; one in iCloud that can't be read is set aside as `settings.json` is. iCloud's file, readable, is
+    /// merged whatever its entry says (two Macs' files may have met), and the merge goes up; one stamped but not here is
+    /// waited for.
     ///
-    /// Each commit (`commitQuestions`) is made only if this Mac's file is still byte for byte what the run read (or last
-    /// wrote itself) and "Remember recent questions" is still on: otherwise the run commits nothing more and waits.
+    /// Each commit (`commitQuestions`), setting this Mac's file aside too, is made only if this Mac's file is still byte
+    /// for byte what the run read (or last wrote itself) and "Remember recent questions" is still on: otherwise the run
+    /// commits nothing more and waits.
     func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
                        report: inout Report) -> QuestionsResult {
         let url = questionsURL
@@ -38,12 +40,11 @@ extension ICloudSyncEngine {
         var history = QuestionHistory()
         switch found {
         case .missing: break
+        // There but not readable now: left as it is, the record too, and waited for (`StoreFile.Found.unreadable`).
+        case .unreadable: return .waiting
         default:
             guard let data = found.value, let read = Self.decodedQuestions(data) else {
-                let folder = ICloudSyncFolder(url: url.deletingLastPathComponent())
-                report.questionsSetAside = try? folder.setAside(url.lastPathComponent, now: now)
-                state.questionsSeen = [:]
-                return .skipped
+                return setAsideQuestions(read: found.value, state: &state, now: now, report: &report)
             }
             history = read.history
         }
@@ -91,6 +92,33 @@ extension ICloudSyncEngine {
         let unchanged = icloud.map { $0.data == data } ?? (merged.entries.isEmpty && allCleared == nil && entry == nil)
         return commitMerge((merged, allCleared), read: (found.value, history), upload: unchanged ? nil : data, state: &state,
                            before: before)
+    }
+
+    /// This Mac's file, which isn't a questions file (`read`: its bytes as the run read them), set aside through
+    /// `commitQuestions`: only while it still holds those bytes, so that a question saved since (which sets them aside
+    /// itself and writes a new file) is never moved with them. Refused: nothing is moved, and the run waits with the
+    /// record as it found it (none seen when "Remember recent questions" is off now, as in `refused`); the next run reads
+    /// what is there then. A move that fails (the folder can't be written) is no set-aside: the questions wait, with its
+    /// error in the report (`questionsError`), the file and the record left as they were, for the next run; the other
+    /// categories sync as in any run (one file of this Mac's never stops the rest).
+    private func setAsideQuestions(read: Data?, state: inout ICloudSync.State, now: Date, report: inout Report) -> QuestionsResult {
+        let url = questionsURL
+        let folder = ICloudSyncFolder(url: url.deletingLastPathComponent())
+        var aside: String?
+        let committed: QuestionsCommitted
+        do {
+            committed = try commitQuestions(.setAside, over: read) { aside = try folder.setAside(url.lastPathComponent, now: now) }
+        } catch {
+            report.questionsError = Self.describe(error)
+            return .waiting
+        }
+        if case let .refused(remember) = committed {
+            if remember == false { state.questionsSeen = [:] }
+            return .waiting
+        }
+        report.questionsSetAside = aside
+        state.questionsSeen = [:]
+        return .skipped
     }
 
     /// The merge committed: written here when it changes this Mac's file (as `read`), then put up (`upload`), each
