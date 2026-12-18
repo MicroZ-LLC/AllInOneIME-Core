@@ -8,8 +8,8 @@
 #   make check    both: what every change passes (AGENTS.md's gate)
 #   make strings  the String Catalog (Resources/Localizable.xcstrings) and the keys' names in step with the code
 
-.PHONY: all check lint test build release check-ios swiftlint ratchet portable strings strings-check strings-test \
-	retry-test scope-check lint-baseline redaction-words clean
+.PHONY: all check lint test build release check-ios swiftlint ratchet ratchet-test portable strings strings-check \
+	strings-test retry-test scope-check lint-baseline redaction-words clean
 
 all: build
 
@@ -21,17 +21,24 @@ check: lint test
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
 # SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/check-ratchet.sh), both against today's baselines so
 # that only new problems fail; the core's portability and standalone guards (`portable`); the String Catalog and the
-# keys' names in step with the code (`strings-check`); the String Catalog tool's and the test retry's own tests; which
-# CI test jobs a change runs (Scripts/test-scope.sh, against its table).
+# keys' names in step with the code (`strings-check`); the size ratchet's, the String Catalog tool's and the test
+# retry's own tests; which CI test jobs a change runs (Scripts/test-scope.sh, against its table).
 # LINT_BASE=<a commit> (CI: the PR's base) also fails when a baseline went up since it. `make lint-baseline` lowers the
 # baselines after a fix.
-lint: swiftlint ratchet portable strings-check strings-test retry-test scope-check
+lint: swiftlint ratchet portable strings-check ratchet-test strings-test retry-test scope-check
 
 swiftlint:
 	Scripts/swiftlint.sh
 
 ratchet:
 	Scripts/check-ratchet.sh $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
+
+# Scripts/check-ratchet.sh --base on small repositories of real commits (a file renamed, or a new one in its place), and
+# those repositories kept to themselves when git's repository variables are exported (a hook's GIT_INDEX_FILE).
+ratchet-test:
+	Scripts/check-ratchet-test.sh
+	Scripts/check-ratchet-replaced-test.sh
+	Scripts/check-ratchet-fixtures-test.sh
 
 # The core stays platform-neutral (Scripts/check-core-portable.sh, and its own tests) and standalone: nothing in it
 # reaches above this folder (Scripts/check-core-standalone.sh).
