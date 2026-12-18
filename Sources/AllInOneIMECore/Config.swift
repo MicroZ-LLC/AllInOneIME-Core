@@ -525,9 +525,9 @@ public struct Config: Codable, Equatable, Sendable {
         // A file from before the slider: "slow", "normal", "fast" or "random" (normal, varying).
         let older = try? c.decodeIfPresent(String.self, forKey: .typeOutSpeed)
         let olderRate: Double? = ["slow": 8, "normal": 16, "fast": 32, "random": 16][older ?? ""]
-        // Within the slider's range (`TypeOut.slowestRate` … `fastestRate`), as typing out holds it anyway: a hand-edited
-        // 0 or 1e300 would trap where it is shown as a whole number. Doctor reports the file's own value.
-        typeOutRate = (try c.decodeIfPresent(Double.self, forKey: .typeOutRate) ?? olderRate ?? d.typeOutRate).held(in: TypeOut.slowestRate...TypeOut.fastestRate)
+        // The file's own number, out of the slider's range too: Doctor reports it, the Assistant's preview shows it, an
+        // Undo puts it back. Where it is used it is held in the range (`TypeOut`), and shown without a trap (`TypeOut.label`).
+        typeOutRate = try c.decodeIfPresent(Double.self, forKey: .typeOutRate) ?? olderRate ?? d.typeOutRate
         typeOutVaries = try c.decodeIfPresent(Bool.self, forKey: .typeOutVaries) ?? (older == "random")
         typeOutMistakes = try c.decodeIfPresent(Bool.self, forKey: .typeOutMistakes) ?? d.typeOutMistakes
         // Not chosen (a file from before the setting) or a value a later version added: the default, in a row; key hints
