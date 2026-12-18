@@ -57,6 +57,17 @@ struct ESSentinel: Sendable {
         return String(out.prefix(count))
     }
 
+    /// `count` syllables, a consonant then a vowel each ("bako…"): letters that read as a word, never six consonants or a
+    /// letter three times in a row (what the learned-words rule refuses as random, `EnglishWords.looksRandom`), different
+    /// every call.
+    static func syllables(_ count: Int) -> String {
+        let (consonants, vowels) = (Array("bcdfghjklmnprstvz"), Array("aeiou"))
+        var generator = SystemRandomNumberGenerator()
+        return String((0..<count).flatMap { _ in
+            [consonants[Int(generator.next() % UInt64(consonants.count))], vowels[Int(generator.next() % UInt64(vowels.count))]]
+        })
+    }
+
     /// `count` letters and digits of both cases.
     static func alphanumerics(_ count: Int) -> String {
         let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789")
@@ -98,7 +109,10 @@ struct ESSentinel: Sendable {
             default: return ESSentinel(value: key, planted: key, words: [])
             }
         case .passwordField, .secureInput, .passwordManager:
-            let secret = "Pw" + letters(5) + "Qx" + letters(5)
+            // A word the learned-words rule takes once typed in English (`syllables`): the control
+            // (`ordinaryFieldSendsItsText(.learnedWords)`) learns it, and where nothing may be learned the gate, not the rule
+            // against random letters, is what keeps it. 16 letters: no run of key characters (20 or more).
+            let secret = "Pw" + syllables(3) + "Qx" + syllables(3)
             return ESSentinel(value: secret, planted: secret, words: [])
         }
     }
