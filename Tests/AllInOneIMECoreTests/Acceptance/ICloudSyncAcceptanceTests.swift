@@ -971,8 +971,9 @@ struct ICloudSyncAcceptanceTests {
         #expect(notes[0].first?.value == notes[1].first?.value)
     }
 
-    @Test("merge: a custom-command list is one value: the newer list wins as it is")
-    func listsAreWholeValues() throws {
+    // Decision (plan row 7, pull request #11): a synced LIST merges item by item; the older "newer whole list wins" rule is gone.
+    @Test("merge: a custom-command list merges item by item: an addition on one Mac and a removal on the other both hold")
+    func listsMergeItemByItem() throws {
         let (_, a, b) = ICA.pair { c in
             c.customCommands = [ICA.command("alpha"), ICA.command("beta")]
         }
@@ -987,7 +988,13 @@ struct ICloudSyncAcceptanceTests {
         b.sync(at: 210)
         a.sync(at: 220)
         for mac in [a, b] {
-            #expect(mac.config.customCommands.map(\.name) == ["beta"], "Mac \(mac.name)")
+            #expect(mac.config.customCommands.map(\.name) == ["beta", "gamma"], "Mac \(mac.name)")
+        }
+        // One more run on each Mac changes nothing: both converged.
+        b.sync(at: 230)
+        a.sync(at: 240)
+        for mac in [a, b] {
+            #expect(mac.config.customCommands.map(\.name) == ["beta", "gamma"], "Mac \(mac.name) after one more run")
         }
     }
 
