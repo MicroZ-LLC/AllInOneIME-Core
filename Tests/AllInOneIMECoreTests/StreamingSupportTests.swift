@@ -97,12 +97,15 @@ struct StreamingSupportTests {
         #expect(StubURLProtocol.requests(host: host).count == 1)
     }
 
-    /// A short key (a local server's "ollama") isn't masked: it would cut words apart.
-    @Test func aShortKeyIsNotASecret() throws {
+    /// A short key (a local server's "ollama") is a secret too (decided in Core #15's round 4: any credential, whatever
+    /// its length, masked whole where it is: `CredentialMask`); no key is none.
+    @Test func aShortKeyIsASecretToo() throws {
         var request = URLRequest(url: try #require(URL(string: "http://localhost:11434/v1/chat/completions")))
         request.setValue("Bearer ollama", forHTTPHeaderField: "Authorization")
-        #expect(HTTPProviders.secret(of: request) == nil)
+        #expect(HTTPProviders.secret(of: request) == "ollama")
         request.setValue("Bearer \(Self.key)", forHTTPHeaderField: "Authorization")
         #expect(HTTPProviders.secret(of: request) == Self.key)
+        request.setValue(nil, forHTTPHeaderField: "Authorization")
+        #expect(HTTPProviders.secret(of: request) == nil)
     }
 }

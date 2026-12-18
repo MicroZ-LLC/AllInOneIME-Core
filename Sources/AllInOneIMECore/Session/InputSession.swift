@@ -1250,7 +1250,7 @@ public final class InputSession {
                     do {
                         try await handOff.value(followUp)
                     } catch {
-                        log.error("@question: could not open the Claude session: \(String(describing: error))")
+                        log.error("@question: could not open the Claude session: \(type(of: error)), \(private: String(describing: error))")
                         post(.notice(UIText.describe(error)))
                     }
                 }
