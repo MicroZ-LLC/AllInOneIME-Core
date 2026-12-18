@@ -11,6 +11,10 @@ set -eu
 script="$(cd "$(dirname "$0")" && pwd)/check-ratchet.sh"
 work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-ratchet-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+# The fixtures are repositories of their own: none of the caller's repository variables reaches them (a hook's
+# GIT_INDEX_FILE, a wrapper's GIT_DIR: `git add` and `git commit` would write to the caller's index and branch;
+# check-ratchet-fixtures-test.sh).
+for var in $(git rev-parse --local-env-vars); do unset "$var"; done
 # The fixtures' commits: a made-up author, and none of this machine's git settings (hooks, signing, rename detection).
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export GIT_AUTHOR_NAME="Alex Chen" GIT_AUTHOR_EMAIL=alex.chen@example.com
