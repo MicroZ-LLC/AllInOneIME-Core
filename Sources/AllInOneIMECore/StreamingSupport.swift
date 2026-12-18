@@ -54,8 +54,9 @@ public final class StreamingSupport: Sendable {
     /// it comes, and what comes before any (the usage, a stop with nothing) waits for it: an answer asked again doesn't
     /// follow a stop. A stream that fails before any text, for what it sent or for having none (`fallsBack`), is asked
     /// again once without streaming (`again`), the backend remembered only for #248's pattern (`UnansweredStream`, never
-    /// shown: its problem is); one that ends without text and without saying so comes as it was.
-    func adapting(_ settings: ProviderSettings,
+    /// shown: its problem is); one that ends without text and without saying so comes as it was. `key`: the one the
+    /// request carries (`TemperatureSupport.refuses`).
+    func adapting(_ settings: ProviderSettings, key: String? = nil,
                   _ send: @escaping @Sendable (_ streamed: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>)
         -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         guard let backend = Backend(settings) else { return send(true) }
@@ -76,11 +77,12 @@ public final class StreamingSupport: Sendable {
                 } catch {
                     let unanswered = error as? UnansweredStream
                     let problem: Error? = unanswered == nil ? error : unanswered?.problem
-                    guard !answered, !Task.isCancelled, Self.fallsBack(error) else {
+                    guard !answered, !Task.isCancelled, Self.fallsBack(error, key: key) else {
                         continuation.finish(throwing: problem ?? error)
                         return
                     }
-                    await self.again(send(false), after: problem, remembering: unanswered == nil ? nil : backend, to: continuation)
+                    await self.again(send(false), after: problem, remembering: unanswered == nil ? nil : backend, key: key,
+                                     to: continuation)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -92,7 +94,7 @@ public final class StreamingSupport: Sendable {
     /// Failed: the streamed attempt's error, which says what the service had (its problem object's detail), else its own;
     /// but its own when it refused the temperature (`TemperatureSupport.adapting`, around this, asks again without it).
     private func again(_ answer: AsyncThrowingStream<BedrockStreamEvent, Error>, after problem: Error?, remembering backend: Backend?,
-                       to continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async {
+                       key: String?, to continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async {
         do {
             var events: [BedrockStreamEvent] = []
             for try await event in answer { events.append(event) }
@@ -105,7 +107,7 @@ public final class StreamingSupport: Sendable {
             for event in events { continuation.yield(event) }
             continuation.finish()
         } catch {
-            continuation.finish(throwing: TemperatureSupport.refuses(error) ? error : problem ?? error)
+            continuation.finish(throwing: TemperatureSupport.refuses(error, key: key) ? error : problem ?? error)
         }
     }
 
@@ -113,10 +115,10 @@ public final class StreamingSupport: Sendable {
     /// (an error event, a problem object: `ProviderError.stream`), or for chunks with no text (`UnansweredStream` with no
     /// problem); not for its HTTP status (the service's answer to the request, as before), nor for a temperature refused
     /// (asked again without it first).
-    static func fallsBack(_ error: Error) -> Bool {
-        if let unanswered = error as? UnansweredStream { return unanswered.problem.map(fallsBack) ?? true }
+    static func fallsBack(_ error: Error, key: String? = nil) -> Bool {
+        if let unanswered = error as? UnansweredStream { return unanswered.problem.map { fallsBack($0, key: key) } ?? true }
         guard case .stream? = error as? ProviderError else { return false }
-        return !TemperatureSupport.refuses(error)
+        return !TemperatureSupport.refuses(error, key: key)
     }
 }
 

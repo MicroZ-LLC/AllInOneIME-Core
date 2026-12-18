@@ -134,7 +134,7 @@ public final class RimeService {
         _ = Self.endsAtExit  // librime ended before its static destructors run (RimeExit)
         let asked = Date()
         do { try PersonalDictionaryStore.datePatches(userDirectory: userDataDir, since: nil) }
-        catch { Self.log.error("the Rime patches' times not set: \(error.localizedDescription)") }
+        catch { Self.log.error("the Rime patches' times not set: \(type(of: error)), \(private: error.localizedDescription)") }
         deployedSince = asked
         trail.step("start maintenance")
         // False: nothing changed since the last deployment (no full check), or librime's installation update failed.

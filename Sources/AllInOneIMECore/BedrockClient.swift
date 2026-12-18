@@ -203,32 +203,49 @@ public struct BedrockClient: Sendable {
         return request
     }
 
-    /// The answer to `body`, without its temperature for a model that refuses one (`TemperatureSupport`).
+    /// The answer to `body`, without its temperature for a model that refuses one (`TemperatureSupport`, which decides
+    /// on the error as Bedrock said it: the credentials are masked once, in the error this ends with).
     public func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout, masking: true)
+    }
+
+    /// `masking` false: the error as Bedrock said it, for `ChatClient.bedrockStream` to decide on (a refresh, a model
+    /// the region doesn't serve) before it masks it.
+    func converseStream(
+        _ body: ConverseRequest, modelId: String, region: String,
+        credentials: AWSCredentials, timeout: TimeInterval, masking: Bool
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let (session, warmth) = (session, warmth)
         warmth.sending(to: try? Self.origin(region: region))
         guard body.inferenceConfig.temperature != nil else {
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth)
+                                       session: session, warmth: warmth, masking: masking)
         }
-        return temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
+        let adapted = temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
             var body = body
             if withoutTemperature { body.inferenceConfig.temperature = nil }
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth)
+                                       session: session, warmth: warmth, masking: false)
         }
+        return masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken).hiding(adapted) : adapted
     }
 
     /// One request, `body` as it is.
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`).
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`). `masking` false: the error as Bedrock said it, masked by
+    /// the caller where it hands it out (as `SSEStream.events`).
     static func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
-        credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil
+        credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil,
+        masking: Bool = true
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        taskStream { continuation in
+        // What the request carries (SigV4: the access key ID, a session token; never the secret key), which a server may
+        // echo in its error's type or message.
+        // Its errors' texts whole (`CredentialMask.capsLater`), masked and capped by `carried`, else by the caller.
+        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : nil
+        return taskStream(hiding: carried, cappingLater: true) { continuation in
             let request = try Self.makeRequest(
                 body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
@@ -321,10 +338,20 @@ public struct BedrockClient: Sendable {
         }
     }
 
-    /// Server-provided text ends up in the candidate panel; keep it short.
+    /// Server-provided text ends up in the candidate panel; keep it short (`cut`). Whole inside a client whose errors a
+    /// mask caps once masked (`CredentialMask.capsLater`).
     static func capped(_ s: String, _ limit: Int = 300) -> String {
+        CredentialMask.capsLater ? s : cut(s, limit)
+    }
+
+    /// `s` in at most `limit` characters, and "…" after them if it was longer.
+    static func cut(_ s: String, _ limit: Int) -> String {
         s.count <= limit ? s : String(s.prefix(limit)) + "…"
     }
+
+    /// How much of a body that isn't JSON an error keeps: past what its notice shows (300 characters, 4 bytes each at
+    /// most), so a key the notice could show is whole when it is masked (`CredentialMask`), never cut short of it.
+    static let rawBytes = 2048
 
     static func httpError(status: Int, typeHeader: String?, body: [UInt8]) -> BedrockError {
         let parsed = try? JSONDecoder().decode(ErrorPayload.self, from: Data(body))
@@ -332,7 +359,7 @@ public struct BedrockClient: Sendable {
         let type = (typeHeader?.split(separator: ":").first.map(String.init))
             ?? parsed?.__type.flatMap { $0.split(separator: "#").last.map(String.init) }
         let message = parsed?.message ?? parsed?.Message
-            ?? String(decoding: body.prefix(500), as: UTF8.self)
+            ?? String(decoding: body.prefix(rawBytes), as: UTF8.self)
         return .http(status: status, type: type.map { capped($0, 100) }, message: capped(message))
     }
 }

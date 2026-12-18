@@ -141,7 +141,8 @@ public struct HostedAccount: Codable, Equatable, Sendable {
     public static func signIn(idToken: String, baseURL: String = HostedService.baseURL,
                               session: URLSession = .shared) async throws -> HostedAccount {
         let body = try JSONSerialization.data(withJSONObject: ["idToken": idToken])
-        let object = try await call("/login", method: "POST", body: body, token: nil, baseURL: baseURL, session: session)
+        let object = try await call("/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
+                                    session: session)
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
         try APIKeys.save(token, for: .hosted)
         return try account(object, token: token)
@@ -176,8 +177,11 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         return object["sub"] as? String
     }
 
-    static func call(_ path: String, method: String, body: Data?, token: String?, baseURL: String,
-                     session: URLSession) async throws -> [String: Any] {
+    /// `path`'s answer, asked with the session token `token`. An unsuccessful one is the error it says, with what the
+    /// request carries kept out of it (`token`, and a `credential` in `body`: /login's ID token), as `SSEStream.events`
+    /// keeps the key out: whole in the raw body (before a cap can cut it), then any run of it (`CredentialMask`).
+    static func call(_ path: String, method: String, body: Data?, carrying credential: String? = nil, token: String?,
+                     baseURL: String, session: URLSession) async throws -> [String: Any] {
         let base = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let url = URL(string: base + path), url.host != nil else { throw ProviderError.invalidBaseURL(baseURL) }
         var request = URLRequest(url: url, timeoutInterval: 15)
@@ -188,7 +192,12 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         let (data, response) = try await HostedService.send(request, session: session)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
-            throw HTTPProviders.httpError(provider: .hosted, status: status, body: Array(data))
+            let raw = [token, credential].reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }
+            // Its texts whole, capped once masked (`CredentialMask.capsLater`).
+            let error = CredentialMask.$capsLater.withValue(true) {
+                HTTPProviders.httpError(provider: .hosted, status: status, body: raw)
+            }
+            throw CredentialMask(token, credential).hiding(error)
         }
         return object
     }

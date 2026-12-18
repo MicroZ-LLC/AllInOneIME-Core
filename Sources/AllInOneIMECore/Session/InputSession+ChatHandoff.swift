@@ -63,7 +63,7 @@ extension InputSession {
             try services.continueInAgent(arguments, prompt)
             log.notice("@question: conversation handed to \(name) (\(prompt.count) chars)")
         } catch {
-            log.error("@question: could not start the terminal: \(String(describing: error))")
+            log.error("@question: could not start the terminal: \(type(of: error)), \(private: String(describing: error))")
             say(UIText.describe(error))
         }
     }
