@@ -1113,7 +1113,7 @@ public final class InputSession {
     // MARK: - Effects
 
     /// Does what the composer answered (and what autocomplete's Tab puts in, as a commit of the input method's own).
-    func perform(_ effects: [Composer.Effect], answeringKey: Bool = false) {
+    func perform(_ effects: [Composer.Effect]) {
         defer {
             wakePageIfAgent()
             warmModelAhead()  // the draft an AI command: its model made ready by ⏎
@@ -1137,7 +1137,7 @@ public final class InputSession {
                 let text = intoField(text)
                 emit(.commit(text))
                 lastInserted = text
-                if !answeringKey { lastTyped.committed(text, at: ProcessInfo.processInfo.systemUptime) }  // a key's: `lastTypedAnswered`
+                lastTyped.committed(text, at: ProcessInfo.processInfo.systemUptime)
                 followEnglishInserted(text)
             case let .commitAfterKey(text):
                 // Once this key is done: a terminal would send what is inserted during it in the key's place.

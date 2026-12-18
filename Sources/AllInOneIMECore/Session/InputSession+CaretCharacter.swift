@@ -45,7 +45,18 @@ extension InputSession {
     /// the ASCII "." the input method puts in after "1 ␣ ⌫" comes after the "1", not the space the field still tells.
     func performAnswer(_ effects: [Composer.Effect]) -> FieldContext.BeforeCaret {
         let told = toldBeforeCaretNow()
-        perform(effects, answeringKey: true)  // what it commits is the key's: `lastTypedAnswered` tells the memory
+        // What it commits is the key's: `lastTypedAnswered` tells the memory, so `perform`'s `committed` isn't kept, but for
+        // the other effects that put text in or move the caret, which forget as they did.
+        let before = lastTyped
+        perform(effects)
+        let commits = effects.contains { if case .commit = $0 { true } else { false } }
+        let others = effects.contains {
+            switch $0 {
+            case .commitAfterKey, .typeOut, .replaceSelection, .moveCaret: true
+            default: false
+            }
+        }
+        if commits && !others { lastTyped = before }
         return told
     }
 
