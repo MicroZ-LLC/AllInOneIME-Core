@@ -877,7 +877,7 @@ public final class InputSession {
            key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key) {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
-        wants.formUnion(digitPunctuationWants(for: key, context: context).union(putInWants(for: key, given: context)))
+        wants.formUnion(digitPunctuationWants(for: key, context: context))
         // Suggestions: the selection where rows show, the field's words in Code (its word held too).
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
@@ -937,7 +937,7 @@ public final class InputSession {
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).
-        if let taken = clipboardBeforeKey(event, context) { return taken }
+        if let taken = clipboardBeforeKey(event, context) { askBeforeRun(composing: clipboard.shown || clipboard.reading != nil); return taken }
         // Suggestions' rows take their keys (the arrows, Tab, Return, →, Esc: the same in every app).
         if let taken = suggestionsBeforeKey(event, context) { return taken }
         ensureLevelOne()

@@ -10,15 +10,6 @@ extension InputSession {
         return (context.field ?? field).textStaysHere ? [.selectedRange] : [.selectedRange, .beforeCaret]
     }
 
-    /// What a key that puts text in (a pick, pinyin as typed, a history row) wants of the field, where nothing is known of
-    /// it yet (`LastTyped.startUnknown`): the character before the caret, which starts the run it puts in. Not for a
-    /// letter (it goes into the composition, the field isn't changed), nor where the field's text stays here.
-    func putInWants(for key: KeyEvent, given context: FieldContext) -> FieldContext.Parts {
-        guard lastTyped.startUnknown, composer.isComposing || clipboard.shown, key.printableText?.first?.isLetter != true,
-              !(context.field ?? field).textStaysHere, !field.secure else { return [] }
-        return .beforeCaret
-    }
-
     /// Before `event` is handled: an answer to the read of what is before the run (`askBeforeRun`) is too late from now on
     /// (`LastTyped.keyCame`). A selection the key works on: nothing is known. A key that goes on to the app and types
     /// nothing forgets in its answer (`LastTyped.answered`); one the input method takes, with nothing put in, leaves what
@@ -69,7 +60,7 @@ extension InputSession {
         lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
                            told: told)
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
-        askBeforeRun()
+        askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
     }
 
     /// What is before the run of characters typed straight in that the key just answered started, where neither the
@@ -80,8 +71,8 @@ extension InputSession {
     /// counts only before the next key (`beforeRunRead`): without it the keys do what they did before it was read. Only
     /// in a field known to be no password field (`fieldToldNone`), never where the field's text stays here (a terminal, a
     /// password manager).
-    private func askBeforeRun() {
-        guard !fieldTextStaysHere, fieldToldNone, let id = lastTyped.awaitBeforeRun() else { return }
+    func askBeforeRun(composing: Bool = false) {
+        guard !fieldTextStaysHere, fieldToldNone, let id = lastTyped.awaitBeforeRun(composing: composing) else { return }
         emit(.readBeforeRun(id: id, focus: fieldSession))
     }
 
