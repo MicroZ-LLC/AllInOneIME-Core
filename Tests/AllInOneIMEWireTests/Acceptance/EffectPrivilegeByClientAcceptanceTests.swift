@@ -9,47 +9,39 @@ import Testing
 /// untrusted client, a trusted one in front or not) and from where (a key, a click in the engine's panel, later work).
 struct EffectPrivilegeByClientAcceptanceTests {
     /// An untrusted client (and one in an AppContainer), whatever the origin: a privileged effect only gets the notice,
-    /// with no `allowForeground`; the rest are done.
+    /// with no `allowForeground`; the rest are done exactly (`Rig.expectDone`).
     @Test(arguments: EffectTable.rows)
     func anUntrustedClientGetsNoPrivilegedEffect(_ row: EffectRow) {
         for peer in [WirePeer.untrustedClient, .sandboxedClient] {
             for origin in [ComposerSession.Origin.key, .click, .async] {
                 let rig = Rig(peer)
                 let outputs = rig.map([row.effect], from: origin)
-                let kind = ComposerSession.kind(of: row.effect)
                 let notice = "sid 1: notice \(ComposerSession.untrustedNotice)"
                 if row.privileged {
                     #expect(rig.performed == [notice], "\(row.label) from \(origin)")
                     #expect(!outputs.contains(.allowForeground), "\(row.label) from \(origin)")
                 } else {
-                    #expect(!rig.performed.contains(notice), "\(row.label) from \(origin)")
-                    if row.route == .host, EffectCase(row.effect) != .notice {
-                        #expect(rig.performed == ["sid 1: \(kind)"], "\(row.label) from \(origin)")
-                    }
+                    rig.expectDone(row, outputs, "\(row.label) from \(origin)")
                 }
             }
         }
     }
 
-    /// A trusted client: everything is done; `allowForeground` comes first exactly for the effects that take the
-    /// foreground, and only for a client that asked for it.
+    /// A trusted client: everything is done exactly (`Rig.expectDone`): an output as the table's `outputs` says (a
+    /// commit after the key says so), an effect for the host with its own payload and request id; `allowForeground`
+    /// comes first exactly for the effects that take the foreground, and only for a client that asked for it.
     @Test(arguments: EffectTable.rows)
     func aTrustedClientInTheForegroundGetsEverything(_ row: EffectRow) {
         for allows in [true, false] {
             let rig = Rig(.trustedClient, foreground: true, allowsForeground: allows)
             let outputs = rig.map([row.effect], from: .key)
-            #expect(outputs.contains(.allowForeground) == (allows && row.foreground), "\(row.label), allows: \(allows)")
-            if row.foreground, allows { #expect(outputs.first == .allowForeground, "\(row.label)") }
-            if row.route == .host, EffectCase(row.effect) != .notice {
-                #expect(rig.performed == ["sid 1: \(ComposerSession.kind(of: row.effect))"], "\(row.label)")
-            } else if row.route == .output {
-                #expect(rig.performed.isEmpty, "\(row.label): \(rig.performed)")
-            }
+            rig.expectDone(row, outputs, "\(row.label), allows: \(allows)")
         }
     }
 
     /// A trusted client whose window isn't in front: the check column. From a key every privileged effect is refused;
-    /// from a click in the engine's panel or later work only the delayed window read is.
+    /// from a click in the engine's panel or later work only the delayed window read is. What isn't refused is done
+    /// exactly (`Rig.expectDone`).
     @Test(arguments: EffectTable.rows)
     func aTrustedClientInTheBackground(_ row: EffectRow) {
         let refusedNotice = "sid 1: notice \(ComposerSession.backgroundNotice)"
@@ -65,6 +57,8 @@ struct EffectPrivilegeByClientAcceptanceTests {
             if refused {
                 #expect(rig.performed == [refusedNotice], "\(row.label) from \(origin)")
                 #expect(!outputs.contains(.allowForeground), "\(row.label) from \(origin)")
+            } else {
+                rig.expectDone(row, outputs, "\(row.label) from \(origin)")
             }
         }
     }

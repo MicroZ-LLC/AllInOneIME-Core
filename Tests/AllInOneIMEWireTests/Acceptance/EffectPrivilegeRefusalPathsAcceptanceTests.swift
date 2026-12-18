@@ -182,6 +182,10 @@ struct EffectPrivilegeRefusalPathsAcceptanceTests {
                 #expect(rig.composer.phase == produced.phase)
             } else {
                 #expect(rig.performed.contains(kind), "\(rig.performed)")
+                // Done exactly: the host is handed the act's effects for it as the Composer made them, in order, the
+                // request with its own id.
+                #expect(rig.host.delivered == effects.filter { EffectTable.route(of: $0) == .host }, "\(path)")
+                #expect(rig.host.delivered.filter { carriedID($0) == id } == [request], "\(path)")
                 #expect(!path.complete(rig.composer, id: id).isEmpty, "\(path): not pending while the host runs it")
             }
         }

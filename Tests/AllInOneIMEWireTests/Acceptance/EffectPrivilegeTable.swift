@@ -269,4 +269,16 @@ enum EffectTable {
         R(.stopVoice(id: 50),                                                       false, false, .none,     .host,   50,  .never),
         R(.cancelVoice(id: 51),                                                     false, false, .none,     .host,   51,  .never),
     ]
+
+    /// What the client is handed for each `.output` row, exactly, in a fresh session (nothing typed, the panel hidden),
+    /// for every client and from every origin. (A `.host` row is handed to the host as it is: its own payload.)
+    static let outputs: [EffectCase: [Output]] = [
+        .updateMarkedText: [],  // nothing typed: the panel stays hidden, and the client is told nothing
+        .commit: [.commit(text: "Alex")],
+        .commitAfterKey: [.commit(text: "Alex", afterKey: true)],
+        .replaceSelection: [.commit(text: "Alex")],  // replaces the selection: no composition to extend
+        .typeOut: [.commit(text: "Alex")],  // in one go
+        .showPanel: [.panel(shown: true)],
+        .hidePanel: [],  // hidden already
+    ]
 }
