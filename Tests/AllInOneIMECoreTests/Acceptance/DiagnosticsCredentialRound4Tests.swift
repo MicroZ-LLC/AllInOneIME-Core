@@ -337,7 +337,8 @@ enum R4Key {
         let (_, error) = await rig.ask(key: key)
         #expect(rig.sent == ["0.7", "none"])
         R4Key.expectNotShown(error, key: key, "refused again")
-        #expect(error.map(InputSession.errorKind) == "openai http 401 invalid_api_key")
+        // The second refusal's: its `type`, read before its `code` (`HTTPProviders.errorType`).
+        #expect(error.map(InputSession.errorKind) == "openai http 401 invalid_request_error")
     }
 
     /// Controls, which pass today: an ordinary key, asked again as before; a refusal of something else, the key echoed
