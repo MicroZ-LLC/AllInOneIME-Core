@@ -3,7 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 
 /// `ICloudSync.listMerged`'s edges the acceptance tests (SyncListMergeAcceptanceTests) don't reach: values that aren't
-/// lists, duplicates, items with no identity, long lists, and a merge that settles.
+/// lists, duplicates, items with no identity, long lists, and a merge that settles; and a run's record of a list of
+/// iCloud's refused on its own, merged while Settings saved.
 struct ICloudSyncListMergeTests {
     typealias J = AIConfig.JSONValue
     static func words(_ items: [String]) -> J { .array(items.map { .string($0) }) }
@@ -85,5 +86,29 @@ struct ICloudSyncListMergeTests {
         #expect(change.time(of: "acme") == later.modified && change.time(of: "cobalt") == later.modified)
         let removed = ICloudSync.Entry(value: Self.words(["你好"]), stamp: stamp)
         #expect(ICloudSync.change(ICloudSync.removedCandidatesKey, Self.words(["你好", "再见"]), stamp: later, on: removed).itemTimes == nil)
+    }
+
+    /// iCloud's commands refused here on their own (two of one name, "Kappa" and "kappa", from a hand-edited config on
+    /// A), while B's merge of them with its own change passes (the merge makes them one): a save in Settings during
+    /// that run records iCloud's entry as it is (`ICloudSyncEngine.snapshot`), not B's list from before the run, so A's
+    /// deletion of them afterwards stays a deletion, and B's change and the save go up.
+    @Test("a save during a run that merged a list of iCloud's refused on its own never brings back what another Mac deleted since",
+          arguments: SaveMoment.duringTheRun)
+    func aSaveDuringAMergeOfARefusedList(_ moment: SaveMoment) throws {
+        let p = SyncedPair(.commands, "refusedMerge-\(moment)")
+        try #require(p.ready, "setup: \(p.report)")
+        p.b.edit(at: pt(9)) { $0.customCommands.append(probeCommand("delta")) }
+        p.a.edit(at: pt(10)) { $0.customCommands += [probeCommand("Kappa"), probeCommand("kappa")] }
+        p.a.sync(at: pt(10))
+        let saved = try p.b.sync(at: pt(11), saving: { try p.b.saveInSettings { $0.customCommands.append(probeCommand("epsilon")) } }, moment).saved
+        try #require(saved && p.b.commands.filter { $0.lowercased() == "kappa" }.count == 1 && p.b.commands.contains("delta"),
+                     "setup: B merged A's commands with its own: \(p.report)")
+        p.a.edit(at: pt(12)) { $0.customCommands.removeAll { $0.name.lowercased() == "kappa" } }
+        p.a.sync(at: pt(12))
+        p.b.sync(at: pt(13))
+        p.settle(from: 14)
+        #expect(!p.a.commands.contains { $0.lowercased() == "kappa" } && !p.b.commands.contains { $0.lowercased() == "kappa" },
+                "Kappa, deleted on A, stays deleted (\(p.report))")
+        #expect(p.both("delta") && p.both("epsilon"), "B's change and Settings' save go up (\(p.report))")
     }
 }

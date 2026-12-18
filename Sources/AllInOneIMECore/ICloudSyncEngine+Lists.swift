@@ -47,20 +47,23 @@ extension ICloudSyncEngine {
     }
 
     /// The record of `key` after Settings saved it in the config file during the run (the run's value not written as
-    /// planned): the save stays, and goes up as this Mac's change next run. A synced list with a record is recorded as
-    /// the list of iCloud's the run took into the file (`snapshot`), in any mode: Settings' save, and whatever else the
-    /// file holds that iCloud's lacks, is then this Mac's change, and the next run merges it with iCloud's item by item
-    /// (`ICloudSync.listMerge`), whoever changed what since. Never the record from before the run: what the run brought
-    /// would pass for this Mac's own change, and come back after another Mac deleted it. A list the run took nothing of
-    /// keeps its record. Else in a join, as the join keeps this Mac's value (`Plan.kept`: a joining stamp, never over
-    /// iCloud's real ones); a collection, joining or rejoining, as this Mac's list with its joining stamp, so that the
-    /// next run merges it with iCloud's again (never replaces it whole); anything else as it was recorded before.
+    /// planned): the save stays, and goes up as this Mac's change next run. A synced list is recorded as the list of
+    /// iCloud's the run took into the file (`snapshot`), in any mode, with a record or none (a join, a rejoin with none):
+    /// Settings' save, and whatever else the file holds that iCloud's lacks (a joining Mac's own items, merged in), is
+    /// then this Mac's change, and the next run merges it with iCloud's item by item (`ICloudSync.listMerge`), whoever
+    /// changed what since. Never the record from before the run, nor this Mac's list from before a join: what the run
+    /// brought would pass for this Mac's own change (or be merged in again, as on a join), and come back after another
+    /// Mac deleted it. A list the run took nothing of keeps its record. Else in a join, as the join keeps this Mac's
+    /// value (`Plan.kept`: a joining stamp, never over iCloud's real ones); a collection, joining or rejoining, as this
+    /// Mac's list with its joining stamp, so that the next run merges it with iCloud's again (never replaces it whole);
+    /// anything else as it was recorded before.
     func savedRecord(_ key: String, mode: ICloudSync.Mode, plan: ICloudSync.Plan, after: [String: AIConfig.JSONValue],
                      read config: Config, in categories: Set<ICloudSync.Category>, local: [String: AIConfig.JSONValue],
                      state: ICloudSync.State) -> ICloudSync.Entry? {
-        if ICloudSync.listItemKey(key) != nil, let record = state.entries[key] {
-            return snapshot(key, plan: plan, after: after, read: config, in: categories) ?? record
+        if ICloudSync.listItemKey(key) != nil, let taken = snapshot(key, plan: plan, after: after, read: config, in: categories) {
+            return taken
         }
+        if ICloudSync.listItemKey(key) != nil, let record = state.entries[key] { return record }
         if mode != .normal, ICloudSync.mergedOnJoin.contains(key), let value = local[key] {
             return ICloudSync.Entry(value: value, stamp: .joining(state.macID))
         }
@@ -69,15 +72,17 @@ extension ICloudSyncEngine {
 
     /// iCloud's list `key` as the run took it into the config file (`config` as the run read it, `after` as it wrote it):
     /// iCloud's entry (its stamps, its items' times), with its value as this Mac writes it (a name this version doesn't
-    /// know left out), as it is recorded when nothing is saved during the run. Taken whole (`Plan.incoming`), or merged
-    /// with this Mac's change item by item (`Plan.listMerged`: iCloud's part of the merge). Nil when the run took none of
-    /// it (a join's merge is merged again).
+    /// know left out), as it is recorded when nothing is saved during the run. Taken whole (`Plan.incoming`: also a
+    /// join's, of a list a join doesn't merge), or merged with this Mac's list (`Plan.merges`: iCloud's part of the merge,
+    /// item by item, `Plan.listMerged`, or as on a join). iCloud's list refused here on its own while the merge passed
+    /// (two commands of one name, which the merge makes one): its entry as it is, so that what the merge changed of it
+    /// goes up as this Mac's change. Nil when the run took none of it.
     func snapshot(_ key: String, plan: ICloudSync.Plan, after: [String: AIConfig.JSONValue], read config: Config,
                   in categories: Set<ICloudSync.Category>) -> ICloudSync.Entry? {
         if let theirs = plan.incoming[key] { return theirs.with(value: after[key]) }
-        guard plan.listMerged[key] != nil, let theirs = plan.merges[key] else { return nil }
+        guard let theirs = plan.merges[key] else { return nil }
         let taken = ICloudSync.applying([key: theirs.value], to: config, environment: environment)
-        guard taken.applied.contains(key) else { return nil }
+        guard taken.applied.contains(key) else { return theirs }
         return theirs.with(value: ICloudSync.values(of: taken.config, in: categories)[key])
     }
 }
