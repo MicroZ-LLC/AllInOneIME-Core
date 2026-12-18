@@ -641,7 +641,7 @@ public final class SessionTasks {
                 _ = try await start(prompt)
                 if let page { post(.agentStarted(page: page)) }
             } catch {
-                Self.log.error("@agent in the background failed: \(String(describing: error))")
+                Self.log.error("@agent in the background failed: \(type(of: error)), \(private: String(describing: error))")
                 post(.agentFailed(UIText.describe(error)))
             }
         }

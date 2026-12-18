@@ -1245,7 +1245,7 @@ public final class InputSession {
                         self.log.notice("@agent: \(self.agent.rawValue) started in a terminal (\(prompt.count) chars)")
                         if let page { self.say(self.composer.messages.openedTerminal + UIText.withPage(page)) }
                     } catch {
-                        self.log.error("@agent: could not start the terminal: \(String(describing: error))")
+                        self.log.error("@agent: could not start the terminal: \(type(of: error)), \(private: String(describing: error))")
                         self.say(UIText.describe(error))
                     }
                 }
@@ -1260,7 +1260,7 @@ public final class InputSession {
                     do {
                         try await handOff.value(followUp)
                     } catch {
-                        log.error("@question: could not open the Claude session: \(String(describing: error))")
+                        log.error("@question: could not open the Claude session: \(type(of: error)), \(private: String(describing: error))")
                         post(.notice(UIText.describe(error)))
                     }
                 }
@@ -1283,7 +1283,7 @@ public final class InputSession {
                     try services.launchInTerminal(argv)
                     log.notice("custom command: terminal started (\(argv.count) arguments)")
                 } catch {
-                    log.error("custom command: could not start the terminal: \(String(describing: error))")
+                    log.error("custom command: could not start the terminal: \(type(of: error)), \(private: String(describing: error))")
                     say(UIText.describe(error))
                 }
             case let .saveNote(text):

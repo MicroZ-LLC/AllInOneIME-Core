@@ -94,8 +94,9 @@ public final class TemperatureSupport: Sendable {
 
     /// The answer to a request that has a temperature: `send(false)` sends it as it is, `send(true)` without the
     /// temperature. A model that refused one before gets it without at once; else, refused for it before any answer came
-    /// (`refuses`), the request goes again without it, once, and the model is remembered when that is answered.
-    func adapting(_ provider: Provider, model: String,
+    /// (`refuses`), the request goes again without it, once, and the model is remembered when that is answered. `key`:
+    /// the one the request carries (`refuses`).
+    func adapting(_ provider: Provider, model: String, key: String? = nil,
                   _ send: @escaping @Sendable (_ withoutTemperature: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>)
         -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         if omits(provider, model: model) { return send(true) }
@@ -114,7 +115,7 @@ public final class TemperatureSupport: Sendable {
                         continuation.finish()
                         return
                     } catch {
-                        guard !without, !answered, !Task.isCancelled, Self.refuses(error) else {
+                        guard !without, !answered, !Task.isCancelled, Self.refuses(error, key: key) else {
                             continuation.finish(throwing: error)
                             return
                         }
@@ -129,8 +130,11 @@ public final class TemperatureSupport: Sendable {
     /// Whether `error` refused the request for its temperature, or for top_p, which some models won't take along with
     /// one: a validation error that names either. With an HTTP status, 400 or 422 (Bedrock's ValidationException, the
     /// Claude API's and OpenAI's invalid_request_error, a compatible service's bad request); in the stream, an error of a
-    /// type that says so (Bedrock's validationException).
-    static func refuses(_ error: Error) -> Bool {
+    /// type that says so (Bedrock's validationException). Named as a word of its own, decided on the error as the server
+    /// said it: not a part of a longer one (a key the server echoes with the word in it, `sk-local-temperature-…`), nor
+    /// in an echo of the request's `key` longer than it (`sk.local.temperature.proxy`; a key that is the word itself
+    /// can't tell its echo from the word).
+    static func refuses(_ error: Error, key: String? = nil) -> Bool {
         let status: Int?, type: String?, message: String
         if case let .http(code, kind, text)? = error as? BedrockError {
             (status, type, message) = (code, kind, text)
@@ -143,10 +147,29 @@ public final class TemperatureSupport: Sendable {
         } else {
             return false
         }
-        let text = message.lowercased()
-        guard ["temperature", "top_p", "top-p", "topp"].contains(where: text.contains) else { return false }
+        guard names(in: message, outside: key) else { return false }
         if let status { return status == 400 || status == 422 }
         let kind = (type ?? "").lowercased()
         return ["validation", "invalid", "bad_request", "badrequest"].contains(where: kind.contains)
+    }
+
+    /// Whether `message` names the temperature or top_p as a word, not inside an echo of `key` longer than the word. A
+    /// word: a run of ASCII letters, digits, `_` and `-` (any other character, Chinese too, is between words).
+    private static func names(in message: String, outside key: String?) -> Bool {
+        var echoes: [Range<String.Index>] = []
+        if let key, !key.isEmpty {
+            var from = message.startIndex
+            while let echo = message.range(of: key, range: from..<message.endIndex) {
+                echoes.append(echo)
+                from = message.index(after: echo.lowerBound)
+            }
+        }
+        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-")) }
+        return words.contains { word in
+            let inEcho = echoes.contains { echo in
+                echo.contains(word.startIndex) && word.endIndex <= echo.upperBound && message[echo].count > word.count
+            }
+            return !inEcho && ["temperature", "top_p", "top-p", "topp"].contains(word.lowercased())
+        }
     }
 }

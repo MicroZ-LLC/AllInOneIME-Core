@@ -14,10 +14,11 @@ enum WholeAnswer {
     /// written, so the configured wait (15 s by default, between a stream's chunks) would cut off a slow model.
     static let minimumTimeout: TimeInterval = 60
 
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`), as `SSEStream.events`.
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`), and the key masked in the error (`masking`), as
+    /// `SSEStream.events`.
     static func events(_ streamed: URLRequest, provider: Provider, session: URLSession,
-                       warmth: ConnectionWarmth? = nil) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        let secret = HTTPProviders.secret(of: streamed)
+                       warmth: ConnectionWarmth? = nil, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        let secret = masking ? HTTPProviders.secret(of: streamed) : nil, credentials = CredentialMask(secret)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -40,7 +41,7 @@ enum WholeAnswer {
                     for event in try events(fromBody: body, provider: provider, hiding: secret) { continuation.yield(event) }
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: credentials.hiding(error))
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -67,8 +68,9 @@ enum WholeAnswer {
         do {
             return try events(fromBody: body, provider: provider)
         } catch {
-            guard let secret, String(decoding: body, as: UTF8.self).contains(secret) else { throw error }
-            return try events(fromBody: HTTPProviders.hiding(secret, in: body), provider: provider)
+            let hidden = HTTPProviders.hiding(secret, in: body)
+            guard hidden != body else { throw error }
+            return try events(fromBody: hidden, provider: provider)
         }
     }
 
