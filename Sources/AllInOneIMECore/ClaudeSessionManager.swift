@@ -1356,8 +1356,7 @@ extension ClaudeSessionManager {
     /// did what this one was for, and the files there are its process's.
     private func launch(_ wanted: SessionWeb) -> [Action] {
         let begun = startsAndStops.withLock { $0 }, current = { self.startsAndStops.withLock { $0 } == begun }
-        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved()
-        let settings = Result { try providerSettings() }
+        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved(), settings = Result { try providerSettings() }
         // The files made with no lock of the session's held; written, and the process started with them, under the files'
         // lock (`writeMCP(_:while:then:)`, then the state's): no other start's files land between this one's and its start.
         return store.writeMCP(backend.mcpFiles(servers ?? .none), while: current) { written in

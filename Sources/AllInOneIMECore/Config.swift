@@ -797,11 +797,7 @@ public struct Config: Codable, Equatable, Sendable {
     /// Loads the config file. A missing file yields `Config.default`; a malformed file throws.
     public static func load(from url: URL = defaultURL) throws -> Config {
         let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch CocoaError.fileReadNoSuchFile {
-            return .fresh
-        }
+        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile { return .fresh }
         return try decoded(data, from: url)
     }
 
