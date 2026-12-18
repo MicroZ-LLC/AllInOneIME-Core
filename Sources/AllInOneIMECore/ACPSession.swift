@@ -374,12 +374,12 @@ final class ACPDriver: SessionDriver {
         return ClaudeSession.line(["jsonrpc": "2.0", "id": serial, "method": method, "params": params])
     }
 
-    /// The tokens a prompt's response says it used (`usage`: `totalTokens`, else its input and output); nil: none said.
+    /// The tokens a prompt's response says it used (`usage`: `totalTokens`, else its input and output, summed by
+    /// `ClaudeSession.tokens`); nil: none said, or malformed.
     static func usage(_ result: [String: Any]?) -> Int? {
         guard let usage = result?["usage"] as? [String: Any] else { return nil }
-        if let total = (usage["totalTokens"] as? NSNumber)?.intValue { return total }
-        let counts = ["inputTokens", "outputTokens"].compactMap { (usage[$0] as? NSNumber)?.intValue }
-        return counts.isEmpty ? nil : counts.reduce(0, +)
+        if let total = (usage["totalTokens"] as? NSNumber)?.intValue { return ClaudeSession.tokens([total]) }
+        return ClaudeSession.tokens(["inputTokens", "outputTokens"].compactMap { (usage[$0] as? NSNumber)?.intValue })
     }
 
     /// A JSON-RPC error as the session's: not signed in (ACP's auth_required, -32000, or its words), else its message.
