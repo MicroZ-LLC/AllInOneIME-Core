@@ -58,19 +58,39 @@ extension Redaction {
     // MARK: In a web address
 
     /// The user's `words` (`wordRegexes`) in the web addresses of `text` (folded, as `find` reads it) as whoever opens one
-    /// reads them (`addressDecoded`): "%20" or "+" between a phrase's words, a Chinese word percent-encoded. Each where it
-    /// is written ("Orion%20Research"), hidden as written. What is found as written is found by `find` itself.
+    /// reads them, and each page it leads to (`addressReadings`): "%20" or "+" between a phrase's words, a Chinese word
+    /// percent-encoded, in an address nested in another's query ("%2520"). Each where it is written ("Orion%20Research"),
+    /// hidden as written. What is found as written is found by `find` itself.
     static func wordsInAddresses(_ text: String, words: [String]) -> [Found] {
         guard !words.isEmpty, text.contains("%") || text.contains("+"), let addressPiece else { return [] }
         let (ns, regexes) = (text as NSString, wordRegexes(words))
         return addressPiece.matches(in: text, range: NSRange(location: 0, length: ns.length)).flatMap { piece -> [Found] in
-            guard let (decoded, from) = addressDecoded(ns.substring(with: piece.range)) else { return [] }
-            let all = NSRange(location: 0, length: (decoded as NSString).length)
-            return regexes.flatMap { $0.matches(in: decoded, range: all) }.filter { $0.range.length > 0 }.map { match in
-                let start = from[match.range.location].location, end = NSMaxRange(from[NSMaxRange(match.range) - 1])
-                return Found(kind: .item, range: NSRange(location: piece.range.location + start, length: end - start))
+            addressReadings(ns.substring(with: piece.range)).flatMap { reading -> [Found] in
+                let (decoded, from) = reading
+                let all = NSRange(location: 0, length: (decoded as NSString).length)
+                return regexes.flatMap { $0.matches(in: decoded, range: all) }.filter { $0.range.length > 0 }.map { match in
+                    let start = from[match.range.location].location, end = NSMaxRange(from[NSMaxRange(match.range) - 1])
+                    return Found(kind: .item, range: NSRange(location: piece.range.location + start, length: end - start))
+                }
             }
         }
+    }
+
+    /// `piece` decoded (`addressDecoded`) again and again, as each page an address nested in another's query reads its
+    /// own, at most `levels` times: each reading, and for each UTF-16 unit of it the range of `piece` it is written in
+    /// ("%252B" reads "%2B", then "+", then a space). Empty where `piece` reads as written.
+    static func addressReadings(_ piece: String, levels: Int = 3) -> [(text: String, from: [NSRange])] {
+        var readings: [(text: String, from: [NSRange])] = []
+        var (text, from) = (piece, (0..<(piece as NSString).length).map { NSRange(location: $0, length: 1) })
+        while readings.count < levels, let (decoded, level) = addressDecoded(text) {
+            from = level.map { range in
+                let (start, end) = (from[range.location].location, NSMaxRange(from[NSMaxRange(range) - 1]))
+                return NSRange(location: start, length: end - start)
+            }
+            text = decoded
+            readings.append((text, from))
+        }
+        return readings
     }
 
     /// A run of what a web address may hold (no space, quote or angle bracket) with a "%" or a "+" in it, from where the
