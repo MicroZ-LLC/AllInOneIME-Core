@@ -174,6 +174,9 @@ public final class InputSession {
     var wokenPage: PageSource?
     var pageLookedFor = -1
     var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
+    /// The fields (`fieldSession`) told a password field while an `@agent` launch written there waited for the page: it
+    /// doesn't start (`withPage`, InputSession+Egress.swift).
+    var launchesWithheld = Set<Int>()
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
     var replyWithPage: (input: String, full: PromptText)?
     /// What the model was last made ready for (InputSession+Warming.swift): the AI command the draft is, or Translate as
@@ -1645,28 +1648,6 @@ public final class InputSession {
     deinit {
         wokenPage?.release()  // let go while it asked for a page
         services.suggestions.store.listen(ObjectIdentifier(self), nil)
-    }
-
-    /// `prompt` with the page `@agent` (or `@reply`) was typed in (`PageContext`) when that applies (a browser, the
-    /// setting, the permission), read off the session's thread, as `render` puts them together (`@agent`'s:
-    /// `PageContext.prompt`); `start` then gets it, with the page's title (nil: no page taken along, `prompt` as typed —
-    /// at once). Until the page is in, the session waits (`waitsForPage`): the request starts even if the field is gone.
-    func withPage(_ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
-                          _ start: @escaping (String, String?) -> Void) {
-        guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(prompt, nil) }
-        if wokenPage == nil { page.wake() }  // typed fast (or pasted): asked for now
-        wokenPage = nil  // given back once read
-        pageLookedFor = -1  // another `@agent` in this field asks again
-        let log = self.log
-        pageWaiters[tasks.readPage(page.reader())] = { context in
-            guard let context, !context.isEmpty else {
-                log.notice("@agent: no page context")
-                return start(prompt, nil)
-            }
-            let full = render(context, prompt)
-            log.notice("@agent: page context \(full.count - prompt.count) chars")
-            start(full, context.title.isEmpty ? context.url : context.title)
-        }
     }
 
     // MARK: - Notes and Reminders

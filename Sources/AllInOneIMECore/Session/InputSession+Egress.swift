@@ -37,6 +37,45 @@ extension InputSession {
         }
     }
 
+    /// `prompt` with the page `@agent` (or `@reply`) was typed in (`PageContext`) when that applies (a browser, the
+    /// setting, the permission), read off the session's thread, as `render` puts them together (`@agent`'s:
+    /// `PageContext.prompt`); `start` then gets it, with the page's title (nil: no page taken along, `prompt` as typed —
+    /// at once). Until the page is in, the session waits (`waitsForPage`): the request starts even if the field is gone,
+    /// but not once the field it was written in is told a password field meanwhile (`withholdLaunches`), as it wouldn't
+    /// have started there told so before: what was written there stays here, and the notice says so.
+    func withPage(_ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
+                  _ start: @escaping (String, String?) -> Void) {
+        guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(prompt, nil) }
+        if wokenPage == nil { page.wake() }  // typed fast (or pasted): asked for now
+        wokenPage = nil  // given back once read
+        pageLookedFor = -1  // another `@agent` in this field asks again
+        let (log, focus) = (self.log, fieldSession)
+        pageWaiters[tasks.readPage(page.reader())] = { [weak self] context in
+            guard let self else { return }
+            let withheld = self.launchesWithheld.contains(focus)
+            if !self.waitsForPage { self.launchesWithheld = [] }  // no launch waits any more
+            guard !withheld else {
+                log.notice("@agent: not started: its field was told a password field")
+                return self.say(self.composer.messages.secureInputTerminal)
+            }
+            guard let context, !context.isEmpty else {
+                log.notice("@agent: no page context")
+                return start(prompt, nil)
+            }
+            let full = render(context, prompt)
+            log.notice("@agent: page context \(full.count - prompt.count) chars")
+            start(full, context.title.isEmpty ? context.url : context.title)
+        }
+    }
+
+    /// The field that has the focus was told a password field just now (`takePasswordField`): a launch written in it that
+    /// waits for the page doesn't start (`withPage`). One written in a field left before it was told never learns it
+    /// (`passwordFieldTold` takes no answer for a field the focus left), and secure input coming on elsewhere, or another
+    /// field told one, holds back no launch: neither is where it was written.
+    func withholdLaunches() {
+        if waitsForPage { launchesWithheld.insert(fieldSession) }
+    }
+
     /// `prompt`, the page in it, as it may go to the agent (`Egress`, a hand-off: placeholders that stay), and what was
     /// hidden. Never refused here: the composer refused it during secure input as the key came.
     private func leavingForAgent(_ prompt: String) -> (String, Egress.Verdict)? {

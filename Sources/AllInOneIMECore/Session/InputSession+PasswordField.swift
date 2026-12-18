@@ -246,11 +246,13 @@ extension InputSession {
 
     /// `told` of the field that has the focus (`passwordField(told:)`). Told a password field just now, nothing of it is
     /// kept: suggestions' rows and token go, autocomplete's pause, its request on its way and what was typed for it
-    /// (as where secure input comes on); and an "@" list open is shown again, without its AI rows (`Composer.oneAtRows`).
+    /// (as where secure input comes on); an "@" list open is shown again, without its AI rows (`Composer.oneAtRows`); and
+    /// an `@agent` written in it that waits for the page won't start (`withholdLaunches`).
     func takePasswordField(_ told: PasswordField) {
         let before = passwordField
         passwordField = Self.passwordField(told: told, over: passwordField)
         guard before != .yes, passwordField == .yes else { return }
+        withholdLaunches()
         autocompleteLeft(.unseen)
         suggestionsSecure()
         let ahead = composer.aheadGateChanged()
