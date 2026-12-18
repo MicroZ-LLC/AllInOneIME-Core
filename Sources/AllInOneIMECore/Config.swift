@@ -792,24 +792,18 @@ public struct Config: Codable, Equatable, Sendable {
     /// that nothing it runs depends on the user's settings or changes them. Never set in the input method.
     nonisolated(unsafe) public static var selfTestURL: URL?
 
-    /// Loads the config file. A missing file yields `Config.default`; a malformed file throws.
-    public static func load(from url: URL = defaultURL) throws -> Config {
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch CocoaError.fileReadNoSuchFile {
-            return .fresh
-        }
-        return try decoded(data, from: url)
-    }
+    // The config file read (`load`, `loadFollowingLinks`): Config+Load.swift.
 
-    /// `source`: where a read found no file (`AIConfig.writing`), the file made there or nowhere (`writeFollowingLinks`).
+    /// The config written whole into the file at `url`; then told to a switch-off of "Remember recent questions" going on
+    /// (`QuestionsSwitchOff.configSaved`). `source`: where a read found no file (`AIConfig.writing`), the file made there
+    /// or nowhere (`writeFollowingLinks`).
     public func write(readFrom source: SystemFileOps.LinkTarget? = nil, to url: URL = defaultURL) throws {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // not between another writer's read and write
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
         try SystemFileOps.writeFollowingLinks(encoder.encode(self), to: url, readFrom: source)  // the user's only; their link stays a link
+        QuestionsSwitchOff.configSaved(url, remember: rememberQuestions)
     }
 
     /// `self` written whole (`write`) where there is no file at `url` yet, decided under `AIConfig.fileLock` with the

@@ -142,8 +142,8 @@ public final class SettingsStore {
     /// was, closed; `saveError` is cleared then: the file has what is shown). `config` is then the file as it now is.
     ///
     /// A save that fails (a folder that can't be written) puts `config` back to the file as it was read or last written
-    /// here, and `saveError` says why: what couldn't be saved isn't shown as if it were, and isn't written by the next
-    /// save of something else. Bound to the file read (`readFrom`): a profile switched since refuses it.
+    /// here (`rollBack`), and `saveError` says why: what couldn't be saved isn't shown as if it were, and isn't written by
+    /// the next save of something else. Bound to the file read (`readFrom`): a profile switched since refuses it.
     public func save() {
         guard canSave, persists else { return }
         guard config != written else {
@@ -164,7 +164,7 @@ public final class SettingsStore {
         } catch {
             failedSaves += 1
             saveError = tr("保存失败：", "Couldn't save: ") + error.localizedDescription
-            if let written { config = written }
+            rollBack()
         }
     }
 

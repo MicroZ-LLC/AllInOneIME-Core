@@ -295,6 +295,17 @@ public final class FakeHost: @unchecked Sendable {
         }
     }
 
+    /// The answer to a read of what is before a run (`SessionOutput.readBeforeRun`) for `focus`: the two characters
+    /// before the caret now, the key's own in by then where the app types it (nil: something selected, or a field that
+    /// tells nothing of its text, `tellsNoText`), held back with `fieldReadsWait`. The document itself, never a host's own
+    /// reading (`reading`): what the shell reads off the key's path is none of the key's calls.
+    private func tellBeforeRun(id: Int, focus: Int) {
+        let selected = selection.map { !$0.isEmpty } ?? false
+        let before = tellsNoText || selected ? nil : (document as NSString).substring(with: NSRange(location: max(caret - 2, 0), length: min(caret, 2)))
+        let told = SessionEvent.beforeRun(before, id: id, focus: focus)
+        if fieldReadsWait { waitingReads.append(told) } else { send(told) }
+    }
+
     /// Types `text`, a key a character ("@" with Shift, " " the space bar).
     public func type(_ text: String) {
         for character in text {
@@ -472,6 +483,9 @@ public final class FakeHost: @unchecked Sendable {
                 }
                 // Once the key is answered, off its thread as the Mac reads it (held back with `fieldReadsWait`).
                 tellPasswordField(focus: focus, after: true)
+            case let .readBeforeRun(id, focus):
+                // Once the key is answered, off its thread as the Mac reads it (held back with `fieldReadsWait`).
+                if inKey { afterKey.append { [weak self] in self?.tellBeforeRun(id: id, focus: focus) } } else { tellBeforeRun(id: id, focus: focus) }
             case let .readSelection(id):
                 // Once the key is answered, as the Mac reads it with Accessibility: the field's selection.
                 let told = SessionEvent.selection((reading?.context() ?? context).selection, id: id)

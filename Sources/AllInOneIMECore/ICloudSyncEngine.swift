@@ -28,10 +28,17 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
-    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local` or
-    /// `.upload` (`commitQuestions`), before the lock is taken: the tests' seam to delete them at that point. Nothing in
-    /// the app.
+    /// Called on the run's thread (the app's sync queue) just before each commit of the recent questions, `.local`,
+    /// `.upload` or `.setAside` (`commitQuestions`), before the lock is taken: the tests' seam to change them at that
+    /// point. Nothing in the app.
     public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
+    /// Called on the run's thread just after it read this Mac's questions file (`syncQuestions`, the lock released), before
+    /// it reads the forgotten marks: the tests' seam to turn "Remember" off at that point. Nothing in the app.
+    public var afterQuestionsRead: () -> Void = {}
+    /// Called on the run's thread in each commit of the recent questions, with `QuestionHistory.fileLock` held, once every
+    /// check passed, just before the write (`commitQuestions`): the tests' seam to turn "Remember" off while a commit is
+    /// past its checks. Nothing in the app.
+    public var questionsCommitChecked: (_ commit: QuestionsCommit) -> Void = { _ in }
 
     public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
                 questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
@@ -83,6 +90,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         public var newMachine = false
         /// The recent-questions file on this Mac couldn't be read: set aside under this name, the questions not merged.
         public var questionsSetAside: String?
+        /// Why that file, which isn't a questions file, couldn't be set aside this run (the folder can't be written): the
+        /// questions wait (`waitingFor`), the other categories synced, and the next run tries again.
+        public var questionsError: String?
         /// This Mac's custom commands that iCloud's of the same name replaced when they were merged (logged).
         public var replacedCommands: [String] = []
         /// The custom `suggestions` commands that came from another Mac this run with a program this Mac doesn't run yet,
@@ -113,7 +123,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             }
             return Report(outcome: .off)
         }
-        guard folder.isAvailable else { return Report(outcome: .unavailable) }
+        guard folder.isAvailable else { return unavailable(config, now: now) }
         var state = ICloudSync.State.load(from: stateURL)
         var report = Report(outcome: .synced)
         // A record copied from another Mac (Migration Assistant): this Mac gets an id of its own.
@@ -169,7 +179,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         if !config.rememberQuestions { categories.remove(.recentQuestions) }
         state.paused.formUnion(state.synced.subtracting(categories))
         // Recent questions not synced now (not remembered, or the switch off): what went from here meanwhile is no Clear.
-        if !categories.contains(.recentQuestions) { state.questionsSeen = [:] }
+        if !categories.contains(.recentQuestions) { questionsNotSynced(&state) }
         var modes: [ICloudSync.Category: ICloudSync.Mode] = [:]
         for category in categories {
             modes[category] = !state.joined.contains(category) ? .joining : state.paused.contains(category) ? .rejoining : .normal
@@ -190,50 +200,36 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         let (jargon, jargonFile) = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
-        // A change is stamped when its file changed, at most now; not by the config file's time when that was sync's own
-        // write.
-        let configDate = Self.modificationDate(configURL)
-        var own = false
-        if let configDate, let written = state.ownConfigWrite { own = abs(configDate.timeIntervalSince(written)) < 0.002 }
-        let dates = (config: own ? nil : configDate, jargon: Self.modificationDate(jargonURL))
+        // A change is stamped when its file changed, at most now (`configChangeDate`).
+        let dates = (config: configChangeDate(state), jargon: Self.modificationDate(jargonURL))
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
-                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
+                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp), waited: state.pending)
         Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
                                 changedAt: dates.config)
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         // Collections to merge with iCloud's (joining, or changed here while off).
-        var merged: [String: AIConfig.JSONValue] = [:]
-        for (key, entry) in plan.merges where key != ICloudSync.jargonKey {
-            guard let mine = local[key], let icloud = entry.value else { continue }
-            if key == ICloudSync.commandsKey {
-                let result = ICloudSync.mergedCommands(icloud, mine)
-                merged[key] = result.value
-                report.replacedCommands = result.replaced
-            } else if key == ICloudSync.englishWordsKey {
-                // Those added on either Mac stay within the limit before the words learned.
-                let addedKey = ICloudSync.addedEnglishWordsKey
-                let added = (local[addedKey]?.strings ?? []) + (theirs?[addedKey]?.value?.strings ?? [])
-                merged[key] = ICloudSync.mergedEnglishWords(icloud, mine, added: added)
-            } else if key == ICloudSync.removedCandidatesKey {
-                // Each as it was shown, removed on either Mac (within the limit as the config reads it, the newest kept).
-                merged[key] = ICloudSync.mergedWords(icloud, mine, key: { $0 })
-            } else {
-                merged[key] = key == ICloudSync.addedEnglishWordsKey
-                    ? ICloudSync.mergedWords(icloud, mine, key: EnglishWords.key) : ICloudSync.mergedWords(icloud, mine)
-            }
-        }
+        let merged = Self.mergedCollections(plan, local: local, theirs: theirs, replaced: &report.replacedCommands)
 
         // Values from iCloud (and merged ones) into the config, each checked as Settings checks it.
         let incoming = plan.incoming.filter { $0.key != ICloudSync.jargonKey }
-        var refused: [String: ICloudSync.State.Rejection] = [:]
+        // `dropping`: the record of each key the run put in the config file as planned, should its upload be dropped
+        // (`settingsNow`), as one a save met is recorded (`savedRecord`; nil: none).
+        var refused: [String: ICloudSync.State.Rejection] = [:], dropping: [String: ICloudSync.Entry?] = [:]
         if !incoming.isEmpty || !merged.isEmpty {
             var values = incoming.mapValues(\.value)
             for (key, value) in merged { values[key] = value }
             let result = ICloudSync.applying(values, to: config, environment: environment)
             for (key, problem) in result.rejected {
                 plan.entries[key] = plan.kept[key] ?? state.entries[key]
+                // Both lists merged too long (the languages): the newer whole, as before; never over a list of iCloud's
+                // refused here itself (a command this Mac can't run): that one waits, as any refused value does.
+                if plan.listMerged[key] != nil, let mine = plan.kept[key], let theirs = plan.merges[key], mine.stamp > theirs.stamp,
+                   ICloudSync.problem(key, theirs.value, environment: environment, in: config) == nil {
+                    plan.outgoing[key] = mine
+                    continue
+                }
                 guard let stamp = (incoming[key] ?? plan.merges[key])?.stamp else { continue }
                 refused[key] = .init(stamp: stamp, problem: problem)
                 if state.rejected[key]?.stamp != stamp { report.rejected[key] = problem }
@@ -247,23 +243,24 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                         // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
                         plan.entries[key] = entry
                     } else {
-                        let mine = ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID))
+                        // Each item of iCloud's it took as it is as old as it is there (`joinMerge`), up and recorded.
+                        let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
+                            ?? ICloudSync.joinMerge(key, after[key], stamp: .init(modified: now, by: state.macID), with: entry)
                         plan.outgoing[key] = mine
                         // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
                         // `base` is the stamp it goes up with (a change made on top of it isn't merged again).
-                        plan.entries[key] = plan.provisional.contains(key)
-                            ? ICloudSync.Entry(value: after[key], stamp: .joining(state.macID), base: mine.stamp) : mine
+                        plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: state.macID) : mine
                     }
                 } else if let entry = incoming[key] {
-                    // With the merge it derives from (`Entry.base`), for a change made here on top of it.
-                    plan.entries[key] = ICloudSync.Entry(value: after[key], stamp: entry.stamp, base: entry.base)
+                    // With the merge it derives from (`Entry.base`) and its items' times, for a change made here on top.
+                    plan.entries[key] = entry.with(value: after[key])
                 }
                 // The English words given back those added (`ICloudSync.applying`): a change made here on top of what the
                 // run had, stamped now, and up, so that every Mac offers them.
                 if key == ICloudSync.englishWordsKey, plan.merges[key] == nil,
                    ICloudSync.addsWords(after[key], to: incoming[key]?.value ?? local[key]) {
-                    let mine = ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID),
-                                                base: ICloudSync.changeBase(key, plan.entries[key]))
+                    let mine = ICloudSync.change(key, after[key], stamp: .init(modified: now, by: state.macID),
+                                                 on: incoming[key] ?? plan.entries[key])
                     plan.outgoing[key] = mine
                     plan.entries[key] = mine
                 }
@@ -282,42 +279,32 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 // Read back, sync key by sync key: `writeConfig` writes every item Settings didn't change (another app's
                 // settings, a redaction switch, the hidden words are each their own), so a key the file doesn't hold as
                 // the run wrote it is one Settings changed itself. That save stays, and goes up as this Mac's change next
-                // run, recorded as the run found it: in a join, as the join keeps this Mac's value (`Plan.kept`: a
-                // joining stamp, never over iCloud's real ones); a collection, joining or rejoining, as this Mac's list
-                // with its joining stamp, so that the next run merges it with iCloud's again (never replaces it whole);
-                // anything else as it was recorded before.
-                // Known limit: Settings (and the input menu) saves a list whole. One saved in the moment between this
-                // run's read of the file and its write was made without what the run was applying, and in normal mode it
-                // goes up next run as this Mac's newer change and replaces iCloud's: an item another Mac added (a
-                // command, a hidden word, an output or input language, a rewrite style; any list saved whole) is lost on
-                // both Macs. The window is the few milliseconds a run takes from read to write.
-                let current = (try? Config.load(from: configURL)).map {
-                    ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys))
-                }
+                // run, recorded as the run found it (`savedRecord`).
+                // A synced list saved meanwhile holds the run's items too, Settings' version of an item both changed
+                // (`ICloudSync.writeConfig`), and goes up next run merged with iCloud's, item by item, on the list of
+                // iCloud's the run took (`savedRecord`). Known limit: an object-valued key (the presets, the keyboard layouts, an app's
+                // settings) changed on two Macs between syncs is still the newer one's whole.
+                let file = try? Config.load(from: configURL)
+                let current = file.map { ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys)) }
                 for key in result.applied where keys.contains(Self.topKey(key)) {
-                    if let current {
-                        if current[key] == after[key] { continue }
-                    } else if written.contains(Self.topKey(key)) {
-                        continue  // unreadable now: taken as written
+                    let record = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
+                                             after: after, read: config, in: categories, local: local, state: state)
+                    // As written (unreadable now: taken as written): recorded as planned, unless its upload is dropped.
+                    if current.map({ $0[key] == after[key] }) ?? written.contains(Self.topKey(key)) {
+                        dropping[key] = record
+                        continue
                     }
                     skipped.insert(key)
                     plan.outgoing[key] = nil
-                    let mode = ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal
-                    if mode != .normal, ICloudSync.mergedOnJoin.contains(key), let value = local[key] {
-                        plan.entries[key] = ICloudSync.Entry(value: value, stamp: .joining(state.macID))
-                    } else if mode == .joining {
-                        plan.entries[key] = plan.kept[key]
-                    } else {
-                        plan.entries[key] = state.entries[key]
-                    }
+                    plan.entries[key] = record
                 }
+                // A save met the write: what it changed is as old as the run, not the next one (`dateSavedFile`).
+                dateSavedFile(met: !skipped.isEmpty || current.map { $0 != after } == true, now: now, state: &state)
+                // The notice of the commands this run marked, as the file has them (Settings may have saved meanwhile).
+                if written.contains(ICloudSync.marksKey) { report.unconfirmedCommands = (file ?? result.config).marked(since: config) }
             }
             report.applied = result.applied.filter { incoming[$0] != nil && written.contains(Self.topKey($0)) && !skipped.contains($0) }
             report.configKeys = written
-            if written.contains("unconfirmedCommands"), !skipped.contains(ICloudSync.commandsKey) {
-                let marked = Set(config.unconfirmedCommands)
-                report.unconfirmedCommands = result.config.unconfirmedCommands.filter { !marked.contains($0) }.map(\.name)
-            }
         }
 
         // The jargon list: a newer one (or a merge) once its file is here and is the one stamped.
@@ -329,9 +316,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 if plan.merges[ICloudSync.jargonKey] != nil, let jargon {
                     list = Data(ICloudSync.mergedJargon(String(decoding: data, as: UTF8.self), String(decoding: jargon, as: UTF8.self)).utf8)
                     let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: .init(modified: now, by: state.macID))
-                    let provisional = ICloudSync.Entry(value: mine.value, stamp: .joining(state.macID), base: mine.stamp)
                     plan.entries[ICloudSync.jargonKey] = list == data ? entry
-                        : plan.provisional.contains(ICloudSync.jargonKey) ? provisional : mine
+                        : plan.provisional.contains(ICloudSync.jargonKey) ? mine.provisional(on: state.macID) : mine
                     if list != data {
                         plan.outgoing[ICloudSync.jargonKey] = mine
                         jargonOut = list
@@ -384,8 +370,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             }
         }
 
-        // Out: the files first, then the entries that stamp them, then only the entries this Mac writes.
-        if let remote, !plan.outgoing.isEmpty {
+        // Out: the files first, then the entries that stamp them, then only the entries this Mac writes, into the file as it
+        // is now: what another Mac's run wrote since this run read it stays (`settingsNow`).
+        if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, now: now, state: &state) }), !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
@@ -395,7 +382,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             }
         }
 
-        state.entries = plan.entries
+        // The changes not up yet, while iCloud can't be read (none once it can: they are in the record, or up).
+        (state.entries, state.pending) = (plan.entries, plan.pending)
         if let entry = plan.outgoing[q] ?? questionsEntry { state.entries[q] = entry }
         // Refused values are checked again each run (a key saved since lets one in); while iCloud can't be read, the last
         // ones stand.
@@ -424,6 +412,28 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         return report
     }
 
+    /// settings.json as it is now, for the run's entries (`plan.outgoing`) to go into; `read`, as the run read it, when it
+    /// is the same or can't be read now. Another Mac's run that read it too wrote it meanwhile: its entries stay, and an
+    /// entry of this run's of a key it changed isn't put over it, nor recorded as synced, so that the next run finds this
+    /// Mac's change still to go up and merges it with that Mac's (a list item by item, `ICloudSync.listMerge`). Recorded
+    /// as the run found it: a key the run put in the config file as one a save met is (`records`, `savedRecord`: a list as
+    /// iCloud's the run took, never the record from before the run, on which what the run brought would pass for this
+    /// Mac's own addition and come back after that Mac deleted it), any other as before the run (`state`); and dated when
+    /// it was made (`dateDropped`). Not the recent questions: put up already, under their own lock.
+    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], now: Date,
+                     state: inout ICloudSync.State) -> ICloudSync.RemoteSettings {
+        guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
+              let current = try? ICloudSync.RemoteSettings.parse(data), current != read else { return read }
+        var dropped: [ICloudSync.Entry] = []
+        for key in plan.outgoing.keys where key != ICloudSync.questionsKey && current.entries[key] != read.entries[key] {
+            if key != ICloudSync.jargonKey, let entry = plan.outgoing[key] { dropped.append(entry) }  // the jargon: its own file's date
+            plan.outgoing[key] = nil
+            plan.entries[key] = records[key] ?? state.entries[key]
+        }
+        dateDropped(dropped, now: now, state: &state)
+        return current
+    }
+
     /// The config file's top-level key a sync key is in ("appProfiles" for "appProfiles.<id>", "redaction" for the hidden
     /// words).
     static func topKey(_ key: String) -> String {
@@ -443,21 +453,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         state.questionsCleared = max(state.questionsCleared ?? date, date)
         try? state.write(to: stateURL)
     }
-
-    /// The recent questions are about to be deleted here without a Clear ("Remember recent questions" turned off): what
-    /// goes isn't cleared elsewhere. Called before the file is deleted, from any thread: it leaves a mark next to the
-    /// record (`forgottenURL`) that a run reads after it reads the questions file, so even a run going on meanwhile never
-    /// takes the deletion for a Clear.
-    public func forgetQuestionsSeen() {
-        // Also before the first sync has made a record, while sync is on: a run going on may be making it.
-        guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
-        else { return }
-        try? FileManager.default.createDirectory(at: forgottenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Data(ICloudSync.dateText(Platform.current.clock.now).utf8).write(to: forgottenURL, options: .atomic)
-    }
-
-    /// The mark `forgetQuestionsSeen` leaves.
-    var forgottenURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten") }
 
     /// How "Remove from iCloud…" for the hidden words or the recent questions went.
     public enum Removal: Equatable, Sendable {

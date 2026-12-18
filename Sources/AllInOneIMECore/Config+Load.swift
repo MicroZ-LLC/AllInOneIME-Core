@@ -1,6 +1,17 @@
 import Foundation
 
 extension Config {
+    /// Loads the config file. A missing file yields `Config.default`; a malformed file throws.
+    public static func load(from url: URL = defaultURL) throws -> Config {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return .fresh
+        }
+        return try decoded(data, from: url)
+    }
+
     /// The config in `data`, the bytes of the file at `url` (`load`); `ConfigError.malformed` when they aren't one.
     static func decoded(_ data: Data, from url: URL) throws -> Config {
         do {
