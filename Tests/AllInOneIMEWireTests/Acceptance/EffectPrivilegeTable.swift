@@ -24,7 +24,8 @@ import Testing
 //
 // The checks, by behaviour: the table's own and the classification (`EffectPrivilegeTableAcceptanceTests`), what each
 // client gets from each origin (`EffectPrivilegeByClientAcceptanceTests`), the 13 refusal paths
-// (`EffectPrivilegeRefusalPathsAcceptanceTests`); the session they run in is `EffectPrivilegeTableSupport.swift`'s.
+// (`EffectPrivilegeRefusalPathsAcceptanceTests`), the foreground asked again for each key
+// (`EffectPrivilegeForegroundPerKeyAcceptanceTests`); the session they run in is `EffectPrivilegeTableSupport.swift`'s.
 
 // MARK: - The cases
 

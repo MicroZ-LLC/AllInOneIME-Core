@@ -105,20 +105,7 @@ enum RefusalPath: String, CaseIterable, Sendable {
         }
     }
 
-    private func type(_ text: String, _ c: Composer) -> [Composer.Effect] {
-        var effects: [Composer.Effect] = []
-        for ch in text {
-            let event = switch ch {
-            case "@": KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
-            case "\t": KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
-            case "\r": KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
-            case " ": KeyEvent(keyCode: VirtualKey.space, characters: " ")
-            default: KeyEvent(keyCode: 0, characters: String(ch))
-            }
-            effects += c.handleKeyDown(event).effects
-        }
-        return effects
-    }
+    private func type(_ text: String, _ c: Composer) -> [Composer.Effect] { c.typeKeys(text) }
 }
 
 /// Who asks: the three ways it goes.

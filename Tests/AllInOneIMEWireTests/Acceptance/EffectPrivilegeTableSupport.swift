@@ -70,6 +70,24 @@ final class RigHost: WireHost, @unchecked Sendable {
     }
 }
 
+extension Composer {
+    /// `text`'s keys straight into the Composer, not through a session: their effects.
+    func typeKeys(_ text: String) -> [Composer.Effect] {
+        var effects: [Composer.Effect] = []
+        for ch in text {
+            let event = switch ch {
+            case "@": KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
+            case "\t": KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
+            case "\r": KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
+            case " ": KeyEvent(keyCode: VirtualKey.space, characters: " ")
+            default: KeyEvent(keyCode: 0, characters: String(ch))
+            }
+            effects += handleKeyDown(event).effects
+        }
+        return effects
+    }
+}
+
 extension WirePeer {
     static let untrustedClient = WirePeer(pid: 9999, integrity: .untrusted)
     static let sandboxedClient = WirePeer(pid: 9998, integrity: .medium, appContainer: true)
