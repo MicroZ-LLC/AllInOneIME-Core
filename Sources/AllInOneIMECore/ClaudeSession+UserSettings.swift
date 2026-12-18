@@ -35,15 +35,16 @@ extension ClaudeSessionStore {
     private static let writing = NSLock()
 
     /// The provider settings in `user` (the user's settings.json) written for `--settings`, readable by the user only
-    /// (an `env` may hold a key); nil, and no file, when there are none: no file at `user` (only "no such file" is none),
-    /// or one read whole with none of them. Throws when it may have some that can't be passed on, since a start without
-    /// them would go around the gateway the user set (`env.ANTHROPIC_BASE_URL`): `ClaudeSessionError.settingsUnreadable`
-    /// when `user` is there but can't be read (no permission, a folder, an I/O error) or read whole
-    /// (`ClaudeSession.keptProviderSettings`), the copy of an earlier start left as it is; the write's error when they
-    /// can't be written. Read again for each start, never remembered: once the file is fixed, the next start has them.
-    /// One at a time, from the read of `user` to the write: two starts at once (a prewarm's and a question's) each wrote
-    /// it, and one that read `user` before the user changed it and wrote last left the settings from before the change
-    /// for every start after.
+    /// (an `env` may hold a key), in a folder of theirs alone; nil, and no file, when there are none: no file at `user`
+    /// (only "no such file" is none), or one read whole with none of them. Throws when it may have some that can't be
+    /// passed on, since a start without them would go around the gateway the user set (`env.ANTHROPIC_BASE_URL`):
+    /// `ClaudeSessionError.settingsUnreadable` when `user` is there but can't be read (no permission, a folder, an I/O
+    /// error) or read whole (`ClaudeSession.keptProviderSettings`), the copy of an earlier start left as it is; the
+    /// write's error when they can't be written. Read again for each start, never remembered: once the file is fixed, the
+    /// next start has them. One at a time, from the read of `user` to the write: two starts at once (a prewarm's and a
+    /// question's) each wrote it, and one that read `user` before the user changed it and wrote last left the settings
+    /// from before the change for every start after. A link in the file's place is replaced, never written through
+    /// (`SystemFileOps.writeCredential`): the key never lands in a file the link points to.
     func copyProviderSettings(from user: URL) throws -> URL? {
         try Self.writing.withLock {
             let settings: Data?
@@ -56,11 +57,7 @@ extension ClaudeSessionStore {
                 try? FileManager.default.removeItem(at: providerSettingsFile)
                 return nil
             }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            if (try? Data(contentsOf: providerSettingsFile)) != settings {
-                try settings.write(to: providerSettingsFile, options: .atomic)
-            }
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
+            try SystemFileOps.writeCredential(settings, to: providerSettingsFile)
             return providerSettingsFile
         }
     }
