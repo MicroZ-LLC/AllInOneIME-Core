@@ -803,12 +803,13 @@ public struct Config: Codable, Equatable, Sendable {
         return try decoded(data, from: url)
     }
 
-    public func write(to url: URL = defaultURL) throws {
+    /// `source`: where a read found no file (`AIConfig.writing`), the file made there or nowhere (`writeFollowingLinks`).
+    public func write(readFrom source: SystemFileOps.LinkTarget? = nil, to url: URL = defaultURL) throws {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // not between another writer's read and write
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
-        try SystemFileOps.writeFollowingLinks(encoder.encode(self), to: url)  // the user's only; their link stays a link
+        try SystemFileOps.writeFollowingLinks(encoder.encode(self), to: url, readFrom: source)  // the user's only; their link stays a link
     }
 
     /// `self` written whole (`write`) where there is no file at `url` yet, decided under `AIConfig.fileLock` with the

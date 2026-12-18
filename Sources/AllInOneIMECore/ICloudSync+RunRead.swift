@@ -15,8 +15,9 @@ extension ICloudSync {
         var files: [String: SystemFileOps.LinkTarget] = [:]
     }
 
-    /// `write` (a run's call of its `writeConfig`), with `file` the config file the run read from `url` (nil: none, a new
-    /// user's settings) for `writeConfig` to bind its write to (`runRead`) until it returns.
+    /// `write` (a run's call of its `writeConfig`), with `file` the config file the run read from `url` (none there, a new
+    /// user's settings: where none was, which a run with sync off never writes) for `writeConfig` to bind its write to
+    /// (`runRead`) until it returns.
     static func whileWriting<T>(_ url: URL, readFrom file: SystemFileOps.LinkTarget?, _ write: () throws -> T) rethrows -> T {
         guard let file else { return try write() }
         runReads.lock.withLock { runReads.files[url.path] = file }

@@ -509,10 +509,12 @@ public enum AIConfig {
     /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
     /// (an English word learned on a fresh install while Settings saves) is patched, never written over. `source`: the
     /// file `old` was read from (`Config.loadFollowingLinks`), when the writer read it so: the save is bound to it
-    /// (`patchingFile`'s `readFrom`), and one gone meanwhile isn't written whole but refused.
+    /// (`patchingFile`'s `readFrom`), and one gone meanwhile isn't written whole but refused. Read from no file there
+    /// (`found` false: a new user's settings, an empty profile): a file made there since is patched, in that place only (a
+    /// profile switched to refuses it); with still none, the file is made there whole, never over one made meanwhile.
     public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, readFrom source: SystemFileOps.LinkTarget? = nil) throws {
         fileLock.lock(); defer { fileLock.unlock() }
-        guard source != nil || FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
+        guard source?.found == true || FileManager.default.fileExists(atPath: url.path) else { return try config.write(readFrom: source, to: url) }
         try writing(encoded(config), from: encoded(old), keys: keys, at: url, readFrom: source)
     }
 

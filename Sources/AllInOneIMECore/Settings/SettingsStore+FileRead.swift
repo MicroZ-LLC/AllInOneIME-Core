@@ -31,15 +31,19 @@ extension SettingsStore {
     @discardableResult
     public func reloadIfChanged(_ read: FileRead) -> Bool {
         guard persists, read.since == fileDate, read.date != fileDate else { return false }
-        // No file: a new user's settings where the store has them (`fresh`), as `reloadIfChanged()` reads one.
-        took(read.exists ? read.config : fresh.map { .success(($0(), nil)) } ?? read.config, dated: read.date)
+        // No file: a new user's settings where the store has them (`fresh`), as `reloadIfChanged()` reads one, bound to
+        // where the read found none.
+        took(read.exists ? read.config : fresh.map { newUser in read.config.map { (newUser(), $0.file) } } ?? read.config, dated: read.date)
         return true
     }
 
     /// The settings in the file at `url`, and the file they were read from (`Config.loadFollowingLinks`, a link followed
-    /// as a save follows it): `fresh`'s when there is none (else `Config.fresh`), read from no file.
+    /// as a save follows it): `fresh`'s when there is none (else `Config.fresh`), read from no file: bound to where none
+    /// is, as `loadFollowingLinks` binds it (the path, links followed, and its folder).
     static func read(_ url: URL, fresh: (() -> Config)?) throws -> Config.Read {
-        if let fresh, !FileManager.default.fileExists(atPath: url.path) { return (fresh(), nil) }
+        if let fresh, !FileManager.default.fileExists(atPath: url.path) {
+            return (fresh(), SystemFileOps.LinkTarget(try SystemFileOps.linkedFile(url) ?? url))
+        }
         return try Config.loadFollowingLinks(url)
     }
 

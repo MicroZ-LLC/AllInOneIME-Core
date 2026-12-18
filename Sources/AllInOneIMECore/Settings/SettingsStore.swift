@@ -72,10 +72,10 @@ public final class SettingsStore {
     /// The config as the file has it (read or last written here): a save writes only what differs from it, and a save
     /// that fails goes back to it.
     private(set) var written: Config?
-    /// The file `written` was read from (`Config.loadFollowingLinks`; nil: none, a new user's settings), which a save is
-    /// bound to (`AIConfig.writing`'s `readFrom`): config.json, or a folder link on its path, re-pointed to another
-    /// profile since refuses it (`saveError`), and that profile never gets an edit made to this one's settings. Read again
-    /// (`reloadIfChanged`, a save's read back), the file read then.
+    /// The file `written` was read from (`Config.loadFollowingLinks`; none there, a new user's settings: where none was),
+    /// which a save is bound to (`AIConfig.writing`'s `readFrom`): config.json, or a folder link on its path, re-pointed
+    /// to another profile since refuses it (`saveError`), and that profile never gets an edit made to this one's settings.
+    /// Read again (`reloadIfChanged`, a save's read back), the file read then.
     private(set) var readFrom: SystemFileOps.LinkTarget?
     /// A new user's settings, when there is no file (`init`'s `fresh`): also when it is deleted later, and read again.
     let fresh: (() -> Config)?
