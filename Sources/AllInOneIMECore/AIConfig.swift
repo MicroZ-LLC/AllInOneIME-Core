@@ -514,14 +514,16 @@ public enum AIConfig {
         try writing(encoded(config), from: encoded(old), keys: keys, at: url)
     }
 
-    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
+    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists
+    /// (also the iCloud sync's, `ICloudSync.writeConfig`). "Remember recent questions" written: told to a switch-off of it
+    /// going on, once written (`QuestionsSwitchOff.configSaved`).
     static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL) throws {
         guard !keys.isEmpty else { return }
         try patchingFile(at: url) { file in
-            for key in keys.union(keys.flatMap { companions[$0] ?? [] }) {
-                file[key] = merged(file: file[key], old: before[key], new: values[key])
-            }
+            for key in keys.union(keys.flatMap { companions[$0] ?? [] }) { file[key] = merged(file: file[key], old: before[key], new: values[key]) }
         }
+        guard keys.contains("rememberQuestions") else { return }
+        QuestionsSwitchOff.configSaved(url, remember: values["rememberQuestions"] != .bool(false))
     }
 
     /// The new value of a key over what the file holds: objects field by field, at every depth, with only the fields that

@@ -99,7 +99,9 @@ extension ICloudSyncEngine {
 
     /// The merge committed: written here when it changes this Mac's file (as `read`), then put up (`upload`), each
     /// through `commitQuestions`, against what this Mac's file holds as far as the run knows: what it read, then what it
-    /// wrote. Done: the questions merged are seen.
+    /// wrote. Done: the questions merged are seen, none when the run read a mark or a switch-off was going on
+    /// (`before.marked`): the file it read may be from before their deletion, which is no Clear, also with nothing to
+    /// commit.
     private func commitMerge(_ merge: (history: QuestionHistory, cleared: Date?), read: (data: Data?, history: QuestionHistory),
                              upload data: Data?, state: inout ICloudSync.State,
                              before: (seen: [String: Date], cleared: Date?, marked: Bool)) -> QuestionsResult {
@@ -124,7 +126,7 @@ extension ICloudSyncEngine {
         } catch {
             return .failed(error)
         }
-        (state.questionsSeen, state.questionsCleared) = (seen, merge.cleared)
+        (state.questionsSeen, state.questionsCleared) = (before.marked ? [:] : seen, merge.cleared)
         return .done(changed: merged != read.history, upload: data)
     }
 
@@ -145,7 +147,7 @@ extension ICloudSyncEngine {
     /// The switch-off: turning "Remember" off begins it (`forgetQuestionsSeen`), then clears the file (queued: it waits
     /// for this lock), then saves the switch, so a commit can come while the file and the config are both still as the
     /// run read them, or the file cleared and the config not saved yet. Refused as "Remember" off (none seen) until it is
-    /// complete, whatever the run did with the forgotten mark. A commit past these checks when it begins completes.
+    /// over, whatever the run did with the forgotten mark. A commit past these checks when it begins completes.
     private func commitQuestions(_ commit: QuestionsCommit, over expected: Data?,
                                  _ write: () throws -> Void) throws -> QuestionsCommitted {
         beforeQuestionsCommit(commit)
@@ -212,15 +214,15 @@ extension ICloudSyncEngine {
     /// The recent questions are about to be deleted here without a Clear ("Remember recent questions" turned off): what
     /// goes isn't cleared elsewhere, and nothing of them goes up meanwhile. Called before the file is cleared, from any
     /// thread: it waits for no lock. Before it returns, the switch-off holds in this process (`QuestionsSwitchOff`): no
-    /// run's commit writes or uploads the questions, or merges iCloud's into this Mac's file, until it is complete (the
-    /// file without a question, the config saved with "Remember" off), whatever a run does with the mark. Then, on the
-    /// questions' file queue (`QuestionHistory.fileQueue`: before a clear the caller queues there after this), the mark
-    /// next to the record (`forgottenURL`) that a run reads after it reads the questions file, so no run, in this process
-    /// or after a relaunch, takes the deletion for a Clear. `marked` is called once, on that queue: nil when the mark was
-    /// written (or none is needed: sync off and no record yet), or the error. Nothing is read or written on the caller's
-    /// thread (the shell's main thread).
+    /// run's commit writes or uploads the questions, or merges iCloud's into this Mac's file, until it is over (its own
+    /// clear, queued after this, and the config saved with "Remember" off), whatever a run does with the mark and whatever
+    /// was queued on the file queue before it. Then, on the questions' file queue (`QuestionHistory.fileQueue`: before a
+    /// clear the caller queues there after this), the mark next to the record (`forgottenURL`) that a run reads after it
+    /// reads the questions file, so no run, in this process or after a relaunch, takes the deletion for a Clear. `marked`
+    /// is called once, on that queue: nil when the mark was written (or none is needed: sync off and no record yet), or
+    /// the error. Nothing is read or written on the caller's thread (the shell's main thread).
     public func forgetQuestionsSeen(marked: @escaping @Sendable (Error?) -> Void) {
-        QuestionsSwitchOff.begin(questionsURL)
+        QuestionsSwitchOff.begin(questionsURL, config: configURL)
         let mark = forgottenURL, stateURL = stateURL, configURL = configURL, now = Platform.current.clock.now
         QuestionHistory.fileQueue.async {
             // Also before the first sync has made a record, while sync is on: a run going on may be making it.
