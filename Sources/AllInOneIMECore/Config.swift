@@ -800,11 +800,7 @@ public struct Config: Codable, Equatable, Sendable {
         } catch CocoaError.fileReadNoSuchFile {
             return .fresh
         }
-        do {
-            return try JSONDecoder().decode(Config.self, from: data)
-        } catch {
-            throw ConfigError.malformed(path: url.path, detail: String(describing: error))
-        }
+        return try decoded(data, from: url)
     }
 
     public func write(to url: URL = defaultURL) throws {
@@ -831,15 +827,17 @@ public struct Config: Codable, Equatable, Sendable {
     /// doesn't know, an app's field it doesn't know, the custom commands it refused or keeps for a later version.
     /// Writing the whole config (`write`) would drop those, and add the keys this version always writes. What a change
     /// outside Settings uses (the input menu's). Nothing is written when nothing changed; a file that can't be read
-    /// throws and is left as it is; with none yet, the config (a new user's, `load`) is written whole. The config as
-    /// changed.
+    /// throws and is left as it is; with none yet, the config (a new user's, `load`) is written whole. A link at `url`
+    /// (the user's dotfiles) is followed as the save follows it (`loadFollowingLinks`), and the save is bound to the file
+    /// read: re-pointed meanwhile (`change` switched a profile), it is refused, thrown, and no file gets this one's edit.
+    /// The config as changed.
     @discardableResult
     public static func change(at url: URL = defaultURL, _ change: (inout Config) throws -> Void) throws -> Config {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }
-        let old = try load(from: url)
+        let (old, read) = try loadFollowingLinks(url)
         var new = old
         try change(&new)
-        try AIConfig.writing(new, from: old, keys: AIConfig.changedKeys(old, new), at: url)
+        try AIConfig.writing(new, from: old, keys: AIConfig.changedKeys(old, new), at: url, readFrom: read)
         return new
     }
 }

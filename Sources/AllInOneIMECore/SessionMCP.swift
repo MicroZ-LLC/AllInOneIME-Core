@@ -358,19 +358,21 @@ extension ClaudeSessionStore {
         }
     }
 
-    /// Held while a start writes the MCP servers' files (`writeMCP(_:while:)`), where it reads what it needs (off the
-    /// main thread: `ClaudeSessionManager.launchInputs`); never with a session's state lock held, never by a stop.
+    /// Held while a start writes the MCP servers' files and starts its process with them (`writeMCP(_:while:then:)`),
+    /// where it reads what it needs (off the main thread: `ClaudeSessionManager.launch`). Taken before a session's state
+    /// lock, never while one is held, never by a stop.
     private static let mcpWriting = NSLock()
 
     /// `writeMCP` as a session's start does it, before it takes its state lock (a new file is flushed to disk: a slow
     /// disk would hold up Esc and Settings, which take that lock on the main thread): one start's files at a time, and
-    /// only while `current` (no stop came since the start began: `ClaudeSessionManager`'s count of them). A start given
-    /// up so writes nothing, so its files never land after those of the start that came after it, its servers' keys
-    /// with them (a server unchecked since). Nothing written then.
-    func writeMCP(_ files: [SessionFile], while current: () -> Bool) throws {
+    /// only while `current` (no stop came, and no process was started, since the start began: `ClaudeSessionManager`'s
+    /// count of them). A start given up so writes nothing, so its files never land after those of the start that came
+    /// after it, its servers' keys with them (a server unchecked since, a question with other web tools). Then `start`
+    /// (what was written, or the error that kept it from it; nothing written: success), still under the lock: the
+    /// process started with these files, no other start's written between.
+    func writeMCP<T>(_ files: [SessionFile], while current: () -> Bool, then start: (Result<Void, any Error>) -> T) -> T {
         Self.mcpWriting.lock()
         defer { Self.mcpWriting.unlock() }
-        guard current() else { return }
-        try writeMCP(files)
+        return start(current() ? Result { try writeMCP(files) } : .success(()))
     }
 }

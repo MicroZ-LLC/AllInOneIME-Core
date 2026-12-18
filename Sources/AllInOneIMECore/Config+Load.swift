@@ -1,0 +1,25 @@
+import Foundation
+
+extension Config {
+    /// The config in `data`, the bytes of the file at `url` (`load`); `ConfigError.malformed` when they aren't one.
+    static func decoded(_ data: Data, from url: URL) throws -> Config {
+        do {
+            return try JSONDecoder().decode(Config.self, from: data)
+        } catch {
+            throw ConfigError.malformed(path: url.path, detail: String(describing: error))
+        }
+    }
+
+    /// `load` for a save of what it reads (`change`): a link at `url` (the user's dotfiles) followed as a save follows it
+    /// (`SystemFileOps.readFollowingLinks`), and the file the config was read from, which that save is bound to
+    /// (`AIConfig.writing`'s `readFrom`); nil when there is none (the config a new user's, `fresh`, as `load` says).
+    static func loadFollowingLinks(_ url: URL) throws -> (config: Config, file: SystemFileOps.LinkTarget?) {
+        let read: (data: Data, file: SystemFileOps.LinkTarget)
+        do {
+            read = try SystemFileOps.readFollowingLinks(url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return (.fresh, nil)
+        }
+        return (try decoded(read.data, from: url), read.file)
+    }
+}

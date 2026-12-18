@@ -112,10 +112,12 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     /// The MCP servers checked for this agent (`SessionMCP`), read as a process starts: only one whose web is open gets them.
     private let mcp: @Sendable () -> SessionMCP
     private let state = Locked(initialState: State())
-    /// `stop`s so far: a start that was reading what it needs as one came (`launch`) starts nothing after it, and writes
-    /// no MCP servers' file (`launchInputs`); what it read may be what the stop was for (an MCP server unchecked), and
-    /// what is asked since reads its own. Not in `state`: the start that writes those files reads it without that lock.
-    private let stops = Locked(initialState: 0)
+    /// `stop`s and processes started so far: a start that was reading what it needs as either came (`launch`) starts
+    /// nothing after it, and writes no MCP servers' file; what it read may be what the stop was for (an MCP server
+    /// unchecked), and the files there are those of the process started since (another start's for the same question, a
+    /// second answer's), there until another start or a stop: what is asked since reads its own. Not in `state`: the
+    /// start that writes those files reads it without that lock.
+    private let startsAndStops = Locked(initialState: 0)
     private let kept = Locked<Kept?>(initialState: nil)
     /// The locks of the conversations our processes are on.
     private let locks = ConversationLocks()
@@ -616,7 +618,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             state.idle?.cancel()
             state.idle = nil
             state.prewarmWaiting = false
-            stops.withLock { $0 += 1 }
+            startsAndStops.withLock { $0 += 1 }
             let turns = state.turns
             state.turns = []
             for turn in turns { turn.watchdog?.cancel() }
@@ -844,7 +846,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     private func start(_ state: inout State, web wanted: SessionWeb, _ inputs: LaunchInputs?) throws -> (Running, opening: [Action])? {
         if let running = state.running { return (running, []) }
         guard let web = backend.effective(wanted) else { throw ClaudeSessionError.notWebOnly }
-        // The MCP servers' files are written as what it reads is (`launchInputs`): for open web tools' servers, or none.
+        // The MCP servers' files are written as what it reads is (`launch`): for open web tools' servers, or none.
         guard let inputs, (web == .open) == (inputs.mcp != nil) else { return nil }
         let held = HeldLock()
         do {
@@ -865,9 +867,9 @@ public final class ClaudeSessionManager: @unchecked Sendable {
                                                  held.release()
                                                  self?.exited(generation: generation, status: $0, message: $1)
                                              })
-            let running = Running(process: process, driver: driver, generation: generation, resume: resume, conversation: id,
-                                  lock: held, web: web)
+            let running = Running(process: process, driver: driver, generation: generation, resume: resume, conversation: id, lock: held, web: web)
             state.running = running
+            startsAndStops.withLock { $0 += 1 }  // another start under way gives up (`launch`): its files aren't this one's
             return (running, driver.opening().map { .send(process, $0) })
         } catch ClaudeSessionError.notInstalled {
             held.release()
@@ -1323,7 +1325,8 @@ extension ClaudeSessionManager {
     /// and program found (`ClaudeSessionLauncher.resolved`: on the Mac the login shell's, waited for until it has
     /// answered, up to 10 s), the MCP servers checked (`mcp`: the agent's config read), the user's provider settings
     /// (their file read, and written into the folder: `providerSettings`), and the MCP servers' files written for them
-    /// (`ClaudeSessionStore.writeMCP(_:while:)`: unless a stop came since `stopped`, then nothing is started either).
+    /// (`ClaudeSessionStore.writeMCP(_:while:then:)`: unless a stop came, or a process was started, since the start
+    /// began: `startsAndStops`; then nothing is started either).
     private struct LaunchInputs {
         var launcher: any ClaudeSessionLauncher
         /// Nil: not read, the web tools not open (only a process whose web tools are open gets MCP servers; the files of
@@ -1331,14 +1334,6 @@ extension ClaudeSessionManager {
         /// from being written: the start fails so.
         var mcp: Result<SessionMCP, any Error>?
         var settings: URL?
-    }
-
-    private func launchInputs(_ wanted: SessionWeb, since stopped: Int) -> LaunchInputs {
-        let servers = backend.effective(wanted) == .open ? mcp() : nil, current = { self.stops.withLock { $0 } == stopped }
-        // With no lock of the session's held (the count of stops read, a moment), the making of the files too.
-        let written = Result { try store.writeMCP(backend.mcpFiles(servers ?? .none), while: current) }
-        return LaunchInputs(launcher: launcher.resolved(), mcp: servers.map { found in written.map { found } },
-                            settings: providerSettings())
     }
 
     /// The user's provider settings written into the session's folder, nil when there are none (or the agent takes none).
@@ -1350,13 +1345,20 @@ extension ClaudeSessionManager {
 
     /// `.launch`: what a start with the web tools `wanted` reads read with the lock let go, then, under it, the process
     /// started with it: a prewarm's (`startPrewarmed`) while it still waits for it and no question came, else the first
-    /// question's (`pump`). None once `stop` came meanwhile (`stops`).
+    /// question's (`pump`). None once `stop` came meanwhile, or a process was started (`startsAndStops`): another start
+    /// did what this one was for, and the files there are its process's.
     private func launch(_ wanted: SessionWeb) -> [Action] {
-        let stopped = stops.withLock { $0 }, inputs = launchInputs(wanted, since: stopped)
-        return state.withLock { state in
-            guard stops.withLock({ $0 }) == stopped else { return [] }
-            if state.prewarmWaiting, state.turns.isEmpty, state.retiring.isEmpty { return startPrewarmed(&state, inputs) }
-            return pump(&state, inputs)
+        let begun = startsAndStops.withLock { $0 }, current = { self.startsAndStops.withLock { $0 } == begun }
+        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved(), settings = providerSettings()
+        // The files made with no lock of the session's held; written, and the process started with them, under the files'
+        // lock (`writeMCP(_:while:then:)`, then the state's): no other start's files land between this one's and its start.
+        return store.writeMCP(backend.mcpFiles(servers ?? .none), while: current) { written in
+            let inputs = LaunchInputs(launcher: resolved, mcp: servers.map { found in written.map { found } }, settings: settings)
+            return state.withLock { state in
+                guard current() else { return [] }
+                if state.prewarmWaiting, state.turns.isEmpty, state.retiring.isEmpty { return startPrewarmed(&state, inputs) }
+                return pump(&state, inputs)
+            }
         }
     }
 

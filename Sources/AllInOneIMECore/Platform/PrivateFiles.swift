@@ -20,12 +20,15 @@ import Android
 /// - A file the user manages, which they may keep elsewhere and link to (their dotfiles): config.json and the jargon list
 ///   (`Config.jargonURL`), `writeFollowingLinks`, the opt-in. The link stays, and the file it points to in the end
 ///   (a chain of links, relative ones too) is replaced, its new file made and renamed in that file's own folder (one
-///   step on its volume), with that file's mode as it was (a file outside the folder may be shared on purpose). A link
-///   to nothing makes that file, 0600. A folder of that file's that can't be written fails the write; the link is never
-///   replaced instead. More than 32 links (as many as the system follows) fail the write, every link as it was. A save
-///   that read the file first (`readFollowingLinks`: a `LinkTarget`) writes where its bytes came from, and is refused
-///   when a link was re-pointed meanwhile, a folder's on the path too (`profiles/current` switched to another profile):
-///   one file's bytes never go into another.
+///   step on its volume), with that file's mode as it was (a file outside the folder may be shared on purpose), and no
+///   access list (what that folder passes on to new files isn't the file's: below). A link to nothing makes that file,
+///   0600. A folder of that file's that can't be written fails the write; the link is never replaced instead. More than
+///   32 links (as many as the system follows) fail the write, every link as it was. A save that read the file first
+///   (`readFollowingLinks`: a `LinkTarget`) writes where its bytes came from, and is refused when a link was re-pointed
+///   meanwhile, a folder's on the path too (`profiles/current` switched to another profile): one file's bytes never go
+///   into another. A save of a change made to what was read before (`Config.change`) reads again bound to that read
+///   (`readFollowingLinks`' `as`): another file there by then refuses it. Its folder needs to be searched and written,
+///   never listed (`openFolder`).
 ///
 /// The rules of the write itself (POSIX file modes):
 /// - A new file is 0600 whatever the umask. A file that is there is replaced by a new one whose mode is the old one's
@@ -34,10 +37,10 @@ import Android
 /// - The new file has its final mode before a byte is in it (`open` with the mode, then `fchmod` past the umask), and no
 ///   access list: on the Mac a folder's may pass entries on to what is made in it (`chmod +a … file_inherit`), which the
 ///   mode bits don't override; they are taken off before the first byte too (`clearAccessList`), and a file whose list
-///   can't be emptied isn't written. (A linked file the user manages keeps what its folder gives it, as its mode.) The
-///   folder `createPrivateFolder` makes is emptied of them the same way. Its data is on disk (`fsync`) before the
-///   rename, and the rename replaces the old file in one step: a crash leaves the old file whole or the new one, never a
-///   part. (As Foundation's atomic write: a hard link to the old file keeps the old content, the new file is the
+///   can't be emptied isn't written. A linked file the user manages too: a folder of theirs that passes read access on
+///   would otherwise make their 0600 file readable by others. The folder `createPrivateFolder` makes is emptied of them
+///   the same way. Its data is on disk (`fsync`) before the rename, and the rename replaces the old file in one step: a
+///   crash leaves the old file whole or the new one, never a part. (As Foundation's atomic write: a hard link to the old file keeps the old content, the new file is the
 ///   writer's, extended attributes and an access list aren't carried over.)
 /// - A path that may be a link is never given a mode by its path (`chmod` follows a link, and Linux has no `lchmod`): it
 ///   is opened without following one (`O_NOFOLLOW`), then changed through what was opened (`fchmod`).
@@ -69,23 +72,27 @@ extension SystemFileOps {
                 throw linkError(url, tooMany: false)  // another file by that name now
             }
             return try replace(file, with: data, mode: replacementMode(for: file, keeping: linked != nil, in: directory),
-                               madeIn: file.deletingLastPathComponent(), in: directory, shared: linked != nil)
+                               madeIn: file.deletingLastPathComponent(), in: directory)
         }
         #endif
         guard let linked else { return try SystemFileOps().writePrivate(data, to: url, stagingIn: staging) }
         #if os(Windows)
         try writeUserOnly(data, over: linked, madeIn: linked.deletingLastPathComponent())
         #else
-        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent(),
-                    shared: true)
+        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent())
         #endif
     }
 
     /// The bytes of the file the user manages at `url` (config.json), a link there followed once, and the file they came
     /// from: a save of them goes there (`writeFollowingLinks`' `readFrom`), never into a file a link points to by then.
-    static func readFollowingLinks(_ url: URL) throws -> (data: Data, file: LinkTarget) {
+    /// `expected`, when given: an earlier read the save is of (`Config.change` read the config, then changed it); this
+    /// one is refused (it throws, as a write re-pointed since its read: `linkError`) when it isn't in the same place:
+    /// another path, or (outside Windows) another folder by the same path, a folder link on it switched. The file itself
+    /// may have been replaced in its place meanwhile (another program's save): its bytes are what a patch goes over.
+    static func readFollowingLinks(_ url: URL, as expected: LinkTarget? = nil) throws -> (data: Data, file: LinkTarget) {
         var file = LinkTarget(try linkedFile(url) ?? url)
         let data = try file.read()
+        if let expected, !file.isPlace(of: expected) { throw linkError(url, tooMany: false) }
         return (data, file)
     }
 
@@ -93,7 +100,8 @@ extension SystemFileOps {
     /// link at its path leads to (`url`, links followed: `linkedFile`), and outside Windows the folder it is in and the
     /// file read, each by device and inode. A folder link on the path switched (`profiles/current` to another profile)
     /// leaves the path as it was, not them: a save of its bytes goes into that folder over that file, or is refused.
-    struct LinkTarget: Sendable {
+    /// Public only as what a save is bound to (`AIConfig.writing`'s `readFrom`): made and read in the core alone.
+    public struct LinkTarget: Sendable {
         let url: URL
         var path: String { url.path }
         #if !os(Windows)
@@ -125,6 +133,15 @@ extension SystemFileOps {
             guard fstat(fd, &info) == 0, fstat(directory, &held) == 0 else { throw SystemFileOps.readError(errno, url) }
             (folder, file) = (FileIdentity(held), FileIdentity(info))
             return try handle.readToEnd() ?? Data()
+            #endif
+        }
+
+        /// Whether this file, as read, is where `other` was read: the same path, and (outside Windows) the same folder.
+        func isPlace(of other: LinkTarget) -> Bool {
+            #if os(Windows)
+            return path == other.path
+            #else
+            return path == other.path && folder == other.folder
             #endif
         }
     }
@@ -206,9 +223,11 @@ extension SystemFileOps {
     static func name(_ url: URL, in directory: Int32) -> String { directory == AT_FDCWD ? url.path : url.lastPathComponent }
 
     /// The folder `file` is in, opened (links on its path followed), refused (EAGAIN: a link on the path switched) when
-    /// it isn't `identity` (when given): a save goes into the folder it read from or nowhere.
+    /// it isn't `identity` (when given): a save goes into the folder it read from or nowhere. Opened to search, not to
+    /// list (`searchOnly`): a folder the user can search and write but not list (0300) takes a save, as it takes a file
+    /// replaced by its name.
     static func openFolder(of file: URL, as identity: FileIdentity?, reading: Bool = false) throws -> Int32 {
-        let fd = open(file.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY)
+        let fd = open(file.deletingLastPathComponent().path, searchOnly | O_DIRECTORY)
         guard fd >= 0 else { throw reading ? readError(errno, file) : writeError(errno, file) }
         var info = stat()
         guard fstat(fd, &info) == 0, identity == nil || FileIdentity(info) == identity else {
@@ -219,19 +238,27 @@ extension SystemFileOps {
         return fd
     }
 
+    /// How `openFolder` opens a folder: for its files to be reached by name (`openat`, `renameat`, `fstatat`) and itself
+    /// looked at (`fstat`), which needs search permission, never read (listing) permission. The Mac's `O_SEARCH`; Linux's
+    /// `O_PATH` (Android's too), by its value (the kernel's generic one): not every C library's module names it.
+    #if canImport(Darwin)
+    static let searchOnly = O_SEARCH
+    #else
+    static let searchOnly: Int32 = 0o10_000_000
+    #endif
+
     /// `data` in a new file of `mode` made in `folder` (on `destination`'s volume), renamed over `destination` itself:
     /// whatever is there (a file; a link, never what it points to) is replaced in one step. `directory`: the folder of
     /// both, opened (`openFolder`), the new file made and renamed in it by name; `AT_FDCWD`, by their paths. The new file
-    /// has no access list (`clearAccessList`) before its first byte, unless `shared` (a linked file the user manages:
-    /// what its folder gives it, as its mode).
-    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD,
-                        shared: Bool = false) throws {
+    /// has no access list (`clearAccessList`) before its first byte, a linked file the user manages too (its folder's
+    /// would pass on what the mode keeps from others).
+    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD) throws {
         let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
         let (made, path) = (name(temporary, in: directory), name(destination, in: directory))
         let fd = openat(directory, made, O_WRONLY | O_CREAT | O_EXCL, mode)
         guard fd >= 0 else { throw Self.writeError(errno, temporary) }
         var failure: Int32 = fchmod(fd, mode) == 0 ? 0 : errno  // whatever the umask, before any byte
-        if failure == 0, !shared { failure = clearAccessList(fd) }  // whatever the folder passes on, before any byte
+        if failure == 0 { failure = clearAccessList(fd) }  // whatever the folder passes on, before any byte
         data.withUnsafeBytes { bytes in
             guard let start = bytes.baseAddress else { return }  // no bytes
             var offset = 0

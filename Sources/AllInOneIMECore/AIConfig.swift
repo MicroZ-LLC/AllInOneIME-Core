@@ -507,17 +507,19 @@ public enum AIConfig {
     /// Settings window's save over the Assistant's write, or the other way round) and fields this version doesn't know stay.
     /// `old` is the config the writer last read or wrote. A missing file is written whole (`Config.write`): whether
     /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
-    /// (an English word learned on a fresh install while Settings saves) is patched, never written over.
-    public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL) throws {
+    /// (an English word learned on a fresh install while Settings saves) is patched, never written over. `source`: the
+    /// file `old` was read from (`Config.loadFollowingLinks`), when the writer read it so: the save is bound to it
+    /// (`patchingFile`'s `readFrom`), and one gone meanwhile isn't written whole but refused.
+    public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, readFrom source: SystemFileOps.LinkTarget? = nil) throws {
         fileLock.lock(); defer { fileLock.unlock() }
-        guard FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
-        try writing(encoded(config), from: encoded(old), keys: keys, at: url)
+        guard source != nil || FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
+        try writing(encoded(config), from: encoded(old), keys: keys, at: url, readFrom: source)
     }
 
     /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
-    static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL) throws {
+    static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL, readFrom source: SystemFileOps.LinkTarget? = nil) throws {
         guard !keys.isEmpty else { return }
-        try patchingFile(at: url) { file in
+        try patchingFile(at: url, readFrom: source) { file in
             for key in keys.union(keys.flatMap { companions[$0] ?? [] }) {
                 file[key] = merged(file: file[key], old: before[key], new: values[key])
             }
@@ -551,9 +553,11 @@ public enum AIConfig {
     /// large integer isn't turned into a float). Throws when it isn't a JSON object (nothing is written then). Under
     /// `fileLock`. A link at `url` (the user's dotfiles) is followed once: the file read is the file written, and a link
     /// re-pointed between the two refuses the save (`SystemFileOps.writeFollowingLinks`): no file gets another's bytes.
-    public static func patchingFile(at url: URL, _ change: (inout [String: JSONValue]) throws -> Void) throws {
+    /// `expected`: the file the change was made to what it held before (`Config.change`'s read), when given: the file is
+    /// read again bound to it, refused (thrown, nothing written) when a link leads elsewhere now (`readFollowingLinks`).
+    public static func patchingFile(at url: URL, readFrom expected: SystemFileOps.LinkTarget? = nil, _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
-        let (data, source) = try SystemFileOps.readFollowingLinks(url)
+        let (data, source) = try SystemFileOps.readFollowingLinks(url, as: expected)
         guard case var .object(file)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(JSONValue.init) else {
             throw ConfigError.malformed(path: url.path, detail: "not a JSON object")
         }
