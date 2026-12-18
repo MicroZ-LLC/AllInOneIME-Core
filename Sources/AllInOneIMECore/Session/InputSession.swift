@@ -289,8 +289,8 @@ public final class InputSession {
                 if id < 0 { clipboardRead(content, id: id) } else { perform(composer.pasted(content, id: id)); lastTyped.forget() }
             case .clipboardHistoryChanged: clipboardHistoryChanged()
             case let .field(context, id, focus): fieldRead(context, id: id, focus: focus)
-            case let .passwordField(told, focus):
-                passwordFieldTold(told, focus: focus)
+            case let .passwordField(told, focus): passwordFieldTold(told, focus: focus)
+            case let .beforeRun(text, id, focus): beforeRunRead(text, id: id, focus: focus)
             case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 // Read after the "@" key (`SessionOutput.readSelection`), the read the draft waits for: it takes it, and a key
@@ -886,9 +886,7 @@ public final class InputSession {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
         prepareKeyField(context)
-        // ⌫ alone takes the last one typed out again (`LastTyped.answered`), where it goes on to the app; any other key
-        // that types nothing, or a selection the key works on: nothing is known.
-        if event.printableText == nil && !LastTyped.deletesBackward(event) || context.selectedRange?.isEmpty == false { lastTyped.forget() }
+        lastTypedBeforeKey(event, context)  // what is known of the character before the caret as the key comes
         // Password fields and prompts turn on secure event input. Never compose (so nothing can be sent to the model) in
         // the app that turned it on; anything already typed goes in as typed.
         if context.secure || field.secure {
@@ -979,7 +977,7 @@ public final class InputSession {
         }
         if composer.pendingAccent == nil { deadKeys.reset() }
         passwordFieldRefusal = nil
-        perform(response.effects)
+        let told = performAnswer(response.effects)  // what the field told before the caret, as the memory had it
         if let refusal = passwordFieldRefusal {
             // A request refused in a field known as a password field: as where secure input is on in it, what was typed
             // goes in as typed and the key goes on to the field (⏎ signs in). The notice says why.
@@ -994,7 +992,7 @@ public final class InputSession {
         // language's engine (in English mode, a digit or a mark with nothing composed …); without one (no language pack,
         // librime still deploying), every key goes straight to the app and none is counted.
         if !response.handled, engine != nil, let typed = key.printableText { countTyped(typed) }
-        lastTypedAnswered(key, response)  // what this key typed or put in last (not past a snippet's caret moved back)
+        lastTypedAnswered(key, response, told: told)  // what this key typed or put in last (not past a snippet's caret moved back)
         // What went into the field with this key: what the input method put in, and the key's own text if the app types it.
         let put = response.effects.compactMap { effect -> String? in
             switch effect {
