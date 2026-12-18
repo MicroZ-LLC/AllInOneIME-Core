@@ -120,17 +120,21 @@ extension AIConfig {
     }
 
     /// The writer's copy of a list (`items`) with each item the file holds unchanged (the file's item it is, `matched`,
-    /// having each of its fields with its value: fields this version doesn't know aside) as the file holds it.
+    /// having each of its fields with its value: fields this version doesn't know aside) as the file holds it; the file's
+    /// list itself when it holds each of them so and nothing else, in whatever order (a refused entry the config writes
+    /// after the working commands, which the file has first): no other writer changed it.
     static func asTheFileHas(_ items: [JSONValue], file: [JSONValue], by identity: String) -> [JSONValue] {
         func id(_ item: JSONValue) -> JSONValue? {
             guard case let .object(fields) = item else { return nil }
             return fields[identity]
         }
         let inFile = matched(items, items.map(id), in: file, file.map(id))
-        return items.indices.map { i in
-            guard let k = inFile[i], has(file[k], items[i]) else { return items[i] }
+        let copy = items.indices.map { i -> JSONValue? in
+            guard let k = inFile[i], has(file[k], items[i]) else { return nil }
             return file[k]
         }
+        if items.count == file.count, !copy.contains(nil) { return file }
+        return items.indices.map { copy[$0] ?? items[$0] }
     }
 
     /// Whether `path` is one of `wholly`, ignoring case: an app's id in any spelling (the file may have more than one).
