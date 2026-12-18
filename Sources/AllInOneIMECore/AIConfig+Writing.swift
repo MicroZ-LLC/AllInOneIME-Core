@@ -70,6 +70,10 @@ extension AIConfig {
                 fields[key] = merged(file: fields[key], old: oldFields[key], new: newFields[key], at: path + [key], wholly: wholly)
             }
             return .object(fields)
+        case (.object?, nil) where old == nil && wholly.contains(where: { $0.count > path.count && isWhole(Array($0.prefix(path.count)), in: [path]) }):
+            // Neither copy writes it (e.g. its last listed member removed) but something in it goes whole: only that goes.
+            let left = merged(file: file, old: .object([:]), new: .object([:]), at: path, wholly: wholly)
+            return left == .object([:]) ? nil : left
         case (.object?, nil):
             guard case .object? = old, !isWhole(path, in: wholly) else { return nil }
             let left = merged(file: file, old: old, new: .object([:]), at: path, wholly: wholly)
