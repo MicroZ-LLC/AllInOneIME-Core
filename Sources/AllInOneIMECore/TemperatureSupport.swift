@@ -166,7 +166,11 @@ public final class TemperatureSupport: Sendable {
                 from = message.index(after: echo.lowerBound)
             }
         }
-        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_")) }
+        // Markdown's underscore emphasis (`_temperature_`) taken off a word's ends; one inside it stays (`top_p`).
+        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_")) }.compactMap { (word: Substring) -> Substring? in
+            guard let start = word.firstIndex(where: { $0 != "_" }), let last = word.lastIndex(where: { $0 != "_" }) else { return nil }
+            return word[start...last]
+        }
         let named: [Range<String.Index>] = words.indices.compactMap { index in
             let word = words[index], lower = word.lowercased()
             if ["temperature", "top_p", "topp"].contains(lower) { return word.startIndex..<word.endIndex }

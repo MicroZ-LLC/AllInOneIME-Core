@@ -349,13 +349,17 @@ public struct BedrockClient: Sendable {
         s.count <= limit ? s : String(s.prefix(limit)) + "…"
     }
 
+    /// How much of a body that isn't JSON an error keeps: past what its notice shows (300 characters, 4 bytes each at
+    /// most), so a key the notice could show is whole when it is masked (`CredentialMask`), never cut short of it.
+    static let rawBytes = 2048
+
     static func httpError(status: Int, typeHeader: String?, body: [UInt8]) -> BedrockError {
         let parsed = try? JSONDecoder().decode(ErrorPayload.self, from: Data(body))
         // x-amzn-ErrorType looks like "AccessDeniedException:http://internal.amazon.com/..."
         let type = (typeHeader?.split(separator: ":").first.map(String.init))
             ?? parsed?.__type.flatMap { $0.split(separator: "#").last.map(String.init) }
         let message = parsed?.message ?? parsed?.Message
-            ?? String(decoding: body.prefix(500), as: UTF8.self)
+            ?? String(decoding: body.prefix(rawBytes), as: UTF8.self)
         return .http(status: status, type: type.map { capped($0, 100) }, message: capped(message))
     }
 }

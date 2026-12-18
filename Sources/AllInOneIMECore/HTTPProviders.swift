@@ -210,7 +210,7 @@ public enum HTTPProviders {
             return .refused(.hosted)
         }
         let message = error?["message"] as? String ?? object?["message"] as? String
-            ?? String(decoding: body.prefix(500), as: UTF8.self)
+            ?? String(decoding: body.prefix(BedrockClient.rawBytes), as: UTF8.self)
         return .http(provider: provider, status: status, type: error.flatMap(errorType).map { BedrockClient.capped($0, 100) },
                      message: BedrockClient.capped(message))
     }
