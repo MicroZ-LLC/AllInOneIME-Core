@@ -156,10 +156,13 @@ struct Cleanup079FalseTextAcceptanceTests {
     // MARK: - Row 10: the template of a new jargon file
 
     @Test func theJargonTemplateNoLongerNamesTheRemovedStyle() {
-        let lines = JargonLibrary.template.components(separatedBy: "\n")
+        // Read in Simplified Chinese (the review of PR #18 at fbcd7ad: the header goes through the interface language,
+        // Cleanup079JargonHeaderLanguageAcceptanceTests; the process's language is the system's, English on most Macs).
+        let template = UIText.$scopedLanguage.withValue("zh-Hans") { JargonLibrary.template }
+        let lines = template.components(separatedBy: "\n")
         // The new line's wording is superseded by the review of PR #8 (it may promise nothing the panel doesn't show:
         // Cleanup079SettingsReviewAcceptanceTests): only that the removed style isn't named.
-        #expect(!JargonLibrary.template.contains("改写风格"), "\(JargonLibrary.template)")
+        #expect(!template.contains("改写风格"), "\(template)")
         // Must not change: the other lines.
         #expect(lines.first == "# AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。")
         for line in ["# 例：", "# bandwidth：精力、时间", "# 抓手：着力点"] { #expect(lines.contains(line), "\(line)") }
