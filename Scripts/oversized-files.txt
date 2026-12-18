@@ -1,7 +1,7 @@
 # The shipped Swift files over the size limit (Scripts/check-ratchet.sh: 400 lines of code, not counting blank lines
 # and comments), each with the size it may not grow past: "SIZE PATH". Lowered by Scripts/check-ratchet.sh --update
 # when a file shrinks; never raised (CI fails a PR that raises a number or adds a file). Make them smaller.
-479 Sources/AllInOneIMECore/AIConfig.swift
+469 Sources/AllInOneIMECore/AIConfig.swift
 553 Sources/AllInOneIMECore/AIConfigPreview.swift
 592 Sources/AllInOneIMECore/AWSCredentialResolver.swift
 924 Sources/AllInOneIMECore/Autocomplete.swift

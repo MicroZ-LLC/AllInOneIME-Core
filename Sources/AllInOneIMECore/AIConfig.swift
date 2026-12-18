@@ -516,20 +516,6 @@ public enum AIConfig {
         try writing(encoded(config), from: encoded(old), keys: keys, at: url)
     }
 
-    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
-    static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL) throws {
-        guard !keys.isEmpty else { return }
-        try patchingFile(at: url) { file in
-            let written = keys.union(keys.flatMap { companions[$0] ?? [] })
-            // The marks of the commands awaiting confirmation, as the writer changed them, once the commands are written
-            // (`following`).
-            for key in written where key != ICloudSync.marksKey {
-                file[key] = merged(file: file[key], old: before[key], new: values[key], key: key)
-            }
-            following(&file, written: written, from: before, values: values)
-        }
-    }
-
     /// Held while this process reads the config file to change it and writes it back (`patchingFile`, `Config.write`,
     /// `Config.change`, `applying`, `writing`, `ICloudSync.writeConfig`, Settings' edits of the English words), and
     /// while it decides there is no file to write one whole (`writing`, `Config.writeIfMissing`): English words are
