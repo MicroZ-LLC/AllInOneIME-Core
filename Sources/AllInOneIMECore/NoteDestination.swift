@@ -73,8 +73,11 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
     case notionNotShared
     /// 429.
     case notionBusy
-    /// 400 (or another 4xx): Notion's error code.
+    /// 400 (or another 4xx): Notion's error code, as Notion sent it (whatever it looks like: `InputSession.closedSet`).
     case notionRefused(code: String)
+    /// 400 (or another 4xx) with no code of Notion's (none, an empty one, an answer that isn't JSON): its status. Kept
+    /// apart from Notion's code, which could look the same ("HTTP 400").
+    case notionRefusedHTTP(status: Int)
     /// 400 for a row of a database: most likely the database changed since Test (its title column, its data source).
     case notionDatabaseRefused
     /// 5xx, or an answer that can't be read.
@@ -105,6 +108,8 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
             return t.tr("Notion 正忙：稍后再试", "Notion is busy: try again in a moment")
         case let .notionRefused(code):
             return t.tr("Notion 没有接受这条笔记（\(code)）", "Notion refused the note (\(code))")
+        case let .notionRefusedHTTP(status):  // as before the two were told apart
+            return Self.notionRefused(code: "HTTP \(status)").message(language: language)
         case .notionDatabaseRefused:
             return t.tr("Notion 没有接受这条笔记：打开设置 → 笔记，按「测试」",
                         "Notion refused the note: open Settings → Notes and press Test")
@@ -126,7 +131,7 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         switch self {
         case .folderMissing, .notionUnauthorized, .notionNotShared, .notionNotSetUp, .notNotionLink, .notionDatabaseRefused:
             return true
-        case .notionBusy, .notionRefused, .notionTrouble, .offline, .notionTimedOut: return false
+        case .notionBusy, .notionRefused, .notionRefusedHTTP, .notionTrouble, .offline, .notionTimedOut: return false
         }
     }
 }

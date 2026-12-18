@@ -238,9 +238,10 @@ enum SSEStream {
     /// with that error in it.
     static func events(_ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
                        throwingUnanswered: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        // Never in an error, even where a service echoes it.
+        // Never in an error, even where a service echoes it: masked in the raw body (the whole key, before a cap can cut
+        // it), and in every error thrown (any run of it, after the JSON is decoded: `CredentialMask`).
         let secret = HTTPProviders.secret(of: request)
-        return taskStream { continuation in
+        return taskStream(hiding: CredentialMask(secret)) { continuation in
             // Every redirect is refused: the key (in a header) and the text reach the base URL's host and no
             // other. The redirect comes back as the answer, an HTTP error.
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })

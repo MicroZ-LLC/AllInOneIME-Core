@@ -94,7 +94,7 @@ public struct NotionDestination: NoteDestination {
         guard (200..<300).contains(status) else {
             // A row refused: most likely the database changed since Test (its data source, its title column).
             if status == 400, target.kind == .database { throw NoteError.notionDatabaseRefused }
-            throw NotionAPI.error(status: status, body: body)
+            throw NotionAPI.error(status: status, body: body, token: token)
         }
         let page = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         // Kept for the panel (which opens it) only when it is a Notion page's address.
@@ -361,16 +361,17 @@ public enum NotionAPI {
         }
     }
 
-    /// What an unsuccessful answer means.
-    public static func error(status: Int, body: Data) -> NoteError {
+    /// What an unsuccessful answer means. `token`, the request's, is masked in Notion's code (`CredentialMask`): a server
+    /// that echoes it never gets it into the notice or the diagnostics.
+    public static func error(status: Int, body: Data, token: String? = nil) -> NoteError {
         switch status {
         case 401: return .notionUnauthorized
         case 403, 404: return .notionNotShared
         case 429: return .notionBusy
         case 400..<500:
             let answer = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
-            let code = (answer?["code"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(60)) }
-            return .notionRefused(code: code ?? "HTTP \(status)")
+            guard let code = answer?["code"] as? String, !code.isEmpty else { return .notionRefusedHTTP(status: status) }
+            return .notionRefused(code: String(CredentialMask(token).masked(code).prefix(60)))
         default: return .notionTrouble(status: status)
         }
     }
@@ -401,13 +402,13 @@ public enum NotionAPI {
             return NotionTarget(id: try answered(page.object?["id"], or: id, status: page.status), kind: .page, title: title)
         }
         // A database isn't a page: 404 (or a validation error, as some versions answer).
-        guard page.status == 404 || page.status == 400 else { throw error(status: page.status, body: page.body) }
+        guard page.status == 404 || page.status == 400 else { throw error(status: page.status, body: page.body, token: token) }
         let database = try await get("databases/\(id)")
-        guard database.status == 200 else { throw error(status: database.status, body: database.body) }
+        guard database.status == 200 else { throw error(status: database.status, body: database.body, token: token) }
         let sources = database.object?["data_sources"] as? [[String: Any]] ?? []
         let source = try answered(sources.first?["id"], or: nil, status: database.status)
         let dataSource = try await get("data_sources/\(source)")
-        guard dataSource.status == 200 else { throw error(status: dataSource.status, body: dataSource.body) }
+        guard dataSource.status == 200 else { throw error(status: dataSource.status, body: dataSource.body, token: token) }
         let properties = dataSource.object?["properties"] as? [String: Any] ?? [:]
         guard let (name, property) = properties.first(where: { ($0.value as? [String: Any])?["type"] as? String == "title" })
         else { throw NoteError.notionTrouble(status: dataSource.status) }

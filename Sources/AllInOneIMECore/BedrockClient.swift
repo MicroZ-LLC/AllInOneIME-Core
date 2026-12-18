@@ -228,7 +228,9 @@ public struct BedrockClient: Sendable {
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        taskStream { continuation in
+        // What the request carries (SigV4: the access key ID, a session token; never the secret key), which a server may
+        // echo in its error's type or message.
+        taskStream(hiding: CredentialMask(credentials.accessKeyId, credentials.sessionToken)) { continuation in
             let request = try Self.makeRequest(
                 body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,

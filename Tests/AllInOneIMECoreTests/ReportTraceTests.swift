@@ -46,11 +46,34 @@ struct ReportTraceTests {
     @Test func everyEventHasAName() {
         let events: [ReportTrace.Event] = [.triggerTyped, .draftOpened, .draftClosed, .panelShown, .panelHidden, .key(.escape),
                                            .candidatesShown(3), .candidatePicked(2), .commandPicked("generate"), .commit(4),
-                                           .aiStarted, .aiFinished, .aiFailed("http 429 -"), .frontAppChanged, .paused]
+                                           .aiStarted, .aiFinished,
+                                           .aiFailed(InputSession.errorKind(BedrockError.http(status: 429, type: "Too many for Alex",
+                                                                                              message: "m"))),
+                                           .frontAppChanged, .paused]
         #expect(events.map(\.name) == ["trigger typed", "draft opened", "draft closed", "panel shown", "panel hidden", "Esc",
                                        "candidates shown (3)", "candidate picked (3)", "command picked (generate)",
                                        "commit (4 chars)", "AI request started", "AI request finished",
-                                       "AI request failed (http 429 -)", "front app changed", "paused"])
+                                       "AI request failed (http 429 other)", "front app changed", "paused"])
+    }
+
+    /// An AI request's failure is its kind (`InputSession.errorKind`), never text the server chose: its type or code only
+    /// when it is in the closed set `^[A-Za-z0-9_.:-]{1,40}$`, else `other` (0.7.9 quality plan, row 6). This used to be
+    /// pinned only with a kind written by hand ("http 429 -"), never one made from a server's error.
+    @Test func anAIFailureCarriesNoTextFromTheServer() {
+        func line(_ error: Error) -> String { ReportTrace.Event.aiFailed(InputSession.errorKind(error)).name }
+        #expect(line(ProviderError.http(provider: .anthropic, status: 429, type: "rate_limit_error", message: "Alex Chen"))
+                == "AI request failed (anthropic http 429 rate_limit_error)")
+        #expect(line(ProviderError.http(provider: .anthropic, status: 400, type: "limit for Alex Chen", message: "m"))
+                == "AI request failed (anthropic http 400 other)")
+        #expect(line(ProviderError.http(provider: .openai, status: 400, type: String(repeating: "a", count: 41), message: "m"))
+                == "AI request failed (openai http 400 other)")
+        #expect(line(ProviderError.stream(provider: .gemini, type: "RESOURCE_EXHAUSTED", message: "m"))
+                == "AI request failed (gemini stream RESOURCE_EXHAUSTED)")
+        #expect(line(BedrockError.http(status: 403, type: "Access denied: /Users/alex", message: "m"))
+                == "AI request failed (http 403 other)")
+        #expect(line(BedrockError.stream(type: "throttlingException", message: "m")) == "AI request failed (stream throttlingException)")
+        #expect(line(ProviderError.http(provider: .openai, status: 502, type: nil, message: "Bad Gateway"))
+                == "AI request failed (openai http 502 -)")
     }
 
     // MARK: - Keys: their class, never what they type

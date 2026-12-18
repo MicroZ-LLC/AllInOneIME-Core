@@ -188,7 +188,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         let (data, response) = try await HostedService.send(request, session: session)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw HTTPProviders.httpError(provider: .hosted, status: status, body: Array(data))
+            throw CredentialMask(token).hiding(HTTPProviders.httpError(provider: .hosted, status: status, body: Array(data)))
         }
         return object
     }
