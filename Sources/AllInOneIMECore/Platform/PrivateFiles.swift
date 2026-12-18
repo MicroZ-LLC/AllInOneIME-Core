@@ -20,15 +20,16 @@ import Android
 /// - A file the user manages, which they may keep elsewhere and link to (their dotfiles): config.json and the jargon list
 ///   (`Config.jargonURL`), `writeFollowingLinks`, the opt-in. The link stays, and the file it points to in the end
 ///   (a chain of links, relative ones too) is replaced, its new file made and renamed in that file's own folder (one
-///   step on its volume), with that file's mode as it was (a file outside the folder may be shared on purpose), and no
-///   access list (what that folder passes on to new files isn't the file's: below). A link to nothing makes that file,
-///   0600. A folder of that file's that can't be written fails the write; the link is never replaced instead. More than
-///   32 links (as many as the system follows) fail the write, every link as it was. A save that read the file first
-///   (`readFollowingLinks`: a `LinkTarget`) writes where its bytes came from, and is refused when a link was re-pointed
-///   meanwhile, a folder's on the path too (`profiles/current` switched to another profile): one file's bytes never go
-///   into another. A save of a change made to what was read before (`Config.change`) reads again bound to that read
-///   (`readFollowingLinks`' `as`): another file there by then refuses it. Its folder needs to be searched and written,
-///   never listed (`openFolder`).
+///   step on its volume), with that file's mode and access list as they were (a file outside the folder may be shared on
+///   purpose, or kept from an account its mode lets in), never what that folder passes on to new files (below). A link
+///   to nothing makes that file, 0600, with no list. A folder of that file's that can't be written fails the write; the
+///   link is never replaced instead. More than 32 links (as many as the system follows) fail the write, every link as
+///   it was. A save that read the file first (`readFollowingLinks`: a `LinkTarget`) writes where its bytes came from,
+///   and is refused when a link was re-pointed meanwhile, a folder's on the path too (`profiles/current` switched to
+///   another profile): one file's bytes never go into another. Nor over another file put in the one read's place while
+///   its new file was written (an editor's save: `commit`). A save of a change made to what was read before
+///   (`Config.change`, Settings', a sync run's) reads again bound to that read (`readFollowingLinks`' `as`): another file
+///   there by then refuses it. Its folder needs to be searched and written, never listed (`openFolder`).
 ///
 /// The rules of the write itself (POSIX file modes):
 /// - A new file is 0600 whatever the umask. A file that is there is replaced by a new one whose mode is the old one's
@@ -37,11 +38,14 @@ import Android
 /// - The new file has its final mode before a byte is in it (`open` with the mode, then `fchmod` past the umask), and no
 ///   access list: on the Mac a folder's may pass entries on to what is made in it (`chmod +a … file_inherit`), which the
 ///   mode bits don't override; they are taken off before the first byte too (`clearAccessList`), and a file whose list
-///   can't be emptied isn't written. A linked file the user manages too: a folder of theirs that passes read access on
-///   would otherwise make their 0600 file readable by others. The folder `createPrivateFolder` makes is emptied of them
-///   the same way. Its data is on disk (`fsync`) before the rename, and the rename replaces the old file in one step: a
-///   crash leaves the old file whole or the new one, never a part. (As Foundation's atomic write: a hard link to the old file keeps the old content, the new file is the
-///   writer's, extended attributes and an access list aren't carried over.)
+///   can't be emptied isn't written. The folder `createPrivateFolder` makes is emptied of them the same way. A linked
+///   file the user manages gets the list the file it replaces has instead, before the first byte too (`keepAccessList`:
+///   the Mac's, or Linux's POSIX list, whose named entries a folder's default list passes on to new files there), and
+///   isn't written when that list can't be read or given: no account reads it after a save, nor its new bytes while
+///   they are written, that couldn't read the file before. Its data is on disk (`fsync`) before the rename, and the
+///   rename replaces the old file in one step: a crash leaves the old file whole or the new one, never a part. (As
+///   Foundation's atomic write: a hard link to the old file keeps the old content, the new file is the writer's, extended
+///   attributes aren't carried over, nor an access list but a linked file's.)
 /// - A path that may be a link is never given a mode by its path (`chmod` follows a link, and Linux has no `lchmod`): it
 ///   is opened without following one (`O_NOFOLLOW`), then changed through what was opened (`fchmod`).
 ///
@@ -58,7 +62,8 @@ extension SystemFileOps {
     /// `staging` is used only when there is none and no `source`. `source`, when given: the file a save read the bytes it
     /// changed from (`readFollowingLinks`); they are written there, and the write is refused (it throws, nothing written)
     /// when `url` no longer leads to it: another path, or (outside Windows) another folder or file by the same path, a
-    /// folder link on it switched. Its new file is made and renamed in the folder it found, opened, never by its path
+    /// folder link on it switched, before its new file is written or once it is (`commit`). Its new file is made and
+    /// renamed in the folder it found, opened, never by its path
     /// again: a link switched once it was found changes nothing.
     static func writeFollowingLinks(_ data: Data, to url: URL, stagingIn staging: URL? = nil, readFrom source: LinkTarget? = nil) throws {
         let linked = try linkedFile(url)
@@ -72,14 +77,15 @@ extension SystemFileOps {
                 throw linkError(url, tooMany: false)  // another file by that name now
             }
             return try replace(file, with: data, mode: replacementMode(for: file, keeping: linked != nil, in: directory),
-                               madeIn: file.deletingLastPathComponent(), in: directory)
+                               madeIn: file.deletingLastPathComponent(), in: directory, keepingAccess: linked != nil, over: source.file)
         }
         #endif
         guard let linked else { return try SystemFileOps().writePrivate(data, to: url, stagingIn: staging) }
         #if os(Windows)
         try writeUserOnly(data, over: linked, madeIn: linked.deletingLastPathComponent())
         #else
-        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent())
+        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent(),
+                    keepingAccess: true)
         #endif
     }
 
@@ -249,16 +255,19 @@ extension SystemFileOps {
 
     /// `data` in a new file of `mode` made in `folder` (on `destination`'s volume), renamed over `destination` itself:
     /// whatever is there (a file; a link, never what it points to) is replaced in one step. `directory`: the folder of
-    /// both, opened (`openFolder`), the new file made and renamed in it by name; `AT_FDCWD`, by their paths. The new file
-    /// has no access list (`clearAccessList`) before its first byte, a linked file the user manages too (its folder's
-    /// would pass on what the mode keeps from others).
-    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD) throws {
+    /// both, opened (`openFolder`), the new file made and renamed in it by name; `AT_FDCWD`, by their paths. Before its
+    /// first byte the new file has no access list (`clearAccessList`), or, `keeping` (a linked file the user manages),
+    /// the one the file it replaces has (`keepAccessList`): never what the folder passes on. `expected`: the file a save
+    /// read, the only one it may replace (`commit`).
+    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD,
+                        keepingAccess keeping: Bool = false, over expected: FileIdentity? = nil) throws {
         let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
         let (made, path) = (name(temporary, in: directory), name(destination, in: directory))
         let fd = openat(directory, made, O_WRONLY | O_CREAT | O_EXCL, mode)
         guard fd >= 0 else { throw Self.writeError(errno, temporary) }
-        var failure: Int32 = fchmod(fd, mode) == 0 ? 0 : errno  // whatever the umask, before any byte
-        if failure == 0 { failure = clearAccessList(fd) }  // whatever the folder passes on, before any byte
+        // Who may read it, before any byte: its access list, then its mode whatever the umask (Linux: a list set sets it).
+        var failure = keeping ? keepAccessList(of: destination, in: directory, on: fd) : clearAccessList(fd)
+        if failure == 0, fchmod(fd, mode) != 0 { failure = errno }
         data.withUnsafeBytes { bytes in
             guard let start = bytes.baseAddress else { return }  // no bytes
             var offset = 0
@@ -268,12 +277,98 @@ extension SystemFileOps {
             }
         }
         if failure == 0, fsync(fd) != 0 { failure = errno }
+        var info = stat()
+        let staged = fstat(fd, &info) == 0 ? FileIdentity(info) : nil
         close(fd)
-        if failure == 0, renameat(directory, made, directory, path) != 0 { failure = errno }
+        if failure == 0 { failure = commit(made, over: path, in: directory, expecting: expected) }
         guard failure == 0 else {
-            unlinkat(directory, made, 0)
+            if identity(made, in: directory) == staged { unlinkat(directory, made, 0) }  // the new file: never one swapped back
             throw Self.writeError(failure, destination)
         }
+    }
+
+    /// The new file `made` put in place of `path` (names in `directory`, or paths: `AT_FDCWD`) in one step: 0, or the
+    /// error (`errno`), the new file left for the caller to take away. `expected`, when given: the file a save read, the
+    /// only one it may replace, never a file another program put there while the new one was written (an editor's save,
+    /// its own file renamed over this one: EAGAIN, as a link re-pointed). What is there is looked at once the new file is
+    /// staged; then the two are swapped in one step (`exchange`) and the one swapped out looked at again: another file,
+    /// put there between the look and the swap, is swapped back. Where the volume can't swap two files, the new one is
+    /// renamed over the file looked at, the moment between the two left.
+    static func commit(_ made: String, over path: String, in directory: Int32, expecting expected: FileIdentity?) -> Int32 {
+        guard let expected else { return renameat(directory, made, directory, path) == 0 ? 0 : errno }
+        guard identity(path, in: directory) == expected else { return EAGAIN }  // replaced while the new file was written
+        let swapped = exchange(made, path, in: directory)
+        if [EINVAL, ENOTSUP, EOPNOTSUPP, ENOSYS].contains(swapped) {  // no swap on this volume (or system)
+            return renameat(directory, made, directory, path) == 0 ? 0 : errno
+        }
+        guard swapped == 0 else { return swapped }
+        guard identity(made, in: directory) == expected else {
+            _ = exchange(made, path, in: directory)  // another file than the one read: back in its place
+            return EAGAIN
+        }
+        unlinkat(directory, made, 0)  // the file read, swapped out
+        return 0
+    }
+
+    /// What is at `name` in `directory` (not followed: as `entry`), by identity; nil when nothing is (or it can't be looked at).
+    static func identity(_ name: String, in directory: Int32) -> FileIdentity? {
+        var info = stat()
+        return fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 ? FileIdentity(info) : nil
+    }
+
+    /// The two names in `directory` (or paths: `AT_FDCWD`) swapped in one step, each then naming what the other did: the
+    /// Mac's `renameatx_np` (`RENAME_SWAP`), Linux's `renameat2` (`RENAME_EXCHANGE`). 0, or the error (`errno`): ENOTSUP
+    /// (the Mac) or EINVAL (Linux) where the volume can't, ENOSYS where the C library has no such call.
+    static func exchange(_ one: String, _ other: String, in directory: Int32) -> Int32 {
+        #if canImport(Darwin)
+        return renameatx_np(directory, one, directory, other, UInt32(RENAME_SWAP)) == 0 ? 0 : errno
+        #else
+        guard let renameat2 = CFunctions.renameat2 else { return ENOSYS }
+        return renameat2(directory, one, directory, other, 2) == 0 ? 0 : errno  // RENAME_EXCHANGE
+        #endif
+    }
+
+    /// The access list of the file at `destination` (not followed; `in`: as for `replace`), a linked file the user manages,
+    /// given to the new file open as `fd` in place of whatever its folder passed on: who may read the file is who could
+    /// (an entry of its own that keeps an account out stays; one its folder passes on to new files isn't added). Read by
+    /// the file's path, which needs no permission to read the file (a write-only file has a list too), then checked to be
+    /// the file in the folder (another by then: EAGAIN). Nothing there (a link to nothing), or not a file: a new file's,
+    /// none (`clearAccessList`). The Mac's extended list (`acl_set_fd_np`); Linux's POSIX one (its extended attribute,
+    /// copied, or taken off the new file). 0, or the error (`errno`): a list that can't be read or given refuses the save.
+    static func keepAccessList(of destination: URL, in directory: Int32, on fd: Int32) -> Int32 {
+        var there = stat()
+        guard fstatat(directory, name(destination, in: directory), &there, AT_SYMLINK_NOFOLLOW) == 0 else {
+            return errno == ENOENT ? clearAccessList(fd) : errno
+        }
+        guard there.st_mode & 0o170_000 == 0o100_000 else { return clearAccessList(fd) }  // not a file
+        let path = destination.path, none = [ENOENT, ENOTSUP, EOPNOTSUPP]  // ENOENT: the Mac's "no list"
+        #if canImport(Darwin)
+        let list = acl_get_link_np(path, ACL_TYPE_EXTENDED)
+        defer { if let list { acl_free(UnsafeMutableRawPointer(list)) } }
+        if list == nil, !none.contains(errno) { return errno }
+        #else
+        let key = "system.posix_acl_access"
+        guard let get = CFunctions.lgetxattr, let set = CFunctions.fsetxattr, let remove = CFunctions.fremovexattr else { return ENOSYS }
+        var list: [UInt8]?
+        let size = get(path, key, nil, 0)
+        if size > 0 {
+            var bytes = [UInt8](repeating: 0, count: size)
+            let read = bytes.withUnsafeMutableBytes { get(path, key, $0.baseAddress, size) }
+            guard read > 0 else { return read == 0 || errno == ERANGE ? EAGAIN : errno }  // changed meanwhile: as a file replaced
+            list = Array(bytes.prefix(read))
+        } else if size < 0, !(none + [ENODATA]).contains(errno) {
+            return errno
+        }
+        #endif
+        var now = stat()
+        guard lstat(path, &now) == 0, FileIdentity(now) == FileIdentity(there) else { return EAGAIN }  // the file in the folder
+        #if canImport(Darwin)
+        guard let list else { return clearAccessList(fd) }
+        return acl_set_fd_np(fd, list, ACL_TYPE_EXTENDED) == 0 ? 0 : errno
+        #else
+        if let list { return list.withUnsafeBytes { set(fd, key, $0.baseAddress, $0.count, 0) } == 0 ? 0 : errno }
+        return remove(fd, key) == 0 || (none + [ENODATA]).contains(errno) ? 0 : errno  // what the folder passed on
+        #endif
     }
 
     /// The access list of what is open as `fd` emptied: 0, or the error (`errno`); 0 when it has none (or its volume
@@ -353,6 +448,30 @@ struct FileIdentity: Equatable, Sendable {
         (device, inode) = (UInt64(truncatingIfNeeded: info.st_dev), UInt64(truncatingIfNeeded: info.st_ino))
     }
 }
+
+#if !canImport(Darwin)
+/// Calls of the C library (Linux's, Android's) found at run time, nil where it has none: not every C library's headers
+/// declare them to Swift (glibc's as Swift reads them lack these).
+enum CFunctions {
+    typealias RenameAt2 = @convention(c) (Int32, UnsafePointer<CChar>?, Int32, UnsafePointer<CChar>?, UInt32) -> Int32
+    typealias GetAttribute = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafeMutableRawPointer?, Int) -> Int
+    typealias SetAttribute = @convention(c) (Int32, UnsafePointer<CChar>?, UnsafeRawPointer?, Int, Int32) -> Int32
+    typealias RemoveAttribute = @convention(c) (Int32, UnsafePointer<CChar>?) -> Int32
+
+    /// Linux 3.15; glibc 2.28, musl, Android's bionic from API 30.
+    static let renameat2 = find("renameat2", as: RenameAt2.self)
+    /// A file's extended attributes (Linux's POSIX access list is one): by path, not following a link; of a file open.
+    static let lgetxattr = find("lgetxattr", as: GetAttribute.self)
+    static let fsetxattr = find("fsetxattr", as: SetAttribute.self)
+    static let fremovexattr = find("fremovexattr", as: RemoveAttribute.self)
+
+    private static func find<Function>(_ name: String, as type: Function.Type) -> Function? {
+        guard let program = dlopen(nil, RTLD_NOW) else { return nil }
+        defer { dlclose(program) }
+        return dlsym(program, name).map { unsafeBitCast($0, to: type) }
+    }
+}
+#endif
 #endif
 
 extension SystemFileOps {

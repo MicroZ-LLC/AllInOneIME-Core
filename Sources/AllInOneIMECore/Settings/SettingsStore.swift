@@ -72,6 +72,11 @@ public final class SettingsStore {
     /// The config as the file has it (read or last written here): a save writes only what differs from it, and a save
     /// that fails goes back to it.
     private(set) var written: Config?
+    /// The file `written` was read from (`Config.loadFollowingLinks`; nil: none, a new user's settings), which a save is
+    /// bound to (`AIConfig.writing`'s `readFrom`): config.json, or a folder link on its path, re-pointed to another
+    /// profile since refuses it (`saveError`), and that profile never gets an edit made to this one's settings. Read again
+    /// (`reloadIfChanged`, a save's read back), the file read then.
+    private(set) var readFrom: SystemFileOps.LinkTarget?
     /// A new user's settings, when there is no file (`init`'s `fresh`): also when it is deleted later, and read again.
     let fresh: (() -> Config)?
     /// When the config file was last read or written here: changed since (an input method's menu, an editor, sync), it
@@ -89,7 +94,7 @@ public final class SettingsStore {
         self.fresh = fresh
         fileDate = Self.modificationDate(configURL)
         do {
-            config = try Self.read(configURL, fresh: fresh)
+            (config, readFrom) = try Self.read(configURL, fresh: fresh)
             written = config
         } catch {
             // Keep the broken file untouched: the window shows the error instead of overwriting it.
@@ -138,7 +143,7 @@ public final class SettingsStore {
     ///
     /// A save that fails (a folder that can't be written) puts `config` back to the file as it was read or last written
     /// here, and `saveError` says why: what couldn't be saved isn't shown as if it were, and isn't written by the next
-    /// save of something else.
+    /// save of something else. Bound to the file read (`readFrom`): a profile switched since refuses it.
     public func save() {
         guard canSave, persists else { return }
         guard config != written else {
@@ -147,13 +152,13 @@ public final class SettingsStore {
         }
         do {
             if let written {
-                try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL)
+                try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, readFrom: readFrom)
             } else {
                 try config.write(to: configURL)
             }
-            let now = (try? Self.read(configURL, fresh: fresh)) ?? config
-            written = now
-            if now != config { config = now }  // what was written elsewhere meanwhile, now shown
+            let now = (try? Self.read(configURL, fresh: fresh)) ?? (config: config, file: readFrom)
+            (written, readFrom) = (now.config, now.file)
+            if now.config != config { config = now.config }  // what was written elsewhere meanwhile, now shown
             fileDate = Self.modificationDate(configURL)
             saveError = nil
         } catch {
@@ -177,11 +182,12 @@ public final class SettingsStore {
         took(Result { try Self.read(configURL, fresh: fresh) }, dated: date)
     }
 
-    /// The file as read (`reloadIfChanged`), `date` its date then: shown, or why it couldn't be read.
-    func took(_ read: Result<Config, Error>, dated date: Date?) {
+    /// The file as read (`reloadIfChanged`), `date` its date then: shown (and what a save is bound to), or why it couldn't
+    /// be read.
+    func took(_ read: Result<Config.Read, Error>, dated date: Date?) {
         fileDate = date
         switch read {
-        case let .success(now): (config, written, loadError) = (now, now, nil)
+        case let .success(now): (config, written, readFrom, loadError) = (now.config, now.config, now.file, nil)
         case let .failure(error): loadError = UIText.describe(error)
         }
     }
@@ -194,11 +200,7 @@ public final class SettingsStore {
         reloadIfChanged()
     }
 
-    /// The settings in the file at `url`; `fresh`'s when there is none (else `Config.load`'s: `Config.fresh`).
-    private static func read(_ url: URL, fresh: (() -> Config)?) throws -> Config {
-        if let fresh, !FileManager.default.fileExists(atPath: url.path) { return fresh() }
-        return try Config.load(from: url)
-    }
+    // The file's read (`read`, the config and where it was read from): SettingsStore+FileRead.swift.
 
     static func modificationDate(_ url: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date

@@ -675,16 +675,17 @@ public enum ICloudSync {
     /// fields are written, so a save of one app's settings (or one switch) never keeps the run from writing another's.
     /// A list or a plain value Settings changed is left whole (the languages with their companion). Which of the run's
     /// sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`). The top-level keys written,
-    /// some maybe only in part.
+    /// some maybe only in part. A run's write is bound to the file the run read (`runRead`): a profile switched since
+    /// refuses it (it throws), the file switched to as it was; so does that file gone (none is written whole then).
     @discardableResult
     public static func writeConfig(_ config: Config, readAs old: Config, keys: Set<String>, at url: URL) throws -> Set<String> {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // from the file's read to its write
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        let source = runRead(of: url)  // ICloudSync+RunRead.swift
+        guard source != nil || FileManager.default.fileExists(atPath: url.path) else {
             try config.write(to: url)
             return keys
         }
-        let current = (try? Config.load(from: url)) ?? old
-        let now = AIConfig.encoded(current), then = AIConfig.encoded(old)
+        let now = AIConfig.encoded((try? Config.load(from: url)) ?? old), then = AIConfig.encoded(old)
         var values = AIConfig.encoded(config)
         var write = Set<String>()
         for key in keys {
@@ -700,7 +701,7 @@ public enum ICloudSync {
             if value != then[key] { write.insert(key) }
         }
         guard !write.isEmpty else { return [] }
-        try AIConfig.writing(values, from: then, keys: write, at: url)
+        try AIConfig.writing(values, from: then, keys: write, at: url, readFrom: source)
         return write
     }
 

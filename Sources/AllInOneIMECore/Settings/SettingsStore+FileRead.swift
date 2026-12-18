@@ -9,7 +9,8 @@ extension SettingsStore {
         /// The store's `fileDate` the read started from: taken only while the store's is still that one.
         let since: Date?
         let exists: Bool
-        let config: Result<Config, Error>
+        /// The config, and the file it was read from (what a save is bound to: `SettingsStore.readFrom`).
+        let config: Result<Config.Read, Error>
 
         /// The file at `url` read now, on the caller's thread; nil: its date is still `date` (the store's `fileDate`),
         /// so nothing changed it and nothing is read.
@@ -19,7 +20,7 @@ extension SettingsStore {
             self.date = now
             since = date
             exists = FileManager.default.fileExists(atPath: url.path)
-            config = Result { try Config.load(from: url) }
+            config = Result { try Config.loadFollowingLinks(url) }
         }
     }
 
@@ -31,18 +32,25 @@ extension SettingsStore {
     public func reloadIfChanged(_ read: FileRead) -> Bool {
         guard persists, read.since == fileDate, read.date != fileDate else { return false }
         // No file: a new user's settings where the store has them (`fresh`), as `reloadIfChanged()` reads one.
-        took(read.exists ? read.config : fresh.map { .success($0()) } ?? read.config, dated: read.date)
+        took(read.exists ? read.config : fresh.map { .success(($0(), nil)) } ?? read.config, dated: read.date)
         return true
+    }
+
+    /// The settings in the file at `url`, and the file they were read from (`Config.loadFollowingLinks`, a link followed
+    /// as a save follows it): `fresh`'s when there is none (else `Config.fresh`), read from no file.
+    static func read(_ url: URL, fresh: (() -> Config)?) throws -> Config.Read {
+        if let fresh, !FileManager.default.fileExists(atPath: url.path) { return (fresh(), nil) }
+        return try Config.loadFollowingLinks(url)
     }
 
     /// Snapshot the unsaved fields on the window's thread. The returned work uses only values, so closing the
     /// window needn't wait for disk access or notify any of the window's observers from a worker.
     public func saveOnQuit(words: (field: String, shown: [String])? = nil) -> @Sendable () -> Void {
         guard persists, canSave, let written else { return {} }
-        return { [config, configURL] in
+        return { [config, configURL, readFrom] in
             do {
-                if config != written {
-                    try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL)
+                if config != written {  // bound to the file read, as `save` is
+                    try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, readFrom: readFrom)
                 }
                 if let words {
                     let current = SettingsStore(configURL: configURL)

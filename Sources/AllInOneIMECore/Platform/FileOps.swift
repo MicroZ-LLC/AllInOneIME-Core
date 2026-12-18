@@ -84,13 +84,8 @@ public struct SystemFileOps: FileOps {
         }
         guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         #elseif canImport(Glibc) || canImport(Musl) || canImport(Android)
-        // renameat2 (Linux 3.15; glibc 2.28, musl, Android's bionic from API 30) found at run time: not every C library's
-        // headers declare it to Swift.
-        typealias RenameAt2 = @convention(c) (Int32, UnsafePointer<CChar>?, Int32, UnsafePointer<CChar>?, UInt32) -> Int32
-        guard let program = dlopen(nil, RTLD_NOW) else { throw POSIXError(.ENOSYS) }
-        defer { dlclose(program) }
-        guard let symbol = dlsym(program, "renameat2") else { throw POSIXError(.ENOSYS) }
-        let renameat2 = unsafeBitCast(symbol, to: RenameAt2.self)
+        // renameat2 found at run time (`CFunctions`, PrivateFiles.swift): not every C library's headers declare it to Swift.
+        guard let renameat2 = CFunctions.renameat2 else { throw POSIXError(.ENOSYS) }
         let (atCurrentDirectory, noReplace, exchange): (Int32, UInt32, UInt32) = (-100, 1, 2)  // AT_FDCWD, RENAME_NOREPLACE, RENAME_EXCHANGE
         let result = source.withUnsafeFileSystemRepresentation { from in
             destination.withUnsafeFileSystemRepresentation { to in

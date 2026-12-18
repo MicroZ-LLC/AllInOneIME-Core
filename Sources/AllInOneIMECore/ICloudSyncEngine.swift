@@ -23,6 +23,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var machineID: () -> String?
     /// How the config file is written (`ICloudSync.writeConfig`: a key changed in the file since the run read it is
     /// skipped); the keys written. The app writes it on the main thread, as Settings does, and tells Settings at once.
+    /// Called while the file the run read is held for `ICloudSync.writeConfig` (`ICloudSync.whileWriting`), whatever
+    /// thread calls that: its write is bound to that file, so a profile switched during the run refuses it.
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
@@ -94,9 +96,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// One run, now.
     public func run() -> Report {
         let now = self.now()
-        let config: Config
+        // Read as a save reads it: the run's write is bound to the file read (`ICloudSync.whileWriting`).
+        let config: Config, configFile: SystemFileOps.LinkTarget?
         do {
-            config = try Config.load(from: configURL)
+            (config, configFile) = try Config.loadFollowingLinks(configURL)
         } catch {
             return Report(outcome: .failed(Self.describe(error)))
         }
@@ -271,7 +274,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             var skipped = Set<String>()
             if !keys.isEmpty {
                 do {
-                    written = try writeConfig(result.config, config, keys, configURL)
+                    written = try ICloudSync.whileWriting(configURL, readFrom: configFile) { try writeConfig(result.config, config, keys, configURL) }
                 } catch {
                     return fail(error)
                 }
