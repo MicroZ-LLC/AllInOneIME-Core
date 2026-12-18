@@ -30,9 +30,9 @@ import AllInOneIMETestSupport
 //     field's text ending with what the key types in Chinese input (！ ¥ …… for ! $ ^, else the symbol). Every
 //     choosable magic key is tried; @ is the one the owner pressed.
 //   - The field catches up with no ⌫ before what pinyin puts in: these tests type pinyin before any ⌫.
-//   - Where the field tells nothing of its text (WeChat's, a terminal) a partly taken-out pick follows the memory too
-//     (R7 a, rule 1: "nihao ␣ ⌫ @" is "@" after "你", as "a b ⌫ @" is after "a"): today the memory has nothing after the
-//     ⌫ and the list opens in the middle of the line.
+//   - Where the field tells nothing of its text (WeChat's, a terminal) the owner's 2026-12-02 rule holds
+//     (`Since.backspace`, TriggerPunctuationAfterOwnCommitAcceptanceTests): the input method's own last text counts only if
+//     nothing happened since, a ⌫ included: "nihao ␣ ⌫ @" opens the list, as today. These tests are controls.
 @Suite(.serialized)
 struct TeamsAtPinyinBackspaceAcceptanceTests {
     typealias Magic = TeamsAt.Magic
@@ -178,11 +178,12 @@ struct TeamsAtPinyinBackspaceAcceptanceTests {
         }
     }
 
-    /// Where the field tells nothing of its text: "nihao ␣ ⌫ @" is the key's own character after "你" (R7 a, rule 1: the
-    /// pick is text before the caret as characters typed are); "nihao ␣ @" is "你好@" (control, passes today). Fails today
-    /// for the first: the memory has nothing after the ⌫ and the list opens in the middle of the line.
+    /// Where the field tells nothing of its text, the owner's 2026-12-02 rule holds (`Since.backspace` in
+    /// TriggerPunctuationAfterOwnCommitAcceptanceTests): the input method's own last text counts only if nothing happened
+    /// since, a ⌫ included. So "nihao ␣ ⌫ @" opens the list (the ⌫ reached into what the pick put in), as today; "nihao ␣
+    /// @" is "你好@". Controls: both pass at d92d11a6 and after.
     @Test(arguments: Magic.Field.silent)
-    func whereTheFieldTellsNothingAPartlyBackspacedPickIsStillBeforeTheCaret(field: Magic.Field) throws {
+    func whereTheFieldTellsNothingABackspaceIntoAPickOpensTheList(field: Magic.Field) throws {
         for (name, pick) in TeamsAt.picks {
             for trigger in Magic.allTriggers {
                 let own = Magic.character(trigger, in: .chinese)
@@ -197,8 +198,7 @@ struct TeamsAtPinyinBackspaceAcceptanceTests {
                 partly.pinyin("nihao", pick: pick)
                 partly.press(Backspace.backspace)
                 partly.magicKey()
-                #expect(!partly.listOpen && partly.idle && partly.document.hasSuffix(own),
-                        "\(field): nihao \(name) ⌫ \(trigger): \(partly.state)")
+                #expect(partly.listOpen, "\(field): nihao \(name) ⌫ \(trigger): \(partly.state)")
             }
         }
     }

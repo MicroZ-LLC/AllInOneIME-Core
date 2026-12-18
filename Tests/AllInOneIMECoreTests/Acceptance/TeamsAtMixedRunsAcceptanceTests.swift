@@ -19,9 +19,9 @@ import AllInOneIMETestSupport
 //   - The sequences: A "nihao ␣ 1" (你好1), B "1 nihao ␣" (1你好), C "nihao ␣ 1 hao ␣" (你好1好), D "5 nihao ␣ -"
 //     (5你好-). For each, ⌫ through all of it (n = length): the list opens in a field behind the ⌫; through part of it
 //     (n < length): the key's own character, no list. Truthful fields decide for themselves (controls).
+//   - Silent fields follow the owner's 2026-12-02 rule (see `whereTheFieldTellsNothingTheOwnersRuleHolds`), not rule 1.
 //   - A partial ⌫ passes today in Teams's model where the field is believed by chance (its stale character is the very
-//     key's own-character answer); those are controls that must keep passing. In a field that tells nothing the partial
-//     cases fail today (the memory has nothing after the ⌫, the list opens mid-line).
+//     key's own-character answer); those are controls that must keep passing. 
 @Suite(.serialized)
 struct TeamsAtMixedRunsAcceptanceTests {
     typealias Magic = TeamsAt.Magic
@@ -96,12 +96,18 @@ struct TeamsAtMixedRunsAcceptanceTests {
         }
     }
 
-    /// Where the field tells nothing (WeChat's, a terminal): all of it out opens the list, part of it is the key's own
-    /// character after what is left (R7 a, rule 1). The partial cases fail today for the sequences that start with a pick
-    /// (nothing is remembered after a ⌫ there: the list opens mid-line).
+    /// Characters typed straight in after the last pick, per sequence: all a ⌫ may take before it reaches text the input
+    /// method put in.
+    static let typedAfterTheLastPick = [1, 0, 0, 1]
+
+    /// Where the field tells nothing (WeChat's, a terminal), the owner's 2026-12-02 rule holds (`Since.backspace` in
+    /// TriggerPunctuationAfterOwnCommitAcceptanceTests): the input method's own last text counts only if nothing happened
+    /// since, a ⌫ included. So all of it out opens the list; a ⌫ that only takes characters typed straight in after the
+    /// last pick leaves "the key's own character" (the typed run's memory, as today); a ⌫ that reaches into what a pick put
+    /// in opens the list, as today. Controls: every assertion passes at d92d11a6 and agrees with the 12-02 test.
     @Test(arguments: Magic.Field.silent)
-    func whereTheFieldTellsNothingTheMemoryFollowsMixedRuns(field: Magic.Field) throws {
-        for (keys, put) in Self.sequences {
+    func whereTheFieldTellsNothingTheOwnersRuleHolds(field: Magic.Field) throws {
+        for (index, (keys, put)) in Self.sequences.enumerated() {
             for count in 1...put.count {
                 let rig = Magic.Rig(field, trigger: "@")
                 try Magic.check(rig, types: .chinese)
@@ -114,10 +120,10 @@ struct TeamsAtMixedRunsAcceptanceTests {
                 for _ in 0..<count { rig.press(Backspace.backspace) }
                 rig.magicKey()
                 let said = "\(field): \(TeamsAt.said(keys + ["⌫×\(count)"], "@")) (\(put) put in): \(rig.state)"
-                if count == put.count {
-                    #expect(rig.listOpen, "\(said)")
-                } else {
+                if count <= Self.typedAfterTheLastPick[index] && count < put.count {
                     #expect(!rig.listOpen && rig.idle && rig.document.hasSuffix("@"), "\(said)")
+                } else {
+                    #expect(rig.listOpen, "\(said)")
                 }
             }
         }
