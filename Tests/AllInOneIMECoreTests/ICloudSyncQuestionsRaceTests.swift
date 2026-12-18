@@ -36,11 +36,20 @@ struct ICloudSyncQuestionsRaceTests {
     }
 
     /// What a round saw: the merges a question was recorded in the middle of (after the merge read this Mac's file,
-    /// before it committed), the merges that completed (`.done`), and what went wrong, in words.
+    /// before it committed), the merges that completed (`.done`), and what went wrong, in words. `abandoned`: the
+    /// merges it stopped waiting for (not finished within the deadline), still running on their own thread: whoever let
+    /// them go waits for them (`ended`) before the test's folder goes, or they read and write it as it is removed.
     struct Round {
         var overlapped = 0
         var done = 0
         var problems: [String] = []
+        var abandoned: [Merge] = []
+    }
+
+    /// The merges a round abandoned, waited for at most `deadline` each (after whatever held them was let go): the names
+    /// of those still running then.
+    static func ended(_ outcome: Round, within deadline: TimeInterval = 10) -> [String] {
+        outcome.abandoned.filter { $0.finished.wait(timeout: .now() + deadline) != .success }.map(\.name)
     }
 
     /// The race made real, round after round. Each question is recorded on the file's queue while a merge on another
@@ -61,11 +70,15 @@ struct ICloudSyncQuestionsRaceTests {
             #expect(outcome.problems.isEmpty, "round \(round): \(outcome.problems.joined(separator: "; "))")
             #expect(outcome.overlapped == 4, "round \(round): \(outcome.overlapped) of 4 questions recorded inside a merge")
             #expect(outcome.done >= 1, "round \(round): no merge completed (.done): nothing was merged")
+            let running = Self.ended(outcome)  // before the next round, or the rig's folder, goes
+            #expect(running.isEmpty, "round \(round): still running after 10 s: \(running)")
             if !outcome.problems.isEmpty { return }  // one round's story is enough
         }
     }
 
-    /// A merge that never ends fails the round within the deadline, saying so: the test neither hangs nor passes.
+    /// A merge that never ends fails the round within the deadline, saying so: the test neither hangs nor passes. The
+    /// round hands the merge back; let go, it still waits out its barrier and commits into the rig's folder, so it is
+    /// waited for before the folder goes.
     @Test func aMergeThatNeverEndsFailsTheRoundClearly() throws {
         let rig = try SyncRig()
         let mac = try rig.mac("A") { $0.iCloudSync = ICloudSyncSettings(enabled: true, recentQuestions: true) }
@@ -81,6 +94,9 @@ struct ICloudSyncQuestionsRaceTests {
         let outcome = Self.round(0, engine: stuck, cloud: cloud, deadline: 0.3)
         let took = Date().timeIntervalSince(start)
         release.signal(); release.signal()  // both of its commits let go
+        #expect(outcome.abandoned.count == 1, "the merge the round gave up on, handed back: \(outcome.abandoned.map(\.name))")
+        let running = Self.ended(outcome)
+        #expect(running.isEmpty, "the merge let go still running after 10 s: \(running)")
         #expect(outcome.problems.contains { $0.contains("did not finish within 0.3 s") }, "\(outcome.problems)")
         #expect(outcome.done == 0)
         #expect(took < 2, "the round gave up after \(took) s")
@@ -88,7 +104,9 @@ struct ICloudSyncQuestionsRaceTests {
 
     /// A question whose write never comes, the file's lock held all along by a merge stuck in its commit, fails the round
     /// within the deadline, saying so: the test neither hangs nor passes. The merge held at its commit, never let go by
-    /// the question, times out there, and that is said too: it counts as no overlap.
+    /// the question, times out there, and that is said too: it counts as no overlap. Once the lock is let go, the merge
+    /// the round gave up on (blocked on that lock, beside the question's write) and the write are both waited for before
+    /// the rig's folder goes: whichever takes the lock first, the merge reads and may write that folder.
     @Test func aQuestionStuckBehindTheFileLockFailsTheRoundClearly() throws {
         let rig = try SyncRig()
         let mac = try rig.mac("A") { $0.iCloudSync = ICloudSyncSettings(enabled: true, recentQuestions: true) }
@@ -119,6 +137,9 @@ struct ICloudSyncQuestionsRaceTests {
         QuestionHistory.fileQueue.async { drained.signal() }  // the question's write, once the lock is let go
         #expect(unlocked.wait(timeout: .now() + 10) == .success, "the stuck merge never let the file's lock go")
         #expect(drained.wait(timeout: .now() + 10) == .success, "the question's write never ended")
+        #expect(outcome.abandoned.count == 1, "the merge the round gave up on, handed back: \(outcome.abandoned.map(\.name))")
+        let running = Self.ended(outcome)
+        #expect(running.isEmpty, "the merge let go still running after 10 s: \(running)")
         #expect(outcome.problems.contains { $0.contains("the question was not written within 0.3 s") }, "\(outcome.problems)")
         #expect(outcome.problems.contains { $0.contains("its wait there timed out after 0.3 s") }, "\(outcome.problems)")
         #expect(outcome.overlapped == 0)
@@ -170,8 +191,13 @@ struct ICloudSyncQuestionsRaceTests {
         }
         // Its result, or nil (and the problem said) if it didn't finish within the deadline.
         func finish(_ merge: Merge) -> ICloudSyncEngine.QuestionsResult? {
-            guard merge.finished.wait(timeout: .now() + deadline) == .success, let result = merge.result.value else {
+            guard merge.finished.wait(timeout: .now() + deadline) == .success else {
                 outcome.problems.append("\(merge.name) did not finish within \(deadline) s")
+                outcome.abandoned.append(merge)  // still running: handed back, to be waited for
+                return nil
+            }
+            guard let result = merge.result.value else {  // set before `finished` is signalled
+                outcome.problems.append("\(merge.name) finished without a result")
                 return nil
             }
             if case .failed = result { outcome.problems.append("\(merge.name): \(result)") }
