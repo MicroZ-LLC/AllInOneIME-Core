@@ -98,8 +98,10 @@ def footer_words(strings, names):
 
 
 def mentions(text, word):
-    """How many times `text` says `word` as a word of its own (punctuation around it aside: "Espace." is "Espace")."""
-    return sum(1 for token in nfc(text).split(" ") if token.strip(".,;:!?…()（）「」“”„«»\"'\u00a0") == word)
+    """How many times `text` says `word` as a word of its own: the word exactly ("Suppr.", a name ending in a period),
+    or with the punctuation around it aside ("Espace." is "Espace")."""
+    return sum(1 for token in nfc(text).split(" ")
+               if token == word or token.strip(".,;:!?…()（）「」“”„«»\"'\u00a0") == word)
 
 
 def is_word_after_key(value, keys, english, translation):
