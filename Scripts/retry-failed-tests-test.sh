@@ -26,6 +26,9 @@
 #                     <testcase> children refuse it ("skipped:")
 #   same-name-test.sh a failed test whose name a test of another suite has, passing, in the first report: the log can't
 #                     say which failed, so no retry clears it ("same name:")
+#   outcomes-test.sh  a first report's failures and errors totals are, suite by suite, the number of <failure> and
+#                     <error> children of its tests (Swift Testing counts each issue), or no retry clears its failure:
+#                     an error or failure no entry holds isn't run again ("outcomes:")
 # `make retry-test` (part of `make lint`) runs it.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
