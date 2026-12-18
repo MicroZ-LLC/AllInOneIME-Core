@@ -841,12 +841,14 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     /// handshake), with the web tools `wanted` (as for `follow`); one whose agent can't be kept to them isn't started
     /// (`notWebOnly`: the provider answers). Its conversation's lock is held until it ends (`ConversationLocks`). Nil when
     /// none runs and what starting one reads wasn't read yet (`inputs`; its MCP servers, for open web tools): read first,
-    /// with the lock let go (`.launch`). The user's provider settings not had (`LaunchInputs.settings`): throws, nothing
-    /// launched.
+    /// with the lock let go (`.launch`). The user's provider settings not had (`LaunchInputs.settings`): throws that
+    /// first, nothing launched, before the folder's own errors (the same unwritable folder) can hide it: those let the
+    /// provider answer, this doesn't (`FastRoute.fallbackNote`).
     private func start(_ state: inout State, web wanted: SessionWeb, _ inputs: LaunchInputs?) throws -> (Running, opening: [Action])? {
         if let running = state.running { return (running, []) }
         guard let web = backend.effective(wanted) else { throw ClaudeSessionError.notWebOnly }
         guard let inputs, web != .open || inputs.mcp != nil else { return nil }
+        let settings = try inputs.settings.get()
         let held = HeldLock()
         do {
             try store.prepare()
@@ -857,8 +859,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             let generation = state.generation
             let servers = web == .open ? inputs.mcp ?? .none : .none
             try store.writeMCP(backend.mcpFiles(servers))
-            let arguments = backend.arguments(sessionID: id, resume: resume, settings: try inputs.settings.get(), web: web,
-                                              mcp: servers, directory: store.directory)
+            let arguments = backend.arguments(sessionID: id, resume: resume, settings: settings, web: web, mcp: servers, directory: store.directory)
             let driver = backend.driver(sessionID: id, agentSessionID: store.agentSessionID(), resume: resume,
                                         directory: store.directory, web: web, mcp: servers)
             let process = try inputs.launcher.start(arguments, in: store.directory, extraEnvironment: backend.environment(for: web),

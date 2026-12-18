@@ -39,8 +39,10 @@ extension ClaudeSessionStore {
     /// or one read whole with none of them. Throws when it may have some that can't be passed on, since a start without
     /// them would go around the gateway the user set (`env.ANTHROPIC_BASE_URL`): `ClaudeSessionError.settingsUnreadable`
     /// when `user` is there but can't be read (no permission, a folder, an I/O error) or read whole
-    /// (`ClaudeSession.keptProviderSettings`), the copy of an earlier start left as it is; the write's error when they
-    /// can't be written. Read again for each start, never remembered: once the file is fixed, the next start has them.
+    /// (`ClaudeSession.keptProviderSettings`), the copy of an earlier start left as it is; and when they were read but
+    /// can't be written (the session's folder or the copy's path not writable, its permissions not set to the user's
+    /// only): the write's own error would let the provider answer (`FastRoute.fallbackNote`), around the gateway too.
+    /// Read again for each start, never remembered: once the file is fixed, the next start has them.
     /// One at a time, from the read of `user` to the write: two starts at once (a prewarm's and a question's) each wrote
     /// it, and one that read `user` before the user changed it and wrote last left the settings from before the change
     /// for every start after.
@@ -56,17 +58,23 @@ extension ClaudeSessionStore {
                 try? FileManager.default.removeItem(at: providerSettingsFile)
                 return nil
             }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            if (try? Data(contentsOf: providerSettingsFile)) != settings {
-                try settings.write(to: providerSettingsFile, options: .atomic)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                if (try? Data(contentsOf: providerSettingsFile)) != settings {
+                    try settings.write(to: providerSettingsFile, options: .atomic)
+                }
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
+            } catch {
+                throw ClaudeSessionError.settingsUnreadable
             }
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
             return providerSettingsFile
         }
     }
 
-    /// `copyProviderSettings`, nil when it throws.
-    public func writeProviderSettings(from user: URL) -> URL? {
+    /// `copyProviderSettings`, nil when it throws: for a caller that only looks for the file (the tests). Not public:
+    /// nil drops why, and a start that took it as "none" would go around the gateway; a start throws with
+    /// `copyProviderSettings` (`ClaudeSessionManager.providerSettings`).
+    func writeProviderSettings(from user: URL) -> URL? {
         try? copyProviderSettings(from: user)
     }
 }

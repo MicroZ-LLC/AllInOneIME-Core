@@ -440,9 +440,9 @@ public enum ClaudeSessionError: Error, LocalizedError, Equatable, Sendable {
     /// The agent couldn't be kept to reading the web, so it wasn't asked: Kiro CLI without the input method's agent
     /// (`ACPBackend.kiroMode`), Codex whose config couldn't be read (the MCP servers to turn off unknown).
     case notWebOnly
-    /// The user's Claude Code settings (`ClaudeSession.userSettingsFile`) are there but couldn't be read whole
-    /// (`ClaudeSessionStore.copyProviderSettings`): how they say it reaches a model (a gateway, `env.ANTHROPIC_BASE_URL`)
-    /// isn't known, and a start without them would go around it, so it wasn't started.
+    /// The user's Claude Code settings (`ClaudeSession.userSettingsFile`) are there but couldn't be read whole, or what
+    /// they say of how it reaches a model (a gateway, `env.ANTHROPIC_BASE_URL`) couldn't be written for it
+    /// (`ClaudeSessionStore.copyProviderSettings`): a start without them would go around it, so it wasn't started.
     case settingsUnreadable
     /// A question waited `ClaudeSessionManager.firstAnswerTimeout` for an earlier one the session is still answering
     /// (or that it didn't stop when asked to).
@@ -483,7 +483,7 @@ public enum ClaudeSessionError: Error, LocalizedError, Equatable, Sendable {
         case .notWebOnly:
             return tr("没法让 \(name) 只读网页，所以没有问它", "\(name) couldn't be limited to reading the web, so it wasn't asked")
         case .settingsUnreadable:
-            return tr("读不了 Claude Code 的设置文件（settings.json），所以没有问它", "Claude Code's settings file (settings.json) couldn't be read, so it wasn't asked")
+            return tr("读不了 Claude Code 的设置文件（settings.json），或没法把其中的设置交给它，所以没有问它", "Claude Code's settings file (settings.json) couldn't be read or passed on to it, so it wasn't asked")
         case .busy:
             return tr("\(short) 会话还在回答之前的问题", "The \(short) session is still answering an earlier question")
         case .compacting:
