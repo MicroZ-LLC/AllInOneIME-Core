@@ -143,11 +143,12 @@ public struct Redaction: Sendable {
     // MARK: Hiding
 
     /// `inputs` hidden in order with explicit XML-escaped layer boundaries from prompt construction. Placeholder-
-    /// shaped words in any of them are reserved first.
-    public mutating func hide(_ inputs: [PromptText]) -> [String] {
+    /// shaped words in any of them are reserved first. `given`: the values to hide in each (in order, its own ranges),
+    /// where they aren't what `find` finds in it alone (`Egress.hide`: values found with the texts beside it).
+    public mutating func hide(_ inputs: [PromptText], found given: [[Found]]? = nil) -> [String] {
         for input in inputs { reserve(input.text) }
-        return inputs.map { input in
-            let found = Self.find(input.text, settings: settings)
+        return inputs.enumerated().map { index, input in
+            let found = given?[index] ?? Self.find(input.text, settings: settings)
             let ns = input.text as NSString
             // Numbered as they appear, then replaced from the end (the ranges stay valid).
             let placeholders = found.map { placeholder(for: Self.canonicalValue($0, ns: ns, customWords: settings.customWords, escapedLayers: input.escapedLayers), kind: $0.kind) }

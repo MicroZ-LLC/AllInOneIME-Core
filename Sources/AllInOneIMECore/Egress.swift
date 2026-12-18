@@ -48,10 +48,10 @@ public enum Egress {
     }
 
     /// `texts` checked as they leave for `sink`, with `settings` the user's hiding and `secret` whether nothing may leave
-    /// (secure input, a password field). The texts are read as one text, then cut back where each ended: a value that
-    /// runs from one into the next (a phrase before the caret and after it) is found, and goes, as its placeholder, with
-    /// the text it starts in. Hidden as for a provider's request (`Redaction.hide`), so in every form it finds there:
-    /// escaped, full-width, split over lines.
+    /// (secure input, a password field). Each text hides what it hides on its own, and what is found only with the texts
+    /// read as one, a value that runs from one into the next (a phrase before the caret and after it), goes too, as its
+    /// placeholder, with the text it starts in (`hide`). Hidden as for a provider's request (`Redaction.hide`), so in
+    /// every form it finds there: escaped, full-width, split over lines.
     public static func check(_ texts: [String], to sink: Sink, settings: RedactionSettings, secret: Bool = false) -> Verdict {
         if secret { return .refused }
         guard var redaction = Redaction(settings) else { return .asIs }
@@ -60,29 +60,36 @@ public enum Egress {
         return .hidden(hidden, count: redaction.count, restore: sink == .provider ? redaction : nil)
     }
 
-    /// `texts` hidden as one text by `redaction` (numbered across them), then cut back at their ends.
+    /// `texts` hidden by `redaction` (numbered across them): each as it is hidden on its own, and with them a value found
+    /// only with the texts read as one, across where one ends, unless it would cut one a text hides on its own (a card
+    /// number ending the line before the caret, the next line starting with digits: read as one, 17 digits and no card).
+    /// Such a value goes whole, as its placeholder, with the text it starts in.
     static func hide(_ texts: [String], with redaction: inout Redaction) -> [String] {
-        guard texts.count > 1 else { return texts.map { redaction.hide($0) } }
-        let joined = texts.joined()
-        let ns = joined as NSString
-        let found = Redaction.find(joined, settings: redaction.settings)
-        let sent = redaction.hide(joined) as NSString
-        // Where each text ended, in the joined text and in what is sent: moved by what each value before it changed.
-        var ends: [Int] = []
-        for text in texts.dropLast() { ends.append((ends.last ?? 0) + (text as NSString).length) }
-        let cuts = ends.map { end -> Int in
-            var shift = 0
-            for item in found where item.range.location < end {
-                let value = Redaction.canonicalValue(item, ns: ns, customWords: redaction.settings.customWords)
-                let length = (redaction.hidden.first { $0.value == value }?.placeholder as NSString?)?.length ?? item.range.length
-                // A value across the end goes whole with the text it starts in.
-                if NSMaxRange(item.range) > end { return item.range.location + shift + length }
-                shift += length - item.range.length
-            }
-            return end + shift
+        guard texts.count > 1 else { return redaction.hide(texts) }
+        let (settings, joined) = (redaction.settings, texts.joined() as NSString)
+        var starts = [0]  // where each text starts in the texts read as one, and where they end
+        for text in texts { starts.append(starts[starts.count - 1] + (text as NSString).length) }
+        let own = zip(texts, starts).flatMap { text, start in
+            Redaction.find(text, settings: settings).map { Redaction.Found(kind: $0.kind, range: NSRange(location: start + $0.range.location, length: $0.range.length)) }
         }
-        let bounds = [0] + cuts + [sent.length]
-        return zip(bounds, bounds.dropFirst()).map { sent.substring(with: NSRange(location: $0, length: $1 - $0)) }
+        let cuts = starts.dropFirst().dropLast()
+        let across = Redaction.find(joined as String, settings: settings).filter { item in
+            cuts.contains { item.range.location < $0 && NSMaxRange(item.range) > $0 } && own.allSatisfy {
+                let common = NSIntersectionRange($0.range, item.range)
+                return common.length == 0 || common == $0.range
+            }
+        }
+        guard !across.isEmpty else { return redaction.hide(texts) }
+        let found = (across + own.filter { mine in !across.contains { NSIntersectionRange($0.range, mine.range).length > 0 } })
+            .sorted { $0.range.location < $1.range.location }
+        // Each text up to where it ends, or to the end of the value across it.
+        let ends = cuts.map { cut in found.first { $0.range.location < cut && NSMaxRange($0.range) > cut }.map { NSMaxRange($0.range) } ?? cut }
+        let bounds = [0] + ends + [starts[starts.count - 1]]
+        let parts = zip(bounds, bounds.dropFirst()).map { NSRange(location: $0, length: $1 - $0) }
+        return redaction.hide(parts.map { PromptText(joined.substring(with: $0)) }, found: parts.map { part in
+            found.filter { NSLocationInRange($0.range.location, part) }
+                .map { Redaction.Found(kind: $0.kind, range: NSRange(location: $0.range.location - part.location, length: $0.range.length)) }
+        })
     }
 
     /// `notice` (nil: none) with what was hidden said after it, as the panel says it of a provider's answer
