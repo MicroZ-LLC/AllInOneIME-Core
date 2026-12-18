@@ -10,12 +10,13 @@ extension ICloudSync {
     /// A collection (`mergedOnJoin`) changed on a Mac also carries `base`, `"base": { "modified": …, "by": … }`: which
     /// merge its value derives from, the stamp that merge went up with (or a first join's, for a list put up as it was
     /// because iCloud had none), carried along every change made on top of it, on any Mac (`changeBase`). A Mac whose
-    /// join merge is still provisional takes an entry of that base as made after seeing its merge: newer, it wins as any
-    /// change does, rather than being merged again (which would bring back what was deleted on top of it). In this
-    /// Mac's own record, a provisional merge's (or a first join's) `base` is that stamp, and a value received keeps the
-    /// base it came with. A merge's result has none: each merge starts anew. A version that doesn't know `base` (0.6.4)
-    /// ignores it, and drops it when it writes the entry: the Mac then merges again, as it did before (a delete made on
-    /// top of a provisional merge comes back once; made again, it sticks). Two entries are the same whatever their `base`.
+    /// join merge is still provisional takes an entry of that base as made after seeing its merge: as any change, not
+    /// merged again as a join's (which would bring back what was deleted on top of it); changed here too, the two
+    /// changes merge item by item on that merge (`ICloudSync.listMerge`). In this Mac's own record, a provisional
+    /// merge's (or a first join's) `base` is that stamp, and a value received keeps the base it came with. A merge's
+    /// result has none: each merge starts anew. A version that doesn't know `base` (0.6.4) ignores it, and drops it when
+    /// it writes the entry: the Mac then merges again, as it did before (a delete made on top of a provisional merge
+    /// comes back once; made again, it sticks). Two entries are the same whatever their `base`.
     ///
     /// A synced list whose items can be edited (`itemTimedKeys`: the custom commands, the hidden words, the English
     /// words) also carries when each of its items was last changed, `"itemsModified": { "<item>": "<ISO 8601>" }`, by

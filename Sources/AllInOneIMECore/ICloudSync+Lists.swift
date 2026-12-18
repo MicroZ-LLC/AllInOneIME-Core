@@ -132,10 +132,13 @@ extension ICloudSync {
     /// list key, no change here, the same value, a record from a join (merged as a join's), or a value that isn't a list
     /// (newest wins, as before). The stamps' order (the Mac id when the times are equal) is the same on every Mac, so any
     /// Mac merges to the same list. A record from a join is the common copy too (every Mac that joined recorded the
-    /// value iCloud held: the first Mac's list put up as it joined, or another Mac's), unless it is still provisional
-    /// (`isProvisional`: this Mac's own join merge, which no other Mac has seen): that one is merged again as a join's.
+    /// value iCloud held: the first Mac's list put up as it joined, or another Mac's). So is one still provisional
+    /// (`isProvisional`: this Mac's own join merge) when iCloud's was changed from it (`theirs.base` is the stamp the
+    /// merge went up with: that Mac took it, and both changes were made on the value it recorded); otherwise no other
+    /// Mac has seen it, and it is merged again as a join's (`plan`).
     static func listMerge(_ key: String, mine: Entry, record: Entry, theirs: Entry, mac: String, now: Date) -> Entry? {
-        guard listItemKey(key) != nil, !record.isProvisional(on: mac), mine.value != record.value, theirs.value != mine.value,
+        let common = !record.isProvisional(on: mac) || (theirs.base != nil && theirs.base == record.base)
+        guard listItemKey(key) != nil, common, mine.value != record.value, theirs.value != mine.value,
               theirs.stamp != mine.stamp else { return nil }
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
         guard let value = listMerged(file: older.value, old: record.value, new: newer.value, key: key,

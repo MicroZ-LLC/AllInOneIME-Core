@@ -545,7 +545,7 @@ public enum ICloudSync {
                     // Still as this Mac joined (or provisional, from a join's merge), and another Mac's in iCloud: Macs
                     // joined at once, or this one joined offline. The collections merge, as on a join. Not when iCloud's
                     // was changed from this Mac's merge as it went up (`Entry.base`): that Mac saw it, and its change
-                    // stands as any newer change does.
+                    // is one as any other Mac's (changed here too, both merge item by item on that merge, `listMerge`).
                     // Known limits: the merge is of this Mac's whole list, merge included, so a command another Mac
                     // deleted from a list this one hasn't seen (two Macs joined at once, a third deleted one it had)
                     // comes back once; an item from the first Mac to sync that another Mac deleted comes back once too
