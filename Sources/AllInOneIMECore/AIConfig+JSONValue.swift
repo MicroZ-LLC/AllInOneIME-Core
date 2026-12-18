@@ -8,29 +8,40 @@ import Foundation
 extension AIConfig.JSONValue {
     /// A value `JSONSerialization` made; nil when it holds anything else, or nests deeper than `OutsideJSON.maximumDepth`.
     init?(_ any: Any) {
-        guard let value = Self.make(any, depth: 1) else { return nil }
+        self.init(any, limit: OutsideJSON.maximumDepth)
+    }
+
+    /// The same, nested at most `limit` deep.
+    init?(_ any: Any, limit: Int) {
+        guard let value = Self.make(any, depth: 1, limit: limit) else { return nil }
         self = value
     }
 
-    private static func make(_ any: Any, depth: Int) -> Self? {
+    /// `data`, JSON from outside, read whole (`OutsideJSON.object`) as a value nested at most `limit` deep; nil when it
+    /// isn't one.
+    static func read(_ data: Data, limit: Int = OutsideJSON.maximumDepth) -> Self? {
+        (try? OutsideJSON.object(with: data, limit: limit)).flatMap { Self($0, limit: limit) }
+    }
+
+    private static func make(_ any: Any, depth: Int, limit: Int) -> Self? {
         switch any {
         case is NSNull: return .null
         case let number as NSNumber:
             return number.isBoolean ? .bool(number.boolValue) : .number(number.doubleValue)
         case let string as String: return .string(string)
         case let array as [Any]:
-            guard depth <= OutsideJSON.maximumDepth else { return nil }
+            guard depth <= limit else { return nil }
             var items: [Self] = []
             for item in array {
-                guard let value = make(item, depth: depth + 1) else { return nil }
+                guard let value = make(item, depth: depth + 1, limit: limit) else { return nil }
                 items.append(value)
             }
             return .array(items)
         case let object as [String: Any]:
-            guard depth <= OutsideJSON.maximumDepth else { return nil }
+            guard depth <= limit else { return nil }
             var fields: [String: Self] = [:]
             for (key, item) in object {
-                guard let value = make(item, depth: depth + 1) else { return nil }
+                guard let value = make(item, depth: depth + 1, limit: limit) else { return nil }
                 fields[key] = value
             }
             return .object(fields)

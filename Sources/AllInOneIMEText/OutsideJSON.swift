@@ -13,8 +13,10 @@ public enum OutsideJSON {
     public static let maximumDepth = 64
 
     /// `JSONSerialization.jsonObject(with:options:)`, after `isShallow`: what doesn't pass it throws as invalid JSON does.
-    public static func object(with data: Data, options: JSONSerialization.ReadingOptions = []) throws -> Any {
-        guard isShallow(data) else { throw tooDeep }
+    /// `limit` past `maximumDepth` only where the product wraps a value it read at that depth in containers of its own
+    /// (iCloud sync's entries, `ICloudSync.RemoteSettings.parse`): never far from it.
+    public static func object(with data: Data, options: JSONSerialization.ReadingOptions = [], limit: Int = maximumDepth) throws -> Any {
+        guard isShallow(data, limit: limit) else { throw tooDeep }
         return try JSONSerialization.jsonObject(with: data, options: options)
     }
 
