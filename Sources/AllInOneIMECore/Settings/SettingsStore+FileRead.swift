@@ -35,6 +35,15 @@ extension SettingsStore {
         return true
     }
 
+    /// A save failed (`save`): `config` back to the file as it was read or last written here. "Remember recent questions"
+    /// back on over a switch to off that wasn't saved ends that switch-off once its clear has run
+    /// (`QuestionsSwitchOff.saveFailed`): the questions sync again, as Settings shows.
+    func rollBack() {
+        guard let written else { return }
+        if written.rememberQuestions, !config.rememberQuestions { QuestionsSwitchOff.saveFailed(configURL) }
+        config = written
+    }
+
     /// Snapshot the unsaved fields on the window's thread. The returned work uses only values, so closing the
     /// window needn't wait for disk access or notify any of the window's observers from a worker.
     public func saveOnQuit(words: (field: String, shown: [String])? = nil) -> @Sendable () -> Void {

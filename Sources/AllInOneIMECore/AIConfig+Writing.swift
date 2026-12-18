@@ -23,7 +23,9 @@ extension AIConfig {
         try writing(encoded(config), from: encoded(old), keys: keys, at: url, wholly: wholly, renamed: renamed)
     }
 
-    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
+    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists
+    /// (also the iCloud sync's, `ICloudSync.writeConfig`). "Remember recent questions" written: told to a switch-off of it
+    /// going on, once written (`QuestionsSwitchOff.configSaved`).
     static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL,
                         wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) throws {
         guard !keys.isEmpty else { return }
@@ -32,6 +34,8 @@ extension AIConfig {
                 file[key] = merged(file: file[key], old: before[key], new: values[key], at: [key], wholly: wholly, renamed: renamed)
             }
         }
+        guard keys.contains("rememberQuestions") else { return }
+        QuestionsSwitchOff.configSaved(url, remember: values["rememberQuestions"] != .bool(false))
     }
 
     /// The lists of objects merged item by item (`merged`), by the field that tells their items apart: a custom command
