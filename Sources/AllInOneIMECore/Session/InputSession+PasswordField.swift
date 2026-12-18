@@ -246,11 +246,13 @@ extension InputSession {
 
     /// `told` of the field that has the focus (`passwordField(told:)`). Told a password field just now, nothing of it is
     /// kept: suggestions' rows and token go, autocomplete's pause, its request on its way and what was typed for it
-    /// (as where secure input comes on); and an "@" list open is shown again, without its AI rows (`Composer.oneAtRows`).
+    /// (as where secure input comes on); an "@" list open is shown again, without its AI rows (`Composer.oneAtRows`); and
+    /// an `@agent` written in it that waits for the page won't start (`withholdLaunches`).
     func takePasswordField(_ told: PasswordField) {
         let before = passwordField
         passwordField = Self.passwordField(told: told, over: passwordField)
         guard before != .yes, passwordField == .yes else { return }
+        withholdLaunches()
         autocompleteLeft(.unseen)
         suggestionsSecure()
         let ahead = composer.aheadGateChanged()
@@ -259,7 +261,7 @@ extension InputSession {
 
     /// Whether the shell was asked about this field (`askPasswordField`: as it took the focus, mostly) and hasn't
     /// answered yet.
-    private var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
+    var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
 
     /// A field took the focus: nothing is told of it yet, and the shell is asked at once (`askPasswordField`, off the
     /// main thread on the Mac), so that the answer is usually back before the first key: an "@" pressed first in a field
@@ -283,8 +285,13 @@ extension InputSession {
 
     /// The shell's answer for the field that had the focus when it was asked (`SessionEvent.passwordField`, `focus`; nil:
     /// it couldn't tell), taken unless that field has lost the focus since; told just now, the rows for what is typed show
-    /// where they may (none did until then), or none in a password field.
+    /// where they may (none did until then), or none in a password field. A launch written in that field that waits for
+    /// the page (`@agent`, `@reply`) goes by it all the same: told a password field after the focus left, it doesn't start
+    /// (`launchesWithheld`), as where the field kept the focus (`withholdLaunches`); one whose page came in before this
+    /// answer waited for it, and goes on now by it (`releaseLaunches`), whichever field has the focus.
     func passwordFieldTold(_ told: Bool?, focus: Int) {
+        if told == true, focus != fieldSession, waitsForPage { launchesWithheld.insert(focus) }
+        defer { releaseLaunches(focus) }  // once what it is told is taken
         guard focus == fieldSession else { return }
         let before = passwordField
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)

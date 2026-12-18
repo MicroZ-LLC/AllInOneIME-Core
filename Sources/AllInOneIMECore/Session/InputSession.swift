@@ -49,9 +49,10 @@ public final class InputSession {
     public private(set) var typeOutRate = TypeOut.defaultRate
     public private(set) var typeOutVaries = false
     public private(set) var typeOutMistakes = false
-    /// Waiting for the web page a request takes along (`withPage`): a shell keeps the session until it's in, so the request
-    /// starts even if the field is gone meanwhile.
-    public var waitsForPage: Bool { !pageWaiters.isEmpty }
+    /// Waiting for the web page a request takes along (`withPage`), then for the password check of the field it was
+    /// written in (`launchesHeld`), or for what a launch sends to be checked (`leaving`): a shell keeps the session until
+    /// it's in, so the request starts even if the field is gone meanwhile.
+    public var waitsForPage: Bool { !pageWaiters.isEmpty || !checkWaiters.isEmpty || launchesHeld.values.contains { !$0.isEmpty } }
 
     /// The longest 「正在存到…」 / 「正在加到提醒事项…」 stays up: the outcome replaces it, but that can take a while (an
     /// app launching, a permission prompt). A test shortens it.
@@ -174,6 +175,15 @@ public final class InputSession {
     var wokenPage: PageSource?
     var pageLookedFor = -1
     var pageWaiters: [TaskID: (PageContext?) -> Void] = [:]
+    /// What waits for what a launch sends to be checked off the key's thread (`leaving`, InputSession+Egress.swift).
+    var checkWaiters: [TaskID: (Egress.Verdict) -> Void] = [:]
+    /// The fields (`fieldSession`) told a password field while an `@agent` or `@reply` launch written there waited for
+    /// the page, the focus there or not any more: it doesn't start (`withPage`, InputSession+Egress.swift;
+    /// `readPageContext`).
+    var launchesWithheld = Set<Int>()
+    /// The fields (`fieldSession`) a launch was written in while the shell's answer for them (`askPasswordField`) was on
+    /// its way, and the launches whose page is in that wait for it (`afterFieldTold`, InputSession+Egress.swift).
+    var launchesHeld: [Int: [() -> Void]] = [:]
     /// `@reply`'s message as the composer sent it and with the web page added, for its refines.
     var replyWithPage: (input: String, full: PromptText)?
     /// What the model was last made ready for (InputSession+Warming.swift): the AI command the draft is, or Translate as
@@ -204,6 +214,7 @@ public final class InputSession {
         composer.readSelection = { [weak self] in self?.readSelection() }
         composer.characterBeforeCaret = { [weak self] in self?.characterBeforeCaret() }
         composer.aiRefusal = { [weak self] in self?.aiRefusal() }
+        connectEgress()  // what hiding hides, and a terminal command checked off the key's thread (InputSession+Egress.swift)
         composer.readFieldText = { [weak self] in self?.readFieldText() }
         connectFrontContext()  // whether the window in front may be read, and is (InputSession+FrontContext.swift)
         connectReport()  // `@reportissue`'s trace, AI and screenshot (InputSession+Report.swift)
@@ -1214,11 +1225,7 @@ public final class InputSession {
                 // A file (a script list's row) by its path, which isn't kept in @open's history.
                 emit(.open(url.isFileURL ? url.path : url.absoluteString))
             case let .startBackgroundAgent(prompt):
-                // Started even if the field is gone by the time the page is read (`waitsForPage`).
-                withPage(prompt) { [weak self] prompt, page in
-                    guard let self else { return }
-                    self.tasks.startAgent(prompt, page: page, with: self.services.startAgent)
-                }
+                runAgent(prompt, inBackground: true)  // InputSession+Egress.swift
             case .openSettings:
                 emit(.openSettings(nil))
             case let .openSettingsAt(place):
@@ -1231,22 +1238,7 @@ public final class InputSession {
                 }
                 tasks.listAgents(id: id, with: services.listAgents)
             case let .runInTerminal(prompt):
-                // A custom agent without a command isn't offered; one emptied meanwhile starts nothing.
-                guard let arguments = agent.terminalArguments(custom: agentCommand) else {
-                    log.error("@agent: no command for the custom agent")
-                    break
-                }
-                withPage(prompt) { [weak self] prompt, page in  // started even if the field is gone meanwhile (see above)
-                    guard let self else { return }
-                    do {
-                        try self.services.runInTerminal(arguments, prompt)
-                        self.log.notice("@agent: \(self.agent.rawValue) started in a terminal (\(prompt.count) chars)")
-                        if let page { self.say(self.composer.messages.openedTerminal + UIText.withPage(page)) }
-                    } catch {
-                        self.log.error("@agent: could not start the terminal: \(String(describing: error))")
-                        self.say(UIText.describe(error))
-                    }
-                }
+                runAgent(prompt, inBackground: false)
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
             case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
             case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
@@ -1276,14 +1268,7 @@ public final class InputSession {
                 // Kept only on this device, never while secure input is on, nor in a password field (the composer checks too).
                 guard services.loadSettings().rememberQuestions, !nothingLeavesDevice() else { break }
                 services.recordQuestion(entry)
-            case let .launchInTerminal(argv):
-                do {
-                    try services.launchInTerminal(argv)
-                    log.notice("custom command: terminal started (\(argv.count) arguments)")
-                } catch {
-                    log.error("custom command: could not start the terminal: \(String(describing: error))")
-                    say(UIText.describe(error))
-                }
+            case let .launchInTerminal(argv): launchInTerminal(argv)  // InputSession+Egress.swift
             case let .saveNote(text):
                 // Nothing goes to a model: kept on this device (Notes, a folder), not refused while secure input is on,
                 // unlike the requests above; to Notion it is (the composer refuses it, and so does `saveToNotes`).
@@ -1368,8 +1353,10 @@ public final class InputSession {
     /// field where it isn't (`nothingLeavesDevice`), nothing is sent off the device: the request fails at once. True if
     /// refused. In a field known as a password field, the key that ran it then ends it as where secure input is on in the
     /// field itself (`passwordFieldRefusal`): what was typed goes in as typed, and the key goes on to the field.
-    private func refusedForSecureInput(id: Int, running: Bool = false) -> Bool {
-        guard nothingLeavesDevice() else { return false }
+    /// `withheld`: refused all the same, long after its key, its field told a password field while it waited for the page
+    /// (`readPageContext`).
+    func refusedForSecureInput(id: Int, running: Bool = false, withheld: Bool = false) -> Bool {
+        guard withheld || nothingLeavesDevice() else { return false }
         log.info("conversion \(id) not sent: secure input or a password field")
         let message = running
             ? tr("系统安全输入已开启（密码框或锁屏），没有运行命令",
@@ -1377,7 +1364,7 @@ public final class InputSession {
             : tr("系统安全输入已开启（密码框或锁屏），未发送给 AI",
                  "Secure input is on (a password field or the lock screen): nothing was sent to the AI")
         perform(composer.fail(message, id: id))
-        if !secureInputActive() { passwordFieldRefusal = message }
+        if !secureInputActive(), !withheld { passwordFieldRefusal = message }
         return true
     }
 
@@ -1497,9 +1484,8 @@ public final class InputSession {
             perform(composer.receiveOneAtFiles(results, for: query))
         case let .recipients(found, note, query):
             perform(composer.receiveRecipients(found, note: note, for: query))
-        case let .page(context):
-            // Who the user is on it (`Config.yourName`), said with it (`PageContext.prompt`, `Prompt.replyMessage(_:page:)`).
-            pageWaiters.removeValue(forKey: id)?(context?.with(yourName: services.loadSettings().yourName))
+        case let .page(context): pageRead(context, from: id)  // to what waits for it (InputSession+Egress.swift)
+        case let .checked(verdict): checkWaiters.removeValue(forKey: id)?(verdict)
         case let .notice(text):
             say(text)
         case let .agentStarted(page):
@@ -1661,28 +1647,6 @@ public final class InputSession {
     deinit {
         wokenPage?.release()  // let go while it asked for a page
         services.suggestions.store.listen(ObjectIdentifier(self), nil)
-    }
-
-    /// `prompt` with the page `@agent` (or `@reply`) was typed in (`PageContext`) when that applies (a browser, the
-    /// setting, the permission), read off the session's thread, as `render` puts them together (`@agent`'s:
-    /// `PageContext.prompt`); `start` then gets it, with the page's title (nil: no page taken along, `prompt` as typed —
-    /// at once). Until the page is in, the session waits (`waitsForPage`): the request starts even if the field is gone.
-    private func withPage(_ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
-                          _ start: @escaping (String, String?) -> Void) {
-        guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(prompt, nil) }
-        if wokenPage == nil { page.wake() }  // typed fast (or pasted): asked for now
-        wokenPage = nil  // given back once read
-        pageLookedFor = -1  // another `@agent` in this field asks again
-        let log = self.log
-        pageWaiters[tasks.readPage(page.reader())] = { context in
-            guard let context, !context.isEmpty else {
-                log.notice("@agent: no page context")
-                return start(prompt, nil)
-            }
-            let full = render(context, prompt)
-            log.notice("@agent: page context \(full.count - prompt.count) chars")
-            start(full, context.title.isEmpty ? context.url : context.title)
-        }
     }
 
     // MARK: - Notes and Reminders

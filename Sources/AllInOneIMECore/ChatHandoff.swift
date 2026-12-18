@@ -3,9 +3,10 @@ import Foundation
 /// Going on with an `@question` conversation elsewhere (`QuestionChat`): at any round, with ⌘⏎ (the conversation has no
 /// last round), the panel offers the coding agents installed here (the one `@agent` hands to first, then the others),
 /// Claude, ChatGPT or Gemini on the web, or copying the conversation, picked with ⌥1–⌥9
-/// (`Config.questionContinueIn` says which, in which order). The text goes to the service the user picks, as it was
-/// shown: values hidden from our own requests (`Redaction`) are in it as they are, since the user chooses to send it
-/// there.
+/// (`Config.questionContinueIn` says which, in which order). A coding agent and a web chat get the conversation as it
+/// was sent (`Egress`, `Composer.handOff(to:)`): what hiding sensitive information hid from our own requests
+/// (`Redaction`) is a placeholder there too, the answers' values put back in the panel hidden again, and stays one (nothing
+/// comes back to put it back in). Copying gives it as shown: the clipboard is the user's own.
 public enum ChatHandoff {
     public enum Destination: String, Codable, CaseIterable, Equatable, Sendable {
         /// Whatever `@agent` hands to (`Config.agent`), by that agent's name: a list with it follows the agent picked
@@ -181,12 +182,16 @@ public enum ChatHandoff {
     /// text:**", then each of its lines after "> "); `screenshot`: the text read in a screenshot it was about, likewise
     /// ("**Screenshot text:**"), as it was read; `front`: the window in front it was asked with, its text as much of it as
     /// went (`limit`: `FrontContext.limit`), likewise, named as that request named it ("**Context (Slack:
-    /// conversation):**": `Prompt.withFrontContext`'s app and kind; owner 2026-12-15).
+    /// conversation):**": `Prompt.withFrontContext`'s app and kind; owner 2026-12-15). `hide`: what each of the three
+    /// goes as, before its lines are quoted (a hand-off's: hidden, `Egress.check(to:settings:secret:composing:)`, where
+    /// a value over two of its lines is still one).
     public static func markdown(_ rounds: [QuestionChat.Round], selection: String? = nil, screenshot: String? = nil,
-                                front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message) -> String {
+                                front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
+                                hiding hide: (String) -> String = { $0 }) -> String {
+        let (selected, shot) = (quoted("Selected text", selection.map(hide)), quoted("Screenshot text", screenshot.map(hide)))
         // An agent with tools reads what the window said as what it is (`Prompt.frontContextRule` doesn't go along).
-        let window = front.flatMap { quoted("Context (\($0.app): \($0.kind))", $0.text(limit: limit)) }.map { $0 + "\n\n" + dataNote }
-        let blocks = [quoted("Selected text", selection), quoted("Screenshot text", screenshot), window].compactMap { $0 }
+        let window = front.flatMap { quoted("Context (\($0.app): \($0.kind))", hide($0.text(limit: limit))) }.map { $0 + "\n\n" + dataNote }
+        let blocks = [selected, shot, window].compactMap { $0 }
         return (blocks + rounds.flatMap { round -> [String] in
             let answer = round.answer.trimmingCharacters(in: .whitespacesAndNewlines)
             // The versions it offered (`QuestionChat.Drafts`), numbered, so that where it goes on knows them too.
@@ -212,12 +217,12 @@ public enum ChatHandoff {
     /// The first message of the conversation where it goes on: the selected text, the screenshot's text or the window's
     /// it was about (if any), the rounds, "Let's continue this discussion.", and the follow-up typed, if any. `guide`: the
     /// path of AllInOneIME's user guide, for a coding agent and a conversation about AllInOneIME (`guideNote`), before
-    /// "Let's continue this discussion.".
+    /// "Let's continue this discussion.". `hide`: as `markdown`'s.
     public static func prompt(_ rounds: [QuestionChat.Round], followUp: String = "", selection: String? = nil,
                               screenshot: String? = nil, front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
-                              guide: String? = nil) -> String {
+                              guide: String? = nil, hiding hide: (String) -> String = { $0 }) -> String {
         let next = followUp.trimmingCharacters(in: .whitespacesAndNewlines)
-        return markdown(rounds, selection: selection, screenshot: screenshot, front: front, limit: limit)
+        return markdown(rounds, selection: selection, screenshot: screenshot, front: front, limit: limit, hiding: hide)
             + (guide.map { "\n\n" + guideNote($0) } ?? "")
             + "\n\n" + continuation + (next.isEmpty ? "" : "\n\n" + next)
     }
@@ -256,16 +261,18 @@ public enum ChatHandoff {
     }
 
     /// `atAgent`: the agent `.atAgent` stands for, `@agent`'s when it's installed (`Composer.pickedAgent`); nil, and
-    /// `.atAgent` does nothing (nil). Every other destination has its action.
-    public static func action(_ destination: Destination, prompt: String, copied: String, atAgent: AgentKind? = nil) -> Action? {
+    /// `.atAgent` does nothing (nil). Every other destination has its action. `shown`: the prompt as the panel shows it,
+    /// where `prompt` is it hidden (`Egress`): a web address carries it only where that fits too (`web`).
+    public static func action(_ destination: Destination, prompt: String, copied: String, atAgent: AgentKind? = nil,
+                              shown: String? = nil) -> Action? {
         switch destination {
         case .atAgent: return atAgent.map { .agent($0, prompt: prompt) }
         case .claudeCode: return .agent(.claude, prompt: prompt)
         case .geminiCLI: return .agent(.gemini, prompt: prompt)
         case .kiroCLI: return .agent(.kiro, prompt: prompt)
         case .customAgent: return .agent(.custom, prompt: prompt)
-        case .claudeWeb: return web("https://claude.ai/new", prompt)
-        case .chatgpt: return web("https://chatgpt.com/", prompt)
+        case .claudeWeb: return web("https://claude.ai/new", prompt, shown: shown)
+        case .chatgpt: return web("https://chatgpt.com/", prompt, shown: shown)
         // No way to fill its message box from the address that works reliably.
         case .gemini: return .open(URL(string: "https://gemini.google.com/app")!, clipboard: prompt)
         case .copy: return .copy(copied)
@@ -273,16 +280,20 @@ public enum ChatHandoff {
         case .claudeSession: return nil
         case .codexCLI: return .codex(prompt: prompt)
         // Their documented links fill in the message box (the user sends it): Claude's opens its Claude Code.
-        case .claudeApp: return web("claude://code/new", prompt)
-        case .codexApp: return web("codex://threads/new", prompt, parameter: "prompt")
+        case .claudeApp: return web("claude://code/new", prompt, shown: shown)
+        case .codexApp: return web("codex://threads/new", prompt, parameter: "prompt", shown: shown)
         }
     }
 
-    /// `base` with `?q=` (`parameter`) and the text, when that is no longer than `maxURLLength`; else `base`, the text on
-    /// the clipboard.
-    static func web(_ base: String, _ text: String, parameter: String = "q") -> Action {
+    /// `base` with `?q=` (`parameter`) and the text, when that is no longer than `maxURLLength`, nor with `shown` (the
+    /// text as the panel shows it, before hiding) in its place; else `base`, the text on the clipboard. So a conversation
+    /// too long for the address as shown goes by the clipboard, however short hiding made it.
+    static func web(_ base: String, _ text: String, parameter: String = "q", shown: String? = nil) -> Action {
         let query = "?\(parameter)="
-        if let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed), base.count + query.count + encoded.count <= maxURLLength,
+        func fits(_ text: String) -> Bool {
+            text.addingPercentEncoding(withAllowedCharacters: queryAllowed).map { base.count + query.count + $0.count <= maxURLLength } ?? false
+        }
+        if fits(text), shown.map(fits) ?? true, let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed),
            let url = URL(string: base + query + encoded) {
             return .open(url, clipboard: nil)
         }
