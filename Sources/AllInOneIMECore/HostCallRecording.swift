@@ -189,7 +189,7 @@ public struct HostCallRecording: Sendable {
 
     /// `text`, one line of a recording, read back; nil where it isn't one.
     public static func parse(_ text: String) -> Line? {
-        guard let data = text.data(using: .utf8), let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard let data = text.data(using: .utf8), let object = try? OutsideJSON.object(with: data) as? [String: Any]
         else { return nil }
         var fields = object.mapValues(Value.init)
         let time = fields.removeValue(forKey: "t").flatMap { if case let .number(seconds) = $0 { seconds } else { nil } }

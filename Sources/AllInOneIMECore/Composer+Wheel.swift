@@ -35,7 +35,7 @@ extension Composer {
         guard paletteQuery != nil, steps != 0, !paletteMatches.isEmpty else { return [] }
         let count = paletteMatches.count
         // Not around the ends: the wheel stops at the first and the last.
-        let target = min(max(paletteHighlighted + steps, 0), count - 1)
+        let target = min(max(paletteHighlighted.saturatingAdding(steps), 0), count - 1)
         movePaletteHighlight(by: target - paletteHighlighted)
         return [.showPanel]
     }

@@ -645,6 +645,14 @@ public final class Composer {
     /// commands are refused by the controller, which sends their requests; `@note` and `@reminder`
     /// stay on this Mac and go ahead, but for `@note` to Notion: `noteLeavesDevice`.)
     public var secureInputActive: () -> Bool = { false }
+    /// What hiding sensitive information hides (`Config.redaction`, as the input controller reads it when asked): what a
+    /// terminal command or a conversation handed on sends out goes through `Egress` with it. Off unless set. Nil while
+    /// the settings can't be read (`Egress.Verdict.unreadable`): nothing goes then.
+    public var redaction: () -> RedactionSettings? = { RedactionSettings() }
+    /// What starts a custom terminal command's program on its text once that is checked as it leaves (`Egress`), off the
+    /// key's thread (the session's: `InputSession.launch(_:on:)`). Nil: checked as the key is handled, the program started
+    /// by `Effect.launchInTerminal` (`startInTerminal`).
+    public var launchesChecked: ((_ command: CustomCommand, _ input: String) -> Void)?
     /// Whether `@note` sends the note off this Mac (`NoteDestination.leavesDevice`: Notion), as the controller sets it
     /// from where it saves: then it isn't saved while secure input is on (`Messages.secureInputNote`), its draft stays.
     public var noteLeavesDevice = false
@@ -1359,7 +1367,7 @@ public final class Composer {
     func movePaletteHighlight(by steps: Int) {
         let count = paletteMatches.count
         guard count > 0 else { return }
-        paletteHighlight = ((paletteHighlighted + steps) % count + count) % count
+        paletteHighlight = (paletteHighlighted + steps % count + count) % count  // round the ends, any Int of steps
         paletteTop = paletteFirstVisible
     }
 
@@ -2401,12 +2409,7 @@ public final class Composer {
         return out
     }
 
-    /// Whether `text` typed into a terminal would do something there besides go in: a line break is Return (the shell
-    /// runs the line), a tab completion, another control character a key of its own (ESC, ^C, ^D: an empty shell
-    /// closes). What `oneLine` takes out.
-    public static func actsInTerminal(_ text: String) -> Bool {
-        text.unicodeScalars.contains { [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) }
-    }
+    // Whether text typed into a terminal would do something there besides go in: `actsInTerminal`, Composer+Terminal.swift.
 
     /// Chinese, Japanese and Korean characters and full-width punctuation: where a word may start (`EnglishModeWords`).
     static func isCJK(_ c: Character) -> Bool {
@@ -3029,22 +3032,8 @@ public final class Composer {
         // Nothing after the command: a hint (the clipboard's text comes in with ⌃V or ⌘V).
         guard !input.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
-        if command.kind == .terminal {
-            guard !secureInputActive() else {
-                return .consumed([.updateMarkedText, .notice(command.custom == nil ? messages.secureInputTerminal : messages.secureInputCommand)])
-            }
-            // The session runs in its own window: nothing to wait for or insert here.
-            let usage = used(command)
-            if let custom = command.custom {
-                return .consumed(finish(committing: "") + [.launchInTerminal(argv: custom.arguments(for: input)),
-                                                           .notice(messages.ranInTerminal), usage])
-            }
-            if command == .agent, claudeInBackground {
-                return .consumed(finish(committing: "") + [.startBackgroundAgent(prompt: input),
-                                                           .notice(messages.startedInBackground), usage])
-            }
-            return .consumed(finish(committing: "") + [.runInTerminal(prompt: input), .notice(messages.openedTerminal), usage])
-        }
+        // `@agent` and custom terminal commands (Composer+Terminal.swift).
+        if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {
             // Saved on this Mac (Notes, a folder) and nothing goes to a model, so secure input doesn't hold it
             // back; but a note to Notion leaves the Mac. The controller says when it is saved, or why not.

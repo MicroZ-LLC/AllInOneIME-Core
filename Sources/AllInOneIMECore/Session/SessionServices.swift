@@ -17,6 +17,14 @@ public struct SessionServices {
     public var warmsConnections = false
     /// The settings as they are now (re-read when the file changed).
     public var loadSettings: () -> Config
+    /// What hiding sensitive information hides (`Config.redaction`) as the settings file has it, for what leaves for an
+    /// agent, a CLI or a web chat (`Egress`): nil while the file can't be read (it doesn't parse, an edit under way),
+    /// where `loadSettings` gives the defaults, which hide nothing: nothing leaves that way then, and a notice says why.
+    /// Asked on the session's thread, as a key is handled too: a shell answers from the file as it last read it, never
+    /// reading it then. Nil: the converter's loader tells whether it can be read (`Converter.loadConfig`, which throws
+    /// then and may read the file), asked off the key's thread for a launch (`InputSession.leaving`), on it for a
+    /// conversation handed on (`Composer.handOff(to:)`).
+    public var redactionSettings: (() -> RedactionSettings?)?
 
     // MARK: Level one
 

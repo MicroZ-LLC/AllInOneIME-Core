@@ -20222,6 +20222,53 @@
         }
       }
     },
+    "Claude Code's settings file (settings.json) couldn't be read or passed on to it, so it wasn't asked" : {
+      "comment" : "读不了 Claude Code 的设置文件（settings.json），或没法把其中的设置交给它，所以没有问它",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstellungsdatei von Claude Code (settings.json) konnte nicht gelesen oder an Claude Code weitergegeben werden, deshalb wurde Claude Code nicht gefragt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el archivo de ajustes de Claude Code (settings.json) ni pasárselo, así que no se le preguntó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de réglages de Claude Code (settings.json) n’a pas pu être lu ni lui être transmis : Claude Code n’a donc pas été interrogé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code の設定ファイル（settings.json）を読み取れなかったか、その設定を渡せなかったため、質問しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code의 설정 파일(settings.json)을 읽거나 그 설정을 전달할 수 없어 묻지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o arquivo de configurações do Claude Code (settings.json) nem repassá-lo, então o Claude Code não foi consultado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不了 Claude Code 的設定檔（settings.json），或沒法把其中的設定交給它，所以沒有問它"
+          }
+        }
+      }
+    },
     "Claude session (your Claude subscription)" : {
       "comment" : "Claude 会话（你的 Claude 订阅）",
       "extractionState" : "stale",
@@ -59740,6 +59787,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "程式碼沒有輸出：請以運算式結尾，或把結果印出來"
+          }
+        }
+      }
+    },
+    "The config file can't be read, so what you hide from the AI can't be hidden: nothing was sent" : {
+      "comment" : "配置文件读不了，要对 AI 隐藏的内容藏不住：没有发出去",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Konfigurationsdatei ist nicht lesbar, daher lässt sich nicht verbergen, was vor der KI verborgen werden soll: Es wurde nichts gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el archivo de configuración, así que no se puede ocultar lo que ocultas a la IA: no se envió nada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de configuration est illisible, donc ce que vous masquez à l’IA ne peut pas être masqué : rien n’a été envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定ファイルを読み込めないため、AI から隠す内容を隠せません：何も送信しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 파일을 읽을 수 없어 AI에게 숨길 내용을 숨길 수 없음: 아무것도 보내지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler o arquivo de configuração, então o que você oculta da IA não pode ser ocultado: nada foi enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔讀不了，要對 AI 隱藏的內容藏不住：沒有送出"
           }
         }
       }

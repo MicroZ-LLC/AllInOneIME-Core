@@ -478,18 +478,17 @@ public enum Doctor {
         }
         guard let config else { return [] }
         var out: [Finding] = []
-        let raw = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let raw = data.flatMap { try? OutsideJSON.object(with: $0) as? [String: Any] } ?? [:]
         let unknown = Set(raw.keys).subtracting(knownConfigKeys).sorted()
         if !unknown.isEmpty {
             out.append(Finding(area: .config, status: .warning,
                                title: t.tr("config.json 里有不认识的键", "config.json has keys this version doesn't know"),
                                detail: unknown.prefix(5).joined(separator: ", ") + t.tr("（会被忽略）", " (ignored)")))
         }
+        // The config holds the file's own speed (`Config.init(from:)`), out of the range too.
         if config.typeOutRate < TypeOut.slowestRate * 0.999 || config.typeOutRate > TypeOut.fastestRate {
             // What the file says, and the range Settings' slider allows (characters a second).
-            func number(_ value: Double) -> String {
-                value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value)
-            }
+            func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value) }
             let (rate, slowest, fastest) = ("\(config.typeOutRate)", number(TypeOut.slowestRate), number(TypeOut.fastestRate))
             out.append(Finding(area: .config, status: .problem, title: t.tr("打字速度超出范围", "The typing speed is out of range"),
                                detail: t.tr("每秒 \(rate) 个字（应在 \(slowest) 到 \(fastest) 之间）",

@@ -112,7 +112,7 @@ public struct HostedSignIn: Sendable {
         ]
         request.httpBody = Data((form.percentEncodedQuery ?? "").utf8)
         let (data, response) = try await HostedService.send(request, session: session)
-        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let object = try? OutsideJSON.object(with: data) as? [String: Any]
         guard (response as? HTTPURLResponse)?.statusCode == 200, let token = object?["id_token"] as? String else {
             throw ProviderError.http(provider: .hosted, status: (response as? HTTPURLResponse)?.statusCode ?? 0,
                                      type: object?["error"] as? String, message: object?["error_description"] as? String ?? "Sign-in failed")
@@ -172,7 +172,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
     static func sessionSubject(_ token: String) -> String? {
         let parts = token.split(separator: ".")
         guard parts.count == 3, let data = Data(base64URL: String(parts[1])),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+              let object = try? OutsideJSON.object(with: data) as? [String: Any]
         else { return nil }
         return object["sub"] as? String
     }
@@ -191,7 +191,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await HostedService.send(request, session: session)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard status == 200, let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
             let raw = [token, credential].reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }
             // Its texts whole, capped once masked (`CredentialMask.capsLater`).
             let error = CredentialMask.$capsLater.withValue(true) {

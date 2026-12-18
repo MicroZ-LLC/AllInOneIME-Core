@@ -345,7 +345,7 @@ extension InputSession {
     func clipboardScroll(_ steps: Int) -> Bool {
         guard clipboard.shown else { return false }
         guard !clipboard.rows.isEmpty else { return true }  // the filter keeps no row
-        let target = min(max(clipboard.chosen + steps, 0), clipboard.rows.count - 1)
+        let target = min(max(clipboard.chosen.saturatingAdding(steps), 0), clipboard.rows.count - 1)
         guard steps != 0, target != clipboard.chosen || clipboard.anchor != nil else { return true }
         (clipboard.chosen, clipboard.anchor) = (target, nil)
         clipboardReveal()

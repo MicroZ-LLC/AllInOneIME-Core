@@ -174,7 +174,7 @@ extension Composer {
         let line = pinyinLine
         // Where the pinyin starts in the line: the caret's place in it, less the caret's in the pinyin.
         let start = markedCursor - line.caret
-        let offset = min(max(index - start, 0), line.text.count)
+        let offset = min(max(index.saturatingSubtracting(start), 0), line.text.count)
         guard engine.placeCaret(atLetter: PinyinCaret.letters(before: offset, in: line.text)) else { return [] }
         return forField(afterEngineChange(engine, effects: []))
     }

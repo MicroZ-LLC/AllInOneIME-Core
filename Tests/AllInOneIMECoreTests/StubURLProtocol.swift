@@ -4,14 +4,15 @@ import FoundationNetworking
 #endif
 import os
 
-// The tests' HTTP servers: canned responses by host, every request kept, nothing sent over the network.
+// The tests' HTTP servers: canned responses by host, requests kept, nothing sent over the network.
 //
 // Two ways to use them:
 // - `StubHTTP()`, one test's own server. Its sessions (`StubHTTP.session()`) reach it alone, and it hears from them alone:
 //   a test reads only its own requests and answers only its own, whatever runs beside it. Use this.
 // - `StubURLProtocol`'s static functions, one table for the whole test process. A test that runs in parallel with
 //   another one on the same host reads the other's requests, and its `register` drops them or replaces the other's
-//   answers. The older tests still use it (plan row 34 moves them to `StubHTTP`).
+//   answers. It keeps each host's requests since the host was registered, and no list of every request (it would grow
+//   for the whole run). The older tests still use it (plan row 34 moves them to `StubHTTP`).
 
 /// Serves canned responses keyed by host: the URL protocol of every stub session. A session of `StubURLProtocol.session()`
 /// uses the shared table (the static functions); a session of a `StubHTTP` uses that server's own table.
@@ -24,11 +25,14 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     /// One server's table: what each host answers, and what it was asked.
     struct Table: Sendable {
+        /// Whether it keeps `all`. A `StubHTTP`'s table does (`allRequests`), and is gone with its test; the shared
+        /// table doesn't, as it lasts as long as the test process and no test reads its list.
+        let keepsAll: Bool
         /// What the host answers, in turn; the last one again after that.
         var responses: [String: [Response]] = [:]
         /// What it was asked since it was registered, in order.
         var requests: [String: [URLRequest]] = [:]
-        /// Every request, to any host, in order (registering a host doesn't drop them).
+        /// Every request, to any host, in order (registering a host doesn't drop them); none unless `keepsAll`.
         var all: [URLRequest] = []
 
         mutating func register(host: String, _ answers: [Response]) {
@@ -40,14 +44,17 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
         mutating func answer(_ request: URLRequest) -> Response? {
             let host = request.url?.host ?? ""
             requests[host, default: []].append(request)
-            all.append(request)
+            if keepsAll { all.append(request) }
             guard let next = responses[host]?.first else { return nil }
             if responses[host]!.count > 1 { responses[host]!.removeFirst() }
             return next
         }
     }
 
-    private static let shared = OSAllocatedUnfairLock(initialState: Table())
+    private static let shared = OSAllocatedUnfairLock(initialState: Table(keepsAll: false))
+
+    /// The shared table as it is now (a copy): for the stub's own tests.
+    static var sharedTable: Table { shared.withLock { $0 } }
 
     /// The `StubHTTP` this class serves (`StubHTTP.lane`); nil: the shared table.
     class var lane: Int? { nil }
@@ -138,7 +145,7 @@ final class StubHTTP: @unchecked Sendable {
 
     /// This server's number; its URL protocol class is `StubLane` of it.
     let lane: Int
-    private let table = OSAllocatedUnfairLock(initialState: StubURLProtocol.Table())
+    private let table = OSAllocatedUnfairLock(initialState: StubURLProtocol.Table(keepsAll: true))
     private let protocolClass: AnyClass
 
     init() {

@@ -96,7 +96,7 @@ public struct NotionDestination: NoteDestination {
             if status == 400, target.kind == .database { throw NoteError.notionDatabaseRefused }
             throw NotionAPI.error(status: status, body: body, token: token)
         }
-        let page = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        let page = (try? OutsideJSON.object(with: body)) as? [String: Any]
         // Kept for the panel (which opens it) only when it is a Notion page's address.
         let url = (page?["url"] as? String).flatMap { URL(string: $0).map(NotionLink.isPage) == true ? $0 : nil }
         return SavedNoteRef(id: url, title: draft.title)
@@ -369,7 +369,7 @@ public enum NotionAPI {
         case 403, 404: return .notionNotShared
         case 429: return .notionBusy
         case 400..<500:
-            let answer = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+            let answer = (try? OutsideJSON.object(with: body)) as? [String: Any]
             guard let code = answer?["code"] as? String, !code.isEmpty else { return .notionRefusedHTTP(status: status) }
             return .notionRefused(code: String(CredentialMask(token).masked(code).prefix(60)))
         default: return .notionTrouble(status: status)
@@ -382,7 +382,7 @@ public enum NotionAPI {
         let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
         func get(_ path: String) async throws -> (status: Int, object: [String: Any]?, body: Data) {
             let (status, body) = try await send(request("GET", path, token: token, timeout: checkTimeout), session: session)
-            return (status, (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], body)
+            return (status, (try? OutsideJSON.object(with: body)) as? [String: Any], body)
         }
         guard let id = NotionLink.uuid(id) else { throw NoteError.notNotionLink }
         /// An id in an answer, when it is a UUID (else the answer can't be used); `fallback` when there's none.

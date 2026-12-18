@@ -495,13 +495,13 @@ public struct CustomCommand: Codable, Hashable, Sendable {
 
     /// `argv` with `{input}` replaced in each argument (each stays one argument).
     public func arguments(for input: String) -> [String] {
-        let text = typesLatin ? Self.halfWidth(input) : input
+        let text = substituted(input)  // Composer+Terminal.swift: what is checked as it leaves too
         return (argv ?? []).map { $0.replacingOccurrences(of: Self.placeholder, with: text) }
     }
 
     /// What goes to standard input, if anything.
     public func standardInput(for input: String) -> String? {
-        let text = typesLatin ? Self.halfWidth(input) : input
+        let text = substituted(input)
         return stdin.map { $0.replacingOccurrences(of: Self.placeholder, with: text) }
     }
 

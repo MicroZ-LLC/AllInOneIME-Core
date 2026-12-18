@@ -241,8 +241,7 @@ public final class Converter: Sendable {
                                        told: missing, question: turns.last?.instruction ?? input, tagsRequest: AnswerTags.request(command, input: rawInput, turns: turns), continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
-                guard !route.slow else { throw ClaudeSessionError.failed(error.description(for: session.backend.agent)) }
-                note = error.fallbackNote(for: session.backend.agent)
+                note = try route.fallbackNote(after: error, agent: session.backend.agent)
             }
         }
         let request = Self.told(yourName, Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config))
