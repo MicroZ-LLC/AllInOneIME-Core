@@ -3,7 +3,8 @@
 # files may only go down, and a path it names that the base's list didn't is only a file the base's list named under
 # another path, renamed (as git sees it), at no more than that file's number. So a new oversized file can't take the
 # line of a file that was deleted or went under the limit, however the totals come out ("caught"), and a file renamed
-# with its line renamed passes ("allowed"). Run by `make lint`.
+# with its line renamed passes ("allowed"). A file moved in the working tree and not staged yet is that rename too, or
+# is named as untracked ("unstaged"). Run by `make lint`.
 #
 #   Scripts/check-ratchet-test.sh
 set -eu
@@ -155,6 +156,64 @@ code other 460 > Sources/Other.swift
 list "500 Sources/Dropped.swift" "460 Sources/Other.swift"
 commit "A file grows, its number raised"
 expect fail "caught: a number raised" Sources/Other.swift
+
+# MARK: - In the working tree: a file moved, not staged yet ("unstaged:")
+
+# `make lint LINT_BASE=REF` reads the sizes and the list from the working tree, as they are before anything is staged
+# (review of #23, F5). A file moved with a plain `mv` and its line renamed is the same file renamed, so either the check
+# passes, as it does for `git mv`, or it fails saying why: the destination is untracked, and the rename counts once it is
+# staged (`git add`). A plain "new" (today's message) tells nobody what to do. The controls: the same move staged
+# passes, and an untracked new file in a deleted file's line, or a moved file that grows, is still caught.
+# expect_unstaged NAME PATH: the script with --base $base passes; or fails (status 1) naming PATH and saying that it is
+# untracked, or that it is to be staged.
+expect_unstaged() {
+    cases=$((cases + 1))
+    status=0
+    "$script" --base "$base" Sources > "$work/out" 2>&1 || status=$?
+    if [ "$status" -eq 0 ]; then
+        echo "✔ $1 (passes)"
+    elif [ "$status" -eq 1 ] && grep -F "$2" "$work/out" | grep -Eqi 'untracked|git add|stage'; then
+        echo "✔ $1 (fails, saying $2 is untracked or to be staged)"
+    else
+        echo "✘ $1: exit $status, not 0, nor 1 naming $2 as untracked or to be staged (git add)"
+        sed 's/^/    /' "$work/out"
+        failures=$((failures + 1))
+    fi
+}
+
+start
+mv Sources/Dropped.swift Sources/Renamed.swift
+list "500 Sources/Renamed.swift" "450 Sources/Other.swift"
+expect_unstaged "unstaged: a file moved with mv, its line renamed, nothing staged" Sources/Renamed.swift
+
+start
+mv Sources/Dropped.swift Sources/Renamed.swift
+code dropped 480 > Sources/Renamed.swift
+list "480 Sources/Renamed.swift" "450 Sources/Other.swift"
+expect_unstaged "unstaged: a file moved with mv and smaller, its line renamed and lowered, nothing staged" Sources/Renamed.swift
+
+start
+git mv Sources/Dropped.swift Sources/Renamed.swift
+list "500 Sources/Renamed.swift" "450 Sources/Other.swift"
+expect pass "unstaged: a file moved with git mv (staged), its line renamed, not committed (control)"
+
+start
+mv Sources/Dropped.swift Sources/Renamed.swift
+list "500 Sources/Renamed.swift" "450 Sources/Other.swift"
+git add -A
+expect pass "unstaged: a file moved with mv, then staged (git add -A), not committed (control)"
+
+start
+rm Sources/Dropped.swift
+code newcomer 500 > Sources/Newcomer.swift
+list "500 Sources/Newcomer.swift" "450 Sources/Other.swift"
+expect fail "unstaged: an untracked new file takes a deleted file's line: caught (control)" Sources/Newcomer.swift
+
+start
+mv Sources/Dropped.swift Sources/Renamed.swift
+code dropped 520 > Sources/Renamed.swift
+list "520 Sources/Renamed.swift" "450 Sources/Other.swift"
+expect fail "unstaged: a file moved with mv grows, its line renamed and raised: caught (control)" Sources/Renamed.swift
 
 if [ "$failures" -gt 0 ]; then
     echo "check-ratchet-test: $failures of $cases cases failed"

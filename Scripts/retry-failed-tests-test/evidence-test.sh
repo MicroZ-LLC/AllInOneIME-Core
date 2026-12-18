@@ -119,4 +119,26 @@ totals second-suite rejected 'a second, empty <testsuite> says failures="2": fai
     '  <testsuite name="More" errors="0" tests="0" failures="2" skipped="0" time="0.0" />
 '
 
+# A suite's `tests` total is its word on how many tests it holds (review of #23, F3): where it is there, it is the number
+# of its <testcase> children, counted suite by suite, or the report contradicts itself and proves no pass (a test it
+# counts is not in it). A total left out says nothing; one that isn't a count, digits only, proves nothing, as for the
+# other totals. The twins: tests="1" with a() (the real form, "totals: every total 0" above), tests="0" on an empty
+# second suite, none at all (gate-test.sh's reports), tests="2" holding two (evidence "real:").
+totals tests-more rejected 'the suite says tests="2", holding only a(), passing: fails' \
+    'errors="0" tests="2" failures="0" skipped="0" time="0.000301"'
+totals tests-zero rejected 'the suite says tests="0", holding a(), passing: fails' \
+    'errors="0" tests="0" failures="0" skipped="0" time="0.000301"'
+totals tests-not-count rejected 'the suite says tests=" 1" (not a count), holding a(), passing: fails' \
+    'errors="0" tests=" 1" failures="0" skipped="0" time="0.000301"'
+totals tests-second-suite rejected 'a second, empty <testsuite> says tests="1": fails' \
+    'errors="0" tests="1" failures="0" skipped="0" time="0.000301"' \
+    '  <testsuite name="More" errors="0" tests="1" failures="0" skipped="0" time="0.0" />
+'
+totals tests-per-suite rejected 'the suite holding a() says tests="0", an empty second one tests="1" (the sum is right): fails' \
+    'errors="0" tests="0" failures="0" skipped="0" time="0.000301"' \
+    '  <testsuite name="More" errors="0" tests="1" failures="0" skipped="0" time="0.0" />
+'
+totals tests-left-out passed 'no tests total, every other total 0, a() passing: passes (control)' \
+    'errors="0" failures="0" skipped="0" time="0.000301"'
+
 finish

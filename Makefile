@@ -33,9 +33,11 @@ swiftlint:
 ratchet:
 	Scripts/check-ratchet.sh $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
 
-# Scripts/check-ratchet.sh --base on small repositories of real commits (a file renamed, or a new one in its place).
+# Scripts/check-ratchet.sh --base on small repositories of real commits (a file renamed, or a new one in its place), and
+# those repositories kept to themselves when git's repository variables are exported (a hook's GIT_INDEX_FILE).
 ratchet-test:
 	Scripts/check-ratchet-test.sh
+	Scripts/check-ratchet-fixtures-test.sh
 
 # The core stays platform-neutral (Scripts/check-core-portable.sh, and its own tests) and standalone: nothing in it
 # reaches above this folder (Scripts/check-core-standalone.sh).

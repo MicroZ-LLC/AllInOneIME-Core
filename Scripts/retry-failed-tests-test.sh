@@ -7,14 +7,15 @@
 #   list-test.sh      `swift test list` is asked in the first run's build: its build path, configuration, triple…
 #                     ("list:"), and given none of the run's own options
 #   first-run-test.sh the tests run again are those an XML parse of the first run's report says failed, whatever its
-#                     layout; one it refuses runs nothing again; without python3 the line scanner reads it ("first:")
+#                     layout; one it refuses runs nothing again, as one with a <testcase> outside `testsuites >
+#                     testsuite` does; without python3 the line scanner reads it ("first:")
 #   gate-test.sh      the retry gate: a retried test counts as passed only when the second run's results hold its own
 #                     <testcase> (classname and name), with no failure, error or skip, and nothing else ("gate:")
 #   xml-test.sh       the results are read as XML, so a comment, CDATA, a malformed file or a DOCTYPE proves nothing
 #                     ("xml:"); a <testcase> element outside `testsuites > testsuite` refuses the report ("misplaced:")
 #   evidence-test.sh  a passing entry needs a finished time ("evidence:"); real reports of the toolchain are accepted
 #                     or refused as they should be ("real:"); a suite whose totals say a test failed, had an error or
-#                     was skipped proves no pass ("totals:")
+#                     was skipped, or whose tests total isn't the number of its tests, proves no pass ("totals:")
 #   write-test.sh     a failed write is never a pass: the list of tests asked for lost or refused ("write:")
 #   python-test.sh    without a working python3 nothing is proven ("python:")
 # `make retry-test` (part of `make lint`) runs it.
