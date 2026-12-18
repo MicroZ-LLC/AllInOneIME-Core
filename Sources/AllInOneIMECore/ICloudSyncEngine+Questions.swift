@@ -259,7 +259,7 @@ extension ICloudSyncEngine {
             guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
             else { return marked(nil) }
             do {
-                try FileManager.default.createDirectory(at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try SystemFileOps.createPrivateFolder(at: mark.deletingLastPathComponent())
                 try Data(ICloudSync.dateText(now).utf8).write(to: mark, options: .atomic)
                 marked(nil)
             } catch {
