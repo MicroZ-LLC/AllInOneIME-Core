@@ -118,17 +118,19 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         try Self.fileLock.withLock { try writeHeld(to: url) }
     }
 
-    /// `write`, with `fileLock` held by the caller.
+    /// `write`, with `fileLock` held by the caller. Told to a switch-off of "Remember" going on (`QuestionsSwitchOff`).
     func writeHeld(to url: URL) throws -> String? {
         let files = FileManager.default
         guard !entries.isEmpty else {
             if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+            QuestionsSwitchOff.written(url, questions: false)
             return nil
         }
         let folder = url.deletingLastPathComponent()
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let aside = try Self.setAsideIfUnreadable(url)
         try Self.replace(url, with: Self.encoder.encode(self))
+        QuestionsSwitchOff.written(url, questions: true)
         return aside
     }
 
