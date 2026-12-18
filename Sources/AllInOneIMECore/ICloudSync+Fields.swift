@@ -79,6 +79,36 @@ extension ICloudSync {
         return .object(fields)
     }
 
+    // MARK: - An app's key
+
+    /// `remote` with one entry per app where several spell its bundle id differently (two Macs added it at once): the
+    /// newest. The others stay in the file as they are and are ignored.
+    public static func collapsingAppKeys(_ remote: [String: Entry]) -> [String: Entry] {
+        var newest: [String: String] = [:]
+        for key in remote.keys.sorted() where key.hasPrefix(appPrefix) {
+            let id = key.lowercased()
+            if let other = newest[id], let a = remote[other], let b = remote[key], a.stamp >= b.stamp { continue }
+            newest[id] = key
+        }
+        return remote.filter { !$0.key.hasPrefix(appPrefix) || newest[$0.key.lowercased()] == $0.key }
+    }
+
+    /// `local`'s app keys spelled as `known` spells them where they differ only in case (bundle ids are matched ignoring
+    /// case, as the config does): "appProfiles.com.apple.Mail" here is iCloud's "appProfiles.com.apple.mail".
+    public static func matchingAppKeys(_ local: [String: AIConfig.JSONValue], to known: some Sequence<String>) -> [String: AIConfig.JSONValue] {
+        var spelled: [String: String] = [:]
+        for key in known.sorted() where key.hasPrefix(appPrefix) { spelled[key.lowercased()] = spelled[key.lowercased()] ?? key }
+        var out: [String: AIConfig.JSONValue] = [:]
+        for (key, value) in local {
+            guard key.hasPrefix(appPrefix), let other = spelled[key.lowercased()], other != key, local[other] == nil else {
+                out[key] = value
+                continue
+            }
+            out[other] = value
+        }
+        return out
+    }
+
     /// What is wrong with `value` as an app's settings from iCloud (`key`: `appProfiles.<bundle id>`), as `problem`
     /// says it. Its rewrite styles of before 0.7.8 are checked as they were: a list of names.
     static func appProblem(_ key: String, _ value: AIConfig.JSONValue) -> Problem? {
