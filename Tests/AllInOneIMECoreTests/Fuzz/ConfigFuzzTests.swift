@@ -130,8 +130,10 @@ struct ConfigFuzzTests {
         }
     }
 
-    /// The in-place writer on its own, faster than through the file: any text, any keys set or removed. Never a trap; a
-    /// text it returns is a JSON object with the keys set as asked.
+    /// The in-place writer on its own, faster than through the file: any text, any keys set or removed. Never a trap. A
+    /// text that is a JSON object (as the config's readers read it, `supported`) is always patched, and what it returns
+    /// reads back as that object with each key asked for set to its value or gone, and every other key as it was. Any
+    /// other text it returns is a JSON object.
     @Test func thePatcherNeverTraps() async {
         let result = await #expect(processExitsWith: .success, observing: [\.standardErrorContent], "JSONFileText.patched fuzz") {
             Self.patcherChild()
@@ -147,16 +149,47 @@ struct ConfigFuzzTests {
         let mutator = Self.mutator()
         Fuzz.run("patcher", seed: Fuzz.seed, count: Fuzz.cases(Self.regularCases * 4), run: getppid()) { g, index, findings in
             let (text, object, keys) = Self.patchInput(mutator, &g)
-            guard let out = JSONFileText.patched(text, setting: object, keys: keys) else { return }
-            guard let parsed = (try? JSONSerialization.jsonObject(with: Data(out.utf8))) as? [String: Any] else {
-                findings.note("case \(index): patched text isn't a JSON object")
+            let out = JSONFileText.patched(text, setting: object, keys: keys)
+            guard var expected = Self.supported(Data(text.utf8)) else {
+                if let out, !((try? JSONSerialization.jsonObject(with: Data(out.utf8))) is [String: Any]) {
+                    findings.note("case \(index): patched text isn't a JSON object")
+                }
                 return
             }
-            // (A key the text has twice keeps its first when removed today: FuzzRegressionTests.)
-            for key in keys.sorted() where (parsed[key] != nil) != (object[key] != nil)
-                && (Fuzz.includeKnown || text.components(separatedBy: "\"\(key)\"").count <= 2) {
-                findings.note("case \(index): key \(key.debugDescription) not set as asked")
+            for key in keys { expected[key] = object[key] }
+            // Nested too deep to be read back (none the generator makes): refused, as any reader refuses it.
+            guard Self.depth(.object(expected)) <= OutsideJSON.maximumDepth else { return }
+            guard let out else {
+                findings.note("case \(index): a valid JSON object wasn't patched (keys \(keys.sorted()))")
+                return
             }
+            guard let after = Self.supported(Data(out.utf8)) else {
+                findings.note("case \(index): patched text isn't a JSON object: \(out.prefix(300).debugDescription)")
+                return
+            }
+            for key in Set(expected.keys).union(after.keys).sorted() where after[key] != expected[key] {
+                let what = keys.contains(key) ? "not set as asked" : "changed though not asked"
+                findings.note("case \(index): key \(key.debugDescription) \(what): \(after[key].map(\.json) ?? "gone"), "
+                              + "not \(expected[key].map(\.json) ?? "gone")")
+            }
+        }
+    }
+
+    /// `data`'s members when it is a JSON object as the config's readers read it (`OutsideJSON`'s check and
+    /// `JSONSerialization`, which the patch and `AIConfig.patchingFile` use, and `JSONDecoder`, which `Config.load` uses);
+    /// nil for anything else. Read with `JSONDecoder`, as the values to set were (`patchInput`), so that a number
+    /// compares as the same `Double`.
+    static func supported(_ data: Data) -> [String: AIConfig.JSONValue]? {
+        guard (try? OutsideJSON.object(with: data)) is [String: Any] else { return nil }
+        return try? JSONDecoder().decode([String: AIConfig.JSONValue].self, from: data)
+    }
+
+    /// How deep `value` nests objects and arrays (a scalar: 0).
+    static func depth(_ value: AIConfig.JSONValue) -> Int {
+        switch value {
+        case let .array(items): return 1 + (items.map(depth).max() ?? 0)
+        case let .object(fields): return 1 + (fields.values.map(depth).max() ?? 0)
+        default: return 0
         }
     }
 
