@@ -289,8 +289,8 @@ public final class InputSession {
                 if id < 0 { clipboardRead(content, id: id) } else { perform(composer.pasted(content, id: id)); lastTyped.forget() }
             case .clipboardHistoryChanged: clipboardHistoryChanged()
             case let .field(context, id, focus): fieldRead(context, id: id, focus: focus)
-            case let .passwordField(told, focus):
-                passwordFieldTold(told, focus: focus)
+            case let .passwordField(told, focus): passwordFieldTold(told, focus: focus)
+            case let .beforeRun(text, id, focus): beforeRunRead(text, id: id, focus: focus)
             case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 // Read after the "@" key (`SessionOutput.readSelection`), the read the draft waits for: it takes it, and a key
@@ -886,9 +886,7 @@ public final class InputSession {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
         prepareKeyField(context)
-        // ⌫ alone takes the last one typed out again (`LastTyped.answered`), where it goes on to the app; any other key
-        // that types nothing, or a selection the key works on: nothing is known.
-        if event.printableText == nil && !LastTyped.deletesBackward(event) || context.selectedRange?.isEmpty == false { lastTyped.forget() }
+        lastTypedBeforeKey(event, context)  // what is known of the character before the caret as the key comes
         // Password fields and prompts turn on secure event input. Never compose (so nothing can be sent to the model) in
         // the app that turned it on; anything already typed goes in as typed.
         if context.secure || field.secure {
