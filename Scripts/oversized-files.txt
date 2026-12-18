@@ -8,7 +8,7 @@
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 977 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Sources/AllInOneIMECore/Command.swift
-2484 Sources/AllInOneIMECore/Composer.swift
+2469 Sources/AllInOneIMECore/Composer.swift
 604 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift
@@ -17,14 +17,14 @@
 544 Sources/AllInOneIMECore/ExtensionStore.swift
 629 Sources/AllInOneIMECore/ICloudSync.swift
 599 Sources/AllInOneIMECore/PersonalDictionary.swift
-476 Sources/AllInOneIMECore/Redaction.swift
+461 Sources/AllInOneIMECore/Redaction.swift
 1107 Sources/AllInOneIMECore/Reminder.swift
 464 Sources/AllInOneIMECore/ScriptCommand.swift
 436 Sources/AllInOneIMECore/Session/InputSession+ClipboardHistory.swift
 785 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
-1259 Sources/AllInOneIMECore/Session/InputSession.swift
+1222 Sources/AllInOneIMECore/Session/InputSession.swift
 434 Sources/AllInOneIMECore/Session/PanelPresenter.swift
-494 Sources/AllInOneIMECore/Session/SessionTasks.swift
+484 Sources/AllInOneIMECore/Session/SessionTasks.swift
 701 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 697 Sources/AllInOneIMECore/Settings/SettingsService.swift
 424 Sources/AllInOneIMECore/Settings/SettingsStore.swift
