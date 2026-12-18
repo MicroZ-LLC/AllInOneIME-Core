@@ -230,13 +230,13 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                         // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
                         plan.entries[key] = entry
                     } else {
+                        // Each item of iCloud's it took as it is as old as it is there (`joinMerge`), up and recorded.
                         let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
-                            ?? ICloudSync.Entry(value: after[key], stamp: .init(modified: now, by: state.macID))
+                            ?? ICloudSync.joinMerge(key, after[key], stamp: .init(modified: now, by: state.macID), with: entry)
                         plan.outgoing[key] = mine
                         // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
                         // `base` is the stamp it goes up with (a change made on top of it isn't merged again).
-                        plan.entries[key] = plan.provisional.contains(key)
-                            ? ICloudSync.Entry(value: after[key], stamp: .joining(state.macID), base: mine.stamp) : mine
+                        plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: state.macID) : mine
                     }
                 } else if let entry = incoming[key] {
                     // With the merge it derives from (`Entry.base`) and its items' times, for a change made here on top.
@@ -300,9 +300,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 if plan.merges[ICloudSync.jargonKey] != nil, let jargon {
                     list = Data(ICloudSync.mergedJargon(String(decoding: data, as: UTF8.self), String(decoding: jargon, as: UTF8.self)).utf8)
                     let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: .init(modified: now, by: state.macID))
-                    let provisional = ICloudSync.Entry(value: mine.value, stamp: .joining(state.macID), base: mine.stamp)
                     plan.entries[ICloudSync.jargonKey] = list == data ? entry
-                        : plan.provisional.contains(ICloudSync.jargonKey) ? provisional : mine
+                        : plan.provisional.contains(ICloudSync.jargonKey) ? mine.provisional(on: state.macID) : mine
                     if list != data {
                         plan.outgoing[ICloudSync.jargonKey] = mine
                         jargonOut = list

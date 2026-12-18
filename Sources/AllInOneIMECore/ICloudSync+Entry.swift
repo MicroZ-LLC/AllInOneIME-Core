@@ -46,8 +46,13 @@ extension ICloudSync {
         public static func == (a: Entry, b: Entry) -> Bool { a.value == b.value && a.stamp == b.stamp }
 
         /// When the item `id` (what tells it apart, `ICloudSync.listItemKey`) was last changed: its own time, else
-        /// (none, or an entry of a version that doesn't know them) its list's stamp's. Never after the list's stamp.
-        public func time(of id: String) -> Date { min(itemTimes?[id] ?? stamp.modified, stamp.modified) }
+        /// (none, or an entry of a version that doesn't know them) its list's stamp's. Never after the list's stamp; for
+        /// this Mac's record of its own join merge (a joining stamp, `isProvisional`), the stamp the merge went up with,
+        /// its `base`: its items are as old as they went up, not as old as the joining stamp (1970).
+        public func time(of id: String) -> Date {
+            let cap = stamp.isJoining ? base?.modified ?? stamp.modified : stamp.modified
+            return min(itemTimes?[id] ?? cap, cap)
+        }
 
         /// This entry with `value` (the same value as this Mac writes it): its stamps and items' times as they are.
         func with(value: AIConfig.JSONValue?) -> Entry {

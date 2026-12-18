@@ -184,6 +184,14 @@ extension ICloudSync {
         Entry(value: value, stamp: stamp, base: changeBase(key, record),
               itemTimes: itemTimes(key, value, stamp: stamp.modified, from: record.map { [$0] } ?? []))
     }
+
+    /// `value` of `key`, this Mac's list merged with iCloud's (`theirs`) as on a join (`mergedOnJoin`), going up stamped
+    /// `stamp`: based on nothing (each merge starts anew), each item iCloud's holds as it is as old as it is there, so
+    /// that an item another Mac changed before the join is still that old after it; one only this Mac had (or changed)
+    /// as old as the merge (`itemTimes`).
+    static func joinMerge(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, with theirs: Entry) -> Entry {
+        Entry(value: value, stamp: stamp, itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [theirs]))
+    }
 }
 
 extension ICloudSync.Entry {
@@ -192,6 +200,13 @@ extension ICloudSync.Entry {
     /// its joining stamp itself, or none) nor one taken from another Mac: those are what every Mac recorded.
     func isProvisional(on mac: String) -> Bool {
         stamp == .joining(mac) && base.map { $0 != stamp } ?? false
+    }
+
+    /// This entry (this Mac's join merge, going up) as this Mac records it while it is provisional: its joining stamp,
+    /// based on the stamp it goes up with, its items' times as they go up (`time(of:)`: a change made on top of it keeps
+    /// them).
+    func provisional(on mac: String) -> ICloudSync.Entry {
+        ICloudSync.Entry(value: value, stamp: .joining(mac), base: stamp, itemTimes: itemTimes)
     }
 }
 
