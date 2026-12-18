@@ -29,6 +29,10 @@
 #   outcomes-test.sh  a first report's failures and errors totals are, suite by suite, the number of <failure> and
 #                     <error> children of its tests (Swift Testing counts each issue), or no retry clears its failure:
 #                     an error or failure no entry holds isn't run again ("outcomes:")
+#   issues-test.sh    the run's own issue count ("✘ Test run with … with 2 issues (including 1 warning)."), less its
+#                     warnings and known issues, is the number of the report's <failure> and <error> elements, or no
+#                     retry clears its failure: an issue recorded for a suite, or before a test started, is in no entry;
+#                     a count that can't be read, or two run lines that differ, say nothing ("issues:")
 # `make retry-test` (part of `make lint`) runs it.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

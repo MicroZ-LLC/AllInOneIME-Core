@@ -98,7 +98,7 @@ refused "write: the list of tests asked for is read-only, the retry passed: fail
 
 setup write-tmpdir
 mkdir "$FAKE/readonly"; chmod a-w "$FAKE/readonly"
-xml 'fail:Mod.Suite|a()' > "$FAKE/run1.xml"; printf '%s\n' "✘ Test a() failed after 1 seconds with 1 issue." "$ended" > "$FAKE/run1.log"
+xml 'fail:Mod.Suite|a()' > "$FAKE/run1.xml"; printf '%s\n' "✘ Test a() failed after 1 seconds with 1 issue." "$(ended 1)" > "$FAKE/run1.log"
 echo 3 > "$FAKE/run1.rc"; xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
 status=0
 env PATH="$work/bin:$PATH" FAKE="$FAKE" GITHUB_STEP_SUMMARY= FLAKY_TESTS_FILE="$FAKE/flaky" TMPDIR="$FAKE/readonly" \

@@ -132,9 +132,16 @@ xml() {
     done
     printf '  </testsuite>\n</testsuites>\n'
 }
-ended="✘ Test run with 4 tests in 2 suites failed after 1 seconds with 3 issues."
+# ended N: the line that ends a failing run of N issues, each a <failure> or <error> of its report (Swift Testing's
+# count when every issue is a test's own, none a warning or a known issue): the run's word on its issues, which its
+# report must account for (issues-test.sh).
+ended() {
+    if [ $(($1)) -eq 1 ]; then set -- "1 issue"; else set -- "$(($1)) issues"; fi
+    echo "✘ Test run with 4 tests in 2 suites failed after 1 seconds with $1."
+}
 
-# retry_setup NAME ID…: the first run fails these tests ("classname|name") and only these; `swift test list` knows them.
+# retry_setup NAME ID…: the first run fails these tests ("classname|name") and only these, one issue each; `swift test
+# list` knows them.
 retry_setup() {
     setup "$1"
     shift
@@ -146,7 +153,7 @@ retry_setup() {
     for test in "$@"; do printf '✘ Test %s failed after 1 seconds with 1 issue.\n' "${test#*|}" >> "$FAKE/run1.log"; done
     for test in "$@"; do shift; set -- "$@" "fail:$test"; done
     xml "$@" > "$FAKE/run1.xml"
-    echo "$ended" >> "$FAKE/run1.log"
+    ended $# >> "$FAKE/run1.log"
     echo 1 > "$FAKE/run1.rc"
 }
 # retry_verdict NAME passed|rejected [STATUS [VAR=VALUE …]]: runs the script (after retry_setup and the second run's
@@ -181,8 +188,9 @@ pass_a='    <testcase classname="Mod.Suite" name="a()" time="1" />'
 
 # The first run's evidence (agree-test.sh, skipped-test.sh, same-name-test.sh): its failure kept or cleared.
 # first_run NAME REPORT LOG…: a first run that fails (status 1) with REPORT (the lines between $head and $tail; a whole
-# file when it starts with "<?xml"), its log printing each LOG line, then the end of the run. `swift test list` knows
-# every test named here, and each passes alone.
+# file when it starts with "<?xml"), its log printing each LOG line, then the end of the run, its issues REPORT's
+# <failure> and <error> tags (none of these reports holds one in a comment or text). `swift test list` knows every
+# test named here, and each passes alone.
 first_run() {
     setup "agree-$1"
     case $2 in
@@ -190,7 +198,7 @@ first_run() {
         *) printf '%s\n%s\n%s\n' "$head" "$2" "$tail" ;;
     esac > "$FAKE/run1.xml"
     shift 2
-    { printf '%s\n' "$@"; echo "$ended"; } > "$FAKE/run1.log"
+    { printf '%s\n' "$@"; ended "$(grep -o -e '<failure[ />]' -e '<error[ />]' "$FAKE/run1.xml" | wc -l)"; } > "$FAKE/run1.log"
     echo 1 > "$FAKE/run1.rc"
     echo 'Mod.Suite/Inner/a()' >> "$FAKE/list"
     printf '%s\n' 'Mod.Suite|a()|pass' 'Mod.Suite.Inner|a()|pass' 'Mod.Suite.Inner|b(_:)|pass' 'Mod|c()|pass' \

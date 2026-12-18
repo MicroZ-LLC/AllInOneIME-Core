@@ -10,7 +10,8 @@
 # is run again. That is with python3 on PATH; without it, the line scanner reads the report as before (and the retry
 # is then never accepted: python-test.sh).
 # Each case: the first run fails with a report, its log printing by name the failed tests the XML holds (a log that
-# names other tests than its report contradicts it: agree-test.sh); each test then run alone (harness.sh's
+# names other tests than its report contradicts it: agree-test.sh), and as many issues in the run's line, one a test
+# (or $issues: the report's <failure> elements; issues-test.sh); each test then run alone (harness.sh's
 # $FAKE/alone, the second run's report following its --filter) passes, unless the case says a() fails again. Checked:
 # the script's status, how many times `swift test` ran, and which tests the second run ran.
 set -eu
@@ -18,6 +19,7 @@ set -eu
 
 fails_alone=""    # "classname|name" of a test that fails again alone (none: every test passes alone)
 printed=""        # the failed tests the first run's log prints, by name (none: each ID's, "a()" for Mod.Suite/a())
+issues=""         # the issues the first run's log says it had (none: one for each failed test it prints)
 first_path=""     # the PATH the script runs with (none: the fake `swift`, then this one's)
 # first NAME STATUS RUNS DESCRIPTION REPORT [ID…]: the script, on a first run that fails with REPORT (the lines between
 # $head and $tail; a whole file when it starts with "<?xml"). Checks its STATUS, that `swift test` ran RUNS times and
@@ -33,7 +35,7 @@ first() {
     names=$printed
     if [ -z "$names" ]; then for id in "$@"; do fn=${id##*/}; names="$names ${fn#*.}"; done; fi
     for fn in $names; do echo "✘ Test $fn failed after 1 seconds with 1 issue."; done > "$FAKE/run1.log"
-    echo "$ended" >> "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
+    ended "${issues:-$(echo $names | wc -w)}" >> "$FAKE/run1.log"; echo 1 > "$FAKE/run1.rc"
     for test in 'Mod.Suite|a()' 'Mod.Suite.Inner|b(_:)' 'Mod|c()' 'Mod.Suite|passes()'; do
         if [ "$test" = "$fails_alone" ]; then echo "$test|fail"; else echo "$test|pass"; fi
     done > "$FAKE/alone"
@@ -75,8 +77,10 @@ first skipped 0 2 "a skipped passes() beside the failing a(): a() only (control)
       <skipped />
     </testcase>
 $fail_a" 'Mod.Suite/a()'
+issues=2    # a <failure> in each entry
 first twice 0 2 "a() failing in two entries: run again once (control)" "$fail_a
 $fail_a" 'Mod.Suite/a()'
+issues=""
 first escaped-amp 0 2 "an escaped &amp; in another attribute of a()'s: a() run again (control; the twin of \"not well-formed\")" \
 '    <testcase classname="Mod.Suite" name="a()" time="1" note="R&amp;D" >
       <failure message="x" />
