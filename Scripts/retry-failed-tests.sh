@@ -9,8 +9,10 @@
 #     tests the run printed ("✘ Test a() failed after …") aren't, by name, those its results hold (so a test with a
 #     display name, @Test("…"), which the log names by it, is never run again), when a failed test's name is also that
 #     of a test of another suite that didn't fail (the log names a test without its suite, so it can't say which one
-#     failed), or when a failed test's name can't be found again in `swift test list`. The first run's status is then
-#     the result.
+#     failed), when the run's own count of its issues, less its warnings and known issues, isn't the number of
+#     failures and errors its results hold (an issue of a suite, or one recorded before its test started, is in no
+#     test's entry, and no retry runs it; python3 reads it: below), or when a failed test's name can't be found again
+#     in `swift test list`. The first run's status is then the result.
 #   - The tests are found in Swift Testing's xUnit results (--xunit-output): a test's suite (`classname`, the module then
 #     its types, "AllInOneIMECoreTests.Outer.Inner") and its function (`name`, "test(_:)"), which `swift test list` names
 #     "AllInOneIMECoreTests.Outer/Inner/test(_:)" ("AllInOneIMECoreTests.test()" outside a type). A run with an XCTest
@@ -18,7 +20,9 @@
 #     expat, from PATH; a report that isn't well-formed, declares a DOCTYPE or an entity, or has a <testcase> element
 #     anywhere but in a <testsuite> child of the root <testsuites>, or a <testsuite> whose tests and skipped totals,
 #     added, aren't the number of its own <testcase> children, or whose failures or errors total isn't the number of
-#     <failure> or <error> children of those (Swift Testing counts each issue), runs nothing again: a retry clears
+#     <failure> or <error> children of those (Swift Testing counts each issue of a test that started), or whose tests'
+#     <failure> and <error> children, all its suites', aren't the issues of the log's one "✘ Test run with … with 4
+#     issues (including 1 warning and 1 known issue)." line less those two kinds, runs nothing again: a retry clears
 #     only the failures the report names): a test failed when its <testcase> has a <failure> or <error> child; text,
 #     CDATA and comments are no evidence. Without python3 a line scanner reads them (a line with "<testcase " opens a
 #     test, a later "<failure" or "<error" marks it failed), and the retry is then never accepted (below).
@@ -138,18 +142,19 @@ PY
 
 # The failed tests: "classname<TAB>name", once each.
 if command -v python3 > /dev/null 2>&1; then
-    # The reader (argv: the results file) prints them as an XML parse of the results says, reading a test's result as
-    # the retry's reader does (below): a test failed when its <testcase> has a <failure> or <error> child; its
-    # classname and name are those attributes' values, decoded. Text, CDATA, comments and other attributes' values are
-    # no evidence of a test or of a failure, nor is a <failure> further down. A report it can't read (see xml_reader:
-    # a <testcase> anywhere but in a <testsuite> child of the root <testsuites> refuses the whole report, as the
-    # retry's reader does, since the log's check reads only the names of those that failed, not their suites), one
-    # with a <testsuite> whose tests and skipped totals, added, aren't the number of its own <testcase> children (a
-    # skipped test is in the second only) or whose failures or errors total isn't the number of <failure> or <error>
-    # children of those (one it counts that no test holds would be cleared by no retry), a failed test whose classname
-    # or name holds a tab or a line break (it couldn't be one line of the list), or a failed test whose name a
-    # <testcase> of another suite has without failing, says nothing: nothing is run again.
-    xml_reader "$results" > "$work/failed.tsv" <<'PY' || give_up "the first run's results couldn't be read as XML, or don't say which tests failed"
+    # The reader (argv: the results file, the first run's log) prints them as an XML parse of the results says,
+    # reading a test's result as the retry's reader does (below): a test failed when its <testcase> has a <failure> or
+    # <error> child; its classname and name are those attributes' values, decoded. Text, CDATA, comments and other
+    # attributes' values are no evidence of a test or of a failure, nor is a <failure> further down. A report it can't
+    # read (see xml_reader: a <testcase> anywhere but in a <testsuite> child of the root <testsuites> refuses the whole
+    # report, as the retry's reader does, since the log's check reads only the names of those that failed, not their
+    # suites), one with a <testsuite> whose tests and skipped totals, added, aren't the number of its own <testcase>
+    # children (a skipped test is in the second only) or whose failures or errors total isn't the number of <failure>
+    # or <error> children of those (one it counts that no test holds would be cleared by no retry), one whose
+    # <failure> and <error> elements aren't the issues the log's run counts (less its warnings and known issues), a
+    # failed test whose classname or name holds a tab or a line break (it couldn't be one line of the list), or a
+    # failed test whose name a <testcase> of another suite has without failing, says nothing: nothing is run again.
+    xml_reader "$results" "$work/first.log" > "$work/failed.tsv" <<'PY' || give_up "the first run's results couldn't be read as XML, or don't say which tests failed"
 import re
 
 path = []      # the open elements, the root first
@@ -158,9 +163,11 @@ failed = []    # the failed tests, (classname, name), once each, in the order fo
 cases = []     # each <testcase>, in the order found: [its test, whether it has a <failure> or <error> child]
 suites = []    # the open <testsuite> elements: [its name, its tests and skipped totals (None: left out), its <testcase>
                # children, {"failure"/"error": [its failures/errors total (None: left out), its tests' such children]}]
+issues = 0     # the <failure> and <error> children of its <testcase> elements, all suites'
 COUNT = re.compile(r"[0-9]+\Z")    # a suite's total, as the retry's reader takes it (below); not int(): it takes " 1"
 
 def start(name, attrs):
+    global issues
     test = None
     if name == "testcase":
         test = (attrs.get("classname", ""), attrs.get("name", ""))
@@ -169,6 +176,7 @@ def start(name, attrs):
     elif name in ("failure", "error") and tests and tests[-1] is not None:
         cases[-1][1] = True   # its parent, the <testcase> open (one is never in another: xml_reader)
         suites[-1][4][name][1] += 1    # that <testcase>'s suite, the one open
+        issues += 1
         if tests[-1] not in failed:
             failed.append(tests[-1])
     elif name == "testsuite":
@@ -185,10 +193,11 @@ def end(name):
         # second, and holds a <testcase> for each. Added, they are the number of its own <testcase> children (suite by
         # suite, not summed), or the report contradicts itself (a test it counts is not in it, or one it holds is not
         # counted). A tests total left out says nothing; a skipped total left out is 0. Each is a count, digits only.
-        # Its failures and errors totals: Swift Testing counts each issue (a test with two has two <failure>; a known
-        # issue none) and writes no <error> (errors="0"). Each, on its own, is the number of <failure> (<error>)
-        # children of its own <testcase> children, or it counts what went wrong where no test holds it, and no retry
-        # runs it. One left out says nothing.
+        # Its failures and errors totals: Swift Testing counts each issue recorded under a test that started (a test
+        # with two has two <failure>; a known issue none; one of a suite, or before its test started, is in no total:
+        # the run's count, below) and writes no <error> (errors="0"). Each, on its own, is the number of <failure>
+        # (<error>) children of its own <testcase> children, or it counts what went wrong where no test holds it, and
+        # no retry runs it. One left out says nothing.
         suite, total, skipped, held, outcomes = suites.pop()
         if total is not None and not (COUNT.match(total) and (skipped is None or COUNT.match(skipped))
                                       and int(total) + int(skipped or "0") == held):
@@ -200,6 +209,29 @@ def end(name):
                               % (suite, child, said, found, child))
 
 read_xml(sys.argv[1], start, end, path)
+# The run's own count of its issues, on the line that ends a failed run ("✘ Test run with 3 tests in 1 suite failed
+# after 0.1 seconds with 4 issues (including 1 warning and 1 known issue)."): every issue, also one recorded for a suite
+# or before its test started (a suite trait's, an arguments' or an .enabled(if:) condition's error), which no
+# <testcase> holds. Less its warnings and known issues (no <failure> either), it is the number of the report's <failure>
+# and <error> (all its suites'), or something failed that no retry runs. Only that line counts (a test's and a suite's
+# have counts of their own). SwiftPM runs each test target on its own, each run ending with its line (a passed one's
+# "✔ …" or "━ …" has no issue that fails), and puts their results in one report: the one failed run's line is read;
+# none, two (two failed runs, even with the same count), or one whose count isn't digits or names another kind of
+# issue, says nothing.
+RUN = re.compile(r"✘ Test run with .* failed after .* with ([0-9]+) issues?"
+                 r"(?: \(including ([0-9]+) warnings?\)| \(including ([0-9]+) known issues?\)"
+                 r"| \(including ([0-9]+) warnings? and ([0-9]+) known issues?\))?\.")
+with open(sys.argv[2], encoding="utf-8", errors="replace") as f:
+    ends = [line.rstrip("\n") for line in f if line.startswith("✘ Test run with ")]
+said = RUN.fullmatch(ends[0]) if len(ends) == 1 else None
+if said is None:
+    say('the log has %d "✘ Test run with" lines, not one that counts its issues: %s' % (len(ends), " / ".join(ends)))
+    sys.exit(1)
+count, *kinds = (int(n or "0") for n in said.groups())
+if count - sum(kinds) != issues:
+    say("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's,"
+        " or before its test started) is run again by no retry" % (count - sum(kinds), ends[0], issues))
+    sys.exit(1)
 # The log names a failed test by its name alone, not its suite: a failed test whose name a <testcase> of another suite
 # has without failing (passing, or skipped) leaves it unknown which of them the log says failed, and that one passing
 # alone would clear the other's failure. Names are compared exactly. Tests of one name that all failed are all run
