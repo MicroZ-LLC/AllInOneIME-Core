@@ -60,6 +60,20 @@ public enum Egress {
         return .hidden(hidden, count: redaction.count, restore: sink == .provider ? redaction : nil)
     }
 
+    /// `check` of the text `compose` puts together, the parts it hands `hide` (what a conversation handed on was about:
+    /// the selection, the screenshot's text, the window's) hidden before it puts them together, then the whole, by one
+    /// `Redaction` (one placeholder a value, one count): a value over two lines of a part is still found where the whole
+    /// quotes the part ("> " before each line). As is (`.asIs`): `compose { $0 }`.
+    public static func check(to sink: Sink, settings: RedactionSettings, secret: Bool = false,
+                             composing compose: (_ hide: (String) -> String) -> String) -> Verdict {
+        if secret { return .refused }
+        guard var redaction = Redaction(settings) else { return .asIs }
+        let composed = compose { redaction.hide($0) }
+        let hidden = redaction.hide(composed)
+        guard !redaction.hidden.isEmpty else { return .asIs }
+        return .hidden([hidden], count: redaction.count, restore: sink == .provider ? redaction : nil)
+    }
+
     /// `texts` hidden by `redaction` (numbered across them): each as it is hidden on its own, and with them a value found
     /// only with the texts read as one, across where one ends, unless it would cut one a text hides on its own (a card
     /// number ending the line before the caret, the next line starting with digits: read as one, 17 digits and no card).

@@ -10,6 +10,11 @@ extension Composer {
         Egress.check(texts, to: sink, settings: redaction(), secret: secureInputActive())
     }
 
+    /// The same of the text `compose` puts together of parts hidden first (`Egress.check(to:settings:secret:composing:)`).
+    func sending(to sink: Egress.Sink, composing compose: (_ hide: (String) -> String) -> String) -> Egress.Verdict {
+        Egress.check(to: sink, settings: redaction(), secret: secureInputActive(), composing: compose)
+    }
+
     /// `notice` with what `verdict` hid said after it (`Egress.told`), in the interface language.
     func told(_ notice: String?, _ verdict: Egress.Verdict) -> String? {
         Egress.told(notice, hidden: verdict.hiddenCount, language: messages.language)

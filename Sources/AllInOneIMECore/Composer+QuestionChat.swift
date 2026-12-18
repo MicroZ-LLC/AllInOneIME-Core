@@ -505,13 +505,15 @@ extension Composer {
         let limit = FrontContext.limit(provider)  // as much of it as went (`frontText`)
         // What goes to a coding agent or a web chat (the address, the clipboard to paste there) is the conversation as it
         // was sent (`Egress`): what was hidden from the requests, the answers' put back as shown, are placeholders again,
-        // which stay. Copying it is for the user's own clipboard: as shown.
+        // which stay. What the question was about is hidden before it is quoted ("> " before each line would cut a value
+        // over two of them), with the rest. Copying it is for the user's own clipboard: as shown.
         var hidden = Egress.Verdict.asIs
         func handoffPrompt(guide: String? = nil) -> String {
-            let shown = ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, front: front,
-                                           limit: limit, guide: guide)
+            let conversation = { ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot,
+                                                    front: front, limit: limit, guide: guide, hiding: $0) }
+            let shown = conversation { $0 }
             guard destination != .copy else { return shown }
-            hidden = sending([shown], to: .handOff)
+            hidden = sending(to: .handOff, composing: conversation)
             return hidden.sent([shown])?.first ?? ""
         }
         guard let action = ChatHandoff.action(destination, prompt: handoffPrompt(),

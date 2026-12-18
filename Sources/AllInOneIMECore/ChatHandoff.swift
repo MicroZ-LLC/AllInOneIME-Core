@@ -182,12 +182,16 @@ public enum ChatHandoff {
     /// text:**", then each of its lines after "> "); `screenshot`: the text read in a screenshot it was about, likewise
     /// ("**Screenshot text:**"), as it was read; `front`: the window in front it was asked with, its text as much of it as
     /// went (`limit`: `FrontContext.limit`), likewise, named as that request named it ("**Context (Slack:
-    /// conversation):**": `Prompt.withFrontContext`'s app and kind; owner 2026-12-15).
+    /// conversation):**": `Prompt.withFrontContext`'s app and kind; owner 2026-12-15). `hide`: what each of the three
+    /// goes as, before its lines are quoted (a hand-off's: hidden, `Egress.check(to:settings:secret:composing:)`, where
+    /// a value over two of its lines is still one).
     public static func markdown(_ rounds: [QuestionChat.Round], selection: String? = nil, screenshot: String? = nil,
-                                front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message) -> String {
+                                front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
+                                hiding hide: (String) -> String = { $0 }) -> String {
+        let (selected, shot) = (quoted("Selected text", selection.map(hide)), quoted("Screenshot text", screenshot.map(hide)))
         // An agent with tools reads what the window said as what it is (`Prompt.frontContextRule` doesn't go along).
-        let window = front.flatMap { quoted("Context (\($0.app): \($0.kind))", $0.text(limit: limit)) }.map { $0 + "\n\n" + dataNote }
-        let blocks = [quoted("Selected text", selection), quoted("Screenshot text", screenshot), window].compactMap { $0 }
+        let window = front.flatMap { quoted("Context (\($0.app): \($0.kind))", hide($0.text(limit: limit))) }.map { $0 + "\n\n" + dataNote }
+        let blocks = [selected, shot, window].compactMap { $0 }
         return (blocks + rounds.flatMap { round -> [String] in
             let answer = round.answer.trimmingCharacters(in: .whitespacesAndNewlines)
             // The versions it offered (`QuestionChat.Drafts`), numbered, so that where it goes on knows them too.
@@ -213,12 +217,12 @@ public enum ChatHandoff {
     /// The first message of the conversation where it goes on: the selected text, the screenshot's text or the window's
     /// it was about (if any), the rounds, "Let's continue this discussion.", and the follow-up typed, if any. `guide`: the
     /// path of AllInOneIME's user guide, for a coding agent and a conversation about AllInOneIME (`guideNote`), before
-    /// "Let's continue this discussion.".
+    /// "Let's continue this discussion.". `hide`: as `markdown`'s.
     public static func prompt(_ rounds: [QuestionChat.Round], followUp: String = "", selection: String? = nil,
                               screenshot: String? = nil, front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
-                              guide: String? = nil) -> String {
+                              guide: String? = nil, hiding hide: (String) -> String = { $0 }) -> String {
         let next = followUp.trimmingCharacters(in: .whitespacesAndNewlines)
-        return markdown(rounds, selection: selection, screenshot: screenshot, front: front, limit: limit)
+        return markdown(rounds, selection: selection, screenshot: screenshot, front: front, limit: limit, hiding: hide)
             + (guide.map { "\n\n" + guideNote($0) } ?? "")
             + "\n\n" + continuation + (next.isEmpty ? "" : "\n\n" + next)
     }
