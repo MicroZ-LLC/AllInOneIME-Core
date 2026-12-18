@@ -503,8 +503,10 @@ public enum AIConfig {
     /// `config` written into the file at `url` key by key: only `keys` (and their companions) take `config`'s values, a
     /// key `config` no longer writes goes; every other key of the file stays as it was, its text untouched, one this
     /// version doesn't know too. Inside an object-valued key (`appProfiles` per app, `redaction` per field, `openai` …)
-    /// only what changed from `old` to `config` is written (`merged`): a field written meanwhile by something else (a
+    /// only what changed from `old` to `config` is written (`merged`; a synced list item by item): a field written meanwhile by something else (a
     /// Settings window's save over the Assistant's write, or the other way round) and fields this version doesn't know stay.
+    /// So do the marks of custom commands awaiting confirmation the writer didn't take away (`following`: a sync run's of
+    /// a command it brought since the writer read the file, which its save must not let run unconfirmed).
     /// `old` is the config the writer last read or wrote. A missing file is written whole (`Config.write`): whether
     /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
     /// (an English word learned on a fresh install while Settings saves) is patched, never written over.
@@ -512,30 +514,6 @@ public enum AIConfig {
         fileLock.lock(); defer { fileLock.unlock() }
         guard FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
         try writing(encoded(config), from: encoded(old), keys: keys, at: url)
-    }
-
-    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
-    static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL) throws {
-        guard !keys.isEmpty else { return }
-        try patchingFile(at: url) { file in
-            for key in keys.union(keys.flatMap { companions[$0] ?? [] }) {
-                file[key] = merged(file: file[key], old: before[key], new: values[key])
-            }
-        }
-    }
-
-    /// The new value of a key over what the file holds: objects field by field, at every depth, with only the fields that
-    /// changed from `old` to `new` written (one `new` has with another value takes it, one `old` had and `new` doesn't
-    /// goes); a field the writer left as it was keeps the file's value, and so does one neither knows. Anything else is
-    /// `new`'s.
-    static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?) -> JSONValue? {
-        guard case let .object(newFields)? = new, case var .object(fields)? = file else { return new }
-        let oldFields: [String: JSONValue]
-        if case let .object(known)? = old { oldFields = known } else { oldFields = [:] }
-        for key in Set(newFields.keys).union(oldFields.keys) where newFields[key] != oldFields[key] {
-            fields[key] = newFields[key].flatMap { merged(file: fields[key], old: oldFields[key], new: $0) }
-        }
-        return .object(fields)
     }
 
     /// Held while this process reads the config file to change it and writes it back (`patchingFile`, `Config.write`,

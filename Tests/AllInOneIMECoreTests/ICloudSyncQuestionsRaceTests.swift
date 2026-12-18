@@ -163,9 +163,11 @@ struct ICloudSyncQuestionsRaceTests {
 
     /// One round on a fresh questions file: four questions, each recorded inside a merge, each followed by a merge with
     /// nothing in its way. `deadline`: how long any one wait may take before the round gives up, saying what it waited for.
-    /// Only the test's thread touches the round's state; a merge's thread only its own `Merge`, how its wait at the barrier
-    /// ended and the engine's record.
-    static func round(_ round: Int, engine base: ICloudSyncEngine, cloud: URL, deadline: TimeInterval = 2) -> Round {
+    /// Every wait is for its event (a merge at its commit or ended, the question recorded, a merge finished), so the
+    /// deadline only tells a hang from a machine under load (other suites' raced runs on the same questions lock and
+    /// queue, in one parallel run): generous. Only the test's thread touches the round's state; a merge's thread only its
+    /// own `Merge`, how its wait at the barrier ended and the engine's record.
+    static func round(_ round: Int, engine base: ICloudSyncEngine, cloud: URL, deadline: TimeInterval = 60) -> Round {
         let url = base.questionsURL
         try? FileManager.default.removeItem(at: url)
         let t0 = SyncRig.t0
@@ -173,8 +175,10 @@ struct ICloudSyncQuestionsRaceTests {
         let state = Box(ICloudSync.State())  // the engine's record, used by one merge at a time
         var turn = 0
         var newest = ""
-        // A merge started on its own thread, `hook` before each commit (after the engine's own seam, if it has one).
-        func start(_ name: String, hook: @escaping @Sendable (ICloudSyncEngine.QuestionsCommit) -> Void) -> Merge? {
+        // A merge started on its own thread, `hook` before each commit (after the engine's own seam, if it has one);
+        // `ended` signalled once it finished.
+        func start(_ name: String, ended: DispatchSemaphore? = nil,
+                   hook: @escaping @Sendable (ICloudSyncEngine.QuestionsCommit) -> Void) -> Merge? {
             // Another Mac's question in iCloud, older than any asked here: the merge has something to write here.
             turn += 1
             newest = "theirs \(round) \(turn)"
@@ -194,6 +198,7 @@ struct ICloudSyncQuestionsRaceTests {
                 merge.result.value = engine.syncQuestions(remote: true, entry: nil, state: &state.value,
                                                           now: t0.addingTimeInterval(86_400), report: &report)
                 merge.finished.signal()
+                ended?.signal()
             }
             return merge
         }
@@ -218,17 +223,25 @@ struct ICloudSyncQuestionsRaceTests {
             let window: ICloudSyncEngine.QuestionsCommit = index.isMultiple(of: 2) ? .local : .upload
             // The barrier: the merge waits at that commit until the question is in the file; the test records it only
             // once the merge is there (it has read this Mac's file, and not committed yet), and lets it go once the
-            // question is written. How the merge's wait ended (`barrier`, set on its thread) is read once it says it went
+            // question is written. The test waits for the merge there, or ended without coming there (then at once, not
+            // at the deadline). How the merge's wait ended (`barrier`, set on its thread) is read once it says it went
             // on (`left`): a wait that timed out let it commit before the question was written, which is no overlap.
             let inWindow = DispatchSemaphore(value: 0), recorded = DispatchSemaphore(value: 0), left = DispatchSemaphore(value: 0)
+            let held = Box(false)
             let barrier = Box<DispatchTimeoutResult?>(nil)
-            guard let merge = start("round \(round), question \(index): the merge held at its \(window) commit", hook: { commit in
-                guard commit == window, barrier.value == nil else { return }
+            let name = "round \(round), question \(index): the merge held at its \(window) commit"
+            guard let merge = start(name, ended: inWindow, hook: { commit in
+                guard commit == window, !held.value else { return }
+                held.value = true
                 inWindow.signal()
                 barrier.value = recorded.wait(timeout: .now() + deadline)
                 left.signal()
             }) else { return outcome }
-            if inWindow.wait(timeout: .now() + deadline) != .success {
+            let came = inWindow.wait(timeout: .now() + deadline) == .success
+            if came, !held.value {
+                let result = merge.result.value.map { "\($0)" } ?? "no result"
+                outcome.problems.append("\(merge.name): ended (\(result)) before that commit, so nothing overlapped it")
+            } else if !came {
                 outcome.problems.append("\(merge.name): never reached that commit within \(deadline) s, so nothing overlapped it")
             } else {
                 let entry = QuestionHistory.Entry(question: question, answer: "an answer", date: t0.addingTimeInterval(3_600 + Double(index)))

@@ -463,10 +463,10 @@ extension Composer {
 
     /// Goes on with the conversation in `destination`: the selected text, the screenshot's text or the window in front's
     /// the first question was about (if any: the window's as that request had it, never read again; owner 2026-12-15,
-    /// was R10.11's nothing of it), the rounds so far as they were shown, "Let's continue this discussion." and the next
-    /// question typed, if any (`ChatHandoff`). The panel closes and nothing is inserted (a selection stays as it is). Only
-    /// copying works during secure input or in an app with no AI. `.atAgent` is the agent `@agent` hands to
-    /// (`pickedAgent`); with none installed, nothing happens.
+    /// was R10.11's nothing of it), the rounds so far as they were sent (copying: as shown), "Let's continue this
+    /// discussion." and the next question typed, if any (`ChatHandoff`); what was hidden is said with the notice. The panel
+    /// closes and nothing is inserted (a selection stays as it is). Only copying works during secure input or in an app
+    /// with no AI. `.atAgent` is the agent `@agent` hands to (`pickedAgent`); with none installed, nothing happens.
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
         guard isQuestionChat, phase == .choosing, destination != .claudeSession || offersSession else { return [] }
         // Pinyin still being typed goes in the follow-up first.
@@ -482,12 +482,8 @@ extension Composer {
         if destination == .claudeSession, isAIChat || questionSessionAgent == .kiro, let agent = questionSessionAgent.agentKind {
             return handOff(to: ChatHandoff.Destination(agent: agent))
         }
-        // The session has the rounds already: only the next question typed goes along.
-        if destination == .claudeSession {
-            let followUp = refineText.trimmingCharacters(in: .whitespacesAndNewlines)
-            return finish(committing: "", selection: .kept) + [.continueClaudeSession(followUp: followUp),
-                                                                 .notice(chatMessages.opened(questionSessionAgent))]
-        }
+        // The session has the rounds already: only the next question typed goes along (`resumeSession`).
+        if destination == .claudeSession { return resumeSession() }
         // A question about the selection, a screenshot or the window in front: their text as a block of its own, the
         // question as the panel shows it (not the prompt it was sent in: `Prompt.withScreenshot`, `withFrontContext`).
         var rounds = sentRounds
@@ -503,14 +499,28 @@ extension Composer {
         var front: FrontContext?
         if case let .front(.ready(read))? = attachment { front = read }
         let limit = FrontContext.limit(provider)  // as much of it as went (`frontText`)
+        // What goes to a coding agent or a web chat (the address, the clipboard to paste there) is the conversation as it
+        // was sent (`Egress`): what was hidden from the requests, the answers' put back as shown, are placeholders again,
+        // which stay. What the question was about is hidden before it is quoted ("> " before each line would cut a value
+        // over two of them), with the rest. Copying it is for the user's own clipboard: as shown.
+        // A web chat's address carries it only where it fits as shown too (`ChatHandoff.web`): one too long for it goes by
+        // the clipboard, however short hiding made it.
+        var (hidden, shownPrompt) = (Egress.Verdict.asIs, "")
         func handoffPrompt(guide: String? = nil) -> String {
-            ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot, front: front, limit: limit,
-                               guide: guide)
+            let conversation = { ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot,
+                                                    front: front, limit: limit, guide: guide, hiding: $0) }
+            shownPrompt = conversation { $0 }
+            guard destination != .copy else { return shownPrompt }
+            hidden = sending(to: .handOff, composing: conversation)
+            return hidden.sent([shownPrompt])?.first ?? ""
         }
-        guard let action = ChatHandoff.action(destination, prompt: handoffPrompt(),
+        let handedOn = handoffPrompt()
+        // The settings can't be read: what is hidden isn't known, so nothing goes but a copy (as shown, the user's own).
+        if case .unreadable = hidden { return [.notice(refusal(hidden, secure: chatMessages.secureInput)), .showPanel] }
+        guard let action = ChatHandoff.action(destination, prompt: handedOn,
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
                                                                          screenshot: screenshot, front: front, limit: limit),
-                                              atAgent: pickedAgent) else { return [] }
+                                              atAgent: pickedAgent, shown: shownPrompt) else { return [] }
         // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
         func guided(_ sent: String) -> String {
             let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
@@ -522,16 +532,34 @@ extension Composer {
             let prompt = guided(sent)
             // Claude Code by its own effect (the one it always had); the others by theirs.
             let start: Effect = agent == .claude ? .continueInClaudeCode(prompt: prompt) : .continueInAgent(agent, prompt: prompt)
-            return done + [start, .notice(messages.opened(agent))]
+            return done + [start, .notice(told(messages.opened(agent), hidden) ?? "")]
         case let .codex(sent):
-            return done + [.continueInCodex(prompt: guided(sent)), .notice(messages.opened(named: SessionAgent.codex.displayName))]
+            let prompt = guided(sent)
+            return done + [.continueInCodex(prompt: prompt), .notice(told(messages.opened(named: SessionAgent.codex.displayName), hidden) ?? "")]
         case let .open(url, clipboard?):
-            return done + [.copy(clipboard), .openLink(url), .notice(chatMessages.pasteIt)]
+            return done + [.copy(clipboard), .openLink(url), .notice(told(chatMessages.pasteIt, hidden) ?? "")]
         case let .open(url, nil):
-            return done + [.openLink(url)]
+            return done + [.openLink(url)] + (told(nil, hidden).map { [.notice($0)] } ?? [])
         case let .copy(text):
             return done + [.copy(text), .notice(chatMessages.copiedConversation)]
         }
+    }
+}
+
+extension Composer {
+    /// The input method's own session going on in Terminal (`handOff(to: .claudeSession)`): it has the rounds already, so
+    /// only the next question typed goes along, checked as every hand-off's is (`Egress`): what is hidden goes as
+    /// placeholders, numbered on their own (the rounds before it were numbered by the session's own hiding,
+    /// `ClaudeSessionManager.redacting`), and the notice says how many. Nothing goes while the settings can't be read: the
+    /// follow-up stays.
+    private func resumeSession() -> [Effect] {
+        let followUp = refineText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let verdict = sending([followUp], to: .handOff)
+        guard let sent = verdict.sent([followUp])?.first else {
+            return [.notice(refusal(verdict, secure: chatMessages.secureInput)), .showPanel]
+        }
+        return finish(committing: "", selection: .kept) + [.continueClaudeSession(followUp: sent),
+                                                             .notice(told(chatMessages.opened(questionSessionAgent), verdict) ?? "")]
     }
 }
 

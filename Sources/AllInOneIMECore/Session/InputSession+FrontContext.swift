@@ -136,26 +136,36 @@ extension InputSession {
         }
     }
 
-    /// Reads the browser page context (if `@reply` or `@agent` applies), passing the raw `PageContext` (or nil).
-    func readPageContext(_ start: @escaping (PageContext?) -> Void) {
+    /// Reads the browser page context (if `@reply` or `@agent` applies), passing the raw `PageContext` (or nil). As
+    /// `@agent`'s (`withPage`): it waits for the shell's answer for the field it was written in too, where that is on
+    /// its way (`afterFieldTold`); that field told a password field meanwhile, nothing goes to the AI and request `id`
+    /// fails as one refused there would have (`refusedForSecureInput`).
+    func readPageContext(id: Int, _ start: @escaping (PageContext?) -> Void) {
         guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(nil) }
         if wokenPage == nil { page.wake() }
         wokenPage = nil
         pageLookedFor = -1
-        let log = self.log
-        pageWaiters[tasks.readPage(page.reader())] = { context in
-            guard let context, !context.isEmpty else {
-                log.notice("@agent: no page context")
-                return start(nil)
+        let (log, focus) = (self.log, untoldLaunchField())
+        pageWaiters[tasks.readPage(page.reader())] = { [weak self] context in
+            self?.afterFieldTold(focus) { [weak self] in
+                if let self, self.launchWithheld(focus) {
+                    log.notice("@reply: not sent: its field was told a password field")
+                    _ = self.refusedForSecureInput(id: id, withheld: true)
+                    return
+                }
+                guard let context, !context.isEmpty else {
+                    log.notice("@agent: no page context")
+                    return start(nil)
+                }
+                start(context)
             }
-            start(context)
         }
     }
 
     /// Starts `@reply` with the Chrome page appended when available, keeping escaped-layer ranges for both parts.
     func startReplyWithPage(_ input: String, id: Int, command: Command) {
         let base = PromptText(input, escapedLayers: composer.escapedLayers(for: input))
-        readPageContext { [weak self] context in
+        readPageContext(id: id) { [weak self] context in
             guard let self else { return }
             let prompt = context.map { Prompt.replyMessageWithLayers(base, page: $0) } ?? base
             if let context {
@@ -169,7 +179,7 @@ extension InputSession {
 
     /// Starts a `@reply` command plan with the Chrome page appended once inner commands finish.
     func startReplyPlanWithPage(outer: Command?, plan: CommandPlan, id: Int) {
-        readPageContext { [weak self] context in
+        readPageContext(id: id) { [weak self] context in
             guard let self else { return }
             let page = context.map { Prompt.replyMessageWithLayers(PromptText(""), page: $0) } ?? PromptText("")
             if context != nil { self.log.notice("@agent: page context \(page.text.count) chars") }

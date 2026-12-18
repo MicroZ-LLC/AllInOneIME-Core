@@ -82,11 +82,14 @@ public enum UpdateError: Error, LocalizedError, Equatable {
 
 /// Where updates may come from. The manifest's signature and the archive's sha256 vouch for the bytes; this
 /// keeps the download itself to the places releases are published: https only, allinoneime.com or a release
-/// asset of MicroZ-LLC/AllInOneIME on GitHub, and redirects only within GitHub's release servers. Plain http
-/// to this Mac only for a test server, when allowed.
+/// asset of MicroZ-LLC/AllInOneIME on GitHub (or of MicroZ-LLC/AllInOneIME-releases, where releases are published from
+/// 0.8.0: a version that can't update there can't follow), and redirects only within GitHub's release servers. Plain
+/// http to this Mac only for a test server, when allowed.
 public enum UpdateURLPolicy {
     public static let site = "allinoneime.com"
     public static let releasesPath = "/MicroZ-LLC/AllInOneIME/releases/download/"
+    /// The repository releases are published in from 0.8.0, which only the owner writes.
+    public static let releasesRepositoryPath = "/MicroZ-LLC/AllInOneIME-releases/releases/download/"
     /// Where github.com sends a release asset's download.
     public static let releaseAssetHosts: Set<String> = ["objects.githubusercontent.com", "release-assets.githubusercontent.com"]
 
@@ -102,7 +105,8 @@ public enum UpdateURLPolicy {
         guard isPlainHTTPS(url) else { return false }
         switch host(url) {
         case site: return true
-        case "github.com": return url.path.hasPrefix(releasesPath) && !url.path.contains("/../")
+        case "github.com":
+            return [releasesPath, releasesRepositoryPath].contains { url.path.hasPrefix($0) } && !url.path.contains("/../")
         default: return false
         }
     }
