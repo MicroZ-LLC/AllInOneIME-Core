@@ -203,25 +203,35 @@ struct Quality079QuestionsForgetRound2AcceptanceTests {
 
     // MARK: (e) The mark not written: the switch-off still holds in this process
 
-    /// The mark can't be written (A's folder read-only while `forgetQuestionsSeen()` runs, at the run's commit); the clear
-    /// and the save come after the run. The run writes and uploads nothing.
+    /// The mark can't be written (A's folder read-only while `forgetQuestionsSeen()` tries it, at the run's commit); the
+    /// clear and the save come after the run. From the switch-off on, the run writes and uploads nothing: A's file stays
+    /// as it was at the switch-off. At the `.upload` commit that is the run's `.local` merge, written before the switch-off
+    /// (ordered before it, as in `problems(localWritten:)`): it stays until the clear.
     @Test(arguments: R1.Commit.allCases)
     func aSwitchOffWhoseMarkCannotBeWrittenStillHolds(_ commit: R1.Commit) throws {
         // Fails today: `forgetQuestionsSeen` writes the mark with `try?` (ICloudSyncEngine.swift): the failure is silent,
         // and the commits, which only look for the mark's file, write the merge into A's file and upload the secret.
         let m = R1.macs("r2-e-readonly-\(commit)")
-        let url = m.a.engine.questionsURL, fileBefore = Self.data(url), icloudBefore = R1.icloudData(m.drive)
+        let url = m.a.engine.questionsURL, icloudBefore = R1.icloudData(m.drive)
         let fm = FileManager.default
         var marked = true
+        var fileAtSwitchOff: Data?
         let (report, called) = try R1.run(m.a, at: pt(7), before: commit.kind) {
+            fileAtSwitchOff = Self.data(url)
             try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: m.a.dir.path)
             defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: m.a.dir.path) }
             m.a.engine.forgetQuestionsSeen()
+            QuestionHistory.fileQueue.sync {}  // the mark tried (on that queue) while the folder is still read-only
             marked = fm.fileExists(atPath: m.a.engine.forgottenURL.path)
         }
         try #require(called, "setup: the run made no \(commit) commit (\(report.outcome))")
         try #require(!marked, "setup: the mark was written in a read-only folder (run as root?)")
-        #expect(Self.data(url) == fileBefore, "the mark failed; the run wrote A's file: \(m.a.questions) (\(report.outcome))")
+        if commit == .upload {
+            let merged = fileAtSwitchOff.flatMap(ICloudSyncEngine.decodedQuestions)?.history.entries.map(\.question) ?? []
+            try #require(merged.contains("Asked on B"), "setup: the run's .local commit didn't write B's question into A's file: \(merged)")
+        }
+        #expect(Self.data(url) == fileAtSwitchOff,
+                "the mark failed; the run wrote A's file after the switch-off: \(m.a.questions) (\(report.outcome))")
         #expect(R1.icloudData(m.drive) == icloudBefore, "the mark failed; the run uploaded: \(R1.icloudQuestions(m.drive))")
         try R1.clear(m.a); R1.save(m.a, false, at: pt(7))
         m.a.sync(at: pt(8)); m.b.sync(at: pt(8.5))
