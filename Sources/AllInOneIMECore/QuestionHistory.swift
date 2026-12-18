@@ -119,7 +119,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     }
 
     /// `write`, with `fileLock` held by the caller. Told to a switch-off of "Remember" going on (`QuestionsSwitchOff`),
-    /// with the generation the write was queued in (`updateLater`; nil: made now).
+    /// with the ticket the write was queued with (`updateLater`; nil: made now).
     func writeHeld(to url: URL, queued: Int? = nil) throws -> String? {
         let files = FileManager.default
         guard !entries.isEmpty else {
@@ -150,10 +150,11 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         try update(at: url, queued: nil, change)
     }
 
-    /// `update`, queued in the switch-off generation `queued` (`updateLater`; nil: made now).
+    /// `update`, queued with the ticket `queued` (`updateLater`; nil: made now): run once done, written or not.
     static func update(at url: URL, queued: Int?, _ change: (inout QuestionHistory) -> Void) throws
         -> (history: QuestionHistory, setAside: String?) {
         try fileLock.withLock {
+            defer { if let queued { QuestionsSwitchOff.ran(queued) } }
             var history = load(from: url)
             change(&history)
             let aside = try history.writeHeld(to: url, queued: queued)
@@ -162,12 +163,12 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     }
 
     /// `update` on `fileQueue`, not waited for: what the main thread does (`@question` recording a question, Clear), so a
-    /// merge going on never holds typing up. `done` gets the outcome, on that queue. The write belongs to the switch-off
-    /// generation it is queued in, taken here, on the caller's thread: one queued before "Remember" was turned off neither
-    /// clears for that switch-off nor ends it (`QuestionsSwitchOff`).
+    /// merge going on never holds typing up. `done` gets the outcome, on that queue. The write takes its ticket here, on
+    /// the caller's thread: one queued before "Remember" was turned off neither clears for that switch-off nor ends it,
+    /// and until it has run the switch-off holds whatever the file holds (`QuestionsSwitchOff`).
     public static func updateLater(at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
                                    done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }) {
-        let queued = QuestionsSwitchOff.generation
+        let queued = QuestionsSwitchOff.queue(url)
         fileQueue.async { done(Result { try update(at: url, queued: queued, change) }) }
     }
 

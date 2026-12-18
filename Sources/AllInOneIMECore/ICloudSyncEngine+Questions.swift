@@ -171,7 +171,8 @@ extension ICloudSyncEngine {
 
     /// Whether a switch-off of "Remember recent questions" holds (`QuestionsSwitchOff`), with `QuestionHistory.fileLock`
     /// held: ended once complete, this Mac's file (`found`) without a question and "Remember" off in the config
-    /// (`remember`), both as they are now. A file that can't be read may hold questions: it holds.
+    /// (`remember`), both as they are now, and every write queued for the file before it began done. A file that can't be
+    /// read may hold questions: it holds.
     func switchOffHolds(_ found: StoreFile.Found<Data>, remember: Bool?) -> Bool {
         guard QuestionsSwitchOff.isOn(questionsURL) else { return false }
         let none: Bool
