@@ -538,7 +538,7 @@ public enum AIConfig {
         guard !changed.isEmpty else { return }
         // Text it can't patch in place (it parses, but not as expected): left as it is. Written whole it would lose what
         // a `JSONValue` doesn't keep (a large integer's digits, the order and the layout), and a change is never worth that.
-        // A UTF-16 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
+        // A UTF-16 or UTF-32 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
         guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, setting: file, keys: changed) else {
             throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }

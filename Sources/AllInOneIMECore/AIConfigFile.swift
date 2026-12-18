@@ -15,10 +15,21 @@ enum JSONFileText {
     /// The config file's text, to patch and write back as UTF-8. UTF-16, which the config loader reads too (Windows'
     /// Notepad saves it), is told as the loader tells it (`OutsideJSON.utf16Units`: by its byte order mark, or without
     /// one by which of the first two bytes is a NUL). Its mark isn't kept (UTF-8 has no byte order; `Config.write` writes
-    /// no mark); nil when it isn't valid UTF-16 (an odd number of bytes, a lone surrogate). Anything else is UTF-8, a
-    /// UTF-8 mark kept (`scan` skips it); UTF-32 (FF FE 00 00 …) too, which then isn't patched, as before. Decoded here,
-    /// not by Foundation, whose decoders differ by platform.
+    /// no mark); nil when it isn't valid UTF-16 (an odd number of bytes, a lone surrogate). UTF-32, which the loader
+    /// reads too, is told first, as `OutsideJSON.isShallow` tells it (`utf32Units`: UTF-32 LE without a mark would pass
+    /// for UTF-16 LE), and read so; nil for UTF-32 LE with its mark (FF FE 00 00), which the loader's `JSONDecoder`
+    /// refuses on every platform, and for UTF-32 that isn't valid. Anything else is UTF-8, a UTF-8 mark kept (`scan`
+    /// skips it). Decoded here, not by Foundation, whose decoders differ by platform.
     static func text(of data: Data) -> String? {
+        if let utf32 = OutsideJSON.utf32Units(of: data) {
+            guard !data.starts(with: [0xFF, 0xFE, 0, 0]), data.count.isMultiple(of: 4) else { return nil }
+            var text = String.UnicodeScalarView()
+            for unit in utf32 {
+                guard let scalar = Unicode.Scalar(unit) else { return nil }
+                text.append(scalar)
+            }
+            return String(text)
+        }
         guard let utf16 = OutsideJSON.utf16Units(of: data) else { return String(decoding: data, as: UTF8.self) }
         // The mark is two bytes: an odd count is an odd last byte, which `utf16Units` leaves out.
         guard data.count.isMultiple(of: 2) else { return nil }
@@ -134,6 +145,10 @@ enum JSONFileText {
             guard i < bytes.count else { return nil }
             if bytes[i] == UInt8(ascii: ",") {
                 i += 1
+                // A trailing comma (`{"typeOut":false,}`, a hand edit), which Foundation's readers take: the end, the
+                // comma kept where it is (an insertion goes before it, after the last member; a removal leaves it).
+                skipSpace()
+                if i < bytes.count, bytes[i] == UInt8(ascii: "}") { return (open, i, members) }
                 continue
             }
             guard bytes[i] == UInt8(ascii: "}") else { return nil }

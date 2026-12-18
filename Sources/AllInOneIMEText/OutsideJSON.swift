@@ -87,7 +87,7 @@ public enum OutsideJSON {
     /// UTF-16 LE's mark and refuse the text), or without one by the NULs of its first four bytes (00 00 00 xx
     /// big-endian, xx 00 00 00 little-endian: JSON text starts with an ASCII character). The mark isn't one of them, nor
     /// the bytes after the last whole unit. Nil for anything else.
-    static func utf32Units(of data: Data) -> [UInt32]? {
+    package static func utf32Units(of data: Data) -> [UInt32]? {
         let head = Array(data.prefix(4))
         guard head.count == 4 else { return nil }
         let marked = head == [0, 0, 0xFE, 0xFF] || head == [0xFF, 0xFE, 0, 0]
