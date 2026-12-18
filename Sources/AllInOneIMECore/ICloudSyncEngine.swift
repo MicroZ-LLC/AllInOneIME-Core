@@ -268,8 +268,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 // the run wrote it is one Settings changed itself. That save stays, and goes up as this Mac's change next
                 // run, recorded as the run found it (`savedRecord`).
                 // A synced list saved meanwhile holds the run's items too, Settings' version of an item both changed
-                // (`ICloudSync.writeConfig`), and goes up next run merged with iCloud's, item by item, on the record it
-                // had (`savedRecord`). Known limit: an object-valued key (the presets, the keyboard layouts, an app's
+                // (`ICloudSync.writeConfig`), and goes up next run merged with iCloud's, item by item, on the list of
+                // iCloud's the run took (`savedRecord`). Known limit: an object-valued key (the presets, the keyboard layouts, an app's
                 // settings) changed on two Macs between syncs is still the newer one's whole.
                 let file = try? Config.load(from: configURL)
                 let current = file.map { ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys)) }
@@ -281,8 +281,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                     }
                     skipped.insert(key)
                     plan.outgoing[key] = nil
-                    plan.entries[key] = Self.savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal,
-                                                         plan: plan, local: local, state: state)
+                    plan.entries[key] = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
+                                                    after: after, read: config, in: categories, local: local, state: state)
                 }
                 // The notice of the commands this run marked, as the file has them (Settings may have saved meanwhile).
                 if written.contains(ICloudSync.marksKey) { report.unconfirmedCommands = (file ?? result.config).marked(since: config) }
