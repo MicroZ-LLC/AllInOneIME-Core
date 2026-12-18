@@ -68,10 +68,10 @@ def key_length(part, names):
 
 
 def footer_words(strings, names):
-    """Each word that a translated footer says after a key, with where it says it: the footer's translation, and the
-    part of the footer it is in, as the English and as the translation (all with %@ filled as a key). A footer: an
-    entry whose English has a part that starts with a key ("Space pick · ⌫ erase", with or without Esc; "%@ / Esc as
-    typed", one part)."""
+    """Each word that a translated footer says after a key, with where it says it: the footer's translation, the part
+    of the footer it is in, as the English and as the translation (all with %@ filled as a key), and the translation's
+    language (the Chinese comment, the code's own Simplified Chinese, is "zh-Hans"). A footer: an entry whose English
+    has a part that starts with a key ("Space pick · ⌫ erase", with or without Esc; "%@ / Esc as typed", one part)."""
     filled = lambda text: re.sub(r"%(\d+\$)?@", "⏎", text)
     words = {}
     for key, entry in strings.items():
@@ -80,20 +80,20 @@ def footer_words(strings, names):
         english = filled(key).split(" · ")
         if not any(key_length(part, names) for part in english):
             continue
-        texts = [localization.get("stringUnit", {}).get("value", "") for language, localization
+        texts = [(language, localization.get("stringUnit", {}).get("value", "")) for language, localization
                  in entry.get("localizations", {}).items() if language != "en"]
         comment = entry.get("comment", "")
         if any("\u4e00" <= c <= "\u9fff" for c in comment):
-            texts.append(comment)
-        for text in filter(None, texts):
+            texts.append(("zh-Hans", comment))
+        for language, text in texts:
             parts = filled(text).split(" · ")
-            if len(parts) != len(english):
+            if not text or len(parts) != len(english):
                 continue
             for part, translation in zip(english, parts):
                 for word in translation.split(" ")[key_length(part, names):]:
                     places = words.setdefault(nfc(word), [])
-                    if (filled(text), part, translation) not in places:
-                        places.append((filled(text), part, translation))
+                    if (filled(text), part, translation, language) not in places:
+                        places.append((filled(text), part, translation, language))
     return words
 
 
@@ -114,21 +114,24 @@ def is_word_after_key(value, keys, english, translation):
 
 
 def translated(names):
+    """The translated names, one set for every language (the panel knows them all, whatever the footer's language), and
+    the clashes. A footer's word is excused (`is_word_after_key`) only by the keys its own language translates as that
+    word: "Espace" in a French footer by Space, never by a key another language happens to translate "Espace"."""
     strings = json.loads(catalog.read_text(encoding="utf-8"))["strings"]
     found = {}
     for name in names:
         entry = strings.get(name)
         if not entry or entry.get("extractionState") == "stale":
             continue
-        for localization in entry.get("localizations", {}).values():
+        for language, localization in entry.get("localizations", {}).items():
             value = nfc(localization.get("stringUnit", {}).get("value", ""))
             if value and " " not in value and value not in names:
-                found.setdefault(value, set()).add(name)
+                found.setdefault(value, {}).setdefault(language, set()).add(name)
     words = footer_words(strings, names)
     clashes = {}
     for value, keys in found.items():
-        footers = [text for text, english, translation in words.get(value, [])
-                   if is_word_after_key(value, keys, english, translation)]
+        footers = [text for text, english, translation, language in words.get(value, [])
+                   if is_word_after_key(value, keys.get(language, set()), english, translation)]
         if footers:
             clashes[value] = footers[0]
     return sorted(set(found) - set(clashes)), clashes
