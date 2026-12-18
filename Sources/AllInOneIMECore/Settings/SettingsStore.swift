@@ -152,10 +152,7 @@ public final class SettingsStore {
         }
         do {
             if let written {
-                // An object removed whole may leave no change the encoded copies show (an entry with only fields this version
-                // doesn't know): its top-level key is written all the same.
-                let keys = AIConfig.changedKeys(written, config).union(wholly.compactMap(\.first))
-                try AIConfig.writing(config, from: written, keys: keys, at: configURL, wholly: wholly, renamed: renamed)
+                try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, wholly: wholly, renamed: renamed)
             } else {
                 try config.write(to: configURL)
             }

@@ -15,14 +15,16 @@ extension AIConfig {
     /// whether there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
     /// (an English word learned on a fresh install while Settings saves) is patched, never written over.
     /// `wholly`: the paths (`merged`) of objects the writer removed as a whole (Settings' Remove of an app): they go
-    /// with what this version doesn't know of them, in every spelling of their key the file has (ignoring case).
+    /// with what this version doesn't know of them, in every spelling of their key the file has (ignoring case). Their
+    /// top-level keys are written even when the encoded copies show no change there (an entry with only unknown fields).
     /// `renamed`: the items the writer renamed (Settings' Save of a command given a new name), by list (`itemIdentities`):
     /// each new identity with the one it had (`mergedItems`).
     public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, wholly: Set<[String]> = [],
                                renamed: [String: [String: String]] = [:]) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         guard FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
-        try writing(encoded(config), from: encoded(old), keys: keys, at: url, wholly: wholly, renamed: renamed)
+        try writing(encoded(config), from: encoded(old), keys: keys.union(wholly.compactMap(\.first)), at: url, wholly: wholly,
+                    renamed: renamed)
     }
 
     /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists
