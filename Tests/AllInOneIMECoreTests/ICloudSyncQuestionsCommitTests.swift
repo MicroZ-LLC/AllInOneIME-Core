@@ -186,14 +186,14 @@ struct ICloudSyncQuestionsCommitTests {
         withExtendedLifetime(world) {}
     }
 
-    /// The run read a mark of a deletion without a Clear (Remember being turned off, in the app's order: mark, delete,
-    /// save), wrote its merge, and the file went before the upload. Nothing is seen, so turned on again before any
-    /// other run, no Clear is told from the questions gone: B keeps its own.
-    @Test func aRunThatReadAMarkLeavesNothingSeenWhenItsUploadIsRefused() {
+    /// The run read a mark of a deletion without a Clear (left by an earlier launch: a switch-off going on in this process
+    /// refuses every commit, `QuestionsSwitchOff`), wrote its merge, and the file went before the upload. Nothing is seen,
+    /// so turned on again before any other run, no Clear is told from the questions gone: B keeps its own.
+    @Test func aRunThatReadAMarkLeavesNothingSeenWhenItsUploadIsRefused() throws {
         let world = ProbeWorld()
         let (a, b) = Self.macsWithAMergePending(world, "commit-mark")
         let url = a.engine.questionsURL
-        a.engine.forgetQuestionsSeen()
+        try Data(ICloudSync.dateText(pt(5.8)).utf8).write(to: a.engine.forgottenURL)
         let (report, commits) = Self.run(a, at: pt(6), before: .upload) {
             _ = try? QuestionHistory.update(at: url) { $0 = QuestionHistory() }
         }
@@ -204,13 +204,15 @@ struct ICloudSyncQuestionsCommitTests {
         withExtendedLifetime(world) {}
     }
 
-    /// Remember turned off during a Mac's first sync (no record yet): the mark is left all the same, so the questions
-    /// deleted are never taken for a Clear.
+    /// Remember turned off during a Mac's first sync (no record yet): the mark is left all the same (off the caller's
+    /// thread: once reported), so the questions deleted are never taken for a Clear.
     @Test func forgettingBeforeTheFirstRecordLeavesTheMark() {
         let world = ProbeWorld()
         let a = ProbeMac("commit-first", in: world, drive: world.drive("commit-first")) { $0.iCloudSync = Self.on }
         #expect(!FileManager.default.fileExists(atPath: a.engine.stateURL.path), "setup: no record yet")
-        a.engine.forgetQuestionsSeen()
+        let marked = DispatchSemaphore(value: 0)
+        a.engine.forgetQuestionsSeen { _ in marked.signal() }
+        #expect(marked.wait(timeout: .now() + 5) == .success, "no report")
         #expect(FileManager.default.fileExists(atPath: a.engine.forgottenURL.path))
         withExtendedLifetime(world) {}
     }
