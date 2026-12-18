@@ -31,12 +31,13 @@ extension ICloudSyncEngine {
     /// waited for.
     ///
     /// Each commit (`commitQuestions`), setting this Mac's file aside too, is made only if this Mac's file is still byte
-    /// for byte what the run read (or last wrote itself) and "Remember recent questions" is still on: otherwise the run
-    /// commits nothing more and waits.
+    /// for byte what the run read (or last wrote itself), "Remember recent questions" is still on and it isn't being
+    /// turned off (`QuestionsSwitchOff`): otherwise the run commits nothing more and waits.
     func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
                        report: inout Report) -> QuestionsResult {
         let url = questionsURL
         let found = QuestionHistory.fileLock.withLock { StoreFile.read(url) }
+        afterQuestionsRead()
         var history = QuestionHistory()
         switch found {
         case .missing: break
@@ -49,8 +50,10 @@ extension ICloudSyncEngine {
             history = read.history
         }
         // Deleted without a Clear, or set aside unreadable when a question was saved (`QuestionHistory.write`): the marks
-        // are read after the file, so a deletion this run saw is always marked.
-        var marked = false
+        // are read after the file, so a deletion this run saw is always marked; a switch-off going on in this process
+        // too, whose mark may not be written yet (`forgetQuestionsSeen`). Reading a mark ends no switch-off.
+        var marked = QuestionsSwitchOff.isOn(url)
+        if marked { state.questionsSeen = [:] }
         for mark in marks {
             if let data = try? Data(contentsOf: mark) {
                 (state.questionsSeen, marked) = ([:], true)
@@ -123,32 +126,36 @@ extension ICloudSyncEngine {
 
     /// The merge committed: written here when it changes this Mac's file (as `read`), then put up (`upload`), each
     /// through `commitQuestions`, against what this Mac's file holds as far as the run knows: what it read, then what it
-    /// wrote. Done: the questions merged are seen.
+    /// wrote. Done: the questions merged are seen, none when the run read a mark or a switch-off was going on
+    /// (`before.marked`) and committed nothing: the file it read may be from before their deletion, which is no Clear.
+    /// Done with a commit made, the file was what the run read (or wrote) after the mark, with "Remember" on and no
+    /// switch-off: what it merged is seen, so a deletion before the next run is a Clear, as after any run. Refused, none
+    /// is seen when it read a mark (`refused`).
     private func commitMerge(_ merge: (history: QuestionHistory, cleared: Date?), read: (data: Data?, history: QuestionHistory),
                              upload data: Data?, state: inout ICloudSync.State,
                              before: (seen: [String: Date], cleared: Date?, marked: Bool)) -> QuestionsResult {
         let url = questionsURL, folder = folder, merged = merge.history
         // The record as of the last commit: as the run found it, then as after its local write (the merge seen, as the
         // base records it after that write).
-        var expected = read.data, record = (seen: before.seen, cleared: before.cleared)
+        var expected = read.data, record = (seen: before.seen, cleared: before.cleared), committed = false
         let seen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
         do {
             if merged != read.history {
                 switch try commitQuestions(.local, over: expected, { _ = try merged.writeHeld(to: url) }) {
                 case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
-                case let .done(written): (expected, record) = (written, (seen, merge.cleared))
+                case let .done(written): (expected, record, committed) = (written, (seen, merge.cleared), true)
                 }
             }
             if let data {
                 switch try commitQuestions(.upload, over: expected, { try folder.write(ICloudSync.questionsFile, data, private: true) }) {
                 case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
-                case .done: break
+                case .done: committed = true
                 }
             }
         } catch {
             return .failed(error)
         }
-        (state.questionsSeen, state.questionsCleared) = (seen, merge.cleared)
+        (state.questionsSeen, state.questionsCleared) = (before.marked && !committed ? [:] : seen, merge.cleared)
         return .done(changed: merged != read.history, upload: data)
     }
 
@@ -160,18 +167,24 @@ extension ICloudSyncEngine {
     }
 
     /// `write` done under `QuestionHistory.fileLock`, held through it, only when this Mac's questions file is still byte
-    /// for byte `expected` (nil: no file) and "Remember recent questions" is on in the config file now (not as the run
-    /// read it at the start). The rule asks nothing about what changed: a Clear, "Remember" turned off and a question
-    /// simply asked during the run all change the file, and no attempt is made to tell them apart, which is what let
-    /// earlier designs bring deleted questions back. A question asked during a run makes it wait; runs are short, and
-    /// the next one syncs it.
+    /// for byte `expected` (nil: no file), "Remember recent questions" is on in the config file now (not as the run
+    /// read it at the start), and it isn't being turned off (`QuestionsSwitchOff`). The rule asks nothing about what
+    /// changed: a Clear, "Remember" turned off and a question simply asked during the run all change the file, and no
+    /// attempt is made to tell them apart, which is what let earlier designs bring deleted questions back. A question
+    /// asked during a run makes it wait; runs are short, and the next one syncs it.
+    ///
+    /// The switch-off: turning "Remember" off begins it (`forgetQuestionsSeen`), then clears the file (queued: it waits
+    /// for this lock), then saves the switch, so a commit can come while the file and the config are both still as the
+    /// run read them, or the file cleared and the config not saved yet. Refused as "Remember" off (none seen) until it is
+    /// over, whatever the run did with the forgotten mark. A commit past these checks when it begins completes.
     private func commitQuestions(_ commit: QuestionsCommit, over expected: Data?,
                                  _ write: () throws -> Void) throws -> QuestionsCommitted {
         beforeQuestionsCommit(commit)
         let url = questionsURL, configURL = configURL
         return try QuestionHistory.fileLock.withLock {
             let found = StoreFile.read(url)
-            let remember = (try? Config.load(from: configURL))?.rememberQuestions
+            let config = (try? Config.load(from: configURL))?.rememberQuestions
+            let remember = switchOffHolds(found, remember: config) ? false : config
             let same: Bool
             switch found {
             case .missing: same = expected == nil
@@ -179,8 +192,36 @@ extension ICloudSyncEngine {
             case .unreadable, .undecodable: same = false
             }
             guard same, remember == true else { return .refused(remember: remember) }
+            questionsCommitChecked(commit)
             try write()
             return .done(StoreFile.read(url).value)
+        }
+    }
+
+    /// Whether a switch-off of "Remember recent questions" holds (`QuestionsSwitchOff`), with `QuestionHistory.fileLock`
+    /// held: ended once complete, this Mac's file (`found`) without a question and "Remember" off in the config
+    /// (`remember`), both as they are now, and every write queued for the file before it began done. A file that can't be
+    /// read may hold questions: it holds.
+    func switchOffHolds(_ found: StoreFile.Found<Data>, remember: Bool?) -> Bool {
+        guard QuestionsSwitchOff.isOn(questionsURL) else { return false }
+        let none: Bool
+        switch found {
+        case .missing: none = true
+        case let .value(data): none = Self.decodedQuestions(data)?.history.entries.isEmpty == true
+        case .unreadable, .undecodable: none = false
+        }
+        return QuestionsSwitchOff.holds(questionsURL, complete: none && remember == false)
+    }
+
+    /// The recent questions not synced in a run (not remembered, or the switch off): what went from here meanwhile is no
+    /// Clear (none seen), and a switch-off of "Remember" that is complete ends, as a commit ends it (`switchOffHolds`):
+    /// turned on again later, with no question asked meanwhile, they sync at once.
+    func questionsNotSynced(_ state: inout ICloudSync.State) {
+        state.questionsSeen = [:]
+        guard QuestionsSwitchOff.isOn(questionsURL) else { return }
+        let url = questionsURL, configURL = configURL
+        QuestionHistory.fileLock.withLock {
+            _ = switchOffHolds(StoreFile.read(url), remember: (try? Config.load(from: configURL))?.rememberQuestions)
         }
     }
 
@@ -199,6 +240,43 @@ extension ICloudSyncEngine {
     /// The marks of questions deleted without a Clear: `forgetQuestionsSeen`'s, and `QuestionHistory.write`'s when it
     /// set an unreadable file aside.
     var marks: [URL] { [forgottenURL, QuestionHistory.setAsideMark(of: questionsURL)] }
+
+    /// The recent questions are about to be deleted here without a Clear ("Remember recent questions" turned off): what
+    /// goes isn't cleared elsewhere, and nothing of them goes up meanwhile. Called before the file is cleared, from any
+    /// thread: it waits for no lock. Before it returns, the switch-off holds in this process (`QuestionsSwitchOff`): no
+    /// run's commit writes or uploads the questions, or merges iCloud's into this Mac's file, until it is over (its own
+    /// clear, queued after this, and the config saved with "Remember" off), whatever a run does with the mark and whatever
+    /// was queued on the file queue before it. Then, on the questions' file queue (`QuestionHistory.fileQueue`: before a
+    /// clear the caller queues there after this), the mark next to the record (`forgottenURL`) that a run reads after it
+    /// reads the questions file, so no run, in this process or after a relaunch, takes the deletion for a Clear. `marked`
+    /// is called once, on that queue: nil when the mark was written (or none is needed: sync off and no record yet), or
+    /// the error. Nothing is read or written on the caller's thread (the shell's main thread).
+    public func forgetQuestionsSeen(marked: @escaping @Sendable (Error?) -> Void) {
+        QuestionsSwitchOff.begin(questionsURL, config: configURL)
+        let mark = forgottenURL, stateURL = stateURL, configURL = configURL, now = Platform.current.clock.now
+        QuestionHistory.fileQueue.async {
+            // Also before the first sync has made a record, while sync is on: a run going on may be making it.
+            guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
+            else { return marked(nil) }
+            do {
+                try FileManager.default.createDirectory(at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(ICloudSync.dateText(now).utf8).write(to: mark, options: .atomic)
+                marked(nil)
+            } catch {
+                marked(error)
+            }
+        }
+    }
+
+    /// `forgetQuestionsSeen(marked:)`, a mark that couldn't be written logged.
+    public func forgetQuestionsSeen() {
+        forgetQuestionsSeen { error in
+            if let error { StoreFile.log.error("recent questions: the mark of their deletion wasn't written: \(error)") }
+        }
+    }
+
+    /// The mark `forgetQuestionsSeen` leaves.
+    var forgottenURL: URL { stateURL.deletingLastPathComponent().appendingPathComponent("questions-forgotten") }
 
     /// Whether questions dated `gone` left `history` only because newer ones pushed them out (it is full, and all of them
     /// are older than every question in it).

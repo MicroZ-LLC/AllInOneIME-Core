@@ -483,9 +483,13 @@ struct ICloudSyncReviewFixTests {
         b.ask("Quokka one", at: pt(1))
         b.ask("Quokka two", at: pt(2))
         b.sync(at: pt(3)); a.sync(at: pt(4))
-        // "Remember recent questions" off on A (deleted here, the switch's hook), and on again: B keeps them, A gets them back.
+        // "Remember recent questions" off on A (deleted here, the switch's hook; the switch saved, and a run with it off: the
+        // switch-off complete), and on again: B keeps them, A gets them back.
         try? FileManager.default.removeItem(at: a.engine.questionsURL)
         a.engine.forgetQuestionsSeen()
+        a.edit(at: pt(4.2)) { $0.rememberQuestions = false }
+        a.sync(at: pt(4.4))
+        a.edit(at: pt(4.6)) { $0.rememberQuestions = true }
         a.sync(at: pt(5)); b.sync(at: pt(6))
         #expect(b.questions.count == 2 && a.questions.count == 2, "A: \(a.questions), B: \(b.questions)")
         // "Clear" on A at minute 8 (recorded); B asked one at 7, unseen by A: asked before the Clear, it goes too.

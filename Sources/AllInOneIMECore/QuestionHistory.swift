@@ -125,8 +125,9 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         try Self.fileLock.withLock { try writeHeld(to: url) }
     }
 
-    /// `write`, with `fileLock` held by the caller.
-    func writeHeld(to url: URL) throws -> String? {
+    /// `write`, with `fileLock` held by the caller. Told to a switch-off of "Remember" going on (`QuestionsSwitchOff`),
+    /// with the ticket the write was queued with (`updateLater`; nil: made now).
+    func writeHeld(to url: URL, queued: Int? = nil) throws -> String? {
         let files = FileManager.default
         guard !entries.isEmpty else {
             do {
@@ -134,6 +135,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
             } catch {
                 if !StoreFile.isNoSuchFile(error) { throw error }  // none there: nothing to delete
             }
+            QuestionsSwitchOff.written(url, questions: false, queued: queued)
             return nil
         }
         let found = StoreFile.read(url)
@@ -142,6 +144,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let aside = try Self.setAsideIfUnreadable(url, found: found)
         try Self.replace(url, with: Self.encoder.encode(self))
+        QuestionsSwitchOff.written(url, questions: true, queued: queued)
         return aside
     }
 
@@ -159,7 +162,14 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     @discardableResult
     public static func update(at url: URL = defaultURL, _ change: (inout QuestionHistory) -> Void) throws
         -> (history: QuestionHistory, setAside: String?) {
+        try update(at: url, queued: nil, change)
+    }
+
+    /// `update`, queued with the ticket `queued` (`updateLater`; nil: made now): run once done, written or not.
+    static func update(at url: URL, queued: Int?, _ change: (inout QuestionHistory) -> Void) throws
+        -> (history: QuestionHistory, setAside: String?) {
         try fileLock.withLock {
+            defer { if let queued { QuestionsSwitchOff.ran(queued) } }
             var history = QuestionHistory()
             switch StoreFile.read(url) {
             case .unreadable: throw UnreadableFile()
@@ -168,23 +178,34 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
             case .missing, .undecodable: break
             }
             change(&history)
-            let aside = try history.writeHeld(to: url)
+            let aside = try history.writeHeld(to: url, queued: queued)
             return (history, aside)
         }
     }
 
     /// `update` on `fileQueue`, not waited for: what the main thread does (`@question` recording a question, deleting
-    /// one), so a merge going on never holds typing up. `done` gets the outcome, on that queue.
+    /// one), so a merge going on never holds typing up. `done` gets the outcome, on that queue. The write takes its ticket
+    /// here, on the caller's thread: one queued before "Remember" was turned off neither clears for that switch-off nor
+    /// ends it, and until it has run the switch-off holds whatever the file holds (`QuestionsSwitchOff`).
     public static func updateLater(at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
                                    done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }) {
-        fileQueue.async { done(Result { try update(at: url, change) }) }
+        let queued = QuestionsSwitchOff.queue(url)
+        fileQueue.async { done(Result { try update(at: url, queued: queued, change) }) }
     }
 
     /// Every question deleted (Clear, "Remember recent questions" turned off) on `fileQueue`, not waited for: `write` of
     /// none, which removes the file under `fileLock` without reading it, so one that can't be read now goes too (`update`
     /// would throw `UnreadableFile` and keep it). `done` gets the outcome, on that queue.
     public static func clearLater(at url: URL = defaultURL, done: @escaping @Sendable (Result<Void, Error>) -> Void = { _ in }) {
-        fileQueue.async { done(Result { _ = try QuestionHistory().write(to: url) }) }
+        let queued = QuestionsSwitchOff.queue(url)  // a ticket like `updateLater`'s: a switch-off waits for its own clear
+        fileQueue.async {
+            done(Result {
+                try fileLock.withLock {
+                    defer { QuestionsSwitchOff.ran(queued) }
+                    _ = try QuestionHistory().writeHeld(to: url, queued: queued)
+                }
+            })
+        }
     }
 
     /// Where an earlier build of 0.7.9 kept a record of the questions' last deletion ("recent-questions-deleted" beside
