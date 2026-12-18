@@ -271,9 +271,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 // (`ICloudSync.writeConfig`), and goes up next run merged with iCloud's, item by item, on the record it
                 // had (`savedRecord`). Known limit: an object-valued key (the presets, the keyboard layouts, an app's
                 // settings) changed on two Macs between syncs is still the newer one's whole.
-                let current = (try? Config.load(from: configURL)).map {
-                    ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys))
-                }
+                let file = try? Config.load(from: configURL)
+                let current = file.map { ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys)) }
                 for key in result.applied where keys.contains(Self.topKey(key)) {
                     if let current {
                         if current[key] == after[key] { continue }
@@ -285,13 +284,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                     plan.entries[key] = Self.savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal,
                                                          plan: plan, local: local, state: state)
                 }
+                // The notice of the commands this run marked, as the file has them (Settings may have saved meanwhile).
+                if written.contains(ICloudSync.marksKey) { report.unconfirmedCommands = (file ?? result.config).marked(since: config) }
             }
             report.applied = result.applied.filter { incoming[$0] != nil && written.contains(Self.topKey($0)) && !skipped.contains($0) }
             report.configKeys = written
-            if written.contains("unconfirmedCommands"), !skipped.contains(ICloudSync.commandsKey) {
-                let marked = Set(config.unconfirmedCommands)
-                report.unconfirmedCommands = result.config.unconfirmedCommands.filter { !marked.contains($0) }.map(\.name)
-            }
         }
 
         // The jargon list: a newer one (or a merge) once its file is here and is the one stamped.
