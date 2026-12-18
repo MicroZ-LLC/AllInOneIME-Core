@@ -57,10 +57,7 @@ enum ListPutUp: String, CaseIterable, Sendable, CustomTestStringConvertible {
     var testDescription: String { rawValue }
 
     /// The ways that leave an entry naming no item's time (A's list after it, so A's change on top of it).
-    // OWNER DECISION pending: .previousVersion and .previousVersionOnA (an entry written by 0.7.8, which has no item
-    // times) cannot hold without a format change (always writing `itemsModified`). They are left out here until the
-    // owner chooses between that change and accepting the limit for the 0.7.8 transition.
-    static let withoutItemTimes: [ListPutUp] = [.afterICloudLostIt]
+    static let withoutItemTimes: [ListPutUp] = [.previousVersion, .previousVersionOnA, .afterICloudLostIt]
     /// Those that don't.
     static let withItemTimes: [ListPutUp] = [.thisVersion, .rejoin]
 }
