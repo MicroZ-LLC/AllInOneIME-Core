@@ -99,10 +99,11 @@ public final class DoctorService: Sendable {
     /// that JSON is taken as the explanation alone, cut short.
     public static func parse(_ text: String, findings: [Doctor.Finding]) -> Answer {
         let body = AIConfig.unfenced(text)
-        if let data = body.data(using: .utf8), let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+        if let data = body.data(using: .utf8), let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
            let explanation = object["explanation"] as? String {
             let fixes = (object["fixes"] as? [String] ?? []).compactMap { id -> Int? in
-                guard id.hasPrefix("F"), let n = Int(id.dropFirst()), findings.indices.contains(n - 1), findings[n - 1].fix != nil else { return nil }
+                // n > 0 first: n - 1 of Int.min ("F-9223372036854775808") would trap.
+                guard id.hasPrefix("F"), let n = Int(id.dropFirst()), n > 0, findings.indices.contains(n - 1), findings[n - 1].fix != nil else { return nil }
                 return n - 1
             }
             var seen = Set<Int>()

@@ -80,7 +80,7 @@ public enum AWSCredentialProcess {
     /// The credentials in what the program printed: `{"Version": 1, "AccessKeyId", "SecretAccessKey", "SessionToken"?,
     /// "Expiration"?}` (an ISO 8601 time).
     public static func parse(_ output: Data) throws -> (credentials: AWSCredentials, expiration: Date?) {
-        guard let object = try? JSONSerialization.jsonObject(with: output), let json = object as? [String: Any] else {
+        guard let object = try? OutsideJSON.object(with: output), let json = object as? [String: Any] else {
             throw OutputError(output.isEmpty ? "it printed nothing" : "it isn't a JSON object")
         }
         guard let version = json["Version"] as? NSNumber, !version.isBoolean,
@@ -258,7 +258,7 @@ public enum AWSSSO {
     /// The token cached at `url`; nil when there is none, or it can't be read.
     public static func readToken(at url: URL) -> Token? {
         guard let data = try? Data(contentsOf: url),
-              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
               let token = json["accessToken"] as? String, !token.isEmpty,
               let expires = (json["expiresAt"] as? String).flatMap(AWSTime.parse) else { return nil }
         return Token(accessToken: token, expiresAt: expires)
@@ -279,7 +279,7 @@ public enum AWSSSO {
 
     /// `{"roleCredentials": {"accessKeyId", "secretAccessKey", "sessionToken", "expiration"}}` (milliseconds since 1970).
     public static func parseRoleCredentials(_ data: Data) -> (credentials: AWSCredentials, expiration: Date)? {
-        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+        guard let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
               let role = json["roleCredentials"] as? [String: Any],
               let id = role["accessKeyId"] as? String, !id.isEmpty,
               let secret = role["secretAccessKey"] as? String, !secret.isEmpty,
@@ -291,7 +291,7 @@ public enum AWSSSO {
 
     /// The portal's error message (`{"message": …}`), if any.
     static func errorMessage(_ data: Data) -> String? {
-        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        guard let json = (try? OutsideJSON.object(with: data)) as? [String: Any] else { return nil }
         return (json["message"] as? String) ?? (json["Message"] as? String)
     }
 }

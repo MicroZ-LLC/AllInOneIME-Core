@@ -98,7 +98,7 @@ public struct CodexBackend: SessionBackend {
     }
 
     public func signedIn(line: Data) -> Bool? {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any],
               object["method"] == nil, object["id"] as? Int == Self.accountRequest else { return nil }
         guard let result = object["result"] as? [String: Any] else { return false }
         return result["account"] is [String: Any] || result["requiresOpenaiAuth"] as? Bool == false
@@ -202,7 +202,7 @@ final class CodexDriver: SessionDriver {
     }
 
     func received(_ line: Data) -> (events: [ClaudeSession.Event], replies: [Data]) {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return ([], []) }
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any] else { return ([], []) }
         let method = object["method"] as? String
         if let method, let id = object["id"] {
             return ([.permissionRequest(id: "\(id)")], [Self.line(["id": id].merging(Self.refusal(method)) { $1 })])
@@ -245,12 +245,16 @@ final class CodexDriver: SessionDriver {
         case "thread/compacted":
             return [.compacting]
         case "thread/tokenUsage/updated":
-            // The thread's total so far, less what it had before the turn: the turn's.
+            // The thread's total so far, less what it had before the turn: the turn's. None where a difference doesn't
+            // fit in an Int (malformed counts): no usage, never a trap.
             let usage = params["tokenUsage"] as? [String: Any]
             func tokens(_ key: String) -> Int? { ((usage?[key] as? [String: Any])?["totalTokens"] as? NSNumber)?.intValue }
             guard let total = tokens("total") else { return [] }
-            if tokensBefore == nil { tokensBefore = total - (tokens("last") ?? 0) }
-            return [.usage(total - (tokensBefore ?? 0))]
+            if tokensBefore == nil, case let (before, false) = total.subtractingReportingOverflow(tokens("last") ?? 0) {
+                tokensBefore = before
+            }
+            guard let before = tokensBefore, case let (turn, false) = total.subtractingReportingOverflow(before) else { return [] }
+            return [.usage(turn)]
         case "item/reasoning/summaryTextDelta", "item/reasoning/textDelta", "item/reasoning/summaryPartAdded":
             return [.working]
         case "turn/completed":

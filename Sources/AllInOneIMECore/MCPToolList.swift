@@ -117,7 +117,7 @@ public enum MCPToolList {
         for await line in answers {
             // Only the answer to the request sent last: a notification, or a request of the server's own (`ping`,
             // `roots/list`: a `method`, an id of its own), isn't one.
-            guard let message = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], message["method"] == nil,
+            guard let message = (try? OutsideJSON.object(with: line)) as? [String: Any], message["method"] == nil,
                   let id = message["id"] as? Int, id == awaited else { continue }
             if message["error"] != nil { throw MCPToolListError.failed }
             let result = message["result"] as? [String: Any] ?? [:]
@@ -196,7 +196,7 @@ public enum MCPToolList {
 
     /// The JSON-RPC answer in a response: its body, or the last message in a server-sent events body.
     static func message(in data: Data) -> [String: Any]? {
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { return object }
+        if let object = try? OutsideJSON.object(with: data) as? [String: Any] { return object }
         var stream = Events(), last: [String: Any]?
         for byte in data {
             if let message = stream.read(byte) { last = message }
@@ -221,7 +221,7 @@ public enum MCPToolList {
             guard !line.isEmpty else {
                 defer { event = Data() }
                 guard !event.isEmpty else { return nil }
-                return try? JSONSerialization.jsonObject(with: event) as? [String: Any]
+                return try? OutsideJSON.object(with: event) as? [String: Any]
             }
             defer { line.removeAll(keepingCapacity: true) }
             if line.starts(with: "data:".utf8) {

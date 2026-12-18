@@ -243,7 +243,7 @@ public enum ICloudSync {
 
         /// The file's entries. Throws when it isn't a JSON object at all (a corrupt file: set aside, never overwritten).
         public static func parse(_ data: Data) throws -> RemoteSettings {
-            guard case let .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init) else {
+            guard case let .object(fields)? = (try? OutsideJSON.object(with: data)).flatMap(AIConfig.JSONValue.init) else {
                 throw ReadError.notAnObject
             }
             var settings = RemoteSettings(entries: fields.compactMapValues(Entry.init(json:)))
@@ -321,7 +321,7 @@ public enum ICloudSync {
         /// The record at `url`: a new one (a new Mac id: this Mac joins again) when there is none or it can't be read.
         public static func load(from url: URL) -> State {
             guard let data = try? Data(contentsOf: url),
-                  case let .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init),
+                  case let .object(fields)? = (try? OutsideJSON.object(with: data)).flatMap(AIConfig.JSONValue.init),
                   case let .string(mac)? = fields["macID"], !mac.isEmpty else { return State() }
             var state = State(macID: mac)
             if case let .object(entries)? = fields["entries"] { state.entries = entries.compactMapValues(Entry.init(json:)) }
@@ -1063,7 +1063,7 @@ public enum ICloudSync {
                 }
             }
             guard let data = try? JSONEncoder().encode(AIConfig.JSONValue.object(file)),
-                  var next = try? JSONDecoder().decode(Config.self, from: data) else {
+                  var next = try? OutsideJSON.decode(Config.self, from: data) else {
                 rejected[key] = .wrongType
                 continue
             }

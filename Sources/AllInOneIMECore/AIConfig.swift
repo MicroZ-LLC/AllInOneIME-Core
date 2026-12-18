@@ -166,30 +166,6 @@ public enum AIConfig {
         case array([JSONValue])
         case object([String: JSONValue])
 
-        init?(_ any: Any) {
-            switch any {
-            case is NSNull: self = .null
-            case let number as NSNumber:
-                self = number.isBoolean ? .bool(number.boolValue) : .number(number.doubleValue)
-            case let string as String: self = .string(string)
-            case let array as [Any]:
-                var items: [JSONValue] = []
-                for item in array {
-                    guard let value = JSONValue(item) else { return nil }
-                    items.append(value)
-                }
-                self = .array(items)
-            case let object as [String: Any]:
-                var fields: [String: JSONValue] = [:]
-                for (key, item) in object {
-                    guard let value = JSONValue(item) else { return nil }
-                    fields[key] = value
-                }
-                self = .object(fields)
-            default: return nil
-            }
-        }
-
         var foundation: Any {
             switch self {
             case .null: return NSNull()
@@ -255,7 +231,7 @@ public enum AIConfig {
     public static func parse(_ text: String) throws -> Proposal {
         let body = unfenced(text)
         guard let data = body.data(using: .utf8),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
               Set(object.keys).isSubset(of: ["changes", "note"]),
               let list = object["changes"] as? [Any] else { throw ParseError.unreadable }
         var note: String?
@@ -548,30 +524,30 @@ public enum AIConfig {
 
     /// The config file at `url` as a JSON object, `change` made to its top-level keys, and written back with only the
     /// keys that changed rewritten (`JSONFileText.patched`): every other key keeps its text as it was, numbers too (a
-    /// large integer isn't turned into a float). Throws when it isn't a JSON object (nothing is written then). Under
-    /// `fileLock`.
+    /// large integer isn't turned into a float). Throws when it isn't a JSON object, or one that can't be changed in place
+    /// (nothing is written then). Under `fileLock`.
     public static func patchingFile(at url: URL, _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         let data = try Data(contentsOf: url)
-        guard case var .object(file)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(JSONValue.init) else {
+        guard case var .object(file)? = (try? OutsideJSON.object(with: data)).flatMap(JSONValue.init) else {
             throw ConfigError.malformed(path: url.path, detail: "not a JSON object")
         }
         let before = file
         try change(&file)
         let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
         guard !changed.isEmpty else { return }
-        if let text = JSONFileText.patched(String(decoding: data, as: UTF8.self), setting: file, keys: changed) {
-            return try Data(text.utf8).write(to: url, options: .atomic)
+        // Text it can't patch in place (it parses, but not as expected): left as it is. Written whole it would lose what
+        // a `JSONValue` doesn't keep (a large integer's digits, the order and the layout), and a change is never worth that.
+        // A UTF-16 or UTF-32 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
+        guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, setting: file, keys: changed) else {
+            throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }
-        // Text it can't patch in place (it parses, but not as expected): written whole, as `Config.write` does.
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try encoder.encode(JSONValue.object(file)).write(to: url, options: .atomic)
+        try Data(text.utf8).write(to: url, options: .atomic)
     }
 
     /// `config` as its file holds it, key by key.
     static func encoded(_ config: Config) -> [String: JSONValue] {
-        guard let data = try? JSONEncoder().encode(config), case let .object(object)? = (try? JSONSerialization.jsonObject(with: data))
+        guard let data = try? JSONEncoder().encode(config), case let .object(object)? = (try? OutsideJSON.object(with: data))
             .flatMap(JSONValue.init) else { return [:] }
         return object
     }
@@ -621,42 +597,6 @@ public enum AIConfig {
         case .gemini: config.gemini.model = model
         case .openai: config.openai.model = model
         case .hosted, .apple: break
-        }
-    }
-}
-
-extension AIConfig.JSONValue: Encodable {
-    /// As JSON: whole numbers without a fraction (as `Config` writes its counts), the rest as they are.
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
-        switch self {
-        case .null: try c.encodeNil()
-        case let .bool(value): try c.encode(value)
-        case let .number(value):
-            if value == value.rounded(), abs(value) < 1e15 { try c.encode(Int64(value)) } else { try c.encode(value) }
-        case let .string(value): try c.encode(value)
-        case let .array(items): try c.encode(items)
-        case let .object(fields): try c.encode(fields)
-        }
-    }
-}
-
-extension AIConfig.JSONValue: Decodable {
-    /// Any JSON value, as it is (an entry a later version wrote, kept to be written back: `Config.unreadCustomCommands`).
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if c.decodeNil() {
-            self = .null
-        } else if let value = try? c.decode(Bool.self) {
-            self = .bool(value)
-        } else if let value = try? c.decode(Double.self) {
-            self = .number(value)
-        } else if let value = try? c.decode(String.self) {
-            self = .string(value)
-        } else if let items = try? c.decode([AIConfig.JSONValue].self) {
-            self = .array(items)
-        } else {
-            self = .object(try c.decode([String: AIConfig.JSONValue].self))
         }
     }
 }

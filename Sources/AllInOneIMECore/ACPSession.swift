@@ -257,7 +257,7 @@ final class ACPDriver: SessionDriver {
     }
 
     func received(_ line: Data) -> (events: [ClaudeSession.Event], replies: [Data]) {
-        guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return ([], []) }
+        guard let object = try? OutsideJSON.object(with: line) as? [String: Any] else { return ([], []) }
         let method = object["method"] as? String
         // What the agent asks: refused (a tool's permission: cancelled, i.e. denied; anything else: no such method).
         if let method, let id = object["id"] {
@@ -374,12 +374,12 @@ final class ACPDriver: SessionDriver {
         return ClaudeSession.line(["jsonrpc": "2.0", "id": serial, "method": method, "params": params])
     }
 
-    /// The tokens a prompt's response says it used (`usage`: `totalTokens`, else its input and output); nil: none said.
+    /// The tokens a prompt's response says it used (`usage`: `totalTokens`, else its input and output, summed by
+    /// `ClaudeSession.tokens`); nil: none said, or malformed.
     static func usage(_ result: [String: Any]?) -> Int? {
         guard let usage = result?["usage"] as? [String: Any] else { return nil }
-        if let total = (usage["totalTokens"] as? NSNumber)?.intValue { return total }
-        let counts = ["inputTokens", "outputTokens"].compactMap { (usage[$0] as? NSNumber)?.intValue }
-        return counts.isEmpty ? nil : counts.reduce(0, +)
+        if let total = (usage["totalTokens"] as? NSNumber)?.intValue { return ClaudeSession.tokens([total]) }
+        return ClaudeSession.tokens(["inputTokens", "outputTokens"].compactMap { (usage[$0] as? NSNumber)?.intValue })
     }
 
     /// A JSON-RPC error as the session's: not signed in (ACP's auth_required, -32000, or its words), else its message.

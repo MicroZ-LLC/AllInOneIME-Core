@@ -155,7 +155,7 @@ public struct ExtensionSourceStatus: Codable, Equatable, Sendable {
     /// isn't a JSON object at all is moved aside (`sources.json.bad-<date>`), never overwritten, and reads as empty.
     public static func load(from file: URL) -> [String: ExtensionSourceStatus] {
         guard let data = try? Data(contentsOf: file) else { return [:] }
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyyMMdd-HHmmss"

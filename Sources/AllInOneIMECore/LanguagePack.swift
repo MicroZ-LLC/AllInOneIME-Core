@@ -394,7 +394,7 @@ public enum LanguagePackMigration {
     /// settings file at all, librime has deployed for them (the default had Chinese then).
     public static func wantsChinese(configFile: URL = Config.defaultURL, rimeUserFolder: URL) -> Bool {
         if FileManager.default.fileExists(atPath: configFile.path) {
-            guard let data = try? Data(contentsOf: configFile), let config = try? JSONDecoder().decode(Config.self, from: data) else {
+            guard let data = try? Data(contentsOf: configFile), let config = try? OutsideJSON.decode(Config.self, from: data) else {
                 return true  // unreadable: keep what they may have had rather than take pinyin away
             }
             return config.inputLanguages.contains(.chinese)

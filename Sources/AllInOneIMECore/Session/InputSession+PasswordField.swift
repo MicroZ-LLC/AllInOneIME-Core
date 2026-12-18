@@ -55,7 +55,7 @@ extension InputSession {
     func fieldRead(_ context: FieldContext, id: Int, focus: Int?) {
         guard focus == nil || focus == fieldSession else { return }
         takePasswordField(context)
-        if id < 0 { suggestionsFieldRead(context, pause: -id) } else { autocompleteRead(context, id: id) }
+        if id < 0 { suggestionsFieldRead(context, pause: Int(clamping: id.magnitude)) } else { autocompleteRead(context, id: id) }
     }
 
     /// Whether nothing of this field may leave the device: secure input on (`secureInputActive`), or a field told to be a

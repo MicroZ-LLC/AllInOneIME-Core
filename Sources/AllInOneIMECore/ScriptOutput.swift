@@ -13,7 +13,7 @@ public enum ScriptOutput: Hashable, Sendable {
     /// panel says it's not one).
     public static func parse(_ text: String) -> ScriptOutput {
         guard text.drop(while: \.isWhitespace).hasPrefix("{"), let data = text.data(using: .utf8),
-              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return .text(text) }
+              let object = (try? OutsideJSON.object(with: data)) as? [String: Any] else { return .text(text) }
         if let items = object["items"] as? [[String: Any]] {
             return .list(ScriptList(items: items.compactMap(ScriptItem.init(json:)).prefix(ScriptList.maxItems).map { $0 },
                                     rerun: (object["rerun"] as? NSNumber)?.doubleValue))
