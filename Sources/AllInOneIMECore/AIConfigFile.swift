@@ -186,6 +186,65 @@ enum JSONFileText {
         }
     }
 
+    /// Each number of the JSON text `text` as the text writes it, by its path (an object's field by its key, a list's
+    /// item by its index, "[0]"), for writing back what a writer didn't change as it was (`AIConfig.FileJSON`); nil
+    /// when it isn't JSON this reads, or nested deeper than `OutsideJSON.maximumDepth`.
+    static func numbers(in text: String) -> [[String]: String]? {
+        let bytes = Array(text.utf8)
+        var found: [[String]: String] = [:]
+        // A UTF-8 byte order mark (`text(of:)` keeps it) is skipped, as `scan` does.
+        guard skipValue(bytes, from: bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? 3 : 0, at: [], numbers: &found) != nil else { return nil }
+        return found
+    }
+
+    /// `skipValue` read through, after the space before the value: each number in it put into `numbers` by its path,
+    /// from `path`; nil when it isn't JSON.
+    private static func skipValue(_ bytes: [UInt8], from start: Int, at path: [String], numbers: inout [[String]: String]) -> Int? {
+        var i = start
+        func skipSpace() { while i < bytes.count, [0x20, 0x09, 0x0A, 0x0D].contains(bytes[i]) { i += 1 } }
+        skipSpace()
+        guard i < bytes.count else { return nil }
+        let open = bytes[i], object = open == UInt8(ascii: "{")
+        guard object || open == UInt8(ascii: "[") else {
+            guard let end = skipValue(bytes, from: i) else { return nil }
+            if open == UInt8(ascii: "-") || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(open) {
+                numbers[path] = String(decoding: bytes[i..<end], as: UTF8.self)
+            }
+            return end
+        }
+        guard path.count < OutsideJSON.maximumDepth else { return nil }
+        i += 1
+        skipSpace()
+        if i < bytes.count, bytes[i] == (object ? UInt8(ascii: "}") : UInt8(ascii: "]")) { return i + 1 }
+        var keys = Set<String>(), index = 0
+        while i < bytes.count {
+            var key = "[\(index)]"
+            if object {
+                skipSpace()
+                guard let end = skipValue(bytes, from: i), bytes[i] == UInt8(ascii: "\""),
+                      let name = (try? OutsideJSON.object(with: Data(bytes[i..<end]), options: .fragmentsAllowed)) as? String
+                else { return nil }
+                (key, i) = (name, end)
+                skipSpace()
+                guard i < bytes.count, bytes[i] == UInt8(ascii: ":") else { return nil }
+                i += 1
+            }
+            // A key the object has again: Foundation's readers take its first value, and so does this.
+            var again: [[String]: String] = [:]
+            let first = keys.insert(key).inserted
+            guard let end = first ? skipValue(bytes, from: i, at: path + [key], numbers: &numbers)
+                : skipValue(bytes, from: i, at: path + [key], numbers: &again) else { return nil }
+            i = end
+            index += 1
+            skipSpace()
+            guard i < bytes.count, bytes[i] == UInt8(ascii: ",") else {
+                return i < bytes.count && bytes[i] == (object ? UInt8(ascii: "}") : UInt8(ascii: "]")) ? i + 1 : nil
+            }
+            i += 1
+        }
+        return nil
+    }
+
     /// The spaces before a member's key on its line.
     static func indentation(of member: Member, in bytes: [UInt8]) -> String {
         var start = member.keyStart
