@@ -37,7 +37,7 @@ extension RimeService {
         do {
             try prepareLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir)
         } catch {
-            log.error("lunar date database not copied into the Rime user folder: \(error.localizedDescription)")
+            log.error("lunar date database not copied into the Rime user folder: \(type(of: error)), \(private: error.localizedDescription)")
         }
     }
 
@@ -89,7 +89,7 @@ extension RimeService {
         do {
             try prepareOpenCC(from: bundled, userDataDir: userDataDir)
         } catch {
-            log.error("OpenCC data not copied into the Rime user folder: \(error.localizedDescription)")
+            log.error("OpenCC data not copied into the Rime user folder: \(type(of: error)), \(private: error.localizedDescription)")
         }
     }
 

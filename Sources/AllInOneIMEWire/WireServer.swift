@@ -518,7 +518,7 @@ public final class WireServer: @unchecked Sendable {
             settings = service
             return true
         } catch {
-            environment.log("test settings: \(error)")
+            environment.log("test settings: \(type(of: error))")  // its description may hold a path
             return false
         }
     }

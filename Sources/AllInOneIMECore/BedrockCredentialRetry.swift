@@ -25,6 +25,8 @@ extension ChatClient {
     /// credentials are refreshed (`Resolved.refresh`, else loaded again) and the request sent again, once. The model ID
     /// goes out as the region can call it (`Config.bedrockModelId`); refused as one Bedrock doesn't serve there, the
     /// error names the two (`BedrockError.modelNotInRegion`), not only "The provided model identifier is invalid."
+    /// Both decided on the error as Bedrock said it; any other error masked with the attempt's credentials
+    /// (`CredentialMask`): a session token may share a run of characters with the type decided on.
     func bedrockStream(_ body: ConverseRequest, config: Config,
                        loadCredentials: @escaping CredentialLoader) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let bedrock = self.bedrock
@@ -36,8 +38,8 @@ extension ChatClient {
                 let region = config.bedrockRegion(profileRegion: resolved.region)
                 let modelId = config.bedrockModelId(in: region)
                 do {
-                    let stream = bedrock.converseStream(body, modelId: modelId, region: region,
-                                                        credentials: resolved.credentials, timeout: config.timeoutSeconds)
+                    let stream = bedrock.converseStream(body, modelId: modelId, region: region, credentials: resolved.credentials,
+                                                        timeout: config.timeoutSeconds, masking: false)
                     for try await event in stream {
                         answered = true
                         continuation.yield(event)
@@ -53,6 +55,8 @@ extension ChatClient {
                     }
                 } catch let error as BedrockError where error.isInvalidModel {
                     throw BedrockError.modelNotInRegion(model: modelId, region: region)
+                } catch {
+                    throw CredentialMask(resolved.credentials.accessKeyId, resolved.credentials.sessionToken).hiding(error)
                 }
             }
         }

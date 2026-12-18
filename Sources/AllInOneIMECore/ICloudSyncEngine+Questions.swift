@@ -271,7 +271,7 @@ extension ICloudSyncEngine {
     /// `forgetQuestionsSeen(marked:)`, a mark that couldn't be written logged.
     public func forgetQuestionsSeen() {
         forgetQuestionsSeen { error in
-            if let error { StoreFile.log.error("recent questions: the mark of their deletion wasn't written: \(error)") }
+            if let error { StoreFile.log.error("recent questions: the mark of their deletion wasn't written: \(type(of: error))") }
         }
     }
 

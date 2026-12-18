@@ -14,36 +14,29 @@ enum WholeAnswer {
     /// written, so the configured wait (15 s by default, between a stream's chunks) would cut off a slow model.
     static let minimumTimeout: TimeInterval = 60
 
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`), as `SSEStream.events`.
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`), and the key masked in the error (`masking`), as
+    /// `SSEStream.events`.
     static func events(_ streamed: URLRequest, provider: Provider, session: URLSession,
-                       warmth: ConnectionWarmth? = nil) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        let secret = HTTPProviders.secret(of: streamed)
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    let request = try unstreamed(streamed, provider: provider)
-                    // Every redirect refused, as a stream's.
-                    let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
-                    guard let http = response as? HTTPURLResponse else {
-                        throw ProviderError.invalidResponse(provider, "not an HTTP response")
-                    }
-                    var body = [UInt8]()
-                    for try await byte in bytes {
-                        body.append(byte)
-                        if body.count >= (http.statusCode == 200 ? limit : 64 * 1024) { break }
-                    }
-                    guard http.statusCode == 200 else {
-                        throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
-                                                      body: HTTPProviders.hiding(secret, in: body))
-                    }
-                    warmth?.answered(request.url)
-                    for event in try events(fromBody: body, provider: provider, hiding: secret) { continuation.yield(event) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
+                       warmth: ConnectionWarmth? = nil, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        let secret = masking ? HTTPProviders.secret(of: streamed) : nil
+        return taskStream(hiding: masking ? CredentialMask(secret) : nil, cappingLater: true) { continuation in
+            let request = try unstreamed(streamed, provider: provider)
+            // Every redirect refused, as a stream's.
+            let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
+            guard let http = response as? HTTPURLResponse else {
+                throw ProviderError.invalidResponse(provider, "not an HTTP response")
             }
-            continuation.onTermination = { _ in task.cancel() }
+            var body = [UInt8]()
+            for try await byte in bytes {
+                body.append(byte)
+                if body.count >= (http.statusCode == 200 ? limit : 64 * 1024) { break }
+            }
+            guard http.statusCode == 200 else {
+                throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
+                                              body: HTTPProviders.hiding(secret, in: body))
+            }
+            warmth?.answered(request.url)
+            for event in try events(fromBody: body, provider: provider, hiding: secret) { continuation.yield(event) }
         }
     }
 
@@ -67,8 +60,9 @@ enum WholeAnswer {
         do {
             return try events(fromBody: body, provider: provider)
         } catch {
-            guard let secret, String(decoding: body, as: UTF8.self).contains(secret) else { throw error }
-            return try events(fromBody: HTTPProviders.hiding(secret, in: body), provider: provider)
+            let hidden = HTTPProviders.hiding(secret, in: body)
+            guard hidden != body else { throw error }
+            return try events(fromBody: hidden, provider: provider)
         }
     }
 
