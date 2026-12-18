@@ -261,16 +261,18 @@ public enum ChatHandoff {
     }
 
     /// `atAgent`: the agent `.atAgent` stands for, `@agent`'s when it's installed (`Composer.pickedAgent`); nil, and
-    /// `.atAgent` does nothing (nil). Every other destination has its action.
-    public static func action(_ destination: Destination, prompt: String, copied: String, atAgent: AgentKind? = nil) -> Action? {
+    /// `.atAgent` does nothing (nil). Every other destination has its action. `shown`: the prompt as the panel shows it,
+    /// where `prompt` is it hidden (`Egress`): a web address carries it only where that fits too (`web`).
+    public static func action(_ destination: Destination, prompt: String, copied: String, atAgent: AgentKind? = nil,
+                              shown: String? = nil) -> Action? {
         switch destination {
         case .atAgent: return atAgent.map { .agent($0, prompt: prompt) }
         case .claudeCode: return .agent(.claude, prompt: prompt)
         case .geminiCLI: return .agent(.gemini, prompt: prompt)
         case .kiroCLI: return .agent(.kiro, prompt: prompt)
         case .customAgent: return .agent(.custom, prompt: prompt)
-        case .claudeWeb: return web("https://claude.ai/new", prompt)
-        case .chatgpt: return web("https://chatgpt.com/", prompt)
+        case .claudeWeb: return web("https://claude.ai/new", prompt, shown: shown)
+        case .chatgpt: return web("https://chatgpt.com/", prompt, shown: shown)
         // No way to fill its message box from the address that works reliably.
         case .gemini: return .open(URL(string: "https://gemini.google.com/app")!, clipboard: prompt)
         case .copy: return .copy(copied)
@@ -278,16 +280,20 @@ public enum ChatHandoff {
         case .claudeSession: return nil
         case .codexCLI: return .codex(prompt: prompt)
         // Their documented links fill in the message box (the user sends it): Claude's opens its Claude Code.
-        case .claudeApp: return web("claude://code/new", prompt)
-        case .codexApp: return web("codex://threads/new", prompt, parameter: "prompt")
+        case .claudeApp: return web("claude://code/new", prompt, shown: shown)
+        case .codexApp: return web("codex://threads/new", prompt, parameter: "prompt", shown: shown)
         }
     }
 
-    /// `base` with `?q=` (`parameter`) and the text, when that is no longer than `maxURLLength`; else `base`, the text on
-    /// the clipboard.
-    static func web(_ base: String, _ text: String, parameter: String = "q") -> Action {
+    /// `base` with `?q=` (`parameter`) and the text, when that is no longer than `maxURLLength`, nor with `shown` (the
+    /// text as the panel shows it, before hiding) in its place; else `base`, the text on the clipboard. So a conversation
+    /// too long for the address as shown goes by the clipboard, however short hiding made it.
+    static func web(_ base: String, _ text: String, parameter: String = "q", shown: String? = nil) -> Action {
         let query = "?\(parameter)="
-        if let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed), base.count + query.count + encoded.count <= maxURLLength,
+        func fits(_ text: String) -> Bool {
+            text.addingPercentEncoding(withAllowedCharacters: queryAllowed).map { base.count + query.count + $0.count <= maxURLLength } ?? false
+        }
+        if fits(text), shown.map(fits) ?? true, let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed),
            let url = URL(string: base + query + encoded) {
             return .open(url, clipboard: nil)
         }

@@ -507,19 +507,22 @@ extension Composer {
         // was sent (`Egress`): what was hidden from the requests, the answers' put back as shown, are placeholders again,
         // which stay. What the question was about is hidden before it is quoted ("> " before each line would cut a value
         // over two of them), with the rest. Copying it is for the user's own clipboard: as shown.
-        var hidden = Egress.Verdict.asIs
+        // A web chat's address carries it only where it fits as shown too (`ChatHandoff.web`): one too long for it goes by
+        // the clipboard, however short hiding made it.
+        var (hidden, shownPrompt) = (Egress.Verdict.asIs, "")
         func handoffPrompt(guide: String? = nil) -> String {
             let conversation = { ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot,
                                                     front: front, limit: limit, guide: guide, hiding: $0) }
-            let shown = conversation { $0 }
-            guard destination != .copy else { return shown }
+            shownPrompt = conversation { $0 }
+            guard destination != .copy else { return shownPrompt }
             hidden = sending(to: .handOff, composing: conversation)
-            return hidden.sent([shown])?.first ?? ""
+            return hidden.sent([shownPrompt])?.first ?? ""
         }
-        guard let action = ChatHandoff.action(destination, prompt: handoffPrompt(),
+        let handedOn = handoffPrompt()
+        guard let action = ChatHandoff.action(destination, prompt: handedOn,
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
                                                                          screenshot: screenshot, front: front, limit: limit),
-                                              atAgent: pickedAgent) else { return [] }
+                                              atAgent: pickedAgent, shown: shownPrompt) else { return [] }
         // A coding agent reads files: for a conversation about AllInOneIME it is told where the user guide is.
         func guided(_ sent: String) -> String {
             let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
