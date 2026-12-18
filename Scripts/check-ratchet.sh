@@ -5,9 +5,10 @@
 # in the list (--list, default Scripts/oversized-files.txt) with their size, and may not grow past it. A file that
 # shrank is locked in at its new size with --update (the script says when); nothing here ever raises a number. With
 # --base REF (CI: the PR's base) it also checks that the baselines themselves only went down: no listed file's number
-# raised; no path listed that REF's list lacks, unless git sees it as a file REF's list names, renamed (git diff -M),
-# at no more than that file's number (so a new file can't take the line of one deleted or gone under the limit); no
-# more files or lines listed in all; and no SwiftLint violation in the SwiftLint baseline (--lint-baseline, default
+# raised; no path listed that REF's list lacks, unless git sees it as a file REF's list names, renamed (git diff -M;
+# a file moved with a plain `mv` once its new path is staged, which the check says when it isn't), at no more than
+# that file's number (so a new file can't take the line of one deleted or gone under the limit); no more files or
+# lines listed in all; and no SwiftLint violation in the SwiftLint baseline (--lint-baseline, default
 # .swiftlint.baseline.json) that REF's lacks (a moved file is fine).
 # Every path is relative to the current directory, the root of the repository it checks: this repository's
 # `make ratchet` (part of `make lint`; `make lint LINT_BASE=REF` passes --base) runs it here, and the macOS shell runs
@@ -123,28 +124,33 @@ if [ "$mode" = --base ]; then
     entries "$tmp/was.txt" >"$tmp/was"
     # The renames since the base as git sees them, "RSCORE OLD NEW": base and working tree, as the sizes and the list
     # are read; -M, whatever the machine's diff.renames says. No -C or -B: a file still there was not renamed, so a
-    # file that only went under the limit leaves its line to no one.
+    # file that only went under the limit leaves its line to no one. git sees only the files it tracks: a file moved
+    # with a plain `mv` is a rename once its new path is staged (`git add`), so a new path that is still untracked
+    # (in the folders checked, not in the index) is named as such.
     git -c core.quotePath=false diff -M --name-status --diff-filter=R "$base" -- >"$tmp/renames"
+    git -c core.quotePath=false ls-files --others -- "$@" >"$tmp/untracked"
     awk -v base="$base" '
         # The first inputs are told by their names, not by NR == FNR: with an empty list at the base, that test holds
         # for the next input as well. (No apostrophe in here: this is inside the single-quoted awk program.)
         FILENAME == ARGV[1] { was[$2] = $1; files0++; lines0 += $1; next }
         FILENAME == ARGV[2] { from[$3] = $2; next }
+        FILENAME == ARGV[3] { untracked[$0] = 1; next }
         {
             files1++; lines1 += $1
             # A path the base listed keeps its own number; a new one only that of the listed file renamed to it.
             if ($2 in was) old = $2
             else if (($2 in from) && (from[$2] in was)) old = from[$2]
             else {
-                printf "  %s: %d, new: the list at %s names neither it nor a file git sees renamed to it\n",
-                    $2, $1, base
+                printf "  %s: %d, new: the list at %s names neither it nor a file git sees renamed to it%s\n",
+                    $2, $1, base, (($2 in untracked) ? " (it is untracked: git sees a file moved with mv as" \
+                    " renamed once it is staged, git add it)" : "")
                 next
             }
             if ($1 > was[old]) printf "  %s: %d, was %d%s\n", $2, $1, was[old], (old == $2 ? "" : " as " old)
         }
         END { if (files1 > files0) printf "  %d files listed, were %d\n", files1, files0
               if (lines1 > lines0) printf "  %d lines listed in all, were %d\n", lines1, lines0 }' \
-        "$tmp/was" "$tmp/renames" "$tmp/listed" >"$tmp/raised"
+        "$tmp/was" "$tmp/renames" "$tmp/untracked" "$tmp/listed" >"$tmp/raised"
     if [ -s "$tmp/raised" ]; then
         echo "check-ratchet: $list went up since $base:" >&2
         cat "$tmp/raised" >&2

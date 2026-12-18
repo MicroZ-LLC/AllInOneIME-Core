@@ -11,10 +11,11 @@
 #     its types, "AllInOneIMECoreTests.Outer.Inner") and its function (`name`, "test(_:)"), which `swift test list` names
 #     "AllInOneIMECoreTests.Outer/Inner/test(_:)" ("AllInOneIMECoreTests.test()" outside a type). A run with an XCTest
 #     failure (none in this repository) isn't run again. The results are read as XML, as the retry's are (python3's
-#     expat, from PATH; a report that isn't well-formed, or declares a DOCTYPE or an entity, runs nothing again): a
-#     test failed when its <testcase>, a child of a <testsuite>, has a <failure> or <error> child; text, CDATA and
-#     comments are no evidence. Without python3 a line scanner reads them (a line with "<testcase " opens a test, a
-#     later "<failure" or "<error" marks it failed), and the retry is then never accepted (below).
+#     expat, from PATH; a report that isn't well-formed, declares a DOCTYPE or an entity, or has a <testcase> element
+#     anywhere but in a <testsuite> child of the root <testsuites>, runs nothing again): a test failed when its
+#     <testcase> has a <failure> or <error> child; text, CDATA and comments are no evidence. Without python3 a line
+#     scanner reads them (a line with "<testcase " opens a test, a later "<failure" or "<error" marks it failed), and
+#     the retry is then never accepted (below).
 #   - `swift test list --skip-build` looks for the built tests where its options say, so it is asked in the first run's
 #     build: it takes the first run's arguments (after `swift test`) without the run's own options, --filter, --skip,
 #     --xunit-output, --parallel/--no-parallel and --num-workers (either form, "--opt V" or "--opt=V", with its value),
@@ -32,7 +33,8 @@
 #     "0.0" or "9.4125e-05": Swift Testing writes it only when the test reached its end), with no <failure>, <error>
 #     or <skipped> child, and no other test is there (text, comments and CDATA are no evidence); and no <testsuite>
 #     says a test didn't pass: its failures, errors and skipped totals (Swift Testing writes all three on each) are 0
-#     where they are there (one left out says nothing; one that isn't a count, digits only, proves no pass either).
+#     and its tests total is the number of its own <testcase> children (suite by suite, not summed), where they are
+#     there (one left out says nothing; one that isn't a count, digits only, proves no pass either).
 #     Otherwise it's a real failure (the first run's status), and each thing not proven is named with the reason. The
 #     verdict is held in a variable that only these checks' own exit statuses set: no written file decides it, so a
 #     lost write can't make a pass. A list in its work folder that can't be written at all ends it before the retry,
@@ -85,8 +87,11 @@ grep -Eq "Executed [0-9]+ tests?, with [1-9][0-9]* failures?" "$work/first.log" 
 # read_xml(file, start, end, path) reads the file through expat, calling start(name, attrs) and end(name) for each
 # element (path: the open elements, kept by the handlers), or names why it can't and exits 1: it isn't well-formed XML
 # (a file cut off, or with anything after its root), it declares a DOCTYPE or an entity (refused before anything is
-# expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), or a handler
-# raised Refused. Any other end of the reader (an exception, a crash) is non-zero too: the exit status is python3's.
+# expanded: the macOS /usr/bin/python3 links an expat older than its own guard against nested entities), it has a
+# <testcase> element anywhere but in a <testsuite> child of the root <testsuites> (under the root, in <properties> or
+# <system-out>, in a nested suite or test: unseen by one reader's checks, or a test only one of them takes, so both
+# refuse the whole report; real reports never have one there), or a handler raised Refused. Any other end of the
+# reader (an exception, a crash) is non-zero too: the exit status is python3's.
 xml_reader() { xml_program | python3 -I - "$@"; }
 xml_program() {    # what xml_reader runs: the part shared, then the reader (this function's stdin)
     cat <<'PY'
@@ -103,8 +108,13 @@ def refuse(*_):
     raise Refused("it declares a DOCTYPE or an entity")
 
 def read_xml(file, start, end, path):
+    def placed(name, attrs):
+        if name == "testcase" and path != ["testsuites", "testsuite"]:
+            raise Refused("a <testcase> in <%s>" % "> <".join(path) if path else "a <testcase> as the root")
+        start(name, attrs)
+
     parser = expat.ParserCreate()
-    parser.StartElementHandler = start
+    parser.StartElementHandler = placed
     parser.EndElementHandler = end
     parser.StartDoctypeDeclHandler = refuse
     parser.EntityDeclHandler = refuse
@@ -123,19 +133,21 @@ PY
 # The failed tests: "classname<TAB>name", once each.
 if command -v python3 > /dev/null 2>&1; then
     # The reader (argv: the results file) prints them as an XML parse of the results says, reading a test's result as
-    # the retry's reader does (below): a test failed when its <testcase>, a child of a <testsuite>, has a <failure> or
-    # <error> child; its classname and name are those attributes' values, decoded. Text, CDATA, comments and other
-    # attributes' values are no evidence of a test or of a failure, nor is a <failure> further down or a <testcase>
-    # anywhere else. A report it can't read (see xml_reader), or a failed test whose classname or name holds a tab or a
-    # line break (it couldn't be one line of the list), says nothing: nothing is run again.
+    # the retry's reader does (below): a test failed when its <testcase> has a <failure> or <error> child; its
+    # classname and name are those attributes' values, decoded. Text, CDATA, comments and other attributes' values are
+    # no evidence of a test or of a failure, nor is a <failure> further down. A report it can't read (see xml_reader:
+    # a <testcase> anywhere but in a <testsuite> child of the root <testsuites> refuses the whole report, as the
+    # retry's reader does, since the log's check counts only how many failed, not which), or a failed test whose
+    # classname or name holds a tab or a line break (it couldn't be one line of the list), says nothing: nothing is run
+    # again.
     xml_reader "$results" > "$work/failed.tsv" <<'PY' || give_up "the first run's results couldn't be read as XML"
 path = []      # the open elements, the root first
-tests = []     # for each of them, the test it is when it's a <testcase> child of a <testsuite>, else None
+tests = []     # for each of them, the test it is when it's a <testcase> (only in its place: xml_reader), else None
 failed = []    # the failed tests, (classname, name), once each, in the order found
 
 def start(name, attrs):
     test = None
-    if name == "testcase" and path[-1:] == ["testsuite"]:
+    if name == "testcase":
         test = (attrs.get("classname", ""), attrs.get("name", ""))
     elif name in ("failure", "error") and tests and tests[-1] is not None and tests[-1] not in failed:
         failed.append(tests[-1])
@@ -251,7 +263,8 @@ else
     # only when the file is well-formed XML without a DOCTYPE or entity declaration (see xml_reader), every <testcase>
     # is a child of a <testsuite> child of the root <testsuites>, and each asked test is exactly one of them, with a
     # finished time, no <failure>, <error> or <skipped> child, and no other test is there, and no <testsuite> has a
-    # failures, errors or skipped total other than 0. Any other end (an exception, a crash) is non-zero.
+    # failures, errors or skipped total other than 0, or a tests total other than its own number of <testcase>
+    # children. Any other end (an exception, a crash) is non-zero.
     xml_reader "$work/asked.tsv" "$count" "$second_xml" <<'PY' || proven=0
 import re
 
@@ -274,6 +287,7 @@ current = None    # the <testcase> open now, when it counts
 marks = {"failure": "failed", "error": "had an error", "skipped": "was skipped"}
 unfinished = set()  # (classname, name) of a <testcase> without a finished time
 totals = []       # what a <testsuite>'s totals say against a pass, in the order found
+suites = []       # the open <testsuite> elements: [its name, its tests total (None: left out), its <testcase> children]
 # A finished test's time: Swift's Double description ("0.000207583", "9.4125e-05", "0.0"). Not float(): it takes
 # "nan", "inf", "1_0" and spaces. Swift Testing writes `time` only when the test reached its end.
 TIME = re.compile(r"[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?\Z")
@@ -281,13 +295,10 @@ COUNT = re.compile(r"[0-9]+\Z")    # a suite's total, as Swift Testing writes it
 
 def start(name, attrs):
     global current
-    if name == "testcase" and path != ["testsuites", "testsuite"]:
-        # Anywhere else (under the root, in <properties> or <system-out>, in a nested suite or test) it would be
-        # unseen by the checks below: the whole report is refused.
-        raise Refused("a <testcase> in <%s>" % "> <".join(path) if path else "a <testcase> as the root")
-    if name == "testcase":
+    if name == "testcase":    # in a <testsuite> child of the root, the one open (xml_reader refuses it elsewhere)
         current = (attrs.get("classname", ""), attrs.get("name", ""))
         count[current] = count.get(current, 0) + 1
+        suites[-1][2] += 1
         if not TIME.match(attrs.get("time", "")):
             unfinished.add(current)
         if current not in asked and current not in extra:
@@ -296,16 +307,18 @@ def start(name, attrs):
         outcome.setdefault(current, marks[name])
     elif name == "testsuite":
         # Its totals are the report's own word on its tests, even where no <testcase> has a <failure>, <error> or
-        # <skipped> child: one above 0 says a test didn't pass. A total left out says nothing.
-        for key in ("failures", "errors", "skipped"):
+        # <skipped> child: one above 0 says a test didn't pass. Its tests total is checked at its end, against its own
+        # <testcase> children: a test it counts and doesn't hold is unseen. A total left out says nothing.
+        for key in ("failures", "errors", "skipped", "tests"):
             value = attrs.get(key)
             if value is None:
                 continue
             if not COUNT.match(value):
                 totals.append('the suite "%s" has %s="%s", not a count' % (attrs.get("name", ""), key, value))
-            elif int(value) != 0:
+            elif key != "tests" and int(value) != 0:
                 totals.append('the suite "%s" says %s="%s": a test in it didn\'t pass'
                               % (attrs.get("name", ""), key, value))
+        suites.append([attrs.get("name", ""), attrs.get("tests"), 0])
     path.append(name)
 
 def end(name):
@@ -313,6 +326,11 @@ def end(name):
     path.pop()
     if len(path) == 2:
         current = None
+    if name == "testsuite":
+        suite, tests, held = suites.pop()
+        if tests is not None and COUNT.match(tests) and int(tests) != held:
+            totals.append('the suite "%s" says tests="%s" and holds %d <testcase>: it contradicts itself'
+                          % (suite, tests, held))
 
 read_xml(sys.argv[3], start, end, path)
 
