@@ -57,9 +57,9 @@ extension AIConfig.JSONValue: Encodable {
 
 extension AIConfig.JSONValue: Decodable {
     /// Any JSON value, as it is (an entry a later version wrote, kept to be written back: `Config.unreadCustomCommands`).
-    /// Deeper than `OutsideJSON.maximumDepth`: an error, as invalid JSON is.
+    /// Deeper than `OutsideJSON.maximumDepth`: an error, as invalid JSON is. Containers are counted, as `isShallow` and
+    /// `init?(_ any:)` count them: a scalar inside the deepest container taken is read, only an array or object is checked.
     public init(from decoder: Decoder) throws {
-        try OutsideJSON.checkDepth(of: decoder)
         let c = try decoder.singleValueContainer()
         if c.decodeNil() {
             self = .null
@@ -69,10 +69,13 @@ extension AIConfig.JSONValue: Decodable {
             self = .number(value)
         } else if let value = try? c.decode(String.self) {
             self = .string(value)
-        } else if let items = try? c.decode([AIConfig.JSONValue].self) {
-            self = .array(items)
         } else {
-            self = .object(try c.decode([String: AIConfig.JSONValue].self))
+            try OutsideJSON.checkDepth(of: decoder)
+            if let items = try? c.decode([AIConfig.JSONValue].self) {
+                self = .array(items)
+            } else {
+                self = .object(try c.decode([String: AIConfig.JSONValue].self))
+            }
         }
     }
 }
