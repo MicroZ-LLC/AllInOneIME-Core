@@ -203,7 +203,8 @@ public struct BedrockClient: Sendable {
         return request
     }
 
-    /// The answer to `body`, without its temperature for a model that refuses one (`TemperatureSupport`).
+    /// The answer to `body`, without its temperature for a model that refuses one (`TemperatureSupport`, which decides
+    /// on the error as Bedrock said it: the credentials are masked once, in the error this ends with).
     public func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval
@@ -214,23 +215,27 @@ public struct BedrockClient: Sendable {
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
                                        session: session, warmth: warmth)
         }
-        return temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
+        let carried = CredentialMask(credentials.accessKeyId, credentials.sessionToken)
+        return carried.hiding(temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
             var body = body
             if withoutTemperature { body.inferenceConfig.temperature = nil }
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth)
-        }
+                                       session: session, warmth: warmth, masking: false)
+        })
     }
 
     /// One request, `body` as it is.
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`).
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`). `masking` false: the error as Bedrock said it, masked by
+    /// the caller where it hands it out (as `SSEStream.events`).
     static func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
-        credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil
+        credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil,
+        masking: Bool = true
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         // What the request carries (SigV4: the access key ID, a session token; never the secret key), which a server may
         // echo in its error's type or message.
-        taskStream(hiding: CredentialMask(credentials.accessKeyId, credentials.sessionToken)) { continuation in
+        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : CredentialMask()
+        return taskStream(hiding: carried) { continuation in
             let request = try Self.makeRequest(
                 body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,

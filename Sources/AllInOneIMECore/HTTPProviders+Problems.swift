@@ -39,26 +39,27 @@ extension HTTPProviders {
     }
 
     /// The key `request` carries (its `x-api-key`, `x-goog-api-key` or `Authorization: Bearer`), to keep out of what an
-    /// error says: a service may echo it. Nil for none, or for one too short to be a secret (a local server's "ollama"),
-    /// which would mask parts of words.
+    /// error says: a service may echo it. Any key, however short (a local server's "ollama" too: `CredentialMask`); nil
+    /// for none.
     static func secret(of request: URLRequest) -> String? {
         let bearer = request.value(forHTTPHeaderField: "Authorization").map { $0.hasPrefix("Bearer ") ? String($0.dropFirst(7)) : $0 }
         guard let key = request.value(forHTTPHeaderField: "x-api-key") ?? request.value(forHTTPHeaderField: "x-goog-api-key") ?? bearer,
-              key.count >= 8 else { return nil }
+              !key.isEmpty else { return nil }
         return key
     }
 
-    /// `text` with `secret` in it masked.
+    /// `text` with `secret` in it masked: in a raw answer, before a cap can cut it. Not one shorter than
+    /// `CredentialMask.least`: written over in the raw JSON, it may change what the JSON says (a key "1" in its numbers);
+    /// `CredentialMask` masks it whole where the answer is read.
     static func hiding(_ secret: String?, in text: String) -> String {
-        guard let secret, text.contains(secret) else { return text }
+        guard let secret, secret.count >= CredentialMask.least, text.contains(secret) else { return text }
         return text.replacingOccurrences(of: secret, with: "***")
     }
 
-    /// An error body with `secret` in it masked.
+    /// An error body with `secret` in it masked (`hiding(_:in:)`).
     static func hiding(_ secret: String?, in body: [UInt8]) -> [UInt8] {
-        guard let secret else { return body }
-        let text = String(decoding: body, as: UTF8.self)
-        return text.contains(secret) ? Array(hiding(secret, in: text).utf8) : body
+        let text = String(decoding: body, as: UTF8.self), hidden = hiding(secret, in: text)
+        return hidden == text ? body : Array(hidden.utf8)
     }
 
     /// `events(fromData:provider:)`, with `secret` kept out of any error it throws: such a payload is read again with it
@@ -67,8 +68,9 @@ extension HTTPProviders {
         do {
             return try events(fromData: payload, provider: provider)
         } catch {
-            guard let secret, payload.contains(secret) else { throw error }
-            return try events(fromData: hiding(secret, in: payload), provider: provider)
+            let hidden = hiding(secret, in: payload)
+            guard hidden != payload else { throw error }
+            return try events(fromData: hidden, provider: provider)
         }
     }
 }

@@ -14,10 +14,11 @@ enum WholeAnswer {
     /// written, so the configured wait (15 s by default, between a stream's chunks) would cut off a slow model.
     static let minimumTimeout: TimeInterval = 60
 
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`), as `SSEStream.events`.
+    /// `warmth` told of an answer (`ConnectionWarmth.answered`), and the key masked in the error (`masking`), as
+    /// `SSEStream.events`.
     static func events(_ streamed: URLRequest, provider: Provider, session: URLSession,
-                       warmth: ConnectionWarmth? = nil) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        let secret = HTTPProviders.secret(of: streamed), credentials = CredentialMask(secret)
+                       warmth: ConnectionWarmth? = nil, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        let secret = HTTPProviders.secret(of: streamed), credentials = masking ? CredentialMask(secret) : CredentialMask()
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -67,8 +68,9 @@ enum WholeAnswer {
         do {
             return try events(fromBody: body, provider: provider)
         } catch {
-            guard let secret, String(decoding: body, as: UTF8.self).contains(secret) else { throw error }
-            return try events(fromBody: HTTPProviders.hiding(secret, in: body), provider: provider)
+            let hidden = HTTPProviders.hiding(secret, in: body)
+            guard hidden != body else { throw error }
+            return try events(fromBody: hidden, provider: provider)
         }
     }
 

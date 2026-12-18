@@ -192,8 +192,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         let (data, response) = try await HostedService.send(request, session: session)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            let carried = [token, credential].compactMap { $0 }.filter { $0.count >= CredentialMask.least }
-            let raw = carried.reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }
+            let raw = [token, credential].reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }
             throw CredentialMask(token, credential).hiding(HTTPProviders.httpError(provider: .hosted, status: status, body: raw))
         }
         return object
