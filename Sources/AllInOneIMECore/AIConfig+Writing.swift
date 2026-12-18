@@ -13,20 +13,23 @@ extension AIConfig {
     /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
     /// (an English word learned on a fresh install while Settings saves) is patched, never written over.
     /// `wholly`: the paths (`merged`) of objects the writer removed as a whole (Settings' Remove of an app): they go
-    /// with what this version doesn't know of them.
-    public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, wholly: Set<[String]> = []) throws {
+    /// with what this version doesn't know of them, in every spelling of their key the file has (ignoring case).
+    /// `renamed`: the items the writer renamed (Settings' Save of a command given a new name), by list (`itemIdentities`):
+    /// each new identity with the one it had (`mergedItems`).
+    public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, wholly: Set<[String]> = [],
+                               renamed: [String: [String: String]] = [:]) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         guard FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
-        try writing(encoded(config), from: encoded(old), keys: keys, at: url, wholly: wholly)
+        try writing(encoded(config), from: encoded(old), keys: keys, at: url, wholly: wholly, renamed: renamed)
     }
 
     /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
     static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL,
-                        wholly: Set<[String]> = []) throws {
+                        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) throws {
         guard !keys.isEmpty else { return }
         try patchingFile(at: url) { file in
             for key in keys.union(keys.flatMap { companions[$0] ?? [] }) {
-                file[key] = merged(file: file[key], old: before[key], new: values[key], at: [key], wholly: wholly)
+                file[key] = merged(file: file[key], old: before[key], new: values[key], at: [key], wholly: wholly, renamed: renamed)
             }
         }
     }
@@ -40,14 +43,15 @@ extension AIConfig {
     /// value takes it, one `old` had and `new` doesn't goes); a field the writer left as it was keeps the file's value,
     /// and so does one neither knows. An object the writer no longer has (an app's profile left setting nothing, which
     /// isn't written) loses only the fields the writer had: what's left of it in the file (fields this version doesn't
-    /// know) stays, and it goes only when nothing is; one of `wholly` goes whole. Inside a key, an object the file no
+    /// know) stays, and it goes only when nothing is; one of `wholly` goes whole, and so does every other spelling of its
+    /// key the file has (`isWhole`: one written there since the writer read it too). Inside a key, an object the file no
     /// longer has where the writer's copy had one (a stale copy) is written with only the fields the writer changed. A
-    /// list of `itemIdentities` item by item (`mergedItems`). Anything else is `new`'s.
+    /// list of `itemIdentities` item by item (`mergedItems`, with the list's `renamed`). Anything else is `new`'s.
     static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String] = [],
-                       wholly: Set<[String]> = []) -> JSONValue? {
+                       wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) -> JSONValue? {
         switch (file, new) {
         case let (.object(had)?, .object(newFields)?):
-            var fields = had
+            var fields = wholly.isEmpty ? had : had.filter { newFields[$0.key] != nil || !isWhole(path + [$0.key], in: wholly) }
             let oldFields: [String: JSONValue]
             if case let .object(known)? = old { oldFields = known } else { oldFields = [:] }
             for key in Set(newFields.keys).union(oldFields.keys) where newFields[key] != oldFields[key] {
@@ -55,7 +59,7 @@ extension AIConfig {
             }
             return .object(fields)
         case (.object?, nil):
-            guard case .object? = old, !wholly.contains(path) else { return nil }
+            guard case .object? = old, !isWhole(path, in: wholly) else { return nil }
             let left = merged(file: file, old: old, new: .object([:]), at: path, wholly: wholly)
             return left == .object([:]) ? nil : left
         case (nil, .object?) where path.count > 1:
@@ -69,37 +73,61 @@ extension AIConfig {
             guard path.count == 1, let identity = itemIdentities[path[0]] else { return new }
             let oldItems: [JSONValue]
             if case let .array(known)? = old { oldItems = known } else { oldItems = [] }
-            return .array(mergedItems(file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly))
+            return .array(mergedItems(file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly,
+                                      renamed: renamed[path[0]] ?? [:]))
         default:
             return new
         }
     }
 
+    /// Whether `path` is one of `wholly`, ignoring case: an app's id in any spelling (the file may have more than one).
+    static func isWhole(_ path: [String], in wholly: Set<[String]>) -> Bool {
+        wholly.contains { $0.count == path.count && zip($0, path).allSatisfy { $0.caseInsensitiveCompare($1) == .orderedSame } }
+    }
+
     /// `new`'s items in its order (so one the writer removed or moved is removed or moved), each merged field by field
-    /// over the file's item it is: the n-th with its `identity` (a command's name) is the file's n-th with it; one renamed
-    /// in place (where the writer's copy, `old`, had an item whose identity no item of `new` has) is the file's item of its
-    /// former identity. The fields the writer didn't change, those this version doesn't know too, stay as the file has
-    /// them. An item the file doesn't have is written as it is; one only the file has goes, as with the whole list.
+    /// over the file's item it is: the item of the writer's copy (`old`) it is, by its `identity` (a command's name; the
+    /// one it had, for one the writer `renamed`: new identity to former one), and the file's item that one is (`matched`).
+    /// The fields the writer didn't change, those this version doesn't know too, stay as the file has them. An item
+    /// `old` doesn't have (one added, or a list that came whole from elsewhere: another Mac's, by sync) is written as it
+    /// is, never over another item of the file; one only the file has goes, as with the whole list.
     static func mergedItems(file: [JSONValue], old: [JSONValue], new: [JSONValue], by identity: String,
-                            at path: [String], wholly: Set<[String]> = []) -> [JSONValue] {
+                            at path: [String], wholly: Set<[String]> = [], renamed: [String: String] = [:]) -> [JSONValue] {
         func id(_ item: JSONValue) -> JSONValue? {
             guard case let .object(fields) = item else { return nil }
             return fields[identity]
         }
-        func places(_ items: [JSONValue]) -> [JSONValue: [Int]] {
-            items.indices.reduce(into: [:]) { out, i in if let key = id(items[i]) { out[key, default: []].append(i) } }
+        let was = new.map { item -> JSONValue? in
+            guard case let .string(name)? = id(item), let before = renamed[name] else { return id(item) }
+            return .string(before)
         }
-        let inFile = places(file), inOld = places(old), newIDs = new.map(id), kept = Set(newIDs.compactMap { $0 })
+        let inOld = matched(new, was, in: old, old.map(id)), inFile = matched(old, old.map(id), in: file, file.map(id))
         return new.indices.map { i in
-            guard var key = newIDs[i] else { return new[i] }
-            var n = newIDs[..<i].filter { $0 == key }.count
-            var mine = inOld[key].flatMap { $0.indices.contains(n) ? old[$0[n]] : nil }
-            if mine == nil, old.indices.contains(i), let was = id(old[i]), !kept.contains(was) {
-                // Renamed where it was: the item it was before.
-                (key, n, mine) = (was, (inOld[was] ?? []).firstIndex(of: i) ?? 0, old[i])
-            }
-            guard let place = inFile[key], place.indices.contains(n) else { return new[i] }
-            return merged(file: file[place[n]], old: mine, new: new[i], at: path + ["[\(i)]"], wholly: wholly) ?? new[i]
+            guard let j = inOld[i], let k = inFile[j] else { return new[i] }
+            return merged(file: file[k], old: old[j], new: new[i], at: path + ["[\(i)]"], wholly: wholly) ?? new[i]
         }
+    }
+
+    /// For each of `items` (`ids`: their identities), the index of the item of `had` (`hadIDs`) it is, among those of its
+    /// identity: one that has each of its fields with its value first (the same item, as `Config` writes what it read of
+    /// it, with the fields it doesn't know: a working command and a refused one of the same name told apart), else the
+    /// first left (the n-th of a name is the n-th). Each of `had` is matched once; nil: none of its identity is left.
+    static func matched(_ items: [JSONValue], _ ids: [JSONValue?], in had: [JSONValue], _ hadIDs: [JSONValue?]) -> [Int?] {
+        var left = hadIDs.indices.reduce(into: [JSONValue: [Int]]()) { out, j in if let key = hadIDs[j] { out[key, default: []].append(j) } }
+        var pairs = [Int?](repeating: nil, count: items.count)
+        for byFields in [true, false] {
+            for i in items.indices where pairs[i] == nil {
+                guard let key = ids[i], let free = left[key], let j = free.first(where: { !byFields || has(had[$0], items[i]) }) else { continue }
+                pairs[i] = j
+                left[key] = free.filter { $0 != j }
+            }
+        }
+        return pairs
+    }
+
+    /// Whether `item` has each field of `fields` with its value (an object), or is it (anything else).
+    static func has(_ item: JSONValue, _ fields: JSONValue) -> Bool {
+        guard case let .object(had) = item, case let .object(wanted) = fields else { return item == fields }
+        return wanted.allSatisfy { had[$0.key] == $0.value }
     }
 }

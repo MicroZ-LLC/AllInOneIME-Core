@@ -9,11 +9,11 @@ extension SettingsStore {
         save()
     }
 
-    /// Remove: the profile of `app` gone, in every spelling of its id it was read in, and in the file as a whole, with
-    /// the fields this version doesn't know (unlike a profile left setting nothing).
+    /// Remove: the profile of `app` gone, and in the file as a whole, with the fields this version doesn't know (unlike
+    /// a profile left setting nothing), in every spelling of its id the file has when it is written (`AIConfig.merged`'s
+    /// `wholly`, ignoring case): one this version didn't read (of two, it reads one), or one written since, too.
     public func removeProfile(_ app: String) {
-        let keys = config.appProfiles.keys.filter { $0.caseInsensitiveCompare(app) == .orderedSame }
         config.removeProfile(for: app)
-        save(wholly: Set(keys.map { ["appProfiles", $0] }))
+        save(wholly: [["appProfiles", app]])
     }
 }
