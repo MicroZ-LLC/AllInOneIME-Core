@@ -240,6 +240,21 @@ struct UpdateTests {
         #expect(manifest("http://127.0.0.1:8123/update.json", local: true))
     }
 
+    /// From 0.8.0 releases are published in MicroZ-LLC/AllInOneIME-releases (a repository only the owner can write), so
+    /// 0.7.9 already takes a release asset from there; no other repository, and only its release downloads.
+    @Test func downloadsComeAlsoFromTheReleasesRepository() {
+        func allows(_ url: String) -> Bool { UpdateURLPolicy.allowsDownload(URL(string: url)!, allowsLocalHTTP: false) }
+        func redirect(_ url: String) -> Bool { UpdateURLPolicy.allowsRedirect(to: URL(string: url)!, allowsLocalHTTP: false) }
+        let asset = "https://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/v0.8.0/AllInOneIME-0.8.0-update.zip"
+        #expect(allows(asset) && redirect(asset))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-releases/archive/refs/heads/main.zip"))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/../../../evil/a.zip"))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-releases2/releases/download/v1/a.zip"))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-release/releases/download/v1/a.zip"))
+        #expect(!allows("https://github.com/someone/AllInOneIME-releases/releases/download/v1/a.zip"))
+        #expect(!allows("http://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/v1/a.zip"))
+    }
+
     @Test func theManifestRedirectsOnlyToItsHostOrTheSite() {
         let origin = URL(string: "https://allinoneime.com/update.json")!
         func redirect(_ url: String) -> Bool {
