@@ -61,6 +61,11 @@ public enum SessionEvent: Sendable {
     /// focused, no answer in time, the focused element not the app's being typed in), unknown, never none. One for a
     /// field that has lost the focus since is dropped.
     case passwordField(Bool?, focus: Int)
+    /// What the field has right before the caret as `SessionOutput.readBeforeRun` asked for it (`id`), in the field that had
+    /// the focus then (`focus`): its two characters before the caret (one, or none, where the caret is that near the
+    /// start), the last of them the first of the run just typed; nil: the shell couldn't read it. One that comes after the
+    /// next key, or for a field that has lost the focus since, is dropped.
+    case beforeRun(String?, id: Int, focus: Int)
     /// What the shell read of the conversation the field is in, as `SessionOutput.readConversation` asked for it, for the
     /// focus it was asked in (`focus`): the field's language may be chosen from it (`AutoLanguage`). One for a field that
     /// has lost the focus since is dropped.
@@ -159,6 +164,15 @@ public enum SessionOutput: Equatable, Sendable {
     /// field, never while secure input is on. A shell that can't tell answers nil. A shell must answer: until it
     /// does, no command reads the field (its selection, the text around the caret: `InputSession.fieldMayNotBeRead`).
     case readPasswordField(focus: Int)
+    /// Read the two characters right before the caret (fewer only where the caret is that near the field's start), off the
+    /// session's thread once the key being answered is done (the Mac: Accessibility, which may wait on a slow app: no key
+    /// waits for it), and hand them back as `SessionEvent.beforeRun` with `id` and `focus`; nil where they can't be read
+    /// (something selected, no text told, no answer). Asked after the first key of a run of characters typed straight in,
+    /// its own character in the field by then, where nothing told what is before it (`InputSession.askBeforeRun`): the
+    /// magic key and digit punctuation go by it should ⌫ take the whole run out again. Only in a field told to be no
+    /// password field, never during secure input, in a terminal or a password manager. An answer counts only before the
+    /// field's next key: one later is dropped, and a shell that can't read it answers nil or not at all.
+    case readBeforeRun(id: Int, focus: Int)
     /// Read `parts` of the conversation the field that has the focus is in (`ConversationRead`: its window's title, the
     /// text before the caret, its last messages), off the session's thread and within a moment (the Mac: Accessibility,
     /// never asked for from here), never during secure input or of a password field, and hand it back as

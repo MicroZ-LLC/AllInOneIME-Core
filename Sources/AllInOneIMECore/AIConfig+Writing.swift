@@ -7,10 +7,12 @@ extension AIConfig {
     /// `config` written into the file at `url` key by key: only `keys` (and their companions) take `config`'s values, a
     /// key `config` no longer writes goes; every other key of the file stays as it was, its text untouched, one this
     /// version doesn't know too. Inside an object-valued key (`appProfiles` per app, `redaction` per field, `openai` …)
-    /// only what changed from `old` to `config` is written (`merged`): a field written meanwhile by something else (a
-    /// Settings window's save over the Assistant's write, or the other way round) and fields this version doesn't know stay.
-    /// `old` is the config the writer last read or wrote. A missing file is written whole (`Config.write`): whether
-    /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
+    /// only what changed from `old` to `config` is written (`merged`; a synced list item by item): a field written meanwhile
+    /// by something else (a Settings window's save over the Assistant's write, or the other way round) and fields this
+    /// version doesn't know stay. So do the marks of custom commands awaiting confirmation the writer didn't take away
+    /// (`following`: a sync run's of a command it brought since the writer read the file, which its save must not let run
+    /// unconfirmed). `old` is the config the writer last read or wrote. A missing file is written whole (`Config.write`):
+    /// whether there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
     /// (an English word learned on a fresh install while Settings saves) is patched, never written over.
     /// `wholly`: the paths (`merged`) of objects the writer removed as a whole (Settings' Remove of an app): they go
     /// with what this version doesn't know of them, in every spelling of their key the file has (ignoring case).
@@ -23,15 +25,23 @@ extension AIConfig {
         try writing(encoded(config), from: encoded(old), keys: keys, at: url, wholly: wholly, renamed: renamed)
     }
 
-    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists.
+    /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists
+    /// (also the iCloud sync's, `ICloudSync.writeConfig`). "Remember recent questions" written: told to a switch-off of it
+    /// going on, once written (`QuestionsSwitchOff.configSaved`).
     static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL,
                         wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) throws {
         guard !keys.isEmpty else { return }
         try patchingFile(at: url) { file in
-            for key in keys.union(keys.flatMap { companions[$0] ?? [] }) {
+            let written = keys.union(keys.flatMap { companions[$0] ?? [] })
+            // The marks of the commands awaiting confirmation, as the writer changed them, once the commands are written
+            // (`following`).
+            for key in written where key != ICloudSync.marksKey {
                 file[key] = merged(file: file[key], old: before[key], new: values[key], at: [key], wholly: wholly, renamed: renamed)
             }
+            following(&file, written: written, from: before, values: values)
         }
+        guard keys.contains("rememberQuestions") else { return }
+        QuestionsSwitchOff.configSaved(url, remember: values["rememberQuestions"] != .bool(false))
     }
 
     /// The lists of objects merged item by item (`merged`), by the field that tells their items apart: a custom command
@@ -46,9 +56,11 @@ extension AIConfig {
     /// know) stays, and it goes only when nothing is; one of `wholly` goes whole, and so does every other spelling of its
     /// key the file has (`isWhole`: one written there since the writer read it too). Inside a key, an object the file no
     /// longer has where the writer's copy had one (a stale copy) is written with only the fields the writer changed. A
-    /// list of `itemIdentities` item by item (`mergedItems`, with the list's `renamed`). Anything else is `new`'s.
+    /// list of `itemIdentities` item by item (`mergedItems`, with the list's `renamed`). A synced list (`syncedList`)
+    /// takes only what changed from `old` to `new`. Anything else is `new`'s.
     static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String] = [],
                        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) -> JSONValue? {
+        if let list = syncedList(file: file, old: old, new: new, at: path, wholly: wholly, renamed: renamed) { return list }
         switch (file, new) {
         case let (.object(had)?, .object(newFields)?):
             var fields = wholly.isEmpty ? had : had.filter { newFields[$0.key] != nil || !isWhole(path + [$0.key], in: wholly) }
@@ -78,6 +90,48 @@ extension AIConfig {
         default:
             return new
         }
+    }
+
+    /// A synced list (`ICloudSync.listItemKey`; `path` the path of the field: "redaction.customWords") merged as a writer
+    /// writes it: only what changed from `old` to `new` (`ICloudSync.listMerged`), so an item another writer (a sync run,
+    /// Settings) added or removed meanwhile stays so; a list the file leaves out while it's empty is one
+    /// (`ICloudSync.writersList`), and one merged past its limit (two fifth languages) is `new`, the writer's, whole. Only
+    /// the custom commands are `new`'s whole when the file holds the same ones in another order (a command this version
+    /// can't read put last as the config was written); another list keeps the file's order (a language another writer put
+    /// first stays first). A list of `itemIdentities` (the custom commands) is first merged item by item over the file's
+    /// (`mergedItems`: the fields this version doesn't know kept, a rename said), and the writer's copy taken as the file
+    /// holds each item it has unchanged (`asTheFileHas`), so that only another writer's change of the list counts as one.
+    /// Nil (none at all) when it isn't a list merge.
+    static func syncedList(file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String],
+                           wholly: Set<[String]>, renamed: [String: [String: String]]) -> JSONValue?? {
+        let key = path.joined(separator: ".")
+        guard ICloudSync.listItemKey(key) != nil else { return nil }
+        var (old, new) = (old, new)
+        if path.count == 1, let identity = itemIdentities[key], case let .array(had)? = file, case let .array(oldItems)? = old,
+           case let .array(items)? = new {
+            new = .array(mergedItems(file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly,
+                                     renamed: renamed[key] ?? [:]))
+            old = .array(asTheFileHas(oldItems, file: had, by: identity))
+        }
+        return ICloudSync.writersList(file: file, old: old, new: new, key: key, wholeOnReorder: key == ICloudSync.commandsKey, newer: new)
+    }
+
+    /// The writer's copy of a list (`items`) with each item the file holds unchanged (the file's item it is, `matched`,
+    /// having each of its fields with its value: fields this version doesn't know aside) as the file holds it; the file's
+    /// list itself when it holds each of them so and nothing else, in whatever order (a refused entry the config writes
+    /// after the working commands, which the file has first): no other writer changed it.
+    static func asTheFileHas(_ items: [JSONValue], file: [JSONValue], by identity: String) -> [JSONValue] {
+        func id(_ item: JSONValue) -> JSONValue? {
+            guard case let .object(fields) = item else { return nil }
+            return fields[identity]
+        }
+        let inFile = matched(items, items.map(id), in: file, file.map(id))
+        let copy = items.indices.map { i -> JSONValue? in
+            guard let k = inFile[i], has(file[k], items[i]) else { return nil }
+            return file[k]
+        }
+        if items.count == file.count, !copy.contains(nil) { return file }
+        return items.indices.map { copy[$0] ?? items[$0] }
     }
 
     /// Whether `path` is one of `wholly`, ignoring case: an app's id in any spelling (the file may have more than one).

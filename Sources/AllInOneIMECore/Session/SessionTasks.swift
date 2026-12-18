@@ -59,6 +59,8 @@ public enum TaskUpdate: Sendable {
     /// `@agent` started in the background, with the page it took along (`withPage`); or why it didn't start.
     case agentStarted(page: String)
     case agentFailed(String)
+    /// What leaves for an agent or a program, checked off the session's thread (`check`, `InputSession.leaving`).
+    case checked(Egress.Verdict)
     /// A message went to `recipient`.
     case sent(Recipient)
     /// A note saved, or a reminder added, or not (`SaveOutcome`).
@@ -634,18 +636,7 @@ public final class SessionTasks {
         }
     }
 
-    /// `@agent` in the background (`SessionServices.startAgent`); `page`: the page it took along, said once it started.
-    public func startAgent(_ prompt: String, page: String?, with start: @escaping @Sendable (String) async throws -> String) {
-        self.start(nil) { post in
-            do {
-                _ = try await start(prompt)
-                if let page { post(.agentStarted(page: page)) }
-            } catch {
-                Self.log.error("@agent in the background failed: \(String(describing: error))")
-                post(.agentFailed(UIText.describe(error)))
-            }
-        }
-    }
+    // `@agent` in the background, and what leaves for it checked: SessionTasks+Egress.swift.
 
     /// Sends a confirmed message; what went wrong comes back as a notice. The log keeps no names, handles or text.
     public func send(_ text: String, to recipient: Recipient, command: Command, with sender: any MessageSender) {

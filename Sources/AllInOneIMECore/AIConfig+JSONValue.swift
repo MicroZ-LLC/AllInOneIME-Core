@@ -8,29 +8,40 @@ import Foundation
 extension AIConfig.JSONValue {
     /// A value `JSONSerialization` made; nil when it holds anything else, or nests deeper than `OutsideJSON.maximumDepth`.
     init?(_ any: Any) {
-        guard let value = Self.make(any, depth: 1) else { return nil }
+        self.init(any, limit: OutsideJSON.maximumDepth)
+    }
+
+    /// The same, nested at most `limit` deep.
+    init?(_ any: Any, limit: Int) {
+        guard let value = Self.make(any, depth: 1, limit: limit) else { return nil }
         self = value
     }
 
-    private static func make(_ any: Any, depth: Int) -> Self? {
+    /// `data`, JSON from outside, read whole (`OutsideJSON.object`) as a value nested at most `limit` deep; nil when it
+    /// isn't one.
+    static func read(_ data: Data, limit: Int = OutsideJSON.maximumDepth) -> Self? {
+        (try? OutsideJSON.object(with: data, limit: limit)).flatMap { Self($0, limit: limit) }
+    }
+
+    private static func make(_ any: Any, depth: Int, limit: Int) -> Self? {
         switch any {
         case is NSNull: return .null
         case let number as NSNumber:
             return number.isBoolean ? .bool(number.boolValue) : .number(number.doubleValue)
         case let string as String: return .string(string)
         case let array as [Any]:
-            guard depth <= OutsideJSON.maximumDepth else { return nil }
+            guard depth <= limit else { return nil }
             var items: [Self] = []
             for item in array {
-                guard let value = make(item, depth: depth + 1) else { return nil }
+                guard let value = make(item, depth: depth + 1, limit: limit) else { return nil }
                 items.append(value)
             }
             return .array(items)
         case let object as [String: Any]:
-            guard depth <= OutsideJSON.maximumDepth else { return nil }
+            guard depth <= limit else { return nil }
             var fields: [String: Self] = [:]
             for (key, item) in object {
-                guard let value = make(item, depth: depth + 1) else { return nil }
+                guard let value = make(item, depth: depth + 1, limit: limit) else { return nil }
                 fields[key] = value
             }
             return .object(fields)
@@ -60,9 +71,9 @@ extension AIConfig.JSONValue: Encodable {
 
 extension AIConfig.JSONValue: Decodable {
     /// Any JSON value, as it is (an entry a later version wrote, kept to be written back: `Config.unreadCustomCommands`).
-    /// Deeper than `OutsideJSON.maximumDepth`: an error, as invalid JSON is.
+    /// Deeper than `OutsideJSON.maximumDepth`: an error, as invalid JSON is. Containers are counted, as `isShallow` and
+    /// `init?(_ any:)` count them: a scalar inside the deepest container taken is read, only an array or object is checked.
     public init(from decoder: Decoder) throws {
-        try OutsideJSON.checkDepth(of: decoder)
         let c = try decoder.singleValueContainer()
         if c.decodeNil() {
             self = .null
@@ -72,10 +83,13 @@ extension AIConfig.JSONValue: Decodable {
             self = .number(value)
         } else if let value = try? c.decode(String.self) {
             self = .string(value)
-        } else if let items = try? c.decode([AIConfig.JSONValue].self) {
-            self = .array(items)
         } else {
-            self = .object(try c.decode([String: AIConfig.JSONValue].self))
+            try OutsideJSON.checkDepth(of: decoder)
+            if let items = try? c.decode([AIConfig.JSONValue].self) {
+                self = .array(items)
+            } else {
+                self = .object(try c.decode([String: AIConfig.JSONValue].self))
+            }
         }
     }
 }

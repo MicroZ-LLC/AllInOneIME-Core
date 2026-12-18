@@ -169,7 +169,7 @@ extension AIConfig {
         let values = changed.reduce(into: [String: FileJSON]()) { out, key in out[key] = file[key].map { FileJSON.written($0, over: exact[key]) } }
         // Text it can't patch in place (it parses, but not as expected): left as it is. Written whole it would lose the
         // order and the layout of the keys it didn't change, and a change is never worth that.
-        // A UTF-16 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
+        // A UTF-16 or UTF-32 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
         guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, writing: values, keys: changed) else {
             throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }

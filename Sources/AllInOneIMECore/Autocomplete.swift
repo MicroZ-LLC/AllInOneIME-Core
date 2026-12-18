@@ -1317,8 +1317,9 @@ extension Converter {
             config.provider = .apple
         }
         config.timeoutSeconds = Autocomplete.timeout
-        var redaction = Redaction(config.redaction)
-        let hidden = redaction?.hide([context.before, context.after]) ?? [context.before, context.after]
+        // The text before the caret and after it hidden as one (`Egress`): a phrase with words on both sides is found too.
+        let verdict = Egress.check([context.before, context.after], to: .provider, settings: config.redaction)
+        let (hidden, redaction) = (verdict.sent([context.before, context.after]) ?? ["", ""], verdict.restore)
         let sent = Autocomplete.Context(before: hidden[0], after: hidden[1])
         var request = Prompt.autocompleteRequest(sent, app: app, onDevice: route == .onDevice, chinese: config.typedChinese)
         if route != .onDevice { Autocomplete.quick(&request, config: &config) }

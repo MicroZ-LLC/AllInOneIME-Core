@@ -809,13 +809,15 @@ public struct Config: Codable, Equatable, Sendable {
         }
     }
 
+    /// The config written whole into the file at `url`; then told to a switch-off of "Remember recent questions" going on
+    /// (`QuestionsSwitchOff.configSaved`).
     public func write(to url: URL = defaultURL) throws {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // not between another writer's read and write
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try encoder.encode(self).write(to: url, options: .atomic)
+        QuestionsSwitchOff.configSaved(url, remember: rememberQuestions)
     }
 
     /// `self` written whole (`write`) where there is no file at `url` yet, decided under `AIConfig.fileLock` with the

@@ -13,8 +13,10 @@ public enum OutsideJSON {
     public static let maximumDepth = 64
 
     /// `JSONSerialization.jsonObject(with:options:)`, after `isShallow`: what doesn't pass it throws as invalid JSON does.
-    public static func object(with data: Data, options: JSONSerialization.ReadingOptions = []) throws -> Any {
-        guard isShallow(data) else { throw tooDeep }
+    /// `limit` past `maximumDepth` only where the product wraps a value it read at that depth in containers of its own
+    /// (iCloud sync's entries, `ICloudSync.RemoteSettings.parse`): never far from it.
+    public static func object(with data: Data, options: JSONSerialization.ReadingOptions = [], limit: Int = maximumDepth) throws -> Any {
+        guard isShallow(data, limit: limit) else { throw tooDeep }
         return try JSONSerialization.jsonObject(with: data, options: options)
     }
 
@@ -87,7 +89,7 @@ public enum OutsideJSON {
     /// UTF-16 LE's mark and refuse the text), or without one by the NULs of its first four bytes (00 00 00 xx
     /// big-endian, xx 00 00 00 little-endian: JSON text starts with an ASCII character). The mark isn't one of them, nor
     /// the bytes after the last whole unit. Nil for anything else.
-    static func utf32Units(of data: Data) -> [UInt32]? {
+    package static func utf32Units(of data: Data) -> [UInt32]? {
         let head = Array(data.prefix(4))
         guard head.count == 4 else { return nil }
         let marked = head == [0, 0, 0xFE, 0xFF] || head == [0xFF, 0xFE, 0, 0]

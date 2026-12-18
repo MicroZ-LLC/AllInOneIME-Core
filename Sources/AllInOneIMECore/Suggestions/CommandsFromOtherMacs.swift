@@ -49,6 +49,13 @@ extension Config {
         }
     }
 
+    /// The names of the commands this config marks (`unconfirmedCommands`) that `before` didn't: those a sync run marked
+    /// (`ICloudSyncEngine.Report.unconfirmedCommands`, the notice: once each).
+    func marked(since before: Config) -> [String] {
+        let had = Set(before.unconfirmedCommands)
+        return unconfirmedCommands.filter { !had.contains($0) }.map(\.name)
+    }
+
     /// `command` confirmed on this Mac, as Settings → Custom Commands' Allow does: with the program it showed (a program
     /// sync put in since stays marked). Whether a mark went.
     @discardableResult

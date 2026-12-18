@@ -177,7 +177,9 @@ public struct SessionReply: Equatable, Sendable {
 ///   copy: no flag. Managed settings (/Library/Application Support/ClaudeCode/managed-settings.json, MDM) apply whatever
 ///   the flags say; ~/.claude/settings.local.json is no user setting (only a project's, when Claude Code runs in ~), so
 ///   it isn't read. Since the user settings are left out, the availability check runs with the same flags in the same
-///   folder (`authStatusArguments`), so that it says what the session will find.
+///   folder (`authStatusArguments`), so that it says what the session will find. A settings file that is there but
+///   can't be read whole: no start at all (`ClaudeSessionError.settingsUnreadable`), as one without the flag would go
+///   around the gateway it may set.
 public enum ClaudeSession {
     /// The session's folder: ~/Library/Application Support/AllInOneIME/claude-session on the Mac.
     public static var directory: URL { CorePaths.dataDir.appendingPathComponent("claude-session", isDirectory: true) }
@@ -245,17 +247,10 @@ public enum ClaudeSession {
     ]
 
     /// `settings` (a settings.json's content) with only `providerSettingKeys`, as JSON; nil when it isn't a JSON
-    /// object or holds none of them (an empty `env` counts as none).
+    /// object or holds none of them (an empty `env` counts as none). Which of the two: `keptProviderSettings`
+    /// (ClaudeSession+UserSettings.swift).
     public static func providerSettings(_ settings: Data) -> Data? {
-        guard let object = try? OutsideJSON.object(with: settings) as? [String: Any] else { return nil }
-        var kept: [String: Any] = [:]
-        for key in providerSettingKeys {
-            guard let value = object[key], !(value is NSNull) else { continue }
-            if let env = value as? [String: Any], env.isEmpty { continue }
-            kept[key] = value
-        }
-        guard !kept.isEmpty else { return nil }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys, .prettyPrinted])
+        try? keptProviderSettings(settings)
     }
 
     // MARK: - Rounds the session didn't see
@@ -445,6 +440,10 @@ public enum ClaudeSessionError: Error, LocalizedError, Equatable, Sendable {
     /// The agent couldn't be kept to reading the web, so it wasn't asked: Kiro CLI without the input method's agent
     /// (`ACPBackend.kiroMode`), Codex whose config couldn't be read (the MCP servers to turn off unknown).
     case notWebOnly
+    /// The user's Claude Code settings (`ClaudeSession.userSettingsFile`) are there but couldn't be read whole, or what
+    /// they say of how it reaches a model (a gateway, `env.ANTHROPIC_BASE_URL`) couldn't be written for it
+    /// (`ClaudeSessionStore.copyProviderSettings`): a start without them would go around it, so it wasn't started.
+    case settingsUnreadable
     /// A question waited `ClaudeSessionManager.firstAnswerTimeout` for an earlier one the session is still answering
     /// (or that it didn't stop when asked to).
     case busy
@@ -483,6 +482,8 @@ public enum ClaudeSessionError: Error, LocalizedError, Equatable, Sendable {
             return tr("\(short) 会话启动不了", "The \(short) session couldn't start") + " (\(status))" + (message.isEmpty ? "" : ": \(message)")
         case .notWebOnly:
             return tr("没法让 \(name) 只读网页，所以没有问它", "\(name) couldn't be limited to reading the web, so it wasn't asked")
+        case .settingsUnreadable:
+            return tr("读不了 Claude Code 的设置文件（settings.json），或没法把其中的设置交给它，所以没有问它", "Claude Code's settings file (settings.json) couldn't be read or passed on to it, so it wasn't asked")
         case .busy:
             return tr("\(short) 会话还在回答之前的问题", "The \(short) session is still answering an earlier question")
         case .compacting:
@@ -609,7 +610,7 @@ public struct ClaudeSessionStore: Sendable {
         }
     }
 
-    // The provider settings written for `--settings` (`writeProviderSettings`): ClaudeSession+UserSettings.swift.
+    // The provider settings written for `--settings` (`copyProviderSettings`): ClaudeSession+UserSettings.swift.
 
     /// What the input method keeps of a session besides its id: the highest placeholder number given out per kind
     /// (`Redaction.Kind`), so that a value hidden in a later question never gets a placeholder an earlier one had (the
