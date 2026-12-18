@@ -59791,6 +59791,53 @@
         }
       }
     },
+    "The config file can't be read, so what you hide from the AI can't be hidden: nothing was sent" : {
+      "comment" : "配置文件读不了，要对 AI 隐藏的内容藏不住：没有发出去",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Konfigurationsdatei ist nicht lesbar, daher lässt sich nicht verbergen, was vor der KI verborgen werden soll: Es wurde nichts gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el archivo de configuración, así que no se puede ocultar lo que ocultas a la IA: no se envió nada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de configuration est illisible, donc ce que vous masquez à l’IA ne peut pas être masqué : rien n’a été envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定ファイルを読み込めないため、AI から隠す内容を隠せません：何も送信しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 파일을 읽을 수 없어 AI에게 숨길 내용을 숨길 수 없음: 아무것도 보내지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler o arquivo de configuração, então o que você oculta da IA não pode ser ocultado: nada foi enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔讀不了，要對 AI 隱藏的內容藏不住：沒有送出"
+          }
+        }
+      }
+    },
     "The config file has an error and was left as is: " : {
       "comment" : "配置文件有误，未做修改：",
       "localizations" : {
