@@ -26,6 +26,9 @@ public struct LastTyped: Equatable, Sendable {
     /// whole run out again, the caret is back after it. Nil: not known (nothing told, the read not answered before the
     /// next key, a field that may still be behind an earlier ⌫: `behindUnseen`); forgotten as `character` is.
     public private(set) var beforeRun: Character??
+    /// `beforeRun` is the one `run` let go of past `runLimit`: only the newest are kept, so where the field tells nothing
+    /// before the caret, what is before the run ⌫ took out again isn't known (`beforeTakenOutRun`).
+    private var beforeRunLetGo = false
     /// ⌫ took characters out (`deleted`) and what came next forgot them (an arrow, ⌫ on the emptied run) before a run
     /// started again: a field that hasn't caught up with the ⌫ still tells where its caret was before it, so what it
     /// tells for the next run's start, with its first key or after it, isn't believed. Kept across `forget`; over once a
@@ -79,6 +82,7 @@ public struct LastTyped: Equatable, Sendable {
             // Where it starts a run: what is before the caret now (`beforeCaret`); one let go of past `runLimit` is.
             let starts = startsRun
             beforeRun = starts ? beforeCaret(told) : run.count == Self.runLimit ? .some(run.first) : beforeRun
+            beforeRunLetGo = !starts && (beforeRunLetGo || run.count == Self.runLimit)
             (runStartUnknown, behindUnseen) = (starts && beforeRun == nil && !behindUnseen, behindUnseen && !starts)
             run = Array((run + [last]).suffix(Self.runLimit))
             (character, fieldCharacter, insertedCharacter, self.time, deleted) = (last, Self.asciiDigit(typed), nil, time, [])
@@ -87,7 +91,7 @@ public struct LastTyped: Equatable, Sendable {
             // before it, else what was before the caret (`beforeCaret`), before that. Else it was a result or a conversion.
             let own = typed.flatMap { inserted.hasSuffix($0) ? $0.last : nil }
             beforeRun = own == nil ? nil : inserted.dropLast().last.map { .some($0) } ?? beforeCaret(told)
-            behindUnseen = behindUnseen && own == nil
+            (behindUnseen, beforeRunLetGo) = (behindUnseen && own == nil, false)
             character = own
             (fieldCharacter, insertedCharacter, self.time) = (Self.asciiDigit(inserted), inserted.last, time)
             (run, deleted) = (character.map { [$0] } ?? [], [])
@@ -98,6 +102,14 @@ public struct LastTyped: Equatable, Sendable {
     /// Whether a character typed now starts a run: nothing typed is followed, nor did ⌫ take a run out since (the caret
     /// is then back where that one started: `beforeRun` is still what is before it).
     private var startsRun: Bool { run.isEmpty && deleted.isEmpty }
+
+    /// Where ⌫ took the whole run out again (the caret back where it started), what was before it as far as the memory
+    /// knows (`beforeRun`; `.some(nil)`: nothing, the start): what is before the caret where the field tells nothing
+    /// (`InputSession.characterBeforeTrigger`). Nil where no run was taken out, or that isn't known: nor is one let go of
+    /// past `runLimit` (`beforeRunLetGo`).
+    public var beforeTakenOutRun: Character?? {
+        run.isEmpty && !deleted.isEmpty && !beforeRunLetGo ? beforeRun : nil
+    }
 
     /// What is right before the caret as far as the memory knows, before a character goes in, the field having told
     /// `told` with its key (`.some(nil)`: nothing, the start; nil: not known): the last one typed; where ⌫ took the
@@ -188,6 +200,6 @@ public struct LastTyped: Equatable, Sendable {
         guard let last = text.last else { return }
         (character, fieldCharacter, insertedCharacter, self.time) = (last, Self.asciiDigit(text), last, time)
         (run, deleted, beforeRun) = ([last], [], text.dropLast().last.map { .some($0) })
-        (beforeRunAwaited, runStartUnknown) = (nil, false)
+        (beforeRunAwaited, runStartUnknown, beforeRunLetGo) = (nil, false, false)
     }
 }

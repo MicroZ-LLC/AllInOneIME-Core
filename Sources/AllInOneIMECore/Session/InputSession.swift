@@ -977,7 +977,7 @@ public final class InputSession {
         }
         if composer.pendingAccent == nil { deadKeys.reset() }
         passwordFieldRefusal = nil
-        perform(response.effects)
+        let told = performAnswer(response.effects)  // what the field told before the caret, as the memory had it
         if let refusal = passwordFieldRefusal {
             // A request refused in a field known as a password field: as where secure input is on in it, what was typed
             // goes in as typed and the key goes on to the field (⏎ signs in). The notice says why.
@@ -992,7 +992,7 @@ public final class InputSession {
         // language's engine (in English mode, a digit or a mark with nothing composed …); without one (no language pack,
         // librime still deploying), every key goes straight to the app and none is counted.
         if !response.handled, engine != nil, let typed = key.printableText { countTyped(typed) }
-        lastTypedAnswered(key, response)  // what this key typed or put in last (not past a snippet's caret moved back)
+        lastTypedAnswered(key, response, told: told)  // what this key typed or put in last (not past a snippet's caret moved back)
         // What went into the field with this key: what the input method put in, and the key's own text if the app types it.
         let put = response.effects.compactMap { effect -> String? in
             switch effect {
