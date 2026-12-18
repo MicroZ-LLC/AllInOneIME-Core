@@ -91,6 +91,24 @@ struct StubHTTPTests {
         }
     }
 
+    /// The shared table keeps each host's requests since it was registered, as the older tests read them, but not every
+    /// request to any host: it lasts as long as the process, so that list would hold every request of the whole run,
+    /// and no test reads it. A test's own server keeps that list (`allRequests`), gone with the server.
+    @Test func theSharedTableDoesNotKeepEveryRequest() async {
+        let host = "stub-http-history.test"
+        StubURLProtocol.register(host: host, Self.answer(200))
+        let mine = StubHTTP()
+        mine.register(host: host, Self.answer(201))
+
+        #expect(await Self.send("/shared", host: host, on: StubURLProtocol.session()) == .status(200))
+        #expect(await Self.send("/mine", host: host, on: mine.session()) == .status(201))
+
+        #expect(Self.paths(StubURLProtocol.requests(host: host)) == ["/shared"])
+        let kept = StubURLProtocol.sharedTable.all.count
+        #expect(kept == 0, "the shared table kept \(kept) requests to any host")
+        #expect(Self.paths(mine.allRequests) == ["/mine"])
+    }
+
     /// A server that is gone answers nothing and keeps nothing; a later server never gets its lane (or its sessions'
     /// requests).
     @Test func aGoneServersSessionsReachNoOne() async {
