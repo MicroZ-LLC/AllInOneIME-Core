@@ -58,6 +58,9 @@ public struct LastTyped: Equatable, Sendable {
     /// The app whose field the record is of while the focus is away from it (`blurred`): over with the next key, or once
     /// the focus is back (`focused`); any other forgetting forgets it too, but a click (`pointed`).
     private var away: String?
+    /// `focused` brought the record kept for the focus back: mouse buttons used while away were heard and left
+    /// (`pointed`), so the next key's `endRun` doesn't count them; nothing else is forgotten but by a later event.
+    private var restored = false
     /// A click kept `taken` (`pointed`, a stale host only) and nothing went in since: the run typed next starts afresh, as
     /// after any forgetting; `beforeRun` stays what `InputSession.believed` may use until then.
     public private(set) var keptByClick = false
@@ -198,17 +201,18 @@ public struct LastTyped: Equatable, Sendable {
             forget()
             return behindUnseen = false
         }
-        if away == app { away = nil }
+        if away == app { (away, restored) = (nil, true) }
     }
 
     /// A key is about to be handled, and a mouse button was used since the run's last character went in (`moved`: whether
     /// one was in the last seconds, at `now`; the click that put it in aside, `ownClick`) with no event the session heard
     /// of: the caret may be elsewhere, so the run is over as it is for a click heard of (`pointed`): the next key goes by
     /// what the field tells, not by the old run's end. Nothing is ended where the run is empty (a record kept after a click
-    /// for a field behind a ⌫ is `pointed`'s: `keptByClick`).
+    /// for a field behind a ⌫ is `pointed`'s: `keptByClick`; a run ⌫ took out whole is ended as any other).
     public mutating func endRun(moved: (TimeInterval) -> Bool, now: TimeInterval) {
-        let since = now - time - ownClick
-        guard !run.isEmpty, away == nil, since > 0, moved(since) else { return }
+        let since = now - time - ownClick, wasRestored = restored
+        restored = false
+        guard !run.isEmpty || (!taken.isEmpty && !keptByClick), !wasRestored, away == nil, since > 0, moved(since) else { return }
         forget()
     }
 
@@ -285,9 +289,12 @@ public struct LastTyped: Equatable, Sendable {
     /// The input method inserted text outside a key (a click on a result, dictation, after a key), or another text field.
     /// What ⌫ took out is forgotten too, not that the field may still be behind it (`behindUnseen`).
     public mutating func forget() {
+        // A record kept for another app (`away`) taught nothing of the field the focus is in now (`behindUnseen`).
+        let ownLesson = away == nil
+        restored = false
         (character, fieldCharacter, insertedCharacter, beforeRun, beforeRunAwaited, away) = (nil, nil, nil, nil, nil, nil)
         (readAskedAt, keptByClick) = (nil, false)
-        (behindUnseen, runStartUnknown, caretAsked) = (behindUnseen || !taken.isEmpty, false, false)
+        (behindUnseen, runStartUnknown, caretAsked) = (ownLesson && (behindUnseen || !taken.isEmpty), false, false)
         (run, taken) = ([], [])
     }
 

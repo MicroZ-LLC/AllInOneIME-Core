@@ -582,7 +582,10 @@ BEGIN {
 {
     if (FILENAME == xmlfile) feed($0)
     else if (mode == "first") {
-        if (index($0, MARK " Test run with ") == 1) { nlog++; logline[nlog] = $0 }
+        # python3 reads the log with universal newlines: a "\r" ends a line too
+        np = split($0, piece, "\r")
+        for (pi = 1; pi <= np; pi++)
+            if (index(piece[pi], MARK " Test run with ") == 1) { nlog++; logline[nlog] = piece[pi] }
     } else if (NF != 3) {
         stop("the list of tests asked for has a line that isn't classname, name and id")
     } else {
