@@ -198,6 +198,10 @@ extension InputSession {
     /// input method put in (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as
     /// typed, punctuation). Nil where none of these is known either: the list opens, as at the start. What the field
     /// says isn't believed where it is a character ⌫ took out since the last one typed: the memory decides (`believed`).
+    /// The host's Accessibility is never asked for a character the session itself put in (`putInBySession`), nor, where
+    /// the field's character is believed as it is, within 0.5 s of a paste the app took (`LastTyped.pasteJustSeen`: its
+    /// Accessibility may not have caught up with it; other shortcuts such as ⌘⌫ do not count); where a character ⌫ took out is told and what was before the run
+    /// decides (`beforeRunDecides`), it is asked: the answer 0 means the box is empty.
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return rememberedBeforeTrigger() }
@@ -206,9 +210,52 @@ extension InputSession {
         case .nothing: return nil
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
+            if let last = before.last, believed == last, !last.isNewline,
+               !putInBySession(last), !lastTyped.pasteJustSeen(now: ProcessInfo.processInfo.systemUptime), emptyByAccessibility() { return nil }
+            if let believed, believed != before.last, !believed.isNewline, beforeRunDecides(believed),
+               emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
             return believed
         }
+    }
+
+    /// What a key's reads start with (`fieldWants`): whether anything is composed at all. A key's first read (nothing read yet)
+    /// forgets what Accessibility told for the key before (`accessibilityCaretAnswer`).
+    func startingWants(given context: FieldContext) -> FieldContext.Parts {
+        if context.read.isEmpty { accessibilityCaretAnswer = nil }
+        return [.secure]
+    }
+
+    /// Whether `last`, the character before the caret, is text the session itself put in or typed through, and the caret
+    /// has not moved since: the typed run's end, or `LastTyped.insertedCharacter` (dictation the key ended, a result, a
+    /// draft put in as typed; kept across a ⌫ only while that character is still left of the run). It is there, whatever
+    /// the field still tells, so Accessibility is not asked.
+    private func putInBySession(_ last: Character) -> Bool {
+        (lastTyped.runEnd == last || lastTyped.insertedCharacter == last) && !caretMovedSinceTyped
+    }
+
+    /// Whether `believed` is what was before the run (`LastTyped.beforeRun`), which decides because the field tells a
+    /// character ⌫ took out: in a stale host that character was itself copied from the stale field when the run started, so
+    /// it is not known to be real (Teams: a typed word taken out again in an emptied box). Nothing typed or put in is left
+    /// in the run (`LastTyped.runEnd`).
+    private func beforeRunDecides(_ believed: Character) -> Bool {
+        guard services.staleAfterBackspace(currentField.app), lastTyped.runEnd == nil,
+              case let .some(before)? = lastTyped.beforeRun else { return false }
+        return before == believed
+    }
+
+    /// Whether the host's Accessibility tells nothing is before the caret, where the field's text can't be believed: a host
+    /// known to stay behind a ⌫ (`SessionServices.staleAfterBackspace`) and the magic key going by the field's character
+    /// (no memory decides it and the session did not put that character in: `putInBySession`; or what was before the run
+    /// decides: `beforeRunDecides`). Only 0 counts; any other number or none: the field's character stands, the mid-line
+    /// rule as before. Asked once per key: the answer is kept for the rest of that key's reads (`accessibilityCaretAnswer`).
+    private func emptyByAccessibility() -> Bool {
+        let app = currentField.app
+        guard services.staleAfterBackspace(app) else { return false }
+        if let answer = accessibilityCaretAnswer { return answer == 0 }
+        let offset = services.caretOffsetFromAccessibility(app)
+        accessibilityCaretAnswer = .some(offset)
+        return offset == 0
     }
 
     /// Where a click kept what ⌫ took out (`LastTyped.keptByClick`), whether the magic key went by the memory (no text).
