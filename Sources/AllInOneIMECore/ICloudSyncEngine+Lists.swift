@@ -34,6 +34,40 @@ extension ICloudSyncEngine {
         return merged
     }
 
+    /// The record and the upload of each key the run put in the config (`applied`), as this Mac writes them (`after`): a
+    /// merge is a change of this Mac's, stamped `now` by `mac`, and goes up; a value taken whole is iCloud's entry.
+    static func recordApplied(_ applied: [String], plan: inout ICloudSync.Plan, after: [String: AIConfig.JSONValue],
+                              incoming: [String: ICloudSync.Entry], local: [String: AIConfig.JSONValue], now: Date, mac: String) {
+        for key in applied {
+            if let entry = plan.merges[key] {
+                if after[key] == entry.value, plan.listMerged[key] == nil {
+                    // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
+                    plan.entries[key] = entry
+                } else {
+                    // Each item of iCloud's it took as it is as old as it is there (`joinMerge`), up and recorded.
+                    let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
+                        ?? ICloudSync.joinMerge(key, after[key], stamp: .init(modified: now, by: mac), with: entry)
+                    plan.outgoing[key] = mine
+                    // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
+                    // `base` is the stamp it goes up with (a change made on top of it isn't merged again).
+                    plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: mac) : mine
+                }
+            } else if let entry = incoming[key] {
+                // With the merge it derives from (`Entry.base`) and its items' times, for a change made here on top.
+                plan.entries[key] = entry.with(value: after[key])
+            }
+            // The English words given back those added (`ICloudSync.applying`): a change made here on top of what the
+            // run had, stamped now, and up, so that every Mac offers them.
+            if key == ICloudSync.englishWordsKey, plan.merges[key] == nil,
+               ICloudSync.addsWords(after[key], to: incoming[key]?.value ?? local[key]) {
+                let mine = ICloudSync.change(key, after[key], stamp: .init(modified: now, by: mac),
+                                             on: incoming[key] ?? plan.entries[key])
+                plan.outgoing[key] = mine
+                plan.entries[key] = mine
+            }
+        }
+    }
+
     /// When this Mac's changes in the config file were made, as its date says (`ICloudSync.localEntry`): nil when that
     /// is the date of sync's own write (`State.ownConfigWrite`), which dates no change.
     func configChangeDate(_ state: ICloudSync.State) -> Date? {

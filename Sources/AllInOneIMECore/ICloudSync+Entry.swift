@@ -36,6 +36,11 @@ extension ICloudSync {
         /// When each item was last changed, by what tells it apart (`ICloudSync.listItemKey`): those changed before the
         /// list's stamp only (`time(of:)`). Nil: none known (an entry of a version before 0.7.9, a join's).
         public var itemTimes: [String: Date]?
+        /// For a synced list (`listItemKey`) changed or merged on a Mac: the latest stamp of any entry in the line it was
+        /// made on top of (`ICloudSync.lineage`), `"seen"` in `settings.json`. Another Mac's entry of the list that is
+        /// older than this Mac's own upload was made without it (`ICloudSync.overwritten`). Nil: not told (a join's, a
+        /// version before 0.7.9's), which is never taken for made without.
+        public var seen: Date?
 
         public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil, itemTimes: [String: Date]? = nil) {
             self.value = value
@@ -69,6 +74,7 @@ extension ICloudSync {
             var fields: [String: AIConfig.JSONValue] = ["modified": .string(ICloudSync.dateText(stamp.modified)), "by": .string(stamp.by)]
             if let value { fields["value"] = value } else { fields["deleted"] = .bool(true) }
             if let base { fields["base"] = .object(["modified": .string(ICloudSync.dateText(base.modified)), "by": .string(base.by)]) }
+            if let seen { fields["seen"] = .string(ICloudSync.dateText(seen)) }
             if let itemTimes { fields["itemsModified"] = .object(itemTimes.mapValues { .string(ICloudSync.dateText($0)) }) }
             return .object(fields)
         }
@@ -85,6 +91,7 @@ extension ICloudSync {
             case (nil, true): self.init(value: nil, stamp: stamp, base: base)
             default: return nil
             }
+            if case let .string(text)? = fields["seen"] { seen = ICloudSync.date(text) }
             if case let .object(times)? = fields["itemsModified"] {
                 itemTimes = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
             }

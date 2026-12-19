@@ -133,7 +133,8 @@ extension ICloudSync {
     /// config file holds it: a list it leaves out while empty (`leftOutWhenEmpty`) is an empty one, and the merge is
     /// left out (nil) when it is empty. A list of languages merged past the number the config keeps (two Macs' fifth
     /// output language: six, which every other Mac refuses) is `newer`, the newer change's list whole, as a run does with
-    /// two lists merged too long (`ICloudSyncEngine.run`). Nil (none at all) when it isn't a list merge.
+    /// two lists merged too long (`ICloudSyncEngine.run`); so are the input languages merged empty. Nil (none at all) when it
+    /// isn't a list merge.
     static func writersList(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
                             wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false },
                             newer: AIConfig.JSONValue?) -> AIConfig.JSONValue?? {
@@ -142,6 +143,9 @@ extension ICloudSync {
                                     wholeOnReorder: wholeOnReorder, fileWins: fileWins) else { return nil }
         let limit = ["outputLanguages": AIConfig.maxOutputLanguages, "inputLanguages": Config.maxInputLanguages][key]
         if let limit, Set(list.strings ?? []).count > limit { return .some(newer) }
+        // Two removals merged (a sync run's and a stale Settings window's) can empty the input languages, which
+        // `Config.load` turns into English: the newer change's list, nonempty, stays.
+        if key == "inputLanguages", list.strings?.isEmpty == true, newer?.strings?.isEmpty == false { return .some(newer) }
         return .some(list == empty ? nil : list)
     }
 
@@ -173,8 +177,10 @@ extension ICloudSync {
         if value == mine.value, mine.stamp > theirs.stamp { return mine }  // nothing of iCloud's to add: up as it is
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
-        return Entry(value: value, stamp: stamp, base: changeBase(key, record),
-                     itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
+        var merged = Entry(value: value, stamp: stamp, base: changeBase(key, record),
+                           itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
+        merged.seen = [lineage(key, record), lineage(key, theirs), mine.seen].compactMap { $0 }.max()
+        return merged
     }
 
     /// The record's list (`record`, the common copy of a list merged, `listMerge`) without the items this Mac's change
@@ -266,8 +272,10 @@ extension ICloudSync {
     /// as old as the change (`itemTimes`), or as it is in `waited` (the change as a run that couldn't reach iCloud found
     /// it, `State.pending`) when that holds it as it is.
     static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?, waited: Entry? = nil) -> Entry {
-        Entry(value: value, stamp: stamp, base: changeBase(key, record),
-              itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [record, waited].compactMap { $0 }))
+        var entry = Entry(value: value, stamp: stamp, base: changeBase(key, record),
+                          itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [record, waited].compactMap { $0 }))
+        entry.seen = lineage(key, record)
+        return entry
     }
 
     /// `value` of `key`, this Mac's list merged with iCloud's (`theirs`) as on a join (`mergedOnJoin`), going up stamped
@@ -280,6 +288,11 @@ extension ICloudSync {
 }
 
 extension ICloudSync.Entry {
+    /// Whether an item of this merge (of a list that holds `theirs`'s items) is dated later than `theirs` dates it.
+    func advances(_ theirs: ICloudSync.Entry) -> Bool {
+        itemTimes?.contains { $0.value > theirs.time(of: $0.key) } ?? false
+    }
+
     /// A record of this Mac's own join merge, not yet carried by iCloud (`ICloudSyncEngine.run`: recorded with this
     /// Mac's joining stamp, its `base` the real stamp it went up with). Not a list this Mac put up as it joined (`base`
     /// its joining stamp itself, or none) nor one taken from another Mac: those are what every Mac recorded.
@@ -297,9 +310,11 @@ extension ICloudSync.Entry {
 
 extension ICloudSync.Plan {
     /// A list changed both here (`mine`) and in iCloud (`theirs`), merged (`ICloudSync.listMerge`): iCloud's taken when
-    /// it holds the result, this Mac's put up when it does, else the result put in and up (`ICloudSyncEngine`).
+    /// it holds the result, this Mac's put up when it does, else the result put in and up (`ICloudSyncEngine`). iCloud's
+    /// own list with an item time the merge advanced (an identical edit made later here) is such a result too: the time
+    /// goes up, or a third Mac's older edit of the item would win over it.
     mutating func mergeList(_ key: String, _ merged: ICloudSync.Entry, mine: ICloudSync.Entry, theirs: ICloudSync.Entry) {
-        if merged.value == theirs.value {
+        if merged.value == theirs.value, !merged.advances(theirs) {
             (entries[key], incoming[key], kept[key]) = (theirs, theirs, mine)
         } else if merged.value == mine.value {
             (entries[key], outgoing[key]) = (merged, merged)

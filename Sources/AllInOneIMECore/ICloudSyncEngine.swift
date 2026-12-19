@@ -197,6 +197,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         theirs?[q] = nil
         var known = state.entries
         known[q] = nil
+        // An upload of an earlier run that another Mac's overwrote is a change still to go up (`settleUploads`).
+        var waited = state.pending
+        ICloudSync.settleUploads(known: &known, waited: &waited, remote: theirs,
+                                 normal: { ICloudSync.category(of: $0).flatMap { modes[$0] } == .normal }, mac: state.macID)
+        let uploaded = known
         let (jargon, jargonFile) = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
@@ -204,7 +209,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         let dates = (config: configChangeDate(state), jargon: Self.modificationDate(jargonURL))
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
-                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp), waited: state.pending)
+                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp), waited: waited)
         Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
                                 changedAt: dates.config)
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
@@ -237,34 +242,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             // Recorded as this Mac writes them (a name this version doesn't know left out), with iCloud's stamps; a merge
             // is a change of this Mac's, stamped now, and goes up.
             let after = ICloudSync.matchingAppKeys(ICloudSync.values(of: result.config, in: categories), to: Array(values.keys))
-            for key in result.applied {
-                if let entry = plan.merges[key] {
-                    if after[key] == entry.value {
-                        // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
-                        plan.entries[key] = entry
-                    } else {
-                        // Each item of iCloud's it took as it is as old as it is there (`joinMerge`), up and recorded.
-                        let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
-                            ?? ICloudSync.joinMerge(key, after[key], stamp: .init(modified: now, by: state.macID), with: entry)
-                        plan.outgoing[key] = mine
-                        // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
-                        // `base` is the stamp it goes up with (a change made on top of it isn't merged again).
-                        plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: state.macID) : mine
-                    }
-                } else if let entry = incoming[key] {
-                    // With the merge it derives from (`Entry.base`) and its items' times, for a change made here on top.
-                    plan.entries[key] = entry.with(value: after[key])
-                }
-                // The English words given back those added (`ICloudSync.applying`): a change made here on top of what the
-                // run had, stamped now, and up, so that every Mac offers them.
-                if key == ICloudSync.englishWordsKey, plan.merges[key] == nil,
-                   ICloudSync.addsWords(after[key], to: incoming[key]?.value ?? local[key]) {
-                    let mine = ICloudSync.change(key, after[key], stamp: .init(modified: now, by: state.macID),
-                                                 on: incoming[key] ?? plan.entries[key])
-                    plan.outgoing[key] = mine
-                    plan.entries[key] = mine
-                }
-            }
+            Self.recordApplied(result.applied, plan: &plan, after: after, incoming: incoming, local: local, now: now, mac: state.macID)
             let keys = AIConfig.changedKeys(config, result.config)
             var written = Set<String>()
             // The sync keys Settings changed in the file meanwhile: not written, Settings' save kept.
@@ -377,6 +355,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
                 report.uploaded = plan.outgoing.keys.sorted()
+                ICloudSync.noteUploads(&plan, known: uploaded)
             } catch {
                 return fail(error)
             }
@@ -426,7 +405,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
               let current = try? ICloudSync.RemoteSettings.parse(data), current != read else { return read }
         var dropped: [ICloudSync.Entry] = []
         for key in plan.outgoing.keys where key != ICloudSync.questionsKey && current.entries[key] != read.entries[key] {
-            if key != ICloudSync.jargonKey, let entry = plan.outgoing[key] { dropped.append(entry) }  // the jargon: its own file's date
+            if key != ICloudSync.jargonKey, let entry = plan.outgoing[key] {  // the jargon: its own file's date
+                dropped.append(entry)
+                // Its items' times too, for the retry: the file is dated with the merge, not with each item's edit.
+                if ICloudSync.itemTimedKeys.contains(key) { plan.pending[key] = entry }
+            }
             plan.outgoing[key] = nil
             plan.entries[key] = records[key] ?? state.entries[key]
         }
