@@ -523,8 +523,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         try? ICloudSync.State().write(to: stateURL)
     }
 
+    /// The file's date, a link followed (a linked config.json is written where it leads; the link's own date stays).
     static func modificationDate(_ url: URL) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        SystemFileOps().modificationDate(atPath: url.path)
     }
 
     static func describe(_ error: Error) -> String {

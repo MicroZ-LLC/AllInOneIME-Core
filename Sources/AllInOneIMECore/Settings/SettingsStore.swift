@@ -202,8 +202,9 @@ public final class SettingsStore {
 
     // The file's read (`read`, the config and where it was read from): SettingsStore+FileRead.swift.
 
+    /// The file's date, a link followed (a linked config.json is written where it leads; the link's own date stays).
     static func modificationDate(_ url: URL) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        SystemFileOps().modificationDate(atPath: url.path)
     }
 
     // MARK: Lists edited while sync may change them
