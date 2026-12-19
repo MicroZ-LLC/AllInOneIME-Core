@@ -340,10 +340,10 @@ public final class SettingsStore {
 
     /// "Remember recent questions" switched: off deletes the ones kept (`questionsForgotten`). Only from the switch: a
     /// config read again with it off (the Assistant turned it off, and may still undo that) keeps them. Not saved here:
-    /// the caller saves, as for any switch.
+    /// the caller saves, as for any switch. On again cancels a switch-off going on, saved or not (`QuestionsSwitchOff`).
     public func setRememberQuestions(_ on: Bool) {
         config.rememberQuestions = on
-        guard !on else { return }
+        guard !on else { return QuestionsSwitchOff.switchedOn(configURL) }
         questionsForgotten()
     }
 

@@ -20,7 +20,11 @@ import Foundation
 /// A write queued on the questions' file queue before the switch-off began (a Clear, a question's save, an earlier
 /// switch-off's clear) is neither its clear nor a question asked after it: each write queued
 /// (`QuestionHistory.updateLater`, `clearLater`) takes a ticket, a switch-off keeps the last one given before it began,
-/// and only writes with a later one count. A write made at once (`QuestionHistory.write`, `update`, a sync's merge) is the latest.
+/// and only writes with a later one count. A write made at once (`QuestionHistory.write`, `update`) is the latest; a
+/// sync's merge is older than every switch-off (`mergeTicket`: its empty write, a remote Clear applied by a commit past
+/// its checks, is not the switch-off's own clear). A question's save queued before a switch-off began and not run until
+/// after its clear is dropped when it runs (`forgotten`), though the switch-off be over: the user turned "Remember" off
+/// after asking it. One that runs before the clear is cleared with the rest.
 ///
 /// Until then a commit refuses whatever the file holds: also a merge of iCloud's questions into a file already
 /// cleared, the config not saved yet, which would leave them here once "Remember" is saved off. A commit past its
@@ -41,14 +45,27 @@ enum QuestionsSwitchOff {
 
     /// The last ticket given to a write queued (`queue`), the questions file of each write queued that hasn't run yet,
     /// by ticket, and the switch-offs going on, by questions file.
-    private static let state = Locked<(queued: Int, pending: [Int: String], offs: [String: Off])>(initialState: (0, [:], [:]))
+    private struct State {
+        var queued = 0
+        var pending: [Int: String] = [:]
+        var offs: [String: Off] = [:]
+        /// The last switch-off's `older` per file, kept after it is over, and whether its clear has run (`forgotten`).
+        var floors: [String: (older: Int, cleared: Bool)] = [:]
+    }
+
+    private static let state = Locked<State>(initialState: State())
+
+    /// The ticket of a write that is no write queued after any switch-off began: a sync's merge (`QuestionHistory.writeHeld`).
+    static let mergeTicket = 0
 
     private static func key(_ url: URL) -> String { url.standardizedFileURL.path }
 
     /// "Remember" being turned off (again) for the questions file at `url`, its switch saved in the config file at
-    /// `config`: every commit refuses from now. What was queued before it is older.
+    /// `config`: every commit refuses from now. What was queued before it is older, and forgotten when it runs, even after
+    /// this switch-off is over.
     static func begin(_ url: URL, config: URL) {
         state.withLock { state in
+            state.floors[key(url)] = (state.queued, false)
             state.offs[key(url)] = Off(older: state.queued, config: key(config))
         }
     }
@@ -69,6 +86,13 @@ enum QuestionsSwitchOff {
         state.withLock { _ = $0.pending.removeValue(forKey: ticket) }
     }
 
+    /// Whether the write queued with `ticket` for the file at `url` was queued before the last switch-off began (`begin`)
+    /// and runs after its clear, over or not: the question it saves was forgotten with the rest, and writing it now would
+    /// put it back (`QuestionHistory.update`, under `QuestionHistory.fileLock`).
+    static func forgotten(_ ticket: Int, at url: URL) -> Bool {
+        state.withLock { state in state.floors[key(url)].map { $0.cleared && ticket <= $0.older } ?? false }
+    }
+
     /// Whether one is going on for the file at `url`.
     static func isOn(_ url: URL) -> Bool {
         state.withLock { $0.offs[key(url)] != nil }
@@ -87,6 +111,7 @@ enum QuestionsSwitchOff {
                 if off.cleared { state.offs[key] = nil }
             } else {
                 off.cleared = true
+                state.floors[key]?.cleared = true
                 state.offs[key] = off.saved ? nil : off
             }
         }
@@ -95,6 +120,12 @@ enum QuestionsSwitchOff {
     /// The save of "Remember" off in the config file at `url` failed (`SettingsStore.save`: Settings shows it on again).
     /// Every switch-off saved there ends with its clear (at once if that is done): turned on again, as if saved.
     static func saveFailed(_ url: URL) {
+        configSaved(url, remember: false)
+    }
+
+    /// "Remember" switched on in Settings (`SettingsStore.setRememberQuestions`), saved or not (nothing may be left to save:
+    /// it is what the config file has): every switch-off of the config file at `url` is cancelled once its clear is done.
+    static func switchedOn(_ url: URL) {
         configSaved(url, remember: false)
     }
 

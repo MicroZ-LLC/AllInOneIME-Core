@@ -141,7 +141,7 @@ extension ICloudSyncEngine {
         let seen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
         do {
             if merged != read.history {
-                switch try commitQuestions(.local, over: expected, { _ = try merged.writeHeld(to: url) }) {
+                switch try commitQuestions(.local, over: expected, { _ = try merged.writeHeld(to: url, queued: QuestionsSwitchOff.mergeTicket) }) {
                 case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
                 case let .done(written): (expected, record, committed) = (written, (seen, merge.cleared), true)
                 }

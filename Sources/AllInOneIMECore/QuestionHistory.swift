@@ -177,6 +177,8 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
                 if let read = try? decoder.decode(QuestionHistory.self, from: data) { history = QuestionHistory(entries: read.entries) }
             case .missing, .undecodable: break
             }
+            // Queued before "Remember" was turned off, run after its clear: it would put the question back.
+            if let queued, QuestionsSwitchOff.forgotten(queued, at: url) { return (history, nil) }
             change(&history)
             let aside = try history.writeHeld(to: url, queued: queued)
             return (history, aside)
