@@ -48,12 +48,17 @@ extension InputSession {
 
     /// Before clipboard history's keys (`clipboardBeforeKey`): the key ⌃V that just opened its list changed no field, what
     /// is before the caret is read as it is for a composition (`askBeforeRun`); text put in goes in the run
-    /// (`lastTypedPutIn`); any other key it takes may have changed the field (the app's own paste, an image row's) or moved
-    /// the caret: nothing is known, as on release-0.7.9.
+    /// (`lastTypedPutIn`); a key the list keeps for itself (↑↓, its filter) leaves the field as it was; any other key may
+    /// have changed the field (the app's own paste, an image row's) or moved the caret: nothing is known, as on
+    /// release-0.7.9.
     func clipboardTakesKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
         let (was, shown, reading) = (lastTyped, clipboard.shown, clipboard.reading != nil)
         guard let taken = clipboardBeforeKey(event, context) else { return nil }
-        if !shown, !reading, clipboard.reading != nil { askBeforeRun(composing: true) } else if lastTyped == was { lastTyped.forget() }
+        if !shown, !reading, clipboard.reading != nil {
+            askBeforeRun(composing: true)
+        } else if lastTyped == was, !(taken && shown && clipboard.shown) {
+            lastTyped.forget()
+        }
         return taken
     }
 
