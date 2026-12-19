@@ -20,6 +20,9 @@ import AllInOneIMETestSupport
 //      says 0 (it lags): the key's own character after "bob", no list.
 //   4. Controls: real text "x" before the run (Accessibility 1): "a", ⌫, the key is the mid-line rule, the key's own
 //      character. At most one question per key.
+//   5-7. Follow-up (review of 4f0c6c2f): "hello", then a shortcut the app takes that empties the box (⌘⌫, ⌘X, ⌃U), the
+//      client still tells "hello" (stale or lagging), Accessibility 0, the key: the list opens, the hook asked once. Only a
+//      paste (3) may keep the key's own character.
 // Assumptions: 1 and 4 type in English input (a letter goes straight to the app, as the reviewer's reproduction); 2 in
 // Chinese input as test (c); 3 in English input with clipboard history off so that ⌃V is passed to the app.
 @Suite(.serialized)
@@ -116,5 +119,47 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
             #expect(first <= 1 && spy.count - first <= 1,
                     "\(field), \(shows), \(trigger): asked \(first) then \(spy.count - first) times: \(typist.state)")
         }
+    }
+
+    // MARK: - 5-7: a shortcut that empties the box is not a paste
+
+    static let commandBackspace = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: .command)
+    static let commandX = KeyEvent(keyCode: 0x07, characters: "x", charactersIgnoringModifiers: "x", modifiers: .command)
+    static let controlU = KeyEvent(keyCode: 0x20, characters: "\u{15}", charactersIgnoringModifiers: "u", modifiers: .control)
+
+    /// "hello" typed, `shortcut` passed on to the app which empties the box with it (the client still tells "hello": the
+    /// document is left as it is), Accessibility 0, the key: the list opens, nothing literal, the hook asked exactly once.
+    private func aShortcutEmptiesTheBox(_ shortcut: KeyEvent, _ name: String, field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .english)
+            let spy = Tests.accessibility(0, in: typist)
+            typist.type("hello")
+            typist.rig.press(shortcut)
+            try #require(typist.host.panel == nil && !typist.listOpen && typist.host.document == "hello",
+                         "the premise (the shortcut is the app's): \(field), \(shows), \(name): \(typist.state)")
+            typist.magicKey()
+            let literal = Magic.character(trigger, in: .english)
+            #expect(typist.listOpen && !typist.host.document.hasSuffix(literal),
+                    "\(field), \(shows): hello, \(name), accessibility 0, \(trigger): \(typist.state)")
+            #expect(spy.count == 1, "\(field), \(shows), \(trigger): asked \(spy.count) times, exactly once: \(typist.state)")
+        }
+    }
+
+    /// 5. ⌘⌫ empties the box.
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func commandBackspaceEmptiesTheBoxTheListOpens(field: Magic.Field, shows: Shows) throws {
+        try aShortcutEmptiesTheBox(Self.commandBackspace, "⌘⌫", field: field, shows: shows)
+    }
+
+    /// 6. ⌘X empties the box (the app cuts all of it).
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func commandXEmptiesTheBoxTheListOpens(field: Magic.Field, shows: Shows) throws {
+        try aShortcutEmptiesTheBox(Self.commandX, "⌘X", field: field, shows: shows)
+    }
+
+    /// 7. A ⌃ shortcut that is no paste (⌃U, kill the line) empties the box.
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func controlUEmptiesTheBoxTheListOpens(field: Magic.Field, shows: Shows) throws {
+        try aShortcutEmptiesTheBox(Self.controlU, "⌃U", field: field, shows: shows)
     }
 }
