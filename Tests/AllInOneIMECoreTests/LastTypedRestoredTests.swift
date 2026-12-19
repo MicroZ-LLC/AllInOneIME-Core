@@ -12,6 +12,9 @@ import AllInOneIMETestSupport
 // `moved(now - max(time + ownClick, restoredAt))`, so a click made only after the return (one only the system reports)
 // ends the run, and a click made only while away leaves the record (the control). Today `endRun` asks nothing at all after a
 // return (the run is kept whatever was clicked).
+// Loop C (DESIGN.md P4): the button-up of the click that brought the focus back is not "a click after the return": `endRun`
+// discounts button use until `restoredAt + LastTyped.clickLetGo` (`since = now - max(time + ownClick, restoredAt + clickLetGo)`),
+// the 2026-12-18 rule. A click after the return that ends the run comes more than `clickLetGo` after it.
 @Suite(.serialized)
 struct LastTypedRestoredTests {
     static let app = "com.microsoft.teams2"
@@ -36,14 +39,37 @@ struct LastTypedRestoredTests {
         }
     }
 
-    /// A click only the system reports AFTER the return (at 10.5; back at 10): the run is over, the old end isn't believed.
+    /// A click only the system reports AFTER the return, more than `clickLetGo` after it (back at 10, the click at 11.5): the
+    /// run is over, the old end isn't believed; `moved` is asked about the time since the return's grace ended (11 to 12: 1).
     @Test func aClickAfterTheReturnEndsTheRun() {
         var typed = Self.comeBack(at: 10)
         let world = World()
-        typed.endRun(moved: world.buttonUsed(at: 10.5, now: 11), now: 11)
+        typed.endRun(moved: world.buttonUsed(at: 11.5, now: 12), now: 12)
         #expect(typed.runEnd == nil && typed.character == nil, "the run is still believed after a click made after the return: \(typed)")
         #expect(world.asked.count == 1 && abs(world.asked[0] - 1) < 1e-9,
-                "asked about \(world.asked) seconds, expected the time since the return (1)")
+                "asked about \(world.asked) seconds, expected the time since the return plus \(LastTyped.clickLetGo) s (1)")
+    }
+
+    /// Loop C (P4): the button-up of the click that brought the focus back, within `clickLetGo` after the return (back at 10, the
+    /// button at 10.5, the key at 11), keeps the record. Today the run is forgotten (`run: []`).
+    @Test func theButtonUpOfTheClickThatBroughtTheFocusKeepsTheRecord() {
+        var typed = Self.comeBack(at: 10)
+        typed.endRun(moved: World().buttonUsed(at: 10.5, now: 11), now: 11)
+        #expect(typed.runEnd == "o" && typed.character == "o", "the returning click's button-up ended the run: \(typed)")
+    }
+
+    /// Loop C (P4): the same with the key later (the button at 10.5, the key at 10.9, still within the grace).
+    @Test func aButtonUpLateInTheGraceKeepsTheRecord() {
+        var typed = Self.comeBack(at: 10)
+        typed.endRun(moved: World().buttonUsed(at: 10.8, now: 10.9), now: 10.9)
+        #expect(typed.runEnd == "o", "a button used within \(LastTyped.clickLetGo) s of the return ended the run: \(typed)")
+    }
+
+    /// Loop C (P4), the edge: a click just after the grace (back at 10, the click at 11.2, the key at 11.5) ends the run.
+    @Test func aClickJustAfterTheGraceEndsTheRun() {
+        var typed = Self.comeBack(at: 10)
+        typed.endRun(moved: World().buttonUsed(at: 11.2, now: 11.5), now: 11.5)
+        #expect(typed.runEnd == nil, "a click after the grace did not end the run: \(typed)")
     }
 
     /// Control: a click only while away (at 5; back at 10) leaves the record, as before.

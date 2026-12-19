@@ -19,6 +19,10 @@ import AllInOneIMETestSupport
 // the check). Control: the click only while away: the record is kept, the list opens. The return's time is the session's
 // clock (`ProcessInfo.systemUptime`, the one `LastTyped.endRun` uses); the tests take a few milliseconds between the events.
 //
+// Loop C (DESIGN.md P4): `endRun` discounts button use until `restoredAt + LastTyped.clickLetGo`: the button-up of the click that
+// brought the focus back (within `clickLetGo` of the return) keeps the record (the 2026-12-18 rule); a click after the return that
+// ends the run comes more than `clickLetGo` after it (the tests sleep on the real clock).
+//
 // 6b: `SessionServices.buttonUsedWithin` becomes `((_ seconds: TimeInterval) -> Bool)?`, default nil: a shell that cannot tell
 // buttons from the wheel. `endRun` then asks `pointerUsedWithin` (`caretMayHaveMoved`). A shell with no button teller
 // (`buttonUsedWithin = nil`), `pointerUsedWithin` true after a click the system reports, the next key: the run is over (today
@@ -58,17 +62,38 @@ struct TeamsAtUnheardClickAcceptanceTests {
 
     // MARK: - 6a
 
-    /// A click only the system reports, made after the focus came back: the run is over.
+    /// A click only the system reports, made more than `LastTyped.clickLetGo` after the focus came back (real clock: one wait
+    /// for all the keys): the run is over.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aClickAfterTheReturnEndsTheRun(field: Magic.Field, shows: Shows) throws {
-        for trigger in Magic.allTriggers {
+        let typists = try Magic.allTriggers.map { trigger -> (String, Typist) in
             let typist = try typed(field, shows, trigger: trigger)
             typist.host.send(.blur)
             typist.rig.world.button()  // while away
             typist.host.focus()
-            typist.rig.world.button()  // after the return, not heard as an event
+            return (trigger, typist)
+        }
+        Thread.sleep(forTimeInterval: LastTyped.clickLetGo + 0.1)
+        for (trigger, typist) in typists {
+            typist.rig.world.button()  // after the return and its grace, not heard as an event
             #expect(endsWithItsOwn(typist, trigger),
-                    "\(field), \(shows): hello, away, a click, back, a click, ⌫ x5 \(trigger): \(typist.state)")
+                    "\(field), \(shows): hello, away, a click, back, \(LastTyped.clickLetGo + 0.1) s, a click, ⌫ x5 \(trigger): \(typist.state)")
+        }
+    }
+
+    /// Loop C (P4): the button-up of the click that brought the focus back (a button used right after the return, not heard as
+    /// an event) keeps the record: the list opens (the run, taken out whole, is what the memory knows). Today the run is over.
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func theButtonUpOfTheClickThatBroughtTheFocusKeepsTheRecord(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let typist = try typed(field, shows, trigger: trigger)
+            typist.host.send(.blur)
+            typist.rig.world.button()  // the mouse-down, while away (heard and left)
+            typist.host.focus()
+            typist.rig.world.button()  // the button-up, right after the return
+            TeamsAt.backspace(5, in: typist)
+            typist.magicKey()
+            #expect(typist.listOpen, "\(field), \(shows): hello, away, a click, back, its button-up, ⌫ x5 \(trigger): \(typist.state)")
         }
     }
 
