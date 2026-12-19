@@ -152,10 +152,15 @@ extension AIConfig {
     /// keys that changed rewritten (`JSONFileText.patched`): every other key keeps its text as it was. Inside a key that
     /// changed, what `change` left as it was keeps the file's value (`FileJSON.written`): a number isn't rounded (an
     /// integer beyond 2^53, a decimal with more digits than a Double holds), wherever it is. Throws when it isn't a JSON
-    /// object, or one that can't be changed in place (nothing is written then). Under `fileLock`.
-    public static func patchingFile(at url: URL, _ change: (inout [String: JSONValue]) throws -> Void) throws {
+    /// object, or one that can't be changed in place (nothing is written then). Under `fileLock`. A link at `url` (the
+    /// user's dotfiles) is followed once: the file read is the file written, and a link re-pointed between the two refuses
+    /// the save (`SystemFileOps.writeFollowingLinks`): no file gets another's bytes. `expected`: the file the change was
+    /// made to what it held before (`Config.change`'s read), when given: the file is read again bound to it, refused
+    /// (thrown, nothing written) when a link leads elsewhere now (`readFollowingLinks`).
+    public static func patchingFile(at url: URL, readFrom expected: SystemFileOps.LinkTarget? = nil,
+                                    _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
-        let data = try Data(contentsOf: url)
+        let (data, source) = try SystemFileOps.readFollowingLinks(url, as: expected)
         // The numbers' text from the file's text: `JSONSerialization` may have rounded them already.
         let numbers = JSONFileText.text(of: data).flatMap { JSONFileText.numbers(in: $0) } ?? [:]
         guard case let .object(exact)? = (try? OutsideJSON.object(with: data)).flatMap({ FileJSON($0, numbers: numbers) }) else {
@@ -173,6 +178,6 @@ extension AIConfig {
         guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, writing: values, keys: changed) else {
             throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }
-        try Data(text.utf8).write(to: url, options: .atomic)
+        try SystemFileOps.writeFollowingLinks(Data(text.utf8), to: url, readFrom: source)
     }
 }

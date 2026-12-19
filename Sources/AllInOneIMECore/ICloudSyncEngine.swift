@@ -23,6 +23,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     public var machineID: () -> String?
     /// How the config file is written (`ICloudSync.writeConfig`: a key changed in the file since the run read it is
     /// skipped); the keys written. The app writes it on the main thread, as Settings does, and tells Settings at once.
+    /// Called while the file the run read is held for `ICloudSync.writeConfig` (`ICloudSync.whileWriting`), whatever
+    /// thread calls that: its write is bound to that file, so a profile switched during the run refuses it.
     public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
@@ -104,9 +106,10 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// One run, now.
     public func run() -> Report {
         let now = self.now()
-        let config: Config
+        // Read as a save reads it: the run's write is bound to the file read (`ICloudSync.whileWriting`).
+        let config: Config, configFile: SystemFileOps.LinkTarget?
         do {
-            config = try Config.load(from: configURL)
+            (config, configFile) = try Config.loadFollowingLinks(configURL)
         } catch {
             return Report(outcome: .failed(Self.describe(error)))
         }
@@ -184,7 +187,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         report.joining = Set(modes.filter { $0.value == .joining }.keys)
 
         // This Mac's values: the config's synced keys, and the jargon list as its hash. The recent questions are merged
-        // on their own (below).
+        // on their own (below). The list is the user's file, maybe a link to their dotfiles: followed once (`jargonFile`),
+        // read there, and a list written below goes there, or nowhere if a link was re-pointed meanwhile (a folder's on
+        // the path too: the folder and the file read are kept by identity, `SystemFileOps.LinkTarget`).
         var local = ICloudSync.values(of: config, in: categories)
         let q = ICloudSync.questionsKey, jargonURL = config.jargonURL
         var theirs = remote.map { ICloudSync.collapsingAppKeys($0.entries) }
@@ -192,7 +197,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         theirs?[q] = nil
         var known = state.entries
         known[q] = nil
-        let jargon = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
+        let (jargon, jargonFile) = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
         // A change is stamped when its file changed, at most now (`configChangeDate`).
@@ -266,7 +271,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             var skipped = Set<String>()
             if !keys.isEmpty {
                 do {
-                    written = try writeConfig(result.config, config, keys, configURL)
+                    written = try ICloudSync.whileWriting(configURL, readFrom: configFile) { try writeConfig(result.config, config, keys, configURL) }
                 } catch {
                     return fail(error)
                 }
@@ -320,8 +325,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 }
                 if list != jargon {
                     do {
-                        try FileManager.default.createDirectory(at: jargonURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try list.write(to: jargonURL, options: .atomic)
+                        try SystemFileOps.createPrivateFolder(at: jargonURL.deletingLastPathComponent())
+                        try SystemFileOps.writeFollowingLinks(list, to: jargonURL, readFrom: jargonFile)
                         report.jargonChanged = true
                     } catch {
                         return fail(error)
@@ -518,8 +523,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         try? ICloudSync.State().write(to: stateURL)
     }
 
+    /// The file's date, a link followed (a linked config.json is written where it leads; the link's own date stays).
     static func modificationDate(_ url: URL) -> Date? {
-        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        SystemFileOps().modificationDate(atPath: url.path)
     }
 
     static func describe(_ error: Error) -> String {

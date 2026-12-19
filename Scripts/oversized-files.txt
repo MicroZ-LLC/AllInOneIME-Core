@@ -5,10 +5,10 @@
 592 Sources/AllInOneIMECore/AWSCredentialResolver.swift
 924 Sources/AllInOneIMECore/Autocomplete.swift
 410 Sources/AllInOneIMECore/ClaudeSession.swift
-977 Sources/AllInOneIMECore/ClaudeSessionManager.swift
+975 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Sources/AllInOneIMECore/Command.swift
 2469 Sources/AllInOneIMECore/Composer.swift
-604 Sources/AllInOneIMECore/Config.swift
+591 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift
 407 Sources/AllInOneIMECore/EnglishWordsEngine.swift
@@ -26,7 +26,7 @@
 484 Sources/AllInOneIMECore/Session/SessionTasks.swift
 701 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 697 Sources/AllInOneIMECore/Settings/SettingsService.swift
-417 Sources/AllInOneIMECore/Settings/SettingsStore.swift
+415 Sources/AllInOneIMECore/Settings/SettingsStore.swift
 589 Sources/AllInOneIMECore/Suggestions/ExtensionCompletions.swift
 416 Sources/AllInOneIMECore/Suggestions/SuggestionRows.swift
 439 Sources/AllInOneIMECore/Suggestions/SuggestionsStore.swift

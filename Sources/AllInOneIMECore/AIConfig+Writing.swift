@@ -18,22 +18,29 @@ extension AIConfig {
     /// with what this version doesn't know of them, in every spelling of their key the file has (ignoring case). Their
     /// top-level keys are written even when the encoded copies show no change there (an entry with only unknown fields).
     /// `renamed`: the items the writer renamed (Settings' Save of a command given a new name), by list (`itemIdentities`):
-    /// each new identity with the one it had (`mergedItems`).
+    /// each new identity with the one it had (`mergedItems`). `source`: the file `old` was read from
+    /// (`Config.loadFollowingLinks`), when the writer read it so: the save is bound to it (`patchingFile`'s `readFrom`),
+    /// and one gone meanwhile isn't written whole but refused. Read from no file there (`found` false: a new user's
+    /// settings, an empty profile): a file made there since is patched, in that place only (a profile switched to refuses
+    /// it); with still none, the file is made there whole, never over one made meanwhile.
     public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, wholly: Set<[String]> = [],
-                               renamed: [String: [String: String]] = [:]) throws {
+                               renamed: [String: [String: String]] = [:], readFrom source: SystemFileOps.LinkTarget? = nil) throws {
         fileLock.lock(); defer { fileLock.unlock() }
-        guard FileManager.default.fileExists(atPath: url.path) else { return try config.write(to: url) }
+        guard source?.found == true || FileManager.default.fileExists(atPath: url.path) else {
+            return try config.write(readFrom: source, to: url)
+        }
         try writing(encoded(config), from: encoded(old), keys: keys.union(wholly.compactMap(\.first)), at: url, wholly: wholly,
-                    renamed: renamed)
+                    renamed: renamed, readFrom: source)
     }
 
     /// `writing` with the config and the one read before as the file holds them (`encoded`), into a file that exists
     /// (also the iCloud sync's, `ICloudSync.writeConfig`). "Remember recent questions" written: told to a switch-off of it
     /// going on, once written (`QuestionsSwitchOff.configSaved`).
     static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL,
-                        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) throws {
+                        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:],
+                        readFrom source: SystemFileOps.LinkTarget? = nil) throws {
         guard !keys.isEmpty else { return }
-        try patchingFile(at: url) { file in
+        try patchingFile(at: url, readFrom: source) { file in
             let written = keys.union(keys.flatMap { companions[$0] ?? [] })
             // The marks of the commands awaiting confirmation, as the writer changed them, once the commands are written
             // (`following`).

@@ -14,11 +14,14 @@ extension ICloudSync {
     /// holds (`marked`), as a change from the file's marks (`marks`), not from those the run read: a mark the run read and
     /// Settings took away meanwhile (a Delete of a command the merge brings back) is written again. Which of the run's
     /// sync keys the file holds as written is for the run to read back (`ICloudSyncEngine`), and when Settings saved
-    /// what it finds (`saveMet(at:)`). The top-level keys written, some maybe only in part.
+    /// what it finds (`saveMet(at:)`). The top-level keys written, some maybe only in part. A run's write is bound to the
+    /// file the run read (`runRead`): a profile switched since refuses it (it throws), the file switched to as it was; so
+    /// does that file gone (none is written whole then).
     @discardableResult
     public static func writeConfig(_ config: Config, readAs old: Config, keys: Set<String>, at url: URL) throws -> Set<String> {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }  // from the file's read to its write
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        let source = runRead(of: url)  // ICloudSync+RunRead.swift
+        guard source != nil || FileManager.default.fileExists(atPath: url.path) else {
             try config.write(to: url)
             return keys
         }
@@ -54,7 +57,7 @@ extension ICloudSync {
         // The run's marks are the whole set, not a change of those it read: written as a change of the file's (`following`).
         var from = then
         from[marksKey] = now[marksKey]
-        try AIConfig.writing(values, from: from, keys: write, at: url)
+        try AIConfig.writing(values, from: from, keys: write, at: url, readFrom: source)
         return write
     }
 
