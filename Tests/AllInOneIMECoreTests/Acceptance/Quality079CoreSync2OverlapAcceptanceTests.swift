@@ -21,8 +21,9 @@ struct OverlapRace {
     private let folder: URL
     private let copyB: URL
 
-    /// `bRunAt`: the minute B's overwriting run happens at (its stamp); A's first upload is at 11.
-    init(_ name: String, bRunAt: Double = 11.5) throws {
+    /// `bRunAt`: the minute B's overwriting run happens at; A's first upload run is at 11. `bEditAt`: when B's epsilon was
+    /// added, which is B's stamp for the list (A's first upload is stamped 10).
+    init(_ name: String, bRunAt: Double = 11.5, bEditAt: Double = 10.5) throws {
         p = SyncedPair(.commands, name)
         try #require(p.ready, "setup: \(p.report)")
         let fm = FileManager.default
@@ -31,7 +32,7 @@ struct OverlapRace {
         copyB = p.world.root.appendingPathComponent("folder-B")
         try fm.copyItem(at: folder, to: copy0)
         p.a.edit(at: pt(10)) { $0.customCommands.append(probeCommand("delta")) }
-        p.b.edit(at: pt(10.5)) { $0.customCommands.append(probeCommand("epsilon")) }
+        p.b.edit(at: pt(bEditAt)) { $0.customCommands.append(probeCommand("epsilon")) }
         let aRun = p.a.sync(at: pt(11))
         try #require(aRun.uploaded.contains(ICloudSync.commandsKey), "setup: A's run put its list up (\(aRun.uploaded))")
         try fm.copyItem(at: folder, to: copyA)
@@ -90,9 +91,10 @@ struct Quality079CoreSync2OverlapAcceptanceTests {
     // MARK: - 2 and 3. A second upload on top of the unconfirmed first
 
     /// In the window A adds zeta (11.1) and its run at 11.2 uploads it on top of its unconfirmed first upload; B's
-    /// overwriting run (11.5) is, in time, after A's. Then B's overwrite arrives; A, B, A, B. Expected: delta, epsilon and
-    /// zeta on both Macs and in settings.json. Today the new marker's `before` is A's first upload (with delta), so
-    /// `listMerge` takes delta for removed by B (the common copy has it, B's list lacks it): delta is lost.
+    /// overwriting run is at 11.5, after A's. B's stamp is its edit time (10.5): newer than A's first upload (10), older than
+    /// the second (11.1). Then B's overwrite arrives; A, B, A, B. Expected: delta, epsilon and zeta on both Macs and in
+    /// settings.json. Before the fix the new marker's `before` was A's first upload (with delta), so `listMerge` took delta
+    /// for removed by B (the common copy has it, B's list lacks it): delta was lost.
     @Test func aSecondUploadOnTopOfTheUnconfirmedFirstKeepsBothWhenBWroteLater() throws {
         let race = try OverlapRace("q079-sync2-zeta-newer", bRunAt: 11.5)
         let run = race.inTheWindow(at: 11.2) { $0.customCommands.append(probeCommand("zeta")) }
@@ -100,12 +102,24 @@ struct Quality079CoreSync2OverlapAcceptanceTests {
         try race.finish(["delta", "epsilon", "zeta"])
     }
 
-    /// The same, B's overwriting run (11.5) is earlier in time than A's second upload (zeta added at 11.8, run at 12).
-    /// Expected: delta, epsilon and zeta kept. Today B's stamp is older than A's record (the second upload), the
-    /// `listMerge` guard fails, and epsilon is lost instead.
+    /// The same with A's zeta added later (11.8, run at 12), still after B's overwriting run (11.5). B's stamp is still its
+    /// edit time (10.5): newer than A's first upload (10), older than the second (11.8), as in the test above; the
+    /// `listMerge` guard (B's stamp older than A's first upload) is not exercised here (see the variant below). Expected:
+    /// delta, epsilon and zeta kept. Before the fix delta was lost, as in the test above.
     @Test func aSecondUploadOnTopOfTheUnconfirmedFirstKeepsBothWhenBWroteEarlier() throws {
         let race = try OverlapRace("q079-sync2-zeta-older", bRunAt: 11.5)
         let run = race.inTheWindow(at: 12) { $0.customCommands.append(probeCommand("zeta")) }
+        try #require(run.uploaded.contains(ICloudSync.commandsKey), "setup: A's run put zeta up (\(run.uploaded))")
+        try race.finish(["delta", "epsilon", "zeta"])
+    }
+
+    /// The `listMerge` guard path: B added epsilon at 9.5, before A's first upload (10), and its run is at 11.5 as above;
+    /// in the window A adds zeta (11.1) and uploads it at 11.2 on top of the unconfirmed first upload. Then B's overwrite
+    /// arrives; A, B, A, B. Expected: delta, epsilon and zeta kept on both Macs and in settings.json. (The reviewer found
+    /// that it passes today.)
+    @Test func aSecondUploadOnTopKeepsBothWhenBsEditIsOlderThanAsFirstUpload() throws {
+        let race = try OverlapRace("q079-sync2-zeta-guard", bRunAt: 11.5, bEditAt: 9.5)
+        let run = race.inTheWindow(at: 11.2) { $0.customCommands.append(probeCommand("zeta")) }
         try #require(run.uploaded.contains(ICloudSync.commandsKey), "setup: A's run put zeta up (\(run.uploaded))")
         try race.finish(["delta", "epsilon", "zeta"])
     }
