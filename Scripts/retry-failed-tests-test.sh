@@ -17,8 +17,9 @@
 #                     or refused as they should be ("real:"); a suite whose totals say a test failed, had an error or
 #                     was skipped, or whose tests total isn't the number of its tests, proves no pass ("totals:")
 #   write-test.sh     a failed write is never a pass: the list of tests asked for lost or refused ("write:")
-#   python-test.sh    without a working python3 nothing is proven ("python:"); python-retry-test.sh: one that reads the
-#                     first report and crashes reading the retry's proves nothing either
+#   python-test.sh    without python3 on PATH a shell reader accepts the plain passing retry and refuses what python3
+#                     would ("python:"); a python3 that crashes proves nothing; python-retry-test.sh: one that reads
+#                     the first report and crashes reading the retry's proves nothing either
 #   agree-test.sh     the first run's log and report name the same failed tests ("agree:"), and the report's suite
 #                     totals agree with its tests ("first totals:"), or no retry clears the failure
 #   skipped-test.sh   a skipped test, a <testcase> counted in its suite's skipped total and not its tests total (as Swift
@@ -33,12 +34,19 @@
 #                     warnings and known issues, is the number of the report's <failure> and <error> elements, or no
 #                     retry clears its failure: an issue recorded for a suite, or before a test started, is in no entry;
 #                     a count that can't be read, or two run lines that differ, say nothing ("issues:")
+# Second pass: gate, xml, evidence, write, list and runs run again with RETRY_TEST_NO_PYTHON=1 (harness.sh: a PATH
+# without python3, lines tagged "[no python3]"): every case python3 refuses is refused by the shell reader too, the plain
+# passing retry and the toolchain's real reports are accepted. The first report's checks (first-run, agree, same-name,
+# outcomes, issues, skipped) need python3 and aren't run again.
 # `make retry-test` (part of `make lint`) runs it.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 failed=""
 for test in "$here"/retry-failed-tests-test/*-test.sh; do
     "$test" || failed="$failed ${test##*/}"
+done
+for test in gate xml evidence write list runs; do
+    RETRY_TEST_NO_PYTHON=1 "$here/retry-failed-tests-test/$test-test.sh" || failed="$failed $test-test.sh(no python3)"
 done
 [ -z "$failed" ] || { echo "retry-failed-tests-test: failed:$failed"; exit 1; }
 echo "retry-failed-tests-test: all passed"
