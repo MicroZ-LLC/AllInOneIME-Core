@@ -4,12 +4,18 @@ import Foundation
 /// read `settings.json` before either wrote it leave the last write, and the first Mac's change gone from iCloud while
 /// its record says it is synced. A later run finds out instead (`overwritten`) and merges the change in again.
 extension ICloudSync {
-    /// The key under which this Mac's record keeps a list as it was before the first of its uploads still unsettled:
+    /// The key under which this Mac's record keeps a list as it was before the first of its uploads (or entries it took from another Mac) still unsettled:
     /// the fallback common copy those uploads' changes are merged from (`commonCopy`), until another Mac's entry for
     /// the list shows (`settleUploads`). Not a sync key (`category(of:)` knows none): a record `plan` leaves as it is.
     static func beforeKey(_ key: String) -> String { key + "#before" }
 
-    /// How many of this Mac's recent uploads of a list it keeps while they are unsettled (`uploadKey`).
+    static func tookKey(_ key: String) -> String { key + "#took" }
+
+    static let markerSuffixes = ["#before", "#took"]
+
+    static func marker(of key: String, in known: [String: Entry]) -> Entry? { known[beforeKey(key)] ?? known[tookKey(key)] }
+
+    /// How many of this Mac's recent uploads (or entries taken from another Mac) of a list it keeps while unsettled (`uploadKey`).
     static let keptUploadCount = 4
 
     /// The key under which this Mac's record keeps its `rank`th latest unsettled upload of a list (1 is the latest), in
@@ -25,6 +31,7 @@ extension ICloudSync {
     /// All the bookkeeping of the list `key` (its marker and kept uploads) dropped from `known`, together.
     static func dropBookkeeping(of key: String, from known: inout [String: Entry]) {
         known[beforeKey(key)] = nil
+        known[tookKey(key)] = nil
         for rank in 1...keptUploadCount { known[uploadKey(key, rank)] = nil }
     }
 
@@ -80,8 +87,9 @@ extension ICloudSync {
     /// uploads, until another Mac's entry shows.
     static func settleUploads(known: inout [String: Entry], waited: inout [String: Entry], remote: [String: Entry]?,
                               normal: (String) -> Bool, synced: (String) -> Bool, mac: String) {
-        for (marker, before) in known where marker.hasSuffix("#before") {
-            let key = String(marker.dropLast("#before".count))
+        for (markerKey, before) in known {
+            guard let suffix = markerSuffixes.first(where: markerKey.hasSuffix) else { continue }
+            let key = String(markerKey.dropLast(suffix.count))
             guard listItemKey(key) != nil else { continue }
             guard let sent = known[key] else { dropBookkeeping(of: key, from: &known); continue }
             guard let remote, synced(key) else { continue }
@@ -96,8 +104,8 @@ extension ICloudSync {
         }
     }
 
-    /// What `plan` has this Mac upload (`outgoing`) of the lists, noted for the next run (`settleUploads`): the
-    /// record each was made from (`known`), and the upload itself, among the last `keptUploadCount` unsettled ones. An
+    /// What `plan` has this Mac upload (`outgoing`) or take from another Mac (`notingTakenLists`) of the lists, noted for the
+    /// next run (`settleUploads`): the record each was made from (`known`), and it, among the last `keptUploadCount` unsettled. An
     /// upload on top of one still unsettled (its marker stands) keeps that marker, the oldest `before`, as the
     /// fallback: the list before the first unsettled upload, which advances only when another Mac settles them. A
     /// dropped upload doesn't advance it either: that would lose what the other Mac never saw. Limit: an item can
@@ -105,14 +113,35 @@ extension ICloudSync {
     /// (nothing is lost, the conservative direction). A list with no record (a join's) is left to its own merge.
     static func noteUploads(_ plan: inout Plan, known: [String: Entry]) {
         for (key, sent) in plan.outgoing where listItemKey(key) != nil {
-            let record = known[key].flatMap { $0.stamp.isJoining ? nil : $0 }
-            guard let before = known[beforeKey(key)] ?? record else { continue }
-            plan.entries[beforeKey(key)] = before
-            let kept = keptUploads(of: key, in: known)
-            let uploads = kept.first?.stamp == sent.stamp ? kept : [sent] + kept
-            for (index, upload) in uploads.prefix(keptUploadCount).enumerated() {
-                plan.entries[uploadKey(key, index + 1)] = upload
-            }
+            note(sent, ofList: key, known: known, into: &plan.entries, uploadedByThisMac: true)
+        }
+    }
+
+    static func notingTakenLists(_ plan: Plan, known: [String: Entry], state: State) -> [String: Entry] {
+        var entries = plan.entries
+        for (key, taken) in plan.entries where isTakenFromAnotherMac(taken, ofList: key, plan: plan, known: known, state: state) {
+            note(taken, ofList: key, known: known, into: &entries, uploadedByThisMac: false)
+        }
+        return entries
+    }
+
+    private static func isTakenFromAnotherMac(_ taken: Entry, ofList key: String, plan: Plan, known: [String: Entry], state: State) -> Bool {
+        guard listItemKey(key) != nil, plan.outgoing[key] == nil, taken.value != nil, let record = known[key],
+              let category = category(of: key), state.joined.contains(category) else { return false }
+        return !record.stamp.isJoining && !taken.stamp.isJoining && taken.stamp.by != state.macID && taken.stamp != record.stamp
+    }
+
+    private static func note(_ upload: Entry, ofList key: String, known: [String: Entry], into entries: inout [String: Entry],
+                             uploadedByThisMac: Bool) {
+        let record = known[key].flatMap { $0.stamp.isJoining ? nil : $0 }
+        guard let before = marker(of: key, in: known) ?? record else { return }
+        let ownMarker = uploadedByThisMac || known[beforeKey(key)] != nil
+        entries[beforeKey(key)] = ownMarker ? before : nil
+        entries[tookKey(key)] = ownMarker ? nil : before
+        let kept = keptUploads(of: key, in: known)
+        let uploads = kept.first?.stamp == upload.stamp ? kept : [upload] + kept
+        for (index, kept) in uploads.prefix(keptUploadCount).enumerated() {
+            entries[uploadKey(key, index + 1)] = kept
         }
     }
 }

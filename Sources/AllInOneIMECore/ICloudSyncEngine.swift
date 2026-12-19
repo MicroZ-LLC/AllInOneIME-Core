@@ -345,7 +345,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         // The changes not up yet, while iCloud can't be read (none once it can: they are in the record, or up).
         // What this Mac changed meanwhile in the lists of a category switched off alone is noted too, as `off` notes it.
         let switchedOff = notedPending(config, in: state.synced.subtracting(categories), state: state, now: now)
-        (state.entries, state.pending) = (plan.entries, plan.pending.merging(switchedOff) { planned, _ in planned })
+        (state.entries, state.pending) = (ICloudSync.notingTakenLists(plan, known: uploaded, state: state), plan.pending.merging(switchedOff) { planned, _ in planned })
         if let entry = plan.outgoing[q] ?? questionsEntry { state.entries[q] = entry }
         // Refused values are checked again each run (a key saved since lets one in); while iCloud can't be read, the last
         // ones stand.
