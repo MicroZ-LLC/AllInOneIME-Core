@@ -203,20 +203,31 @@ extension InputSession {
         case .nothing: return nil
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
-            if believed != nil, believed == before.last, emptyByAccessibility() { return nil }
+            if let last = before.last, believed == last, !last.isNewline,
+               !(lastTyped.runEnd == last && !caretMovedSinceTyped), emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
             return believed
         }
     }
 
+    /// What a key's reads start with (`fieldWants`): whether anything is composed at all. A key's first read (nothing read yet)
+    /// forgets what Accessibility told for the key before (`accessibilityCaretAnswer`).
+    func startingWants(given context: FieldContext) -> FieldContext.Parts {
+        if context.read.isEmpty { accessibilityCaretAnswer = nil }
+        return [.secure]
+    }
+
     /// Whether the host's Accessibility tells nothing is before the caret, where the field's text can't be believed: a host
     /// known to stay behind a ⌫ (`SessionServices.staleAfterBackspace`) and the magic key going by the field's character
     /// (no memory decides it). Only 0 counts; any other number or none: the field's character stands, the mid-line rule as
-    /// before.
+    /// before. Asked once per key: the answer is kept for the rest of that key's reads (`accessibilityCaretAnswer`).
     private func emptyByAccessibility() -> Bool {
         let app = currentField.app
         guard services.staleAfterBackspace(app) else { return false }
-        return services.caretOffsetFromAccessibility(app) == 0
+        if let answer = accessibilityCaretAnswer { return answer == 0 }
+        let offset = services.caretOffsetFromAccessibility(app)
+        accessibilityCaretAnswer = .some(offset)
+        return offset == 0
     }
 
     /// Where a click kept what ⌫ took out (`LastTyped.keptByClick`), whether the magic key went by the memory (no text).
