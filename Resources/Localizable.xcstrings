@@ -59856,7 +59856,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fichier de configuration est illisible, donc ce que vous masquez à l’IA ne peut pas être masqué : votre question de suivi n’a pas été envoyée, saisissez-la de nouveau"
+            "value" : "Le fichier de configuration est illisible, donc ce que vous masquez à l’IA ne peut pas être masqué : votre question de suivi n’a pas été envoyée, saisissez-la de nouveau"
           }
         },
         "ja" : {
