@@ -7,8 +7,10 @@
 # are no evidence of a test or of a failure, and a <failure> further down (in a child of the test's child) or an
 # element whose name only starts with "failure" isn't the test's failure. A report that isn't well-formed, or that
 # declares a DOCTYPE or an entity (SwiftPM never writes one; the gate's reader refuses it too), says nothing: nothing
-# is run again. That is with python3 on PATH; without it, the line scanner reads the report as before (and the retry
-# is then never accepted: python-test.sh).
+# is run again. That is with python3 on PATH; without it a shell/awk reader replaces python3 for both reports with the same
+# checks (a strict subset: it may refuse an unusual valid form, then nothing is run again; never the reverse), and
+# retry-failed-tests-test.sh runs this file again without python3 (RETRY_TEST_NO_PYTHON=1). The cases that show where a
+# LINE scanner goes wrong stay as they are: they say the XML reading is right, whichever reader does it.
 # Each case: the first run fails with a report, its log printing by name the failed tests the XML holds (a log that
 # names other tests than its report contradicts it: agree-test.sh), and as many issues in the run's line, one a test
 # (or $issues: the report's <failure> elements; issues-test.sh); each test then run alone (harness.sh's
@@ -47,9 +49,9 @@ first() {
     want=""
     [ $# -eq 0 ] || want=$(printf '%s\n' "$@" | LC_ALL=C sort | paste -sd ' ' -)
     if [ "$status" -eq "$want_status" ] && [ "$runs" -eq "$want_runs" ] && [ "$ran" = "$want" ]; then
-        echo "✔ first: $description"
+        echo "✔ ${tag}first: $description"
     else
-        echo "✘ first: $description: status $status (expected $want_status), swift test ran $runs times (expected $want_runs), the second run ran ${ran:-nothing} (expected ${want:-nothing})"
+        echo "✘ ${tag}first: $description: status $status (expected $want_status), swift test ran $runs times (expected $want_runs), the second run ran ${ran:-nothing} (expected ${want:-nothing})"
         sed 's/^/    /' "$FAKE/out"
         failures=$((failures + 1))
     fi
@@ -220,11 +222,11 @@ $fail_a
 </testsuite>"
 printed=""
 
-# Without python3 the line scanner is the fallback: it finds a() in the toolchain's layout and runs it again, and the
-# retry is then not accepted (python-test.sh).
+# Updated to the decided rule (no python3: the shell reader replaces python3 for both reports): it reads the toolchain's
+# layout, runs a() again, and the plain passing retry is accepted (python-test.sh).
 hide_python
 first_path="$work/bin:$work/nopy"
-first no-python3 1 2 "no python3, the toolchain's layout: the line scanner runs a() again, not accepted (control)" \
+first no-python3 0 2 "no python3, the toolchain's layout: the shell reader runs a() again, accepted (control)" \
 "    <testcase classname=\"Mod.Suite\" name=\"passes()\" time=\"1\" />
 $fail_a" 'Mod.Suite/a()'
 first_path=""
