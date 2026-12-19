@@ -65,6 +65,23 @@ public enum Egress {
         return .hidden(hidden, count: redaction.count, restore: sink == .provider ? redaction : nil)
     }
 
+    /// `check` for a follow-up that goes into one of our sessions' conversations (`handOffOnceEnded`): hidden by that
+    /// session's own hiding (`ClaudeSessionManager.redacting`), which goes on from its earlier rounds: a value hidden
+    /// there keeps its placeholder, a new one gets a number none had. A fresh `Redaction` would number from 1 again and
+    /// give one placeholder two values in the agent's conversation. The count is this follow-up's own.
+    static func check(_ texts: [String], settings: RedactionSettings?, secret: Bool = false,
+                      session: ClaudeSessionManager) -> Verdict {
+        if secret { return .refused }
+        guard let settings else { return .unreadable }
+        let done = session.redacting(settings) { (redaction: inout Redaction?) -> [String] in
+            guard var own = redaction else { return texts }
+            defer { redaction = own }
+            return hide(texts, with: &own)
+        }
+        let hidden = done.redaction?.count ?? 0  // this follow-up's own, not the session's earlier values
+        return hidden > 0 ? .hidden(done.result, count: hidden, restore: nil) : .asIs
+    }
+
     /// `check` of the text `compose` puts together, the parts it hands `hide` (what a conversation handed on was about:
     /// the selection, the screenshot's text, the window's) hidden before it puts them together, then the whole, by one
     /// `Redaction` (one placeholder a value, one count): a value over two lines of a part is still found where the whole
