@@ -33,29 +33,40 @@ extension ICloudSync {
     }
 
     /// The records of the lists this Mac uploaded in an earlier run (`beforeKey`), settled by what iCloud holds now
-    /// (`remote`; nil when it can't be read: they wait). An upload iCloud carries, or another Mac's entry was made on top
-    /// of (it may have deleted what was uploaded, which stays so), is settled: the record is the upload. One another
-    /// Mac's entry was made without (`overwritten`) is not: the record is the list as it was before it, and the upload's
-    /// change, as it stands in the config and `waited` (its items' times), is a change made here since, which the run
-    /// merges with iCloud's item by item (`listMerge`). `normal`: the keys synced in a normal run (any other is settled).
+    /// (`remote`; nil when it can't be read: they wait). Only iCloud's entry by another Mac settles one: iCloud still
+    /// showing this Mac's own entry (its upload not overwritten yet, or not carried yet) says nothing, and the marker
+    /// stays as it is, run after run, until another Mac's entry shows. That one, made on top of the upload (it may have
+    /// deleted what was uploaded, which stays so) or by an older version that says nothing (`Entry.seen`: it can't be
+    /// judged, taken as settled), settles it: the record is the upload. One made without it (`overwritten`) is not: the
+    /// record is the list as it was before the upload, and the upload's change, as it stands in the config and `waited`
+    /// (its items' times), is a change made here since, which the run merges with iCloud's item by item (`listMerge`).
+    /// A marker is dropped or checked only where its key is synced in this run (`normal`; a joining one, which merges
+    /// whole, drops it), kept as it is where its category isn't (`synced`: switched off alone), and dropped with its key's
+    /// record (a list that is gone). A single Mac's list keeps one marker, until another Mac's entry shows.
     static func settleUploads(known: inout [String: Entry], waited: inout [String: Entry], remote: [String: Entry]?, normal: (String) -> Bool,
-                              mac: String) {
+                              synced: (String) -> Bool, mac: String) {
         for (marker, before) in known where marker.hasSuffix("#before") {
             let key = String(marker.dropLast("#before".count))
             guard listItemKey(key) != nil else { continue }
-            if remote == nil, normal(key) { continue }
+            guard let sent = known[key] else { known[marker] = nil; continue }
+            guard let remote, synced(key) else { continue }
+            guard normal(key) else { known[marker] = nil; continue }
+            guard let theirs = remote[key], theirs.stamp.by != mac, theirs.stamp != sent.stamp else { continue }
             known[marker] = nil
-            guard normal(key), let sent = known[key], overwritten(sent, by: remote?[key], mac: mac) else { continue }
+            guard overwritten(sent, by: theirs, mac: mac) else { continue }
             waited[key] = waited[key] ?? sent
             known[key] = before
         }
     }
 
     /// What `plan` has this Mac upload (`outgoing`) of the lists, noted for the next run (`settleUploads`): the record each
-    /// was made from (`known`). A list with none (a join's) is left to its own merge.
+    /// was made from (`known`). An upload on top of one still unsettled (its marker stands) keeps that marker, the older
+    /// `before`, not the unsettled upload: were that overwritten, the upload's items would pass for ones another Mac
+    /// removed. Known limit: a removal another Mac made of an item this Mac added in such an intermediate upload can come
+    /// back once (nothing is lost). A list with no record (a join's) is left to its own merge.
     static func noteUploads(_ plan: inout Plan, known: [String: Entry]) {
         for key in plan.outgoing.keys where listItemKey(key) != nil {
-            guard let before = known[key], !before.stamp.isJoining else { continue }
+            guard let before = known[beforeKey(key)] ?? known[key].flatMap({ $0.stamp.isJoining ? nil : $0 }) else { continue }
             plan.entries[beforeKey(key)] = before
         }
     }
