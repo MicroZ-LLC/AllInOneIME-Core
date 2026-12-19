@@ -193,8 +193,23 @@ public struct LastTyped: Equatable, Sendable {
     /// A field of `app` took the focus: the record kept for it comes back; one kept for another app waits on; with none
     /// kept, another field's start is clean, as ever.
     public mutating func focused(app: String?) {
-        guard away != nil else { return forget() }
+        guard away != nil else {
+            // Another field: what a ⌫ in the one before taught of a field behind it is of that field only (`behindUnseen`).
+            forget()
+            return behindUnseen = false
+        }
         if away == app { away = nil }
+    }
+
+    /// A key is about to be handled, and a mouse button was used since the run's last character went in (`moved`: whether
+    /// one was in the last seconds, at `now`; the click that put it in aside, `ownClick`) with no event the session heard
+    /// of: the caret may be elsewhere, so the run is over as it is for a click heard of (`pointed`): the next key goes by
+    /// what the field tells, not by the old run's end. Nothing is ended where the run is empty (a record kept after a click
+    /// for a field behind a ⌫ is `pointed`'s: `keptByClick`).
+    public mutating func endRun(moved: (TimeInterval) -> Bool, now: TimeInterval) {
+        let since = now - time - ownClick
+        guard !run.isEmpty, away == nil, since > 0, moved(since) else { return }
+        forget()
     }
 
     /// A mouse button went down: the record is forgotten, as is any other field's, but in a field known to stay behind a ⌫

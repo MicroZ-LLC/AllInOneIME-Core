@@ -17,6 +17,9 @@ extension InputSession {
     func lastTypedBeforeKey(_ context: FieldContext) {
         lastTyped.keyCame()
         dropStaleRead()
+        // A click only the system told of (no event) ends the old run before this key extends it and renews its time. Only
+        // the button is asked (a key asks nothing of the pointer where no rows may show: SuggestionsSessionTests).
+        lastTyped.endRun(moved: { services.buttonUsedWithin($0) }, now: ProcessInfo.processInfo.systemUptime)
         if context.selectedRange?.isEmpty == false { lastTyped.forget() }
     }
 
