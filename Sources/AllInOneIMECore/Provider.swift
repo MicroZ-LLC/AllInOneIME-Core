@@ -228,25 +228,34 @@ public struct ChatClient: Sendable {
                 let warmth = bedrock.warmth
                 warmth.sending(to: request.url)
                 let (session, streaming) = (session, bedrock.streaming)
+                // The key masked once, in the error this ends with (`CredentialMask`): what is around a request decides
+                // on its error as the service said it (a key holding the word "temperature" still asks again without it).
+                let secret = HTTPProviders.secret(of: request), carried = CredentialMask(secret)
                 // An OpenAI-compatible service that answers a stream with nothing is asked without streaming
                 // (`StreamingSupport`); the other providers stream as they are.
                 let send: @Sendable (URLRequest) -> AsyncThrowingStream<BedrockStreamEvent, Error> = { request in
-                    guard provider == .openai else { return SSEStream.events(request, provider: provider, session: session, warmth: warmth) }
-                    return streaming.adapting(settings) { streamed in
-                        streamed ? SSEStream.events(request, provider: provider, session: session, warmth: warmth, throwingUnanswered: true)
-                            : WholeAnswer.events(request, provider: provider, session: session, warmth: warmth)
+                    guard provider == .openai else {
+                        return SSEStream.events(request, provider: provider, session: session, warmth: warmth, masking: false)
+                    }
+                    return streaming.adapting(settings, key: secret) { streamed in
+                        streamed ? SSEStream.events(request, provider: provider, session: session, warmth: warmth,
+                                                    throwingUnanswered: true, masking: false)
+                            : WholeAnswer.events(request, provider: provider, session: session, warmth: warmth, masking: false)
                     }
                 }
                 // The Claude API and OpenAI-compatible services: without the temperature for a model that refuses one
                 // (`TemperatureSupport`), around the above. Gemini and the hosted service send theirs as they are.
-                guard provider == .anthropic || provider == .openai, settings.temperature != nil else { return send(request) }
+                guard provider == .anthropic || provider == .openai, settings.temperature != nil else {
+                    return carried.hiding(send(request))
+                }
                 var without = settings
                 without.temperature = nil
                 let retry = try HTTPProviders.makeRequest(body, provider: provider, settings: without, key: key,
                                                           maxTokens: maxTokens, timeout: config.timeoutSeconds)
-                return bedrock.temperatureSupport.adapting(provider, model: settings.model ?? "") { withoutTemperature in
+                return carried.hiding(bedrock.temperatureSupport.adapting(provider, model: settings.model ?? "",
+                                                                          key: secret) { withoutTemperature in
                     send(withoutTemperature ? retry : request)
-                }
+                })
             case .apple:
                 return AppleModel.stream(body, backend: apple, maxTokens: body.inferenceConfig.maxTokens ?? config.maxTokens,
                                          timeout: config.timeoutSeconds, clock: appleClock)

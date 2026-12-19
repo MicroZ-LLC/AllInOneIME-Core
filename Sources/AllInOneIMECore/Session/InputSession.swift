@@ -248,7 +248,7 @@ public final class InputSession {
                 // Keys see to autocomplete's suggestion themselves (`autocompleteAfterKey`).
                 if case .key = event {} else { autocompleteSettle() }
             }
-            switch event {
+            switch event.bounded {  // the shell's numbers made sane (SessionEvent+Bounds)
             case let .key(key, context):
                 keptDraftTypedIn(context)  // a key with no focus told first: the field is typed in again
                 handled = self.key(key, context)
@@ -1250,7 +1250,7 @@ public final class InputSession {
                     do {
                         try await handOff.value(followUp)
                     } catch {
-                        log.error("@question: could not open the Claude session: \(String(describing: error))")
+                        log.error("@question: could not open the Claude session: \(type(of: error)), \(private: String(describing: error))")
                         post(.notice(UIText.describe(error)))
                     }
                 }

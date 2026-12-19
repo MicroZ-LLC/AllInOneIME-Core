@@ -197,7 +197,7 @@ extension CompletionSource {
 
     /// "15 min", "1 h", "1 d".
     public static func interval(_ seconds: TimeInterval, in t: InterfaceWords = InterfaceWords(language: UIText.language)) -> String {
-        let whole = Int(seconds)
+        let whole = Int(clamping: seconds, rounding: .towardZero)  // a source's, any number
         if whole % 86400 == 0 { return t.tr("\(whole / 86400) 天", "\(whole / 86400) d") }
         if whole % 3600 == 0 { return t.tr("\(whole / 3600) 小时", "\(whole / 3600) h") }
         return t.tr("\(max(whole / 60, 1)) 分钟", "\(max(whole / 60, 1)) min")

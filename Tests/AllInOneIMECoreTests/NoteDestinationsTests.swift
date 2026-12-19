@@ -49,7 +49,7 @@ struct NoteDestinationsTests {
 
     @Test func otherAnswersMapToWhatTheyMean() {
         #expect(NotionAPI.error(status: 409, body: Data(#"{"code":"conflict_error"}"#.utf8)) == .notionRefused(code: "conflict_error"))
-        #expect(NotionAPI.error(status: 400, body: Data("not json".utf8)) == .notionRefused(code: "HTTP 400"))
+        #expect(NotionAPI.error(status: 400, body: Data("not json".utf8)) == .notionRefusedHTTP(status: 400))
         #expect(NotionAPI.error(status: 502, body: Data()) == .notionTrouble(status: 502))
         #expect(NoteError.notionNotSetUp.needsTheUser && !NoteError.offline.needsTheUser)
         #expect(NoteError.notionTimedOut(seconds: 10).message(language: "en") == "Notion didn't answer within 10 s")

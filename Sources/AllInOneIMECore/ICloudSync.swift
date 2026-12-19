@@ -183,8 +183,11 @@ public enum ICloudSync {
         public enum ReadError: Error, Equatable { case notAnObject }
 
         /// The file's entries. Throws when it isn't a JSON object at all (a corrupt file: set aside, never overwritten).
+        /// One level deeper than `OutsideJSON.maximumDepth` is read: each value is in an entry object (`Entry.json`), so a
+        /// value the config file holds at the limit (a later version's custom command) is one level deeper here. What
+        /// goes into the config is read back as the config is first (`applying`): a value too deep for it never gets in.
         public static func parse(_ data: Data) throws -> RemoteSettings {
-            guard case let .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init) else {
+            guard case let .object(fields)? = AIConfig.JSONValue.read(data, limit: OutsideJSON.maximumDepth + 1) else {
                 throw ReadError.notAnObject
             }
             var settings = RemoteSettings(entries: fields.compactMapValues(Entry.init(json:)))
@@ -265,9 +268,11 @@ public enum ICloudSync {
         }
 
         /// The record at `url`: a new one (a new Mac id: this Mac joins again) when there is none or it can't be read.
+        /// Two levels deeper than `OutsideJSON.maximumDepth` are read: its values are under "entries", each in an entry
+        /// object, one level deeper than in `settings.json` (`RemoteSettings.parse`).
         public static func load(from url: URL) -> State {
             guard let data = try? Data(contentsOf: url),
-                  case let .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init),
+                  case let .object(fields)? = AIConfig.JSONValue.read(data, limit: OutsideJSON.maximumDepth + 2),
                   case let .string(mac)? = fields["macID"], !mac.isEmpty else { return State() }
             var state = State(macID: mac)
             if case let .object(entries)? = fields["entries"] { state.entries = entries.compactMapValues(Entry.init(json:)) }
@@ -316,8 +321,8 @@ public enum ICloudSync {
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(AIConfig.JSONValue.object(fields)).write(to: url, options: .atomic)
+            try SystemFileOps.createPrivateFolder(at: url.deletingLastPathComponent())
+            try Platform.current.files.writePrivate(encoder.encode(AIConfig.JSONValue.object(fields)), to: url)  // values the config has
         }
 
         /// iCloudSync/state.json in the app's data folder (`CorePaths.dataDir`: ~/Library/Application Support/AllInOneIME
@@ -851,7 +856,7 @@ public enum ICloudSync {
                 }
             }
             guard let data = try? JSONEncoder().encode(AIConfig.JSONValue.object(file)),
-                  var next = try? JSONDecoder().decode(Config.self, from: data) else {
+                  var next = try? OutsideJSON.decode(Config.self, from: data) else {
                 rejected[key] = .wrongType
                 continue
             }

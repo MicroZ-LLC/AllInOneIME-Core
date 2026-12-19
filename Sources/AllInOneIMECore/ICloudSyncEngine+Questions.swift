@@ -259,7 +259,7 @@ extension ICloudSyncEngine {
             guard FileManager.default.fileExists(atPath: stateURL.path) || (try? Config.load(from: configURL))?.iCloudSync.enabled == true
             else { return marked(nil) }
             do {
-                try FileManager.default.createDirectory(at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try SystemFileOps.createPrivateFolder(at: mark.deletingLastPathComponent())
                 try Data(ICloudSync.dateText(now).utf8).write(to: mark, options: .atomic)
                 marked(nil)
             } catch {
@@ -271,7 +271,7 @@ extension ICloudSyncEngine {
     /// `forgetQuestionsSeen(marked:)`, a mark that couldn't be written logged.
     public func forgetQuestionsSeen() {
         forgetQuestionsSeen { error in
-            if let error { StoreFile.log.error("recent questions: the mark of their deletion wasn't written: \(error)") }
+            if let error { StoreFile.log.error("recent questions: the mark of their deletion wasn't written: \(type(of: error))") }
         }
     }
 
@@ -289,7 +289,7 @@ extension ICloudSyncEngine {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(history),
-              case var .object(fields)? = (try? JSONSerialization.jsonObject(with: data)).flatMap(AIConfig.JSONValue.init) else { return Data() }
+              case var .object(fields)? = (try? OutsideJSON.object(with: data)).flatMap(AIConfig.JSONValue.init) else { return Data() }
         if let cleared { fields["cleared"] = .string(ICloudSync.dateText(cleared)) }
         let out = JSONEncoder()
         out.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -301,7 +301,7 @@ extension ICloudSyncEngine {
         decoder.dateDecodingStrategy = .iso8601
         guard let history = try? decoder.decode(QuestionHistory.self, from: data) else { return nil }
         var cleared: Date?
-        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let text = object["cleared"] as? String {
+        if let object = try? OutsideJSON.object(with: data) as? [String: Any], let text = object["cleared"] as? String {
             cleared = ICloudSync.date(text)
         }
         return (QuestionHistory(entries: history.entries), cleared)

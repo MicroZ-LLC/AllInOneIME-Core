@@ -68,7 +68,7 @@ public enum LanguagePackAutoUpdate {
             guard store.installed(pack) != nil else { return .notInstalled }  // removed meanwhile: no failure
             // No version known: counted for none (the Doctor's count is of one version's), but tried again only later.
             store.keepAutoUpdate(pack, Record(target: kept?.target, failures: kept?.failures ?? 0, failed: now))
-            log.error("language pack \(pack.id): automatic update: the index couldn't be read: \(describe(error))")
+            log.error("language pack \(pack.id): automatic update: the index couldn't be read: \(type(of: error)), \(private: describe(error))")
             return .failed
         }
         guard let entry, SemVer.compare(entry.version, installed.version) > 0 else {
@@ -90,8 +90,8 @@ public enum LanguagePackAutoUpdate {
             }
             let failures = kept?.target == entry.version ? (kept?.failures ?? 0) + 1 : 1
             store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now))
-            log.error("language pack \(pack.id): automatic update to \(entry.version) failed (\(failures) in a row), "
-                + "\(installed.version) kept: \(describe(error))")
+            let failed = "language pack \(pack.id): automatic update to \(entry.version) failed (\(failures) in a row)"
+            log.error("\(failed), \(installed.version) kept: \(type(of: error)), \(private: describe(error))")
             return .failed
         }
     }
@@ -129,7 +129,7 @@ extension LanguagePackStore {
         do {
             try JSONEncoder().encode(record).write(to: file, options: .atomic)
         } catch {
-            LanguagePackAutoUpdate.log.error("language pack \(pack.id): automatic update's state not kept: \(error.localizedDescription)")
+            LanguagePackAutoUpdate.log.error("language pack \(pack.id): automatic update's state not kept: \(type(of: error)), \(private: error.localizedDescription)")
         }
     }
 

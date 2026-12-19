@@ -61,7 +61,7 @@ extension InputSession {
                     if let page { self.say(self.composer.messages.openedTerminal + UIText.withPage(page)) }
                     self.sayHidden(verdict)
                 } catch {
-                    self.log.error("@agent: could not start the terminal: \(String(describing: error))")
+                    self.log.error("@agent: could not start the terminal: \(type(of: error)), \(private: String(describing: error))")
                     self.say(UIText.describe(error))
                 }
             }
@@ -87,7 +87,7 @@ extension InputSession {
             log.notice("custom command: terminal started (\(argv.count) arguments)")
             return true
         } catch {
-            log.error("custom command: could not start the terminal: \(String(describing: error))")
+            log.error("custom command: could not start the terminal: \(type(of: error)), \(private: String(describing: error))")
             say(UIText.describe(error))
             return false
         }

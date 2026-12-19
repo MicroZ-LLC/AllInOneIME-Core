@@ -16,6 +16,16 @@ struct FastRoute {
         guard slow else { return config.activeModel }
         return "session:" + (session?.backend.agent.rawValue ?? "none")
     }
+
+    /// What the panel says when the provider answers a question the session on `agent` failed with `error` before any of
+    /// its answer; throws when the provider may not answer it: none can (`slow`), or the user's Claude Code settings
+    /// can't be read (`settingsUnreadable`: their gateway, `env.ANTHROPIC_BASE_URL`, isn't known, and the question and
+    /// the conversation before it would go around it), the error the user sees then.
+    func fallbackNote(after error: ClaudeSessionError, agent: SessionAgent) throws -> String {
+        if error == .settingsUnreadable { throw error }
+        guard !slow else { throw ClaudeSessionError.failed(error.description(for: agent)) }
+        return error.fallbackNote(for: agent)
+    }
 }
 
 extension Converter {

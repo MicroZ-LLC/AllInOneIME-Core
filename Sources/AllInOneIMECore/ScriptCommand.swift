@@ -551,18 +551,19 @@ extension ScriptCommand {
             extensionDirectory: extensionDirectory, launch: launch, completion: completion))
     }
 
-    /// "10s", "5m", "1h", "1d", or plain seconds; nil for anything else.
+    /// "10s", "5m", "1h", "1d", or plain seconds; nil for anything else. A year at most (`longestOutsideTime`): "1e999"
+    /// reads as infinity, which no timer, Duration or Int takes.
     static func duration(_ text: String) -> TimeInterval? {
         let text = text.trimmingCharacters(in: .whitespaces).lowercased()
         let units: [Character: Double] = ["s": 1, "m": 60, "h": 3600, "d": 86400]
-        if let unit = text.last, let factor = units[unit], let value = Double(text.dropLast()), value > 0 { return value * factor }
-        return Double(text).flatMap { $0 > 0 ? $0 : nil }
+        if let unit = text.last, let factor = units[unit], let value = Double(text.dropLast()), value > 0 { return min(value * factor, .longestOutsideTime) }
+        return Double(text).flatMap { $0 > 0 ? min($0, .longestOutsideTime) : nil }
     }
 
     /// An `argumentN` value: `{"type": "dropdown", "placeholder": "unit", "data": [{"title": "Celsius", "value": "c"}]}`.
     /// Raycast's older `"secure": true` is a password.
     static func argument(_ json: String) -> Argument? {
-        guard let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
+        guard let object = (try? OutsideJSON.object(with: Data(json.utf8))) as? [String: Any] else { return nil }
         guard let kind = Argument.Kind(rawValue: object["type"] as? String ?? "text") else { return nil }
         var argument = Argument(kind: (object["secure"] as? Bool) == true ? .password : kind,
                                 placeholder: object["placeholder"] as? String ?? "",

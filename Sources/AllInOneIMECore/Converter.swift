@@ -241,8 +241,7 @@ public final class Converter: Sendable {
                                        told: missing, question: turns.last?.instruction ?? input, tagsRequest: AnswerTags.request(command, input: rawInput, turns: turns), continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
-                guard !route.slow else { throw ClaudeSessionError.failed(error.description(for: session.backend.agent)) }
-                note = error.fallbackNote(for: session.backend.agent)
+                note = try route.fallbackNote(after: error, agent: session.backend.agent)
             }
         }
         let request = Self.told(yourName, Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config))
@@ -405,17 +404,20 @@ public final class Converter: Sendable {
 }
 
 /// A stream of what `produce` yields, run in a task of its own: it finishes when `produce` returns, with the error
-/// `produce` throws, and stopping the stream (its consumer cancelled, or done with it) cancels the task.
+/// `produce` throws (the credentials of its request masked in it, `credentials`; nil: as it was thrown), and stopping
+/// the stream (its consumer cancelled, or done with it) cancels the task. `cappingLater`: a client's request, its
+/// errors' texts whole (`CredentialMask.capsLater`) for `credentials` to cap once masked, or with none its caller's.
 func taskStream<Element: Sendable>(
+    hiding credentials: CredentialMask? = nil, cappingLater: Bool = false,
     _ produce: @escaping @Sendable (AsyncThrowingStream<Element, Error>.Continuation) async throws -> Void
 ) -> AsyncThrowingStream<Element, Error> {
     AsyncThrowingStream { continuation in
         let task = Task {
             do {
-                try await produce(continuation)
+                try await CredentialMask.$capsLater.withValue(cappingLater) { try await produce(continuation) }
                 continuation.finish()
             } catch {
-                continuation.finish(throwing: error)
+                continuation.finish(throwing: credentials?.hiding(error) ?? error)
             }
         }
         continuation.onTermination = { _ in task.cancel() }

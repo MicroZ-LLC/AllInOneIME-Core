@@ -98,10 +98,10 @@ public enum SessionText {
     /// not there. Nil where that can't be told: no range (read with Accessibility), an empty selection, a result that
     /// starts with it as `afterSelection` has it (in its very units: only the rest goes in, after it; one that starts with
     /// it only in another normalization form replaces it, and is told), the same text, a range no Int can end (a buggy
-    /// field's, near Int.max), or the field doesn't say.
+    /// field's, near Int.max) or that starts below 0, or the field doesn't say.
     public static func selectionNotReplaced(_ selection: Composer.Selection, by result: String,
                                             read: (Range<Int>) -> String?) -> Bool? {
-        guard let range = selection.range, !selection.text.isEmpty,
+        guard let range = selection.range, range.lowerBound >= 0, !selection.text.isEmpty,
               !(result.hasPrefix(selection.text) && result.utf16.starts(with: selection.text.utf16)) else { return nil }
         let start = range.lowerBound
         func readFromStart(_ count: Int) -> String? { count <= Int.max - start ? read(start..<start + count) : nil }

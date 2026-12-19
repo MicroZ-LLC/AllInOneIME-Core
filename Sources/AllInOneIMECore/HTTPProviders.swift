@@ -204,13 +204,13 @@ public enum HTTPProviders {
     static func httpError(provider: Provider, status: Int, body: [UInt8]) -> ProviderError {
         if provider == .hosted, status == 401 { return .signedOut }
         if provider == .hosted, status == 402 { return .quotaExhausted }
-        let object = try? JSONSerialization.jsonObject(with: Data(body)) as? [String: Any]
+        let object = try? OutsideJSON.object(with: Data(body)) as? [String: Any]
         let error = object?["error"] as? [String: Any]
         if provider == .hosted, status == 502, let type = error.flatMap(errorType), hostedRefusals.contains(type) {
             return .refused(.hosted)
         }
         let message = error?["message"] as? String ?? object?["message"] as? String
-            ?? String(decoding: body.prefix(500), as: UTF8.self)
+            ?? String(decoding: body.prefix(BedrockClient.rawBytes), as: UTF8.self)
         return .http(provider: provider, status: status, type: error.flatMap(errorType).map { BedrockClient.capped($0, 100) },
                      message: BedrockClient.capped(message))
     }
@@ -235,12 +235,16 @@ enum SSEStream {
     /// `warmth` told of an answer (`ConnectionWarmth.answered`). `throwingUnanswered`: an OpenAI-compatible stream in
     /// #248's pattern ends with `UnansweredStream` (asked again without streaming, `StreamingSupport`): one of Chat
     /// Completions chunks with no text in any, not with nothing; one with an error in an object outside the `data:` lines,
-    /// with that error in it.
+    /// with that error in it. `masking` false: the error is as the server said it, nothing of its answer rewritten (for
+    /// `TemperatureSupport` and `StreamingSupport` to decide on: a key that is the word "temperature" still asks again
+    /// without it), masked by the caller where it hands it out (`CredentialMask.hiding(_:)` a stream).
     static func events(_ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
-                       throwingUnanswered: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        // Never in an error, even where a service echoes it.
-        let secret = HTTPProviders.secret(of: request)
-        return taskStream { continuation in
+                       throwingUnanswered: Bool = false, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        // Never in an error, even where a service echoes it: masked in the raw body (the whole key, before a cap can cut
+        // it), and in every error thrown (any run of it, after the JSON is decoded: `CredentialMask`), its texts capped
+        // once masked. Not masking, they are left whole for the caller's mask.
+        let secret = masking ? HTTPProviders.secret(of: request) : nil
+        return taskStream(hiding: masking ? CredentialMask(secret) : nil, cappingLater: true) { continuation in
             // Every redirect is refused: the key (in a header) and the text reach the base URL's host and no
             // other. The redirect comes back as the answer, an HTTP error.
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
@@ -355,7 +359,7 @@ extension BedrockStreamEvent {
 extension HTTPProviders {
     /// The Claude API's last event (`{"type": "message_stop"}`): nothing comes after it.
     static func isMessageStop(_ payload: String) -> Bool {
-        let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]
+        let object = try? OutsideJSON.object(with: Data(payload.utf8)) as? [String: Any]
         return object?["type"] as? String == "message_stop"
     }
 }

@@ -360,7 +360,7 @@ extension InputSession {
         let count = suggesting.rows.count
         // None chosen: the first step chooses the first row (down) or the last (up), as ↓ and ↑ do.
         let from = suggesting.chosen ?? (steps > 0 ? -1 : count)
-        let target = min(max(from + steps, 0), count - 1)
+        let target = min(max(from.saturatingAdding(steps), 0), count - 1)
         // At an end already (a trackpad's momentum goes on): nothing to show again.
         if steps != 0, target != suggesting.chosen { suggestionsChoose(target) }
         return true
@@ -663,8 +663,8 @@ extension InputSession {
         let followed = typed.isEmpty
             ? key.key == .backspace && selected.isEmpty && before.count == suggesting.token.count + 1 && before.hasPrefix(suggesting.token)
             : suggesting.token == before + typed
-        let start = selected.lowerBound - before.utf16.count
-        if followed, start >= 0 { suggesting.tokenStart = start }
+        let start = selected.lowerBound.subtractingReportingOverflow(before.utf16.count)  // a field's place, any Int
+        if followed, !start.overflow, start.partialValue >= 0 { suggesting.tokenStart = start.partialValue }
     }
 
     /// The token as it is after a key (`started`: it was empty before): `tokenAt` the key's time where rows may show,
