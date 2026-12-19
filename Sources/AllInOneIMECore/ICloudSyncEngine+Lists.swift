@@ -105,6 +105,16 @@ extension ICloudSyncEngine {
         return mode == .normal || mode == .rejoining && records[key] != nil
     }
 
+    /// `ICloudSync.settleUploads` for a run's `modes`: a key is checked where it syncs normally, and kept as it is where its
+    /// category isn't synced at all.
+    static func settleUploads(_ known: inout [String: ICloudSync.Entry], _ waited: inout [String: ICloudSync.Entry],
+                              remote: [String: ICloudSync.Entry]?, modes: [ICloudSync.Category: ICloudSync.Mode],
+                              records: [String: ICloudSync.Entry], mac: String) {
+        ICloudSync.settleUploads(known: &known, waited: &waited, remote: remote,
+                                 normal: { syncsNormally($0, modes: modes, records: records) },
+                                 synced: { ICloudSync.category(of: $0).map { modes[$0] != nil } ?? false }, mac: mac)
+    }
+
     /// A run that can't reach iCloud Drive (`Report.Outcome.unavailable`: turned off, signed out): nothing of iCloud read
     /// or written, but this Mac's changes of the lists whose items have times kept as the run finds them
     /// (`ICloudSync.pending`, `State.pending`), each item as old as when a run first found it changed (the config file's

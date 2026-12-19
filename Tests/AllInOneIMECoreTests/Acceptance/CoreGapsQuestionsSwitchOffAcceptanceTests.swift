@@ -70,11 +70,12 @@ struct CoreGapsQuestionsSwitchOffAcceptanceTests {
 
         // Remember turned off meanwhile (the shell's order), on another thread: a fix may make it wait for the recording.
         let switchedOff = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) let switching = a
         Thread.detachNewThread {
-            a.engine.forgetQuestionsSeen()
+            switching.engine.forgetQuestionsSeen()
             QuestionHistory.updateLater(at: url) { $0 = QuestionHistory() }
             QuestionHistory.fileQueue.sync {}
-            R1.save(a, false, at: pt(3))
+            R1.save(switching, false, at: pt(3))
             switchedOff.signal()
         }
         // Bounded: with a fix that orders them, the switch-off ends only after the release.

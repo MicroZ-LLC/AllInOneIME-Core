@@ -195,7 +195,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         known[q] = nil
         // An upload of an earlier run that another Mac's overwrote is a change still to go up (`settleUploads`).
         var waited = state.pending
-        ICloudSync.settleUploads(known: &known, waited: &waited, remote: theirs, normal: { Self.syncsNormally($0, modes: modes, records: state.entries) }, mac: state.macID)
+        Self.settleUploads(&known, &waited, remote: theirs, modes: modes, records: state.entries, mac: state.macID)
         let uploaded = known
         let (jargon, jargonFile) = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
@@ -331,7 +331,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
 
         // Out: the files first, then the entries that stamp them, then only the entries this Mac writes, into the file as it
         // is now: what another Mac's run wrote since this run read it stays (`settingsNow`).
-        if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, now: now, state: &state) }), !plan.outgoing.isEmpty {
+        if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, settled: uploaded, now: now, state: &state) }), !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
@@ -378,11 +378,14 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// is the same or can't be read now. Another Mac's run that read it too wrote it meanwhile: its entries stay, and an
     /// entry of this run's of a key it changed isn't put over it, nor recorded as synced, so that the next run finds this
     /// Mac's change still to go up and merges it with that Mac's (a list item by item, `ICloudSync.listMerge`). Recorded
-    /// as the run found it: a key the run put in the config file as one a save met is (`records`, `savedRecord`: a list as
-    /// iCloud's the run took, never the record from before the run, on which what the run brought would pass for this
-    /// Mac's own addition and come back after that Mac deleted it), any other as before the run (`state`); and dated when
-    /// it was made (`dateDropped`). Not the recent questions: put up already, under their own lock.
-    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], now: Date,
+    /// as the run found it: a key the run put in the config file as one a save met is (`records`, `savedRecord`: a list
+    /// as iCloud's the run took, never the record from before the run, on which what the run brought would pass for
+    /// this Mac's own addition and come back after that Mac deleted it), any other as the run took it after settling
+    /// the uploads of earlier runs (`settled`, `ICloudSync.settleUploads`): the common copy of an upload another Mac
+    /// overwrote (`ICloudSync.commonCopy`: the latest kept upload that Mac saw, else the list before the first
+    /// unsettled upload), its notes consumed by then, or the upload itself while they stand; and dated when it was
+    /// made (`dateDropped`). Not the recent questions: put up already, under their own lock.
+    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], settled: [String: ICloudSync.Entry], now: Date,
                      state: inout ICloudSync.State) -> ICloudSync.RemoteSettings {
         guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
               let current = try? ICloudSync.RemoteSettings.parse(data), current != read else { return read }
@@ -394,7 +397,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
                 if ICloudSync.itemTimedKeys.contains(key) { plan.pending[key] = entry }
             }
             plan.outgoing[key] = nil
-            plan.entries[key] = records[key] ?? state.entries[key]
+            plan.entries[key] = records[key] ?? settled[key]
         }
         dateDropped(dropped, now: now, state: &state)
         return current
