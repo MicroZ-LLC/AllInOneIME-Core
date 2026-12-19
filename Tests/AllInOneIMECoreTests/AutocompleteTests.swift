@@ -1032,7 +1032,8 @@ struct AutocompleteTests {
             let asked = Locked(initialState: 0)
             let settings = Settings()
             settings.config.autocomplete = false
-            let r = rig(settings) { $0.pointerUsedWithin = { _ in asked.withLock { $0 += 1 }; return false } }
+            // A shell that tells buttons, as the Mac: a shell that can't falls back to the pointer once per key (`LastTyped.endRun`).
+            let r = rig(settings) { $0.buttonUsedWithin = { _ in false }; $0.pointerUsedWithin = { _ in asked.withLock { $0 += 1 }; return false } }
             r.host.type("Hello world, how are you?")
             r.host.press(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
             #expect(asked.withLock { $0 } == 0 && r.host.session.autocomplete.typed.text.isEmpty && r.pauses.isEmpty)

@@ -24,6 +24,7 @@ extension InputSession {
             suggestionsSecure()
         }
         takePasswordField(context)
+        lastTyped.caretOffsetRead.secureOff = !context.secure && !field.secure
         if staysHere || context.secure || field.secure || fieldMayNotBeRead() {
             fieldText = nil
         } else if context.read.contains(.text) {
@@ -270,7 +271,9 @@ extension InputSession {
     /// `FieldInfo.textStaysHere`; what else goes by the answer there asks with its key, as before).
     func passwordFieldFocused() {
         (passwordField, keyField) = (nil, nil)
+        lastTyped.caretOffsetRead.secureOff = false
         if !secureInputActive(), !field.textStaysHere { askPasswordField() }
+        askCaretOffset(atFocus: true)  // a stale host's field may tell text no longer there (InputSession+CaretOffset.swift)
     }
 
     /// The shell asked, off the key's thread (`SessionOutput.readPasswordField`), whether the field that has the focus is a

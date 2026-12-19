@@ -100,9 +100,9 @@ public struct SessionServices {
     public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether a mouse button or a drag was used in the last `seconds`, anywhere: `pointerUsedWithin` without the wheel,
     /// so that the wheel over the session's own panels doesn't hide a click in the field before it
-    /// (`InputSession.caretMayHaveMoved`). A shell that can't tell them apart leaves it false: `pointerUsedWithin` then
-    /// tells the clicks too.
-    public var buttonUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// (`InputSession.caretMayHaveMoved`). Nil (the default): the shell can't tell buttons from the wheel, and
+    /// `pointerUsedWithin` tells the clicks too (`InputSession.caretMayHaveMoved`, the typed run's end).
+    public var buttonUsedWithin: ((_ seconds: TimeInterval) -> Bool)?
     /// Whether a key went down in the last `seconds`, anywhere, also one the input method was never handed (a shortcut
     /// the app's menu or the system took): the voice key held with it is that shortcut's, no dictation
     /// (`Composer.keyPressedWithin`). A shell that can't tell leaves it false.
@@ -141,11 +141,6 @@ public struct SessionServices {
     /// what ⌫ took out across a click (`LastTyped.pointed`). None by
     /// default: every other app tells the truth, or nothing.
     public var staleAfterBackspace: (_ app: String?) -> Bool = { _ in false }
-    /// How many characters are before the caret in the focused field of `app`, as the host's Accessibility tells (the Mac:
-    /// the selected range's start, for a web view host), nil where it is unknown. None by default. Called on the key's
-    /// thread, at most once per magic key, and only where the session did not put the character before the caret in
-    /// itself; so it must be fast and bounded (the Mac shell gives up after 0.25 s).
-    public var caretOffsetFromAccessibility: (_ app: String?) -> Int? = { _ in nil }
     /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
     /// shorter).
     public var frontPause: TimeInterval = FrontPointer.pause

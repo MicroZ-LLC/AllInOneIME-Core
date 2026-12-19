@@ -574,7 +574,8 @@ extension SuggestionsSessionTests {
         try await inEnglish {
             let world = SuggestionsWorld()
             let (asked, clicked) = (Locked(initialState: 0), Locked(initialState: false))
-            let field = world.field { $0.pointerUsedWithin = { _ in asked.withLock { $0 += 1 }; return clicked.withLock { $0 } } }
+            // A shell that tells buttons, as the Mac: a shell that can't falls back to the pointer once per key (`LastTyped.endRun`).
+            let field = world.field { $0.buttonUsedWithin = { _ in false }; $0.pointerUsedWithin = { _ in asked.withLock { $0 += 1 }; return clicked.withLock { $0 } } }
             field.type("See #7")
             field.idle()
             #expect(asked.withLock { $0 } == 0 && field.rows.isEmpty, "\(asked.withLock { $0 }) asked, \(field.rows.map(\.text))")

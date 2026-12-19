@@ -59838,6 +59838,53 @@
         }
       }
     },
+    "The config file can't be read, so what you hide from the AI can't be hidden: your follow-up wasn't sent, type it again" : {
+      "comment" : "配置文件读不了，要对 AI 隐藏的内容藏不住：接着问的内容没有发出去，请重新输入",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Konfigurationsdatei ist nicht lesbar, daher lässt sich nicht verbergen, was vor der KI verborgen werden soll: Deine Folgefrage wurde nicht gesendet, gib sie erneut ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el archivo de configuración, así que no se puede ocultar lo que ocultas a la IA: tu pregunta de seguimiento no se envió, vuelve a escribirla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de configuration est illisible, donc ce que vous masquez à l’IA ne peut pas être masqué : votre question de suivi n’a pas été envoyée, saisissez-la de nouveau"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定ファイルを読み込めないため、AI から隠す内容を隠せません：続けての質問は送信されませんでした。もう一度入力してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 파일을 읽을 수 없어 AI에게 숨길 내용을 숨길 수 없음: 이어서 한 질문을 보내지 않았습니다. 다시 입력하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler o arquivo de configuração, então o que você oculta da IA não pode ser ocultado: sua pergunta de acompanhamento não foi enviada, digite-a novamente"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定檔讀不了，要對 AI 隱藏的內容藏不住：接著問的內容沒有送出，請重新輸入"
+          }
+        }
+      }
+    },
     "The config file has an error and was left as is: " : {
       "comment" : "配置文件有误，未做修改：",
       "localizations" : {

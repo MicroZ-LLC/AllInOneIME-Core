@@ -153,4 +153,11 @@ public enum Egress {
         InterfaceWords(language: language).tr("配置文件读不了，要对 AI 隐藏的内容藏不住：没有发出去",
                                               "The config file can't be read, so what you hide from the AI can't be hidden: nothing was sent")
     }
+
+    /// What is said where a resumed Claude session's follow-up was not sent because the settings stopped being readable
+    /// after the key: the text typed is gone, so it has to be typed again (`SessionTasks.resume`), in `language`.
+    public static func unreadableFollowUp(language: String) -> String {
+        InterfaceWords(language: language).tr("配置文件读不了，要对 AI 隐藏的内容藏不住：接着问的内容没有发出去，请重新输入",
+                                              "The config file can't be read, so what you hide from the AI can't be hidden: your follow-up wasn't sent, type it again")
+    }
 }
