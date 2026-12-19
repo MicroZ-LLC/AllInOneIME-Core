@@ -141,6 +141,9 @@ public struct SessionServices {
     /// what ⌫ took out across a click (`LastTyped.pointed`). None by
     /// default: every other app tells the truth, or nothing.
     public var staleAfterBackspace: (_ app: String?) -> Bool = { _ in false }
+    /// How many characters are before the caret in the focused field of `app`, as the host's Accessibility tells (the Mac:
+    /// the selected range's start, for a web view host), nil where it is unknown. None by default.
+    public var caretOffsetFromAccessibility: (_ app: String?) -> Int? = { _ in nil }
     /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
     /// shorter).
     public var frontPause: TimeInterval = FrontPointer.pause
