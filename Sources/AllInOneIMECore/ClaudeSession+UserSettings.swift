@@ -12,10 +12,13 @@ extension ClaudeSession {
     }
 
     /// `settings` (a settings.json's content) with only `providerSettingKeys`, as JSON; nil when it is a JSON object
-    /// read whole that holds none of them (an empty `env` counts as none). Throws `ClaudeSessionError.settingsUnreadable`
-    /// when it isn't one read whole (empty, not JSON, not an object, nested past `OutsideJSON.maximumDepth`): what it says
-    /// of how Claude Code reaches a model (a gateway) isn't known then, not even that it says nothing.
+    /// read whole that holds none of them (an empty `env` counts as none), or that has no content at all (empty, or only
+    /// spaces, tabs and newlines, as a file just created or cleared is: it can set no gateway). Throws
+    /// `ClaudeSessionError.settingsUnreadable` when it isn't one read whole (not JSON, not an object, nested past
+    /// `OutsideJSON.maximumDepth`): what it says of how Claude Code reaches a model (a gateway) isn't known then, not even
+    /// that it says nothing.
     static func keptProviderSettings(_ settings: Data) throws -> Data? {
+        if settings.allSatisfy({ [0x20, 0x09, 0x0A, 0x0D].contains($0) }) { return nil }
         guard let object = try? OutsideJSON.object(with: settings) as? [String: Any] else {
             throw ClaudeSessionError.settingsUnreadable
         }
@@ -36,7 +39,7 @@ extension ClaudeSessionStore {
 
     /// The provider settings in `user` (the user's settings.json) written for `--settings`, readable by the user only
     /// (an `env` may hold a key), in a folder of theirs alone; nil, and no file, when there are none: no file at `user` (only "no such file" is none),
-    /// or one read whole with none of them. Throws when it may have some that can't be passed on, since a start without
+    /// or one read whole with none of them (or with no content). Throws when it may have some that can't be passed on, since a start without
     /// them would go around the gateway the user set (`env.ANTHROPIC_BASE_URL`): `ClaudeSessionError.settingsUnreadable`
     /// when `user` is there but can't be read (no permission, a folder, an I/O error) or read whole
     /// (`ClaudeSession.keptProviderSettings`), the copy of an earlier start left as it is; and when they were read but

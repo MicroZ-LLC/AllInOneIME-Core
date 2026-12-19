@@ -86,6 +86,20 @@ $fail_a" "$(run_says '2 issues')
 $(run_says '1 issue')" "$(line 'a()')"
 kept "issues: the log ends the run twice, with 2 issues then 1 (the report's one <failure>): not cleared"
 
+# A second run line behind a carriage return (a progress line the run overwrote) is a line python3 reads (it opens the log
+# with universal newlines: "\r" ends a line): the log ends the run twice, and the first run's failure stands, with or
+# without python3 (a reader that splits on "\n" only sees one run line and clears a()).
+cr=$(printf '\r')
+ends carriage-return "$passes
+$fail_a" "$(run_says '1 issue')
+progress${cr}$(run_says '1 issue')" "$(line 'a()')"
+kept "issues: the log ends the run with 1 issue (the report's one <failure>) and, after a carriage return, again with 1 issue: two run lines, not cleared"
+
+ends carriage-return-other "$passes
+$fail_a" "$(run_says '1 issue')
+progress${cr}✘ Test run with 9 tests in 1 suite failed after 1.0 seconds with 1 issue." "$(line 'a()')"
+kept "issues: the log ends the run with 1 issue and, after a carriage return, with 9 tests and 1 issue: two run lines, not cleared"
+
 # MARK: - Real runs: an issue no <testcase> holds
 
 # Real runs of a probe (swift-testing 6.4.4 in the swift:6.4 image on Linux, `swift test --skip-build --filter …

@@ -1242,18 +1242,7 @@ public final class InputSession {
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
             case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
             case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
-            case let .continueClaudeSession(followUp):
-                // Off the key's thread: it waits for our process to end (on the task, holding no thread). A failure says
-                // why (`SessionHandOffError`).
-                let (handOff, log) = (SessionSendableBox(value: services.continueClaudeSession), log)
-                tasks.start(nil) { post in
-                    do {
-                        try await handOff.value(followUp)
-                    } catch {
-                        log.error("@question: could not open the Claude session: \(type(of: error)), \(private: String(describing: error))")
-                        post(.notice(UIText.describe(error)))
-                    }
-                }
+            case let .continueClaudeSession(followUp): resumeSession(followUp)  // InputSession+Egress.swift
             case let .commandUsed(name):
                 services.saveCommandUsage(composer.commandUsage)
                 countRun(name, in: effects)
