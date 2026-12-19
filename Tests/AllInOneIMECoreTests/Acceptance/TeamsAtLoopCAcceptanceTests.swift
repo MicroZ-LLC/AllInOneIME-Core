@@ -153,14 +153,18 @@ struct TeamsAtLoopCAcceptanceTests {
         }
     }
 
-    /// P6, control (passes today and after): with the button teller, a button used after the answer drops it.
+    /// P6, control (passes today and after): with the button teller, a button used after a current answer drops it. The answer
+    /// is asked at a ⌫ (no click grace there): "a" ⌫, the read answered 0, a button, then the key goes by the field's literal.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aButtonAfterTheAnswerDropsItWhereButtonsAreTold(field: Magic.Field, shows: Shows) throws {
-        let typist = try TeamsAt.typist(field, shows, trigger: "@", input: .chinese, there: "测试")
+        let typist = try TeamsAt.typist(field, shows, trigger: "@", input: .english, there: "测试")
         Base.accessibility(0, in: typist)
-        TeamsAt.takeFocus(typist)
+        typist.type("a")
+        typist.backspace()
+        try #require(!typist.host.caretOffsetReads.isEmpty, "the premise (a read was asked at the ⌫): \(typist.state)")
         typist.rig.world.button()
         typist.magicKey()
-        #expect(TeamsAt.typedItsOwn(typist, "@", .chinese), "\(field), \(shows): 测试 told, answer 0, a button, @: \(typist.state)")
+        #expect(TeamsAt.typedItsOwn(typist, "@", .english) && typist.host.document.hasPrefix("测试"),
+                "\(field), \(shows): 测试 told, a ⌫, answer 0, a button, @: \(typist.state)")
     }
 }
