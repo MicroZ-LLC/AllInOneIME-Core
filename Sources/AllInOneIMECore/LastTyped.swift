@@ -193,6 +193,19 @@ public struct LastTyped: Equatable, Sendable {
         if away == app { away = nil }
     }
 
+    /// A mouse button went down: the record is forgotten, as is any other field's, but in a field known to stay behind a ⌫
+    /// (`staleHost`) what ⌫ took out of a run it took out whole is kept, with what was before it: the field keeps telling
+    /// that text for a while after the click (Microsoft Teams, owner 2026-12-18), and `InputSession.behind` holds it against
+    /// the field. A record kept for the focus coming back (`away`) is not the click's to forget: the click is on its way back.
+    public mutating func pointed(staleHost: Bool) {
+        guard away == nil else { return }
+        let (out, before, letGo) = (taken, beforeRun, beforeRunLetGo)
+        let whole = run.isEmpty
+        forget()
+        guard staleHost, whole else { return }
+        (taken, beforeRun, beforeRunLetGo) = (out, before, letGo)
+    }
+
     /// Whether ⌫ took out text the input method put in (not only characters typed): what the field tells then of a
     /// character ⌫ took out isn't known to be wrong where the record knows nothing of what is really there.
     public var tookPutIn: Bool { taken.contains { !$0.typed } }

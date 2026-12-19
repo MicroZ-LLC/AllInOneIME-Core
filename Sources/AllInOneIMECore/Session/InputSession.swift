@@ -268,7 +268,7 @@ public final class InputSession {
                 lastTyped.blurred(app: field.app, keeping: services.staleAfterBackspace(field.app))
             case .commit, .cancel, .pointerDown:
                 left(event)
-                lastTyped.forget()
+                if case .pointerDown = event { lastTyped.pointed(staleHost: services.staleAfterBackspace(field.app)) } else { lastTyped.forget() }
             case let .pick(row):
                 // Clipboard history's rows and suggestions' put in what a click picks; one @'s row nothing picks says why.
                 if rowPicked(row) { return }

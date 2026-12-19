@@ -245,10 +245,13 @@ extension InputSession {
     /// Whether the field, telling `told` before the caret, is behind a ⌫: `told` is a character ⌫ took out since the last
     /// one typed (`LastTyped.deleted`), not the one the run still ends with (Microsoft Teams's web view tells its caret
     /// where it was before the ⌫, 2.5 s later too: measured 2026-12-17). Not where the caret may have moved since
-    /// (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field decides.
+    /// (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field decides; but not in an app known to
+    /// stay behind a ⌫ (`SessionServices.staleAfterBackspace`), which tells a character ⌫ took out also after a click
+    /// back into it (`LastTyped.pointed` kept it): a click moved no caret in text that isn't there.
     private func behind(_ told: Character?) -> Bool {
         guard let told else { return false }
-        return lastTyped.deleted.contains(told) && lastTyped.runEnd != told && !caretMovedSinceTyped
+        guard lastTyped.deleted.contains(told), lastTyped.runEnd != told else { return false }
+        return services.staleAfterBackspace(currentField.app) || !caretMovedSinceTyped
     }
 
     /// `character`, unless the caret may have moved since it was typed or put in: a mouse button or the wheel used since,
