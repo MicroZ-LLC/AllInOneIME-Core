@@ -139,7 +139,12 @@ public final class SettingsStore {
     /// A save that fails (a folder that can't be written) puts `config` back to the file as it was read or last written
     /// here (`rollBack`), and `saveError` says why: what couldn't be saved isn't shown as if it were, and isn't written by
     /// the next save of something else.
-    public func save() {
+    public func save() { save(wholly: []) }
+
+    /// `save`, with the objects at `wholly` (an app's profile Removed) gone whole, what this version doesn't know of them
+    /// too, and the items `renamed` (a command given a new name) each merged over the file's item it was
+    /// (`AIConfig.writing`).
+    func save(wholly: Set<[String]>, renamed: [String: [String: String]] = [:]) {
         guard canSave, persists else { return }
         guard config != written else {
             saveError = nil
@@ -147,7 +152,7 @@ public final class SettingsStore {
         }
         do {
             if let written {
-                try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL)
+                try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, wholly: wholly, renamed: renamed)
             } else {
                 try config.write(to: configURL)
             }
@@ -270,14 +275,16 @@ public final class SettingsStore {
     /// A command editor's Save: `command` in place of the one named `original` wherever it is now (of two of that name,
     /// the one the editor opened on, `shown`), else added (it was deleted elsewhere meanwhile). Not saved when another
     /// command has its name by now: false, and the editor stays open saying so. Saved here, it's confirmed on this Mac
-    /// (one that came from another Mac no longer awaits confirmation: `Config.unconfirmedCommands`).
+    /// (one that came from another Mac no longer awaits confirmation: `Config.unconfirmedCommands`). Given a new name,
+    /// it is the command it was in the file too, with the fields this version doesn't know (`AIConfig.writing`'s
+    /// `renamed`).
     @discardableResult
     public func saveCommand(_ command: CustomCommand, editing original: String?, shown: CustomCommand? = nil) -> Bool {
         refresh()
         guard let list = CustomCommand.saving(command, as: original, in: config.customCommands, shown: shown) else { return false }
         config.customCommands = list
         config.forgetUnconfirmed(named: [command.name] + (original.map { [$0] } ?? []))
-        save()
+        save(wholly: [], renamed: ["customCommands": original.map { [command.name: $0] } ?? [:]])
         return true
     }
 
@@ -653,19 +660,7 @@ public final class SettingsStore {
         public var message: String
     }
 
-    // MARK: Apps
-
-    /// Changes the profile of `app` (added if it has none, under the key it has in another case if so) and saves. One
-    /// that sets nothing stays in the list while it is shown, and isn't saved.
-    public func changeProfile(_ app: String, _ change: (inout AppProfile) -> Void) {
-        config.changeProfile(for: app, change)
-        save()
-    }
-
-    public func removeProfile(_ app: String) {
-        config.removeProfile(for: app)
-        save()
-    }
+    // MARK: Apps: SettingsStore+Apps.swift
 
     static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "settings")
 }
