@@ -447,7 +447,7 @@ extension InputSession {
         let put = intoField(text)
         if key != nil { emit(.rowByKey) }
         emit(.commit(put))
-        lastTyped.forget()
+        lastTypedPutIn(put, byKey: key != nil)
         suggestionsBoundary()
         emit(.panel(nil))
     }

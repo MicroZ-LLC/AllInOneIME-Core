@@ -11,11 +11,67 @@ extension InputSession {
     }
 
     /// Before `event` is handled: an answer to the read of what is before the run (`askBeforeRun`) is too late from now on
-    /// (`LastTyped.keyCame`). ⌫ alone takes the last one typed out again (`LastTyped.answered`), where it goes on to the
-    /// app; any other key that types nothing, or a selection the key works on: nothing is known.
-    func lastTypedBeforeKey(_ event: KeyEvent, _ context: FieldContext) {
+    /// (`LastTyped.keyCame`). A selection the key works on: nothing is known. A key that goes on to the app and types
+    /// nothing forgets in its answer (`LastTyped.answered`); one the input method takes, with nothing put in, leaves what
+    /// is known as it was: the field didn't change.
+    func lastTypedBeforeKey(_ context: FieldContext) {
         lastTyped.keyCame()
-        if event.printableText == nil && !LastTyped.deletesBackward(event) || context.selectedRange?.isEmpty == false { lastTyped.forget() }
+        dropStaleRead()
+        if context.selectedRange?.isEmpty == false { lastTyped.forget() }
+    }
+
+    /// A mouse button used since the read of what is before the caret was asked (`LastTyped.dropRead`): its answer, or what
+    /// it set, isn't what is before the caret now.
+    func dropStaleRead() {
+        let now = ProcessInfo.processInfo.systemUptime
+        lastTyped.dropRead(moved: { caretMayHaveMoved(within: $0) }, now: now)
+    }
+
+    /// `text` the input method put in for the key being handled, or a click (`byKey`: not): the memory takes it as a run,
+    /// with what the field told before the caret with the key. The click's own button moved no caret
+    /// (`LastTyped.clicked`).
+    func lastTypedPutIn(_ text: String, byKey: Bool) {
+        lastTyped.putIn(text, at: ProcessInfo.processInfo.systemUptime, told: toldBeforeCaretNow())
+        if !byKey { lastTyped.clicked() }
+    }
+
+    /// A row picked with a click (`SessionEvent.pick`) that clipboard history's or suggestions' rows took, or `@`'s one that
+    /// says why it can't: what it put in is in the run (`lastTypedPutIn`); where it put nothing in, the field may have
+    /// changed (an image pasted by the app): nothing is known.
+    func rowPicked(_ row: Int) -> Bool {
+        dropStaleRead()
+        let was = lastTyped
+        guard clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) else { return false }
+        if lastTyped == was { lastTyped.forget() }
+        return true
+    }
+
+    /// Before clipboard history's keys (`clipboardBeforeKey`): the key ⌃V that just opened its list changed no field, what
+    /// is before the caret is read as it is for a composition (`askBeforeRun`); text put in goes in the run
+    /// (`lastTypedPutIn`); a key the list keeps for itself (↑↓, its filter) leaves the field as it was; any other key may
+    /// have changed the field (the app's own paste, an image row's) or moved the caret: nothing is known, as on
+    /// release-0.7.9.
+    func clipboardTakesKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
+        let (was, shown, reading) = (lastTyped, clipboard.shown, clipboard.reading != nil)
+        guard let taken = clipboardBeforeKey(event, context) else { return nil }
+        if !shown, !reading, clipboard.reading != nil {
+            askBeforeRun(composing: true)
+        } else if lastTyped == was, !(taken && shown && clipboard.shown) {
+            lastTyped.forget()
+        }
+        return taken
+    }
+
+    /// What the field told before the caret with the key being handled, as the memory decides it where the field is behind
+    /// a ⌫ (`behind`): what was typed, the run's last character, else what was before the run (`.nothing`: the start;
+    /// `.unknown`: not known).
+    private func toldBeforeCaretNow() -> FieldContext.BeforeCaret {
+        var told = keyContext.map(toldBeforeCaret) ?? .unknown
+        if case let .text(text) = told, behind(text.last) {
+            let before: Character?? = lastTyped.runEnd.map { .some($0) } ?? lastTyped.beforeRun
+            told = before.map { $0.map { .text(String($0)) } ?? .nothing } ?? .unknown
+        }
+        return told
     }
 
     /// `effects`, the answer to the key being handled, done (`perform`). Returned: what the field told before the caret
@@ -24,13 +80,25 @@ extension InputSession {
     /// before the run (`.nothing`: the start; `.unknown`: not known). What a run they start goes by (`lastTypedAnswered`):
     /// the ASCII "." the input method puts in after "1 ␣ ⌫" comes after the "1", not the space the field still tells.
     func performAnswer(_ effects: [Composer.Effect]) -> FieldContext.BeforeCaret {
-        var told = keyContext.map(toldBeforeCaret) ?? .unknown
-        if case let .text(text) = told, behind(text.last) {
-            let before: Character?? = lastTyped.character.map { .some($0) } ?? lastTyped.beforeRun
-            told = before.map { $0.map { .text(String($0)) } ?? .nothing } ?? .unknown
-        }
-        perform(effects)
+        let told = toldBeforeCaretNow()
+        performKeepingMemory(effects)
         return told
+    }
+
+    /// `effects` done, what they commit not forgotten as `perform` has it (`LastTyped.committed`): the memory takes it as put
+    /// in for a key or a click (`LastTyped.putIn`), told by the caller. The other effects that put text in or move the
+    /// caret forget as they did.
+    private func performKeepingMemory(_ effects: [Composer.Effect]) {
+        let before = lastTyped
+        perform(effects)
+        let commits = effects.contains { if case .commit = $0 { true } else { false } }
+        let others = effects.contains {
+            switch $0 {
+            case .commitAfterKey, .typeOut, .replaceSelection, .moveCaret: true
+            default: false
+            }
+        }
+        if commits && !others { lastTyped = before }
     }
 
     /// `key` answered with `response`: what it typed or the input method put in with it is the last typed
@@ -39,11 +107,12 @@ extension InputSession {
     /// of the character before the caret is known then. Where it started a run with nothing known before it, that is read
     /// now (`askBeforeRun`).
     func lastTypedAnswered(_ key: KeyEvent, _ response: Composer.Response, told: FieldContext.BeforeCaret) {
-        let inserted = response.effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }.last
+        let put = response.effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }
+        let inserted = put.isEmpty ? nil : put.joined()
         lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
-                           told: told)
+                           told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
-        askBeforeRun()
+        askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
     }
 
     /// What is before the run of characters typed straight in that the key just answered started, where neither the
@@ -54,8 +123,8 @@ extension InputSession {
     /// counts only before the next key (`beforeRunRead`): without it the keys do what they did before it was read. Only
     /// in a field known to be no password field (`fieldToldNone`), never where the field's text stays here (a terminal, a
     /// password manager).
-    private func askBeforeRun() {
-        guard !fieldTextStaysHere, fieldToldNone, let id = lastTyped.awaitBeforeRun() else { return }
+    func askBeforeRun(composing: Bool = false) {
+        guard !fieldTextStaysHere, fieldToldNone, let id = lastTyped.awaitBeforeRun(composing: composing, at: ProcessInfo.processInfo.systemUptime) else { return }
         emit(.readBeforeRun(id: id, focus: fieldSession))
     }
 
@@ -64,6 +133,7 @@ extension InputSession {
     /// since (`LastTyped.toldBeforeRun`).
     func beforeRunRead(_ text: String?, id: Int, focus: Int) {
         guard focus == fieldSession, fieldToldNone else { return }
+        dropStaleRead()
         lastTyped.toldBeforeRun(text, id: id)
     }
 
@@ -84,8 +154,12 @@ extension InputSession {
     /// picked with a key (`LastTyped.clicked`); nothing put in (a part picked, pinyin left): nothing known.
     func pickClicked(_ choice: Int) {
         let effects = composer.pickClicked(choice)
-        perform(effects)
-        if effects.contains(where: { if case .commit = $0 { true } else { false } }) { lastTyped.clicked() } else { lastTyped.forget() }
+        let told = toldBeforeCaretNow()
+        performKeepingMemory(effects)
+        let put = effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }
+        if put.isEmpty { return lastTyped.forget() }
+        lastTyped.putIn(put.joined(), at: ProcessInfo.processInfo.systemUptime, told: told)
+        lastTyped.clicked()
     }
 
     /// `effects`, done before the key being handled goes on (what a recording heard, put in as the key ends it): what they
@@ -159,9 +233,13 @@ extension InputSession {
     /// field.
     private func believed(_ told: Character?, unknown: Character?) -> Character? {
         guard behind(told) else { return told }
-        if let character = lastTyped.character { return character }
+        if let character = lastTyped.runEnd { return character }
         if let before = lastTyped.beforeRun { return before }
-        return unknown
+        // The record knows nothing of what is really there. Where ⌫ reached text the input method put in, the field decides,
+        // but in an app known to stay behind a ⌫ (`SessionServices.staleAfterBackspace`); a run only typed straight in is
+        // as release-0.7.9 had it.
+        guard lastTyped.tookPutIn else { return unknown }
+        return services.staleAfterBackspace(currentField.app) ? unknown : told
     }
 
     /// Whether the field, telling `told` before the caret, is behind a ⌫: `told` is a character ⌫ took out since the last
@@ -170,7 +248,7 @@ extension InputSession {
     /// (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field decides.
     private func behind(_ told: Character?) -> Bool {
         guard let told else { return false }
-        return lastTyped.deleted.contains(told) && lastTyped.character != told && !caretMovedSinceTyped
+        return lastTyped.deleted.contains(told) && lastTyped.runEnd != told && !caretMovedSinceTyped
     }
 
     /// `character`, unless the caret may have moved since it was typed or put in: a mouse button or the wheel used since,

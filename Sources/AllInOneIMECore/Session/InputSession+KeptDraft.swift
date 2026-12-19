@@ -62,7 +62,6 @@ extension InputSession {
         }
         fieldSession += 1
         fieldText = nil
-        lastTyped.forget()
     }
 
     /// The session closes: a kept draft goes, and autocomplete's ghost with nothing shown of it.

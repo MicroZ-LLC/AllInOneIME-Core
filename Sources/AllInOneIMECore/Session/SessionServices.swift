@@ -135,6 +135,11 @@ public struct SessionServices {
     /// a field the password check couldn't tell (asleep at the focus) doesn't keep the window from being asked for, as in
     /// a Chromium browser (`InputSession.frontMayBeRead`). None by default.
     public var wakesTree: (_ app: String?) -> Bool = { _ in false }
+    /// Whether the field of `app` is known to keep telling, after ⌫, the character the ⌫ took out (the Mac: a web view host,
+    /// Microsoft Teams, where the field is behind the caret). Only there is what the session remembers of text it put in
+    /// held against what the field tells after a ⌫ (`LastTyped`), and kept across a switch of focus away and back. None by
+    /// default: every other app tells the truth, or nothing.
+    public var staleAfterBackspace: (_ app: String?) -> Bool = { _ in false }
     /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be
     /// shorter).
     public var frontPause: TimeInterval = FrontPointer.pause
