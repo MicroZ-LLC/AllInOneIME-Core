@@ -4,9 +4,9 @@ import Foundation
 /// read `settings.json` before either wrote it leave the last write, and the first Mac's change gone from iCloud while
 /// its record says it is synced. A later run finds out instead (`overwritten`) and merges the change in again.
 extension ICloudSync {
-    /// The key under which this Mac's record keeps a list as it was before its last upload of it: the common copy that
-    /// upload's change is merged from, until iCloud carries the upload (`unconfirmed`). Not a sync key (`category(of:)`
-    /// knows none): a record `plan` leaves as it is.
+    /// The key under which this Mac's record keeps a list as it was before the first of its uploads still unsettled:
+    /// the fallback common copy those uploads' changes are merged from (`commonCopy`), until another Mac's entry for
+    /// the list shows (`settleUploads`). Not a sync key (`category(of:)` knows none): a record `plan` leaves as it is.
     static func beforeKey(_ key: String) -> String { key + "#before" }
 
     /// How many of this Mac's recent uploads of a list it keeps while they are unsettled (`uploadKey`).
