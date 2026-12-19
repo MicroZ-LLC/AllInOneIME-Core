@@ -24,12 +24,21 @@ enum TeamsAt {
     static func typist(_ field: Magic.Field, _ shows: Shows, trigger: String, input: Language, there: String = "",
                        sourceLocation: SourceLocation = #_sourceLocation) throws -> Typist {
         let typist = Typist(field, shows, trigger: trigger, input: input)
+        if shows != .truthful { markStale(typist) }
         try Magic.check(typist.rig, types: input, sourceLocation: sourceLocation)
         if !there.isEmpty {
             typist.host.send(.passwordField(false, focus: typist.host.session.fieldSession))
             typist.host.document = there
         }
         return typist
+    }
+
+    /// The Teams model (`stale`, `lagging`) is an app the shell knows keeps telling the character a ⌫ took out
+    /// (`SessionServices.staleAfterBackspace`, coordinator decision 0 of round 3: yes for a web view host, no for every
+    /// other app). Truthful and silent models leave it at its default, false. Call again after changing `host.app`.
+    static func markStale(_ typist: Typist) {
+        let app = typist.host.app
+        typist.host.session.services.staleAfterBackspace = { $0 == app }
     }
 
     /// ⌫ alone, `count` times, which the session lets through to the app.

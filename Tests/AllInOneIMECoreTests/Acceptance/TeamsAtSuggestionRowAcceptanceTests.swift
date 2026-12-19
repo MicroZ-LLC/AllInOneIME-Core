@@ -31,6 +31,10 @@ struct TeamsAtSuggestionRowAcceptanceTests {
                 let world = SuggestionsWorld()
                 try world.github()
                 let field = world.field()
+                if shows != .truthful {
+                    let app = field.host.app
+                    field.host.session.services.staleAfterBackspace = { $0 == app }
+                }
                 field.type("#70")
                 try #require(field.waitForIssues(["#7001", "#7002", "#7090"]), "\(field.issuesShown)")
                 try #require(field.press(SuggestionKeys.tab) && field.document == "#7001", "\(field.document)")
