@@ -25,19 +25,23 @@ extension ICloudSync {
     }
 
     /// Whether iCloud's entry `theirs` of a list is another Mac's, made without this Mac's upload `sent` (a later one,
-    /// not on top of it: the latest stamp of this Mac in its line, `Entry.seen`, is older than the upload, or there is
-    /// none). One that doesn't say (nil) is never taken so.
+    /// not on top of it: the latest stamp of the uploader in its line, `Entry.seen`, is older than the upload, or there
+    /// is none). One that doesn't say (nil) is never taken so. The uploader is the Mac id the upload was made under
+    /// (`sent.stamp.by`), not `mac`: a Mac moved to new hardware gets a new id, and what the other Mac saw of the
+    /// upload is under the old one. An entry by either id is this Mac's own.
     static func overwritten(_ sent: Entry, by theirs: Entry?, mac: String) -> Bool {
-        guard let theirs, theirs.stamp != sent.stamp, theirs.stamp.by != mac, let seen = theirs.seen else { return false }
-        return (seen[mac] ?? .distantPast) < sent.stamp.modified
+        let uploader = sent.stamp.by
+        guard let theirs, theirs.stamp != sent.stamp, theirs.stamp.by != mac, theirs.stamp.by != uploader,
+              let seen = theirs.seen else { return false }
+        return (seen[uploader] ?? .distantPast) < sent.stamp.modified
     }
 
     /// The records of the lists this Mac uploaded in an earlier run (`beforeKey`), settled by what iCloud holds now
-    /// (`remote`; nil when it can't be read: they wait). Only iCloud's entry by another Mac settles one: iCloud still
-    /// showing this Mac's own entry (its upload not overwritten yet, or not carried yet) says nothing, and the marker
-    /// stays as it is, run after run, until another Mac's entry shows. That one, made on top of the upload (it may have
-    /// deleted what was uploaded, which stays so) or by an older version that says nothing (`Entry.seen`: it can't be
-    /// judged, taken as settled), settles it: the record is the upload. One made without it (`overwritten`) is not: the
+    /// (`remote`; nil when it can't be read: they wait). Only iCloud's entry by another Mac settles one: iCloud holding
+    /// none for the key, or still this Mac's own entry (its upload not overwritten yet, or not carried yet), says
+    /// nothing, and the marker stays as it is, run after run, until another Mac's entry shows. That one, made on top of the upload (it may have
+    /// deleted what was uploaded, which stays so) or by an older version or a join's merge that says nothing (`Entry.seen`: it
+    /// can't be judged, taken as settled), settles it: the record is the upload. One made without it (`overwritten`) is not: the
     /// record is the list as it was before the upload, and the upload's change, as it stands in the config and `waited`
     /// (its items' times), is a change made here since, which the run merges with iCloud's item by item (`listMerge`).
     /// A marker is dropped or checked only where its key is synced in this run (`normal`; a joining one, which merges
@@ -51,7 +55,8 @@ extension ICloudSync {
             guard let sent = known[key] else { known[marker] = nil; continue }
             guard let remote, synced(key) else { continue }
             guard normal(key) else { known[marker] = nil; continue }
-            guard let theirs = remote[key], theirs.stamp.by != mac, theirs.stamp != sent.stamp else { continue }
+            guard let theirs = remote[key], theirs.stamp.by != mac, theirs.stamp.by != sent.stamp.by,
+                  theirs.stamp != sent.stamp else { continue }
             known[marker] = nil
             guard overwritten(sent, by: theirs, mac: mac) else { continue }
             waited[key] = waited[key] ?? sent
@@ -62,8 +67,10 @@ extension ICloudSync {
     /// What `plan` has this Mac upload (`outgoing`) of the lists, noted for the next run (`settleUploads`): the record each
     /// was made from (`known`). An upload on top of one still unsettled (its marker stands) keeps that marker, the older
     /// `before`, not the unsettled upload: were that overwritten, the upload's items would pass for ones another Mac
-    /// removed. Known limit: a removal another Mac made of an item this Mac added in such an intermediate upload can come
-    /// back once (nothing is lost). A list with no record (a join's) is left to its own merge.
+    /// removed. Known limit: an item can come back once in two ways (nothing is lost, the conservative direction):
+    /// another Mac's removal of an item this Mac added in such an intermediate upload, and this Mac's own removal made in
+    /// an unsettled upload when another Mac overwrites with an entry made on the earlier upload. Accepted. A list with no
+    /// record (a join's) is left to its own merge.
     static func noteUploads(_ plan: inout Plan, known: [String: Entry]) {
         for key in plan.outgoing.keys where listItemKey(key) != nil {
             guard let before = known[beforeKey(key)] ?? known[key].flatMap({ $0.stamp.isJoining ? nil : $0 }) else { continue }

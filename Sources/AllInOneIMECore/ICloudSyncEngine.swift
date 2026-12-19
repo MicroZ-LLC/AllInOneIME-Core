@@ -380,9 +380,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
     /// Mac's change still to go up and merges it with that Mac's (a list item by item, `ICloudSync.listMerge`). Recorded
     /// as the run found it: a key the run put in the config file as one a save met is (`records`, `savedRecord`: a list as
     /// iCloud's the run took, never the record from before the run, on which what the run brought would pass for this
-    /// Mac's own addition and come back after that Mac deleted it), any other as the run took it after settling the uploads of earlier runs (`settled`, `ICloudSync.settleUploads`: the list
-    /// as before an upload another Mac overwrote, with its marker still standing), never the upload itself; and dated when
-    /// it was made (`dateDropped`). Not the recent questions: put up already, under their own lock.
+    /// Mac's own addition and come back after that Mac deleted it), any other as the run took it after settling the uploads of earlier
+    /// runs (`settled`, `ICloudSync.settleUploads`): the list as before an upload another Mac overwrote (its marker is
+    /// consumed by then), or the upload itself while its marker still stands; and dated when it was made (`dateDropped`). Not the recent questions: put up already, under their own lock.
     func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], settled: [String: ICloudSync.Entry], now: Date,
                      state: inout ICloudSync.State) -> ICloudSync.RemoteSettings {
         guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
