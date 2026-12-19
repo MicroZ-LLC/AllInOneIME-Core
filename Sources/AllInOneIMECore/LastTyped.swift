@@ -67,11 +67,14 @@ public struct LastTyped: Equatable, Sendable {
     /// When the read of what is before the caret was asked with nothing in the run (`awaitBeforeRun`): its answer and what
     /// it set are dropped where a mouse button was used since (`dropRead`).
     private var readAskedAt: TimeInterval?
-    /// A shortcut (⌘ or ⌃) went on to the app after the last forgetting, and nothing the session saw came since: the app
-    /// may have put text in (a paste) that a host's Accessibility has not caught up with, so an answer of 0 there is not
-    /// believed for the magic key (`InputSession.characterBeforeTrigger`). Over with any other forgetting (a ⌫ past the
+    /// When a paste (V with ⌘ or ⌃, ⇧ or ⌥ too) went on to the app after the last forgetting, and nothing the session saw
+    /// came since: the app may have put text in that a host's Accessibility has not caught up with. For 0.5 s after it
+    /// (`pasteJustSeen`) an answer of 0 there is not believed for the magic key (`InputSession.characterBeforeTrigger`).
+    /// Other shortcuts (⌘⌫, ⌘X, ⌃U) do not count: they empty the box. Over with any other forgetting (a ⌫ past the
     /// record, a click, another field) and with the next character typed (`extend`).
-    public private(set) var shortcutSeen = false
+    public private(set) var pastedAt: TimeInterval?
+    /// Whether the paste (`pastedAt`) was at most 0.5 s before `now` (`ProcessInfo.systemUptime`).
+    public func pasteJustSeen(now: TimeInterval) -> Bool { pastedAt.map { now - $0 <= 0.5 } ?? false }
     /// The most characters `run` and `deleted` keep.
     public static let runLimit = 64
     /// The field's last ASCII digit, including one committed by the input method for a different key.
@@ -119,8 +122,10 @@ public struct LastTyped: Equatable, Sendable {
         } else if passedOn {
             guard let typed, !typed.isEmpty else {
                 forget()
-                // A shortcut (⌘V, ⌃V) may have changed the field with text the session did not see.
-                shortcutSeen = !key.modifiers.intersection([.command, .control]).isEmpty
+                // A paste (⌘V, ⌃V) may have changed the field with text the session did not see.
+                let paste = !key.modifiers.intersection([.command, .control]).isEmpty
+                    && key.charactersIgnoringModifiers.lowercased() == "v"
+                pastedAt = paste ? time : nil
                 self.time = time
                 return
             }
@@ -155,7 +160,7 @@ public struct LastTyped: Equatable, Sendable {
         } else if starts {
             (beforeRun, beforeRunLetGo) = (beforeCaret(told), false)
         }
-        (beforeRunAwaited, caretAsked, shortcutSeen) = (nil, false, false)
+        (beforeRunAwaited, caretAsked, pastedAt) = (nil, false, nil)
         (runStartUnknown, behindUnseen) = (starts && beforeRun == nil && !behindUnseen && chars.count == 1, behindUnseen && !starts)
         run = Array(all.suffix(Self.runLimit))
         (character, self.time, taken) = (typedLast ? run.last?.character : nil, time, [])
@@ -300,7 +305,7 @@ public struct LastTyped: Equatable, Sendable {
         let ownLesson = away == nil
         restored = false
         (character, fieldCharacter, insertedCharacter, beforeRun, beforeRunAwaited, away) = (nil, nil, nil, nil, nil, nil)
-        (readAskedAt, keptByClick, shortcutSeen) = (nil, false, false)
+        (readAskedAt, keptByClick, pastedAt) = (nil, false, nil)
         (behindUnseen, runStartUnknown, caretAsked) = (ownLesson && (behindUnseen || !taken.isEmpty), false, false)
         (run, taken) = ([], [])
     }

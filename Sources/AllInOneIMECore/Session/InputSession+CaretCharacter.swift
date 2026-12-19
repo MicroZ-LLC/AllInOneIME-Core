@@ -199,8 +199,8 @@ extension InputSession {
     /// typed, punctuation). Nil where none of these is known either: the list opens, as at the start. What the field
     /// says isn't believed where it is a character ⌫ took out since the last one typed: the memory decides (`believed`).
     /// The host's Accessibility is never asked for a character the session itself put in (`putInBySession`), nor, where
-    /// the field's character is believed as it is, right after a shortcut the app took (`LastTyped.shortcutSeen`: a paste
-    /// its Accessibility may not have caught up with); where a character ⌫ took out is told and what was before the run
+    /// the field's character is believed as it is, within 0.5 s of a paste the app took (`LastTyped.pasteJustSeen`: its
+    /// Accessibility may not have caught up with it; other shortcuts such as ⌘⌫ do not count); where a character ⌫ took out is told and what was before the run
     /// decides (`beforeRunDecides`), it is asked: the answer 0 means the box is empty.
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
@@ -211,7 +211,7 @@ extension InputSession {
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
             if let last = before.last, believed == last, !last.isNewline,
-               !putInBySession(last), !lastTyped.shortcutSeen, emptyByAccessibility() { return nil }
+               !putInBySession(last), !lastTyped.pasteJustSeen(now: ProcessInfo.processInfo.systemUptime), emptyByAccessibility() { return nil }
             if let believed, believed != before.last, !believed.isNewline, beforeRunDecides(believed),
                emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
