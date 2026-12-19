@@ -203,9 +203,20 @@ extension InputSession {
         case .nothing: return nil
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
+            if believed != nil, believed == before.last, emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
             return believed
         }
+    }
+
+    /// Whether the host's Accessibility tells nothing is before the caret, where the field's text can't be believed: a host
+    /// known to stay behind a ⌫ (`SessionServices.staleAfterBackspace`) and the magic key going by the field's character
+    /// (no memory decides it). Only 0 counts; any other number or none: the field's character stands, the mid-line rule as
+    /// before.
+    private func emptyByAccessibility() -> Bool {
+        let app = currentField.app
+        guard services.staleAfterBackspace(app) else { return false }
+        return services.caretOffsetFromAccessibility(app) == 0
     }
 
     /// Where a click kept what ⌫ took out (`LastTyped.keptByClick`), whether the magic key went by the memory (no text).
