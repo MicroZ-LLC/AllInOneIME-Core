@@ -9,19 +9,27 @@ extension ICloudSync {
     /// knows none): a record `plan` leaves as it is.
     static func beforeKey(_ key: String) -> String { key + "#before" }
 
-    /// The latest stamp in the line of entries `entry` is, for a list (`Entry.seen`): its own, and those it was made on.
-    /// A joining stamp dates nothing, the merge it went up with does (`Entry.base`). Nil for a key that isn't a list.
-    static func lineage(_ key: String, _ entry: Entry?) -> Date? {
+    /// For a list (`Entry.seen`): the latest stamp of each Mac in the line of entries `entry` is, its own and those it was
+    /// made on, by Mac id. A joining stamp dates nothing, the merge it went up with does (`Entry.base`). Nil for a key that
+    /// isn't a list.
+    static func lineage(_ key: String, _ entry: Entry?) -> [String: Date]? {
         guard listItemKey(key) != nil, let entry else { return nil }
-        let own = entry.stamp.isJoining ? entry.base?.modified ?? entry.stamp.modified : entry.stamp.modified
-        return max(own, entry.seen ?? own)
+        let own = entry.stamp.isJoining ? entry.base ?? entry.stamp : entry.stamp
+        return seen([[own.by: own.modified], entry.seen ?? [:]])
+    }
+
+    /// The lines `lines` (`lineage`) as one: the latest stamp of each Mac in any of them. Nil when there are none.
+    static func seen(_ lines: [[String: Date]?]) -> [String: Date]? {
+        let all = lines.compactMap { $0 }
+        return all.isEmpty ? nil : all.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: max) }
     }
 
     /// Whether iCloud's entry `theirs` of a list is another Mac's, made without this Mac's upload `sent` (a later one,
-    /// not on top of it: its line, `Entry.seen`, ends before the upload). One that doesn't say (nil) is never taken so.
+    /// not on top of it: the latest stamp of this Mac in its line, `Entry.seen`, is older than the upload, or there is
+    /// none). One that doesn't say (nil) is never taken so.
     static func overwritten(_ sent: Entry, by theirs: Entry?, mac: String) -> Bool {
         guard let theirs, theirs.stamp != sent.stamp, theirs.stamp.by != mac, let seen = theirs.seen else { return false }
-        return seen < sent.stamp.modified
+        return (seen[mac] ?? .distantPast) < sent.stamp.modified
     }
 
     /// The records of the lists this Mac uploaded in an earlier run (`beforeKey`), settled by what iCloud holds now

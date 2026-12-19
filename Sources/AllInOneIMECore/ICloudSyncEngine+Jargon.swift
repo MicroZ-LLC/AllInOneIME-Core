@@ -68,7 +68,9 @@ extension ICloudSyncEngine {
                 return true
             case .missing:
                 // Deleted meanwhile: as a run that starts without it, iCloud's list comes in (checked again first).
-                (list, expected) = (icloud, nil)
+                // Bound again to where none is now, so that the write makes the file and still refuses one made since (the
+                // link's target read earlier holds the deleted file's identity).
+                (list, expected, source) = (icloud, nil, SystemFileOps.LinkTarget(source.url))
                 record(list)
             case let .value(file):
                 list = merging ? Data(ICloudSync.mergedJargon(String(decoding: icloud, as: UTF8.self), String(decoding: file, as: UTF8.self)).utf8)

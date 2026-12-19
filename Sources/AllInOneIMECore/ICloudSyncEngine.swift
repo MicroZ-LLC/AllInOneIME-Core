@@ -195,8 +195,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         known[q] = nil
         // An upload of an earlier run that another Mac's overwrote is a change still to go up (`settleUploads`).
         var waited = state.pending
-        ICloudSync.settleUploads(known: &known, waited: &waited, remote: theirs,
-                                 normal: { ICloudSync.category(of: $0).flatMap { modes[$0] } == .normal }, mac: state.macID)
+        ICloudSync.settleUploads(known: &known, waited: &waited, remote: theirs, normal: { Self.syncsNormally($0, modes: modes, records: state.entries) }, mac: state.macID)
         let uploaded = known
         let (jargon, jargonFile) = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
@@ -344,7 +343,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
         }
 
         // The changes not up yet, while iCloud can't be read (none once it can: they are in the record, or up).
-        (state.entries, state.pending) = (plan.entries, plan.pending)
+        // What this Mac changed meanwhile in the lists of a category switched off alone is noted too, as `off` notes it.
+        let switchedOff = notedPending(config, in: state.synced.subtracting(categories), state: state, now: now)
+        (state.entries, state.pending) = (plan.entries, plan.pending.merging(switchedOff) { planned, _ in planned })
         if let entry = plan.outgoing[q] ?? questionsEntry { state.entries[q] = entry }
         // Refused values are checked again each run (a key saved since lets one in); while iCloud can't be read, the last
         // ones stand.

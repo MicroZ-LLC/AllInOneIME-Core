@@ -229,7 +229,7 @@ extension ICloudSync {
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
         var merged = Entry(value: value, stamp: stamp, base: changeBase(key, record),
                            itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
-        merged.seen = [lineage(key, record), lineage(key, theirs), mine.seen].compactMap { $0 }.max()
+        merged.seen = seen([lineage(key, record), lineage(key, theirs), mine.seen])
         return merged
     }
 

@@ -36,11 +36,12 @@ extension ICloudSync {
         /// When each item was last changed, by what tells it apart (`ICloudSync.listItemKey`): those changed before the
         /// list's stamp only (`time(of:)`). Nil: none known (an entry of a version before 0.7.9, a join's).
         public var itemTimes: [String: Date]?
-        /// For a synced list (`listItemKey`) changed or merged on a Mac: the latest stamp of any entry in the line it was
-        /// made on top of (`ICloudSync.lineage`), `"seen"` in `settings.json`. Another Mac's entry of the list that is
-        /// older than this Mac's own upload was made without it (`ICloudSync.overwritten`). Nil: not told (a join's, a
-        /// version before 0.7.9's), which is never taken for made without.
-        public var seen: Date?
+        /// For a synced list (`listItemKey`) changed or merged on a Mac: the latest stamp of each Mac (by its random id) in
+        /// the line of entries it was made on top of (`ICloudSync.lineage`), `"seen"` in `settings.json`. Another Mac's
+        /// entry of the list whose line holds no stamp of this Mac as late as its upload was made without it
+        /// (`ICloudSync.overwritten`). Nil: not told (a join's, a version before 0.7.9's), which is never taken for made
+        /// without.
+        public var seen: [String: Date]?
         /// On a pending change (`State.pending`) of a synced list whose items have times: the items of the record this
         /// Mac removed, each as old as when a run first found it gone (`ICloudSync.removals`), so that a rejoin can tell a
         /// removal newer than another Mac's edit of the item from an older one. This Mac's own note: never in
@@ -79,7 +80,7 @@ extension ICloudSync {
             var fields: [String: AIConfig.JSONValue] = ["modified": .string(ICloudSync.dateText(stamp.modified)), "by": .string(stamp.by)]
             if let value { fields["value"] = value } else { fields["deleted"] = .bool(true) }
             if let base { fields["base"] = .object(["modified": .string(ICloudSync.dateText(base.modified)), "by": .string(base.by)]) }
-            if let seen { fields["seen"] = .string(ICloudSync.dateText(seen)) }
+            if let seen { fields["seen"] = .object(seen.mapValues { .string(ICloudSync.dateText($0)) }) }
             if let itemTimes { fields["itemsModified"] = .object(itemTimes.mapValues { .string(ICloudSync.dateText($0)) }) }
             return .object(fields)
         }
@@ -103,7 +104,10 @@ extension ICloudSync {
             case (nil, true): self.init(value: nil, stamp: stamp, base: base)
             default: return nil
             }
-            if case let .string(text)? = fields["seen"] { seen = ICloudSync.date(text) }
+            // (A single stamp, from a build before this one's, is read as none told.)
+            if case let .object(lines)? = fields["seen"] {
+                seen = lines.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
+            }
             if case let .object(times)? = fields["itemsModified"] {
                 itemTimes = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
             }

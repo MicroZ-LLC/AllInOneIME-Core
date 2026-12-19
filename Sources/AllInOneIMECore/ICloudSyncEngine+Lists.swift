@@ -82,14 +82,27 @@ extension ICloudSyncEngine {
     /// not by the config file's last save, which may be of anything else, nor as of the turn-on.
     func off(_ config: Config, now: Date) -> Report {
         var state = ICloudSync.State.load(from: stateURL)
-        let pending = ICloudSync.pending(local: ICloudSync.values(of: config, in: state.synced), known: state.entries,
-                                         waited: state.pending, mac: state.macID, now: now, changedAt: configChangeDate(state))
+        let pending = notedPending(config, in: state.synced, state: state, now: now)
         if !state.synced.isEmpty, state.paused != state.synced || pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
             state.paused = state.synced
             state.pending = pending
             try? state.write(to: stateURL)
         }
         return Report(outcome: .off)
+    }
+
+    /// This Mac's changes since its record of the lists of `categories` (those not synced by the run: sync off, or only
+    /// their switch), as `off` keeps them (`ICloudSync.pending`): merged with those noted before (`State.pending`).
+    func notedPending(_ config: Config, in categories: Set<ICloudSync.Category>, state: ICloudSync.State, now: Date) -> [String: ICloudSync.Entry] {
+        ICloudSync.pending(local: ICloudSync.values(of: config, in: categories), known: state.entries, waited: state.pending,
+                           mac: state.macID, now: now, changedAt: configChangeDate(state))
+    }
+
+    /// Whether the key `key` is synced in a normal run (`modes`, by category): a list with a record in a rejoining category
+    /// is, as `ICloudSync.mode(of:)` has it (`records`: the record of each key).
+    static func syncsNormally(_ key: String, modes: [ICloudSync.Category: ICloudSync.Mode], records: [String: ICloudSync.Entry]) -> Bool {
+        let mode = ICloudSync.category(of: key).flatMap { modes[$0] }
+        return mode == .normal || mode == .rejoining && records[key] != nil
     }
 
     /// A run that can't reach iCloud Drive (`Report.Outcome.unavailable`: turned off, signed out): nothing of iCloud read
