@@ -12,7 +12,11 @@ import AllInOneIMETestSupport
 // Decision a: what the session remembers of the ⌫ survives the focus going to another app and coming back to the SAME app
 // (Teams): blur, another app's field focused, blurred, the same app's field focused again; the returning field tells
 // what it told (the stale character): "ceshi ␣ ⌫ ⌫ [switch] @" opens the list. The English typed equivalent too
-// ("hello ⌫×5 [switch] @"). Spec R7 d, clarified: after a mouse click (`caretMayHaveMoved`) the FIELD decides: kept.
+// ("hello ⌫×5 [switch] @"). Spec R7 d, clarified: after a mouse click (`caretMayHaveMoved`) the FIELD decides: kept, EXCEPT
+// (click round, 2026-12-18, maintainer decision a): in this stale-after-backspace host a click must not make the core believe
+// text its own record says ⌫ took out ("nihao ␣ ⌫ ⌫ [switch] click @" opens the list, as without the click), because on the
+// Mac the owner's real click back into an emptied Teams box typed the "@" after the stale 测试 instead of opening the list.
+// A click into real text still goes by the field (TeamsAtClickReturnAcceptanceTests, TeamsAtClickControlsAcceptanceTests).
 // Decision b: one ⌫ more than the memory holds, in an EMPTY box: "ceshi ␣ ⌫ ⌫ ⌫ @", "a ⌫ ⌫ @": the box is still empty
 // (a ⌫ there takes nothing): the list opens.
 // Decision d: in truthful hosts nothing changes: the field's own text wins where it is fresh.
@@ -133,11 +137,12 @@ struct TeamsAtFocusAndExtraBackspaceAcceptanceTests {
         }
     }
 
-    /// Control (R7 d, clarified; passes today and after): a click in the field after the switch (a button used, which the
-    /// session hears of): the FIELD decides: it tells "好" (a character ⌫ took out; not held against it): the key's own
-    /// character after it, no list. The same a button used that only the system tells of (`caretMayHaveMoved`).
+    /// Changed by the click round (decision a; was a control "after a click the FIELD decides", which believed the stale 好):
+    /// a click in the field after the switch (a button used, which the session hears of; the same a button only the system
+    /// tells of, `caretMayHaveMoved`): the field still tells "好", a character ⌫ took out, which the record knows: the list
+    /// opens, as without the click. Fails today (the click forgets the record, the stale 好 is believed, "好@").
     @Test(arguments: Backspace.reads, Shows.behind)
-    func afterAClickAfterTheSwitchTheFieldDecides(field: Magic.Field, shows: Shows) throws {
+    func afterAClickAfterTheSwitchTheListOpens(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
             for byEvent in [true, false] {
                 let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese)
@@ -148,7 +153,7 @@ struct TeamsAtFocusAndExtraBackspaceAcceptanceTests {
                 Self.switchAndBack(typist, returning: told)
                 if byEvent { typist.rig.clickInTheField() } else { typist.rig.world.button() }
                 typist.magicKey()
-                #expect(typist.host.document == told + Magic.character(trigger, in: .chinese) && typist.typedItsOwn(Magic.character(trigger, in: .chinese)),
+                #expect(typist.listOpen,
                         "\(field), \(shows): nihao ␣ ⌫ ⌫ [away and back], a click (\(byEvent ? "event" : "system")), \(trigger): \(typist.state)")
             }
         }

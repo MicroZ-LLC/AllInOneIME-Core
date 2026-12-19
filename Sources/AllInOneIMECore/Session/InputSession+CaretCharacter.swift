@@ -201,8 +201,18 @@ extension InputSession {
         switch context.beforeCaret {
         case .unknown: return rememberedBeforeTrigger()
         case .nothing: return nil
-        case let .text(before): return believed(before.last, unknown: nil)
+        case let .text(before):
+            let believed = believed(before.last, unknown: nil)
+            logClickedBack(told: before.last, believed: believed)
+            return believed
         }
+    }
+
+    /// Where a click kept what ⌫ took out (`LastTyped.keptByClick`), whether the magic key went by the memory (no text).
+    private func logClickedBack(told: Character?, believed: Character?) {
+        guard lastTyped.keptByClick, services.staleAfterBackspace(currentField.app) else { return }
+        let tookOut = told.map { lastTyped.deleted.contains($0) } ?? false
+        log.notice("magic key after a click: told a character taken out \(tookOut), mouse used since \(caretMovedSinceTyped), memory decided \(believed != told) (\(lastTyped.deleted.count) taken out)")
     }
 
     /// What the session knows is before the caret for the magic key where the field says nothing (`characterBeforeTrigger`).
@@ -245,10 +255,14 @@ extension InputSession {
     /// Whether the field, telling `told` before the caret, is behind a ⌫: `told` is a character ⌫ took out since the last
     /// one typed (`LastTyped.deleted`), not the one the run still ends with (Microsoft Teams's web view tells its caret
     /// where it was before the ⌫, 2.5 s later too: measured 2026-12-17). Not where the caret may have moved since
-    /// (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field decides.
+    /// (`caretMovedSinceTyped`): it is then somewhere the keys don't tell, and the field decides; but not in an app known to
+    /// stay behind a ⌫ (`SessionServices.staleAfterBackspace`), which tells a character ⌫ took out also after a click
+    /// back into it (`LastTyped.pointed` kept it): a click moved no caret in text that isn't there. Limit: the field is read
+    /// for ONE character before the caret, so a click into other real text ending in a character ⌫ took out opens the list.
     private func behind(_ told: Character?) -> Bool {
         guard let told else { return false }
-        return lastTyped.deleted.contains(told) && lastTyped.runEnd != told && !caretMovedSinceTyped
+        guard lastTyped.deleted.contains(told), lastTyped.runEnd != told else { return false }
+        return services.staleAfterBackspace(currentField.app) || !caretMovedSinceTyped
     }
 
     /// `character`, unless the caret may have moved since it was typed or put in: a mouse button or the wheel used since,

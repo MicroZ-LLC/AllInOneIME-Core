@@ -137,7 +137,8 @@ public struct SessionServices {
     public var wakesTree: (_ app: String?) -> Bool = { _ in false }
     /// Whether the field of `app` is known to keep telling, after ⌫, the character the ⌫ took out (the Mac: a web view host,
     /// Microsoft Teams, where the field is behind the caret). Only there is what the session remembers of text it put in
-    /// held against what the field tells after a ⌫ (`LastTyped`), and kept across a switch of focus away and back. None by
+    /// held against what the field tells after a ⌫ (`LastTyped`), and kept across a switch of focus away and back, and
+    /// what ⌫ took out across a click (`LastTyped.pointed`). None by
     /// default: every other app tells the truth, or nothing.
     public var staleAfterBackspace: (_ app: String?) -> Bool = { _ in false }
     /// The typing pause after which a word that ends a request points at the window (`FrontPointer.pause`; a test's may be

@@ -56,8 +56,11 @@ public struct LastTyped: Equatable, Sendable {
     private var beforeRunAwaited: Int?
     private var beforeRunReads = 0
     /// The app whose field the record is of while the focus is away from it (`blurred`): over with the next key, or once
-    /// the focus is back (`focused`); any other forgetting forgets it too.
+    /// the focus is back (`focused`); any other forgetting forgets it too, but a click (`pointed`).
     private var away: String?
+    /// A click kept `taken` (`pointed`, a stale host only) and nothing went in since: the run typed next starts afresh, as
+    /// after any forgetting; `beforeRun` stays what `InputSession.believed` may use until then.
+    public private(set) var keptByClick = false
     /// When the read of what is before the caret was asked with nothing in the run (`awaitBeforeRun`): its answer and what
     /// it set are dropped where a mouse button was used since (`dropRead`).
     private var readAskedAt: TimeInterval?
@@ -134,6 +137,7 @@ public struct LastTyped: Equatable, Sendable {
     /// `chars` went in after what the run holds: the run is theirs too (its newest `runLimit`). Where it starts a run,
     /// what is before the caret now (`beforeCaret`); one let go of past `runLimit` is.
     private mutating func extend(_ chars: [Character], typedLast: Bool, at time: TimeInterval, told: FieldContext.BeforeCaret) {
+        if keptByClick { (taken, beforeRun, beforeRunLetGo, keptByClick, behindUnseen) = ([], nil, false, false, true) }
         let starts = startsRun, all = run + chars.enumerated().map { Item(character: $1, typed: typedLast && $0 == chars.count - 1) }
         let letGo = all.count - Self.runLimit
         if letGo > 0 {
@@ -191,6 +195,21 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func focused(app: String?) {
         guard away != nil else { return forget() }
         if away == app { away = nil }
+    }
+
+    /// A mouse button went down: the record is forgotten, as is any other field's, but in a field known to stay behind a ⌫
+    /// (`staleHost`) what ⌫ took out of a run it took out whole is kept, with what was before it (`beforeRun`, for
+    /// `InputSession.believed` only: the click may have moved the caret, so the next run starts afresh, `keptByClick`): the
+    /// field keeps telling that text for a while after the click (Microsoft Teams, owner 2026-12-18), and
+    /// `InputSession.behind` holds it against the field. Nothing taken out, nothing is kept. A record kept for the focus
+    /// coming back (`away`) is not the click's to forget: the click is on its way back.
+    public mutating func pointed(staleHost: Bool) {
+        guard away == nil else { return }
+        let (out, before, letGo) = (taken, beforeRun, beforeRunLetGo)
+        let whole = run.isEmpty
+        forget()
+        guard staleHost, whole, !out.isEmpty else { return }
+        (taken, beforeRun, beforeRunLetGo, keptByClick) = (out, before, letGo, true)
     }
 
     /// Whether ⌫ took out text the input method put in (not only characters typed): what the field tells then of a
@@ -252,7 +271,7 @@ public struct LastTyped: Equatable, Sendable {
     /// What ⌫ took out is forgotten too, not that the field may still be behind it (`behindUnseen`).
     public mutating func forget() {
         (character, fieldCharacter, insertedCharacter, beforeRun, beforeRunAwaited, away) = (nil, nil, nil, nil, nil, nil)
-        readAskedAt = nil
+        (readAskedAt, keptByClick) = (nil, false)
         (behindUnseen, runStartUnknown, caretAsked) = (behindUnseen || !taken.isEmpty, false, false)
         (run, taken) = ([], [])
     }
@@ -275,7 +294,7 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func committed(_ text: String, at time: TimeInterval) {
         (character, fieldCharacter, insertedCharacter, self.time) = (nil, Self.asciiDigit(text), text.last, time)
         (run, taken, beforeRun, beforeRunAwaited, runStartUnknown, caretAsked) = ([], [], nil, nil, false, false)
-        readAskedAt = nil
+        (readAskedAt, keptByClick) = (nil, false)
     }
 
     private static func asciiDigit(_ text: String?) -> Character? {
@@ -289,6 +308,6 @@ public struct LastTyped: Equatable, Sendable {
         guard let last = text.last else { return }
         (character, fieldCharacter, insertedCharacter, self.time) = (last, Self.asciiDigit(text), last, time)
         (run, taken, beforeRun) = ([Item(character: last, typed: true)], [], text.dropLast().last.map { .some($0) })
-        (beforeRunAwaited, runStartUnknown, beforeRunLetGo, caretAsked) = (nil, false, false, false)
+        (beforeRunAwaited, runStartUnknown, beforeRunLetGo, caretAsked, keptByClick) = (nil, false, false, false, false)
     }
 }
