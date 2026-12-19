@@ -54,7 +54,7 @@ extension ICloudSync {
     /// What a run that can't reach iCloud at all (iCloud Drive off, signed out: `ICloudSyncEngine`) keeps of this Mac's
     /// values `local` (`State.pending`), as one that can't read `settings.json` does (`waitingRecord`): its changes of the
     /// lists whose items have times since `known` (its record), made when the config file changed (`changedAt`), those
-    /// found before (`waited`) as old as they were found.
+    /// found before (`waited`) as old as they were found; the items it removed as well (`removals`).
     static func pending(local: [String: AIConfig.JSONValue], known: [String: Entry], waited: [String: Entry], mac: String,
                         now: Date, changedAt: Date?) -> [String: Entry] {
         var out: [String: Entry] = [:]
@@ -62,6 +62,7 @@ extension ICloudSync {
             guard let value = local[key], let record = known[key] else { continue }
             let mine = localEntry(key, value, record: record, absent: false, mac: mac, now: now, changedAt: changedAt, waited: waited[key])
             out[key] = waitingRecord(key, mine: mine, record: record).pending
+            out[key]?.removed = removals(key, record: record, value: value, waited: waited[key], at: mine?.stamp.modified)
         }
         return out
     }

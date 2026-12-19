@@ -17,15 +17,22 @@
 #     its types, "AllInOneIMECoreTests.Outer.Inner") and its function (`name`, "test(_:)"), which `swift test list` names
 #     "AllInOneIMECoreTests.Outer/Inner/test(_:)" ("AllInOneIMECoreTests.test()" outside a type). A run with an XCTest
 #     failure (none in this repository) isn't run again. The results are read as XML, as the retry's are (python3's
-#     expat, from PATH; a report that isn't well-formed, declares a DOCTYPE or an entity, or has a <testcase> element
+#     expat, from PATH, or without python3 a shell reader, below; a report that isn't well-formed, declares a DOCTYPE or an entity, or has a <testcase> element
 #     anywhere but in a <testsuite> child of the root <testsuites>, or a <testsuite> whose tests and skipped totals,
 #     added, aren't the number of its own <testcase> children, or whose failures or errors total isn't the number of
 #     <failure> or <error> children of those (Swift Testing counts each issue of a test that started), or whose tests'
 #     <failure> and <error> children, all its suites', aren't the issues of the log's one "✘ Test run with … with 4
 #     issues (including 1 warning and 1 known issue)." line less those two kinds, runs nothing again: a retry clears
 #     only the failures the report names): a test failed when its <testcase> has a <failure> or <error> child; text,
-#     CDATA and comments are no evidence. Without python3 a line scanner reads them (a line with "<testcase " opens a
-#     test, a later "<failure" or "<error" marks it failed), and the retry is then never accepted (below).
+#     CDATA and comments are no evidence.
+#   - Without python3 on PATH (the Linux CI container's) a POSIX sh and awk reader (shell_reader) replaces it, for the
+#     first run's report and the retry's, with the same checks. It is a strict subset reader, a small XML parser of the
+#     forms Swift Testing writes: whatever it doesn't fully understand (a form of valid XML it doesn't read: a
+#     DOCTYPE, a processing instruction, a carriage return, a NUL byte, a name that isn't ASCII, a reference in a
+#     classname or name to a character that isn't printable ASCII) it refuses, as a report that isn't well-formed:
+#     then nothing is run again (first run) or accepted (retry), the first run's status stands, and a line says why. It
+#     never accepts what python3's reader refuses. A python3 that is on PATH but fails or crashes proves nothing, and
+#     isn't replaced. Its awk is POSIX only (macOS's BWK awk, Ubuntu's mawk and gawk run it, in the C locale).
 #   - `swift test list --skip-build` looks for the built tests where its options say, so it is asked in the first run's
 #     build: it takes the first run's arguments (after `swift test`) without the run's own options, --filter, --skip,
 #     --xunit-output, --parallel/--no-parallel and --num-workers (either form, "--opt V" or "--opt=V", with its value),
@@ -36,7 +43,7 @@
 #   - The second run takes the first one's arguments without its --filter, plus --skip-build, --no-parallel and a filter
 #     of exactly these tests; its own per-test timeouts are the tests' own.
 #   - The second run counts as passed only with its own passing result for each test: it exited 0, and its results file
-#     is read as XML (python3's expat, from PATH: without python3 nothing is accepted) and is well-formed, with no
+#     is read as XML (python3's expat, from PATH, or without python3 the shell reader above) and is well-formed, with no
 #     DOCTYPE or entity declaration; every <testcase> element in it is a child of a <testsuite> child of the root
 #     <testsuites> (one anywhere else, nested or misplaced, refuses the whole file); each test it was asked for is
 #     exactly one of them (the same decoded classname and name), finished (a `time` attribute that is a number,
@@ -86,6 +93,7 @@ run_logged "$work/first.log" "$@" --xunit-output "$work/first.xml" || status=$?
 [ "$status" -eq 0 ] && exit 0
 
 results="$work/first-swift-testing.xml"
+say() { echo "retry-failed-tests:   $1" >&2; }
 give_up() { echo "retry-failed-tests: not run again: $1" >&2; exit "$status"; }
 [ -s "$results" ] || give_up "no Swift Testing results (the build failed, or the run didn't end)"
 grep -q "Test run with .* failed" "$work/first.log" || give_up "the run didn't end"
@@ -138,6 +146,468 @@ def read_xml(file, start, end, path):
         sys.exit(1)
 PY
     cat
+}
+
+# shell_reader MODE FILE… (without python3): the same checks in POSIX sh and awk, which the Linux CI container (swift:6.4)
+# has and macOS has (BWK awk, mawk and gawk run it the same: only POSIX awk, in the C locale, no extensions). MODE
+# "first": the files are the first run's results and its log, and the failed tests are printed as python3's reader
+# prints them; MODE "retry": the asked tests list, the count of them and the retry's results (the reader's exit
+# status is its verdict). A strict subset reader: it is a small XML parser of exactly the forms Swift Testing writes
+# (elements with quoted attributes, the five predefined entities and numeric character references, comments, CDATA,
+# the plain XML declaration, UTF-8), and whatever it doesn't fully understand (any other markup, a DOCTYPE or
+# processing instruction, a carriage return, a NUL byte, a name that isn't ASCII, a character reference in a
+# classname or name that isn't a printable ASCII character, a tab or line break in one) it refuses with a line
+# saying why, as for a report that isn't well-formed: nothing is run again, nothing is accepted. It checks what
+# python3's reader checks, in the same words: shared (xml_program's read_xml) well-formedness, no DOCTYPE or entity,
+# a <testcase> only in a <testsuite> child of the root <testsuites>; first (the python reader of the first report)
+# the suites' tests, skipped, failures and errors totals against their own children, the log's one run line
+# against the report's <failure> and <error> elements, a failed test's name against the other suites' passing
+# tests; retry the asked tests, each exactly once, finished, with no <failure>, <error> or <skipped> child, no other
+# test, and no suite total above 0 or tests total other than its own <testcase> children.
+shell_reader() {
+    reader_mode=$1
+    shift
+    case $reader_mode in
+        first) reader_xml=$1 ;;
+        retry) reader_xml=$3; set -- "$1" want="$2" "$3" ;;    # the asked list, how many there must be, the results
+    esac
+    # A NUL byte: awk may cut a line short or keep going, expat says it isn't well-formed.
+    LC_ALL=C tr -d '\000' < "$reader_xml" | cmp -s - "$reader_xml" || {
+        say "the results file is incomplete or not well-formed XML (it holds a NUL byte, or can't be read)"
+        return 1
+    }
+    LC_ALL=C RETRY_XML=$reader_xml awk "$(awk_program)" mode="$reader_mode" "$@"
+}
+awk_program() {
+    cat <<'AWK'
+function say(msg) { print "retry-failed-tests:   " msg > "/dev/stderr" }
+# refuse(why): the report can't be read as the python3 reader reads it (not well-formed, or a form this reader refuses).
+function refuse(why) {
+    say("the results file is incomplete or not well-formed XML (" why ")")
+    bad = 1
+    exit 1
+}
+function stop(msg) { say(msg); bad = 1; exit 1 }
+function has(k) { return (k in A) }
+function attr(k) { return (k in A) ? A[k] : "" }
+
+# MARK: - Bytes: UTF-8, character references
+
+# One run of bytes that aren't printable ASCII or a tab: well-formed UTF-8 (expat's: no surrogates, no U+FFFE or
+# U+FFFF, no control characters other than a tab and a line break).
+function cont(p, k, lo, hi,    c) {
+    if (k > length(p)) return 0
+    c = ORD[substr(p, k, 1)] + 0
+    return (c >= lo && c <= hi)
+}
+function utf8_ok(p,    n, k, b) {
+    n = length(p); k = 1
+    while (k <= n) {
+        b = ORD[substr(p, k, 1)] + 0
+        if (b == 127) k++
+        else if (b >= 194 && b <= 223) { if (!cont(p, k + 1, 128, 191)) return 0; k += 2 }
+        else if (b == 224) { if (!(cont(p, k + 1, 160, 191) && cont(p, k + 2, 128, 191))) return 0; k += 3 }
+        else if (b == 237) { if (!(cont(p, k + 1, 128, 159) && cont(p, k + 2, 128, 191))) return 0; k += 3 }
+        else if (b == 239) {
+            if (!(cont(p, k + 1, 128, 191) && cont(p, k + 2, 128, 191))) return 0
+            if (ORD[substr(p, k + 1, 1)] == 191 && ORD[substr(p, k + 2, 1)] >= 190) return 0
+            k += 3
+        }
+        else if (b >= 225 && b <= 239) { if (!(cont(p, k + 1, 128, 191) && cont(p, k + 2, 128, 191))) return 0; k += 3 }
+        else if (b == 240) {
+            if (!(cont(p, k + 1, 144, 191) && cont(p, k + 2, 128, 191) && cont(p, k + 3, 128, 191))) return 0
+            k += 4
+        }
+        else if (b >= 241 && b <= 243) {
+            if (!(cont(p, k + 1, 128, 191) && cont(p, k + 2, 128, 191) && cont(p, k + 3, 128, 191))) return 0
+            k += 4
+        }
+        else if (b == 244) {
+            if (!(cont(p, k + 1, 128, 143) && cont(p, k + 2, 128, 191) && cont(p, k + 3, 128, 191))) return 0
+            k += 4
+        }
+        else return 0
+    }
+    return 1
+}
+function text_ok(line,    from, len) {
+    while (match(line, NONASCII)) {
+        from = RSTART; len = RLENGTH
+        if (!utf8_ok(substr(line, from, len))) return 0
+        line = substr(line, from + len)
+    }
+    return 1
+}
+# charref(n): the character of the reference &#n; when it is a printable ASCII one; else dec_undec says a character
+# this reader doesn't decode (an XML character: its place holds "\001"), or dec_err that XML doesn't allow it.
+function charref(n) {
+    if (!(n == 9 || n == 10 || n == 13 || (n >= 32 && n <= 55295) || (n >= 57344 && n <= 65533) \
+          || (n >= 65536 && n <= 1114111))) {
+        dec_err = "a character reference to a character XML doesn't allow"
+        return ""
+    }
+    if (n >= 32 && n <= 126) return sprintf("%c", n)
+    dec_undec = 1
+    return "\001"
+}
+# decode(s): s with its references (&amp; &lt; &gt; &quot; &apos; &#10; &#x0a;) decoded; dec_err is set when one isn't
+# one XML knows (an undefined entity, a & without its ;), dec_undec when one isn't decoded here.
+function decode(s,    out, i, j, ref, d, n, k) {
+    out = ""; dec_err = ""; dec_undec = 0
+    while ((i = index(s, "&")) > 0) {
+        out = out substr(s, 1, i - 1)
+        s = substr(s, i + 1)
+        j = index(s, ";")
+        if (j == 0) { dec_err = "a & that starts no reference"; return out }
+        ref = substr(s, 1, j - 1)
+        s = substr(s, j + 1)
+        if (ref == "amp") out = out "&"
+        else if (ref == "lt") out = out "<"
+        else if (ref == "gt") out = out ">"
+        else if (ref == "quot") out = out "\""
+        else if (ref == "apos") out = out "'"
+        else if (ref ~ /^#[0-9]+$/) {
+            d = substr(ref, 2); sub(/^0+/, "", d)
+            if (length(d) > 7) { dec_err = "a character reference to a character XML doesn't allow"; return out }
+            out = out charref(d + 0)
+            if (dec_err != "") return out
+        } else if (ref ~ /^#x[0-9A-Fa-f]+$/) {
+            d = tolower(substr(ref, 3)); sub(/^0+/, "", d)
+            if (length(d) > 6) { dec_err = "a character reference to a character XML doesn't allow"; return out }
+            n = 0
+            for (k = 1; k <= length(d); k++) n = n * 16 + index("0123456789abcdef", substr(d, k, 1)) - 1
+            out = out charref(n)
+            if (dec_err != "") return out
+        } else { dec_err = "an undefined entity or a bad reference, &" ref ";"; return out }
+    }
+    return out s
+}
+
+# MARK: - Markup: the tokens, then the elements
+
+# on_text(t): text between markup. Outside the root only white space; inside, no ]]>, and only references XML knows.
+function on_text(t) {
+    if (depth == 0) {
+        if (t !~ ("^" WS "*$")) refuse("text outside the root element")
+        return
+    }
+    if (index(t, "]]>") > 0) refuse("]]> in text")
+    decode(t)
+    if (dec_err != "") refuse(dec_err)
+}
+# on_tag(tag): a whole start or empty-element tag, as TAGRE matched it (so every attribute is name="value" or
+# name='value', after white space, its value without a <).
+function on_tag(tag,    name, rest, n, an, q, j, val, d, empty, k) {
+    empty = (substr(tag, length(tag) - 1) == "/>")
+    match(tag, "^<" NAME)
+    name = substr(tag, 2, RLENGTH - 1)
+    rest = substr(tag, RLENGTH + 1)
+    for (k in A) delete A[k]
+    for (k in D) delete D[k]
+    while (match(rest, "^" WS "+" NAME)) {
+        n = RLENGTH
+        an = substr(rest, 1, n)
+        rest = substr(rest, n + 1)
+        sub("^" WS "+", "", an)
+        match(rest, "^" WS "*=" WS "*")
+        rest = substr(rest, RLENGTH + 1)
+        q = substr(rest, 1, 1)
+        rest = substr(rest, 2)
+        j = index(rest, q)
+        val = substr(rest, 1, j - 1)
+        rest = substr(rest, j + 1)
+        if (an in A) refuse("<" name "> has the attribute " an " twice")
+        A[an] = val
+        d = decode(val)
+        if (dec_err != "") refuse(dec_err)
+        if (name == "testcase" && (an == "classname" || an == "name")) {
+            # The names that are compared are decoded, so what isn't decoded here is refused.
+            if (dec_undec) refuse("a " an " with a character reference this reader doesn't decode")
+            if (val ~ ("[" TAB NL "]")) refuse("a " an " with a tab or a line break")
+            D[an] = d
+        }
+    }
+    if (depth == 0 && rooted) refuse("anything after the root element")
+    if (name == "testcase" && !(depth == 2 && path[1] == "testsuites" && path[2] == "testsuite")) {
+        refuse((depth > 0) ? ("a <testcase> in <" pathto() ">") : "a <testcase> as the root")
+    }
+    if (mode == "first") f_start(name); else r_start(name)
+    depth++
+    path[depth] = name
+    if (empty) on_close(name)
+}
+function pathto(    k, s) {
+    s = path[1]
+    for (k = 2; k <= depth; k++) s = s "> <" path[k]
+    return s
+}
+function on_close(name) {
+    if (depth == 0 || path[depth] != name) refuse("an end tag </" name "> that closes nothing open")
+    depth--
+    if (mode == "first") f_end(name); else r_end(name)
+    if (depth == 0) rooted = 1
+}
+# drain(final): takes the complete tokens off the front of buf, leaving a tag that isn't complete yet for the next
+# line. A comment or CDATA section that isn't ended (lex) waits too; a line's end is in buf, so a terminator never
+# straddles two lines.
+function drain(final,    i, t, n) {
+    while (buf != "") {
+        if (lex == "comment") {
+            i = index(buf, "--")
+            if (i == 0) { buf = ""; return }
+            if (substr(buf, i + 2, 1) != ">") refuse("-- inside a comment")
+            buf = substr(buf, i + 3); lex = ""; continue
+        }
+        if (lex == "cdata") {
+            i = index(buf, "]]>")
+            if (i == 0) { buf = ""; return }
+            buf = substr(buf, i + 3); lex = ""; continue
+        }
+        if (substr(buf, 1, 1) != "<") {
+            i = index(buf, "<")
+            if (i == 0) {
+                if (!final) return
+                t = buf; buf = ""
+            } else { t = substr(buf, 1, i - 1); buf = substr(buf, i) }
+            started = 1
+            on_text(t)
+            continue
+        }
+        if (substr(buf, 1, 4) == "<!--") { buf = substr(buf, 5); lex = "comment"; started = 1; continue }
+        if (substr(buf, 1, 9) == "<![CDATA[") {
+            if (depth == 0) refuse("CDATA outside the root element")
+            buf = substr(buf, 10); lex = "cdata"; started = 1; continue
+        }
+        if (substr(buf, 1, 2) == "<!") refuse("it declares a DOCTYPE or an entity, or has markup this reader doesn't know")
+        if (substr(buf, 1, 2) == "<?") {
+            if (started || !match(buf, XMLDECL)) refuse("a processing instruction, or an XML declaration other than the plain one")
+            buf = substr(buf, RLENGTH + 1); started = 1; continue
+        }
+        started = 1
+        if (substr(buf, 1, 2) == "</") {
+            if (!match(buf, ENDRE)) {
+                if (final) refuse("a malformed end tag")
+                if (length(buf) > 4000000) refuse("an end tag over 4 MB")
+                return
+            }
+            n = RLENGTH
+            t = substr(buf, 3, n - 3)
+            sub(WS "+$", "", t)
+            buf = substr(buf, n + 1)
+            on_close(t)
+            continue
+        }
+        if (!match(buf, TAGRE)) {
+            if (final) refuse("a malformed tag, or markup this reader doesn't know")
+            if (length(buf) > 4000000) refuse("a tag over 4 MB")
+            return
+        }
+        n = RLENGTH
+        t = substr(buf, 1, n)
+        buf = substr(buf, n + 1)
+        on_tag(t)
+    }
+}
+function feed(line) {
+    if (index(line, "\r") > 0) refuse("a carriage return")
+    if (!text_ok(line)) refuse("not well-formed UTF-8, or a control character")
+    buf = buf line "\n"
+    drain(0)
+}
+
+# MARK: - The first run's results (mode first)
+
+function f_start(name,    key) {
+    if (name == "testcase") {
+        ncase++
+        ccls[ncase] = ("classname" in D) ? D["classname"] : ""
+        cnm[ncase] = ("name" in D) ? D["name"] : ""
+        cfail[ncase] = 0
+        held[sp]++
+        cur = ncase
+    } else if ((name == "failure" || name == "error") && depth == 3 && path[3] == "testcase") {
+        cfail[cur] = 1
+        found[sp, name]++
+        issues++
+        key = ccls[cur] SUBSEP cnm[cur]
+        if (!(key in failedset)) {
+            failedset[key] = 1
+            nfailed++
+            fcls[nfailed] = ccls[cur]
+            fnm[nfailed] = cnm[cur]
+        }
+    } else if (name == "testsuite") {
+        sp++
+        sname[sp] = attr("name")
+        hasTests[sp] = has("tests"); vTests[sp] = attr("tests")
+        hasSkipped[sp] = has("skipped"); vSkipped[sp] = attr("skipped")
+        hasOut[sp, "failure"] = has("failures"); vOut[sp, "failure"] = attr("failures")
+        hasOut[sp, "error"] = has("errors"); vOut[sp, "error"] = attr("errors")
+        held[sp] = 0
+        found[sp, "failure"] = 0
+        found[sp, "error"] = 0
+    }
+}
+# A suite's end: its tests and skipped totals, added, are the number of its own <testcase> children (one left out says
+# nothing, a skipped one is 0), and its failures and errors totals, each, the number of <failure> and <error> children
+# of those. Each total is a count, digits only.
+function f_end(name,    k, kind) {
+    if (name != "testsuite") return
+    if (hasTests[sp] && !(vTests[sp] ~ COUNT && (!hasSkipped[sp] || vSkipped[sp] ~ COUNT) \
+                          && vTests[sp] + (hasSkipped[sp] ? vSkipped[sp] : 0) == held[sp])) {
+        refuse("the suite \"" sname[sp] "\" says tests=\"" vTests[sp] "\"" (hasSkipped[sp] ? " skipped=\"" vSkipped[sp] "\"" : "") \
+               " and holds " held[sp] " <testcase>: it contradicts itself")
+    }
+    for (k = 1; k <= 2; k++) {
+        kind = (k == 1) ? "failure" : "error"
+        if (hasOut[sp, kind] && !(vOut[sp, kind] ~ COUNT && vOut[sp, kind] + 0 == found[sp, kind])) {
+            refuse("the suite \"" sname[sp] "\" says " kind "s=\"" vOut[sp, kind] "\" and its tests hold " found[sp, kind] \
+                   " <" kind ">: it contradicts itself")
+        }
+    }
+    sp--
+}
+function f_final(    k, m, ended, kinds, count, rest, tail, head, others) {
+    # The run's own count of its issues, on the line that ends a failed run: the one "✘ Test run with … failed after … with
+    # 4 issues (including 1 warning and 1 known issue)." line (see the python3 reader).
+    if (nlog != 1) {
+        for (k = 1; k <= nlog; k++) ended = ended (k > 1 ? " / " : "") logline[k]
+        stop(sprintf("the log has %d \"" MARK " Test run with\" lines, not one that counts its issues: %s", nlog, ended))
+    }
+    ended = logline[1]
+    if (!match(ended, / with [0-9]+ issues?( \(including [0-9]+ warnings?\)| \(including [0-9]+ known issues?\)| \(including [0-9]+ warnings? and [0-9]+ known issues?\))?[.]$/) \
+        || substr(ended, 1, RSTART - 1) !~ ("^" MARK " Test run with .* failed after .*$")) {
+        stop(sprintf("the log has %d \"" MARK " Test run with\" lines, not one that counts its issues: %s", nlog, ended))
+    }
+    tail = substr(ended, RSTART + 6)
+    count = tail + 0
+    kinds = 0
+    if (index(tail, "(including ") > 0) {
+        rest = substr(tail, index(tail, "(including ") + 11)
+        kinds = rest + 0
+        if (rest ~ /^[0-9]+ warnings? and /) { sub(/^[0-9]+ warnings? and /, "", rest); kinds += rest + 0 }
+    }
+    if (count - kinds != issues) {
+        stop(sprintf("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's, or before its test started) is run again by no retry", count - kinds, ended, issues))
+    }
+    # The log names a failed test by its name alone, not its suite: a failed test whose name a <testcase> of another suite
+    # has without failing leaves it unknown which of them the log says failed.
+    for (k = 1; k <= nfailed; k++) {
+        others = ""
+        for (m = 1; m <= ncase; m++) {
+            if (!cfail[m] && cnm[m] == fnm[k] && ccls[m] != fcls[k]) {
+                others = others (others == "" ? "" : ", ") ccls[m]
+            }
+        }
+        if (others != "") {
+            stop(fcls[k] " " fnm[k] " failed, and a test of the same name in " others " didn't: the log names a failed test without its suite")
+        }
+    }
+    for (k = 1; k <= nfailed; k++) printf "%s\t%s\n", fcls[k], fnm[k]
+}
+
+# MARK: - The retry's results (mode retry)
+
+function r_start(name,    k, key, keys) {
+    if (name == "testcase") {
+        key = (("classname" in D) ? D["classname"] : "") SUBSEP (("name" in D) ? D["name"] : "")
+        cur = key; curset = 1
+        seen[key]++
+        held[sp]++
+        if (!(attr("time") ~ TIME)) unfinished[key] = 1
+        if (!(key in askedid) && !(key in extra)) { extra[key] = 1; nextra++; extrakey[nextra] = key }
+    } else if ((name == "failure" || name == "error" || name == "skipped") && curset && depth == 3) {
+        if (!(cur in outcome)) outcome[cur] = (name == "failure") ? "failed" : (name == "error") ? "had an error" : "was skipped"
+    } else if (name == "testsuite") {
+        # Its totals are the report's own word on its tests: failures, errors and skipped above 0 say a test didn't
+        # pass. Its tests total is checked at its end. A total left out says nothing; one that isn't a count is none.
+        keys = "failures errors skipped tests"
+        for (k = 1; k <= 4; k++) {
+            key = (k == 1) ? "failures" : (k == 2) ? "errors" : (k == 3) ? "skipped" : "tests"
+            if (!has(key)) continue
+            if (!(A[key] ~ COUNT)) { say("the suite \"" attr("name") "\" has " key "=\"" A[key] "\", not a count"); ok = 0 }
+            else if (key != "tests" && A[key] + 0 != 0) {
+                say("the suite \"" attr("name") "\" says " key "=\"" A[key] "\": a test in it didn't pass"); ok = 0
+            }
+        }
+        sp++
+        sname[sp] = attr("name"); hasTests[sp] = has("tests"); vTests[sp] = attr("tests"); held[sp] = 0
+    }
+}
+function r_end(name) {
+    if (depth == 2) curset = 0
+    if (name != "testsuite") return
+    if (hasTests[sp] && vTests[sp] ~ COUNT && vTests[sp] + 0 != held[sp]) {
+        say("the suite \"" sname[sp] "\" says tests=\"" vTests[sp] "\" and holds " held[sp] " <testcase>: it contradicts itself")
+        ok = 0
+    }
+    sp--
+}
+function r_final(    k, key, parts) {
+    for (k = 1; k <= norder; k++) {
+        key = order[k]
+        if (!(key in seen)) say(askedid[key] ": not in the results")
+        else if (seen[key] > 1) say(askedid[key] ": in the results " seen[key] " times")
+        else if (key in outcome) say(askedid[key] ": " outcome[key])
+        else if (key in unfinished) say(askedid[key] ": no finished time in the results")
+        else continue
+        ok = 0
+    }
+    for (k = 1; k <= nextra; k++) {
+        split(extrakey[k], parts, SUBSEP)
+        say("not asked for, but in the results: " parts[1] " " parts[2])
+        ok = 0
+    }
+}
+
+# MARK: - The files
+
+BEGIN {
+    FS = "\t"    # the asked list's lines; the XML's and the log's are taken whole
+    TAB = sprintf("%c", 9); NL = "\n"
+    MARK = "\342\234\230"
+    for (i = 1; i < 256; i++) ORD[sprintf("%c", i)] = i
+    WS = "[ " TAB NL "]"
+    NAME = "[A-Za-z_:][-A-Za-z0-9_:.]*"
+    NONASCII = "[^" TAB " -~]+"
+    ATTR = WS "+" NAME WS "*=" WS "*(\"[^\"<]*\"|'[^'<]*')"
+    TAGRE = "^<" NAME "(" ATTR ")*" WS "*/?>"
+    ENDRE = "^</" NAME WS "*>"
+    XMLDECL = "^<[?]xml version=\"1[.]0\"( encoding=\"UTF-8\")?( standalone=\"(yes|no)\")?" WS "*[?]>"
+    COUNT = "^[0-9]+$"    # a total, as the python3 reader takes it: digits only (not " 1", "+0")
+    TIME = "^[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$"    # a finished test's time: Swift's Double description
+    xmlfile = ENVIRON["RETRY_XML"]
+    ok = 1
+}
+{
+    if (FILENAME == xmlfile) feed($0)
+    else if (mode == "first") {
+        # python3 reads the log with universal newlines: a "\r" ends a line too
+        np = split($0, piece, "\r")
+        for (pi = 1; pi <= np; pi++)
+            if (index(piece[pi], MARK " Test run with ") == 1) { nlog++; logline[nlog] = piece[pi] }
+    } else if (NF != 3) {
+        stop("the list of tests asked for has a line that isn't classname, name and id")
+    } else {
+        key = $1 SUBSEP $2
+        if (!(key in askedid)) { norder++; order[norder] = key }
+        askedid[key] = $3
+    }
+}
+END {
+    if (bad) exit 1
+    drain(1)
+    if (buf != "" || lex != "") refuse("it ends inside markup")
+    if (depth > 0) refuse("it ends inside <" path[depth] ">")
+    if (!rooted) refuse("it has no root element")
+    if (mode == "first") f_final()
+    else {
+        if (norder != want + 0) stop("the list of tests asked for holds " norder ", not " want)
+        r_final()
+    }
+    exit (ok ? 0 : 1)
+}
+AWK
 }
 
 # The failed tests: "classname<TAB>name", once each.
@@ -249,22 +719,7 @@ for suite, test in failed:
     sys.stdout.buffer.write((suite + "\t" + test + "\n").encode("utf-8"))
 PY
 else
-    # Without python3, a line scanner (the retry is then never accepted: below): a line with "<testcase " opens a test,
-    # named by its classname and name on that line, and a later line with "<failure" or "<error" marks it failed.
-    # An attribute's value in a tag, its entities decoded.
-    attr_fn='
-        function attr(line, key,    s) {
-            # " name=" and not the end of " classname=".
-            if (!match(line, " " key "=\"[^\"]*\"")) return ""
-            s = substr(line, RSTART + length(key) + 3, RLENGTH - length(key) - 4)
-            gsub(/&quot;/, "\"", s); gsub(/&apos;/, "\047", s); gsub(/&lt;/, "<", s); gsub(/&gt;/, ">", s); gsub(/&amp;/, "\\&", s)
-            return s
-        }'
-    awk "$attr_fn"'
-        /<testcase / { suite = attr($0, "classname"); test = attr($0, "name"); open = ($0 !~ /\/>[[:space:]]*$/); next }
-        /<failure/ || /<error/ { if (open && !((suite, test) in seen)) { seen[suite, test] = 1; print suite "\t" test } }
-        /<\/testcase>/ { open = 0 }
-    ' "$results" > "$work/failed.tsv"
+    shell_reader first "$results" "$work/first.log" > "$work/failed.tsv" || give_up "the first run's results couldn't be read as XML, or don't say which tests failed"
 fi
 count=$(wc -l < "$work/failed.tsv" | tr -d ' ')
 [ "$count" -gt 0 ] || give_up "no failed test in the results"
@@ -342,15 +797,14 @@ run_logged "$work/second.log" "$@" --skip-build --no-parallel --filter "$filter"
 # The gate: the second run proves each test passed only by its own result. The verdict is this variable, cleared by
 # each check that fails; diagnostics go straight to stderr, and nothing written to a file decides anything (a lost
 # write can only leave the verdict cleared, never set it). The checks: the retry exited 0; it wrote its results file;
-# python3 is on PATH; and the reader below exits 0.
+# and the reader (python3's below, or without python3 on PATH the shell reader) exits 0.
 second_xml="$work/second-swift-testing.xml"
 proven=1
-say() { echo "retry-failed-tests:   $1" >&2; }
 [ "$second" -eq 0 ] || { say "the retry exited with $second"; proven=0; }
 if [ ! -f "$second_xml" ]; then
     say "the retry wrote no results file"; proven=0
 elif ! command -v python3 > /dev/null 2>&1; then
-    say "python3 is needed to read the retry's results as XML, and there is none on PATH: nothing is accepted"; proven=0
+    shell_reader retry "$work/asked.tsv" "$count" "$second_xml" || proven=0
 else
     # The reader (argv: the asked tests "classname<TAB>name<TAB>id", how many there must be, the results file) exits 0
     # only when the file is well-formed XML without a DOCTYPE or entity declaration (see xml_reader), every <testcase>

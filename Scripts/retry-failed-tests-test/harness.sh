@@ -96,6 +96,17 @@ hide_python() {
     done
 }
 
+# RETRY_TEST_NO_PYTHON=1 (set by retry-failed-tests-test.sh for a second pass over the retry-gate tests): the whole test
+# runs with a PATH that has no python3 (the Linux CI container's), so every case is also run for the script's shell
+# reader: a case the python3 reader refuses is refused there too, the plain passing retry and the real reports of the
+# toolchain are accepted. `tag` marks its lines.
+tag=""
+if [ -n "${RETRY_TEST_NO_PYTHON:-}" ]; then
+    hide_python
+    PATH="$work/nopy"
+    tag="[no python3] "
+fi
+
 failures=0
 extra=""    # more arguments of the first run, for the cases that need them
 within=""   # "run_within SECONDS" for a case that must end in time (run_within is defined with those cases)
@@ -110,11 +121,11 @@ check() {
         || status=$?
     ran=$(cat "$FAKE/runs" 2>/dev/null || echo 0)
     if [ "$status" -ne "$expected" ] || [ "$ran" -ne "$runs" ]; then
-        echo "✘ $name: status $status (expected $expected), swift test ran $ran times (expected $runs)"
+        echo "✘ $tag$name: status $status (expected $expected), swift test ran $ran times (expected $runs)"
         sed 's/^/    /' "$FAKE/out"
         failures=$((failures + 1))
     else
-        echo "✔ $name"
+        echo "✔ $tag$name"
     fi
 }
 setup() {
@@ -166,13 +177,13 @@ retry_verdict() {
     set -- "$verdict_name" "$verdict"
     if [ "$2" = passed ]; then
         grep -q '^retry-failed-tests: all .* passed alone; counted as passed' "$FAKE/out" && [ -s "$FAKE/flaky" ] \
-            || { echo "✘ $1: not counted as passed, or nobody named as flaky"; failures=$((failures + 1)); }
+            || { echo "✘ $tag$1: not counted as passed, or nobody named as flaky"; failures=$((failures + 1)); }
     else
         if grep -q 'counted as passed' "$FAKE/out" || grep -q '::warning' "$FAKE/out" || [ -s "$FAKE/flaky" ]; then
-            echo "✘ $1: counted as passed (or named as flaky) though the retry didn't show the test passing"
+            echo "✘ $tag$1: counted as passed (or named as flaky) though the retry didn't show the test passing"
             failures=$((failures + 1))
         elif ! grep -q '^retry-failed-tests: .*a real failure' "$FAKE/out"; then
-            echo "✘ $1: rejected without a \"retry-failed-tests: … a real failure\" line:"
+            echo "✘ $tag$1: rejected without a \"retry-failed-tests: … a real failure\" line:"
             sed 's/^/    /' "$FAKE/out"
             failures=$((failures + 1))
         fi
@@ -223,9 +234,9 @@ kept() {
     run_script
     if [ "$status" -eq 1 ] && ! grep -q 'counted as passed' "$FAKE/out" && ! grep -q '::warning' "$FAKE/out" \
         && [ ! -s "$FAKE/flaky" ] && grep -q '^retry-failed-tests: ' "$FAKE/out"; then
-        echo "✔ $1"
+        echo "✔ $tag$1"
     else
-        echo "✘ $1: status $status (expected the first run's 1), swift test ran $runs times; counted as passed, someone named as flaky, or no \"retry-failed-tests:\" line says why:"
+        echo "✘ $tag$1: status $status (expected the first run's 1), swift test ran $runs times; counted as passed, someone named as flaky, or no \"retry-failed-tests:\" line says why:"
         sed 's/^/    /' "$FAKE/out"
         failures=$((failures + 1))
     fi
@@ -240,9 +251,9 @@ cleared() {
     flaky=$(LC_ALL=C sort "$FAKE/flaky" 2>/dev/null | paste -sd ' ' -)
     want=$(printf '%s\n' "$@" | LC_ALL=C sort | paste -sd ' ' -)
     if [ "$status" -eq 0 ] && [ "$runs" -eq 2 ] && [ "$ran" = "$want" ] && [ "$flaky" = "$want" ]; then
-        echo "✔ $description"
+        echo "✔ $tag$description"
     else
-        echo "✘ $description: status $status (expected 0), swift test ran $runs times (expected 2), the second run ran ${ran:-nothing} and named ${flaky:-nobody} as flaky (expected $want)"
+        echo "✘ $tag$description: status $status (expected 0), swift test ran $runs times (expected 2), the second run ran ${ran:-nothing} and named ${flaky:-nobody} as flaky (expected $want)"
         sed 's/^/    /' "$FAKE/out"
         failures=$((failures + 1))
     fi
@@ -253,6 +264,6 @@ failing() {    # failing CLASSNAME NAME: a failing <testcase>, as the toolchain 
 line() { echo "✘ Test $1 failed after 1 seconds with 1 issue."; }
 
 finish() {
-    [ "$failures" -eq 0 ] || { echo "${0##*/}: $failures failed"; exit 1; }
-    echo "${0##*/}: all passed"
+    [ "$failures" -eq 0 ] || { echo "$tag${0##*/}: $failures failed"; exit 1; }
+    echo "$tag${0##*/}: all passed"
 }

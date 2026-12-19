@@ -115,6 +115,16 @@ extension InputSession {
         }
     }
 
+    /// `Effect.continueClaudeSession`: `followUp` (as typed) into the input method's own session in Terminal, hidden
+    /// first by that session's own hiding (`SessionTasks.resume`), so that its placeholders go on from the rounds before.
+    /// All off the key's thread. The notice says it opened and how many were hidden.
+    func resumeSession(_ followUp: String) {
+        let agent = composer.questionSessionAgent
+        tasks.resume(followUp, in: services.converter.questionSessions[agent], settings: egressSettings(),
+                     opened: composer.chatMessages.opened(agent), language: composer.messages.language,
+                     with: SessionSendableBox(value: services.continueClaudeSession))
+    }
+
     /// The page read for a launch (`TaskUpdate.page`), to what waits for it (`withPage`, `readPageContext`), with who the
     /// user is on it (`Config.yourName`), said with it (`PageContext.prompt`, `Prompt.replyMessage(_:page:)`).
     func pageRead(_ context: PageContext?, from id: TaskID) {

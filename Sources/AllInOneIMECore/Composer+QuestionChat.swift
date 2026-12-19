@@ -549,17 +549,20 @@ extension Composer {
 extension Composer {
     /// The input method's own session going on in Terminal (`handOff(to: .claudeSession)`): it has the rounds already, so
     /// only the next question typed goes along, checked as every hand-off's is (`Egress`): what is hidden goes as
-    /// placeholders, numbered on their own (the rounds before it were numbered by the session's own hiding,
-    /// `ClaudeSessionManager.redacting`), and the notice says how many. Nothing goes while the settings can't be read: the
-    /// follow-up stays.
+    /// placeholders and the notice says how many. Nothing goes while the settings can't be read: the follow-up stays.
+    /// With a session (`launchesChecked`) the follow-up goes as typed and is hidden where it leaves, off the key's thread,
+    /// by the session's own hiding (`InputSession.resumeSession`): the rounds before it were numbered by that
+    /// (`ClaudeSessionManager.redacting`), so a placeholder here never stands for another value than there, and the
+    /// notice is said there. Without one (the composer alone) it is checked here, numbered on its own.
     private func resumeSession() -> [Effect] {
         let followUp = refineText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let verdict = sending([followUp], to: .handOff)
+        let late = launchesChecked != nil
+        let verdict = sending(late ? [] : [followUp], to: .handOff)
         guard let sent = verdict.sent([followUp])?.first else {
             return [.notice(refusal(verdict, secure: chatMessages.secureInput)), .showPanel]
         }
-        return finish(committing: "", selection: .kept) + [.continueClaudeSession(followUp: sent),
-                                                             .notice(told(chatMessages.opened(questionSessionAgent), verdict) ?? "")]
+        let opened: [Effect] = late ? [] : [.notice(told(chatMessages.opened(questionSessionAgent), verdict) ?? "")]
+        return finish(committing: "", selection: .kept) + [.continueClaudeSession(followUp: sent)] + opened
     }
 }
 

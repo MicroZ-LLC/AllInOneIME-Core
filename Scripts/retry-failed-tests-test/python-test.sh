@@ -1,16 +1,30 @@
 #!/bin/sh
-# python3 reads the results (decided-behaviour cases: today's script needs no python3, so these fail before the
-# fix). Without python3 on PATH, or when it fails, nothing is proven: the retry isn't accepted, and the message says
-# python3 is needed. The PATH below has every command of the system folders but python3 (macOS has /usr/bin/python3).
+# python3 reads the results. Without python3 on PATH (the Linux CI container's) a POSIX shell/awk reader reads the retry's
+# report instead and accepts it only when it can fully check it: the plain passing retry is accepted, anything a
+# python3 reader refuses stays refused (retry-failed-tests-test.sh runs gate, xml, evidence, write, list and runs again
+# without python3). A python3 that is on PATH but fails or crashes proves nothing. The PATH below has every command of
+# the system folders but python3 (macOS has /usr/bin/python3).
 set -eu
 . "$(dirname "$0")/harness.sh"
 
 hide_python
 retry_setup python-missing 'Mod.Suite|a()'
 xml 'pass:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
-retry_verdict "python: no python3 on PATH, a perfect retry: not accepted" rejected 1 PATH="$work/bin:$work/nopy"
-grep -q 'python3' "$FAKE/out" \
-    || { echo "✘ python: no python3, and the message doesn't say python3 is needed:"; sed 's/^/    /' "$FAKE/out"; failures=$((failures + 1)); }
+retry_verdict "python: no python3 on PATH, a perfect retry: accepted by the shell reader" passed 0 PATH="$work/bin:$work/nopy"
+
+retry_setup python-missing-failed 'Mod.Suite|a()'
+xml 'fail:Mod.Suite|a()' > "$FAKE/run2.xml"; echo 1 > "$FAKE/run2.rc"
+retry_verdict "python: no python3 on PATH, a retry that failed: not accepted" rejected 1 PATH="$work/bin:$work/nopy"
+
+retry_setup python-missing-skipped 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" time="0">\n      <skipped />\n    </testcase>\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "python: no python3 on PATH, a retry that skipped the test: not accepted" rejected 1 PATH="$work/bin:$work/nopy"
+
+retry_setup python-missing-unfinished 'Mod.Suite|a()'
+printf '%s\n    <testcase classname="Mod.Suite" name="a()" />\n%s\n' "$head" "$tail" > "$FAKE/run2.xml"
+echo 0 > "$FAKE/run2.rc"
+retry_verdict "python: no python3 on PATH, a retry whose test has no finished time: not accepted" rejected 1 PATH="$work/bin:$work/nopy"
 
 # A python3 that crashes (no output) proves nothing: not a pass, the first run's status, and a line saying why. Whether
 # the retry runs is the script's own choice (python3 also reads the first run's report: first-run-test.sh).
