@@ -3,13 +3,16 @@ import Foundation
 /// The last character the user typed straight into the text field: a key the input method let through that types one,
 /// or one whose character went in with what the input method inserted for it (a terminal gets "@x" in one piece). A
 /// terminal tells nothing of its text, so this is how an "@" right after a word ("ssh user@host") is known there
-/// (`Composer.characterBeforeCaret`). Not known after any other key (an arrow, ⏎, a shortcut), after text the input
-/// method inserted (a result, a conversion, a draft as typed: no word being typed; Code's word held, though, is what was
-/// typed: `typedIn`), nor in another text field. The exception is `insertedCharacter`: the last character of that text
-/// the input method inserted, kept until what forgets the rest (for the magic key, which opens the list only at the start).
-/// ⌫ alone, gone on to the app, takes the last one typed out again: the one typed before it is the last (`run`), and
-/// what it took out is kept (`deleted`) for a field that hasn't caught up (`InputSession.characterBeforeTrigger`), as is
-/// what was before the first one (`beforeRun`), where ⌫ takes them all out again.
+/// (`Composer.characterBeforeCaret`). Not known after any other key (an arrow, ⏎, a shortcut), nor in another text field.
+/// Text the input method put in for a key or a click (a pick, pinyin as typed, a clipboard history row, a suggestion's
+/// row, a result) is in the same `run` as the characters typed (`putIn`), each marked as typed or put in: where the field
+/// tells nothing, only what was typed after the last text put in counts (`character`; the owner's rule, 2026-12-02), and
+/// the last character put in is `insertedCharacter`, kept until what forgets the rest (for the magic key, which opens the
+/// list only at the start). Text put in outside a key (a draft as typed, dictation) is only that: Code's word held, though,
+/// is what was typed (`typedIn`).
+/// ⌫ alone, gone on to the app, takes the last one out again: the one before it is the last (`run`), and what it took out
+/// is kept (`deleted`) for a field that hasn't caught up (`InputSession.characterBeforeTrigger`), as is what was before the
+/// first one (`beforeRun`), where ⌫ takes them all out again.
 public struct LastTyped: Equatable, Sendable {
     public private(set) var character: Character?
     /// The last character of `run` (typed straight in, or put in by the input method: `putIn`): what is before the caret
@@ -55,8 +58,9 @@ public struct LastTyped: Equatable, Sendable {
     /// The app whose field the record is of while the focus is away from it (`blurred`): over with the next key, or once
     /// the focus is back (`focused`); any other forgetting forgets it too.
     private var away: String?
-    /// Another app's field has had the focus since (`focused`): only then the focus coming back keeps the record.
-    private var awayElsewhere = false
+    /// When the read of what is before the caret was asked with nothing in the run (`awaitBeforeRun`): its answer and what
+    /// it set are dropped where a mouse button was used since (`dropRead`).
+    private var readAskedAt: TimeInterval?
     /// The most characters `run` and `deleted` keep.
     public static let runLimit = 64
     /// The field's last ASCII digit, including one committed by the input method for a different key.
@@ -78,18 +82,20 @@ public struct LastTyped: Equatable, Sendable {
 
     public init() {}
 
-    /// `key` was answered: it went on to the app (`passedOn`), and `inserted` is the last text the input method put in
-    /// during it (nil: none). A committed digit is kept even when a candidate key did not itself type that digit.
-    /// `told`: what the field told before the caret with the key, before it went in (`beforeRun`, where it starts a run).
+    /// `key` was answered: it went on to the app (`passedOn`), and `inserted` is the text the input method put in during
+    /// it (nil: none), before the key's own character where that goes on too (a list left with Space). A committed digit is
+    /// kept even when a candidate key did not itself type that digit. `told`: what the field told before the caret with the
+    /// key, before it went in (`beforeRun`, where it starts a run). `staleHost`: the field is known to be behind a ⌫
+    /// (`SessionServices.staleAfterBackspace`): one ⌫ more than the run goes on being behind it.
     public mutating func answered(_ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval,
-                                  told: FieldContext.BeforeCaret = .unknown) {
+                                  told: FieldContext.BeforeCaret = .unknown, staleHost: Bool = false) {
         runStartUnknown = false
         if passedOn || inserted != nil { beforeRunAwaited = nil }
         let typed = key.printableText
         if passedOn, Self.deletesBackward(key) {
             // The last one is out again; nothing is left to take: nothing is known, as after any such key, but where the
             // run started at the field's start: a ⌫ there takes nothing, the start is still what is known.
-            if run.isEmpty, !taken.isEmpty, !beforeRunLetGo, case .some(nil) = beforeRun { return }
+            if run.isEmpty, !taken.isEmpty, staleHost, beforeRun == nil || beforeRun == .some(nil) { return }
             guard let out = run.popLast() else { return forget() }
             taken = Array((taken + [out]).suffix(Self.runLimit))
             // What the memory says where the field doesn't (`character`, `insertedCharacter`): only after ⌫ took typed
@@ -105,6 +111,8 @@ public struct LastTyped: Equatable, Sendable {
                 self.time = time
                 return
             }
+            // What the input method put in first (a list left with Space) is before it; the key's character after.
+            if let inserted, !inserted.isEmpty { extend(Array(inserted.suffix(Self.runLimit + 1)), typedLast: false, at: time, told: told) }
             extend(Array(typed), typedLast: true, at: time, told: told)
             (fieldCharacter, insertedCharacter) = (Self.asciiDigit(typed), nil)
         } else if let inserted {
@@ -114,12 +122,12 @@ public struct LastTyped: Equatable, Sendable {
         // Taken by the input method with nothing inserted (a move in the list, Tab, Esc): the field is as it was.
     }
 
-    /// Text the input method put in for a key (a pick, pinyin as typed, a clipboard history row, a suggestion's row):
+    /// Text the input method put in for a key or a click (a pick, pinyin as typed, a clipboard history row, a suggestion's row):
     /// before the caret as characters typed straight in are, in the same `run`, so ⌫ goes back through it one character at
     /// a time. `told`: what the field told before the caret with the key, before the text went in.
     public mutating func putIn(_ text: String, typed: Bool = false, at time: TimeInterval, told: FieldContext.BeforeCaret = .unknown) {
         guard !text.isEmpty else { return }
-        extend(Array(text), typedLast: typed, at: time, told: told)
+        extend(Array(text.suffix(Self.runLimit + 1)), typedLast: typed, at: time, told: told)
         (fieldCharacter, insertedCharacter) = (Self.asciiDigit(text), text.last)
     }
 
@@ -170,18 +178,30 @@ public struct LastTyped: Equatable, Sendable {
         if away != nil { forget() }  // a key typed in another app's field: the record is not coming back
     }
 
-    /// The focus left the field of `app`: the record is kept (`away`) where nothing else has it yet, for the focus coming
-    /// back to the same app with no key in between (Microsoft Teams after a look at another app, owner 2026-12-18).
-    public mutating func blurred(app: String?) {
-        guard away == nil else { return }
-        if app == nil { forget() } else { (away, awayElsewhere) = (app, false) }
+    /// The focus left the field of `app`: where the app's field keeps telling what a ⌫ took out (`keeping`), the record is
+    /// kept (`away`) for the focus coming back to the same app with no key in between, with or without another app's
+    /// field in between (Microsoft Teams, owner 2026-12-18). Else it is forgotten, as is another field's.
+    public mutating func blurred(app: String?, keeping: Bool) {
+        guard away == nil else { return }  // another app's field has the record kept for the one before it
+        if keeping, app != nil { away = app } else { forget() }
     }
 
     /// A field of `app` took the focus: the record kept for it comes back; one kept for another app waits on; with none
     /// kept, another field's start is clean, as ever.
     public mutating func focused(app: String?) {
         guard away != nil else { return forget() }
-        if away != app { awayElsewhere = true } else if awayElsewhere { away = nil } else { forget() }
+        if away == app { away = nil }
+    }
+
+    /// Whether ⌫ took out text the input method put in (not only characters typed): what the field tells then of a
+    /// character ⌫ took out isn't known to be wrong where the record knows nothing of what is really there.
+    public var tookPutIn: Bool { taken.contains { !$0.typed } }
+
+    /// The read of what is before the caret asked with nothing in the run, and a mouse button used since (`moved`: whether
+    /// one was in the last seconds, at `now`): the caret may be elsewhere, its answer and what it set are dropped.
+    public mutating func dropRead(moved: (TimeInterval) -> Bool, now: TimeInterval) {
+        guard let asked = readAskedAt, run.isEmpty, taken.isEmpty, now > asked, moved(now - asked) else { return }
+        (readAskedAt, beforeRunAwaited, beforeRun) = (nil, nil, nil)
     }
 
     /// The id of the read of what is before the run the key just answered started (the read made once it is answered, off
@@ -189,20 +209,22 @@ public struct LastTyped: Equatable, Sendable {
     /// before it is known, or the field may still be behind an earlier ⌫ (`behindUnseen`).
     /// Also with nothing in the run, the field unchanged and nothing known before the caret, once, where `composing` (the
     /// input method took the key to compose, or opened clipboard history): what it later puts in starts the run there.
-    public mutating func awaitBeforeRun(composing: Bool = false) -> Int? {
+    public mutating func awaitBeforeRun(composing: Bool = false, at time: TimeInterval = 0) -> Int? {
         let caret = composing && run.isEmpty && taken.isEmpty && beforeRun == nil && !behindUnseen && !caretAsked
             && beforeRunAwaited == nil
         guard runStartUnknown || caret else { return nil }
         (runStartUnknown, caretAsked, beforeRunReads) = (false, caret, beforeRunReads + 1)
+        if caret { readAskedAt = time }
         beforeRunAwaited = beforeRunReads
         return beforeRunReads
     }
 
-    /// The answer to the read `id` (`awaitBeforeRun`): `text`, what the field had right before the caret once the run's
-    /// first key was answered (two characters at most, that key's own last; nil: not read). With nothing in the run, what
-    /// it had before the caret before anything went in: its last is what is before the run that starts later. Taken while it is awaited
-    /// (no key since, nothing forgotten), where it ends with the run's first character and the run is still that one:
-    /// what is before that is before the run (nothing: the start). Else what is before the run stays unknown.
+    /// The answer to the read `id` (`awaitBeforeRun`): `text`, what the field had right before the caret (two characters at
+    /// most; nil: not read). Taken while it is awaited (nothing forgotten, nothing put in since). With nothing in the run it
+    /// is what the field had before anything went in: its last character is what is before the run that starts later
+    /// (nothing: the start). Else it was read once the run's first key was answered, that key's own character the last:
+    /// where it ends with the run's first character and the run is still that one, what is before that is before the run.
+    /// Else what is before the run stays unknown.
     public mutating func toldBeforeRun(_ text: String?, id: Int) {
         guard id == beforeRunAwaited else { return }
         beforeRunAwaited = nil
@@ -230,7 +252,7 @@ public struct LastTyped: Equatable, Sendable {
     /// What ⌫ took out is forgotten too, not that the field may still be behind it (`behindUnseen`).
     public mutating func forget() {
         (character, fieldCharacter, insertedCharacter, beforeRun, beforeRunAwaited, away) = (nil, nil, nil, nil, nil, nil)
-        awayElsewhere = false
+        readAskedAt = nil
         (behindUnseen, runStartUnknown, caretAsked) = (behindUnseen || !taken.isEmpty, false, false)
         (run, taken) = ([], [])
     }
@@ -253,6 +275,7 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func committed(_ text: String, at time: TimeInterval) {
         (character, fieldCharacter, insertedCharacter, self.time) = (nil, Self.asciiDigit(text), text.last, time)
         (run, taken, beforeRun, beforeRunAwaited, runStartUnknown, caretAsked) = ([], [], nil, nil, false, false)
+        readAskedAt = nil
     }
 
     private static func asciiDigit(_ text: String?) -> Character? {

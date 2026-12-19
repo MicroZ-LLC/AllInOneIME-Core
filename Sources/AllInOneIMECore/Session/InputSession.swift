@@ -265,13 +265,13 @@ public final class InputSession {
                 takeRemovedCandidates(services.loadSettings().removedCandidates, unwritten: unwritten)
                 releasePage()  // `@agent` asked for a page it didn't send
                 fieldLeft()
-                lastTyped.blurred(app: field.app)
+                lastTyped.blurred(app: field.app, keeping: services.staleAfterBackspace(field.app))
             case .commit, .cancel, .pointerDown:
                 left(event)
                 lastTyped.forget()
             case let .pick(row):
                 // Clipboard history's rows and suggestions' put in what a click picks; one @'s row nothing picks says why.
-                if clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) { lastTyped.forget(); return }
+                if rowPicked(row) { return }
                 // What a click on the row picks (`PanelModel.Row.choice`): its number's, a conversation's answer or
                 // version, nothing for a question; a result while a follow-up's pinyin is composed (`pickClicked`).
                 let rows = panelModel().rows
@@ -897,7 +897,7 @@ public final class InputSession {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
         prepareKeyField(context)
-        lastTypedBeforeKey(event, context)  // what is known of the character before the caret as the key comes
+        lastTypedBeforeKey(context)  // what is known of the character before the caret as the key comes
         // Password fields and prompts turn on secure event input. Never compose (so nothing can be sent to the model) in
         // the app that turned it on; anything already typed goes in as typed.
         if context.secure || field.secure {
@@ -937,7 +937,7 @@ public final class InputSession {
         // Autocomplete's suggestion: Tab puts it in, Esc takes it down; any key ends its pause and stops its request.
         if let taken = autocompleteBeforeKey(event) { return taken }
         // ⌃V shows clipboard history, in place of suggestions' rows; while it shows, its keys (the same in every app).
-        if let taken = clipboardBeforeKey(event, context) { askBeforeRun(composing: clipboard.shown || clipboard.reading != nil); return taken }
+        if let taken = clipboardTakesKey(event, context) { return taken }
         // Suggestions' rows take their keys (the arrows, Tab, Return, →, Esc: the same in every app).
         if let taken = suggestionsBeforeKey(event, context) { return taken }
         ensureLevelOne()
