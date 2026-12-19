@@ -31,7 +31,7 @@ struct Quality079PrivateWritersAcceptanceTests {
         var source: String {
             switch self {
             case .config: "AllInOneIMECore/Config.swift"
-            case .configPatch: "AllInOneIMECore/AIConfig.swift"
+            case .configPatch: "AllInOneIMECore/AIConfig+FileJSON.swift"
             case .syncState: "AllInOneIMECore/ICloudSync.swift"
             case .jargon: "AllInOneIMECore/ICloudSyncEngine.swift"
             case .providerSettings: "AllInOneIMECore/ClaudeSession+UserSettings.swift"
