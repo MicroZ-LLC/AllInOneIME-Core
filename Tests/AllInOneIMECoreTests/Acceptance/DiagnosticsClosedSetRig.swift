@@ -76,7 +76,7 @@ enum DXS {
     /// The key (`loadKey`), which a server echoes back.
     static let key = "sk-DXSKEY20-0123456789abcdef"
     /// Bedrock's access key ID (the credential a SigV4 request carries in its `Authorization`).
-    static let accessKeyID = "AKIADXSKEY25QW7RT9LP"
+    static let accessKeyID = "AKIAIOSFODNN7EXAMPLE"
 
     static let markers = ["DXSTYPE01", "DXSCODE02", "DXSMSG03", "DXSPARAM04", "DXSNEST05", "DXSHDR06", "DXSPLAIN07",
                           "DXSHTML08", "DXSBIG09", "DXSNL10", "DXSQ11", "DXSURL12", "DXSUNI13", "DXSLONG14", "DXSECHO15",

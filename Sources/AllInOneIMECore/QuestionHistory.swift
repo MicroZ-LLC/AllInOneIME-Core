@@ -177,11 +177,17 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
                 if let read = try? decoder.decode(QuestionHistory.self, from: data) { history = QuestionHistory(entries: read.entries) }
             case .missing, .undecodable: break
             }
+            // Queued before "Remember" was turned off, run after its clear: it would put the question back.
+            if let queued, QuestionsSwitchOff.forgotten(queued, at: url) { return (history, nil) }
             change(&history)
             let aside = try history.writeHeld(to: url, queued: queued)
             return (history, aside)
         }
     }
+
+    /// Test seam, changes nothing: called with the file's URL on the caller's thread by `updateLater`, after it took its
+    /// ticket and before it submits the write to `fileQueue`.
+    static let afterTicket = Locked<@Sendable (URL) -> Void>(initialState: { _ in })
 
     /// `update` on `fileQueue`, not waited for: what the main thread does (`@question` recording a question, deleting
     /// one), so a merge going on never holds typing up. `done` gets the outcome, on that queue. The write takes its ticket
@@ -190,6 +196,7 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     public static func updateLater(at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
                                    done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }) {
         let queued = QuestionsSwitchOff.queue(url)
+        afterTicket.withLock { $0 }(url)
         fileQueue.async { done(Result { try update(at: url, queued: queued, change) }) }
     }
 

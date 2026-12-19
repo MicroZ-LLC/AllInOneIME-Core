@@ -58,12 +58,23 @@ public struct LastTyped: Equatable, Sendable {
     /// The app whose field the record is of while the focus is away from it (`blurred`): over with the next key, or once
     /// the focus is back (`focused`); any other forgetting forgets it too, but a click (`pointed`).
     private var away: String?
+    /// `focused` brought the record kept for the focus back: mouse buttons used while away were heard and left
+    /// (`pointed`), so the next key's `endRun` doesn't count them; nothing else is forgotten but by a later event.
+    private var restored = false
     /// A click kept `taken` (`pointed`, a stale host only) and nothing went in since: the run typed next starts afresh, as
     /// after any forgetting; `beforeRun` stays what `InputSession.believed` may use until then.
     public private(set) var keptByClick = false
     /// When the read of what is before the caret was asked with nothing in the run (`awaitBeforeRun`): its answer and what
     /// it set are dropped where a mouse button was used since (`dropRead`).
     private var readAskedAt: TimeInterval?
+    /// When a paste (V with ⌘ or ⌃, ⇧ or ⌥ too) went on to the app after the last forgetting, and nothing the session saw
+    /// came since: the app may have put text in that a host's Accessibility has not caught up with. For 0.5 s after it
+    /// (`pasteJustSeen`) an answer of 0 there is not believed for the magic key (`InputSession.characterBeforeTrigger`).
+    /// Other shortcuts (⌘⌫, ⌘X, ⌃U) do not count: they empty the box. Over with any other forgetting (a ⌫ past the
+    /// record, a click, another field) and with the next character typed (`extend`).
+    public private(set) var pastedAt: TimeInterval?
+    /// Whether the paste (`pastedAt`) was at most 0.5 s before `now` (`ProcessInfo.systemUptime`).
+    public func pasteJustSeen(now: TimeInterval) -> Bool { pastedAt.map { now - $0 <= 0.5 } ?? false }
     /// The most characters `run` and `deleted` keep.
     public static let runLimit = 64
     /// The field's last ASCII digit, including one committed by the input method for a different key.
@@ -111,6 +122,10 @@ public struct LastTyped: Equatable, Sendable {
         } else if passedOn {
             guard let typed, !typed.isEmpty else {
                 forget()
+                // A paste (⌘V, ⌃V) may have changed the field with text the session did not see.
+                let paste = !key.modifiers.intersection([.command, .control]).isEmpty
+                    && key.charactersIgnoringModifiers.lowercased() == "v"
+                pastedAt = paste ? time : nil
                 self.time = time
                 return
             }
@@ -145,7 +160,7 @@ public struct LastTyped: Equatable, Sendable {
         } else if starts {
             (beforeRun, beforeRunLetGo) = (beforeCaret(told), false)
         }
-        (beforeRunAwaited, caretAsked) = (nil, false)
+        (beforeRunAwaited, caretAsked, pastedAt) = (nil, false, nil)
         (runStartUnknown, behindUnseen) = (starts && beforeRun == nil && !behindUnseen && chars.count == 1, behindUnseen && !starts)
         run = Array(all.suffix(Self.runLimit))
         (character, self.time, taken) = (typedLast ? run.last?.character : nil, time, [])
@@ -193,8 +208,24 @@ public struct LastTyped: Equatable, Sendable {
     /// A field of `app` took the focus: the record kept for it comes back; one kept for another app waits on; with none
     /// kept, another field's start is clean, as ever.
     public mutating func focused(app: String?) {
-        guard away != nil else { return forget() }
-        if away == app { away = nil }
+        guard away != nil else {
+            // Another field: what a ⌫ in the one before taught of a field behind it is of that field only (`behindUnseen`).
+            forget()
+            return behindUnseen = false
+        }
+        if away == app { (away, restored) = (nil, true) }
+    }
+
+    /// A key is about to be handled, and a mouse button was used since the run's last character went in (`moved`: whether
+    /// one was in the last seconds, at `now`; the click that put it in aside, `ownClick`) with no event the session heard
+    /// of: the caret may be elsewhere, so the run is over as it is for a click heard of (`pointed`): the next key goes by
+    /// what the field tells, not by the old run's end. Nothing is ended where the run is empty (a record kept after a click
+    /// for a field behind a ⌫ is `pointed`'s: `keptByClick`; a run ⌫ took out whole is ended as any other).
+    public mutating func endRun(moved: (TimeInterval) -> Bool, now: TimeInterval) {
+        let since = now - time - ownClick, wasRestored = restored
+        restored = false
+        guard !run.isEmpty || (!taken.isEmpty && !keptByClick), !wasRestored, away == nil, since > 0, moved(since) else { return }
+        forget()
     }
 
     /// A mouse button went down: the record is forgotten, as is any other field's, but in a field known to stay behind a ⌫
@@ -270,9 +301,12 @@ public struct LastTyped: Equatable, Sendable {
     /// The input method inserted text outside a key (a click on a result, dictation, after a key), or another text field.
     /// What ⌫ took out is forgotten too, not that the field may still be behind it (`behindUnseen`).
     public mutating func forget() {
+        // A record kept for another app (`away`) taught nothing of the field the focus is in now (`behindUnseen`).
+        let ownLesson = away == nil
+        restored = false
         (character, fieldCharacter, insertedCharacter, beforeRun, beforeRunAwaited, away) = (nil, nil, nil, nil, nil, nil)
-        (readAskedAt, keptByClick) = (nil, false)
-        (behindUnseen, runStartUnknown, caretAsked) = (behindUnseen || !taken.isEmpty, false, false)
+        (readAskedAt, keptByClick, pastedAt) = (nil, false, nil)
+        (behindUnseen, runStartUnknown, caretAsked) = (ownLesson && (behindUnseen || !taken.isEmpty), false, false)
         (run, taken) = ([], [])
     }
 

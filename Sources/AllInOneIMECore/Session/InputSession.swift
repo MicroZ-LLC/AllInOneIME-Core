@@ -123,10 +123,9 @@ public final class InputSession {
     lazy var shiftHold = TranslateMode.ShiftHold(now: { [weak self] in self?.services.uptime() ?? 0 },
                                                  pointer: { [weak self] in self?.services.suggestions.pointer() ?? .zero },
                                                  stickyKeys: { [weak self] in self?.services.suggestions.stickyKeys() ?? false })
-    /// Shown once each time composing is paused for secure input.
-    private var secureNoticeShown = false
-    /// The key being handled says secure input is on in the field's app (`FieldContext.secure`): on for everything it does.
-    private var secureKey = false
+    /// Shown once each time composing is paused for secure input; and whether the key being handled says secure input is on
+    /// in the field's app (`FieldContext.secure`): on for everything it does.
+    private var secureNoticeShown = false, secureKey = false
     /// Why a request the key being handled ran was refused in a field known as a password field
     /// (`refusedForSecureInput`): the key then goes on to the field, as where secure input is on in it (`key`).
     private var passwordFieldRefusal: String?
@@ -135,6 +134,9 @@ public final class InputSession {
     /// The field left without a click while something was being typed, its draft kept for it (InputSession+KeptDraft.swift).
     var keptDraft: KeptDraft?
     var keyBeingHandled: KeyEvent?
+    /// What the host's Accessibility told of the caret for the magic key being answered (`emptyByAccessibility`): asked at
+    /// most once per key. It starts with a key's first read (`fieldWants`, nothing read yet) and ends with the key.
+    var accessibilityCaretAnswer: Int??
     var fieldText: FieldText?
     /// What the field reported selected when a command started on its selection: a key finding it moved (a click, the
     /// app's own keys) gives the command up (`Composer.selectionMoved`).
@@ -845,7 +847,7 @@ public final class InputSession {
     /// (`FieldInfo.textStaysHere`: a terminal, a password manager). A shell where reading is cheap reads it all.
     public func fieldWants(for key: KeyEvent, given context: FieldContext) -> FieldContext.Parts {
         // First whether anything is composed at all: nothing else is read in a password field.
-        var wants: FieldContext.Parts = [.secure]
+        var wants = startingWants(given: context)
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
         if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
@@ -895,7 +897,7 @@ public final class InputSession {
 
     private func key(_ event: KeyEvent, _ context: FieldContext) -> Bool {
         keyContext = context
-        defer { keyContext = nil; keyBeingHandled = nil }
+        defer { keyContext = nil; keyBeingHandled = nil; accessibilityCaretAnswer = nil }
         prepareKeyField(context)
         lastTypedBeforeKey(context)  // what is known of the character before the caret as the key comes
         // Password fields and prompts turn on secure event input. Never compose (so nothing can be sent to the model) in
@@ -1242,18 +1244,7 @@ public final class InputSession {
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
             case let .continueInAgent(kind, prompt): handOff(prompt, to: kind)
             case let .continueInCodex(prompt): handOff(prompt, arguments: ChatHandoff.codexArguments, name: "codex")
-            case let .continueClaudeSession(followUp):
-                // Off the key's thread: it waits for our process to end (on the task, holding no thread). A failure says
-                // why (`SessionHandOffError`).
-                let (handOff, log) = (SessionSendableBox(value: services.continueClaudeSession), log)
-                tasks.start(nil) { post in
-                    do {
-                        try await handOff.value(followUp)
-                    } catch {
-                        log.error("@question: could not open the Claude session: \(type(of: error)), \(private: String(describing: error))")
-                        post(.notice(UIText.describe(error)))
-                    }
-                }
+            case let .continueClaudeSession(followUp): resumeSession(followUp)  // InputSession+Egress.swift
             case let .commandUsed(name):
                 services.saveCommandUsage(composer.commandUsage)
                 countRun(name, in: effects)
