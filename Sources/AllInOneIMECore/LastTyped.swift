@@ -75,6 +75,9 @@ public struct LastTyped: Equatable, Sendable {
     public private(set) var pastedAt: TimeInterval?
     /// Whether the paste (`pastedAt`) was at most 0.5 s before `now` (`ProcessInfo.systemUptime`).
     public func pasteJustSeen(now: TimeInterval) -> Bool { pastedAt.map { now - $0 <= 0.5 } ?? false }
+    /// What a stale host's Accessibility told of the caret, asked off the key's path (`SessionOutput.readCaretOffset`). Kept
+    /// across every forgetting: a click forgets the record the very ask it makes is for.
+    public var caretOffsetRead = CaretOffsetRead()
     /// The most characters `run` and `deleted` keep.
     public static let runLimit = 64
     /// The field's last ASCII digit, including one committed by the input method for a different key.
@@ -193,6 +196,7 @@ public struct LastTyped: Equatable, Sendable {
     /// A key came: an answer to the read of what is before the run (`beforeRunAwaited`) may tell the field after it, and
     /// isn't taken from now on. Not where nothing is in the run yet: the keys taken with nothing put in change no field.
     public mutating func keyCame() {
+        caretOffsetRead.keyCame()
         if !run.isEmpty { beforeRunAwaited = nil }
         if away != nil { forget() }  // a key typed in another app's field: the record is not coming back
     }

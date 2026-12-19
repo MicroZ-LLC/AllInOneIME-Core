@@ -116,6 +116,7 @@ extension InputSession {
                            told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
         askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
+        if !response.handled, inserted == nil, key.printableText == nil { askCaretOffset() }  // a key the app took that typed nothing
     }
 
     /// What is before the run of characters typed straight in that the key just answered started, where neither the
@@ -219,13 +220,6 @@ extension InputSession {
         }
     }
 
-    /// What a key's reads start with (`fieldWants`): whether anything is composed at all. A key's first read (nothing read yet)
-    /// forgets what Accessibility told for the key before (`accessibilityCaretAnswer`).
-    func startingWants(given context: FieldContext) -> FieldContext.Parts {
-        if context.read.isEmpty { accessibilityCaretAnswer = nil }
-        return [.secure]
-    }
-
     /// Whether `last`, the character before the caret, is text the session itself put in or typed through, and the caret
     /// has not moved since: the typed run's end, or `LastTyped.insertedCharacter` (dictation the key ended, a result, a
     /// draft put in as typed; kept across a ⌫ only while that character is still left of the run). It is there, whatever
@@ -247,15 +241,13 @@ extension InputSession {
     /// Whether the host's Accessibility tells nothing is before the caret, where the field's text can't be believed: a host
     /// known to stay behind a ⌫ (`SessionServices.staleAfterBackspace`) and the magic key going by the field's character
     /// (no memory decides it and the session did not put that character in: `putInBySession`; or what was before the run
-    /// decides: `beforeRunDecides`). Only 0 counts; any other number or none: the field's character stands, the mid-line
-    /// rule as before. Asked once per key: the answer is kept for the rest of that key's reads (`accessibilityCaretAnswer`).
+    /// decides: `beforeRunDecides`). Only an answer of 0 that is still current counts (`CaretOffsetRead.current`, asked
+    /// off the key's path: `askCaretOffset`); any other number, none, or one that is stale: the field's character stands,
+    /// the mid-line rule as before. Nothing here waits or calls the shell.
     private func emptyByAccessibility() -> Bool {
-        let app = currentField.app
-        guard services.staleAfterBackspace(app) else { return false }
-        if let answer = accessibilityCaretAnswer { return answer == 0 }
-        let offset = services.caretOffsetFromAccessibility(app)
-        accessibilityCaretAnswer = .some(offset)
-        return offset == 0
+        guard services.staleAfterBackspace(currentField.app) else { return false }
+        return lastTyped.caretOffsetRead.current(focus: fieldSession, now: ProcessInfo.processInfo.systemUptime,
+                                                 moved: { caretMayHaveMoved(within: $0) }) == 0
     }
 
     /// Where a click kept what ⌫ took out (`LastTyped.keptByClick`), whether the magic key went by the memory (no text).

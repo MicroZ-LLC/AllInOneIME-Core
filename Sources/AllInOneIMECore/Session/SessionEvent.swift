@@ -66,6 +66,11 @@ public enum SessionEvent: Sendable {
     /// start), the last of them the first of the run just typed; nil: the shell couldn't read it. One that comes after the
     /// next key, or for a field that has lost the focus since, is dropped.
     case beforeRun(String?, id: Int, focus: Int)
+    /// How many characters the host's own Accessibility tells are before the caret in the field that had the focus
+    /// (`focus`) when `SessionOutput.readCaretOffset` asked for it (`id`); nil: the shell couldn't tell. It counts for the
+    /// magic key only while it is current (`CaretOffsetRead`): one for an earlier ask, for a field that has lost the focus,
+    /// or that comes after a key was handled is dropped.
+    case caretOffset(Int?, id: Int, focus: Int)
     /// What the shell read of the conversation the field is in, as `SessionOutput.readConversation` asked for it, for the
     /// focus it was asked in (`focus`): the field's language may be chosen from it (`AutoLanguage`). One for a field that
     /// has lost the focus since is dropped.
@@ -173,6 +178,15 @@ public enum SessionOutput: Equatable, Sendable {
     /// password field, never during secure input, in a terminal or a password manager. An answer counts only before the
     /// field's next key: one later is dropped, and a shell that can't read it answers nil or not at all.
     case readBeforeRun(id: Int, focus: Int)
+    /// Read how many characters are before the caret in the field that has the focus, as the host's own Accessibility tells it
+    /// (the Mac: the focused element's selected range's start), off the session's thread (it may take a quarter of a
+    /// second: no key waits for it), and hand it back as `SessionEvent.caretOffset` with `id` and `focus`; nil where it can't
+    /// be told. Asked only where `SessionServices.staleAfterBackspace` says the host's field may still tell text no longer
+    /// there (Microsoft Teams), at most once per event: after a key the app was left to answer that typed nothing (⌫, ⌘⌫,
+    /// ⌘X, ⌃U, ⌘V), after a click, and as a field takes the focus (`InputSession.askCaretOffset`); never during secure
+    /// input, in a password field, or where the field's text stays here. A number only, never text. An answer counts only
+    /// before the field's next key but one: the magic key uses it while it is current, no key waits for it.
+    case readCaretOffset(id: Int, focus: Int)
     /// Read `parts` of the conversation the field that has the focus is in (`ConversationRead`: its window's title, the
     /// text before the caret, its last messages), off the session's thread and within a moment (the Mac: Accessibility,
     /// never asked for from here), never during secure input or of a password field, and hand it back as
