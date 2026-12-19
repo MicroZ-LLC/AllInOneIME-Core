@@ -19,6 +19,7 @@
 set -eu
 . "$(dirname "$0")/harness.sh"
 
+whole_file_marker="whole-file:"
 fails_alone=""    # "classname|name" of a test that fails again alone (none: every test passes alone)
 printed=""        # the failed tests the first run's log prints, by name (none: each ID's, "a()" for Mod.Suite/a())
 issues=""         # the issues the first run's log says it had (none: one for each failed test it prints)
@@ -31,6 +32,7 @@ first() {
     shift 5
     setup "first-$first_name"
     case $report in
+        "$whole_file_marker"*) printf '%s\n' "${report#"$whole_file_marker"}" ;;
         '<?xml'*) printf '%s\n' "$report" ;;
         *) printf '%s\n%s\n%s\n' "$head" "$report" "$tail" ;;
     esac > "$FAKE/run1.xml"
@@ -220,6 +222,33 @@ first misplaced-root-suite 1 1 "a <testsuite> root without <testsuites>, a() fai
 <testsuite name=\"TestResults\">
 $fail_a
 </testsuite>"
+printed=""
+
+linux_body=$(tail -n +2 "$here/retry-failed-tests-test/linux-first-run.xml")
+linux_form="$(cat "$here/retry-failed-tests-test/linux-first-run.xml")"
+printed="a()"
+first linux-form 0 2 "Linux's report (utf-8 declaration with standalone=\"no\", empty suites with a blank line): a() is run again, and passes" \
+    "$linux_form" 'Mod.Suite/a()'
+fails_alone="Mod.Suite|a()"
+first linux-form-fails-again 1 2 "Linux's report, a() failing again alone: the first run's failure stands" "$linux_form" 'Mod.Suite/a()'
+fails_alone=""
+linux_variant() {
+    first "linux-variant-$1" 1 1 "$2: refused, nothing is run again" "${whole_file_marker}$(printf '%b\n%s' "$3" "$linux_body")"
+}
+linux_variant leading-newline "Linux's declaration after a newline" '\n<?xml version="1.0" encoding="utf-8" standalone="no"?>'
+linux_variant leading-space "Linux's declaration after a space" ' <?xml version="1.0" encoding="utf-8" standalone="no"?>'
+linux_variant twice "Linux's declaration twice" '<?xml version="1.0" encoding="utf-8" standalone="no"?>\n<?xml version="1.0" encoding="utf-8" standalone="no"?>'
+linux_variant encoding-unknown "encoding utf-9" '<?xml version="1.0" encoding="utf-9" standalone="no"?>'
+linux_variant encoding-utf16 "encoding utf-16 on UTF-8 bytes" '<?xml version="1.0" encoding="utf-16" standalone="no"?>'
+linux_variant encoding-empty "an empty encoding" '<?xml version="1.0" encoding="" standalone="no"?>'
+linux_variant encoding-twice "two encodings" '<?xml version="1.0" encoding="utf-8" encoding="utf-8" standalone="no"?>'
+linux_variant standalone-first "standalone before encoding" '<?xml version="1.0" standalone="no" encoding="utf-8"?>'
+linux_variant standalone-maybe "standalone maybe" '<?xml version="1.0" encoding="utf-8" standalone="maybe"?>'
+linux_variant standalone-capitals "standalone NO" '<?xml version="1.0" encoding="utf-8" standalone="NO"?>'
+linux_variant extra-attribute "an extra attribute" '<?xml version="1.0" encoding="utf-8" standalone="no" extra="1"?>'
+linux_variant no-version "no version" '<?xml encoding="utf-8" standalone="no"?>'
+linux_variant capitals-target "<?XML …?>" '<?XML version="1.0" encoding="utf-8" standalone="no"?>'
+linux_variant text-after "text after the declaration" '<?xml version="1.0" encoding="utf-8" standalone="no"?>x'
 printed=""
 
 # Updated to the decided rule (no python3: the shell reader replaces python3 for both reports): it reads the toolchain's
