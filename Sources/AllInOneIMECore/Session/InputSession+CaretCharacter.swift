@@ -195,6 +195,7 @@ extension InputSession {
     /// input method put in (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as
     /// typed, punctuation). Nil where none of these is known either: the list opens, as at the start. What the field
     /// says isn't believed where it is a character ⌫ took out since the last one typed: the memory decides (`believed`).
+    /// The host's Accessibility is never asked for a character the session itself put in (`putInBySession`).
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return rememberedBeforeTrigger() }
@@ -204,7 +205,7 @@ extension InputSession {
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
             if let last = before.last, believed == last, !last.isNewline,
-               !(lastTyped.runEnd == last && !caretMovedSinceTyped), emptyByAccessibility() { return nil }
+               !putInBySession(last), emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
             return believed
         }
@@ -217,9 +218,17 @@ extension InputSession {
         return [.secure]
     }
 
+    /// Whether `last`, the character before the caret, is text the session itself put in or typed through, and the caret
+    /// has not moved since: the typed run's end, or `LastTyped.insertedCharacter` (dictation the key ended, a result, a
+    /// draft put in as typed; kept across a ⌫ only while that character is still left of the run). It is there, whatever
+    /// the field still tells, so Accessibility is not asked.
+    private func putInBySession(_ last: Character) -> Bool {
+        (lastTyped.runEnd == last || lastTyped.insertedCharacter == last) && !caretMovedSinceTyped
+    }
+
     /// Whether the host's Accessibility tells nothing is before the caret, where the field's text can't be believed: a host
     /// known to stay behind a ⌫ (`SessionServices.staleAfterBackspace`) and the magic key going by the field's character
-    /// (no memory decides it). Only 0 counts; any other number or none: the field's character stands, the mid-line rule as
+    /// (no memory decides it, and the session did not put that character in: `putInBySession`). Only 0 counts; any other number or none: the field's character stands, the mid-line rule as
     /// before. Asked once per key: the answer is kept for the rest of that key's reads (`accessibilityCaretAnswer`).
     private func emptyByAccessibility() -> Bool {
         let app = currentField.app
