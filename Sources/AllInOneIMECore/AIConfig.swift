@@ -476,25 +476,7 @@ public enum AIConfig {
         return Set(a.keys).union(b.keys).filter { a[$0] != b[$0] }
     }
 
-    /// `config` written into the file at `url` key by key: only `keys` (and their companions) take `config`'s values, a
-    /// key `config` no longer writes goes; every other key of the file stays as it was, its text untouched, one this
-    /// version doesn't know too. Inside an object-valued key (`appProfiles` per app, `redaction` per field, `openai` …)
-    /// only what changed from `old` to `config` is written (`merged`; a synced list item by item): a field written meanwhile by something else (a
-    /// Settings window's save over the Assistant's write, or the other way round) and fields this version doesn't know stay.
-    /// So do the marks of custom commands awaiting confirmation the writer didn't take away (`following`: a sync run's of
-    /// a command it brought since the writer read the file, which its save must not let run unconfirmed).
-    /// `old` is the config the writer last read or wrote. A missing file is written whole (`Config.write`): whether
-    /// there is one is decided under `fileLock` with the write, so a file another writer of this process made meanwhile
-    /// (an English word learned on a fresh install while Settings saves) is patched, never written over. `source`: the
-    /// file `old` was read from (`Config.loadFollowingLinks`), when the writer read it so: the save is bound to it
-    /// (`patchingFile`'s `readFrom`), and one gone meanwhile isn't written whole but refused. Read from no file there
-    /// (`found` false: a new user's settings, an empty profile): a file made there since is patched, in that place only (a
-    /// profile switched to refuses it); with still none, the file is made there whole, never over one made meanwhile.
-    public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, readFrom source: SystemFileOps.LinkTarget? = nil) throws {
-        fileLock.lock(); defer { fileLock.unlock() }
-        guard source?.found == true || FileManager.default.fileExists(atPath: url.path) else { return try config.write(readFrom: source, to: url) }
-        try writing(encoded(config), from: encoded(old), keys: keys, at: url, readFrom: source)
-    }
+    // `writing` and `merged`: AIConfig+Writing.swift.
 
     /// Held while this process reads the config file to change it and writes it back (`patchingFile`, `Config.write`,
     /// `Config.change`, `applying`, `writing`, `ICloudSync.writeConfig`, Settings' edits of the English words), and
@@ -504,32 +486,7 @@ public enum AIConfig {
     /// change. Recursive: a writer holding it patches the file.
     public static let fileLock = NSRecursiveLock()
 
-    /// The config file at `url` as a JSON object, `change` made to its top-level keys, and written back with only the
-    /// keys that changed rewritten (`JSONFileText.patched`): every other key keeps its text as it was, numbers too (a
-    /// large integer isn't turned into a float). Throws when it isn't a JSON object, or one that can't be changed in place
-    /// (nothing is written then). Under `fileLock`. A link at `url` (the user's dotfiles) is followed once: the file read
-    /// is the file written, and a link re-pointed between the two refuses the save (`SystemFileOps.writeFollowingLinks`):
-    /// no file gets another's bytes. `expected`: the file the change was made to what it held before (`Config.change`'s
-    /// read), when given: the file is read again bound to it, refused (thrown, nothing written) when a link leads
-    /// elsewhere now (`readFollowingLinks`).
-    public static func patchingFile(at url: URL, readFrom expected: SystemFileOps.LinkTarget? = nil, _ change: (inout [String: JSONValue]) throws -> Void) throws {
-        fileLock.lock(); defer { fileLock.unlock() }
-        let (data, source) = try SystemFileOps.readFollowingLinks(url, as: expected)
-        guard case var .object(file)? = (try? OutsideJSON.object(with: data)).flatMap(JSONValue.init) else {
-            throw ConfigError.malformed(path: url.path, detail: "not a JSON object")
-        }
-        let before = file
-        try change(&file)
-        let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
-        guard !changed.isEmpty else { return }
-        // Text it can't patch in place (it parses, but not as expected): left as it is. Written whole it would lose what
-        // a `JSONValue` doesn't keep (a large integer's digits, the order and the layout), and a change is never worth that.
-        // A UTF-16 or UTF-32 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
-        guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, setting: file, keys: changed) else {
-            throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
-        }
-        try SystemFileOps.writeFollowingLinks(Data(text.utf8), to: url, readFrom: source)
-    }
+    // `patchingFile`: AIConfig+FileJSON.swift.
 
     /// `config` as its file holds it, key by key.
     static func encoded(_ config: Config) -> [String: JSONValue] {

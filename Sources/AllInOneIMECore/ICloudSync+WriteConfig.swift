@@ -48,7 +48,7 @@ extension ICloudSync {
             // The commands as the file will hold them (`AIConfig.writing`), and their marks from them.
             var file = now
             if write.contains(commandsKey) {
-                file[commandsKey] = AIConfig.merged(file: now[commandsKey], old: then[commandsKey], new: values[commandsKey], key: commandsKey)
+                file[commandsKey] = AIConfig.merged(file: now[commandsKey], old: then[commandsKey], new: values[commandsKey], at: [commandsKey])
             }
             if let ending = marked(file, approved: current) { values[marksKey] = AIConfig.encoded(ending)[marksKey] }
             if values[marksKey] == now[marksKey] { write.remove(marksKey) } else { write.insert(marksKey) }

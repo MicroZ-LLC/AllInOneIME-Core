@@ -309,29 +309,6 @@ extension ICloudSync.Plan {
     }
 }
 
-extension AIConfig {
-    /// The new value of a key over what the file holds: objects field by field, at every depth, with only the fields that
-    /// changed from `old` to `new` written (one `new` has with another value takes it, one `old` had and `new` doesn't
-    /// goes); a field the writer left as it was keeps the file's value, and so does one neither knows. A synced list
-    /// (`key`, the path of the field: "redaction.customWords") takes only what changed from `old` to `new`
-    /// (`ICloudSync.listMerged`): an item another writer (a sync run, Settings) added or removed meanwhile stays so; a
-    /// list the file leaves out while it's empty is one (`ICloudSync.writersList`), and one merged past its limit (two
-    /// fifth languages) is `new`, the writer's, whole. Anything else is `new`'s. Only the custom commands are `new`'s
-    /// whole when the file holds the same ones in another order (a command this version can't read put last as the
-    /// config was written); another list keeps the file's order (a language another writer put first stays first).
-    static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, key: String) -> JSONValue? {
-        if let list = ICloudSync.writersList(file: file, old: old, new: new, key: key, wholeOnReorder: key == ICloudSync.commandsKey,
-                                             newer: new) { return list }
-        guard case let .object(newFields)? = new, case var .object(fields)? = file else { return new }
-        let oldFields: [String: JSONValue]
-        if case let .object(known)? = old { oldFields = known } else { oldFields = [:] }
-        for name in Set(newFields.keys).union(oldFields.keys) where newFields[name] != oldFields[name] {
-            fields[name] = newFields[name].flatMap { merged(file: fields[name], old: oldFields[name], new: $0, key: key + "." + name) }
-        }
-        return .object(fields)
-    }
-}
-
 /// A synced list's change from `old` to `new`, applied to `file` (`ICloudSync.listMerged`): each list's items by their
 /// identity (the first of each, for the identity's value), in dictionaries, so that a merge of thousands of words is
 /// linear.
