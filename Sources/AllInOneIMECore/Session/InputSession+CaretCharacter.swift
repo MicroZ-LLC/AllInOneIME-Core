@@ -252,11 +252,12 @@ extension InputSession {
     /// (no memory decides it and the session did not put that character in: `putInBySession`; or what was before the run
     /// decides: `beforeRunDecides`). Only an answer of 0 that is still current counts (`CaretOffsetRead.current`, asked
     /// off the key's path: `askCaretOffset`); any other number, none, or one that is stale: the field's character stands,
-    /// the mid-line rule as before. Nothing here waits or calls the shell.
+    /// the mid-line rule as before. A mouse button is asked as `LastTyped.endRun` does (where the shell tells buttons, the wheel
+    /// does not drop the answer; where it does not, any pointer use does). Nothing here waits or calls the shell.
     private func emptyByAccessibility() -> Bool {
         guard services.staleAfterBackspace(currentField.app) else { return false }
         return lastTyped.caretOffsetRead.current(focus: fieldSession, now: ProcessInfo.processInfo.systemUptime,
-                                                 moved: { caretMayHaveMoved(within: $0) }) == 0
+                                                 moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) }) == 0
     }
 
     /// Where a click kept what ⌫ took out (`LastTyped.keptByClick`), whether the magic key went by the memory (no text).

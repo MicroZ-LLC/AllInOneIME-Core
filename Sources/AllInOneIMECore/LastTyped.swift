@@ -59,7 +59,8 @@ public struct LastTyped: Equatable, Sendable {
     /// the focus is back (`focused`); any other forgetting forgets it too, but a click (`pointed`).
     private var away: String?
     /// `focused` brought the record kept for the focus back, at `restoredAt`: mouse buttons used while away were heard and
-    /// left (`pointed`), so the next key's `endRun` counts only the ones after the return; nothing else is forgotten but
+    /// left (`pointed`), so the next key's `endRun` counts only the ones more than `clickLetGo` after the return (the
+    /// returning click's own button-up comes just after it); nothing else is forgotten but
     /// by a later event.
     private var restored = false
     private var restoredAt: TimeInterval = 0
@@ -238,10 +239,11 @@ public struct LastTyped: Equatable, Sendable {
     /// of: the caret may be elsewhere, so the run is over as it is for a click heard of (`pointed`): the next key goes by
     /// what the field tells, not by the old run's end (`staleHost`: as `pointed` keeps what ⌫ took out of a run it took out
     /// whole, a click back into a stale host's box being the same click). Where the record came back with the focus, only a click after the
-    /// return counts: the ones made while away were heard and left (`restored`). Nothing is ended where the run is empty (a record kept after a click
+    /// return counts: the ones made while away were heard and left (`restored`), and the button-up of the click that brought the focus back
+    /// (within `clickLetGo` of the return, not heard as an event) is not "a click after the return". Nothing is ended where the run is empty (a record kept after a click
     /// for a field behind a ⌫ is `pointed`'s: `keptByClick`; a run ⌫ took out whole is ended as any other).
     public mutating func endRun(moved: (TimeInterval) -> Bool, now: TimeInterval, staleHost: Bool = false) {
-        let since = now - max(time + ownClick, restored ? restoredAt : 0)
+        let since = now - max(time + ownClick, restored ? restoredAt + Self.clickLetGo : 0)
         restored = false
         guard !run.isEmpty || (!taken.isEmpty && !keptByClick), away == nil, since > 0, moved(since) else { return }
         pointed(staleHost: staleHost)

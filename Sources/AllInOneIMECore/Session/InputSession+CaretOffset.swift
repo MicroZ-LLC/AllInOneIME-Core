@@ -8,11 +8,15 @@ extension InputSession {
     /// password field, or where the field's text stays here: after a key or a click only where secure input is known to be
     /// off (`CaretOffsetRead.secureOff`: a key or modifier change told so since the focus, or the field was told to be no
     /// password field, which the shell does only where secure input isn't on); as a field takes the focus nothing is told
-    /// of it yet, and the read is only a number. Nothing waits for the answer (`LastTyped.caretOffsetRead`).
+    /// of it yet, and the read is only a number. The ask records whether a paste was just seen (`LastTyped.pasteJustSeen`): the
+    /// answer is then never used, as the host's Accessibility may lag the paste for longer than the window. Nothing waits for
+    /// the answer (`LastTyped.caretOffsetRead`).
     func askCaretOffset(click: Bool = false, atFocus: Bool = false) {
         guard services.staleAfterBackspace(currentField.app), !fieldTextStaysHere, !secureInputActive(), passwordField != .yes,
               atFocus || passwordField == .no || lastTyped.caretOffsetRead.secureOff else { return }
-        let id = lastTyped.caretOffsetRead.ask(focus: fieldSession, at: ProcessInfo.processInfo.systemUptime, click: click)
+        let now = ProcessInfo.processInfo.systemUptime
+        let id = lastTyped.caretOffsetRead.ask(focus: fieldSession, at: now, click: click, atFocus: atFocus,
+                                               atPaste: lastTyped.pasteJustSeen(now: now))
         emit(.readCaretOffset(id: id, focus: fieldSession))
     }
 
