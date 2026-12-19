@@ -60,19 +60,14 @@ struct Quality079CoreSync3ThirdMacAcceptanceTests {
 
     /// The scenario (above); C adds foxtrot at 14 and syncs (its merge reads B's entry: no delta, made without #1); A syncs
     /// at 15; then rounds of A, B, C from 16. Expected: delta, echo and foxtrot on all three Macs and the same list, and one
-    /// more run of each uploads nothing. Today C has no common copy with B (its record is its own upload from A's), reads
-    /// delta as removed by B, and A's marker is settled by C's entry: delta is lost everywhere. A known limit left for a
-    /// later round (the fix for the old-view finding keeps only a Mac's own uploads, which C hasn't), so the expectations
-    /// are wrapped in `withKnownIssue`: the test flags once someone fixes it.
+    /// more run of each uploads nothing.
     @Test func aThirdMacsEditAfterTakingAnUploadDoesNotLoseItBecauseOfAnEntryMadeWithoutIt() throws {
         let (r, c) = try scenario("q079-sync3-third-edit")
         c.edit(at: pt(14)) { $0.customCommands.append(probeCommand("foxtrot")) }
         c.sync(at: pt(14.5))
         r.p.a.sync(at: pt(15))
         rounds(r, c, from: 16)
-        withKnownIssue("a third Mac that took A's upload and edited the list reads B's older entry as a removal of it", isIntermittent: false) {
-            expectAll(r, c, ["delta", "echo", "foxtrot", "alpha", "beta", "gamma"])
-        }
+        expectAll(r, c, ["delta", "echo", "foxtrot", "alpha", "beta", "gamma"])
     }
 
     /// The control: the same scenario, but C only reads (no foxtrot). Expected: delta and echo on all three Macs, the same
