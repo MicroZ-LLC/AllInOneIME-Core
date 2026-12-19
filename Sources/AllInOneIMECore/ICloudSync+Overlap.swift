@@ -97,7 +97,8 @@ extension ICloudSync {
     }
 
     /// What `plan` has this Mac upload (`outgoing`) of the lists, noted for the next run (`settleUploads`): the
-    /// record each was made from (`known`), and the upload itself, among the last `keptUploadCount` unsettled ones. An
+    /// record each was made from (`known`), and the upload itself, among the last `keptUploadCount` unsettled ones (an
+    /// upload that is the latest kept one again, by its stamp, is that one and takes no second place). An
     /// upload on top of one still unsettled (its marker stands) keeps that marker, the oldest `before`, as the
     /// fallback: the list before the first unsettled upload, which advances only when another Mac settles them. A
     /// dropped upload doesn't advance it either: that would lose what the other Mac never saw. Limit: an item can
@@ -108,7 +109,9 @@ extension ICloudSync {
             let record = known[key].flatMap { $0.stamp.isJoining ? nil : $0 }
             guard let before = known[beforeKey(key)] ?? record else { continue }
             plan.entries[beforeKey(key)] = before
-            for (index, upload) in ([sent] + keptUploads(of: key, in: known)).prefix(keptUploadCount).enumerated() {
+            let kept = keptUploads(of: key, in: known)
+            let uploads = kept.first?.stamp == sent.stamp ? kept : [sent] + kept
+            for (index, upload) in uploads.prefix(keptUploadCount).enumerated() {
                 plan.entries[uploadKey(key, index + 1)] = upload
             }
         }
