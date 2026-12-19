@@ -164,4 +164,94 @@ struct TeamsAtAccessibilityCaretTests {
             #expect(spy.count == 0, "\(field), \(shows), \(input): letters asked \(spy.count) times: \(typist.state)")
         }
     }
+
+    // MARK: - Round 2: asked at most once per key press (P1), never where the session itself typed the character (P2)
+
+    /// P1. One magic key press asks the hook at most once, though the read loop reads more than once (a selection is wanted
+    /// too when the answer is 0; `Composer.magicKeyAtStart` decides again): scenarios a and b, Accessibility 0, the list opens.
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func oneKeyPressAsksAtMostOnceWhenTheListOpens(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let a = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese, there: "测试")
+            let spyA = Self.accessibility(0, in: a)
+            a.magicKey()
+            #expect(a.listOpen, "\(field), \(shows): new session, 测试, accessibility 0, \(trigger): \(a.state)")
+            #expect(spyA.count == 1, "\(field), \(shows): new session, \(trigger): asked \(spyA.count) times, at most once: \(a.state)")
+
+            let b = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese, there: "@")
+            let spyB = Self.accessibility(0, in: b)
+            b.rig.clickInTheField()
+            b.backspace()
+            b.magicKey()
+            #expect(b.listOpen, "\(field), \(shows): @, click, ⌫, accessibility 0, \(trigger): \(b.state)")
+            #expect(spyB.count == 1, "\(field), \(shows): @, click, ⌫, \(trigger): asked \(spyB.count) times, at most once: \(b.state)")
+        }
+    }
+
+    /// P1. Accessibility not 0 (3: a stale client character): still asked once, today's result (the key's own character).
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func oneKeyPressAsksAtMostOnceWhenAccessibilityIsNotZero(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let a = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese, there: "测试")
+            let spyA = Self.accessibility(3, in: a)
+            a.magicKey()
+            #expect(TeamsAt.typedItsOwn(a, trigger, .chinese), "\(field), \(shows): new session, accessibility 3, \(trigger): \(a.state)")
+            #expect(spyA.count == 1, "\(field), \(shows): new session, accessibility 3, \(trigger): asked \(spyA.count) times, at most once: \(a.state)")
+
+            let b = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese, there: "@")
+            let spyB = Self.accessibility(3, in: b)
+            b.rig.clickInTheField()
+            b.backspace()
+            b.magicKey()
+            #expect(TeamsAt.typedItsOwn(b, trigger, .chinese), "\(field), \(shows): @, click, ⌫, accessibility 3, \(trigger): \(b.state)")
+            #expect(spyB.count == 1, "\(field), \(shows): @, click, ⌫, accessibility 3, \(trigger): asked \(spyB.count) times, at most once: \(b.state)")
+        }
+    }
+
+    /// h. Stale host, empty box, the session types "ab" (English letters; the client tells "ab"), then the magic key: the
+    /// session typed the character itself, so the hook is not asked; the key's own character follows (mid-line rule).
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func hTypedLettersThenTheKeyNeverAsks(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .english)
+            let spy = Self.accessibility(0, in: typist)
+            typist.type("ab")
+            try #require(typist.host.document == "ab", "the premise: \(field), \(shows): \(typist.state)")
+            typist.magicKey()
+            #expect(spy.count == 0, "\(field), \(shows), \(trigger): typed ab, asked \(spy.count) times: \(typist.state)")
+            #expect(TeamsAt.typedItsOwn(typist, trigger, .english) && typist.host.document.hasPrefix("ab"),
+                    "\(field), \(shows), \(trigger): typed ab: \(typist.state)")
+        }
+    }
+
+    /// h (Chinese). The session commits 你好 (nihao, Space), then the key: not asked, the key's own character after 你好.
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func hCommittedWordThenTheKeyNeverAsks(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese)
+            let spy = Self.accessibility(0, in: typist)
+            typist.type("nihao")
+            typist.rig.press(FakeHost.space)
+            try #require(typist.host.document == "你好", "the premise: \(field), \(shows): \(typist.state)")
+            typist.magicKey()
+            #expect(spy.count == 0, "\(field), \(shows), \(trigger): committed 你好, asked \(spy.count) times: \(typist.state)")
+            #expect(TeamsAt.typedItsOwn(typist, trigger, .chinese) && typist.host.document.hasPrefix("你好"),
+                    "\(field), \(shows), \(trigger): committed 你好: \(typist.state)")
+        }
+    }
+
+    /// i. Stale host, one letter "a", the key at once, the hook would say 0 (Accessibility not updated yet): not asked, "a@"
+    /// typed, no list.
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func iOneLetterThenTheKeyNeverAsks(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .english)
+            let spy = Self.accessibility(0, in: typist)
+            typist.type("a")
+            typist.magicKey()
+            #expect(spy.count == 0, "\(field), \(shows), \(trigger): typed a, asked \(spy.count) times: \(typist.state)")
+            #expect(TeamsAt.typedItsOwn(typist, trigger, .english) && typist.host.document.hasPrefix("a"),
+                    "\(field), \(shows), \(trigger): typed a, accessibility 0: \(typist.state)")
+        }
+    }
 }
