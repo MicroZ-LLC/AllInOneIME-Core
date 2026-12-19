@@ -41,6 +41,13 @@ enum TeamsAt {
         typist.host.session.services.staleAfterBackspace = { $0 == app }
     }
 
+    /// The field takes the focus (again): a stale host asks the shell how many characters are before the caret
+    /// (`SessionOutput.readCaretOffset`), answered by `FakeHost.accessibilityCaretOffset` before the next key. Call after
+    /// `markStale` (`typist`) and after the field's text is told (`there`).
+    static func takeFocus(_ typist: Typist) {
+        typist.host.focus()
+    }
+
     /// ⌫ alone, `count` times, which the session lets through to the app.
     static func backspace(_ count: Int, in typist: Typist) {
         for _ in 0..<count { typist.backspace() }

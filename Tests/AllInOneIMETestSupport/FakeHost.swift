@@ -60,6 +60,12 @@ public final class FakeHost: @unchecked Sendable {
     /// A key reads only what the session wants of the field (`InputSession.fieldWants`), asked until it wants nothing
     /// more, as the Mac does: its text isn't told with every key, only once a pause asks for it (`SessionOutput.readField`).
     public var readsWhatIsWanted = false
+    /// The host's own Accessibility, as the shell reads it off the key's path (`SessionOutput.readCaretOffset`): the number of
+    /// characters before the caret it tells for `app`, nil where it can't tell. Each read asked is answered with it, read when
+    /// the answer is handed over: once the key being handled is answered, else before the next key (as the Mac's read off the
+    /// main thread usually is), held back with `fieldReadsWait`. Nil (the default): the shell never answers; a test hands
+    /// over `SessionEvent.caretOffset` itself (`caretOffsetReads` has the ids asked).
+    public var accessibilityCaretOffset: ((_ app: String?) -> Int?)?
     /// The field is read once the test says (`answerFieldReads`), not at once: keys may come before what it says.
     public var fieldReadsWait = false
     /// The same for the selection read after the "@" key (`SessionOutput.readSelection`): a slow Accessibility read, landed
@@ -120,6 +126,10 @@ public final class FakeHost: @unchecked Sendable {
     public private(set) var fieldReads = 0
     /// The reads of whether the field is a password field asked off the key's thread (`SessionOutput.readPasswordField`).
     public private(set) var passwordFieldReads = 0
+    /// The reads of the caret offset asked for (`SessionOutput.readCaretOffset`), in order: the id and the focus.
+    public var caretOffsetReads: [(id: Int, focus: Int)] {
+        outputs.compactMap { if case let .readCaretOffset(id, focus) = $0 { (id, focus) } else { nil } }
+    }
     /// The conversation reads asked for (`SessionOutput.readConversation`), in order: the focus and the parts.
     public private(set) var conversationReads: [(focus: Int, parts: ConversationRead.Parts)] = []
     /// The replacements read back before they were made (`SessionOutput.checkNextReplace`).
@@ -306,6 +316,14 @@ public final class FakeHost: @unchecked Sendable {
         if fieldReadsWait { waitingReads.append(told) } else { send(told) }
     }
 
+    /// The answer to a read of the caret offset (`SessionOutput.readCaretOffset`): `accessibilityCaretOffset` as it tells
+    /// now, held back with `fieldReadsWait`.
+    private func tellCaretOffset(id: Int, focus: Int) {
+        guard let tell = accessibilityCaretOffset else { return }
+        let told = SessionEvent.caretOffset(tell(app), id: id, focus: focus)
+        if fieldReadsWait { waitingReads.append(told) } else { send(told) }
+    }
+
     /// Types `text`, a key a character ("@" with Shift, " " the space bar).
     public func type(_ text: String) {
         for character in text {
@@ -486,6 +504,13 @@ public final class FakeHost: @unchecked Sendable {
             case let .readBeforeRun(id, focus):
                 // Once the key is answered, off its thread as the Mac reads it (held back with `fieldReadsWait`).
                 if inKey { afterKey.append { [weak self] in self?.tellBeforeRun(id: id, focus: focus) } } else { tellBeforeRun(id: id, focus: focus) }
+            case let .readCaretOffset(id, focus):
+                // Once the key is answered, or before the next one where it was asked outside a key, off the key's thread.
+                if inKey {
+                    afterKey.append { [weak self] in self?.tellCaretOffset(id: id, focus: focus) }
+                } else {
+                    beforeKey.append { [weak self] in self?.tellCaretOffset(id: id, focus: focus) }
+                }
             case let .readSelection(id):
                 // Once the key is answered, as the Mac reads it with Accessibility: the field's selection.
                 let told = SessionEvent.selection((reading?.context() ?? context).selection, id: id)
