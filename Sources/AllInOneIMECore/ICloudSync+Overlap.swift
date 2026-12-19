@@ -97,8 +97,7 @@ extension ICloudSync {
     }
 
     /// What `plan` has this Mac upload (`outgoing`) of the lists, noted for the next run (`settleUploads`): the
-    /// record each was made from (`known`), and the upload itself, among the last `keptUploadCount` unsettled ones (an
-    /// upload that is the latest kept one again, by its stamp, is that one and takes no second place). An
+    /// record each was made from (`known`), and the upload itself, among the last `keptUploadCount` unsettled ones. An
     /// upload on top of one still unsettled (its marker stands) keeps that marker, the oldest `before`, as the
     /// fallback: the list before the first unsettled upload, which advances only when another Mac settles them. A
     /// dropped upload doesn't advance it either: that would lose what the other Mac never saw. Limit: an item can
