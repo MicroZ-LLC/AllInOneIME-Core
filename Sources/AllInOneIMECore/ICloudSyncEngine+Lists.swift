@@ -75,6 +75,23 @@ extension ICloudSyncEngine {
         return state.ownConfigWrite.map { abs(date.timeIntervalSince($0)) < 0.002 } == true ? nil : date
     }
 
+    /// A run while sync is off (the app runs one after every config change): nothing of iCloud read or written. What it
+    /// had synced rejoins when it is turned on again (`State.paused`), and this Mac's changes of the lists whose items
+    /// have times are kept as the run finds them, as when iCloud can't be reached (`unavailable`, `State.pending`), with
+    /// the items removed (`ICloudSync.removals`): the rejoin merges each item by the time it was edited or removed here,
+    /// not by the config file's last save, which may be of anything else, nor as of the turn-on.
+    func off(_ config: Config, now: Date) -> Report {
+        var state = ICloudSync.State.load(from: stateURL)
+        let pending = ICloudSync.pending(local: ICloudSync.values(of: config, in: state.synced), known: state.entries,
+                                         waited: state.pending, mac: state.macID, now: now, changedAt: configChangeDate(state))
+        if !state.synced.isEmpty, state.paused != state.synced || pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
+            state.paused = state.synced
+            state.pending = pending
+            try? state.write(to: stateURL)
+        }
+        return Report(outcome: .off)
+    }
+
     /// A run that can't reach iCloud Drive (`Report.Outcome.unavailable`: turned off, signed out): nothing of iCloud read
     /// or written, but this Mac's changes of the lists whose items have times kept as the run finds them
     /// (`ICloudSync.pending`, `State.pending`), each item as old as when a run first found it changed (the config file's
@@ -83,7 +100,7 @@ extension ICloudSyncEngine {
         var state = ICloudSync.State.load(from: stateURL)
         let pending = ICloudSync.pending(local: ICloudSync.values(of: config, in: config.iCloudSync.categories), known: state.entries,
                                          waited: state.pending, mac: state.macID, now: now, changedAt: configChangeDate(state))
-        if pending.mapValues(\.json) != state.pending.mapValues(\.json) {
+        if pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
             state.pending = pending
             try? state.write(to: stateURL)
         }

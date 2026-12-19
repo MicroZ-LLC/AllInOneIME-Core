@@ -219,9 +219,12 @@ extension ICloudSync {
         let theirs = timedByValue(theirs, on: record, key: key)
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
         // The order on the record's whole list: an item either Mac changed, left out of the common copy, still has its place.
-        guard let value = listMerged(file: older.value, old: commonItems(key, record, mine: mine, theirs: theirs), new: newer.value,
+        guard let listed = listMerged(file: older.value, old: commonItems(key, record, mine: mine, theirs: theirs), new: newer.value,
                                      key: key, order: record.value, fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
-        if value == mine.value, mine.stamp > theirs.stamp { return mine }  // nothing of iCloud's to add: up as it is
+        let value = droppingRemoved(listed, key: key, mine: mine, theirs: theirs)
+        // Nothing of iCloud's to add: up as it is. Not when a removal of this Mac's won over an edit of iCloud's: this Mac's
+        // list then carries it, and has seen iCloud's entry (`seen`), or that Mac would merge its edit back in.
+        if listed == mine.value, mine.stamp > theirs.stamp { return mine }
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
         var merged = Entry(value: value, stamp: stamp, base: changeBase(key, record),
@@ -322,6 +325,7 @@ extension ICloudSync {
         var entry = Entry(value: value, stamp: stamp, base: changeBase(key, record),
                           itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [record, waited].compactMap { $0 }))
         entry.seen = lineage(key, record)
+        entry.removed = removals(key, record: record, value: value, waited: waited, at: nil)
         return entry
     }
 

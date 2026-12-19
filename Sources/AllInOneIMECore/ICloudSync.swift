@@ -312,7 +312,7 @@ public enum ICloudSync {
             if !questionsSeen.isEmpty { fields["questionsSeen"] = .object(questionsSeen.mapValues { .string(ICloudSync.dateText($0)) }) }
             if let questionsCleared { fields["questionsCleared"] = .string(ICloudSync.dateText(questionsCleared)) }
             if !pendingRemovals.isEmpty { fields["pendingRemovals"] = .array(pendingRemovals.map(\.rawValue).sorted().map { .string($0) }) }
-            if !pending.isEmpty { fields["pending"] = .object(pending.mapValues(\.json)) }
+            if !pending.isEmpty { fields["pending"] = .object(pending.mapValues(\.stateJSON)) }
             if !rejected.isEmpty {
                 fields["rejected"] = .object(rejected.mapValues { rejection in
                     .object(["modified": .string(ICloudSync.dateText(rejection.stamp.modified)), "by": .string(rejection.stamp.by),

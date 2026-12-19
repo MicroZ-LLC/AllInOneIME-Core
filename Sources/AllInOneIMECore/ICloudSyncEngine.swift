@@ -118,15 +118,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {  // used from one queue at
             return Report(outcome: .failed(Self.describe(error)))
         }
         let settings = config.iCloudSync
-        guard settings.enabled else {
-            // Off: what it had synced rejoins when it is turned on again.
-            var state = ICloudSync.State.load(from: stateURL)
-            if !state.synced.isEmpty, state.paused != state.synced {
-                state.paused = state.synced
-                try? state.write(to: stateURL)
-            }
-            return Report(outcome: .off)
-        }
+        guard settings.enabled else { return off(config, now: now) }
         guard folder.isAvailable else { return unavailable(config, now: now) }
         var state = ICloudSync.State.load(from: stateURL)
         var report = Report(outcome: .synced)

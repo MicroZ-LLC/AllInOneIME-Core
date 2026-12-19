@@ -41,6 +41,11 @@ extension ICloudSync {
         /// older than this Mac's own upload was made without it (`ICloudSync.overwritten`). Nil: not told (a join's, a
         /// version before 0.7.9's), which is never taken for made without.
         public var seen: Date?
+        /// On a pending change (`State.pending`) of a synced list whose items have times: the items of the record this
+        /// Mac removed, each as old as when a run first found it gone (`ICloudSync.removals`), so that a rejoin can tell a
+        /// removal newer than another Mac's edit of the item from an older one. This Mac's own note: never in
+        /// `settings.json` (`json` leaves it out; `stateJSON` keeps it), where a removal has no time.
+        public var removed: [String: Date]?
 
         public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil, itemTimes: [String: Date]? = nil) {
             self.value = value
@@ -79,6 +84,13 @@ extension ICloudSync {
             return .object(fields)
         }
 
+        /// As this Mac's `state.json` holds a pending change (`State.pending`): `json`, and the removals it notes.
+        var stateJSON: AIConfig.JSONValue {
+            guard case var .object(fields) = json, let removed, !removed.isEmpty else { return json }
+            fields["removedModified"] = .object(removed.mapValues { .string(ICloudSync.dateText($0)) })
+            return .object(fields)
+        }
+
         /// An entry of `settings.json`; nil when it isn't one (no stamp, a value and a tombstone at once …). A `base`
         /// that isn't a stamp is left out, and so is an item's time that isn't a date.
         public init?(json: AIConfig.JSONValue) {
@@ -94,6 +106,9 @@ extension ICloudSync {
             if case let .string(text)? = fields["seen"] { seen = ICloudSync.date(text) }
             if case let .object(times)? = fields["itemsModified"] {
                 itemTimes = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
+            }
+            if case let .object(times)? = fields["removedModified"] {
+                removed = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
             }
         }
 
