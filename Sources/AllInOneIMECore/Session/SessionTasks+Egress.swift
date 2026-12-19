@@ -27,7 +27,7 @@ extension SessionTasks {
             }
             guard let sent = verdict.sent([followUp])?.first else {
                 Self.log.notice("resume: nothing sent: the settings can't be read")
-                return post(.notice(Egress.unreadable(language: language)))
+                return post(.notice(Egress.unreadableFollowUp(language: language)))
             }
             post(.notice(Egress.told(opened, hidden: verdict.hiddenCount, language: language) ?? ""))
             do {

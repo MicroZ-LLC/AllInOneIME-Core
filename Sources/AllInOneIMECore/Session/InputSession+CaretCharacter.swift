@@ -18,8 +18,10 @@ extension InputSession {
         lastTyped.keyCame()
         dropStaleRead()
         // A click only the system told of (no event) ends the old run before this key extends it and renews its time. Only
-        // the button is asked (a key asks nothing of the pointer where no rows may show: SuggestionsSessionTests).
-        lastTyped.endRun(moved: { services.buttonUsedWithin($0) }, now: ProcessInfo.processInfo.systemUptime)
+        // the button is asked where the shell can tell it from the wheel, else the pointer (`caretMayHaveMoved`), and only
+        // with a run to end (a key asks nothing of the pointer where no rows may show: SuggestionsSessionTests).
+        lastTyped.endRun(moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) },
+                         now: ProcessInfo.processInfo.systemUptime, staleHost: services.staleAfterBackspace(currentField.app))
         if context.selectedRange?.isEmpty == false { lastTyped.forget() }
     }
 
@@ -199,10 +201,13 @@ extension InputSession {
     /// input method put in (`LastTyped.insertedCharacter`: a candidate picked with a key or a click, pinyin put in as
     /// typed, punctuation). Nil where none of these is known either: the list opens, as at the start. What the field
     /// says isn't believed where it is a character ⌫ took out since the last one typed: the memory decides (`believed`).
-    /// The host's Accessibility is never asked for a character the session itself put in (`putInBySession`), nor, where
-    /// the field's character is believed as it is, within 0.5 s of a paste the app took (`LastTyped.pasteJustSeen`: its
-    /// Accessibility may not have caught up with it; other shortcuts such as ⌘⌫ do not count); where a character ⌫ took out is told and what was before the run
-    /// decides (`beforeRunDecides`), it is asked: the answer 0 means the box is empty.
+    /// The host's Accessibility is asked (the answer 0 means the box is empty) only where the field's character is
+    /// believed as it is, or what was before the run decides (`beforeRunDecides`), and never
+    ///   - for a character the session itself put in (`putInBySession`);
+    ///   - within 0.5 s of a paste the app took (`LastTyped.pasteJustSeen`, for both conditions: its Accessibility may not
+    ///     have caught up with the pasted text; other shortcuts such as ⌘⌫ do not count);
+    ///   - for what was before the run where that is text the session put in itself, or a paste did
+    ///     (`LastTyped.beforeRunIsSessionText`).
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
         guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return rememberedBeforeTrigger() }
@@ -212,13 +217,16 @@ extension InputSession {
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
             if let last = before.last, believed == last, !last.isNewline,
-               !putInBySession(last), !lastTyped.pasteJustSeen(now: ProcessInfo.processInfo.systemUptime), emptyByAccessibility() { return nil }
-            if let believed, believed != before.last, !believed.isNewline, beforeRunDecides(believed),
+               !putInBySession(last), !pasteJustSeen, emptyByAccessibility() { return nil }
+            if let believed, believed != before.last, !believed.isNewline, !pasteJustSeen, beforeRunDecides(believed),
                emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
             return believed
         }
     }
+
+    /// Whether the app took a paste in the last 0.5 s (`LastTyped.pasteJustSeen`).
+    private var pasteJustSeen: Bool { lastTyped.pasteJustSeen(now: ProcessInfo.processInfo.systemUptime) }
 
     /// Whether `last`, the character before the caret, is text the session itself put in or typed through, and the caret
     /// has not moved since: the typed run's end, or `LastTyped.insertedCharacter` (dictation the key ended, a result, a
@@ -231,9 +239,10 @@ extension InputSession {
     /// Whether `believed` is what was before the run (`LastTyped.beforeRun`), which decides because the field tells a
     /// character ⌫ took out: in a stale host that character was itself copied from the stale field when the run started, so
     /// it is not known to be real (Teams: a typed word taken out again in an emptied box). Nothing typed or put in is left
-    /// in the run (`LastTyped.runEnd`).
+    /// in the run (`LastTyped.runEnd`). Not where `beforeRun` was itself copied from text the session put in, or a paste
+    /// (`LastTyped.beforeRunIsSessionText`): that text is really there, whatever Accessibility says.
     private func beforeRunDecides(_ believed: Character) -> Bool {
-        guard services.staleAfterBackspace(currentField.app), lastTyped.runEnd == nil,
+        guard services.staleAfterBackspace(currentField.app), lastTyped.runEnd == nil, !lastTyped.beforeRunIsSessionText,
               case let .some(before)? = lastTyped.beforeRun else { return false }
         return before == believed
     }

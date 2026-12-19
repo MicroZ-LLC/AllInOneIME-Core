@@ -100,9 +100,9 @@ public struct SessionServices {
     public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     /// Whether a mouse button or a drag was used in the last `seconds`, anywhere: `pointerUsedWithin` without the wheel,
     /// so that the wheel over the session's own panels doesn't hide a click in the field before it
-    /// (`InputSession.caretMayHaveMoved`). A shell that can't tell them apart leaves it false: `pointerUsedWithin` then
-    /// tells the clicks too.
-    public var buttonUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    /// (`InputSession.caretMayHaveMoved`). Nil (the default): the shell can't tell buttons from the wheel, and
+    /// `pointerUsedWithin` tells the clicks too (`InputSession.caretMayHaveMoved`, the typed run's end).
+    public var buttonUsedWithin: ((_ seconds: TimeInterval) -> Bool)?
     /// Whether a key went down in the last `seconds`, anywhere, also one the input method was never handed (a shortcut
     /// the app's menu or the system took): the voice key held with it is that shortcut's, no dictation
     /// (`Composer.keyPressedWithin`). A shell that can't tell leaves it false.

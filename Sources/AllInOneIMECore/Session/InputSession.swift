@@ -396,7 +396,7 @@ public final class InputSession {
 
     private func focus(_ info: FieldInfo) {
         learnTypedInEnglish(englishModeWords.leftField())  // the field's before: by what it is
-        lastTyped.focused(app: info.app)
+        lastTyped.focused(app: info.app, at: ProcessInfo.processInfo.systemUptime)
         fieldText = nil
         fieldSession += 1
         field = info
@@ -573,7 +573,7 @@ public final class InputSession {
     /// What the token, autocomplete's suggestion, the character before the caret and the words typed in English mode go
     /// by; a Shift-click is told by any use of the pointer.
     func caretMayHaveMoved(within seconds: TimeInterval) -> Bool {
-        services.buttonUsedWithin(seconds)
+        services.buttonUsedWithin?(seconds) == true
             || services.pointerUsedWithin(panelWheelAt.map { min(seconds, services.uptime() - $0) } ?? seconds)
     }
 
@@ -1154,7 +1154,7 @@ public final class InputSession {
                     log.notice("selection replaced (\(selection.range == nil ? "what is selected" : "its range"), \(text.count) characters)")
                 }
                 lastInserted = text
-                lastTyped.forget()
+                lastTyped.forget(sessionText: true)
                 followEnglishInserted(text)
             case let .typeOut(text):
                 let text = intoField(text)
