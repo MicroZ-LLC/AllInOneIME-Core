@@ -34,11 +34,75 @@ extension ICloudSyncEngine {
         return merged
     }
 
+    /// The record and the upload of each key the run put in the config (`applied`), as this Mac writes them (`after`): a
+    /// merge is a change of this Mac's, stamped `now` by `mac`, and goes up; a value taken whole is iCloud's entry.
+    static func recordApplied(_ applied: [String], plan: inout ICloudSync.Plan, after: [String: AIConfig.JSONValue],
+                              incoming: [String: ICloudSync.Entry], local: [String: AIConfig.JSONValue], now: Date, mac: String) {
+        for key in applied {
+            if let entry = plan.merges[key] {
+                if after[key] == entry.value, plan.listMerged[key] == nil {
+                    // iCloud's already holds all of this Mac's: taken as it is (a join's merge is settled).
+                    plan.entries[key] = entry
+                } else {
+                    // Each item of iCloud's it took as it is as old as it is there (`joinMerge`), up and recorded.
+                    let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
+                        ?? ICloudSync.joinMerge(key, after[key], stamp: .init(modified: now, by: mac), with: entry)
+                    plan.outgoing[key] = mine
+                    // A join's merge stays provisional (merged again, not replaced) until iCloud carries it; its
+                    // `base` is the stamp it goes up with (a change made on top of it isn't merged again).
+                    plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: mac) : mine
+                }
+            } else if let entry = incoming[key] {
+                // With the merge it derives from (`Entry.base`) and its items' times, for a change made here on top.
+                plan.entries[key] = entry.with(value: after[key])
+            }
+            // The English words given back those added (`ICloudSync.applying`): a change made here on top of what the
+            // run had, stamped now, and up, so that every Mac offers them.
+            if key == ICloudSync.englishWordsKey, plan.merges[key] == nil,
+               ICloudSync.addsWords(after[key], to: incoming[key]?.value ?? local[key]) {
+                let mine = ICloudSync.change(key, after[key], stamp: .init(modified: now, by: mac),
+                                             on: incoming[key] ?? plan.entries[key])
+                plan.outgoing[key] = mine
+                plan.entries[key] = mine
+            }
+        }
+    }
+
     /// When this Mac's changes in the config file were made, as its date says (`ICloudSync.localEntry`): nil when that
     /// is the date of sync's own write (`State.ownConfigWrite`), which dates no change.
     func configChangeDate(_ state: ICloudSync.State) -> Date? {
         guard let date = Self.modificationDate(configURL) else { return nil }
         return state.ownConfigWrite.map { abs(date.timeIntervalSince($0)) < 0.002 } == true ? nil : date
+    }
+
+    /// A run while sync is off (the app runs one after every config change): nothing of iCloud read or written. What it
+    /// had synced rejoins when it is turned on again (`State.paused`), and this Mac's changes of the lists whose items
+    /// have times are kept as the run finds them, as when iCloud can't be reached (`unavailable`, `State.pending`), with
+    /// the items removed (`ICloudSync.removals`): the rejoin merges each item by the time it was edited or removed here,
+    /// not by the config file's last save, which may be of anything else, nor as of the turn-on.
+    func off(_ config: Config, now: Date) -> Report {
+        var state = ICloudSync.State.load(from: stateURL)
+        let pending = notedPending(config, in: state.synced, state: state, now: now)
+        if !state.synced.isEmpty, state.paused != state.synced || pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
+            state.paused = state.synced
+            state.pending = pending
+            try? state.write(to: stateURL)
+        }
+        return Report(outcome: .off)
+    }
+
+    /// This Mac's changes since its record of the lists of `categories` (those not synced by the run: sync off, or only
+    /// their switch), as `off` keeps them (`ICloudSync.pending`): merged with those noted before (`State.pending`).
+    func notedPending(_ config: Config, in categories: Set<ICloudSync.Category>, state: ICloudSync.State, now: Date) -> [String: ICloudSync.Entry] {
+        ICloudSync.pending(local: ICloudSync.values(of: config, in: categories), known: state.entries, waited: state.pending,
+                           mac: state.macID, now: now, changedAt: configChangeDate(state))
+    }
+
+    /// Whether the key `key` is synced in a normal run (`modes`, by category): a list with a record in a rejoining category
+    /// is, as `ICloudSync.mode(of:)` has it (`records`: the record of each key).
+    static func syncsNormally(_ key: String, modes: [ICloudSync.Category: ICloudSync.Mode], records: [String: ICloudSync.Entry]) -> Bool {
+        let mode = ICloudSync.category(of: key).flatMap { modes[$0] }
+        return mode == .normal || mode == .rejoining && records[key] != nil
     }
 
     /// A run that can't reach iCloud Drive (`Report.Outcome.unavailable`: turned off, signed out): nothing of iCloud read
@@ -49,7 +113,7 @@ extension ICloudSyncEngine {
         var state = ICloudSync.State.load(from: stateURL)
         let pending = ICloudSync.pending(local: ICloudSync.values(of: config, in: config.iCloudSync.categories), known: state.entries,
                                          waited: state.pending, mac: state.macID, now: now, changedAt: configChangeDate(state))
-        if pending.mapValues(\.json) != state.pending.mapValues(\.json) {
+        if pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
             state.pending = pending
             try? state.write(to: stateURL)
         }

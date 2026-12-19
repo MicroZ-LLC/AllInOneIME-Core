@@ -77,6 +77,52 @@ extension ICloudSync {
         return base + added.joined(separator: "\n") + "\n"
     }
 
+    /// A jargon file changed here while iCloud's list changed too (`ICloudSyncEngine.takeJargon`): what iCloud's
+    /// changed from `old` to `new`, applied to `file` line by line (`listMerged`: a line either side added is there, one
+    /// either side removed is gone unless the other side edited it), a line told apart by its text without the spaces,
+    /// the BOM or the line break at its ends. On bytes, never as Swift strings (an NFC and an NFD line are two lines):
+    /// the lines kept are `file`'s bytes as they are, those iCloud's added come after them with theirs.
+    static func jargonMerged(file: Data, old: Data, new: Data) -> Data {
+        let (lines, oldLines, newLines) = (jargonLines(file), jargonLines(old), jargonLines(new))
+        guard case let .array(merged)? = listMerged(file: .array(lines), old: .array(oldLines), new: .array(newLines),
+                                                    key: jargonLinesKey) else { return file }
+        if merged == newLines { return new }
+        if merged == lines { return file }
+        let here = Set(lines.compactMap(jargonLineID))
+        func isHere(_ item: AIConfig.JSONValue) -> Bool { jargonLineID(item).map(here.contains) ?? false }
+        var out = Data()
+        for item in merged.filter(isHere) + merged.filter({ !isHere($0) }) {
+            guard case let .object(fields) = item, case let .string(text)? = fields["line"], let line = Data(base64Encoded: text) else { continue }
+            if let last = out.last, last != 0x0A { out.append(0x0A) }
+            out.append(line)
+        }
+        return out
+    }
+
+    /// The list key `listItemKey` tells a jargon line by (`jargonLines`); not a key of the config nor of iCloud.
+    static let jargonLinesKey = "jargon lines"
+
+    /// A jargon file's lines (each with its line break), as list items: `line`, the bytes; `id`, the text without the
+    /// spaces, the BOM or the line break at its ends (both base64, so no two lines' bytes are ever taken as one).
+    static func jargonLines(_ data: Data) -> [AIConfig.JSONValue] {
+        var lines: [Data] = []
+        var start = data.startIndex
+        while start < data.endIndex {
+            let end = data[start...].firstIndex(of: 0x0A).map { $0 + 1 } ?? data.endIndex
+            lines.append(Data(data[start..<end]))
+            start = end
+        }
+        let ends = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+        return lines.map { line in
+            let text = String(decoding: line, as: UTF8.self).trimmingCharacters(in: ends)
+            return .object(["id": .string(Data(text.utf8).base64EncodedString()), "line": .string(line.base64EncodedString())])
+        }
+    }
+
+    static func jargonLineID(_ item: AIConfig.JSONValue) -> String? {
+        if case let .object(fields) = item, case let .string(id)? = fields["id"] { id } else { nil }
+    }
+
     // MARK: - Lists: a change applied as its difference
 
     /// How an item of a synced list is told apart from the others (nil: `key` isn't such a list, and its value is taken
@@ -90,6 +136,7 @@ extension ICloudSync {
             return { if case let .object(fields) = $0, case let .string(name)? = fields["name"] { name.lowercased() } else { nil } }
         case hiddenWordsKey: return { if case let .string(word) = $0 { word.lowercased() } else { nil } }
         case englishWordsKey, addedEnglishWordsKey: return { if case let .string(word) = $0 { EnglishWords.key(word) } else { nil } }
+        case jargonLinesKey: return jargonLineID
         case removedCandidatesKey, "outputLanguages", "inputLanguages", "fuzzyPinyin":
             return { if case let .string(text) = $0 { text } else { nil } }
         default: return nil
@@ -133,7 +180,8 @@ extension ICloudSync {
     /// config file holds it: a list it leaves out while empty (`leftOutWhenEmpty`) is an empty one, and the merge is
     /// left out (nil) when it is empty. A list of languages merged past the number the config keeps (two Macs' fifth
     /// output language: six, which every other Mac refuses) is `newer`, the newer change's list whole, as a run does with
-    /// two lists merged too long (`ICloudSyncEngine.run`). Nil (none at all) when it isn't a list merge.
+    /// two lists merged too long (`ICloudSyncEngine.run`); so are the input languages merged empty. Nil (none at all) when it
+    /// isn't a list merge.
     static func writersList(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
                             wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false },
                             newer: AIConfig.JSONValue?) -> AIConfig.JSONValue?? {
@@ -142,6 +190,9 @@ extension ICloudSync {
                                     wholeOnReorder: wholeOnReorder, fileWins: fileWins) else { return nil }
         let limit = ["outputLanguages": AIConfig.maxOutputLanguages, "inputLanguages": Config.maxInputLanguages][key]
         if let limit, Set(list.strings ?? []).count > limit { return .some(newer) }
+        // Two removals merged (a sync run's and a stale Settings window's) can empty the input languages, which
+        // `Config.load` turns into English: the newer change's list, nonempty, stays.
+        if key == "inputLanguages", list.strings?.isEmpty == true, newer?.strings?.isEmpty == false { return .some(newer) }
         return .some(list == empty ? nil : list)
     }
 
@@ -168,13 +219,18 @@ extension ICloudSync {
         let theirs = timedByValue(theirs, on: record, key: key)
         let (older, newer) = mine.stamp < theirs.stamp ? (mine, theirs) : (theirs, mine)
         // The order on the record's whole list: an item either Mac changed, left out of the common copy, still has its place.
-        guard let value = listMerged(file: older.value, old: commonItems(key, record, mine: mine, theirs: theirs), new: newer.value,
+        guard let listed = listMerged(file: older.value, old: commonItems(key, record, mine: mine, theirs: theirs), new: newer.value,
                                      key: key, order: record.value, fileWins: { older.time(of: $0) > newer.time(of: $0) }) else { return nil }
-        if value == mine.value, mine.stamp > theirs.stamp { return mine }  // nothing of iCloud's to add: up as it is
+        let value = droppingRemoved(listed, key: key, mine: mine, theirs: theirs)
+        // Nothing of iCloud's to add: up as it is. Not when a removal of this Mac's won over an edit of iCloud's: this Mac's
+        // list then carries it, and has seen iCloud's entry (`seen`), or that Mac would merge its edit back in.
+        if listed == mine.value, mine.stamp > theirs.stamp { return mine }
         let stamp = Stamp(modified: max(now, newer.stamp.modified.addingTimeInterval(0.001)), by: mac)
         // Made on top of the record (both sides are): on what it is based, as a change made here is (`changeBase`).
-        return Entry(value: value, stamp: stamp, base: changeBase(key, record),
-                     itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
+        var merged = Entry(value: value, stamp: stamp, base: changeBase(key, record),
+                           itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [mine, theirs]))
+        merged.seen = seen([lineage(key, record), lineage(key, theirs), mine.seen])
+        return merged
     }
 
     /// The record's list (`record`, the common copy of a list merged, `listMerge`) without the items this Mac's change
@@ -266,8 +322,11 @@ extension ICloudSync {
     /// as old as the change (`itemTimes`), or as it is in `waited` (the change as a run that couldn't reach iCloud found
     /// it, `State.pending`) when that holds it as it is.
     static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?, waited: Entry? = nil) -> Entry {
-        Entry(value: value, stamp: stamp, base: changeBase(key, record),
-              itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [record, waited].compactMap { $0 }))
+        var entry = Entry(value: value, stamp: stamp, base: changeBase(key, record),
+                          itemTimes: itemTimes(key, value, stamp: stamp.modified, from: [record, waited].compactMap { $0 }))
+        entry.seen = lineage(key, record)
+        entry.removed = removals(key, record: record, value: value, waited: waited, at: nil)
+        return entry
     }
 
     /// `value` of `key`, this Mac's list merged with iCloud's (`theirs`) as on a join (`mergedOnJoin`), going up stamped
@@ -280,6 +339,11 @@ extension ICloudSync {
 }
 
 extension ICloudSync.Entry {
+    /// Whether an item of this merge (of a list that holds `theirs`'s items) is dated later than `theirs` dates it.
+    func advances(_ theirs: ICloudSync.Entry) -> Bool {
+        itemTimes?.contains { $0.value > theirs.time(of: $0.key) } ?? false
+    }
+
     /// A record of this Mac's own join merge, not yet carried by iCloud (`ICloudSyncEngine.run`: recorded with this
     /// Mac's joining stamp, its `base` the real stamp it went up with). Not a list this Mac put up as it joined (`base`
     /// its joining stamp itself, or none) nor one taken from another Mac: those are what every Mac recorded.
@@ -297,9 +361,11 @@ extension ICloudSync.Entry {
 
 extension ICloudSync.Plan {
     /// A list changed both here (`mine`) and in iCloud (`theirs`), merged (`ICloudSync.listMerge`): iCloud's taken when
-    /// it holds the result, this Mac's put up when it does, else the result put in and up (`ICloudSyncEngine`).
+    /// it holds the result, this Mac's put up when it does, else the result put in and up (`ICloudSyncEngine`). iCloud's
+    /// own list with an item time the merge advanced (an identical edit made later here) is such a result too: the time
+    /// goes up, or a third Mac's older edit of the item would win over it.
     mutating func mergeList(_ key: String, _ merged: ICloudSync.Entry, mine: ICloudSync.Entry, theirs: ICloudSync.Entry) {
-        if merged.value == theirs.value {
+        if merged.value == theirs.value, !merged.advances(theirs) {
             (entries[key], incoming[key], kept[key]) = (theirs, theirs, mine)
         } else if merged.value == mine.value {
             (entries[key], outgoing[key]) = (merged, merged)
