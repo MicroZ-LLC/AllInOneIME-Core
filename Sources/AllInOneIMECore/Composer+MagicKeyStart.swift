@@ -3,9 +3,12 @@ import Foundation
 extension Composer {
     func magicKeyAtStart() -> Bool { Self.opensList(after: characterBeforeCaret()) }
 
+    public static let zeroWidthFillers: Set<Character> = ["\u{200B}", "\u{FEFF}", "\u{2060}"]
+
     public static func opensList(after before: Character?) -> Bool {
         guard let before else { return true }
-        return before.isNewline || before.isWhitespace && !before.unicodeScalars.contains(where: noBreakSpaces.contains)
+        return before.isNewline || zeroWidthFillers.contains(before)
+            || before.isWhitespace && !before.unicodeScalars.contains(where: noBreakSpaces.contains)
     }
 
     private static let noBreakSpaces: Set<Unicode.Scalar> = ["\u{00A0}", "\u{2007}", "\u{202F}"]
