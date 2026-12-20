@@ -82,7 +82,7 @@ struct AtSignTests {
 
     @Test func elsewhereAnAtIsText() {
         for english in [true, false] {
-            for before: Character in [" ", "好", "(", ":", "，"] {
+            for before: Character in ["好", "(", ":", "，", "\u{00A0}"] {
                 let (c, _) = composer(english: english, before: before)
                 let r = c.handleKeyDown(at)
                 #expect(r == .passThrough && c.draft.isEmpty && !c.isComposing, "\(before)@")
@@ -97,8 +97,11 @@ struct AtSignTests {
             #expect(field.text == text && !field.composer.isComposing && field.composer.markedText.isEmpty)
         }
         let field = Field(composer(terminal: true).0)
-        field.type("echo @")
-        #expect(field.text == "echo @" && field.composer.draft.isEmpty)
+        field.type("echo x@")
+        #expect(field.text == "echo x@" && field.composer.draft.isEmpty)
+        let spaced = Field(composer(terminal: true).0)
+        spaced.type("echo @")
+        #expect(spaced.text == "echo " && spaced.composer.draft == "@")
         let after = Field(composer().0)
         after.type("@im")
         after.press(tab)

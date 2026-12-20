@@ -84,7 +84,7 @@ struct WebViewApps079BeforeRunKeptAcceptanceTests {
     @Test(arguments: Backspace.reads, Failed.allCases)
     func theMagicKeyGoesByWhatWasBeforeTheRunWhenItsReadFails(field: Magic.Field, failed: Failed) throws {
         let cases: [(input: Language, there: String, keys: [String])] = [
-            (.english, "100", ["0", "⌫"]), (.english, "hello", ["o", "⌫"]), (.english, "hi ", [" ", "⌫"]),
+            (.english, "100", ["0", "⌫"]), (.english, "hello", ["o", "⌫"]), (.english, "hi,", [",", "⌫"]),
             (.chinese, "100", ["0", "⌫"]),
         ]
         for trigger in Magic.allTriggers {

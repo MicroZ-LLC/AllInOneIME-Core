@@ -2,7 +2,7 @@
 # "improve › ok"), never as marked text in the field; the field gets text only on commit.
 # Owner decision 2026-11-15, an unrun command draft ("@question …", "@improve …"): ⌘⏎ runs it as ⏎ does; the focus
 # leaving discards it; any other ⌘ shortcut discards it and goes on to the app.
-# The draft on a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
+# The draft on a line of its own: at the start of a line or after a space the magic key opens the list (owner, 2026-12-03, 0.7.9).
 NAME another cmd shortcut discards an unrun command draft and reaches the app
 PROFILES all
 LANG english

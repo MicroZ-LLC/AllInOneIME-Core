@@ -4,7 +4,7 @@
 # leaving discards it; any other ⌘ shortcut discards it and goes on to the app.
 # QUESTION: the format has no "the command ran" check. Nothing of the draft reaching the field and the panel staying up
 # (with the request or its answer) is the closest; the Mac adapter or a later EXPECT could check the request itself.
-# The draft on a line of its own: only at the start does the magic key open the list (owner, 2026-12-03).
+# The draft on a line of its own: at the start of a line or after a space the magic key opens the list (owner, 2026-12-03, 0.7.9).
 NAME cmd+Return runs an unrun command draft as Return does, nothing of it reaching the field
 PROFILES all
 LANG english

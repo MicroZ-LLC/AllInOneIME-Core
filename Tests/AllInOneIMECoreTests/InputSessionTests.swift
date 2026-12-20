@@ -139,8 +139,8 @@ struct InputSessionTests {
             }
             #expect(host.document == "bob@" && !host.composer.isComposing, "no command list after a word (\(host.preedit))")
             host.document += " "
-            if !host.press(FakeHost.at) { host.document += "@" }
-            #expect(host.document == "bob@ @" && host.composer.draft.isEmpty, "after a space too: only the start opens the list")
+            #expect(host.press(FakeHost.at) && host.composer.draft == "@", "after a space it opens")
+            host.press(FakeHost.escape)
             host.document += "\n"
             host.press(FakeHost.at)
             #expect(host.composer.draft == "@", "on a line of its own it opens")

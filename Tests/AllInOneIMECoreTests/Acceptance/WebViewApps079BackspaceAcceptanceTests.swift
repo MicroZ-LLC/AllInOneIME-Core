@@ -213,7 +213,13 @@ struct WebViewApps079BackspaceAcceptanceTests {
         rig.type("a b")
         rig.press(Self.backspace)
         rig.magicKey()
-        #expect(!rig.listOpen && rig.idle && rig.document.hasSuffix("@"), "\(field): a ␣ b ⌫ @: \(rig.state)")
+        #expect(rig.listOpen, "\(field): a ␣ b ⌫ @: \(rig.state)")
+
+        let word = Magic.Rig(field, trigger: "@", input: .english)
+        word.type("a bc")
+        word.press(Self.backspace)
+        word.magicKey()
+        #expect(!word.listOpen && word.idle && word.document.hasSuffix("@"), "\(field): a ␣ b c ⌫ @: \(word.state)")
     }
 
     @Test(arguments: Magic.Field.silent)

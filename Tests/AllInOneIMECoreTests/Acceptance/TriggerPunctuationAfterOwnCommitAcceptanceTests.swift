@@ -269,14 +269,13 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
     }
 
     @Test(arguments: Field.silent, punctuationTriggers)
-    func afterASpaceTheMagicKeyIsThePunctuation(field: Field, trigger: String) throws {
+    func afterASpaceTheListOpens(field: Field, trigger: String) throws {
         let rig = Rig(field, trigger: trigger)
         rig.pinyin("nihao")
         rig.type(" ")
         #expect(rig.document == "你好 ", "\(field): \(rig.state)")
         rig.magicKey()
-        let mark = try Self.mark(trigger)
-        #expect(rig.document == "你好 " + mark && rig.idle, "\(field) 你好 \(trigger): \(rig.state)")
+        #expect(rig.listOpen && rig.document == "你好 ", "\(field) 你好 \(trigger): \(rig.state)")
     }
 
     @Test(arguments: Field.silent)
@@ -322,7 +321,7 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
 
         let spaced = Rig(field, trigger: trigger, document: "你好 ")
         spaced.magicKey()
-        #expect(spaced.document == "你好 " + mark && spaced.idle, "\(field) 你好 \(trigger): \(spaced.state)")
+        #expect(spaced.listOpen && spaced.document == "你好 ", "\(field) 你好 \(trigger): \(spaced.state)")
     }
 
     @Test(arguments: Field.telling, punctuationTriggers)
@@ -332,7 +331,7 @@ struct TriggerPunctuationAfterOwnCommitAcceptanceTests {
         spaced.pinyin("nihao")
         spaced.host.document = "你好 "
         spaced.magicKey()
-        #expect(spaced.document == "你好 " + mark && spaced.idle, "\(field) 你好 (the app's space) \(trigger): \(spaced.state)")
+        #expect(spaced.listOpen && spaced.document == "你好 ", "\(field) 你好 (the app's space) \(trigger): \(spaced.state)")
 
         let newline = Rig(field, trigger: trigger)
         newline.pinyin("nihao")

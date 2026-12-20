@@ -28,7 +28,7 @@ enum GoldenScenarios {
         w.comment("\"hi\" and Return: plain English passes through, Notepad breaks the line")
         w.type(1, "hi")
         w.enter(1)
-        w.comment("Shift+2 types \"@\" at the start of a line: a draft starts (anywhere else, after a word or a space, \"@\" is")
+        w.comment("Shift+2 types \"@\" at the start of a line: a draft starts (after a space too; right after a word, \"@\" is")
         w.comment("just text)")
         w.shiftDown(1)
         w.keyDown(1, vk: 0x32, scan: 0x03, text: "@", modifiers: GoldenWriter.shift)

@@ -176,10 +176,10 @@ struct TriggerPunctuationAcceptanceTests {
     }
 
     @Test(arguments: punctuationTriggers + ["@"], [" ", "\u{3000}"])
-    func afterASpaceTheMagicKeyIsItsCharacter(trigger: String, before: String) throws {
+    func afterASpaceTheListOpens(trigger: String, before: String) throws {
         let character = try #require(before.first)
         let outcome = Self.press(trigger, trigger: trigger, before: character)
-        #expect(outcome.typesItsCharacter(trigger), "\(String(reflecting: before)) then \(trigger): \(outcome)")
+        #expect(outcome.opensTheList(trigger), "\(String(reflecting: before)) then \(trigger): \(outcome)")
     }
 
     @Test(arguments: punctuationTriggers + ["@"])
@@ -364,22 +364,20 @@ struct TriggerPunctuationAcceptanceTests {
     }
 
     @Test(arguments: Field.allCases, punctuationTriggers + ["@"])
-    func sessionAfterASpaceTheMagicKeyIsItsCharacter(field: Field, trigger: String) {
+    func sessionAfterASpaceTheListOpens(field: Field, trigger: String) {
         let rig = Rig(field, trigger: trigger)
         rig.pinyin("nihao")
         rig.type(" ")
         #expect(rig.document == "你好 ")
         rig.press(Self.key(trigger))
-        let typed = Self.punctuation[trigger] ?? trigger
-        #expect(rig.document == "你好 " + typed && rig.idle, "\(field) 你好 \(trigger): \(rig.state)")
+        #expect(rig.listOpen && rig.document == "你好 ", "\(field) 你好 \(trigger): \(rig.state)")
     }
 
     @Test(arguments: Field.telling, punctuationTriggers + ["@"])
-    func sessionAfterASpaceAlreadyThereTheMagicKeyIsItsCharacter(field: Field, trigger: String) {
+    func sessionAfterASpaceAlreadyThereTheListOpens(field: Field, trigger: String) {
         let rig = Rig(field, trigger: trigger, document: "你好 ")
         rig.press(Self.key(trigger))
-        let typed = Self.punctuation[trigger] ?? trigger
-        #expect(rig.document == "你好 " + typed && rig.idle, "\(field) 你好 \(trigger): \(rig.state)")
+        #expect(rig.listOpen && rig.document == "你好 ", "\(field) 你好 \(trigger): \(rig.state)")
     }
 
     @Test(arguments: Field.telling, punctuationTriggers + ["@"])
