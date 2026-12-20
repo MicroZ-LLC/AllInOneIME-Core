@@ -17,6 +17,7 @@ name: Quality
 on:
   pull_request:
     branches: [mainline, "release-*"]
+    types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled]
   push:
     branches: [mainline, "release-*"]
   workflow_dispatch:
@@ -26,7 +27,7 @@ on:
         required: false
 
 concurrency:
-  group: quality-${{ github.event.pull_request.number || github.ref }}
+  group: quality-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) && '-fields' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -40,7 +41,7 @@ env:
 jobs:
   lint:
     name: "Quality gate: lint"
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action))
     # The macOS 27 SDK (Xcode 27), as the core's tests need: macos-26 ships Xcode 26.x.
     runs-on: xcode-27
     timeout-minutes: 30
@@ -71,7 +72,7 @@ jobs:
   changes:
     # Whether the change needs the test jobs. On GitHub's Linux machine: it only reads the paths the change touched.
     name: "Quality gate: changes"
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -300,8 +301,15 @@ jobs:
     needs: [changes, lint, core-test-macos, core-test-linux, windows, follow-up-check, repro-check]
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
       - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EDIT: ${{ github.event_name == 'pull_request' && contains(fromJSON('["edited","labeled","unlabeled"]'), github.event.action) }}
           FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           CHANGES: ${{ needs.changes.result }}
           LINT: ${{ needs.lint.result }}
@@ -316,6 +324,37 @@ jobs:
           if [ "$FORK" = true ]; then
             echo "::error::A PR from a fork doesn't run here. A maintainer who has read it pushes it to a branch here."
             exit 1
+          fi
+          if [ "$EDIT" = true ]; then
+            # An edit of the body or the labels re-runs only the checks of those fields (follow-up-check, repro-check)
+            # and this job; lint and the tests don't run again, so their results here would all be "skipped". Their
+            # results are the last full run's on this commit (the newest other run whose lint wasn't skipped): the gate
+            # neither goes green because they were skipped, nor red. A full run still going, or none, fails it; the
+            # full run's own gate, finishing later, replaces this one.
+            ids=$(gh api "repos/$REPO/actions/workflows/quality.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+              | jq -r --argjson current "$RUN_ID" '.workflow_runs[] | select(.id != $current) | .id')
+            jobs=
+            for id in $ids; do
+              found=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" | jq -c .jobs)
+              if [ "$(jq -r '[.[] | select(.name == "Quality gate: lint") | .conclusion // .status] | first // "skipped"' <<< "$found")" != skipped ]; then
+                jobs=$found
+                break
+              fi
+            done
+            if [ -z "$jobs" ]; then
+              echo "::error::No full run of this commit to read the lint and test results from: push a commit, or re-run the last run."
+              exit 1
+            fi
+            result() {  # JOB NAME: the last full run's result
+              jq -r --arg name "$1" '[.[] | select(.name == $name) | .conclusion // .status] | first // "missing"' <<< "$jobs"
+            }
+            CHANGES=$(result "Quality gate: changes")
+            LINT=$(result "Quality gate: lint")
+            CORE_MACOS=$(result "Quality gate: core-test (macOS)")
+            CORE_LINUX=$(result "Quality gate: core-test (Linux)")
+            WINDOWS=$(result "Quality gate: Windows (build, tests of what differs)")
+            if [ "$CORE_MACOS" = skipped ]; then NEEDS_TESTS=false; else NEEDS_TESTS=true; fi
+            echo "An edit of the body or the labels: lint and the tests are the last full run's."
           fi
           echo "changes: $CHANGES (tests needed: ${NEEDS_TESTS:-?})"
           echo "make lint: $LINT; core-test: macOS $CORE_MACOS, Linux $CORE_LINUX; Windows: $WINDOWS"
