@@ -327,7 +327,7 @@ extension InputSession {
         }
         log.notice("clipboard history: ⌃V again, the app's own paste")
         emit(.rowsTookKey)
-        emit(.platform(.passPasteKey))
+        passPasteKeyToApp()
         return true
     }
 
@@ -424,7 +424,7 @@ extension InputSession {
                 if services.clipboardHistory.canPassPasteKey() {
                     log.notice("clipboard history: the image, ⌃V given to the app")
                     countClipboardPaste()
-                    emit(.platform(.passPasteKey))
+                    passPasteKeyToApp()
                 }
             case .permission?:
                 emit(.panel(composer.wantsPanel ? panelModel() : nil))

@@ -121,6 +121,11 @@ extension InputSession {
         if !response.handled, inserted == nil, key.printableText == nil { askCaretOffset() }  // a key the app took that typed nothing
     }
 
+    func passPasteKeyToApp() {
+        emit(.platform(.passPasteKey))
+        lastTyped.pasted(at: ProcessInfo.processInfo.systemUptime)
+    }
+
     /// What is before the run of characters typed straight in that the key just answered started, where neither the
     /// field told it with the key nor the memory knows it (`LastTyped.awaitBeforeRun`: should ⌫ take the whole run out
     /// again, the magic key and digit punctuation go by it, `believed`). Read off the key's path once it is answered, as
