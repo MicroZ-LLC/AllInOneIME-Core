@@ -40,4 +40,46 @@ struct MagicCharacterNoneTranslateModeAcceptanceTests {
         #expect(composer.draft.hasPrefix("你好") && composer.draft.count == 3, "collected: \(composer.draft.debugDescription)")
         #expect(composer.oneAt == nil && composer.paletteMatches.isEmpty)
     }
+
+    static func englishComposer(on: Bool) -> Composer {
+        let composer = composer(on: on)
+        _ = composer.setTranslateMode(TranslateMode.Session(target: .chinese))
+        composer.setInputMode(.english)
+        return composer
+    }
+
+    static func request(_ effects: [Composer.Effect]) -> String? {
+        for effect in effects {
+            if case let .startTranslateMode(input, _, _) = effect { return input }
+        }
+        return nil
+    }
+
+    @Test func aDraftStartingWithTheCharacterIsTranslateTextWhenNone() {
+        let composer = Self.englishComposer(on: false)
+        Self.type("~hi", composer)
+        #expect(composer.draft == "~hi", "\(composer.draft.debugDescription)")
+        #expect(composer.inModeComposition, "the draft is the mode's text, not a command draft")
+        #expect(composer.oneAt == nil)
+    }
+
+    @Test func returnTranslatesTheDraftStartingWithTheCharacterWhenNone() {
+        let composer = Self.englishComposer(on: false)
+        Self.type("~hi", composer)
+        let effects = composer.handleKeyDown(enterKey).effects
+        #expect(Self.request(effects) == "~hi", "\(effects)")
+        #expect(composer.modeTranslating)
+    }
+
+    @Test func plainTextStillTranslatesTheSameWay() {
+        let composer = Self.englishComposer(on: false)
+        Self.type("hi", composer)
+        #expect(composer.inModeComposition && Self.request(composer.handleKeyDown(enterKey).effects) == "hi")
+    }
+
+    @Test func withTheCharacterOnTheKeyStillOpensTheListInEnglishInput() {
+        let composer = Self.englishComposer(on: true)
+        _ = composer.handleKeyDown(k("~"))
+        #expect(composer.draft == "~" && composer.oneAt != nil && !composer.inModeComposition, "\(composer.draft.debugDescription)")
+    }
 }
