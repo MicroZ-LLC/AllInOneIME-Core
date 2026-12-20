@@ -3,14 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, the 0.7.9 core-sync fix round (reproductions), from the independent review of
-// MicroZ-LLC/AllInOneIME-Core#11 at 02fc213: the finding "A merge discards newer item timestamps when the list contents
-// match iCloud", and the privacy check of the per-item edit times (the maintainer decided they may go to the user's own
-// iCloud; the test proves they go only with the category that carries the items). Written by an independent test author;
-// the implementer may not edit them.
-//
-// The rig is round 1's (`SyncedPair`, `SyncedListKey`). Nothing here touches iCloud, the user's config or the network.
-
 @Suite(.serialized)
 struct Quality079CoreSyncItemTimesAcceptanceTests {
     static func prompt(_ name: String, _ mac: ProbeMac) -> String? {
@@ -21,14 +13,6 @@ struct Quality079CoreSyncItemTimesAcceptanceTests {
         (try? String(contentsOf: drive.appendingPathComponent("AllInOneIME/settings.json"), encoding: .utf8)) ?? "<none>"
     }
 
-    // MARK: - 3. A merge that yields iCloud's own list keeps the newer item time
-
-    /// Three Macs hold alpha, beta, gamma. A sets alpha's prompt to P at 10 and adds delta (an unrelated addition), and
-    /// puts both up; iCloud dates alpha at 10. B, which has not synced since, sets alpha's prompt to P too, at 12, and
-    /// syncs: its merge is the list iCloud already holds (B's change is the same prompt), so `Plan.mergeList` takes
-    /// iCloud's entry as it is and B's newer item time is discarded: iCloud still dates alpha at 10. C, which made a
-    /// conflicting edit of alpha ("Q") at 11, syncs next: its 11 beats iCloud's 10, though the newest edit (B's, 12)
-    /// said P. Expected: alpha is P on every Mac after more runs.
     @Test func aMergeThatYieldsICloudsOwnListStillPublishesTheNewerItemTime() throws {
         let p = SyncedPair(.commands, "q079-item-times")
         try #require(p.ready, "setup: \(p.report)")
@@ -54,11 +38,6 @@ struct Quality079CoreSyncItemTimesAcceptanceTests {
         expectProbe([p.a, p.b, c].allSatisfy { $0.commands.contains("delta") }, "A's unrelated delta on every Mac")
     }
 
-    // MARK: - 5. Per-item times go to iCloud only with the category that carries the items
-
-    /// With "Hidden words and recent questions" off, settings.json holds no hidden word and no per-item time keyed by one,
-    /// though the hidden words change on this Mac between two runs and the file is written meanwhile (a command goes
-    /// up in each run). Passes today.
     @Test func hiddenWordsAndTheirTimesStayOutOfSettingsWhileTheirSyncIsOff() throws {
         let w = ProbeWorld()
         let drive = w.drive("q079-privacy-off")
@@ -80,8 +59,6 @@ struct Quality079CoreSyncItemTimesAcceptanceTests {
         expectProbe(!text.contains(ICloudSync.hiddenWordsKey), "no entry for the hidden words while the sync is off")
     }
 
-    /// The same two changes with the category on: the entry for the hidden words is there, with `itemsModified` naming the
-    /// word changed earlier (the keys are the words, lower-cased). Passes today.
     @Test func hiddenWordsAndTheirTimesGoUpWhenTheirSyncIsOn() throws {
         let w = ProbeWorld()
         let drive = w.drive("q079-privacy-on")

@@ -3,29 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Wubi 86 moves its caret as pinyin does (0.7.7; the owner, 2026-12-02: "Wubi 86 should behave like the Mac's native
-// typing"; by AGENTS.md rule 1, the same arrow, caret and click behaviour as full pinyin's, PR #242, through the same
-// code path). Written from that spec by a separate agent; the implementer doesn't edit it (AGENTS.md rule 11).
-//
-// In a row (the default layout), the highlight on the first candidate of the first page: ← moves the caret one letter
-// back in the code (a Wubi code is letters only: each letter one step, no syllables, no delimiters), nothing at its
-// start (the key still taken); → one letter on while the caret is inside the code; the candidates are those for the
-// letters before the caret. → with the caret at the end, and ← → while the candidates are browsed, move the highlight
-// (across pages); the caret isn't drawn while browsing (`Composer.hidesPinyinCaret`, the panel's line without a caret)
-// and is again back on the first candidate. ⌘← ⌘→ (`ModifierRoles.lineEdge`) go to the code's start and end. A click on
-// the panel's line (`Composer.placeCaret(atIndex:)`, `SessionEvent.placeCaret`) puts the caret between letters. In a
-// column ← → turn the page and ↑↓ move, as before. Unchanged: Space, digits, Return, ⌫, Esc, a code of four letters
-// waiting for a pick, the shape codes' tap (none in Wubi); Wubi at level two, in one @'s text, Hindi and voice: no caret.
-//
-// `WubiCaretEngine` stands in for librime on rime-wubi's wubi86 schema, moving its caret as librime was seen to on
-// this Mac (← → a letter, ⌥← ⌃← Home to the start, ⌥→ ⌃→ End to the end, the candidates those of the letters before the
-// caret, at either end those of all of them). The real librime: Tests/AllInOneIMERimeTests/Acceptance/
-// WubiCaretRimeAcceptanceTests.swift.
-
-/// A stand-in for librime typing Wubi 86 (rime-wubi's table, cut short; five candidates a page, as the app shows them).
 private final class WubiCaretEngine: PinyinEngine {
     static let pageSize = 5
-    /// The candidates of each code used here, as rime-wubi's table gives them (its completions after the code's own).
     static let table: [String: [String]] = [
         "w": ["人", "他", "个", "会", "全"],
         "wq": ["你", "低", "像", "爸", "爷", "釜", "儋"],
@@ -39,7 +18,6 @@ private final class WubiCaretEngine: PinyinEngine {
         "ggll": ["一"],
     ]
 
-    /// The letters still typed (after what is picked), the caret among them, and what is picked of those before.
     private(set) var raw = ""
     private(set) var caret = 0
     private var picked = "", pickedLetters = ""
@@ -47,11 +25,9 @@ private final class WubiCaretEngine: PinyinEngine {
     private(set) var page = 0
     private var ascii = false
     private var pendingCommit: String?
-    /// Every key given, in order.
     var keys: [(keycode: Int32, mask: Int32)] = []
     private(set) var selected: [String] = []
 
-    /// What the candidates are for: the letters before the caret, all of them with the caret at either end.
     private var active: String { caret == 0 || caret == raw.count ? raw : String(raw.prefix(caret)) }
     private var all: [String] { raw.isEmpty ? [] : Self.table[active] ?? [active] }
     private var lastPage: Int { max((all.count - 1) / Self.pageSize, 0) }
@@ -99,8 +75,6 @@ private final class WubiCaretEngine: PinyinEngine {
         return true
     }
 
-    /// Picks candidate `index` of the page for the letters it is for; the letters after it go on being typed, the caret
-    /// at their end; all of it goes in once nothing is left.
     private func pick(_ index: Int) -> Bool {
         guard onPage.indices.contains(index) else { return true }
         let letters = active.count
@@ -154,7 +128,6 @@ private final class WubiCaretEngine: PinyinEngine {
         return true
     }
 
-    /// As librime's session places its caret (a letter at a time with its ← →), never into what is picked.
     func placeCaret(atLetter letter: Int) -> Bool { PinyinCaret.place(self, atLetter: letter, start: picked.count) }
 }
 
@@ -167,12 +140,8 @@ struct WubiCaretAcceptanceTests {
     static let home = KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")
     static let end = KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")
     static let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
-    /// Each code's candidates on the first page (`WubiCaretEngine.pageSize` of them), what the panel shows before any
-    /// browsing: the candidates compared below.
     static let table = WubiCaretEngine.table.mapValues { Array($0.prefix(WubiCaretEngine.pageSize)) }
 
-    /// A composer typing Wubi 86 (`pinyinScheme` `.wubi`) over `WubiCaretEngine`, `code` typed, the candidates in a row
-    /// or a column; the engine's keys so far forgotten.
     private func wubi(_ code: String = "wqvb", horizontal: Bool = true) -> (Composer, WubiCaretEngine) {
         let engine = WubiCaretEngine()
         let composer = Composer(engine: engine, actionKey: .enter)
@@ -183,7 +152,6 @@ struct WubiCaretAcceptanceTests {
         return (composer, engine)
     }
 
-    /// The code with its caret ("wq|vb").
     private func line(_ composer: Composer) -> String {
         let state = composer.engineState
         return String(state.preedit.prefix(state.cursor)) + "|" + String(state.preedit.dropFirst(state.cursor))
@@ -191,7 +159,6 @@ struct WubiCaretAcceptanceTests {
 
     private func words(_ composer: Composer) -> [String] { composer.engineState.candidates.map(\.text) }
 
-    /// `key` is taken: nothing goes to the app, nothing is put in, the code is still being typed.
     private func pressTaken(_ composer: Composer, _ key: KeyEvent, _ what: String,
                             sourceLocation: SourceLocation = #_sourceLocation) {
         let response = composer.handleKeyDown(key)
@@ -200,10 +167,6 @@ struct WubiCaretAcceptanceTests {
                 "\(what): nothing put in (\(commits(response.effects)), \(line(composer)))", sourceLocation: sourceLocation)
     }
 
-    // MARK: ← and → on the first candidate
-
-    /// ← moves the caret one letter back, the candidates those of the letters before it, the first highlighted; the code
-    /// stays as typed.
     @Test func leftMovesTheCaretOneLetterBack() {
         let (composer, engine) = wubi()
         #expect(line(composer) == "wqvb|" && words(composer) == Self.table["wqvb"], "the caret starts at the end")
@@ -216,8 +179,6 @@ struct WubiCaretAcceptanceTests {
         #expect(engine.rawInput == "wqvb", "the code as typed (\(engine.rawInput))")
     }
 
-    /// ← step by step to the start of the code; there ← does nothing, and is still taken (never the app's). → from the
-    /// start moves the caret one letter on.
     @Test func leftAtTheStartDoesNothing() {
         let (composer, engine) = wubi()
         for expected in ["wqv|b", "wq|vb", "w|qvb", "|wqvb"] {
@@ -234,8 +195,6 @@ struct WubiCaretAcceptanceTests {
         #expect(engine.rawInput == "wqvb")
     }
 
-    /// → with the caret inside the code moves it one letter on, back to the end, where the candidates are those of the
-    /// whole code again; the next → browses: candidate 2, the caret staying at the end.
     @Test func rightInsideTheCodeMovesOneLetterOn() {
         let (composer, _) = wubi()
         for _ in 0..<3 { pressTaken(composer, Self.left, "←") }
@@ -250,10 +209,6 @@ struct WubiCaretAcceptanceTests {
         #expect(words(composer) == Self.table["wqvb"])
     }
 
-    // MARK: Browsing the candidates
-
-    /// With the caret at the end → highlights candidate 2 and the caret isn't drawn; ← goes back to candidate 1, the caret
-    /// drawn again; the next ← moves the caret a letter back.
     @Test func rightAtTheEndBrowsesThenLeftComesBackThenMovesTheCaret() {
         let (composer, _) = wubi()
         #expect(!composer.hidesPinyinCaret && SessionText.panelInput(composer)?.caret == 4, "the caret drawn at the end")
@@ -269,8 +224,6 @@ struct WubiCaretAcceptanceTests {
         #expect(line(composer) == "wqv|b" && words(composer) == Self.table["wqv"], "← on candidate 1: the caret back (\(line(composer)))")
     }
 
-    /// Another page is browsing too: → goes on from a page's last to the next page's first, ← back to the previous page's
-    /// last; back on candidate 1 of the first page, ← moves the caret.
     @Test func browsingGoesAcrossPages() {
         let (composer, _) = wubi("gg")
         let size = WubiCaretEngine.pageSize
@@ -287,7 +240,6 @@ struct WubiCaretAcceptanceTests {
         #expect(line(composer) == "g|g" && words(composer) == Self.table["g"], "← on candidate 1: the caret back (\(line(composer)))")
     }
 
-    /// ↓ (in a row, the next page) is browsing too: ← there goes back to the previous page's last, not the caret.
     @Test func leftOnAPageTurnedIsStillBrowsing() {
         let (composer, _) = wubi("gg")
         pressTaken(composer, downKey, "↓")
@@ -297,10 +249,6 @@ struct WubiCaretAcceptanceTests {
                 && line(composer) == "gg|", "← on the next page: the previous page's last (\(composer.engineState))")
     }
 
-    // MARK: ⌘← ⌘→ and Home End
-
-    /// ⌘← goes to the start of the code, ⌘→ to its end (candidate 1, the whole code's candidates), from anywhere, browsing
-    /// too; Home and End the same.
     @Test func commandArrowsGoToTheStartAndTheEnd() {
         let (composer, engine) = wubi()
         pressTaken(composer, Self.commandLeft, "⌘←")
@@ -323,10 +271,6 @@ struct WubiCaretAcceptanceTests {
         #expect(engine.rawInput == "wqvb")
     }
 
-    // MARK: A click on the panel's line
-
-    /// A click on the code in the panel's line puts the caret between the letters there: the candidates those of the
-    /// letters before it, the first highlighted; before the code its start, past it its end.
     @Test func aClickPutsTheCaretBetweenLetters() throws {
         let (probe, _) = wubi()
         let text = probe.markedText, preedit = probe.engineState.preedit
@@ -347,7 +291,6 @@ struct WubiCaretAcceptanceTests {
         }
     }
 
-    /// A click while the candidates are browsed: the caret placed, the highlight back on candidate 1, the caret drawn.
     @Test func aClickWhileBrowsingHighlightsTheFirst() {
         let (composer, _) = wubi()
         pressTaken(composer, Self.right, "→ at the end")
@@ -358,10 +301,6 @@ struct WubiCaretAcceptanceTests {
         #expect(SessionText.panelInput(composer)?.caret == composer.markedText.count - 2 && effects.contains(.updateMarkedText))
     }
 
-    // MARK: Through a field's session
-
-    /// Through a field's session, Wubi picked in the settings, in a row: the panel shows the caret where it is, none while
-    /// browsing; a click on its line (`SessionEvent.placeCaret`) places it; no key of the code's line reaches the app.
     @Test func throughASession() throws {
         let engine = WubiCaretEngine()
         var config = Config.default
@@ -397,10 +336,6 @@ struct WubiCaretAcceptanceTests {
         }
     }
 
-    // MARK: A column
-
-    /// In a column ↑↓ move the highlight and ← → turn the page, as before (AGENTS.md rule 1); ← on the first page does
-    /// nothing; the caret stays at the end.
     @Test func aColumnKeepsItsKeys() {
         let (composer, engine) = wubi("gg", horizontal: false)
         pressTaken(composer, Self.right, "→ in a column")
@@ -418,10 +353,6 @@ struct WubiCaretAcceptanceTests {
                 "in a column: ← → turn the page, ↑↓ move (\(engine.keys.map(\.keycode)))")
     }
 
-    // MARK: What stays as it was
-
-    /// Space and the digits pick as before; Space with the caret moved picks the candidate of the letters before it, the
-    /// rest going on being typed.
     @Test func spaceAndDigitsPick() {
         let (space, _) = wubi()
         #expect(commits(space.handleKeyDown(spaceKey)) == ["你好"] && !space.engineState.isComposing)
@@ -437,7 +368,6 @@ struct WubiCaretAcceptanceTests {
         #expect(put.joined() == "你好" && !moved.engineState.isComposing, "then Space: all of it (\(put))")
     }
 
-    /// Return with the caret at the end puts the code in as typed, as before.
     @Test func returnPutsTheCodeInAsTyped() {
         let (composer, _) = wubi()
         let response = composer.handleKeyDown(enterKey)
@@ -445,7 +375,6 @@ struct WubiCaretAcceptanceTests {
                 "Return: \(commits(response)), \(composer.draft)")
     }
 
-    /// ⌫ takes the last letter back, Esc clears (nothing put in), as before; browsing too.
     @Test func backspaceAndEscapeAsBefore() {
         let (composer, engine) = wubi()
         let response = composer.handleKeyDown(backspaceKey)
@@ -459,14 +388,12 @@ struct WubiCaretAcceptanceTests {
         }
     }
 
-    /// A code of four letters with one candidate waits for a pick (nothing goes in by itself), as before.
     @Test func fourLettersWaitForAPick() {
         let (composer, engine) = wubi("ggll")
         #expect(composer.engineState.isComposing && words(composer) == ["一"] && engine.rawInput == "ggll" && composer.draft.isEmpty)
         #expect(commits(composer.handleKeyDown(spaceKey)) == ["一"])
     }
 
-    /// Wubi has no shape codes: a tap of the right Option types no "`" into the code, as before.
     @Test func noShapeCodeTapInWubi() {
         let (composer, engine) = wubi()
         composer.shapeCode = .moqi
@@ -475,9 +402,6 @@ struct WubiCaretAcceptanceTests {
         #expect(engine.rawInput == "wqvb" && !engine.keys.contains { $0.keycode == 0x60 }, "\(engine.keys.map(\.keycode))")
     }
 
-    // MARK: Where there is no caret
-
-    /// One @'s line of pills with Wubi picked is unchanged: ← → move along it in either layout, never a caret.
     @Test(arguments: [true, false])
     func oneAtsLineOfPillsIsUnchanged(horizontal: Bool) throws {
         let engine = WubiCaretEngine()
@@ -496,7 +420,6 @@ struct WubiCaretAcceptanceTests {
         #expect(composer.placeCaret(atIndex: 0).isEmpty && engine.caret == 4, "one @'s text: no caret to place")
     }
 
-    /// A follow-up's Wubi after results (level two) is unchanged: its line of pills, ← → moving along it.
     @Test(arguments: [true, false])
     func aFollowUpsCodeIsUnchanged(horizontal: Bool) throws {
         let engine = WubiCaretEngine()
@@ -522,7 +445,6 @@ struct WubiCaretAcceptanceTests {
         #expect(engine.caret == 4 && composer.refineLine == "wqvb" && composer.placeCaret(atIndex: 0).isEmpty)
     }
 
-    /// Hindi with Wubi picked for Chinese is unchanged: its spellings, no caret; ← → move the highlight in a row.
     @Test func hindiIsUnchanged() {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.pinyinScheme = .wubi
@@ -541,8 +463,6 @@ struct WubiCaretAcceptanceTests {
         #expect(composer.engineState == before, "Hindi: ← does nothing more")
     }
 
-    /// Voice: holding the voice key while a code is typed puts the code's candidate in first, as before; while listening
-    /// there is no caret to hide or place.
     @Test func voiceHasNoCaret() {
         let (composer, _) = wubi()
         let effects = composer.startVoice()

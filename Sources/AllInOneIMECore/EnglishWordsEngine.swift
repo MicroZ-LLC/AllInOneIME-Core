@@ -1,36 +1,8 @@
 import Foundation
 
-/// Level one's engine (librime with rime-ice) with English words among its candidates (`EnglishWords`), and without the
-/// candidates the user removed (`RemovedCandidates`). While Latin letters alone are typed, the words of `words` whose
-/// letters begin with them (all of a word's letters, or `EnglishWords.minPrefix` typed at least) go on the first page,
-/// numbered with librime's candidates, unless the page (in any case) or rime-ice's English dictionary (`dictionary`:
-/// librime offers those itself) has them. They go where rime-ice puts English (its `melt_eng` weighs less than pinyin; its
-/// `reduce_english_filter` puts a short word pinyin reads too second): a word whose letters are all that was typed first,
-/// or second when that is pinyin too ("xiaomi"); a longer one second, or after the page while what's typed may still be
-/// pinyin ("zhon", and up to four letters, which rime-ice reads as initials: "bed" b-e-d). At most `maxPerPage`, the
-/// shorter first. A candidate removed (`removedCandidates`) is left out of every page, librime's by its whole text, a word
-/// by its letters. librime is given them, and leaves its own out itself where the schema has AllInOneIME's filter
-/// (`PinyinEngine.setRemovedCandidates`): its pages laid out from what is left, each full. What it still shows of them
-/// (without the filter: the user's own patch file, Windows; a text the property can't hold) is left out here, and a page
-/// with nothing left is skipped (`skipEmptyPages`; back from the last). One removed here leaves the page where it was,
-/// laid out anew without it (`deleteCandidate`).
-///
-/// While the page shown isn't librime's (words on it, candidates left out), ↑↓ (← → in a row), Space, the digits and a
-/// click pick by the place shown, numbered as shown; a punctuation key, [ and ] put the word highlighted in before their
-/// mark (a word has no character to pick); a key librime commits its highlighted candidate on (Space, a punctuation mark,
-/// rime-ice's [ ]) finds librime's highlight moved onto the candidate shown highlighted first, never one left out; a key
-/// the scheme types with (Shuangpin's ";") and anything else go to librime as they would. On any page, [ and ] with
-/// librime's candidate highlighted that isn't Chinese (rime-ice's English words) put it in whole before their mark, as a
-/// word, in full pinyin and Shuangpin (`putsInWhole`).
-/// Letters librime commits exactly as they were typed (⏎, a tap of Shift) are told (`rawCommitted`): what the session
-/// learns words from. In Zhuyin (`PinyinScheme.zhuyin`) Latin letters are Zhuyin keys: no words among its candidates,
-/// nothing typed learned as one, and its digits, punctuation and Space always librime's. In Wubi (`PinyinScheme.wubi`)
-/// they are Wubi's codes: no words, nothing learned, its keys as pinyin's otherwise. Main thread only, as librime.
 public final class EnglishWordsEngine: PinyinEngine {
     public let base: PinyinEngine
-    /// rime-ice's English words: those librime offers itself.
     public let dictionary: EnglishDictionary
-    /// The words offered (`EnglishWords.offered`), as they are written; the first of two with the same letters counts.
     public var words: [String] {
         get { made.words }
         set {
@@ -38,12 +10,8 @@ public final class EnglishWordsEngine: PinyinEngine {
             made = Words(newValue)
         }
     }
-    /// The words with their index, as made (`Words`): given whole, made ahead off the main thread (`Words.ahead`).
     public var made: Words
-    /// Their letters (`EnglishWords.key`): what is learned isn't one of them (`EnglishWords.learns`).
     public var keys: Set<String> { made.keys }
-    /// The candidates the user removed (`Config.removedCandidates`), by their text as shown, oldest first: on no page.
-    /// One deleted here (`deleteCandidate`) goes on at once. librime is given them too (`setRemovedCandidates`).
     public var removedCandidates: [String] {
         didSet {
             guard removedCandidates != oldValue else { return }
@@ -52,52 +20,27 @@ public final class EnglishWordsEngine: PinyinEngine {
             base.setRemovedCandidates(removedCandidates)
         }
     }
-    /// The letters of those that are English words (`RemovedCandidates.keys`): what a word is left out by, and what is
-    /// never learned again (`EnglishWords.learns`).
     public private(set) var removedKeys: Set<String>
-    /// Letters librime committed exactly as they were typed, the whole composition (⏎, a tap of Shift).
     public var rawCommitted: ((String) -> Void)?
-    /// The user's fuzzy pinyin (`Config.fuzzyPinyin`): what librime reads as pinyin with it is pinyin here too.
     public var fuzzyPinyin: [String] = []
-    /// The way librime types pinyin now (`selectSchema`): in a Shuangpin scheme, what it reads as pinyin is the scheme's
-    /// keys ("nihc"), and its preedit spells out the syllables they stand for ("ni hao"), not the letters typed; in Zhuyin
-    /// and Wubi (`PinyinScheme.isPinyin` false), the letters are no word at all.
     public private(set) var scheme: PinyinScheme = .full
-    /// What is before the caret, as the session tells it before a word is typed (`AutoLanguage`): it ends in an English
-    /// word and a space (letters that are pinyin and an English word offer the English word first: `englishFirst`), and
-    /// it ends in a Latin letter or a digit (an English word picked goes in after a space: `spaced`).
     public var englishBefore = false
     public var spaceBefore = false
-    /// The last key picks what is shown (Space, a digit, a punctuation mark, a click): what it puts in may take a space.
     var picksShown = false
-    /// The most words put on a page.
     public static let maxPerPage = 3
-    /// The most pages turned on past one with nothing shown (`skipEmptyPages`), and back from the last before those: the
-    /// key never waits on many.
     public static let maxSkipped = 5
-    /// The most pages turned on back to the one a candidate was removed on (`deleteCandidate`: librime lays the
-    /// composition out anew from its first page), for the same reason.
     public static let maxReturned = 10
 
-    /// The words by their letters (`EnglishWords.key`), sorted: those a prefix begins are side by side.
     var index: [(key: String, word: String)] { made.index }
-    /// `removedCandidates`, what librime's candidates are looked up in.
     private var removed: Set<String>
-    /// A place on the page as shown: librime's candidate (its place on librime's page), or a word.
     enum Entry: Equatable {
         case base(Int)
         case word(String)
     }
-    /// The word highlighted, by its place on the page as shown; nil: librime's own highlight.
     private var cursor: Int?
-    /// The input, page and preedit (without its spaces) the page was last laid out for: a change sets the highlight anew.
-    /// Nil: laid out anew when next looked at (the caret placed: `placeCaret`).
     var laidOutFor: String?
-    /// The way the pages were last turned: back (a page with nothing shown is skipped that way, `skipEmptyPages`).
     private var pagedBack = false
-    /// The word picked, for `takeCommit`.
     private var picked: String?
-    /// The letters typed before the last key (what a commit as typed equals).
     private var rawBefore: String?
 
     public init(base: PinyinEngine, dictionary: EnglishDictionary, words: [String] = [], removedCandidates: [String] = []) {
@@ -113,8 +56,6 @@ public final class EnglishWordsEngine: PinyinEngine {
     public var language: Language { base.language }
     public var rawInput: String { base.rawInput }
 
-    /// librime's schema changed (`PinyinEngine.selectSchema`): what is composed is dropped with it, and what is typed is
-    /// read as the new one reads it.
     public func selectSchema(_ id: String) -> Bool {
         let selected = base.selectSchema(id)
         if selected { scheme = PinyinScheme(rawValue: id) ?? .full }
@@ -122,9 +63,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return selected
     }
 
-    // MARK: The page
-
-    /// librime's page without the candidates removed, with the words for what is typed (`raw`, librime's input) put in.
     private func layout(_ snap: EngineSnapshot, raw: String) -> [Entry] {
         englishFirst(withWords(snap, raw: raw), snap, raw: raw)
     }
@@ -134,14 +72,10 @@ public final class EnglishWordsEngine: PinyinEngine {
             : snap.candidates.indices.filter { !removed.contains(snap.candidates[$0].text) }.map(Entry.base)
         guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !index.isEmpty, scheme.isPinyin else { return rime }
         guard !raw.isEmpty, raw.allSatisfy({ $0.isASCII && $0.isLetter }),
-              // Nothing of it picked yet ("你好ma": the page is for the rest), the caret not inside it (moved back: the
-              // page is for the letters before it), and librime's numbering, which the page's follows.
               nothingPicked(snap, raw: raw), !snap.caretInside,
               snap.candidates.enumerated().allSatisfy({ $0.element.label == String(($0.offset + 1) % 10) }),
               snap.candidates.count + Self.maxPerPage <= 10 else { return rime }
         let typed = raw.lowercased()
-        // Most keys have no word to offer: librime's candidates are gone through only for one that has some, and the
-        // words only as far as the first `maxPerPage` that go on the page (the shorter first).
         let words = matches(typed)
         guard !words.isEmpty else { return rime }
         let shown = Set(snap.candidates.map { $0.text.lowercased() })
@@ -154,7 +88,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         guard !found.isEmpty else { return rime }
         let pinyin = Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
         let maybePinyin = pinyin || Pinyin.endsInASpellingBegun(typed, fuzzy: fuzzyPinyin, scheme: scheme)
-        // Before librime's candidate of each place (the last: after them all).
         var before = [[Entry]](repeating: [], count: rime.count + 1)
         for match in found {
             let place = match.key == typed ? (pinyin ? 1 : 0) : (maybePinyin ? rime.count : 1)
@@ -163,15 +96,10 @@ public final class EnglishWordsEngine: PinyinEngine {
         return rime.indices.flatMap { before[$0] + [rime[$0]] } + before[rime.count]
     }
 
-    /// Whether nothing of what is typed (`raw`) is picked yet: librime's preedit is the letters, split as its highlighted
-    /// candidate reads them ("bei d rock"); in a Shuangpin scheme, the syllables they stand for ("nihc": "ni hao"), with
-    /// no word picked before them ("你好ma").
     func nothingPicked(_ snap: EngineSnapshot, raw: String) -> Bool {
         scheme.isShuangpin ? !snap.preedit.containsHan : snap.preedit.filter { $0 != " " } == raw
     }
 
-    /// The words whose letters begin with `typed`: all of a word's letters, or `minPrefix` of them at least; the shorter
-    /// first (the word that is all of them, then the next longest).
     private func matches(_ typed: String) -> [(key: String, word: String)] {
         var low = 0, high = index.count
         while low < high {
@@ -186,9 +114,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return out.sorted { $0.key.count != $1.key.count ? $0.key.count < $1.key.count : $0.key < $1.key }
     }
 
-    /// librime's state and the page as shown, the highlight set for a new input: on a word that comes first, else
-    /// librime's. librime's preedit splits the letters as its highlighted candidate reads them ("bei d rock", "bed rock"):
-    /// without its spaces, so that moving onto its candidates doesn't set the highlight anew (back on the word).
     private func current() -> (snap: EngineSnapshot, entries: [Entry]) {
         let snap = base.snapshot()
         let raw = base.rawInput
@@ -202,9 +127,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return (snap, entries)
     }
 
-    /// What `laidOutFor` tells a page by: the input, librime's page and its preedit without its spaces, and whether the
-    /// caret is inside it (words go on the page only when it isn't). In a Shuangpin scheme, only what is picked of the
-    /// preedit: the syllables it spells out follow librime's highlight.
     private func laidOutKey(_ snap: EngineSnapshot, raw: String) -> String {
         let preedit = scheme.isShuangpin ? String(snap.preedit.unicodeScalars.filter { $0.properties.isIdeographic })
             : snap.preedit.filter { $0 != " " }
@@ -216,7 +138,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return false
     }
 
-    /// The text `entry` shows on `snap`'s page.
     static func text(of entry: Entry, in snap: EngineSnapshot) -> String {
         switch entry {
         case let .base(i): return snap.candidates[i].text
@@ -224,13 +145,10 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    /// Whether the page shown is librime's own: no word put in, no candidate left out.
     private static func isLibrimes(_ entries: [Entry], of snap: EngineSnapshot) -> Bool {
         entries.count == snap.candidates.count && !entries.contains(where: isWord)
     }
 
-    /// The place shown highlighted: the word's (`cursor`), else librime's candidate highlighted; one left out, the next
-    /// shown after it, else the last before it (the page came from the next one). Nil: nothing shown.
     private func highlighted(_ snap: EngineSnapshot, _ entries: [Entry]) -> Int? {
         if let cursor { return cursor }
         if let at = entries.firstIndex(of: .base(snap.highlighted)) { return at }
@@ -252,7 +170,6 @@ public final class EnglishWordsEngine: PinyinEngine {
             }
         }
         if let cursor {
-            // The letters as they were typed, as librime shows them with one of its English words highlighted.
             snap.highlighted = cursor
             snap.preedit = base.rawInput
             snap.cursor = snap.preedit.count
@@ -261,8 +178,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
         return snap
     }
-
-    // MARK: Keys
 
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
         let raw = base.rawInput
@@ -277,9 +192,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return handled
     }
 
-    /// librime's ↑ from its page's first candidate went back a page: the highlight on that page's last row shown (a word
-    /// after librime's candidates, else librime's last, where its ↑ put it), not where a page laid out anew has it (on a
-    /// word that comes first).
     private func highlightLastShown() {
         let snap = base.snapshot(), raw = base.rawInput
         let entries = layout(snap, raw: raw)
@@ -291,20 +203,15 @@ public final class EnglishWordsEngine: PinyinEngine {
             cursor = last
         case let .base(i):
             highlightBase(i)
-            laidOutFor = laidOutKey(base.snapshot(), raw: raw)  // librime's preedit follows its highlight
+            laidOutFor = laidOutKey(base.snapshot(), raw: raw)
         }
     }
 
-    /// A key that moves on the page or picks from it when the page shown isn't librime's; nil: librime's.
     private func onPage(_ keycode: Int32, mask: Int32) -> Bool? {
-        guard mask & ~RimeKey.shiftMask == 0 else { return nil }  // releases and shortcuts are librime's
-        // Zhuyin's digits, punctuation and Space are its keys (a tone, ㄅ, ㄝ…), whatever the page: only ↑↓ move here.
+        guard mask & ~RimeKey.shiftMask == 0 else { return nil }
         if scheme == .zhuyin, mask != 0 || keycode != RimeKey.up && keycode != RimeKey.down { return nil }
-        // A key the scheme types with (Shuangpin's ";", a final) goes on composing, whatever is highlighted.
         if scheme.typesWith(keycode, mask: mask) { return nil }
         let (snap, entries) = current()
-        // librime's candidate highlighted that isn't Chinese (rime-ice's English words): "[" and "]" put it in whole, then
-        // the bracket, as a word; rime-ice's own keys would put in its first or last letter alone.
         if let at = highlighted(snap, entries), case let .base(i) = entries[at],
            Self.putsInWhole(snap.candidates[i].text, before: keycode, mask: mask, scheme: scheme) {
             highlightBase(i)
@@ -315,7 +222,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         guard let at = highlighted(snap, entries) else { return nothingShown(keycode, mask: mask) }
         let word: String? = cursor.flatMap { if case let .word(word) = entries[$0] { return word } else { return nil } }
         if mask == RimeKey.shiftMask {
-            // ⇧Space picks as Space does; ⇧ and a punctuation key ("!", "?"): the word highlighted goes in before it.
             guard keycode == RimeKey.space || Self.isPunctuation(keycode) else { return nil }
             guard let word else { return toLibrime(highlighting: entries[at]) }
             if keycode == RimeKey.space { return pick(word) }
@@ -330,29 +236,19 @@ public final class EnglishWordsEngine: PinyinEngine {
         case 0x30...0x39:
             let place = keycode == 0x30 ? 9 : Int(keycode - 0x31)
             if entries.indices.contains(place) { return select(entries[place]) }
-            // No row with that number: librime's own digit past its page (it would pick nothing there), else nothing (it
-            // would pick a candidate not shown).
             return place >= snap.candidates.count ? toLibrime(highlighting: entries[at]) : true
         default:
-            // A punctuation mark, [ or ]: the word highlighted goes in before it (librime's mark with nothing composed),
-            // else librime's candidate shown highlighted is librime's to put in ([ and ] a Chinese one's first or last
-            // character).
             guard Self.isPunctuation(keycode) || Self.isBracket(keycode) else { return nil }
             guard let word else { return toLibrime(highlighting: entries[at]) }
             return pick(word, then: keycode, mask: mask)
         }
     }
 
-    /// A key librime commits its highlighted candidate on (Space, a punctuation mark, [ ]), with `entry` (librime's
-    /// candidate) shown highlighted: librime's highlight moved onto it first, then the key is librime's (nil).
     private func toLibrime(highlighting entry: Entry) -> Bool? {
         if case let .base(i) = entry { highlightBase(i) }
         return nil
     }
 
-    /// A key on a page with nothing shown (each candidate on it removed, and on the pages `skipEmptyPages` turned past):
-    /// Space puts the letters in as typed, as Return does, and a punctuation key puts them in before its mark; a digit,
-    /// [ and ] pick nothing; anything else (a letter, ⌫, the page keys) is librime's.
     private func nothingShown(_ keycode: Int32, mask: Int32) -> Bool? {
         if keycode == RimeKey.space { return base.processKey(RimeKey.returnKey, mask: 0) }
         if Self.isPunctuation(keycode) {
@@ -362,11 +258,8 @@ public final class EnglishWordsEngine: PinyinEngine {
         return mask == 0 && ((0x30...0x39).contains(keycode) || Self.isBracket(keycode)) ? true : nil
     }
 
-    /// The highlight moved to `place`: a word, or librime's candidate (its highlight moved there); past the page's
-    /// ends, librime's key (its page turns, from its own last or first candidate, whether shown or not).
     private func move(to place: Int, in entries: [Entry], _ snap: EngineSnapshot) -> Bool? {
         if place < 0 {
-            // Nothing before the first page.
             guard snap.pageNumber > 0 else { return cursor == nil && entries.first == .base(snap.highlighted) ? nil : true }
             cursor = nil
             highlightBase(0)
@@ -387,7 +280,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return true
     }
 
-    /// librime's highlight on its candidate `i` of the page, moved there with its own ↑↓.
     private func highlightBase(_ i: Int) {
         for _ in 0..<10 {
             let now = base.snapshot().highlighted
@@ -396,8 +288,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    /// `change` made to librime; with candidates removed, a page it leaves with nothing shown skipped (`skipEmptyPages`;
-    /// `arrow`: librime's ↑ or ↓, from a page's first or last candidate onto the page before or after).
     func changing(arrow: Bool = false, _ change: () -> Bool) -> Bool {
         guard !removed.isEmpty else { return change() }
         let page = base.snapshot().pageNumber
@@ -406,20 +296,12 @@ public final class EnglishWordsEngine: PinyinEngine {
         return done
     }
 
-    /// librime's page, every candidate on it removed: the next page in the way the pages were turned (from `before`, the
-    /// page before; on from the first), until one has something shown, `maxSkipped` at most. On to the last page with
-    /// none shown yet (nothing after it): back to the nearest page before with something shown, past those just turned
-    /// on and `maxSkipped` more at most. None has: the page shows no candidates (`snapshot`), and Space puts the letters
-    /// in as typed (`nothingShown`). After ↑ or ↓ (`arrow`), the highlight on the page reached as the arrow puts it:
-    /// back, on its last row shown; on, on its first.
     private func skipEmptyPages(from before: Int, arrow: Bool = false) {
         var snap = base.snapshot()
         if snap.pageNumber != before { pagedBack = snap.pageNumber < before }
         var skipped = false
-        // The lowest page looked at (one after another): from it to the one reached, none shows anything but that one.
         var lowest = snap.pageNumber
         func empty() -> Bool { snap.isComposing && !snap.candidates.isEmpty && layout(snap, raw: base.rawInput).isEmpty }
-        // librime's page turned back or on; false: it didn't turn.
         func turn(back: Bool) -> Bool {
             _ = base.processKey(back ? RimeKey.pageUp : RimeKey.pageDown, mask: 0)
             let next = base.snapshot()
@@ -431,23 +313,20 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
         for _ in 0..<Self.maxSkipped {
             guard empty() else { break }
-            if snap.pageNumber == 0 { pagedBack = false }  // nothing before it: on from there
+            if snap.pageNumber == 0 { pagedBack = false }
             guard pagedBack || !snap.isLastPage else { break }
             guard turn(back: pagedBack) else { break }
         }
-        // Nothing after the last page: back from it, over those looked at, to the nearest before them that shows some.
         if empty(), !pagedBack, snap.isLastPage, lowest > 0 {
             pagedBack = true
             for _ in 0..<(snap.pageNumber - lowest + Self.maxSkipped) {
                 guard turn(back: true), empty(), snap.pageNumber > 0 else { break }
             }
         }
-        // Page Up and Down, - and = leave the highlight where librime's page keys put it.
         guard arrow, skipped, !snap.candidates.isEmpty else { return }
         highlightBase(pagedBack ? snap.candidates.count - 1 : 0)
     }
 
-    /// A place on the page picked: a word goes in, librime's candidate is librime's to pick.
     private func select(_ entry: Entry) -> Bool {
         switch entry {
         case let .word(word): return pick(word)
@@ -455,8 +334,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    /// `word` put in: what was typed for it goes, then `keycode` (a punctuation mark) to librime with nothing composed;
-    /// one librime doesn't take then (English punctuation's) goes on to the field after the word, as after its own.
     private func pick(_ word: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
         base.clearComposition()
         picked = (picked ?? "") + word
@@ -489,24 +366,15 @@ public final class EnglishWordsEngine: PinyinEngine {
         return select(entries[index])
     }
 
-    /// The candidate shown at `index` removed (a right-click, ⌃⌦): on `removedCandidates`, never shown again, and
-    /// librime's deleted there too (`PinyinEngine.deleteCandidate`: what it learned of it forgotten; an emoji isn't, its
-    /// word stays as it was). The page stays the one the user is on (librime lays the composition out anew from its
-    /// first page: `returnToPage`), laid out anew without it, the highlight where it was; on the one removed, on its row
-    /// (what moved up into its place: the one shown after it, from the page after too where librime refills the page),
-    /// else the one before. A page left with nothing shown is skipped, on forward, else (the last) back: the highlight
-    /// on the first row shown on a page after, the last on one before. Whether one was removed.
     public func deleteCandidate(onPage index: Int) -> Bool {
         let (snap, entries) = current()
         guard entries.indices.contains(index) else { return false }
         let shown = entries.map { Self.text(of: $0, in: snap) }
         let at = highlighted(snap, entries) ?? index
-        // Deleted by librime on the page it is on, then on the list (librime's too): its filter lays the composition out
-        // anew without it at once, each page full (`setRemovedCandidates`), whatever librime's delete did.
         if case let .base(i) = entries[index] { _ = base.deleteCandidate(onPage: i) }
         removedCandidates = RemovedCandidates.adding(shown[index], to: removedCandidates)
         let page = returnToPage(snap.pageNumber)
-        pagedBack = false  // nothing shown on it now: on forward, else back from the last
+        pagedBack = false
         skipEmptyPages(from: page)
         let near = Array(shown[(index + 1)...]) + shown[..<index].reversed()
         let now = base.snapshot().pageNumber
@@ -515,8 +383,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return true
     }
 
-    /// librime on `page` again, the page a candidate was removed on, after its `delete_candidate` laid the composition
-    /// out anew from its first: its pages turned on to it, as many as `page` and `maxReturned` at most. The page it is on.
     private func returnToPage(_ page: Int) -> Int {
         var snap = base.snapshot()
         for _ in 0..<min(page, Self.maxReturned) {
@@ -529,10 +395,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         return snap.pageNumber
     }
 
-    /// The page laid out anew, the highlight on `row` where the page has it (the removed one's, on the page it was on),
-    /// else on the first of `texts` it shows (the one highlighted before a candidate was removed, else the one after it,
-    /// else the one before); none: on its last row shown with `last` (a page before the one it was removed on: the one
-    /// before it), else as on a page laid out anew (on a word that comes first, else librime's).
     private func highlight(_ texts: [String], row: Int? = nil, orLast last: Bool) {
         let snap = base.snapshot(), raw = base.rawInput
         let entries = layout(snap, raw: raw)
@@ -547,15 +409,12 @@ public final class EnglishWordsEngine: PinyinEngine {
             cursor = place
         case let .base(i):
             cursor = nil
-            // librime's highlight moved only when it isn't shown there already (on the one removed, say: the next shown).
             guard highlighted(snap, entries) != place else { return }
             highlightBase(i)
-            laidOutFor = laidOutKey(base.snapshot(), raw: raw)  // librime's preedit follows its highlight
+            laidOutFor = laidOutKey(base.snapshot(), raw: raw)
         }
     }
 
-    /// The composition as converted text: the word highlighted, else librime's (its highlight moved onto the candidate
-    /// shown highlighted first); with nothing shown, the letters as typed.
     public func commitComposition() -> String? {
         let (snap, entries) = current()
         if let cursor, case let .word(word) = entries[cursor] {

@@ -3,8 +3,6 @@
 import Foundation
 import Testing
 
-/// Regression tests for Wire trust boundary: untrusted and background clients cannot trigger `.readFrontContext`
-/// (including delayed reads after a typing pause) or `.recognizeText`.
 struct AuditWirePrivilegeTests {
     private func openSession(in engine: TestEngine, peer: WirePeer) throws -> (ConnectionID, ComposerSession) {
         let conn = try #require(engine.server.connect(peer))
@@ -17,7 +15,6 @@ struct AuditWirePrivilegeTests {
         send(.hello(Hello(client: "audit-client", capabilities: [])))
         send(.open(sid: 1, field: GoldenWriter.notepad))
         send(.focus(sid: 1, focus: 1, field: nil))
-        // Opening "@" shows the panel so TestHost records the session.
         try type("@", on: conn, in: engine, startID: 10)
         let session = try #require(engine.host.sessions[1])
         return (conn, session)
@@ -71,13 +68,11 @@ struct AuditWirePrivilegeTests {
             let (conn, session) = try openSession(in: engine, peer: trustedPeer)
 
             session.composer.readsFrontContext = { true }
-            // "this" at the end of the draft arms a typing pause (.frontPause) rather than an immediate read.
             try type("improve this", on: conn, in: engine, startID: 20)
             let pauseID = try #require(session.composer.replyState.frontPause?.id)
             #expect(engine.host.performed.contains { $0.contains("frontPause") })
             #expect(!engine.host.performed.contains { $0.contains("readFrontContext") })
 
-            // Client loses foreground before the typing pause completes.
             engine.host.foreground = false
             session.run(from: .async) { $0.frontPaused(id: pauseID) }
 
@@ -94,7 +89,6 @@ struct AuditWirePrivilegeTests {
     @Test func untrustedAndBackgroundWireClientsCannotTriggerRecognizeText() throws {
         let image = Data([0x89, 0x50, 0x4E, 0x47])
 
-        // 1. Untrusted client: .recognizeText is refused with untrustedNotice and recognition state is cleared.
         let untrustedEngine = TestEngine()
         let (_, untrustedSession) = try openSession(in: untrustedEngine, peer: WirePeer(pid: 9999, integrity: .untrusted))
         untrustedSession.run(from: .async) { $0.pasteScreenshot(image) }
@@ -102,7 +96,6 @@ struct AuditWirePrivilegeTests {
         #expect(untrustedEngine.host.performed.contains { $0.contains(ComposerSession.untrustedNotice) })
         #expect(!untrustedSession.composer.readingScreenshot)
 
-        // 2. Trusted client in the background: key-origin .recognizeText is refused with backgroundNotice.
         let bgEngine = TestEngine()
         bgEngine.host.foreground = false
         let (_, bgSession) = try openSession(in: bgEngine, peer: WirePeer(pid: 4242, integrity: .medium))

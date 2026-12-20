@@ -2,8 +2,6 @@
 import AppKit
 
 extension NSColor {
-    /// WCAG's contrast ratio of this color (its alpha over `background`) against `background`, both in sRGB (the
-    /// candidate panel's highlighted row is at least 1.6:1).
     public func contrastRatio(over background: NSColor) -> CGFloat {
         guard let color = usingColorSpace(.sRGB), let background = background.usingColorSpace(.sRGB) else { return 1 }
         func luminance(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CGFloat {

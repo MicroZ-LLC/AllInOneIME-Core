@@ -3,11 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The independent review of hands-free dictation (fn and ⌃ tapped together, Composer+VoicePair.swift), each test one
-/// finding: clipboard history's panel and ⌃V (1), the pair's state after changes the session never saw (4), a tap while
-/// the last recording is still recognized (5), the one-@ list's Return during a recording (6), the hands-free mark kept
-/// after the end, and both ⌃ keys with fn (7). The screen locked and the Mac asleep (2) are the Mac's:
-/// KeptDraftControllerTests and `InputSession.userAway` here.
 @Suite(.serialized)
 struct VoiceHandsFreeReviewTests {
     typealias Rig = VoicePairTests.Rig
@@ -16,7 +11,6 @@ struct VoiceHandsFreeReviewTests {
         try await Features.$voiceInputInTests.withValue(true) { try await withInterfaceLanguage("en") { try body() } }
     }
 
-    /// A rig whose shell keeps a clipboard history: "gamma" (on the clipboard), "beta", "alpha".
     func withHistory(_ rig: Rig) -> Rig {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         rig.host.clipboardNow = now
@@ -28,10 +22,6 @@ struct VoiceHandsFreeReviewTests {
         return rig
     }
 
-    // MARK: 1a — clipboard history's panel up
-
-    /// With clipboard history's panel up (⌃V), neither the pair's tap nor a hold of fn starts a recording: the panel and
-    /// its keys stay the history's, and ⏎ then puts in its row as ever.
     @Test func withClipboardHistoryUpThePairAndTheHoldStartNothing() async throws {
         await voiceOn {
             let rig = withHistory(Rig())
@@ -48,16 +38,10 @@ struct VoiceHandsFreeReviewTests {
         }
     }
 
-    // MARK: 1b — ⌃V while dictation runs hands-free, or once stopped
-
-    /// How the recording ⌃V meets was going: hands-free and still recording, or stopped (the pair's tap again, fn let go)
-    /// and waiting for its final text.
     enum Recording: String, CaseIterable, Sendable {
         case handsFree, handsFreeStopped, holdReleased
     }
 
-    /// ⌃V as any other key: what was heard so far goes in, then it does what it does with nothing recording: it opens
-    /// clipboard history (taken, the history shown), whose ⏎ then puts in its row after the words.
     @Test(arguments: Recording.allCases)
     func controlVPutsTheWordsInThenOpensClipboardHistory(_ recording: Recording) async throws {
         try await voiceOn {
@@ -82,11 +66,6 @@ struct VoiceHandsFreeReviewTests {
         }
     }
 
-    // MARK: 4 — changes of the modifiers missed
-
-    /// fn went down, then changes went untold (secure input took the keys, the field was left with it down): its press
-    /// is forgotten, so a tap of the pair long after times from its own first press, not that old one (here a key was
-    /// pressed 5 s before: a tap timed from the old press would look back past it and be no tap).
     @Test func theOldPressIsForgottenWhenChangesWereMissed() {
         let composer = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .enter)
         composer.keyPressedWithin = { $0 > 5 }
@@ -100,11 +79,6 @@ struct VoiceHandsFreeReviewTests {
         #expect(composer.listensHandsFree, "\(composer.voice)")
     }
 
-    // MARK: 5 — a tap while the last one is recognized
-
-    /// Start, stop, start at once: the tap while the stopped recording waits for its final text puts in what was heard of
-    /// it (as any other key then does), and a new one starts at once; the first one's late final text adds nothing, the
-    /// second's words follow it.
     @Test func aTapWhileTheLastIsRecognizedPutsItsWordsInAndStartsANewOne() async throws {
         try await voiceOn {
             let rig = Rig()
@@ -124,7 +98,6 @@ struct VoiceHandsFreeReviewTests {
         }
     }
 
-    /// A hold of fn while the last recording is recognized does the same (hold and pair alike).
     @Test func aHoldWhileTheLastIsRecognizedPutsItsWordsInAndStartsANewOne() async throws {
         try await voiceOn {
             let rig = Rig()
@@ -141,11 +114,6 @@ struct VoiceHandsFreeReviewTests {
         }
     }
 
-    // MARK: 6 — the one-@ list
-
-    /// A recording started with the one-@ list up and nothing typed after the "@" picks a command, so the list goes and ⏎
-    /// stops it and runs that command once recognized (never a row while it records). The command is the row highlighted,
-    /// ↓ moved or not (`oneAtVoiceCommand`): ⏎ runs what the list showed highlighted, not its first command.
     @Test(arguments: [false, true], [0, 2])
     func withTheOneAtListUpTheRecordingTakesTheHighlightedCommand(_ handsFree: Bool, _ down: Int) async throws {
         try await voiceOn {
@@ -171,11 +139,6 @@ struct VoiceHandsFreeReviewTests {
         }
     }
 
-    // MARK: 2 — away from the Mac
-
-    /// The screen locked, the displays or the Mac asleep (the Mac's observers tell `InputSession.userAway`): a recording,
-    /// held or hands-free, is cancelled as when the focus leaves: the microphone released, nothing heard goes in, now or
-    /// later; fn let go after finds nothing to stop.
     @Test(arguments: [false, true])
     func awayFromTheMacARecordingIsCancelledAndNothingGoesIn(_ handsFree: Bool) async throws {
         try await voiceOn {
@@ -194,17 +157,12 @@ struct VoiceHandsFreeReviewTests {
             rig.fn(false)
             rig.host.send(.voice(.finished("hello world", id: id)))
             #expect(rig.stops.isEmpty && rig.host.document.isEmpty && rig.host.composer.draft.isEmpty, "\(rig.host.document)")
-            // Nothing recording: nothing to do.
             let before = rig.host.platformActions.count
             rig.host.userAway()
             #expect(rig.host.platformActions.count == before)
         }
     }
 
-    // MARK: 7 — small
-
-    /// Once a hands-free recording ends (its words in, Esc, a click), the next one isn't taken for hands-free by what is
-    /// kept of the last.
     @Test(arguments: ["stop", "escape", "click"])
     func theHandsFreeMarkGoesWithTheRecording(_ end: String) async throws {
         try await voiceOn {
@@ -221,7 +179,6 @@ struct VoiceHandsFreeReviewTests {
         }
     }
 
-    /// fn with both ⌃ keys is a chord of three: tapped together, in any order, it starts nothing (and stops nothing).
     @Test(arguments: [false, true])
     func fnWithBothControlsTogglesNothing(_ rightFirst: Bool) async throws {
         try await voiceOn {
@@ -249,10 +206,6 @@ struct VoiceHandsFreeReviewTests {
     }
 }
 
-/// The review's item 1, the session's suggestions' rows: in Code, the word held as it is typed (`Composer.codeWord`) has
-/// its rows, the session's. A recording started there showed under them (the footer theirs) and they took ↑↓ ⏎ Tab → Esc
-/// while it recorded: a hold's ↓ moved their choice and the recording went on. The word goes in first, as typed (as
-/// pinyin is converted first), the rows go with their token, and a key during the recording is the composer's.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct VoiceOverSuggestionsTests {
     @Test(arguments: [false, true])
@@ -285,7 +238,6 @@ struct VoiceOverSuggestionsTests {
                 #expect(host.document == "de" && host.panel?.footer.contains(handsFree ? "fn ⌃" : "Release fn") == true,
                         "\(host.document) \(host.panel?.footer ?? "-")")
                 host.press(FakeHost.down)
-                // Hands-free: the words in, then ↓ is the app's; held: the key cancels it (a shortcut's), nothing in.
                 #expect(host.composer.voice == .off && host.document == (handsFree ? "dehello" : "de"), "\(host.document) \(host.composer.voice)")
                 #expect(field.rows.isEmpty && host.panel?.rows.isEmpty != false, "rows for the old word: \(field.rows.map(\.text))")
             }

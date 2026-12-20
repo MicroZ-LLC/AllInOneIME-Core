@@ -3,7 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Request body for the Bedrock Converse / ConverseStream APIs (the subset we use).
 public struct ConverseRequest: Encodable, Equatable, Sendable {
     public struct Text: Encodable, Equatable, Sendable {
         public var text: String
@@ -13,8 +12,6 @@ public struct ConverseRequest: Encodable, Equatable, Sendable {
     public struct Message: Encodable, Equatable, Sendable {
         public var role: String
         public var content: [Text]
-        /// A screenshot sent with the text (`PromptImage`), only to a model that can see it (`Provider.seesImages`):
-        /// before the text, as `{"image": {"format": …, "source": {"bytes": base64}}}` blocks.
         public var images: [PromptImage] = []
 
         public init(role: String, text: String) {
@@ -50,12 +47,8 @@ public struct ConverseRequest: Encodable, Equatable, Sendable {
         public var temperature: Double?
     }
 
-    /// What the model is asked beyond the Converse API's own fields (Bedrock's `additionalModelRequestFields`; the Claude
-    /// API's request has them at its top level): only autocomplete's request has some, to ask a Claude model not to think
-    /// (`Autocomplete.Thinking`). Nil: none.
     public struct ModelFields: Encodable, Equatable, Sendable {
         public struct Thinking: Encodable, Equatable, Sendable {
-            /// "disabled", or "between_tools" (Claude Sonnet 5.5's no thinking).
             public var type: String
         }
 
@@ -70,13 +63,10 @@ public struct ConverseRequest: Encodable, Equatable, Sendable {
 
 public enum BedrockStreamEvent: Equatable, Sendable {
     case textDelta(String)
-    /// The whole answer so far, in place of the text before it: Apple's on-device model revised what it had sent.
     case textReplaced(String)
     case messageStop(reason: String?)
     case metadata(latencyMs: Int?, inputTokens: Int?, outputTokens: Int?)
 
-    /// `text`, the answer so far, with this event's text in it: a delta added, a replacement in its place. False for the
-    /// other events, which leave it as it is.
     func apply(to text: inout String) -> Bool {
         switch self {
         case let .textDelta(delta): text += delta
@@ -92,7 +82,6 @@ public enum BedrockError: Error, LocalizedError, Equatable {
     case http(status: Int, type: String?, message: String)
     case stream(type: String, message: String)
     case invalidResponse(String)
-    /// Bedrock doesn't serve `model` in `region` (`isInvalidModel`): the model ID and the region as they were sent.
     case modelNotInRegion(model: String, region: String)
 
     public var errorDescription: String? {
@@ -111,27 +100,16 @@ public enum BedrockError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Minimal client for `POST /model/{modelId}/converse-stream` on bedrock-runtime.
 public struct BedrockClient: Sendable {
     public let session: URLSession
-    /// The models that refused a temperature, here and for the other providers of `ChatClient`.
     let temperatureSupport: TemperatureSupport
-    /// When something last went to each service on `session`, the origins a request succeeded at, and the HEADs that open
-    /// a connection ahead of a request (`Converter.warmConnection`), here and for the other providers of `ChatClient`.
     let warmth: ConnectionWarmth
-    /// The OpenAI-compatible backends asked without streaming, for `ChatClient`.
     let streaming: StreamingSupport
 
-    /// The app's own client: a session of its own (`makeSession`), the models that refuse a temperature and the origins a
-    /// request succeeded at kept in the caches (`TemperatureSupport.shared`, `WarmOrigins.shared`), the backends that
-    /// can't stream the process's (`StreamingSupport.shared`).
     public init() {
         self.init(session: Self.makeSession(), temperatureSupport: .shared, warmOrigins: .shared, streaming: .shared)
     }
 
-    /// A client on `session`, one of the caller's own (a stub's: the tests', the self-test's): the models that refuse a
-    /// temperature, the origins a request succeeded at and the backends that can't stream it keeps for itself, in memory,
-    /// never in the user's caches.
     public init(session: URLSession) {
         self.init(session: session, temperatureSupport: TemperatureSupport(file: nil))
     }
@@ -142,7 +120,6 @@ public struct BedrockClient: Sendable {
                   streaming: streaming)
     }
 
-    /// A client on `session` whose connections `warmth` opens ahead (a test's), the rest as `init(session:)`'s.
     init(session: URLSession, warmth: ConnectionWarmth) {
         self.init(session: session, temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
     }
@@ -154,14 +131,13 @@ public struct BedrockClient: Sendable {
         self.streaming = streaming
     }
 
-    /// One long-lived session so the TLS connection is reused between conversions.
     public static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         #if canImport(Darwin)
-        configuration.waitsForConnectivity = false  // read-only elsewhere (and false there)
+        configuration.waitsForConnectivity = false
         #endif
         configuration.timeoutIntervalForResource = 120
         return URLSession(configuration: configuration)
@@ -175,7 +151,6 @@ public struct BedrockClient: Sendable {
         return url
     }
 
-    /// bedrock-runtime's address in `region`, without a path: what the requests there go to.
     public static func origin(region: String) throws -> URL {
         guard AWSRegion.isValid(region), let url = URL(string: "https://bedrock-runtime.\(region).amazonaws.com") else {
             throw BedrockError.invalidRegion(region)
@@ -183,8 +158,6 @@ public struct BedrockClient: Sendable {
         return url
     }
 
-    /// Builds the signed HTTP request, signed at the real time (`SigV4Signer.sign`). Exposed so tools can capture raw
-    /// responses.
     public static func makeRequest(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval, date: Date = Date()
@@ -203,8 +176,6 @@ public struct BedrockClient: Sendable {
         return request
     }
 
-    /// The answer to `body`, without its temperature for a model that refuses one (`TemperatureSupport`, which decides
-    /// on the error as Bedrock said it: the credentials are masked once, in the error this ends with).
     public func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval
@@ -212,8 +183,6 @@ public struct BedrockClient: Sendable {
         converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout, masking: true)
     }
 
-    /// `masking` false: the error as Bedrock said it, for `ChatClient.bedrockStream` to decide on (a refresh, a model
-    /// the region doesn't serve) before it masks it.
     func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval, masking: Bool
@@ -233,17 +202,11 @@ public struct BedrockClient: Sendable {
         return masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken).hiding(adapted) : adapted
     }
 
-    /// One request, `body` as it is.
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`). `masking` false: the error as Bedrock said it, masked by
-    /// the caller where it hands it out (as `SSEStream.events`).
     static func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil,
         masking: Bool = true
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        // What the request carries (SigV4: the access key ID, a session token; never the secret key), which a server may
-        // echo in its error's type or message.
-        // Its errors' texts whole (`CredentialMask.capsLater`), masked and capped by `carried`, else by the caller.
         let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : nil
         return taskStream(hiding: carried, cappingLater: true) { continuation in
             let request = try Self.makeRequest(
@@ -280,8 +243,6 @@ public struct BedrockClient: Sendable {
         }
     }
 
-    // MARK: - Decoding
-
     private struct DeltaPayload: Decodable {
         struct Delta: Decodable { var text: String? }
         var delta: Delta?
@@ -302,8 +263,6 @@ public struct BedrockClient: Sendable {
         var __type: String?
     }
 
-    /// Maps one event-stream message to an event; returns nil for events we ignore
-    /// (messageStart, contentBlockStart/Stop). Exception messages are thrown.
     public static func event(from message: EventStreamMessage) throws -> BedrockStreamEvent? {
         let decoder = JSONDecoder()
         let payload = Data(message.payload)
@@ -338,24 +297,18 @@ public struct BedrockClient: Sendable {
         }
     }
 
-    /// Server-provided text ends up in the candidate panel; keep it short (`cut`). Whole inside a client whose errors a
-    /// mask caps once masked (`CredentialMask.capsLater`).
     static func capped(_ s: String, _ limit: Int = 300) -> String {
         CredentialMask.capsLater ? s : cut(s, limit)
     }
 
-    /// `s` in at most `limit` characters, and "…" after them if it was longer.
     static func cut(_ s: String, _ limit: Int) -> String {
         s.count <= limit ? s : String(s.prefix(limit)) + "…"
     }
 
-    /// How much of a body that isn't JSON an error keeps: past what its notice shows (300 characters, 4 bytes each at
-    /// most), so a key the notice could show is whole when it is masked (`CredentialMask`), never cut short of it.
     static let rawBytes = 2048
 
     static func httpError(status: Int, typeHeader: String?, body: [UInt8]) -> BedrockError {
         let parsed = try? JSONDecoder().decode(ErrorPayload.self, from: Data(body))
-        // x-amzn-ErrorType looks like "AccessDeniedException:http://internal.amazon.com/..."
         let type = (typeHeader?.split(separator: ":").first.map(String.init))
             ?? parsed?.__type.flatMap { $0.split(separator: "#").last.map(String.init) }
         let message = parsed?.message ?? parsed?.Message

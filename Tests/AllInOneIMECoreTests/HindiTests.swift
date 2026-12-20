@@ -8,12 +8,11 @@ struct HindiTests {
     @Test func transliteratesByRule() {
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("namaste", clusters: true) == "नमस्ते")
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("bhaarat", clusters: true) == "भारत")
-        #expect(HindiTransliteration(tables: PackData.hindi).candidates("bharat").first == "भारत")  // from the word list
+        #expect(HindiTransliteration(tables: PackData.hindi).candidates("bharat").first == "भारत")
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("kamra", clusters: false) == "कमरा")
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("pyaar", clusters: true) == "प्यार")
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("aam", clusters: true) == "आम")
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("ghar", clusters: true) == "घर")
-        // Capitals inside a word are the retroflex letters.
         #expect(HindiTransliteration(tables: PackData.hindi).transliterate("TamaaTar", clusters: true) == "टमाटर")
     }
 
@@ -21,13 +20,10 @@ struct HindiTests {
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("karna").first == "करना")
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("nahi").first == "नहीं")
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("bilkul").first == "बिल्कुल")
-        // "sir" is सर (sir) or सिर (head): no word from the list, both spellings by rule.
         #expect(PackData.hindi.words["sir"] == nil)
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("main").first == "मैं")
-        // A capital starting a sentence is the word, not a retroflex letter.
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("Main").first == "मैं")
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("Kamal").first == "कमल")
-        // Words with a cluster offer both spellings.
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("kamra").contains("कमरा"))
         #expect(HindiTransliteration(tables: PackData.hindi).candidates("kamra").contains("कम्रा"))
     }
@@ -69,7 +65,7 @@ struct HindiTests {
     @Test func hindiInACommandsText() {
         let c = hindi()
         _ = c.handleKeyDown(at)
-        _ = type("tr", c)  // the command's name in letters
+        _ = type("tr", c)
         _ = c.handleKeyDown(tab)
         #expect(c.draft == "@translate ")
         _ = type("aap", c)
@@ -77,7 +73,7 @@ struct HindiTests {
         _ = type("kaise", c)
         _ = c.handleKeyDown(spaceKey)
         _ = type("ho", c)
-        _ = c.handleKeyDown(enterKey)  // ⏎ runs it, the word being typed included
+        _ = c.handleKeyDown(enterKey)
         #expect(c.sentText == "आप कैसे हो")
     }
 
@@ -88,12 +84,10 @@ struct HindiTests {
         c.hindiTables = PackData.hindi
         c.setInputMode(.hindi)
         #expect(c.inputLanguage == .hindi)
-        c.hindiTables = nil  // the pack deleted
+        c.hindiTables = nil
         #expect(c.inputLanguage == .chinese)
     }
 
-    /// Without the Chinese pack level one is `LatinEngine`; in Hindi `engine` is Hindi's. The controller asks
-    /// `primaryEngine` whether it still has to put a `LatinEngine` in (and go back to the default language).
     @Test func hindiWithoutTheChinesePack() {
         let c = Composer(engine: LatinEngine(), actionKey: .enter)
         c.hindiTables = PackData.hindi
@@ -106,7 +100,6 @@ struct HindiTests {
         #expect(c.primaryEngine is LatinEngine)
         var resets = 0
         for letter in "namaste" {
-            // `ensureEngine` before each key.
             if !(c.primaryEngine is LatinEngine) {
                 c.engine = LatinEngine()
                 c.setInputMode(.english)
@@ -124,10 +117,9 @@ struct HindiTests {
         c.inputLanguages = [.english, .korean, .hindi]
         c.setInputMode(.hindi)
         c.hindiTables = nil
-        #expect(c.inputLanguage == .english)  // not Chinese, which isn't one of them
+        #expect(c.inputLanguage == .english)
     }
 
-    /// The pack deleted while a word is typed: its first spelling stays in a command's text, else it goes.
     @Test func deletingThePackMidWord() {
         let c = hindi()
         _ = type("nam", c)
@@ -142,7 +134,6 @@ struct HindiTests {
         #expect(d.draft == "@translate आप" && !d.engineState.isComposing && d.phase == .drafting)
     }
 
-    /// Hindi being typed in a command's text: what the action key does is said for Hindi, not Chinese.
     @Test func theTextLanguageWhileHindiIsTyped() {
         let c = hindi()
         var config = Config.default
@@ -154,16 +145,15 @@ struct HindiTests {
         #expect(c.engineState.isComposing)
         #expect(c.textLanguage(config: config) == .hindi)
         _ = c.handleKeyDown(spaceKey)
-        #expect(c.textLanguage(config: config) == .hindi)  // आप
+        #expect(c.textLanguage(config: config) == .hindi)
     }
 
-    /// `@open` from Hindi types English letters, and Hindi comes back after it.
     @Test func aCommandsLettersAreEnglishInHindi() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.hangulTables = PackData.hangul
         c.hindiTables = PackData.hindi
         c.inputLanguages = [.english, .korean, .hindi]
-        c.setInputMode(.korean)  // the Latin language typed last
+        c.setInputMode(.korean)
         c.setInputMode(.hindi)
         _ = c.handleKeyDown(at)
         _ = type("ope", c)
@@ -199,7 +189,7 @@ struct HindiTests {
         #expect(c.inputLanguage == .hindi)
         _ = type("ghar", c)
         #expect(c.markedText == "घर")
-        #expect(engine.input.isEmpty)  // librime didn't get the letters
+        #expect(engine.input.isEmpty)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 2)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 2.1)

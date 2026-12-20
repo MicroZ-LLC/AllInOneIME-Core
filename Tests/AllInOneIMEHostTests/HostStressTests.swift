@@ -3,16 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Random scenarios (`HostStress`) from fixed seeds, on every profile, checked after every step
-/// (`HostRun.checkStrictInvariants`): nothing typed lost or doubled, nothing marked in the field, the panel there while
-/// something is composed and only then, and gone from a field that lost the focus. A failure is shrunk to the fewest
-/// steps that still fail the same way and reported as a scenario file, to keep as a fixed one (Tests/HostScenarios, or
-/// `HostKnownIssues` while it waits for the owner). `ALLINONEIME_HOST_STRESS=<runs>` (and
-/// `ALLINONEIME_HOST_STRESS_SEED=<first>`) for a long run.
 struct HostStressTests {
-    /// CI's runs on each profile (the profiles side by side): a second or two.
     static let fixedRuns = 60
-    /// Failures shrunk and reported on a profile in one run, at most.
     static let reported = 4
 
     @Test(arguments: HostProfile.allCases)
@@ -42,7 +34,6 @@ struct HostStressTests {
         }
     }
 
-    /// The same seed makes the same scenario, and shrinking keeps what still fails.
     @Test func theGeneratorIsSeededAndShrinks() {
         #expect(HostStress.scenario(seed: 7).steps == HostStress.scenario(seed: 7).steps)
         #expect(HostStress.scenario(seed: 7).steps != HostStress.scenario(seed: 8).steps)
@@ -53,7 +44,6 @@ struct HostStressTests {
         #expect(HostStress.seeds(fixed: 3, environment: ["ALLINONEIME_HOST_STRESS": "2", "ALLINONEIME_HOST_STRESS_SEED": "50"]) == [50, 51])
     }
 
-    /// Every generated scenario reads, in the format both runners take.
     @Test func everyGeneratedScenarioReads() throws {
         for seed in UInt64(1)...50 {
             let (header, steps) = HostStress.scenario(seed: seed)

@@ -3,15 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: a reply composer in a
-// drawer after the page's main landmark takes main's posts (C14a), and what keeps it from doing so (C14b, C14c).
-
 struct FrontContextPageScopeMainAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopeMainAcceptanceTests
 
-    /// The page's main landmark ("main"): a heading and posts of about 1500 characters, a complementary "Related" inside
-    /// a group of its own among them, and (`table`) a table of its own at the end, in a wrapper.
     static func main(_ column: PageColumn, side: PageColumn, table: Bool = false) -> PageNode {
         .landmark("AXLandmarkMain", id: "main", [
             column.heading("Postword Venue planning"),
@@ -21,8 +16,6 @@ struct FrontContextPageScopeMainAcceptanceTests {
         ] + (table ? [.group([column.table((1...4).map { ["Tableword\(two($0)) attendee", "confirmed"] })])] : []))
     }
 
-    /// A banner, a navigation, `intro` (text straight in the page), `mains` (main by default) and a drawer ("drawer")
-    /// holding `heading`, `drawer` and the composer (the box holding `typed`), after them or (`drawerFirst`) before them.
     static func drawerPage(drawerFirst: Bool = false, typed: String = PageScopeRig.draft, heading: String? = nil,
                            intro: String? = nil,
                            mains: (PageColumn, PageColumn) -> [PageNode] = { [Suite.main($0, side: $1)] },
@@ -52,8 +45,6 @@ struct FrontContextPageScopeMainAcceptanceTests {
         },
     ]
 
-    /// Main's posts, then the composer, its line last, "this thread"; never the banner, the navigation, or "Related"
-    /// inside main.
     @Test(arguments: drawers)
     func c14a_aComposerInADrawerAfterMainTakesMainsPosts(_ item: PageScopeCase) {
         let page = item.page()
@@ -67,16 +58,12 @@ struct FrontContextPageScopeMainAcceptanceTests {
         }
     }
 
-    /// Main's text is read with every landmark and table in it cut, at any depth.
     @Test func c14a_mainsTablesAndLandmarksAtAnyDepthAreCut() {
         let page = Self.drawerPage(mains: { [Suite.main($0, side: $1, table: true)] })
         Rig.expectScoped(page, holds: ["Postword", Self.lastPost, "[field: Reply]"], not: Self.notMain + ["Tableword"],
                          chip: .thread, node: "drawer", limits: [4000], "main holding a table of its own")
     }
 
-    /// C14a doesn't apply, the drawer is no thread: the web area is the first level with a pane, with nothing of its own
-    /// before the branch, so the branch (the drawer) is the scope, with too little before the box: its own pane, main
-    /// never in it (C14c).
     static let noMainThread: [PageScopeCase] = [
         PageScopeCase("main after the drawer in reading order") { Suite.drawerPage(drawerFirst: true) },
         PageScopeCase("a drawer with a heading of its own") { Suite.drawerPage(heading: "Drawerword Reply to the topic") },
@@ -106,22 +93,17 @@ struct FrontContextPageScopeMainAcceptanceTests {
                          chip: .pane, node: "drawer", item.name)
     }
 
-    /// With the drawer first, its line is the first after the title and the URL.
     @Test func c14c_aDrawerBeforeMainSendsItsLineAlone() {
         let sent = Rig.front(Self.drawerPage(drawerFirst: true)).text(limit: 4000)
         #expect(Rig.scopePart(sent) == "★ [field: Reply] \(Rig.draft)   \(Rig.here)", "\(sent)")
     }
 
-    /// A drawer holding 200 or more characters of its own messages: the drawer, a thread, without main's posts (C14a:
-    /// the branch holds 200 or more; C14c).
     @Test func c14c_aDrawerWithMessagesOfItsOwnIsTheThread() {
         let page = Self.drawerPage(drawer: { [.group(Rig.messages(4, $0))] })
         Rig.expectScoped(page, holds: (1...4).map(Rig.body) + [Rig.draft], not: Self.notMain + ["Postword", "Post01", "Post10"],
                          chip: .thread, node: "drawer", "a drawer with messages of its own")
     }
 
-    /// The level's own text before the branch is 200 or more (text straight in the page beside its landmarks): C14a
-    /// doesn't apply, C14b does: the web area, its panes (main among them) cut.
     @Test func c14a_c14b_theLevelsOwnTextBeforeTheBranchTakesTheLevelWithoutMain() {
         let page = Self.drawerPage(intro: about("Introword Welcome to the venue planning community", 250))
         Rig.expectScoped(page, holds: ["Introword", "[field: Reply]"], not: Self.notMain + ["Postword", "Post01", "Post10"],

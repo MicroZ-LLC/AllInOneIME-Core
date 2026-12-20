@@ -3,11 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance contract for the 2026-11-09 Shuangpin request. Implementers do not edit Acceptance tests.
-// Minimal expected API: Config.pinyinScheme: String? (nil and "full" mean full pinyin), and
-// PinyinEngine.selectSchema(_ id: String) -> Bool. InputSession applies the configured schema before the next key.
-// The Rime acceptance file exercises the same method on RimeSession with the bundled real schemas.
-
 private final class ShuangpinEngine: PinyinEngine {
     let base = FakeEngine()
     private(set) var selected: [String] = []
@@ -122,7 +117,6 @@ struct ShuangpinTests {
                 #expect(field.label == "Typing")
                 #expect(field.choices?.first?.label == "Full pinyin")
             } else {
-                // Core tests have no installed translation table. The app compiles this catalog into its bundle.
                 let table = try #require(tables[language], "\(language)")
                 #expect(table["Typing"] == labels[language], "\(language) field label")
                 #expect(table["Full pinyin"]?.isEmpty == false && table["Full pinyin"] != "Full pinyin",

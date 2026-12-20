@@ -3,21 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// One @ typed in Zhuyin (#298) on rime-bopomofo as librime runs it: its fluency editor (ZhuyinSchemaTests, on the real
-/// librime), whose Space is a key of Zhuyin's (the first tone after a syllable without one; after a tone it picks, and
-/// on a pick takes it back) and whose picks put nothing in: what is picked stays in the line until ⏎.
 @Suite(MacTerms())
 struct OneAtZhuyinFluencyTests {
-    /// rime-bopomofo's `bopomofo` schema on the Standard (Daqian) keys with its `fluency_editor`, as librime has it: a key
-    /// that starts a syllable or a tone after a key that isn't one (Space ˉ too) goes on with the reading; Space after a
-    /// tone picks the candidate highlighted, and Space on a pick takes it back, its highlight where it was; ⇧1–⇧0 pick by
-    /// place, a tone typed or not; a pick (Space, ⇧1–⇧0, `selectCandidate`) stays composed, shown in the line in its characters, the rest composed after it with candidates
-    /// of its own (none once all is picked); ⏎ and `commitComposition` put it all in, the open part as highlighted.
     final class FluencyBopomofoEngine: PinyinEngine {
         static let keys = Array("1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/- 6347")
         static let symbols = Array("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦˉˊˇˋ˙")
         static let tones = Set(" 6347")
-        /// ⇧1–⇧0, as librime gets them (the shifted characters, with Shift).
         static let picks = Array("!@#$%^&*()")
 
         var dictionary: [String: [String]] = [
@@ -28,7 +19,6 @@ struct OneAtZhuyinFluencyTests {
             "-6": ["兒", "而"],
             "-t": ["兒吃"],
         ]
-        /// Every Space librime was given while something was composed.
         private(set) var spaces = 0
         private var picked: [(keys: String, text: String)] = []
         private var open = ""
@@ -38,7 +28,6 @@ struct OneAtZhuyinFluencyTests {
 
         func selectSchema(_ id: String) -> Bool { true }
 
-        /// The candidates of the open part and how many of its keys a pick uses up: the longest reading it starts with.
         private func menu() -> (words: [String], length: Int) {
             guard !open.isEmpty else { return ([], 0) }
             for n in stride(from: open.count, to: 0, by: -1) {
@@ -49,7 +38,6 @@ struct OneAtZhuyinFluencyTests {
 
         private var composing: Bool { !picked.isEmpty || !open.isEmpty }
 
-        /// What ⏎ puts in: the picks, then the open part as highlighted (keys no reading covers as Bopomofo).
         private var text: String {
             let (words, length) = menu()
             let rest = words.indices.contains(highlighted) ? words[highlighted] + Self.bopomofo(open.dropFirst(length))
@@ -74,7 +62,6 @@ struct OneAtZhuyinFluencyTests {
                 }
                 if c == " ", !open.isEmpty { return pick(highlighted) }
                 if c == " ", let last = picked.popLast() {
-                    // Taken back: the reading open again, the candidate picked highlighted.
                     open = last.keys
                     highlighted = menu().words.firstIndex(of: last.text) ?? 0
                     return true
@@ -134,7 +121,6 @@ struct OneAtZhuyinFluencyTests {
         return (c, engine)
     }
 
-    /// ⇧ and a digit (⇧1: `place` 1), which picks the candidate at that place.
     static func shiftDigit(_ place: Int) -> KeyEvent {
         let digit = String(place % 10), shifted = String(FluencyBopomofoEngine.picks[(place + 9) % 10])
         return KeyEvent(keyCode: 0, characters: shifted, charactersIgnoringModifiers: digit, modifiers: .shift)
@@ -144,7 +130,6 @@ struct OneAtZhuyinFluencyTests {
         for ch in s { _ = c.handleKeyDown(ch == "@" ? FakeHost.at : ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// A text field typing Chinese in Zhuyin (Settings → Chinese typing → Zhuyin) on `engine`.
     func field(_ engine: FluencyBopomofoEngine) -> FakeHost {
         var config = Config.default
         config.setOrder([Language.chinese, .english])
@@ -158,9 +143,6 @@ struct OneAtZhuyinFluencyTests {
         return host
     }
 
-    /// ⏎ on a row takes the text the rows showed, converted as ⏎ converts Zhuyin: a reading whose last tone is left out
-    /// (ㄋㄧˇ ㄏㄠ, which rime-bopomofo allows) isn't given Space's first tone (ㄏㄠˉ 蒿), and the candidate moved to with
-    /// → (妳好) is the one that goes. Space, a key of Zhuyin's, is never pressed for it.
     @Test func aRowTakesTheTextShownWithoutPressingSpace() {
         let (c, engine) = composer()
         type("@su3cl", c)
@@ -178,22 +160,19 @@ struct OneAtZhuyinFluencyTests {
         #expect(other.spaces == 0, "\(other.spaces) Spaces")
     }
 
-    /// Space after a tone picks, and the pick stays composed (nothing goes in before ⏎): the rows are for what is picked,
-    /// not for the keys typed; the next reading goes on after it, the rows for both; ⏎ on a row takes both.
     @Test func aPickStillComposedIsTheTextTheRowsAreFor() {
         let (c, engine) = composer()
         type("@su3cl3", c)
-        _ = c.handleKeyDown(FakeHost.right)  // 妳好
+        _ = c.handleKeyDown(FakeHost.right)
         _ = c.handleKeyDown(spaceKey)
         #expect(engine.rawInput == "su3cl3" && c.engineState.isComposing && c.engineState.candidates.isEmpty)
         #expect(c.draft == "@" && c.oneAt?.text == "妳好", "\(c.draft) \(String(describing: c.oneAt))")
-        type("g4r,4", c)  // ㄕˋ ㄐㄝˋ
+        type("g4r,4", c)
         #expect(engine.rawInput == "su3cl3g4r,4" && c.oneAt?.text == "妳好世界", "\(String(describing: c.oneAt))")
         _ = c.handleKeyDown(enterKey)
         #expect(c.draft.hasSuffix(" 妳好世界"), "\(c.draft)")
     }
 
-    /// With all of it picked there are no candidates: the panel shows no candidates line (nor its "Space picks" hint).
     @Test func noCandidatesLineOnceAllIsPicked() throws {
         let engine = FluencyBopomofoEngine()
         let host = field(engine)
@@ -206,8 +185,6 @@ struct OneAtZhuyinFluencyTests {
         #expect(try #require(host.panel).rows.isEmpty == false)
     }
 
-    /// Keys of Zhuyin's that aren't letters (- ㄦ, ; ㄤ, Space's first tone) make what is composed no command's name:
-    /// `@-t` (ㄦㄔ) lists no command by "t", and Space after `@j s` (ㄨˉ ㄋ) is the first tone, not @js picked.
     @Test func zhuyinKeysThatArentLettersNameNoCommand() {
         let (c, engine) = composer()
         type("@-t", c)
@@ -221,8 +198,6 @@ struct OneAtZhuyinFluencyTests {
         #expect(spaced.draft == "@" && other.rawInput == "j s ", "\(spaced.draft) | \(other.rawInput)")
     }
 
-    /// While the selection is read after "@" (the Mac's Accessibility), a Zhuyin key that is a mark (- ㄦ, , ㄝ, . ㄡ,
-    /// / ㄥ, ; ㄤ) only edits the draft, as a letter does: the read is still awaited and the selection joins the list.
     @Test func zhuyinMarksEditTheDraftWhileTheSelectionIsRead() {
         for mark in ["-", ",", ".", "/", ";"] {
             let engine = FluencyBopomofoEngine()
@@ -244,9 +219,6 @@ struct OneAtZhuyinFluencyTests {
         }
     }
 
-    /// What is picked is no command's name, its keys still composed though (#298 review): `@j` ⇧1 (無) then `s` (ㄋ)
-    /// lists no `@js`, and Space after it is ㄋ's first tone, the pick kept; `@i` ⇧1 (喔) then `m` (ㄩ) isn't `@improve`'s
-    /// name either.
     @Test func whatIsPickedNamesNoCommand() {
         let (c, engine) = composer()
         engine.dictionary["j"] = ["無", "五"]
@@ -271,8 +243,6 @@ struct OneAtZhuyinFluencyTests {
         #expect(other.oneAt?.letters == nil && !other.oneAtRows.contains(.command(.improve)), "\(other.oneAtRows.map(\.id))")
     }
 
-    /// A digit after a pick is Zhuyin's (a tone, an initial), not a name going on (`@base64`): `@b` ⇧1 (日) then `ase6`
-    /// keeps 日 composed, the 6 a tone. Nothing picked, the digit still goes on the name.
     @Test func aDigitAfterAPickIsZhuyins() {
         let (c, engine) = composer()
         c.commands = Command.builtins + [Command(name: "base64", kind: .run)]
@@ -289,8 +259,6 @@ struct OneAtZhuyinFluencyTests {
         #expect(named.draft == "@base6" && its.rawInput.isEmpty, "\(named.draft) | \(its.rawInput)")
     }
 
-    /// All of it picked, nothing left to pick (Zhuyin's picks stay composed until ⏎), the text is settled as pinyin's is
-    /// once Space has put it in: Spotlight's names are looked for it (`oneAtFileQuery`); not while a reading is open.
     @Test func allPickedLooksForFiles() {
         let (c, engine) = composer()
         engine.dictionary["1l4el4"] = ["報告", "抱告"]
@@ -301,8 +269,6 @@ struct OneAtZhuyinFluencyTests {
         #expect(c.oneAtFileQuery == "報告", "\(String(describing: c.oneAtFileQuery))")
     }
 
-    /// All of it picked, nothing left to pick: the keys under the list say no "Space picks a word" (Space takes the pick
-    /// back), as the candidates line is gone; Esc still gives the keys back.
     @Test func noSpacePicksOnceAllIsPicked() async {
         await withInterfaceLanguage("en") {
             let (c, engine) = composer()

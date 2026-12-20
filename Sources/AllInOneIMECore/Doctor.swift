@@ -1,10 +1,5 @@
 import Foundation
 
-/// Settings → Assistant's "Check for problems": the setup checked on this Mac, a row per finding (✗ problems first,
-/// then ⚠, then ✓), each with a short fix; the config fixes go through the request's preview, apply and undo
-/// (`fixPreview`). The checks read only what the
-/// input method already knows (`Facts`, gathered by the app's probes; the tests give their own) and never send anything.
-/// A question then has the model explain the likely cause from them (`DoctorService`).
 public enum Doctor {
     public enum Status: Int, Comparable, Sendable {
         case problem, warning, ok
@@ -20,50 +15,34 @@ public enum Doctor {
         }
     }
 
-    /// What a check is about; also the on-device model's tools (`DoctorService`), one per area.
     public enum Area: String, CaseIterable, Sendable {
         case inputMethod, provider, connection, appleIntelligence, permissions, secureInput, languagePacks, config, extensions,
              updates, iCloudSync, recentErrors
     }
 
-    /// A System Settings pane a fix opens: one of Privacy & Security's, or Keyboard (what fn does, voice input's key:
-    /// `FnKeyAction`). Its `url` and its fix's label: Doctor+Voice.swift.
     public enum PrivacyPane: String, Equatable, Sendable {
         case accessibility = "Privacy_Accessibility", microphone = "Privacy_Microphone", automation = "Privacy_Automation"
         case keyboard = "Keyboard"
     }
 
-    /// What fixes a finding: only local, safe things; none deletes the user's data or touches a key.
     public enum Fix: Equatable, Sendable {
-        /// Registers, enables and lists the input method again (as the installer does).
         case enableInputMethod
         case openPrivacy(PrivacyPane)
-        /// Downloads a language pack (confirmed in the preview first).
         case downloadPack(Language)
-        /// Settings changed through `AIConfig`'s checks and apply/undo.
         case repairConfig([AIConfig.Change])
-        /// The repeated languages taken out of the config file (`removeRepeatedLanguages`): nothing else in it changes,
-        /// keys this version doesn't know included.
         case resaveConfig
-        /// Settings → AI Provider at the key field.
         case openKeyField(Provider)
-        /// A command for Terminal on the clipboard (`aws sso login --profile X`): what fixes it needs a person.
         case copyCommand(String)
         case openAppleIntelligenceSettings
-        /// "Check for Updates" as in the input menu.
         case checkForUpdates
     }
 
     public struct Finding: Equatable, Sendable {
         public var area: Area
         public var status: Status
-        /// "AI provider: no API key for the Claude API".
         public var title: String
-        /// What to do, or more about it (shown after the title).
         public var detail: String?
         public var fix: Fix?
-        /// One short sentence a settings page's banner shows instead of a long `detail` (Troubleshoot and the report keep
-        /// the detail); nil: the banner shows the detail.
         public var summary: String?
 
         public init(area: Area, status: Status, title: String, detail: String? = nil, fix: Fix? = nil, summary: String? = nil) {
@@ -80,9 +59,6 @@ public enum Doctor {
         }
     }
 
-    // MARK: - What the probes found
-
-    /// What the app's probes found: plain values, nothing secret (whether a key exists, never the key).
     public struct Facts: Equatable, Sendable {
         public struct InputMethod: Equatable, Sendable {
             public var registered = true, enabled = true, listed = true, selectable = true, selected = false
@@ -92,10 +68,6 @@ public enum Doctor {
 
         public enum Permission: Equatable, Sendable { case granted, denied, notDetermined, unknown }
 
-        /// A language pack: `outdated`, installed and whole, but without a file of its own what the settings pick needs
-        /// (`LanguagePack.filesNeeded`: Quick's, the Cangjie shape codes' table, which an earlier pack hasn't); `damaged`,
-        /// without a file it must have, or one of its own its version has (`LanguagePackStore.lacksOwnFiles`). `of` says
-        /// which an installed one is.
         public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading, outdated }
 
         public enum Connection: Equatable, Sendable {
@@ -107,7 +79,6 @@ public enum Doctor {
 
         public struct Updates: Equatable, Sendable {
             public var version = AppVersion.string
-            /// A newer version this Mac can install.
             public var available: String?
             public var checkEnabled = true
             public var lastError: String?
@@ -115,53 +86,35 @@ public enum Doctor {
         }
 
         public var inputMethod = InputMethod()
-        /// The config as read, or nil when it can't be (`configError`).
         public var config: Config?
         public var configData: Data?
         public var configError: String?
         public var keySaved: [Provider: Bool] = [:]
-        /// Bedrock: the profile's region when its credentials resolve, else why not.
         public var awsProfile: Result<String, ProbeError>?
-        /// Bedrock: the profile's kind, its credentials' expiry and the last refresh's error (`AWSCredentialResolver.status`).
         public var awsStatus: AWSProfileStatus?
         public var apple: AppleModelAvailability = .unsupportedSystem
         public var connection: Connection = .notRun
         public var accessibility: Permission = .unknown
-        /// Unknown, so not checked, while voice input is off (`Features.voiceInput`): the shell doesn't look.
         public var microphone: Permission = .unknown
-        /// What macOS itself does on fn, the voice key (`FnKeyAction`); nil, not checked: voice input off, not a Mac.
         public var fnKey: FnKeyAction?
-        /// The apps the commands control (Notes, Reminders, Terminal, Messages) and whether that's allowed (unknown: not
-        /// told without asking).
         public var automation: [String: Permission] = [:]
-        /// Who holds secure input now (nil: off).
         public var secureInput: String?
         public var packs: [Language: Pack] = [:]
-        /// Extension commands left out, as "name: why".
         public var skippedExtensions: [String] = []
         public var pluginErrors: [String] = []
         public var updates = Updates()
-        /// The last few error lines of the app's own logs, summarised (`summarizeLogLines`).
         public var recentErrors: [String] = []
-        /// Sync through iCloud (`ICloudSync`).
         public var iCloudSync = ICloudSyncFacts()
-        /// The areas whose checks haven't ended yet, where the shell tells the facts as each of its probes ends: their
-        /// findings are left out until they have (what isn't known yet isn't shown as fine). Empty: all checked.
         public var unchecked: Set<Area> = []
 
         public init() {}
     }
 
-    /// A probe's failure, as text (a profile not found …): equatable and sendable.
     public struct ProbeError: Error, Equatable, Sendable {
         public var message: String
         public init(_ message: String) { self.message = message }
     }
 
-    // MARK: - The findings
-
-    /// Every finding for `facts`, problems first (then warnings, then what is fine), in the areas' order within each; in
-    /// the interface language `language` (`InterfaceLanguage`).
     public static func findings(_ facts: Facts, language: String) -> [Finding] {
         let t = Words(language: language)
         var out: [Finding] = []
@@ -180,13 +133,11 @@ public enum Doctor {
         out += extensions(facts, t)
         out += updates(facts, t)
         out += iCloudSync(facts, t)
-        // Lines no known event matches ("2 other log lines") aren't counted as errors.
         let errors = facts.recentErrors.filter { !isOtherLogLines($0) && !isResolvedLogEvent($0) }.count
         let logDetail = facts.recentErrors.map { localizedLogEvent($0, t) }.joined(separator: t.tr("；", "; "))
         if facts.recentErrors.isEmpty {
             out.append(Finding(area: .recentErrors, status: .ok, title: t.tr("最近的日志里没有错误", "No recent errors in the logs")))
         } else if errors == 0 {
-            // Fine only when all there is is an error resolved since: other lines beside it are still worth a look.
             let resolvedOnly = facts.recentErrors.allSatisfy(isResolvedLogEvent)
             out.append(Finding(area: .recentErrors, status: resolvedOnly ? .ok : .warning,
                                title: resolvedOnly ? t.tr("之前的 Rime 错误已解决", "An earlier Rime error is resolved")
@@ -197,7 +148,6 @@ public enum Doctor {
                                    : t.tr("最近的日志里有 \(errors) 个错误", "\(errors) recent errors in the logs"),
                                detail: logDetail))
         }
-        // What the probes reported may hold a full path or a key (an error that echoes one): never shown or sent so.
         out = out.filter { !facts.unchecked.contains($0.area) }.map { finding in
             var finding = finding
             finding.title = scrub(finding.title)
@@ -207,13 +157,10 @@ public enum Doctor {
         return ordered(out)
     }
 
-    /// `findings(facts, language:)`, with those of `before` (the last check's) for the areas not checked yet
-    /// (`Facts.unchecked`): checks run again show what the last ones found until their own part is in.
     public static func findings(_ facts: Facts, language: String, keeping before: [Finding]) -> [Finding] {
         ordered(findings(facts, language: language) + before.filter { facts.unchecked.contains($0.area) })
     }
 
-    /// Problems first, then warnings, then what is fine, in the areas' order within each, as they came within an area.
     static func ordered(_ findings: [Finding]) -> [Finding] {
         let order = Area.allCases
         return findings.enumerated().sorted { a, b in
@@ -222,7 +169,6 @@ public enum Doctor {
         }.map(\.element)
     }
 
-    /// `findings` in Simplified Chinese or English.
     public static func findings(_ facts: Facts, chinese: Bool) -> [Finding] {
         findings(facts, language: InterfaceLanguage.code(chinese: chinese))
     }
@@ -246,8 +192,6 @@ public enum Doctor {
     static func provider(_ facts: Facts, _ t: Words) -> [Finding] {
         guard let config = facts.config else { return [] }
         var out: [Finding] = []
-        // A CLI chosen as the AI (`Config.ai`): its session answers questions (its sign-in is shown in Settings → AI). The
-        // provider is only what has to be fast then (`Config.fastProvider`): one not set up is no problem.
         if let agent = config.ai.agent {
             let fast = config.fastProvider(ready: { canTestConnection(facts, provider: $0) }, apple: facts.apple)
             let text = AIConfig.Text(language: t.language)
@@ -274,7 +218,6 @@ public enum Doctor {
                 out.append(Finding(area: .provider, status: .ok, title: label,
                                    detail: config.provider == .hosted ? t.tr("已登录", "signed in") : t.tr("已保存 API key", "API key saved")))
             } else {
-                // As the Assistant's preview says it of a provider without a key; its fix opens Settings at the key field.
                 out.append(Finding(area: .provider, status: .problem, title: label,
                                    detail: config.provider == .hosted ? t.tr("需要登录：在设置里登录", "needs a sign-in: sign in in Settings")
                                        : t.tr("需要 API key：在设置里填（不会发给 AI）", "needs an API key: add it in Settings (never sent to the AI)"),
@@ -290,8 +233,6 @@ public enum Doctor {
         case let .failed(line):
             out.append(Finding(area: .connection, status: .problem, title: t.tr("连接失败", "The connection failed"), detail: line))
         }
-        // Settings' own requests (the search's "Change:", Troubleshoot's question) use the on-device model whatever the
-        // provider: say whether they can.
         if config.provider != .apple, facts.apple != .unsupportedSystem {
             if facts.apple == .available {
                 out.append(Finding(area: .appleIntelligence, status: .ok,
@@ -309,22 +250,17 @@ public enum Doctor {
         return out
     }
 
-    /// Bedrock's AWS profile: its kind and when its credentials expire, or what's wrong (an SSO sign-in to renew is
-    /// fixed with its command on the clipboard).
     static func bedrockProfile(_ facts: Facts, config: Config, label: String, _ t: Words) -> [Finding] {
         let status = facts.awsStatus
         let kind = status?.kind.map { " (" + $0.label(language: t.language) + ")" } ?? ""
         let fix = status?.fixCommand.map(Fix.copyCommand)
         switch facts.awsProfile {
         case let .success(region)?:
-            // A profile whose credentials are fetched says so as the status line does ("credentials expire at 15:30",
-            // "assumed when a request needs it"); static keys and the environment's as before.
             let held = status.flatMap { $0.kind?.refreshes == true ? $0.credentials(language: t.language) : nil }
                 ?? t.tr("找到了密钥", "credentials found")
             var out = [Finding(area: .provider, status: .ok, title: label,
                                detail: t.tr("profile \(config.awsProfile)\(kind)，区域 \(config.region ?? region)，\(held)",
                                             "profile \(config.awsProfile)\(kind), region \(config.region ?? region), \(held)"))]
-            // Credentials still held, but the next refresh will fail (an SSO sign-in that expired); or the last one failed.
             if let problem = status?.problem {
                 out.append(Finding(area: .provider, status: .warning,
                                    title: t.tr("AWS 凭证下次刷新会失败", "AWS credentials: the next refresh will fail"),
@@ -350,14 +286,6 @@ public enum Doctor {
         case .granted:
             out.append(Finding(area: .permissions, status: .ok, title: t.tr("辅助功能权限已允许", "Accessibility is allowed")))
         case .denied, .notDetermined:
-            // What works less well without it, a line each (the Mac's: the key tap, `KeyGuard`; posting the paste key,
-            // `TerminalPaste`, `canPassPasteKey`; the selection, `SelectedText`; ⌃V's panel where nothing can be marked,
-            // `clipboardPanelFits`; the caret, `FocusedField.caret`; the page, `PageContextReader`; the field's frame and
-            // password fields, `FocusedField`: unknown, `InputSession.PasswordField.unknown`, so no English word is learned,
-            // `fieldIsPrivate`, and autocomplete stops only for one known).
-            // Then: not allowed for the build that runs, though System Settings may show the switch on: after an update
-            // macOS can keep it for the previous build's signature.
-            // The commands with the Magic key of the config checked, else the interface's.
             let trigger = facts.config?.commandTrigger ?? UIText.commandTrigger, without = [
                 t.tr("列表用的键（↓ ↑ → ⏎ Tab Esc）有的 App 也会收到", "some apps can also get the keys a list takes (↓ ↑ → ⏎ Tab Esc)"),
                 t.tr("多行文字（AI 回答、片段、剪贴板历史）放进终端会变成一行",
@@ -374,7 +302,6 @@ public enum Doctor {
                 t.tr("少数密码框认不出来：续写可能把你在里面打的字发给 AI 服务，建议也可能出现在里面",
                      "a few password fields aren't recognized: autocomplete may send what you type in them to your AI provider, and suggestions may show there"),
             ]
-            // The title says it isn't allowed: the lead only says what follows.
             let detail = [t.tr("这些会受影响：", "what doesn't work fully:")] + without.map { "• " + $0 }
                 + [t.tr("如果系统设置 → 隐私与安全性 → 辅助功能里 AllInOneIME 已经打开，先关掉再打开（macOS 可能还留着上一个版本的权限）",
                         "If AllInOneIME is already on in System Settings → Privacy & Security → Accessibility, turn it off and on again (macOS can keep the permission for the previous version)")]
@@ -384,7 +311,7 @@ public enum Doctor {
                                              "Some features don't fully work without it; if it's already on in System Settings, turn it off and on again.")))
         case .unknown: break
         }
-        out += voice(facts, t)  // Doctor+Voice.swift
+        out += voice(facts, t)
         let denied = facts.automation.filter { $0.value == .denied }.keys.sorted()
         if !denied.isEmpty {
             out.append(Finding(area: .permissions, status: .warning,
@@ -425,7 +352,6 @@ public enum Doctor {
                                            "AllInOneIME \(available) is available (you have \(u.version))"),
                                detail: t.tr("可以检查并更新", "check for updates to install it"), fix: .checkForUpdates))
         } else {
-            // Named by what is checked: the version is the input method's row's title already.
             out.append(Finding(area: .updates, status: .ok,
                                title: u.checkEnabled ? t.tr("更新：自动检查", "Updates: checked automatically")
                                    : t.tr("更新：不自动检查", "Updates: not checked automatically"),
@@ -438,15 +364,11 @@ public enum Doctor {
         return out
     }
 
-    /// Whether Test Connection can tell anything: the config reads, and the provider has what it needs (the on-device
-    /// model available, the Bedrock profile's credentials found, a key saved or the hosted service signed in to). Without
-    /// it the provider's own row says what is missing, and no second ✗ row is added.
     public static func canTestConnection(_ facts: Facts) -> Bool {
         guard let config = facts.config else { return false }
         return canTestConnection(facts, provider: config.provider)
     }
 
-    /// Whether `provider` has what it needs, by `facts` (`canTestConnection`).
     static func canTestConnection(_ facts: Facts, provider: Provider) -> Bool {
         switch provider {
         case .apple: return facts.apple == .available
@@ -455,20 +377,12 @@ public enum Doctor {
         }
     }
 
-    // MARK: - The config file
-
-    /// The keys a config file may have: `Config`'s coding keys (those it writes, and those it only reads), and those
-    /// earlier versions wrote that are ignored now (`Config.retiredKeys`): an upgraded file keeps them.
     public static let knownConfigKeys = Set(Config.allKeys + Config.retiredKeys)
 
-    /// What is wrong with the config file: it can't be read (no automatic fix: it is never replaced), keys this version
-    /// doesn't know, values out of range, a language listed twice, more than 5 translation languages. The fixes go
-    /// through `AIConfig` (`repairConfig`, checked like any change) or write the file again as Settings does.
     public static func configFindings(data: Data?, error: String?, config: Config?, chinese: Bool) -> [Finding] {
         configFindings(data: data, error: error, config: config, language: InterfaceLanguage.code(chinese: chinese))
     }
 
-    /// `configFindings` in the interface language `language`.
     public static func configFindings(data: Data?, error: String?, config: Config?, language: String) -> [Finding] {
         let t = Words(language: language)
         if let error {
@@ -485,9 +399,7 @@ public enum Doctor {
                                title: t.tr("config.json 里有不认识的键", "config.json has keys this version doesn't know"),
                                detail: unknown.prefix(5).joined(separator: ", ") + t.tr("（会被忽略）", " (ignored)")))
         }
-        // The config holds the file's own speed (`Config.init(from:)`), out of the range too.
         if config.typeOutRate < TypeOut.slowestRate * 0.999 || config.typeOutRate > TypeOut.fastestRate {
-            // What the file says, and the range Settings' slider allows (characters a second).
             func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value) }
             let (rate, slowest, fastest) = ("\(config.typeOutRate)", number(TypeOut.slowestRate), number(TypeOut.fastestRate))
             out.append(Finding(area: .config, status: .problem, title: t.tr("打字速度超出范围", "The typing speed is out of range"),
@@ -495,10 +407,8 @@ public enum Doctor {
                                             "\(rate) characters a second (should be between \(slowest) and \(fastest))"),
                                fix: .repairConfig([.init(key: .setting(.typeOutRate), value: .number(TypeOut.defaultRate))])))
         }
-        // The Mac shows them under AI (Settings v2: each set otherwise than its default with Restore Default).
         if config.maxTokens < 1 || config.timeoutSeconds <= 0 || (config.temperature.map { $0 < 0 || $0 > 2 } ?? false) {
             let mac = Platform.current.terms.device == .mac
-            // On the Mac its banner is the AI page's, where the row with Restore Default is.
             out.append(Finding(area: mac ? .provider : .config, status: .problem,
                                title: mac ? t.tr("模型参数超出范围", "A model setting is out of range")
                                    : t.tr("高级设置里的值超出范围", "An Advanced setting is out of range"),
@@ -520,7 +430,6 @@ public enum Doctor {
             return Set(list).count < list.count
         }
         if repeats("outputLanguages") || repeats("inputLanguages") {
-            // Only those lists change (`removeRepeatedLanguages`): nothing else in the file.
             out.append(Finding(area: .config, status: .warning,
                                title: t.tr("config.json 里有重复的语言", "A language is listed twice in config.json"),
                                detail: t.tr("可以只去掉重复的，别的不动", "the repeats can be removed, nothing else changes"),
@@ -530,16 +439,6 @@ public enum Doctor {
         return out
     }
 
-    // MARK: - Logs
-
-    /// Error lines of the app's own logs, as the checks may show and send them: each event as a fixed phrase ("update
-    /// check failed (network, -1009)", "Rime dictionary failed to load", "plugin weather failed to load"), with a reason
-    /// from a fixed list or an error code or domain, once, with how many times it came up when more than once ("…, 3
-    /// times"): the newest `limit` events, oldest first. Of the line's own text only two things may be kept: a `~/…` path
-    /// in a Rime dictionary event (which of its files), and a plugin's name when it looks like one (letters, digits, - _ .).
-    /// Lines no known event matches are counted on one last line ("2 other log lines"). `lunarDatabaseAvailable`: the Rime
-    /// user folder has lua/lunar.db now, so the runs that missed it were earlier ones (`providedLunarDatabase`); `openCC`,
-    /// where OpenCC's data stands now, the same for the runs that couldn't use it (`providedOpenCC`, `unusedOpenCC`).
     public static func summarizeLogLines(_ lines: [String], home: String = NSHomeDirectory(), limit: Int = 3,
                                          lunarDatabaseAvailable: Bool = false, openCC: OpenCCNow = .unknown) -> [String] {
         let errors = lines.filter { line in
@@ -547,7 +446,6 @@ public enum Doctor {
             return line.hasPrefix("E") && line.count > 1 && line.dropFirst().first?.isNumber == true
                 || lower.contains("error") || lower.contains("failed") || line.hasPrefix("✗")
         }
-        // Each event: how many times, and the line it came on last.
         var counts: [String: Int] = [:], last: [String: Int] = [:], others = 0
         for (index, line) in errors.enumerated() {
             guard var event = logEvent(line, home: home) else {
@@ -574,15 +472,10 @@ public enum Doctor {
         return out
     }
 
-    /// The last line of `summarizeLogLines` that counts the lines no known event matched.
     static func isOtherLogLines(_ line: String) -> Bool {
         line.range(of: #"^\d+ other log lines?$"#, options: .regularExpression) != nil
     }
 
-    /// librime couldn't open rime-ice's lunar date database, lua/lunar.db in the Rime user folder: reported by its
-    /// mapped file and again by the reverse lookup that reads it. Since 0.6.7 the app puts it there as Rime starts
-    /// (`RimeService.prepareLunarDatabase`); when it is there now, those runs were earlier ones, and the event is
-    /// `providedLunarDatabase` instead, not an error.
     static let missingLunarDatabase = "Rime: a file it needs is missing: lua/lunar.db (the lunar date)"
     static let providedLunarDatabase = "Earlier Rime run: lua/lunar.db was missing; this version provides it"
 
@@ -590,32 +483,16 @@ public enum Doctor {
         [providedLunarDatabase, providedOpenCC, unusedOpenCC].contains { line.hasPrefix($0) }
     }
 
-    /// librime couldn't find, or couldn't read, OpenCC's data for Traditional characters (Settings → Input → Chinese →
-    /// Characters): the files the app carries and copies into the Rime folder's `opencc` (`RimeService.prepareOpenCC`),
-    /// missing (a build without them, a copy that failed) or not OpenCC's of librime's version (a file of the user's own
-    /// there, left as it is). librime 1.16.1 logs either as "opencc config not found" (its simplifier loads the config
-    /// lazily and catches whatever OpenCC throws), so they are one event, which says what to do for both
-    /// (`localizedLogEvent`): the app's files put back, or Simplified until then.
     static let failedOpenCC = "Rime: the data for Traditional characters (OpenCC) is missing or can't be read"
-    /// The same, logged by earlier runs: before the user folder got the app's files as they are now (`OpenCCNow.provided`),
-    /// or with Simplified chosen now (nothing is converted). Not an error.
     static let providedOpenCC = "Earlier Rime run: the data for Traditional characters (OpenCC) couldn't be used; this version provides it"
     static let unusedOpenCC = "Earlier Rime run: the data for Traditional characters (OpenCC) couldn't be used; Simplified is chosen now"
 
-    /// Where OpenCC's data for Traditional characters stands now, for the errors earlier runs logged about it
-    /// (`summarizeLogLines`).
     public enum OpenCCNow: Sendable {
-        /// Not known: they are errors.
         case unknown
-        /// The Rime user folder's `opencc` has the app's files for the characters typed as it copied them, the newest of
-        /// them copied at `since` (`RimeService.providedOpenCC`): what was logged before is resolved, what was logged
-        /// since isn't (the copy itself couldn't be read).
         case provided(since: Date)
-        /// Simplified is chosen: nothing is converted.
         case unused
     }
 
-    /// When librime logged `line` (glog's "E20261008 15:45:58.123456 …", in local time); nil for a line without the time.
     static func glogTime(_ line: String, timeZone: TimeZone = .current) -> Date? {
         guard let range = line.range(of: #"^[IWEF]\d{8} \d{2}:\d{2}:\d{2}(\.\d+)?"#, options: .regularExpression) else { return nil }
         let stamp = line[range].dropFirst()
@@ -627,8 +504,6 @@ public enum Doctor {
         return seconds.addingTimeInterval(Double("0" + stamp.dropFirst(17)) ?? 0)
     }
 
-    /// A line of `summarizeLogLines` as the findings show it: the lunar database's phrases and the count in the
-    /// interface language (the other phrases stay in English, as the logs are).
     static func localizedLogEvent(_ line: String, _ t: Words) -> String {
         var event = line, count: Int?
         if let range = line.range(of: #", \d+ times$"#, options: .regularExpression) {
@@ -652,10 +527,8 @@ public enum Doctor {
         return event + (count.map { t.tr("，\($0) 次", ", \($0) times") } ?? "")
     }
 
-    /// The phrase for the event `line` records, or nil when it is none the app knows.
     static func logEvent(_ line: String, home: String) -> String? {
         var text = line
-        // Quoted text may be the user's: in straight, typographic and CJK quotes alike, gone before anything is read.
         for (open, close) in quotes {
             text = text.replacingOccurrences(of: NSRegularExpression.escapedPattern(for: open) + "[^" + close + "]*"
                                                  + NSRegularExpression.escapedPattern(for: close),
@@ -663,19 +536,15 @@ public enum Doctor {
         }
         if !home.isEmpty { text = text.replacingOccurrences(of: home, with: "~") }
         let reason = logReason(text).map { " (\($0))" } ?? ""
-        // librime (glog): "E20261008 15:45:58.123 1234 dictionary.cc:56] message".
         if let glog = text.range(of: #"^E\d{8} [^\]]*\] "#, options: .regularExpression) {
             let source = text[glog].range(of: #"[A-Za-z_]+(?=\.(cc|cpp|h):\d+\])"#, options: .regularExpression)
                 .map { String(text[glog][$0]) }
             let message = text[glog.upperBound...].lowercased()
-            // The quoted path is gone from `text`: the line itself says which file, matched as a whole, and only the
-            // fixed phrase goes on.
             if source == "mapped_file" || source == "reverse_lookup_dictionary",
                line.contains("lua/lunar.db") || line.contains(#"lua\lunar.db"#),
                line.contains("non-existent file") || line.contains("Error opening reversedb") {
                 return missingLunarDatabase
             }
-            // The simplifier's (rime-ice's traditionalize): its config file not found, or OpenCC failing on it.
             if message.contains("opencc config not found") || message.contains("error initializing opencc") { return failedOpenCC }
             if message.contains("lookup") { return "Rime lookup failed" + reason }
             if message.contains("deploy") || source == "deployer" || source == "deployment_tasks" {
@@ -684,7 +553,6 @@ public enum Doctor {
             let dictionary = ["dict", "table", "prism", "schema", ".yaml", ".bin"].contains { message.contains($0) }
                 || ["dictionary", "table", "prism", "schema", "config"].contains(source ?? "")
             if message.contains("load"), dictionary {
-                // A path under the home folder is the Rime folder's: it says which file.
                 let path = String(text[glog.upperBound...]).split(whereSeparator: \.isWhitespace).first { $0.hasPrefix("~/") }
                 return "Rime dictionary failed to load" + (path.map { ": " + $0 } ?? reason)
             }
@@ -699,7 +567,6 @@ public enum Doctor {
         }
         if has("download") { return (has("pack") ? "language pack download failed" : "download failed") + reason }
         if has("plugin") {
-            // Its name, when it looks like one (letters, digits, - _ .), never anything else from the line.
             let name = text.range(of: #"(?i)plugin[ :]+([a-z0-9][a-z0-9._-]{0,31})\b"#, options: .regularExpression)
                 .flatMap { range -> String? in
                     let word = text[range].split(whereSeparator: { $0 == " " || $0 == ":" }).last.map(String.init)
@@ -714,7 +581,6 @@ public enum Doctor {
         return nil
     }
 
-    /// Why an event failed, from a fixed list, or the error code or domain the line names; nil when it says neither.
     static func logReason(_ text: String) -> String? {
         let lower = text.lowercased()
         func code(_ pattern: String) -> String? { text.range(of: pattern, options: .regularExpression).map { String(text[$0]) } }
@@ -739,20 +605,13 @@ public enum Doctor {
         return nil
     }
 
-    /// The quotes whose text `summarizeLogLines` leaves out.
     static let quotes: [(String, String)] = [("\"", "\""), ("“", "”"), ("‘", "’"), ("「", "」"), ("『", "』"), ("«", "»"), ("'", "'")]
 
-    /// `text` as a finding shows it and the model may get it: the home folder as "~", any other absolute path as
-    /// "…/<last component>" (`maskingAbsolutePaths`), anything that looks like a key (`Redaction`'s key detection, whatever
-    /// the user's hiding settings) as "[KEY]".
     public static func scrub(_ text: String, home: String = NSHomeDirectory()) -> String {
         let homeless = home.isEmpty ? text : text.replacingOccurrences(of: home, with: "~")
         return AIConfig.maskingKeys(maskingAbsolutePaths(homeless), with: "[KEY]")
     }
 
-    /// An absolute path (not one under ~, not part of a web address or a relative path) as "…/<last component>": a folder
-    /// name may be the user's. A folder's name may hold spaces (it ends before a "/"); the last component's only before a
-    /// word that doesn't start in lowercase ("Report Q3 2026.zip"), so the text after a path ("… to /tmp") stays.
     static func maskingAbsolutePaths(_ text: String) -> String {
         var out = text
         for (regex, keepsScheme) in [(fileURLPath, true), (absolutePath, false)] {
@@ -761,7 +620,6 @@ public enum Doctor {
             for match in regex.matches(in: out, range: NSRange(location: 0, length: ns.length)).reversed() {
                 let found = ns.substring(with: match.range)
                 let scheme = keepsScheme ? ns.substring(with: match.range(at: 1)) : ""
-                // A file URL's path is percent-encoded: its last component as it reads.
                 let lastComponent = found.split(separator: "/").last.map(String.init) ?? ""
                 masked.replaceCharacters(in: match.range, with: scheme + "…/" + (lastComponent.removingPercentEncoding ?? lastComponent))
             }
@@ -770,17 +628,11 @@ public enum Doctor {
         return out
     }
 
-    /// What `maskingAbsolutePaths` masks, made once (it runs on every finding's title and detail, and again on each line
-    /// of `report`): a path's folders and its last component; a file URL's path too ("file:///Users/…",
-    /// "file://localhost/…"), and any other absolute path, not one masked already ("…/a.zip").
     private static let pathFolder = #"[^/\n:"“”'‘’「」]*[^/\s:"“”'‘’「」]"#
     private static let pathLast = #"[^/\s:"“”'‘’「」,;()]+(?:[ \t](?![a-z])[^/\s:"“”'‘’「」,;()]+)*"#
     private static let fileURLPath = try! NSRegularExpression(pattern: #"(?i)(file://)(?:localhost)?/(?:\#(pathFolder)/)*\#(pathLast)"#)
     private static let absolutePath = try! NSRegularExpression(pattern: #"(?<![\w~./:\\…-])/(?:\#(pathFolder)/)*\#(pathLast)"#)
 
-    /// The repeated languages taken out of `outputLanguages` and `inputLanguages` in the config file at `url`, the first
-    /// of each kept, at the JSON level (`AIConfig.patchingFile`): every other key, one this version doesn't know too,
-    /// stays as it was.
     public static func removeRepeatedLanguages(at url: URL) throws {
         try AIConfig.patchingFile(at: url) { file in
             for key in ["outputLanguages", "inputLanguages"] {
@@ -792,13 +644,6 @@ public enum Doctor {
         }
     }
 
-    // MARK: - For the model
-
-    /// The findings as the model reads them, one per line, each with its id when it has a fix ("F3"): what
-    /// a question sends, nothing else. In the language they were made in: the controller makes them in English
-    /// for the model (`findings(_:chinese: false)`, in the same order as the panel's). Each line is scrubbed again
-    /// (`scrub`): no paths beyond ~ ("…/<last>" for others), no keys; the user's text was never in them. A detail of
-    /// several lines (what doesn't work without Accessibility) is on its finding's line, its lines joined with spaces.
     public static func report(_ findings: [Finding], areas: Set<Area>? = nil) -> String {
         findings.enumerated().compactMap { index, finding in
             guard areas?.contains(finding.area) ?? true else { return nil }
@@ -808,7 +653,6 @@ public enum Doctor {
         }.joined(separator: "\n")
     }
 
-    /// "2 problems, 1 warning, 9 fine"; a count that is 0 left out ("2 problems, 10 fine").
     public static func summary(_ findings: [Finding], language: String) -> String {
         let t = Words(language: language)
         let problems = findings.filter { $0.status == .problem }.count, warnings = findings.filter { $0.status == .warning }.count
@@ -822,12 +666,10 @@ public enum Doctor {
         return t.tr("\(problemCount)，\(warningCount)，\(fineCount)", "\(problemCount), \(warningCount), \(fineCount)")
     }
 
-    /// `summary` in Simplified Chinese or English.
     public static func summary(_ findings: [Finding], chinese: Bool) -> String {
         summary(findings, language: InterfaceLanguage.code(chinese: chinese))
     }
 
-    /// The findings' text in one interface language (`InterfaceWords`), and the words only they use.
     typealias Words = InterfaceWords
 }
 
@@ -845,8 +687,6 @@ extension InterfaceWords {
 }
 
 extension Doctor {
-    /// `fixes` as the Assistant's preview: settings repaired through its checks (rows old → new), the rest as action rows
-    /// ("→ Download the Korean language pack") and a key row. Nil when none of them can be applied.
     public static func fixPreview(_ fixes: [Fix], config: Config, environment env: AIConfig.Environment) -> AIConfig.Preview? {
         let t = Words(language: env.language)
         var rows: [AIConfig.Row] = []
@@ -879,7 +719,6 @@ extension Doctor {
                 action(t.tr("复制命令到剪贴板，在终端里运行：\(command)", "Copy the command to run in Terminal: \(command)"), .copyCommand(command))
             case let .openKeyField(provider):
                 let text = AIConfig.Text(language: env.language)
-                // The row a request's preview shows for a provider without a key (it is the one in use here: nothing to choose).
                 rows.append(provider == .bedrock
                     ? AIConfig.Row(key: "\(provider.rawValue).apiKey", label: text.keyLabel(provider),
                                    new: Platform.current.terms.device == .mac

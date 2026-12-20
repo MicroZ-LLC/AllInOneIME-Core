@@ -3,9 +3,6 @@
 import Foundation
 import Testing
 
-// MARK: - A session to check the effect table's rows in (`EffectPrivilegeTable.swift`)
-
-/// A session whose composer is driven by hand; `RigHost` keeps what the host was asked to do.
 struct Rig {
     let composer: Composer
     let host = RigHost()
@@ -23,7 +20,6 @@ struct Rig {
         session.map(effects, from: origin)
     }
 
-    /// What the host was asked to do, as `TestHost` logs it: "sid 1: notice …", "sid 1: startCommand" …
     var performed: [String] {
         host.delivered.map { effect in
             if case let .notice(text) = effect { return "sid 1: notice \(text)" }
@@ -31,10 +27,6 @@ struct Rig {
         }
     }
 
-    /// `row` done, and nothing else: an output row handed to the client exactly as the table says
-    /// (`EffectTable.outputs`: the commit's text, its `afterKey`) with nothing for the host; a host row delivered to the
-    /// host once, as it is (its payload, its request id), with `allowForeground` before it exactly when it takes the
-    /// foreground and the client asked for that.
     func expectDone(_ row: EffectRow, _ outputs: [Output], _ comment: String,
                     sourceLocation: SourceLocation = #_sourceLocation) {
         switch row.route {
@@ -52,10 +44,7 @@ struct Rig {
     }
 }
 
-/// The engine's side for the rig: each effect it is asked to perform, kept as it came, and how many times it was asked
-/// whether the client owns the foreground.
 final class RigHost: WireHost, @unchecked Sendable {
-    /// Whether the client owns the foreground (§8): what `ownsForeground` answers now.
     var foreground = true
     private(set) var delivered: [Composer.Effect] = []
     private(set) var askedForeground = 0
@@ -71,7 +60,6 @@ final class RigHost: WireHost, @unchecked Sendable {
 }
 
 extension Composer {
-    /// `text`'s keys straight into the Composer, not through a session: their effects.
     func typeKeys(_ text: String) -> [Composer.Effect] {
         var effects: [Composer.Effect] = []
         for ch in text {
@@ -94,13 +82,11 @@ extension WirePeer {
 }
 
 extension EffectTable {
-    /// Where the rows of `effect`'s case say it goes.
     static func route(of effect: Composer.Effect) -> Route? {
         rows.first { EffectCase($0.effect) == EffectCase(effect) }?.route
     }
 }
 
-/// The request id in an effect's payload, by reflection: a check on the table's own `id` column.
 func carriedID(_ value: Any) -> Int? {
     for child in Mirror(reflecting: value).children {
         if child.label == "id", let id = child.value as? Int { return id }

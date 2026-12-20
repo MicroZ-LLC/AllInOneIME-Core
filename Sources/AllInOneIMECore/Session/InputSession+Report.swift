@@ -1,30 +1,22 @@
 import Foundation
 
-/// `@reportissue` in a field's session (0.7.8): what the composer's report asks of it (`ReportHooks`), its steps
-/// (`Composer.ReportStep`), and the event trace (`ReportTrace`) every event the session handles adds to, in memory
-/// (`SessionServices.reportTrace`): the kinds of what happened, never what was typed, and nothing but "paused" while
-/// secure input is on or in an app with No AI.
 extension InputSession {
-    /// What the composer is told of the session for a report, as the report starts.
     func connectReport() {
         composer.report.context = { [weak self] typed in
             guard let self else { return IssueDraft.Context() }
             let trace = services.reportTrace.trace.lines(at: services.uptime(), beforeTrigger: typed)
             return IssueDraft.Context(trace: trace, frontApp: app, problems: services.recentProblems())
         }
-        // The AI writes the draft only where AI commands may run (no secure input, a password field, No AI).
         composer.report.usesAI = { [weak self] in
             guard let self else { return false }
             return !nothingLeavesDevice() && composer.aiAllowed()
         }
-        // The panel's picture only where one was kept as the command's trigger was typed.
         composer.report.screenshot = { [weak self] typed in
             guard let self else { return .none }
             return services.reportScreenshot(typed && services.reportTrace.pictureKept)
         }
     }
 
-    /// A step of the report's (`Effect.report`).
     func reportStep(_ step: Composer.ReportStep) {
         switch step {
         case let .deadline(id, seconds):
@@ -34,15 +26,11 @@ extension InputSession {
         }
     }
 
-    /// `@reportissue`'s draft had its time (`TimerID.reportDraft`): the template, if it is still coming.
     func reportDraftTimedOut(_ id: Int) {
         if composer.phase == .translating(id: id) { log.notice("@reportissue: the AI's draft took too long, the template instead") }
         perform(composer.reportTimedOut(id: id))
     }
 
-    // MARK: - The trace
-
-    /// What the trace compares before and after an event (`traced`).
     struct TraceState {
         var drafting = false
         var composing = false
@@ -50,7 +38,6 @@ extension InputSession {
         var candidates = 0
         var highlighted = 0
         var levelTwo = false
-        /// An AI request is under way: a command that sends to the AI (or none: `@improve`, Translate as You Type).
         var asking = false
     }
 
@@ -64,17 +51,12 @@ extension InputSession {
                           highlighted: composer.engineState.highlighted, levelTwo: composer.isLevelTwo, asking: asking)
     }
 
-    /// `event` handled, which the composer was in `before` and the shell is to do `outputs`: what it adds to the trace,
-    /// and `outputs` with the panel's picture kept first when the command trigger was typed (`ReportPicture.keepPanel`).
     func traced(_ event: SessionEvent, _ before: TraceState, _ outputs: [SessionOutput]) -> [SessionOutput] {
         let trace = services.reportTrace, now = services.uptime()
         let paused = tracePaused(event)
         let after = traceState
         var outputs = outputs
         if paused { trace.record(.paused, at: now) }
-        // The trigger typed (the draft just its trigger: not Translate as You Type's draft, nor one put back), before its
-        // own key: what led to it is kept as it is; the panel's picture kept first, as it is before the command list
-        // takes its place (if shown).
         if !before.drafting, composer.draft == composer.commandTrigger, trace.triggered(at: now, paused: paused) {
             outputs.insert(.platform(.reportPicture(.keepPanel)), at: 0)
         }
@@ -100,10 +82,6 @@ extension InputSession {
         return outputs
     }
 
-    /// Whether nothing of what `event` did is kept: nothing may leave the device, secure input is on in the field's app as
-    /// the event tells it (`secureKey` is over by the time the trace sees it), or the app has No AI: the app of the field
-    /// the event came for (a key's or a modifier change's, maybe before its focus is told: `keyField`), else the focused
-    /// one's.
     private func tracePaused(_ event: SessionEvent) -> Bool {
         var told: FieldContext?
         if case let .key(_, context) = event { told = context }
@@ -112,7 +90,6 @@ extension InputSession {
         return !aiAllowedNow(in: (told?.field ?? keyField ?? field).app)
     }
 
-    /// A key's class, and the candidate it picked (a digit, Space, on level one's candidates).
     private func recordKey(_ key: KeyEvent, _ before: TraceState, at now: TimeInterval) {
         let trace = services.reportTrace
         let keyClass = ReportTrace.KeyClass(key)
@@ -125,7 +102,6 @@ extension InputSession {
         }
     }
 
-    /// What changed from `before` to `after`, and what `outputs` put in.
     private func recordChanges(_ before: TraceState, _ after: TraceState, _ outputs: [SessionOutput], at now: TimeInterval) {
         let trace = services.reportTrace
         if !before.composing, after.composing { trace.record(.draftOpened, at: now) }
@@ -143,7 +119,6 @@ extension InputSession {
         if before.composing, !after.composing { trace.record(.draftClosed, at: now) }
     }
 
-    /// A command's kind as the trace names it: the kind, never the command's name (a custom one's is the user's).
     static func kindName(_ kind: Command.Kind) -> String {
         switch kind {
         case .convert: return "convert"

@@ -1,30 +1,6 @@
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for "front context for @" (0.7.7): the pointing rule alone (`FrontPointer.points(at:)`, the pure Core
-// function the spec names), point 9 as Revisions 2, 5 and 6 revised it and Revision 4's limits, written from the spec by a
-// separate agent (AGENTS.md rule 11). The reviews' lists and their sections D(a) and D(b) aren't in the spec; its examples
-// are (marked "spec"), and the rest are this agent's, a case per language on each side of each part of the rule:
-//  R1 content: a colon, a line break, a quote mark, a URL or an email address: false.
-//  R2 length: more than 6 words or 15 Chinese/Japanese characters for a bare demonstrative (the last word, a closed
-//     frame); more than 12 words or 30 characters for a demonstrative before a front noun or a place pointer (Revision 4).
-//  R3 position: a place pointer anywhere; a demonstrative only as the last word, before a front noun, in a closed frame,
-//     or, for @translate/@improve (`converts`), before "into <language>". "That" and its like (eso, isso, cela, das) only
-//     before a front noun or in a closed frame, never as the last word (Revision 3).
-//  A pointer that ends the text in a script with spaces counts only after a non-letter, or at the action key (`final`).
-// Revision 5: for @translate/@improve (`converts`) only the whole request [把/将] + one pointer (+ 的/说的/发的), then
-// nothing, "into/to/翻成/译成/成 <language>", or a separator and an instruction; no frame, no "这是什么". A location word
-// (above, 上面, 以上, 上の, 위에, oben, arriba, au-dessus, acima, das hier) only where it stands for what is above (read
-// narrowly: the spec's "总结上面", "the message above", and the like: after a request verb, beside a front noun), never
-// as a place in a sentence ("书在桌子上面", "above 30 degrees") nor 以上 after a number, measure word or time unit; a
-// document-only place (上述, 上文, the above, ci-dessus, 他说的 and its kin) anywhere. A Korean front noun of one syllable
-// only whole or before a particle.
-// Revision 6: a bare demonstrative as the last word points only as the whole request, right after a request verb (一下,
-// "me", "for me" between) or in a closed frame (point 25); for `converts`, after the separator only an instruction
-// counts (point 26). Points 25 and 26 through a field are in FrontContextRevision6AcceptanceTests.swift.
-// Read narrowly: "at the action key" is `final: true` (the default); while typing, `final: false`. Word counts are words
-// apart by spaces; Chinese counts are characters, the cases written without punctuation so that the count is plain.
-
 @Suite
 struct FrontPointerAcceptanceTests {
     typealias Cases = [(language: String, texts: [String])]
@@ -49,10 +25,6 @@ struct FrontPointerAcceptanceTests {
         }
     }
 
-    // MARK: - 9. Points: every shipped interface language and English
-
-    /// Requests that point as users type them: the spec's own, a demonstrative as the last word, before a front noun or in
-    /// a closed frame, a place pointer.
     static let pointing: Cases = [
         ("spec", ["这个", "上面", "他说的", "this", "above", "this page", "这个怎么回", "总结这个", "这个怎么回，委婉一点",
                   "summarize this", "what does this page say about revenue", "这封邮件"]),
@@ -75,8 +47,6 @@ struct FrontPointerAcceptanceTests {
         Self.expectPoints(Self.pointing)
     }
 
-    /// Revision 3: "this"/"these" and their like (esto, isto, ceci/ça, dies/dieses, 这个, これ, 이거) still point as the
-    /// last word.
     @Test func point09_thisAndItsLikePointAsTheLastWord() {
         Self.expectPoints([
             ("en", ["translate this", "summarize these"]), ("es", ["Traduce esto"]), ("pt-BR", ["Traduza isto"]),
@@ -85,9 +55,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    // MARK: - 9. Doesn't point
-
-    /// The same letters inside other words, where the language writes words apart: no pointer.
     @Test func point09_sameLettersInsideOtherWordsDoNotPoint() {
         Self.expectNotPoints([
             ("spec", ["thistle", "今天天气怎么样"]),
@@ -102,7 +69,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    /// R1: what has a colon, a line break, a quote mark, a link or an email address is text to work on, pointer or not.
     @Test func point09_contentNeverPoints() {
         Self.expectNotPoints([
             ("spec", ["improve this sentence: I has a apple"]),
@@ -117,16 +83,11 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    /// R2 for a bare demonstrative: 6 words / 15 Chinese characters point, one more doesn't. Revised (Revision 6): a bare
-    /// demonstrative as the last word points only as the whole request, right after a request verb or in a closed frame,
-    /// so the limits are checked with requests that point ("summarize this", "总结一下这个"); "what do you think about
-    /// this" no longer points, whatever its length. The words are ones normalising can't drop (as it may "please").
     @Test func point09_bareDemonstrativeLengthLimit() throws {
         let six = "quickly and very carefully summarize this"
         let seven = "quickly but also very carefully summarize this"
         let fifteen = "你现在立刻帮我好好总结一下这个"
         let sixteen = "请你现在立刻帮我好好总结一下这个"
-        // The cases' own premise.
         try #require(six.split(separator: " ").count == 6 && seven.split(separator: " ").count == 7)
         try #require(fifteen.count == 15 && sixteen.count == 16)
         #expect(FrontPointer.points(at: six), "6 words")
@@ -140,8 +101,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    /// R3: a demonstrative that isn't the last word, before no front noun and in no frame, is a sentence about something
-    /// else ("this weekend", "this is a good plan"); "that" and its like never point as the last word (Revision 3).
     @Test func point09_demonstrativeOutOfPointingPositionDoesNotPoint() {
         Self.expectNotPoints([
             ("spec", ["please improve this sentence", "I know that"]),
@@ -157,9 +116,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    /// R3 for @translate and @improve: a demonstrative before "into <language>" points (the spec's "this page into
-    /// Japanese", "上面的，翻成日语", and a bare "this" / "这个" before one); before "into" something that is no language
-    /// it is a sentence to work on.
     @Test func point09_translateAndImproveIntoALanguage() {
         Self.expectPoints([
             ("spec", ["this page into Japanese", "上面的，翻成日语"]),
@@ -169,8 +125,6 @@ struct FrontPointerAcceptanceTests {
         Self.expectNotPoints([("en", ["turn this into a poem"])], converts: true)
     }
 
-    /// A pointer that ends the text in a script with spaces counts only after a non-letter, or at the action key: "esto"
-    /// may be "estoy" on the way, "this" "thistle". Chinese and Japanese, which write no spaces, count at once.
     @Test func point09_aPointerThatEndsTheTextCountsAfterANonLetterOrAtTheActionKey() {
         Self.expectNotPoints([
             ("spec", ["esto", "summarize this", "estoy cansado"]),
@@ -184,10 +138,6 @@ struct FrontPointerAcceptanceTests {
         Self.expectPoints([("zh-Hans", ["总结这个", "这个怎么回"]), ("ja", ["これを要約して"])], final: false)
     }
 
-    // MARK: - Revision 4: the length limit by pointer kind
-
-    /// A demonstrative with a front noun ("this page", "这封邮件") or a place pointer ("above", "上面"): 12 words / 30
-    /// characters point, one more doesn't. The spec's own: "what does this page say about revenue" (7 words) points.
     @Test func revision4_frontNounOrPlacePointerTwelveWordsThirtyCharacters() throws {
         let words: [(text: String, count: Int, points: Bool)] = [
             ("what does this page say about revenue", 7, true),
@@ -214,8 +164,6 @@ struct FrontPointerAcceptanceTests {
         }
     }
 
-    /// The same request on both sides of the bare limit: with a bare demonstrative it is too long, with a front noun it
-    /// points (English 9 and 10 words; Chinese 20 and 22 characters).
     @Test func revision4_theFrontNounRaisesTheLimitOfTheSameRequest() {
         #expect(!FrontPointer.points(at: "what do you think i should say about this"))
         #expect(FrontPointer.points(at: "what do you think i should say about this page"))
@@ -223,10 +171,6 @@ struct FrontPointerAcceptanceTests {
         #expect(FrontPointer.points(at: "我想知道你觉得我明天早上应该怎么回复这封邮件"))
     }
 
-    // MARK: - Revision 5: @translate and @improve point only by the converts rule
-
-    /// Point 19's and 20's requests, the rule alone: for `converts` only the pointer alone (把, 的), "into <language>"
-    /// or a separator and an instruction point; a frame, a sentence with a pointer in it, or "这是什么" don't.
     @Test func revision5_translateAndImprovePointOnlyByTheConvertsRule() {
         Self.expectPoints([
             ("spec", ["这个", "this page into Japanese", "上面的，翻成日语", "把这个翻成日语"]),
@@ -243,15 +187,10 @@ struct FrontPointerAcceptanceTests {
         ], converts: true)
     }
 
-    /// The same frames still point for the other commands (@question, One @'s Ask AI): only @translate and @improve read
-    /// them as a sentence to work on.
     @Test func revision5_framesStillPointForOtherCommands() {
         Self.expectPoints([("spec", ["这个怎么卖", "what does this mean", "这是什么"])])
     }
 
-    // MARK: - Revision 5: location words only where they stand for what is above
-
-    /// "总结上面", "summarize the message above" (the spec's) and their like point, for every command.
     @Test func revision5_locationWordsPointWhereTheyStandForWhatIsAbove() {
         Self.expectPoints([
             ("spec", ["总结上面", "summarize the message above"]),
@@ -260,8 +199,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    /// A location word that says where a thing is, and 以上 after a number, a measure word or a time unit, never point,
-    /// whatever the command.
     @Test func revision5_locationWordsAsAPlaceInASentenceDoNotPoint() {
         let cases: Cases = [
             ("spec", ["书在桌子上面", "the temperature is above 30 degrees", "需要三个月以上"]),
@@ -278,7 +215,6 @@ struct FrontPointerAcceptanceTests {
         Self.expectNotPoints(cases, converts: true)
     }
 
-    /// A place that names only what is above in a document or a conversation points anywhere in the request.
     @Test func revision5_documentOnlyPlacesPointAnywhere() {
         Self.expectPoints([
             ("zh-Hans", ["上述方案不可行", "上文提到的方案不行"]),
@@ -288,10 +224,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    // MARK: - Revision 5: 他说的 and its kin
-
-    /// "他说的" and its kin (她/他们/对方 + 说的/发的/写的, Traditional forms) point wherever they stand: the whole request,
-    /// after a request verb, at the start, inside; the 的 that belongs to the pointer isn't stripped as a particle.
     @Test func revision5_heSaidAndItsKinPointWhereverTheyStand() {
         let cases: Cases = [
             ("spec", ["他说的", "总结他说的"]),
@@ -304,21 +236,11 @@ struct FrontPointerAcceptanceTests {
         Self.expectPoints([("zh-Hans", ["他说的", "对方发的", "把她说的翻成英文"]), ("zh-Hant", ["對方說的"])], converts: true)
     }
 
-    // MARK: - Revision 5: a Korean front noun of one syllable
-
-    /// "글" (a post, a text) points whole or before a particle; as the start of another word (글씨체, 글로벌) it is no
-    /// front noun, and the adjective 이 before it points at nothing.
     @Test func revision5_koreanOneSyllableFrontNounsMatchWholeOrBeforeAParticle() {
         Self.expectPoints([("ko", ["이 글 요약해줘", "이 글을 요약해줘"])])
         Self.expectNotPoints([("ko", ["이 글씨체 정말 예쁘다", "이 글로벌 기업에 지원했어"])])
     }
 
-    // MARK: - 25. A bare demonstrative as the last word: alone, after a request verb, or in a closed frame
-
-    /// Revision 6, the rule alone: "this" / "这个" as the last word points when it is the whole request, when a request
-    /// verb stands right before it (一下, "me" between; the verbs Revision 6 adds: check, review, fix, rewrite, proofread,
-    /// read, 检查, 看看, 改, 读), or in a closed frame ("what is this", "what's this", 这是什么); after any other word it is
-    /// a sentence about something ("I love this").
     @Test func point25_aBareDemonstrativePointsAloneAfterARequestVerbOrInAFrame() {
         Self.expectPoints([
             ("spec", ["总结一下这个", "explain this to me", "what is this", "what's this", "这是什么", "this", "这个"]),
@@ -334,10 +256,6 @@ struct FrontPointerAcceptanceTests {
         ])
     }
 
-    // MARK: - 26. @translate and @improve: after the separator only an instruction counts
-
-    /// Revision 6 (review 3, finding 5), the rule alone for `converts`: after "这个，" an instruction (a style word, an
-    /// into-verb or a language) makes the window the text worked on; an opinion is a sentence to translate.
     @Test func point26_afterTheSeparatorOnlyAnInstructionCounts() {
         Self.expectPoints([
             ("spec", ["这个，正式一点"]),

@@ -3,33 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, round 2 of plan row 7, from the independent review of MicroZ-LLC/AllInOneIME-Core#11 (finding 2):
-// "the first concurrent edits after joining still lose items". Written by an independent test author; the implementer
-// may not edit them.
-//
-// After a join, the Macs can share one snapshot of a list under a joining stamp: the first Mac put its list up as it
-// joined (`Stamp.joining(A)`, iCloud had none; its record has `base` = that stamp for a collection), the others took it
-// (their record is that very entry). Nothing is provisional any more: every Mac recorded the same value, the value
-// iCloud holds. Yet `ICloudSync.listMerge` skips every record with a joining stamp (`!record.stamp.isJoining`), so the
-// first concurrent edits after such a join take the newer whole list. Round 1's fixture made a real stamped edit before
-// every scenario, which hid this.
-//
-// The line these tests draw (from the code and the PR's design notes):
-// - STILL JOINING (provisional): this Mac's record is its own join MERGE that iCloud does not hold yet: stamped
-//   `Stamp.joining(thisMac)` with a `base` that is a real stamp (the merge's upload, `ICloudSyncEngine.run`: "A join's
-//   merge stays provisional ... its `base` is the stamp it goes up with"), and another Mac's list in iCloud not based on
-//   it. Its value is a union no other Mac has seen: it is no common copy. Rule kept: merged again as a join (union).
-// - JOINED, SHARING A SNAPSHOT: the record is an entry iCloud held: another Mac's (stamp by another Mac), or this Mac's
-//   own list put up as it joined (`base == stamp`, or no `base` for a list that isn't merged on a join: languages, fuzzy
-//   pinyin). Every Mac that recorded it has the same value: it is the common copy, and the 3-way merge applies.
-
-/// A third Mac in a `SyncedPair`'s world, on the same drive.
 extension SyncedPair {
     func third(_ name: String, _ change: (inout Config) -> Void = { _ in }) -> ProbeMac {
         ProbeMac(name, in: world, drive: drive) { c in list.prepare(&c); change(&c) }
     }
 
-    /// Every Mac in `macs` runs, in turn, a few rounds from `minute`.
     func settle(_ macs: [ProbeMac], from minute: Double) {
         var at = minute
         for _ in 0..<3 {
@@ -46,10 +24,8 @@ extension SyncedPair {
 }
 
 extension SyncedListKey {
-    /// Whether a joining Mac merges its own list with iCloud's (`ICloudSync.mergedOnJoin`) rather than taking iCloud's.
     var mergedOnJoin: Bool { ICloudSync.mergedOnJoin.contains(key) }
 
-    /// An item only a third Mac has before it joins (for the lists merged on a join).
     var own: String {
         switch key {
         case ICloudSync.commandsKey: "zeta"
@@ -62,7 +38,6 @@ extension SyncedListKey {
 
 @Suite(.serialized)
 struct SyncListMergeRound2JoinAcceptanceTests {
-    /// The setup held: both Macs have `start`, and both records are the join's shared snapshot (A's joining stamp).
     static func joinedOnly(_ list: SyncedListKey, _ name: String) throws -> SyncedPair {
         let p = SyncedPair(list, name, stampedEdit: false)
         try #require(p.ready, "setup: \(p.report)")
@@ -71,11 +46,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         return p
     }
 
-    // MARK: - Joined, sharing a snapshot: the first edits merge item by item
-
-    /// Both Macs add an item right after joining, either one's run first, the second's edit the newer or the older.
-    /// Today the joining stamp of the shared record skips the merge: the newer whole list wins and the other addition is
-    /// lost on both Macs.
     @Test(arguments: SyncedListKey.all, [true, false])
     func bothMacsAddingRightAfterTheJoinKeepBothItems(_ list: SyncedListKey, _ secondIsNewer: Bool) throws {
         for aFirst in [true, false] {
@@ -94,8 +64,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         }
     }
 
-    /// Right after the join one Mac removes an item while the other adds one, either Mac the remover, either edit the
-    /// newer. Today the removed item comes back, or the addition is lost.
     @Test(arguments: SyncedListKey.all, [true, false])
     func aRemovalAndAnAdditionRightAfterTheJoinBothHold(_ list: SyncedListKey, _ removalIsNewer: Bool) throws {
         for aRemoves in [true, false] {
@@ -112,8 +80,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         }
     }
 
-    /// Three Macs joined (the third took A's snapshot too); then A adds X, B adds Y, C removes an item, each syncing right
-    /// after its edit. Today each run takes or puts the newer whole list: only the last change survives.
     @Test(arguments: SyncedListKey.all)
     func threeMacsEditingRightAfterTheJoinKeepEveryChange(_ list: SyncedListKey) throws {
         let p = try Self.joinedOnly(list, "join3")
@@ -134,9 +100,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         expectProbe(p.none(macs, have: list.gone), "\(list.key): \(list.gone) removed on C stays removed (\(p.report(macs)))")
     }
 
-    /// A Mac joins while the two others, joined already, edit: A adds X and syncs, C joins (its own item merged in, for
-    /// a list merged on a join), then B, whose record is still the join's snapshot, adds Y (newer). Today B's whole list
-    /// goes over C's merge: A's X (and C's own item) are lost.
     @Test(arguments: SyncedListKey.all)
     func aMacJoiningWhileTheOthersEditLosesNothing(_ list: SyncedListKey) throws {
         let p = try Self.joinedOnly(list, "joinMid")
@@ -155,9 +118,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         }
     }
 
-    // MARK: - Still joining: the join's union rule stays (pass today)
-
-    /// A Mac joins with its own items while the others are settled: its items and iCloud's, on every Mac. (Passes today.)
     @Test(arguments: SyncedListKey.all.filter(\.mergedOnJoin))
     func aJoiningMacKeepsItsOwnItemsAndGetsICloudsOnes(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "joinUnion")
@@ -169,9 +129,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         expectProbe(p.all(macs, have: list.own) && list.start.allSatisfy { p.all(macs, have: $0) }, "\(list.key): \(p.report(macs))")
     }
 
-    /// A Mac that joined offline (its own copy of iCloud Drive) holds a provisional merge; A adds X meanwhile in the real
-    /// iCloud. When the Mac sees iCloud again, its merge is merged again (union), not taken as a common copy: its own item
-    /// is not taken for one A removed, and A's X arrives. (Passes today.)
     @Test(arguments: SyncedListKey.all.filter(\.mergedOnJoin))
     func aMacStillJoiningIsMergedAgainAsAJoin(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "joinOffline")
@@ -192,7 +149,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         expectProbe(p.all(macs, have: list.x), "\(list.key): A's \(list.x) on every Mac (\(p.report(macs)))")
     }
 
-    /// After the join, one Mac alone edits: its list arrives whole on the other. (Passes today.)
     @Test(arguments: SyncedListKey.all)
     func oneMacEditingAfterTheJoinIsTakenWhole(_ list: SyncedListKey) throws {
         let p = try Self.joinedOnly(list, "joinOne")

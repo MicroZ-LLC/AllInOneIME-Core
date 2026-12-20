@@ -1,53 +1,30 @@
 import Foundation
 
-/// An AI command's request and answer (owner, 0.7.8): a preset (`@improve`, `@translate`), a custom command of type
-/// `prompt` or a prompt plugin runs in the conversation panel of `@question` (`QuestionChat`). Round 1 is the command on
-/// the text: its prompt in the instructions, the text the message, the versions asked for in the `drafts` block of
-/// #290 (`QuestionChat.Drafts`), each with an optional short label. A later round is the instruction typed then, after
-/// the rounds before it, with the same instructions (`request(_:rounds:instruction:config:)`).
 public enum AICommand {
-    /// The most versions a round offers (spec rule 10).
     public static let limit = 6
 
-    /// Bump when the wording of the instructions changes (part of the cache key).
     public static let version = 1
 
-    /// The language of a preset's default prompt in a request: English, whatever the interface's (Settings shows it in
-    /// that one, `PresetCommand.defaultPrompt`); a prompt the user wrote goes as written.
     public static let promptLanguage = "en"
 
-    /// What a request is made of: the command's name, its prompt (both commands' for `@translate @improve`), the
-    /// languages it translates into, the text's own, and the user's jargon list when `@improve`'s prompt asks for it.
     public struct Spec: Equatable, Sendable {
         public var name: String
         public var prompts: [String]
-        /// The languages to translate into, in the setting's order (`Config.outputLanguages`); empty: none.
         public var targets: [OutputLanguage]
-        /// The language the text is written in, Chinese in its characters (`Config.writtenLanguage`).
         public var input: OutputLanguage
-        /// The instructions say it, to be kept (Traditional Chinese stays Traditional): not for `@translate` alone, which
-        /// names its targets.
         public var namesInput = true
         public var jargon: [JargonEntry] = []
-        /// The interface language the labels are asked in.
         public var language: String
-        /// Round 1's few-shot examples (a preset's with its default prompts: `examples(_:plan:config:language:defaults:)`).
         public var examples: [Example] = []
 
-        /// Part of the cache key.
         var key: String {
             ([name, input.code, language, targets.map(\.code).joined(separator: "+"), JargonLibrary.fingerprint(jargon)] + prompts)
                 .joined(separator: "\u{1F}")
         }
 
-        /// The versions the answer is likely to have, for its room (`Prompt.maxTokens`).
         var expected: Int { min(max(targets.count, 3) + (prompts.count > 1 ? 3 : 0), limit) }
     }
 
-    /// The spec of a preset on `text` in `mode` (`WritingMode`): `@improve`'s prompt, `@translate`'s with the languages
-    /// it translates into (even where the user wrote their own: spec rule 13), or both; the jargon list (`loadJargon`)
-    /// only when `@improve`'s prompt asks for it (rule 20). `plugins`: the installed plugins' names, as the command list
-    /// has them (a preset renamed to one is named by its default name: `PresetCommand.name(in:custom:plugins:)`).
     public static func spec(_ mode: WritingMode, text: String, config: Config, language: String = UIText.language,
                             plugins: [String] = [], jargon loadJargon: (Config) -> [JargonEntry] = { _ in [] }) -> Spec {
         let plan = WritingPlan.make(mode, text: text, config: config)
@@ -58,14 +35,11 @@ public enum AICommand {
                     jargon: improves && config.improveAsksForJargon ? loadJargon(config) : [], language: language, examples: examples)
     }
 
-    /// The prompts of the presets `mode` runs, `@translate`'s first, as the request carries them (`Spec.prompts`): what the
-    /// user wrote is hidden as a prompt command's is (`Converter.runCommand`).
     static func prompts(_ mode: WritingMode, config: Config) -> [String] {
         (mode != .improve ? [config.preset(.translate, language: promptLanguage).prompt] : [])
             + (mode != .translate ? [config.preset(.improve, language: promptLanguage).prompt] : [])
     }
 
-    /// The languages a preset in `mode` translates `text` into, in the setting's order: none for `@improve` alone.
     public static func targets(_ mode: WritingMode, text: String, config: Config) -> [OutputLanguage] {
         targets(mode, plan: WritingPlan.make(mode, text: text, config: config))
     }
@@ -74,15 +48,11 @@ public enum AICommand {
         mode == .improve ? [] : [plan.versions].compactMap { $0 }.filter { !$0.isSame(as: plan.input) } + plan.translations
     }
 
-    /// The spec of a custom prompt command or a prompt plugin (`command.custom?.prompt`) on `text`.
     public static func spec(_ command: Command, text: String, config: Config, language: String = UIText.language) -> Spec {
         Spec(name: command.name, prompts: [command.custom?.prompt ?? ""], targets: [], input: config.writtenLanguage(of: text),
              language: language)
     }
 
-    // MARK: - The request
-
-    /// The instructions of `spec`'s requests, every round's.
     static func system(_ spec: Spec) -> String {
         let label = InterfaceLanguage.isChinese(spec.language) ? "Chinese" : OutputLanguage(spec.language).promptName
         var parts = [
@@ -127,7 +97,6 @@ public enum AICommand {
         return parts.joined(separator: "\n\n")
     }
 
-    /// Round 1's request: `spec`'s instructions, its examples, and the text `input`.
     public static func request(_ spec: Spec, input: String, config: Config) -> ConverseRequest {
         let examples = spec.examples.flatMap { [ConverseRequest.Message(role: "user", text: $0.input), .init(role: "assistant", text: $0.answer)] }
         return ConverseRequest(system: [.init(system(spec))], messages: examples + [.init(role: "user", text: input)],
@@ -135,8 +104,6 @@ public enum AICommand {
                                                       temperature: config.temperature))
     }
 
-    /// A later round's request: the rounds so far as user and assistant turns (each answer as the model wrote it), then
-    /// the instruction typed.
     public static func request(_ spec: Spec, rounds: [QuestionChat.Round], instruction: String, config: Config) -> ConverseRequest {
         var spec = spec
         spec.examples = []
@@ -149,21 +116,15 @@ public enum AICommand {
         return request
     }
 
-    /// A later round as one message to a CLI's session (`ClaudeSession.message(_:after:)`, the rounds it didn't see before
-    /// it): `spec`'s instructions with it each time, as a provider has them in every request.
     static func sessionMessage(_ spec: Spec, question: String) -> String {
         "<instructions>\n" + system(spec) + "\n</instructions>\n\n" + question
     }
 
-    // MARK: - The answer
-
-    /// A version and its label (`label: …` on its first line; "" none).
     public struct Version: Equatable, Sendable {
         public var label: String
         public var text: String
     }
 
-    /// `version` (as the block has it) with its label line read out: "label: Formal" then the text.
     public static func labelled(_ version: String) -> Version {
         let lines = QuestionChat.Drafts.lines(version)
         guard lines.count > 1, let first = lines.first?.trimmingCharacters(in: .whitespaces),
@@ -173,19 +134,10 @@ public enum AICommand {
         return label.count > 40 || text.isEmpty ? Version(label: "", text: version) : Version(label: label, text: text)
     }
 
-    /// An AI command's answer once it is all in (`Converter.whole`), its last block closed where the answer ended in it
-    /// (the model forgot the fence, or ran out): what `round` reads, the converter keeps and a saved conversation writes
-    /// back. Cut off at the token limit (`cutOff`), the version it was writing then is cut: it goes where a finished one
-    /// comes before it, in its block or an earlier one, so that none cut off mid-sentence is offered as finished (as
-    /// before 0.7.8: #38), and stays where it is all there is, as an `@question` answer cut off does. Versions with no
-    /// fence (`round`) lose their last the same way; a block closed stays as it is, whatever was cut off after it. Cut off,
-    /// the answer is all in: its last line reads as it is (a "```" there is the block's end, a "---" a separator). `text`
-    /// as the converter cleans it (`Converter.whole`), so that its fences are the ones `Converter.lines` reads.
     static func whole(_ text: String, cutOff: Bool) -> String {
         let lines = QuestionChat.Drafts.lines(text), blocks = QuestionChat.Drafts.scan(lines, limit: limit).blocks
         guard let last = blocks.last else {
             guard cutOff else { return text }
-            // Its lines are one on in `unfenced`'s block.
             let unfenced = QuestionChat.Drafts.unfenced(lines, limit: limit)
             guard unfenced.finished > 0, let separator = unfenced.lastSeparator else { return text }
             return lines[..<(separator - 1)].joined(separator: "\n")
@@ -201,13 +153,6 @@ public enum AICommand {
         return (kept + closing).joined(separator: "\n")
     }
 
-    /// One round of an AI command's conversation from `text`, the answer as the model wrote it (`complete`: all of it in):
-    /// the versions of its block, at most `limit` (`QuestionChat.Drafts`), the last one shown while it comes in (versions
-    /// appear as the answer streams); the rest of the answer, if any, as what the AI said, never a version. A block never
-    /// closed is read as closed where the answer ends (`QuestionChat.Drafts.Scanner`). Should the model not follow the
-    /// format (the on-device one may not): with no block, versions split by `---` lines are versions (`unfenced`: a "---"
-    /// in their code is the code's, its fences kept by the converter for it and dropped here; one coming in waits), and
-    /// any other answer is one version (spec rule 10).
     public static func round(question: String, written text: String, complete: Bool) -> QuestionChat.Round {
         let lines = QuestionChat.Drafts.settled(QuestionChat.Drafts.lines(text), complete: complete, unfenced: true)
         let blocks = QuestionChat.Drafts.scan(lines, limit: limit).blocks
@@ -218,7 +163,6 @@ public enum AICommand {
         let trimmed = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return QuestionChat.Round(question: question, answer: "", versions: []) }
         let unfenced = QuestionChat.Drafts.unfenced(lines, limit: limit)
-        // Nothing but fences: no version; nothing but separators: one, as written.
         let versions = !unfenced.versions.isEmpty ? unfenced.versions : unfenced.lastSeparator == nil ? [] : [trimmed]
         return QuestionChat.Round(question: question, answer: "", versions: versions)
     }

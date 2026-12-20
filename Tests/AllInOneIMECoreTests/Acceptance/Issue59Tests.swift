@@ -2,19 +2,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// #59: a recent-questions file that can't be read (truncated, or one entry in it bad) is taken for no questions, and the
-/// next `@question` answered replaces it with a file of that one question. With the recent questions synced, the next
-/// sync sees the questions it had before gone, takes that for a Clear made while the input method wasn't running, and
-/// every Mac drops them. Expected: a file that exists but can't be read is set aside, never written over (as the sync
-/// already sets aside one it can't read), and no Mac loses a question to it. Through the iCloud sync acceptance rig
-/// (`ICAWorld`, `ICAMac`: each Mac's own files and clock, one shared temporary "iCloud Drive"), a question remembered as
-/// the app remembers it (`ICAMac.ask`: the file read, the question recorded, the file written).
 struct Issue59Tests {
-    /// How A's recent-questions file is damaged.
     enum Damage: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// Cut off halfway (a crash or a full disk while it was copied).
         case truncated
-        /// Whole, with one entry's date unreadable (a hand edit, or a file from a newer version).
         case oneBadEntry
         var testDescription: String { rawValue }
 
@@ -39,8 +29,6 @@ struct Issue59Tests {
         }
     }
 
-    /// The issue's case: B asks two questions and the Macs sync; A's file is damaged and A asks a third; A and B sync.
-    /// B still has the first two, and the third reaches it; A has all three once it has synced.
     @Test(arguments: Damage.allCases)
     func aDamagedFileOnOneMacClearsNoMac(_ damage: Damage) throws {
         let world = ICAWorld()
@@ -65,8 +53,6 @@ struct Issue59Tests {
         #expect(Set(a.questions) == ["Q one", "Q two", "Q three"], "\(damage): A has \(a.questions)")
     }
 
-    /// No sync: a question asked while the file can't be read is remembered, and what the file held is still on the Mac
-    /// (set aside), not written over.
     @Test func askingSetsAnUnreadableFileAsideInsteadOfWritingOverIt() throws {
         let world = ICAWorld()
         let a = world.mac("A")
@@ -82,7 +68,6 @@ struct Issue59Tests {
         #expect(!kept.isEmpty, "the unreadable file was written over, not set aside: \(Self.files(under: a.home).map(\.lastPathComponent))")
     }
 
-    /// Every file under `folder`, at any depth.
     static func files(under folder: URL) -> [URL] {
         guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
         return walker.compactMap { item in

@@ -1,13 +1,8 @@
 import Foundation
 
-/// Small values a shell keeps between launches, by key, like `UserDefaults`: which command was used when, what a panel
-/// remembers. Not for secrets (`SecretStore`) nor files (the config, notes). `UserDefaults` on Apple platforms
-/// (`UserDefaultsStore`, Platform/Apple/); elsewhere, until the shell installs its own (Windows: the registry or a file
-/// in %APPDATA%), only memory (`MemoryKeyValueStore`).
 public protocol KeyValueStore: Sendable {
     func data(forKey key: String) -> Data?
     func string(forKey key: String) -> String?
-    /// False when there's none, as `UserDefaults.bool(forKey:)`.
     func bool(forKey key: String) -> Bool
     func set(_ data: Data, forKey key: String)
     func set(_ string: String, forKey key: String)
@@ -15,9 +10,6 @@ public protocol KeyValueStore: Sendable {
     func removeValue(forKey key: String)
 }
 
-/// Values kept in memory only, for as long as the process runs: the neutral stand-in, and the tests'. A value read as
-/// another type reads as `UserDefaults` reads it: a Boolean as the string "1" or "0", a string as true when it is
-/// "true" or "yes" (in any case) or "1", data as no string and no Boolean, and no string as data.
 public final class MemoryKeyValueStore: KeyValueStore {
     private enum Value {
         case data(Data), string(String), bool(Bool)

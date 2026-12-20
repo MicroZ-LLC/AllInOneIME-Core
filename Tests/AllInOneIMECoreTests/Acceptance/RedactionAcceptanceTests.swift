@@ -4,18 +4,10 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for "Hide sensitive information before sending to the AI", written from the spec (not from the
-// implementation's own tests). Every provider is stubbed by a URLProtocol that records the raw request (URL, headers,
-// body bytes) and answers in that provider's own wire format, echoing what it was sent so the restore path is real.
-
-// MARK: - Harness (shared with the golden generator run against release-0.6.3, 55d496e)
-
-/// The providers a request can go to, as their wire formats differ.
 enum LeakWire: String, CaseIterable, Sendable {
     case bedrock, anthropic, gemini, openai, ollama, hosted
 }
 
-/// Records every request (by host) and answers with a reply built from the user's last message as it was sent.
 final class LeakRecorder: URLProtocol, @unchecked Sendable {
     struct Captured: Sendable {
         var method: String
@@ -96,7 +88,6 @@ final class LeakRecorder: URLProtocol, @unchecked Sendable {
 }
 
 extension LeakWire {
-    /// The user's last message as the provider received it.
     static func lastUserText(_ wire: LeakWire, body: Data) -> String? {
         guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return nil }
         switch wire {
@@ -111,7 +102,6 @@ extension LeakWire {
         }
     }
 
-    /// `deltas` as this provider streams them, each one its own event, then the end of the answer.
     func encode(_ deltas: [String]) -> [Data] {
         func json(_ object: Any) -> String {
             String(decoding: try! JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes]), as: UTF8.self)
@@ -137,7 +127,6 @@ extension LeakWire {
         }
     }
 
-    /// One AWS event-stream message with string headers.
     static func eventMessage(_ type: String, _ payload: Data) -> Data {
         var headers = Data()
         for (name, value) in [(":event-type", type), (":content-type", "application/json"), (":message-type", "event")] {
@@ -159,7 +148,6 @@ extension LeakWire {
     }
 }
 
-/// A converter wired to one stubbed provider at a host of its own (`tag`: lowercase letters and digits).
 struct LeakRig: Sendable {
     let wire: LeakWire
     let tag: String
@@ -177,7 +165,6 @@ struct LeakRig: Sendable {
         }
     }
 
-    /// `base` sent to this rig's provider.
     func configure(_ base: Config) -> Config {
         var config = base
         switch wire {
@@ -222,20 +209,14 @@ struct LeakRig: Sendable {
     var requests: [LeakRecorder.Captured] { LeakRecorder.captured(host: host) }
 }
 
-/// The final update of a stream, and all of them.
 func leakCollect(_ stream: AsyncThrowingStream<ConversionUpdate, Error>) async throws -> [ConversionUpdate] {
     var updates: [ConversionUpdate] = []
     for try await update in stream { updates.append(update) }
     return updates
 }
 
-/// The request as sent, as one digest: method, URL, the headers the app sets (not the signature's date-bound ones),
-/// and the body bytes.
 func leakDigest(_ request: LeakRecorder.Captured, question: Bool = false) -> String {
     let skipped: Set<String> = ["authorization", "x-amz-date", "user-agent", "accept-language"]
-    // An @question request without the live-data and drafts rules (`AcceptanceLiveRule`; any other as it is). Its Content-Length
-    // then is the stripped body's, but only where the header was the length of the body actually sent: a wrong one is
-    // kept, and differs from the golden.
     let stripped = AcceptanceLiveRule.strip(request.body, question: question)
     func value(_ name: String, _ value: String) -> String {
         name == "content-length" && value == String(request.body.count) ? String(stripped.count) : value
@@ -244,8 +225,6 @@ func leakDigest(_ request: LeakRecorder.Captured, question: Bool = false) -> Str
         .map { "\($0.key.lowercased()): \(value($0.key.lowercased(), $0.value))" }
         .sorted().joined(separator: "\n")
     var data = Data((request.method + " " + request.url + "\n" + headers + "\n\n").utf8)
-    // Bedrock's body comes from JSONEncoder, whose key order changes from run to run (release-0.6.3 too): its keys
-    // are put in order. The other providers' bodies are compared byte for byte as sent.
     if request.url.contains(".amazonaws.com/"), let object = try? JSONSerialization.jsonObject(with: request.body),
        let sorted = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]) {
         data.append(AcceptanceLiveRule.strip(sorted, question: question))
@@ -255,7 +234,6 @@ func leakDigest(_ request: LeakRecorder.Captured, question: Bool = false) -> Str
     return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
-/// The requests compared byte for byte with release-0.6.3: one per provider and kind of request.
 struct GoldenScenario: Sendable {
     let name: String
     let wire: LeakWire
@@ -299,7 +277,6 @@ struct GoldenScenario: Sendable {
         }),
     ]
 
-    /// Runs the scenario once against a fresh rig and returns the digest of the one request it made.
     func digest(tag: String, configure: (inout Config) -> Void) async throws -> String {
         let rig = LeakRig(wire: wire, tag: tag)
         rig.reply { _ in ["EN: Fine.\n"] }
@@ -313,19 +290,12 @@ struct GoldenScenario: Sendable {
 
     enum GoldenError: Error { case requests(Int) }
 
-    /// 0.7.8: `@improve`, `@translate` and prompt commands are AI commands, whose requests changed on purpose (spec rule
-    /// 9): their release-0.6.3 digests no longer apply. What hiding must not change in them is checked against the same
-    /// request with hiding off and no words instead. `@question` and `@edit` are unchanged (rule 17): still 0.6.3's.
     static let aiCommands: Set<String> = ["bedrock-convert-zh", "anthropic-improve-en", "gemini-translate-zh",
                                           "openai-both-jargon", "hosted-custom-prompt"]
 }
 
-/// An `@improve` prompt that asks for jargon (0.7.8, spec rule 20: the jargon list goes with it only then).
 let jargonImprovePrompt = "Polish the text and give 2 versions: 1. in the team's jargon (黑话); 2. plain and fluent."
 
-// MARK: - Tests
-
-/// The digests of `GoldenScenario.all` as release-0.6.3 (55d496e) sends them, generated from a worktree of it.
 let goldenDigests: [String: String] = [
     "bedrock-convert-zh": "8c4ff75f7e142261ac9d21bc472416bffbc7ac471070ef040b366d48643f8401",
     "anthropic-improve-en": "9aa0e3681c78b23e1e0eaf7aa512ce613390a9f434d6b44bf0717f56d3ba40b6",
@@ -337,7 +307,6 @@ let goldenDigests: [String: String] = [
     "bedrock-question-selection": "797bb126c747d43a696a72ee4d5e47568fd3976cfeb5a6069b4fbca7e63291f5",
 ]
 
-/// Real values used throughout: none of them may reach a provider while hiding is on.
 enum Secret {
     static let email = "zhang.san+work@example-corp.com"
     static let phone = "+86 138 0013 8000"
@@ -349,19 +318,14 @@ enum Secret {
     static let ipv6 = "2001:db8:85a3::8a2e:370:7334"
     static let word = "Phoenix"
 
-    /// One of each kind, in one line.
     static let sentence = "Mail \(email) or call \(phone), card \(card), keys \(claudeKey) \(awsKey) \(ghToken), "
         + "hosts \(ipv4) and \(ipv6), about \(word)."
-    /// The distinct values in `sentence`.
     static let all = [email, phone, card, claudeKey, awsKey, ghToken, ipv4, ipv6, word]
-    /// The values and other ways of reading them (a card's or a phone's digits alone).
     static let forms = all + ["4111111111111111", "13800138000", "8613800138000", "zhang.san+work@"]
 
     static let settings = RedactionSettings(enabled: true, customWords: ["Phoenix", "Project Atlas"])
 }
 
-/// Where in `requests` any of `secrets` appears: the URL, the headers, the raw body bytes, or the body's JSON strings
-/// once decoded (so an escaped form is found too). `anyCase` values are looked for in any case.
 func leaked(_ requests: [LeakRecorder.Captured], _ secrets: [String], anyCase: [String] = []) -> [String] {
     var found: [String] = []
     for (index, request) in requests.enumerated() {
@@ -393,23 +357,18 @@ func leaked(_ requests: [LeakRecorder.Captured], _ secrets: [String], anyCase: [
     return found
 }
 
-/// Every row of a result.
 func leakRows(_ result: ConversionResult) -> [String] {
     result.versions.map(\.text) + result.translations.map(\.line.text) + result.rewrites.map(\.line.text)
 }
 
-/// A reply for a conversion: one line per tag the plan asks for, each the text as it was sent.
 func echoLines(_ tags: [String]) -> LeakRecorder.Reply {
     { sent in tags.map { "\($0): \(sent)\n" } }
 }
 
-/// An AI command's reply (0.7.8: `@improve`, `@translate`, a prompt command): a `drafts` block of `count` versions, each the
-/// text as it was sent (version `index` as `alter` makes it), a line at a time.
 func echoDrafts(_ count: Int = 3, alter: @escaping @Sendable (_ index: Int, _ sent: String) -> String = { $1 }) -> LeakRecorder.Reply {
     { sent in ["```drafts\n"] + (0..<count).map { ($0 > 0 ? "---\n" : "") + alter($0, sent) + "\n" } + ["```"] }
 }
 
-/// A command's reply: the text as it was sent, in a few pieces.
 let echoAnswer: LeakRecorder.Reply = { sent in
     let chars = Array("Re: " + sent)
     let cut = [0, 3, chars.count / 3, chars.count / 2, chars.count]
@@ -427,19 +386,16 @@ func customCommand(_ name: String, prompt: String) -> Command {
     Command.catalog([CustomCommand(name: name, type: .prompt, prompt: prompt)]).first { $0.name == name }!
 }
 
-/// Placeholders in a text as they are sent ("[EMAIL_1]").
 func placeholders(in text: String) -> [String] {
     let regex = try! NSRegularExpression(pattern: #"\[(EMAIL|PHONE|CARD|KEY|IP|ITEM)_[0-9]+\]"#)
     let ns = text as NSString
     return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
 }
 
-/// The user's last message as the provider got it.
 func sentText(_ request: LeakRecorder.Captured, _ wire: LeakWire) -> String {
     LeakWire.lastUserText(wire, body: request.body) ?? ""
 }
 
-/// The system prompt as the provider got it (every provider's own field).
 func systemText(_ request: LeakRecorder.Captured) -> String {
     guard let json = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] else { return "" }
     if let s = json["system"] as? String { return s }
@@ -453,9 +409,7 @@ func systemText(_ request: LeakRecorder.Captured) -> String {
 
 @Suite(.serialized)
 struct RedactionAcceptanceTests {
-    // MARK: 1. Replacement, on every provider and every way to the AI
 
-    /// @question with one value of each kind, on every provider: nothing real is sent, and the answer has them back.
     @Test(arguments: LeakWire.allCases)
     func questionOnEveryProviderHidesEveryKind(_ wire: LeakWire) async throws {
         let rig = LeakRig(wire: wire, tag: "q")
@@ -474,7 +428,6 @@ struct RedactionAcceptanceTests {
         #expect(final.hidden == Secret.all.count)
     }
 
-    /// The improve conversion (its versions, 0.7.8: an AI command's `drafts` block) on every provider.
     @Test(arguments: LeakWire.allCases)
     func conversionOnEveryProviderHidesEveryKind(_ wire: LeakWire) async throws {
         let rig = LeakRig(wire: wire, tag: "conv")
@@ -490,7 +443,6 @@ struct RedactionAcceptanceTests {
         #expect(final.hidden == Secret.all.count)
     }
 
-    /// @improve, @translate and both together, with translations into two languages.
     @Test(arguments: [WritingMode.improve, .translate, .both])
     func improveAndTranslateModes(_ mode: WritingMode) async throws {
         let rig = LeakRig(wire: .anthropic, tag: "mode\(mode == .improve ? "i" : mode == .translate ? "t" : "b")")
@@ -504,7 +456,6 @@ struct RedactionAcceptanceTests {
         #expect(rows.allSatisfy { $0 == input }, "\(rows)")
     }
 
-    /// A custom prompt command and a prompt plugin: values in the text and in the command's own prompt are hidden.
     @Test func customPromptCommandsAndPromptPlugins() async throws {
         let prompt = "Sign as Phoenix. Reply-to ceo@corp-secret.com, phone +44 20 7946 0958, deploy token \(Secret.ghToken), "
             + "server 198.51.100.7."
@@ -518,12 +469,10 @@ struct RedactionAcceptanceTests {
             let secrets = Secret.forms + ["ceo@corp-secret.com", "+44 20 7946 0958", "198.51.100.7"]
             #expect(leaked(rig.requests, secrets, anyCase: [Secret.word]).isEmpty, "\(command.name): \(leaked(rig.requests, secrets, anyCase: [Secret.word]))")
             #expect(try #require(updates.last).result.versions.first?.text == "Re: Write to \(Secret.email) about \(Secret.card)")
-            // The prompt's own values count as hidden too.
             #expect(try #require(updates.last).hidden == 7)
         }
     }
 
-    /// A US phone number with an extension ("x89") in a custom command's prompt.
     @Test func customPromptPhoneWithExtension() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "ext")
         rig.reply(echoAnswer)
@@ -534,7 +483,6 @@ struct RedactionAcceptanceTests {
         #expect(found.isEmpty, "\(found)\nsystem: \(system)")
     }
 
-    /// The text selected in the field: a question about it, and an instruction for it (`@improve` on a selection).
     @Test func selectedTextCommands() async throws {
         let rig = LeakRig(wire: .bedrock, tag: "sel")
         rig.reply(echoAnswer)
@@ -549,8 +497,6 @@ struct RedactionAcceptanceTests {
         #expect(edit.last?.result.versions.first?.text.contains(Secret.card) == true)
     }
 
-    /// An inner command's output (a plugin that fetched a contact) goes into the text sent to the AI: hidden there too.
-    /// And `@translate @question …` (the text after @translate is sent as written).
     @Test func innerCommandsAndCommandsInTheText() async throws {
         let rig = LeakRig(wire: .gemini, tag: "inner")
         rig.reply(echoAnswer)
@@ -579,8 +525,6 @@ struct RedactionAcceptanceTests {
         #expect(leaked(all, Secret.forms).isEmpty, "\(leaked(all, Secret.forms))")
     }
 
-    // MARK: 2. Detectors, each on its own switch
-
     static let emails = [
         "a@b.co", "john.doe@example.com", "John.Doe+tag@Sub.Example.co.uk", "x_y-z%1@my-domain.io", "ops@公司.com.cn"
             .replacingOccurrences(of: "公司", with: "corp"),
@@ -599,13 +543,11 @@ struct RedactionAcceptanceTests {
         Secret.claudeKey, "sk-\u{70}roj-4fT9xQ2mLp8Rz7Wv3Ks6Hn1Yb5Jd0Gc", "s\u{6B}-1a2b3c4d5e6f7g8h9i0jKLMNOPqrst", Secret.awsKey,
         Secret.ghToken, "xo\u{78}b-123456789012-1234567890123-AbCdEfGhIjKlMnOpQrStUvWx", "AI\u{7A}aSyD4f8G2h6J9kL1mN3pQ5rS7tU9vW0xY2zA",
         "gl\u{70}at-a1B2c3D4e5F6g7H8i9J0", "ey\u{4A}hbGciOiJIUzI1NiJ9.ey\u{4A}zdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk",
-        // Long random strings without a known prefix: a hex secret, a base64 secret, an AWS secret access key.
         "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFiY2RlZg==",
         "wJalrXUtnFEMI/K7MDENG/bPxRfiCYzEXAMPLEKEY", "Rk3/9Qb+Lm2Zp7Rt8Vw/Ys4Nd6Hf1Gc5Ke0Ua2Bx7Y",
     ]
     static let ips = ["192.168.1.10", "8.8.8.8", "10.0.0.1:8080", Secret.ipv6, "2001:db8::1", "fe80::1ff:fe23:4567:890a", "::ffff:192.0.2.1"]
 
-    /// What `value` looks like once its separators are gone (a number's digits).
     static func digits(_ value: String) -> String { value.filter(\.isNumber) }
 
     func expectHidden(_ value: String, kind: String, settings: RedactionSettings = Secret.settings) throws {
@@ -625,7 +567,6 @@ struct RedactionAcceptanceTests {
     @Test(arguments: keys) func detectsKey(_ value: String) throws { try expectHidden(value, kind: "KEY") }
     @Test(arguments: ips) func detectsIP(_ value: String) throws { try expectHidden(value, kind: "IP") }
 
-    /// A number that isn't a card (fails the Luhn check) is left alone.
     @Test func luhnInvalidNumbersStay() throws {
         var r = try #require(Redaction(Secret.settings))
         for number in ["4111 1111 1111 1112", "4111111111111112", "5555 5555 5555 4440"] {
@@ -633,7 +574,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// Emails next to Chinese text, keys in a code block, values on separate lines.
     @Test func valuesInContext() throws {
         var r = try #require(Redaction(Secret.settings))
         let cjk = r.hide("张三abc@x.com你好")
@@ -654,7 +594,6 @@ struct RedactionAcceptanceTests {
         #expect(r.restore(out) == code)
     }
 
-    /// The user's own words: any case, regular-expression characters taken literally, whole words only.
     @Test func customWords() throws {
         let settings = RedactionSettings(enabled: true, customWords: ["Phoenix", "C++", "a.b", "(beta)", "$HOME", "[x]", "a|b", #"\d+"#,
                                                                        "凤凰计划", "Project Atlas"])
@@ -665,14 +604,12 @@ struct RedactionAcceptanceTests {
             #expect(out.range(of: word, options: .caseInsensitive) == nil, "\(word) in \(out)")
         }
         #expect(r.restore(out) == text, "\(r.restore(out))")
-        // Taken literally, and as whole words.
         var plain = try #require(Redaction(settings))
         for text in ["axb", "C# and C", "123", "ab", "Phoenixes and APhoenix", "Atlas alone"] {
             #expect(plain.hide(text) == text, "\(text) -> \(plain.hide(text))")
         }
     }
 
-    /// Each switch off: that kind is sent as typed, the others are still hidden.
     @Test(arguments: ["emails", "phones", "cards", "keys", "ips", "customWords"])
     func eachDetectorSwitchesOff(_ off: String) async throws {
         var settings = Secret.settings
@@ -700,8 +637,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    // MARK: 3. Ordinary text isn't redacted
-
     static let ordinary = [
         "2026-10-14", "10/14/2026", "14.10.2026", "2026年10月14日", "2026-10-14 14:30:00", "14:30", "14:30:45", "2:30 PM", "UTC+08:00",
         "v1.2.3", "1.2.3", "version 10.15.7", "macOS 26.1", "Swift 6.2", "release-0.6.3", "build 2026.10.14",
@@ -722,13 +657,11 @@ struct RedactionAcceptanceTests {
         #expect(r.hide(line) == line, "over-matched: \(r.hide(line))")
     }
 
-    /// Text that looks like a value and may be hidden (over-cautious, tolerated): printed for the report, not failed.
     @Test func toleratedOverCaution() throws {
         let cases = [
             "git@github.com:org/repo.git", "https://user@example.com/x", "550e8400-e29b-41d4-a716-446655440000",
             "a3f5c9e1b7d2468f0a1b2c3d4e5f60718293a4b5", "1.0.0.1", "123-456-7890", "Order 4000000000000002",
             "MAC 00:1A:2B:3C:4D:5E", "dead::beef", "user@localhost", "A1B2-C3D4-E5F6-G7H8-I9J0",
-            // Long capitalised words missing from the dictionary and dense SDK identifiers (coordinator: tolerated).
             "Supercalifragilisticexpialidocious", "en.wikipedia.org/wiki/Pneumonoultramicroscopicsilicovolcanoconiosis",
             "MTLPixelFormatBGRA8Unorm_sRGB",
         ]
@@ -739,14 +672,11 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    // MARK: 4. Restoring
-
     static let variants: [String] = [
         "[K_N]", "[ K_N ]", "[k_n]", "[K n]", "[K-N]", "[KN]", "(K_N)", "（K_N）", "【K_N】", "［K_N］", "K_N", "k_n",
         "[电子邮件_N]", "[邮箱_N]", "【邮箱_N】", "[メール_N]", "[correo_N]", "[courriel_N]", "[E-Mail_N]", "[Email N]",
     ]
 
-    /// A placeholder the model changed (spacing, case, brackets, a translated label) still gets the real value.
     @Test(arguments: variants) func restoresAlteredPlaceholder(_ variant: String) throws {
         var r = try #require(Redaction(Secret.settings))
         let sent = r.hide("Write to \(Secret.email) today")
@@ -760,7 +690,6 @@ struct RedactionAcceptanceTests {
         #expect(!Redaction.isAltered(restored))
     }
 
-    /// A placeholder past telling stays as written and the row is marked; no other value is put in its place.
     @Test func unrestorablePlaceholderIsMarked() throws {
         var r = try #require(Redaction(Secret.settings))
         _ = r.hide("Mail \(Secret.email) or \(Secret.phone), card \(Secret.card)")
@@ -769,12 +698,10 @@ struct RedactionAcceptanceTests {
             #expect(Redaction.isAltered(out), "not marked: \(out)")
             #expect(!Secret.forms.contains { out.contains($0) }, "a wrong value shown: \(line) -> \(out)")
         }
-        // Dropped: the row simply lacks it, nothing marked, nothing else put in.
         #expect(r.restore("Mail them now") == "Mail them now")
         #expect(!Redaction.isAltered("Mail them now"))
     }
 
-    /// Words of the user's own that look like placeholders are not values: never replaced by one.
     @Test func identifiersLikePlaceholdersStayAsWritten() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "ident")
         rig.reply(echoAnswer)
@@ -783,7 +710,6 @@ struct RedactionAcceptanceTests {
         #expect(updates.last?.result.versions.first?.text == "Re: " + input, "\(updates.last?.result.versions.first?.text ?? "")")
     }
 
-    /// Bracketed words of the user's own ("[Item 1]", "[TODO_1]") are left alone when values were hidden.
     @Test func bracketedWordsInTheTextStayAsWritten() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "brack")
         rig.reply(echoAnswer)
@@ -792,8 +718,6 @@ struct RedactionAcceptanceTests {
         #expect(updates.last?.result.versions.first?.text == "Re: " + input, "\(updates.last?.result.versions.first?.text ?? "")")
     }
 
-    /// Every row (0.7.8: every version of the answer's `drafts` block, translations and rewrites alike) gets its values
-    /// back; a row with a placeholder changed past telling is the only one marked.
     @Test func everyRowIsRestored() async throws {
         let rig = LeakRig(wire: .openai, tag: "rows")
         let input = "请联系 \(Secret.email) 或 Phoenix 团队"
@@ -816,8 +740,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    // MARK: 5. Consistency
-
     @Test func sameValueSamePlaceholderDifferentValuesDifferent() async throws {
         var r = try #require(Redaction(Secret.settings))
         let other = "li.si@example-corp.com"
@@ -827,7 +749,6 @@ struct RedactionAcceptanceTests {
         #expect(found[0] == found[2] && found[2] == found[3] && found[1] == found[4] && found[0] != found[1], "\(out)")
         #expect(r.count == 2)
 
-        // Within one request, a value in the custom prompt and in the text gets one placeholder in both.
         let rig = LeakRig(wire: .anthropic, tag: "same")
         rig.reply(echoAnswer)
         let command = customCommand("cc", prompt: "Always cc \(Secret.email) and \(other).")
@@ -839,7 +760,6 @@ struct RedactionAcceptanceTests {
         #expect(Set(inPrompt).count == 2)
     }
 
-    /// Many values: each its own number, each put back where it belongs, in whatever order the model writes them.
     @Test func manyDistinctValues() throws {
         var r = try #require(Redaction(Secret.settings))
         let emails = (1...15).map { "user\($0)@corp\($0).com" }
@@ -852,7 +772,6 @@ struct RedactionAcceptanceTests {
         #expect(r.restore(reversed) == emails.reversed().joined(separator: " | "))
     }
 
-    /// A value inside another (an email in a longer one, a word in a phrase and in an email).
     @Test func valuesInsideOthers() async throws {
         let settings = RedactionSettings(enabled: true, customWords: ["Atlas", "Atlas Prime"])
         var r = try #require(Redaction(settings))
@@ -868,15 +787,11 @@ struct RedactionAcceptanceTests {
         #expect(leaked(rig.requests, ["bob@x.io"], anyCase: ["atlas"]).isEmpty, "\(leaked(rig.requests, ["bob@x.io"], anyCase: ["atlas"]))")
     }
 
-    // MARK: 6. No change when nothing is hidden
-
-    /// The request with hiding off and no words: what an AI command's request is compared with (`GoldenScenario.aiCommands`).
     func plainDigest(_ scenario: GoldenScenario, tag: String) async throws -> String {
         try await scenario.digest(tag: tag) { $0.redaction = RedactionSettings(enabled: false) }
     }
 
     @Test func requestsUnchangedWhenOff() async throws {
-        // An AI command's labels are asked in the interface language: pinned, as tests running alongside change it.
         try await UIText.$scopedLanguage.withValue("en") {
             for (index, scenario) in GoldenScenario.all.enumerated() {
                 let digest = try await scenario.digest(tag: "gold\(index)") { $0.redaction = RedactionSettings(enabled: false, customWords: ["Phoenix"]) }
@@ -890,7 +805,6 @@ struct RedactionAcceptanceTests {
     }
 
     @Test func requestsUnchangedWhenOnAndNothingFound() async throws {
-        // An AI command's labels are asked in the interface language: pinned, as tests running alongside change it.
         try await UIText.$scopedLanguage.withValue("en") {
             for (index, scenario) in GoldenScenario.all.enumerated() {
                 let digest = try await scenario.digest(tag: "gold\(index)") { $0.redaction = RedactionSettings(enabled: true, customWords: ["Zanzibar"]) }
@@ -903,7 +817,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// With something hidden the request is what it was for the text with the placeholder typed in, and a short note.
     @Test func somethingHiddenAddsOnlyTheNote() async throws {
         let input = "请把报告发到 \(Secret.email)"
         let typed = "请把报告发到 [EMAIL_1]"
@@ -925,8 +838,6 @@ struct RedactionAcceptanceTests {
         #expect(!note.isEmpty && note.count < 400 && note.localizedCaseInsensitiveContains("placeholder"), "\(note)")
     }
 
-    // MARK: 7. @reportissue
-
     @Test func reportSaysOnOrOffOnly() throws {
         for on in [true, false] {
             var config = Config.default
@@ -942,8 +853,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    // MARK: 8. What the panel is told
-
     @Test func hiddenCountForThePanel() async throws {
         let rig = LeakRig(wire: .hosted, tag: "count")
         rig.reply(echoAnswer)
@@ -956,9 +865,6 @@ struct RedactionAcceptanceTests {
         #expect(nothing.allSatisfy { $0.hidden == 0 })
     }
 
-    // MARK: Leak hunting
-
-    /// Values each on a line of their own, in a multi-line question.
     @Test func valuesOnSeparateLines() async throws {
         let rig = LeakRig(wire: .bedrock, tag: "lines")
         rig.reply(echoAnswer)
@@ -968,7 +874,6 @@ struct RedactionAcceptanceTests {
         #expect(updates.last?.result.versions.first?.text == "Re: " + input)
     }
 
-    /// A value broken by a line break (a card number wrapped in a pasted text, a phrase of the user's on two lines).
     @Test func valueSplitAcrossLines() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "split")
         rig.reply(echoAnswer)
@@ -980,7 +885,6 @@ struct RedactionAcceptanceTests {
         #expect(!sent.contains("Project\nAtlas"), "phrase readable across the line break: \(sent)")
     }
 
-    /// The jargon list: an entry with a value (one in the sentence, or another kind anywhere) is never sent.
     @Test func jargonListNeverCarriesValues() async throws {
         let rig = LeakRig(wire: .gemini, tag: "jargon")
         let jargon = [JargonEntry(term: "Phoenix", meaning: "our launch codename"),
@@ -992,12 +896,11 @@ struct RedactionAcceptanceTests {
         let updates = try await leakCollect(rig.converter(config, jargon: jargon).convert(input))
         let found = leaked(rig.requests, [Secret.email, "ops@corp-secret.com", "555-123-4567"], anyCase: ["phoenix"])
         #expect(found.isEmpty, "\(found)")
-        #expect(systemText(try #require(rig.requests.first)).contains("对齐"))  // the harmless entry still goes
+        #expect(systemText(try #require(rig.requests.first)).contains("对齐"))
         let rows = AIDrafts.versions(try #require(updates.last).result)
         #expect(!rows.isEmpty && rows.allSatisfy { $0 == input }, "\(rows)")
     }
 
-    /// Full-width characters typed in a Chinese input mode, and look-alike letters.
     static let lookalikes: [(text: String, readable: String)] = [
         ("zhang＠example.com", "zhang@example.com"),
         ("ｚｈａｎｇ@ｅｘａｍｐｌｅ.ｃｏｍ", "zhang@example.com"),
@@ -1012,14 +915,11 @@ struct RedactionAcceptanceTests {
         let (text, readable) = Self.lookalikes[index]
         var r = try #require(Redaction(Secret.settings))
         let out = r.hide("联系 \(text) 谢谢")
-        // As a reader (or a model) folds it: compatibility forms to plain ones, Cyrillic о to o, spaces gone.
         let folded = out.precomposedStringWithCompatibilityMapping.lowercased().replacingOccurrences(of: "о", with: "o")
             .replacingOccurrences(of: " ", with: "")
         #expect(!folded.contains(readable.replacingOccurrences(of: " ", with: "")), "\(text) sent readable: \(out)")
     }
 
-    /// Look-alike letters from another script (a Cyrillic о in "Phoenix"): a known limit, the feature guards against
-    /// accidental leaks, not someone disguising a word on purpose.
     @Test func homoglyphsAreAKnownLimit() throws {
         withKnownIssue("Cyrillic and Greek look-alikes aren't folded (documented known limit)") {
             var r = try #require(Redaction(Secret.settings))
@@ -1028,15 +928,12 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// Precomposed and decomposed accents are the same word.
     @Test func customWordInAnotherNormalization() throws {
         var r = try #require(Redaction(RedactionSettings(enabled: true, customWords: ["Café Zürich"])))
         let out = r.hide("meet at Cafe\u{301} Zu\u{308}rich")
         #expect(!out.precomposedStringWithCanonicalMapping.contains("Café Zürich"), "\(out)")
     }
 
-    /// The provider's own settings: a model id or address that holds a word of the user's. The conversation itself must
-    /// stay clean; the model id and address can't be hidden (printed for the report).
     @Test func configTextHoldingAWord() async throws {
         let rig = LeakRig(wire: .openai, tag: "phoenixgw")
         rig.reply(echoAnswer)
@@ -1053,8 +950,6 @@ struct RedactionAcceptanceTests {
         print("CONFIGTEXT model=\(json["model"] ?? "-") url=\(request.url)")
     }
 
-    /// The cache: a hit restores the values without a request; another value is another request (keyed by the real
-    /// text, not by the placeholders).
     @Test func cacheKeyedByRealTextAndRestoredOnHit() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "cache")
         rig.reply(echoAnswer)
@@ -1070,9 +965,7 @@ struct RedactionAcceptanceTests {
 
         let commandRequests = rig.requests
         let config = onConfig()
-        rig.reply(echoDrafts())  // starts a new log
-        // 0.7.8: an AI command's labels are asked in the interface language, part of its cache key: pinned, as tests
-        // running alongside change it.
+        rig.reply(echoDrafts())
         let (c1, c2, c3) = try await UIText.$scopedLanguage.withValue("en") {
             (try await leakCollect(converter.convert("mail \(Secret.email)")), try await leakCollect(converter.convert("mail \(Secret.email)")),
              try await leakCollect(converter.convert("mail li.si@example-corp.com")))
@@ -1085,8 +978,6 @@ struct RedactionAcceptanceTests {
         #expect(leaked(commandRequests + rig.requests, [Secret.email, "li.si@example-corp.com"]).isEmpty)
     }
 
-    /// Streaming one character at a time: what is shown is always the start of the final, restored text (no piece of
-    /// a placeholder shown raw), for a command's answer and for the conversion's rows.
     @Test(arguments: [LeakWire.anthropic, .bedrock])
     func streamingNeverShowsAPartialPlaceholder(_ wire: LeakWire) async throws {
         let rig = LeakRig(wire: wire, tag: "stream")
@@ -1100,7 +991,6 @@ struct RedactionAcceptanceTests {
             #expect(final.hasPrefix(shown), "shown mid-stream: \(shown)")
         }
 
-        // 0.7.8: the conversion is an AI command, its rows the versions of its `drafts` block as they come in.
         let rigC = LeakRig(wire: wire, tag: "streamc")
         let config = onConfig()
         rigC.reply { sent in AIDrafts.block([sent, sent, sent]).map(String.init) }
@@ -1115,7 +1005,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// Ten or more values of a kind: while "[EMAIL_1" has arrived of "[EMAIL_10]", no other value is shown.
     @Test func streamingManyValuesNeverShowsAnotherValue() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "streamn")
         rig.reply { sent in ("Re: " + sent).map(String.init) }
@@ -1129,7 +1018,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// The same when the model wrote the placeholder without its square brackets or with round ones.
     @Test(arguments: ["EMAIL_1", "(EMAIL_1)", "【邮箱_1】"])
     func streamingAlteredPlaceholder(_ written: String) async throws {
         let rig = LeakRig(wire: .openai, tag: "streama\(written.count)")
@@ -1142,10 +1030,7 @@ struct RedactionAcceptanceTests {
             #expect(final.hasPrefix(shown), "\(written) shown mid-stream: \(shown)")
         }
     }
-    // MARK: Leak hunting, second round (after the fixes)
 
-    /// Values after characters that change length when folded (emoji, combining marks, ligatures, full-width forms):
-    /// what is hidden and put back is exactly the text as typed.
     static let foldingContexts = [
         "👨‍👩‍👧‍👦🇨🇳 mail zhang@example.com now", "e\u{301}e\u{301}e\u{301} zhang＠example.com ok", "ﬁle ﬂow: zhang@example.com",
         "㈱会社 ① ② ｚｈａｎｇ＠ｅｘａｍｐｌｅ.ｃｏｍ 谢谢", "Ａ１ 😀 13800138000 😀 ４１１１ １１１１ １１１１ １１１１",
@@ -1162,12 +1047,10 @@ struct RedactionAcceptanceTests {
         for readable in ["zhang@example.com", "13800138000", "4111 1111 1111 1111", "phoenix", "203.0.113.42", "sk-\u{61}nt-api03-zx9qw7"] {
             #expect(!folded.contains(readable), "\(readable) readable in \(out)")
         }
-        // Nothing around a value is eaten or doubled, and each value comes back as typed.
         #expect(r.restore(out) == text, "\(text) -> \(out) -> \(r.restore(out))")
         for entry in r.hidden { #expect(text.contains(entry.value), "\(entry.value) isn't a piece of \(text)") }
     }
 
-    /// A custom command's prompt with emoji and full-width values that the text doesn't hold.
     @Test func foldedValuesInACustomPrompt() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "foldprompt")
         rig.reply(echoAnswer)
@@ -1178,8 +1061,6 @@ struct RedactionAcceptanceTests {
         #expect(leaked(rig.requests, [Secret.email]).isEmpty)
     }
 
-    /// Placeholder-shaped words of the user's own reserve their numbers: whatever the model echoes, they stay as
-    /// written and the values come back where they were.
     @Test func reservedNumbers() async throws {
         let rig = LeakRig(wire: .anthropic, tag: "reserved")
         rig.reply(echoAnswer)
@@ -1192,15 +1073,12 @@ struct RedactionAcceptanceTests {
         }
         #expect(updates.last?.result.versions.first?.text == "Re: " + input, "\(updates.last?.result.versions.first?.text ?? "")")
 
-        // The model changing the case of the user's own identifiers doesn't bring in a value either.
         var r = try #require(Redaction(Secret.settings))
         _ = r.hide(input)
         let changed = r.restore("IP_1 = '[IP_3]'; Ip_2 = '[IP_4]'; EMAIL_1, [Email 2], ITEM1")
         #expect(changed.hasPrefix("IP_1 = '10.0.0.1'; Ip_2 = '10.0.0.2'; EMAIL_1, [Email 2], ITEM1"), "\(changed)")
     }
 
-    /// What a line ends with when the stream is over is never held back: words that start like a placeholder, an
-    /// open bracket, a placeholder without brackets.
     static let endings = ["send it by email", "and so do I", "pay by card", "use the key", "it", "see [", "(see note", "Item 1",
                           "【备注", "the IP", "a WORD", "Card_12", "mail EMAIL_1"]
 
@@ -1215,15 +1093,12 @@ struct RedactionAcceptanceTests {
             #expect(expected.hasPrefix(update.result.versions.first?.text ?? ""), "mid-stream: \(update.result.versions.first?.text ?? "")")
         }
 
-        // 0.7.8: the conversion is an AI command; an answer without a `drafts` block is one version (spec rule 10), which
-        // ends where the stream does.
         let rigC = LeakRig(wire: .openai, tag: "endc\(Self.endings.firstIndex(of: ending)!)")
         rigC.reply { sent in "\(sent) \(ending)".map(String.init) }
         let rows = AIDrafts.versions(try #require(try await leakCollect(rigC.converter(onConfig()).convert(input)).last).result)
         #expect(rows == [input + " " + ending.replacingOccurrences(of: "EMAIL_1", with: Secret.email)], "\(rows)")
     }
 
-    /// A placeholder whose closing bracket the model dropped, at the end of the answer: restored, or else marked.
     @Test func unclosedPlaceholderAtTheEnd() throws {
         var r = try #require(Redaction(Secret.settings))
         _ = r.hide("mail \(Secret.email)")
@@ -1233,7 +1108,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// Two emails joined by a slash, an email after a path-like word.
     @Test(arguments: ["cc: support@corp.com/sales@corp.com", "电话 13800138000/zhang@example.com", "Email/zhang@example.com",
                       "zhang@example.com／li@example.com"])
     func emailsAfterASlash(_ text: String) throws {
@@ -1242,8 +1116,6 @@ struct RedactionAcceptanceTests {
         #expect(!out.contains("@"), "an email sent: \(out)")
     }
 
-    /// Ordinary text the widened key pattern (base64's "/" and "+") must leave alone: identifiers, paths, URLs,
-    /// long words, pinyin.
     static let notKeys = [
         "convertUTF8ToUTF16AndBack42", "getHTTP2ResponseForURLv3Id", "XMLHttpRequest2EventTarget", "base64EncodedStringWithOptions",
         "AVCaptureVideoDataOutputSampleBufferDelegate", "kCFStreamPropertySSLSettings", "NSLayoutConstraint2DAnchorX",
@@ -1260,9 +1132,7 @@ struct RedactionAcceptanceTests {
         let line = "see \(text) here"
         #expect(r.hide(line) == line, "over-matched: \(r.hide(line))")
     }
-    // MARK: Leak hunting, third round (the loosened key rule)
 
-    /// Deterministic random strings (SplitMix64), so a failure always reproduces.
     struct SplitMix: RandomNumberGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -1282,7 +1152,6 @@ struct RedactionAcceptanceTests {
         ("hex", "0123456789abcdef", 40),
     ]
 
-    /// Random secrets of the common shapes, 500 each: every one must be hidden (a miss is a leak).
     @Test(arguments: alphabets.indices) func randomSecretsAreAllHidden(_ index: Int) throws {
         let (name, chars, length) = Self.alphabets[index]
         let pool = Array(chars)
@@ -1297,16 +1166,15 @@ struct RedactionAcceptanceTests {
         #expect(missed.isEmpty, "\(name): \(missed.count) of 500 sent as typed, e.g. \(missed.prefix(5))")
     }
 
-    /// Real-looking secrets the word and path rules might now let through.
     static let secretShapes = [
-        "wJalrXUtnF/EMIK7MDEN/GbPxRfiCYE/XAMPLEKEY12",  // a 40-character AWS secret with its "/" pieces under 12
+        "wJalrXUtnF/EMIK7MDEN/GbPxRfiCYE/XAMPLEKEY12",
         "\u{77}JalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-        "sk_\u{6C}ive_AbCdEfGhIjKlMnOpQrStUvWx",  // a Stripe key that happens to have no digit
+        "sk_\u{6C}ive_AbCdEfGhIjKlMnOpQrStUvWx",
         "rk_\u{6C}ive_51HxYzAbCdEfGhIjKlMnOpQrSt",
         "ey\u{4A}hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.ey\u{4A}zdWIiOiJhZG1pbiIsIm5hbWUiOiJKb2huIn0.c2lnbmF0dXJlLXZhbHVlLWhlcmU",
         "AI\u{7A}aSyD4f8G2h6J9kL1mN3pQ5rS7tU9vW0xY2zA", "xo\u{78}b-1234567890-0987654321-AbCdEfGhIjKlMnOpQrStUvWx",
-        "T0123ABCD/B0456EFGH/8Fz3kQpL0vX2mN7rT4wY9bHc",  // a Slack webhook's path
-        "dGhpcyBpcyBhIHZlcnkgc2VjcmV0IHBhc3N3b3JkIGZvciB0aGUgYWRtaW4=",  // base64 of a sentence
+        "T0123ABCD/B0456EFGH/8Fz3kQpL0vX2mN7rT4wY9bHc",
+        "dGhpcyBpcyBhIHZlcnkgc2VjcmV0IHBhc3N3b3JkIGZvciB0aGUgYWRtaW4=",
 
     ]
 
@@ -1318,7 +1186,6 @@ struct RedactionAcceptanceTests {
         }
     }
 
-    /// A private key pasted in a PEM block: no line of it goes out as typed.
     @Test func privateKeyPEMBlock() throws {
         var rng = SplitMix(state: 42)
         let bytes = (0..<1190).map { _ in UInt8(truncatingIfNeeded: rng.next()) }
@@ -1330,9 +1197,7 @@ struct RedactionAcceptanceTests {
         let sent = lines.filter { out.contains($0) }
         #expect(sent.isEmpty, "\(sent.count) of \(lines.count) key lines sent as typed: \(sent.map { $0.count })")
     }
-    // MARK: Final probe (the redesigned key check). Secret-like values are made at run time from a seeded generator.
 
-    /// A random string of `length` from `chars`, with at least one character of each of `musts` when given.
     static func randomString(_ chars: String, _ length: Int, _ rng: inout SplitMix, musts: [String] = []) -> String {
         let pool = Array(chars)
         var out = (0..<length).map { _ in pool[Int(rng.next() % UInt64(pool.count))] }
@@ -1345,7 +1210,6 @@ struct RedactionAcceptanceTests {
 
     static let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", lower = "abcdefghijklmnopqrstuvwxyz", digitChars = "0123456789"
 
-    /// The shapes of secrets: a generic body, or a known prefix with a random body.
     static let shapes: [(name: String, make: @Sendable (inout SplitMix) -> String)] = [
         ("base64 40", { randomString(upper + lower + digitChars + "+/", 40, &$0) }),
         ("base64url 43", { randomString(upper + lower + digitChars + "-_", 43, &$0) }),
@@ -1364,7 +1228,6 @@ struct RedactionAcceptanceTests {
 
     static let seeds: [UInt64] = [7, 2026, 90_210]
 
-    /// 500 secrets of each shape for each seed, on their own: every one hidden.
     @Test(arguments: shapes.indices, seeds) func seededSecretsAreAllHidden(_ shape: Int, _ seed: UInt64) throws {
         var rng = SplitMix(state: seed &+ UInt64(shape) &* 7919)
         var missed: [String] = []
@@ -1377,7 +1240,6 @@ struct RedactionAcceptanceTests {
         #expect(missed.isEmpty, "\(Self.shapes[shape].name), seed \(seed): \(missed.count) of 500 sent as typed")
     }
 
-    /// Where a secret is pasted: a URL's query, JSON, an env line, a shell export, next to Chinese.
     static let placements: [String] = [
         "https://api.example.com/v1/items?token=SECRET&format=json", "https://example.com/cb?state=ok&key=SECRET",
         "https://example.com/download/files/SECRET/report.pdf", #"{"api_key": "SECRET", "region": "us-west-2"}"#,
@@ -1396,7 +1258,6 @@ struct RedactionAcceptanceTests {
                 let text = placement.replacingOccurrences(of: "SECRET", with: secret)
                 let out = r.hide(text)
                 if out.contains(secret) { missed.append(Self.shapes[shape].name) }
-                // Nothing around it eaten: what is put back is the text as typed.
                 #expect(r.restore(out) == text)
             }
         }
@@ -1405,7 +1266,6 @@ struct RedactionAcceptanceTests {
         #expect(missed.isEmpty, "\(placement): sent as typed \(summary)")
     }
 
-    /// Ordinary prose, code and Chinese with pinyin: nothing hidden.
     static let plainTexts: [String] = [
         "The quarterly report is attached; please review the internationalization and localization sections before Friday.",
         "Notwithstanding the aforementioned considerations, the counterrevolutionaries' uncharacteristically straightforward proposal passed.",

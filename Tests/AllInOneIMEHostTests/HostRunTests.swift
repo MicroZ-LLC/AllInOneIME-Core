@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The runner itself (`HostRun`, `HostField`): each profile's host tells and does what the contract says, and a check
-/// that fails is reported at its line. What the core should do in these hosts is the scenarios' to say.
 struct HostRunTests {
     func run(_ source: String, on profile: HostProfile) throws -> (run: HostRun, failures: [HostFailure]) {
         let scenario = try HostCaseParser.parse(source, fallbackName: "inline")
@@ -13,8 +11,6 @@ struct HostRunTests {
             return (run, run.run())
         }
     }
-
-    // MARK: What the host tells
 
     @Test func whatEachHostTellsOfItsField() throws {
         let text = String(repeating: "a", count: 150) + "|" + String(repeating: "b", count: 150)
@@ -46,7 +42,6 @@ struct HostRunTests {
         }
     }
 
-    /// Chromium tells the ranges from before a key until the next turn; NSTextView tells them as they are.
     @Test func chromiumsRangesAreStaleDuringAKey() throws {
         for profile in [HostProfile.chromium, .nstextview] {
             let (run, _) = try run("TEXT \"ab|\"", on: profile)
@@ -59,8 +54,6 @@ struct HostRunTests {
         }
     }
 
-    /// The shell reads the text around the caret through what the host tells: all of it from NSTextView, what is within
-    /// reach of the caret from Chromium (no length told), nothing from a field that tells nothing.
     @Test func theShellReadsTheTextAroundTheCaret() throws {
         for profile in HostProfile.allCases {
             let (run, _) = try run("TEXT \"Hi |Bob\"", on: profile)
@@ -69,50 +62,37 @@ struct HostRunTests {
         }
     }
 
-    // MARK: What the host does
-
-    /// Chromium hands every modifier change over twice: the shell drops the copy, so a tap of Shift is one switch. A copy
-    /// that reached the session would be reported.
     @Test func copiesAreDroppedAndOneThatIsntIsReported() throws {
         for profile in [HostProfile.chromium, .electron] {
             let (_, failures) = try run("KEY shift\nEXPECT switches 1\nTYPE ab\nEXPECT doc \"ab\"", on: profile)
             #expect(failures.isEmpty, "\(failures)")
         }
         let (run, _) = try run("KEY shift", on: .chromium)
-        // A copy with a time of its own: the guards can't tell it, the runner does.
         let change = ModifierChange(key: .modifier(.shift, .left), modifiers: HostKeys.left(.shift), timestamp: run.now + 1)
         run.advance(to: run.now + 1)
         run.deliver(.modifiers(change, code: HostKeys.code(of: .shift)), copy: true)
         #expect(run.failures.contains { $0.message.contains("reached the session") })
     }
 
-    /// A click in a field with marked text (the app's own: since contract v1.3 the input method marks none): Chromium
-    /// commits it as it shows it, itself; one inside it on NSTextView is the input method's, and nothing moves.
     @Test func aClickCommitsTheMarkedText() throws {
         #expect(try run("TEXT \"Hi {nihao}\"\nCLICK inside 0", on: .chromium).run.host.document == "Hi nihao")
         let inside = try run("TEXT \"Hi {nihao}\"\nCLICK inside 4", on: .nstextview).run
         #expect(inside.host.marked == "nihao" && inside.host.document == "Hi ")
     }
 
-    /// Losing the focus, Chromium commits the marked text as it shows it (the app's own here).
     @Test func chromiumCommitsTheMarkedTextAsTheFieldLosesTheFocus() throws {
         let (chromium, _) = try run("TEXT \"Hi {nihao}\"\nFOCUS away", on: .chromium)
         #expect(chromium.host.document == "Hi nihao" && chromium.host.marked.isEmpty)
     }
 
-    /// Qt reads only what `ImTextBeforeCursor` / `ImTextAfterCursor` give, 1024 characters each way, and answers the part
-    /// of a range within that (nil where none is).
     @Test func qtReadsWithinItsReach() throws {
         let text = String(repeating: "a", count: 1100) + "|"
         let (run, _) = try run("TEXT \"\(text)\"", on: .qt)
         #expect(run.field.substring(76..<1100)?.count == 1024 && run.field.substring(75..<1100)?.count == 1024)
         #expect(run.field.substring(0..<76) == nil)
-        // The shell still reads what is before the caret, the part within reach.
         #expect(run.reader.text(before: 1500, after: 200)?.before.count == 1024)
     }
 
-    /// A terminal is told as one (its real bundle id, `FieldInfo.terminal`), so the core's terminal rules apply, and
-    /// its field tells nothing.
     @Test func aTerminalIsToldAsOne() throws {
         let (run, failures) = try run("LANG english\nTEXT \"ls |\"\nTYPE la\nEXPECT doc \"ls la\"", on: .terminal)
         #expect(failures.isEmpty, "\(failures)")
@@ -121,8 +101,6 @@ struct HostRunTests {
         #expect(run.reader.everything().field == FieldInfo(app: "com.mitchellh.ghostty", terminal: true))
     }
 
-    /// A terminal sends a key the session took to the shell unless text went in during it, marked text is after it, or
-    /// the Mac's shell kept it (the key composed, or the rows took it); elsewhere a taken key is never the app's.
     @Test func aTerminalSendsATakenKeyTheShellDidntKeep() throws {
         let (terminal, _) = try run("LANG chinese\nTEXT \"|\"", on: .terminal)
         let none = terminal.host.outputs[terminal.host.outputs.endIndex...]
@@ -135,8 +113,6 @@ struct HostRunTests {
         #expect(!nstextview.terminalSends(composing: false, outputs: none))
     }
 
-    /// WebKit confirms the marked text itself as it loses first responder (`confirmCompositionAsync`); Qt commits it
-    /// itself on a click (`commitPreedit`); a click in WebKit goes to the input context first, as NSTextView's.
     @Test func webKitAndQtCommitTheMarkedTextThemselves() throws {
         let (webkit, _) = try run("TEXT \"Hi {nihao}\"\nFOCUS away", on: .webkit)
         #expect(webkit.host.document == "Hi nihao" && webkit.host.marked.isEmpty)
@@ -144,8 +120,6 @@ struct HostRunTests {
         let inside = try run("TEXT \"Hi {nihao}\"\nCLICK inside 4", on: .webkit).run
         #expect(inside.host.marked == "nihao" && inside.host.document == "Hi ")
     }
-
-    // MARK: Checks
 
     @Test func aFailedCheckIsReportedAtItsLine() throws {
         let (_, failures) = try run("""
@@ -164,7 +138,6 @@ struct HostRunTests {
 
     @Test func callsAreCountedPerKey() throws {
         let (run, failures) = try run("LANG chinese\nTYPE ni\nEXPECT calls markedRange==1", on: .nstextview)
-        // Nothing is marked in the field any more: no key asks for the marked range at all.
         #expect(failures.count == 2 && failures.allSatisfy { $0.message.contains("made 0 markedRange calls") }, "\(failures)")
         #expect(run.keyCalls.isEmpty, "the budget checked and the count started again")
     }
@@ -172,10 +145,8 @@ struct HostRunTests {
     @Test func theContextIsTheFieldsTextElseWhatWasTyped() throws {
         let typed = "LANG english\nTEXT \"Hi |\"\nTYPE there"
         #expect(try run(typed + "\nEXPECT context before \"Hi there\"", on: .nstextview).failures.isEmpty)
-        // A field that tells nothing: what was typed in it since the focus stands in; nothing at all, unreadable.
         #expect(try run(typed + "\nEXPECT context before \"there\"", on: .tellsnothing).failures.isEmpty)
         #expect(try run("TEXT \"Hi |\"\nEXPECT context unreadable", on: .tellsnothing).failures.isEmpty)
-        // An empty text expected: nothing to read meets it too.
         #expect(try run("TEXT \"Hi |\"\nEXPECT context before \"\"", on: .tellsnothing).failures.isEmpty)
         #expect(try run("TEXT \"|\"\nEXPECT context before \"\"", on: .nstextview).failures.isEmpty)
     }
@@ -201,10 +172,6 @@ struct HostRunTests {
         #expect(run.focused && !run.inABC)
     }
 
-    // MARK: v1.1
-
-    /// `KEY shift+a`: Shift down and up told as modifier changes around the key (their copies dropped where the host sends
-    /// them twice), the capital typed, no switch.
     @Test func aShiftChordHasRealModifierEvents() throws {
         for profile in HostProfile.allCases {
             let (run, failures) = try run("LANG english\nTEXT \"|\"\nKEY shift+a\nEXPECT doc \"A\"\nEXPECT switches 0", on: profile)
@@ -215,7 +182,6 @@ struct HostRunTests {
         #expect(HostKeys.event(.character("1"), modifiers: [.shift]).characters == "!")
     }
 
-    /// `SET switchKey capsLock`: Caps Lock switches, a tap of Shift doesn't.
     @Test func theSwitchKeyIsSet() throws {
         let source = "SET switchKey capsLock\nLANG chinese\nKEY capslock\nEXPECT lang english\nKEY shift\nEXPECT switches 1"
         for profile in HostProfile.allCases {
@@ -223,8 +189,6 @@ struct HostRunTests {
         }
     }
 
-    /// `APP clears` empties the field and drops its marked text; the input method may keep its composition (contract
-    /// v1.3: it is only in the panel).
     @Test func anAppThatClearsTheField() throws {
         let (cleared, failures) = try run("LANG english\nTEXT \"old|\"\nAPP clears\nEXPECT doc \"\"\nEXPECT marked none", on: .chromium)
         #expect(failures.isEmpty && cleared.host.marked.isEmpty, "\(failures)")
@@ -232,14 +196,12 @@ struct HostRunTests {
         #expect(kept.isEmpty, "\(kept)")
     }
 
-    /// `EXPECT preedit` reads the panel's input line: none where the panel is hidden; a wrong one is reported.
     @Test func thePreeditIsThePanelsInputLine() throws {
         #expect(try run("TEXT \"Hi |\"\nEXPECT preedit none", on: .nstextview).failures.isEmpty)
         let (_, wrong) = try run("TEXT \"Hi |\"\nEXPECT preedit \"ni hao\"", on: .nstextview)
         #expect(wrong.map(\.line) == [2] && wrong.first?.message.contains("input line") == true, "\(wrong)")
     }
 
-    /// `EXPECT context after` reads past the caret; `EXPECT fallback none` holds once a click forgot what was typed.
     @Test func contextAfterAndTheFallback() throws {
         #expect(try run("TEXT \"Hi |Bob\"\nEXPECT context after \"Bob\"", on: .chromium).failures.isEmpty)
         #expect(try run("TEXT \"Hi |\"\nEXPECT context after \"\"", on: .tellsnothing).failures.isEmpty)

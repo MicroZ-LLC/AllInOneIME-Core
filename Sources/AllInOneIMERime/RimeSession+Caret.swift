@@ -2,8 +2,6 @@ import AllInOneIMECore
 import Foundation
 
 extension RimeSession {
-    /// A click in the pinyin line (`PinyinEngine.placeCaret`): librime's ← → a letter at a time (`PinyinCaret.place`),
-    /// never before where what is picked ends (the composition's selection starts there: "但我知道|w da").
     public func placeCaret(atLetter letter: Int) -> Bool {
         let state = snapshot()
         guard state.isComposing, let composition = composition() else { return false }

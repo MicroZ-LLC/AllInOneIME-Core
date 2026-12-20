@@ -1,7 +1,6 @@
 #if canImport(Darwin)
 import Foundation
 
-/// The system's date detection (NSDataDetector, which only Apple's Foundation has).
 public struct DataDetectorDates: DateDetector {
     public init() {}
 
@@ -13,7 +12,6 @@ public struct DataDetectorDates: DateDetector {
         }
     }
 
-    /// Made once (that takes a few milliseconds) and shared: like any NSRegularExpression it is immutable.
     private static let shared = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
 }
 #endif

@@ -3,18 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions v1, spec 2 as decision 22 has it: Code, an input next to the input languages (`Config.codingLanguage`,
-/// `Config.inputs`, a field's `Input`), which replaced coding mode and decision 13's chooser. A tap of Shift goes through
-/// the inputs (中 → EN → Code), Code only once its coding language's pack is installed; an app may start in Code; the
-/// long press of Shift toggles Translate as You Type at once, as in 0.6.6 (no chooser, ever), and in Code says it isn't
-/// available there. In Code: that coding language's pack alone (its keywords and snippets; what is offered: spec 6.13)
-/// and the field's own words (none where it tells none: 6.16), Return picking a row as in an IDE in every app (decision
-/// 31), no Translate as You Type, no English words learned. The keys of decision 31 (the first row chosen from the start,
-/// picked with Tab or Return, ↓↑ moving, never a digit: 6.1) and the insertion of spec 1.4 (a snippet as its trigger in
-/// code editors and terminals: 6.10, 6.11), a snippet's line breaks,
-/// its later lines indented as the caret's line (6.19), and its caret: at its first tab stop in reading order, `$0` or a
-/// numbered one left empty with its mirrors, where the field reports ranges, else every stop's text in and the caret at
-/// the end (6.21, 6.23). The rig: SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsCodingAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
@@ -23,24 +11,20 @@ struct SuggestionsCodingAcceptanceTests {
         try JSONDecoder().decode(CodingLanguagePack.self, from: SuggestionsFixtures.data(name, in: "packs"))
     }
 
-    /// A world with the Code input in Python, the Python pack installed (and `more` packs too); fields start in `input`.
     static func coding(input: Language = .english, more: [CodingLanguagePack] = []) throws -> SuggestionsWorld {
         let world = SuggestionsWorld(input: input)
         world.addCode("python", packs: [try pack("python")] + more)
         return world
     }
 
-    /// A world with the Code input in `pack`'s language, `pack` its only one installed.
     static func coding(_ pack: CodingLanguagePack) -> SuggestionsWorld {
         let world = SuggestionsWorld()
         world.addCode(pack.language, packs: [pack])
         return world
     }
 
-    /// The texts of the rows, each with its comment.
     static func texts(_ field: SuggestionsField) -> [String] { field.rows.map { $0.text + " " + $0.comment } }
 
-    /// What the session said since output `start`: its notices, on their own or on the panel.
     static func said(_ field: SuggestionsField, since start: Int) -> [String] {
         field.host.outputs.dropFirst(start).compactMap { output in
             switch output {
@@ -51,16 +35,12 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Whether the panel shows anything like decision 13's chooser: rows, with nothing typed for any.
     static func chooser(_ field: SuggestionsField) -> Bool { !field.rows.isEmpty }
 
-    /// Translate as You Type on in `field`, as the shell turns it on there (on in every field once on).
     static func translateAsYouTypeOn(_ field: SuggestionsField) {
         _ = field.host.session.apply(field.host.composer.setTranslateMode(TranslateMode.Session(target: .chinese)))
     }
 
-    /// Where the caret is once a row went in at the end of the field: the text before it, the field's text up to where the
-    /// session's last `moveCaret` since output `since` put it (back from the end of what went in), else all of it.
     static func beforeCaret(_ field: SuggestionsField, since: Int) -> String {
         let back = field.host.outputs.dropFirst(since).compactMap { output -> Int? in
             if case let .moveCaret(back, _) = output { return back } else { return nil }
@@ -69,7 +49,6 @@ struct SuggestionsCodingAcceptanceTests {
         return text.substring(to: max(0, text.length - back))
     }
 
-    /// What the field says with a key where it reports no ranges: no selection, nowhere for a caret.
     static func withoutRanges(_ context: FieldContext) -> FieldContext {
         var context = context
         context.read.subtract([.selectedRange, .selection])
@@ -78,8 +57,6 @@ struct SuggestionsCodingAcceptanceTests {
         return context
     }
 
-    /// Types `text` in a field that reports no ranges with any key (the app types each character), then presses Tab
-    /// there: what the session put in with it, and the outputs it gave then.
     static func tabWithoutRanges(after text: String, in field: SuggestionsField, until shown: () -> Bool) -> (String, [SessionOutput]) {
         for character in text {
             field.host.send(.key(SuggestionKeys.key(character), withoutRanges(field.host.context)))
@@ -98,10 +75,6 @@ struct SuggestionsCodingAcceptanceTests {
         return (put, outputs)
     }
 
-    // MARK: - Shift: a tap goes through the inputs, a long press toggles Translate as You Type
-
-    /// A long press of Shift turns Translate as You Type on at once, as in 0.6.6; another turns it off. Nothing opens in
-    /// between: no chooser (decision 22).
     @Test func aLongPressOfShiftTogglesTranslateAsYouTypeDirectly() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -115,9 +88,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A tap of Shift goes through the inputs as through the input languages: 中 → EN → Code → 中, each said as it comes
-    /// (Code by its name). No chooser. In Code the letters go straight in (no pinyin) and its rows come; back in Chinese,
-    /// pinyin as usual.
     @Test func aTapOfShiftGoesThroughTheInputs() async throws {
         try await inEnglish {
             let world = try Self.coding(input: .chinese)
@@ -136,8 +106,6 @@ struct SuggestionsCodingAcceptanceTests {
                     #expect(Self.said(field, since: before).contains { $0.contains("Code") }, "\(Self.said(field, since: before))")
                     let start = field.document
                     field.type("pr")
-                    // Held, as after the magic key, until it ends (decision 33): in the panel's input line, nothing marked
-                    // in the field (owner decision 2026-11-15).
                     #expect(field.host.composes("pr") && field.document == start, "held: \(field.host.composing)")
                     #expect(field.settle { field.shown(["print"]) == ["print"] }, "Code's rows: \(Self.texts(field))")
                     field.press(SuggestionKeys.space)
@@ -150,8 +118,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// In Code the long press says Translate as You Type isn't available there and turns nothing on: the field stays in
-    /// Code. Out of Code (a tap of Shift on to a language), it turns it on.
     @Test func inCodeTheLongPressSaysTranslateAsYouTypeIsntAvailable() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -170,8 +136,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// No chooser in any input, ever: after a long press in Chinese, English or Code no rows show, and the keys that
-    /// picked in it are the app's (a digit typed, ↓ and Return passed on).
     @Test func noChooserEver() async throws {
         try await inEnglish {
             let world = try Self.coding(input: .chinese)
@@ -181,7 +145,7 @@ struct SuggestionsCodingAcceptanceTests {
                 let input = field.host.composer.input
                 inputs.append(input)
                 field.holdShift()
-                field.pause(5)  // what it said gone
+                field.pause(5)
                 #expect(!Self.chooser(field), "\(input): \(Self.texts(field))")
                 if input != .language(.chinese) {
                     let start = field.document
@@ -198,7 +162,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A long press of Shift isn't a tap: the input stays as it was, pinyin composing after it; Code stays Code.
     @Test func aLongPressOfShiftDoesntSwitchTheInput() async throws {
         try await inEnglish {
             let world = try Self.coding(input: .chinese)
@@ -217,8 +180,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Shift held to type capitals is no long press, however long: nothing toggles, nothing is said of Translate as You
-    /// Type (in Code neither). Held on its own, it toggles.
     @Test func shiftHeldWhileTypingTogglesNothing() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -244,9 +205,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Translate as You Type never runs in Code (decision 22): with it on in a field, whenever a tap of Shift has the
-    /// field in Code there is no chip and the letters go straight in, nothing collected to translate; a field that starts
-    /// in Code while it is on types as Code does.
     @Test func translateAsYouTypeNeverRunsInCode() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -266,16 +224,10 @@ struct SuggestionsCodingAcceptanceTests {
             Self.translateAsYouTypeOn(code)
             #expect(code.host.composer.input == .code && code.host.composer.translateModeChip() == nil)
             code.type("print")
-            // Code's own held word (decision 33), never a draft to translate.
             #expect(code.host.composes("print") && code.document.isEmpty, "nothing to translate: \(code.host.composing)")
         }
     }
 
-    // MARK: - Code is a field's input
-
-    /// Code is a field's input, not a mode of every field: a field switched to it leaves the others as they are, each
-    /// new field (of any app) starting in its default input, pinyin here. A tap of Shift still goes on from Code, and
-    /// pinyin works as usual then.
     @Test func codeIsAFieldsInputNotAModeOfEveryField() async throws {
         try await inEnglish {
             let world = try Self.coding(input: .chinese)
@@ -295,9 +247,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Code is an input only once its coding language's pack is installed, as a language is once its pack is: Java
-    /// picked but not downloaded, a tap of Shift goes through the languages only. Once the pack is in, Shift reaches Code
-    /// (in the field there, and in a new one).
     @Test func aTapOfShiftSkipsCodeUntilItsPackIsInstalled() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -325,9 +274,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// An app may start in Code (Settings → Apps, the input menu's This App): written as the app's `"inputLanguage":
-    /// "code"`, read back the same. Its fields start in Code, other apps' in the default input; from Code a tap of Shift
-    /// goes on to the first language. Where Code's pack isn't installed, the app starts in the default input.
     @Test func anAppMayStartInCode() async throws {
         try await inEnglish {
             let world = try Self.coding(input: .chinese)
@@ -359,8 +305,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Changing Code's coding language (the input menu, Settings → Input) changes a field's rows at once: the field
-    /// stays in Code, and the next token's rows are the new language's pack's (Java's `if` with its braces, not Python's).
     @Test func changingCodesLanguageChangesItsRowsAtOnce() async throws {
         try await inEnglish {
             let world = try Self.coding(more: [try Self.pack("java")])
@@ -379,9 +323,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Removing the pack of Code's language removes Code: Settings → Input's installed packs (the settings document's)
-    /// take the pack out and Code with it (no `codingLanguage`, Code no more among the inputs); a field in Code then is in
-    /// its default input, no Code rows, and Shift goes through the languages only.
     @Test func removingThePackOfCodesLanguageRemovesCode() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("code-removed-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -420,8 +361,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// In Code no word is learned as an English word (decision 22): one typed in two fields in Code, which made no rows,
-    /// isn't; typed so in two fields in English mode, it is.
     @Test func inCodeNoWordIsLearnedAsEnglish() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -445,9 +384,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    // MARK: - The coding language's pack
-
-    /// The pack's keywords are rows from 2 characters on; what is typed exactly is not offered.
     @Test func keywordsAreRowsFromTwoCharactersOn() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -464,8 +400,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Code's rows come from its coding language's pack alone, whatever else is installed (decision 22): in Python, `if`
-    /// is Python's (a colon), JavaScript's `function` isn't offered; in Java, `if` is Java's (parentheses and braces).
     @Test func onlyTheCodingLanguagesPackGivesRows() async throws {
         try await inEnglish {
             let world = try Self.coding(more: [try Self.pack("java"), try Self.pack("javascript")])
@@ -495,8 +429,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Out of Code (a language, Code among the inputs), the pack gives no rows and Tab is the app's; a tap of Shift into
-    /// Code, they come.
     @Test func noCodingRowsOutsideCode() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -514,9 +446,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Return picks Code's rows as in an IDE, without ↓ first, in every app: ordinary apps, code editors, and chat apps,
-    /// browsers and terminals too (spec decision 31; it replaces 6.20's "Return the app's in chat apps" and 6.23's "in
-    /// terminals"), the chosen row as the app's class puts it in (a terminal: the snippet's trigger).
     @Test func returnPicksCodesRowsInEveryApp() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -532,8 +461,6 @@ struct SuggestionsCodingAcceptanceTests {
             #expect(vsCode.press(SuggestionKeys.enter), "a code editor: taken")
             #expect(vsCode.document.hasPrefix("print"), "\(vsCode.document.debugDescription)")
 
-            // Decision 31: Return is ours while rows show in chat apps, browsers and terminals too; the first row chosen
-            // and drawn selected from the start.
             for (app, terminal, inserted) in [(SuggestionsApps.slack, false, "print()"), (SuggestionsApps.chrome, false, "print()"),
                                               ("com.apple.Terminal", true, "print")] {
                 let field = world.codeField(app: app, terminal: terminal)
@@ -546,8 +473,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A snippet goes in as text, its line breaks kept; where the field reports ranges the caret goes to its first tab
-    /// stop in reading order (spec 6.23): `${1:Name}` on its first line, before its `$0`, left empty.
     @Test func aSnippetGoesInWithItsLineBreaksAndTheCaretAtItsFirstTabStop() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -564,7 +489,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// `print($0)`: "pr" and Tab make "print()", the caret between the parentheses.
     @Test func theCaretGoesToTheSnippetsDollarZero() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -579,7 +503,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Where the field reports no ranges, the snippet's caret stays at the end of what went in.
     @Test func withoutRangesTheCaretStaysAtTheEnd() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -593,15 +516,12 @@ struct SuggestionsCodingAcceptanceTests {
             let before = field.host.outputs.count
             field.host.send(.key(SuggestionKeys.tab, context))
             let outputs = Array(field.host.outputs.dropFirst(before))
-            // The held "pr" is replaced by the whole row (decision 33).
             #expect(outputs.contains { if case .commit("print()") = $0 { true } else if case .commitAfterKey("print()") = $0 { true } else { false } },
                     "\(outputs)")
             #expect(!outputs.contains { if case let .moveCaret(back, _) = $0 { back > 0 } else { false } }, "\(outputs)")
         }
     }
 
-    /// The def snippet of the spec's example (6.23): "def ${1:name}(${2}):\n    $0" goes in as "def ():\n    ", the caret
-    /// after "def ": its first tab stop, `${1:name}`, left empty.
     @Test func theSpecsDefSnippet() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -616,7 +536,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// `$0` before `$1` (6.23): the caret goes to `$0`, the first in reading order, and `${1:Exception}` keeps its text.
     @Test func whereDollarZeroComesFirstTheCaretGoesThereAndTheNumberedStopsKeepTheirText() async throws {
         try await inEnglish {
             let world = Self.coding(Self.blocksPack)
@@ -632,7 +551,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// The stop the caret goes to is left empty with its mirrors, wherever they are (6.23); the other stops keep their text.
     @Test func theFirstStopsMirrorsAreLeftEmptyToo() async throws {
         try await inEnglish {
             let world = Self.coding(Self.sortPack)
@@ -647,8 +565,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Where the field reports no ranges, every stop keeps its text, mirrors too, and the caret stays at the end of what
-    /// went in (6.21, 6.23): the def snippet is "def name():\n    ".
     @Test func withoutRangesEveryStopKeepsItsTextAndTheCaretStaysAtTheEnd() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -656,7 +572,6 @@ struct SuggestionsCodingAcceptanceTests {
             let (def, defOutputs) = Self.tabWithoutRanges(after: "def", in: field) {
                 field.rows.contains { ($0.text + $0.comment).contains("function") }
             }
-            // What goes in replaces the held word, so it is the whole snippet (decision 33).
             #expect(def == "def name():\n    ", "\(def.debugDescription)")
             #expect(!defOutputs.contains { if case let .moveCaret(back, _) = $0 { back > 0 } else { false } }, "\(defOutputs)")
 
@@ -670,8 +585,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A snippet's second and later lines get the caret's line's leading whitespace (6.19), and the caret goes to its first
-    /// stop on a later line, indented as it is: `$0` in a try body, a numbered stop in a loop's (left empty).
     @Test func aSnippetsLaterLinesAreIndentedAsTheCaretsLine() async throws {
         try await inEnglish {
             let world = Self.coding(Self.blocksPack)
@@ -699,7 +612,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A digit never picks a row (spec 6.1): "pr" and 1 is "pr1", typed (held with the word, decision 33).
     @Test func aDigitIsTypedNotAPick() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -711,11 +623,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    // MARK: - What is offered
-
-    /// A snippet is offered while what is typed starts its trigger, the whole trigger too (Tab then puts its body in, the
-    /// caret at its first stop: 6.23); a keyword typed in full isn't (spec 6.13): "def" offers the def snippet, not the
-    /// keyword "def".
     @Test func theWholeTriggerStillOffersTheSnippet() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -730,7 +637,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A snippet whose body doesn't start with what was typed isn't offered (spec 6.13); one whose body does is.
     @Test func aSnippetWhoseBodyDoesntStartWithWhatWasTypedIsntOffered() async {
         await inEnglish {
             let world = Self.coding(CodingLanguagePack(language: "example", title: "Example", version: "1.0.0", keywords: [], snippets: [
@@ -745,10 +651,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    // MARK: - The field's own words
-
-    /// Types `text` where the field has `before` the caret and `after` it as the first key goes down (what it says with
-    /// each key: its text, where the caret is); the app types each character.
     func type(_ text: String, into field: SuggestionsField, before: String, after: String) {
         var typed = ""
         for character in text {
@@ -761,8 +663,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Identifiers of 4 characters or more in the field's text, before the caret and after it, most frequent first; one
-    /// shorter, or what is typed exactly, isn't offered.
     @Test func theFieldsOwnWordsAreRows() async {
         await inEnglish {
             let world = Self.coding(Self.emptyPack)
@@ -780,7 +680,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Among words as frequent, the nearest to the caret first.
     @Test func amongWordsAsFrequentTheNearestFirst() async {
         await inEnglish {
             let world = Self.coding(Self.emptyPack)
@@ -790,7 +689,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// The token is identifier characters: after "." a new one starts ("self.co" offers what "co" starts).
     @Test func aDotStartsANewToken() async {
         await inEnglish {
             let world = Self.coding(Self.emptyPack)
@@ -800,17 +698,13 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// A pack with nothing in it: Code's rows are the field's words alone.
     static let emptyPack = CodingLanguagePack(language: "example", title: "Example", version: "1.0.0", keywords: [], snippets: [])
 
-    /// Blocks whose first tab stop isn't on their first line: `$0` before `${1:…}` (6.23's try/except), and a numbered
-    /// stop before `$0`.
     static let blocksPack = CodingLanguagePack(language: "example", title: "Example", version: "1.0.0", keywords: [], snippets: [
         .init(trigger: "try", body: "try:\n    $0\nexcept ${1:Exception}:", title: "try/except"),
         .init(trigger: "while", body: "while True:\n\t${1:pass}\n$0", title: "endless loop"),
     ])
 
-    /// A snippet whose first stop has a mirror (the same number again, with its text), and a second stop with text.
     static let sortPack = CodingLanguagePack(language: "example", title: "Example", version: "1.0.0", keywords: [], snippets: [
         .init(trigger: "sort", body: "sort(${1:v}.begin(), ${1:v}.end(), ${2:less});$0", title: "sort a range"),
     ])
@@ -819,9 +713,6 @@ struct SuggestionsCodingAcceptanceTests {
                                                 keywords: ["compute_total", "compute_average"],
                                                 snippets: [.init(trigger: "compute_sum", body: "compute_sum($0)", title: "sum")])
 
-    /// Terminals and code editors (VS Code, spec 6.11) are one class: a snippet isn't expanded there, it goes in as its
-    /// trigger. Tab inserts the chosen row, the first from the start (spec decision 31; it replaces "Tab completes the
-    /// rows' common prefix"); with the rows gone, Tab is the app's.
     @Test(arguments: [("com.apple.Terminal", true), (SuggestionsApps.vsCode, false)])
     func inTerminalsAndCodeEditorsTabInsertsTheChosenRowASnippetAsItsTrigger(_ app: String, _ terminal: Bool) async {
         await inEnglish {
@@ -830,7 +721,6 @@ struct SuggestionsCodingAcceptanceTests {
             field.type("co")
             #expect(field.settle { field.shown(["compute_total", "compute_average", "compute_sum"]).filter { $0 != "?" }.count == 3 },
                     "\(app): \(Self.texts(field))")
-            // Decision 31: the first row (the snippet) chosen from the start; Tab inserts it, its trigger only.
             #expect(field.shown(["compute_total", "compute_average", "compute_sum"]).first == "compute_sum", "\(app): \(Self.texts(field))")
             #expect(field.host.panel?.highlighted == 0, "\(app): the first row chosen")
             #expect(field.press(SuggestionKeys.tab))
@@ -841,8 +731,6 @@ struct SuggestionsCodingAcceptanceTests {
         }
     }
 
-    /// Where the field tells nothing of its text (a terminal), only the pack's keywords and snippets are rows (spec 6.16):
-    /// a word in the field it doesn't tell of isn't one.
     @Test func whereTheFieldTellsNoTextOnlyPacksApply() async {
         await inEnglish {
             let world = Self.coding(Self.computePack)

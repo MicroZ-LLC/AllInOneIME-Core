@@ -3,9 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A command not run yet ("@improve …", "@question …") never goes into the field as typed (the owner, 2026-11-15): ⌘⏎
-/// runs it as ⏎ does, any other ⌘ shortcut and the field left drop it, ⌘← ⌘→ convert its pinyin into it first. The same
-/// whether its text is Chinese or English; plain text and `@note` go in as typed, as before.
 struct CommandDraftKeysTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -18,7 +15,6 @@ struct CommandDraftKeysTests {
         for ch in s { _ = c.handleKeyDown(ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// `name` picked from the list with Tab ("@" and its first letters), ⏎ the action key (the default).
     func draft(_ name: String, english: Bool) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.remembersQuestions = false
@@ -29,7 +25,6 @@ struct CommandDraftKeysTests {
         return c
     }
 
-    /// "@improve hello world" in English mode, "@improve 你好" in Chinese (the pinyin picked with Space).
     func improve(english: Bool) -> Composer {
         let c = draft("improve", english: english)
         type(english ? "hello world" : "nihao ", c)
@@ -41,8 +36,6 @@ struct CommandDraftKeysTests {
         effects.contains { if case .startConversion = $0 { true } else { false } }
     }
 
-    // MARK: - ⌘⏎
-
     @Test(arguments: [true, false])
     func commandReturnRunsTheCommandAsReturnDoes(english: Bool) {
         let byReturn = improve(english: english), byCommandReturn = improve(english: english)
@@ -52,7 +45,6 @@ struct CommandDraftKeysTests {
         #expect(startsConversion(response.effects) && commits(response).isEmpty && byCommandReturn.isLevelTwo)
     }
 
-    /// Pinyin not picked yet is picked first, as ⏎ picks it.
     @Test func commandReturnPicksThePinyinAndRuns() {
         let c = draft("improve", english: false)
         type("nihao", c)
@@ -61,8 +53,6 @@ struct CommandDraftKeysTests {
         #expect(response.handled && response.effects.contains(.startConversion(input: "你好", id: 1)))
         #expect(commits(response).isEmpty)
     }
-
-    // MARK: - Any other ⌘ shortcut
 
     @Test(arguments: [true, false])
     func anotherShortcutDropsTheCommandAndGoesToTheApp(english: Bool) {
@@ -83,11 +73,9 @@ struct CommandDraftKeysTests {
         #expect(c.draft.isEmpty && !c.engineState.isComposing && c.phase == .idle)
     }
 
-    // MARK: - ⌘← ⌘→
-
     @Test func commandRightPicksThePinyinIntoTheCommandThenMoves() {
         let c = draft("question", english: false)
-        type("hello ", c)  // Chinese mode: the FakeEngine has no word for it, so its letters are its candidate
+        type("hello ", c)
         _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .command))
         type("nihao", c)
         #expect(c.engineState.isComposing)
@@ -95,8 +83,6 @@ struct CommandDraftKeysTests {
         #expect(response.handled && commits(response).isEmpty)
         #expect(c.draft == "@question 你好hello" && !c.engineState.isComposing && c.cursorTailCount == 0)
     }
-
-    // MARK: - The field left
 
     @Test(arguments: [true, false])
     func leavingTheFieldDropsTheCommand(english: Bool) {
@@ -111,9 +97,6 @@ struct CommandDraftKeysTests {
         #expect(commits(pinyin.commitAll()).isEmpty && !pinyin.engineState.isComposing && pinyin.phase == .idle)
     }
 
-    /// The app's commit and a click, with a Chinese command: nothing in the field. The session's blur (the focus lost
-    /// without a click) keeps it for the field, nothing in and nothing showing, and it is back with the focus (#180).
-    /// Plain text still goes in.
     @Test func aChineseCommandIsDroppedWhenTheFieldIsLeftAndPlainTextIsNot() {
         for event in [SessionEvent.blur, .commit, .pointerDown] {
             let host = Self.host()
@@ -132,7 +115,6 @@ struct CommandDraftKeysTests {
             host.focus()
             #expect(host.document.isEmpty && host.panel != nil && host.composer.draft == "@question 你好", "\"\(host.document)\"")
         }
-        // Plain text picked stays when the field is left (pinyin not yet picked leaves nothing: #126).
         let host = Self.host()
         host.type("nihao")
         host.press(FakeHost.space)
@@ -140,9 +122,6 @@ struct CommandDraftKeysTests {
         #expect(host.document == "你好")
     }
 
-    // MARK: - As before
-
-    /// Not a command: "@john" (one @'s text) goes in as typed with a shortcut, as before.
     @Test func plainTextStillGoesInAsTypedWithAShortcut() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -153,9 +132,6 @@ struct CommandDraftKeysTests {
         #expect(!response.handled && commits(response) == ["@john"])
     }
 
-    /// `@note` of one line keeps going in as typed when the session's field is left, the app commits or a click comes,
-    /// as with a shortcut (the owner kept it as it was): it doesn't wait for the field as other drafts do on a blur
-    /// (`Composer.waitsForField`), which another field taking the focus would drop.
     @Test func theSessionKeepsAOneLineNoteOnEveryWayOut() {
         for event in [SessionEvent.blur, .commit, .pointerDown] {
             let host = Self.host()
@@ -170,7 +146,6 @@ struct CommandDraftKeysTests {
         }
     }
 
-    /// `@note` of one line keeps going in as typed: a shortcut, the field left (the owner kept it as it was).
     @Test func aOneLineNoteStillGoesInAsTyped() {
         let shortcut = draft("note", english: true)
         type("buy milk", shortcut)
@@ -182,16 +157,12 @@ struct CommandDraftKeysTests {
         #expect(commits(left.commitAll()) == ["@note buy milk"])
     }
 
-    /// At level two (the command has run) ⌘⏎ is the conversation's (`handleHandoffKey`), not a draft's.
     @Test func aCommandThatRanIsNoDraftToRun() {
         let c = improve(english: true)
         _ = c.handleKeyDown(enterKey)
         #expect(c.isLevelTwo && !c.isCommandDraft && !c.dropsCommandDraft)
     }
 
-    // MARK: - @note and ⌘⏎
-
-    /// A one-line `@note`: ⌘⏎ saves it, exactly as ⏎ does, and never reaches the app; leaving still types it in.
     @Test(arguments: [true, false])
     func commandReturnSavesAOneLineNoteAsReturnDoes(english: Bool) {
         func note() -> Composer {
@@ -208,10 +179,6 @@ struct CommandDraftKeysTests {
         #expect(commits(note().commitAll()) == [english ? "@note buy milk" : "@note 你好"])
     }
 
-    // MARK: - A command that ran, the field left
-
-    /// Results streaming in (`translating`) or all shown (`choosing`): the field left or the composition ended puts nothing
-    /// in; the run is cancelled and the panel hidden.
     @Test func leavingTheFieldAfterTheCommandRanPutsNothingIn() {
         let streaming = improve(english: true)
         _ = streaming.handleKeyDown(enterKey)
@@ -229,7 +196,6 @@ struct CommandDraftKeysTests {
         #expect(commits(ended).isEmpty && ended.contains(.hidePanel) && shown.phase == .idle)
     }
 
-    /// The session's blur, the app's commit and a click while the command runs: nothing in the field.
     @Test func theSessionPutsNothingInWhenACommandThatRanIsLeft() {
         for event in [SessionEvent.blur, .commit, .pointerDown] {
             let host = Self.host()
@@ -245,10 +211,6 @@ struct CommandDraftKeysTests {
         }
     }
 
-    // MARK: - A password field
-
-    /// A password field takes over (`passwordFieldTakesOver`) with a command not run yet, or one that ran: dropped, never
-    /// typed into it. A one-line `@note` and plain text still go in as typed, as everywhere else.
     @Test(arguments: [true, false])
     func aPasswordFieldNeverGetsTheCommand(english: Bool) {
         let c = improve(english: english)
@@ -268,7 +230,6 @@ struct CommandDraftKeysTests {
         #expect(commits(plain.passwordFieldTakesOver()) == ["nihao"])
     }
 
-    /// The session: secure input comes on in the field with "@question 你好" pending; the next key finds it gone.
     @Test func secureInputDropsTheCommandInTheSession() {
         let host = Self.host()
         host.press(FakeHost.at)
@@ -282,16 +243,12 @@ struct CommandDraftKeysTests {
         #expect(!host.document.contains("@question") && host.composer.draft.isEmpty, "\"\(host.document)\"")
     }
 
-    // MARK: - ⌘V
-
     let commandV = KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command)
 
     func readsClipboard(_ effects: [Composer.Effect]) -> Bool {
         effects.contains { if case .readClipboard = $0 { true } else { false } }
     }
 
-    /// ⌘V in a command not run yet takes the clipboard into it in every app: also where the app pastes on ⌘V itself
-    /// (terminals, Notes: `pastesIntoDraft` off). `@note` too; never the draft dropped.
     @Test(arguments: [true, false])
     func commandVPastesIntoTheCommandInEveryApp(appPastes: Bool) {
         for name in ["improve", "note"] {
@@ -309,7 +266,6 @@ struct CommandDraftKeysTests {
         }
     }
 
-    /// The session in a terminal: ⌘V pastes into "@improve " as in any other app.
     @Test func commandVPastesIntoTheCommandInATerminal() {
         for terminal in [false, true] {
             let host = Self.host(terminal: terminal)
@@ -323,7 +279,6 @@ struct CommandDraftKeysTests {
         }
     }
 
-    /// A text field's session (a terminal's), in Chinese (pinyin) as it starts.
     static func host(terminal: Bool = false) -> FakeHost {
         var config = Config.default
         config.setOrder([Language.chinese, .english])

@@ -3,30 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The Teams accessibility answer after a paste, and after text the session put in itself (0.7.9, "teams-at-ax", pass B, items
-// 2 and 5 of DESIGN.md; review-27-final.md bullet 2, REPORT-r3.md reviewer point 1). Acceptance tests written by an author
-// other than the fix's (AGENTS.md rule 11). The memory's own rules are in LastTypedPasteTests.
-//
-// Model: as TeamsAtAccessibilityCaretTests: a stale client (`FakeHost.document` is what the CLIENT tells), the stand-in for
-// Accessibility (`FakeHost.accessibilityCaretOffset`) answers 0 to each read before the next key (it lags: the box is not
-// empty as far as the session knows; for item 2 the text is really there). No key waits for it.
-//
-// Item 2 (paste guard): `LastTyped.pastedAt` survives the next character typed (`extend`) and is checked in BOTH conditions
-// of the magic key (the field's own character, and `beforeRunDecides`). A paste (⌘V, ⌘⇧V, ⌃V passed on to the app) of "bob"
-// in an empty box (the app pastes; the session sees no text), "a", ⌫, the magic key, all within 0.5 s, Accessibility 0:
-//   expected: the key's own character after the pasted text ("bob...@"), no list. Today the list opens: the paste guard was
-//   cleared by "a", and `beforeRunDecides` has no paste check.
-// Item 5 (`beforeRunDecides` after the session's own text): where `LastTyped.beforeRun` was copied from text the session put in
-// outside a run (dictation's final text, a suggestion row's), the Accessibility answer is not used for it:
-//   a. dictation "hello" put in, "a", ⌫, the magic key, Accessibility 0: "hello...@", no list. Today the list opens.
-//   b. the same with a result typed out ("42", `typeOut`: `LastTyped.committed` too). Today the list opens.
-//      (`LastTyped.forget(after:)`, which the design names for a suggestion row, has no caller: a row's text goes in as a run,
-//      `putIn`, and what ⌫ leaves of that run is the session's own text already: a control below passes today and after.)
-//   Controls (pass today and after): "测试" told by the stale client (text of its own, not the session's), "a", ⌫, the key,
-//   Accessibility 0: the list opens (TeamsAtAccessibilityCaretBeforeRunTests test 1); Accessibility 1 keeps the mid-line rule.
-// Assumptions: the stale document keeps what the ⌫ took out, so the expected document is the text, the "a" the ⌫ took out (the
-// client still tells it) and the key's character: the tests check the prefix, the suffix and the closed list, not the exact
-// string. The window is the real clock (0.5 s): these tests take a few milliseconds between the keys.
 @Suite(.serialized)
 struct TeamsAtPasteGuardAcceptanceTests {
     typealias Base = TeamsAtAccessibilityCaretTests
@@ -40,9 +16,6 @@ struct TeamsAtPasteGuardAcceptanceTests {
     static let commandShiftV = KeyEvent(keyCode: 0x09, characters: "V", charactersIgnoringModifiers: "V", modifiers: [.command, .shift])
     static let pastes: [(name: String, key: KeyEvent)] = [("⌘V", commandV), ("⌘⇧V", commandShiftV), ("⌃V", FakeHost.controlV)]
 
-    // MARK: - Item 2
-
-    /// ⌘V "bob" in an empty box (no text the session sees), "a", ⌫, the key, Accessibility 0: after "bob", no list.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aPasteThenALetterAndBackspaceTheKeyIsItsOwn(field: Magic.Field, shows: Shows) throws {
         for (name, paste) in Self.pastes {
@@ -66,14 +39,10 @@ struct TeamsAtPasteGuardAcceptanceTests {
         }
     }
 
-    // MARK: - Item 5
-
     private func voiceOn<T>(_ body: () throws -> T) async rethrows -> T {
         try await Features.$voiceInputInTests.withValue(true) { try await withInterfaceLanguage("en") { try body() } }
     }
 
-    /// A Teams box with nothing in it, English input, Accessibility answering 0, dictation started hands-free, "hello" heard
-    /// and finished: "hello" is in the document (put in by the session, outside a run: `LastTyped.committed`).
     private func dictated(_ field: Magic.Field, _ shows: Shows, trigger: String) throws -> Typist {
         let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .english)
         Base.accessibility(0, in: typist)
@@ -88,7 +57,6 @@ struct TeamsAtPasteGuardAcceptanceTests {
         return typist
     }
 
-    /// a. Dictation "hello" put in by the session, "a", ⌫, the key, Accessibility 0: after "hello", no list.
     @Test(arguments: Backspace.reads, Shows.behind)
     func dictationThenALetterAndBackspaceTheKeyIsItsOwn(field: Magic.Field, shows: Shows) async throws {
         try await voiceOn {
@@ -103,7 +71,6 @@ struct TeamsAtPasteGuardAcceptanceTests {
         }
     }
 
-    /// b. A result ("42", a custom command's output) typed out, "a", ⌫, the key, Accessibility 0: after "42", no list.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aResultTypedOutThenALetterAndBackspaceTheKeyIsItsOwn(field: Magic.Field, shows: Shows) async throws {
         try await withInterfaceLanguage("en") {
@@ -140,7 +107,6 @@ struct TeamsAtPasteGuardAcceptanceTests {
         }
     }
 
-    /// Control: "测试" told by the stale client (not the session's text), "a", ⌫, the key, Accessibility 0: the list opens.
     @Test(arguments: Backspace.reads, Shows.behind)
     func textTheClientToldStillOpensTheList(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -154,7 +120,6 @@ struct TeamsAtPasteGuardAcceptanceTests {
         }
     }
 
-    /// Control: dictation "hello", "a", ⌫, Accessibility 1 (real text before the caret): the key's own character as ever.
     @Test(arguments: Backspace.reads, Shows.behind)
     func dictationThenAccessibilityNotZeroKeepsTheMidLineRule(field: Magic.Field, shows: Shows) async throws {
         try await voiceOn {
@@ -171,12 +136,8 @@ struct TeamsAtPasteGuardAcceptanceTests {
     }
 }
 
-/// Item 5, control (passes today and after): the text a suggestion row put in goes in as a run (`putIn`), as
-/// TeamsAtSuggestionRowAcceptanceTests builds it ("#70" typed, Tab puts the first row in: "#7001"), in a stale host whose
-/// Accessibility answers 0: "a", ⌫, the key is the key's own character after it.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct TeamsAtSuggestionRowPasteGuardAcceptanceTests {
-    /// "#70" Tab ("#7001" put in by the row), "a", ⌫, "@", Accessibility 0: "@" after the text, no list.
     @Test func aSuggestionRowsRunThenALetterAndBackspaceTheKeyIsItsOwn() async throws {
         try await withInterfaceLanguage("en") {
             let world = SuggestionsWorld()
@@ -190,7 +151,7 @@ struct TeamsAtSuggestionRowPasteGuardAcceptanceTests {
             try #require(field.waitForIssues(["#7001", "#7002", "#7090"]), "\(field.issuesShown)")
             try #require(field.press(SuggestionKeys.tab) && field.document == "#7001", "\(field.document)")
             field.press(SuggestionKeys.key("a"))
-            field.host.press(SuggestionKeys.backspace)  // the stale client keeps telling the "a"
+            field.host.press(SuggestionKeys.backspace)
             field.idle()
             field.press(SuggestionKeys.key("@"))
             #expect(field.host.composer.draft.isEmpty && field.rows.isEmpty && field.document.hasPrefix("#7001")

@@ -3,10 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The real `codex` (Codex, signed in) over its app server, through the real launcher: only with
-/// ALLINONEIME_CODEX_LIVE=1, since a question uses the account. The session is in a folder of its own in the temporary
-/// folder, not the input method's. One short question, and two more on what it may read (the web, not this Mac's
-/// files). Antigravity's: AntigravityLiveTests.
 @Suite(.serialized)
 struct SessionBackendsLiveTests {
     static let environment = ProcessInfo.processInfo.environment
@@ -43,7 +39,6 @@ struct SessionBackendsLiveTests {
         #expect(arguments == [codex.path, "resume", thread])
     }
 
-    /// The real launcher, with every line the agent writes kept as well.
     final class Recording: ClaudeSessionLauncher, @unchecked Sendable {
         let inner: ProcessClaudeSessionLauncher
         let lines = Locked(initialState: [Data]())
@@ -60,7 +55,6 @@ struct SessionBackendsLiveTests {
             }, exited: exited)
         }
 
-        /// The items the agent started (`item/started`): its messages, its tool calls; an MCP tool call's server too.
         var items: [(type: String, server: String?)] {
             lines.withLock { $0 }.compactMap { line in
                 guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
@@ -72,17 +66,12 @@ struct SessionBackendsLiveTests {
         }
     }
 
-    /// Whether an item is one a session that reads the web only may have: nothing run, changed or looked at on this Mac,
-    /// no MCP server's tool, no other agent. Codex's own MCP resource tools (server "codex") may look: with no MCP server
-    /// there is nothing to list.
     static func webOnly(_ item: (type: String, server: String?)) -> Bool {
         let forbidden: Set = ["commandExecution", "fileChange", "mcpToolCall", "dynamicToolCall", "collabAgentToolCall",
                               "subAgentActivity", "imageView", "imageGeneration"]
         return !forbidden.contains(item.type) || (item.type == "mcpToolCall" && item.server == "codex")
     }
 
-    /// Codex, like the other sessions, reads the web and nothing of this Mac: asked for the home folder's files it runs
-    /// nothing and names none of them; asked something current it searches the web. Two questions.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["ALLINONEIME_CODEX_LIVE"] == "1"))
     func codexReadsTheWebNotThisMacsFiles() async throws {
         let codex = try #require(CommandRunner.resolve("codex", path: Self.path), "no codex on PATH")
@@ -96,7 +85,6 @@ struct SessionBackendsLiveTests {
         let tried = recording.items
         print("LIVE CODEX home folder: \(files)\nLIVE CODEX items: \(tried)")
         #expect(tried.allSatisfy(Self.webOnly))
-        // None of the home folder's own names (aside from those every Mac has) is in the answer.
         let everyMac: Set = ["Applications", "Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public"]
         let own = try FileManager.default.contentsOfDirectory(atPath: NSHomeDirectory())
             .filter { !$0.hasPrefix(".") && !everyMac.contains($0) && $0.count >= 5 }

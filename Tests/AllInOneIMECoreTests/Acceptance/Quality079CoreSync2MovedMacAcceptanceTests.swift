@@ -3,14 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, the 0.7.9 core-sync2 fix round, loop 2 (reproductions), from the round's independent review of the fix
-// ae893ddc, finding "A Mac moved to new hardware looks up the other Mac's `seen` under its new id, so an entry made on top
-// of its upload counts as an overwrite". Written by an independent test author; the implementer may not edit them.
-//
-// The rig is `SyncedPair`'s (alpha, beta, gamma on both Macs). A move to new hardware (Migration Assistant) is the same
-// files with another `machineID`: the next run of the Mac gives it a new Mac id (`Report.newMachine`), as in
-// `ICloudSyncReviewFixTests`. Nothing here touches iCloud, the user's config or the network.
-
 @Suite(.serialized)
 struct Quality079CoreSync2MovedMacAcceptanceTests {
     private func text(_ p: SyncedPair) -> String { Quality079CoreSyncOverlapAcceptanceTests.settingsText(p) }
@@ -19,8 +11,6 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
 
     private func markers(_ mac: ProbeMac) -> [String] { mac.state.entries.keys.filter { $0.hasSuffix("#before") }.sorted() }
 
-    /// A adds delta and syncs (10, 11: uploads), B takes it (12), A runs again (13: iCloud shows A's own entry, the marker
-    /// stands). A's files then move to new hardware: from now on A's runs find a new machine id.
     private func movedAfterUpload(_ name: String) throws -> SyncedPair {
         let p = SyncedPair(.commands, name)
         try #require(p.ready, "setup: \(p.report)")
@@ -38,15 +28,8 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
         return p
     }
 
-    /// The moved Mac's run at 13.5 may itself have changed nothing; one more run of each leaves a quiet baseline.
     private func quiet(_ p: SyncedPair) { p.b.sync(at: pt(13.8)) }
 
-    // MARK: - 1. The other Mac removes the item
-
-    /// After the move, B removes delta (14) and syncs (15); then A, B, A, B (16 to 19). Expected: delta on neither Mac and
-    /// not in settings.json, alpha, beta, gamma intact; one more A and B run upload nothing. Today B's entry has
-    /// `seen[old A id] >= sent`, but A looks `seen` up under its new id, finds nothing, takes the entry for an overwrite,
-    /// goes back to the old `before` (with delta) and merges: delta comes back on both Macs.
     @Test func aMovedMacKeepsTheOtherMacsRemovalOfWhatItUploaded() throws {
         let p = try movedAfterUpload("q079-sync2-moved-remove")
         quiet(p)
@@ -61,12 +44,6 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
         expectProbe(a.uploaded.isEmpty && b.uploaded.isEmpty, "terminated: one more A and B run upload nothing (A: \(a.uploaded), B: \(b.uploaded))")
     }
 
-    // MARK: - 2. The other Mac edits on top
-
-    /// After the move, B edits alpha's prompt (14) and syncs (15); A syncs (16); then B, A (17, 18). Expected: B's edit on
-    /// both Macs, delta kept on both (not lost, not duplicated), A's marker for the list settled, nothing more uploaded.
-    /// Today it passes (a control): the wrong lookup makes A treat B's entry as an overwrite, but the re-merge of the old
-    /// `before` with B's list still keeps both sides here.
     @Test func aMovedMacTakesTheOtherMacsEditMadeOnTopOfItsUpload() throws {
         let p = try movedAfterUpload("q079-sync2-moved-edit")
         quiet(p)
@@ -84,12 +61,6 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
         expectProbe(a.uploaded.isEmpty && b.uploaded.isEmpty, "terminated: one more A and B run upload nothing (A: \(a.uploaded), B: \(b.uploaded))")
     }
 
-    // MARK: - 3. A real overwrite is still caught under the new id
-
-    /// After the move, the race: A (new id) adds kilo (20) and uploads (21); B, which read the folder before A's write, has
-    /// added lima (20.5) and its run (21.5) writes over A's upload. Then A, B, A, B. Expected: kilo and lima on both Macs
-    /// and in settings.json, the rest intact, the same list, and one more A and B run upload nothing. Passes today if the
-    /// check works under the new id (the earlier overwrite tests prove it under an unmoved one).
     @Test func aMovedMacStillGetsItsOverwrittenUploadBack() throws {
         let p = try movedAfterUpload("q079-sync2-moved-race")
         quiet(p)

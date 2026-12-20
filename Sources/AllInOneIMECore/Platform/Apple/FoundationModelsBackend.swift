@@ -1,10 +1,7 @@
 #if canImport(FoundationModels)
 import Foundation
-// Every symbol weak, whoever links the core, so that it still loads on macOS 14 (the macOS shell weak-links the
-// whole framework as well, -weak_framework).
 @_weakLinked import FoundationModels
 
-/// `SystemLanguageModel` with a fresh session per request: its transcript is the instructions and the examples.
 @available(macOS 26, iOS 26, *)
 struct FoundationModelsBackend: AppleModelBackend {
     var availability: AppleModelAvailability {
@@ -26,8 +23,6 @@ struct FoundationModelsBackend: AppleModelBackend {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    // The text is the user's own, to be rewritten or translated: the guardrails for transforming
-                    // text, so a sentence that merely mentions something sensitive isn't refused.
                     let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
                     func text(_ content: String) -> [Transcript.Segment] { [.text(Transcript.TextSegment(content: content))] }
                     var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(segments: text(request.instructions),
@@ -53,7 +48,6 @@ struct FoundationModelsBackend: AppleModelBackend {
         }
     }
 
-    /// The framework's errors (macOS 26's `GenerationError`, macOS 27's `LanguageModelError`) as ours.
     static func mapped(_ error: Error) -> Error {
         if error is CancellationError { return error }
         if #available(macOS 27, iOS 27, *) {
@@ -91,8 +85,6 @@ extension FoundationModelsBackend: AppleGuidedBackend {
         LanguageModelSession(model: SystemLanguageModel.default).prewarm()
     }
 
-    /// The instructions, then a refine's conversation so far (its earlier answers and instructions), as the transcript;
-    /// the last instruction (or the sentence) is the prompt.
     private static func transcript(_ request: AppleModelRequest) -> [Transcript.Entry] {
         func text(_ content: String) -> [Transcript.Segment] { [.text(Transcript.TextSegment(content: content))] }
         var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(segments: text(request.instructions), toolDefinitions: []))]
@@ -103,8 +95,6 @@ extension FoundationModelsBackend: AppleGuidedBackend {
         return entries
     }
 
-    /// The model's own count (macOS 26.4 and later): the transcript, the prompt, the schema as it goes into the prompt and
-    /// the tools' definitions, each counted by the system's tokenizer.
     func tokenCount(of request: AppleModelRequest, schema: GuidedSchema, tools: [GuidedTool]) async -> Int? {
         guard #available(macOS 26.4, iOS 26.4, *) else { return nil }
         do {
@@ -123,7 +113,6 @@ extension FoundationModelsBackend: AppleGuidedBackend {
         try await respondWithUsage(to: request, schema: schema, tools: tools).json
     }
 
-    /// The answer, and on macOS 27 the session's usage and its whole transcript after the answer, counted.
     func respondWithUsage(to request: AppleModelRequest, schema: GuidedSchema, tools: [GuidedTool]) async throws
         -> (json: String, usage: GuidedUsage?) {
         do {
@@ -142,7 +131,6 @@ extension FoundationModelsBackend: AppleGuidedBackend {
     }
 }
 
-/// `GuidedSchema` as the framework's runtime schema. Names are made unique (one used twice gets a number).
 @available(macOS 26, iOS 26, *)
 private final class GuidedSchemaBuilder {
     private var names = Set<String>()
@@ -184,7 +172,6 @@ private final class GuidedSchemaBuilder {
     }
 }
 
-/// A `GuidedTool` as a FoundationModels tool, its arguments an object of strings.
 @available(macOS 26, iOS 26, *)
 private struct DynamicTool: Tool {
     typealias Arguments = GeneratedContent

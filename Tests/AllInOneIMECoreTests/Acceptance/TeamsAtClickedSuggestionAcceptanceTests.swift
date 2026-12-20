@@ -3,13 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Round 3, finding S5, the suggestion row (see TeamsAtClickedRowsAcceptanceTests): "#70" typed, its first row ("#7001")
-// CLICKED instead of Tab, then ⌫ through all of it: in the Teams model (stale, lagging; the flag `staleAfterBackspace`
-// true) the magic key opens the list, as after Tab (TeamsAtSuggestionRowAcceptanceTests); one ⌫ short is the key's own
-// character after "0", no list. Truthful field: the field decides (control, passes on release-0.7.9 and eff34839).
-// Fails on eff34839 for the Teams model: a clicked row is only the last character put in, ⌫ has nothing to go back through.
-// The rig is SuggestionsAcceptanceTests': `SuggestionsWorld`, the GitHub plugin; the click is `SessionEvent.pick(0)`
-// with the buttons used before and after it (`world.pointerUsed`). English input, @ the magic key.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct TeamsAtClickedSuggestionAcceptanceTests {
     typealias Shows = TeamsAt.Shows

@@ -2,17 +2,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// `TypeOut.Typist` in simulated text fields: one that honors replacement ranges (as NSTextView, WebKit and Chromium
-/// do), one that ignores them, one that tells its caret late, one whose caret is moved mid-typo, an editor that adds
-/// text. The field must end up with exactly the text, or as close as the field allows.
 struct TypistTests {
     typealias Seeded = TypeOutMistakesTests.Seeded
 
-    /// A text field. Typing goes in at the caret; a replacement puts the caret after it (`replaceMovesCaret`, as
-    /// NSTextView does) or keeps it where it was. `ignoresRanges`: a replacement goes in at the caret. `lag`: the
-    /// chance that after an edit the caret and reads tell the field as it was before it, for 1–5 looks (Chromium,
-    /// when the next step comes before it has caught up). An empty replacement never arrives (`dropsEmpty`), as
-    /// through the input method connection: the real-app test's NSTextView got none.
     final class SimField: TypeOut.Field {
         var text: [UInt16]
         var caretAt: Int
@@ -21,9 +13,7 @@ struct TypistTests {
         var lag = 0.0
         var random = Seeded(state: 1)
         var dropsEmpty = true
-        /// Replacements sent with empty text (the Typist never should).
         var emptyReplacements = 0
-        /// Replacements sent after `fieldFailed`.
         var replacements = 0
         private var stale: (text: [UInt16], caret: Int)?
         private var staleLooks = 0
@@ -52,7 +42,7 @@ struct TypistTests {
         }
 
         private func edited() {
-            guard staleLooks == 0 else { return }  // still telling an older state
+            guard staleLooks == 0 else { return }
             (stale, staleLooks) = ((text, caretAt), random.next() < lag ? 1 + Int(random.next() * 5) : 0)
         }
 
@@ -63,7 +53,6 @@ struct TypistTests {
             caretAt += units.count
         }
 
-        /// A copy in the same state (to stop typing in it at every step).
         func copy() -> SimField {
             let field = SimField("")
             (field.text, field.caretAt, field.ignoresRanges, field.replaceMovesCaret) = (text, caretAt, ignoresRanges, replaceMovesCaret)
@@ -96,7 +85,6 @@ struct TypistTests {
             + "direction makes sense, and the team agrees that shipping the smaller pieces first will help us learn faster.",
     ]
 
-    /// Types `runs` into `field` to the end; `between` acts on the field before each step.
     @discardableResult
     static func typeOut(_ runs: [TypeOut.Run], into field: SimField, waits: UnsafeMutablePointer<Int>? = nil,
                         between: (Int, TypeOut.Typist) -> Void = { _, _ in }) -> TypeOut.Typist {
@@ -121,20 +109,16 @@ struct TypistTests {
                 var random = Seeded(state: seed)
                 let field = SimField("Before ", after: " after")
                 field.replaceMovesCaret = seed % 2 == 0
-                field.lag = Double(seed % 3) / 4  // Chromium: the caret and text told a little late
+                field.lag = Double(seed % 3) / 4
                 field.random = Seeded(state: seed + 1000)
                 let typist = Self.typeOut(Self.plan(text, &random), into: field, waits: &waited)
                 #expect(field.string == "Before " + text + " after", "seed \(seed): \(field.string)")
                 #expect(!typist.fieldFailed && field.emptyReplacements == 0)
             }
         }
-        #expect(waited > 0)  // the lagging fields were waited for
+        #expect(waited > 0)
     }
 
-    /// A field that reads back but ignores replacement ranges: nothing sent can take a typo out. The first typo is a
-    /// probe (a wrong character corrected in one go), so the correction goes in after the typo: one character off,
-    /// nothing else added, nothing more sent its way, and the app is to be remembered. Slips with no wrong character
-    /// (a letter typed twice, a word typed again) aren't made before a fix was seen taken.
     @Test func aFieldThatIgnoresRangesKeepsAtMostOneTypoAndIsRemembered() {
         var tried = 0
         for text in Self.texts {
@@ -145,28 +129,25 @@ struct TypistTests {
                 field.ignoresRanges = true
                 let typist = Self.typeOut(plan, into: field)
                 #expect(Self.oneEditApart(field.string, "Re: " + text), "seed \(seed): \(field.string)")
-                #expect(field.replacements <= 1)  // the probe's correction only
+                #expect(field.replacements <= 1)
                 #expect(typist.fieldFailed == (field.replacements == 1))
                 #expect(typist.fieldFailed || field.string == "Re: " + text)
                 if field.replacements == 1 { tried += 1 }
             }
         }
         #expect(tried > 500)
-        // Typed again without typos (the app remembered): exact.
         let field = SimField("Re: ")
         field.ignoresRanges = true
         Self.typeOut(TypeOut.plan(for: Self.texts[0], rate: 16, mistakes: false), into: field)
         #expect(field.string == "Re: " + Self.texts[0])
     }
 
-    /// 5000 runs; in each the caret is moved once, to a random place (a click, the app), at a random step, in half
-    /// of them while a typo is in the field. Every character must be there once, none lost or extra, no typo left.
     @Test func theCaretMovedMidTypo5000Runs() async {
         let text = Self.texts.last!
         var garbled = 0, movedInTypo = 0, moved = 0
         var random = Seeded(state: 42)
         for run in 0..<5000 {
-            if run % 50 == 0 { await Task.yield() }  // other tests run meanwhile (some time a process)
+            if run % 50 == 0 { await Task.yield() }
             let plan = Self.plan(text, &random)
             let field = SimField("Before: ", after: " :after")
             field.replaceMovesCaret = run % 2 == 0
@@ -188,8 +169,6 @@ struct TypistTests {
         print("caret moved: 5000 runs, \(moved) moved, \(movedInTypo) while a typo was in the field, \(garbled) garbled")
     }
 
-    /// An editor adds text while a typo is in it (an autocomplete, a closing bracket): the typed span is put right,
-    /// and no more typos in that run; the app isn't remembered for it.
     @Test func anEditorAddingTextMidTypoIsPutRight() {
         var random = Seeded(state: 9)
         var repaired = 0
@@ -207,7 +186,6 @@ struct TypistTests {
                 if added {
                     repaired += 1
                     #expect(field.string == "x" + text, "\(field.string)")
-                    // Not the field's failing: its app isn't remembered.
                     #expect(!typist.fieldFailed && !typist.mistakes)
                 }
             }
@@ -215,7 +193,6 @@ struct TypistTests {
         #expect(repaired > 100)
     }
 
-    /// Stopped at any step (Esc, another key, the field lost): a typo in the field is taken out first.
     @Test func stoppingAnywhereInAFieldLeavesItRight() async {
         for text in Self.texts {
             await Task.yield()
@@ -241,9 +218,6 @@ struct TypistTests {
         }
     }
 
-    /// The sign-off's fuzz: its 8 texts, 40 seeds each, stopped at every step (the rest typed, or not), in a field
-    /// that ignores replacement ranges and in one that honors them but tells its text late (Chromium). Ignoring:
-    /// one character off at most, and whenever one is, the app is to be remembered. Honoring: exact, never remembered.
     @Test func stoppedAtEveryStep() async {
         let texts = [
             "Thanks for the quick reply, I will look into it tomorrow morning and get back to you.",
@@ -296,7 +270,6 @@ struct TypistTests {
               + "\(stops[1]) lagging (\(lagOff) off, \(falselyRemembered) falsely remembered)")
     }
 
-    /// Edit distance from `a` to `b`, or (`toAStart`) to the nearest start of `b`; the common start and end trimmed first.
     static func distance(_ a: [Character], _ b: [Character], toAStart: Bool) -> Int {
         let same = zip(a, b).prefix { $0 == $1 }.count
         var x = Array(a.dropFirst(same)), y = Array(b.dropFirst(same))

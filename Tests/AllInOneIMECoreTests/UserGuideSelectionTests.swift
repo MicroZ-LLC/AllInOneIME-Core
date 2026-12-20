@@ -2,11 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// AllInOneIME's user guide for @question (`UserGuide`): which questions are about the app, how sections are chosen and
-/// cut, and where the excerpts go besides the first request (a follow-up, a coding agent). The guide the app ships is the
-/// macOS shell's (its tests: UserGuideShippedTests); the acceptance contract is Acceptance/UserGuideTests.swift.
 struct UserGuideSelectionTests {
-    // MARK: - Which questions
 
     @Test(arguments: ["what is the capital of France", "帮我解释这句话", "帮我续写这个故事", "这个英文词什么意思",
                       "write to foo@note.com about the plan", "list three crime novels", "summarize this article",
@@ -43,11 +39,8 @@ struct UserGuideSelectionTests {
             .excerpts(for: "双拼"))
         let best = try #require(excerpts.components(separatedBy: "\n\n## ").first)
         #expect(best.hasPrefix("## Shuangpin / 双拼\nLine 1 ") && best.hasSuffix("Shuangpin.…"))
-        // What still fits goes with it (here the next section, as two are sent); what doesn't, doesn't.
         #expect(excerpts.count <= UserGuide.budget && excerpts.hasSuffix("## Other\nNothing.") && !excerpts.contains("## More"))
     }
-
-    // MARK: - Where it goes
 
     static let guide = """
         ## Shuangpin / 双拼
@@ -76,7 +69,6 @@ struct UserGuideSelectionTests {
         let instructions = try #require(model.requests.last?.instructions)
         #expect(instructions.hasPrefix(Prompt.commandSystem(.question) + "\n\n"))
         #expect(instructions.contains(Prompt.userGuideTitle + ":\n\n## Magic key / 魔法键"))
-        // Other commands never read it.
         for try await _ in converter.generate(.edit, input: Prompt.editRequest(instruction: "improve", text: "the magic key")) {}
         #expect(reads.withLock { $0 } == 1)
     }
@@ -88,14 +80,12 @@ struct UserGuideSelectionTests {
             for try await _ in converter(model, reads: Locked(initialState: 0)).generate(.question, input: first, turns: turns) {}
             return try #require(model.requests.first).instructions
         }
-        // The first question was about the app: "and how do I turn it off?" still gets the guide.
         #expect(try await instructions("怎么打开双拼", then: "and how do I turn it off?").contains("## Shuangpin / 双拼"))
         #expect(try await instructions("what is rust", then: "who made it") == Prompt.commandSystem(.question))
     }
 
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 
-    /// "@question <question>" ⏎, answered: a conversation that can be handed off.
     func conversation(_ question: String, guide path: String?) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.handoffChoices = [.claudeCode, .claudeWeb, .copy]
@@ -123,7 +113,6 @@ struct UserGuideSelectionTests {
                 + "\n\n" + ChatHandoff.continuation)
         let web = conversation("how do I change the magic key", guide: path).handOff(to: .claudeWeb)
         #expect(!web.contains { if case let .openLink(url) = $0 { return url.absoluteString.contains("user-guide") } else { return false } })
-        // An ordinary conversation, or no guide: as before.
         let ordinary = try #require(agentPrompt(conversation("what is rust", guide: path).handOff(to: .claudeCode)))
         #expect(ordinary == "**Q:** what is rust\n\n**A:** An answer.\n\n" + ChatHandoff.continuation)
         let none = try #require(agentPrompt(conversation("how do I change the magic key", guide: nil).handOff(to: .claudeCode)))

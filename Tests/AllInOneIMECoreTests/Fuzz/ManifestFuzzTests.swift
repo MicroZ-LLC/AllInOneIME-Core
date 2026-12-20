@@ -3,16 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Plan row 14 (G9), the manifests anyone can write: a script extension bundle's `extension.json` (with the
-// `@allinoneime.` / `@raycast.` lines of a script's header, the other half of the same protocol) and a plugin's
-// `plugin.json` (with its `install.json`). Whatever their bytes, loading them never traps: a bundle loads with its
-// commands, snippets and problems or is refused (`ExtensionStore.loadBundle`), each command takes any text as its
-// arguments and says what its completion source does; a plugin's manifest decodes or not, says its problem, its hosts,
-// its sources' summaries, and a decoded one encodes to what reads back the same; the plugin folder loads
-// (`PluginStore.load`, every 16th case: it reads a folder).
-//
-// Each run is in a child process (an exit test): a trap fails the test with the case and its input (FuzzKit.swift).
-
 struct ManifestFuzzTests {
     static let regularCases = 2000
 
@@ -21,8 +11,6 @@ struct ManifestFuzzTests {
             .deletingLastPathComponent().deletingLastPathComponent()
         return try? Data(contentsOf: root.appendingPathComponent(path))
     }
-
-    // MARK: - extension.json
 
     static let bundleSample = #"""
     {"schemaVersion": 1, "name": "tools", "title": "Tools", "version": 2, "author": "Alex Chen", "description": "Things",
@@ -53,7 +41,6 @@ struct ManifestFuzzTests {
         return FuzzMutator(samples: samples, knownKeys: keys)
     }
 
-    /// A script file as the cache holds it: runnable, its header's keys.
     static func scriptFile(_ metadata: (front: ScriptCommand.FrontEnd, keys: [String: String])?) -> ExtensionCache.File {
         ExtensionCache.File(date: Date(timeIntervalSince1970: 0), size: 10, mode: 0o755, metadata: metadata,
                             firstLine: "#!/bin/sh", json: nil, executable: true, binary: false, digest: Data())
@@ -61,7 +48,6 @@ struct ManifestFuzzTests {
 
     static let folder = URL(fileURLWithPath: "/tmp/allinoneime-fuzz/bundle", isDirectory: true)
 
-    /// Everything that reads `data` as an extension.json, and what is made of each command it loads.
     static func exerciseBundle(_ data: Data, _ g: inout SplitMix64) {
         let words = InterfaceWords(language: "en")
         let result = ExtensionStore.loadBundle(data, folder: folder) { _ in scriptFile(nil) }
@@ -91,15 +77,11 @@ struct ManifestFuzzTests {
         }
     }
 
-    // MARK: - A script's header
-
     static let headerKeys = ["schemaVersion", "title", "name", "alias", "mode", "output", "input", "argument1", "argument2",
                              "argument3", "background", "confirm", "timeout", "queryDelay", "status", "statusRefresh",
                              "refreshTime", "icon", "currentDirectoryPath", "packageName", "needsConfirmation", "platform",
                              "completion", "keywords", "description", "group"]
 
-    /// A script's text: a shebang, `@allinoneime.` or `@raycast.` lines with any keys and values, comment marks of any
-    /// kind, and text around them.
     static func header(_ g: inout SplitMix64) -> String {
         var lines = [g.pick(["#!/bin/sh", "#!/usr/bin/env python3", "", "\u{FEFF}#!/bin/bash", "#!"])]
         let front = g.oneIn(3) ? "raycast" : "allinoneime"
@@ -137,8 +119,6 @@ struct ManifestFuzzTests {
         }
     }
 
-    // MARK: - plugin.json
-
     static func pluginMutator() -> FuzzMutator {
         var samples: [Data] = []
         for path in ["Plugins/github/plugin.json", "Plugins/xe/plugin.json", "Plugins/x/plugin.json",
@@ -156,7 +136,6 @@ struct ManifestFuzzTests {
         return FuzzMutator(samples: samples, knownKeys: keys)
     }
 
-    /// Everything that reads `data` as a plugin.json.
     static func exercisePlugin(_ data: Data, index: Int, folder: URL, findings: Fuzz.Findings) {
         let words = InterfaceWords(language: "en")
         if let manifest = try? JSONDecoder().decode(PluginManifest.self, from: data) {
@@ -200,7 +179,6 @@ struct ManifestFuzzTests {
         }
     }
 
-    /// The samples are what they say: valid manifests (a mutation starts from a document that loads).
     @Test func theSamplesLoad() throws {
         let bundle = ExtensionStore.loadBundle(Data(Self.bundleSample.utf8), folder: Self.folder) { _ in Self.scriptFile(nil) }
         guard case let .success((_, commands, snippets, skipped)) = bundle else {

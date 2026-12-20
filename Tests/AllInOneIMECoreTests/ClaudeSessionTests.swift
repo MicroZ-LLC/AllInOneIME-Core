@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Stands in for `claude`: each start is a `Process` the test drives, saying what Claude Code would (`started`, `text`,
-/// `done`, `exit`) and seeing what it was sent (`messages`, `interrupts`).
 final class FakeClaude: ClaudeSessionLauncher, @unchecked Sendable {
     final class Process: ClaudeSessionProcess, @unchecked Sendable {
         let arguments: [String]
@@ -27,7 +25,6 @@ final class FakeClaude: ClaudeSessionLauncher, @unchecked Sendable {
 
         var terminated: Bool { lock.withLock { _terminated } }
         var lines: [[String: Any]] { lock.withLock { _lines } }
-        /// The user messages sent, in order.
         var messages: [String] {
             lines.compactMap { $0["type"] as? String == "user" ? ($0["message"] as? [String: Any])?["content"] as? String : nil }
         }
@@ -77,7 +74,6 @@ final class FakeClaude: ClaudeSessionLauncher, @unchecked Sendable {
     private var _missing = false
     var processes: [Process] { lock.withLock { _processes } }
     var last: Process? { processes.last }
-    /// No `claude` on this Mac.
     var missing: Bool {
         get { lock.withLock { _missing } }
         set { lock.withLock { _missing = newValue } }
@@ -92,19 +88,14 @@ final class FakeClaude: ClaudeSessionLauncher, @unchecked Sendable {
     }
 }
 
-/// The input method's own Claude Code session (`ClaudeSession`, `ClaudeSessionManager`): the flags it starts with, what
-/// it reads, and the process kept running: started ahead (prewarm), resumed, ended when idle, started again after a
-/// crash, a turn interrupted, handed to Terminal; and `@question` going to it, or to the provider when it can't answer.
 struct ClaudeSessionTests {
     let folder = TestScratch.temporary("claude-session-\(UUID().uuidString)")
     var store: ClaudeSessionStore { ClaudeSessionStore(directory: folder) }
 
     func manager(_ fake: FakeClaude, clock: any Clock<Duration> = ContinuousClock()) -> ClaudeSessionManager {
-        // Not the user's real Claude Code settings (ClaudeSessionProviderTests has those).
         ClaudeSessionManager(launcher: fake, store: store, clock: clock, userSettings: { nil })
     }
 
-    /// Everything `stream` gives, and how it ended.
     func collect(_ stream: AsyncThrowingStream<String, Error>) async -> (answers: [String], error: Error?) {
         var answers: [String] = []
         do {
@@ -115,7 +106,6 @@ struct ClaudeSessionTests {
         }
     }
 
-    /// `process` answers `text` to the question it was sent.
     func answer(_ process: FakeClaude.Process, _ text: String) {
         process.started()
         for word in text.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
@@ -124,9 +114,6 @@ struct ClaudeSessionTests {
         process.done(text)
     }
 
-    /// A question of a new conversation while the process before it is still ending: its process starts once that
-    /// one has ended (killed by its own timer if it doesn't end when asked: `ClaudeSessionProcess.terminate`,
-    /// `QuestionSessionStuckTests.aStoppedProcessIsKilledOnceAfterItsGrace`), not before.
     @Test func replacementWaitsForOldExit() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -141,13 +128,12 @@ struct ClaudeSessionTests {
         #expect(old.terminated && fake.processes.count == 1)
         try await Task.sleep(for: .seconds(ClaudeSessionManager.handOffGrace * 2))
         #expect(fake.processes.count == 1, "started while the one before still ran")
-        old.kill()  // its own timer's kill
+        old.kill()
         #expect(await Timing.eventually(within: 3) { fake.processes.count == 2 })
         #expect(!old.isRunning)
         withExtendedLifetime(next) {}
     }
 
-    /// A prewarm while the process of the conversation left is still ending: the new one starts once it has, not before.
     @Test func aPrewarmWaitsForTheOldProcessToEndThenStartsItsOwn() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -161,7 +147,6 @@ struct ClaudeSessionTests {
         #expect(old.terminated && fake.processes.count == 1)
         old.exit(143)
         #expect(fake.processes.count == 2 && fake.last?.messages == [])
-        // Its question goes into it.
         let second = session.ask("two", in: QuestionConversation())
         #expect(await Timing.eventually { fake.last?.messages == ["two"] })
         #expect(fake.processes.count == 2)
@@ -169,14 +154,11 @@ struct ClaudeSessionTests {
         #expect(await collect(second).answers == ["2"])
     }
 
-    // MARK: - What it starts with and reads
-
     @Test func theFlagsAreTheCheckedOnes() {
         let id = "8d6a1f6e-0d2c-4c4e-9a43-0c1a2b3c4d5e"
         let common = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
         let rest = ["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch", "--permission-mode", "dontAsk",
                     "--setting-sources", "project", "--strict-mcp-config"]
-        // The session's title in Claude Code's list (`/resume`): "AllInOneIME".
         #expect(ClaudeSession.arguments(sessionID: id, resume: false) == common + ["--session-id", id, "--name", "AllInOneIME"] + rest)
         #expect(ClaudeSession.arguments(sessionID: id, resume: true) == common + ["--resume", id, "--name", "AllInOneIME"] + rest)
         #expect(ClaudeSession.terminalArguments(claude: "/u/claude", sessionID: id, resume: true) == ["/u/claude", "--resume", id])
@@ -184,7 +166,6 @@ struct ClaudeSessionTests {
 
     @Test func linesAreReadAsClaudeCodeWritesThem() {
         func event(_ text: String) -> ClaudeSession.Event { ClaudeSession.event(Data(text.utf8)) }
-        // As Claude Code 2.1.303 wrote them (shortened).
         #expect(event(#"{"type":"system","subtype":"init","cwd":"/x","session_id":"s","tools":["WebFetch","WebSearch"]}"#) == .started)
         #expect(event(#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"OK"}},"session_id":"s","parent_tool_use_id":null}"#) == .text("OK"))
         #expect(event(#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}},"parent_tool_use_id":null}"#) == .other)
@@ -216,8 +197,6 @@ struct ClaudeSessionTests {
         #expect(fresh != id && now == fresh && !store.resumable)
     }
 
-    // MARK: - The process
-
     @Test func theFirstQuestionStartsTheSessionAndALaterProcessResumesIt() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -231,7 +210,6 @@ struct ClaudeSessionTests {
         #expect(got.answers == ["A", "A systems", "A systems language."] && got.error == nil)
         #expect(store.resumable && session.availability == .ready)
 
-        // It ended (killed, a crash): the next question starts it again, on the same session.
         first.exit(9)
         #expect(!session.isRunning)
         let next = session.ask("and go?", in: nil)
@@ -247,7 +225,7 @@ struct ClaudeSessionTests {
         session.prewarm()
         let process = try #require(fake.last)
         #expect(session.isRunning && process.lines.isEmpty)
-        session.prewarm()  // already running
+        session.prewarm()
         let stream = session.ask("刚才那个问题", in: nil)
         #expect(fake.processes.count == 1 && process.messages == ["刚才那个问题"])
         answer(process, "你问的是 rust")
@@ -268,7 +246,6 @@ struct ClaudeSessionTests {
         clock.advance(by: .seconds(60))
         #expect(await Timing.eventually { process.terminated })
         #expect(!session.isRunning)
-        // Its exit afterwards is of no session; the next question resumes it.
         process.exit(0)
         _ = session.ask("two", in: nil)
         #expect(fake.processes.count == 2 && fake.last?.arguments.contains("--resume") == true)
@@ -282,7 +259,7 @@ struct ClaudeSessionTests {
         let process = try #require(fake.last)
         #expect(await clock.sleepers(1))
         let stream = session.ask("slow one", in: nil)
-        #expect(await Timing.eventually { clock.sleeping == 0 })  // no idle time while it answers
+        #expect(await Timing.eventually { clock.sleeping == 0 })
         clock.advance(by: .seconds(20 * 60))
         #expect(!process.terminated)
         answer(process, "done")
@@ -313,11 +290,11 @@ struct ClaudeSessionTests {
         let fake = FakeClaude()
         let session = manager(fake)
         _ = try store.sessionID()
-        store.markResumable()  // but Claude Code has no conversation for it ("No conversation found")
+        store.markResumable()
         let stream = session.ask("hello", in: nil)
         let first = try #require(fake.last)
         #expect(first.arguments.contains("--resume"))
-        first.say(["type": "result", "subtype": "error_during_execution", "is_error": true])  // before any init
+        first.say(["type": "result", "subtype": "error_during_execution", "is_error": true])
         first.exit(1, "No conversation found with session ID")
         let second = try #require(fake.last)
         #expect(fake.processes.count == 2 && second.arguments.contains("--session-id") && second.messages == ["hello"])
@@ -338,7 +315,6 @@ struct ClaudeSessionTests {
         reading.cancel()
         #expect(await Timing.eventually { process.interrupts == 1 })
         #expect(!process.terminated && session.isRunning)
-        // A question asked meanwhile waits for the interrupted turn to end.
         let next = session.ask("still there?", in: nil)
         #expect(process.messages == ["count to 200"])
         process.interrupted()
@@ -368,7 +344,7 @@ struct ClaudeSessionTests {
         process.started()
         process.messageStarted()
         process.text("Let me look.")
-        process.messageStarted()  // after the search's result
+        process.messageStarted()
         process.text("Sunny, 18 °C.")
         process.done("Sunny, 18 °C.")
         #expect(await collect(stream).answers == ["Let me look.", "Sunny, 18 °C."])
@@ -395,7 +371,6 @@ struct ClaudeSessionTests {
         let (arguments, directory, lock) = try await session.handOffOnceEnded(program: "/u/claude")
         #expect(process.terminated && !session.isRunning)
         #expect(arguments == ["/u/claude", "--resume", id] && directory == folder && lock == store.lockFile(id))
-        // Terminal has that conversation now: an @question typed meanwhile, and the next question, start a new one here.
         session.prewarm()
         #expect(fake.processes.count == 2 && fake.last?.arguments.contains("--session-id") == true)
         #expect(fake.last?.arguments.contains(id) == false)
@@ -416,7 +391,6 @@ struct ClaudeSessionTests {
         let signedOut = await collect(stream)
         #expect(signedOut.answers.isEmpty && signedOut.error as? ClaudeSessionError == .signedOut)
         #expect(session.availability == .signedOut)
-        // Over the subscription's limit.
         let limited = session.ask("hi again", in: nil)
         process.started()
         process.say(["type": "assistant", "error": "rate_limit", "message": ["content": [["type": "text", "text": "You've hit your limit"]]]])
@@ -433,22 +407,18 @@ struct ClaudeSessionTests {
     @Test func whichBackendAnswers() {
         let session = manager(FakeClaude())
         var config = Config.default
-        #expect(!session.answersQuestions(config))  // the provider is the AI
+        #expect(!session.answersQuestions(config))
         session.availability = .ready
-        #expect(!session.answersQuestions(config))  // ready, but not chosen: never automatically (0.7.4)
+        #expect(!session.answersQuestions(config))
         config.questionBackend = .claudeSession
         session.availability = .notInstalled
-        #expect(session.answersQuestions(config))  // chosen: tried, and the fast fallback answers with why (see below)
-        // Kept in the file only once picked.
+        #expect(session.answersQuestions(config))
         #expect(!String(decoding: try! JSONEncoder().encode(Config.default), as: UTF8.self).contains("questionBackend"))
         let decoded = try? JSONDecoder().decode(Config.self, from: Data(#"{"questionBackend":"claudeSession"}"#.utf8))
         #expect(decoded?.questionBackend == .claudeSession)
         #expect(ICloudSync.category(of: "questionBackend") == nil)
     }
 
-    // MARK: - @question through the converter
-
-    /// `question` as the session is asked it: with the rule about versions to insert after it (review of 0.7.8).
     static func asked(_ question: String) -> String { ClaudeSession.message(question, guide: nil) }
 
     @Test func aQuestionGoesToTheSessionAloneAndItsFollowUpAlone() async throws {
@@ -467,7 +437,6 @@ struct ClaudeSessionTests {
         for try await update in stream { last = update }
         #expect(last?.isFinal == true && last?.result.versions.first?.text == "A systems language." && last?.note == nil)
         #expect(apple.requests.isEmpty)
-        // A follow-up in the panel: only the new question goes (the session has the first).
         let turns = [Refinement.Turn(answer: ConversionResult(versions: [CandidateLine("A systems language.")]), instruction: "刚才那个问题的答案再短一点")]
         let followUp = converter.generate(.question, input: "what is rust", turns: turns)
         #expect(await Timing.eventually { fake.last?.messages.count == 2 })
@@ -491,12 +460,10 @@ struct ClaudeSessionTests {
         let about = converter.generate(.question, input: "怎么打开双拼")
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let message = try #require(fake.last?.messages.first)
-        // The question first, then the excerpts as the provider gets them (`Prompt.userGuide`).
         #expect(message.hasPrefix("怎么打开双拼\n\n") && message.contains(Prompt.userGuideTitle)
                 && message.contains("Settings → Input → Chinese → Typing."))
         answer(try #require(fake.last), "Settings → Input → Chinese → Typing.")
         for try await _ in about {}
-        // Any other question goes as it was typed (with the drafts rule, as every question).
         let other = converter.generate(.question, input: "what is rust")
         #expect(await Timing.eventually { fake.last?.messages.count == 2 })
         #expect(fake.last?.messages.last == Self.asked("what is rust"))
@@ -519,13 +486,10 @@ struct ClaudeSessionTests {
         for try await update in converter.generate(.question, input: "what is rust") { last = update }
         #expect(last?.result.versions.first?.text == "From the provider." && apple.requests.count == 1)
         #expect(last?.note == ClaudeSessionError.notInstalled.fallbackNote)
-        // Writing never goes to the session.
         session.availability = .ready
         for try await _ in converter.convert("hello wrold") {}
         #expect(fake.processes.isEmpty && apple.requests.count == 2)
     }
-
-    // MARK: - The panel
 
     @Test func inTheSessionThereIsNoLastRoundAndTheHandOffResumesIt() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -545,7 +509,6 @@ struct ClaudeSessionTests {
         _ = c.receive(ConversionResult(versions: [CandidateLine("1")]), isFinal: true, id: 1)
         for (round, question) in ["two", "three"].enumerated() {
             type(question)
-            // ⏎ asks the follow-up (⇧⏎ inserts the answer).
             let started = c.handleKeyDown(enterKey).effects.compactMap { effect -> Int? in
                 if case let .startRefine(_, id) = effect { return id } else { return nil }
             }.first
@@ -555,7 +518,7 @@ struct ClaudeSessionTests {
             }
             _ = c.receive(ConversionResult(versions: [CandidateLine(question)]), isFinal: true, id: id)
         }
-        #expect(c.chatRound == 3 && !c.showsHandoff)  // no last round, as with every AI
+        #expect(c.chatRound == 3 && !c.showsHandoff)
         let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
         _ = c.handleKeyDown(commandReturn)
         #expect(c.showsHandoff)

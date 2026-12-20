@@ -3,18 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: the terms. What is no text
-// (B4: off screen, controls' labels, toolbars, tab groups, menu bars) never makes a thread; a wrapper of landmarks is a
-// pane only with at most 40 characters of label and 150 of headings and labels (B5).
-
 struct FrontContextPageScopeTermsAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopeTermsAcceptanceTests
 
-    // MARK: - B4: what is no text
-
-    /// A new chat beside a navigation landmark (the first level with a pane, C14), its pane ("pane") holding `content`
-    /// before the box: under 200 characters of text before the box makes it the box's own pane (C14c), 200 a thread.
     static func paneBesideNavigation(_ content: (PageColumn) -> [PageNode]) -> PageNode {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         return Rig.web([.group([
@@ -25,7 +17,6 @@ struct FrontContextPageScopeTermsAcceptanceTests {
 
     static let long = about("Notextword", 250)
 
-    /// A button as Chrome reports one: its words a static text inside it.
     static func button(_ column: PageColumn, _ words: String, role: String = "AXButton") -> PageNode {
         let frame = column.next()
         return PageNode(role: role, label: words, frame: frame, children: [PageNode(role: "AXStaticText", value: words, frame: frame)])
@@ -74,18 +65,12 @@ struct FrontContextPageScopeTermsAcceptanceTests {
                          item.name)
     }
 
-    /// The control: the same 250 characters as visible static text are a thread.
     @Test func b4_c14c_twoHundredFiftyCharactersOfTextMakeTheThread() {
         let page = Self.paneBesideNavigation { [$0.text(Suite.long)] }
         Rig.expectScoped(page, holds: ["Notextword", "[field: Message] Hello"], not: [Rig.navigation], chip: .thread,
                          node: "pane", "250 characters of static text")
     }
 
-    // MARK: - B5, B6: a pane is a pane by its role, in view or not
-
-    /// A new chat's pane ("pane": its heading, the box) beside `pane` (its text in `column`, the pane's own frame
-    /// `frame`, as Chrome reports a group's), no other landmark: the first level with a pane (C14), so the chat is the
-    /// box's own pane (C14c).
     static func newChatBeside(_ column: PageColumn, frame: CGRect, _ pane: (PageColumn) -> PageNode) -> PageNode {
         let right = PageColumn(x: 500)
         var node = pane(column)
@@ -118,15 +103,11 @@ struct FrontContextPageScopeTermsAcceptanceTests {
         },
     ]
 
-    /// B5 and B6 tell a landmark pane and a table pane by role and subrole alone (B4's "off screen" says what is text);
-    /// a pane out of view is still the boundary: the chat is the box's own pane, not the visible page as before.
     @Test(arguments: panesOutOfView)
     func b5_b6_c14c_aPaneOutOfViewIsStillTheBoundary(_ item: PageScopeCase) {
         Rig.expectScoped(item.page(), holds: ["Chatword", "[field: Message] Hello"], not: [Rig.navigation, Rig.inbox],
                          chip: .pane, node: "pane", item.name)
     }
-
-    // MARK: - B5: a wrapper of landmarks: at most 40 characters of label, 150 of headings and labels
 
     struct WrapperCase: Sendable, CustomTestStringConvertible {
         var name: String
@@ -145,10 +126,6 @@ struct FrontContextPageScopeTermsAcceptanceTests {
         WrapperCase(name: "a 111-character heading and a 40-character label", pane: false, heading: 111, label: 40),
     ]
 
-    /// A wrapper holding the case's heading and label, then a navigation and a complementary landmark, after the box's
-    /// branch at a level with 650 characters of messages before it (FrontContextPageScopePanesAcceptanceTests). A pane:
-    /// the level goes, the landmarks' text cut, the wrapper's own heading and label kept (C14b, D20). Not a pane: the
-    /// landmarks are the content's (B5), the level is the thread (C16) and goes whole.
     static func wrapper(_ item: WrapperCase, _ column: PageColumn) -> PageNode {
         .group((item.heading > 0 ? [column.heading(exactly("Wrapheadword", item.heading))] : [])
                + (item.label > 0 ? [column.text(exactly("Wraplabelword", item.label))] : [])

@@ -3,27 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Core gaps round, test author (pass 3). Written for the implementer (AGENTS.md rules 11 and 20).
-//
-// 20a (review of PR #20, finding 1): a resumed Claude session's follow-up is hidden by a fresh `Redaction`
-// (`Composer.resumeSession()` → `sending(_, to: .handOff)` → `Egress.check`), numbered from 1, while the session's
-// earlier rounds were hidden by `ClaudeSessionManager.redacting`, which carries `known` and `numbers`. The follow-up
-// that reaches the session (`services.continueClaudeSession`) must use the session's own numbering.
-//
-// 21a (review of PR #21, finding 1): an empty or whitespace-only Claude Code settings.json is `.value(Data())` for
-// `StoreFile.read`; `keptProviderSettings` throws `settingsUnreadable` and every Claude-session question stops. The
-// coordinator decided: a file with no content (empty after trimming whitespace) can set no gateway, so it counts as no
-// provider settings and the question goes ahead; content that isn't a JSON object still stops it.
-
 @Suite(.serialized)
 struct CoreGapsEgressSettingsAcceptanceTests {
     typealias Session = Quality079EgressReview3AcceptanceTests.SessionRig
     static let commandReturn = Quality079EgressReview3AcceptanceTests.commandReturn
 
-    // MARK: - 20a: the follow-up of a resumed session goes with the session's own numbers
-
-    /// The session's rounds hid Phoenix and Orion; the follow-up names Orion (known: keeps its number) and Zephyr (new:
-    /// the next free number), and nothing hidden goes in clear.
     @Test func aResumedSessionsFollowUpUsesTheSessionsOwnPlaceholderNumbers() async throws {
         try await withInterfaceLanguage("en") {
             let s = Session(words: ["Phoenix", "Orion", "Zephyr"])
@@ -31,7 +15,6 @@ struct CoreGapsEgressSettingsAcceptanceTests {
             let first = try #require(s.fake.last?.messages.first, "the premise: the question reached the session")
             try #require(!first.contains("Phoenix") && !first.contains("Orion"), "the premise: hidden: \(first)")
             let number = { (word: String) -> Int? in
-                // The placeholder that stands in the question where the word was (in order of appearance).
                 let order = ["Phoenix", "Orion"]
                 let marks = first.matches(of: /\[ITEM_(\d+)\]/).compactMap { Int($0.1) }
                 return order.firstIndex(of: word).flatMap { marks.indices.contains($0) ? marks[$0] : nil }
@@ -51,9 +34,6 @@ struct CoreGapsEgressSettingsAcceptanceTests {
         }
     }
 
-    // MARK: - 21a: a settings.json with no content sets no gateway
-
-    /// A settings file whose content is empty after trimming whitespace.
     enum NoContent: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case empty = "an empty file"
         case spaces = "spaces only"
@@ -78,7 +58,6 @@ struct CoreGapsEgressSettingsAcceptanceTests {
         try data.write(to: userFile)
     }
 
-    /// The settings copied for `--settings` are none, and nothing throws.
     @Test(arguments: NoContent.allCases)
     func aSettingsFileWithNoContentCopiesNoProviderSettings(_ file: NoContent) throws {
         try write(file.data)
@@ -87,7 +66,6 @@ struct CoreGapsEgressSettingsAcceptanceTests {
         #expect(copied == nil, "no provider settings were expected: \(String(describing: copied))")
     }
 
-    /// The question goes ahead: a process is started, without `--settings`, and its answer comes.
     @Test(arguments: NoContent.allCases)
     func aSettingsFileWithNoContentDoesNotStopTheQuestion(_ file: NoContent) async throws {
         try write(file.data)

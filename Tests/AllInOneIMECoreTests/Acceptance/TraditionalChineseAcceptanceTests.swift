@@ -3,69 +3,15 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for pinyin in Traditional characters (spec-traditional-chinese.md, Part A, with the owner's decision
-// that the setting is global: typed Chinese is the chosen variant everywhere the app reasons about language), written
-// from the spec by an independent reviewer; the implementer may not edit them. Each test names the spec item it
-// enforces ("s1" item 1 …, "s5" the global effects). The Rime tests with the real pack are in
-// Tests/AllInOneIMERimeTests/Acceptance/TraditionalChineseRimeAcceptanceTests.swift.
-//
-//  1. Setting
-//   s1_theConfigKeyHoldsOneOfThreeValues        `chineseCharacters`: "simplified" | "taiwan" | "hongkong", saved as written;
-//                                                absent stays absent; an unknown value doesn't break the file
-//   s1_absentFollowsThePreferredLanguages        zh-Hant / zh-TW / zh-MO → taiwan, zh-HK → hongkong, others → simplified
-//   s1_absentIsWorkedOutEachTimeItIsRead         the same settings follow a Mac whose language changes, until one is picked
-//   s1_theSettingsDocumentOffersIt               Settings → Input → Chinese: 「字形」/ "Characters", 简体 / 繁體（台灣）/
-//                                                繁體（香港）, next to fuzzy pinyin, as the system says until picked, saved
-//   s1_itSyncsThroughICloud                      another Mac gets it, both ways, and is told to redeploy (`configKeys`)
-//   s1_iCloudRefusesAValueItDoesntKnow           a newer version's value is refused, the Mac's own kept
-//  2. Conversion (rime_ice.custom.yaml)
-//   s2_taiwanPatchesTheSwitchFoundByName         switches/@N/reset: 1 with N where `traditionalization` is; s2twp.json
-//   s2_hongKongPatchUsesS2hk                     s2hk.json
-//   s2_simplifiedHasNoPatchForIt                 no OpenCC config, no switch reset; the file goes when nothing else is in it
-//   s2_thePatchExistsWhenOnlyTheCharactersAreSet written / unchanged / written / removed: what tells the caller to redeploy
-//   s2_fuzzyPinyinAndDictionariesKeepTheCharacters  fuzzy pinyin and personal dictionaries in the same file keep it
-//  3. OpenCC data, the Doctor
-//   s3_doctorExplainsOpenCCConfigNotFound        librime's `opencc config not found`: what to do, in both languages
-//   s3_doctorExplainsOpenCCThatCantInitialize    librime's `Error initializing opencc`: what to do, in both languages
-//  4. Punctuation
-//   s4_traditionalQuotesInThePatch               " 「」 and ' 『』 with Taiwan's and Hong Kong's characters, not Simplified
-//  5. Everywhere else
-//   s5_theLanguageTypedIsTheVariant              zh, zh-Hant-TW, zh-Hant-HK
-//   s5_improveNamesTheVariantAndTeachesInIt      through a session: @improve's prompt names Traditional Chinese (Taiwan) /
-//                                                (Hong Kong), its examples are Traditional; Simplified as before
-//   s5_rewriteStylesStayInTheVariant             the styles rewrite in the variant, their examples in it
-//   s5_translateSkipsTraditionalIntoTraditional  @translate: into zh-Hant from Traditional is skipped, from Simplified not
-//   s5_translateASimplifiedSelectionForTaiwan    (a reading) a Simplified text selected by a Taiwan user is translated
-//   s5_translateThroughTheSessionSkipsTheSameLanguage  through a session: @translate from Traditional into zh-Hant
-//                                                sends nothing, from Simplified it translates; @improve says "Polishing…"
-//   s5_translateAsYouTypeSkipsTheSameLanguage    through a session: typed Traditional goes in as typed into zh-Hant;
-//                                                Simplified typed is translated; Traditional into zh is translated
-//   s5_translateAsYouTypeComesOnIntoAnother      its target, and whether there's anything to translate into
-//   s5_theChipSaysTraditional                    through a session: 「繁 → 英」 / "ZH-HANT → EN", 「中」 for Simplified
-//   s5_replyIsInTheUsersVariant                  through a session: @reply's language is the user's variant for Chinese
-//   s5_autocompleteExamplesFollowTheVariant      the on-device model's examples in the characters typed
-//   s5_screenTextReadsTraditionalFirst           OCR languages: zh-Hant first (and through a session's ⌃V)
-//   s5_remindReadsTraditionalForms               下個禮拜五下午三點, 這個禮拜五, 兩個小時以後; the title as typed
-//   s5_theInputIsNamedWithItsVariant             「中文（繁體）」 in the menu's and Settings' name, 「中文」 otherwise
-//
-// The model is the Claude API stubbed at the HTTP level (`RAStubProtocol`, RefineAcceptanceTests.swift: one host per
-// test), or Apple's on-device model stubbed (`StubAppleModel`). Sessions are `FakeHost`s whose pinyin engine is a
-// `FakeEngine` standing in for Rime with the characters' patch applied: it gives Traditional candidates where Rime would.
-// Interface language as `withInterfaceLanguage` holds it; the system's languages through `Platform.$override`.
-
-// MARK: - Fixtures
-
 enum TCA {
     struct Languages: UserLanguages { var preferred: [String] }
 
-    /// `body` on a Mac whose preferred languages (System Settings → Language & Region) are `languages`.
     static func onMac<T>(preferring languages: [String], _ body: () throws -> T) rethrows -> T {
         var platform = Platform.current
         platform.userLanguages = Languages(preferred: languages)
         return try Platform.$override.withValue(platform) { try body() }
     }
 
-    /// Characters only Simplified Chinese writes (each has a Traditional form of its own), and only Traditional writes.
     static let simplifiedOnly = Set("这个们说为会还过时实觉谢难费点样东见间让话请问题帮级没现车边软网络视频简体吗与应该气欢乐亲爱开关门书买卖读写听记认识务动员经济业产农两头无从众优伤价议约钥带别")
     static let traditionalOnly = Set("這個們說為會還過時實覺謝難費點樣東見間讓話請問題幫級沒現車邊軟網絡視頻簡體嗎與應該氣歡樂親愛開關門書買賣讀寫聽記認識務動員經濟業產農兩頭無從眾優傷價議約鑰帶別週")
 
@@ -73,7 +19,6 @@ enum TCA {
     static func simplified(in text: String) -> String { String(text.filter(simplifiedOnly.contains)) }
     static func traditional(in text: String) -> String { String(text.filter(traditionalOnly.contains)) }
 
-    /// A request as the Claude API got it.
     struct Sent {
         var system: String
         var messages: [(role: String, text: String)]
@@ -88,13 +33,10 @@ enum TCA {
             messages = (json["messages"] as? [[String: Any]] ?? []).map { ($0["role"] as? String ?? "", text($0["content"])) }
         }
 
-        /// The few-shot examples: every message but the last.
         var examples: [String] { messages.dropLast().map(\.text) }
         var last: String { messages.last?.text ?? "" }
     }
 
-    /// Settings with `characters` picked (nil: none, as the system says), typing pinyin and English, translating into
-    /// `outputs`, the Claude API at a host of the test's own.
     static func config(_ characters: ChineseCharacters?, outputs: [OutputLanguage] = [.english], ui: String = "en",
                        host: String = "tca-\(UUID().uuidString.lowercased()).test") -> Config {
         var config = Config.default
@@ -113,8 +55,6 @@ enum TCA {
     static let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48])
 }
 
-/// Text fields typing with `config`: pinyin from a `FakeEngine` (Rime with the characters' patch: its dictionary is the
-/// test's), the model the Claude API at the config's host (`RAStubProtocol`).
 final class TCAWorld: @unchecked Sendable {
     var config: Config
     let engine = FakeEngine()
@@ -138,14 +78,12 @@ final class TCAWorld: @unchecked Sendable {
         return host
     }
 
-    /// "@", the command's name, Tab: "@name ".
     func pick(_ name: String, in field: FakeHost) {
         field.press(FakeHost.at)
         field.type(name)
         field.press(FakeHost.tab)
     }
 
-    /// Pinyin, then Space for its first candidate.
     func pinyin(_ letters: String, as text: String, in field: FakeHost) {
         engine.dictionary[letters] = [text]
         field.type(letters)
@@ -155,8 +93,6 @@ final class TCAWorld: @unchecked Sendable {
     func sent() throws -> [TCA.Sent] { try RAStubProtocol.bodies(host).map(TCA.Sent.init) }
 }
 
-/// The language of a text by its characters, as sure as can be: Traditional-only characters "zh-Hant", other Han
-/// "zh-Hans", else English.
 struct TCALanguages: LanguageIdentifier {
     func dominantLanguage(of text: String, among candidates: [String]) -> (code: String, confidence: Double)? {
         if !TCA.traditional(in: text).isEmpty { return ("zh-Hant", 0.95) }
@@ -165,12 +101,10 @@ struct TCALanguages: LanguageIdentifier {
     }
 }
 
-/// The field a shell's service asks about, set once it is made.
 final class TCAFieldBox: @unchecked Sendable {
     var field: FakeHost?
 }
 
-/// A recognizer that keeps the languages it was asked to read in.
 final class TCARecognizer: TextRecognizer, @unchecked Sendable {
     private let lock = NSLock()
     private var asked: [[String]] = []
@@ -184,11 +118,8 @@ final class TCARecognizer: TextRecognizer, @unchecked Sendable {
     }
 }
 
-// MARK: - The tests
-
 @Suite(MemorySecrets())
 struct TraditionalChineseAcceptanceTests {
-    // MARK: 1. The setting
 
     @Test func s1_theConfigKeyHoldsOneOfThreeValues() throws {
         for characters in [ChineseCharacters.simplified, .taiwan, .hongkong] {
@@ -199,12 +130,10 @@ struct TraditionalChineseAcceptanceTests {
             #expect(written["chineseCharacters"] as? String == characters.rawValue, "saved as written: \(written["chineseCharacters"] ?? "nil")")
         }
         #expect(Set(ChineseCharacters.allCases.map(\.rawValue)) == ["simplified", "taiwan", "hongkong"])
-        // Absent: stays absent when saved (so it goes on following the system).
         let absent = try JSONDecoder().decode(Config.self, from: Data(#"{"fuzzyPinyin": ["z-zh"]}"#.utf8))
         #expect(absent.chineseCharacters == nil)
         let saved = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(absent)) as? [String: Any])
         #expect(saved["chineseCharacters"] == nil)
-        // A value this version doesn't know (a newer one's) is no value: the rest of the file is read.
         let unknown = try JSONDecoder().decode(Config.self, from: Data(#"{"chineseCharacters": "singapore", "fuzzyPinyin": ["z-zh"]}"#.utf8))
         #expect(unknown.chineseCharacters == nil && unknown.fuzzyPinyin == ["z-zh"])
     }
@@ -215,8 +144,6 @@ struct TraditionalChineseAcceptanceTests {
             (["zh-HK"], .hongkong), (["zh-Hant-HK"], .hongkong),
             (["zh-Hans"], .simplified), (["zh-Hans-CN"], .simplified), (["zh-CN"], .simplified), (["zh-SG"], .simplified),
             (["en-US"], .simplified), (["ja-JP"], .simplified), (["fr-FR", "de-DE"], .simplified),
-            // A Taiwan user whose Mac shows English first, Traditional Chinese next, types Traditional (the first Chinese
-            // of their languages says which): what a Taiwan user expects, though the interface is in English.
             (["en-US", "zh-Hant-TW"], .taiwan), (["en-GB", "zh-HK"], .hongkong), (["en-US", "zh-Hans-CN", "zh-Hant-TW"], .simplified),
         ]
         let config = TCA.config(nil)
@@ -235,7 +162,6 @@ struct TraditionalChineseAcceptanceTests {
             #expect(config.typedLanguage(.chinese).code == "zh-Hant-TW")
         }
         TCA.onMac(preferring: ["zh-HK"]) { #expect(config.typedChinese == .hongkong) }
-        // Picked, it no longer follows the system.
         var picked = config
         picked.chineseCharacters = .simplified
         TCA.onMac(preferring: ["zh-Hant-TW"]) { #expect(picked.typedChinese == .simplified) }
@@ -243,8 +169,6 @@ struct TraditionalChineseAcceptanceTests {
         TCA.onMac(preferring: ["zh-Hans-CN"]) { #expect(picked.typedChinese == .hongkong) }
     }
 
-    /// The settings as a settings window gets them (`SettingsService`: Windows' settings document; the Mac's window shows
-    /// the same rows), in a config file of the test's own.
     func service(_ text: String) throws -> (SettingsService, URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tca-settings-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -255,7 +179,6 @@ struct TraditionalChineseAcceptanceTests {
     }
 
     @Test func s1_theSettingsDocumentOffersIt() throws {
-        // In Chinese: 「字形」, its choices in their own characters, next to fuzzy pinyin (Settings → Input → Chinese).
         let (zh, url) = try service(#"{"provider": "anthropic", "uiLanguage": "zh", "inputLanguages": ["zh", "en"]}"#)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         try TCA.onMac(preferring: ["zh-Hant-TW", "en-US"]) {
@@ -270,7 +193,6 @@ struct TraditionalChineseAcceptanceTests {
             let characters = try #require(ids.firstIndex(of: "chineseCharacters"), "not with fuzzy pinyin: \(ids)")
             let fuzzy = try #require(ids.firstIndex(of: "fuzzyPinyin"))
             #expect(abs(characters - fuzzy) == 1, "next to fuzzy pinyin: \(ids)")
-            // Picked: saved, and kept whatever the system says from then on.
             #expect((try? zh.set("chineseCharacters", to: .string("hongkong")).get()) != nil)
             let saved = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
             #expect(saved["chineseCharacters"] as? String == "hongkong")
@@ -280,7 +202,6 @@ struct TraditionalChineseAcceptanceTests {
             #expect(zh.document().field("chineseCharacters")?.value == .string("hongkong"))
             #expect(reloaded.typedChinese == .hongkong)
         }
-        // In English.
         let (en, enURL) = try service(#"{"provider": "anthropic", "uiLanguage": "en", "inputLanguages": ["zh", "en"], "chineseCharacters": "simplified"}"#)
         defer { try? FileManager.default.removeItem(at: enURL.deletingLastPathComponent()) }
         let field = try #require(en.document().field("chineseCharacters"))
@@ -292,7 +213,7 @@ struct TraditionalChineseAcceptanceTests {
     @Test func s1_itSyncsThroughICloud() {
         let world = ICAWorld()
         let a = world.mac("A") { $0.chineseCharacters = .taiwan }
-        let b = world.mac("B")  // none picked yet
+        let b = world.mac("B")
         #expect(a.sync(at: 10).outcome == .synced)
         let first = b.sync(at: 20)
         #expect(b.config.chineseCharacters == .taiwan, "B got A's characters")
@@ -313,9 +234,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(report.refused["chineseCharacters"] != nil, "\(report.refused)")
     }
 
-    // MARK: 2. The conversion: rime_ice.custom.yaml
-
-    /// A Rime user folder and a schema like rime-ice's in a folder of their own: `switches` as `schemaText` has them.
     struct RimeFolder {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tca-rime-\(UUID().uuidString)", isDirectory: true)
         var user: URL { root.appendingPathComponent("Rime", isDirectory: true) }
@@ -358,13 +276,11 @@ struct TraditionalChineseAcceptanceTests {
             try FuzzyPinyin.apply(fuzzy, characters: characters, schema: schema, userDir: user)
         }
 
-        /// The patch's lines, trimmed.
         var lines: [String] { (patchText ?? "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) } }
 
         func remove() { try? FileManager.default.removeItem(at: root) }
     }
 
-    /// rime-ice's own list: the switch is the third (@2) …
     static let rimeIceSwitches = """
           - name: ascii_mode
             states: [ 中, Ａ ]
@@ -378,7 +294,6 @@ struct TraditionalChineseAcceptanceTests {
           - name: full_shape
             states: [ 半角, 全角 ]
         """
-    /// … another order, items written in a flow: found by its name, wherever it is.
     static let movedSwitches = """
           - { name: ascii_mode, states: [ 中, Ａ ], reset: 0 }
           - { name: emoji, states: [ 💀, 😄 ], reset: 1 }
@@ -411,13 +326,11 @@ struct TraditionalChineseAcceptanceTests {
     @Test func s2_simplifiedHasNoPatchForIt() throws {
         let folder = try RimeFolder(switches: Self.rimeIceSwitches)
         defer { folder.remove() }
-        // With fuzzy pinyin (something else in the file): nothing of the characters in it.
         #expect(try folder.apply(.simplified, fuzzy: ["z-zh"]) == .written)
         let text = try #require(folder.patchText)
         #expect(text.contains("speller/algebra"), "fuzzy pinyin still written: \(text)")
         #expect(!text.contains("traditionalize") && !text.contains("opencc") && !text.contains("switches/@"), "\(text)")
         #expect(!text.contains("「") && !text.contains("『"), "rime-ice's own quotation marks: \(text)")
-        // Nothing else: no file at all.
         _ = try folder.apply(.simplified, fuzzy: [])
         #expect(folder.patchText == nil, "\(folder.patchText ?? "")")
     }
@@ -440,7 +353,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(try folder.apply(.taiwan, fuzzy: ["z-zh"]) == .written)
         var text = try #require(folder.patchText)
         #expect(text.contains("speller/algebra") && text.contains("traditionalize/opencc_config: s2twp.json"), "\(text)")
-        // A personal dictionary imported (and removed) writes the same file: the characters stay in it.
         let store = PersonalDictionaryStore(userDirectory: folder.user, schema: folder.schema)
         let source = folder.root.appendingPathComponent("team.dict.yaml")
         try "---\nname: team_words\nversion: \"1\"\n...\n霁鸢星槎\tce shi ci ku\t900000\n".write(to: source, atomically: true, encoding: .utf8)
@@ -453,9 +365,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(text.contains("traditionalize/opencc_config: s2hk.json") && !text.contains("translator/dictionary"), "\(text)")
     }
 
-    // MARK: 3. The Doctor and OpenCC's data
-
-    /// librime's log (glog) as the Doctor reads it, with the user's home in the path.
     static func doctor(_ line: String) -> (lines: [String], en: String, zh: String, report: String) {
         let lines = Doctor.summarizeLogLines([line], home: "/Users/tca-someone")
         var facts = Doc.healthy
@@ -486,21 +395,16 @@ struct TraditionalChineseAcceptanceTests {
         #expect(found.zh.contains("OpenCC") && found.zh.contains("繁") && found.zh.contains("重新安装"), "\(found.zh)")
     }
 
-    // MARK: 4. Punctuation
-
     @Test func s4_traditionalQuotesInThePatch() throws {
         for characters in [ChineseCharacters.taiwan, .hongkong] {
             let folder = try RimeFolder(switches: Self.rimeIceSwitches)
             defer { folder.remove() }
             _ = try folder.apply(characters)
             let punctuation = folder.lines.filter { $0.contains("punctuator") }
-            // `"` is the key of the line with 「」 (written \" in the quoted key), `'` of the one with 『』.
             #expect(punctuation.contains { $0.contains("「") && $0.contains("」") && $0.contains(#"\""#) }, "\(characters): \(punctuation)")
             #expect(punctuation.contains { $0.contains("『") && $0.contains("』") && $0.contains("'") }, "\(characters): \(punctuation)")
         }
     }
-
-    // MARK: 5. Everywhere else
 
     @Test func s5_theLanguageTypedIsTheVariant() {
         #expect(TCA.config(.simplified).typedLanguage(.chinese).code == "zh")
@@ -510,7 +414,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(ChineseCharacters.taiwan.language.isChinese && ChineseCharacters.hongkong.language.isChinese)
     }
 
-    /// @improve in a text field: pinyin, the candidate, ⏎; the request the model got.
     @Test(arguments: [
         (ChineseCharacters.taiwan, "這個功能太難用了", "Traditional Chinese (Taiwan)"),
         (ChineseCharacters.hongkong, "這個功能太難用了", "Traditional Chinese (Hong Kong)"),
@@ -551,13 +454,11 @@ struct TraditionalChineseAcceptanceTests {
         }
     }
 
-    /// The system prompt of `mode` on `text` with `config`.
     static func system(_ text: String, _ mode: WritingMode, _ config: Config) -> String {
         Prompt.request(for: text, mode: mode, config: config).system.map(\.text).joined(separator: "\n")
     }
 
     @Test func s5_translateSkipsTraditionalIntoTraditional() {
-        // Traditional typed, Traditional Chinese among the output languages: the same language, nothing to translate it into.
         for characters in [ChineseCharacters.taiwan, .hongkong] {
             let config = TCA.config(characters, outputs: [.english, TCA.zhHant])
             let plan = WritingPlan.make(.translate, text: "這個功能太難用了", config: config)
@@ -566,21 +467,16 @@ struct TraditionalChineseAcceptanceTests {
             let system = Self.system("這個功能太難用了", .translate, config)
             #expect(!system.contains("Traditional Chinese"), "\(characters): no Traditional Chinese line asked for:\n\(system)")
         }
-        // Simplified typed: a translation into it.
         let simplified = TCA.config(.simplified, outputs: [.english, TCA.zhHant])
         let plan = WritingPlan.make(.translate, text: "这个功能太难用了", config: simplified)
         let targets = ([plan.versions].compactMap { $0 } + plan.translations).map(\.code)
         #expect(targets.contains("zh-Hant") && targets.contains("en"), "\(targets)")
         #expect(Self.system("这个功能太难用了", .translate, simplified).contains("Traditional Chinese"))
-        // Traditional typed, into Simplified Chinese: a translation (the other way round).
         let intoSimplified = TCA.config(.taiwan, outputs: [.english, .chinese])
         let back = WritingPlan.make(.translate, text: "這個功能太難用了", config: intoSimplified)
         #expect(([back.versions].compactMap { $0 } + back.translations).map(\.code).contains("zh"))
     }
 
-    /// A reading of "from Simplified it's a translation" (item 5): a Taiwan user who selects a text written in Simplified
-    /// characters (a page from the mainland) and asks for it in Traditional Chinese expects it in Traditional characters.
-    /// What is typed is the chosen variant; a selection says by its own characters which script it is in.
     @Test func s5_translateASimplifiedSelectionForTaiwan() {
         let config = TCA.config(.taiwan, outputs: [.english, TCA.zhHant])
         let plan = WritingPlan.make(.translate, text: "这个功能太难用了，下个版本再改吧", config: config)
@@ -588,9 +484,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(targets.contains("zh-Hant"), "a Simplified text asked into Traditional Chinese is translated into it: \(targets)")
     }
 
-    /// @translate in a text field whose only output language is Traditional Chinese: Traditional typed is in it already
-    /// (the same language: nothing to translate it into, nothing sent), Simplified typed is translated. @improve on
-    /// Traditional with that output language is polishing, as the panel says while the model works.
     @Test func s5_translateThroughTheSessionSkipsTheSameLanguage() async throws {
         for (characters, typed) in [(ChineseCharacters.taiwan, "台灣很美"), (.hongkong, "香港很美")] {
             let world = TCAWorld(characters, outputs: [TCA.zhHant])
@@ -628,7 +521,6 @@ struct TraditionalChineseAcceptanceTests {
     }
 
     @Test func s5_translateAsYouTypeSkipsTheSameLanguage() async throws {
-        // Traditional typed, into Traditional Chinese: in as typed, nothing collected, nothing sent.
         for (characters, typed) in [(ChineseCharacters.taiwan, "台灣很美"), (.hongkong, "香港很美")] {
             let world = TCAWorld(characters, outputs: [TCA.zhHant, .english])
             await withInterfaceLanguage("en") {
@@ -639,7 +531,6 @@ struct TraditionalChineseAcceptanceTests {
                 #expect(RAStubProtocol.bodies(world.host).isEmpty)
             }
         }
-        // Simplified typed, into Traditional Chinese: collected, ⏎ translates.
         let simplified = TCAWorld(.simplified, outputs: [TCA.zhHant, .english])
         RAStubProtocol.enqueue(simplified.host, .answer("ZHHANT: 台灣很美"))
         await withInterfaceLanguage("en") {
@@ -650,7 +541,6 @@ struct TraditionalChineseAcceptanceTests {
             field.press(FakeHost.enter)
             #expect(field.settle { !RAStubProtocol.bodies(simplified.host).isEmpty }, "translated")
         }
-        // Traditional typed, into Simplified Chinese: translated.
         let intoSimplified = TCAWorld(.taiwan, outputs: [.chinese, .english])
         RAStubProtocol.enqueue(intoSimplified.host, .answer("ZH: 台湾很美"))
         await withInterfaceLanguage("en") {
@@ -664,7 +554,6 @@ struct TraditionalChineseAcceptanceTests {
     }
 
     @Test func s5_translateAsYouTypeComesOnIntoAnother() {
-        // Chinese typed alone, Traditional Chinese and English to translate into.
         var config = TCA.config(.taiwan, outputs: [TCA.zhHant, .english])
         config.setOrder([Language.chinese])
         var state = TranslateMode.State()
@@ -672,7 +561,6 @@ struct TraditionalChineseAcceptanceTests {
         config.chineseCharacters = .simplified
         state = TranslateMode.State()
         #expect(state.enter(last: nil, config: config)?.target == TCA.zhHant, "Simplified typed: into Traditional Chinese")
-        // Traditional Chinese the only output language: nothing to translate into with Traditional characters.
         config.setOrder([TCA.zhHant])
         #expect(config.hasLanguageToTranslateInto)
         config.chineseCharacters = .hongkong
@@ -688,7 +576,6 @@ struct TraditionalChineseAcceptanceTests {
             let world = TCAWorld(characters, outputs: [.english], ui: ui)
             world.engine.dictionary["henmei"] = ["很美"]
             await withInterfaceLanguage(ui) {
-                // The shell shows the composer's chip while the mode is on (`SessionServices.translateChip`).
                 let shown = TCAFieldBox()
                 let field = world.field { $0.translateChip = { shown.field?.composer.translateModeChip() } }
                 shown.field = field
@@ -702,7 +589,6 @@ struct TraditionalChineseAcceptanceTests {
         }
     }
 
-    /// @reply to a selected message, ⏎: the language the reply is asked in.
     func replyLanguage(_ characters: ChineseCharacters, message: String) async throws -> String {
         let world = TCAWorld(characters)
         RAStubProtocol.enqueue(world.host, .answer("OK"))
@@ -717,7 +603,6 @@ struct TraditionalChineseAcceptanceTests {
                 field.press(FakeHost.enter)
                 #expect(field.settle { !RAStubProtocol.bodies(world.host).isEmpty }, "nothing was sent")
                 let sent = try #require(try world.sent().first)
-                // The user's message (the system prompt explains the tag).
                 let message = sent.last
                 guard let start = message.range(of: "<reply_language>"),
                       let end = message.range(of: "</reply_language>", range: start.upperBound..<message.endIndex)
@@ -728,20 +613,17 @@ struct TraditionalChineseAcceptanceTests {
     }
 
     @Test func s5_replyIsInTheUsersVariant() async throws {
-        // The other party writes Simplified (from the mainland): a Taiwan or Hong Kong user replies in their own.
         #expect(try await replyLanguage(.taiwan, message: "明天的会几点开始？") == "Traditional Chinese (Taiwan)")
         #expect(try await replyLanguage(.hongkong, message: "明天的会几点开始？") == "Traditional Chinese (Hong Kong)")
         #expect(try await replyLanguage(.taiwan, message: "明天的會幾點開始？") == "Traditional Chinese (Taiwan)")
-        // A Simplified user replying to Traditional writes Simplified.
         #expect(try await replyLanguage(.simplified, message: "明天的會幾點開始？") == "Simplified Chinese")
-        // Not Chinese: the other party's language, whatever the characters.
         #expect(try await replyLanguage(.taiwan, message: "What time does the meeting start tomorrow?") == "English")
     }
 
     @Test func s5_autocompleteExamplesFollowTheVariant() async throws {
         for characters in [ChineseCharacters.taiwan, .hongkong, .simplified] {
             var config = TCA.config(characters)
-            config.provider = .apple  // the on-device model: the one autocomplete gives examples
+            config.provider = .apple
             let fixed = config
             let model = StubAppleModel(answer: ["一起去吃飯吧"])
             let converter = Converter(loadConfig: { fixed }, appleModel: model)
@@ -766,7 +648,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(ScreenText.languages(TCA.config(.hongkong)).first == "zh-Hant")
         #expect(ScreenText.languages(TCA.config(.simplified)).first == "zh-Hans")
         TCA.onMac(preferring: ["zh-Hant-HK"]) { #expect(ScreenText.languages(TCA.config(nil)).first == "zh-Hant") }
-        // A screenshot pasted into @reply with ⌃V is read in them.
         for (characters, first) in [(ChineseCharacters.taiwan, "zh-Hant"), (.simplified, "zh-Hans")] {
             let world = TCAWorld(characters)
             let recognizer = TCARecognizer()
@@ -784,14 +665,13 @@ struct TraditionalChineseAcceptanceTests {
     @Test func s5_remindReadsTraditionalForms() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Taipei"))
-        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 10)))  // a Monday
-        let parser = ReminderParser(calendar: calendar) { _ in [] }  // its own rules only, as of `now`
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 10)))
+        let parser = ReminderParser(calendar: calendar) { _ in [] }
         for (traditional, simplified, title) in [("下個禮拜五下午三點開會", "下个礼拜五下午三点开会", "開會"),
                                                  ("這個禮拜五下午三點交報告", "这个礼拜五下午三点交报告", "交報告")] {
             let read = parser.parse(traditional, now: now), reference = parser.parse(simplified, now: now)
             #expect(reference.due?.hour == 15, "the Simplified sentence is read: \(reference)")
             #expect(read.due == reference.due && read.hasTime, "\(traditional): \(read) (Simplified: \(reference))")
-            // What to be reminded of stays as the user typed it.
             #expect(read.title == title, "\(traditional): \(read.title)")
         }
         let later = parser.parse("兩個小時以後喝水", now: now)
@@ -809,7 +689,6 @@ struct TraditionalChineseAcceptanceTests {
         #expect(SessionText.inputName(.chinese, language: en, chinese: .taiwan).contains("Traditional"))
         #expect(!SessionText.inputName(.chinese, language: en, chinese: .simplified).contains("Traditional"))
         #expect(SessionText.inputName(.english, language: zh, chinese: .taiwan) == SessionText.inputName(.english, language: zh))
-        // Settings: the input languages' row names it so.
         let (service, url) = try service(#"{"provider": "anthropic", "uiLanguage": "zh", "inputLanguages": ["zh", "en"], "chineseCharacters": "taiwan"}"#)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let languages = try #require(service.document().field("inputLanguages"))

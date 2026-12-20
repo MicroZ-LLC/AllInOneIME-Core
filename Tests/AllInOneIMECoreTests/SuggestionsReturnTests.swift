@@ -3,15 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Return on the rows, Code's (its pack's keywords and snippets, the field's own words) and plugins' alike: it picks the
-/// chosen row at once, as an IDE does, in every app (decision 31): ordinary apps, code editors, chat apps, browsers and
-/// terminals. The first row that puts something in is chosen and drawn selected from the start; where none does, Return
-/// is the app's. The footer is the same everywhere. The rig: Acceptance/SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsReturnTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// A world with the Code input in Python, the shipped pack installed.
     static func coding() throws -> SuggestionsWorld {
         let world = SuggestionsWorld()
         world.addCode("python", packs: [try SuggestionsCodingPacksTests.shipped("python")])
@@ -22,17 +17,12 @@ struct SuggestionsReturnTests {
     static let notes = "com.apple.Notes"
     static let terminal = "com.apple.Terminal"
 
-    /// The caret moves back the session asked for since output `start`.
     static func moves(_ field: SuggestionsField, since start: Int) -> [Int] {
         field.host.outputs.dropFirst(start).compactMap { output -> Int? in
             if case let .moveCaret(back, _) = output { return back } else { return nil }
         }
     }
 
-    // MARK: - Return
-
-    /// Notes (an ordinary app): "ret" and Return put in "return", no ↓ first; a snippet goes in with its caret, and a word
-    /// of the field the same way.
     @Test func returnPicksACodingRowAtOnceInOrdinaryApps() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -51,7 +41,6 @@ struct SuggestionsReturnTests {
             #expect(snippet.document == "print()", "\(snippet.document.debugDescription)")
             #expect(Self.moves(snippet, since: before) == [1], "the caret at its $0: \(Self.moves(snippet, since: before))")
 
-            // A pack with nothing of its own: the field's words alone.
             let words = SuggestionsWorld()
             words.addCode("example", packs: [CodingLanguagePack(language: "example", title: "Example", version: "1.0.0", keywords: [],
                                                                 snippets: [])])
@@ -64,8 +53,6 @@ struct SuggestionsReturnTests {
         }
     }
 
-    /// VS Code (a code editor): Return puts in the first row, a coding row. A snippet goes in as its trigger there: with
-    /// the trigger typed in full it has nothing to add, no row is chosen, and Return is the editor's.
     @Test func returnPicksTheFirstCodingRowInCodeEditors() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -83,8 +70,6 @@ struct SuggestionsReturnTests {
         }
     }
 
-    /// Chat apps, browsers and terminals: Return picks coding rows there too while they show (decision 31), as the class
-    /// puts them in (a terminal: the keyword).
     @Test(arguments: [(SuggestionsApps.slack, false), (SuggestionsApps.chrome, false), ("com.apple.Terminal", true)])
     func returnPicksCodingRowsInChatAppsAndTerminalsToo(_ app: String, _ terminal: Bool) async throws {
         try await inEnglish {
@@ -97,8 +82,6 @@ struct SuggestionsReturnTests {
         }
     }
 
-    /// A plugin's rows: Return takes the chosen row at once too, the first, no ↓ first (decision 31), with Code's rows
-    /// about or not.
     @Test func aPluginsRowsAreTakenByReturnAtOnce() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -113,9 +96,6 @@ struct SuggestionsReturnTests {
         }
     }
 
-    // MARK: - The footer
-
-    /// The footer says the keys, the same in every app and for every kind of row (decision 31).
     @Test func theFooterIsTheSameEverywhere() async throws {
         try await inEnglish {
             let footer = "Tab or \(Self.enter) insert · ↑↓ choose · → or Esc close"
@@ -140,10 +120,6 @@ struct SuggestionsReturnTests {
         }
     }
 
-    // MARK: - The highlight
-
-    /// The first row is chosen and drawn selected from the start (`PanelModel.highlighted`), plugins' rows and Code's, in
-    /// every class of app (decision 31); ↓ and ↑ move it at once.
     @Test func theFirstRowIsChosenFromTheStartEverywhere() async throws {
         try await inEnglish {
             let all = ["#7001", "#7002", "#7090", "#7100", "#789"]

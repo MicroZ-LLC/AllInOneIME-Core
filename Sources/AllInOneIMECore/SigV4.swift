@@ -4,7 +4,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// AWS Signature Version 4 request signer (header-based, non-S3 services).
 public struct SigV4Signer: Sendable {
     public let credentials: AWSCredentials
     public let region: String
@@ -16,10 +15,6 @@ public struct SigV4Signer: Sendable {
         self.service = service
     }
 
-    /// Adds `X-Amz-Date`, `X-Amz-Security-Token` (when present) and `Authorization`.
-    /// Every header already set on the request, plus `host`, is signed, so set all headers first. Signed at the real time
-    /// (`Date()`), never a shell's or a test's clock (`Platform.clock`): AWS refuses a request signed more than five
-    /// minutes off.
     public func sign(_ request: inout URLRequest, body: Data, date: Date = Date()) {
         guard let url = request.url, let host = url.host else { return }
         let amzDate = Self.amzDate(date)
@@ -50,8 +45,6 @@ public struct SigV4Signer: Sendable {
                 + "SignedHeaders=\(canonical.signedHeaders), Signature=\(signature)",
             forHTTPHeaderField: "Authorization")
     }
-
-    // MARK: - Building blocks (internal for tests)
 
     static func canonicalRequest(
         method: String, encodedPath: String, encodedQuery: String,
@@ -95,8 +88,6 @@ public struct SigV4Signer: Sendable {
         return key
     }
 
-    /// Non-S3 services expect each path segment URI-encoded again on top of the
-    /// encoding already present in the request path (e.g. `%3A` becomes `%253A`).
     static func canonicalURI(encodedPath: String) -> String {
         guard !encodedPath.isEmpty else { return "/" }
         return encodedPath
@@ -105,7 +96,6 @@ public struct SigV4Signer: Sendable {
             .joined(separator: "/")
     }
 
-    /// Query pairs are expected to be already percent-encoded; they are sorted by name, then value.
     static func canonicalQuery(_ encodedQuery: String) -> String {
         guard !encodedQuery.isEmpty else { return "" }
         var pairs: [(name: String, value: String)] = []
@@ -118,7 +108,6 @@ public struct SigV4Signer: Sendable {
         return encoded.joined(separator: "&")
     }
 
-    /// RFC 3986 unreserved characters stay; everything else is %XX (uppercase hex).
     static func uriEncode(_ s: String) -> String {
         var out = ""
         for byte in s.utf8 {
@@ -134,7 +123,6 @@ public struct SigV4Signer: Sendable {
         return out
     }
 
-    /// Trim and collapse runs of spaces, per the SigV4 canonical header rules.
     static func normalizeHeaderValue(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespaces)
             .split(separator: " ", omittingEmptySubsequences: true)

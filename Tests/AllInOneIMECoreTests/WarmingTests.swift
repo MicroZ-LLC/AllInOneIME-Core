@@ -3,15 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The model made ready before ⏎ (InputSession+Warming.swift): the on-device model loaded as the draft becomes an AI
-/// command or Translate as You Type turns on, a cloud provider's connection opened then (a HEAD with nothing of the
-/// user's, `ConnectionWarmth`), and at the first key of a field with cloud autocomplete.
 @Suite(.serialized)
 struct WarmingTests {
-    /// This test's own HTTP server (each test has a new instance of the suite): its requests, its HEADs, nobody else's.
     let http = StubHTTP()
 
-    /// The on-device model, counting the times it was loaded ahead (`AppleGuidedBackend.prewarm`).
     final class WarmingModel: AppleGuidedBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
         let contextSize = 4096
@@ -38,8 +33,6 @@ struct WarmingTests {
         }
     }
 
-    /// A field with `settings`, its requests on `session` (a stub's; else one that answers nothing), the origins a
-    /// request succeeded at kept in memory, never in the user's caches (`BedrockClient(session:)`).
     func host(_ settings: Settings, model: WarmingModel = WarmingModel(), clock: Uptime = Uptime(), session: URLSession? = nil,
               converter: Converter? = nil, _ adjust: (inout SessionServices) -> Void = { _ in }) -> FakeHost {
         let converter = converter ?? Converter(client: BedrockClient(session: session ?? http.session()),
@@ -55,37 +48,23 @@ struct WarmingTests {
         return host
     }
 
-    /// A converter on the stub's session whose client has seen a request succeed at each of `origins` (as one does,
-    /// `ConnectionWarmth.answered`).
     func converter(_ settings: Settings, succeededAt origins: [String]) -> Converter {
         let converter = Converter(client: BedrockClient(session: http.session()), loadConfig: { settings.config })
         for origin in origins { converter.client.bedrock.warmth.succeeded.remember(origin) }
         return converter
     }
 
-    /// `host`'s work's answers handed to its session for `seconds`, whatever they are (a HEAD made ready starts only once
-    /// the session has checked again: `InputSession.warmDue`).
     func answer(_ host: FakeHost, for seconds: TimeInterval = 0.1) {
         let deadline = Date().addingTimeInterval(seconds)
         host.settle(timeout: seconds) { Date() >= deadline }
     }
 
-    /// `condition` waited for, up to a minute. The model is loaded on a task of its own at utility priority
-    /// (`Converter.prewarmOnDevice`), and the process's global queues run about as many threads at once as there are
-    /// cores: while that many are busy, the task waits for one to be free. In a full parallel test run that can be
-    /// seconds (GitHub's hosted runner has three cores, and the suite runs 16 tests at once there): 5 s failed there, and
-    /// with as many threads kept busy alongside for 15 s the task ran only after them. It holds as soon as the task runs.
     func settled(_ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(60)
         while !condition(), Date() < deadline { Thread.sleep(forTimeInterval: 0.01) }
         return condition()
     }
 
-    // MARK: - The on-device model
-
-    /// "@" alone loads nothing (a mention, a sum, an app); "@hello" with Ask AI highlighted loads it once, and typing on,
-    /// the command picked, doesn't again; a minute later, in another field, the next AI command loads it again. The
-    /// commands that ask no model (`@note`, `@agent`: the agent has its own) don't.
     @Test func anAICommandLoadsTheOnDeviceModel() async {
         await withInterfaceLanguage("en") {
             let (model, clock, store) = (WarmingModel(), Uptime(), AutocompleteStore())
@@ -113,7 +92,6 @@ struct WarmingTests {
         }
     }
 
-    /// Translate as You Type turned on in a field: the model it translates with loaded.
     @Test func translateAsYouTypeLoadsTheOnDeviceModel() async {
         await withInterfaceLanguage("en") {
             let model = WarmingModel()
@@ -123,7 +101,6 @@ struct WarmingTests {
         }
     }
 
-    /// In an app with no AI, and during secure input: nothing loaded (nothing would be asked).
     @Test func noAIAndSecureInputLoadNothing() async {
         await withInterfaceLanguage("en") {
             let settings = Settings(.apple)
@@ -139,11 +116,6 @@ struct WarmingTests {
         }
     }
 
-    // MARK: - A cloud provider's connection
-
-    /// One @'s highlighted row an AI command ("@hello": Improve), the Claude API at its own address, where a request
-    /// succeeded before: one HEAD to its origin, with no key, no credentials, no body, on the requests' own session; none
-    /// again while the draft stays one, nor within `ConnectionWarmth.idle` of it.
     @Test func anAICommandOpensTheProvidersConnection() async throws {
         try await withInterfaceLanguage("en") {
             let server = "api.anthropic.com"
@@ -160,7 +132,6 @@ struct WarmingTests {
             host.type("i")
             host.press(FakeHost.tab)
             host.type("hello")
-            // Another field, its draft an AI command too, on the same session: nothing went there for 90 s yet.
             let next = self.host(settings, session: http.session(), converter: converter)
             next.type("@hello")
             answer(next)
@@ -168,8 +139,6 @@ struct WarmingTests {
         }
     }
 
-    /// Bedrock: its region's endpoint, the region the settings name; without one, the endpoint a request succeeded at
-    /// last (nothing of the AWS files or the environment read).
     @Test func bedrocksConnectionIsItsRegions() async {
         await withInterfaceLanguage("en") {
             let (named, last) = ("bedrock-runtime.warm-west-9.amazonaws.com", "bedrock-runtime.warm-north-4.amazonaws.com")
@@ -188,8 +157,6 @@ struct WarmingTests {
         }
     }
 
-    /// AllInOneIME Cloud gets no HEAD (it would run the service); nor does any provider in an app with no AI, or during
-    /// secure input.
     @Test func noHEADForTheHostedServiceNoAIOrSecureInput() async {
         await withInterfaceLanguage("en") {
             let server = "api.openai.com"
@@ -213,7 +180,6 @@ struct WarmingTests {
         }
     }
 
-    /// Translate as You Type turned on with a cloud provider: no HEAD (only an AI command and autocomplete open one).
     @Test func translateAsYouTypeOpensNoConnection() async {
         await withInterfaceLanguage("en") {
             let server = "api.anthropic.com"
@@ -227,7 +193,6 @@ struct WarmingTests {
         }
     }
 
-    /// Cloud autocomplete: the field's first key that types opens the connection, before the pause is over.
     @Test func autocompletesFirstKeyOpensTheConnection() async {
         await withInterfaceLanguage("en") {
             let server = "generativelanguage.googleapis.com"
@@ -245,10 +210,6 @@ struct WarmingTests {
         }
     }
 
-    // MARK: - When a HEAD goes
-
-    /// One @: "@" alone opens nothing, also with ↓ onto an AI command (it is often a mention, a sum, an app); text typed
-    /// with an AI row highlighted does, and so does "@" alone on a selection, whose first row is the AI's.
     @Test func oneAtOpensTheConnectionOnlyForTextOrASelection() async {
         await withInterfaceLanguage("en") {
             let server = "api.anthropic.com"
@@ -270,12 +231,8 @@ struct WarmingTests {
         }
     }
 
-    /// Only where a real request succeeded before: none for a provider no request went to (Bedrock, the default
-    /// provider, for someone who never set it up), none after a request that was refused; after one answered, the next
-    /// AI command opens the connection. A base URL of the user's is never one, answered or not.
     @Test func onlyWhereARequestSucceededBefore() async throws {
         func heads(_ host: String) -> Int { http.requests(host: host).filter { $0.httpMethod == "HEAD" }.count }
-        /// An AI command typed in a field of `settings` whose requests `converter` makes (nil: one of its own).
         func typeAnAICommand(_ settings: Settings, converter: Converter? = nil) async {
             await withInterfaceLanguage("en") {
                 let field = host(settings, session: http.session(), converter: converter)
@@ -302,13 +259,11 @@ struct WarmingTests {
         http.register(host: server, StubURLProtocol.Response(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: []))
         do { for try await _ in converter.convert("hello again") {} } catch {}
         #expect(converter.client.bedrock.warmth.succeeded.knows("https://api.anthropic.com:443"))
-        // Idle since the request: the next AI command opens the connection.
         let clock = Uptime()
         let later = ConnectionWarmth(succeeded: converter.client.bedrock.warmth.succeeded, now: { clock.now })
         clock.advance(ConnectionWarmth.idle + 1)
         #expect(later.due(try #require(URL(string: "https://api.anthropic.com"))))
 
-        // A relay of the user's, answered: never remembered, never warmed.
         let relay = "warm-relay.example.com"
         http.register(host: relay, StubURLProtocol.Response(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: []))
         let custom = Settings(.anthropic)
@@ -322,9 +277,6 @@ struct WarmingTests {
         #expect(heads(relay) == 0, "no HEAD to a base URL of the user's")
     }
 
-    /// Only for a provider at its own default base URL: one of the user's is never warmed, even on another built-in
-    /// provider's host where a request succeeded (Anthropic set to OpenAI's address, after an OpenAI success: no HEAD
-    /// there, nor to Anthropic's). Its own written with a "/" after it, or its host in capitals, is its own.
     @Test func aCustomBaseURLIsNeverWarmedEvenOnABuiltInHost() async {
         await withInterfaceLanguage("en") {
             func heads(_ host: String) -> Int { http.requests(host: host).filter { $0.httpMethod == "HEAD" }.count }
@@ -347,7 +299,6 @@ struct WarmingTests {
                                      ("https://generativelanguage.googleapis.com", .gemini)] {
                 #expect(ConnectionWarmth.isDefault(base, for: provider), "\(base) for \(provider)")
             }
-            // At its own address again, the same success known: warmed.
             settings.config.anthropic.baseURL = nil
             let own = host(settings, session: http.session(), converter: converter)
             own.type("@hello")
@@ -355,10 +306,6 @@ struct WarmingTests {
         }
     }
 
-    /// Checked again right before the HEAD starts, not only when it is asked for: made ready off the session's thread, it
-    /// comes back and goes only if secure input is still off, the app still has AI, and the provider and its base URL are
-    /// still the ones it was asked for (in the field it was asked for in). One changed between: no HEAD. Nothing changed:
-    /// it goes.
     @Test func checkedAgainRightBeforeTheHEADStarts() async {
         await withInterfaceLanguage("en") {
             let server = "api.anthropic.com"
@@ -380,7 +327,6 @@ struct WarmingTests {
                     $0.secureInputActive = { secure.withLock { $0 } }
                 }
                 host.type("@hello")
-                // Asked for and made ready, not started: the session hasn't heard back yet.
                 #expect(host.waitForAnswer(timeout: 5) { if case .task(_, .warmDue) = $0 { true } else { false } }, "\(change)")
                 #expect(heads() == 0, "\(change): not before the session checked again")
                 make(settings, secure, host)
@@ -394,9 +340,6 @@ struct WarmingTests {
         }
     }
 
-    /// The last check and the HEAD's start are one step: the HEAD is made ready first (its request and its task), then
-    /// checked and started at once, nothing scheduled between. A fake that turns secure input on once the HEAD is made
-    /// ready, before it would start: no HEAD goes, and the one made ready is cancelled unsent. Nothing turned on: it goes.
     @Test func secureInputOnBetweenTheHEADMadeReadyAndItsStart() async {
         await withInterfaceLanguage("en") {
             let server = "api.anthropic.com"
@@ -430,7 +373,6 @@ struct WarmingTests {
         }
     }
 
-    /// At most one HEAD per origin in 90 s: a request counts as something sent.
     @Test func aHEADGoesOnlyAfterAnIdlePeriod() throws {
         let clock = Uptime()
         let origins = WarmOrigins(file: nil)
@@ -444,14 +386,10 @@ struct WarmingTests {
         #expect(!warmth.due(api), "a request went 89 s ago")
         clock.advance(2)
         #expect(warmth.due(api))
-        // Another service is another connection; none to one no request succeeded at.
         #expect(warmth.due(try #require(URL(string: "https://api.anthropic.com"))))
         #expect(!warmth.due(try #require(URL(string: "https://generativelanguage.googleapis.com"))))
     }
 
-    /// Only to a built-in provider's own host at its default address: the Claude API's, the Gemini API's, OpenAI's,
-    /// Bedrock's in a region. Never a base URL of the user's (another service, a relay, another port, a model on this Mac
-    /// or the network), never plain http, never the hosted service.
     @Test func aHEADGoesOnlyToABuiltInProvidersOwnHost() throws {
         let custom = ["https://api.deepseek.com", "https://dashscope.aliyuncs.com/compatible-mode/v1", "https://llm.example.com/v1",
                       "https://api.openai.com:8443/v1", "https://api.openai.com.relay.example/v1", "https://relay.example/api.anthropic.com",
@@ -475,9 +413,6 @@ struct WarmingTests {
         }
     }
 
-    /// Review of 0.7.8 (nit): one @'s free text has Ask AI first, and the CLI's session started for any of it ("@john", a
-    /// mention, too). It starts once the text is two words or 5 characters, after the same pause; an @question typed or
-    /// picked as ever, and the length rule (`InputSession.questionAhead`) none with text selected.
     @Test func oneAtsFreeTextStartsTheSessionOnlyAtAQuestionsLength() throws {
         let fake = FakeClaude()
         let folder = TestScratch.temporary("warm-session-\(UUID().uuidString)")
@@ -498,15 +433,11 @@ struct WarmingTests {
         #expect(InputSession.questionAhead("", selected: true) && InputSession.questionAhead(nil, selected: false))
     }
 
-    /// The HEAD goes to the origin alone: no user or password, path or query of the base URL.
     @Test func aHEADGoesToTheOriginAlone() throws {
         let url = try #require(URL(string: "https://user:pass@api.openai.com/v1/chat?key=secret"))
         #expect(ConnectionWarmth.headURL(url)?.absoluteString == "https://api.openai.com/")
     }
 
-    /// Where a request succeeded is kept on this computer, in a file of its own (the app's among its caches): the origin
-    /// and the time alone; an origin not succeeded at for 30 days is forgotten. Each test's is in memory or a temporary
-    /// folder, never the user's.
     @Test func whereARequestSucceededIsKeptLocally() throws {
         #expect(WarmOrigins.shared.file == CorePaths.cacheDir.appendingPathComponent("warm-origins.json"))
         #expect(BedrockClient(session: http.session()).warmth.succeeded.file == nil)
@@ -524,7 +455,6 @@ struct WarmingTests {
         #expect(Set(read.map { Array($0.keys) } ?? []) == ["https://api.anthropic.com:443", "https://bedrock-runtime.us-west-2.amazonaws.com:443"],
                 "\(String(describing: read))")
         #expect(read?.values.allSatisfy { ISO8601DateFormatter().date(from: $0) != nil } == true, "the times alone")
-        // Another process, or the next launch, from the file.
         let again = WarmOrigins(file: file, today: { start.addingTimeInterval(29 * day) })
         #expect(again.knows("https://api.anthropic.com:443") && !again.knows("https://api.openai.com:443"))
         #expect(again.latest { $0.contains("bedrock-runtime.") } == "https://bedrock-runtime.us-west-2.amazonaws.com:443")
@@ -534,8 +464,6 @@ struct WarmingTests {
     }
 
     #if canImport(Darwin)
-    /// A server asking the HEAD to authenticate (Basic, a client certificate): refused, never answered with a credential
-    /// the system keeps; the server's certificate is still checked as usual. Other requests leave it to the system.
     @Test func aHEADRefusesEveryAuthentication() throws {
         let session = URLSession(configuration: .ephemeral)
         let task = session.dataTask(with: try #require(URL(string: "https://warm-auth.example.com/")))

@@ -1,8 +1,6 @@
 import Testing
 @testable import AllInOneIMECore
 
-/// A line edited as a text field (`LineEditor`, the conversation's next question): the caret and the selection in
-/// Characters, moves by a character, a word and to the ends, and what one undo takes back.
 struct LineEditorTests {
     @Test func typingGoesAtTheCaretInPlaceOfTheSelection() {
         var line = LineEditor("hello world")
@@ -77,7 +75,6 @@ struct LineEditorTests {
         #expect(!nothingLeft)
         let redid = line.redo()
         #expect(redid && line.text == "abc" && line.caret == 3)
-        // A move ends a run: what is typed after it is a step of its own.
         line.move(.character, forward: false, extending: false)
         line.insert("!", as: .typing)
         line.move(.line, forward: true, extending: false)
@@ -89,7 +86,6 @@ struct LineEditorTests {
         #expect(redidQuestionMark && line.text == "ab!c?")
         let undidAgain = line.undo()
         #expect(undidAgain && line.canRedo)
-        // A new edit drops what could be redone.
         line.insert("z", as: .typing)
         let redidAfterEdit = line.redo()
         #expect(!line.canRedo && !redidAfterEdit)
@@ -120,11 +116,7 @@ struct LineEditorTests {
     }
 }
 
-/// Text that joins the Character before or after it into one (a combining accent, a keycap's marks, a skin tone, a second
-/// regional indicator, a virama, Hangul jamo), typed or pasted: the text has fewer Characters than were inserted, and the
-/// caret, the selection and every range stay within it (review of 0.7.8: the caret past the end crashed the next key).
 struct LineEditorJoiningTests {
-    /// The caret and the selection within the text, and the text still edits.
     func valid(_ line: LineEditor) -> Bool {
         (0...line.text.count).contains(line.caret)
             && line.selection.map { $0.lowerBound >= 0 && $0.upperBound <= line.text.count && !$0.isEmpty } != false
@@ -144,7 +136,6 @@ struct LineEditorJoiningTests {
         line.move(.character, forward: false, extending: true)
         #expect(valid(line) && line.selectedText == String(line.text.last ?? " "))
         line.insert("Z", as: .typing)
-        // A virama joins the consonants around it where the Unicode tables Swift has are 15.1's or later (GB9c).
         let joined = ("x" + item.before + item.inserted).count == 2
         #expect(valid(line) && (!joined || line.text == "xZ" && line.caret == 2), "\(line.text)")
         line.undo()

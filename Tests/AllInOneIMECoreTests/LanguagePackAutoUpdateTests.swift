@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The Chinese pack's automatic update (`LanguagePackAutoUpdate`) on a stub library (`TestPackLibrary`): what each trigger
-/// comes to, what is kept between them, and the Doctor's row. The spec's whole contract:
-/// `AutomaticPackUpdateAcceptanceTests`.
 @Suite(.serialized)
 struct LanguagePackAutoUpdateTests {
     static let start = Date(timeIntervalSince1970: 1_796_000_000)
@@ -49,9 +46,6 @@ struct LanguagePackAutoUpdateTests {
         #expect(!FileManager.default.fileExists(atPath: lib.store.autoUpdateFile(.chinesePinyin).path))
     }
 
-    /// Failures: kept beside the pack, never in its folder; a trigger within six hours of one waits (a date in the
-    /// future, the clock set back, counts as long ago); the third in a row shows the Doctor's row with its own words;
-    /// the pack removed forgets them.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func failuresAreKeptBesideThePack() async throws {
         let lib = TestPackLibrary()
@@ -80,9 +74,6 @@ struct LanguagePackAutoUpdateTests {
         #expect(!FileManager.default.fileExists(atPath: lib.store.autoUpdateFile(.chinesePinyin).path))
     }
 
-    /// The update only ever swaps the newer version in for the installed pack: with the pack removed before it goes in
-    /// place, nothing is put there (`LanguagePackError.removed`), nothing is left aside; a user's download still installs
-    /// where there is none. (The user's Remove while the archive downloads: AutoUpdateRemovedPackAcceptanceTests.)
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func anUpdateOnlyReplacesTheInstalledPack() async throws {
         let lib = TestPackLibrary()
@@ -104,7 +95,6 @@ struct LanguagePackAutoUpdateTests {
         #expect(try await library.install(entry, pack: .chinesePinyin).version == "1.1.0", "a download the user asks for installs it")
     }
 
-    /// The index unreadable: no version tried, none counted, but waited for all the same.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func anUnreadableIndexCountsForNoVersion() async throws {
         let lib = TestPackLibrary()

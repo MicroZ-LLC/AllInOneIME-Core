@@ -3,14 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A quick change of the config file outside Settings (the input menu's: the output language, a switch,
-/// This App's settings), made as Settings saves (`Config.change`, final review, low 7): only the keys it changed are
-/// written, in place. A key this version doesn't know, a custom command it refused (decision 25), a later version's
-/// command, an app's field it doesn't know and every other key keep their text. Each test has a config file of its own in
-/// a temporary folder.
 struct ConfigChangeTests {
-    /// A config file a later version wrote, and one by hand: a key and an app's field this version doesn't know, a custom
-    /// command of the wrong kind (refused) and one of a later type (kept aside), spacing of its own.
     static let file = """
         {
           "uiLanguage": "en",
@@ -35,8 +28,6 @@ struct ConfigChangeTests {
 
     func text(_ url: URL) throws -> String { String(decoding: try Data(contentsOf: url), as: UTF8.self) }
 
-    /// The menu's interface language changed: that key written, everything else as the file has it, the key this version
-    /// doesn't know and the refused command among it.
     @Test func aMenuChangeKeepsWhatThisVersionDoesntKnow() throws {
         let url = try url()
         let changed = try Config.change(at: url) { $0.uiLanguage = "fr" }
@@ -52,7 +43,6 @@ struct ConfigChangeTests {
         #expect(config.customCommands.map(\.name) == ["polite"])
     }
 
-    /// This App's settings from the menu: the app's field this version doesn't know stays, and so does the rest.
     @Test func anAppsChangeKeepsItsUnknownField() throws {
         let url = try url()
         try Config.change(at: url) { $0.changeProfile(for: "com.apple.mail", dropsEmpty: true) { $0.typeOut = true } }
@@ -61,8 +51,6 @@ struct ConfigChangeTests {
         #expect(try Config.load(from: url).profile(for: "com.apple.mail") == AppProfile(typeOut: true, noAI: true))
     }
 
-    /// A change that changes nothing writes nothing; a file that can't be read is never written over (the change throws);
-    /// with no file yet, the config is written whole, as a new user's.
     @Test func nothingChangedOrNothingToReadOrNoFile() throws {
         let url = try url()
         let before = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date

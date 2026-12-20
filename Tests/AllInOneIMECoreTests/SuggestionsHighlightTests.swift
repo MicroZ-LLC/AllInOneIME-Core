@@ -3,23 +3,15 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The row ↓ or ↑ moved to while the rows are made again for the same token: Code's field words read once typing pauses
-/// (on the Mac only then: a key doesn't read the field's text), a list or a query coming back. It stays chosen, by what
-/// it is (the same item, keyword, snippet or word) wherever it is now; only a new token starts again from the first row
-/// that puts something in (decision 31). The rig: Acceptance/SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsHighlightTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// The row highlighted now, as its text and comment.
     static func highlighted(_ field: SuggestionsField) -> String? {
         guard let panel = field.host.panel, let index = panel.highlighted, panel.rows.indices.contains(index) else { return nil }
         return panel.rows[index].text + " · " + panel.rows[index].comment
     }
 
-    /// Notes, as the Mac reads it: "for" typed, then ↓ twice before the pause's read of the field's words has come back.
-    /// The read brings a word of the field; the row the arrows moved to stays highlighted (and chosen), and the next ↓
-    /// goes on from it.
     @Test func theArrowsMovesStayWhenThePausesReadComesBack() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -30,7 +22,6 @@ struct SuggestionsHighlightTests {
             field.host.document = "for_each = 1\n"
             field.type("for")
             #expect(field.rows.map(\.comment) == ["for … in", "for … in range", "for … in enumerate", "built-in"], "\(field)")
-            // The pause: its read asked for, not back yet.
             field.pause(InputSession.wordsPause + 0.05)
             #expect(field.host.fieldReads == 1, "\(field.host.fieldReads)")
             #expect(field.press(SuggestionKeys.down) && field.press(SuggestionKeys.down))
@@ -43,9 +34,6 @@ struct SuggestionsHighlightTests {
         }
     }
 
-    /// "#70" with the list still loading: the query's answer are the rows, the first chosen (decision 31); ↓ to the
-    /// second. The list comes back, its rows go first: the issue the arrow moved to stays chosen where it is now, and
-    /// Return puts it in.
     @Test func aListComingBackKeepsTheRowTheArrowsMovedTo() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -69,9 +57,6 @@ struct SuggestionsHighlightTests {
         }
     }
 
-    /// A first row that puts nothing in (what was typed is all of it: "#70" typed, issue #70) isn't the one chosen from
-    /// the start: the next that puts something in is (decision 31). The arrows move from it, and ↑ reaches the first row:
-    /// chosen, Return takes it (nothing more goes in, the rows go).
     @Test func aFirstRowThatPutsNothingInIsntChosenFromTheStart() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -90,7 +75,6 @@ struct SuggestionsHighlightTests {
         }
     }
 
-    /// Where no row puts anything in ("#7050" typed, its one row), none is chosen: Return and Tab are the app's.
     @Test func whereNoRowPutsAnythingInReturnAndTabAreTheApps() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -108,7 +92,6 @@ struct SuggestionsHighlightTests {
         }
     }
 
-    /// A new token starts again from the first row.
     @Test func aNewTokenStartsFromTheFirstRow() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()

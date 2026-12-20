@@ -3,28 +3,16 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestion rows scroll (0.6.7.3): the rows are every item that matches and can go in here (picked first, then the
-/// source's order), up to 100, all made with each change of the token; the panel shows 5 at a time. ↓ on the last row
-/// shown moves the choice to the next and the rows shown by one, ↑ on the first the same way back, around the ends too
-/// (to the last rows, or the first); the scroll wheel moves the choice the same way, as the command list's does, but
-/// stops at the ends; a click puts in the row clicked; the footer's right says which rows are shown, of how many
-/// ("6–10 / 23", as the command list says it), the count right from the first key. The same for every source: a
-/// plugin's, a custom command's, Code's. A key the rows take that puts nothing in (↓ ↑ → Esc) says so
-/// (`SessionOutput.rowsTookKey`), for a shell whose app would act on it as well. The rig is the acceptance tests'
-/// (Acceptance/SuggestionsAcceptanceTests.swift).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsScrollTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// Issues #7001 … #(7000 + `count`), in that order.
     static func issues(_ count: Int) -> [CompletionItem] {
         (1...count).map { SuggestionsItems.issue(7000 + $0, "Issue \(7000 + $0)") }
     }
 
-    /// "#7001" … for `numbers` (7001 is 1).
     static func shown(_ numbers: ClosedRange<Int>) -> [String] { numbers.map { "#\(7000 + $0)" } }
 
-    /// A field with the GitHub plugin's `count` issues (no query), "#7" typed and its rows shown.
     static func typedHash7(_ count: Int, world: SuggestionsWorld = SuggestionsWorld()) throws -> SuggestionsField {
         try world.github(items: issues(count), manifest: SuggestionsPlugins.githubManifest(query: false))
         let field = world.field()
@@ -32,18 +20,11 @@ struct SuggestionsScrollTests {
         return field
     }
 
-    /// The panel's highlighted row (among those shown) and what its footer's right says of the rows shown.
     static func state(_ field: SuggestionsField) -> (highlighted: Int?, position: String?) {
         let detail = field.host.panel?.detail ?? ""
         return (field.host.panel?.highlighted, detail.components(separatedBy: " · ").last { $0.contains("/") })
     }
 
-    // MARK: - The keys
-
-    /// 5 rows shown of 23, the first chosen; ↓ moves the choice down the 5, then past the last one shown the rows move by
-    /// one; to the last row, then around to the first (the rows shown back at the start); ↑ from there around to the last
-    /// (the last 5 shown), ↑ down to the first shown, then past it the rows move back by one; Return puts in the row
-    /// chosen.
     @Test func downPastTheLastRowShownScrollsByOne() async throws {
         try await inEnglish {
             let field = try Self.typedHash7(23)
@@ -72,7 +53,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// 5 rows or fewer: nothing scrolls, and nothing says which are shown.
     @Test func fiveRowsOrFewerShowNoPosition() async throws {
         try await inEnglish {
             let field = try Self.typedHash7(5)
@@ -83,7 +63,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// Every item that matches is a row, up to 100 (a list of 150 matching); ↑ from the first goes to the 100th.
     @Test func atMostAHundredRows() async throws {
         try await inEnglish {
             let field = try Self.typedHash7(150)
@@ -94,8 +73,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// Rows picked before come first (the last picked first), wherever their items are, past the 100th too; the others in
-    /// the list's order after them, 100 rows in all.
     @Test func rowsPickedBeforeComeFirst() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -109,8 +86,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// The count is the rows there are from the first key, and stays as ↓ and the wheel go through them: an item none of
-    /// whose templates can go in here is no row and isn't counted (a `{url}` template, 4 of 12 issues without one: 8 rows).
     @Test func theCountIsTheRowsThereAreFromTheFirstKey() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -139,11 +114,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    // MARK: - The wheel
-
-    /// The wheel over the panel moves the choice by its steps as ↓ and ↑ do, the rows shown following it, but stops at
-    /// the last and the first, never around, as the command list's wheel does (`Composer.scrollPalette`); ↑ goes on from
-    /// the row it chose, and Return puts that row in: one shown.
     @Test func theWheelMovesTheChoice() async throws {
         try await inEnglish {
             let field = try Self.typedHash7(23)
@@ -175,16 +145,10 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// The wheel over the rows is the pointer on the panel, not in the field, though the system tells every use of it
-    /// (the Mac's counts the wheel over the panel too): in Slack, "#70" typed and its rows scrolled to #7009, Return puts
-    /// that row in (it didn't go to Slack, which sent "#70"), and ↑ moves the choice (it didn't edit Slack's last
-    /// message); a trackpad's small steps after its last row's (0 rows) the same. A click in the field since still ends
-    /// the token, and the key is the app's.
     @Test func theWheelOverTheRowsIsNoClickInTheField() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
             try world.github(items: Self.issues(23), manifest: SuggestionsPlugins.githubManifest(query: false))
-            // When the pointer was used (on the world's clock), anywhere: as the Mac's `pointerUsedWithin` tells it.
             let used = Locked<[TimeInterval]>(initialState: [])
             let clock = world.clock
             func use() { used.withLock { $0.append(clock.timestamp) } }
@@ -196,7 +160,6 @@ struct SuggestionsScrollTests {
                     }
                 }
             }
-            /// The wheel over the panel: the pointer used, then the panel tells the session.
             func wheel(_ field: SuggestionsField, _ steps: Int) {
                 use()
                 field.host.send(.scroll(steps))
@@ -210,10 +173,8 @@ struct SuggestionsScrollTests {
             clock.advance(0.1)
             wheel(field, 5)
             clock.advance(0.05)
-            wheel(field, 0)  // the trackpad's momentum
+            wheel(field, 0)
             #expect(Self.state(field) == (4, "5–9 / 23"), "\(field.issuesShown) \(Self.state(field))")
-            // What every caller goes by (the token, autocomplete, the character before the caret, English mode's words);
-            // a Shift-click still sees the pointer used.
             #expect(!field.host.session.caretMayHaveMoved(within: 60) && field.host.session.services.pointerUsedWithin(60))
             clock.advance(0.5)
             #expect(field.press(SuggestionKeys.up), "↑ is the rows'")
@@ -221,29 +182,23 @@ struct SuggestionsScrollTests {
             #expect(field.press(SuggestionKeys.enter), "Return puts the row in: \(field.document)")
             #expect(field.document.hasPrefix("#7009 "), "the row chosen, as a chat app has it: \(field.document)")
 
-            // A click in the field after the wheel: the token ends, Return is the app's.
             let clicked = slack()
             clicked.type("#70")
             #expect(clicked.settle { !clicked.rows.isEmpty })
             clock.advance(0.5)
             wheel(clicked, 2)
             clock.advance(0.2)
-            use()  // a click in the field
+            use()
             clock.advance(0.2)
             #expect(!clicked.press(SuggestionKeys.enter), "the app's")
             #expect(clicked.rows.isEmpty && clicked.document == "#70", "\(clicked.document)")
         }
     }
 
-    /// A click in the field before the wheel over the rows isn't forgotten (the Mac tells the mouse's buttons apart from
-    /// the wheel, `SessionServices.buttonUsedWithin`): in Slack, "#70" typed and its rows shown, a click elsewhere in the
-    /// message (the rows stay), the rows scrolled, then Return: the token ends and Return is Slack's, no row put in at the
-    /// caret the click moved, as before the wheel was the panel's. The wheel alone still moves no caret.
     @Test func aClickInTheFieldBeforeTheWheelStillCounts() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
             try world.github(items: Self.issues(23), manifest: SuggestionsPlugins.githubManifest(query: false))
-            // When a button and the wheel were used (on the world's clock), anywhere: as the Mac tells each kind.
             let clicks = Locked<[TimeInterval]>(initialState: []), wheels = Locked<[TimeInterval]>(initialState: [])
             let clock = world.clock
             func within(_ seconds: TimeInterval, _ times: [TimeInterval]) -> Bool {
@@ -265,7 +220,7 @@ struct SuggestionsScrollTests {
             clicked.type("#70")
             #expect(clicked.settle { clicked.issuesShown == Self.shown(1...5) }, "\(clicked.issuesShown)")
             clock.advance(0.5)
-            clicks.withLock { $0.append(clock.timestamp) }  // a click elsewhere in the message: the rows stay
+            clicks.withLock { $0.append(clock.timestamp) }
             #expect(!clicked.rows.isEmpty)
             clock.advance(0.5)
             wheel(clicked, 3)
@@ -276,7 +231,6 @@ struct SuggestionsScrollTests {
             #expect(!clicked.press(SuggestionKeys.enter), "Slack's")
             #expect(clicked.rows.isEmpty && clicked.document == "#70", "\(clicked.document)")
 
-            // The wheel alone, the same buttons and wheel told apart: Return puts the row in.
             let scrolled = slack()
             clock.advance(10)
             scrolled.type("#70")
@@ -290,8 +244,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// None chosen (the one row is what was typed, so it puts nothing in): the wheel chooses as ↓ and ↑ do, down the first
-    /// row, up the last.
     @Test func theWheelChoosesWhereNoneIsChosen() async throws {
         try await inEnglish {
             for steps in [1, -1] {
@@ -307,7 +259,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// A row clicked once the wheel moved the choice (and the rows shown with it) is the one clicked.
     @Test func aClickAfterTheWheelPutsInTheRowClicked() async throws {
         try await inEnglish {
             let field = try Self.typedHash7(23)
@@ -319,7 +270,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// A new token starts at the first row, the first chosen, wherever ↓, ↑ and the wheel had gone for the one before.
     @Test func aNewTokenStartsAtTheFirstRow() async throws {
         try await inEnglish {
             let field = try Self.typedHash7(23)
@@ -334,9 +284,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    // MARK: - Every source
-
-    /// A custom command's rows scroll the same way.
     @Test func aCustomCommandsRowsScroll() async throws {
         try await inEnglish {
             final class Tickets: CommandCompletionRuntime, @unchecked Sendable {
@@ -359,7 +306,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    /// Code's rows (its pack's keywords) scroll the same way.
     @Test func codesRowsScroll() async throws {
         try await inEnglish {
             let keywords = (1...12).map { String(format: "pa%02d", $0) }
@@ -378,10 +324,6 @@ struct SuggestionsScrollTests {
         }
     }
 
-    // MARK: - What the shell is told
-
-    /// ↓ ↑ → and Esc on the rows say that the rows took the key and put nothing in (`rowsTookKey`), first; Tab and Return
-    /// say a row goes in (`rowByKey`) instead; a key the rows don't take says nothing.
     @Test func theKeysTheRowsTakeSaySo() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()

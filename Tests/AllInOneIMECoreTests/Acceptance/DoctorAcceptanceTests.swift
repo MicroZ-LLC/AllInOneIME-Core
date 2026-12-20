@@ -2,19 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for `@doctor` (spec-doctor.md, with @config's CHANGE 1 and the coordinator's decisions), written from
-// the spec by an independent reviewer; the implementer may not edit them. Each test names what it enforces: "area<N>"
-// the spec's check N, "order" problems first, "fix" the fixes, "logs" the log summaries, "ask" `@doctor <question>`,
-// "noai" apps with no AI.
-//
-// The probes are injected (`Doctor.Facts`); the model is `AICAppleStub` or the HTTP stub (AIConfigAcceptanceTests.swift);
-// config files are temporary. The input controller is stood in for by `DocRig`, which does with the composer's effects
-// what DoctorController and AIConfigController do (`startDoctor`, `previewFixes`, `applyConfig`, `undoConfig`).
-
-// MARK: - Fixtures
-
 enum Doc {
-    /// A setup with nothing wrong: every probe says fine.
     static var healthy: Doctor.Facts {
         var facts = Doctor.Facts()
         var config = AIC.base
@@ -34,7 +22,6 @@ enum Doc {
         return facts
     }
 
-    /// A setup with a problem in every area.
     static var broken: Doctor.Facts {
         var facts = healthy
         facts.inputMethod.enabled = false
@@ -87,12 +74,8 @@ private let docAt = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringM
 private let docTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 private let docCommandZ = KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: .command)
 
-// MARK: - The input controller, stood in for
-
 struct DoctorAcceptanceTests {
-    // MARK: The nine checks, from injected facts
 
-    /// 1. The input method is installed, enabled, selectable and current.
     @Test func area1_inputMethod() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.inputMethod]) == [.ok])
@@ -112,16 +95,13 @@ struct DoctorAcceptanceTests {
         #expect(Doc.statuses(facts, [.inputMethod]).first.map { $0 != .ok } == true)
     }
 
-    /// 2. The AI provider: which one, its key or profile (existence only), Test Connection, Apple Intelligence.
     @Test func area2_provider() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.provider, .connection, .appleIntelligence]).allSatisfy { $0 == .ok })
         #expect(Doc.findings(facts, .provider)[0].text(chinese: false).contains("Claude"))
-        // No key saved: a problem, fixed by the key field.
         facts.keySaved = [:]
         let noKey = Doc.findings(facts, .provider)
         #expect(noKey.map(\.status) == [.problem] && noKey[0].fix == .openKeyField(.anthropic))
-        // Bedrock: the profile resolves (its region shown, no credentials), or not.
         facts = Doc.healthy
         var bedrock = facts.config!
         bedrock.provider = .bedrock
@@ -131,14 +111,12 @@ struct DoctorAcceptanceTests {
         #expect(Doc.findings(facts, .provider)[0].text(chinese: false).contains("us-west-2"))
         facts.awsProfile = .failure(Doctor.ProbeError("The profile “default” isn't in ~/.aws/config"))
         #expect(Doc.statuses(facts, [.provider]) == [.problem])
-        // Test Connection: running, failed.
         facts = Doc.healthy
         facts.connection = .running
         #expect(Doc.statuses(facts, [.connection]) == [.warning])
         facts.connection = .failed("401 Unauthorized")
         #expect(Doc.statuses(facts, [.connection]) == [.problem])
         #expect(Doc.findings(facts, .connection)[0].text(chinese: false).contains("401"))
-        // Apple Intelligence's availability and reason.
         facts = Doc.healthy
         facts.apple = .appleIntelligenceNotEnabled
         let off = Doc.findings(facts, .appleIntelligence)
@@ -151,7 +129,6 @@ struct DoctorAcceptanceTests {
         #expect(Doc.statuses(facts, [.provider]) == [.problem])
     }
 
-    /// 3. Permissions: Accessibility, the microphone if voice is used, Automation for the apps used.
     @Test func area3_permissions() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.permissions]).allSatisfy { $0 == .ok })
@@ -160,8 +137,6 @@ struct DoctorAcceptanceTests {
         #expect(ax.count == 1 && ax[0].fix == .openPrivacy(.accessibility))
         facts = Doc.healthy
         facts.microphone = .denied
-        // D1 (the owner, 2026-12-01): voice input is off until the user turns it on, so the facts turn it on for the
-        // microphone to be used.
         var voice = facts.config!
         voice.voiceInput = true
         facts.config = voice
@@ -169,14 +144,13 @@ struct DoctorAcceptanceTests {
         var noVoice = facts.config!
         noVoice.voiceInput = false
         facts.config = noVoice
-        #expect(!Doc.findings(facts, .permissions).contains { $0.fix == .openPrivacy(.microphone) })  // voice not used
+        #expect(!Doc.findings(facts, .permissions).contains { $0.fix == .openPrivacy(.microphone) })
         facts = Doc.healthy
         facts.automation = ["Notes": .denied, "Terminal": .granted]
         let auto = Doc.findings(facts, .permissions).filter { $0.status != .ok }
         #expect(auto.count == 1 && auto[0].fix == .openPrivacy(.automation) && auto[0].text(chinese: false).contains("Notes"))
     }
 
-    /// 4. Secure input is on right now, and which app holds it.
     @Test func area4_secureInput() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.secureInput]) == [.ok])
@@ -186,7 +160,6 @@ struct DoctorAcceptanceTests {
         #expect(on[0].text(chinese: true).contains("1Password"))
     }
 
-    /// 5. Language packs: configured languages whose pack is missing or damaged.
     @Test func area5_languagePacks() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.languagePacks]) == [.ok])
@@ -201,32 +174,26 @@ struct DoctorAcceptanceTests {
         #expect(Doc.statuses(facts, [.languagePacks]) == [.warning])
     }
 
-    /// 6. Config: it parses; unknown keys; values out of range; a language twice; more than 5 output languages.
     @Test func area6_config() throws {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.config]) == [.ok])
-        // Doesn't parse: a problem, never fixed by replacing the file.
         facts.config = nil
         facts.configError = "The data isn't valid JSON (line 3)"
         let unreadable = Doc.findings(facts, .config)
         #expect(unreadable.map(\.status) == [.problem] && unreadable[0].fix == nil)
-        // Unknown keys.
         facts = Doc.healthy
         facts.configData = Data(#"{"provider":"anthropic","futureSetting":true}"#.utf8)
         let unknown = Doc.findings(facts, .config)
         #expect(unknown.map(\.status) == [.warning] && unknown[0].text(chinese: false).contains("futureSetting"))
-        // Out of range: repaired through @config.
         facts = Doc.healthy
         facts.config!.typeOutRate = 100
         let range = Doc.findings(facts, .config)
         #expect(range.map(\.status) == [.problem])
         guard case .repairConfig? = range.first?.fix else { Issue.record("no repair: \(range)"); return }
-        // A language twice.
         facts = Doc.healthy
         facts.configData = Data(#"{"provider":"anthropic","outputLanguages":["en","fr","en"]}"#.utf8)
         #expect(Doc.statuses(facts, [.config]) == [.warning])
         #expect(Doc.findings(facts, .config).first?.fix != nil)
-        // More than 5 output languages: keep the first 5.
         facts = Doc.healthy
         facts.config!.outputLanguages = ["en", "fr", "de", "es", "it", "pt"].map(OutputLanguage.init)
         let many = Doc.findings(facts, .config)
@@ -238,7 +205,6 @@ struct DoctorAcceptanceTests {
         #expect(repaired.outputLanguages == ["en", "fr", "de", "es", "it"].map(OutputLanguage.init))
     }
 
-    /// 7. Extensions and plugins: skipped commands with their reasons, plugin errors.
     @Test func area7_extensions() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.extensions]) == [.ok])
@@ -251,7 +217,6 @@ struct DoctorAcceptanceTests {
         #expect(plugins.map(\.status) == [.warning] && plugins[0].text(chinese: false).contains("manifest.json"))
     }
 
-    /// 8. Updates: the version, whether a newer one exists, the last update error.
     @Test func area8_updates() {
         var facts = Doc.healthy
         let current = Doc.findings(facts, .updates)
@@ -264,7 +229,6 @@ struct DoctorAcceptanceTests {
         #expect(Doc.findings(facts, .updates).contains { $0.status == .warning && $0.text(chinese: false).contains("interrupted") })
     }
 
-    /// 9. Recent errors from the app's own logs.
     @Test func area9_recentErrors() {
         var facts = Doc.healthy
         #expect(Doc.statuses(facts, [.recentErrors]) == [.ok])
@@ -273,7 +237,6 @@ struct DoctorAcceptanceTests {
         #expect(errors.map(\.status) == [.warning] && errors[0].text(chinese: false).contains("timed out"))
     }
 
-    /// Every one of the nine checks gives a row, marked ✓ / ⚠ / ✗, in both languages.
     @Test func area_everyCheckHasMarkedRowsInBothLanguages() {
         let areas: [(String, Set<Doctor.Area>)] = [
             ("input method", [.inputMethod]), ("provider", [.provider, .connection, .appleIntelligence]),
@@ -300,18 +263,6 @@ struct DoctorAcceptanceTests {
         #expect(Doc.findings(Doc.broken, .inputMethod)[0].status == .problem)
     }
 
-    // MARK: Order
-
-
-    // MARK: Fixes
-
-
-
-
-
-
-    /// No fix touches a key or deletes the user's data: the fixes' previews change no provider setting or credential,
-    /// remove nothing, and their actions are the safe local ones.
     @Test func fix_noFixTouchesKeysOrDeletesData() throws {
         var facts = Doc.broken
         facts.config!.redaction.customWords = ["Bluebird"]
@@ -338,22 +289,19 @@ struct DoctorAcceptanceTests {
             #expect(after.customCommands == config.customCommands, "\(fix)")
             #expect(after.provider == config.provider && after.anthropic == config.anthropic && after.awsProfile == config.awsProfile)
             for row in preview.rows {
-                if case .needsKey = row.status { #expect(row.edit == nil && row.action == nil) }  // opens the field, no more
+                if case .needsKey = row.status { #expect(row.edit == nil && row.action == nil) }
             }
             let allowed: [AIConfig.Action] = [.resaveConfig, .enableInputMethod, .openPrivacy(.accessibility), .openPrivacy(.microphone),
                                               .openPrivacy(.automation), .downloadPack(.korean), .downloadPack(.chinese),
                                               .openAppleIntelligenceSettings, .checkForUpdates]
             for action in preview.actions { #expect(allowed.contains(action), "\(action)") }
         }
-        // A repair can't sneak in a forbidden key either: it goes through @config's checks.
         let sneaky = Doctor.Fix.repairConfig([.init(key: .forbidden("anthropic.apiKey", secret: true), value: .string(AIC.claudeKey)),
                                               .init(key: .setting(.provider), value: .string("gemini"))])
         let preview = Doctor.fixPreview([sneaky], config: config, environment: AIC.env(offered: [.anthropic]))
         #expect(preview?.edits.isEmpty ?? true)
     }
 
-    /// Sign-off: @doctor's repairs keep the rest of the file: keys this version doesn't know survive a settings repair
-    /// (through @config's apply and undo) and the removal of repeated languages, which changes nothing else.
     @Test func fix_unknownKeysSurviveRepairs() throws {
         var start = AIC.base
         start.typeOutRate = 100
@@ -377,7 +325,6 @@ struct DoctorAcceptanceTests {
         let repair = try #require(findings.compactMap(\.fix).first { if case .repairConfig = $0 { return true } else { return false } })
         #expect(findings.contains { $0.fix == .resaveConfig })
 
-        // The speed repaired through @config's preview, apply and undo.
         let before = try object()
         let preview = try #require(Doctor.fixPreview([repair], config: facts.config!, environment: AIC.env()))
         let applied = try AIConfig.applying(preview.edits, at: url)
@@ -387,7 +334,6 @@ struct DoctorAcceptanceTests {
         #expect(try AIConfig.undo(applied, at: url))
         #expect(try object() == before)
 
-        // The repeated languages taken out, nothing else.
         try Doctor.removeRepeatedLanguages(at: url)
         after = try object()
         #expect(after["outputLanguages"] == .array([.string("en"), .string("ja"), .string("zh")]))
@@ -396,7 +342,6 @@ struct DoctorAcceptanceTests {
         #expect(after == expected)
     }
 
-    /// Sign-off: `questionRounds` and `questionContinueIn` are the config's own keys, not "keys this version doesn't know".
     @Test func config_questionKeysAreKnown() {
         #expect(Doctor.knownConfigKeys.isSuperset(of: ["questionRounds", "questionContinueIn"]))
         var facts = Doc.healthy
@@ -408,9 +353,6 @@ struct DoctorAcceptanceTests {
         #expect(config.map(\.status) == [.ok], "\(config.map { $0.text(chinese: false) })")
     }
 
-
-    /// Sign-off: every absolute path in the findings, and in the report the model gets, is masked: ~ for the home
-    /// folder, "…/<last component>" for any other; web addresses stay as they are.
     @Test func ask_allAbsolutePathsMasked() {
         let home = NSHomeDirectory()
         var facts = Doc.broken
@@ -434,11 +376,6 @@ struct DoctorAcceptanceTests {
         #expect(report.contains("https://api.deepseek.com/v1/chat/completions"))
     }
 
-
-    // MARK: Logs
-
-    /// Log lines are summarised without the user's text: no timestamps or sources, the home folder as ~, quoted text
-    /// left out, short, the newest few.
     @Test func logs_summariesCarryNoUserText() {
         let home = "/Users/someone"
         let lines = [
@@ -450,7 +387,7 @@ struct DoctorAcceptanceTests {
             "E20261015 10:00:04.000 1234 engine.cc:82] error " + String(repeating: "x", count: 300),
         ]
         let summary = Doctor.summarizeLogLines(lines, home: home, limit: 10)
-        #expect(summary.count == 4)  // the error lines only, the same event once (the two engine errors: one, twice)
+        #expect(summary.count == 4)
         for line in summary {
             #expect(!line.contains(home), "\(line)")
             #expect(!line.contains("wo xiang qu") && !line.contains("hunter2"), "\(line)")
@@ -462,7 +399,6 @@ struct DoctorAcceptanceTests {
         #expect(Doctor.summarizeLogLines(lines, home: home).last?.hasPrefix("error") == true)
     }
 
-    /// Edge: text quoted the way macOS and the app quote it (“…”, 「…」) is the user's too.
     @Test func logs_typographicQuotesLeftOut() {
         let lines = [
             "@config failed: couldn’t read “my secret diary.txt”",
@@ -473,10 +409,6 @@ struct DoctorAcceptanceTests {
         }
     }
 
-    // MARK: @doctor <question>
-
-    /// On the device first: the model gets the question and the check results (through its tools) and nothing else of
-    /// the config; no key or credentials are asked for; nothing goes over the network.
     @Test func ask_onDeviceFirstWithFindingsAndQuestion() async throws {
         let host = AIC.host()
         var facts = Doc.broken
@@ -493,17 +425,14 @@ struct DoctorAcceptanceTests {
         let call = try #require(apple.calls.first)
         #expect(call.guided)
         #expect(call.request.prompt.contains(question))
-        // The check results reach it (through the tools).
         let report = Doctor.report(findings)
         for line in report.split(separator: "\n") { #expect(call.text.contains(String(line)), "\(line) missing") }
         #expect(!call.text.contains("Bluebird") && !call.text.contains("SENTINEL") && !call.text.contains("sentinelcmd"))
         #expect(secrets.count == 0)
         #expect(AICHTTPStub.bodies(host).isEmpty)
-        // Only fixes the findings have.
         #expect(answer.fixes.allSatisfy { findings[$0].fix != nil })
     }
 
-    /// No paths beyond ~-relative are sent, whatever the probes reported.
     @Test func ask_noPathsBeyondHome() async throws {
         let home = NSHomeDirectory()
         var facts = Doc.broken
@@ -512,13 +441,11 @@ struct DoctorAcceptanceTests {
         facts.updates.lastError = "couldn't move \(home)/Downloads/AllInOneIME.zip"
         facts.configError = nil
         let findings = Doctor.findings(facts, chinese: false)
-        // On the device.
         let apple = AICAppleStub([#"{"explanation": "x"}"#])
         _ = try await Doc.doctorService(apple).ask("why", findings: findings, config: facts.config!)
         let sent = apple.calls.first?.text ?? ""
         #expect(!sent.isEmpty)
         #expect(!sent.contains(home), "a full path went to the model")
-        // On the configured provider.
         let host = AIC.host()
         AICHTTPStub.enqueue(host, #"{"explanation": "x"}"#)
         _ = try await Doc.doctorService(AICAppleStub(availability: .deviceNotEligible))
@@ -526,8 +453,6 @@ struct DoctorAcceptanceTests {
         #expect(AICHTTPStub.sentTexts(host).allSatisfy { !$0.contains(home) }, "a full path went to the provider")
     }
 
-    /// No keys are sent, whatever the probes reported (a connection error that echoes a key, say), even with the
-    /// user's redaction off.
     @Test func ask_noKeys() async throws {
         var facts = Doc.broken
         facts.connection = .failed("401: invalid x-api-key \(AIC.claudeKey)")
@@ -540,8 +465,6 @@ struct DoctorAcceptanceTests {
         #expect(!text.contains(AIC.claudeKey) && !text.contains(AIC.geminiKey), "a key went to the model")
     }
 
-    /// Apple Intelligence unavailable: the configured provider gets the findings and the question, and the answer says
-    /// it came from there; with neither, it fails.
     @Test func ask_configuredProviderWhenOnDeviceUnavailable() async throws {
         let host = AIC.host()
         AICHTTPStub.enqueue(host, #"{"explanation": "No key.", "fixes": ["F1"]}"#)
@@ -555,7 +478,6 @@ struct DoctorAcceptanceTests {
         let sent = try #require(AICHTTPStub.sentTexts(host).first)
         #expect(sent.contains("why doesnt translate work"))
         #expect(sent.contains(Doctor.report(findings)))
-        // Neither.
         var onApple = facts.config!
         onApple.provider = .apple
         await #expect(throws: (any Error).self) {
@@ -563,7 +485,6 @@ struct DoctorAcceptanceTests {
         }
     }
 
-    /// The answer's fixes are only findings that have one.
     @Test func ask_parseKeepsOnlyRealFixes() {
         let findings = Doctor.findings(Doc.broken, chinese: false)
         let withFix = findings.indices.filter { findings[$0].fix != nil }
@@ -572,9 +493,5 @@ struct DoctorAcceptanceTests {
         let answer = DoctorService.parse(text, findings: findings)
         #expect(answer.explanation == "e" && answer.fixes == [withFix[0]])
     }
-
-    // MARK: Apps with no AI
-
-
 
 }

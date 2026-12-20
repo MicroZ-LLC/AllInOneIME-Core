@@ -3,29 +3,16 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #58: into a terminal, only text with a line break goes in as a paste (where the shell can paste) or on one line
-/// (where it can't: `SessionServices.pastesInTerminal`, no Accessibility). One-line text with a tab or a control
-/// character (ESC, ^C, ^D) is inserted as it is: the terminal takes a tab as the shell's completion (the command line
-/// garbled) and ^D as the end of input (an empty shell closes). A Makefile line ("\tmake test") or a TSV pair copied,
-/// then ⌃V and ⏎ on its clipboard history row, or a snippet with a tab. Expected: the text arrives as copied, through
-/// the paste, or as command output already does (`CommandRunner.oneLine`: tabs become spaces, nothing that would run or
-/// complete). Here a terminal's field where the shell can't paste: what the session commits has no tab or other control
-/// character, its words as they were. Where the shell can paste, which of the two it does is the shell's and the
-/// session's together: Tests/AllInOneIMEMacTests/Acceptance/Issue58Tests.swift. Outside a terminal a tab goes in as
-/// copied, as before.
 @Suite(.serialized)
 struct Issue58Tests {
-    /// One-line texts a terminal mustn't get as they are, each with the words it holds: a tab (completion), ESC, ^C, ^D.
     static let texts: [(text: String, words: [String])] = [
-        ("\tmake test", ["make", "test"]),  // a Makefile line
-        ("name\tvalue", ["name", "value"]),  // a TSV pair
+        ("\tmake test", ["make", "test"]),
+        ("name\tvalue", ["name", "value"]),
         ("echo hi\u{1B}", ["echo", "hi"]),
         ("\u{03}sleep 1", ["sleep", "1"]),
         ("exit\u{04}", ["exit"]),
     ]
 
-    /// A field with focus, typing English, a clipboard history of `items` (newest first) and the newest on the clipboard;
-    /// a terminal's (where the shell can paste or not, `pastes`) or not.
     private func host(items: [String] = [], terminal: Bool, pastes: Bool = false, config: Config = .default) -> FakeHost {
         var services = SessionServices(loadSettings: { config })
         services.pastesInTerminal = { pastes }
@@ -43,7 +30,6 @@ struct Issue58Tests {
         return host
     }
 
-    /// What the session committed after output `from`.
     private func commits(_ host: FakeHost, from: Int) -> [String] {
         host.outputs.dropFirst(from).compactMap { output -> String? in
             switch output {
@@ -53,15 +39,12 @@ struct Issue58Tests {
         }
     }
 
-    /// `text` with its control characters shown (`\t`, `\u{1B}`).
     private func shown(_ text: String) -> String { text.unicodeScalars.map { $0.escaped(asASCII: true) }.joined() }
 
     private func controls(_ text: String) -> [Unicode.Scalar] {
         text.unicodeScalars.filter { $0.properties.generalCategory == .control }
     }
 
-    /// The issue's trigger: copied, then ⌃V and ⏎ on its row in a terminal where the shell can't paste. What goes in
-    /// has no tab or other control character, and its words as they were.
     @Test func aClipboardRowWithATabOrAControlCharacterReachesATerminalWithoutIt() async throws {
         try await withInterfaceLanguage("en") {
             for (text, words) in Self.texts {
@@ -80,7 +63,6 @@ struct Issue58Tests {
         }
     }
 
-    /// The Makefile line among other rows, ↓ to it: the same.
     @Test func anOlderRowWithATabReachesATerminalWithoutIt() async throws {
         try await withInterfaceLanguage("en") {
             let h = host(items: ["git status", "\tmake test"], terminal: true)
@@ -94,7 +76,6 @@ struct Issue58Tests {
         }
     }
 
-    /// A snippet with a tab (`@tsv`), in a terminal where the shell can't paste: the same.
     @Test func aSnippetWithATabReachesATerminalWithoutIt() async throws {
         try await withInterfaceLanguage("en") {
             for (text, words) in [("name\tvalue", ["name", "value"]), ("\tmake test", ["make", "test"])] {
@@ -116,7 +97,6 @@ struct Issue58Tests {
         }
     }
 
-    /// Outside a terminal the tab is the text's: the row and the snippet go in as copied, as before.
     @Test func outsideATerminalATabGoesInAsCopied() async throws {
         try await withInterfaceLanguage("en") {
             let h = host(items: ["\tmake test"], terminal: false)

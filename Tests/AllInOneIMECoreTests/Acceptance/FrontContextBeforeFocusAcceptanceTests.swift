@@ -4,8 +4,6 @@ import AllInOneIMETestSupport
 
 @Suite(FrontContextOn())
 struct FrontContextBeforeFocusAcceptanceTests {
-    /// PR #319: Chrome's keys arrive before its focus. The typing pause must ask for Chrome's window,
-    /// even though the last focus the session was told about belonged to the editor.
     @Test func pauseReadsOnlyTheBrowserThatReceivedTheKeys() async throws {
         typealias Rig = FrontContextAcceptanceTests
         let chrome = "com.google.Chrome"

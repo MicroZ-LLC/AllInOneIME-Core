@@ -3,13 +3,9 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The one check of text leaving the core for an AI (`Egress`), and the ways out that go through it: `@agent`, a custom
-/// terminal command, an `@question` conversation handed on, autocomplete's text around the caret.
 @Suite(.serialized)
 struct EgressTests {
     static let words = RedactionSettings(enabled: true, customWords: ["Zorquil Vexmar"])
-
-    // MARK: - The check
 
     @Test func nothingHiddenGoesAsItIs() {
         let texts = ["Note Zorquil ", "\nVexmar end"]
@@ -19,17 +15,14 @@ struct EgressTests {
         #expect(verdict.sent(["call me at noon"]) == ["call me at noon"] && verdict.restore == nil && verdict.hiddenCount == 0)
     }
 
-    /// Read as one text: a phrase across the cut is found, and goes, as its placeholder, with the text it starts in.
     @Test func aPhraseAcrossTheCutIsHiddenWithTheTextItStartsIn() throws {
         let texts = ["Note Zorquil ", "\nVexmar end"]
         let verdict = Egress.check(texts, to: .provider, settings: Self.words)
         #expect(verdict.sent(texts) == ["Note [ITEM_1]", " end"] && verdict.hiddenCount == 1)
         let restore = try #require(verdict.restore)
         #expect(restore.restore("Note [ITEM_1] again") == "Note Zorquil \nVexmar again")
-        // Values on both sides are numbered across the texts, each in its own.
         let mails = Egress.check(["mail ann@example.com or ", "bob@example.org today"], to: .provider, settings: RedactionSettings(enabled: true))
         #expect(mails.sent([]) == ["mail [EMAIL_1] or ", "[EMAIL_2] today"])
-        // Three texts, the middle one inside the value: nothing of it is left.
         let three = Egress.check(["a Zorquil", " ", "Vexmar b"], to: .provider, settings: Self.words)
         #expect(three.sent([]) == ["a [ITEM_1]", "", " b"])
     }
@@ -48,10 +41,6 @@ struct EgressTests {
         #expect(Egress.told("已在终端打开 Claude Code", hidden: 1, language: "zh-Hans") == "已在终端打开 Claude Code · 已对 AI 隐藏 1 项")
     }
 
-    // MARK: - The ways out
-
-    /// `@agent`: the prompt in Terminal holds the placeholder, and the notice says it after "Opened …"; with nothing
-    /// hidden, the prompt and the notice are as they were.
     @Test func anAgentPromptLeavesHiddenAndTheNoticeSaysSo() async {
         await withInterfaceLanguage("en") {
             let rig = ESRig(words: ["Zorquil"], app: ESRig.chatApp)
@@ -73,8 +62,6 @@ struct EgressTests {
         }
     }
 
-    /// A custom terminal command: its text is hidden, never the command's own arguments (the user's, which its program
-    /// needs as written), and the notice says it.
     @Test func aCustomTerminalCommandHidesItsTextNotItsArguments() async {
         await withInterfaceLanguage("en") {
             let rig = ESRig(words: ["Zorquil"], app: ESRig.editor)
@@ -89,8 +76,6 @@ struct EgressTests {
         }
     }
 
-    /// A conversation handed to the web goes as it was sent (its address holds the placeholder) and the notice says so;
-    /// copying it gives it as shown.
     @Test func aConversationHandedToTheWebGoesAsSentAndCopyingAsShown() async {
         await withInterfaceLanguage("en") {
             for destination in [ChatHandoff.Destination.claudeWeb, .copy] {
@@ -114,7 +99,6 @@ struct EgressTests {
         }
     }
 
-    /// Autocomplete: a phrase with words before the caret and after it isn't sent, and the answer gets it back.
     @Test func autocompleteHidesAPhraseAcrossTheCaretAndPutsItBack() async throws {
         let model = ContinuingModel { prompt in prompt.contains("[ITEM_1]") ? " about [ITEM_1] soon." : " nowhere." }
         var config = Config.default

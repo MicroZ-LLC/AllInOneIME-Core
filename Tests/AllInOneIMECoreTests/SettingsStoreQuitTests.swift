@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 
 extension SettingsStoreTests {
-    /// Taking the snapshot leaves the file alone. The worker sees the edits at quit, even if the window changes again.
     @Test func quitSavesTheSnapshotOnTheWorker() async throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
@@ -16,8 +15,6 @@ extension SettingsStoreTests {
         #expect(store.config.maxTokens == 700)
     }
 
-    /// Sync replaced one hidden word and changed two other settings after the snapshot. The field's additions and
-    /// removals apply to that new list, even if the field was the only thing edited in the window.
     @Test(arguments: [false, true])
     func quitMergesTheHiddenWordsFieldWithChangesOnDisk(alsoEditedSettings: Bool) async throws {
         let original = #"{"maxTokens":900,"redaction":{"customWords":["Blue","Green"]}}"#

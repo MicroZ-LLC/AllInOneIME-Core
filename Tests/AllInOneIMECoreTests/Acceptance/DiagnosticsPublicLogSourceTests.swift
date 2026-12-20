@@ -1,19 +1,6 @@
 import Foundation
 import Testing
 
-// Row 6 of the 0.7.9 quality plan (2-F6): the core's log is public (`Platform/Apple/OSLog.swift` writes every message
-// `privacy: .public`, `log show` and a sysdiagnose read it), and an error's description is text from outside (a server's
-// message, a path, a script's output). Decided: logged error descriptions are marked private. The plan's grep, as a test.
-//
-// What is checked, in every Swift file under Sources/: each call `<…>log.<level>(…)` or `<…>logger.<level>(…)` (level:
-// error, notice, info, debug, warning, fault, critical, trace), its whole argument (over several lines too), each string
-// interpolation `\(…)` in it. Flagged: an interpolation of an error itself (`\(error)`, `\(err)`, `\(failure)`,
-// `\(someError)`), of `String(describing:)` / `String(reflecting:)` of one, of its `localizedDescription`,
-// `errorDescription` or `message`, or of `describe(<error>)`. Not flagged: `type(of: error)`, `errorKind(error)`, any other
-// function of it (a kind, a code), and an interpolation marked private (`\(private: …)`, `privacy: .private`).
-// Known limits: a description put in a variable first and the variable logged; a message built with `+` from a
-// variable; a log through a closure of another name (the Wire module's `environment.log`); an error variable of another
-// name (`e`, `problem`). The app's own 47 sites (Sources/AllInOneIME…) are in the app's repository, not here.
 struct DiagnosticsPublicLogSourceTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -28,10 +15,7 @@ struct DiagnosticsPublicLogSourceTests {
         "(?:[A-Za-z_][A-Za-z0-9_]*\\.)*describe\\(\(errorName)\\)",
     ].joined(separator: "|") + ")\\s*$")
 
-    /// The text from `start` (just after an opening parenthesis) to its closing one: string literals and their
-    /// interpolations followed, so a parenthesis in a literal doesn't count.
     static func argument(_ text: [Character], from start: Int) -> (text: String, end: Int) {
-        // Each level: true inside a string literal, false in code; an interpolation is code inside a literal.
         var modes: [Bool] = [false]
         var depths: [Int] = [1]
         var i = start
@@ -59,7 +43,7 @@ struct DiagnosticsPublicLogSourceTests {
                     if depths.last == 0 {
                         if depths.count == 1 { return (String(text[start..<i]), i) }
                         depths.removeLast()
-                        modes.removeLast()  // back in the literal
+                        modes.removeLast()
                     }
                 }
             }
@@ -68,7 +52,6 @@ struct DiagnosticsPublicLogSourceTests {
         return (String(text[start...]), text.count)
     }
 
-    /// The interpolations' contents in a call's argument.
     static func interpolations(_ source: String) -> [String] {
         let text = Array(source)
         var found: [String] = []
@@ -99,7 +82,6 @@ struct DiagnosticsPublicLogSourceTests {
         return flagged.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) != nil
     }
 
-    /// Every log call with an error's description in it, "file:line: interpolation".
     static func publicErrorDescriptions() throws -> [String] {
         let sources = root.appendingPathComponent("Sources")
         guard let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil) else { return [] }
@@ -126,7 +108,6 @@ struct DiagnosticsPublicLogSourceTests {
         #expect(hits.isEmpty, "\(hits.count) log calls put an error's description in the public log:\n\(hits.joined(separator: "\n"))")
     }
 
-    /// The check itself: what it flags and what it lets through.
     @Test func theCheckFlagsDescriptionsAndNotKinds() {
         for flagged in ["error", " error ", "String(describing: error)", "error.localizedDescription", "describe(error)",
                         "Self.describe(error)", "underlyingError", "err", "failure", "error.message"] {

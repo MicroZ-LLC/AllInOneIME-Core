@@ -2,7 +2,6 @@
 import Foundation
 import NaturalLanguage
 
-/// The system's language recognizer.
 public struct NaturalLanguageIdentifier: LanguageIdentifier {
     public init() {}
 

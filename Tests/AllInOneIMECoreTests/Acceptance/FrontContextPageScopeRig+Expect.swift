@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// MARK: - What goes, and the checks of FrontContextPageScope*AcceptanceTests (see FrontContextPageScopeRig.swift)
-
 extension PageScopeRig {
     static let english = InterfaceWords(language: "en"), chinese = InterfaceWords(chinese: true)
 
@@ -16,19 +14,16 @@ extension PageScopeRig {
         FrontContext(app: app, source: .page(context(page, title: title, selection: selection)))
     }
 
-    /// The same page with no thread taken.
     static func asBefore(_ front: FrontContext) -> FrontContext {
         guard case var .page(context) = front.source else { return front }
         context.thread = nil
         return FrontContext(app: front.app, source: .page(context))
     }
 
-    /// The title, the URL and the selection (if any), each on a line.
     static func head(_ title: String = title, selection: String? = nil) -> String {
         ([title, url] + (selection.map { [$0] } ?? [])).joined(separator: "\n") + "\n"
     }
 
-    /// What follows the title, the URL (and the selection) in `sent`.
     static func scopePart(_ sent: String, selection: String? = nil) -> String {
         let head = head(selection: selection)
         return sent.hasPrefix(head) ? String(sent.dropFirst(head.count)) : sent
@@ -36,13 +31,10 @@ extension PageScopeRig {
 
     static func occurrences(_ word: String, in text: String) -> Int { text.components(separatedBy: word).count - 1 }
 
-    /// The messages (`body(n)`) in `sent`.
     static func kept(_ sent: String, of count: Int, marker: (Int) -> String = { PageScopeRig.body($0) }) -> [Int] {
         (1...count).filter { sent.contains(marker($0)) }
     }
 
-    /// What each command that takes the page sends with the caret in `page`'s box: "@ this" (a request pointing at the
-    /// window in front: `Prompt.withFrontContext`) at each request limit, `@agent`'s prompt, `@reply`'s message.
     static func commands(_ page: PageNode) -> [(name: String, text: String)] {
         let context = context(page), front = FrontContext(app: app, source: .page(context))
         return limits.map { ("@ this, \($0)", Prompt.withFrontContext("@ summarize this", front, limit: $0)) }
@@ -50,17 +42,11 @@ extension PageScopeRig {
                ("@reply", Prompt.replyMessage("<intent>agree</intent>", page: context))]
     }
 
-    /// The `domID` of the node `threadScope` takes ("nothing": none, the visible page goes).
     static func taken(_ page: PageNode) -> String {
         guard let node = PageContext.threadScope(in: page, viewport: window) else { return "nothing" }
         return node.domID ?? "a node with no id (\(node.role) \(node.subrole ?? ""))"
     }
 
-    /// A scope applies (A2): scoped, no visible page; the window-in-front text is the title, the URL and the scope's
-    /// text (at most 2000 characters, D21) holding each of `kept` and none of `left` (outside the scope: never in any
-    /// command) nor of `cut` (in the scope but past what goes of it), at each of `limits`; `@agent`'s and `@reply`'s
-    /// layers carry `<thread>`, never `<visible>`, and none of `left` anywhere; the chip (A2) and `threadPane` name the
-    /// thread or the pane; `threadScope` takes the node `node` names.
     static func expectScoped(_ page: PageNode, holds kept: [String], not left: [String] = notTheThread, cut: [String] = [],
                              chip: PageScopeChip?, node: String? = nil, limits: [Int] = limits, boxShown: Bool = true,
                              _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -112,7 +98,6 @@ extension PageScopeRig {
         }
     }
 
-    /// `@agent`'s and `@reply`'s layers: `<thread>` holding `kept`, never `<visible>`, none of `left` anywhere (A2).
     static func expectLayers(_ context: PageContext, holds kept: [String], not left: [String], _ what: String,
                              sourceLocation: SourceLocation = #_sourceLocation) {
         let layers = context.layers()
@@ -131,7 +116,6 @@ extension PageScopeRig {
         }
     }
 
-    /// No scope (A1, C15): the whole visible page goes, as before, `first` (each pane's first words) in it.
     static func expectAsBefore(_ page: PageNode, first: [String], _ what: String,
                                sourceLocation: SourceLocation = #_sourceLocation) {
         let context = context(page)
@@ -161,8 +145,6 @@ extension PageScopeRig {
         #expect(!layers.contains { $0.hasPrefix("<thread>") }, "\(what): <thread>: \(layers)", sourceLocation: sourceLocation)
     }
 
-    /// Scoped, but the scope shows nothing (A3): no thread, no visible page, the window-in-front read empty, neither
-    /// `<thread>` nor `<visible>` in the layers, none of `left` in any command.
     static func expectNothing(_ page: PageNode, not left: [String], _ what: String,
                               sourceLocation: SourceLocation = #_sourceLocation) {
         let context = context(page)

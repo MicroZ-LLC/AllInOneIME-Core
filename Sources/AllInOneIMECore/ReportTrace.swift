@@ -1,35 +1,20 @@
 import Foundation
 
-/// The last input events, for `@reportissue` (0.7.8): what helps reproduce a problem, never what was typed. A ring of the
-/// last `capacity` events, each its kind and when it happened (seconds on the session's clock, `SessionServices.uptime`),
-/// kept in memory only: nothing writes it anywhere, and it goes with the process. A key is its class ("letter", never
-/// which letter), a candidate its place, a command its kind (never a custom command's name), a commit its length, an AI
-/// request's failure its kind (`InputSession.errorKind`). While secure input is on, or in an app with No AI
-/// (`AppProfile.noAI`), nothing is kept: one "paused" stands for each such span.
 public struct ReportTrace: Equatable, Sendable {
     public enum Event: Equatable, Sendable {
-        /// The command trigger typed with nothing composed ("@": the command list opened).
         case triggerTyped
-        /// Composing started (pinyin, a command's draft) or ended.
         case draftOpened, draftClosed
         case panelShown, panelHidden
         case key(KeyClass)
-        /// Level one's candidates shown: how many.
         case candidatesShown(Int)
-        /// A candidate picked: its place (0 the first).
         case candidatePicked(Int)
-        /// A command picked or typed out: its kind (`Command.Kind`: "generate", "report" …), never its name.
         case commandPicked(String)
-        /// Text put in: its length in characters.
         case commit(Int)
         case aiStarted, aiFinished
-        /// An AI request failed: the error's kind ("http 429 -", "url -1001"), never a message from the server.
         case aiFailed(String)
         case frontAppChanged
-        /// Secure input was on, or the app has No AI: what happened then isn't kept.
         case paused
 
-        /// How the event reads in a report.
         public var name: String {
             switch self {
             case .triggerTyped: return "trigger typed"
@@ -51,11 +36,8 @@ public struct ReportTrace: Equatable, Sendable {
         }
     }
 
-    /// A key's class: what it is, never what it types.
     public enum KeyClass: Equatable, Sendable {
         case letter, digit, punctuation, space, enter, escape, arrow, delete, tab, other
-        /// With ⌘, ⌃ or ⌥ (or ⇧ on a key that types nothing), or a modifier tapped alone: the modifiers' symbols, then the
-        /// key's class ("⇧⏎", "⌘ letter", "⌥").
         case combo(String)
 
         public var name: String {
@@ -74,9 +56,6 @@ public struct ReportTrace: Equatable, Sendable {
             }
         }
 
-        /// `event`'s class. A key that types is a letter, a digit, punctuation or a space by its first character (Shift is
-        /// part of typing it); with ⌘, ⌃ or ⌥ it's a combo of them and that class. Any other key with a modifier, Shift
-        /// too, is a combo of their symbols.
         public init(_ event: KeyEvent) {
             let base = Self.base(event)
             var held = event.modifiers.intersection([.control, .option, .command])
@@ -89,7 +68,6 @@ public struct ReportTrace: Equatable, Sendable {
             self = .combo(base.isSymbol ? symbols + base.name : symbols + " " + base.name)
         }
 
-        /// The key without its modifiers.
         private static func base(_ event: KeyEvent) -> KeyClass {
             switch event.key {
             case .enter, .keypadEnter: return .enter
@@ -110,7 +88,6 @@ public struct ReportTrace: Equatable, Sendable {
             }
         }
 
-        /// A key that types text: Shift is part of what it types.
         private var typesText: Bool {
             switch self {
             case .letter, .digit, .punctuation, .space: return true
@@ -118,7 +95,6 @@ public struct ReportTrace: Equatable, Sendable {
             }
         }
 
-        /// A key named by its symbol ("⏎"), not by a word: joined to the modifiers' symbols without a space.
         private var isSymbol: Bool {
             switch self {
             case .enter, .escape, .delete, .tab: return true
@@ -126,13 +102,11 @@ public struct ReportTrace: Equatable, Sendable {
             }
         }
 
-        /// The modifiers' symbols in the Mac's order: ⌃⌥⇧⌘.
         static func symbols(_ modifiers: Modifiers) -> String {
             [(Modifiers.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
                 .filter { modifiers.contains($0.0) }.map(\.1).joined()
         }
 
-        /// A modifier tapped alone ("⌥": the action key's tap, Shift's switch of the input language).
         public static func tap(_ kind: Key.ModifierKind) -> KeyClass {
             switch kind {
             case .control: return .combo("⌃")
@@ -145,7 +119,6 @@ public struct ReportTrace: Equatable, Sendable {
 
     public struct Entry: Equatable, Sendable {
         public var event: Event
-        /// When, in seconds on the session's clock.
         public var time: TimeInterval
 
         public init(_ event: Event, at time: TimeInterval) {
@@ -154,19 +127,13 @@ public struct ReportTrace: Equatable, Sendable {
         }
     }
 
-    /// The most events kept: the oldest go first.
     public static let capacity = 50
 
-    /// Oldest first.
     public private(set) var entries: [Entry] = []
-    /// The entries as they were when the command trigger was last typed (`triggerTyped`, `markTrigger`): what led to it,
-    /// kept apart from the ring so the command's own typing after it, however long, can't push them out. Nil: no trigger
-    /// typed since the trace began.
     private var beforeTrigger: [Entry]?
 
     public init() {}
 
-    /// Keeps `event`, the oldest going past `capacity`. "paused" only once for a span: again only after another event.
     public mutating func record(_ event: Event, at time: TimeInterval) {
         if event == .paused, entries.last?.event == .paused { return }
         if event == .triggerTyped { markTrigger() }
@@ -174,16 +141,10 @@ public struct ReportTrace: Equatable, Sendable {
         if entries.count > Self.capacity { entries.removeFirst(entries.count - Self.capacity) }
     }
 
-    /// The command trigger typed: the entries so far are what led to it (`lines(at:beforeTrigger:)`). Where nothing is
-    /// kept ("paused") the trigger itself isn't either.
     mutating func markTrigger() { beforeTrigger = entries }
 
     public mutating func clear() { (entries, beforeTrigger) = ([], nil) }
 
-    /// The events as a report lists them, oldest first, at `now` (seconds on the same clock): how long before `now`,
-    /// then the event; a run of the same event is one line with how many ("-12.3s letter ×5"). `beforeTrigger`: those
-    /// before the trigger was last typed, as they were then (a report started by typing its command: what led to it, not
-    /// the typing of it, which can't push them out); all of them when none was.
     public func lines(at now: TimeInterval, beforeTrigger: Bool = false) -> [String] {
         let kept = beforeTrigger ? self.beforeTrigger ?? entries : entries
         var lines: [String] = []
@@ -206,22 +167,17 @@ public struct ReportTrace: Equatable, Sendable {
     }
 }
 
-/// The trace every field's session records into (`SessionServices.reportTrace`): one for the process on the Mac, so a
-/// report sees what happened in the app before (the front app changed). Memory only; `clear` empties it.
 public final class ReportTraceRecorder: Sendable {
     private struct State {
         var trace = ReportTrace()
-        /// Whether the session's panel was last told shown, the app last focused, the modifier down alone (a tap's start).
         var panelShown = false
         var app: String?
         var modifierDown: Key.ModifierKind?
-        /// The panel was shown when the trigger was last typed: the shell kept its picture (`ReportPicture.keepPanel`).
         var pictureKept = false
     }
 
     private let state = Locked(initialState: State())
 
-    /// The process's: every field's session on the Mac records into it.
     public static let shared = ReportTraceRecorder()
 
     public init() {}
@@ -234,7 +190,6 @@ public final class ReportTraceRecorder: Sendable {
 
     public func clear() { state.withLock { $0 = State() } }
 
-    /// The panel told shown (true) or hidden at `time`: an event when that changes, unless `paused` (it's still followed).
     func panel(shown: Bool, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
             guard state.panelShown != shown else { return }
@@ -243,7 +198,6 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    /// A field of `app` took the focus at `time`: an event when the app is another than the last one's, unless `paused`.
     func focused(_ app: String?, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
             defer { state.app = app }
@@ -252,8 +206,6 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    /// The modifiers changed: `key` went down or up, `down` those held now. A modifier pressed and let go with no other
-    /// key between is a tap (`KeyClass.tap`), kept unless `paused`.
     func modifiers(_ key: Key, down: Modifiers, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
             let held = down.intersection([.shift, .control, .option, .command])
@@ -268,8 +220,6 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    /// The command trigger typed at `time` (kept unless `paused`; what led to it kept either way: `markTrigger`): whether
-    /// the panel is shown, before the command list takes its place, for the shell to keep its picture (not while `paused`).
     func triggered(at time: TimeInterval, paused: Bool) -> Bool {
         state.withLock { state in
             if paused { state.trace.markTrigger() } else { state.trace.record(.triggerTyped, at: time) }
@@ -278,10 +228,8 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    /// Whether the panel's picture was kept as the trigger was last typed (`triggered`).
     var pictureKept: Bool { state.withLock(\.pictureKept) }
 
-    /// A key went down: a modifier held now isn't tapped alone.
     func keyDown() { state.withLock { $0.modifierDown = nil } }
 
     private static func modifier(_ kind: Key.ModifierKind) -> Modifiers {

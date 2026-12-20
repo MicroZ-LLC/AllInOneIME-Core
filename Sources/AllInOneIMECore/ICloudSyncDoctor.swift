@@ -1,19 +1,13 @@
 import Foundation
 
 extension Doctor.Facts {
-    /// Sync through iCloud as the app last saw it (`ICloudSyncEngine`): whether it is on, iCloud Drive is there, when it
-    /// last synced, the last error, and the values from iCloud not applied here.
     public struct ICloudSyncFacts: Equatable, Sendable {
         public var enabled = false
-        /// iCloud Drive is there and can be written.
         public var available = true
         public var lastSync: Date?
         public var lastError: String?
-        /// What another Mac wrote is still coming down from iCloud.
         public var waiting = false
-        /// Values from iCloud not applied on this Mac, by key, and why.
         public var refused: [String: ICloudSync.Problem] = [:]
-        /// When these were gathered ("2 minutes ago" is counted from it); nil: now.
         public var checked: Date?
 
         public init() {}
@@ -63,7 +57,6 @@ extension Doctor {
 }
 
 extension ICloudSync {
-    /// What to do when iCloud Drive isn't there.
     public static func turnOnDrive(language: String) -> String {
         InterfaceWords(language: language).tr("在系统设置 → Apple 账户 → iCloud 里打开 iCloud 云盘",
                                               "Turn on iCloud Drive in System Settings → Apple Account → iCloud")
@@ -72,8 +65,6 @@ extension ICloudSync {
 }
 
 extension AIConfig {
-    /// Settings → Assistant turning sync through iCloud on or off: on only with iCloud Drive there. What syncs (the hidden words and
-    /// recent questions above all, which need the user's own choice) is never set here (`syncOnlyInSettings`).
     static func checkICloudSync(_ value: JSONValue, in config: Config, env: Environment, text: Text) -> Row? {
         let label = text.iCloudSyncLabel, path = Key.iCloudSync.path
         guard case let .bool(on) = value else { return Row(key: path, label: label, status: .refused(text.notValid)) }
@@ -85,6 +76,5 @@ extension AIConfig {
 
 extension AIConfig.Text {
     public var iCloudSyncLabel: String { tr("通过 iCloud 同步", "Sync through iCloud") }
-    /// What syncs is only chosen in Settings: hidden words and recent questions need the user's own informed choice.
     var syncOnlyInSettings: String { tr("只能在设置 →「更多设置」→「界面与同步」里选", "only chosen in Settings → More Settings → Interface and sync") }
 }

@@ -3,11 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance contract for Zhuyin (2026-11-10). Implementers do not edit Acceptance tests.
-// Assumed API: Config.pinyinScheme stores "bopomofo"; PinyinScheme(setting: "bopomofo") selects that
-// Rime schema, PinyinScheme.allCases lists it, and PinyinEngine.selectSchema("bopomofo") is called
-// before the next key. SettingsService keeps its existing "pinyinScheme" and "chineseCharacters" fields.
-
 private final class ZhuyinEngine: PinyinEngine {
     private(set) var selected: [String] = []
     private(set) var keys: [Int32] = []
@@ -142,7 +137,7 @@ struct ZhuyinTests {
         let host = FakeHost(services: services)
         host.focus()
         host.type("su")
-        host.type("3") // ㄋㄧˇ: a tone, not candidate 3
+        host.type("3")
         #expect(engine.selected.last == "bopomofo")
         #expect(engine.rawInput == "su3")
         #expect(engine.keys.contains(0x33))
@@ -153,9 +148,6 @@ struct ZhuyinTests {
         #expect(host.document == "你好")
     }
 
-    /// #298 (0.7.8), replacing 0.7.7's "no Zhuyin after @": the keys after the magic key are typed in Zhuyin as pinyin's
-    /// are there, so the letters reach the engine and its candidates line shows with the rows; the same letters still
-    /// find a command by its name, and Tab picks it.
     @Test func magicKeyMatchesLatinCommandNamesWithZhuyinCandidateLine() throws {
         var config = Config.default
         config.setOrder([Language.chinese, .english])
@@ -176,7 +168,6 @@ struct ZhuyinTests {
         let improve = host.composer.oneAtRows.contains { if case let .command(command) = $0 { command.name == "improve" } else { false } }
         #expect(improve, "@improve is listed among the rows: \(host.composer.oneAtRows.map(\.id))")
 
-        // A command's name typed in full enough to be the only one: Tab picks it, the reading goes.
         host.type("pr")
         #expect(engine.rawInput == "impr" && host.composer.oneAt?.letters == "impr")
         host.press(FakeHost.tab)

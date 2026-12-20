@@ -3,9 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// How the lists that fill as you type behave on a key, timed (printed for the record): a script extension's `list` (the
-/// repository's example, Examples/extensions/clock.sh) and a send command's recipients. Each key leaves rows up: the
-/// panel never goes blank while the new text's answer is on its way.
 @Suite(.serialized)
 struct AsYouTypeTimingTests {
     static let examples = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -17,8 +14,6 @@ struct AsYouTypeTimingTests {
         try await withInterfaceLanguage("en") { try listNeverGoesBlank() }
     }
 
-    /// `aListNeverGoesBlankAsItsTextIsTyped`, in the interface language's turn (the sessions that wait for their work
-    /// take turns).
     func listNeverGoesBlank() throws {
         let folder = ScriptFolder()
         folder.add("clock.sh", try String(contentsOf: Self.examples.appendingPathComponent("clock.sh"), encoding: .utf8))
@@ -39,7 +34,6 @@ struct AsYouTypeTimingTests {
             let typed = Date()
             host.type(key)
             let empty = host.panel?.rows.isEmpty ?? true
-            // Answered for the text now: its first row can be picked.
             let answered = host.settle(timeout: 15) { host.composer.listItem != nil }
             let took = Date().timeIntervalSince(typed)
             blank.append("\(key): rows of the new text after \(ms(took)), blank \(empty ? ms(took) : "0 ms")\(answered ? "" : " (no answer)")")
@@ -52,7 +46,6 @@ struct AsYouTypeTimingTests {
         await withInterfaceLanguage("en") { recipientsOnTheKey() }
     }
 
-    /// `recipientsAreListedOnTheKey`, in the interface language's turn.
     func recipientsOnTheKey() {
         let book = (0..<3000).map { Contact(name: "Person \($0)", otherNames: ["P\($0)"], handles: ["+1 555 \(1000 + $0)", "p\($0)@example.com"]) }
         + [Contact(name: "张三", handles: ["+86 138 0000 0000"])]

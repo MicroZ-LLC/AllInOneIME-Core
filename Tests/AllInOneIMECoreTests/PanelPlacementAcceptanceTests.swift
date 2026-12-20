@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Acceptance cases for the platform-neutral panel frame in Cocoa coordinates.
 struct PanelPlacementAcceptanceTests {
     let panel = CGSize(width: 180, height: 100)
     let main = ScreenInfo(
@@ -73,8 +72,6 @@ struct PanelPlacementAcceptanceTests {
         let caret = CGRect(x: 400, y: 400, width: 2, height: 20)
         let placed = PanelPlacement.frame(caret: caret, panel: tall, screens: [main])
 
-        // ASSUMPTION: When no position can fit the requested size, keep that size and show its top,
-        // matching PanelPlacement.onScreen's existing behavior for an oversized panel.
         #expect(placed.size == tall)
         #expect(placed.maxY == main.visibleFrame.maxY)
         #expect(placed.minX >= main.visibleFrame.minX && placed.maxX <= main.visibleFrame.maxX)
@@ -88,15 +85,12 @@ struct PanelPlacementAcceptanceTests {
         let caret = CGRect(x: 1250, y: 300, width: 2, height: 20)
         let placed = PanelPlacement.frame(caret: caret, panel: panel, screens: [far, main])
 
-        // ASSUMPTION: An off-screen caret with no other anchor available uses the nearest screen.
         #expect(main.visibleFrame.contains(placed))
     }
 
     @Test func aZeroCaretRectangleGetsASafeVisibleFallback() {
         let placed = PanelPlacement.frame(caret: .zero, panel: panel, screens: [main])
 
-        // ASSUMPTION: This pure function has no pointer or previous-anchor input, so its fallback
-        // is a finite frame on an available screen; the Mac adapter supplies richer anchor history.
         #expect(main.visibleFrame.contains(placed))
         #expect(placed.size == panel)
         #expect(placed.minX.isFinite && placed.minY.isFinite)

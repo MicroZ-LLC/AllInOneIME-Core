@@ -3,11 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// One @'s parts (OneAt.swift, Composer+OneAt.swift), the lists that fill as you type (LiveRows.swift,
-/// `SessionTasks.asTyped`), and what the session reads after the "@" key. The behaviour the spec describes is the
-/// acceptance tests' (Acceptance/OneAtAcceptanceTests.swift); these check the pieces and what the spec leaves to them.
 struct OneAtTests {
-    // MARK: - Arithmetic
 
     @Test func theEvaluatorReadsSumsOnly() {
         let sums: [(String, String)] = [("3*7+2", "23"), ("(1+2)^3", "27"), ("2^3^2", "512"), ("200*15%", "30"), ("-3+5", "2"),
@@ -21,8 +17,6 @@ struct OneAtTests {
         }
     }
 
-    // MARK: - What the text is
-
     @Test func questionsAndLanguages() {
         for text in ["红烧肉怎么做", "你吃饭了吗", "how do I undo a commit", "pizza or pasta?", "Is it done", "多少钱"] {
             #expect(OneAt.isQuestion(text), "\(text)")
@@ -30,7 +24,6 @@ struct OneAtTests {
         for text in ["这家店的菜很好吃", "thank you for the gift", "show me how", "明天下午3点开会"] {
             #expect(!OneAt.isQuestion(text), "\(text)")
         }
-        // 过几 + a time is "in a few …"; after a verb's 过 it asks how many.
         let asking = ["你去过几次北京", "你学过几种语言", "你学过几年中文", "你在北京住过几个月", "你在那儿待过几天",
                       "what's a good way to learn Japanese", "what’s an input method"]
         for text in asking { #expect(OneAt.isQuestion(text), "\(text)") }
@@ -41,8 +34,6 @@ struct OneAtTests {
         #expect(OneAt.mostly("please update the 文档 today") == .english)
         #expect(!OneAt.isOtherLanguage("3*7+2", main: .chinese), "no letters: no language")
     }
-
-    // MARK: - The order
 
     func input(_ text: String, letters: String? = nil, selection: String? = nil, app: String? = nil, chat: Bool = false,
                noAI: Bool = false, usage: CommandUsage = CommandUsage(), commands: [Command] = Command.builtins,
@@ -77,7 +68,6 @@ struct OneAtTests {
         #expect(own.count == OneAt.ownLimit && own.first == "pd" && !own.contains("pe"), "used ones, at most three: \(names(rows)) \(commands.map(\.name))")
         #expect(!rows.contains { $0.command?.name == "shout" }, "a run command is never guessed: \(names(rows))")
         #expect(rows.first == .write(.question) && rows.last != .write(.question), "free text: Ask AI first (0.7.8): \(names(rows))")
-        // Found by its summary's words, in any language.
         let found = OneAt.actions(OneAt.Input(text: "upper", commands: commands, words: { Composer.words(of: $0).flatMap(OneAt.words) }))
         #expect(found.first == .command(commands.first { $0.name == "shout" }!), "\(names(found))")
     }
@@ -99,9 +89,6 @@ struct OneAtTests {
         #expect(!noAI.contains { $0.command?.usesAI == true } && noAI.contains(.command(.open)))
     }
 
-    /// What one @ costs a key with many script extensions: the composer's work and the panel, over names, sentences and
-    /// ⌫, in the CPU time of the thread typing (`Timing`). 3 ms at 1000 extensions in a debug build on a Mac mini, where
-    /// the rows were checked against each other one by one before (109 ms); the bound leaves room for a slower machine.
     @Test func typingStaysFast() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -129,8 +116,6 @@ struct OneAtTests {
         #endif
     }
 
-    // MARK: - Use, per app
-
     @Test func usageIsKeptPerAppAndReadsAnOldFile() throws {
         var usage = CommandUsage()
         let now = Date()
@@ -147,29 +132,22 @@ struct OneAtTests {
         #expect(old.score("note", now: Date(timeIntervalSinceReferenceDate: 0)) == 2)
     }
 
-    // MARK: - Lists that fill as you type
-
     @Test func liveRowsKeepTheirRowsAndTheirHighlight() {
         var rows = LiveRows<String>(limit: 2, id: { $0 })
         rows.show("a", instant: ["apple"], fits: { _ in true })
         rows.receive(["apple", "avocado", "apricot"], for: "a", current: "a", fits: { _ in true })
         rows.move(by: 1)
         #expect(rows.rows[rows.highlight] == "avocado")
-        // The same text's answer again: the highlight stays on its row.
         rows.receive(["apricot", "avocado"], for: "a", current: "a", fits: { _ in true })
         #expect(rows.rows[rows.highlight] == "avocado")
-        // A new text: what still fits stays until its answer, the highlight on the first.
         rows.show("av", fits: { $0.hasPrefix("av") })
         #expect(rows.rows == ["avocado"] && rows.highlight == 0)
-        // An answer for an older text only adds what fits the text now.
         rows.receive(["avalanche", "apple"], for: "a", current: "av", fits: { $0.hasPrefix("av") })
         #expect(rows.rows == ["avocado", "avalanche"])
-        // Back to a text answered before: its rows at once.
         rows.show("a", fits: { _ in false })
         #expect(rows.rows == ["avalanche", "apple"])
     }
 
-    /// A field whose services list `scripts`' commands, the input on English.
     func field(_ folder: ScriptFolder, contacts: [Contact]? = nil) -> FakeHost {
         var services = SessionServices(loadSettings: { .default })
         services.levelOne = { .engine(FakeEngine()) }
@@ -194,9 +172,6 @@ struct OneAtTests {
         printf '{"items": [{"title": "Person %s", "arg": "%s"}, {"title": "Other %s", "arg": "o%s"}]}' "$1" "$1" "$1" "$1"
         """
 
-    /// The first run once the command is picked goes at once (its query delay is 5 s); a key keeps the rows until its run
-    /// answers; ⏎ before it answers starts it at once and acts on its first row; a text typed again lists what it printed
-    /// before at once. In the interface language's turn, as the other sessions that wait for their work.
     @Test func aListKeepsItsRowsAndReturnWaitsForItsRun() async throws {
         try await withInterfaceLanguage("en") {
             let folder = ScriptFolder()
@@ -213,8 +188,6 @@ struct OneAtTests {
             host.press(FakeHost.enter)
             #expect(host.settle(timeout: 15) { host.document == "j" }, "⏎ waited for the run for \"j\": \(host.document)")
             #expect(Date().timeIntervalSince(pressed) < 4.5, "⏎ started the run in its pause")
-            // Another draft of the same field (on a line of its own: only there does the magic key open the list): what the
-            // one before printed went with it.
             host.document += "\n"
             host.type("@people")
             host.press(FakeHost.tab)
@@ -238,10 +211,6 @@ struct OneAtTests {
         }
     }
 
-    // MARK: - The selection, read after the key
-
-    /// The field told no selection with "@" and reads it after (the Mac's Accessibility): the list shows on the key, the
-    /// draft stays out of the field, the selection's rows once it's in.
     @Test func theSelectionReadAfterTheKeyJoinsTheList() async {
         await withInterfaceLanguage("en") {
             let host = field(ScriptFolder())
@@ -258,13 +227,8 @@ struct OneAtTests {
         }
     }
 
-    /// A password field secure input isn't on in, known as one (the Mac's Accessibility told an `AXSecureTextField`), its
-    /// text selected: "@" never reads the selection nor works on it, as with secure input on, whether the field tells it
-    /// with the key or only Accessibility reads it after; a read under way as the field is told one is dropped. A field
-    /// that couldn't be told isn't read either, and no key waits to tell it.
     @Test func aKnownPasswordFieldsSelectionIsNeverRead() async {
         await withInterfaceLanguage("en") {
-            /// "hunter2@pw" in the field, all of it selected; told a password field or not (nil: it couldn't tell).
             func passwordField(_ told: Bool?) -> FakeHost {
                 let host = field(ScriptFolder())
                 host.document = "hunter2@pw"
@@ -273,7 +237,6 @@ struct OneAtTests {
                 host.send(.passwordField(told, focus: host.session.fieldSession))
                 return host
             }
-            /// Whether "@" asks the field for its selection, once secure input is read off.
             func selectionWanted(_ host: FakeHost) -> Bool {
                 var read = FieldContext()
                 read.read = [.secure]
@@ -281,13 +244,11 @@ struct OneAtTests {
             }
             func shown(_ host: FakeHost) -> String { String(describing: host.panel) }
 
-            // The field tells it with the key.
             let withTheKey = passwordField(true)
             #expect(!selectionWanted(withTheKey), "not read")
             withTheKey.press(FakeHost.at)
             #expect(withTheKey.composer.isComposing && withTheKey.composer.selection == nil, "the list, on nothing")
             #expect(withTheKey.panel != nil && !shown(withTheKey).contains("hunter2"), "\(shown(withTheKey))")
-            // Only Accessibility can read it, after the key.
             let after = passwordField(true)
             var told = after.context
             told.selection = nil
@@ -296,7 +257,6 @@ struct OneAtTests {
             #expect(after.selectionReads.isEmpty && !after.composer.selectionPending && after.composer.selection == nil,
                     "\(after.selectionReads)")
             #expect(!shown(after).contains("hunter2"), "\(shown(after))")
-            // A read under way as the field is told one.
             let late = passwordField(false)
             late.selectionReadsWait = true
             var lateTold = late.context
@@ -308,7 +268,6 @@ struct OneAtTests {
             late.answerFieldReads()
             #expect(!late.composer.selectionPending && late.composer.selection == nil && !shown(late).contains("hunter2"), "\(shown(late))")
 
-            // A field that couldn't be told: not read either (the owner's decision, 2026-11-26).
             let untold = passwordField(nil)
             #expect(!selectionWanted(untold))
             untold.press(FakeHost.at)
@@ -317,10 +276,6 @@ struct OneAtTests {
         }
     }
 
-    /// A field (English) with "hello there", all of it selected or nothing, that tells no selection with "@" and reads it
-    /// after the key (the Mac's Accessibility: `selectionFollows`): "@" typed, then `text`, the read still in flight, landed
-    /// only when the test says (`answerFieldReads`, `selectionReadsGiveUp`). Letters only edit the draft: nothing is
-    /// parked for them, and the read is still awaited.
     func reading(selected: Bool, typing text: String = "") -> FakeHost {
         let host = field(ScriptFolder())
         host.document = "hello there"
@@ -329,7 +284,6 @@ struct OneAtTests {
         var told = host.context
         told.selection = nil
         told.selectionFollows = true
-        // Nothing told of what is before the caret, nothing typed here: the magic key opens the list, as at the start.
         told.beforeCaret = .unknown
         host.press(FakeHost.at, with: told)
         #expect(host.composer.selectionPending)
@@ -339,10 +293,6 @@ struct OneAtTests {
         return host
     }
 
-    /// ⏎ while the selection read after "@" is in flight is taken at once and parked: nothing happens on the key, nothing
-    /// waits. When the read lands it is done as where the field tells the selection with the key: with the selection, the
-    /// selection's first row runs; with none, the row it was pressed on, as ⏎ on "@" alone (the first command picked). A
-    /// read that gives up counts as none (the command picked, nothing typed over the selection). No key is posted, ever.
     @Test func returnIsParkedUntilTheSelectionIsRead() async {
         await withInterfaceLanguage("en") {
             let host = reading(selected: true)
@@ -372,9 +322,6 @@ struct OneAtTests {
         }
     }
 
-    /// Esc, ⇧⏎ and Tab are parked the same way, then do what they do where the field tells the selection with the key: Esc
-    /// leaves a selection alone, a text as typed where none is, and takes a lone "@" back; ⇧⏎ leaves a selection alone and
-    /// types the text where none is; Tab picks the highlighted command, for the selection once it's in.
     @Test func theListsKeysAreParkedUntilTheSelectionIsRead() async {
         await withInterfaceLanguage("en") {
             let escape = reading(selected: true, typing: "hello")
@@ -412,10 +359,6 @@ struct OneAtTests {
         }
     }
 
-    /// Any key but a draft edit or one the list takes whatever the selection is (→, Space, a shortcut…) doesn't wait: the
-    /// read is settled as none, and the key handled at once as with nothing selected. "@" then →: the "@" (and the text)
-    /// goes in and → is the app's, after it and before what comes next; on a selection too (⌘Z undoes it). The read's late
-    /// answer is dropped.
     @Test func otherKeysSettleTheReadAsNone() async {
         await withInterfaceLanguage("en") {
             let right = reading(selected: false, typing: "hello")
@@ -450,10 +393,6 @@ struct OneAtTests {
         }
     }
 
-    /// A key while one is parked: the parked one is done first, as if nothing were selected, then this one, at once, in
-    /// the order typed. "@" ⏎ x: the first command is picked, then x is its text; the read's late answer is dropped. "@"
-    /// ⇧⏎ x: the "@" goes in, then the app's x. A modifier pressed (a shortcut, a tap, a hold starting) and the field left
-    /// do the parked key first the same way.
     @Test func aKeyBehindAParkedOneComesAfterIt() async {
         await withInterfaceLanguage("en") {
             let host = reading(selected: true)
@@ -494,10 +433,6 @@ struct OneAtTests {
         }
     }
 
-    /// A row clicked while the read is in flight is parked too, the row shown done with what it found: "@improve"'s
-    /// Improve picked for the selection (the draft stays in the panel, the selection as it is), which ⏎ then runs it on.
-    /// The action key's tap is parked the same way. Where nothing is read after the key, nothing is ever parked: "@" ⏎
-    /// picks the first command at once.
     @Test func aRowClickedOrTheActionKeysTapIsParked() async {
         await withInterfaceLanguage("en") {
             let host = reading(selected: true, typing: "improve")
@@ -531,7 +466,6 @@ struct OneAtTests {
         }
     }
 
-    /// Each read has its id: an answer for a draft that's gone, or for an "@" before this one, is never taken.
     @Test func aNewAtSignNeverTakesAnOldAnswer() async {
         await withInterfaceLanguage("en") {
             let host = reading(selected: false)
@@ -540,7 +474,7 @@ struct OneAtTests {
             #expect(!host.composer.isComposing && !host.composer.selectionPending, "⌫ took the \"@\" back")
             var told = host.context
             told.selectionFollows = true
-            told.beforeCaret = .unknown  // as `reading`'s: nothing known before the caret, the list opens
+            told.beforeCaret = .unknown
             host.press(FakeHost.at, with: told)
             #expect(host.composer.selectionPending && host.selectionReads.count == 2)
             host.send(.selection(Composer.Selection(text: "hello there"), id: first ?? -1))
@@ -551,8 +485,6 @@ struct OneAtTests {
             parked.press(shiftEnterKey)
             var again = parked.context
             again.selectionFollows = true
-            // The next "@" settles the read: the parked ⇧⏎ puts the first in as typed, and the second follows it, text (only
-            // the start opens the list, owner 2026-12-03); the old answer, late, is taken by nothing.
             if !parked.press(FakeHost.at, with: again) { parked.document += "@" }
             #expect(parked.document == "hello there@@" && !parked.composer.selectionPending, "\(parked.document)")
             parked.send(.selection(Composer.Selection(text: "hello there"), id: old ?? -1))
@@ -560,9 +492,6 @@ struct OneAtTests {
         }
     }
 
-    /// Which keys go which way while the selection is read, in each state of the draft: right after the magic key, with a
-    /// text typed, while pinyin is composed. Draft edits: letters, digits, ⌫, ↑↓. Parked: ⏎, ⇧⏎, Esc, the action key, Tab
-    /// where the list takes it either way. Every other key settles the read; so does every key while one is parked.
     @Test func whichKeysGoWhichWayWhileTheSelectionIsRead() async {
         await withInterfaceLanguage("en") {
             let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -576,14 +505,12 @@ struct OneAtTests {
                 for key in edits { #expect(composer.whileSelectionIsRead(key) == .edits, "\(typing): \(key)") }
                 for key in parks { #expect(composer.whileSelectionIsRead(key) == .parks, "\(typing): \(key)") }
                 for key in settles { #expect(composer.whileSelectionIsRead(key) == .settles, "\(typing): \(key)") }
-                // The action key: ⌥Space does the highlighted row, right after the magic key too: parked.
                 composer.actionKey = .optionSpace
                 #expect(composer.whileSelectionIsRead(optionSpace) == .parks, "\(typing)")
                 composer.actionKey = .enter
                 host.press(FakeHost.enter)
                 for key in edits + parks { #expect(composer.whileSelectionIsRead(key) == .settles, "parked: \(key)") }
             }
-            // Pinyin composed right after the magic key: the same, the action key parked.
             let host = field(ScriptFolder())
             host.composer.setInputMode(.chinese)
             host.selectionReadsWait = true
@@ -599,10 +526,6 @@ struct OneAtTests {
         }
     }
 
-    /// A field (English its main language: `@hello`'s first row is Ask AI) that reads the selection after the "@" key,
-    /// nothing selected, the read in flight until the test lands it, secure input on once `secure` says
-    /// (`SessionServices.secureInputActive`): "@", then `text`. A sum is put in the draft as it would be typed: its mark,
-    /// typed, would settle the read.
     func readingAfterTheKey(_ text: String, secure: Locked<Bool>) -> FakeHost {
         var config = Config.default
         config.setOrder([Language.english])
@@ -623,7 +546,6 @@ struct OneAtTests {
         return host
     }
 
-    /// `readingAfterTheKey`, then ⏎: taken and parked on the row highlighted (Ask AI for "hello", the value for a sum).
     func parkedReturn(after text: String, secure: Locked<Bool>) -> FakeHost {
         let host = readingAfterTheKey(text, secure: secure)
         #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.question) : .value("21")), "\(names(host.composer.oneAtRows))")
@@ -632,11 +554,6 @@ struct OneAtTests {
         return host
     }
 
-    /// A key parked for the selection read and settled as nothing selected once secure input is on, whichever way settles
-    /// it: the next key (secure input in the field's app, as the key tells it, or in another app), the read giving up, the
-    /// field leaving. Each does the row highlighted when ⏎ was pressed if it is still listed with secure input on, else
-    /// the text goes in as typed: `@3*7` ⏎ is "21", before the x; `@hello` ⏎ on Ask AI is "@hello" as typed, nothing
-    /// sent (no AI row is listed then). A row clicked goes the same way. The read's late answer is dropped.
     @Test func aParkedKeyOnceSecureInputIsOnDoesItsRowIfStillListed() async {
         await withInterfaceLanguage("en") {
             let ways: [(String, (FakeHost, Locked<Bool>) -> Void)] = [
@@ -675,8 +592,6 @@ struct OneAtTests {
                 }
             }
 
-            // Ask AI clicked while the read is in flight, secure input on before it gives up: not listed then, so the
-            // text as typed, as for ⏎.
             let secure = Locked(initialState: false)
             let click = readingAfterTheKey("hello", secure: secure)
             click.send(.pick(0))
@@ -689,8 +604,6 @@ struct OneAtTests {
         }
     }
 
-    /// A key parked on a row the highlight was moved to (↓ before it) does that row once the read settles as nothing
-    /// selected, not the first: "@" alone, ↓, Tab picks the second command, as with nothing read after the key.
     @Test func aParkedKeyDoesTheRowItWasPressedOn() async {
         await withInterfaceLanguage("en") {
             let secure = Locked(initialState: false)
@@ -705,8 +618,6 @@ struct OneAtTests {
             #expect(host.composer.draft.hasPrefix("@\(second.name)"), "\(second.name): \(host.composer.draft)")
         }
     }
-
-    // MARK: - Commands that come while the list is open
 
     @Test func commandsThatArriveShowInTheOpenList() async {
         await withInterfaceLanguage("en") {
@@ -726,7 +637,6 @@ struct OneAtTests {
                 $0 = extra.load()
                 $0.generation = 1
             }
-            // The rebuild landed (the shell tells it): the list open now shows the command, its letters' first.
             let outputs = host.session.commandsChanged()
             #expect(outputs.contains { if case .panel = $0 { true } else { false } })
             #expect(host.composer.commands.contains { $0.name == "hello" })
@@ -734,8 +644,6 @@ struct OneAtTests {
         }
     }
 
-    /// Spotlight's files never take the first row nor move the highlight (rule 4 is what is known at once): they join
-    /// below the rows already shown (Ask AI first for free text, 0.7.8), and are never listed alone.
     @Test func spotlightsFilesJoinBelowTheRowsShown() {
         let file = SearchResult(name: "Quarterly Report.pdf", path: "/Users/me/Documents/Quarterly Report.pdf")
         func rows(_ noAI: Bool = false, files: [SearchResult]) -> [OneAt.Action] {
@@ -747,7 +655,6 @@ struct OneAtTests {
         #expect(after.first == before.first && after.first != .open(file), "\(names(after))")
         #expect(after.first == .write(.question) && after.last == .open(file) && after.dropLast() == before, "\(names(after))")
         #expect(rows(true, files: [file]).isEmpty, "no row but a file: none")
-        // In the composer: the highlight stays on the first row as the files come.
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
         c.commands = Command.builtins
@@ -757,10 +664,6 @@ struct OneAtTests {
         #expect(c.oneAtRows.contains(.open(file)) && c.oneAtRows.first == first && c.oneAtHighlighted == 0, "\(names(c.oneAtRows))")
     }
 
-    /// A path's rows are made where a path is opened, `@open ~/…`, and nothing of its folder is read on the key: the
-    /// folder is listed by `@open`'s search (`SessionServices.searchFiles`, off the key's thread), however long the path,
-    /// and its entries come as that answers; on the key only a listing kept from a moment ago (`instantResults`, which
-    /// reads no disk) shows, at once.
     @Test func aPathsFolderIsListedOffTheKey() async {
         await withInterfaceLanguage("en") {
             let path = "~/Library/Application Support/AllInOneIME/LanguagePacks/"
@@ -786,16 +689,12 @@ struct OneAtTests {
             #expect(host.composer.currentLiveResults.isEmpty, "nothing of the folder on the key")
             #expect(host.settle { host.composer.currentLiveResults == [entry] }, "listed off the key: \(searched.withLock { $0 })")
             #expect(searched.withLock { $0 }.last == path, "a long path is listed too")
-            // The next key: the listing kept from a moment ago, at once.
             kept.withLock { $0 = true }
             host.type("z")
             #expect(host.composer.currentLiveResults.first == entry, "\(host.composer.currentLiveResults)")
         }
     }
 
-    /// A mark right after the magic key gives it back as typed, a path's "~" and "/" too: with "~" the magic key, "~/" is
-    /// "~/" (a terminal's home folder); "@~/Downloads/" is the at sign and the path, as text. No rows, and nothing of a
-    /// folder is asked for. (A path is opened with `@open ~/Downloads/`.)
     @Test func aMarkRightAfterTheMagicKeyGivesItBack() async {
         await withInterfaceLanguage("en") {
             for trigger in ["~", "@"] {
@@ -829,8 +728,6 @@ struct OneAtTests {
         }
     }
 
-    /// Only a prompt plugin is a writing action once used; a script plugin (like a `run` command) is found by its name or
-    /// summary only, never guessed for a sentence or a selection, also where there is no AI.
     @Test func aScriptPluginIsNeverGuessed() {
         let script = InstalledPlugin(manifest: PluginManifest(name: "shouty", version: "1.0.0", type: .script, script: "main.js"),
                                      directory: URL(fileURLWithPath: "/tmp/shouty"), isLocal: true)
@@ -846,9 +743,6 @@ struct OneAtTests {
         #expect(OneAt.actions(input("hello", noAI: true, usage: usage, commands: commands)).isEmpty)
     }
 
-    /// No AI here: the rows one @ guesses (the writing actions, Ask AI, the AI commands in the list for "@" alone or a
-    /// selection) aren't offered; an AI command found by its name is listed as before, and when run gets the notice that
-    /// AI is off in this app.
     @Test func withoutAIAnAICommandFoundByNameIsListedAndRefused() async {
         await withInterfaceLanguage("en") {
             var config = Config.default
@@ -881,8 +775,6 @@ struct OneAtTests {
         }
     }
 
-    /// "At most 3 of the user's own": the three most used in this app, then overall for ties: one used only here counts
-    /// here even where others are used more elsewhere.
     @Test func theUsersOwnAreTheMostUsedInThisApp() {
         let prompts = ["pa", "pb", "pc", "pd"].map { CustomCommand(name: $0, type: .prompt, summary: "Mine \($0)", prompt: "Do \($0).") }
         let commands = Command.catalog(prompts)
@@ -901,7 +793,6 @@ struct OneAtTests {
         #expect(own("com.apple.mail") == ["pa", "pb", "pc"])
     }
 
-    /// Esc while pinyin is composed after "@": the rows go and the text stays as typed, the letters as letters.
     @Test func escWhilePinyinComposesLeavesTheLetters() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.commands = Command.builtins
@@ -911,8 +802,6 @@ struct OneAtTests {
         #expect(commits(response) == ["@nihao"] && !c.isComposing && c.draft.isEmpty, "\(commits(response)) \(c.draft)")
     }
 
-    /// In Chinese, a digit that goes on a command's name being composed (`@base64`) is part of the name, as in 0.6.9;
-    /// any other digit picks a candidate.
     @Test func aDigitGoesOnANameWhilePinyinComposes() {
         let folder = ScriptFolder()
         folder.add("base64.sh", "#!/bin/sh\n# @allinoneime.schemaVersion 1\n# @allinoneime.title Encode Base64\necho hi\n")
@@ -927,8 +816,6 @@ struct OneAtTests {
         #expect(other.oneAt?.text == "拟好", "\(String(describing: other.oneAt))")
     }
 
-    /// "@" alone, then ← (a key that isn't the list's): the "@" goes in and the key goes to the app, as in 0.6.9. With
-    /// text after "@", ← moves the caret in the text, never before the "@".
     @Test func leftAfterTheMagicKey() {
         let leftKey = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -940,8 +827,6 @@ struct OneAtTests {
         #expect(c.draft == "@xhi" && c.oneAt?.text == "xhi", "\(c.draft)")
     }
 
-    /// No row at all ("@hello" in an app with No AI): ⏎ types the text as typed, the "@" with it, and the footer says
-    /// so, never "⏎ do it".
     @Test func noRowsAndReturnTypesTheTextAsTyped() async {
         await withInterfaceLanguage("en") {
             var config = Config.default
@@ -961,9 +846,6 @@ struct OneAtTests {
         }
     }
 
-    /// A text that is, as a whole, a date or a phone number is no sum ("2026-11-06" isn't 2009): the other rules take it.
-    /// One rule, the same on every platform (no system detector: this runs on Linux and Windows alike). In Chinese mode
-    /// "……" after a number is "^", as "。" is ".".
     @Test func aWholeDateOrPhoneNumberIsNoSum() {
         let notSums = ["2026-11-06", "2026/11/06", "11/06/2026", "2026.11.06", "010-12345678", "555-1234", "138-0013-8000",
                        "+86 138 0013 8000", " 2026-11-06 ", "２０２６－１１－０６", "0755-8888 6666", "6/11/2026"]
@@ -985,7 +867,6 @@ struct OneAtTests {
         #expect(Arithmetic.value(of: "2……10").map(Arithmetic.format) == "1024" && Arithmetic.value(of: "1。5*2") == 3)
     }
 
-    /// "@" alone: Esc gives the magic key up (nothing goes in), and the footer says so ("Esc cancel"), not "as typed".
     @Test func theFooterOfTheMagicKeyAloneSaysEscCancels() async {
         await withInterfaceLanguage("en") {
             let host = field(ScriptFolder())
@@ -997,8 +878,6 @@ struct OneAtTests {
         }
     }
 
-    /// Whether the app has AI is read once a turn of the session (a key, an answer), not on each read of one @'s rows (each
-    /// read of the settings looks at the config file); a change of the settings shows from the next key on.
     @Test func whetherTheAppHasAIIsReadOnceAKey() async {
         await withInterfaceLanguage("en") {
             let config = Locked(initialState: Config.default)
@@ -1022,8 +901,6 @@ struct OneAtTests {
         }
     }
 
-    /// The reminder row's time as the system shows times (12- or 24-hour: "3:00 PM" or "15:00"), with the same words
-    /// `@reminder`'s row has for it.
     @Test func theReminderRowsTimeIsAsTheSystemShowsIt() async throws {
         try await withInterfaceLanguage("en") {
             let calendar = ReminderParser.localCalendar
@@ -1045,9 +922,6 @@ struct OneAtTests {
         }
     }
 
-    // MARK: - Secure input
-
-    /// Whether `row` is one the AI does (a writing action, an instruction for the selection, an AI command).
     func asksAI(_ row: OneAt.Action) -> Bool {
         switch row {
         case .write, .edit, .askFront: return true
@@ -1056,9 +930,6 @@ struct OneAtTests {
         }
     }
 
-    /// A field whose session has secure input on elsewhere (`SessionServices.secureInputActive`: another app's Secure
-    /// Keyboard Entry, a password field, the lock screen) or off, Chinese first and English to translate into, the input on
-    /// English.
     func field(secureInput: Bool, noAI: Bool = false) -> FakeHost {
         var config = Config.default
         config.setOrder([Language.chinese, .english])
@@ -1074,9 +945,6 @@ struct OneAtTests {
         return host
     }
 
-    /// Secure input on: as in an app with No AI, one @ guesses no AI row (Translate, Improve, Ask AI), and ⏎ on a text no
-    /// row is left for types it as typed: it doesn't run Translate (nothing goes to the AI, no notice). Off, the same text
-    /// has them.
     @Test func secureInputGuessesNoAIRows() async {
         await withInterfaceLanguage("en") {
             let open = field(secureInput: false)
@@ -1092,15 +960,12 @@ struct OneAtTests {
             secure.press(FakeHost.enter)
             #expect(secure.document == "@hello" && !secure.composer.isComposing && secure.composer.phase == .idle,
                     "\(secure.document) \(secure.composer.phase)")
-            // The footer says what ⏎ does then.
             let again = field(secureInput: true)
             again.type("@hello")
             #expect(again.panel?.footer.contains("as typed") == true, "\(again.panel?.footer ?? "")")
         }
     }
 
-    /// Secure input on: "@" alone lists the commands that don't use the AI, as in an app with No AI; the local rows stay
-    /// (a sum's value).
     @Test func secureInputLeavesTheAICommandsOutOfTheList() async {
         await withInterfaceLanguage("en") {
             let secure = field(secureInput: true)
@@ -1122,8 +987,6 @@ struct OneAtTests {
         }
     }
 
-    /// Secure input on: an AI command typed by its name is still listed, first, and run it gets the notice it gets under
-    /// secure input, in its conversation with the text as typed to insert (0.7.8); nothing is sent, nor when ⏎ asks again.
     @Test func secureInputListsAnAICommandByNameAndRefusesIt() async {
         await withInterfaceLanguage("en") {
             let refused = "Secure input is on (a password field or the lock screen): nothing was sent to the AI"

@@ -1,15 +1,7 @@
 import Foundation
 
-/// Suggestions in the settings document (spec 3): their switch and what a row inserts, in General (plugins' completions
-/// and Code's rows alike); a plugin's completion sources (a switch each, saying what it does and sends where, why it is
-/// inactive, needs enabling again or shows nothing; then whether the plugin is in the @ list; the entries refused, with
-/// their reasons) and its preferences (texts, passwords in the secret store); the Code input, in Input (decision 22): its
-/// coding language, the packs installed and the library's.
 extension SettingsSchema {
-    // MARK: Suggestions' switch
 
-    /// Suggestions on or off everywhere (`Config.suggestions`: on unless turned off), General's: what it covers (plugins'
-    /// completions, Code's rows), in one sentence as the Mac's window says it.
     func suggestionsSwitch() -> Field {
         toggle("suggestions", tr("建议", "Suggestions"),
                tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
@@ -17,10 +9,6 @@ extension SettingsSchema {
                config.suggestions != false)
     }
 
-    /// What a suggestion row inserts everywhere (`Config.suggestionsInsert`, decision 28), General's, under the switch,
-    /// for every source, plugins' and custom commands': unset (the source's own) or one of those Settings offers
-    /// (`SuggestionsInsert.offered`, Settings v2 §4). An old value a config has (ID only, the source's own set
-    /// explicitly) is the field's value, shown under its name and not to be picked again; Restore Default unsets it.
     func suggestionsInsert() -> Field {
         choice("suggestionsInsert", tr("插入", "Insert"), SuggestionsInsert.help,
                value: config.suggestionsInsert.map { .string($0.rawValue) } ?? .null,
@@ -28,8 +16,6 @@ extension SettingsSchema {
                                            now: config.suggestionsInsert.map(AppInsertChoice.insert)))
     }
 
-    /// Insert's choices (everywhere's, an app's): unset as `unset` says, those Settings offers, then Off where `off` (an
-    /// app's: `AppInsertChoice.offered`), and `now` where it is an old value, `disabled`: kept, never picked anew.
     static func insertChoices(unset: String, now: AppInsertChoice?, off: Bool = false) -> [(Choice, [SettingsPlatform]?)] {
         let offered = off ? AppInsertChoice.offered : SuggestionsInsert.offered.map(AppInsertChoice.insert)
         var choices = [(Choice(nil, unset), nil)] + offered.map { (Choice($0.rawValue, $0.label), [SettingsPlatform]?.none) }
@@ -39,7 +25,6 @@ extension SettingsSchema {
         return choices
     }
 
-    /// The fields of `plugin`'s item in the plugins' list: its completion sources and its preferences.
     mutating func pluginFields(_ plugin: InstalledPlugin) -> [Field] {
         var fields: [Field] = []
         let store = store
@@ -101,11 +86,6 @@ extension SettingsSchema {
         return fields
     }
 
-    /// "Show in the @ list" (`UIText.showInCommandList`) under a plugin or script extension command with suggestions,
-    /// after their switch: its `id` (a plugin's name, a command's id) kept in `Config.hiddenFromCommandList` while off. On
-    /// by default; off, the command is out of the @ command list and its name after the magic key is text like any other,
-    /// its suggestions as they were (`Command.catalog`). None for a command without a suggestion source, a custom one or
-    /// a built-in.
     mutating func commandListSwitch(_ fieldID: String, id: String, to fields: inout [Field]) {
         let store = store
         add(toggle(fieldID, UIText.showInCommandList(trigger: config.commandTrigger),
@@ -114,16 +94,10 @@ extension SettingsSchema {
         }
     }
 
-    // MARK: Code
-
-    /// The Code input (decision 22), in Input after the languages, a kind of its own: its coding language (none: no Code;
-    /// one whose pack isn't installed says so, and is Code's once it is), the coding packs installed (each removable) and,
-    /// once browsed, the library's (each installable). Never among the input languages.
     mutating func code(_ fields: inout [Field]) {
         let store = store
         let packs = codingPacks.installed()
         let enter = terms.enter
-        // Windows' engine has no Code yet (as it shows no rows): what is set there is kept for when it does.
         var code = choice("codingLanguage", tr("代码", "Code"),
                           platform == .windows
                               ? tr("Windows 上还不能切到代码输入：这里的设置先保存着。", "Windows doesn't type in Code yet: what you set here is kept for when it does.")
@@ -161,7 +135,6 @@ extension SettingsSchema {
             }
             do {
                 try codingPacks.remove(language)
-                // Code goes with the pack of its language, as an input language goes with its pack.
                 if store.config.codingLanguage == language { store.config.codingLanguage = nil }
                 return .success(SettingsActionOutcome())
             } catch {
@@ -186,6 +159,5 @@ extension SettingsSchema {
         add(library, to: &fields)
     }
 
-    /// The coding language library's field: its actions (browse, install) take a while (`SettingsService`).
     static let codingLibraryField = "code.library"
 }

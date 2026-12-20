@@ -3,14 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The shell is asked whether a field is a password field as the field takes the focus
-/// (`InputSession.passwordFieldFocused`), off the key's thread, so that its answer is usually back before the first
-/// key: the first "@" in a field then takes the selected text. Once a field, never during secure input.
 @Suite(.serialized)
 struct PasswordFieldAtFocusTests {
     private static let editor = "com.example.editor"
 
-    /// A session with "The report looks good" in its field, all selected, in an ordinary app; nothing focused yet.
     private func host() -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
@@ -26,8 +22,6 @@ struct PasswordFieldAtFocusTests {
         return host
     }
 
-    /// What the field says for `key` as the Mac reads it: only what the session asks for, and whether it is a password
-    /// field never with the key (told after it: `FieldContext.passwordFieldFollows`).
     private func macContext(_ host: FakeHost, for key: KeyEvent) -> FieldContext {
         let full = host.context
         var told = FieldContext(field: FieldInfo(app: host.app, terminal: host.terminal))
@@ -48,7 +42,6 @@ struct PasswordFieldAtFocusTests {
         outputs.compactMap { if case let .readPasswordField(focus) = $0 { return focus } else { return nil } }
     }
 
-    /// The focus asks, once, for the field that took it; no key asks again, and the next field is asked for itself.
     @Test func theFocusAsksOnceAField() {
         let host = host()
         let field = FieldInfo(app: Self.editor, terminal: false)
@@ -62,8 +55,6 @@ struct PasswordFieldAtFocusTests {
         #expect(asks(second) == [host.session.fieldSession] && host.session.fieldSession != asked, "\(second)")
     }
 
-    /// Nothing is asked where nothing is read whatever the answer: a field secure input is on in, the system's secure
-    /// input, a password manager's field.
     @Test func noFocusAsksDuringSecureInputNorInAPasswordManager() {
         let secure = host()
         #expect(asks(secure.session.handle(.focus(FieldInfo(app: Self.editor, terminal: false, secure: true))).outputs).isEmpty)
@@ -82,7 +73,6 @@ struct PasswordFieldAtFocusTests {
         #expect(asks(manager.session.handle(.focus(field)).outputs).isEmpty)
     }
 
-    /// Answered "none" before the first key: the first "@" reads the selection with the key.
     @Test func theFirstAtReadsTheSelectionOnceToldNone() throws {
         let host = host()
         host.focus()
@@ -96,8 +86,6 @@ struct PasswordFieldAtFocusTests {
         #expect(host.passwordFieldReads == 1, "asked \(host.passwordFieldReads) times")
     }
 
-    /// Answered that it can't tell: the first "@" starts on nothing, the selection is neither read with the key nor
-    /// after it, and the field isn't asked again.
     @Test func theFirstAtReadsNothingWhereTheShellCouldNotTell() throws {
         let host = host()
         host.cannotTellPasswordField = true
@@ -112,8 +100,6 @@ struct PasswordFieldAtFocusTests {
         #expect(host.selectionReads.isEmpty && host.passwordFieldReads == 1)
     }
 
-    /// The answer not back by the first "@": that one starts on nothing (as before); the next, after the answer, reads
-    /// the selection. An answer for a field left since is dropped.
     @Test func anAtBeforeTheAnswerStartsOnNothing() throws {
         let host = host()
         host.fieldReadsWait = true

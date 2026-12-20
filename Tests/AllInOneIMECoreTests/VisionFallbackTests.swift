@@ -5,9 +5,6 @@ import Testing
 import Vision
 @testable import AllInOneIMECore
 
-/// `VisionTextRecognizer` falling back from Vision's default device (where a read may fail, in a long-running process
-/// again and again) to the GPU, then the CPU, and going straight to the one that read from then on: with a fake reader
-/// in place of Vision, and a memory of its own in place of the process's.
 struct VisionFallbackTests {
     typealias Device = VisionTextRecognizer.Device
 
@@ -15,7 +12,6 @@ struct VisionFallbackTests {
         var device: Device
     }
 
-    /// Fails on the devices in `failing` and reads one line on the others; keeps the devices it was asked for.
     final class FakeVision: @unchecked Sendable {
         static let line = "fallback-probe-line"
         let failing: Locked<Set<Device>>
@@ -29,7 +25,6 @@ struct VisionFallbackTests {
             return [RecognizedLine(text: Self.line, box: CGRect(x: 0.05, y: 0.1, width: 0.5, height: 0.05), confidence: 0.9)]
         }
 
-        /// The devices asked for since the last call.
         func calls() -> [Device] { asked.withLock { calls in defer { calls = [] }; return calls } }
     }
 
@@ -54,7 +49,6 @@ struct VisionFallbackTests {
         let vision = FakeVision(failing: [.automatic]), memory = fresh()
         let lines = try await recognizer(vision, memory).recognize(image: image, languages: languages)
         #expect(lines.map(\.text) == [FakeVision.line])
-        // The default again once (a request right after its models were compiled may fail once), then the GPU.
         #expect(vision.calls() == [.automatic, .automatic, .gpu])
         #expect(memory.withLock { $0.device } == .gpu)
     }
@@ -70,15 +64,12 @@ struct VisionFallbackTests {
     @Test func everyDeviceFailingFailsAndSaysTheScreenshotWasNotRead() async throws {
         let vision = FakeVision(failing: [.automatic, .gpu, .cpu]), memory = fresh()
         let recognizer = recognizer(vision, memory)
-        // The default's error, the first.
         await #expect(throws: ReadFailed(device: .automatic)) {
             try await recognizer.recognize(image: image, languages: languages)
         }
         #expect(vision.calls() == [.automatic, .automatic, .gpu, .cpu])
-        // None read: nothing learnt (an image no device reads says nothing of the default).
         #expect(memory.withLock { $0.device } == nil)
 
-        // As a screenshot pasted into a draft: the failure is said, never the error's own text.
         do {
             _ = try await ScreenText.recognize(image, with: recognizer, languages: languages)
             Issue.record("read")
@@ -89,7 +80,6 @@ struct VisionFallbackTests {
                 #expect(messages.unreadable == expected)
             }
         }
-        // `ScreenText.Problem`s keep their own words.
         let messages = Composer.ReplyMessages.english
         #expect(messages.describe(failure: ScreenText.Problem.timedOut) == messages.timedOut)
         #expect(messages.describe(failure: ScreenText.Problem.noText) == messages.noText)
@@ -101,15 +91,12 @@ struct VisionFallbackTests {
         _ = try await recognizer(vision, memory).recognize(image: image, languages: languages)
         #expect(vision.calls() == [.automatic, .automatic, .gpu])
 
-        // The next read, by another recognizer of the process (`Platform.current.text` makes one each time).
         _ = try await recognizer(vision, memory).recognize(image: image, languages: languages)
         #expect(vision.calls() == [.gpu])
-        // Even with the default working again: it isn't tried.
         vision.failing.withLock { $0 = [] }
         _ = try await recognizer(vision, memory).recognize(image: image, languages: languages)
         #expect(vision.calls() == [.gpu])
 
-        // The GPU failing then: the CPU, and the CPU from then on; never the default.
         vision.failing.withLock { $0 = [.automatic, .gpu] }
         _ = try await recognizer(vision, memory).recognize(image: image, languages: languages)
         #expect(vision.calls() == [.gpu, .cpu])
@@ -136,12 +123,10 @@ struct VisionFallbackTests {
         let recognizer = recognizer(vision, memory)
         await recognizer.prepare(languages: languages)
         #expect(vision.calls() == [.automatic, .gpu])
-        // Once for these languages; other ones are other models.
         await recognizer.prepare(languages: languages)
         #expect(vision.calls() == [.automatic])
         await recognizer.prepare(languages: ["en-US"])
         #expect(vision.calls() == [.automatic, .gpu])
-        // Warmed up isn't failed: reads stay on the default.
         #expect(memory.withLock { $0.device } == nil)
         _ = try await recognizer.recognize(image: image, languages: languages)
         #expect(vision.calls() == [.automatic])
@@ -151,7 +136,6 @@ struct VisionFallbackTests {
         let vision = FakeVision(failing: [.automatic]), memory = fresh()
         let recognizer = recognizer(vision, memory)
         await recognizer.prepare(languages: languages)
-        // The GPU read the blank image: warmed up on the way, not twice.
         #expect(vision.calls() == [.automatic, .automatic, .gpu])
         #expect(memory.withLock { $0.device } == .gpu)
         _ = try await recognizer.recognize(image: image, languages: languages)
@@ -170,8 +154,6 @@ struct VisionFallbackTests {
         #expect(!logged.contains { $0.contains(FakeVision.line) }, "\(logged)")
     }
 
-    /// Vision's own: a fallback puts every stage of the request on its device (one that can't run there on the CPU),
-    /// without reading anything.
     @Test func aFallbackPutsTheRequestOnItsDevice() throws {
         #expect(VisionTextRecognizer.fallbackDevices.last == .cpu)
         for device in VisionTextRecognizer.fallbackDevices {

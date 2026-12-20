@@ -1,7 +1,6 @@
 import Testing
 @testable import AllInOneIMECore
 
-// PR #317: repeated cards on a page, and an inline reply with different earlier messages in view.
 struct PageContextInlineReplyTests {
     typealias Rig = PageScopeRig
     typealias Gmail = GmailThreadRig
@@ -18,13 +17,11 @@ struct PageContextInlineReplyTests {
         #expect(leaked.isEmpty)
     }
 
-    // Keep the letter short enough that even the collapsed snippets fit in the thread.
     private func thread(_ column: PageColumn, older: [PageNode] = [], bodyRole: String? = nil) throws -> String {
         var letter = Gmail.fourth
         letter.lines = ["to me", letter.lines[1], "Booking details", letter.end]
         var incoming = Gmail.expandedNode(letter, column, body: .plain)
         if let bodyRole {
-            // Mark up the second paragraph inside the body, leaving the header and recipients alone.
             incoming.children[2].children[1].role = bodyRole
         }
         let latest = Gmail.expandedNode(Gmail.fifth, column, body: .plain, after: Gmail.replyForm)

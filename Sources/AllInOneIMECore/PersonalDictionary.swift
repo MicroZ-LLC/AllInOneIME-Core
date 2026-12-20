@@ -1,7 +1,5 @@
 import Foundation
 
-/// A vocabulary file imported in Settings → Input → Chinese. Its Rime `name` is its identity:
-/// importing that name again replaces the saved copy, even when the source file has another name.
 public struct PersonalDictionary: Equatable, Sendable, Identifiable {
     public var id: String { name }
     public let name: String
@@ -31,20 +29,9 @@ public enum PersonalDictionaryError: Error, LocalizedError {
     }
 }
 
-/// Local, app-owned copies of leaf Rime vocabulary dictionaries. The generated dictionary imports
-/// rime-ice as well as these tables; its translator keeps `rime_ice` as the learned-word database.
-/// No user dictionary database, source file, or user-written customization is edited here.
-///
-/// Parsing is synchronous and can read up to 32 MiB: a UI caller should import on a worker queue.
-/// All writes are serialized with fuzzy-pinyin changes, validated before mutation, and rolled back
-/// if a write fails. One the app never finished (it quit or crashed partway: the manifest is written
-/// last) is recovered from when the files are next read (`readState`). The caller redeploys Rime after
-/// a successful import or removal.
 public struct PersonalDictionaryStore: Sendable {
     public let userDirectory: URL
     public let schema: URL
-    /// Called before each file is written or removed, with its URL: the tests', a write that fails (or the app that
-    /// stops) partway. Nil: none.
     var beforeWrite: (@Sendable (URL) throws -> Void)?
 
     public init(userDirectory: URL, schema: URL) {
@@ -56,8 +43,6 @@ public struct PersonalDictionaryStore: Sendable {
         try Self.locked { try readState().state.dictionaries.map(\.dictionary) }
     }
 
-    /// The copies in the folder kept though they aren't listed: their list (the manifest) was lost, and they can't say what
-    /// they are (`readState`). Never deleted, never used; Settings says so, by their file names.
     public func keptCopies() throws -> [String] {
         try Self.locked { try readState().state.kept.map { $0 + ".dict.yaml" } }
     }
@@ -65,11 +50,7 @@ public struct PersonalDictionaryStore: Sendable {
     @discardableResult
     public func importDictionary(from source: URL, fuzzyPinyin: [String], characters: ChineseCharacters = .simplified,
                                  scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil) throws -> PersonalDictionary {
-        // Read and validate the entire source before touching the installed setup, outside the write lock.
         let parsed = try Parsed.read(source)
-        // Checked, its table's name taken (`writing`), under the lock; the table, as large as the source, written outside
-        // it: fuzzy pinyin's patch, which the Mac makes on its main thread as a field is focused, and `list` never wait for
-        // it. Listed under the lock again, the files checked anew; a failure then takes the table away too.
         let record = try Self.locked {
             _ = try readState()
             try checkPatch(requireOwnership: true)
@@ -127,31 +108,23 @@ public struct PersonalDictionaryStore: Sendable {
         }
     }
 
-    /// The shared writer used by FuzzyPinyin.apply too: a fuzzy toggle must keep every dictionary, and the characters
-    /// (`characters`, `ChineseCharacters.patch`) go in the same file. With a Shuangpin scheme (`scheme`), the same patch
-    /// for its schema too (`schemePatch`); with Zhuyin or Wubi, its own (`PinyinScheme.ownPatch`).
     @discardableResult
     public func applyFuzzyPinyin(_ ids: [String], characters: ChineseCharacters = .simplified,
                                  scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil) throws -> FuzzyPinyin.Outcome {
         try Self.locked {
-            // The user's own file (or a link): left alone before anything else is read, as fuzzy pinyin always did,
-            // whatever the dictionaries' files are like.
             guard try checkPatch(requireOwnership: false) else {
                 let listed = (try? readState().state.dictionaries.isEmpty) == false
                 return !listed && FuzzyPinyin.known(ids).isEmpty && !characters.isTraditional && shapeCode == nil ? .unchanged : .userFile
             }
             let (state, recovered) = try readState()
             if !state.dictionaries.isEmpty { try checkWrapper() }
-            // After a first import that never finished, its wrapper goes too (if it is this app's).
             let leftWrapper = recovered && state.dictionaries.isEmpty && (try? checkWrapper()) != nil
             var changes = try configurationChanges(for: state, fuzzyPinyin: ids, characters: characters, scheme: scheme, shapeCode: shapeCode,
                                                    checkAlgebra: false, includeWrapper: !state.dictionaries.isEmpty || leftWrapper)
-            // Recovered: the manifest as it is now (the tables it lists all there).
             if recovered { changes.append(Change(url: manifest, data: try encode(state))) }
             let patchChange = changes.first { $0.url == patch }
             let previous = try contentsIfPresent(patch)
             let wanted = patchChange?.data
-            // The wrapper repaired, or a Shuangpin scheme's, Zhuyin's or Wubi's patch written or removed: deployed again too.
             let schemePatches = Set(PinyinScheme.others.map(schemePatch))
             let otherChange = try changes.contains { change in
                 guard change.url == wrapper || schemePatches.contains(change.url) else { return false }
@@ -165,11 +138,7 @@ public struct PersonalDictionaryStore: Sendable {
         }
     }
 
-    // MARK: Owned files and the common Rime customization
-
     private static let lock = NSLock()
-    /// The tables of imports being written outside the lock (`importDictionary`): not listed yet, never removed meanwhile
-    /// as a table nobody lists (`removeUnlistedTables`).
     private static let writing = Locked<Set<String>>(initialState: [])
     private static func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock(); defer { lock.unlock() }
@@ -179,25 +148,16 @@ public struct PersonalDictionaryStore: Sendable {
     private static let folderName = "allinoneime_personal"
     static let dictionaryName = "allinoneime_personal"
     private static let tableMarker = "# Written by AllInOneIME: personal dictionary. Edits here are replaced."
-    /// A table's second line: what it is (`Stored` without its token, which is its file's name), so that the list can be
-    /// made again from the tables when the manifest is lost (`readState`).
     private static let tableSays = "# AllInOneIME personal dictionary: "
     private static let wrapperMarker = "# Written by AllInOneIME: personal dictionaries. Edits here are replaced."
-    /// The patch's first line is fuzzy pinyin's (`FuzzyPinyin.marker`) with the dictionaries too, so that an earlier
-    /// version (0.6.6) still takes the file as its own, and its fuzzy pinyin switch works (it writes the file without
-    /// them, and this version adds them again); the second says what else it holds.
     private static let patchDictionaries = "# And the personal dictionaries (Settings → Input → Chinese)."
-    /// The line that says the patch has the filter of the candidates removed too (`withRemovedFilter`), and the filter,
-    /// appended to the schema's own (librime's "/+"), so it comes after rime-ice's: it sees the text as shown.
     private static let patchRemoved = "# And the filter of the candidates removed (a right-click on one: Settings → Input → Chinese)."
     private static let removedFilter = "  engine/filters/+:\n    - lua_filter@*\(RemovedCandidates.luaFilter)\n"
-    /// The first line 0.6.7's first builds wrote instead, which 0.6.6 took for the user's: still this app's.
     private static let earlyPatchMarker = "# Written by AllInOneIME: personal dictionaries and fuzzy pinyin (Settings → Input). Edits here are replaced."
     private var folder: URL { userDirectory.appendingPathComponent(Self.folderName, isDirectory: true) }
     private var manifest: URL { folder.appendingPathComponent("manifest.json") }
     private var wrapper: URL { userDirectory.appendingPathComponent(Self.dictionaryName + ".dict.yaml") }
     private var patch: URL { userDirectory.appendingPathComponent(FuzzyPinyin.fileName) }
-    /// A Shuangpin scheme's patch (`PinyinScheme`): rime-ice's (`patch`), made for its schema; Zhuyin's or Wubi's, its own.
     private func schemePatch(_ scheme: PinyinScheme) -> URL { userDirectory.appendingPathComponent("\(scheme.schema).custom.yaml") }
     private func tableURL(_ item: Stored) -> URL { tableURL(token: item.token) }
     private func tableURL(token: String) -> URL { folder.appendingPathComponent(token + ".dict.yaml") }
@@ -206,7 +166,6 @@ public struct PersonalDictionaryStore: Sendable {
     private struct State: Codable {
         var format = "AllInOneIME personal dictionaries v1"
         var dictionaries: [Stored] = []
-        /// The tokens of tables kept unlisted (`keptCopies`): never removed by a change. Nil in a manifest without any.
         var keptTokens: [String]?
 
         var kept: [String] { keptTokens ?? [] }
@@ -220,22 +179,12 @@ public struct PersonalDictionaryStore: Sendable {
         var dictionary: PersonalDictionary { PersonalDictionary(name: name, fileName: fileName, entryCount: entryCount) }
     }
 
-    /// What a table says it is, on its second line (`tableSays`).
     private struct Said: Codable {
         let name: String
         let fileName: String
         let entryCount: Int
     }
 
-    /// The dictionaries the manifest lists, each table checked as this app's. What a write the app never finished
-    /// leaves is recovered from (`write` writes the tables first and the manifest last): a table the manifest lists that
-    /// isn't there can't be loaded, and is left out. The folder without a manifest (a first import stopped after its
-    /// table, a manifest lost: a backup restored without it) is listed again from its tables, each saying what it is on
-    /// its second line (`tableSays`; of one name, the newest), in the order they were written; one of this app's that
-    /// can't say (an early 0.6.7 build's) is kept as it is (`State.kept`): never listed, never removed. `recovered` says
-    /// so: the next change writes the manifest again (`applyFuzzyPinyin` too, which Rime's start makes); each change
-    /// removes the tables it neither lists nor keeps (`removeUnlistedTables`). A manifest that isn't this app's, or a
-    /// table edited by hand, throws: those files are left for the user to look at.
     private func readState() throws -> (state: State, recovered: Bool) {
         do { try checkRegular(folder, directory: true) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return (State(), false) }
@@ -250,12 +199,10 @@ public struct PersonalDictionaryStore: Sendable {
         }
         var found = state
         found.dictionaries = []
-        // A copy kept that the user has since removed: no longer kept.
         let kept = state.kept.filter { (try? FileManager.default.attributesOfItem(atPath: tableURL(token: $0).path)) != nil }
         found.keptTokens = kept.isEmpty ? nil : kept
         for item in state.dictionaries {
             let table = tableURL(item)
-            // Not there at all (not even a dangling link): left out.
             guard (try? FileManager.default.attributesOfItem(atPath: table.path)) != nil else { continue }
             try checkRegular(table)
             let handle = try FileHandle(forReadingFrom: table)
@@ -269,22 +216,18 @@ public struct PersonalDictionaryStore: Sendable {
         return (found, found.dictionaries.count != state.dictionaries.count || kept != state.kept)
     }
 
-    /// The list as the folder's tables say it, for a folder without a manifest (`readState`): this app's tables (a token's
-    /// name, the marker first), each by what its second line says, of one name the newest, oldest first; this app's that
-    /// say nothing readable, kept.
     private func tablesSay() -> State {
         var found: [(stored: Stored, written: Date)] = [], kept: [String] = []
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [], writing = Self.writing.withLock { $0 }
         for name in names.sorted() where name.hasSuffix(".dict.yaml") {
             let token = String(name.dropLast(".dict.yaml".count))
             let table = folder.appendingPathComponent(name)
-            // An import's table not listed yet (`writing`): its import may still fail, and takes it away then.
             guard Self.isToken(token), !writing.contains(token), (try? checkRegular(table)) != nil,
                   let handle = try? FileHandle(forReadingFrom: table) else { continue }
             let head = (try? handle.read(upToCount: 4096)) ?? Data()
             try? handle.close()
             let lines = String(decoding: head, as: UTF8.self).split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
-            guard lines.first.map(String.init) == Self.tableMarker else { continue }  // not this app's: left alone
+            guard lines.first.map(String.init) == Self.tableMarker else { continue }
             guard lines.count > 2, lines[1].hasPrefix(Self.tableSays),
                   let said = try? JSONDecoder().decode(Said.self, from: Data(lines[1].dropFirst(Self.tableSays.count).utf8)),
                   Self.isName(said.name), !said.fileName.isEmpty, said.entryCount > 0 else {
@@ -302,7 +245,6 @@ public struct PersonalDictionaryStore: Sendable {
         return state
     }
 
-    /// `said` as one line of JSON (a file's name with a line break in it too).
     private func encodeLine(_ said: Said) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -315,8 +257,6 @@ public struct PersonalDictionaryStore: Sendable {
         return try encoder.encode(state)
     }
 
-    /// False means the user's own file is there, left as is (fuzzy pinyin's existing behavior): one without this
-    /// app's first line, or not a file (a link, even to nothing). `requireOwnership`: throws `userFile` then.
     @discardableResult
     private func checkPatch(requireOwnership: Bool) throws -> Bool {
         let owned: Bool
@@ -325,14 +265,12 @@ public struct PersonalDictionaryStore: Sendable {
             owned = bytes.map { bytes in [FuzzyPinyin.marker, Self.earlyPatchMarker].contains { bytes.starts(with: Data(($0 + "\n").utf8)) } }
                 ?? false
         } else {
-            owned = true  // none
+            owned = true
         }
         if !owned, requireOwnership { throw PersonalDictionaryError.userFile }
         return owned
     }
 
-    /// Whether `url`, a Shuangpin scheme's, Zhuyin's or Wubi's patch, is this app's to write or remove: none there, or one with its first line
-    /// (`FuzzyPinyin.marker`). One without it (or a link) is the user's, left as it is.
     private func ownsSchemePatch(_ url: URL) throws -> Bool {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return true }
         guard attributes[.type] as? FileAttributeType == .typeRegular else { return false }
@@ -356,9 +294,6 @@ public struct PersonalDictionaryStore: Sendable {
         var changes: [Change] = []
         changes.append(Change(url: patch, data: patchText(for: state, fuzzyPinyin: fuzzyPinyin, characters: characters, shapeCode: shapeCode,
                                                           schemaText: schemaText).map { Data($0.utf8) }))
-        // The Shuangpin scheme typed with: the same patch, made for its schema (its own spelling rules after fuzzy
-        // pinyin's, its own place of the Traditional switch); Zhuyin or Wubi, its own (`PinyinScheme.ownPatch`). The
-        // others' of this app's removed: only what is used is deployed. The user's own left as they are.
         for other in PinyinScheme.others {
             let url = schemePatch(other)
             guard try ownsSchemePatch(url) else { continue }
@@ -384,21 +319,12 @@ public struct PersonalDictionaryStore: Sendable {
                 changes.insert(Change(url: wrapper, data: Data(dictionary.utf8)), at: 0)
             }
         }
-        // What librime compiled of a patch is left alone here: a deployment may be under way (`datePatches` makes the next
-        // one compile what changed).
         return changes
     }
 
-    // Deploying what was written (`datePatches`): PersonalDictionary+Deploy.swift.
-
-    /// The patch of a schema (`schemaText`, rime-ice's or a Shuangpin scheme's) for these settings: fuzzy pinyin's rules
-    /// before the schema's own, the personal dictionaries, the characters, the shape codes, the filter of the candidates
-    /// removed; nil when it has none of them.
     private func patchText(for state: State, fuzzyPinyin: [String], characters: ChineseCharacters, shapeCode: ShapeCode? = nil,
                            schemaText: String) -> String? {
         let fuzzy = FuzzyPinyin.patch(fuzzyPinyin, schema: schemaText)
-        // Traditional characters, then the shape codes (`ShapeCode.patch`): lines of their own at the end of the patch,
-        // whatever else it holds.
         let shape = shapeCode?.patch(schema: schemaText, sharedData: schema.deletingLastPathComponent(), characters: characters)
         let ending = characters.patch(schema: schemaText).map { $0 + (shape ?? "") } ?? shape
         if state.dictionaries.isEmpty {
@@ -408,17 +334,11 @@ public struct PersonalDictionaryStore: Sendable {
         }
         let header = FuzzyPinyin.marker + "\n" + Self.patchDictionaries + "\n"
         var text = fuzzy.map { header + $0.dropFirst(FuzzyPinyin.marker.count + 1) } ?? header + "patch:\n"
-        // The dictionary changes; the database of learned words deliberately keeps its old identity.
         text += "  translator/dictionary: \(Self.dictionaryName)\n  translator/user_dict: rime_ice\n"
         text += ending ?? ""
         return withRemovedFilter(text)
     }
 
-    /// `text`, the patch (nil: none), with AllInOneIME's filter of the candidates removed (`RemovedCandidates.luaFilter`)
-    /// last, when the shared data's Lua has it (`lua/` beside the schema: on the Mac the app's own scripts, linked into
-    /// the pack's `lua/`); without a patch, one of the filter alone. Where it hasn't (Windows ships rime-ice's alone), the patch is as
-    /// it was, and `EnglishWordsEngine` leaves them out of what librime shows: a Lua filter librime can't load leaves no
-    /// candidate at all.
     private func withRemovedFilter(_ text: String?) -> String? {
         let script = schema.deletingLastPathComponent().appendingPathComponent("lua/\(RemovedCandidates.luaFilter).lua")
         guard FileManager.default.fileExists(atPath: script.path) else { return text }
@@ -427,9 +347,6 @@ public struct PersonalDictionaryStore: Sendable {
         return String(text[..<start.lowerBound]) + "\n" + Self.patchRemoved + String(text[start.lowerBound...]) + Self.removedFilter
     }
 
-    /// `import_tables` imports direct rows, not another dictionary's imports. Flatten the current
-    /// rime-ice table graph, retaining each dictionary's own rows as well. Header reads stop before
-    /// vocabulary data, so even the large supplied tables need only a small read.
     private func baseDictionary() throws -> (tables: [String], settings: String) {
         var tables: [String] = [], visited = Set<String>(), active = Set<String>()
         var rootHeader = ""
@@ -457,8 +374,6 @@ public struct PersonalDictionaryStore: Sendable {
         }
         try visit("rime_ice")
 
-        // Preserve the base dictionary's preset-vocabulary/encoder settings and other header
-        // properties. Only its identity, version and import list belong to the generated wrapper.
         var settings: [String] = [], inHeader = false, skip = false
         for line in rootHeader.components(separatedBy: "\n") {
             let content = line.trimmingCharacters(in: .whitespaces)
@@ -497,7 +412,6 @@ public struct PersonalDictionaryStore: Sendable {
     }
 
     private func contentsIfPresent(_ url: URL) throws -> Data? {
-        // attributesOfItem sees a dangling link too; fileExists alone would mistake it for a new path.
         do {
             try checkRegular(url)
             return try Data(contentsOf: url)
@@ -510,7 +424,6 @@ public struct PersonalDictionaryStore: Sendable {
 
     private func write(_ changes: [Change]) throws {
         let fm = FileManager.default
-        // Snapshot and validate every target before creating or changing anything.
         let originals = try changes.map { try contentsIfPresent($0.url) }
         let needsFolder = changes.contains { $0.url.deletingLastPathComponent() == folder }
         let hadUserDirectory = fm.fileExists(atPath: userDirectory.path)
@@ -532,17 +445,12 @@ public struct PersonalDictionaryStore: Sendable {
                 if let data = originals[index] { try? data.write(to: changes[index].url, options: .atomic) }
                 else { try? fm.removeItem(at: changes[index].url) }
             }
-            // Only where nothing is in them, in one step: an import writing its table outside the lock may have put its
-            // own in meanwhile, or another committed there.
             if !hadFolder, needsFolder { SystemFileOps.removeIfEmpty(folder) }
             if !hadUserDirectory { SystemFileOps.removeIfEmpty(userDirectory) }
             throw error
         }
     }
 
-    /// The tables in the folder `state` doesn't list: one replaced or removed, and a new one whose import never
-    /// finished. Only this app's (a token's name, the marker first), and never one kept (`State.kept`); a failed cleanup
-    /// only leaves an unreferenced table, which can't change the active vocabulary or erase user data.
     private func removeUnlistedTables(_ state: State) {
         let fm = FileManager.default
         let listed = Set((state.dictionaries.map(\.token) + state.kept + Self.writing.withLock { $0 }).map { $0 + ".dict.yaml" })
@@ -556,8 +464,6 @@ public struct PersonalDictionaryStore: Sendable {
             if owned { try? fm.removeItem(at: table) }
         }
     }
-
-    // MARK: Deliberately limited dictionary format
 
     private struct Entry {
         let text: String
@@ -675,11 +581,8 @@ public struct PersonalDictionaryStore: Sendable {
             return Parsed(name: name, sort: sort, entries: entries)
         }
 
-        /// What an entry's weight is written as: a plain decimal number, with an exponent or not. Made once: it is matched
-        /// against every entry of a file (up to 32 MiB of them).
         private static let weightPattern = try! NSRegularExpression(pattern: #"^[+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#)
 
-        /// The table as it is written, `says` its second line (`tableSays`).
         func table(named name: String, says: String) -> String {
             PersonalDictionaryStore.tableMarker + "\n" + says + "\n---\nname: \(name)\nversion: \"\(UUID().uuidString)\"\nsort: \(sort)\n...\n"
                 + entries.map { $0.text + "\t" + $0.code + "\t" + $0.weight + "\n" }.joined()
@@ -692,8 +595,6 @@ public struct PersonalDictionaryStore: Sendable {
             .unsupported(tr("第 \(line) 行：", "Line \(line): ") + reason)
         }
 
-        /// A small header reader, never a YAML evaluator. Quoted scalars, comments and both usual
-        /// columns layouts work; aliases, includes, tags and multiline values are rejected.
         fileprivate static func uncomment(_ text: String, line: Int) throws -> String {
             var quote: Character?, escaped = false
             var previous: Character?

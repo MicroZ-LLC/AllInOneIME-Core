@@ -3,12 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The magic key opens the command list only at the start (owner, 2026-12-03): what counts as the start, and the key
-/// elsewhere as any other symbol, ! $ ^ (pinyin's punctuation) as well as the others. The behaviour in a field is
-/// MagicKeyAtStartAcceptanceTests' and TriggerPunctuationAcceptanceTests'.
 struct TriggerPunctuationTests {
-    /// The start: nothing before the caret, nothing known of it, or a line break; anything else is not (a space, the
-    /// ideographic one too, a word, Chinese, punctuation).
     @Test func whatIsTheStart() {
         #expect(Composer.opensList(after: nil))
         for c: Character in ["\n", "\r", "\r\n", "\u{2028}", "\u{2029}"] {
@@ -19,7 +14,6 @@ struct TriggerPunctuationTests {
         }
     }
 
-    /// After the ideographic space (U+3000) the magic key is the key it is, as after any space: "你好　!" is no command.
     @Test(arguments: ["!", "$", "^", "@"])
     func afterAnIdeographicSpaceTheMagicKeyIsItsKey(_ trigger: String) {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -31,7 +25,6 @@ struct TriggerPunctuationTests {
         #expect(!composer.handleKeyDown(k(trigger)).handled && composer.draft.isEmpty, "\(trigger) after U+3000")
     }
 
-    /// In English input too: after 好 the magic key is text; after a line break, or nothing known, the list opens.
     @Test(arguments: ["!", "$", "^", "@", "~"])
     func inEnglishInputTheSameRule(_ trigger: String) {
         for (before, opens) in [("好" as Character?, false), ("a", false), ("\n", true), (nil, true)] {

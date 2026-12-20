@@ -3,26 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Plan row 14 (G9), the range math: what an app reports of its field (a selection's range and text, the caret, the
-// character before it, the text around it), and what a shell's panel reports back (a row picked, a caret placed), is
-// whatever the app or the shell says: a range past the text's end, one near Int.max or below 0, a selection's text that
-// isn't the text at its range, text in another normalization form, a lone surrogate (an NSString may hold one), a
-// grapheme cut in half. Turning them into String indices and substrings never traps:
-//  - `SessionText`'s selection math (`afterSelection`, `selectionNotReplaced` with a field that reads any range back,
-//    `selectionUnchanged`) and its previews;
-//  - the panel's line editor (`LineEditor`: a caret placed anywhere, text with marks that join the one before);
-//  - the text scanners that turn NSRange matches into String ranges (`Redaction`, `ReminderParser`);
-//  - a field's session itself (`InputSession` through `FakeHost`): keys with what the field says made up, the field's
-//    and the selection's answers made up, rows picked, scrolled, deleted and the caret placed at any number.
-// The Mac shell's own conversion of NSRange (FieldReading, FieldTextReading, PanelAnchor) is in the app's repository and
-// isn't reached from here (see the report of row 14).
-//
-// Each run is in a child process (an exit test): a trap fails the test with the case and its input (FuzzKit.swift).
-
 struct RangeFuzzTests {
     static let regularCases = 3000
-
-    // MARK: - SessionText
 
     struct TextCase: CustomStringConvertible {
         var field: String
@@ -43,7 +25,6 @@ struct RangeFuzzTests {
         let range = g.oneIn(6) ? nil : FuzzValues.range(&g, length: length)
         var selected: String
         if let range, g.oneIn(2), range.lowerBound >= 0, range.upperBound <= length {
-            // The text at its range (maybe half a surrogate pair or a grapheme), as a well-behaved field tells it.
             selected = (field as NSString).substring(with: NSRange(location: range.lowerBound, length: range.count))
         } else {
             selected = FuzzValues.foreignString(&g)
@@ -56,7 +37,6 @@ struct RangeFuzzTests {
                         app: g.pick(["com.tencent.xinWeChat", "com.example.editor", "com.google.Chrome"]))
     }
 
-    /// A field that reads back any range it is asked for, as a buggy app may: the text there, nothing past its end.
     static func read(_ field: String, _ range: Range<Int>) -> String? {
         let text = field as NSString
         guard range.lowerBound >= 0, range.upperBound <= text.length else { return nil }
@@ -65,12 +45,10 @@ struct RangeFuzzTests {
 
     static func exerciseText(_ c: TextCase, index: Int, findings: Fuzz.Findings) {
         if let after = SessionText.afterSelection(c.result, c.selection) {
-            // What goes in after the selection is the rest of the result, in its very units, at the selection's end.
             if Array(c.selection.text.utf16) + Array(after.text.utf16) != Array(c.result.utf16) || after.at != c.selection.range?.upperBound {
                 findings.note("case \(index): afterSelection gave \(after) for \(c)")
             }
         }
-        // (A selection starting below 0 traps it today: FuzzRegressionTests.)
         if Fuzz.includeKnown || (c.selection.range?.lowerBound ?? 0) >= 0 {
             _ = SessionText.selectionNotReplaced(c.selection, by: c.result) { read(c.field, $0) }
         }
@@ -94,8 +72,6 @@ struct RangeFuzzTests {
             Self.exerciseText(Self.textCase(&g), index: index, findings: findings)
         }
     }
-
-    // MARK: - LineEditor
 
     enum EditorStep: CustomStringConvertible {
         case insert(String, LineEditor.Edit, limit: Int)
@@ -121,15 +97,12 @@ struct RangeFuzzTests {
         }
     }
 
-    /// A line editor's text and steps, made from the case's numbers (the caret placed by a number near the text's
-    /// length, in Characters, or an extreme one).
     static func limit(_ n: Int) -> Int { Fuzz.includeKnown || n >= Int.min / 2 ? n : 0 }
 
     static func editorCase(_ g: inout SplitMix64) -> (text: String, steps: [EditorStep]) {
         let text = FuzzValues.foreignString(&g)
         let steps = (0..<(1 + g.below(12))).map { _ -> EditorStep in
             switch g.below(11) {
-            // (A limit near Int.min traps `insert` today: FuzzRegressionTests. Its callers pass a constant ≥ 0.)
             case 0, 1: return .insert(FuzzValues.foreignString(&g), g.pick([.typing, .deleting, .other]),
                                       limit: g.oneIn(3) ? Self.limit(FuzzValues.integer(&g)) : Int.max)
             case 2: return .placeCaret(FuzzValues.offset(&g, length: text.count))
@@ -180,8 +153,6 @@ struct RangeFuzzTests {
         }
     }
 
-    // MARK: - Text scanners
-
     static let parser = ReminderParser(detect: { _ in [] })
     static let detectingParser = ReminderParser()
 
@@ -194,7 +165,6 @@ struct RangeFuzzTests {
             text += FuzzValues.string(&g, pieces: 2)
         }
         var words = (0..<g.below(3)).map { _ in FuzzValues.string(&g, pieces: 2) }
-        // (A word with a zero-width joiner, in a text with a ZWJ emoji, traps `hide` today: FuzzRegressionTests.)
         if !Fuzz.includeKnown { words = words.map { $0.replacingOccurrences(of: "\u{200D}", with: "") } }
         return (text, words, g.oneIn(50))
     }

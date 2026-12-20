@@ -2,29 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests asked for by the independent review of PR #8 (finding "New jargon-file instructions bypass
-// localization", JargonLibrary.swift), written by a separate agent (AGENTS.md rules 11 and 20): the implementer never
-// edits this file; if a test looks wrong, say so in the PR.
-//
-// The template written into a newly created jargon list (`JargonLibrary.template`; the Mac shell writes it when the user
-// opens a list that isn't there yet, `SettingsWindow.openJargonFile`) has an instruction line hard-coded in Chinese that
-// names a literal "@improve": a user with another interface language gets the Chinese sentence, and one whose Magic key
-// isn't "@" sees the wrong key. Decided: the instruction goes through the interface-language lookup (`tr`, the String
-// Catalog: `make strings`) and names the configured trigger.
-//
-// How it is seen, through the name the shell already uses: `JargonLibrary.template` is the template for the interface
-// as it is when it is read (`UIText.language`, `UIText.commandTrigger`: here a test's own, `$scopedLanguage` and
-// `$scopedCommandTrigger`), so the shell's call stays as it is.
-// 1. English and ";": the instruction line (the line that names the command, "…improve") names ";improve", has no "@"
-//    and no Chinese.
-// 2. German and ";": the line is the catalog's German translation of the line's English, with ";" (the catalog's
-//    translation is served to this test only: `CatalogLookupForTests`); no Chinese, not the English.
-// 3. Must not change: Simplified Chinese and "@" give today's template byte for byte.
-// 4. Must not change: the template parses as an empty list in each case (every line of it is a comment).
-// 5. Must not change: an existing list is never rewritten by reading it in another language with another trigger: the
-//    core never writes a list (only a new file gets the template, and the shell writes it `.withoutOverwriting`).
 struct Cleanup079JargonTemplateLanguageAcceptanceTests {
-    /// Today's template, as Simplified Chinese with "@" must keep it.
     static let today = """
         # AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。
         # @improve 的提示词里提到「黑话」时，模型会优先用这里的词。
@@ -40,7 +18,6 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
         }
     }
 
-    /// The template's line that names the command ("…improve…").
     static func instruction(_ template: String) -> String? {
         template.components(separatedBy: "\n").first { $0.contains("improve") }
     }
@@ -50,7 +27,6 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
     }
 
     @Test func inEnglishWithASemicolonTheInstructionIsEnglishAndNamesSemicolonImprove() throws {
-        // Fails today: the line is the Chinese "# @improve 的提示词里…" in every language, with "@".
         let template = Self.template("en", ";")
         let line = try #require(Self.instruction(template), "no line names the command: \(template)")
         #expect(line.contains(";improve") && !line.contains("@"), "the line doesn't name ;improve: \(line)")
@@ -58,7 +34,6 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
     }
 
     @Test func inGermanWithASemicolonTheInstructionIsTheCatalogsGerman() throws {
-        // Fails today: no catalog entry; the line is the Chinese one in German too.
         let english = try #require(Self.instruction(Self.template("en", "@")), "the premise: the English template's line")
         let filled = { (key: String) in key.replacingOccurrences(of: "%@", with: "@").replacingOccurrences(of: "%%", with: "%") }
         let german = CatalogLookupForTests.tables["de"] ?? [:]
@@ -72,21 +47,18 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
         #expect(line.contains(";improve") && !line.contains("@"), "the German line doesn't name ;improve: \(line)")
         #expect(!Self.hasChinese(line), "the German template's instruction is in Chinese: \(line)")
         #expect(line != Self.instruction(Self.template("en", ";")), "the German template's instruction is the English: \(line)")
-        // The catalog's text: its longest piece between the placeholders and the "@" is in the line.
         let piece = translation.components(separatedBy: "%@").flatMap { $0.components(separatedBy: "@") }
             .map { $0.trimmingCharacters(in: .whitespaces) }.max { $0.count < $1.count } ?? ""
         #expect(!piece.isEmpty && line.contains(piece), "the German line isn't the catalog's \"\(translation)\": \(line)")
     }
 
     @Test func inSimplifiedChineseWithAtTheTemplateIsTodaysByteForByte() {
-        // Must not change (passes today).
         let template = Self.template("zh-Hans", "@")
         #expect(Array(template.utf8) == Array(Self.today.utf8), "the Chinese template changed:\n\(template)")
     }
 
     @Test(arguments: [("zh-Hans", "@"), ("zh-Hans", ";"), ("en", "@"), ("en", ";"), ("de", ";"), ("ja", "~")])
     func theTemplateIsAnEmptyList(_ language: String, _ trigger: String) {
-        // Must not change (passes today): every line of a new list is a comment.
         let template = Self.template(language, trigger)
         #expect(JargonLibrary.parse(template).isEmpty, "\(language) \(trigger): entries in the template: \(JargonLibrary.parse(template))")
         let lines = template.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -94,7 +66,6 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
     }
 
     @Test func anExistingListIsNeverRewritten() throws {
-        // Must not change (passes today): reading a list, in another language with another trigger, leaves its bytes.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cleanup079-jargon-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }

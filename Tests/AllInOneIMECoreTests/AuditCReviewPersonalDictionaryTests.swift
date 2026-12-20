@@ -3,12 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The review of 0.7.8's freeze audit, part C: an import of a personal dictionary writes its table outside the store's
-/// lock (`PersonalDictionaryStore.importDictionary`), so another import may commit meanwhile. Neither may undo or take in
-/// the other: an import whose table write fails never removes what another import committed meanwhile, and the list
-/// recovered from the tables (no manifest: `readState`) never takes in a table whose import hasn't committed. Each import
-/// held (and failed) just before its table is written (`beforeWrite`); every path is the test's own
-/// (AuditCPersonalDictionaryTests' setup and helpers).
 @Suite(.serialized)
 struct AuditCReviewPersonalDictionaryTests {
     let base: AuditCPersonalDictionaryTests
@@ -18,9 +12,6 @@ struct AuditCReviewPersonalDictionaryTests {
         base = try AuditCPersonalDictionaryTests()
     }
 
-    /// An import's write of its table held once armed, just before a table of the personal folder is written, until
-    /// released (at most 20 s: a test never hangs on it), then failed (a full disk); `place`, where given, is written
-    /// there first: the table as written, its import not committed yet.
     final class FailingTableGate: @unchecked Sendable {
         struct Failed: Error {}
         let reached = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
@@ -46,7 +37,6 @@ struct AuditCReviewPersonalDictionaryTests {
         return store
     }
 
-    /// The names the manifest lists ([] where there is none).
     func manifestNames() -> [String] {
         let url = folder.appendingPathComponent("manifest.json")
         guard let data = try? Data(contentsOf: url),
@@ -55,9 +45,6 @@ struct AuditCReviewPersonalDictionaryTests {
         return dictionaries.compactMap { $0["name"] as? String }
     }
 
-    /// The first import of all (no folder yet) held at its table, the folder made by then; a second import runs to the
-    /// end meanwhile, its table and the manifest in that folder; then the first's table write fails. The second
-    /// dictionary stays: listed, its table there, the wrapper importing it.
     @Test func aFailedFirstImportNeverRemovesAnImportCommittedMeanwhile() throws {
         #expect(!FileManager.default.fileExists(atPath: folder.path), "the personal folder is there before the first import")
         let gate = FailingTableGate()
@@ -78,13 +65,7 @@ struct AuditCReviewPersonalDictionaryTests {
         base.expectConsistent(listed: 1)
     }
 
-    /// A folder without a manifest (one lost; its list recovered from the tables). An import held once its table is
-    /// written, its commit not made yet (the table placed there by the test as the import writes it); meanwhile the list
-    /// is read and another import runs to the end. Neither takes the uncommitted table in: the list doesn't have it, nor
-    /// does the manifest the other import commits. Then the held import fails (its table taken away): the wrapper imports
-    /// only the tables there, and the list is the other import's dictionary alone.
     @Test func recoveryNeverListsATableWhoseImportHasntCommitted() throws {
-        // The table team_beta's import writes, as another store of the test's own wrote it.
         let elsewhere = try AuditCPersonalDictionaryTests()
         _ = try elsewhere.store().importDictionary(from: try elsewhere.source("team_beta"), fuzzyPinyin: ["n-l"])
         let written = try #require(try FileManager.default.contentsOfDirectory(atPath: elsewhere.folder.path)

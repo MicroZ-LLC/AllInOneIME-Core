@@ -3,16 +3,11 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Clipboard history's images (0.6.8.2, the owner: "我们能支持下图片吗？"): a kept image is a row of its own (its size, how
-/// large it is, when it was copied, its thumbnail as the row's icon), ⏎ pastes it (`PlatformAction.pasteImage`), a command
-/// takes it as a screenshot, ⇧↓ ⇧↑ put in the texts selected only; an image on the clipboard that is the history's newest
-/// has its kept row only.
 @Suite(.serialized)
 struct ClipboardHistoryImageTests {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     static let shot = ClipboardHistoryImage(id: "abc123", width: 1280, height: 720, bytes: 2_516_582, thumbnail: "/tmp/abc123-thumb.png")
 
-    /// A session whose shell keeps a screenshot (2 minutes ago) between two texts, the clipboard `clipboard`.
     func host(clipboard: ClipboardContent = .text("newest text"), newest: Bool = false) -> FakeHost {
         let engine = FakeEngine()
         var config = Config.default
@@ -80,7 +75,6 @@ struct ClipboardHistoryImageTests {
             let before = host.outputs.count
             host.press(FakeHost.enter)
             #expect(host.imagesPasted.isEmpty)
-            // Its file read off the session's thread.
             #expect(host.settle(timeout: 5) { host.composer.attachment != nil }, "read as a screenshot: \(Array(host.outputs[before...]))")
         }
     }
@@ -109,8 +103,6 @@ struct ClipboardHistoryImageTests {
         }
     }
 
-    /// ⌃V again before the clipboard was read for the first (pressed quickly, a large image read slowly) is ⌃V again all
-    /// the same: the app's own paste.
     @Test func controlVTwiceQuicklyPastesAsTheAppDoes() async {
         await inEnglish {
             let host = host()
@@ -122,7 +114,6 @@ struct ClipboardHistoryImageTests {
         }
     }
 
-    /// Several selected with an image among them: the texts are marked and counted, the image not (it doesn't go in).
     @Test func anImageInASelectionIsNotMarked() async {
         await inEnglish {
             let host = host()

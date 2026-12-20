@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The app's stand-ins for the Lua modules a Chinese pack from before 1.1.0 has no script for (`LuaStandIn`), as
-/// `LanguagePackStore.linkCode` places them. librime's side (pinyin types, no Lua error, the module's own script loaded
-/// once it is there) is LuaStandInRimeTests and RimeIceLuaStandInsRimeAcceptanceTests.
 @Suite(.serialized)
 struct LuaStandInTests {
     static let schema = """
@@ -36,8 +33,6 @@ struct LuaStandInTests {
         #expect(!LuaStandIn.isPlain("..") && !LuaStandIn.isPlain("a..b") && !LuaStandIn.isPlain("") && LuaStandIn.isPlain("a-b.c_d"))
     }
 
-    /// Each stand-in starts with the marker the app knows its own by, takes itself out of Lua's module cache, and names no
-    /// license of rime-ice's.
     @Test func theStandInsTexts() {
         for kind in LuaStandIn.allCases {
             #expect(kind.text.hasPrefix(LuaStandIn.marker + ": a Lua \(kind.rawValue)"))
@@ -47,8 +42,6 @@ struct LuaStandInTests {
         #expect(LuaStandIn.processor.text.contains("return 2"))
         #expect(LuaStandIn.filter.text.contains("yield(cand)"))
     }
-
-    // MARK: Placed by linkCode
 
     private struct Pack {
         let root = TestScratch.temporary("lua-standin-\(UUID().uuidString)")
@@ -74,8 +67,6 @@ struct LuaStandInTests {
         func files() -> [String] { ((try? FileManager.default.subpathsOfDirectory(atPath: lua.path)) ?? []).sorted() }
     }
 
-    /// A pack without `lua/`: every module its schemas name gets the stand-in of its kind, nested ones in a folder, beside
-    /// the app's own links; linking again changes nothing.
     @Test func aPackWithoutLuaGetsAStandInForEachModule() throws {
         let pack = try Pack(schema: Self.schema)
         defer { try? FileManager.default.removeItem(at: pack.root) }
@@ -91,8 +82,6 @@ struct LuaStandInTests {
         #expect(LanguagePackStore.standIns(in: pack.lua) == modules.keys.map { "\($0).lua" }.sorted())
     }
 
-    /// A pack with its own scripts (rime-ice's, since 1.1.0): none is replaced; only a module it has no script for gets a
-    /// stand-in, and one with a folder of its own (`search/init.lua`) or the app's link (`aux_code`) none.
     @Test func thePacksOwnScriptsAreNeverReplaced() throws {
         let own = ["lua/date_translator.lua": "-- rime-ice's date_translator\n", "lua/search/init.lua": "-- search\n",
                    "lua/cold_word_drop/filter.lua": "-- rime-ice's\n", "lua/tiny.lua": "--\n"]
@@ -106,8 +95,6 @@ struct LuaStandInTests {
         #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: pack.lua.appendingPathComponent("\(ShapeCode.luaFilter).lua").path)) != nil)
     }
 
-    /// A stand-in goes once the module has its own script (a folder of its own), or no schema names it, with the folder it
-    /// leaves empty; the app's own links stay, and a pack whose schemas name no module ends with only those.
     @Test func aStandInNoLongerWantedGoes() throws {
         let pack = try Pack(schema: Self.schema)
         defer { try? FileManager.default.removeItem(at: pack.root) }
@@ -124,11 +111,6 @@ struct LuaStandInTests {
         #expect(pack.files() == ["search", "search/init.lua"], "the pack's own folder stays")
     }
 
-    /// A module only the Rime user folder's own files name gets a stand-in too (the review's B4): a schema of the user's
-    /// own there (`rime_ice.schema.yaml`, which librime takes over the pack's) and a patch (`*.custom.yaml`: rime-ice's
-    /// optional modules, added as its scripts say, mid-line). Each goes in the pack's `lua/`, nothing in the user folder
-    /// (the user's own script of a module's name there stays as it is); no other file there is read (not its `build/`,
-    /// nor a `.yaml` that is neither); one the user's files no longer name goes.
     @Test func modulesTheUsersOwnFilesNameGetStandIns() throws {
         let pack = try Pack(schema: "engine:\n  translators:\n    - lua_translator@*date_translator\n")
         defer { try? FileManager.default.removeItem(at: pack.root) }
@@ -156,10 +138,6 @@ struct LuaStandInTests {
         #expect(LanguagePackStore.standIns(in: pack.lua) == ["cold_word_drop/processor.lua", "date_translator.lua", "is_in_user_dict.lua"])
     }
 
-    /// What the automatic update swaps in while the stand-ins are placed is never replaced nor removed (the review's nit
-    /// 1): a stand-in written where the module's own script is by then leaves it as it is, and a stand-in's (or an empty
-    /// folder's) removal that finds the pack's own script (or folder) there puts it back, nothing left aside. A stand-in
-    /// of another kind is still replaced, and one removed.
     @Test func whatTookAStandInsPlaceMeanwhileStays() throws {
         let own = ["lua/date_translator.lua": "-- rime-ice's date_translator\n", "lua/cold_word_drop/filter.lua": "-- rime-ice's\n"]
         let pack = try Pack(schema: "schema: {}\n", files: own)
@@ -180,7 +158,6 @@ struct LuaStandInTests {
         #expect(pack.files() == ["cold_word_drop", "cold_word_drop/filter.lua", "date_translator.lua"])
     }
 
-    /// No `lua/` and no module named: nothing is made (no app Lua either).
     @Test func nothingNamedNothingMade() throws {
         let pack = try Pack(schema: "schema: {}\n")
         defer { try? FileManager.default.removeItem(at: pack.root) }

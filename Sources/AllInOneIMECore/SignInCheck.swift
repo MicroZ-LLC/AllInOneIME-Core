@@ -1,7 +1,5 @@
 import Foundation
 
-/// One run of a session's sign-in check (`ClaudeSessionManager.signInCheck`): what says first counts (a line of its
-/// output, its exit, the timeout), and the command is ended then.
 final class SignInCheck: @unchecked Sendable {
     private struct State {
         var continuation: CheckedContinuation<ClaudeSession.Availability, Never>?
@@ -18,7 +16,6 @@ final class SignInCheck: @unchecked Sendable {
         state = Locked(initialState: State(continuation: continuation))
     }
 
-    /// The command started: ended at once if it already said.
     func started(_ process: any ClaudeSessionProcess) {
         let said = state.withLock { state -> Bool in
             if state.continuation != nil { state.process = process }
@@ -27,7 +24,6 @@ final class SignInCheck: @unchecked Sendable {
         if said { process.terminate() }
     }
 
-    /// What ends it after `ClaudeSessionManager.checkTimeout` (cancelled at once if it already said).
     func timeout(_ timer: Task<Void, Never>) {
         let said = state.withLock { state -> Bool in
             state.timer = timer
@@ -49,7 +45,6 @@ final class SignInCheck: @unchecked Sendable {
         finish(backend.signedIn(status: status, output: output) == true ? .ready : .signedOut)
     }
 
-    /// Ended now (the input method quits): the command asked to end, returned (nil: none running).
     func end() -> (any ClaudeSessionProcess)? {
         let process = state.withLock { $0.process }
         finish(.unknown)

@@ -3,27 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// The review of PR #21 (0.7.9/decoder-fuzz) at 953b5c7: "A trailing comma prevents config edits"
-// (AIConfigFile.swift:135). Written by the test author for the implementer (AGENTS.md rules 11, 19 and 20).
-//
-// How it goes today: a config file whose top-level object ends in a comma (`{"typeOut":false,}`, as a hand edit
-// leaves it) is read by the platform's JSON reader where that reader takes it (`trailingCommaIsRead`: Apple's
-// Foundation on macOS and swift-foundation in Swift 6.4 on Linux both do), so the input method runs with it. Every change goes through `AIConfig.patchingFile`, whose
-// scanner (`JSONFileText.scan`) after the comma takes the closing brace for the next key's start and returns nil: the
-// change throws "can't be changed in place" and the setting stays as it was. The previous release wrote such a file
-// whole; this PR removed that fallback.
-//
-// What these tests ask:
-// - The patcher (`JSONFileText.patched`), byte-based and the same on every platform: a key set, changed, inserted and
-//   removed in a top-level object with a trailing comma, every other member's text kept as it was. Its result is valid
-//   JSON for this platform's reader whenever the input is (`OutsideJSON.object`), and the value the change asked for.
-// - Through the file (`Config.change`, `AIConfig.patchingFile`): where the platform's reader reads the file (macOS),
-//   each change is written; where it doesn't (a reader that refuses the comma), the file doesn't load and no
-//   change writes it (left byte for byte as it was), as any file the loader can't read.
-
 struct Round5TrailingCommaConfigTests {
-    /// A config with a trailing comma after its last member, and a value no encoder writes (a large integer) whose text
-    /// must stay as it is.
     static let text = [
         "{",
         #"  "typeOut" : false,"#,
@@ -33,10 +13,8 @@ struct Round5TrailingCommaConfigTests {
         "",
     ].joined(separator: "\n")
 
-    /// The smallest case of the review.
     static let small = #"{"typeOut":false,}"#
 
-    /// Whether this platform's JSON reader (the one the config loader and the patcher use) reads a trailing comma.
     static let trailingCommaIsRead: Bool = (try? OutsideJSON.object(with: Data(small.utf8))) is [String: Any]
 
     func file(_ text: String) throws -> URL {
@@ -47,14 +25,10 @@ struct Round5TrailingCommaConfigTests {
         return url
     }
 
-    /// `text` read as a JSON object by this platform's reader, nil when it isn't one.
     static func object(_ text: String) -> [String: Any]? {
         (try? OutsideJSON.object(with: Data(text.utf8))) as? [String: Any]
     }
 
-    /// `text` with `object`'s values set for `keys`, through the patcher. Where this platform's reader reads `text`
-    /// (macOS), the patcher takes it, and its result is read with `expected` the value of each key (nil: gone). Where it
-    /// doesn't (the file never loads there), a result it gives is still read.
     func patch(_ text: String, _ object: [String: AIConfig.JSONValue], keys: Set<String>,
                expected: [String: AIConfig.JSONValue?], sourceLocation: SourceLocation = #_sourceLocation) -> String? {
         let patched = JSONFileText.patched(text, setting: object, keys: keys)
@@ -73,9 +47,6 @@ struct Round5TrailingCommaConfigTests {
         return patched
     }
 
-    // MARK: - The patcher, on every platform
-
-    /// The review's case: `{"typeOut":false,}` changed (true), and a key inserted and one removed.
     @Test func thePatcherEditsTheSmallestCase() {
         _ = patch(Self.small, ["typeOut": .bool(true)], keys: ["typeOut"], expected: ["typeOut": .bool(true)])
         _ = patch(Self.small, ["typeOut": .bool(false), "maxTokens": .number(5000)], keys: ["maxTokens"],
@@ -83,14 +54,12 @@ struct Round5TrailingCommaConfigTests {
         _ = patch(Self.small, [:], keys: ["typeOut"], expected: ["typeOut": nil])
     }
 
-    /// A value changed in place: every other member's text as it was.
     @Test func aValueIsChangedInPlace() {
         let patched = patch(Self.text, ["typeOut": .bool(true)], keys: ["typeOut"], expected: ["typeOut": .bool(true), "maxTokens": .number(4000)])
         #expect(patched?.contains(#""futureKey" : 12345678901234567890,"#) == true, "\(patched.debugDescription)")
         #expect(patched?.contains(#""maxTokens" : 4000"#) == true, "\(patched.debugDescription)")
     }
 
-    /// A key the file doesn't have, inserted after the last member (the one before the trailing comma).
     @Test func aKeyIsInserted() {
         let patched = patch(Self.text, ["englishWords": .array([.string("frobnicate")])], keys: ["englishWords"],
                             expected: ["typeOut": .bool(false), "maxTokens": .number(4000),
@@ -98,7 +67,6 @@ struct Round5TrailingCommaConfigTests {
         #expect(patched?.contains(#""futureKey" : 12345678901234567890,"#) == true, "\(patched.debugDescription)")
     }
 
-    /// The last member (the one before the trailing comma) removed, and a member in the middle removed.
     @Test func membersAreRemoved() {
         let last = patch(Self.text, [:], keys: ["maxTokens"], expected: ["typeOut": .bool(false), "maxTokens": nil])
         #expect(last?.contains(#""futureKey" : 12345678901234567890"#) == true, "\(last.debugDescription)")
@@ -108,7 +76,6 @@ struct Round5TrailingCommaConfigTests {
                   expected: ["typeOut": nil, "futureKey": nil, "maxTokens": nil])
     }
 
-    /// Removing the last member and inserting a new one in the same change.
     @Test func theLastMemberIsReplacedByANewOne() {
         let patched = patch(Self.text, ["englishWords": .array([.string("frobnicate")])], keys: ["maxTokens", "englishWords"],
                             expected: ["typeOut": .bool(false), "maxTokens": nil,
@@ -116,10 +83,6 @@ struct Round5TrailingCommaConfigTests {
         #expect(patched?.contains("frobnicate") == true, "\(patched.debugDescription)")
     }
 
-    // MARK: - Through the file, as the platform's reader reads it
-
-    /// A setting changed from the input menu (`Config.change`): written where the file loads (macOS); where the
-    /// platform's reader refuses the comma, the file doesn't load and stays byte for byte as it was.
     @Test func aMenuChangeIsSaved() throws {
         let url = try file(Self.text)
         if Self.trailingCommaIsRead {
@@ -137,7 +100,6 @@ struct Round5TrailingCommaConfigTests {
         }
     }
 
-    /// The patch every change goes through (`AIConfig.patchingFile`): a key set, one inserted, one removed.
     @Test func theFilesPatchSetsInsertsAndRemoves() throws {
         let url = try file(Self.small)
         guard Self.trailingCommaIsRead else {
@@ -152,7 +114,6 @@ struct Round5TrailingCommaConfigTests {
         #expect(read?["typeOut"] == nil && read?["futureFlag"] as? Bool == true, "\(String(describing: read))")
     }
 
-    /// Settings saves a change (`SettingsStore.save`): no error where the file loads.
     @Test func settingsSavesIt() throws {
         let url = try file(Self.text)
         let store = SettingsStore(configURL: url)
@@ -167,9 +128,6 @@ struct Round5TrailingCommaConfigTests {
         #expect(try Config.load(from: url).typeOut)
     }
 
-    // MARK: - Controls (pass today)
-
-    /// The same text without the trailing comma is patched as before.
     @Test func withoutTheCommaItIsPatchedAsBefore() throws {
         let plain = Self.text.replacingOccurrences(of: "4000,\n}", with: "4000\n}")
         #expect(plain != Self.text)
@@ -178,8 +136,6 @@ struct Round5TrailingCommaConfigTests {
         #expect(try Data(contentsOf: url) == Data(plain.replacingOccurrences(of: #""typeOut" : false"#, with: #""typeOut" : true"#).utf8))
     }
 
-    /// Text that isn't a JSON object the patcher can read member by member is still refused: a comma with nothing
-    /// before it, two commas, a comma before the first member.
     @Test(arguments: [#"{,}"#, #"{"typeOut":false,,}"#, #"{,"typeOut":false}"#])
     func malformedCommasAreStillRefused(_ text: String) {
         #expect(JSONFileText.patched(text, setting: ["typeOut": .bool(true)], keys: ["typeOut"]) == nil)
