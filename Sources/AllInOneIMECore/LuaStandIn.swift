@@ -163,10 +163,14 @@ extension LanguagePackStore {
         if (try? Data(contentsOf: file)) == text { return }
         if (try? fm.attributesOfItem(atPath: file.path)) != nil { _ = try removeIfStill(file, LuaStandIn.isStandIn) }
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try writeUnlessSomethingIsThere(text, to: file)
+    }
+
+    private static func writeUnlessSomethingIsThere(_ text: Data, to file: URL) throws {
         do {
             try text.write(to: file, options: .withoutOverwriting)
         } catch let error as CocoaError where error.code == .fileWriteFileExists {
-            // Something is there after all (the module's own script, swapped in meanwhile): not the app's to replace.
+            return
         }
     }
 

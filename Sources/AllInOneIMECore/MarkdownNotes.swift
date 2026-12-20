@@ -85,8 +85,11 @@ public struct MarkdownFolderDestination: NoteDestination {
         } catch where isTaken(error) {
             throw error
         } catch {
-            // No exclusive rename here (some network and FAT volumes): a link fails just the same when the name is taken.
+            try placeByLink(hidden, at: file)
         }
+    }
+
+    private static func placeByLink(_ hidden: URL, at file: URL) throws {
         try FileManager.default.linkItem(at: hidden, to: file)
         try? FileManager.default.removeItem(at: hidden)
     }

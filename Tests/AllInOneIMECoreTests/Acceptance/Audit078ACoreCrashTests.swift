@@ -138,6 +138,14 @@ struct Audit078ACoreCrashTests {
 
     // MARK: - H1a, H2b. Numbers in config.json
 
+    static func drainUntilTheStubAnswersNothing<Stream: AsyncSequence>(_ stream: Stream) async {
+        do {
+            for try await _ in stream {}
+        } catch {
+            return
+        }
+    }
+
     /// A config.json of `json` in a folder of its own (removed when the test process exits).
     static func configFile(_ json: String) throws -> URL {
         let folder = TestScratch.temporary("audit078a-config-\(UUID().uuidString)", isDirectory: true)
@@ -199,11 +207,7 @@ struct Audit078ACoreCrashTests {
             let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { config },
                                       loadCredentials: { _ in throw AWSConfigError.profileNotFound("none") },
                                       loadKey: { _, _ in "sk-test-EXAMPLE" }, loadJargon: { _ in [] }, hasAWSProfile: { _ in false })
-            do {
-                for try await _ in converter.convert("你好") {}
-            } catch {
-                // The stub answers nothing: the request was sent, and that's what is looked at.
-            }
+            await Self.drainUntilTheStubAnswersNothing(converter.convert("你好"))
             guard let body = StubURLProtocol.lastRequest(host: host)?.httpBody,
                   let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else { exit(EXIT_FAILURE) }
             let limit = provider == "anthropic" ? json["max_tokens"] : (json["generationConfig"] as? [String: Any])?["maxOutputTokens"]

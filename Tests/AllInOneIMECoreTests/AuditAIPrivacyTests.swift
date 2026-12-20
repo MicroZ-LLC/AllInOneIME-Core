@@ -9,6 +9,14 @@ import Testing
 /// Regression tests for AI privacy and security fixes: isolated CLI writing redaction, XML-escaped custom redaction
 /// words, Antigravity offline PreToolUse hook, same-origin MCP redirects, and Bedrock redirect/auth refusal.
 struct AuditAIPrivacyTests {
+    private func drainUntilTheStubProcessEnds(_ stream: AsyncThrowingStream<String, Error>) async {
+        do {
+            for try await _ in stream {}
+        } catch {
+            return
+        }
+    }
+
     @Test func cliWritingCommandUsesIsolatedRedaction() async throws {
         let root = TestScratch.temporary("audit-ai-02-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -93,14 +101,14 @@ struct AuditAIPrivacyTests {
         defer { session.stop() }
 
         let offlineStream = session.ask("summarize this", in: QuestionConversation(web: .only([])))
-        do { for try await _ in offlineStream {} } catch { /* stub process exits immediately */ }
+        await drainUntilTheStubProcessEnds(offlineStream)
         let offlineSpec = try #require(platform.lastSpec)
         let offlineEnv = try #require(offlineSpec.environment)
         #expect(offlineEnv[AntigravityBackend.sessionVariable] == AntigravityBackend.offlineSessionValue)
         #expect(offlineSpec.arguments.contains(AntigravityBackend.offlineAgentName))
 
         let onlineStream = session.ask("search news", in: QuestionConversation(web: .open))
-        do { for try await _ in onlineStream {} } catch { /* stub process exits immediately */ }
+        await drainUntilTheStubProcessEnds(onlineStream)
         let onlineSpec = try #require(platform.lastSpec)
         let onlineEnv = try #require(onlineSpec.environment)
         #expect(onlineEnv[AntigravityBackend.sessionVariable] == "antigravity")
