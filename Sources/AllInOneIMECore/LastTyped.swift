@@ -136,13 +136,10 @@ public struct LastTyped: Equatable, Sendable {
             self.time = time
         } else if passedOn {
             guard let typed, !typed.isEmpty else {
-                forget()
                 // A paste (⌘V, ⌃V) may have changed the field with text the session did not see.
                 let paste = !key.modifiers.intersection([.command, .control]).isEmpty
                     && key.charactersIgnoringModifiers.lowercased() == "v"
-                pastedAt = paste ? time : nil
-                if paste { caretOffsetRead.pasteSeen(at: time) }
-                self.time = time
+                if paste { pasted(at: time) } else { forget(); self.time = time }
                 return
             }
             // What the input method put in first (a list left with Space) is before it; the key's character after.
@@ -154,6 +151,13 @@ public struct LastTyped: Equatable, Sendable {
             putIn(inserted, typed: typed.map { inserted.hasSuffix($0) } ?? false, at: time, told: told)
         }
         // Taken by the input method with nothing inserted (a move in the list, Tab, Esc): the field is as it was.
+    }
+
+    public mutating func pasted(at time: TimeInterval) {
+        forget()
+        pastedAt = time
+        caretOffsetRead.pasteSeen(at: time)
+        self.time = time
     }
 
     /// Text the input method put in for a key or a click (a pick, pinyin as typed, a clipboard history row, a suggestion's row):
