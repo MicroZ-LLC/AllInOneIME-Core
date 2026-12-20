@@ -397,7 +397,7 @@ public final class InputSession {
         let app = app ?? self.app
         composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()
         composer.actionKey = config.actionKey
-        (composer.commandTrigger, composer.magicChord) = (config.commandTrigger, config.magicChord)
+        (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (config.commandTrigger, config.magicChord, config.commandTriggerOn)
         (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         composer.typesResults = config.applying(app: app).typeOut
         (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
@@ -636,7 +636,7 @@ public final class InputSession {
         ensureLevelOne()
         if !composer.isComposing {
             let config = services.loadSettings()
-            (composer.commandTrigger, composer.magicChord) = (config.commandTrigger, config.magicChord)
+            (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (config.commandTrigger, config.magicChord, config.commandTriggerOn)
             (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
             let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
             applyAgent(config)

@@ -17,11 +17,12 @@ public enum MagicChord {
         if key == .escape { return .escape }
         if kinds.isEmpty { return .noModifier }
         if kinds.rawValue.nonzeroBitCount > 1 { return .twoModifiers }
+        if kinds == .command, key == .tab { return .switchesApps }
         if edits(key) { return .editingKey }
         if kinds == .shift, key == .character || key == .space { return .shiftTypes }
         if kinds == roles.pasteAnywhere.map(Modifiers.kind), chord.usage == 0x19 { return .pasteAnywhere }
         if takenByPanels(chord, kinds: kinds, roles: roles) { return .panelKey }
-        if kinds == .command, standardShortcuts.contains(chord.usage) { return .standardShortcut }
+        if kinds == .command, key == .character, chord.usage != 0x35 { return .menuShortcut }
         return isActionKey(chord, actionKey) ? .actionKey : nil
     }
 
@@ -76,10 +77,6 @@ public enum MagicChord {
         default: return false
         }
     }
-
-    private static let standardShortcuts: Set<UInt16> = [
-        0x35, 0x14, 0x1A, 0x0B, 0x10, 0x11, 0x12, 0x16, 0x13, 0x09, 0x1D, 0x1B, 0x06, 0x19, 0x04, 0x36, 0x37,
-    ]
 
     private static func namedLabel(_ key: Key, language: String) -> String? {
         switch key {

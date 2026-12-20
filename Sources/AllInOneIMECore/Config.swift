@@ -39,11 +39,10 @@ public struct Config: Codable, Equatable, Sendable {
     public var voiceLimitMinutes = Config.defaultVoiceLimitMinutes
     public var jargonFile: String?
     public var actionKey: ActionKey
-    public var commandTrigger: String = "@" {
-        didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" }
-    }
+    public var commandTrigger: String = "@" { didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" } }
 
-    public var magicChord: KeyShortcut?
+    public var magicChord: KeyShortcut? { didSet { if magicChord == nil { commandTriggerOn = true } } }
+    public var commandTriggerOn = true { didSet { if magicChord == nil { commandTriggerOn = true } } }
 
     public var uiLanguage: String?
     public var customCommands: [CustomCommand]
@@ -221,7 +220,7 @@ public struct Config: Codable, Equatable, Sendable {
         case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
-        case switchKey, magicChord
+        case switchKey, magicChord, commandTriggerOn
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
@@ -261,7 +260,7 @@ public struct Config: Codable, Equatable, Sendable {
         (voiceInput, voiceLimitMinutes) = try Self.decodeVoice(c, default: d)
         jargonFile = try c.decodeIfPresent(String.self, forKey: .jargonFile)
         actionKey = (try? c.decodeIfPresent(ActionKey.self, forKey: .actionKey)).flatMap { $0 } ?? d.actionKey
-        (commandTrigger, magicChord) = Self.decodeMagicKey(c)
+        (commandTrigger, magicChord, commandTriggerOn) = Self.decodeMagicKey(c)
         uiLanguage = (try? c.decodeIfPresent(String.self, forKey: .uiLanguage)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands

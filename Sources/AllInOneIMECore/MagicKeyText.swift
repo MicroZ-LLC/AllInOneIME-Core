@@ -3,16 +3,20 @@ import Foundation
 public enum MagicKeyText {
     public static func cardNote(chord: KeyShortcut?, language: String) -> String {
         let t = InterfaceWords(language: language)
-        guard chord != nil else { return t.tr("在行首或空格后打它，打开命令。", "Typed at the start of a line or after a space, it opens the commands.") }
+        guard chord != nil else { return t.tr("行首打它，打开命令。", "Typed at the start of a line, it opens the commands.") }
         return t.tr("在哪里按都能打开命令。", "Pressed anywhere, it opens the commands.")
     }
 
-    public static func cardWarning(chord: KeyShortcut, takers: [MagicChordTaker], trigger: String, language: String) -> String {
+    public static func cardWarning(chord: KeyShortcut, takers: [MagicChordTaker], trigger: String?, language: String) -> String {
         let t = InterfaceWords(language: language)
         let shown = MagicChord.name(chord, language: language)
         let names = takers.map { takerName($0, language: language) }.joined(separator: t.chinese ? "、" : ", ")
-        return t.tr("现在 \(shown) 到不了 AllInOneIME（\(names)）。在行首或空格后打 \(trigger) 照样能打开命令。",
-                    "Right now \(shown) doesn't reach AllInOneIME (\(names)). \(trigger) still opens the commands at the start of a line or after a space.")
+        guard let trigger else {
+            return t.tr("现在 \(shown) 到不了 AllInOneIME（\(names)），也没有字符能打开命令：请点「更换」，选一个字符或别的组合键。",
+                        "Right now \(shown) doesn't reach AllInOneIME (\(names)), and no character opens the commands: click Change to pick a character or another key combination.")
+        }
+        return t.tr("现在 \(shown) 到不了 AllInOneIME（\(names)）。在行首打 \(trigger) 照样能打开命令。",
+                    "Right now \(shown) doesn't reach AllInOneIME (\(names)). \(trigger) still opens the commands at the start of a line.")
     }
 
     public static func weekHint(chord: KeyShortcut, language: String) -> String {

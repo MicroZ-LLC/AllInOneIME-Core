@@ -5798,6 +5798,7 @@
     },
     "%@ is a standard macOS shortcut every app uses: it never reaches an input method." : {
       "comment" : "%@ 是每个 App 都用的 macOS 标准快捷键，到不了输入法。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8572,6 +8573,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 以後用%@開始"
+          }
+        }
+      }
+    },
+    "%@ switches apps in macOS: it never reaches an input method." : {
+      "comment" : "%@ 在 macOS 里用来切换 App，到不了输入法。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wechselt in macOS zwischen Apps und erreicht keine Eingabemethode."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambia de app en macOS: nunca llega a un método de entrada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ change d’app dans macOS : il n’atteint jamais une méthode de saisie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は macOS で Appを切り替えるショートカットで、入力メソッドには届きません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 macOS에서 앱을 전환하므로 입력기에 전달되지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ troca de app no macOS: nunca chega a um método de entrada."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 在 macOS 裡用來切換 App，到不了輸入法。"
           }
         }
       }
@@ -15770,6 +15818,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "各 App · "
+          }
+        }
+      }
+    },
+    "Apps use ⌘ with letters for their menu shortcuts, so %@ can't open the commands." : {
+      "comment" : "App 用 ⌘ 加字母作菜单快捷键，所以 %@ 不能用来打开命令。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps nutzen ⌘ mit Buchstaben für ihre Menü-Kurzbefehle, deshalb kann %@ die Befehle nicht öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las apps usan ⌘ con letras para los atajos de sus menús, así que %@ no puede abrir los comandos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps utilisent ⌘ avec des lettres pour les raccourcis de leurs menus : %@ ne peut donc pas ouvrir les commandes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appはメニューのショートカットに ⌘ と文字を使うため、%@ ではコマンドを開けません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱은 메뉴 단축키에 ⌘와 글자를 쓰므로 %@ 키로는 명령을 열 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os apps usam ⌘ com letras nos atalhos dos menus, então %@ não pode abrir os comandos."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 用 ⌘ 加字母當選單快速鍵，所以 %@ 不能用來開啟指令。"
           }
         }
       }
@@ -49227,8 +49322,56 @@
         }
       }
     },
+    "Right now %@ doesn't reach AllInOneIME (%@), and no character opens the commands: click Change to pick a character or another key combination." : {
+      "comment" : "现在 %@ 到不了 AllInOneIME（%@），也没有字符能打开命令：请点「更换」，选一个字符或别的组合键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Moment erreicht %1$@ AllInOneIME nicht (%2$@), und kein Zeichen öffnet die Befehle: Klicke auf „Ändern“, um ein Zeichen oder eine andere Tastenkombination zu wählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora mismo %1$@ no llega a AllInOneIME (%2$@) y ningún carácter abre los comandos: haz clic en Cambiar para elegir un carácter u otra combinación de teclas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour l’instant, %1$@ n’atteint pas AllInOneIME (%2$@) et aucun caractère n’ouvre les commandes : cliquez sur Modifier pour choisir un caractère ou une autre combinaison de touches."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在、%1$@ は AllInOneIME に届かず（%2$@）、コマンドを開く文字もありません。「変更」をクリックして、文字か別のキーの組み合わせを選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 %1$@ 키가 AllInOneIME에 전달되지 않고(%2$@) 명령을 여는 문자도 없습니다. ‘변경’을 눌러 문자나 다른 키 조합을 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No momento, %1$@ não chega ao AllInOneIME (%2$@) e nenhum caractere abre os comandos: clique em Alterar para escolher um caractere ou outra combinação de teclas."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在 %1$@ 到不了 AllInOneIME（%2$@），也沒有字元能開啟指令：請點「更換」，選一個字元或別的組合鍵。"
+          }
+        }
+      }
+    },
     "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line or after a space." : {
       "comment" : "现在 %@ 到不了 AllInOneIME（%@）。在行首或空格后打 %@ 照样能打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49270,6 +49413,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在 %1$@ 到不了 AllInOneIME（%2$@）。在行首或空格後輸入 %3$@ 照樣能開啟指令。"
+          }
+        }
+      }
+    },
+    "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line." : {
+      "comment" : "现在 %@ 到不了 AllInOneIME（%@）。在行首打 %@ 照样能打开命令。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Moment erreicht %1$@ AllInOneIME nicht (%2$@). %3$@ öffnet am Zeilenanfang weiterhin die Befehle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora mismo %1$@ no llega a AllInOneIME (%2$@). %3$@ sigue abriendo los comandos al inicio de una línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour l’instant, %1$@ n’atteint pas AllInOneIME (%2$@). %3$@ ouvre toujours les commandes en début de ligne."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在、%1$@ は AllInOneIME に届きません（%2$@）。行頭で %3$@ を入力すれば、これまでどおりコマンドが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 %1$@ 키가 AllInOneIME에 전달되지 않습니다(%2$@). 줄 시작에 %3$@ 키를 입력하면 그대로 명령이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No momento, %1$@ não chega ao AllInOneIME (%2$@). %3$@ continua abrindo os comandos no início de uma linha."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在 %1$@ 到不了 AllInOneIME（%2$@）。在行首輸入 %3$@ 照樣能開啟指令。"
           }
         }
       }
@@ -67770,6 +67960,7 @@
     },
     "Type one symbol, such as @ or ~, to open commands at the start of a line or after a space." : {
       "comment" : "输入一个符号，例如 @ 或 ~。打在行首或空格后打开命令列表。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -67817,7 +68008,6 @@
     },
     "Type one symbol, such as @ or ~, to open commands at the start of a line." : {
       "comment" : "输入一个符号，例如 @ 或 ~。打在行首打开命令列表。",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -68148,6 +68338,7 @@
     },
     "Typed at the start of a line or after a space, it opens the commands." : {
       "comment" : "在行首或空格后打它，打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -68189,6 +68380,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在行首或空格後輸入它，即可開啟指令。"
+          }
+        }
+      }
+    },
+    "Typed at the start of a line, it opens the commands." : {
+      "comment" : "行首打它，打开命令。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Zeilenanfang getippt, öffnet es die Befehle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrito al inicio de una línea, abre los comandos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapé en début de ligne, il ouvre les commandes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行頭で入力するとコマンドが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "줄 시작에 입력하면 명령이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digitado no início de uma linha, abre os comandos."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在行首輸入即可開啟命令清單。"
           }
         }
       }

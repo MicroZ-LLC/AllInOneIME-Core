@@ -273,7 +273,7 @@ public enum AIConfig {
             config.setOrder([language] + config.inputLanguages.filter { $0 != language })
         case let .rewriteStyles(names): config.rewriteStyles = names
         case let .candidateLayout(layout): config.candidateLayout = layout
-        case let .commandTrigger(symbol): config.commandTrigger = symbol
+        case let .commandTrigger(symbol): config.chooseCommandTrigger(symbol)
         case let .flag(setting, on): setFlag(setting, on, in: &config)
         case let .typeOutRate(rate): config.typeOutRate = rate
         case let .addWords(words):

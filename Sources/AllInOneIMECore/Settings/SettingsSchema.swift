@@ -182,7 +182,7 @@ struct SettingsSchema {
             store.config.actionKey = key
         }
         add(text("commandTrigger", tr("魔法键", "Magic key"),
-                 tr("输入一个符号，例如 @ 或 ~。打在行首或空格后打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a line or after a space."),
+                 tr("输入一个符号，例如 @ 或 ~。打在行首打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a line."),
                  value: config.commandTrigger, placeholder: "@"), to: &fields) { value in
             guard let trigger = value.string else {
                 throw SettingsProblem(.badValue, field: "commandTrigger", message: SettingsService.badValue)
@@ -190,7 +190,7 @@ struct SettingsSchema {
             if let problem = Config.commandTriggerProblem(trigger) {
                 throw SettingsProblem(.badValue, field: "commandTrigger", message: problem.errorDescription ?? SettingsService.badValue)
             }
-            store.config.commandTrigger = trigger
+            store.config.chooseCommandTrigger(trigger)
         }
         add(toggle("typeOut", tr("逐字上屏", "Type results out"),
                    tr("命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",

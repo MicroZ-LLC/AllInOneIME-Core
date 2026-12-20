@@ -8,10 +8,7 @@ extension Composer {
     public static func opensList(after before: Character?) -> Bool {
         guard let before else { return true }
         return before.isNewline || zeroWidthFillers.contains(before)
-            || before.isWhitespace && !before.unicodeScalars.contains(where: noBreakSpaces.contains)
     }
-
-    private static let noBreakSpaces: Set<Unicode.Scalar> = ["\u{00A0}", "\u{2007}", "\u{202F}"]
 
     func openCommandList(byChord: Bool) -> Response {
         selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }

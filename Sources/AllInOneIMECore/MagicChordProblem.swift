@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MagicChordProblem: Equatable, Sendable {
-    case notAKey, escape, noModifier, twoModifiers, editingKey, shiftTypes, pasteAnywhere, panelKey, standardShortcut, actionKey
+    case notAKey, escape, noModifier, twoModifiers, editingKey, shiftTypes, pasteAnywhere, panelKey, menuShortcut, switchesApps, actionKey
 
     public func message(_ chord: KeyShortcut, language: String) -> String {
         let t = InterfaceWords(language: language)
@@ -28,9 +28,12 @@ public enum MagicChordProblem: Equatable, Sendable {
             return t.tr("\(name) 用来打开剪贴板历史（随处粘贴）。", "\(name) opens clipboard history (paste anywhere).")
         case .panelKey:
             return t.tr("\(name) 是 AllInOneIME 面板里用的键。", "\(name) is a key of AllInOneIME's panels.")
-        case .standardShortcut:
-            return t.tr("\(name) 是每个 App 都用的 macOS 标准快捷键，到不了输入法。",
-                        "\(name) is a standard macOS shortcut every app uses: it never reaches an input method.")
+        case .menuShortcut:
+            return t.tr("App 用 ⌘ 加字母作菜单快捷键，所以 \(name) 不能用来打开命令。",
+                        "Apps use ⌘ with letters for their menu shortcuts, so \(name) can't open the commands.")
+        case .switchesApps:
+            return t.tr("\(name) 在 macOS 里用来切换 App，到不了输入法。",
+                        "\(name) switches apps in macOS: it never reaches an input method.")
         case .actionKey:
             return t.tr("\(name) 是你的执行键（设置 →「更多设置」→「输入与按键」）。",
                         "\(name) is your action key (Settings → More Settings → Input and keys).")

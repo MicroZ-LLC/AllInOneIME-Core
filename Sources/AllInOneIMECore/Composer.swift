@@ -273,7 +273,7 @@ public final class Composer {
             commandsGeneration &+= 1
         }
     }
-    public var commandTrigger = "@"
+    public var commandTrigger = "@", commandTriggerOn = true
     public var magicChord: KeyShortcut?
     var draftOpenedByChord = false
     var triggerCharacter: Character { commandTrigger.first ?? "@" }
@@ -1500,7 +1500,7 @@ public final class Composer {
         if !composing {
             if !draft.isEmpty, let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
             if draft.isEmpty {
-                if event.printableText == commandTrigger, magicKeyAtStart() { return openCommandList(byChord: false) }
+                if commandTriggerOn, event.printableText == commandTrigger, magicKeyAtStart() { return openCommandList(byChord: false) }
                 let shortcuts: Modifiers = [.control, .option, .command]
                 if !modifiers.isDisjoint(with: shortcuts.subtracting(Modifiers.kind(modifierRoles.primary))) { return .passThrough }
                 if event.modifiers.contains(.capsLock) { return .passThrough }
