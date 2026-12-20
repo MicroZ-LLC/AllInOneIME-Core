@@ -18,15 +18,17 @@ final class InputFeeder: @unchecked Sendable {
         self.argv = argv
         data = Data((text ?? "").utf8)
         Self.registry.add(self, argv: argv)
+        lock.lock()
+        defer { lock.unlock() }
         if data.isEmpty {
             close()
         } else {
-            handle.writeabilityHandler = { [self] _ in feed() }
             let timer = DispatchSource.makeTimerSource(queue: .global())
             timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
-            timer.setEventHandler { [self] in checkReader() }
+            timer.setEventHandler { [weak self] in self?.checkReader() }
             watcher = timer
             timer.resume()
+            handle.writeabilityHandler = { [self] _ in feed() }
         }
     }
 
