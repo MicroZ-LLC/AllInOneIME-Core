@@ -45,6 +45,10 @@ extension Composer {
         return forField(effects + startAction().effects)
     }
 
+    func awaitsFrontContext(id: Int) -> Bool {
+        replyState.ahead.reading?.id == id || replyState.frontID == id && front == .reading
+    }
+
     public func frontContextRefused(_ refusal: FrontContextRefusal, id: Int) -> [Effect] {
         if replyState.ahead.reading?.id == id { replyState.frontRefused = true }
         if let ahead = aheadRead(nil, id: id) { return ahead }
