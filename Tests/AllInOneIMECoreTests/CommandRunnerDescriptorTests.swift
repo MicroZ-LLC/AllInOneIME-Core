@@ -75,4 +75,53 @@ struct CommandRunnerDescriptorTests {
         let descriptorsAfter = try await Self.fewestOpenDescriptors(samples: 20, every: .milliseconds(50))
         #expect(descriptorsAfter - descriptorsBefore <= Self.allowedGrowth, "descriptors stayed open after the background child ended (\(descriptorsBefore) before, \(descriptorsAfter) after)")
     }
+
+    static func pattern(_ count: Int) -> String {
+        String((0..<count).map { Character(UnicodeScalar(UInt8(97 + $0 % 26))) })
+    }
+
+    static func runToItsResult(_ command: CustomCommand) async throws -> String {
+        var rawText = ""
+        for try await update in CommandRunner.run(command, input: "", environment: ["PATH": "/usr/bin:/bin"]) where update.isFinal {
+            rawText = update.rawText
+        }
+        return rawText
+    }
+
+    @Test func aBackgroundChildGetsAllOfItsInputAfterTheCommandEnds() async throws {
+        let target = NSTemporaryDirectory() + "late-input-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: target) }
+        let input = Self.pattern(Self.inputBytes)
+        let script = "exec 3<&0; (sleep 1; cat <&3 > \"$1\") >/dev/null 2>&1 & exit 0"
+        let command = CustomCommand(name: "late-reader", type: .run, argv: ["sh", "-c", script, "sh", target], stdin: input)
+        let started = ContinuousClock.now
+        _ = try await Self.runToItsResult(command)
+        #expect(ContinuousClock.now - started < .seconds(1), "the command did not end before its child read, so the test proves nothing")
+        let expected = Data(input.utf8)
+        var received = Data()
+        while ContinuousClock.now - started < .seconds(10) {
+            received = (try? Data(contentsOf: URL(fileURLWithPath: target))) ?? Data()
+            if received.count >= expected.count { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(received == expected, "the background child received \(received.count) of \(expected.count) bytes")
+    }
+
+    @Test func anAbandonedReaderDoesNotKeepTheInputForever() async throws {
+        let token = "abandoned-\(UUID().uuidString)"
+        let script = "exec 3<&0; (sleep 1) >/dev/null 2>&1 & exit 0"
+        let command = CustomCommand(name: "abandoned", type: .run, argv: ["sh", "-c", script, "sh", token],
+                                    stdin: Self.pattern(Self.inputBytes))
+        _ = try await Self.runToItsResult(command)
+        let deadline = ContinuousClock.now + .seconds(6)
+        var feeders = CommandRunner.liveFeeders(argvContaining: token)
+        var runs = CommandRunner.liveRuns(argvContaining: token)
+        while feeders + runs != 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+            feeders = CommandRunner.liveFeeders(argvContaining: token)
+            runs = CommandRunner.liveRuns(argvContaining: token)
+        }
+        #expect(runs == 0, "\(runs) run still alive after the child ended")
+        #expect(feeders == 0, "\(feeders) input writer still alive after the only reader ended")
+    }
 }
