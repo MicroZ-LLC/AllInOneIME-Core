@@ -24,6 +24,8 @@ extension Composer {
         return .consumed([.updateMarkedText, .showPanel])
     }
 
+    var draftStartsWithTrigger: Bool { draft.hasPrefix(commandTrigger) && (commandTriggerOn || draftOpenedByChord) }
+
     var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }
 
     func handleMagicChord(_ event: KeyEvent) -> Response? {

@@ -4,7 +4,7 @@ extension Composer {
     public static let oneAtRowsShown = 7
 
     public var oneAt: (text: String, letters: String?)? {
-        guard !isLevelTwo, voice == .off, draft.hasPrefix(commandTrigger), !draftHasCommand else { return nil }
+        guard !isLevelTwo, voice == .off, draftStartsWithTrigger, !draftHasCommand else { return nil }
         let after = draft.dropFirst(commandTrigger.count)
         guard engineState.isComposing, let engine else {
             let name = after.first?.isLetter == true && after.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }

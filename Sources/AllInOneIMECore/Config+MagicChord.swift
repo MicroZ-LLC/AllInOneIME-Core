@@ -9,6 +9,8 @@ extension Config {
         return (validCommandTrigger(trigger) ? trigger : "@", kept, on)
     }
 
+    var triggerWhileOn: String? { commandTriggerOn ? commandTrigger : nil }
+
     public mutating func chooseCommandTrigger(_ symbol: String) {
         commandTrigger = symbol
         commandTriggerOn = true

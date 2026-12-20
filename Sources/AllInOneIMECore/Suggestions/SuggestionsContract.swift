@@ -84,7 +84,7 @@ public struct CompletionRefusal: Equatable, Hashable, Sendable {
 
 extension CompletionSource {
     public func inactiveReason(_ config: Config) -> String? {
-        guard isShadowed(by: config.commandTrigger) else { return nil }
+        guard config.commandTriggerOn, isShadowed(by: config.commandTrigger) else { return nil }
         let trigger = config.commandTrigger
         return tr("\(trigger) 是魔法键，打 \(trigger) 会打开命令列表，所以这个补全不会出现（在「常用」里换一个魔法键就行）",
                   "\(trigger) is the magic key: typing it opens the command list, so these completions can't show (pick another magic key in Common)")

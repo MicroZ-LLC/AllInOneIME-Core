@@ -67,9 +67,7 @@ struct SettingsSchema {
                                         .replacingOccurrences(of: "@", with: config.commandTrigger), fields: notes()),
             SettingsDocument.Section(id: "commands", title: tr("自定义 @ 命令", "Custom @ Commands")
                                         .replacingOccurrences(of: "@", with: config.commandTrigger),
-                                     footer: tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                                                "Once saved, type @ and its name at the start of any text field, like @improve.")
-                                                .replacingOccurrences(of: "@", with: config.commandTrigger),
+                                     footer: Self.customCommandsFooter(config),
                                      fields: commands()),
             SettingsDocument.Section(id: "advanced", title: tr("高级", "Advanced"),
                                      footer: tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."),

@@ -551,7 +551,7 @@ public final class Composer {
     }
 
     private var textStart: Int {
-        guard let command = draftCommand else { return draft.hasPrefix(commandTrigger) ? commandTrigger.count : 0 }
+        guard let command = draftCommand else { return draftStartsWithTrigger ? commandTrigger.count : 0 }
         let header = "\(commandTrigger)\(command.name) "
         return draft.hasPrefix(header) ? header.count : 0
     }
@@ -986,7 +986,7 @@ public final class Composer {
 
     private var typesHangul: Bool {
         inputLanguage == .korean && !isLevelTwo && voice == .off && engine != nil && palette == nil
-            && draftCommand?.typesLatin != true && nestedLatinFrom == nil && !(draft.hasPrefix(commandTrigger) && draftCommand == nil)
+            && draftCommand?.typesLatin != true && nestedLatinFrom == nil && !(draftStartsWithTrigger && draftCommand == nil)
     }
 
     private func handleHangulKey(_ event: KeyEvent) -> Response? {

@@ -8595,7 +8595,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ change d’app dans macOS : il n’atteint jamais une méthode de saisie."
+            "value" : "%@ change d’app dans macOS : il n’atteint jamais une méthode de saisie."
           }
         },
         "ja" : {
@@ -15840,7 +15840,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les apps utilisent ⌘ avec des lettres pour les raccourcis de leurs menus : %@ ne peut donc pas ouvrir les commandes."
+            "value" : "Les apps utilisent ⌘ avec des lettres pour les raccourcis de leurs menus : %@ ne peut donc pas ouvrir les commandes."
           }
         },
         "ja" : {
@@ -49340,7 +49340,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour l’instant, %1$@ n’atteint pas AllInOneIME (%2$@) et aucun caractère n’ouvre les commandes : cliquez sur Modifier pour choisir un caractère ou une autre combinaison de touches."
+            "value" : "Pour l’instant, %1$@ n’atteint pas AllInOneIME (%2$@) et aucun caractère n’ouvre les commandes : cliquez sur Modifier pour choisir un caractère ou une autre combinaison de touches."
           }
         },
         "ja" : {
