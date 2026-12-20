@@ -9,7 +9,7 @@
 #   make strings  the String Catalog (Resources/Localizable.xcstrings) and the keys' names in step with the code
 
 .PHONY: all check lint test build release check-ios swiftlint ratchet ratchet-test portable strings strings-check \
-	strings-test retry-test scope-check no-comments lint-baseline redaction-words clean
+	strings-test retry-test scope-check no-comments pr-rules lint-baseline redaction-words clean
 
 all: build
 
@@ -26,7 +26,7 @@ check: lint test
 # Swift file but a tool's directive (`no-comments`, Scripts/check-no-comments.py).
 # LINT_BASE=<a commit> (CI: the PR's base) also fails when a baseline went up since it. `make lint-baseline` lowers the
 # baselines after a fix.
-lint: swiftlint ratchet portable strings-check ratchet-test strings-test retry-test scope-check no-comments
+lint: swiftlint ratchet portable strings-check ratchet-test strings-test retry-test scope-check no-comments pr-rules
 
 swiftlint:
 	Scripts/swiftlint.sh
@@ -62,6 +62,9 @@ scope-check:
 no-comments:
 	python3 -B Scripts/check-no-comments.py --check
 	python3 -B Scripts/test_check_no_comments.py
+
+pr-rules:
+	python3 -B Scripts/test_check_pr_rules.py
 
 lint-baseline:
 	Scripts/swiftlint.sh --write-baseline
