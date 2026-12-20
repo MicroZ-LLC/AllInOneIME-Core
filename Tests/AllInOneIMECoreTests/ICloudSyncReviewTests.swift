@@ -15,7 +15,7 @@ final class ProbeWorld {
 
     func drive(_ name: String) -> URL {
         let url = root.appendingPathComponent("drives/" + name)
-        try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        recordIfThrown { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
         return url
     }
     func path(_ name: String) -> URL { root.appendingPathComponent("drives/" + name) }
@@ -27,8 +27,9 @@ final class ProbeMac {
     var engine: ICloudSyncEngine
     init(_ name: String, in world: ProbeWorld, drive: URL, _ change: (inout Config) -> Void = { _ in }) {
         self.name = name
-        dir = world.root.appendingPathComponent("macs/" + name)
-        try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = world.root.appendingPathComponent("macs/" + name)
+        self.dir = dir
+        recordIfThrown { try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
         var config = Config.default
         config.iCloudSync.enabled = true
         config.jargonFile = dir.appendingPathComponent("jargon.txt").path
@@ -38,20 +39,20 @@ final class ProbeMac {
                                   stateURL: dir.appendingPathComponent("state.json"),
                                   questionsURL: dir.appendingPathComponent("questions.json"))
         engine.machineID = { "probe-machine-" + name }
-        try! config.write(to: engine.configURL)
+        recordIfThrown { try config.write(to: engine.configURL) }
         probeTouch(engine.configURL, pt(-60))
     }
     func use(drive: URL) { engine.folder = ICloudSyncFolder(url: drive.appendingPathComponent("AllInOneIME")) }
-    var config: Config { try! Config.load(from: engine.configURL) }
+    var config: Config { recordIfThrown(or: .default) { try Config.load(from: engine.configURL) } }
     func edit(at: Date, _ change: (inout Config) -> Void) {
         var c = config
         let before = c
         change(&c)
-        try! AIConfig.writing(c, from: before, keys: AIConfig.changedKeys(before, c), at: engine.configURL)
+        recordIfThrown { try AIConfig.writing(c, from: before, keys: AIConfig.changedKeys(before, c), at: engine.configURL) }
         probeTouch(engine.configURL, at)
     }
     func jargon(_ text: String, at: Date) {
-        try! Data(text.utf8).write(to: dir.appendingPathComponent("jargon.txt"))
+        recordIfThrown { try Data(text.utf8).write(to: dir.appendingPathComponent("jargon.txt")) }
         probeTouch(dir.appendingPathComponent("jargon.txt"), at)
     }
     var jargonText: String { (try? String(contentsOf: dir.appendingPathComponent("jargon.txt"), encoding: .utf8)) ?? "<none>" }
@@ -67,7 +68,7 @@ final class ProbeMac {
     func ask(_ q: String, at: Date) {
         var h = QuestionHistory.load(from: engine.questionsURL)
         h.record(.init(question: q, answer: "answer to " + q, date: at))
-        try! h.write(to: engine.questionsURL)
+        recordIfThrown { try h.write(to: engine.questionsURL) }
         probeTouch(engine.questionsURL, at)
     }
     var questions: [String] { QuestionHistory.load(from: engine.questionsURL).entries.map(\.question) }
@@ -80,7 +81,7 @@ func probeCommand(_ n: String) -> CustomCommand { CustomCommand(name: n, type: .
 func probeFiles(_ d: URL) -> [String] { ((try? FileManager.default.contentsOfDirectory(atPath: d.appendingPathComponent("AllInOneIME").path)) ?? []).sorted() }
 func probeCopyDrive(_ from: URL, _ to: URL) {
     try? FileManager.default.removeItem(at: to)
-    try! FileManager.default.copyItem(at: from, to: to)
+    recordIfThrown { try FileManager.default.copyItem(at: from, to: to) }
 }
 /// iCloud Drive meeting two Macs' independently created files of the same name: the server's keeps the name, the other
 /// becomes "name 2.ext".
@@ -98,6 +99,12 @@ func probeCollide(server: URL, other: URL, into out: URL) {
             try? fm.copyItem(at: src, to: dst)
         }
     }
+}
+func recordIfThrown(sourceLocation: SourceLocation = #_sourceLocation, _ work: () throws -> Void) {
+    do { try work() } catch { Issue.record(error, sourceLocation: sourceLocation) }
+}
+func recordIfThrown<T>(or fallback: T, sourceLocation: SourceLocation = #_sourceLocation, _ work: () throws -> T) -> T {
+    do { return try work() } catch { Issue.record(error, sourceLocation: sourceLocation); return fallback }
 }
 func expectProbe(_ ok: Bool, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
     #expect(ok, Comment(rawValue: what), sourceLocation: sourceLocation)
@@ -152,7 +159,7 @@ struct ICloudSyncReviewTests {
     }
 
     // S2b: as S2, but iCloud keeps A's settings.json and B's jargon.txt.
-    @Test func s2bSplitWinners() {
+    @Test func s2bSplitWinners() throws {
         let w = ProbeWorld()
         let fa = w.drive("s2b-a"), fb = w.drive("s2b-b"), g = w.path("s2b-g")
         let a = ProbeMac("s2b-A", in: w, drive: fa), b = ProbeMac("s2b-B", in: w, drive: fb)
@@ -163,9 +170,9 @@ struct ICloudSyncReviewTests {
         // jargon.txt: B's won the name.
         let d = g.appendingPathComponent("AllInOneIME")
         try? FileManager.default.removeItem(at: d.appendingPathComponent("jargon 2.txt"))
-        try! FileManager.default.removeItem(at: d.appendingPathComponent("jargon.txt"))
-        try! FileManager.default.copyItem(at: fb.appendingPathComponent("AllInOneIME/jargon.txt"), to: d.appendingPathComponent("jargon.txt"))
-        try! FileManager.default.copyItem(at: fa.appendingPathComponent("AllInOneIME/jargon.txt"), to: d.appendingPathComponent("jargon 2.txt"))
+        try FileManager.default.removeItem(at: d.appendingPathComponent("jargon.txt"))
+        try FileManager.default.copyItem(at: fb.appendingPathComponent("AllInOneIME/jargon.txt"), to: d.appendingPathComponent("jargon.txt"))
+        try FileManager.default.copyItem(at: fa.appendingPathComponent("AllInOneIME/jargon.txt"), to: d.appendingPathComponent("jargon 2.txt"))
         a.use(drive: g); b.use(drive: g)
         var outcomes: [String] = []
         for i in 0..<4 {
@@ -218,7 +225,7 @@ struct ICloudSyncReviewTests {
     }
 
     // S5: settings.json from A (A's jargon hash) but jargon.txt from B: does anyone fix it?
-    @Test func s5JargonStuck() {
+    @Test func s5JargonStuck() throws {
         let w = ProbeWorld()
         let g = w.drive("s5-g")
         let a = ProbeMac("s5-A", in: w, drive: g), b = ProbeMac("s5-B", in: w, drive: g)
@@ -231,8 +238,8 @@ struct ICloudSyncReviewTests {
         a.jargon("one\nthree-from-A\n", at: pt(11)); a.sync(at: pt(11))
         // iCloud: settings.json from A (newer), jargon.txt from B.
         probeCopyDrive(fa, g)
-        try! FileManager.default.removeItem(at: g.appendingPathComponent("AllInOneIME/jargon.txt"))
-        try! FileManager.default.copyItem(at: fb.appendingPathComponent("AllInOneIME/jargon.txt"), to: g.appendingPathComponent("AllInOneIME/jargon.txt"))
+        try FileManager.default.removeItem(at: g.appendingPathComponent("AllInOneIME/jargon.txt"))
+        try FileManager.default.copyItem(at: fb.appendingPathComponent("AllInOneIME/jargon.txt"), to: g.appendingPathComponent("AllInOneIME/jargon.txt"))
         a.use(drive: g); b.use(drive: g)
         var outcomes: [String] = []
         for i in 0..<4 {
@@ -244,7 +251,7 @@ struct ICloudSyncReviewTests {
     }
 
     // S6: the recent-questions file on one Mac becomes unreadable (it's "only a convenience": loads as empty).
-    @Test func s6CorruptLocalQuestions() {
+    @Test func s6CorruptLocalQuestions() throws {
         let w = ProbeWorld()
         let on = ICloudSyncSettings(enabled: true, recentQuestions: true)
         let g = w.drive("s6")
@@ -252,7 +259,7 @@ struct ICloudSyncReviewTests {
         b.ask("Quokka one", at: pt(1)); b.ask("Quokka two", at: pt(2))
         b.sync(at: pt(3)); a.sync(at: pt(4)); b.sync(at: pt(5))
         expectProbe(a.questions.count == 2, "A has B's questions (\(a.questions))")
-        try! Data("{ garbage".utf8).write(to: a.engine.questionsURL)
+        try Data("{ garbage".utf8).write(to: a.engine.questionsURL)
         a.sync(at: pt(6)); b.sync(at: pt(7))
         expectProbe(b.questions.count == 2, "a corrupt file on A doesn't clear B's questions")
     }
@@ -276,44 +283,44 @@ struct ICloudSyncReviewTests {
     }
 
     // S8: a newer version's field inside an object key ("redaction"); the old Mac then edits that object.
-    @Test func s8NewerFieldInObject() {
+    @Test func s8NewerFieldInObject() throws {
         let w = ProbeWorld()
         let g = w.drive("s8")
         let a = ProbeMac("s8-A", in: w, drive: g)
         a.sync(at: pt(1))
         let url = g.appendingPathComponent("AllInOneIME/settings.json")
-        var text = try! String(contentsOf: url, encoding: .utf8)
-        var remote = try! ICloudSync.RemoteSettings.parse(Data(text.utf8))
+        var text = try String(contentsOf: url, encoding: .utf8)
+        var remote = try ICloudSync.RemoteSettings.parse(Data(text.utf8))
         let newer = ICloudSync.Entry(value: .object(["enabled": .bool(true), "emails": .bool(true), "phones": .bool(true), "cards": .bool(true),
                                                      "keys": .bool(true), "ips": .bool(true), "addresses": .bool(true)]),
                                      stamp: .init(modified: pt(2), by: "NEWER-MAC"))
-        try! remote.patched(with: ["redaction": newer]).write(to: url)
+        try remote.patched(with: ["redaction": newer]).write(to: url)
         a.sync(at: pt(3))
         a.edit(at: pt(4)) { $0.redaction.emails = false }
         a.sync(at: pt(4))
-        text = try! String(contentsOf: url, encoding: .utf8)
-        remote = try! ICloudSync.RemoteSettings.parse(Data(text.utf8))
+        text = try String(contentsOf: url, encoding: .utf8)
+        remote = try ICloudSync.RemoteSettings.parse(Data(text.utf8))
         expectProbe(remote.entries["redaction"]?.value.flatMap { if case let .object(f) = $0 { return f["addresses"] } else { return nil } } != nil,
               "the newer version's field in redaction survives an edit on the old Mac")
     }
 
     // S9: a newer Mac's custom commands that this version can't read (a new type); a fresh old Mac joins with its own.
-    @Test func s9RefusedMergeOverwrites() {
+    @Test func s9RefusedMergeOverwrites() throws {
         let w = ProbeWorld()
         let g = w.drive("s9")
         let a = ProbeMac("s9-A", in: w, drive: g) { $0.customCommands = [probeCommand("alpha")] }
         a.sync(at: pt(1))
         let url = g.appendingPathComponent("AllInOneIME/settings.json")
-        let remote = try! ICloudSync.RemoteSettings.parse(Data(contentsOf: url))
+        let remote = try ICloudSync.RemoteSettings.parse(Data(contentsOf: url))
         let list: AIConfig.JSONValue = .array([.object(["name": .string("alpha"), "type": .string("prompt"), "prompt": .string("do alpha")]),
                                                .object(["name": .string("shortcut"), "type": .string("shortcut"), "shortcut": .string("Foo")])])
-        try! remote.patched(with: ["customCommands": .init(value: list, stamp: .init(modified: pt(2), by: "NEWER-MAC"))]).write(to: url)
+        try remote.patched(with: ["customCommands": .init(value: list, stamp: .init(modified: pt(2), by: "NEWER-MAC"))]).write(to: url)
         // B (this version) joins later; its config was saved just now (turning sync on in Settings).
         let b = ProbeMac("s9-B", in: w, drive: g) { $0.customCommands = [probeCommand("beta")] }
         probeTouch(b.engine.configURL, pt(10))
         let r1 = b.sync(at: pt(10))
         let r2 = b.sync(at: pt(11))
-        let after = try! ICloudSync.RemoteSettings.parse(Data(contentsOf: url))
+        let after = try ICloudSync.RemoteSettings.parse(Data(contentsOf: url))
         let names = String(describing: after.entries["customCommands"]?.value)
         expectProbe(names.contains("shortcut"), "the newer Mac's command stays in iCloud (now \(names.prefix(160)))")
     }
@@ -387,14 +394,14 @@ struct ICloudSyncReviewTests {
     }
 
     // S14: iCloud's questions.json unreadable: waiting forever? set aside?
-    @Test func s14QuestionsCorruptICloud() {
+    @Test func s14QuestionsCorruptICloud() throws {
         let w = ProbeWorld()
         let on = ICloudSyncSettings(enabled: true, recentQuestions: true)
         let g = w.drive("s14")
         let a = ProbeMac("s14-A", in: w, drive: g) { $0.iCloudSync = on }
         a.ask("one", at: pt(0)); a.sync(at: pt(1))
         let url = g.appendingPathComponent("AllInOneIME/questions.json")
-        try! Data("{ broken".utf8).write(to: url)
+        try Data("{ broken".utf8).write(to: url)
         var outs: [String] = []
         for i in 0..<3 { outs.append("\(a.sync(at: pt(2 + Double(i))).outcome)") }
         expectProbe(!outs.last!.contains("waiting"), "an unreadable questions.json doesn't leave sync waiting forever")
@@ -622,7 +629,7 @@ struct ICloudSyncReview2Tests {
 
     // S19: the app writes the join's values on the main thread, then Settings (stale model, read before the join) saves
     // the whole file because the user toggled a switch before the window read the file again.
-    @Test func s19StaleSettingsSaveAfterJoin() {
+    @Test func s19StaleSettingsSaveAfterJoin() throws {
         let w = ProbeWorld()
         let g = w.drive("s19")
         let a = ProbeMac("s19-A", in: w, drive: g) { $0.customCommands = [probeCommand("alpha")]; $0.maxTokens = 3000 }
@@ -635,7 +642,7 @@ struct ICloudSyncReview2Tests {
         // Settings now writes only the keys the window changed since it last read the file (SettingsModel.save).
         var saved = stale
         saved.iCloudSync.hiddenWords = true
-        try! AIConfig.writing(saved, from: stale, keys: AIConfig.changedKeys(stale, saved), at: b.engine.configURL)
+        try AIConfig.writing(saved, from: stale, keys: AIConfig.changedKeys(stale, saved), at: b.engine.configURL)
         probeTouch(b.engine.configURL, pt(2.01))
         expectProbe(b.config.maxTokens == 3000 && Set(b.commands) == ["alpha", "beta"] && b.config.iCloudSync.hiddenWords,
                     "Settings' save kept the join's values (\(b.config.maxTokens), \(b.commands))")
@@ -645,7 +652,7 @@ struct ICloudSyncReview2Tests {
     }
 
     // S20: the record says another machine (Migration Assistant): a new Mac id; nothing lost, nothing storms.
-    @Test func s20MachineChange() {
+    @Test func s20MachineChange() throws {
         let w = ProbeWorld()
         let g = w.drive("s20")
         let a = ProbeMac("s20-A", in: w, drive: g) { $0.customCommands = [probeCommand("alpha")] }
@@ -656,9 +663,9 @@ struct ICloudSyncReview2Tests {
         b.sync(at: pt(2))
         // A's whole folder (config, record) copied to a new Mac A2.
         let a2 = ProbeMac("s20-A2", in: w, drive: g)
-        try! FileManager.default.removeItem(at: a2.engine.configURL)
-        try! FileManager.default.copyItem(at: a.engine.configURL, to: a2.engine.configURL)
-        try! FileManager.default.copyItem(at: a.engine.stateURL, to: a2.engine.stateURL)
+        try FileManager.default.removeItem(at: a2.engine.configURL)
+        try FileManager.default.copyItem(at: a.engine.configURL, to: a2.engine.configURL)
+        try FileManager.default.copyItem(at: a.engine.stateURL, to: a2.engine.stateURL)
         a2.engine.machineID = { "machine-three" }
         let r = a2.sync(at: pt(3))
         var ups: [Int] = []
@@ -675,21 +682,21 @@ struct ICloudSyncReview2Tests {
     }
 
     // S21: B changes the jargon; A gets B's jargon.txt before B's settings.json (still the old stamp); A runs.
-    @Test func s21JargonRepairRace() {
+    @Test func s21JargonRepairRace() throws {
         let w = ProbeWorld()
         let g = w.drive("s21")
         let a = ProbeMac("s21-A", in: w, drive: g), b = ProbeMac("s21-B", in: w, drive: g)
         a.jargon("one\n", at: pt(0))
         a.sync(at: pt(1)); b.sync(at: pt(2)); a.sync(at: pt(3))
-        let oldSettings = try! Data(contentsOf: g.appendingPathComponent("AllInOneIME/settings.json"))
+        let oldSettings = try Data(contentsOf: g.appendingPathComponent("AllInOneIME/settings.json"))
         b.jargon("one\ntwo-from-B\n", at: pt(10)); b.sync(at: pt(10))
-        let newSettings = try! Data(contentsOf: g.appendingPathComponent("AllInOneIME/settings.json"))
+        let newSettings = try Data(contentsOf: g.appendingPathComponent("AllInOneIME/settings.json"))
         // A sees B's jargon.txt but still the old settings.json.
-        try! oldSettings.write(to: g.appendingPathComponent("AllInOneIME/settings.json"))
+        try oldSettings.write(to: g.appendingPathComponent("AllInOneIME/settings.json"))
         let r = a.sync(at: pt(11))
         let jt = (try? String(contentsOf: g.appendingPathComponent("AllInOneIME/jargon.txt"), encoding: .utf8)) ?? "-"
         // Then B's settings.json arrives (A's jargon.txt write may have gone over B's).
-        try! newSettings.write(to: g.appendingPathComponent("AllInOneIME/settings.json"))
+        try newSettings.write(to: g.appendingPathComponent("AllInOneIME/settings.json"))
         var outs: [String] = []
         for i in 0..<3 { outs.append("A:\(a.sync(at: pt(12 + Double(i))).outcome)"); outs.append("B:\(b.sync(at: pt(12.5 + Double(i))).outcome)") }
         expectProbe(a.jargonText.contains("two-from-B") && b.jargonText.contains("two-from-B"), "B's new line reaches A and stays on B")
@@ -714,32 +721,32 @@ struct ICloudSyncReview2Tests {
     }
 
     // S23: Remove hidden words from iCloud (switch off first, as Settings does); another Mac with it on puts its own back.
-    @Test func s23RemoveHiddenWords() {
+    @Test func s23RemoveHiddenWords() throws {
         let w = ProbeWorld()
         let g = w.drive("s23")
         let on = ICloudSyncSettings(enabled: true, hiddenWords: true)
         let a = ProbeMac("s23-A", in: w, drive: g) { $0.iCloudSync = on; $0.redaction.customWords = ["Codename"] }
         a.sync(at: pt(1))
         a.edit(at: pt(2)) { $0.iCloudSync.hiddenWords = false }
-        try! a.engine.removeFromICloud(.hiddenWords)
+        try a.engine.removeFromICloud(.hiddenWords)
         a.sync(at: pt(3))
         let s = (try? String(contentsOf: g.appendingPathComponent("AllInOneIME/settings.json"), encoding: .utf8)) ?? ""
         expectProbe(!s.contains("Codename"), "removed from iCloud and not put back by this Mac")
         expectProbe(a.hidden == ["Codename"], "kept on this Mac")
         // While settings.json isn't downloaded: does it say so?
         let url = g.appendingPathComponent("AllInOneIME/settings.json")
-        let data = try! Data(contentsOf: url)
-        try! FileManager.default.removeItem(at: url)
-        try! Data().write(to: g.appendingPathComponent("AllInOneIME/.settings.json.icloud"))
+        let data = try Data(contentsOf: url)
+        try FileManager.default.removeItem(at: url)
+        try Data().write(to: g.appendingPathComponent("AllInOneIME/.settings.json.icloud"))
         // Put back (another Mac's sync) while it's a placeholder: Remove says it waits, and a later run finishes it.
-        let back = try! ICloudSync.RemoteSettings.parse(data).patched(with: [ICloudSync.hiddenWordsKey: .init(value: .array([.string("Codename")]), stamp: .init(modified: pt(2.5), by: "OTHER"))])
+        let back = try ICloudSync.RemoteSettings.parse(data).patched(with: [ICloudSync.hiddenWordsKey: .init(value: .array([.string("Codename")]), stamp: .init(modified: pt(2.5), by: "OTHER"))])
         let result = try? a.engine.removeFromICloud(.hiddenWords)
         expectProbe(result == .waiting, "a placeholder: Remove says it is waiting, not that it removed them (\(String(describing: result)))")
         expectProbe(a.state.pendingRemovals == [.hiddenWords], "noted for the next run")
-        try! FileManager.default.removeItem(at: g.appendingPathComponent("AllInOneIME/.settings.json.icloud"))
-        try! back.write(to: url)
+        try FileManager.default.removeItem(at: g.appendingPathComponent("AllInOneIME/.settings.json.icloud"))
+        try back.write(to: url)
         // A copy set aside earlier holds them too.
-        try! back.write(to: g.appendingPathComponent("AllInOneIME/settings (unreadable 2026-10-16 180000).json"))
+        try back.write(to: g.appendingPathComponent("AllInOneIME/settings (unreadable 2026-10-16 180000).json"))
         a.sync(at: pt(4))
         let after = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         expectProbe(!after.contains("Codename") && a.state.pendingRemovals.isEmpty, "the next run that can read settings.json removed them")

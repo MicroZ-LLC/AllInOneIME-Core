@@ -77,14 +77,14 @@ extension ProbeMac {
     static func lines(_ data: Data?) -> Set<String> {
         guard let data else { return [] }
         let text = String(decoding: data, as: UTF8.self)
-        return Set(text.components(separatedBy: "\n").map {
+        return Set(text.components(separatedBy: .newlines).map {
             $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
         }.filter { !$0.isEmpty })
     }
 
     /// The user's editor saves `text` at `at`: in place, or as most editors do, a new file renamed over it (`atomic`).
     func save(_ text: String, at: Date, atomic: Bool = false) {
-        try! Data(text.utf8).write(to: jargonURL, options: atomic ? .atomic : [])
+        recordIfThrown { try Data(text.utf8).write(to: jargonURL, options: atomic ? .atomic : []) }
         probeTouch(jargonURL, at)
     }
 

@@ -158,8 +158,9 @@ final class ICAWorld {
 
     init(folderName: String = "AllInOneIME") {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("ica-\(UUID().uuidString)", isDirectory: true)
-        drive = root.appendingPathComponent("CloudDocs", isDirectory: true)
-        try! FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        let drive = root.appendingPathComponent("CloudDocs", isDirectory: true)
+        self.drive = drive
+        recordIfThrown { try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true) }
         folder = ICloudSyncFolder(url: drive.appendingPathComponent(folderName, isDirectory: true))
     }
 
@@ -174,8 +175,8 @@ final class ICAWorld {
         var config = ICA.syncOn
         config.jargonFile = mac.jargonURL.path
         setup(&config)
-        try! FileManager.default.createDirectory(at: mac.home, withIntermediateDirectories: true)
-        try! config.write(to: mac.configURL)
+        recordIfThrown { try FileManager.default.createDirectory(at: mac.home, withIntermediateDirectories: true) }
+        recordIfThrown { try config.write(to: mac.configURL) }
         mac.clock = ICA.t(seconds)
         ICA.touch(mac.configURL, mac.clock)
         return mac
@@ -209,8 +210,8 @@ final class ICAWorld {
     var everything: String { snapshot.values.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") }
 
     func write(_ name: String, _ data: Data) {
-        try! FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
-        try! data.write(to: url(name))
+        recordIfThrown { try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true) }
+        recordIfThrown { try data.write(to: url(name)) }
     }
 
     /// Entries put into settings.json as another Mac (`by`) writes them, the file's other entries left as they are.
@@ -223,8 +224,8 @@ final class ICAWorld {
     /// `name` not downloaded yet: iCloud Drive's ".<name>.icloud" placeholder in its place. Its data, to "download" later.
     @discardableResult
     func placeholder(_ name: String) -> Data {
-        let data = try! Data(contentsOf: url(name))
-        try! FileManager.default.removeItem(at: url(name))
+        let data = recordIfThrown(or: Data()) { try Data(contentsOf: url(name)) }
+        recordIfThrown { try FileManager.default.removeItem(at: url(name)) }
         write("." + name + ".icloud", Data("bplist00 placeholder".utf8))
         return data
     }
@@ -310,7 +311,7 @@ final class ICAMac {
         var json = file
         change(&json)
         let data = try! JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try! data.write(to: configURL, options: .atomic)
+        recordIfThrown { try data.write(to: configURL, options: .atomic) }
         ICA.touch(configURL, clock)
     }
 
@@ -319,14 +320,14 @@ final class ICAMac {
         clock = ICA.t(seconds)
         var history = QuestionHistory.load(from: questionsURL)
         history.record(.init(question: question, answer: "Answer to: \(question)", date: clock))
-        try! history.write(to: questionsURL)
+        recordIfThrown { try history.write(to: questionsURL) }
         ICA.touch(questionsURL, clock)
     }
 
     /// "Clear" in the recent questions.
     func clearQuestions(at seconds: TimeInterval) {
         clock = ICA.t(seconds)
-        try! QuestionHistory().write(to: questionsURL)
+        recordIfThrown { try QuestionHistory().write(to: questionsURL) }
         if ICA.exists(questionsURL) { ICA.touch(questionsURL, clock) }
     }
 
@@ -335,8 +336,8 @@ final class ICAMac {
 
     func writeJargon(_ text: String, at seconds: TimeInterval) {
         clock = ICA.t(seconds)
-        try! FileManager.default.createDirectory(at: jargonURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try! Data(text.utf8).write(to: jargonURL)
+        recordIfThrown { try FileManager.default.createDirectory(at: jargonURL.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        recordIfThrown { try Data(text.utf8).write(to: jargonURL) }
         ICA.touch(jargonURL, clock)
     }
 
