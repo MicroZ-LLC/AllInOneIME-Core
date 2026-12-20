@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// English words typed in the Chinese input without switching (`EnglishWordsEngine.englishFirst`, `spaced`): with a
-/// stand-in for librime whose pages the test sets.
 struct EnglishFirstTests {
     func composer(words: [String] = [], removed: [String] = [], _ pages: [String: [String]] = [:]) -> (Composer, EnglishWordsEngine) {
         let fake = FakeEngine()
@@ -25,12 +23,10 @@ struct EnglishFirstTests {
     }
 
     @Test func lettersThatAreNoPinyinAndAnEnglishWordHaveTheWordFirst() {
-        // librime puts its English word second, after a reading of the letters as initials.
         let (composer, _) = composer(["hello": ["合理了", "hello", "何鲁丽"]])
         type("hello", composer)
         #expect(shown(composer) == ["hello", "合理了", "何鲁丽"])
         #expect(commits(composer.handleKeyDown(FakeHost.space)) == ["hello"])
-        // A word rime-ice has that the page doesn't show: librime offers those itself where they are no pinyin.
         type("kubectl", composer)
         #expect(shown(composer).first == "kubectl")
     }
@@ -47,7 +43,6 @@ struct EnglishFirstTests {
         type("the", composer)
         #expect(shown(composer).first == "the")
         _ = composer.handleKeyDown(FakeHost.escape)
-        // Letters that are no word stay as they were.
         type("nihao", composer)
         #expect(shown(composer).first == "你好")
     }
@@ -67,10 +62,8 @@ struct EnglishFirstTests {
         engine.spaceBefore = true
         type("hello", composer)
         #expect(commits(composer.handleKeyDown(FakeHost.space)) == [" hello"])
-        // A digit picks as Space does.
         type("hello", composer)
         #expect(commits(composer.handleKeyDown(KeyEvent(keyCode: 0, characters: "1"))) == [" hello"])
-        // Chinese goes in as it is; so do the letters put in as typed with Return.
         type("nihao", composer)
         #expect(commits(composer.handleKeyDown(FakeHost.space)) == ["你好"])
         type("hello", composer)
@@ -80,7 +73,6 @@ struct EnglishFirstTests {
         #expect(commits(composer.handleKeyDown(FakeHost.space)) == ["hello"])
     }
 
-    /// A Shuangpin scheme's keys read nearly every pair of letters as pinyin: nothing is put first there.
     @Test func onlyInFullPinyin() {
         let fake = FakeEngine()
         fake.dictionary["can"] = ["参", "残"]
@@ -97,7 +89,6 @@ struct EnglishFirstTests {
     }
 }
 
-/// `base`, taking any schema it is given (`FakeEngine` takes none).
 private final class SchemaTaking: PinyinEngine {
     let base: FakeEngine
     init(_ base: FakeEngine) { self.base = base }

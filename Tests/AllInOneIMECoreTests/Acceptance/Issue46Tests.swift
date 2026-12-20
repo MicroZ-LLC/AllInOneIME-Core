@@ -3,17 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #46: a base URL typed without its scheme (api.deepseek.com/v1) is reported as what it is, "Invalid base URL:
-/// api.deepseek.com/v1", straight away. It was taken for a key problem: with no host, the key was looked up for "" and
-/// the one saved for api.openai.com (or $OPENAI_API_KEY) was refused for it, so the user was told to save the key
-/// again, and only once they did saw the base URL was wrong. Through Test Connection (`SettingsStore.testConnection`)
-/// and a conversion (`Converter`, as a command runs it), with the key saved the way Settings saves it, in memory
-/// (`MemorySecrets`): the user's keychain and shell are never read.
 @Suite(.serialized)
 struct Issue46Tests {
     let typed = "api.deepseek.com/v1"
 
-    /// A Settings store on a config file of its own, set to the OpenAI-compatible provider with a model.
     func store() throws -> (SettingsStore, URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("issue46-\(UUID().uuidString)",
                                                                                  isDirectory: true)
@@ -28,7 +21,6 @@ struct Issue46Tests {
         return (store, folder)
     }
 
-    /// What Test Connection shows for `config`, in English.
     func testConnection(_ config: Config) async -> SettingsStore.TestStatus {
         await UIText.$scopedLanguage.withValue("en") {
             await SettingsStore.testConnection(config, loadCredentials: { _ in
@@ -37,8 +29,6 @@ struct Issue46Tests {
         }
     }
 
-    /// The issue's trigger: an OpenAI key saved with the default base URL, then the base URL changed to one without
-    /// https://. Test Connection says the base URL is invalid, and nothing about the key.
     @Test(MemorySecrets()) func testConnectionSaysTheBaseURLIsInvalidNotToSaveTheKeyAgain() async throws {
         let (store, folder) = try store()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -50,8 +40,6 @@ struct Issue46Tests {
         #expect(status == .failed("Invalid base URL: \(typed)"), "\(status)")
     }
 
-    /// The same through a conversion (a command's request): `ProviderError.invalidBaseURL` with the URL as typed, not
-    /// `keyForAnotherHost`.
     @Test(MemorySecrets()) func aCommandSaysTheBaseURLIsInvalidWithAKeySavedForAnotherHost() async throws {
         let (store, folder) = try store()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -64,8 +52,6 @@ struct Issue46Tests {
         }
     }
 
-    /// No key saved, the one in the login shell ($OPENAI_API_KEY): the base URL is invalid, not "$OPENAI_API_KEY is
-    /// sent only to api.openai.com".
     @Test(MemorySecrets(environment: ["OPENAI_API_KEY": "sk-proj-shell-issue46-a1b2"]))
     func aShellKeyIsNotBlamedForABaseURLWithoutAScheme() async throws {
         let (store, folder) = try store()
@@ -80,8 +66,6 @@ struct Issue46Tests {
         #expect(status == .failed("Invalid base URL: \(typed)"), "\(status)")
     }
 
-    /// Whatever the key lookup would say about the host (here: saved for another), a base URL with no host is invalid:
-    /// the issue's own test, on the request itself, for each provider with a base URL of its own.
     @Test func theRequestSaysTheBaseURLIsInvalidWhateverTheKeyLookupSays() async throws {
         let cases: [(Provider, String, String)] = [
             (.openai, "api.example.com/v1", "gpt-test"),

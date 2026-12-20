@@ -2,17 +2,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// 0.7.5: the session's agent gets the MCP servers the user checked in Settings, found in the agent's own config, and of
-/// each only its read-only tools (`annotations.readOnlyHint == true`), and only while the conversation's web is open.
-///
-/// Where the contract gave no signature these tests assume (all in `found`, `tools` and `Fixture` below):
-/// `MCPServers.found(_ agent:environment:home:) -> [MCPServer]`; `MCPServer` has `name`, `command`, `args`, `env`, `url`;
-/// `MCPToolList.list(_:)` may be async and throwing; `mcpConfig:` is a file `URL`; `ClaudeSession.mcpFile` is the
-/// file's path in the session's folder (a `String`).
 @Suite struct SessionMCPAcceptanceTests {
-    // MARK: Helpers
 
-    /// A temp folder, removed by the caller.
     private func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-accept-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -25,7 +16,6 @@ import Testing
         try Data(text.utf8).write(to: url)
     }
 
-    /// The servers of `agent`'s own config, with `home` as the home folder (never the real one).
     private func found(_ agent: SessionAgent, _ environment: [String: String] = [:], home: URL) -> [MCPServer] {
         MCPServers.found(agent, environment: environment, home: home)
     }
@@ -34,7 +24,6 @@ import Testing
         try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
 
-    /// Three servers in a fake Claude Code config: "docs" and "writer" (stdio), "remote" (http).
     private func claudeServers(home: URL) throws -> [MCPServer] {
         try put("""
             {"numStartups": 3, "mcpServers": {
@@ -46,13 +35,10 @@ import Testing
         return found(.claude, home: home)
     }
 
-    /// "docs" and "remote" checked with read-only tools, "writer" checked with none, "gone" no longer in the config.
     private func checkedMCP(_ agent: SessionAgent, _ servers: [MCPServer]) -> SessionMCP {
         SessionMCP.of(agent, checked: ["docs": ["search", "read"], "remote": ["fetch"], "writer": [], "gone": ["x"]], found: servers)
     }
 
-    /// A stdio MCP server as a shell script: answers `initialize`, ignores the notification, and gives its tools in two
-    /// pages (`nextCursor` "page2"). Each answer carries the request's id.
     private static let fakeServer = #"""
         #!/bin/sh
         while IFS= read -r line; do
@@ -69,8 +55,6 @@ import Testing
         done
 
         """#
-
-    // MARK: 1. The agent's own config
 
     @Test func claudeServersAreReadFromItsConfigSortedByName() throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }
@@ -152,8 +136,6 @@ import Testing
         for agent in SessionAgent.allCases { #expect(found(agent, home: home).isEmpty) }
     }
 
-    // MARK: 2. What the user checked
-
     @Test func checkedServersAreInConfigOnlyWhenThereAreSome() throws {
         var config = Config.fresh
         #expect(config.sessionMCP.isEmpty)
@@ -167,8 +149,6 @@ import Testing
         #expect(try JSONDecoder().decode(Config.self, from: data).sessionMCP == checked)
         #expect(ICloudSync.neverSynced.contains("sessionMCP"))
     }
-
-    // MARK: 3. Read-only tools
 
     @Test func toolsAreListedAcrossPagesAndOnlyAHintOfTrueIsReadOnly() async throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }
@@ -195,8 +175,6 @@ import Testing
         }
     }
 
-    // MARK: 4. What reaches the session
-
     @Test func onlyCheckedServersWithReadOnlyToolsAreGiven() throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }
         let servers = try claudeServers(home: home)
@@ -211,8 +189,6 @@ import Testing
         #expect(SessionMCP.of(.claude, checked: ["writer": []], found: servers).isEmpty)
         #expect(SessionMCP.of(.claude, checked: ["docs": ["search"]], found: []).isEmpty)
     }
-
-    // MARK: 5 and 6. Claude Code
 
     @Test func claudeArgumentsAllowExactlyTheReadOnlyToolsWhileTheWebIsOpen() throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }
@@ -261,8 +237,6 @@ import Testing
         #expect(none.first?.content == "")
     }
 
-    // MARK: 7. Kiro and Antigravity
-
     @Test func kiroAgentFileAllowsOnlyTheReadOnlyToolsAndTheWeb() throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }
         try put("""
@@ -288,8 +262,6 @@ import Testing
         #expect(AntigravityBackend(base: home).mcpFiles(mcp).isEmpty)
         #expect(AntigravityBackend(base: home).mcpFiles(.none).isEmpty)
     }
-
-    // MARK: 8. Codex
 
     @Test func codexKeepsTheCheckedServersToTheirReadOnlyToolsAndTurnsTheRestOff() throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }
@@ -323,8 +295,6 @@ import Testing
         #expect(off.count == 3)
         #expect(off.values.allSatisfy { $0["enabled"] as? Bool == false })
     }
-
-    // MARK: 9. The files in the session's folder
 
     @Test func mcpFilesAreWrittenForTheUserOnlyAndRemovedWhenEmpty() throws {
         let home = try folder(); defer { try? FileManager.default.removeItem(at: home) }

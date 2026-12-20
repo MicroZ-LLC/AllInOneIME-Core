@@ -2,11 +2,8 @@ import Foundation
 import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// What the user and the app do to the field besides typing, as each profile's host does it.
 extension HostRun {
-    // MARK: The app
 
-    /// `TEXT`: the app sets the field's text (the session isn't told): what it holds from now on.
     func setField(_ markup: FieldMarkup) {
         let text = markup.text as NSString
         host.document = markup.text
@@ -18,9 +15,6 @@ extension HostRun {
         undo = []
     }
 
-    /// `APP clears`: the app empties the field on its own (a chat app's send) and drops its marked text (Chromium cancels
-    /// the composition), the session not told: the core has no event for it; the shell learns of it at the next key, the
-    /// marked text gone (`FieldContext.markedTextTaken`). Contract v1.3: the composition (in the panel only) may be kept.
     func appClears() {
         host.document = ""
         host.selection = nil
@@ -31,9 +25,6 @@ extension HostRun {
         undo = []
     }
 
-    /// The app's own handling of a key the input method let through (`typing`: one it has to type itself, the input
-    /// source ABC: `FakeHost.appTypesKeys` types the others): text typed, ⌫ and ⌦, Return and Tab, the caret moved, ⌘A,
-    /// ⌘Z.
     func appActs(on key: KeyEvent, typing: Bool) {
         let modifiers = key.modifiers.subtracting(.capsLock).subtracting(.sides)
         let command = modifiers.contains(.command)
@@ -58,7 +49,6 @@ extension HostRun {
         default:
             break
         }
-        // A key the session had is remembered with what the session did (`deliverKey`).
         if typing { remember(before) }
     }
 
@@ -78,7 +68,6 @@ extension HostRun {
         let range = host.selection.flatMap { $0.isEmpty ? nil : $0 }
             ?? (forward ? caret..<min(caret + 1, document.length) : max(caret - 1, 0)..<caret)
         guard !range.isEmpty else { return }
-        // A character of two UTF-16 units (an emoji) goes whole.
         let whole = document.rangeOfComposedCharacterSequences(for: NSRange(location: range.lowerBound, length: range.count))
         ledger.take(document.substring(with: whole))
         host.document = document.replacingCharacters(in: whole, with: "")
@@ -91,13 +80,11 @@ extension HostRun {
         host.caretOffset = min(max(offset, 0), (host.document as NSString).length)
     }
 
-    /// The field before an event, kept for the app's undo where the event changed it.
     func remember(_ before: (document: String, caret: Int, ledger: CommitLedger)) {
         guard before.document != host.document else { return }
         undo.append(before)
     }
 
-    /// ⌘Z the app had: the field as it was before the last change.
     private func undoLast() {
         guard let last = undo.popLast() else { return }
         host.document = last.document
@@ -107,7 +94,6 @@ extension HostRun {
         ledger = last.ledger
     }
 
-    /// The host commits the marked text it shows as it is (Chromium's `finishComposingText`), the input method not told.
     func hostCommitsMarkedText() {
         guard !host.marked.isEmpty else { return }
         ledger.put(host.marked)
@@ -118,13 +104,6 @@ extension HostRun {
         host.marked = ""
     }
 
-    // MARK: The user
-
-    /// `CLICK`: at `offset` in the field's text (UTF-16), or outside the field (nil). First the shell's mouse-down watch
-    /// tells the session (`pointerDown`, contract v1.4: what isn't committed is dropped, the panel hidden), while the
-    /// input method is the field's. Then the host does what it does: marked text in it (the app's own) is committed:
-    /// by the host itself (Chromium's), or by the input method asked to (`commitComposition`) for a click outside the
-    /// marked text (one inside it is the input method's: nothing moves). The caret goes to the offset after that.
     func click(at offset: Int?) {
         clock.clicked = true
         guard focused else { return }
@@ -149,7 +128,6 @@ extension HostRun {
         moveCaret(to: offset)
     }
 
-    /// Snapshot of a field's document state while `FOCUS other` moves focus to a different field.
     struct SavedField {
         var app: String?
         var document: String
@@ -161,10 +139,6 @@ extension HostRun {
         var undo: [(document: String, caret: Int, ledger: CommitLedger)]
     }
 
-    /// `FOCUS`: the field loses the focus (to another field of the app, another app, its window closing), takes it
-    /// again (`back`), or focus moves to a different field (`other`: another app's; `otherfield`: one of the same app). Losing it, the session is told (`blur`; `close`
-    /// too as the window closes) and what it commits goes in, or, in a host that cancels the composition then
-    /// (Chromium's), the host commits the marked text it shows and drops what the session puts in.
     func focus(_ change: FocusChange) {
         switch change {
         case .away, .otherapp: leave(closing: false)
@@ -183,8 +157,6 @@ extension HostRun {
             if change == .other { host.app = "com.example.other.\(profile.rawValue)" }
             setField(FieldMarkup(text: "", caret: 0))
             inABC = false
-            // Another field of the same app is the same to the session (`FieldInfo`): the shell tells them apart. It
-            // holds the kept draft through the focus (it can't tell at once: the Mac asks Accessibility), then drops it.
             if change == .otherfield { host.session.holdKeptDraft() }
             focusAgain()
             if change == .otherfield { host.send(.cancel) }
@@ -224,8 +196,6 @@ extension HostRun {
         _ = field.takeCalls()
     }
 
-    /// The field takes the focus (again): the session is told, and the shell knows nothing of how it tells its marked
-    /// text yet.
     func focusAgain() {
         let start = host.outputs.count
         host.acceptsText = true
@@ -237,8 +207,6 @@ extension HostRun {
         _ = field.takeCalls()
     }
 
-    /// `SWITCH`: the input source switched to ABC (the system has the input method commit what it composes first, then
-    /// leaves it: keys go to the app as they are), and back.
     func switchSource(toABC: Bool) {
         guard focused, toABC != inABC else { return }
         guard toABC else {

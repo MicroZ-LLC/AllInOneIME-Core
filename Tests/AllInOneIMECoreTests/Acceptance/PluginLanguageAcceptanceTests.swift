@@ -2,26 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for "script plugins learn the input method's own UI language", written from the spec
-// (not from the implementation's own tests). They use `PluginScript.evaluate`, `PluginRunner.command` and
-// `PluginHost.invocation` (main.swift's `--run-plugin` arguments), and, when it is built, the app binary itself
-// ($ALLINONEIME_TEST_BINARY, or the repo root's .build/debug/AllInOneIME: `swift build` there) run as the child process
-// with a plugin in a temporary folder.
-//
-// The spec, as tested here:
-//   S1 the call: `run(input, context)`, context a plain object, exactly {language: "zh"} or {language: "en"};
-//   S2 unknown language: no language, or any other value, gives {}; nothing else is ever in the context;
-//   S3 the child process: `<app> --run-plugin <folder> --language zh|en`, parsed after the folder, only exact
-//      `zh` / `en` count, anything else is {}; without a folder the exit status is 2;
-//   S4 old plugins: `run(input)` works unchanged.
-//
-// Assumed where the spec is silent: with no language the argv is the one from before the change
-// (`<app> --run-plugin <folder>`, no `--language`); the context is passed (as {}) even when no language is known,
-// so `arguments.length` is always 2.
-
-// MARK: - Fixtures
-
-/// Answers from a table of URL → body (status 200); anything else can't be reached. Records what was asked.
 final class PlugLangFetcher: PluginFetcher, @unchecked Sendable {
     private let lock = NSLock()
     private let answers: [String: String]
@@ -45,7 +25,6 @@ enum PlugLang {
     static let en = #"{"language":"en"}"#
     static let empty = "{}"
 
-    /// What the context must be for `language`, as JSON.stringify prints it.
     static func expectedJSON(_ language: Language?) -> String {
         switch language {
         case .chinese?: return zh
@@ -54,7 +33,6 @@ enum PlugLang {
         }
     }
 
-    /// Every language the app knows, and none.
     static let allLanguages: [Language?] = [nil] + Language.allCases.map { Optional($0) }
 
     static func evaluate(_ source: String, input: String = "hello", language: Language?,
@@ -62,14 +40,10 @@ enum PlugLang {
         try PluginScript.evaluate(source: source, input: input, language: language, fetcher: fetcher)
     }
 
-    /// `JSON.stringify(arguments[1])`.
     static let stringifyContext = "function run(input, context) { return JSON.stringify(arguments[1]); }"
 
-    /// `arguments.length`.
     static let argumentCount = "function run(input, context) { return String(arguments.length); }"
 
-    /// The context's shape: a plain, ordinary object (not null, an array, a wrapper or a class instance), its own
-    /// property names (enumerable or not) and symbols, and the language's type.
     static let shape = """
         function run(input, context) {
           const c = arguments[1];
@@ -79,20 +53,16 @@ enum PlugLang {
         }
         """
 
-    /// What `run`'s named second parameter is (the same object as arguments[1]).
     static let namedParameter = """
         function run(input, context) {
           return (context === arguments[1]) + "|" + (context.language === undefined ? "none" : context.language);
         }
         """
 
-    /// The input, untouched, as the first argument.
     static let firstArgument = "function run(input, context) { return typeof arguments[0] + ':' + arguments[0]; }"
 
-    /// An old plugin: `run(input)`, no context.
     static let oldStyle = "function run(input) { return input.split('').reverse().join('') + '!'; }"
 
-    /// An old plugin that fetches, as plugins did before (`fetch`, `json()`).
     static let oldStyleFetching = """
         function run(input) {
           const r = fetch("https://quotes.test/q?s=" + encodeURIComponent(input));
@@ -109,8 +79,6 @@ enum PlugLang {
     }
 }
 
-// MARK: - S1 / S2: the context a script gets
-
 @Suite("PluginLanguageAcceptance: the context")
 struct PluginLanguageContextAcceptanceTests {
     @Test("S1: zh gives exactly {\"language\":\"zh\"} as arguments[1]")
@@ -126,7 +94,6 @@ struct PluginLanguageContextAcceptanceTests {
     @Test("S2: no language known gives {}")
     func noLanguage() throws {
         #expect(try PlugLang.evaluate(PlugLang.stringifyContext, language: nil) == PlugLang.empty)
-        // The default, when the caller says nothing about the language.
         #expect(try PluginScript.evaluate(source: PlugLang.stringifyContext, input: "hello", fetcher: PlugLangFetcher())
                 == PlugLang.empty)
     }
@@ -200,8 +167,6 @@ struct PluginLanguageContextAcceptanceTests {
     }
 }
 
-// MARK: - S4: old plugins
-
 @Suite("PluginLanguageAcceptance: old plugins")
 struct PluginLanguageOldPluginAcceptanceTests {
     @Test("S4: run(input) gives the same result with zh, en, another language and none")
@@ -250,8 +215,6 @@ struct PluginLanguageOldPluginAcceptanceTests {
         }
     }
 }
-
-// MARK: - S3: the child process's arguments
 
 @Suite("PluginLanguageAcceptance: the child process's arguments")
 struct PluginLanguageArgumentsAcceptanceTests {
@@ -324,7 +287,6 @@ struct PluginLanguageArgumentsAcceptanceTests {
     func folderOnly() {
         #expect(PluginHost.invocation(["/p/x"]) == Invocation(directory: "/p/x", language: nil))
         #expect(PluginHost.invocation(["/Users/me/My Plugins/x"]) == Invocation(directory: "/Users/me/My Plugins/x"))
-        // A folder named like a language is a folder.
         #expect(PluginHost.invocation(["zh"]) == Invocation(directory: "zh", language: nil))
     }
 
@@ -359,28 +321,18 @@ struct PluginLanguageArgumentsAcceptanceTests {
 
     @Test("S3: the folder is the first argument; the language is read after it")
     func folderFirst() {
-        // The folder is never mistaken for the language, nor the language for the folder.
         #expect(PluginHost.invocation(["/p/--language", "--language", "en"]) == Invocation(directory: "/p/--language", language: .english))
         #expect(PluginHost.invocation(["/p/zh", "--language", "en"]) == Invocation(directory: "/p/zh", language: .english))
-        // `--language zh` with no folder before it never yields Chinese (whether it counts as no folder or "--language"
-        // is taken as the folder).
         let swapped = PluginHost.invocation(["--language", "zh"])
         #expect(swapped == nil || (swapped?.language == nil && swapped?.directory != "zh"), "\(String(describing: swapped))")
     }
 }
 
-// MARK: - S1-S4 end to end: the app binary as the child process
-
-/// The built app binary, run as `--run-plugin` with the text on standard input.
 enum PlugLangCLI {
-    /// The core's package folder, Core/.
     static let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-    /// The repo root, Core/'s parent: the macOS app, whose binary this is, is the package there.
     static let repoRoot = package.deletingLastPathComponent()
 
-    /// $ALLINONEIME_TEST_BINARY, else the debug build at the repo root (`swift build` there), else one in Core/ (the
-    /// core builds no app, so normally there is none).
     static let binary: String? = {
         if let given = ProcessInfo.processInfo.environment["ALLINONEIME_TEST_BINARY"], FileManager.default.isExecutableFile(atPath: given) {
             return given
@@ -399,7 +351,6 @@ enum PlugLangCLI {
 
     enum Failure: Error { case harness(String) }
 
-    /// A temporary script plugin folder: plugin.json and main.js.
     static func pluginFolder(name: String, script: String) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pluglang-acc-\(UUID().uuidString)/\(name)",
                                                                                   isDirectory: true)
@@ -412,7 +363,6 @@ enum PlugLangCLI {
 
     static func remove(_ folder: URL) { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
 
-    /// `<binary> <arguments>` with `input` on standard input; posix_spawn and files, stopped after `timeout`.
     static func run(_ arguments: [String], input: String = "", timeout: TimeInterval = 60) throws -> Ran {
         guard let binary else { throw Failure.harness("no app binary built") }
         let io = FileManager.default.temporaryDirectory.appendingPathComponent("pluglang-acc-io-\(UUID().uuidString)", isDirectory: true)
@@ -434,9 +384,6 @@ enum PlugLangCLI {
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_CLOEXEC_DEFAULT))
 
         var environment = ProcessInfo.processInfo.environment
-        // No DYLD_LIBRARY_PATH: the binary finds librime by its own rpath (the debug build's, to the folder it linked,
-        // $ALLINONEIME_THIRDPARTY's or the repo root's ThirdParty; a bundled app's, @executable_path/../Frameworks), so
-        // nothing here has to know where ThirdParty is. An inherited one is dropped: dyld would search it first.
         environment.removeValue(forKey: "DYLD_LIBRARY_PATH")
         let argv: [UnsafeMutablePointer<CChar>?] = ([binary] + arguments).map { strdup($0) } + [nil]
         let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
@@ -467,7 +414,6 @@ enum PlugLangCLI {
 @Suite("PluginLanguageAcceptance: the app binary as the child process",
        .enabled(if: PlugLangCLI.available, "build the app first: swift build at the repo root, or set ALLINONEIME_TEST_BINARY"))
 struct PluginLanguageChildProcessAcceptanceTests {
-    /// Prints arguments.length, JSON.stringify(arguments[1]) and the input.
     static let probe = "function run(input, context) { return arguments.length + ' ' + JSON.stringify(arguments[1]) + ' ' + input; }"
 
     @Test("S1/S3: --language zh and --language en reach the script as its context")

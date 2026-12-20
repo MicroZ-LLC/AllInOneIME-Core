@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Fuzzy pinyin: the rules written into the Rime user folder, and never over the user's own file.
 struct FuzzyPinyinTests {
     let schema = """
     schema:
@@ -26,7 +25,6 @@ struct FuzzyPinyinTests {
         #expect(FuzzyPinyin.algebra(ofSchema: schema) == ["erase/^hm$/", "abbrev/^([a-z]).+$/$1/", "derive/^([nl])ve$/$1ue/"])
         let patch = try #require(FuzzyPinyin.patch(["n-l", "z-zh"], schema: schema))
         #expect(patch.hasPrefix(FuzzyPinyin.marker) && patch.contains("patch:\n  speller/algebra:\n"))
-        // In the catalog's order (z-zh before n-l), then the schema's own.
         let rules = patch.split(separator: "\n").filter { $0.hasPrefix("    - ") }.map { String($0.dropFirst(6)) }
         #expect(rules == ["\"derive/^zh/z/\"", "\"derive/^z([^h])/zh$1/\"", "\"derive/^n/l/\"", "\"derive/^l/n/\"",
                           "\"erase/^hm$/\"", "\"abbrev/^([a-z]).+$/$1/\"", "\"derive/^([nl])ve$/$1ue/\""])
@@ -49,7 +47,6 @@ struct FuzzyPinyinTests {
         #expect(try FuzzyPinyin.apply(["n-l", "in-ing"], schema: schemaURL, userDir: user) == .written)
         #expect(try String(contentsOf: file, encoding: .utf8).contains("derive/ing$/in/"))
         #expect(try FuzzyPinyin.apply([], schema: schemaURL, userDir: user) == .removed && !FileManager.default.fileExists(atPath: file.path))
-        // The user's own file: never written over, nor removed.
         try "patch:\n  menu/page_size: 9\n".write(to: file, atomically: true, encoding: .utf8)
         #expect(try FuzzyPinyin.apply(["n-l"], schema: schemaURL, userDir: user) == .userFile)
         #expect(try FuzzyPinyin.apply([], schema: schemaURL, userDir: user) == .unchanged)

@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The composer's built-in messages are made with the platform's terms as they are when asked for, not those of the
-/// first use: on Windows the keys' names, on the Mac its symbols, in the same process (the tests run both).
 struct MessagesTermsTests {
     @Test func replysMessagesNameThePlatformsKeysEachTime() {
         let windows = Platform.$override.withValue(Platform(terms: .windows)) { Composer.ReplyMessages.english.hint }

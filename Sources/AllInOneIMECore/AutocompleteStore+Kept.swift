@@ -2,8 +2,6 @@ import Crypto
 import Foundation
 
 extension AutocompleteStore {
-    /// What the store finds in `defaults` at its start: the learning and the metrics that decode, and the key-value store
-    /// it writes through, which holds back every write to a key whose value it couldn't keep (`HoldingKeyValueStore`).
     struct Found {
         var learning: Autocomplete.Learning?
         var metrics: Autocomplete.Metrics?
@@ -18,11 +16,6 @@ extension AutocompleteStore {
                      defaults: held.isEmpty ? defaults : HoldingKeyValueStore(inner: defaults, held: held))
     }
 
-    /// The value kept under `key` in `defaults`, if there is one that decodes. Anything else there (bytes that don't
-    /// decode: cut off, from a version that kept it otherwise; or a value of another type, a string from a hand edit) is
-    /// the user's, and copied first to a key of its own beside it (`asideKey`), never removed, so the store's next write
-    /// under `key` loses none of it. A copy that doesn't read back as the value (the system didn't keep it) puts `key`
-    /// in `held`: the store doesn't write it in this process. A key-value store has no read error: a value is there or not.
     static func kept<T: Decodable>(_ type: T.Type, _ key: String, in defaults: any KeyValueStore, held: inout Set<String>) -> T? {
         if let data = defaults.data(forKey: key) {
             if let value = try? JSONDecoder().decode(type, from: data) { return value }
@@ -38,10 +31,6 @@ extension AutocompleteStore {
         return nil
     }
 
-    /// The side key for a value under `key` whose bytes are `bytes`: "autocompleteMetrics.unreadable-<SHA-256 of the
-    /// bytes>". Named by what it holds, not by the time, so the same damaged value found at every launch is kept once,
-    /// and two different values never share a key: no copy is ever written over by another, and there is one per
-    /// distinct damaged value, however many launches find it.
     static func asideKey(_ key: String, _ bytes: Data) -> String {
         "\(key).unreadable-" + SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     }
@@ -52,9 +41,6 @@ extension AutocompleteStore {
     }
 }
 
-/// A key-value store that writes through to `inner`, except to the keys `held` (values the autocomplete store couldn't
-/// keep a copy of): those it leaves as they are. What the user loses meanwhile: what autocomplete counts and learns for
-/// that key in this process is not saved; the next launch tries again.
 struct HoldingKeyValueStore: KeyValueStore {
     let inner: any KeyValueStore
     let held: Set<String>

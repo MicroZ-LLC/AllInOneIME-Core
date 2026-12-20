@@ -3,7 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// One request a plugin script makes with `fetch`, and its answer.
 public struct PluginRequest: Equatable, Sendable {
     public var url: String
     public var headers: [String: String]
@@ -12,7 +11,6 @@ public struct PluginRequest: Equatable, Sendable {
 public struct PluginResponse: Equatable, Sendable {
     public var status: Int
     public var text: String
-    /// Set when there is no response (host not allowed, network error, too large, …).
     public var error: String?
 
     public init(status: Int = 0, text: String = "", error: String? = nil) {
@@ -22,14 +20,11 @@ public struct PluginResponse: Equatable, Sendable {
     }
 }
 
-/// What carries out a script's requests: `URLSessionFetcher`, or a stub in the tests. Blocking (the
-/// script runs in its own process).
 public protocol PluginFetcher: Sendable {
     func fetch(_ requests: [PluginRequest]) -> [PluginResponse]
 }
 
 public enum PluginScriptError: Error, LocalizedError, Equatable {
-    /// The script threw, or `run` didn't return text: the message is shown.
     case failed(String)
     case noRunFunction
 
@@ -41,9 +36,7 @@ public enum PluginScriptError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Runs a plugin's JavaScript: `run(input, context)` with nothing but `fetch` (see docs/plugins.md).
 public enum PluginScript {
-    /// The `fetch` scripts call, over the native one (`__fetch(urls, headers)` → [{status, text, error}]).
     static let prelude = """
         "use strict";
         const fetch = (function (native) {
@@ -65,23 +58,17 @@ public enum PluginScript {
         })(__fetch);
         """
 
-    /// What `run` gets after the text: `{language: "zh"}` or `{language: "en"}`, the input method's interface
-    /// language, else `{}` (an older app, or a language the interface can't be in). Nothing else.
     static func context(language: Language?) -> [String: String] {
         guard let language, language == .chinese || language == .english else { return [:] }
         return ["language": language.rawValue]
     }
 
-    /// `context(language:)`, and a plugin's `preferences` (those it declares, passwords too: for the script only) where
-    /// it has some, as `load` and `query` get them.
     static func context(language: Language?, preferences: [String: String]?) -> [String: Any] {
         var context: [String: Any] = context(language: language)
         if let preferences { context["preferences"] = preferences }
         return context
     }
 
-    /// A context of `engine` with nothing but `fetch` (`prelude`), its requests carried out by `fetcher`: where `run`,
-    /// `load` and `query` are called. Nil: no JavaScript here.
     static func makeContext(_ engine: any ScriptEngine, fetcher: PluginFetcher) -> (any ScriptEngineContext)? {
         guard let context = engine.makeContext() else { return nil }
         let native = context.function { arguments in
@@ -107,7 +94,6 @@ public enum PluginScript {
         guard let run = context.global("run"), run.isObject, !run.isUndefined else {
             throw PluginScriptError.noRunFunction
         }
-        // `run(input)` plugins work as before: JavaScript ignores the extra argument.
         let value = run.call([input, Self.context(language: language, preferences: preferences)])
         if let thrown { throw PluginScriptError.failed(Self.clean(thrown)) }
         guard let value, value.isString, let text = value.toString() else {
@@ -116,14 +102,11 @@ public enum PluginScript {
         return text
     }
 
-    /// "Error: XYZ: not found" → "XYZ: not found".
     static func clean(_ message: String) -> String {
         message.hasPrefix("Error: ") ? String(message.dropFirst(7)) : message
     }
 }
 
-/// `fetch` for real: HTTPS to the plugin's hosts only (redirects too), no cookies or cache, at most
-/// `maxRequests` a run, `maxBytes` a response, `timeout` a request; several URLs run in parallel.
 public final class URLSessionFetcher: NSObject, PluginFetcher, URLSessionTaskDelegate, @unchecked Sendable {
     public let hosts: Set<String>
     public static let maxRequests = 8
@@ -147,14 +130,12 @@ public final class URLSessionFetcher: NSObject, PluginFetcher, URLSessionTaskDel
         self.hosts = Set(hosts.map { $0.lowercased() })
     }
 
-    /// Whether a script may request `url`.
     public func allows(_ url: URL?) -> Bool {
         guard let url, url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
         return hosts.contains(host)
     }
 
     public func fetch(_ requests: [PluginRequest]) -> [PluginResponse] {
-        // Filled in by the requests' completion handlers, which may run at once on other threads.
         let results = Locked(initialState: [PluginResponse](repeating: PluginResponse(error: "not sent"), count: requests.count))
         let group = DispatchGroup()
         for (index, request) in requests.enumerated() {
@@ -195,7 +176,6 @@ public final class URLSessionFetcher: NSObject, PluginFetcher, URLSessionTaskDel
         return results.withLock { $0 }
     }
 
-    /// Redirects stay within the plugin's hosts.
     public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
         completionHandler(allows(request.url) ? request : nil)

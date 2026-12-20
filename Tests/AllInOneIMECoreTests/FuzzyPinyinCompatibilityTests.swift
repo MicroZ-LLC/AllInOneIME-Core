@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Fuzzy pinyin beside the personal dictionaries, as it was before them: the user's own `rime_ice.custom.yaml` (a link
-/// to one too) is `.userFile`, whatever the dictionaries' files are like; and the file written with dictionaries is still
-/// 0.6.6's own, so that its fuzzy pinyin switch works after a downgrade.
 struct FuzzyPinyinCompatibilityTests {
     let root = TestScratch.temporary("fuzzy-compatibility-\(UUID().uuidString)")
     var user: URL { root.appendingPathComponent("Rime") }
@@ -27,7 +24,6 @@ struct FuzzyPinyinCompatibilityTests {
         return try store.importDictionary(from: file, fuzzyPinyin: fuzzy)
     }
 
-    /// 0.6.6's `FuzzyPinyin.apply`, as it shipped (its marker, its rules: `FuzzyPinyin.patch` is unchanged since).
     static func apply066(_ ids: [String], schema schemaURL: URL, userDir: URL) throws -> FuzzyPinyin.Outcome {
         let marker = "# Written by AllInOneIME: fuzzy pinyin (Settings → Input). Edits here are replaced."
         let file = userDir.appendingPathComponent(FuzzyPinyin.fileName)
@@ -45,10 +41,6 @@ struct FuzzyPinyinCompatibilityTests {
         return .written
     }
 
-    // MARK: The user's own file
-
-    /// A link where the patch goes (to the user's file, or to nothing): theirs, never followed, replaced or a reason to
-    /// throw; an import says so.
     @Test(arguments: [true, false])
     func aLinkIsTheUsersOwn(_ dangling: Bool) throws {
         defer { try? FileManager.default.removeItem(at: root) }
@@ -68,7 +60,6 @@ struct FuzzyPinyinCompatibilityTests {
         #expect(try store.list().isEmpty)
     }
 
-    /// The user's own file, beside a manifest that can't be read: `.userFile` as before, not an error about the manifest.
     @Test func theUsersOwnFileComesBeforeTheManifest() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         _ = try importOne()
@@ -77,7 +68,6 @@ struct FuzzyPinyinCompatibilityTests {
         #expect(try FuzzyPinyin.apply(["n-l"], schema: schema, userDir: user) == .userFile)
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .unchanged)
         #expect(try String(contentsOf: patch, encoding: .utf8) == "patch:\n  menu/page_size: 9\n")
-        // With a manifest that reads, the dictionaries can't be attached either: said too.
         try FileManager.default.removeItem(at: user.appendingPathComponent("allinoneime_personal"))
         _ = try FileManager.default.removeItem(at: patch)
         _ = try importOne()
@@ -85,23 +75,17 @@ struct FuzzyPinyinCompatibilityTests {
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .userFile)
     }
 
-    // MARK: Back to 0.6.6
-
-    /// The patch written with a dictionary (fuzzy pinyin on or off) is 0.6.6's to rewrite: its switch turns fuzzy pinyin
-    /// on and off (without the dictionaries, which it doesn't have). Back on this version, they are in it again.
     @Test(arguments: [[], ["n-l"]])
     func zeroSixSixTakesThePatchAsItsOwn(_ fuzzy: [String]) throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let team = try importOne(fuzzy: fuzzy)
         #expect(try String(contentsOf: patch, encoding: .utf8).contains("translator/dictionary: allinoneime_personal"))
-        // 0.6.6 starts (with the pairs the config has), then the switch is changed there.
         let started = try Self.apply066(fuzzy, schema: schema, userDir: user)
         #expect(started != .userFile && started != .unchanged)
         #expect(try Self.apply066(["n-l", "z-zh"], schema: schema, userDir: user) == .written)
         #expect(try String(contentsOf: patch, encoding: .utf8) == FuzzyPinyin.patch(["n-l", "z-zh"], schema: String(contentsOf: schema, encoding: .utf8)))
         #expect(try Self.apply066([], schema: schema, userDir: user) == .removed)
         #expect(try Self.apply066(["z-zh"], schema: schema, userDir: user) == .written)
-        // This version again: the dictionary is attached as it starts, the pairs kept.
         #expect(try store.applyFuzzyPinyin(["z-zh"]) == .written)
         let text = try String(contentsOf: patch, encoding: .utf8)
         #expect(text.contains("translator/dictionary: allinoneime_personal") && text.contains("derive/^zh/z/"))
@@ -109,7 +93,6 @@ struct FuzzyPinyinCompatibilityTests {
         #expect(try store.applyFuzzyPinyin(["z-zh"]) == .unchanged)
     }
 
-    /// 0.6.7's first builds wrote another first line: still this app's, and rewritten with 0.6.6's.
     @Test func theFirstBuildsPatchIsStillThisAppsOwn() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         _ = try importOne()

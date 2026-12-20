@@ -3,29 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, round 5 of plan row 7 (a synced list keeps what each Mac added or removed), from the independent
-// review of MicroZ-LLC/AllInOneIME-Core#11 at c0e2a1d, finding "overlapping uploads still lose one Mac's list change".
-// Written by an independent test author; the implementer may not edit them.
-//
-// A run reads settings.json at its start and, at its end, writes iCloud's file as it read it with its own entries
-// patched in (`ICloudSyncEngine.run`: `remote.patched(with: plan.outgoing)`), then records what it put up as synced.
-// When both Macs read the same settings.json before either writes, the last write puts back the entry the first one
-// wrote: that Mac's list change is gone from iCloud, while its record (`State.entries`) says it went up. On its next run
-// its list equals its record, so it is no change of its own (`localEntry`, `listMerge` skips it): the other Mac's list
-// is taken whole (it is the newer), or this Mac's is put up again whole (it is the newer) and taken by the other Mac.
-// Either way one Mac's change is lost on both Macs, for good.
-//
-// Decided (the review's words): concurrent writes are preserved (a version-checked commit that replans on a conflict,
-// or changes that merge per Mac); both runs read before either writes.
-//
-// The overlap: A's run writes config.json (a setting B changed earlier comes in), and B's whole run goes at that
-// moment, after A read settings.json and before A writes it (`ICloudSyncEngine.writeConfig`, the seam). The rig is round
-// 1's (`SyncedPair`, `SyncedListKey`). Nothing here touches iCloud, the user's config or the network.
-
 extension ProbeMac {
-    /// A run at `at` during which `meanwhile` (another Mac's run) goes, once: after this run read settings.json, before it
-    /// writes it, as this run writes config.json (`ICloudSyncEngine.writeConfig`). Whether it went (only a run that writes
-    /// config.json has the moment).
     @discardableResult
     func sync(at: Date, meanwhile: @escaping () -> Void) -> Bool {
         var e = engine
@@ -46,9 +24,6 @@ extension ProbeMac {
 
 @Suite(.serialized)
 struct SyncListMergeRound5OverlapAcceptanceTests {
-    /// B sets `maxTokens` and syncs at 9 (so that A's run writes config.json); B adds `y` and A adds `x` to the list, one
-    /// at 10 and the other at 10.5 (`aIsNewer`: A's addition the later); A's run at 11, during which B's whole run at 11
-    /// goes, both having read the same settings.json. The pair after A's run.
     static func overlappingRuns(_ list: SyncedListKey, aIsNewer: Bool) throws -> SyncedPair {
         let p = SyncedPair(list, "r5-overlap-\(aIsNewer)")
         try #require(p.ready, "setup: \(p.report)")
@@ -68,8 +43,6 @@ struct SyncListMergeRound5OverlapAcceptanceTests {
         return p
     }
 
-    /// The review's case: both runs read the same settings.json, B's list goes up first and A's write puts iCloud's old
-    /// entry back with A's list. Today, once both Macs ran again, only the change of one of them is on both Macs.
     @Test(arguments: SyncedListKey.all, [true, false])
     func bothMacsChangesHoldWhenTheirRunsReadTheSameSettingsBeforeEitherWrites(_ list: SyncedListKey, _ aIsNewer: Bool) throws {
         let p = try Self.overlappingRuns(list, aIsNewer: aIsNewer)
@@ -81,10 +54,6 @@ struct SyncListMergeRound5OverlapAcceptanceTests {
         expectProbe(p.items(p.a) == p.items(p.b), "\(who): the same list on both Macs (\(p.report))")
     }
 
-    // MARK: - Must not change (passes today)
-
-    /// Different settings changed on each Mac, the runs overlapping the same way: both hold (A's write puts B's old entry
-    /// back up, and B's next run puts its own, the newer, up again).
     @Test func differentSettingsChangedOnEachMacInOverlappingRunsBothHold() throws {
         let p = SyncedPair(.commands, "r5-overlap-scalars")
         try #require(p.ready, "setup: \(p.report)")

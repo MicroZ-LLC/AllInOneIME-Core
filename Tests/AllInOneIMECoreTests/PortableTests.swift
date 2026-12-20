@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The small stand-ins for Apple-only API that keep the core portable.
 struct PortableTests {
     @Test func lockedSharesItsValueAcrossTasks() async {
         let counter = Locked(initialState: 0)
@@ -17,8 +16,6 @@ struct PortableTests {
         #expect(values.map(\.isBoolean) == [true, true, false, false, false])
     }
 
-    /// Equal JSON compares equal as the core compares it, booleans too (Foundation on Windows says two parsed `[true]`
-    /// differ through NSArray's isEqual; the core never compares JSON that way).
     @Test func parsedJSONComparesEqualWithBooleans() throws {
         let text = Data(#"{"a": [true, false, {"b": true}], "c": 1, "d": null}"#.utf8)
         let one = try #require(AIConfig.JSONValue(try JSONSerialization.jsonObject(with: text)))

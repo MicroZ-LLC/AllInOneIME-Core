@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Clipboard history in a text field's session (Session/ClipboardHistory.swift): ⌃V shows the texts copied lately in the
-/// rows panel, newest first, the first chosen; ↓ ↑ choose, ⇧↓ ⇧↑ select several, ⏎ or Tab puts in what is selected (in
-/// the order copied, one per line), → or Esc hides, ⌃V again is the old ⌃V; inside a command the row joins its text as
-/// ⌃V's clipboard does. Driven as the Mac drives it (`FakeHost`, its history `keepClipboardHistory`).
 @Suite(.serialized)
 struct ClipboardHistorySessionTests {
     final class Settings: @unchecked Sendable {
@@ -20,8 +16,6 @@ struct ClipboardHistorySessionTests {
 
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// A session in a field that has the focus, its shell keeping `history` (texts newest first, copied a minute apart,
-    /// the newest 5 minutes ago), the clipboard `clipboard`.
     func host(_ history: [String] = ["gamma", "beta", "alpha"], clipboard: ClipboardContent? = nil, settings: Settings = Settings(),
               terminal: Bool = false, _ adjust: (inout SessionServices) -> Void = { _ in }) -> FakeHost {
         let engine = FakeEngine()
@@ -47,18 +41,12 @@ struct ClipboardHistorySessionTests {
         outputs.compactMap { if case let .readClipboard(id) = $0 { id } else { nil } }
     }
 
-    /// Picks `@improve` ("@", "i", Tab).
     func pickImprove(_ host: FakeHost) {
         host.press(FakeHost.at)
         host.type("i")
         host.press(FakeHost.tab)
     }
 
-    // MARK: - Opening
-
-    /// ⌃V with nothing composed: taken, the clipboard read (an id below 0) once the key is done, the panel shows the
-    /// history newest first, the first chosen, each row its text with its length and how long ago, "Clipboard" on its
-    /// right; nothing in the field yet. A Chromium page keeps the key (`rowsTookKey`).
     @Test func controlVShowsTheHistoryNewestFirst() async {
         await inEnglish {
             let host = host()
@@ -76,8 +64,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// ⌃V ⏎ puts in the newest (the clipboard's: today's ⌃V), as a row a key put in (`rowByKey`, then the text), and the
-    /// panel goes; ↓ ⏎ the one under it; Tab and keypad Enter as ⏎.
     @Test func returnPutsInTheChosenRow() async {
         await inEnglish {
             let host = host()
@@ -99,7 +85,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// ↓ and ↑ go around the ends; each says the key put nothing in (`rowsTookKey`).
     @Test func arrowsGoAroundTheEnds() async {
         await inEnglish {
             let host = host()
@@ -111,9 +96,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// ⇧↓ ⇧↑ select from the row chosen; the rows selected are marked "✓" and counted on the right; ⏎ puts them in in the
-    /// order they were copied (oldest first), one per line, a line break at the end of one not doubled. ⇧↑ back, and
-    /// plain ↓ ends the selection.
     @Test func shiftArrowsSelectSeveralPutInOldestFirst() async {
         await inEnglish {
             let host = host(["third", "second\n", "first"])
@@ -146,7 +128,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// One row goes in as it was copied, its lines and the line break at its end too.
     @Test func oneRowGoesInAsCopied() async {
         await inEnglish {
             let host = host(["line one\nline two\n"])
@@ -158,9 +139,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// → and Esc hide the panel, the key taken, nothing put in; ⌃V again hides it and isn't taken (the app has ⌃V: vim, the
-    /// shell); a digit goes into the filter (0.7.3, however many rows), never picking; another key (Space with nothing
-    /// typed) hides it and goes on as it would.
     @Test func rightEscapeAndControlVAgain() async {
         await inEnglish {
             for key in [FakeHost.right, FakeHost.escape] {
@@ -170,7 +148,6 @@ struct ClipboardHistorySessionTests {
                 #expect(host.press(key) && host.panel == nil && host.document.isEmpty)
                 #expect(host.outputs[before...].contains(.rowsTookKey))
             }
-            // ⌃V again: the app's own paste where it can be posted (0.6.8.2: ⌘V in an app, ⌃V in a terminal), else ⌃V as it is.
             let again = host()
             again.press(FakeHost.controlV)
             #expect(again.press(FakeHost.controlV) && again.pasteKeysPassed == 1, "⌃V again: the app's own paste")
@@ -198,7 +175,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// A click puts in the row clicked, alone; the wheel moves the choice, stopping at the ends.
     @Test func clickAndWheel() async {
         await inEnglish {
             let host = host()
@@ -219,7 +195,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// More than 5: 5 shown at a time, the rows shown following the choice, which of them on the right.
     @Test func moreThanFiveScroll() async {
         await inEnglish {
             let host = host((1...12).map { "item \($0)" })
@@ -233,7 +208,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// The limit (`clipboardHistoryLimit`, 5…100): no more than it of the history show.
     @Test func theLimitShows() async {
         await inEnglish {
             let settings = Settings()
@@ -245,8 +219,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// The clipboard's text the history doesn't have (copied just now, or not kept) comes first, "on the clipboard";
-    /// one it has further down comes first, once.
     @Test func theClipboardsTextComesFirst() async {
         await inEnglish {
             let new = host(clipboard: .text("delta"))
@@ -264,7 +236,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// A row shows the first line that isn't blank, trimmed, 80 characters at most; "+N lines"; how long ago in hours.
     @Test func whatARowSays() async {
         await inEnglish {
             let long = String(repeating: "x", count: 100)
@@ -276,8 +247,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// The first time the panel shows on the device, its footer says where the history is kept and how to turn it off;
-    /// the keys after.
     @Test func theFirstShowingSaysWhereItIsKept() async {
         await inEnglish {
             let host = host()
@@ -291,7 +260,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// Nothing to show (no text on the clipboard, nothing kept): no panel, the composer's notice.
     @Test func nothingToShow() async {
         await inEnglish {
             let host = host([], clipboard: ClipboardContent.none)
@@ -300,10 +268,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    // MARK: - Where ⌃V is as before
-
-    /// A shell that keeps no history (`.unavailable`, the default: Windows'), the history turned off, secure input, pinyin
-    /// being typed: ⌃V as before 0.6.8, the app's with nothing composed.
     @Test func controlVAsBefore() async {
         await inEnglish {
             let none = FakeHost(services: SessionServices(loadSettings: { Settings().config }))
@@ -327,9 +291,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// A field where the shell can't keep the panel's keys from the app (`clipboardPanelAllowed` false: the Mac's Chromium
-    /// page that tells no caret): ⌃V as before 0.6.8 there, the app's with nothing composed, the composer's in a command
-    /// (the clipboard read for it, joined); allowed again, the panel.
     @Test func controlVAsBeforeWhereThePanelIsNotAllowed() async {
         await inEnglish {
             let host = host()
@@ -348,10 +309,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    // MARK: - Inside a command
-
-    /// In a command's text ⌃V shows the history too; the row chosen joins the text as ⌃V's clipboard does (its lines made
-    /// one), the panel giving way to the command's; several, in the order copied. Esc gives the command's panel back.
     @Test func inACommandTheRowJoinsItsText() async {
         await inEnglish {
             let host = host(["second line\nmore", "first"])
@@ -377,7 +334,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// `@note` keeps the lines of what goes in.
     @Test func aNoteKeepsTheLines() async {
         await inEnglish {
             let host = host(["two\n", "one"])
@@ -392,7 +348,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// In a command ⌃V ⌃V is today's ⌃V: the clipboard read for the command (an id above 0) and joined.
     @Test func inACommandControlVAgainIsTodays() async {
         await inEnglish {
             let host = host(clipboard: .text("from the clipboard"))
@@ -405,7 +360,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// In a command where the history isn't allowed: today's ⌃V, no panel.
     @Test func inACommandNotAllowedIsTodays() async {
         await inEnglish {
             let host = host(clipboard: .text("copied"))
@@ -417,10 +371,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    // MARK: - Not allowed, the image
-
-    /// Not allowed yet: the panel has what's on the clipboard now, and last a row saying how to keep a history; ⏎ on it
-    /// opens where to allow it, nothing put in; ⌃V ⏎ is today's (the clipboard's text).
     @Test func notAllowedShowsTheClipboardAndHowToKeepAHistory() async {
         await inEnglish {
             let host = host([], clipboard: .text("now"))
@@ -438,9 +388,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// An image on the clipboard is the first row, chosen: ⏎ gives the app its own paste key (`passPasteKey`), nothing put
-    /// in; where it can't (no Accessibility) the row says it's on the clipboard already and ⏎ only hides; ⌃V ⌃V pastes as
-    /// the app does.
     @Test func anImageIsTheFirstRow() async {
         await inEnglish {
             let host = host(clipboard: .image(Data([0x89, 0x50])))
@@ -458,8 +405,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// In a command, the image row's ⏎ is today's ⌃V: the clipboard read for the command, its image taken as a
-    /// screenshot.
     @Test func inACommandTheImageIsTodays() async {
         await inEnglish {
             let host = host(clipboard: .image(Data([0x89, 0x50])))
@@ -474,9 +419,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    // MARK: - Terminals
-
-    /// In a terminal lines go in as a paste where it can paste, else on one line (a line break typed there is Return).
     @Test func linesIntoATerminal() async {
         await inEnglish {
             let pastes = host(["echo one\necho two"], terminal: true) { $0.pastesInTerminal = { true } }
@@ -490,8 +432,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// A tab or another control character on one line too (a tab typed there is completion, ^D the end of input): as it
-    /// was copied where it can paste (the shell pastes it), else on one line with spaces. Outside a terminal as copied.
     @Test func controlsIntoATerminal() async {
         await inEnglish {
             #expect(Composer.actsInTerminal("\tmake test") && Composer.actsInTerminal("exit\u{04}")
@@ -511,7 +451,6 @@ struct ClipboardHistorySessionTests {
         }
     }
 
-    /// The field left: the panel goes.
     @Test func leavingTheFieldHidesIt() async {
         await inEnglish {
             let host = host()
@@ -525,7 +464,6 @@ struct ClipboardHistorySessionTests {
 }
 
 extension ClipboardHistorySessionTests {
-    /// Secure input come on before the clipboard was read (a password prompt): nothing shows, nothing is read into it.
     @Test func secureInputBeforeTheRead() async {
         await inEnglish {
             let secure = Locked(initialState: false)
@@ -542,8 +480,6 @@ extension ClipboardHistorySessionTests {
     }
 }
 
-/// Suggestions' rows showing when ⌃V is pressed: the history takes their place (a paste ends the token), and the row
-/// chosen goes in after what was typed.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct ClipboardHistoryInPlaceOfRowsTests {
     @Test func theHistoryTakesTheRowsPlace() async throws {

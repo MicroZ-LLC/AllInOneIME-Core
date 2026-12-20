@@ -3,19 +3,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, the 0.7.9 core-sync3 fix round, from the independent review of MicroZ-LLC/AllInOneIME-Core#30 at
-// 8d3d866, the second finding (it predates the PR, it is in release-0.7.9 too): a third Mac C takes A's upload, edits the
-// list itself, and then merges B's entry, which was made without A's upload; C reads delta as removed by B, and its entry
-// (with `seen[A]` at the upload) settles A's marker, so the removal stands on every Mac. Nobody removed delta on purpose.
-// Written by an independent test author; the implementer may not edit them.
-//
-// The rig is `Sync3Rig`'s plus a third Mac made as `SyncedPair`'s B is. Nothing here touches iCloud, the user's config or the
-// network.
-
 @Suite(.serialized)
 struct Quality079CoreSync3ThirdMacAcceptanceTests {
-    /// A, B and a third Mac C, all holding the start list. The folder is copied (snapshot "zero") before any of the
-    /// scenario's uploads.
     private func rig(_ name: String) throws -> (r: Sync3Rig, c: ProbeMac) {
         var r = try Sync3Rig(name)
         let c = ProbeMac("\(name)-C", in: r.p.world, drive: r.p.drive) { r.p.list.prepare(&$0) }
@@ -25,8 +14,6 @@ struct Quality079CoreSync3ThirdMacAcceptanceTests {
         return (r, c)
     }
 
-    /// A adds delta and syncs at 11 (#1); C syncs at 12 and takes it; the folder goes back to "zero", so B never sees #1;
-    /// B adds echo at 12.5 and syncs at 13 (its entry has no delta and its `seen[A]` is older than #1).
     private func scenario(_ name: String) throws -> (r: Sync3Rig, c: ProbeMac) {
         let (r, c) = try rig(name)
         try r.aAdds("delta", edit: 10, sync: 11)
@@ -39,7 +26,6 @@ struct Quality079CoreSync3ThirdMacAcceptanceTests {
         return (r, c)
     }
 
-    /// Rounds of A, B, C (three of them), then one more of each at the end uploads nothing.
     private func rounds(_ r: Sync3Rig, _ c: ProbeMac, from minute: Double) {
         for i in 0..<3 {
             let m = minute + Double(3 * i)
@@ -58,12 +44,6 @@ struct Quality079CoreSync3ThirdMacAcceptanceTests {
                     "terminated: one more run of each uploads nothing (A: \(a.uploaded), B: \(b.uploaded), C: \(cc.uploaded))")
     }
 
-    /// The scenario (above); C adds foxtrot at 14 and syncs (its merge reads B's entry: no delta, made without #1); A syncs
-    /// at 15; then rounds of A, B, C from 16. Expected: delta, echo and foxtrot on all three Macs and the same list, and one
-    /// more run of each uploads nothing. Today C has no common copy with B (its record is its own upload from A's), reads
-    /// delta as removed by B, and A's marker is settled by C's entry: delta is lost everywhere. A known limit left for a
-    /// later round (the fix for the old-view finding keeps only a Mac's own uploads, which C hasn't), so the expectations
-    /// are wrapped in `withKnownIssue`: the test flags once someone fixes it.
     @Test func aThirdMacsEditAfterTakingAnUploadDoesNotLoseItBecauseOfAnEntryMadeWithoutIt() throws {
         let (r, c) = try scenario("q079-sync3-third-edit")
         c.edit(at: pt(14)) { $0.customCommands.append(probeCommand("foxtrot")) }
@@ -75,8 +55,6 @@ struct Quality079CoreSync3ThirdMacAcceptanceTests {
         }
     }
 
-    /// The control: the same scenario, but C only reads (no foxtrot). Expected: delta and echo on all three Macs, the same
-    /// list. Passes today: C's list equals its record, so it takes B's entry whole and merges nothing.
     @Test func aThirdMacThatOnlyReadsKeepsTheUploadToo() throws {
         let (r, c) = try scenario("q079-sync3-third-reads")
         c.sync(at: pt(14.5))

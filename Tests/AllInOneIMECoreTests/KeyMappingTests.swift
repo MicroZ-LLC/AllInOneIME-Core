@@ -31,7 +31,6 @@ struct KeyMappingTests {
     }
 
     @Test func modifiersUseBaseCharacter() {
-        // Option+a types "å"; librime gets 'a' with the Alt mask.
         #expect(map(0x00, "å", "a", .option)! == (0x61, RimeKey.altMask))
         #expect(map(0x00, "\u{1}", "a", .control)! == (0x61, RimeKey.controlMask))
     }

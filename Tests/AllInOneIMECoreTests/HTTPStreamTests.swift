@@ -5,17 +5,12 @@ import FoundationNetworking
 import Testing
 @testable import AllInOneIMECore
 
-/// Plays a script for each test host (a host per test, so the tests run in parallel): a response, data, waits for
-/// the test, failures, a redirect. Notes when the request is started and when it is stopped.
 final class StreamStub: URLProtocol, @unchecked Sendable {
     enum Step: Sendable {
         case respond(Int)
         case send(String)
-        /// Until the test signals (or the request is stopped).
         case wait(DispatchSemaphore)
         case fail(URLError.Code)
-        /// A 302 to this address. A followed redirect stops this request; a refused one (the test's `redirect` closure
-        /// signals `refused` as it refuses) goes on with the 302 as the response.
         case redirect(String, refused: DispatchSemaphore? = nil)
         case finish
     }
@@ -59,10 +54,8 @@ final class StreamStub: URLProtocol, @unchecked Sendable {
         #if canImport(Darwin)
         let stub = self
         #else
-        nonisolated(unsafe) let stub = self  // URLProtocol isn't Sendable off Apple platforms
+        nonisolated(unsafe) let stub = self
         #endif
-        // On a thread of its own, not the global queues': in a busy test run their threads can all be taken for many
-        // seconds (synchronous tests), long past the request's timeout.
         Thread { stub.play(steps, url: url) }.start()
     }
 
@@ -71,7 +64,6 @@ final class StreamStub: URLProtocol, @unchecked Sendable {
             if isStopped.withLock({ $0 }) { return }
             switch step {
             case let .respond(status):
-                // With a type, so that URLSession doesn't hold the response back to sniff the body.
                 let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                                headerFields: ["Content-Type": "application/json"])!
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -86,7 +78,6 @@ final class StreamStub: URLProtocol, @unchecked Sendable {
                 let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1",
                                                headerFields: ["Location": location, "Content-Type": "application/json"])!
                 client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: URL(string: location)!), redirectResponse: response)
-                // Followed, this request is stopped (and nothing more comes from it); refused, the 302 is the response.
                 guard let refused, wait(for: refused) else { return }
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             case .finish:
@@ -96,7 +87,6 @@ final class StreamStub: URLProtocol, @unchecked Sendable {
         }
     }
 
-    /// Waits for `gate`: false if the request is stopped first.
     private func wait(for gate: DispatchSemaphore) -> Bool {
         while gate.wait(timeout: .now() + 0.05) == .timedOut {
             if isStopped.withLock({ $0 }) { return false }
@@ -119,7 +109,6 @@ struct HTTPStreamTests {
 
     let session = StreamStub.session()
 
-    /// The request's timeout only catches a hang: in a busy test run, the test can take seconds to read what came.
     func request(_ host: String) -> URLRequest {
         URLRequest(url: URL(string: "https://\(host)/stream")!, timeoutInterval: TimeInterval(Timing.longSleep))
     }
@@ -130,7 +119,6 @@ struct HTTPStreamTests {
         let (body, response) = try await HTTPStream.bytes(for: request("lines.test"), session: session)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         var lines = body.lines.makeAsyncIterator()
-        // The first line is read while the server still holds back the second.
         #expect(try await lines.next() == "data: one")
         gate.signal()
         #expect(try await lines.next() == "data: two")
@@ -186,7 +174,6 @@ struct HTTPStreamTests {
         StreamStub.serve("slow.test", [.wait(gate), .respond(200), .finish])
         let session = session, slow = request("slow.test")
         let opening = Task { try await HTTPStream.bytes(for: slow, session: session) }
-        // Started, so that it has something to stop (the response is held back until the gate, never signalled).
         #expect(await Timing.eventually { StreamStub.started("slow.test") })
         opening.cancel()
         let error = await #expect(throws: URLError.self) { _ = try await opening.value }
@@ -205,7 +192,6 @@ struct HTTPStreamTests {
         #expect(await Timing.eventually { StreamStub.stopped("dropped.test") })
     }
 
-    /// Apple's URLSession only: corelibs' (Linux, Windows) stops the process when a URLProtocol stub redirects.
     @Test(.enabled(if: HTTPStreamTests.stubsCanRedirect)) func redirectsAreFollowedUnlessRefused() async throws {
         StreamStub.serve("moved.test", [.redirect("https://new.moved.test/"), .finish])
         StreamStub.serve("new.moved.test", [.respond(200), .send("here"), .finish])
@@ -229,8 +215,6 @@ struct HTTPStreamTests {
         #expect(asked.withLock { $0 } == ["new.kept.test"])
     }
 
-    // MARK: Lines
-
     func lines(_ bytes: [UInt8]) async throws -> [String] {
         var lines: [String] = []
         for try await line in HTTPStream.Lines(stream(bytes)) { lines.append(line) }
@@ -253,8 +237,6 @@ struct HTTPStreamTests {
     }
 
     #if canImport(Darwin)
-    /// The same lines as Foundation's `AsyncLineSequence`, including its quirks with broken sequences, for these
-    /// inputs and a few thousand made of line-break bytes and their prefixes.
     @Test func linesAreFoundationsLines() async throws {
         func foundation(_ bytes: [UInt8]) async throws -> [String] {
             var lines: [String] = []

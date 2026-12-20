@@ -3,29 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance contract for "nothing GPL in the app bundle: rime-ice's Lua leaves the app for the Chinese pack"
-// (AllInOneIME 0.7.7, owner decision 2026-12-05, R1; the spec's T3 and T4), written from the spec's text by a separate
-// agent; the implementer doesn't edit it (AGENTS.md rule 11) but for `LuaLinkSeam`, below.
-//
-// The spec: the Chinese pack (zh-pinyin) carries `lua/`: rime-ice's 29 scripts (nested folders allowed: cold_word_drop/),
-// `lunar.db`, and rime-ice's LICENSE beside them. The verifier (`LanguagePackStore.validate`, the install path) lets a
-// Chinese pack have `lua/` holding only `*.lua` files, `lunar.db` and the licence text; every other kind of code (dylib,
-// so, sh, py, js, apps, executables, links, special files) is still refused, anywhere; a `.lua` outside `lua/` is refused;
-// a `lua/` in any other pack (Korean, Hindi) is refused; `adopt` (data an old app bundled) still drops `lua/`; the
-// signature and sha256 checks are unchanged (LanguagePackTests). The linker no longer links a whole `lua/` to the app's
-// folder: a `lua` link left by 0.7.6/0.7.7 builds is removed, and the app's own Lua that is not GPL (aux_code.lua,
-// allinoneime_removed.lua) is linked into the pack's `lua/` file by file (as `linkData` links the shape codes' tables),
-// never replacing a file of the pack's own; without the pack's `lua/` they are linked into a real folder or skipped.
-//
-// Assumed beyond the spec's words: the licence text in `lua/` is named `LICENSE`, as rime-ice's own file is.
-// Librime's side (the scripts found, no Lua error, the schema's Lua entries) is
-// Tests/AllInOneIMERimeTests/Acceptance/LuaInChinesePackRimeAcceptanceTests.swift; the build's (what `make app` and
-// `make pack` put where) Tests/AllInOneIMEMacTests/Acceptance/GPLOutOfAppRepositoryAcceptanceTests.swift.
-
-/// The one place this file names how the app links its own Lua into the pack before every engine start (the spec: the
-/// linker `LanguagePackStore.linkCode`, changed to link file by file; `RimeStartup.start` calls it with the app's
-/// `Contents/SharedSupport/rime-lua`, `RimeDirectories.code`). If the implementation links them by another call (say
-/// `linkData` with the files' names), change this body, and nothing else in this file.
 enum LuaLinkSeam {
     static func linkTheAppsLua(_ store: LanguagePackStore, from appLua: URL?) throws {
         try store.linkCode(.chinesePinyin, from: appLua)
@@ -34,7 +11,6 @@ enum LuaLinkSeam {
 
 @Suite("rime-ice's Lua in the Chinese pack: the verifier and the linker", .serialized)
 struct LuaInChinesePackAcceptanceTests {
-    /// rime-ice's Lua as the pack has it (a few of the 29 stand in for them), `lunar.db`, rime-ice's LICENSE beside them.
     static let packLua: [String: String] = [
         "lua/date_translator.lua": "-- date_translator (stand-in)\nreturn function(input, seg) end\n",
         "lua/lunar.lua": "-- lunar (stand-in)\nreturn {}\n",
@@ -44,21 +20,16 @@ struct LuaInChinesePackAcceptanceTests {
         "lua/lunar.db": "\u{0}\u{1}lunar database (stand-in)\u{0}",
         "lua/LICENSE": "rime-ice's LICENSE (stand-in)\n",
     ]
-    /// rime-ice's data a pack needs beside it (`LanguagePack.chinesePinyin.requiredFiles`, but pack.json).
     static let packData: [String: String] = [
         "default.yaml": "config_version: 1", "rime_ice.schema.yaml": "schema: {}", "build/rime_ice.table.bin": "table",
     ]
-    /// The app's own Lua, which stays in the app: rime-lua-aux-code's filter (MIT) and ours.
     static let appsOwn = ["\(ShapeCode.luaFilter).lua", "\(RemovedCandidates.luaFilter).lua"]
-
-    // MARK: Folders
 
     private struct Folders {
         let root: URL
         var store: LanguagePackStore { LanguagePackStore(directory: root.appendingPathComponent("packs", isDirectory: true)) }
         var pack: URL { store.folder(.chinesePinyin) }
         var lua: URL { pack.appendingPathComponent("lua", isDirectory: true) }
-        /// The app's own Lua, as the app carries it (`Contents/SharedSupport/rime-lua`).
         func app(_ name: String = "AllInOneIME Input") -> URL {
             root.appendingPathComponent("\(name).app/Contents/SharedSupport/rime-lua", isDirectory: true)
         }
@@ -69,7 +40,6 @@ struct LuaInChinesePackAcceptanceTests {
         try Data(text.utf8).write(to: url)
     }
 
-    /// An installed Chinese pack written straight into its folder: `files` beside its data, its pack.json and record.
     private static func installed(version: String, files: [String: String]) throws -> Folders {
         let folders = Folders(root: TestScratch.temporary("luapack-\(UUID().uuidString)", isDirectory: true))
         for (path, text) in packData.merging(files, uniquingKeysWith: { $1 }) {
@@ -81,7 +51,6 @@ struct LuaInChinesePackAcceptanceTests {
         return folders
     }
 
-    /// The app's own Lua in `folder` (what the app carries after the change: its two files, no rime-ice script).
     private static func appLua(_ folder: URL, extra: [String: String] = [:]) throws {
         for name in appsOwn { try write("-- \(name): the app's own\n", to: folder.appendingPathComponent(name)) }
         for (name, text) in extra { try write(text, to: folder.appendingPathComponent(name)) }
@@ -102,10 +71,6 @@ struct LuaInChinesePackAcceptanceTests {
         return FileManager.default.fileExists(atPath: url.path, isDirectory: &folder) && folder.boolValue
     }
 
-    // MARK: T3: the verifier and the install path
-
-    /// A Chinese pack whose archive has `lua/` (rime-ice's scripts, nested cold_word_drop/, `lunar.db`, the LICENSE)
-    /// installs through the library as any download (signed index, sha256), its `lua/` a real folder of its own files.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func aChinesePackWithItsLuaInstalls() async throws {
         let lib = TestPackLibrary()
@@ -124,7 +89,6 @@ struct LuaInChinesePackAcceptanceTests {
         }
     }
 
-    /// The verifier itself on an unpacked Chinese pack with `lua/`: valid (as the install path calls it).
     @Test func theVerifierLetsAChinesePackCarryLua() throws {
         let folders = try Self.installed(version: "1.1.0", files: Self.packLua)
         defer { try? FileManager.default.removeItem(at: folders.root) }
@@ -134,10 +98,6 @@ struct LuaInChinesePackAcceptanceTests {
         }
     }
 
-    /// Everything else stays refused: in `lua/`, any other code (a dylib, a shared object, a shell, Python or JavaScript
-    /// file, an app, an executable without an extension), a link, a file `lua/` may not hold (another database); outside
-    /// it, a `.lua` anywhere. Nothing is installed, nothing is left behind. The same pack without the extra installs (so
-    /// that it is the extra that is refused).
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func everyOtherKindOfCodeIsStillRefused() async throws {
         let lib = TestPackLibrary()
@@ -173,8 +133,6 @@ struct LuaInChinesePackAcceptanceTests {
         }
     }
 
-    /// `lua/` is the Chinese pack's alone: the same folder in the Korean or the Hindi pack is refused (with scripts, or
-    /// with only a database), while the Chinese pack may have it.
     @Test func aLuaFolderInAnyOtherPackIsRefused() throws {
         let root = TestScratch.temporary("luapack-other-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -203,11 +161,6 @@ struct LuaInChinesePackAcceptanceTests {
         }
     }
 
-    // MARK: T4: the linker
-
-    /// With a pack that has `lua/`: it stays a real folder, every file of the pack's own stays as it is, and the app's own
-    /// two scripts appear in it beside them, each a link to the app's file. Linking again (every engine start) changes
-    /// nothing; a moved app is followed.
     @Test func theAppsOwnLuaIsLinkedBesideThePacksScripts() throws {
         let folders = try Self.installed(version: "1.1.0", files: Self.packLua)
         defer { try? FileManager.default.removeItem(at: folders.root) }
@@ -227,7 +180,6 @@ struct LuaInChinesePackAcceptanceTests {
         }
         #expect(folders.store.installed(.chinesePinyin) != nil, "the pack stays installed")
 
-        // The app moved (an update in another place): its files are followed, the pack's still untouched.
         let moved = folders.app("Moved")
         try Self.appLua(moved)
         try LuaLinkSeam.linkTheAppsLua(folders.store, from: moved)
@@ -239,8 +191,6 @@ struct LuaInChinesePackAcceptanceTests {
                 == Self.packLua["lua/date_translator.lua"], "the pack's own script still there")
     }
 
-    /// A file of the pack's own with the name of one of the app's is never replaced: it stays, the app's other one is
-    /// linked beside it.
     @Test func aFileOfThePacksOwnIsNeverReplaced() throws {
         let own = "-- the pack's own aux_code.lua\n"
         let folders = try Self.installed(version: "1.1.0", files: Self.packLua.merging(["lua/\(ShapeCode.luaFilter).lua": own]) { $1 })
@@ -256,10 +206,6 @@ struct LuaInChinesePackAcceptanceTests {
                 "the app's other script is linked beside it")
     }
 
-    /// A `lua` link left by a 0.7.6/0.7.7 build (to its app's whole `rime-lua`, rime-ice's scripts in it), over pack
-    /// 1.0.0 (no `lua/` of its own): removed, the old app's folder untouched; what is there after is a real folder with only
-    /// the app's own scripts, linked, or nothing. No rime-ice script is reachable in the pack. The same with the link to
-    /// this very app's folder (the new app installed where the old one was: its folder now holds only its own two).
     @Test(arguments: [true, false])
     func anOldLuaLinkIsRemoved(elsewhere: Bool) throws {
         let folders = try Self.installed(version: "1.0.0", files: [:])
@@ -281,8 +227,6 @@ struct LuaInChinesePackAcceptanceTests {
         #expect(folders.store.installed(.chinesePinyin) != nil, "pack 1.0.0 stays installed")
     }
 
-    /// Pack 1.0.0 with no `lua` at all (and one adopted from an old app's bundle, which drops its `lua/`): the app's own
-    /// scripts are linked into a real folder, or nothing is made; never a link to the app's folder.
     @Test func withoutThePacksLuaTheAppsOwnGoIntoARealFolderOrNowhere() throws {
         let folders = try Self.installed(version: "1.0.0", files: [:])
         defer { try? FileManager.default.removeItem(at: folders.root) }
@@ -291,7 +235,6 @@ struct LuaInChinesePackAcceptanceTests {
         try LuaLinkSeam.linkTheAppsLua(folders.store, from: app)
         Self.expectOnlyTheAppsOwnOrNothing(folders, app: app)
 
-        // Adopted from what an old app bundled (Contents/SharedSupport/rime, its lua/ with rime-ice's scripts): without it.
         let adopted = Folders(root: TestScratch.temporary("luapack-adopt-\(UUID().uuidString)", isDirectory: true))
         defer { try? FileManager.default.removeItem(at: adopted.root) }
         let bundled = adopted.root.appendingPathComponent("Old.app/Contents/SharedSupport/rime", isDirectory: true)
@@ -307,7 +250,6 @@ struct LuaInChinesePackAcceptanceTests {
         Self.expectOnlyTheAppsOwnOrNothing(adopted, app: adoptedApp)
     }
 
-    /// The app carries no Lua (`code` nil): the pack's own `lua/` and every file in it stay; links the app made are gone.
     @Test func noAppLuaLeavesThePacksOwn() throws {
         let folders = try Self.installed(version: "1.1.0", files: Self.packLua)
         defer { try? FileManager.default.removeItem(at: folders.root) }
@@ -325,11 +267,9 @@ struct LuaInChinesePackAcceptanceTests {
         }
     }
 
-    /// What linking leaves in a pack without a `lua/` of its own: nothing named `lua`, or a real folder holding only links
-    /// to the app's own scripts.
     private static func expectOnlyTheAppsOwnOrNothing(_ folders: Folders, app: URL, sourceLocation: SourceLocation = #_sourceLocation) {
         let lua = folders.lua
-        guard (try? FileManager.default.attributesOfItem(atPath: lua.path)) != nil else { return }  // skipped: fine
+        guard (try? FileManager.default.attributesOfItem(atPath: lua.path)) != nil else { return }
         #expect(isFolder(lua) && !isLink(lua), "lua is a real folder, not a link", sourceLocation: sourceLocation)
         let names = ((try? FileManager.default.subpathsOfDirectory(atPath: lua.path)) ?? []).sorted()
         #expect(Set(names).isSubset(of: Set(appsOwn)), "only the app's own scripts in lua/: \(names)", sourceLocation: sourceLocation)

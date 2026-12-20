@@ -2,13 +2,9 @@ import AllInOneIMECore
 @testable import AllInOneIMEWire
 import Foundation
 
-/// Replays a golden transcript (§10) against an in-process server: each `>` frame is sent, the engine runs until idle,
-/// and what it sent must be the `<` lines that follow, in order, and nothing else.
 struct GoldenReplayer {
     var transcript: WireTranscript
-    /// Where the transcript's fixtures are (`#! provider fixtures/…`).
     var directory: URL
-    /// The server's configuration, beyond the tests' engine's.
     var configure: (inout WireServer.Configuration) -> Void = { _ in }
 
     struct Failure: Error, CustomStringConvertible {
@@ -17,7 +13,6 @@ struct GoldenReplayer {
         var description: String { "line \(line): \(message)" }
     }
 
-    /// The setup directives: the provider fixture and the input language.
     static func setup(_ transcript: WireTranscript, directory: URL) throws -> (ScriptedProvider.Fixture?, Language) {
         var fixture: ScriptedProvider.Fixture?
         var language = Language.english
@@ -40,12 +35,10 @@ struct GoldenReplayer {
         return (fixture, language)
     }
 
-    /// A `>` line's frame as sent (`WireTranscript.sendable`).
     static func outgoing(_ value: JSONValue) -> Data {
         try! WireJSON.encode(WireTranscript.sendable(value))
     }
 
-    /// Runs it; throws at the first difference.
     func run() throws {
         let (fixture, language) = try Self.setup(transcript, directory: directory)
         let engine = TestEngine(fixture: fixture, inputLanguage: language, configure: configure)

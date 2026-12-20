@@ -3,11 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The question session on Google Antigravity's CLI (`AntigravityBackend`, `agy acp`), which took Gemini CLI's place: the
-/// handshake with the fast model set before the first prompt, a prompt streamed, what agy asks refused, a tool other
-/// than the web search ending the process, the conversation loaded after a restart, signed out; the hook that keeps it
-/// to the web (run here as agy runs it), its sign-in read without running it, the hand-off, and a config that chose
-/// Gemini CLI's session moved. The fake agent (`FakeClaude`'s processes) answers as `agy acp` 1.5.8 does.
 @Suite(.serialized)
 struct AntigravitySessionTests {
     let base = TestScratch.temporary("antigravity-\(UUID().uuidString)")
@@ -16,7 +11,6 @@ struct AntigravitySessionTests {
     var store: ClaudeSessionStore { ClaudeSessionStore(backend) }
 
     @Test func prepareRepairsEveryPermissionFile() throws {
-        // Each of its files keeps it to its tools (the agents' lists, the hook and its gate).
         let loose = backend.files.filter { !$0.enforced }.map(\.path)
         #expect(loose.isEmpty)
         try store.prepare()
@@ -30,7 +24,6 @@ struct AntigravitySessionTests {
         }
     }
 
-    /// The files that keep agy to its tools are read before a question (`refusal`), not on every line agy says.
     @Test func changedAgentToolsAreRejectedBeforeAnyPrompt() throws {
         try store.prepare()
         let driver = backend.driver(sessionID: "x", agentSessionID: nil, resume: false, directory: folder, web: .open)
@@ -43,8 +36,6 @@ struct AntigravitySessionTests {
 
     func manager(_ fake: FakeClaude) -> ClaudeSessionManager { ClaudeSessionManager(backend: backend, launcher: fake) }
 
-    /// A file that keeps agy to its tools changed while its process runs (not by us: we put them back before each
-    /// start): the next question isn't sent, it fails so that the provider answers, and the process ends.
     @Test func filesChangedBetweenQuestionsEndTheProcessBeforeTheNextIsSent() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -61,7 +52,6 @@ struct AntigravitySessionTests {
         #expect(prompts(process) == ["one"] && process.terminated && session.availability == .cannotStart)
     }
 
-    /// Changed before agy's conversation opens: nothing goes into it, the model isn't set, and the process ends.
     @Test func filesChangedBeforeTheConversationOpensEndTheProcess() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -87,8 +77,6 @@ struct AntigravitySessionTests {
         }
     }
 
-    // MARK: - The fake agent
-
     func requests(_ process: FakeClaude.Process, _ method: String) -> [[String: Any]] {
         process.lines.filter { $0["method"] as? String == method }
     }
@@ -104,7 +92,6 @@ struct AntigravitySessionTests {
         process.say(line)
     }
 
-    /// agy's models, as `session/new` lists them (its default first).
     static var models: [String: Any] { ["currentModelId": "gemini-4-argon-medium", "availableModels": [
         ["modelId": "gemini-4-argon-medium"], ["modelId": "gemini-3.8-flash-high"], ["modelId": "gemini-3.8-flash-low"],
     ]] }
@@ -114,8 +101,6 @@ struct AntigravitySessionTests {
                                                     "agentInfo": ["name": "Antigravity ACP Server", "version": "1.5.8"]])
     }
 
-    /// The handshake as agy answers it: `initialize`, `session/new` giving `id` (or the `session/load` asked for), then
-    /// `session/set_model`.
     func open(_ process: FakeClaude.Process, id: String = "d50c263c-uuid") throws {
         try initialize(process)
         if requests(process, "session/load").isEmpty {
@@ -146,8 +131,6 @@ struct AntigravitySessionTests {
         }
     }
 
-    // MARK: - The handshake, the model, a prompt
-
     @Test func aConversationIsOpenedOnItsAgentWithTheFastModelAndAPromptStreams() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -159,7 +142,6 @@ struct AntigravitySessionTests {
         let new = params(process, "session/new")
         #expect(new["cwd"] as? String == folder.path && (new["mcpServers"] as? [Any])?.isEmpty == true)
         try respond(process, "session/new", result: ["sessionId": "d50c263c-uuid", "models": Self.models])
-        // The model first: no prompt until agy has answered it.
         let model = params(process, "session/set_model")
         #expect(model["sessionId"] as? String == "d50c263c-uuid" && model["modelId"] as? String == "gemini-3.8-flash-low")
         #expect(prompts(process).isEmpty)
@@ -174,14 +156,12 @@ struct AntigravitySessionTests {
         let got = await collect(stream)
         #expect(got.answers.last == "A systems language." && got.error == nil)
         #expect(store.agentSessionID() == "d50c263c-uuid" && session.availability == .ready && !process.terminated)
-        // The next question: a prompt, no model asked again.
         let next = session.ask("and go?", in: nil)
         #expect(prompts(process) == ["what is rust", "and go?"] && requests(process, "session/set_model").count == 1)
         chunk(process, "Also one.")
         try respond(process, "session/prompt", result: ["stopReason": "end_turn"])
         #expect(await collect(next).answers == ["Also one."])
 
-        // The folder: the agents (web search alone; none), the hook before every tool, the gate it runs.
         let agent = try String(contentsOf: folder.appendingPathComponent(".agents/agents/allinoneime.md"), encoding: .utf8)
         #expect(agent.contains("tools:\n  - search_web\n") && agent.contains("mcpServers: []") && agent.contains(ClaudeSession.instructions))
         let offline = try String(contentsOf: folder.appendingPathComponent(".agents/agents/allinoneime-offline.md"), encoding: .utf8)
@@ -189,7 +169,6 @@ struct AntigravitySessionTests {
         let hooks = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent(".agents/hooks.json"))) as? [String: Any])
         let preToolUse = ((hooks["allinoneime-web-only"] as? [String: Any])?["PreToolUse"] as? [[String: Any]])?.first
         #expect(preToolUse?["matcher"] as? String == "*")
-        // The gate by its full path, whichever folder agy runs the hook in.
         #expect(((preToolUse?["hooks"] as? [[String: Any]])?.first?["command"] as? String)
             == "/bin/sh '\(folder.path)/.agents/allinoneime-web-only.sh'")
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(".agents/allinoneime-web-only.sh").path))
@@ -199,10 +178,8 @@ struct AntigravitySessionTests {
         func models(_ ids: [String]) -> [String: Any] { ["models": ["availableModels": ids.map { ["modelId": $0] }]] }
         let pick = { AntigravityDriver.model("gemini-3.8-flash-low", in: $0) }
         #expect(pick(models(["gemini-4-argon-medium", "gemini-3.8-flash-low"])) == "gemini-3.8-flash-low")
-        // Not offered: the first flash at low, else none (agy's default stays).
         #expect(pick(models(["gemini-4-argon-medium", "gemini-3.9-flash-high", "gemini-3.9-flash-low"])) == "gemini-3.9-flash-low")
         #expect(pick(models(["gemini-4-argon-medium", "claude-sonnet-5-5-low"])) == nil)
-        // No list said: asked for (one agy refuses changes nothing).
         #expect(pick([:]) == "gemini-3.8-flash-low")
     }
 
@@ -218,13 +195,12 @@ struct AntigravitySessionTests {
         try respond(process, "session/prompt", result: ["stopReason": "end_turn"])
         #expect(await collect(stream).answers == ["Hello"])
 
-        // A new conversation in the same process (`newConversation`): the model asked again; refused, the prompt goes.
         let fake2 = FakeClaude()
         let other = manager(fake2)
         let second = other.ask("again", in: nil)
         let process2 = try #require(fake2.last)
         try initialize(process2)
-        try respond(process2, "session/load", result: ["models": Self.models])  // the id kept by the first
+        try respond(process2, "session/load", result: ["models": Self.models])
         #expect(prompts(process2).isEmpty)
         try respond(process2, "session/set_model", error: ["code": -32602, "message": "unknown model"])
         #expect(prompts(process2) == ["again"])
@@ -233,15 +209,12 @@ struct AntigravitySessionTests {
         #expect(await collect(second).answers == ["Yes"])
     }
 
-    // MARK: - Web only
-
     @Test func whatAgyAsksIsRefusedAndAToolOtherThanTheWebEndsTheProcess() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
         let stream = session.ask("run date", in: nil)
         let process = try #require(fake.last)
         try open(process)
-        // A permission (the shell, a file outside the folder): refused, as agy's own options would ("cancelled").
         process.say(["jsonrpc": "2.0", "id": 7, "method": "session/request_permission",
                      "params": ["sessionId": "d50c263c-uuid",
                                 "toolCall": ["toolCallId": "c1", "name": "run_command", "kind": "execute", "title": "date"],
@@ -249,13 +222,11 @@ struct AntigravitySessionTests {
         let denied = try #require(process.lines.last)
         #expect(denied["id"] as? Int == 7)
         #expect(((denied["result"] as? [String: Any])?["outcome"] as? [String: Any])?["outcome"] as? String == "cancelled")
-        // Denied by the hook: it failed; the model says so.
         tool(process, "run_command", status: "failed", kind: "execute")
         chunk(process, "I can't run commands here.")
         try respond(process, "session/prompt", result: ["stopReason": "end_turn"])
         #expect(await collect(stream).answers.last == "I can't run commands here." && !process.terminated)
 
-        // A tool other than the web search that completed (the hook wasn't there): the process ends, the provider answers.
         let next = session.ask("read /etc/hosts", in: nil)
         tool(process, "read_file", status: "completed", kind: "read")
         let error = await collect(next).error as? ClaudeSessionError
@@ -277,8 +248,6 @@ struct AntigravitySessionTests {
         #expect(open.received(line).events != [.failed(.notWebOnly, endsProcess: true)])
     }
 
-    /// The hook's gate, run as agy runs it (`/bin/sh`, the tool's call on stdin): in the session's process only the web
-    /// search, whatever an argument says; in Terminal nothing decided ("allow": agy's own rules, never "ask").
     @Test func theGateAllowsTheWebSearchOnlyInTheSessionsProcess() throws {
         let script = base.appendingPathComponent("gate.sh")
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
@@ -309,17 +278,12 @@ struct AntigravitySessionTests {
                      "swarm", "manage_task", "send_message", "ask_question", "mcp_github_create_issue"] {
             #expect(try decision(call(name)) == "deny", "\(name)")
         }
-        // The name is read as JSON: an argument named so doesn't let a command through.
         #expect(try decision(call("run_command", args: #"{"name":"search_web","CommandLine":"\"name\":\"search_web\""}"#)) == "deny")
         #expect(try decision("not json") == "deny")
-        // Terminal (agy as the user set it up): agy's own rules.
         #expect(try decision(call("run_command"), session: false) == "allow")
         #expect(try decision(call("search_web"), session: false) == "allow")
     }
 
-    /// hooks.json runs the gate by its full path, quoted for the shell (here a folder with a space and a quote in its
-    /// path), so that it is found whichever folder agy runs it in; a folder still holding the earlier hooks.json (the
-    /// gate by a path relative to .agents) gets the new one.
     @Test func theHookRunsTheGateByItsFullPathFromAnyFolder() throws {
         let backend = AntigravityBackend(base: base.appendingPathComponent("Application Support/it's here"),
                                          signIn: { _, _ in true })
@@ -353,7 +317,6 @@ struct AntigravitySessionTests {
         }
     }
 
-    /// A folder whose gate is an earlier one, or was changed, gets the trusted gate back.
     @Test func anEarlierOrChangedGateIsReplaced() throws {
         let gate = folder.appendingPathComponent(".agents/allinoneime-web-only.sh")
         try FileManager.default.createDirectory(at: gate.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -365,8 +328,6 @@ struct AntigravitySessionTests {
         try store.prepare()
         #expect(try String(contentsOf: gate, encoding: .utf8) == AntigravityBackend.gate)
     }
-
-    // MARK: - After a restart, signed out
 
     @Test func aRestartLoadsTheConversationAndAsksForTheModelAgain() async throws {
         let fake = FakeClaude()
@@ -387,7 +348,6 @@ struct AntigravitySessionTests {
         let load = params(second, "session/load")
         #expect(load["sessionId"] as? String == "d50c263c-uuid" && load["cwd"] as? String == folder.path)
         #expect(requests(second, "session/new").isEmpty)
-        // The conversation replayed first (its tools too): none of it is an answer, nothing ends.
         update(second, ["sessionUpdate": "user_message_chunk", "content": ["type": "text", "text": "my favourite colour is teal"]])
         tool(second, "read_file", status: "completed")
         chunk(second, "OK")
@@ -406,7 +366,6 @@ struct AntigravitySessionTests {
         let stream = session.ask("hi", in: nil)
         let process = try #require(fake.last)
         try initialize(process)
-        // As agy says it with no sign-in (checked with an empty HOME).
         try respond(process, "session/new", error: ["code": -32000, "message": "Authentication required"])
         let error = await collect(stream).error as? ClaudeSessionError
         #expect(error == .signedOut && session.availability == .signedOut && process.terminated)
@@ -421,17 +380,13 @@ struct AntigravitySessionTests {
         func signedIn(_ environment: [String: String] = [:], keychain: Bool) -> Bool {
             AntigravityBackend.signedIn(environment: environment, home: home, keychain: { keychain })
         }
-        // Its Google sign-in: the keychain's.
         #expect(signedIn(keychain: true) && !signedIn(keychain: false))
         try Data(#"{"trustedWorkspaces": ["/Users/x"]}"#.utf8).write(to: settings)
         #expect(!signedIn(keychain: false))
-        // A Gemini API key it is set to use, with the key in the environment.
         try Data(#"{"modelProvider": "gemini"}"#.utf8).write(to: settings)
         #expect(signedIn(["GEMINI_API_KEY": "k"], keychain: false) && !signedIn(["GEMINI_API_KEY": ""], keychain: true))
-        // A Google Cloud project.
         try Data(#"{"gcp": {"project": "p"}}"#.utf8).write(to: settings)
         #expect(signedIn(keychain: false))
-        // The check runs nothing; no program: not installed.
         let fake = FakeClaude()
         let out = ClaudeSessionManager(backend: AntigravityBackend(base: base, signIn: { _, _ in false }), launcher: fake)
         #expect(await out.checkAvailability() == .signedOut && fake.processes.isEmpty)
@@ -439,8 +394,6 @@ struct AntigravitySessionTests {
         let missing = ClaudeSessionManager(backend: backend, launcher: QuestionSessionBackendsTests.Missing())
         #expect(await missing.checkAvailability() == .notInstalled)
     }
-
-    // MARK: - Terminal, the names, the config
 
     @Test func handingOffResumesTheConversationInTerminal() async throws {
         let fake = FakeClaude()
@@ -451,7 +404,6 @@ struct AntigravitySessionTests {
         chunk(process, "Hello")
         try respond(process, "session/prompt", result: ["stopReason": "end_turn"])
         _ = await collect(stream)
-        // `agy --conversation <the ACP session's id>` in the folder (checked: it resumes it); a follow-up as -i's value.
         let (arguments, directory, _) = try await session.handOffOnceEnded(program: "/u/agy")
         #expect(arguments == ["/u/agy", "--conversation", "d50c263c-uuid"] && directory == folder && process.terminated)
         #expect(backend.terminalArguments(program: "/u/agy", sessionID: "x", agentSessionID: "c1", resume: true, followUp: true)
@@ -468,7 +420,6 @@ struct AntigravitySessionTests {
         #expect(AIChoice(id: "antigravitySession") == .cli(.antigravity))
         #expect(backend.directory.lastPathComponent == "antigravity-session" && !backend.usesProviderSettings)
         #expect(SessionAgent.antigravity.environmentVariables.contains("GEMINI_API_KEY"))
-        // @agent keeps Gemini CLI.
         #expect(AgentKind.gemini.displayName() == "Gemini CLI" && AgentKind.gemini.terminalArguments() == ["gemini", "-i"])
     }
 
@@ -486,24 +437,20 @@ struct AntigravitySessionTests {
         func object() throws -> [String: Any] {
             try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         }
-        // agy installed: Antigravity's session, every other key as it was.
         try Data(file.utf8).write(to: url)
         #expect(try Config.load(from: url).ai == .cli(.antigravity))
         #expect(try Config.migrateGeminiCLISession(at: url, antigravityInstalled: { true }))
         var moved = try object()
         #expect(moved["questionBackend"] as? String == "antigravitySession" && moved["provider"] as? String == "anthropic")
         #expect(moved["aLaterKey"] as? [Int] == [1, 2] && (moved["anthropic"] as? [String: Any])?["model"] as? String == "claude-sonnet-5-5")
-        // Once: nothing to move after.
         #expect(try !Config.migrateGeminiCLISession(at: url, antigravityInstalled: { false }))
         #expect(try object()["questionBackend"] as? String == "antigravitySession")
 
-        // No agy: the provider is the AI, its settings kept.
         try Data(file.utf8).write(to: url)
         #expect(try Config.migrateGeminiCLISession(at: url, antigravityInstalled: { false }))
         moved = try object()
         #expect(moved["questionBackend"] == nil && moved["provider"] as? String == "anthropic" && moved["aLaterKey"] as? [Int] == [1, 2])
         #expect(try Config.load(from: url).ai == .provider(.anthropic))
-        // Another CLI chosen, or no file: nothing.
         try Data(#"{"questionBackend": "kiroSession"}"#.utf8).write(to: url)
         #expect(try !Config.migrateGeminiCLISession(at: url, antigravityInstalled: { false }))
         #expect(try !Config.migrateGeminiCLISession(at: base.appendingPathComponent("none.json"), antigravityInstalled: { true }))

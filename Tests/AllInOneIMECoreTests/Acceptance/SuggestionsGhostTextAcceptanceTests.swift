@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Stands in for the on-device model: answers every request with `answer`, at once; records the requests.
 final class SuggestionsGhostModel: AppleModelBackend, @unchecked Sendable {
     let availability = AppleModelAvailability.available
     let contextSize = 4096
@@ -26,11 +25,6 @@ final class SuggestionsGhostModel: AppleModelBackend, @unchecked Sendable {
     }
 }
 
-/// Suggestions v1, spec 0: at the caret one kind shows at a time; rows (lists, queries, coding) win over ghost text and
-/// own Tab while shown. Decision 22: no AI continuation in Code (no autocomplete gray text). The AI continuation is
-/// Autocomplete's (its gray text after the caret, `SessionOutput.ghost`), on a stand-in for the on-device model here (spec
-/// 6.3): the user's provider is Apple Intelligence, so autocomplete asks nothing else (never a real provider). The rig:
-/// SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsGhostTextAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
@@ -41,8 +35,6 @@ struct SuggestionsGhostTextAcceptanceTests {
         func advance(_ seconds: TimeInterval) { value.withLock { $0 += seconds } }
     }
 
-    /// A field with autocomplete on, the provider Apple Intelligence (its on-device model, the stand-in answering
-    /// `answer`); `code`: a field that starts in Code.
     func field(_ world: SuggestionsWorld, model: SuggestionsGhostModel, uptime: Uptime, app: String = SuggestionsApps.editor,
                code: Bool = false) -> SuggestionsField {
         world.config.autocomplete = true
@@ -55,14 +47,12 @@ struct SuggestionsGhostTextAcceptanceTests {
         return code ? world.codeField(app: app, adjust) : world.field(app: app, adjust)
     }
 
-    /// The pause after typing runs out (on autocomplete's own clock): what autocomplete asks is answered.
     func pauseEnds(_ field: SuggestionsField, _ uptime: Uptime) {
         uptime.advance(0.4)
         field.host.fireTimers()
         field.settle(timeout: 5) { field.host.ghost != nil }
     }
 
-    /// Ghost text up, then a token a source applies to: the rows take its place, and Tab inserts the row.
     @Test func rowsTakeTheGhostTextsPlace() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -81,7 +71,6 @@ struct SuggestionsGhostTextAcceptanceTests {
         }
     }
 
-    /// While rows show, no ghost text comes up after a pause.
     @Test func noGhostTextWhileRowsShow() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -98,8 +87,6 @@ struct SuggestionsGhostTextAcceptanceTests {
         }
     }
 
-    /// In Code: no AI continuation (no request, no ghost text). In a language (a field of another app of the same world),
-    /// autocomplete as before.
     @Test func noAIContinuationInCode() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()

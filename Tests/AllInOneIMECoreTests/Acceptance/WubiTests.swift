@@ -3,18 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance contract for Wubi 86 (issue #187, 2026-11-27). Implementers do not edit Acceptance tests.
-// Assumed API: PinyinScheme gains `case wubi = "wubi86"` (rime-wubi's schema id), so PinyinScheme(setting: "wubi86")
-// is `.wubi`, Config.pinyinScheme stores "wubi86" and `Config.typedPinyin.schema` is "wubi86"; PinyinScheme.allCases and
-// `others` list it, it is no Shuangpin scheme; PinyinEngine.selectSchema("wubi86") is called before the next key.
-// Its name is tr("五笔 86", "Wubi 86") (`PinyinScheme.name(in:)`) in the existing "pinyinScheme" settings field. Its Rime
-// patch is `wubi86.custom.yaml` in the Rime user folder, written by the existing writers (FuzzyPinyin.apply,
-// PersonalDictionaryStore.importDictionary, given `scheme: .wubi`) the way Zhuyin's `bopomofo.custom.yaml` is, and
-// PinyinScheme.applySchemaList(.wubi, userDir:) lists the schema. EnglishWordsEngine.scheme is `.wubi` after
-// selectSchema("wubi86"). No new settings field, command or shortcut.
-
-/// A stand-in for librime: Wubi codes (as verified in rime-wubi's wubi86.dict.yaml) while "wubi86" is selected, full
-/// pinyin otherwise.
 private final class WubiEngine: PinyinEngine {
     let base = FakeEngine()
     private(set) var selected: [String] = []
@@ -46,8 +34,6 @@ private final class WubiEngine: PinyinEngine {
 
 @Suite("Wubi 86", .serialized)
 struct WubiTests {
-    /// rime-wubi's wubi86.schema.yaml at the commit the Makefile pins (152a0d3f3efe40cae216d1e3b338242446848d07), as
-    /// the Rime shared folder has it beside rime-ice's.
     static let wubiSchema = """
         # Rime schema settings
         # encoding: utf-8
@@ -135,7 +121,6 @@ struct WubiTests {
 
         """
 
-    /// A small rime-ice schema: its Traditional switch, spelling rules (fuzzy pinyin's patch needs some), its dictionary.
     static let iceSchema = """
         schema:
           schema_id: rime_ice
@@ -169,8 +154,6 @@ struct WubiTests {
         return (SettingsService(store: SettingsStore(configURL: url), platform: .mac, library: library), url)
     }
 
-    /// The Rime folders as the Mac has them: the shared one (rime-ice's schema and dictionary, Wubi's schema, the app's
-    /// filter of the candidates removed in its `lua/`) and the user's.
     private func rimeFolders() throws -> (root: URL, schema: URL, user: URL) {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("wubi-rime-\(UUID().uuidString)")
@@ -197,8 +180,6 @@ struct WubiTests {
         return host
     }
 
-    // MARK: The choice
-
     @Test func wubi86IsAWayOfItsOwnNeitherShuangpinNorZhuyin() throws {
         let scheme = PinyinScheme(setting: "wubi86")
         #expect(scheme == .wubi)
@@ -211,7 +192,6 @@ struct WubiTests {
         #expect(!PinyinScheme.shuangpin.contains(.wubi))
         #expect(scheme != .zhuyin && scheme != .full)
         #expect(scheme.schemaList.contains("wubi86"))
-        // The ones before it still mean what they did.
         #expect(PinyinScheme(setting: "bopomofo") == .zhuyin)
         #expect(PinyinScheme(setting: nil) == .full && PinyinScheme(setting: "full") == .full)
         #expect(PinyinScheme(setting: "wubi98") == .full, "an unknown way stays full pinyin")
@@ -248,7 +228,6 @@ struct WubiTests {
             if language == "zh" { #expect(choice.label == "五笔 86") }
             if language == "en" { #expect(choice.label == "Wubi 86") }
         }
-        // Every language the catalog translates the other ways into has Wubi's name too (`make strings`).
         let languages = tables.filter { $0.value["Full pinyin"]?.isEmpty == false }.map(\.key)
         #expect(!languages.isEmpty)
         for language in languages {
@@ -267,13 +246,11 @@ struct WubiTests {
         defer { try? FileManager.default.removeItem(at: wubiURL.deletingLastPathComponent()) }
         let after = Set(wubi.document().sections.flatMap(\.fields).map(\.id))
         #expect(after.isSubset(of: before), "new fields with Wubi: \(after.subtracting(before))")
-        // Shape codes are for pinyin: not shown with Wubi, as with Zhuyin.
         #expect(before.contains("shapeCode"))
         #expect(wubi.document().field("shapeCode") == nil)
     }
 
     @Test func pickingWubiLeavesTheCharactersAsTheyWere() throws {
-        // Zhuyin's Taiwan default is Zhuyin's own; the spec gives Wubi none.
         let (service, url) = try service()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         _ = try service.set("pinyinScheme", to: .string("wubi86")).get()
@@ -283,8 +260,6 @@ struct WubiTests {
         _ = try prior.set("pinyinScheme", to: .string("wubi86")).get()
         #expect(try Config.load(from: priorURL).chineseCharacters == .taiwan)
     }
-
-    // MARK: Typing
 
     @Test func nextKeyTypesWubiInThePanelAsEveryWayDoes() throws {
         final class Box { var config = Config.default }
@@ -296,12 +271,10 @@ struct WubiTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好")
 
-        // Picked in Settings: the next key types Wubi, without leaving the field.
         box.config.pinyinScheme = "wubi86"
         host.type("wqvb")
         #expect(engine.selected.last == "wubi86")
         #expect(engine.rawInput == "wqvb")
-        // Only in the panel (its input line), the first row chosen; nothing in the field before a pick, nor marked there.
         #expect(host.document == "你好")
         #expect(host.marked.isEmpty)
         #expect(host.preedit.contains("wqvb"), "\(host.preedit)")
@@ -311,14 +284,11 @@ struct WubiTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你好")
 
-        // Four codes and one candidate left: nothing goes in by itself.
         host.type("lgyi")
         #expect(engine.rawInput == "lgyi" && host.document == "你好你好")
         host.press(FakeHost.space)
         #expect(host.document == "你好你好国")
 
-        // A digit picks its row; the next row is chosen with pinyin's keys in each layout (side by side, the default:
-        // → moves, ↑↓ turn the page; in a column: ↓ moves), and Space picks the row chosen.
         host.type("wqvb")
         host.type("2")
         #expect(host.document == "你好你好国您好")
@@ -328,20 +298,18 @@ struct WubiTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你好国您好特性")
         box.config.candidateLayout = .vertical
-        _ = host.session.applySettings()  // as the shell does when the settings change
+        _ = host.session.applySettings()
         host.type("trnt")
         host.press(FakeHost.down)
         #expect(host.panel?.highlighted == 1)
         host.press(FakeHost.space)
         #expect(host.document == "你好你好国您好特性特性")
 
-        // Esc drops what is typed.
         host.type("g")
         host.press(FakeHost.escape)
         #expect(engine.rawInput.isEmpty && host.document == "你好你好国您好特性特性")
         #expect(host.panel?.rows.contains { $0.text == "一" } != true)
 
-        // Back to full pinyin: the next key types it again.
         box.config.pinyinScheme = "full"
         host.type("nihao")
         #expect(engine.selected.last == "rime_ice")
@@ -360,8 +328,6 @@ struct WubiTests {
         #expect(host.composer.oneAt?.letters == "im")
         #expect(host.document.isEmpty)
     }
-
-    // MARK: What goes with pinyin and what doesn't
 
     @Test func englishWordsDoNotJoinWubiCandidates() {
         var config = Config.default
@@ -405,7 +371,6 @@ struct WubiTests {
         #expect(wubi.contains("lua_filter@*\(RemovedCandidates.luaFilter)"), "\(wubi)")
         #expect(!wubi.contains("derive/"), "no fuzzy pinyin: \(wubi)")
         #expect(!wubi.contains("allinoneime_personal"), "no pinyin personal dictionaries: \(wubi)")
-        // Words learned stay in Wubi's own user dictionary.
         #expect(!wubi.contains("user_dict: rime_ice"), "\(wubi)")
 
         _ = try FuzzyPinyin.apply(["n-l"], characters: .simplified, scheme: .wubi, shapeCode: .moqi, schema: schema, userDir: user)
@@ -418,7 +383,6 @@ struct WubiTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let patch = user.appendingPathComponent("wubi86.custom.yaml")
         func text() throws -> String { try String(contentsOf: patch, encoding: .utf8) }
-        // rime-wubi's dictionary is in Simplified characters: Traditional ones are converted as rime-ice's are.
         #expect(try FuzzyPinyin.apply([], characters: .taiwan, scheme: .wubi, schema: schema, userDir: user) == .written)
         #expect(try text().contains("s2twp.json"))
         #expect(try FuzzyPinyin.apply([], characters: .hongkong, scheme: .wubi, schema: schema, userDir: user) == .written)
@@ -434,16 +398,13 @@ struct WubiTests {
         let patch = user.appendingPathComponent("wubi86.custom.yaml")
         #expect(try FuzzyPinyin.apply([], characters: .taiwan, scheme: .wubi, schema: schema, userDir: user) == .written)
         #expect(FileManager.default.fileExists(atPath: patch.path))
-        // Another way picked: the app's Wubi patch goes (only what is used is deployed).
         _ = try FuzzyPinyin.apply([], characters: .taiwan, scheme: .full, schema: schema, userDir: user)
         #expect(!FileManager.default.fileExists(atPath: patch.path))
-        // The user's own is left as it is.
         let mine = "patch:\n  menu/page_size: 9\n"
         try mine.write(to: patch, atomically: true, encoding: .utf8)
         _ = try FuzzyPinyin.apply([], characters: .taiwan, scheme: .wubi, schema: schema, userDir: user)
         #expect(try String(contentsOf: patch, encoding: .utf8) == mine)
 
-        // The schema list names Wubi's schema; a user's own list is left alone.
         let list = user.appendingPathComponent("default.custom.yaml")
         #expect(try PinyinScheme.applySchemaList(.wubi, userDir: user) == .written)
         let listed = try #require(PinyinScheme.listedSchemas(String(contentsOf: list, encoding: .utf8)))

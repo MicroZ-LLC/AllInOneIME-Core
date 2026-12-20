@@ -2,8 +2,6 @@ import Foundation
 import Testing
 import AllInOneIMECore
 
-/// The developer's recording of a field's text-input calls (`HostCallRecording`): typed text only as lengths unless it
-/// is asked for, everything else as the field told it, and every line read back.
 struct HostCallRecordingTests {
     let redacted = HostCallRecording(keepsText: false)
     let kept = HostCallRecording(keepsText: true)
@@ -15,8 +13,6 @@ struct HostCallRecordingTests {
         #expect(HostCallRecording.parse(kept.header())?.fields["text"] == .bool(true))
     }
 
-    /// What a field holds or is given is its length only, unless the recording keeps text; ranges as told, NSNotFound
-    /// as null.
     @Test func textIsALengthUnlessKept() throws {
         let fields: [String: HostCallRecording.Field] = ["range": .range(location: 3, length: 4), "answer": .text("secret 你好")]
         let line = redacted.call("attributedSubstring", at: 1.23456, fields)
@@ -32,7 +28,6 @@ struct HostCallRecordingTests {
         #expect(none.fields["answer"] == .null && none.range("answer") == nil && none.length("text") == nil)
     }
 
-    /// A key that types a character is "text" and its length, no key code; named keys and shortcuts are kept.
     @Test func aTypedKeyIsOnlyItsLength() throws {
         let letter = KeyEvent(keyCode: 0x00, characters: "a")
         let line = redacted.event("keyDown", at: 0, redacted.key(letter))
@@ -50,7 +45,6 @@ struct HostCallRecordingTests {
         let capital = KeyEvent(keyCode: 0x00, characters: "A", modifiers: [.shift, .leftShift])
         let shifted = try #require(HostCallRecording.parse(redacted.event("keyDown", at: 0, redacted.key(capital))))
         #expect(shifted.string("key") == "text" && shifted.string("mods") == "shift" && shifted.string("chars") == nil)
-        // A shortcut with more than one character (a layout's, a made-up event's): its length, never the text.
         let odd = KeyEvent(keyCode: 0x09, characters: "pin", charactersIgnoringModifiers: "pin", modifiers: .control)
         let oddLine = redacted.event("keyDown", at: 0, redacted.key(odd))
         let oddRead = try #require(HostCallRecording.parse(oddLine))
@@ -69,7 +63,6 @@ struct HostCallRecordingTests {
     }
 }
 
-/// Keys the tests above name.
 private enum FakeKeys {
     static let enter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
 }

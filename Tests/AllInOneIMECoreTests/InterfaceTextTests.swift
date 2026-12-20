@@ -4,11 +4,7 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEText
 
-/// Interface text and its language: `UIString`, the catalog lookup (`InterfaceText`), picking the language
-/// (`InterfaceLanguage`), and the config value.
 struct InterfaceTextTests {
-    /// A folder standing in for an app: `<code>.lproj/Localizable.strings` with `tables[code]`, as the Makefile
-    /// compiles the catalog (an XML property list). A new folder each time: Bundle keeps what it has read.
     static func app(_ tables: [String: [String: String]]) throws -> Bundle {
         let root = TestScratch.temporary("interface-text-\(UUID().uuidString)")
         for (code, table) in tables {
@@ -22,11 +18,8 @@ struct InterfaceTextTests {
 
     static func lproj(_ app: Bundle, _ code: String) throws -> Bundle { try #require(InterfaceText.bundle(code, app: app)) }
 
-    /// Reading the lookup leaves it as it was (0.6.8): it used to wrap the stored function in two more thunks at each
-    /// read, so a long session in a translated interface went deeper with every text until the stack ran out. After
-    /// 200,000 reads the lookup still runs on a thread with a small stack.
     @Test func readingTheLookupDoesntDeepenIt() {
-        _ = UIText.app  // the first read of UIText installs the app's lookup, as it does in the input method
+        _ = UIText.app
         var lookup = InterfaceText.lookup
         for _ in 0..<200_000 { lookup = InterfaceText.lookup }
         let done = DispatchSemaphore(value: 0)
@@ -39,8 +32,6 @@ struct InterfaceTextTests {
         #expect(done.wait(timeout: .now() + 10) == .success)
     }
 
-    // MARK: UIString
-
     @Test func literalsBecomeFormats() {
         let n = 3, name = "Ada"
         let text: UIString = "\(n) items for \(name), 100% done"
@@ -49,7 +40,6 @@ struct InterfaceTextTests {
         #expect(text.text == "3 items for Ada, 100% done")
         let plain: UIString = "50% off"
         #expect(plain.format == "50%% off" && plain.arguments.isEmpty && plain.text == "50% off")
-        // An argument is never read as a format.
         let odd = "%@ %d %%"
         let quoted: UIString = "“\(odd)”"
         #expect(quoted.format == "“%@”" && quoted.text == "“%@ %d %%”")
@@ -63,8 +53,6 @@ struct InterfaceTextTests {
         #expect(joined.format == "%@ of %@, 50%%" && joined.arguments == ["2", "3"] && joined.text == "2 of 3, 50%")
     }
 
-    // MARK: Translations
-
     @Test func translateFillsTheArgumentsIn() throws {
         let app = try Self.app(["fr": ["%@ items": "%@ éléments", "%@ of %@": "%2$@ sur %1$@", "100%% done": "fini à 100 %%",
                                        "Open": "Ouvrir"]])
@@ -77,17 +65,16 @@ struct InterfaceTextTests {
         #expect(InterfaceText.translate("Close", in: fr) == nil)
     }
 
-    /// A translation that doesn't fit its arguments is no translation: never a crash, nor garbage.
     @Test func badTranslationsGiveNil() throws {
         let app = try Self.app(["fr": ["%@ items": "%@ %@ éléments", "Saved": "%d enregistrés", "%@ left": "il reste %3$@",
                                        "Done": "Fini %", "%@ new": "%1$@ nouveaux, %@", "Zero %@": "%0$@"]])
         let fr = try Self.lproj(app, "fr")
         let n = 2
-        #expect(InterfaceText.translate("\(n) items", in: fr) == nil)  // two arguments for one
-        #expect(InterfaceText.translate("Saved", in: fr) == nil)  // %d
-        #expect(InterfaceText.translate("\(n) left", in: fr) == nil)  // the third of one
-        #expect(InterfaceText.translate("Done", in: fr) == nil)  // a lone %
-        #expect(InterfaceText.translate("\(n) new", in: fr) == "2 nouveaux, 2")  // positional and in order
+        #expect(InterfaceText.translate("\(n) items", in: fr) == nil)
+        #expect(InterfaceText.translate("Saved", in: fr) == nil)
+        #expect(InterfaceText.translate("\(n) left", in: fr) == nil)
+        #expect(InterfaceText.translate("Done", in: fr) == nil)
+        #expect(InterfaceText.translate("\(n) new", in: fr) == "2 nouveaux, 2")
         #expect(InterfaceText.translate("Zero \(n)", in: fr) == nil)
     }
 
@@ -97,9 +84,8 @@ struct InterfaceTextTests {
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "zh-Hans", app: app) == "共 5 个")
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "en", app: app) == "5 items")
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "fr", app: app) == "5 éléments")
-        #expect(InterfaceText.text("关闭", "Close", language: "fr", app: app) == "Close")  // not translated yet
-        #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "de", app: app) == "5 items")  // no de.lproj
-        // A key of its own, where the English text has another meaning elsewhere.
+        #expect(InterfaceText.text("关闭", "Close", language: "fr", app: app) == "Close")
+        #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "de", app: app) == "5 items")
         #expect(InterfaceText.text("删除", "Remove", key: "remove.delete", language: "fr", app: app) == "Supprimer")
         #expect(InterfaceText.text("删除", "Remove", key: "remove.delete", language: "en", app: app) == "Remove")
         #expect(InterfaceText.text("移除", "Remove", language: "fr", app: app) == "Remove")
@@ -108,14 +94,12 @@ struct InterfaceTextTests {
     @Test func configTextUsesTheLanguage() {
         #expect(AIConfig.Text(chinese: true).language == "zh-Hans" && AIConfig.Text(chinese: false).language == "en")
         var text = AIConfig.Text(language: "fr")
-        #expect(!text.chinese && text.layout(.vertical) == "Vertical")  // no fr.lproj in the test bundle: English
+        #expect(!text.chinese && text.layout(.vertical) == "Vertical")
         text.chinese = true
         #expect(text.language == "zh-Hans" && text.layout(.vertical) == "竖排")
         #expect(AIConfig.Text(language: "zh-Hant").chinese)
         #expect(AIConfig.Environment(chinese: true).language == "zh-Hans" && AIConfig.Environment(language: "fr").language == "fr")
     }
-
-    // MARK: The language
 
     static let shipped = ["en", "zh-Hans"]
 
@@ -139,7 +123,6 @@ struct InterfaceTextTests {
         #expect(InterfaceLanguage.pick(preferred: preferred, shipped: shipped) == expected, "\(preferred)")
     }
 
-    /// The language with a region, else the language alone, else another variant of it in the same script.
     @Test func pickPrefersTheRegion() {
         #expect(InterfaceLanguage.pick(preferred: ["pt-BR"], shipped: ["en", "zh-Hans", "pt"]) == "pt")
         #expect(InterfaceLanguage.pick(preferred: ["pt-BR"], shipped: ["en", "zh-Hans", "pt", "pt-PT"]) == "pt")
@@ -147,14 +130,10 @@ struct InterfaceTextTests {
         #expect(InterfaceLanguage.pick(preferred: ["es-419"], shipped: ["en", "zh-Hans", "es-MX"]) == "es-MX")
         #expect(InterfaceLanguage.pick(preferred: ["sr-Latn-RS"], shipped: ["en", "zh-Hans", "sr-Latn"]) == "sr-Latn")
         #expect(InterfaceLanguage.pick(preferred: ["sr-Cyrl-RS", "en"], shipped: ["en", "zh-Hans", "sr-Latn"]) == "en")
-        // Spelled as shipped.
         #expect(InterfaceLanguage.pick(preferred: ["PT_BR"], shipped: ["en", "zh-Hans", "pt-br"]) == "pt-br")
         #expect(InterfaceLanguage.pick(preferred: ["zh-TW"], shipped: ["en", "zh-Hans", "zh_Hant"]) == "zh_Hant")
     }
 
-    /// The languages the apps ship (`StringCatalogCheck.languages`, compiled into `<code>.lproj`), from the system's
-    /// preferred languages: a region is its language, Traditional Chinese never Simplified, Portugal's Portuguese
-    /// Brazil's rather than English.
     static let everyLanguage = InterfaceLanguage.builtIn + StringCatalogCheck.languages
 
     @Test(arguments: [
@@ -170,7 +149,6 @@ struct InterfaceTextTests {
         #expect(InterfaceLanguage.pick(preferred: preferred, shipped: Self.everyLanguage) == expected, "\(preferred)")
     }
 
-    /// Only Simplified Chinese takes `tr`'s first argument; Traditional Chinese is a catalog language like the others.
     @Test func simplifiedOrTraditional() {
         for code in ["zh-Hans", "zh-CN", "zh", "zh_Hans_SG"] { #expect(InterfaceLanguage.isSimplifiedChinese(code), "\(code)") }
         for code in ["zh-Hant", "zh-TW", "zh-HK", "en", "ja"] { #expect(!InterfaceLanguage.isSimplifiedChinese(code), "\(code)") }
@@ -178,7 +156,6 @@ struct InterfaceTextTests {
         let lookup: InterfaceText.Lookup = { key, language in language == "zh-Hant" && key == "Open" ? "打開" : nil }
         #expect(InterfaceText.text("打开", "Open", language: "zh-Hant", lookup: lookup) == "打開")
         #expect(InterfaceText.text("打开", "Open", language: "zh-Hans", lookup: lookup) == "打开")
-        // Names written in Chinese in the code are Simplified Chinese's; Traditional Chinese has the system's.
         #expect(Language.french.name(in: "zh-Hans") == "法语" && Language.french.name(in: "zh-Hant") == "法文")
         #expect(OutputLanguage("ja").name(in: "zh-Hans") == "日语" && OutputLanguage("ja").name(in: "zh-Hant") == "日文")
         #expect(OutputLanguage("zh-Hant").name(in: "zh-Hant") == "繁體中文")
@@ -194,7 +171,6 @@ struct InterfaceTextTests {
         for value in [nil, "", "de", "zh-Hant", "Base"] {
             #expect(InterfaceLanguage.code(forSetting: value, shipped: shipped + ["Base"]) == nil, "\(value ?? "nil")")
         }
-        // Saved as older versions read it.
         #expect(InterfaceLanguage.setting(for: "zh-Hans") == "zh" && InterfaceLanguage.setting(for: "en") == "en")
         #expect(InterfaceLanguage.setting(for: "fr") == "fr" && InterfaceLanguage.setting(for: "pt-BR") == "pt-BR")
         for code in shipped { #expect(InterfaceLanguage.code(forSetting: InterfaceLanguage.setting(for: code), shipped: shipped) == code) }
@@ -212,7 +188,6 @@ struct InterfaceTextTests {
         #expect(InterfaceLanguage.isChinese("zh-Hans") && InterfaceLanguage.isChinese("zh-Hant") && !InterfaceLanguage.isChinese("en"))
     }
 
-    /// Language names follow the interface language; Chinese and English as before.
     @Test func languageNamesInTheInterfaceLanguage() {
         #expect(Language.french.name(in: "zh-Hans") == "法语" && Language.french.name(in: "en") == "French")
         #expect(Language.french.name(in: "fr").lowercased() == "français")
@@ -222,8 +197,6 @@ struct InterfaceTextTests {
         #expect(OutputLanguage("ja").name(in: "fr").lowercased() == "japonais")
         #expect(OutputLanguage("hi").name(in: "en") == "Hindi" && OutputLanguage("hi").name(in: "zh-Hans") == "印地语")
     }
-
-    // MARK: The config
 
     @Test func configKeepsTheCode() throws {
         func decode(_ json: String) throws -> Config { try JSONDecoder().decode(Config.self, from: Data(json.utf8)) }
@@ -241,15 +214,11 @@ struct InterfaceTextTests {
         defer { try? FileManager.default.removeItem(at: url) }
         #expect(ConfigFile.uiLanguage(from: url) == nil)
         try Data(#"{"uiLanguage": "fr", "maxTokens": "not a number"}"#.utf8).write(to: url)
-        #expect(ConfigFile.uiLanguage(from: url) == "fr")  // read even where the whole config can't be
+        #expect(ConfigFile.uiLanguage(from: url) == "fr")
         try Data(#"{"uiLanguage": null}"#.utf8).write(to: url)
         #expect(ConfigFile.uiLanguage(from: url) == nil)
     }
 
-    // MARK: Without .lproj bundles (Windows, Android, Linux)
-
-    /// Fixtures/interface-text.xcstrings: French and German entries, a key of its own, an entry not translated, an empty
-    /// one, one with only plural variations and a stale one.
     static func fixture() throws -> Data {
         let url = try #require(Bundle.module.url(forResource: "interface-text", withExtension: "xcstrings", subdirectory: "Fixtures"))
         return try Data(contentsOf: url)
@@ -259,12 +228,12 @@ struct InterfaceTextTests {
         let data = try Self.fixture()
         let fr = try StringCatalog.table("fr", from: data)
         #expect(fr["%@ items"] == "%@ éléments" && fr["Move %@ to %@"] == "Déplacer %1$@ vers %2$@" && fr["100%% done"] == "fini à 100 %%")
-        #expect(fr["remove.delete"] == "Supprimer")  // a key of its own
-        #expect(fr["Close"] == nil && fr["Open"] == nil)  // not translated; translated as nothing
-        #expect(fr["%@ files"] == nil)  // only plural variations, which tr doesn't use: English
+        #expect(fr["remove.delete"] == "Supprimer")
+        #expect(fr["Close"] == nil && fr["Open"] == nil)
+        #expect(fr["%@ files"] == nil)
         #expect(fr.count == 5)
         #expect(try StringCatalog.table("en", from: data) == ["remove.delete": "Remove"])
-        #expect(try StringCatalog.table("ja", from: data).isEmpty)  // a language the catalog doesn't have
+        #expect(try StringCatalog.table("ja", from: data).isEmpty)
         #expect(try StringCatalog.languages(in: data) == ["de", "en", "fr"])
         #expect(throws: (any Error).self) { try StringCatalog.table("fr", from: Data("not a catalog".utf8)) }
     }
@@ -277,23 +246,20 @@ struct InterfaceTextTests {
         #expect(InterfaceText.translate("100% done", in: fr) == "fini à 100 %")
         #expect(InterfaceText.translate("Remove", key: "remove.delete", in: fr) == "Supprimer")
         #expect(InterfaceText.translate("Close", in: fr) == nil)
-        // The bundle path's placeholder checks: never a crash, nor garbage.
         #expect(InterfaceText.translate("\(n) left", in: ["%@ left": "il reste %3$@"]) == nil)
         #expect(InterfaceText.translate("Saved", in: ["Saved": "%d enregistrés"]) == nil)
         #expect(InterfaceText.translate("\(n) new", in: ["%@ new": "%1$@ nouveaux, %@"]) == "4 nouveaux, 4")
 
-        // Every language through one lookup, as a shell without bundles sets `InterfaceText.lookup`.
         let lookup = InterfaceText.tableLookup(try StringCatalog.tables(from: Self.fixture()))
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "fr", lookup: lookup) == "4 éléments")
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "de", lookup: lookup) == "4 Einträge")
-        #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "ja", lookup: lookup) == "4 items")  // no such language
-        #expect(InterfaceText.text("关闭", "Close", language: "fr", lookup: lookup) == "Close")  // not translated yet
+        #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "ja", lookup: lookup) == "4 items")
+        #expect(InterfaceText.text("关闭", "Close", language: "fr", lookup: lookup) == "Close")
         #expect(InterfaceText.text("删除", "Remove", key: "remove.delete", language: "fr", lookup: lookup) == "Supprimer")
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "zh-Hans", lookup: lookup) == "共 4 个")
         #expect(InterfaceText.text("共 \(n) 个", "\(n) items", language: "en", lookup: lookup) == "4 items")
     }
 
-    /// %@, %n$@ and %% filled in by hand, the same on every Foundation.
     @Test func fillByHand() {
         #expect(InterfaceText.fill("%2$@ sur %1$@, %%, %@", ["a", "b"]) == "b sur a, %, a")
         #expect(InterfaceText.fill("plain", []) == "plain" && InterfaceText.fill("%%", []) == "%")
@@ -301,23 +267,17 @@ struct InterfaceTextTests {
         #expect(InterfaceText.fill("%0$@", ["x"]) == nil && InterfaceText.fill("%1$", ["x"]) == nil)
         #expect(InterfaceText.fill("100 %", []) == nil && InterfaceText.fill("% f", []) == nil)
         #expect(InterfaceText.fill("%1$d", ["1"]) == nil && InterfaceText.fill("%s", ["1"]) == nil)
-        #expect(InterfaceText.fill("“%@”", ["%@ %d %%"]) == "“%@ %d %%”")  // an argument is never read as a format
+        #expect(InterfaceText.fill("“%@”", ["%@ %d %%"]) == "“%@ %d %%”")
         #expect(InterfaceText.fill("%@ – %@", ["é🙂", "中文"]) == "é🙂 – 中文")
         #expect(InterfaceText.fill("%99999999999999999999$@", ["x"]) == nil)
     }
 
-    // MARK: The catalog
-
-    /// The core's package root (this file is Tests/AllInOneIMECoreTests/InterfaceTextTests.swift).
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// Resources/Localizable.xcstrings, the core's text: a String Catalog in English, whose translations fit their keys'
-    /// arguments (else the app shows English for them).
     @Test func catalogTranslationsFit() throws {
         try StringCatalogCheck.translationsFit(Self.root.appendingPathComponent("Resources/Localizable.xcstrings"))
     }
 
-    /// Every interface language has every key in use, and its placeholders are the English's; French is spaced as French.
     @Test func everyLanguageHasEveryKey() throws {
         let catalog = Self.root.appendingPathComponent("Resources/Localizable.xcstrings")
         try StringCatalogCheck.everyKeyTranslated(catalog)
@@ -333,8 +293,6 @@ struct InterfaceTextTests {
         #expect(StringCatalogCheck.arguments("50% off") == nil && StringCatalogCheck.arguments("%d") == nil)
     }
 
-    /// The core's catalog read without Apple's tools, as the Windows shell reads it (`StringCatalog`): every language
-    /// has a table with every key in use, Traditional Chinese's filled in and looked up as the shell's `tr` does.
     @Test func everyLanguageLoadsFromTheCatalog() throws {
         let data = try Data(contentsOf: Self.root.appendingPathComponent("Resources/Localizable.xcstrings"))
         let catalog = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -357,13 +315,7 @@ struct InterfaceTextTests {
     }
 }
 
-/// The interface language as the process keeps it (`UIText`): a change is told on the main queue, whatever thread made
-/// it, so a panel on screen all along redraws where it draws.
 struct InterfaceLanguageStateTests {
-    /// Told from a queue (as a session on a thread of its own changes it): the notice comes on the main queue. Not the
-    /// language itself changed, which other tests read: what it posts. The main queue is told by a mark of the test's
-    /// own on it, not by the thread: off Apple platforms its work may run on another thread than the main one (on Linux,
-    /// under swift-testing, a worker thread).
     @Test func aChangeMadeOffTheMainThreadIsToldOnIt() async {
         final class Observer: @unchecked Sendable { var token: NSObjectProtocol? }
         struct Mark: @unchecked Sendable { let key = DispatchSpecificKey<Bool>() }
@@ -386,7 +338,6 @@ struct InterfaceLanguageStateTests {
         #expect(onMain == true, "told on the main queue (nil: not told within 10 s)")
     }
 
-    /// The main queue's work is on it, wherever it runs; a queue of its own isn't.
     @Test func theMainQueueIsToldByItsWork() async {
         let onMain = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             DispatchQueue.main.async { continuation.resume(returning: MainQueue.isCurrent) }

@@ -2,20 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for Troubleshoot's Accessibility finding (0.6.9: when Accessibility isn't allowed, the finding lists
-// what doesn't work without it), written from the brief by an independent reviewer; the implementer may not edit them.
-// The fixtures are DoctorAcceptanceTests.swift's (`Doc.healthy`).
-//
-//   ax_listsWhatDoesntWorkWithoutIt      English: the list a user reads covers each thing that needs Accessibility
-//   ax_listsItInChineseToo               the same list in Chinese
-//   ax_keepsItsFixAndTheToggleHint       not yet asked counts as not allowed; the fix opens Privacy → Accessibility; the
-//                                        "turn it off and on again" hint, in both languages
-//   ax_allowedListsNothing               allowed: fine, no list
-//   ax_theModelReadsItOnOneLine          `Doctor.report` (what a question sends): each finding on one line, the list on it
-
 enum DAX {
-    /// What doesn't work without Accessibility, each as words a line of the list must have (any one of a group, every
-    /// group): English and Chinese.
     static let english: [(String, [[String]])] = [
         ("keys a list takes reaching some apps", [["key"], ["list", "↓"], ["app"]]),
         ("multi-line text into terminals", [["terminal"], ["line"]]),
@@ -49,7 +36,6 @@ enum DAX {
         return facts
     }
 
-    /// The lines of `detail` that say what doesn't work, and which item none of them says.
     static func missing(_ items: [(String, [[String]])], in detail: String) -> [String] {
         let lines = detail.split(whereSeparator: \.isNewline).map(String.init)
         return items.filter { _, groups in
@@ -64,7 +50,6 @@ struct DoctorAccessibilityAcceptanceTests {
         #expect(finding.status != .ok)
         let detail = try #require(finding.detail, "no list")
         #expect(DAX.missing(DAX.english, in: detail).isEmpty, "not listed: \(DAX.missing(DAX.english, in: detail))\n\(detail)")
-        // The list is a list: a line each, more than a sentence.
         #expect(detail.split(whereSeparator: \.isNewline).count >= DAX.english.count, "\(detail)")
     }
 
@@ -73,7 +58,6 @@ struct DoctorAccessibilityAcceptanceTests {
         let detail = try #require(finding.detail, "no list")
         #expect(DAX.missing(DAX.chinese, in: detail).isEmpty, "not listed: \(DAX.missing(DAX.chinese, in: detail))\n\(detail)")
         #expect(detail.split(whereSeparator: \.isNewline).count >= DAX.chinese.count, "\(detail)")
-        // Chinese, not English left in (beyond names: Chrome, @agent …).
         #expect(!detail.contains("terminal") && !detail.contains("clipboard history") && !detail.contains("password"), "\(detail)")
     }
 

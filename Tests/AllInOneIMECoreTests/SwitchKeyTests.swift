@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The key that switches the input language (`Config.switchKey`, 0.7.4): Shift by default, or Caps Lock. Its config key,
-/// its sync through iCloud, its field in the settings document, and the session going by it.
 @Suite(.serialized)
 struct SwitchKeyTests {
     let t0 = SyncRig.t0
@@ -13,21 +11,16 @@ struct SwitchKeyTests {
     func decode(_ json: String) throws -> Config { try JSONDecoder().decode(Config.self, from: Data(json.utf8)) }
     func encoded(_ config: Config) throws -> String { String(decoding: try JSONEncoder().encode(config), as: UTF8.self) }
 
-    // MARK: The config
-
     @Test func shiftByDefaultAndCapsLockWrittenOnlyWhenChosen() throws {
-        // Shift: a new install, a file from before the setting, a value a later version added, one of the wrong type.
         #expect(Config.default.switchKey == .shift && Config.fresh.switchKey == .shift)
         #expect(try decode("{}").switchKey == .shift)
         #expect(try decode(#"{"switchKey": "rightOption"}"#).switchKey == .shift)
         #expect(try decode(#"{"switchKey": 1}"#).switchKey == .shift)
         #expect(try decode(#"{"switchKey": "shift"}"#).switchKey == .shift)
-        // Chosen: kept, and written.
         let capsLock = try decode(#"{"switchKey": "capsLock"}"#)
         #expect(capsLock.switchKey == .capsLock)
         #expect(try encoded(capsLock).contains(#""switchKey":"capsLock""#))
         #expect(try decode(try encoded(capsLock)).switchKey == .capsLock)
-        // Shift isn't written: a file from before the setting doesn't gain the key, nor one back on Shift.
         var back = capsLock
         back.switchKey = .shift
         let (written, fresh) = (try encoded(back), try encoded(.default))
@@ -35,11 +28,8 @@ struct SwitchKeyTests {
         #expect(Config.allKeys.contains("switchKey") && SwitchKey.allCases.map(\.rawValue) == ["shift", "capsLock"])
     }
 
-    // MARK: iCloud
-
     @Test func syncedWithTheOtherSettingsEitherWay() throws {
         #expect(ICloudSync.settingsKeys.contains("switchKey") && ICloudSync.category(of: "switchKey") == .settings)
-        // Synced at Shift too (not written into the file then), so another Mac goes back to Shift with this one.
         #expect(ICloudSync.values(of: .default, in: [.settings])["switchKey"] == .string("shift"))
         var config = Config.default
         config.switchKey = .capsLock
@@ -73,7 +63,6 @@ struct SwitchKeyTests {
         #expect(try b.config().switchKey == .capsLock)
         let entry = try #require(try rig.settingsJSON()["switchKey"] as? [String: Any])
         #expect(entry["value"] as? String == "capsLock")
-        // Back to Shift on B: A follows, and its file no longer names one.
         try b.edit(at: t(5)) { $0.switchKey = .shift }
         #expect(b.sync(at: t(6)).uploaded == ["switchKey"])
         #expect(a.sync(at: t(7)).applied == ["switchKey"])
@@ -81,8 +70,6 @@ struct SwitchKeyTests {
         #expect(!(try String(contentsOf: a.configURL, encoding: .utf8)).contains("switchKey"))
         #expect(a.sync(at: t(8)).applied.isEmpty && b.sync(at: t(9)).uploaded.isEmpty)
     }
-
-    // MARK: The settings document
 
     @Test func underTheInputLanguagesOnTheMacOnly() throws {
         let folder = TestScratch.temporary("switch-key-\(UUID().uuidString)", isDirectory: true)
@@ -94,7 +81,6 @@ struct SwitchKeyTests {
         let mac = SettingsService(store: SettingsStore(configURL: url), platform: .mac, library: library)
         let input = try #require(mac.document().sections.first { $0.id == "input" })
         let ids = input.fields.map(\.id)
-        // Under them, after Code, before the candidate layout (as the Mac's window has it).
         #expect(ids.firstIndex(of: "switchKey").map { $0 + 1 } == ids.firstIndex(of: "candidateLayout"), "\(ids)")
         #expect(ids.firstIndex(of: "inputLanguages").map { $0 < (ids.firstIndex(of: "switchKey") ?? 0) } == true, "\(ids)")
         let field = try #require(input.fields.first { $0.id == "switchKey" })
@@ -108,12 +94,10 @@ struct SwitchKeyTests {
             Issue.record("a key this version doesn't know is refused")
             return
         }
-        // Caps Lock chosen: its row says it no longer locks capitals, and the input languages' names it.
         let after = try #require(mac.document().sections.first { $0.id == "input" })
         #expect(after.fields.first { $0.id == "switchKey" }?.help == inItsLanguage(mac) { UIText.switchKeyHelp(.capsLock) })
         #expect(after.fields.first { $0.id == "inputLanguages" }?.help
                 == inItsLanguage(mac) { UIText.inputLanguagesHelp(.capsLock, switches: true) })
-        // Windows doesn't turn the lock off: no field there.
         let windows = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library)
         #expect(windows.document().field("switchKey") == nil)
     }
@@ -128,8 +112,6 @@ struct SwitchKeyTests {
             #expect(SwitchKey.allCases.map(UIText.name) == ["Tap Shift", "Caps Lock"])
         }
     }
-
-    // MARK: The session
 
     final class Rig {
         var config: Config
@@ -177,15 +159,12 @@ struct SwitchKeyTests {
         let rig = Rig(.capsLock)
         rig.capsLock(on: true)
         #expect(rig.input == .language(.english) && rig.host.platformActions == [.setCapsLock(false)])
-        // The lock turned off, as asked: no second switch.
         rig.capsLock(on: false)
         #expect(rig.input == .language(.english) && rig.host.platformActions == [.setCapsLock(false)])
         rig.capsLock(on: true)
         #expect(rig.input == .language(.chinese) && rig.host.platformActions == [.setCapsLock(false), .setCapsLock(false)])
-        // A tap of Shift is just Shift.
         rig.shiftTap()
         #expect(rig.input == .language(.chinese))
-        // With another modifier held, Caps Lock is the system's; fn doesn't count.
         rig.capsLock(on: false)
         rig.capsLock(on: true, held: [.command, .leftCommand])
         #expect(rig.input == .language(.chinese) && rig.host.platformActions.count == 2)

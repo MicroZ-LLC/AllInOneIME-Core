@@ -3,27 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Follow-up of the front context review, 0.7.8 (owner decisions, 2026-12-15), item F7, written from the finding's text
-// by a separate agent (AGENTS.md rules 11 and 20). The bug: a refused read of Ask AI's rows ahead of time (the read one @
-// or `@question` start on a typing pause for "Ask AI · with what's in front") doesn't mark the draft refused
-// (`replyState.frontRefused`, which the window's own read sets), so later paths in the same draft don't honour the
-// refusal. The scenario: Chrome, its page a stand-in that counts every wake, reader made and read; one @ and a request
-// ("@总结这个", pinyin), the read ahead refused (the reader throws `FrontContextRefusal.privateField`: the focus moved, the
-// field couldn't be verified); then in the same draft, never emptied (⌫ back to "@" only), `@reply` picked and ⏎:
-// Chrome's page is never woken nor read (`composer.replyTakesPage` false), and nothing of it is sent. Through
-// FrontContextAcceptanceTests' stand-ins, with the shell's reader and the page replaced as FrontContextReplyRefusalTests
-// does. The field's password check either can't tell (Chrome's tree asleep, as the owner's Chrome) or told none.
-
 @Suite(.serialized, FrontContextOn())
 struct FollowUpFront078AheadRefusalAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
     typealias Rig = AskRowsRig
 
     static let chrome = "com.google.Chrome"
-    /// A word only the page has: a request carrying it carried the page.
     static let pageWord = "quorvexpageword"
 
-    /// Chrome's page as `@agent` and `@reply` take it (`SessionServices.page`): each wake, reader made and read counted.
     final class Page: Sendable {
         let wakes = Locked(initialState: 0)
         let readers = Locked(initialState: 0)
@@ -68,7 +55,6 @@ struct FollowUpFront078AheadRefusalAcceptanceTests {
         try #require(field.host.composer.draft == "@总结这个", "\(field.host.composer.draft)")
         try #require(await field.settle { shell.reads == 1 }, "the read ahead never ran: \(Rig.shown(field))")
         await field.wait(Rig.quiet)
-        // The same draft: back to "@" only, never emptied.
         for _ in 0..<4 { field.press(backspaceKey) }
         try #require(field.host.composer.draft == "@", "\(field.host.composer.draft)")
         field.type("reply")

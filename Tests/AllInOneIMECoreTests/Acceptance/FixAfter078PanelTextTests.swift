@@ -6,18 +6,6 @@ import Testing
 import AppKit
 #endif
 
-// Acceptance tests for the last UI fixes before 0.7.8 (aio-notes/fixafter078/SPEC.md), written from the spec by a
-// separate agent (AGENTS.md rules 11, 20), against the panel models the presenter makes and the settings document:
-//  F3. Settings › Commands: a plugin's description names its commands with the user's trigger ("~days +10", not
-//      "@days +10"). Here: the settings document's item for an installed plugin (`plugins.installed`, its `detail`),
-//      the text every platform's Settings shows for it. (That the Mac's row shows the whole text, wrapped, never cut
-//      with "…", is the SwiftUI row's: checked on screen.)
-//  F4. Esc in every panel footer where Esc does something: the typed question (Ask AI's rows: "⌥+number pick" only),
-//      the one @ list ("→ back to the app", "⌥+number pick"), `@reply`'s answers ("⏎", "⌘R") and clipboard history
-//      (⏎, "← →") show Esc too, with the words the footer's own text gives Esc there (the same words as the existing
-//      Esc hints: "clear", "cancel", "as typed", "back", "close"). Read as the Mac draws the footer: `footerHints`.
-//  F6. A screen reader hears "Answering…" once while an answer is awaited: of all the panel's accessibility elements
-//      (`PanelAccessibility.children`: the rows, the status, the footer), the waiting word is in one only.
 struct FixAfter078PanelTextTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -32,10 +20,6 @@ struct FixAfter078PanelTextTests {
         text.flatMap { c.handleKeyDown($0 == " " ? spaceKey : k(String($0))).effects }
     }
 
-    // MARK: - F4. Esc in the footer
-
-    /// What the footer's text says Esc does: the words after "Esc" in the part of the footer that names it ("Esc clear":
-    /// "clear"; "→ or Esc close": "close"; "Esc 清除": "清除"). Nil: the footer doesn't name Esc.
     static func escWords(_ footer: String) -> String? {
         for part in footer.components(separatedBy: " · ") {
             let words = part.split(separator: " ", omittingEmptySubsequences: true)
@@ -46,8 +30,6 @@ struct FixAfter078PanelTextTests {
         return nil
     }
 
-    /// The panel's footer as the Mac draws it (keycaps and words): an Esc keycap with the words the footer's text gives
-    /// Esc there. `place` names the panel in the message.
     static func expectEsc(_ model: PanelModel, _ place: String, sourceLocation: SourceLocation = #_sourceLocation) {
         let drawn = model.footerHints.hints
         let shown = drawn.map { "\($0.key) \($0.text)" }
@@ -62,8 +44,6 @@ struct FixAfter078PanelTextTests {
         }
     }
 
-    /// The typed question: "@question " and a question, Ask AI's two rows offered (the window in front may go with it),
-    /// so the footer drawn was "⌥+number pick" only. Esc clears what was typed there, as the footer's text says.
     @Test(arguments: Self.languages)
     func f4_theTypedQuestionShowsEsc(language: String) throws {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -81,8 +61,6 @@ struct FixAfter078PanelTextTests {
         Self.expectEsc(model, "the typed question (\(language))")
     }
 
-    /// The one @ list: the magic key alone, and with text typed. The footer drawn was "→ back to the app" and "⌥+number
-    /// pick"; Esc gives the magic key up (alone) or puts the text in as typed, as the footer's text says.
     @Test(arguments: Self.languages)
     func f4_theOneAtListShowsEsc(language: String) throws {
         for typed in ["", "hello there"] {
@@ -98,8 +76,6 @@ struct FixAfter078PanelTextTests {
         }
     }
 
-    /// `@reply` with a message pasted, asked: the panel while it is answered, and its three replies in. The replies'
-    /// footer drawn was "⏎ insert" and "⌘R three more"; Esc goes back, as the footer's text says.
     @Test(arguments: Self.languages)
     func f4_replysAnswersShowEsc(language: String) throws {
         let (c, _, start) = try Self.replyWaiting(at: at, tab: tab, controlV: controlV)
@@ -111,8 +87,6 @@ struct FixAfter078PanelTextTests {
         Self.expectEsc(model, "@reply's answers (\(language))")
     }
 
-    /// "@reply ", a message pasted with ⌃V, ⏎: the composer while the replies are awaited, the panel then (English), and
-    /// the request's id.
     static func replyWaiting(at: KeyEvent, tab: KeyEvent, controlV: KeyEvent) throws -> (Composer, PanelModel, Int) {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.commands = Command.catalog([])
@@ -131,8 +105,6 @@ struct FixAfter078PanelTextTests {
         return (c, PanelPresenter(config: .default, language: "en", terms: .mac).model(for: c), id)
     }
 
-    /// Clipboard history (⌃V) with more rows than a page: the footer drawn was "⏎ inserts" and "← → page"; Esc hides it,
-    /// as the footer's text says.
     @Test(arguments: Self.languages)
     func f4_clipboardHistoryShowsEsc(language: String) async throws {
         try await withInterfaceLanguage(language) {
@@ -156,10 +128,7 @@ struct FixAfter078PanelTextTests {
         }
     }
 
-    // MARK: - F6. "Answering…" said once
-
     #if canImport(AppKit)
-    /// What VoiceOver finds in the panel for `model`: each element's label (a row each, the status, the footer).
     @MainActor
     static func spokenElements(_ model: PanelModel) -> [String] {
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 400))
@@ -174,8 +143,6 @@ struct FixAfter078PanelTextTests {
         texts.reduce(0) { $0 + $1.components(separatedBy: word).count - 1 }
     }
 
-    /// An @question asked, its answer not in yet: the status says "Answering…"; the footer's accessibility text no longer
-    /// says it again ("Answering… · type the next question meanwhile · Esc close" was read after it).
     @MainActor
     @Test func f6_aQuestionAwaitedSaysAnsweringOnce() throws {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -191,11 +158,9 @@ struct FixAfter078PanelTextTests {
         try #require(model.status == .loading("Answering…"), "the premise: the answer awaited: \(model.status)")
         let said = Self.spokenElements(model)
         #expect(Self.occurrences(of: "Answering…", in: said) == 1, "VoiceOver's elements: \(said)")
-        // Said once, not left out: the announcement is the status's word.
         #expect(PanelAccessibility.spoken(model) == "Answering…")
     }
 
-    /// `@reply` asked, its replies not in yet: the status says the waiting word; no other element says it again.
     @MainActor
     @Test func f6_aReplyAwaitedSaysTheWaitingWordOnce() throws {
         let (_, model, _) = try Self.replyWaiting(at: at, tab: tab, controlV: controlV)
@@ -209,10 +174,6 @@ struct FixAfter078PanelTextTests {
     }
     #endif
 
-    // MARK: - F3. A plugin's description with the user's trigger
-
-    /// A plugin whose description names commands with "@" ("@days +10", "@github login"), with the trigger "~": its
-    /// item in Settings names them "~days +10", "~github login", in English and in Chinese; with "@" as it is.
     @Test func f3_aPluginsDescriptionUsesTheUsersTrigger() async throws {
         let folder = TestScratch.temporary("fixafter078-plugins-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

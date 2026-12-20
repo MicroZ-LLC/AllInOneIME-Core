@@ -3,15 +3,11 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// The goldens (§10, WireGoldens/*.jsonl) replayed against the server: a scripted provider, a manual clock and a task
-/// runner that runs until idle after each `>` line. `WIRE_WRITE_GOLDENS=1` writes them again from `GoldenScenarios`.
 struct WireGoldenTests {
-    /// The goldens in the test bundle.
     static var goldens: URL {
         Bundle.module.url(forResource: "WireGoldens", withExtension: nil)!
     }
 
-    /// The goldens in the package's sources, where `WIRE_WRITE_GOLDENS=1` writes them.
     static var sourceGoldens: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("WireGoldens")
     }
@@ -29,8 +25,6 @@ struct WireGoldenTests {
         }
     }
 
-    /// The same with the answers pushed on the connection's queue, as the Windows pipe has them: the same frames, in
-    /// the same order.
     @Test(arguments: names)
     func replaysWithAnswersThroughPush(_ name: String) throws {
         let url = Self.goldens.appendingPathComponent(name + ".jsonl")
@@ -42,7 +36,6 @@ struct WireGoldenTests {
         }
     }
 
-    /// Each golden is what its scenario writes: the `>` lines a client with that document would send, too.
     @Test(arguments: names)
     func scenarioWritesTheGolden(_ name: String) throws {
         let write = try #require(GoldenScenarios.all.first { $0.name == name }?.write)
@@ -67,8 +60,6 @@ struct WireGoldenTests {
         #expect(Set(files) == Set(Self.names))
     }
 
-    /// The spec's own golden (§10), as far as the Composer agrees with it: the handshake, plain typing, the draft's
-    /// start (the panel only: no composition in the document since 0.7.5), and the commit of the version picked.
     @Test func notepadImproveFollowsTheSpec() throws {
         let transcript = try WireTranscript(contentsOf: Self.goldens.appendingPathComponent("notepad-improve.jsonl"))
         let expected = transcript.steps.compactMap { if case let .expect(v, _) = $0 { v } else { nil } }

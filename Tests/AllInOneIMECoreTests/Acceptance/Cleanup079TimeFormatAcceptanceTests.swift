@@ -3,26 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the UI cleanup of 0.7.9, round 1, requirement R1 ("One time format"), written from the spec
-// (aio-notes/cleanup079/SPEC-r1.md, "The time format" and R1) by a separate agent (AGENTS.md rule 11): the implementer
-// never edits this file; if a test looks wrong, say so in the PR.
-//
-// The one format is `RelativeTime.Style.short` as it is today: "just now" / 「刚刚」, "5 min ago" / 「5 分钟前」,
-// "2 hr ago" / 「2 小时前」, "1 day ago" / 「1 天前」, "3 days ago" / 「3 天前」. Every "how long ago" the panel and the
-// settings say goes through it:
-//   R1.1 a recent question's age (the row's grey text under "@question "),
-//   R1.2 a saved answer's detail ("saved 2 hr ago", 「2 小时前保存」, 「刚刚保存」),
-//   R1.3 the suggestions panel's list age ("2 hr ago", "1 day ago", "3 days ago"),
-//   R1.4 iCloud's last sync, within a day ("3 hr ago"; a date and time after a day, as today).
-// Read through what exists today: the composer's keys and its `questionHistory`, the presenter's rows and detail,
-// `RelativeTime.ago` with the styles `.short` and `.shortThenDate` (`.words` may go: nothing here uses it), Troubleshoot's
-// findings (`Doctor.findings`), and the suggestions world of SuggestionsAcceptanceTests.swift.
-//
-// Assumptions where the spec leaves a choice:
-// 1. The ages are counted from the real clock (`Platform.current.clock`, as today); each date is set some seconds past
-//    the whole unit, so a test that runs a few seconds long still reads the same words.
-// 2. The sweep (`everyAgeIsSaidInTheOneFormat`): for every age, the panel's words (`InterfaceWords.ago`, which the recent
-//    questions and the saved answer use today) and iCloud's within a day (`.shortThenDate`) are exactly `.short`'s.
 @Suite(MacTerms())
 struct Cleanup079TimeFormatAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -34,13 +14,11 @@ struct Cleanup079TimeFormatAcceptanceTests {
         for ch in s { _ = c.handleKeyDown(ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// "@question " with the recent questions `entries` (question, seconds ago), nothing typed after it.
     func recentQuestions(_ entries: [(String, TimeInterval)]) throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
         let now = Date()
         var history = QuestionHistory()
-        // Oldest first: `record` puts the newest on top.
         for (question, ago) in entries.sorted(by: { $0.1 > $1.1 }) {
             history.record(QuestionHistory.Entry(question: question, answer: "the answer to " + question, date: now.addingTimeInterval(-ago)))
         }
@@ -54,12 +32,9 @@ struct Cleanup079TimeFormatAcceptanceTests {
 
     func presenter(_ language: String) -> PanelPresenter { PanelPresenter(config: .default, language: language, terms: .mac) }
 
-    /// The grey text beside the recent question `question`.
     func age(of question: String, _ model: PanelModel) -> String? {
         model.rows.first { $0.text.contains(question) }?.comment
     }
-
-    // MARK: - R1.1 A recent question's age
 
     @Test func r1_1_aRecentQuestionsAgeIsInTheOneFormat() throws {
         let c = try recentQuestions([("minutes question", 3 * Self.minute + 20), ("hours question", 2 * Self.hour + 5 * Self.minute),
@@ -83,9 +58,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         #expect(age(of: "three hours", presenter("en").model(for: c)) == "3 hr ago")
     }
 
-    // MARK: - R1.2 A saved answer's detail
-
-    /// The recent question picked again with its digit: its saved answer shown, its detail on the footer's right.
     func savedAnswer(_ ago: TimeInterval) throws -> Composer {
         let c = try recentQuestions([("what is rust", ago)])
         _ = c.handleKeyDown(k("1"))
@@ -118,11 +90,8 @@ struct Cleanup079TimeFormatAcceptanceTests {
         #expect(presenter("en").model(for: c).detail == "saved just now", "\(String(describing: presenter("en").model(for: c).detail))")
     }
 
-    // MARK: - R1.3 The suggestions panel's list age
-
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// "#7" typed with the GitHub issues listed `ago` seconds ago: the footer and its right side.
     func listFooter(fetched ago: TimeInterval) throws -> String {
         let world = SuggestionsWorld()
         try world.github(fetchedAt: world.clock.now.addingTimeInterval(-ago))
@@ -144,7 +113,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         }
     }
 
-    /// Must not change: "12 min ago" as today, and nothing under 10 minutes.
     @Test func r1_3_minutesAsTodayAndNothingUnderTenMinutes() async throws {
         try await inEnglish {
             let twelve = try listFooter(fetched: 12 * Self.minute + 10)
@@ -154,9 +122,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         }
     }
 
-    // MARK: - R1.4 iCloud's last sync
-
-    /// Troubleshoot's finding for iCloud sync, last synced `ago` seconds before it was checked.
     func iCloudFinding(_ ago: TimeInterval, chinese: Bool) -> String {
         var facts = Doctor.Facts()
         facts.iCloudSync.enabled = true
@@ -175,7 +140,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         #expect(iCloudFinding(3 * Self.hour, chinese: true) == "已通过 iCloud 同步（3 小时前）")
     }
 
-    /// Must not change: minutes as today; after one day a date and time, not an age.
     @Test func r1_4_iCloudStillShowsADateAfterOneDay() {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(RelativeTime.ago(t0, now: t0 + 2 * Self.minute, language: "en", style: .shortThenDate) == "2 min ago")
@@ -185,9 +149,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         #expect(iCloudFinding(2 * Self.minute, chinese: false) == "Synced through iCloud 2 min ago")
     }
 
-    // MARK: - The format itself, and the sweep
-
-    /// Must not change: `.short`, the format, as the spec's table gives it (the 9 places that use it today keep it).
     @Test func theFormatIsShortAsToday() {
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         let table: [(TimeInterval, String, String)] = [
@@ -201,8 +162,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         }
     }
 
-    /// The rule ("one format for every how long ago"), for a string added later too: the panel's words for an age are
-    /// `.short`'s, at every age from a second to 800 days; iCloud's are within a day.
     @Test func everyAgeIsSaidInTheOneFormat() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var ages: [TimeInterval] = Array(stride(from: 1, to: 2 * Self.hour, by: 37))
@@ -224,7 +183,6 @@ struct Cleanup079TimeFormatAcceptanceTests {
         }
     }
 
-    /// Must not change: the report's log lines are English diagnostic text ("5 min ago", "2.5 h ago").
     @Test func theReportsLogLinesStayAsTheyAre() {
         #expect(RecentProblems.ago(5 * Self.minute) == "5 min ago")
         #expect(RecentProblems.ago(2.5 * Self.hour) == "2.5 h ago")

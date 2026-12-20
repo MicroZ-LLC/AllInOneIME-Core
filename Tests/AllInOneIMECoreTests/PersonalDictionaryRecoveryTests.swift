@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Personal dictionaries when a write fails partway, or the app stops partway (it quits or crashes between the table,
-/// the wrapper, the patch and the manifest): a failure puts every file back; what a stop leaves never keeps importing,
-/// removing or fuzzy pinyin from working, and its leftovers go. Every path is the test's own.
 struct PersonalDictionaryRecoveryTests {
     struct Stop: Error {}
 
@@ -35,7 +32,6 @@ struct PersonalDictionaryRecoveryTests {
         return file
     }
 
-    /// Every file under `directory`, by relative path.
     func files(_ directory: URL? = nil) throws -> [String: Data] {
         let directory = directory ?? user
         var result: [String: Data] = [:]
@@ -49,7 +45,6 @@ struct PersonalDictionaryRecoveryTests {
         return result
     }
 
-    /// The tables in the folder, and those the wrapper imports: the same, so Rime can build it.
     func expectConsistent(_ directory: URL, listed: Int, sourceLocation: SourceLocation = #_sourceLocation) throws {
         let folder = directory.appendingPathComponent("allinoneime_personal")
         let tables = Set(((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
@@ -70,23 +65,17 @@ struct PersonalDictionaryRecoveryTests {
         return url.deletingLastPathComponent().lastPathComponent == "allinoneime_personal" ? "table" : "other"
     }
 
-    // MARK: A write that fails
-
-    /// An import or a removal whose write fails at any of its files: every file as it was, the dictionaries as listed,
-    /// and the next change works.
     @Test(arguments: points)
     func aFailedWritePutsEveryFileBack(_ at: String) throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try store().importDictionary(from: try source("team_alpha", "霁鸢星槎\tji yuan xing cha"), fuzzyPinyin: ["n-l"])
         let before = try files()
         let failing = store { url in if Self.point(url) == at { throw Stop() } }
-        // Another fuzzy pair with it, so that the patch changes too.
         #expect(throws: Stop.self) {
             try failing.importDictionary(from: try source("team_beta", "鹭汀云笺\tlu ting yun jian"), fuzzyPinyin: ["n-l", "z-zh"])
         }
         #expect(try files() == before)
         #expect(try store().list() == [first])
-        // Removing the last one writes no table: from the wrapper on.
         if at != "table" {
             #expect(throws: Stop.self) { try failing.removeDictionary(named: first.name, fuzzyPinyin: ["n-l"]) }
             #expect(try files() == before)
@@ -97,10 +86,6 @@ struct PersonalDictionaryRecoveryTests {
         try expectConsistent(user, listed: 2)
     }
 
-    // MARK: The app stopping partway
-
-    /// The user folder as the app leaves it when it stops right before writing `at`, during `change`: a copy of it then,
-    /// in a folder of its own (the store then fails, which puts the original back).
     func stopped(at: String, during change: (PersonalDictionaryStore) throws -> Void) throws -> URL {
         let left = root.appendingPathComponent("left-at-\(at)-\(UUID().uuidString)")
         let user = self.user
@@ -114,9 +99,6 @@ struct PersonalDictionaryRecoveryTests {
         return left
     }
 
-    /// The first import stopped anywhere: before its table was written, nothing is listed; after (the table is whole, and
-    /// says what it is), it is listed, as the manifest would have had it, and finished as Rime starts. Importing, fuzzy
-    /// pinyin and removing all work then.
     @Test(arguments: points)
     func aFirstImportThatStoppedIsFinishedOrUndone(_ at: String) throws {
         defer { try? FileManager.default.removeItem(at: root) }
@@ -125,7 +107,6 @@ struct PersonalDictionaryRecoveryTests {
         let store = store(in: left)
         let listed = at == "table" ? 0 : 1
         #expect(try store.list().map(\.name) == (listed == 1 ? ["team_alpha"] : []))
-        // Rime's start applies fuzzy pinyin: the list as it is, and nothing refers to what it doesn't list.
         _ = try store.applyFuzzyPinyin(["n-l"])
         try expectConsistent(left, listed: listed)
         #expect(FileManager.default.fileExists(atPath: left.appendingPathComponent("allinoneime_personal.dict.yaml").path) == (listed == 1))
@@ -139,7 +120,6 @@ struct PersonalDictionaryRecoveryTests {
         try expectConsistent(left, listed: 0)
     }
 
-    /// An import beside another, stopped anywhere: the other is still listed and used, the new one's table goes.
     @Test(arguments: points)
     func anotherImportThatStoppedKeepsWhatWasThere(_ at: String) throws {
         defer { try? FileManager.default.removeItem(at: root) }
@@ -155,8 +135,6 @@ struct PersonalDictionaryRecoveryTests {
         try expectConsistent(left, listed: 2)
     }
 
-    /// A removal stopped before its manifest: still listed, and removed the next time; stopped after it, before its table
-    /// went: the table goes with the next change.
     @Test func aRemovalThatStoppedIsDoneNextTime() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try store().importDictionary(from: try source("team_alpha", "霁鸢星槎\tji yuan xing cha"), fuzzyPinyin: [])
@@ -166,7 +144,6 @@ struct PersonalDictionaryRecoveryTests {
         try store(in: left).removeDictionary(named: first.name, fuzzyPinyin: [])
         #expect(try store(in: left).list() == [second])
         try expectConsistent(left, listed: 1)
-        // Its table still there after the manifest was written.
         let table = try #require(try files(folder).keys.first { try files(left.appendingPathComponent("allinoneime_personal"))[$0] == nil })
         try FileManager.default.copyItem(at: folder.appendingPathComponent(table), to: left.appendingPathComponent("allinoneime_personal/" + table))
         _ = try store(in: left).applyFuzzyPinyin(["n-l"])
@@ -176,10 +153,6 @@ struct PersonalDictionaryRecoveryTests {
         try expectConsistent(left, listed: 2)
     }
 
-    // MARK: What Rime built
-
-    /// The last dictionary removed: what Rime built of the wrapper goes, nothing else it built; while one is left, it
-    /// stays (Rime builds it again).
     @Test func removingTheLastDictionaryRemovesWhatRimeBuiltOfIt() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try store().importDictionary(from: try source("team_alpha", "霁鸢星槎\tji yuan xing cha"), fuzzyPinyin: [])
@@ -198,9 +171,6 @@ struct PersonalDictionaryRecoveryTests {
         for name in others { #expect(try Data(contentsOf: build.appendingPathComponent(name)) == Data(name.utf8)) }
     }
 
-    /// The manifest lost while the copies are there (a backup restored without it, say): listed again from the copies
-    /// themselves, and nothing is deleted. A copy that can't say what it is (one an early 0.6.7 build wrote) is kept as it
-    /// is, never listed nor deleted, and said so (`keptCopies`), through every change after.
     @Test func aLostManifestIsMadeAgainFromTheCopies() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try store().importDictionary(from: try source("team_alpha", "霁鸢星槎\tji yuan xing cha"), fuzzyPinyin: [])
@@ -208,10 +178,9 @@ struct PersonalDictionaryRecoveryTests {
         let manifest = folder.appendingPathComponent("manifest.json")
         try FileManager.default.removeItem(at: manifest)
         #expect(try store().list() == [first, second])
-        _ = try store().applyFuzzyPinyin([])  // Rime's start
+        _ = try store().applyFuzzyPinyin([])
         #expect(try store().list() == [first, second] && FileManager.default.fileExists(atPath: manifest.path))
         try expectConsistent(user, listed: 2)
-        // A copy of ours that doesn't say what it is: kept, through the next changes, and said so.
         let early = "dict_" + String(repeating: "0", count: 36) + ".dict.yaml"
         try ("# Written by AllInOneIME: personal dictionary. Edits here are replaced.\n---\nname: allinoneime_personal/"
              + early.dropLast(".dict.yaml".count) + "\nversion: \"1\"\nsort: by_weight\n...\n霁鸢\tji yuan\t1\n")
@@ -223,12 +192,10 @@ struct PersonalDictionaryRecoveryTests {
         try store().removeDictionary(named: first.name, fuzzyPinyin: [])
         #expect(try store().list() == [second, third] && store().keptCopies() == [early])
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(early).path))
-        // Gone by the user's hand: no longer said.
         try FileManager.default.removeItem(at: folder.appendingPathComponent(early))
         #expect(try store().keptCopies().isEmpty)
     }
 
-    /// A table the manifest lists, gone (deleted by hand): left out, and the wrapper no longer imports it.
     @Test func aListedTableThatIsGoneIsLeftOut() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try store().importDictionary(from: try source("team_alpha", "霁鸢星槎\tji yuan xing cha"), fuzzyPinyin: [])

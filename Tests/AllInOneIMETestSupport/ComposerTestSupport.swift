@@ -1,7 +1,6 @@
 import Foundation
 import AllInOneIMECore
 
-/// Keys as the input controller hands them to the composer: a typed character, and the keys the tests press.
 public func k(_ s: String, mods: KeyModifiers = []) -> KeyEvent { KeyEvent(keyCode: 0, characters: s, modifiers: mods) }
 public let spaceKey = KeyEvent(keyCode: VirtualKey.space, characters: " ")
 public let enterKey = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
@@ -10,10 +9,8 @@ public let backspaceKey = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7
 public let upKey = KeyEvent(keyCode: VirtualKey.up, characters: "\u{F700}")
 public let downKey = KeyEvent(keyCode: VirtualKey.down, characters: "\u{F701}")
 public let shiftSpace = KeyEvent(keyCode: VirtualKey.space, characters: " ", modifiers: .shift)
-/// ⌥Space as AppKit delivers it on a US layout (it types a no-break space).
 public let optionSpace = KeyEvent(keyCode: VirtualKey.space, characters: "\u{A0}", charactersIgnoringModifiers: " ", modifiers: .option)
 
-/// Minimal stand-in for Rime: whole-input candidates from a tiny dictionary.
 public final class FakeEngine: PinyinEngine {
     public var dictionary = [
         "nihao": ["你好", "拟好"],
@@ -23,9 +20,7 @@ public final class FakeEngine: PinyinEngine {
     public var input = ""
     public var highlighted = 0
     public var ascii = false
-    /// Every key librime would have been given, in order.
     public var keys: [(keycode: Int32, mask: Int32)] = []
-    /// Every candidate deleted (`deleteCandidate`), by its place on the page, in order.
     public var deleted: [Int] = []
     private var pendingCommit: String?
 
@@ -33,8 +28,6 @@ public final class FakeEngine: PinyinEngine {
 
     public func candidates() -> [String] { menu().words }
 
-    /// The candidates for the input and how many letters picking one uses up: a whole-input entry,
-    /// else (like Rime's partial candidates) the longest known prefix, else the letters as typed.
     public func menu() -> (words: [String], length: Int) {
         guard !input.isEmpty else { return ([], 0) }
         if let words = dictionary[input] { return (words, input.count) }
@@ -68,7 +61,7 @@ public final class FakeEngine: PinyinEngine {
         case RimeKey.down where composing:
             highlighted = min(highlighted + 1, candidates().count - 1)
             return true
-        case 0x2C:  // ','
+        case 0x2C:
             if composing { emit(candidates()[highlighted]); input = "" }
             emit("，")
             return true
@@ -105,8 +98,6 @@ public final class FakeEngine: PinyinEngine {
         return select(index)
     }
 
-    /// Like librime's `delete_candidate`: recorded, and a whole-input entry goes last (where a word learned goes back
-    /// to); nothing is committed, the letters stay.
     public func deleteCandidate(onPage index: Int) -> Bool {
         deleted.append(index)
         guard !input.isEmpty, candidates().indices.contains(index) else { return false }
@@ -118,7 +109,6 @@ public final class FakeEngine: PinyinEngine {
         return true
     }
 
-    /// Like librime: the highlighted candidate, then any letters it doesn't cover, as typed.
     public func commitComposition() -> String? {
         guard !input.isEmpty else { return nil }
         let (all, length) = menu()
@@ -134,7 +124,6 @@ public final class FakeEngine: PinyinEngine {
     public func setAsciiMode(_ on: Bool) { ascii = on }
 }
 
-/// What the composer typed (its commits), in order.
 public func commits(_ r: Composer.Response) -> [String] { commits(r.effects) }
 public func commits(_ effects: [Composer.Effect]) -> [String] {
     effects.compactMap { if case let .commit(s) = $0 { return s } else { return nil } }

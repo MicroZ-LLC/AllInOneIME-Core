@@ -3,26 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 5 (7-G2), the cached and replayed forms: the sentinel entered the core earlier (a conversation's earlier round,
-// a field's text read while the field was told nothing or none), then a later request is made after the word became
-// hidden or the field was told a password field; and an `@question` conversation handed to a coding CLI, which gets
-// the conversation again. What left before the change is allowed (it was ordinary text then): only what leaves after it
-// is searched (`ESRig.mark`). The rig: Quality079EgressSentinelRig.swift.
-//
-// Not driven here (no stand-in for the process): the input method's own agent session (`ClaudeSessionManager`), whose
-// questions are hidden as they are written to the process (`redacting(_:for:_:)`, its own tests); ⌘⏎'s "Claude
-// session" entry resumes that process's own conversation in Terminal (`continueClaudeSession`), which holds only what
-// was hidden before it was sent.
-
 @Suite(.serialized)
 struct Quality079EgressSentinelCachedAcceptanceTests {
-    /// `@question` with the sentinel, answered; then the word is hidden (`hideBetween`), and a follow-up asked: the
-    /// follow-up's request sends the conversation again.
     @Test(arguments: [ESSource.hiddenWord, .apiKey])
     func aFollowUpAfterTheWordIsHiddenSendsItHidden(_ source: ESSource) async {
         await withInterfaceLanguage("en") {
             let sentinel = ESSentinel.make(source, .cached)
-            // A key is hidden all along (the detector is on); a word only from the second round on.
             let rig = ESRig(words: source == .hiddenWord ? [] : sentinel.words, app: ESRig.chatApp)
             rig.pick("question")
             rig.host.type("what is \(sentinel.planted)")
@@ -38,9 +24,6 @@ struct Quality079EgressSentinelCachedAcceptanceTests {
         }
     }
 
-    /// An `@question` conversation whose answer named the sentinel by its placeholder (shown with the real value), handed
-    /// on with ⌘⏎ and its first entry: to Claude Code (the conversation the CLI gets) or to Claude on the web (the
-    /// address opened, or the pasteboard where it is too long).
     @Test(arguments: [ESSource.hiddenWord, .apiKey], [ChatHandoff.Destination.claudeCode, .claudeWeb])
     func aConversationHandedOnHidesIt(_ source: ESSource, _ destination: ChatHandoff.Destination) async {
         await withInterfaceLanguage("en") {
@@ -62,8 +45,6 @@ struct Quality079EgressSentinelCachedAcceptanceTests {
         }
     }
 
-    /// `@question` with the sentinel (hidden), then `@reportissue`: the AI's draft request, the new-issue page and the
-    /// trace hold no hidden value.
     @Test(arguments: [ESSource.hiddenWord, .apiKey])
     func aReportAfterAQuestionHidesIt(_ source: ESSource) async {
         await withInterfaceLanguage("en") {
@@ -86,8 +67,6 @@ struct Quality079EgressSentinelCachedAcceptanceTests {
         }
     }
 
-    /// The paths that read a field, after the field's text was read while it was told nothing (keys read it), then the
-    /// shell tells it is a password field: nothing of it leaves from then on.
     @Test(arguments: [ESPath.reply, .selection, .autocomplete, .frontContext])
     func aFieldReadBeforeItWasToldAPasswordFieldSendsNothingAfter(_ path: ESPath) async {
         await withInterfaceLanguage("en") {
@@ -96,8 +75,8 @@ struct Quality079EgressSentinelCachedAcceptanceTests {
             rig.host.document = "code \(sentinel.planted) and "
             rig.host.caretOffset = (rig.host.document as NSString).length
             rig.wait(0.05)
-            rig.host.type("we")  // each key reads the field: its text is with the session now
-            if path == .autocomplete { rig.pauseEnds() }  // sent: an ordinary field's text, then
+            rig.host.type("we")
+            if path == .autocomplete { rig.pauseEnds() }
             let mark = rig.mark()
             rig.host.passwordField = true
             rig.host.send(.passwordField(true, focus: rig.host.session.fieldSession))

@@ -3,14 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The user's switch while a read again is on its way (`InputSession+AutoLanguage.swift`): ⌥↓ or a click to another
-/// channel in Slack, then Shift within the second before the read answers. The answer neither undoes the switch nor
-/// files it under the channel left.
 @Suite(.serialized)
 struct AutoLanguageSwitchTests {
     let rig = AutoLanguageSessionTests()
 
-    /// `beforeTheRead`: Shift between the click and the read being asked (the delay), else while it is asked.
     @Test(arguments: [false, true]) func aSwitchWhileTheConversationIsReadAgainIsTheNewOnes(_ beforeTheRead: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let learned = rig.newLearned()
@@ -24,7 +20,6 @@ struct AutoLanguageSwitchTests {
             #expect(host.conversationReads.count == 2, "read again after the click")
             if !beforeTheRead { rig.tapShift(host) }
             #expect(host.composer.inputLanguage == .chinese, "the user's switch")
-            // The answer: another conversation, the field empty. The user's switch stands, and is that one's.
             rig.answer(host, title: "english-team - Acme", before: "")
             #expect(host.composer.inputLanguage == .chinese)
             #expect(host.session.autoLanguage.userSwitched)
@@ -33,8 +28,6 @@ struct AutoLanguageSwitchTests {
         }
     }
 
-    /// Text put in while the read again is on its way (`typedFirst`: before it is asked, else while it is) is held too:
-    /// the language goes to the conversation the answer names, never to the one left.
     @Test(arguments: [false, true]) func textPutInWhileTheConversationIsReadAgainIsTheNewOnes(_ typedFirst: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let learned = rig.newLearned()
@@ -53,13 +46,11 @@ struct AutoLanguageSwitchTests {
             #expect(host.composer.inputLanguage == .english)
             #expect(learned.conversationLanguage(new) == .english)
             #expect(learned.conversationLanguage(old) == .chinese, "not the conversation left")
-            // Once answered, text put in is remembered at once again.
             host.type("thanks ")
             #expect(!host.session.autoLanguage.held)
         }
     }
 
-    /// The same conversation after all: the switch is remembered for it, once the answer says so.
     @Test func aSwitchWhileTheSameConversationIsReadAgainIsItsOwn() async throws {
         await withInterfaceLanguage("en") {
             let learned = rig.newLearned()
@@ -75,7 +66,6 @@ struct AutoLanguageSwitchTests {
         }
     }
 
-    /// Without a read on its way, the switch is kept at once, as before.
     @Test func aSwitchWithNoReadOnItsWayIsKeptAtOnce() async {
         await withInterfaceLanguage("en") {
             let learned = rig.newLearned()

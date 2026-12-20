@@ -1,15 +1,9 @@
-// POSIX file modes and links (Platform/PrivateFiles.swift); Windows keeps its access-list write.
 #if !os(Windows)
 import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The cases of `writePrivate`, and of `writeFollowingLinks` (its opt-in to follow a link, for the files the user
-/// manages), the acceptance suites (Quality079PrivateConfigFiles…, Quality079ConfigLinks…) don't reach: links that chain,
-/// are relative or point to nothing, a link whose file's folder can't be written, hard links, a staging folder with a
-/// link; a save refused when its link was re-pointed; what a credential's write does with a folder that is a link and a
-/// file with a second name.
 struct PrivateFilesTests {
     let files = SystemFileOps()
     let fm = FileManager.default
@@ -75,7 +69,6 @@ struct PrivateFilesTests {
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == real.path)
     }
 
-    /// As Foundation's atomic write: the path gets a new file; another name of the old one keeps the old content.
     @Test func aHardLinkKeepsTheOldContent() throws {
         let root = try folder("hard")
         let file = root.appendingPathComponent("config.json"), other = root.appendingPathComponent("other.json")
@@ -87,8 +80,6 @@ struct PrivateFilesTests {
         #expect(mode(file) == 0o600)
     }
 
-    /// A save bound to the file it read (`readFrom`, as `AIConfig.patchingFile` and a sync run's jargon list are): its link
-    /// re-pointed meanwhile, the save is refused, and neither file changes; the link stays as it was re-pointed.
     @Test func aSaveWhoseLinkWasRepointedSinceItsReadIsRefused() throws {
         let root = try folder("repointed")
         let a = root.appendingPathComponent("a.txt"), b = root.appendingPathComponent("b.txt"), link = root.appendingPathComponent("link.txt")
@@ -103,7 +94,6 @@ struct PrivateFilesTests {
         #expect(try String(contentsOf: a, encoding: .utf8) == "a")
         #expect(try String(contentsOf: b, encoding: .utf8) == "b")
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == b.path)
-        // Not re-pointed: written into the file it read, the link kept.
         try fm.removeItem(at: link)
         try fm.createSymbolicLink(at: link, withDestinationURL: a)
         try SystemFileOps.writeFollowingLinks(Data("a, changed".utf8), to: link, readFrom: source)
@@ -111,8 +101,6 @@ struct PrivateFilesTests {
         #expect(try fm.destinationOfSymbolicLink(atPath: link.path) == a.path)
     }
 
-    /// A credential's folder that is a link (the user's) is never followed to be narrowed: what it points to keeps its
-    /// mode, and the file written in it is 0600 all the same.
     @Test func aCredentialFolderThatIsALinkIsLeftAsItIs() throws {
         let root = try folder("credential-folder-link")
         let real = root.appendingPathComponent("real", isDirectory: true), session = root.appendingPathComponent("session")
@@ -125,8 +113,6 @@ struct PrivateFilesTests {
         #expect(mode(real.appendingPathComponent("settings.json")) == 0o600)
     }
 
-    /// A credential file that holds the same bytes but has a second name (a hard link elsewhere) is replaced, not narrowed
-    /// in place: the other name keeps its mode. One with no other name is narrowed in place (the same file).
     @Test func aCredentialFileWithASecondNameIsReplacedNotNarrowed() throws {
         let root = try folder("credential-hard-link")
         let file = root.appendingPathComponent("settings.json"), other = root.appendingPathComponent("other.json")

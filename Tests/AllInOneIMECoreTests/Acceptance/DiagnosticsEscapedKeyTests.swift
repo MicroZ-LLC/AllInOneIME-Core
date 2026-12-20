@@ -3,46 +3,20 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 6 of the 0.7.9 quality plan, round 2: the independent review of Core #15 (aio-notes quality079/diagnostics/
-// core15-review-1.md), findings 1 and 2. Decided: no credential reaches a diagnostic (the public log, `@reportissue`'s
-// trace, the issue draft's prompt, the issue's address), and every code a server sends goes through `closedSet`.
-//
-// 1. The key is masked today (`HTTPProviders.hiding`) in the RAW answer, before it is read as JSON: only the key written
-//    out whole, as the request sent it (8 characters or more: `HTTPProviders.secret`). A service that echoes it with a
-//    JSON escape in it (`sk-ant…`, every character escaped, `\/` for a slash) gets past that, and reading the JSON
-//    gives the key back, as the error's type; a key of 40 characters or fewer that only has the closed set's characters
-//    then passes `closedSet`. Bedrock (SigV4: the access key ID is the one credential its requests carry) and Notion (its
-//    token) are masked nowhere. Decided: the key is masked in the DECODED fields, and a type holding the key, or a part
-//    of it long enough to know it by, is `other`. "Long enough" here: 8 characters in a row, the least today's masking
-//    counts as a secret (`HTTPProviders.secret`). So no 8 characters in a row of the key are on any surface.
-// 2. `NotionAPI.error` writes its own "HTTP <status>" (an answer with no code) into the same case as Notion's code, and
-//    `errorKind` lets "HTTP <digits>" through as its own: a server's code "HTTP 123456" passes. Decided: the status is
-//    kept apart; a code from the server is a code (`closedSet`), whatever it looks like.
-
-/// The fake keys: each the closed set's characters only (but the slashed one), with a marker, nothing a surface holds by
-/// itself.
 enum DXKey {
-    /// 37 characters, a Claude API key's shape.
     static let short = "sk-ant-DXKEY21-q7Wm2Rt9Lp4Zx8Vn3Kb6Hj"
-    /// Exactly 40: the longest a code may be.
     static let forty = "sk-DXKEY22-Wq7m2Rt9Lp4Zx8Vn3Kb6HjYc5Fg2T"
-    /// 57: longer than a code may be (`closedSet` alone makes it `other`; a part of it is the trap).
     static let long = "sk-proj-DXKEY23-Pq4Ws8Ek2Rm6Tn9Yb3Uc7Vh5Jx1Lz0Ad4Sf8Gk2Mr"
-    /// With a slash, which JSON may write `\/`.
     static let slashed = "DXKEY24/q7Wm2Rt9Lp4Zx8Vn3Kb6"
-    /// Bedrock's access key ID (in the request's `Authorization: AWS4-HMAC-SHA256 Credential=…`; the secret never leaves).
     static let accessKeyID = DXS.accessKeyID
-    /// Notion's token.
     static let notion = "secret_DXKEY26q7Wm2Rt9Lp4Zx8Vn3Kb6"
 
-    /// Every run of 8 characters of `key` (`HTTPProviders.secret`'s least length).
     static func pieces(_ key: String, length: Int = 8) -> [String] {
         let characters = Array(key)
         guard characters.count >= length else { return [key] }
         return (0...(characters.count - length)).map { String(characters[$0..<($0 + length)]) }
     }
 
-    /// Where a piece of `key` is in `texts` (each line also read with its percent-encoding and JSON escapes undone).
     static func found(_ key: String, in texts: [String: [String]]) -> [String] {
         let pieces = pieces(key)
         var hits: [String] = []
@@ -58,20 +32,13 @@ enum DXKey {
     }
 }
 
-/// How a server writes the key inside a JSON string.
 enum DXEscape: String, CaseIterable, Sendable {
-    /// As it is: today's masking finds it (the control).
     case none
-    /// Its third character as `\u00XX` (`sk-ant…`).
     case oneCharacter
-    /// Every character as `\u00xx`.
     case everyCharacter
-    /// Every character as `\u00XX`, the hex letters upper and lower case in turn (`k`, `-`, …).
     case mixedCaseHex
-    /// `/` as `\/` (JSON's optional escape).
     case slash
 
-    /// `text` as the inside of a JSON string literal.
     func json(_ text: String) -> String {
         func escaped(_ character: Character, upper: Bool) -> String {
             let hex = String(format: "%04x", character.unicodeScalars.first!.value)
@@ -89,15 +56,10 @@ enum DXEscape: String, CaseIterable, Sendable {
     }
 }
 
-/// Where a server's answer puts the key, as JSON text: one path of the product (a provider's HTTP error, its stream's
-/// error, Notion's), the fields that carry it.
 struct DXKeyPath: Sendable {
     let name: String
-    /// nil: Notion.
     let provider: Provider?
-    /// The answer, with `value` (the key, as JSON writes it) in the field that becomes the type, and in the message.
     let reply: @Sendable (_ value: String) -> DXStub.Reply
-    /// Whether the key goes in a JSON string (else in a header, as it is).
     var json = true
 
     static func body(_ status: Int, _ json: String) -> DXStub.Reply {
@@ -106,7 +68,6 @@ struct DXKeyPath: Sendable {
 
     static func line(_ text: String) -> DXStub.Reply { DXStub.events([text]) }
 
-    /// Every path round 1 covers, the key in its type-like field (`type`, `code`, `status`, `title`) and its `message`.
     static let all: [DXKeyPath] = [
         DXKeyPath(name: "anthropic http type", provider: .anthropic) {
             body(403, #"{"type":"error","error":{"type":"\#($0)","message":"key \#($0) refused"}}"#)
@@ -158,7 +119,6 @@ struct DXKeyPath: Sendable {
 
     static func named(_ name: String) -> DXKeyPath { all.first { $0.name == name }! }
 
-    /// The key the path's request carries.
     var key: String {
         switch provider {
         case .bedrock: DXKey.accessKeyID
@@ -167,7 +127,6 @@ struct DXKeyPath: Sendable {
         }
     }
 
-    /// The error the product's client makes of `reply`, the request carrying `key`; and what the core's log heard.
     func error(_ reply: DXStub.Reply, key: String) async throws -> (Error?, [String]) {
         let log = DXLog()
         defer { log.end() }
@@ -183,8 +142,6 @@ struct DXKeyPath: Sendable {
 
 @Suite(.serialized)
 struct DiagnosticsEscapedKeyTests {
-    /// The key (`value`, as the server writes it) in `path`'s answer, the request carrying `key`: no piece of the key on
-    /// any surface, nor in what the log heard; the type `other`.
     static func expectNoKey(_ path: DXKeyPath, value: String, key: String, _ name: String) async throws {
         let (error, heard) = try await path.error(path.reply(value), key: key)
         guard let error else {
@@ -205,8 +162,6 @@ struct DiagnosticsEscapedKeyTests {
         }
     }
 
-    /// Each path, its own key escaped each way (none: the control; masked today for the HTTP providers, not for Bedrock
-    /// and Notion, which mask nothing).
     @Test(arguments: escapedCases)
     func escapedKey(_ name: String) async throws {
         let parts = name.components(separatedBy: " / ")
@@ -214,8 +169,6 @@ struct DiagnosticsEscapedKeyTests {
         try await Self.expectNoKey(path, value: escape.json(path.key), key: path.key, name)
     }
 
-    /// Keys of other lengths and shapes, and a type that holds the key or a part of it, on the paths that read a type
-    /// from JSON (a body, a stream's error, a problem object, Notion's).
     static let shapes: [(name: String, key: String, value: String)] = [
         ("40 characters, every one escaped", DXKey.forty, DXEscape.everyCharacter.json(DXKey.forty)),
         ("40 characters, one escaped", DXKey.forty, DXEscape.oneCharacter.json(DXKey.forty)),
@@ -239,7 +192,6 @@ struct DiagnosticsEscapedKeyTests {
         try await Self.expectNoKey(path, value: shape.value, key: shape.key, name)
     }
 
-    /// Controls: a legitimate code stays, the key (escaped) in the message beside it reaching no surface.
     static let legitimate: [(path: String, reply: DXStub.Reply, code: String)] = {
         let key = DXEscape.everyCharacter.json(DXKey.short)
         let notion = DXEscape.everyCharacter.json(DXKey.notion)
@@ -273,7 +225,6 @@ struct DiagnosticsEscapedKeyTests {
     }
 }
 
-/// Finding 2: Notion's code that looks like the "HTTP <status>" the product writes for an answer with no code.
 struct DiagnosticsNotionFallbackTests {
     static func notion(_ status: Int, code: String?) -> DXStub.Reply {
         var object: [String: Any] = ["object": "error", "status": status, "message": DXS.message]
@@ -281,14 +232,12 @@ struct DiagnosticsNotionFallbackTests {
         return DXStub.json(status, object)
     }
 
-    /// The server's code, whatever it looks like, is a code: `other` unless it is in the closed set.
     @Test(arguments: ["HTTP 123456", "HTTP 400", "HTTP 4 0 0", "HTTP 400 leak", "http 400", "HTTP 99999999999999999999"])
     func aServersCodeLikeOurFallbackIsOther(_ code: String) async throws {
         let error = try #require(await DXWire.notionError(Self.notion(400, code: code)))
         #expect(InputSession.errorKind(error) == "notion refused other", "the server's \"\(code)\": \(InputSession.errorKind(error))")
     }
 
-    /// Our own fallback, for an answer with no code (or an empty one, or no JSON): today's text, exactly.
     @Test(arguments: [(400, notion(400, code: nil)), (422, notion(422, code: nil)), (400, notion(400, code: "")),
                       (409, DXStub.text(409, DXS.html, type: "text/html"))])
     func ourOwnStatusStays(_ status: Int, _ reply: DXStub.Reply) async throws {
@@ -297,11 +246,7 @@ struct DiagnosticsNotionFallbackTests {
     }
 }
 
-// End to end, nested in DiagnosticsClosedSetSessionTests: `.serialized` holds for its nested suites too, so no two of
-// the sessions that hear the whole process's log (`DXLog`) run at once (one's "@note: not saved: notion refused other"
-// would answer another's wait).
 extension DiagnosticsClosedSetSessionTests {
-    /// Finding 2 end to end: the line the session logs for a note not saved.
     @Suite struct NotionFallback {
         @Test(arguments: [("HTTP 123456", "@note: not saved: notion refused other"),
                           ("HTTP 400", "@note: not saved: notion refused other"),
@@ -318,7 +263,6 @@ extension DiagnosticsClosedSetSessionTests {
         }
     }
 
-    /// Finding 1 end to end: a session whose provider (or Notion) echoes the key escaped, then `@reportissue`.
     @Suite struct EscapedKey {
         static func expectNoKey(_ surfaces: DXSurfaces, key: String, _ name: String) {
             let found = DXKey.found(key, in: surfaces.all)
@@ -353,7 +297,6 @@ extension DiagnosticsClosedSetSessionTests {
             }
         }
 
-        /// Bedrock masks nothing: its access key ID as the header's type.
         @Test func bedrockHeaderAccessKeyID() async {
             await withInterfaceLanguage("en") {
                 let error = DXStub.json(403, ["message": "refused"], headers: ["x-amzn-ErrorType": DXS.accessKeyID + ":http://x/"])
@@ -363,7 +306,6 @@ extension DiagnosticsClosedSetSessionTests {
             }
         }
 
-        /// Notion masks nothing: its token as the code, as it is and escaped.
         @Test(arguments: [DXEscape.none, .everyCharacter])
         func notionToken(_ escape: DXEscape) async {
             await withInterfaceLanguage("en") {

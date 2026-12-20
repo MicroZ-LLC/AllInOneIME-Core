@@ -1,9 +1,6 @@
 import Foundation
 @testable import AllInOneIMECore
 
-/// The pre-0.7.8 requests, including writing modes and commands. `Fixtures/prompts-release-0.6.3.json` holds their
-/// release-0.6.3 form, except the default `maxTokens` became 2000 in 0.6.7. `RefineTests` checks only @question and
-/// @edit against it: writing and custom prompt requests intentionally changed in 0.7.8.
 enum PromptGolden {
     static func requests() -> [String: ConverseRequest] {
         var out: [String: ConverseRequest] = [:]
@@ -34,8 +31,6 @@ enum PromptGolden {
         return out
     }
 
-    /// `requests()` as JSON, keys sorted: what the fixture holds. `withoutLiveDataRule`: @question's system prompt
-    /// without the rules 0.6.4 and 0.7.8 added (`Prompt.liveDataRule`, `Prompt.draftsRule`), as 0.6.3 sent it.
     static func json(withoutLiveDataRule: Bool = false) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]

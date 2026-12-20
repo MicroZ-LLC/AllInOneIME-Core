@@ -3,35 +3,9 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance tests for hands-free voice input on the Mac (the owner, 2026-12-01), written from the
-// specification only. fn is `.function`; ⌃ is `.modifier(.control, side)`, the modifiers then carrying `.control` and
-// that side's bit (VoiceRig.swift). The points, as each test names them:
-// A1. The gesture: fn and either ⌃ both down, no other modifier with them (Caps Lock doesn't count), then one of them let
-//     go first. Between the first of them going down and the first coming up: no key (one the input method sees, or one
-//     only the system saw: `keyPressedWithin`), no click (`pointerUsedWithin`), no pointer movement
-//     (`pointerMovedWithin`). Either order down, either up first, no time limit.
-// A2. From idle, the gesture sends one `startVoice` at once, no timer needed; then `composer.voice` is `.listening` and
-//     `composer.listensHandsFree`. The second key's release does nothing more.
-// A3. With no key pressed it records as long as new words keep coming, up to its length limit in all; no timer that comes
-//     due ends it but its silence's and its limit's (the owner, 2026-12-05: 30 s with no new words end it,
-//     VoiceSilenceAcceptanceTests.swift; `voiceLimitMinutes`, 10 by default, 1 to 60, ends it however many words it
-//     hears, VoiceLimitAcceptanceTests.swift).
-// A4. The gesture again: one `stopVoice`, the state `.finishing(the words heard)`; the final text goes in as at fn's
-//     release, or into the draft where a command is there.
-// A5. Any of A1's interruptions, or another modifier held before the gesture: neither start nor stop, and nothing said.
-//     The same for fn-⌃ with a third key.
-// A6. fn alone about 0.3 s, then ⌃ joining, held past 0.45 s: no hold recording; the first key let go starts the
-//     hands-free one (this replaces S3's "Control joins": VoiceFnAcceptanceTests.swift).
-// A7. Once a hold records, ⌃ pressed and let go: no new start, no stop; fn's release stops the hold as ever, with one
-//     `stopVoice`.
-// (A8 to A16: VoiceHandsFreeWhileListeningAcceptanceTests.swift and VoiceHandsFreeElsewhereAcceptanceTests.swift.) Not
-// reachable here: the recognizer, the microphone, the keyboard's own fn.
-
 @Suite("Voice input hands-free: fn ⌃ starts and stops it")
 struct VoiceHandsFreeAcceptanceTests {
-    // MARK: A1, A2 — the gesture from idle starts hands-free dictation at once
 
-    /// Every way to press and let go, held from a moment to half a minute (past fn's hold delay of 0.45 s too).
     @Test(arguments: VoiceRig.Pair.all, [0.05, 0.3, 0.6, 3.0, 30.0])
     func theGestureFromIdleStartsHandsFreeDictationAtTheFirstRelease(_ pair: VoiceRig.Pair, _ held: TimeInterval) {
         let rig = VoiceRig()
@@ -40,12 +14,10 @@ struct VoiceHandsFreeAcceptanceTests {
         rig.wait(held)
         #expect(!rig.dictationStarted, "\(pair), held \(held) s: started before a key was let go")
         rig.releaseFirst(pair)
-        // A2: at once, no timer fired since the release.
         #expect(rig.starts == 1, "\(pair), held \(held) s: \(rig.host.platformActions)")
         #expect(rig.host.composer.listensHandsFree, "\(pair): \(rig.host.composer.voice)")
         let id = rig.dictation ?? -1
         #expect(rig.host.composer.voice == .listening(id: id, text: ""), "\(rig.host.composer.voice)")
-        // A2: the second key's release does nothing more.
         let actions = rig.host.platformActions.count, outputs = rig.host.outputs.count
         rig.releaseSecond(pair)
         #expect(rig.host.platformActions.count == actions, "\(pair): \(rig.host.platformActions)")
@@ -53,7 +25,6 @@ struct VoiceHandsFreeAcceptanceTests {
         #expect(rig.noticesAlone(since: outputs).isEmpty && rig.notices(since: start).isEmpty, "\(rig.noticesAlone(since: start))")
     }
 
-    /// A1: Caps Lock on doesn't count as another modifier, to start or to stop.
     @Test(arguments: VoiceRig.Pair.all)
     func capsLockOnDoesNotKeepTheGestureFromStartingOrStopping(_ pair: VoiceRig.Pair) {
         let rig = VoiceRig()
@@ -65,11 +36,6 @@ struct VoiceHandsFreeAcceptanceTests {
         #expect(rig.stops == 1 && rig.cancels == 0, "\(pair): \(rig.host.platformActions)")
     }
 
-    // MARK: A3 — it records while new words come, up to its limit, whatever timer comes due
-
-    /// The limit set to its most, 60 minutes: no key pressed, new words every 29.5 s at the latest (each told again in
-    /// between, settling), every timer firing as it comes due (`VoiceRig.Clock`): it records all along up to 0.5 s
-    /// before the hour, and stops once at the hour.
     @Test func handsFreeDictationGoesOnWithNoKeyHeldUpToItsLimitWhileNewWordsComeWhateverTimerComesDue() throws {
         var settings = Config.default
         settings.voiceLimitMinutes = 60
@@ -98,8 +64,6 @@ struct VoiceHandsFreeAcceptanceTests {
         #expect(rig.host.composer.voice == .finishing(id: id, text: heard), "\(rig.host.composer.voice)")
     }
 
-    // MARK: A4 — the gesture again stops it; the words go in as at fn's release
-
     @Test(arguments: VoiceRig.Pair.all)
     func theGestureAgainStopsOnceAndTheWordsGoIn(_ pair: VoiceRig.Pair) throws {
         let rig = VoiceRig()
@@ -119,7 +83,6 @@ struct VoiceHandsFreeAcceptanceTests {
         #expect(rig.host.composer.voice == .off)
     }
 
-    /// As at fn's release: what is recognized after the stop still counts, and the final text is what goes in.
     @Test func theFinalTextGoesInAsAtFnsRelease() throws {
         let hold = VoiceRig(), handsFree = VoiceRig()
         let held = try hold.listen()
@@ -153,24 +116,15 @@ struct VoiceHandsFreeAcceptanceTests {
     }
 }
 
-// MARK: - A5 — an interruption, or another modifier: neither start nor stop, nothing said
-
 extension VoiceHandsFreeAcceptanceTests {
-    /// What comes between the first of the pair going down and the first coming up, or before the gesture.
     enum Interruption: String, CaseIterable, Sendable {
-        /// fn-⌃-←, a key handed to the input method.
         case keyTheInputMethodSees
-        /// fn-⌃-F2, say, taken by the system: only the shell can tell a key went down.
         case keyOnlySystemSees
-        /// A click in another app's window (the shell can tell), or in the field (the session is told too).
         case clickElsewhere, clickInTheField
         case pointerMoves
-        /// A third modifier joining the pair.
         case shiftJoins, optionJoins, commandJoins
-        /// Another modifier held before the gesture, and still.
         case shiftHeldBefore, optionHeldBefore, commandHeldBefore
 
-        /// The modifier it holds, if any.
         var modifier: Key.ModifierKind? {
             switch self {
             case .shiftJoins, .shiftHeldBefore: .shift
@@ -182,11 +136,9 @@ extension VoiceHandsFreeAcceptanceTests {
 
         var before: Bool { [.shiftHeldBefore, .optionHeldBefore, .commandHeldBefore].contains(self) }
 
-        /// What may come while hands-free dictation listens without being one of its keys or clicks (A11, A12).
         static let whileListening: [Interruption] = allCases.filter { $0 != .keyTheInputMethodSees && $0 != .clickInTheField }
     }
 
-    /// The gesture with `interruption`: the pair pressed, it comes, the pair let go, then whatever it held.
     private func interruptedGesture(_ rig: VoiceRig, _ pair: VoiceRig.Pair, _ interruption: Interruption) {
         if interruption.before, let kind = interruption.modifier {
             rig.press(.left, kind)
@@ -237,17 +189,13 @@ extension VoiceHandsFreeAcceptanceTests {
         #expect(!rig.dictationEnded && rig.starts == 1, "\(interruption), \(pair): \(rig.host.platformActions)")
         #expect(rig.host.composer.voice == .listening(id: id, text: "hello world"), "\(rig.host.composer.voice)")
         #expect(rig.noticesAlone(since: start).isEmpty, "\(interruption), \(pair): \(rig.noticesAlone(since: start))")
-        // A clean gesture after it still stops it.
         (rig.world.keyPressedMeanwhile, rig.world.clickedMeanwhile, rig.world.pointerMovedMeanwhile) = (false, false, false)
         rig.tapPair(pair)
         #expect(rig.stops == 1 && rig.cancels == 0, "\(interruption), \(pair): \(rig.host.platformActions)")
     }
 }
 
-// MARK: - A6, A7 — ⌃ and the hold
-
 extension VoiceHandsFreeAcceptanceTests {
-    /// A6: fn alone 0.3 s, ⌃ joining, both held past 0.45 s from fn's press; then either let go first.
     @Test(arguments: [Key.Side.left, .right], [false, true])
     func controlJoiningFnAfterAMomentIsNoHoldAndTheFirstReleaseStartsHandsFree(_ side: Key.Side,
                                                                                 _ controlUpFirst: Bool) {
@@ -269,7 +217,6 @@ extension VoiceHandsFreeAcceptanceTests {
         #expect(rig.noticesAlone(since: start).isEmpty && rig.notices(since: start).isEmpty)
     }
 
-    /// A7: a hold records; ⌃ pressed and let go meanwhile changes nothing; fn's release stops the hold once.
     @Test(arguments: [Key.Side.left, .right])
     func controlPressedAndLetGoWhileAHoldRecordsChangesNothing(_ side: Key.Side) throws {
         let rig = VoiceRig()

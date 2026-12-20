@@ -4,12 +4,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The pieces of Suggestions (Suggestions/) on their own: what a script returns, read; templates; a snippet's body; the
-/// rows picked first; the app classes; the declaration written back; coding packs from their library; the GitHub
-/// plugin (Plugins/github) and the completion run of a script, on both engines. The session's side is in the acceptance
-/// tests (Acceptance/Suggestions*).
 struct SuggestionsTests {
-    // MARK: - What a script returns
 
     @Test func anOutputIsReadItemByItem() throws {
         let data = Data(#"""
@@ -22,7 +17,6 @@ struct SuggestionsTests {
             """#.utf8)
         let list = try CompletionOutput.read(data).get()
         #expect(list.fetchedAt == 1_790_000_000)
-        // The same match again, a space, a full-width mark (not one of the five): dropped, each on its own.
         #expect(list.items.map(\.match) == ["#1", "PROJ-12"], "\(list.items)")
         #expect(list.items[0].title == "One" && list.items[0].variables == ["url": "https://x.example/1"])
         #expect(list.items[1].subtitle == "open")
@@ -39,8 +33,6 @@ struct SuggestionsTests {
             #expect(!CompletionOutput.isMatch(bad), "\(bad)")
         }
     }
-
-    // MARK: - Templates and tokens
 
     @Test func templatesFillWithTheFirstWhoseVariablesAllExist() {
         let item = CompletionItem(match: "#7", arg: "#7 (seven)", variables: ["url": "https://x.example/7"])
@@ -68,8 +60,6 @@ struct SuggestionsTests {
         #expect(PluginRows.afterPrefix("12a", accounts) == nil)
     }
 
-    /// The items a token's start is looked for in (`CompletionItems`, their bytes) answer it as `hasPrefix` does, letters
-    /// with marks too; compared whole, as the whole.
     @Test func theItemsAnswerATokenAsItsStart() {
         let matches = ["#12", "#1234", "PROJ-12", "proj-120", "#é1", "#e1", "#ÉTÉ", "Ai", "AİX", "#1", "#12"]
         let items = CompletionItems(matches.map { CompletionItem(match: $0) })
@@ -91,29 +81,22 @@ struct SuggestionsTests {
         }
     }
 
-    // MARK: - Coding
-
-    /// The caret at the first tab stop in reading order, `$0` or a numbered one; a numbered one so chosen goes in without
-    /// its text (at each of its places), the other stops' text kept; at the end without a stop (decision 23).
     @Test func aSnippetsBodyGoesInAsText() {
         #expect(CodingRows.expand("def ${1:name}(${2}):\n    $0") == ("def ():\n    ", 8))
         #expect(CodingRows.expand("print($0)") == ("print()", 1))
         #expect(CodingRows.expand("for (const ${1:x} of $2) {\n  $0\n}") == ("for (const  of ) {\n  \n}", 12))
-        // `$0` first: the caret in the body, every numbered stop's text kept.
         #expect(CodingRows.expand("try:\n    $0\nexcept ${1:Exception} as e:\n    ${2:print(e)}")
                 == ("try:\n    \nexcept Exception as e:\n    print(e)", "\nexcept Exception as e:\n    print(e)".utf16.count))
         #expect(CodingRows.expand("do {\n    $0\n} while (${1:condition});") == ("do {\n    \n} while (condition);", 21))
         #expect(CodingRows.expand("import { $0 } from \"${1:module}\";") == ("import {  } from \"module\";", 17))
         #expect(CodingRows.expand("sort(${1:v}.begin(), ${1:v}.end());$0") == ("sort(.begin(), .end());", 18))
         #expect(CodingRows.expand("show(${2:value})${0}") == ("show()", 1))
-        // Reading order, not the lowest number: `$2` here, `$1` keeps its text.
         #expect(CodingRows.expand("${2:a} ${1:b}$0") == (" b", 2))
         #expect(CodingRows.expand("${2:a} ${1:b} ${2:a}$0") == (" b ", 3))
         #expect(CodingRows.expand("cost: $5") == ("cost: ", 0))
         #expect(CodingRows.expand("a $ b ${x}") == ("a $ b ${x}", 0))
     }
 
-    /// Where the caret can't be put back into what went in (`toFirstStop` false): every stop's text, the caret at `$0`.
     @Test func withoutTheFirstStopEveryStopKeepsItsText() {
         #expect(CodingRows.expand("def ${1:name}(${2}):\n    $0", toFirstStop: false) == ("def name():\n    ", 0))
         #expect(CodingRows.expand("print($0)", toFirstStop: false) == ("print()", 1))
@@ -121,8 +104,6 @@ struct SuggestionsTests {
         #expect(CodingRows.expand("sort(${1:v}.begin(), ${1:v}.end());$0", toFirstStop: false) == ("sort(v.begin(), v.end());", 0))
     }
 
-    /// A snippet's row puts in its first stop empty where the field reports ranges, every stop's text where it doesn't;
-    /// one whose first stop is within what is typed (its body starts with it) goes in as without ranges, the caret at `$0`.
     @Test func aSnippetsRowHasItsTextWithAndWithoutRanges() throws {
         let t = InterfaceWords(language: "en")
         let pack = CodingLanguagePack(language: "example", title: "Example", version: "1.0.0", keywords: [], snippets: [
@@ -142,8 +123,6 @@ struct SuggestionsTests {
         #expect(!words.contains("beta_two".prefix(6).description) && words.contains("delta_four") && words.contains("gamma_x"))
     }
 
-    // MARK: - Rows picked before
-
     @Test func frecencyCountsHowOftenAndHowRecently() {
         let (a, b, c) = (SuggestionPick(plugin: "p", source: "s", match: "a"), SuggestionPick(plugin: "p", source: "s", match: "b"),
                          SuggestionPick(plugin: "p", source: "s", match: "c"))
@@ -157,8 +136,6 @@ struct SuggestionsTests {
         #expect(Frecency.ordered(rows, picks: []).map(\.text) == ["a", "b", "c", "d"])
     }
 
-    // MARK: - App classes
-
     @Test func appsHaveTheirClass() {
         #expect(SuggestionsAppClass(app: "com.google.Chrome.canary", terminal: false) == .chat)
         #expect(SuggestionsAppClass(app: "com.google.chromeX", terminal: false) == .ordinary)
@@ -169,9 +146,6 @@ struct SuggestionsTests {
         #expect(SuggestionsAppClass(app: nil, terminal: false) == .ordinary)
     }
 
-    /// One list of code editors (`CodeEditors`), which autocomplete (off there unless set so) and suggestions (the
-    /// terminal and code editor class) both go by: spec 6.11's and the ones autocomplete had besides, on the Mac and on
-    /// Windows by program.
     @Test(arguments: ["com.apple.dt.Xcode", "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium",
                       "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "dev.zed.Zed", "com.panic.Nova", "com.sublimetext.4",
                       "com.jetbrains.intellij", "com.jetbrains.goland", "com.google.android.studio", "com.barebones.BBEdit",
@@ -190,8 +164,6 @@ struct SuggestionsTests {
         }
     }
 
-    // MARK: - The declaration, written back
-
     @Test func aManifestWithCompletionsReadsBackAsWritten() throws {
         let manifest = try JSONDecoder().decode(PluginManifest.self, from: Data(contentsOf: Self.github.appendingPathComponent("plugin.json")))
         let again = try JSONDecoder().decode(PluginManifest.self, from: JSONEncoder().encode(manifest))
@@ -199,9 +171,6 @@ struct SuggestionsTests {
         #expect(CompletionDeclaration.duration("90m") == 5400 && CompletionDeclaration.durationText(5400) == "90m")
     }
 
-    /// A source without a prefix may not look up what is typed (v1): any number typed in any field (a card's, in a
-    /// browser) would go to the plugin's hosts as it grows. Refused, saying why; its list alone, or a lookup after a
-    /// prefix, is fine.
     @Test func aSourceWithoutAPrefixCantLookUpWhatIsTyped() throws {
         func read(_ entry: String) throws -> PluginManifest {
             try JSONDecoder().decode(PluginManifest.self, from: Data(#"""
@@ -238,9 +207,6 @@ struct SuggestionsTests {
         #expect(decoded.completionSources.isEmpty && decoded.suggestions == nil)
     }
 
-    /// An approval that no longer holds is kept, marked lapsed (`Config.markLapsed`), never dropped: Settings says the
-    /// source changed since it was turned on, and it stays off, the plugin as it was again too, until turned on again. A
-    /// scan without the plugin (none read, or it skipped for its minAppVersion) has nothing to compare it with: no lapse.
     @Test func aLapsedApprovalIsKeptMarkedUntilTurnedOnAgain() throws {
         let folder = TestScratch.temporary("suggestions-lapsed-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -268,7 +234,6 @@ struct SuggestionsTests {
         #expect(config.approval(of: source, in: plugin)?.holds(for: source, of: plugin) == false, "the script as it was: still off")
         #expect(try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config)).completionSources == config.completionSources)
 
-        // Settings says so; turned on again, it holds.
         let url = folder.appendingPathComponent("config.json")
         try config.write(to: url)
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: PluginLibrary(directory: plugins),
@@ -296,8 +261,6 @@ struct SuggestionsTests {
         #expect(decoded.suggestionsSettings().apps == ["com.example.app": false] && decoded.suggestionsSettings().master == false)
     }
 
-    // MARK: - The GitHub plugin (Plugins/github)
-
     static let github = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("Plugins/github")
 
@@ -324,11 +287,9 @@ struct SuggestionsTests {
         let queried = try PluginScript.evaluateCompletion(source: script, function: .query, text: "12", context: context, fetcher: fetcher,
                                                           engine: engine.engine)
         #expect(try CompletionOutput.read(Data(queried.utf8)).get().items.map(\.match) == ["#12"], "\(engine.name): \(queried)")
-        // Not a host it lists: refused by fetch, the load fails.
         #expect(throws: PluginScriptError.self) {
             try PluginScript.evaluateCompletion(source: script, function: .load, context: context, fetcher: StubFetcher(), engine: engine.engine)
         }
-        // Words after "#" ("#general" in a chat) could never be a row ("#1234" is a match): nothing asked, nothing sent.
         let asked = fetcher.asked.count
         for words in ["general", "fix", "12a"] {
             let none = try PluginScript.evaluateCompletion(source: script, function: .query, text: words, context: context, fetcher: fetcher,
@@ -338,8 +299,6 @@ struct SuggestionsTests {
         #expect(fetcher.asked.count == asked, "\(engine.name): \(fetcher.asked.dropFirst(asked).map(\.url))")
     }
 
-    /// `@github <words>` searches the titles of the repositories the user set, with their token, as `load` and `query`
-    /// do (`run` gets the plugin's preferences in its context too); `@github 12` looks that issue up.
     @Test(.enabled(if: Available.javaScript), arguments: TestEngine.all)
     func theGitHubCommandSearchesTheRepositoriesSet(_ engine: TestEngine) throws {
         let script = try String(contentsOf: Self.github.appendingPathComponent("main.js"), encoding: .utf8)
@@ -358,8 +317,6 @@ struct SuggestionsTests {
         #expect(issue == "#12 Panel position  https://github.com/octo-org/octo-repo/issues/12", "\(engine.name): \(issue)")
     }
 
-    /// A script plugin with preferences is told so after its folder (`--with-preferences`) and gets the text and its
-    /// preferences as JSON on standard input, never on the command line; one without is run as before (the text alone).
     @Test func aPluginWithPreferencesGetsThemOnStandardInput() throws {
         let manifest = try JSONDecoder().decode(PluginManifest.self, from: Data(contentsOf: Self.github.appendingPathComponent("plugin.json")))
         let github = InstalledPlugin(manifest: manifest, directory: Self.github, isLocal: true)
@@ -371,14 +328,11 @@ struct SuggestionsTests {
         #expect(PluginHost.invocation([Self.github.path, "--language", "en", "--with-preferences"])
                 == PluginHost.Invocation(directory: Self.github.path, language: .english, preferences: true))
         #expect(PluginHost.invocation([Self.github.path, "--language", "en"])?.preferences == false)
-        // What a script gets: those set, else the manifest's defaults; only those it declares.
         #expect(PluginPreference.values(for: github, set: ["token": "t0ken", "other": "x"])
                 == ["repos": "MicroZ-LLC/AllInOneIME", "token": "t0ken"])
         #expect(PluginPreference.values(for: github, set: ["repos": "", "token": ""]) == ["repos": "MicroZ-LLC/AllInOneIME"])
     }
 
-    /// A plugin with preferences that types Latin (a script's default): its standard input, JSON, goes as it is, never
-    /// made half-width as a whole (`CustomCommand.halfWidth`), which would break it; `run` makes the text in it so.
     @Test(arguments: ["fix “login” bug", "a、b", "（1，2）"])
     func theJSONOnStandardInputIsNeverMadeHalfWidth(_ text: String) throws {
         let manifest = try JSONDecoder().decode(PluginManifest.self, from: Data(contentsOf: Self.github.appendingPathComponent("plugin.json")))
@@ -391,24 +345,18 @@ struct SuggestionsTests {
                 == PluginHost.RunInput(input: text, preferences: ["token": "t0ken"]))
     }
 
-    #if os(macOS)  // Package.swift leaves PlugLangCLI's file out elsewhere (it runs the app as a child process)
-    /// The app's own child process (`--run-plugin <folder> --with-preferences`) reads them back: `run(input, ctx)` gets
-    /// `ctx.preferences`, the defaults filled in.
+    #if os(macOS)
     @Test(.enabled(if: PlugLangCLI.available, "build the app first: swift build at the repo root, or set ALLINONEIME_TEST_BINARY"))
     func theChildProcessGivesRunThePreferences() async throws {
         #expect(try await runProbe("hi") == "hi en repos=octo-org/octo-repo token=t0ken")
     }
 
-    /// A plugin with preferences that types Latin (a script's default) gets the text made half-width, as one without
-    /// does: quotes and "、" typed in Chinese punctuation come as ASCII, in JSON that stays JSON.
     @Test(.enabled(if: PlugLangCLI.available, "build the app first: swift build at the repo root, or set ALLINONEIME_TEST_BINARY"),
           arguments: [("fix “login” bug", #"fix "login" bug"#), ("a、b", #"a\b"#)])
     func theChildProcessGivesRunTheTextHalfWidthWithThePreferences(_ typed: String, _ given: String) async throws {
         #expect(try await runProbe(typed) == "\(given) en repos=octo-org/octo-repo token=t0ken")
     }
 
-    /// `run(input, ctx)` of a probe plugin with two preferences (one set, the token) through the app's child process:
-    /// the input, the language and the preferences it got.
     private func runProbe(_ input: String) async throws -> String {
         let folder = TestScratch.temporary("suggestions-run-\(UUID().uuidString)/probe", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
@@ -454,9 +402,6 @@ struct SuggestionsTests {
         #expect(PluginHost.completionFunction(["/p", "--language", "en"]) == nil)
     }
 
-    /// The child process reads plugin.json again, which may have changed since the source was enabled (the session's
-    /// plugins may be a little older): it may fetch only from the hosts the user approved (on standard input) that
-    /// plugin.json still lists; none approved, none.
     @Test(.enabled(if: Available.javaScript)) func theChildProcessFetchesOnlyFromApprovedHosts() throws {
         let folder = TestScratch.temporary("suggestions-hosts-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -484,8 +429,6 @@ struct SuggestionsTests {
                 == .failure("No completion context on standard input"))
     }
 
-    /// The child process runs the script only if it is the one approved (its SHA-256 on standard input): a plugin
-    /// updated between the session's check and the child's read of it fails, nothing of it run.
     @Test(.enabled(if: Available.javaScript)) func theChildProcessRunsOnlyTheScriptApproved() throws {
         let folder = TestScratch.temporary("suggestions-sha-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -517,11 +460,6 @@ struct SuggestionsTests {
         #expect(none.0 == .failure("Plugin tracker: its script changed since it was approved") && !none.ran, "\(none)")
     }
 
-    // MARK: - The list cached on disk
-
-    /// A list is written to its cache file in one step, the file new and the user's only from the start, by way of a
-    /// file outside the cache folder (beside it, on the same volume): what lists the folder meanwhile finds only the
-    /// sources' files, never one half written.
     @Test func aCachedListIsWrittenFromOutsideItsFolder() throws {
         let root = TestScratch.temporary("suggestions-cache-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -549,11 +487,6 @@ struct SuggestionsTests {
         #expect(permissions as? Int == 0o600)
     }
 
-    // MARK: - The settings document
-
-    /// Windows' settings document: under the GitHub plugin its source's switch (saying what it sends where) and its
-    /// preferences; the switch enables it as it is now, the text preference is kept in the config; Suggestions' switch is
-    /// on, and Coding Languages has no packs.
     @Test func thePluginsCompletionsAreInTheSettingsDocument() throws {
         let folder = TestScratch.temporary("suggestions-settings-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -578,9 +511,6 @@ struct SuggestionsTests {
         #expect(service.document().field("code.installed")?.items?.isEmpty == true)
     }
 
-    /// Suggestions' switch is General's, not Input's, on both platforms, saying what it covers (the input menu only on the
-    /// Mac, which has one), and turned off it is written as false. Off, the Code input and a plugin's source that is on say
-    /// nothing of theirs shows, and where Suggestions are turned on.
     @Test func suggestionsSwitchIsInGeneral() async throws {
         let folder = TestScratch.temporary("suggestions-general-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -599,10 +529,8 @@ struct SuggestionsTests {
                 #expect(section("general").contains("suggestions") && !section("input").contains("suggestions"),
                         "\(platform): \(section("general"))")
                 let help = try #require(service.document().field("suggestions")?.help)
-                // One sentence of what it covers, pointing at no other page (Settings v2).
                 #expect(help.contains("Plugins") && help.contains("Code's keywords") && !help.contains("see Input")
                         && !help.contains(" in Apps"), "\(platform): \(help)")
-                // Code in Python, its pack installed: nothing to say of it yet.
                 try CodingPackStore(directory: folder.appendingPathComponent("CodingPacks", isDirectory: true)).keep(Self.pack(), language: "python")
                 #expect((try? service.set("codingLanguage", to: .string("python")).get()) != nil)
                 #expect(service.document().field("codingLanguage")?.status == nil)
@@ -621,8 +549,6 @@ struct SuggestionsTests {
         }
     }
 
-    /// Removing a plugin (Settings → Plugins, the Mac's or the settings document's) forgets what was enabled of it, and
-    /// saves that: installed again, its sources are off until enabled again. Other plugins' stay.
     @Test(OwnTrash()) func uninstallingAPluginForgetsWhatWasEnabledOfIt() throws {
         let folder = TestScratch.temporary("suggestions-uninstall-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -645,8 +571,6 @@ struct SuggestionsTests {
         #expect(try Config.load(from: url).completionSources == [other], "saved")
         #expect(PluginStore.load(from: plugins).plugins.isEmpty)
     }
-
-    // MARK: - Coding packs from the library
 
     static func pack(_ language: String = "python", version: String = "1.0.0") -> Data {
         Data(#"{ "language": "\#(language)", "title": "Python", "version": "\#(version)", "keywords": ["def", "class"], "snippets": [ { "trigger": "def", "body": "def ${1:f}():\n    $0" } ] }"#.utf8)
@@ -677,13 +601,11 @@ struct SuggestionsTests {
         try store.remove("python")
         #expect(store.installed().isEmpty)
 
-        // A pack that isn't what the index says: refused, nothing kept.
         var wrong = try #require(offered.first)
         wrong.sha256 = String(repeating: "0", count: 64)
         await #expect(throws: LanguagePackError.hashMismatch) { try await library.install(wrong) }
         #expect(throws: LanguagePackError.self) { try store.keep(Self.pack("ruby"), language: "python") }
         #expect(store.installed().isEmpty)
-        // A signature by another key: the index isn't read.
         LibraryStubProtocol.serve(lib.base + "coding-packs.json.sig",
                                   Data(try Curve25519.Signing.PrivateKey().signature(for: index).base64EncodedString().utf8))
         await #expect(throws: LanguagePackError.badSignature) { try await library.fetchIndex() }

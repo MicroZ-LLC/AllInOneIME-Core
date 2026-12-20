@@ -1,24 +1,15 @@
 import Foundation
 
-// AIConfig.JSONValue from and to JSON. Its reading is recursive, one call per level: it stops at
-// `OutsideJSON.maximumDepth` (nil from a Foundation object, an error from a decoder), so that a value nested deep (in a
-// config.json, an extension's manifest, a Wire frame) never overflows a worker thread's stack, whatever path its bytes
-// took. Values made from what it read are as shallow, so writing one back recurses as little.
-
 extension AIConfig.JSONValue {
-    /// A value `JSONSerialization` made; nil when it holds anything else, or nests deeper than `OutsideJSON.maximumDepth`.
     init?(_ any: Any) {
         self.init(any, limit: OutsideJSON.maximumDepth)
     }
 
-    /// The same, nested at most `limit` deep.
     init?(_ any: Any, limit: Int) {
         guard let value = Self.make(any, depth: 1, limit: limit) else { return nil }
         self = value
     }
 
-    /// `data`, JSON from outside, read whole (`OutsideJSON.object`) as a value nested at most `limit` deep; nil when it
-    /// isn't one.
     static func read(_ data: Data, limit: Int = OutsideJSON.maximumDepth) -> Self? {
         (try? OutsideJSON.object(with: data, limit: limit)).flatMap { Self($0, limit: limit) }
     }
@@ -51,7 +42,6 @@ extension AIConfig.JSONValue {
 }
 
 extension AIConfig.JSONValue: Encodable {
-    /// As JSON: whole numbers without a fraction (as `Config` writes its counts), the rest as they are.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
         switch self {
@@ -70,9 +60,6 @@ extension AIConfig.JSONValue: Encodable {
 }
 
 extension AIConfig.JSONValue: Decodable {
-    /// Any JSON value, as it is (an entry a later version wrote, kept to be written back: `Config.unreadCustomCommands`).
-    /// Deeper than `OutsideJSON.maximumDepth`: an error, as invalid JSON is. Containers are counted, as `isShallow` and
-    /// `init?(_ any:)` count them: a scalar inside the deepest container taken is read, only an array or object is checked.
     public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if c.decodeNil() {

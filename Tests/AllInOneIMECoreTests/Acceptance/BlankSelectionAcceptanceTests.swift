@@ -3,24 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A selection of nothing but spaces, tabs and line breaks is no selection, wherever a command reads one: told by the
-/// field with the magic key (the text input protocol), or read after it (Accessibility: `Composer.selectionRead`). Slack's
-/// empty message field tells its text as "\n", all of it selected (`AXSelectedText` "\n", `AXSelectedTextRange` {0, 1},
-/// seen on a real Mac): the magic key there took that line break for a selection, so `~3*7` listed the command on it
-/// ("On the selection: … (1 characters)") instead of its value, and Esc after `~tr` put nothing in the field. A selection
-/// with anything else in it is kept exactly as read, its spaces too.
 @Suite(.serialized)
 struct BlankSelectionAcceptanceTests {
     static let slack = "com.tinyspeck.slackmacgap"
-    /// Selections with nothing in them but blanks.
     static let blanks = ["\n", " ", " \n\t"]
-    /// Selections with something in them: kept as read.
     static let kept = ["a", " a "]
 
-    // MARK: - The composer
-
-    /// A composer that starts a draft with "@" on `text` selected: told with the key, or (`afterKey`) not told then and
-    /// read after it, as Accessibility reads it (no range).
     func composer(startedOn text: String, afterKey: Bool) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -47,10 +35,6 @@ struct BlankSelectionAcceptanceTests {
         #expect(c.draftInPanel)
     }
 
-    // MARK: - Slack's empty message field, through its session
-
-    /// Slack's message field with `selected` its text, all of it selected, the input on English, `trigger` the magic key,
-    /// typed: the field tells the selection with the key, or (`afterKey`) tells none then and Accessibility reads it after.
     func slack(selected: String = "\n", trigger: String, afterKey: Bool) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
@@ -74,7 +58,6 @@ struct BlankSelectionAcceptanceTests {
         return host
     }
 
-    /// What the panel shows: its header lines and rows.
     func shown(_ host: FakeHost) -> String {
         let panel = host.panel
         return "header \((panel?.header ?? []).joined(separator: " / ")) rows \((panel?.rows ?? []).map(\.text))"

@@ -1,11 +1,7 @@
 import AllInOneIMECore
 import Foundation
 
-/// Level two from a script (a golden's provider fixture, §10 `#! provider`): every request streams the same steps,
-/// each `after` ms after the one before it on the engine's clock, into the session's Composer. The goldens' tests and
-/// the engine's test mode use it in place of a model.
 public final class ScriptedProvider: @unchecked Sendable {
-    /// One update of the stream: the versions so far (the last still coming in, unless `final`), or a failure.
     public struct Step: Codable, Equatable, Sendable {
         public var after: Int
         public var versions: [String]
@@ -29,7 +25,6 @@ public final class ScriptedProvider: @unchecked Sendable {
             error = try c.decodeIfPresent(String.self, forKey: .error)
         }
 
-        /// What the Composer receives for it.
         public var result: ConversionResult {
             ConversionResult(versions: versions.enumerated().map {
                 CandidateLine($0.element, isComplete: final || $0.offset < versions.count - 1)
@@ -42,7 +37,6 @@ public final class ScriptedProvider: @unchecked Sendable {
         public init(steps: [Step]) { self.steps = steps }
     }
 
-    /// A request the provider was given: its session, id and text (for the tests to check).
     public struct Request: Equatable, Sendable {
         public var sid: UInt32
         public var id: Int
@@ -66,7 +60,6 @@ public final class ScriptedProvider: @unchecked Sendable {
 
     public var requests: [Request] { lock.guarded { started } }
 
-    /// Whether `effect` starts a request this answers, and if so, starts it: the stream goes into `session`.
     public func start(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
         let request: (id: Int, input: String)
         switch effect {
@@ -95,12 +88,10 @@ public final class ScriptedProvider: @unchecked Sendable {
         return true
     }
 
-    /// Stops what streams into `session` (`cancelConversion`, the session closed).
     public func cancel(in session: ComposerSession) {
         let stopped = lock.guarded { timers.removeValue(forKey: ObjectIdentifier(session)) } ?? []
         for timer in stopped { timer.cancel() }
     }
 
-    /// How long the whole stream takes, in ms.
     public var duration: Int { fixture.steps.reduce(0) { $0 + $1.after } }
 }

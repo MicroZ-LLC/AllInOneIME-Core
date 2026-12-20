@@ -3,20 +3,12 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// TagOnlyAnswerAcceptanceTests (see its file for the spec and how it is read), the input method's own session: Kiro CLI
-// as `kiro-cli acp` answers (`ContinueAfterProviderAnswerTests.Rig`, `FakeClaude`).
-
 extension TagOnlyAnswerAcceptanceTests {
-    // MARK: - 5. The input method's own session (Kiro CLI)
 
-
-    /// The prompts the session's agent was sent.
     static func prompts(_ rig: ContinueAfterProviderAnswerTests.Rig) -> Int {
         rig.fake.processes.flatMap(\.lines).filter { $0["method"] as? String == "session/prompt" }.count
     }
 
-    /// The session answers tag-only: the same session is asked again once (two prompts, the provider never), its second
-    /// answer shown; the tags never.
     @Test func session_tagOnlyThenAnAnswer_asksTheSessionAgainOnce() async throws {
         try await withInterfaceLanguage("en") {
             let rig = ContinueAfterProviderAnswerTests.Rig(.kiro, folder: folder)
@@ -36,7 +28,6 @@ extension TagOnlyAnswerAcceptanceTests {
             }
             #expect(!shown.contains { $0.contains("reasoning_effort") }, "the tag-only answer was shown")
             #expect(!rig.host.document.contains("reasoning_effort"), "in the field: \(rig.host.document)")
-            // The second prompt was round 1's retry, not a round of its own: the next round is one more prompt, round 2.
             rig.followUp("shorter")
             try #require(rig.kiro(answering: "Lunch plans."), "the premise: Kiro was asked round 2")
             let next = rig.answered("Lunch plans.", round: 2)
@@ -48,7 +39,6 @@ extension TagOnlyAnswerAcceptanceTests {
         }
     }
 
-    /// The session answers tag-only twice: two prompts, then the failure; never the provider.
     @Test func session_tagOnlyTwice_failsAfterTwoPrompts() async throws {
         try await withInterfaceLanguage("en") {
             let rig = ContinueAfterProviderAnswerTests.Rig(.kiro, folder: folder)

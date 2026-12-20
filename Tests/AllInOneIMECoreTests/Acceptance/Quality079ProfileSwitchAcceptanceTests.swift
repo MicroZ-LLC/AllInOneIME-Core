@@ -1,42 +1,18 @@
-// POSIX links only (see Quality079PrivateConfigFilesAcceptanceTests).
 #if !os(Windows)
 import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// PR #17's independent review, round 5 (at fdc403a), finding "Settings can save an edit into a different linked
-/// profile" (Settings/SettingsStore.swift:150, correctness). Round 4 bound `Config.change`'s save to the file it read
-/// (`readFrom`); two other writers that read the config, then save a change of what they read, still don't carry it:
-/// - Settings (`SettingsStore`): it reads config.json when it opens (and when it reloads), the user edits, and its save
-///   (`save`, and `saveOnQuit`'s) calls `AIConfig.writing` with the values it read but no `readFrom`: the patch reads the
-///   file through the link as it is then. A profile switched in between (config.json re-pointed from A to B, or a folder
-///   link on its path, `profiles/current`, switched) gets the edit made on A: B's `maxTokens` becomes A's plus one.
-/// - A sync run (`ICloudSyncEngine.run`): it reads the config (`Config.load`), works out what comes in from iCloud
-///   against it, then writes (`ICloudSync.writeConfig`, which reads the file again by its path and patches it): the
-///   identity of the profile it read is dropped, and a profile switched during the run gets the run's write.
-///
-/// Decided (the review's): such a save is bound to the file its values were read from (the `LinkTarget`), carried from
-/// the read to the write: it writes there, or is refused (Settings says why, `saveError`; a sync run fails or leaves the
-/// config as it was), never into the profile switched to. A switch Settings has read since (it reloaded: the file it
-/// shows is B) is B's to save into (the control).
-///
-/// The seams, all existing: Settings' edit and save are the test's own calls, the switch made between its read and the
-/// save; a sync run's check of an AWS profile that came from iCloud (`ICloudSync.Environment.awsProfiles`, asked between
-/// the run's read of the config and its write) switches the profile once.
 struct Quality079ProfileSwitchAcceptanceTests {
     typealias Links = Quality079ConfigLinksAcceptanceTests
     typealias Switch = Quality079LinkedSavesAcceptanceTests.Switch
     static var fm: FileManager { .default }
 
-    /// config.json linked to profile A, profile B beside it (`Switch`'s two ways), and the switch to B.
     struct Profiles {
         let config: URL, fileA: URL, fileB: URL
-        /// The link the switch re-points, and what it points to then.
         let switched: URL, toB: String
 
-        /// `config` (nothing there yet) linked to A holding `a`, B holding `b`, both in `dotfiles` (made), 0644, dated an
-        /// hour or two ago (a reload's sign of a change differs whatever date it looks at).
         init(_ kind: Switch, config: URL, dotfiles: URL, a: Data, b: Data) throws {
             self.config = config
             try Quality079ProfileSwitchAcceptanceTests.fm.createDirectory(at: config.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -63,7 +39,6 @@ struct Quality079ProfileSwitchAcceptanceTests {
             }
         }
 
-        /// The profile switched to B (`ln -sfn`).
         func switchToB() throws {
             try Quality079ProfileSwitchAcceptanceTests.fm.removeItem(at: switched)
             try Quality079ProfileSwitchAcceptanceTests.fm.createSymbolicLink(atPath: switched.path, withDestinationPath: toB)
@@ -74,21 +49,12 @@ struct Quality079ProfileSwitchAcceptanceTests {
 
     static func text(_ data: Data?) -> String { String(decoding: data ?? Data(), as: UTF8.self) }
 
-    // MARK: - Settings
-
-    /// How Settings saves.
     enum Save: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// `save()`: each change of the window's.
         case save
-        /// `saveOnQuit()`'s work: what wasn't saved when the window closes.
         case onQuit
         var testDescription: String { rawValue }
     }
 
-    /// Settings opens on profile A (`maxTokens` 1234); the profile is switched to B (`maxTokens` 4321, `provider` openai)
-    /// before Settings reads the file again; the user's edit (`maxTokens` 1235) is saved. After it: B keeps its bytes, the
-    /// switched link still leads to B, and A either holds the edit (`maxTokens` 1235, the rest of A as it was) or is
-    /// untouched (refused: `save` says so, `saveError`). (Fails today, every case: B holds `maxTokens` 1235.)
     @Test(arguments: Switch.allCases, Save.allCases)
     func settingsNeverSavesAnEditIntoAProfileSwitchedToBeforeItReloads(_ kind: Switch, _ save: Save) throws {
         let root = try Links.folder("settings-\(kind.rawValue)-\(save.rawValue)")
@@ -121,19 +87,12 @@ struct Quality079ProfileSwitchAcceptanceTests {
         }
     }
 
-    /// How Settings reads the file again.
     enum Reload: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// `reloadIfChanged()`, on the store's thread.
         case direct
-        /// `FileRead`, made elsewhere and given to the store (the Mac's window).
         case fileRead
         var testDescription: String { rawValue }
     }
 
-    /// The control (passes today): Settings opens on A, the profile is switched to B (config.json re-pointed), and Settings
-    /// reads the file again: it shows B. An edit then (`maxTokens` 4322) is saved into B, the profile it read and shows; A
-    /// keeps its bytes; no error. A save bound to the file Settings read first, and never to one read since, would refuse
-    /// it, or write A.
     @Test(arguments: Reload.allCases)
     func settingsSavesIntoTheProfileItReadAfterASwitch(_ reload: Reload) throws {
         let root = try Links.folder("settings-reloaded-\(reload.rawValue)")
@@ -141,7 +100,7 @@ struct Quality079ProfileSwitchAcceptanceTests {
                                     dotfiles: root.appendingPathComponent("dotfiles", isDirectory: true), a: Links.profileA, b: Links.profileB)
         let store = SettingsStore(configURL: profiles.config)
         try #require(store.config.maxTokens == 1234, "setup: Settings didn't read profile A")
-        Thread.sleep(forTimeInterval: 0.05)  // the new link's own date is another than the old one's
+        Thread.sleep(forTimeInterval: 0.05)
         try profiles.switchToB()
         try #require(SettingsStore.modificationDate(profiles.config) != store.fileDate, "setup: the switch left config.json's date as it was")
 
@@ -162,9 +121,6 @@ struct Quality079ProfileSwitchAcceptanceTests {
         #expect((try? Data(contentsOf: profiles.fileA)) == Links.profileA, "A, the profile switched from, changed")
     }
 
-    // MARK: - A sync run
-
-    /// Runs `action` the first time `run` is called (from any thread), never again.
     final class Once: @unchecked Sendable {
         private let lock = NSLock()
         private var done = false
@@ -187,12 +143,6 @@ struct Quality079ProfileSwitchAcceptanceTests {
         }
     }
 
-    /// Another Mac's settings in iCloud: its AWS profile "work". This Mac joins sync with config.json linked to profile A
-    /// (its own settings; `"profile": "A"`, a key this version doesn't know); B is the same but `"profile": "B"`. The run
-    /// reads A, then checks the AWS profile that came in (`awsProfiles`), when the profile is switched to B. After it: B
-    /// keeps its bytes; the switched link still leads to B; A is untouched (the run refused its write) or holds the AWS
-    /// profile that came in. (Fails today, both ways of switching: B holds `"awsProfile": "work"`, the run's write of a
-    /// value worked out against A.)
     @Test(arguments: Switch.allCases)
     func aSyncRunNeverWritesIntoAProfileSwitchedToDuringIt(_ kind: Switch) throws {
         let world = ProbeWorld()
@@ -214,7 +164,7 @@ struct Quality079ProfileSwitchAcceptanceTests {
         try #require((try? Data(contentsOf: mac.engine.configURL)) == a, "setup: config.json doesn't lead to profile A")
         let switching = Once { try profiles.switchToB() }
         mac.engine.environment = ICloudSync.Environment(awsProfiles: {
-            switching.run()  // between the run's read of the config and its write
+            switching.run()
             return ["default", "work"]
         })
 

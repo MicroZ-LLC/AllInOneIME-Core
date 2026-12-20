@@ -1,6 +1,5 @@
 import Foundation
 
-/// A JSON value, for the goldens: read, compared, written back.
 public indirect enum JSONValue: Equatable, Sendable {
     case null
     case bool(Bool)
@@ -24,7 +23,6 @@ public indirect enum JSONValue: Equatable, Sendable {
         return nil
     }
 
-    /// `self` with `key` set (an object's).
     public func setting(_ key: String, to value: JSONValue) -> JSONValue {
         guard case var .object(fields) = self else { return self }
         fields[key] = value
@@ -37,11 +35,8 @@ public indirect enum JSONValue: Equatable, Sendable {
         return .object(fields)
     }
 
-    /// The goldens' wildcard: matches any value (§10).
     public static let any = JSONValue.string("$any")
 
-    /// Whether `actual` matches `self`, an expected value: the same JSON value, key order aside, "$any" matching
-    /// anything (present). A mismatch's path otherwise.
     public func mismatch(_ actual: JSONValue, at path: String = "") -> String? {
         if self == .any { return nil }
         switch (self, actual) {
@@ -64,7 +59,6 @@ public indirect enum JSONValue: Equatable, Sendable {
         }
     }
 
-    /// One line, keys sorted.
     public var compact: String {
         guard let data = try? WireJSON.encode(self) else { return "?" }
         return String(decoding: data, as: UTF8.self)
@@ -107,16 +101,10 @@ extension JSONValue: Codable {
     }
 }
 
-/// A golden transcript (§10): what the client sends (`>`), what the engine answers or pushes (`<`), comments (`#`)
-/// and fixture directives (`#!`), one a line.
 public struct WireTranscript: Sendable {
     public enum Step: Equatable, Sendable {
-        /// A frame from the client. Its `v`, left out in the goldens but for the handshake, is added when sent.
         case send(JSONValue, line: Int)
-        /// A frame the engine must send next, compared as a JSON value ("$any" matches anything). A `v` left out isn't
-        /// compared.
         case expect(JSONValue, line: Int)
-        /// `#! …`
         case directive(String, line: Int)
 
         public var line: Int {
@@ -136,15 +124,12 @@ public struct WireTranscript: Sendable {
 
     public init(_ text: String) throws {
         var steps: [Step] = []
-        // Lines end with "\n" or, in a checkout made with CRLF, "\r\n": one Character to Swift, which "\n" doesn't
-        // split, so such a file would be one line, a comment, and no steps.
         for (index, raw) in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" })
             .enumerated() {
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let number = index + 1
             if line.isEmpty { continue }
             if line.hasPrefix("#!") {
-                // A directive ends where its comment starts: "#! run tasks   (the versions stream in)".
                 var directive = String(line.dropFirst(2))
                 if let paren = directive.range(of: "  (") { directive = String(directive[..<paren.lowerBound]) }
                 steps.append(.directive(directive.trimmingCharacters(in: .whitespaces), line: number))
@@ -170,13 +155,10 @@ public struct WireTranscript: Sendable {
         try self.init(String(decoding: try Data(contentsOf: url), as: UTF8.self))
     }
 
-    /// The frame to send for a `>` line: with `v`, as every frame has it.
     public static func outgoing(_ value: JSONValue, version: Int = WireVersion.current) -> JSONValue {
         value["v"] == nil ? value.setting("v", to: .number(Double(version))) : value
     }
 
-    /// A `>` line's frame as a replayer sends it: its `v` added, and fields whose value is "$any" (a client's own: its
-    /// pid, a window handle) left out.
     public static func sendable(_ value: JSONValue, version: Int = WireVersion.current) -> JSONValue {
         func withoutWildcards(_ value: JSONValue) -> JSONValue {
             switch value {
@@ -188,7 +170,6 @@ public struct WireTranscript: Sendable {
         return withoutWildcards(outgoing(value, version: version))
     }
 
-    /// Whether `actual` matches a `<` line's `expected` (its `v` compared only where the line has one).
     public static func mismatch(expected: JSONValue, actual: JSONValue) -> String? {
         let actual = expected["v"] == nil ? actual.removing("v") : actual
         return expected.mismatch(actual)

@@ -3,16 +3,10 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// `AllInOneIME --run-plugin <folder> [--language zh|en] [--with-preferences]`: the child process a script plugin runs
-/// in. The text comes on standard input (with `--with-preferences`, `RunInput`: the text and the plugin's preferences,
-/// as JSON); the result goes to standard output, an error message to standard error (exit 1).
 public enum PluginHost {
-    /// What follows `--run-plugin`.
     public struct Invocation: Equatable, Sendable {
         public var directory: String
-        /// The input method's interface language, for the script's `context`; nil when missing or unknown.
         public var language: Language?
-        /// Standard input is `RunInput` (`--with-preferences`): the plugin has preferences, for the script's `context`.
         public var preferences: Bool
 
         public init(directory: String, language: Language? = nil, preferences: Bool = false) {
@@ -22,11 +16,8 @@ public enum PluginHost {
         }
     }
 
-    /// The flag after the folder that says standard input is `RunInput`.
     public static let preferencesFlag = "--with-preferences"
 
-    /// What a plugin with preferences gets on standard input: the text, and its preferences (passwords too, so never on
-    /// a command line).
     public struct RunInput: Codable, Equatable, Sendable {
         public var input: String
         public var preferences: [String: String]
@@ -37,8 +28,6 @@ public enum PluginHost {
         }
     }
 
-    /// `<folder> [--language zh|en] [--with-preferences]` (the arguments after `--run-plugin`); nil without a folder. A
-    /// missing or unknown language is nil (the script then gets `{}`), other arguments are ignored.
     public static func invocation(_ arguments: [String]) -> Invocation? {
         guard let directory = arguments.first else { return nil }
         var language: Language?
@@ -77,9 +66,6 @@ public enum PluginHost {
         }
     }
 
-    /// The plugin in the folder `path` as its child process runs it (`run`, `completion`): its plugin.json, one this app
-    /// can use (`appVersion`), and its script, a `script` plugin's of `PluginManifest.maxScriptBytes` at most; else why
-    /// not, as the process prints it.
     static func script(in path: String, appVersion: String) -> Result<(manifest: PluginManifest, source: Data), CompletionFailure> {
         let directory = URL(fileURLWithPath: path, isDirectory: true)
         guard let data = try? Data(contentsOf: directory.appendingPathComponent("plugin.json")),
@@ -96,13 +82,7 @@ public enum PluginHost {
     }
 }
 
-/// Runs a script plugin: `<executable> --run-plugin <folder> [--language zh|en] [--with-preferences]` through
-/// `CommandRunner` (timeout, output limit, Esc), with the text on standard input (and the plugin's preferences, where it
-/// has some).
 public enum PluginRunner {
-    /// The program run for `plugin`, as a `run` command; `language` is the input method's interface language. A plugin
-    /// with preferences is told its standard input is `PluginHost.RunInput` (`standardInput`): JSON, which goes as it is
-    /// (made half-width it would break: `“` is `"`), the text in it made so first where the plugin types Latin (`run`).
     public static func command(for plugin: InstalledPlugin, executable: String, language: Language? = nil) -> CustomCommand {
         let preferences = !plugin.manifest.preferences.isEmpty
         return CustomCommand(name: plugin.name, type: .run,
@@ -112,15 +92,12 @@ public enum PluginRunner {
                              timeoutSeconds: plugin.manifest.timeout)
     }
 
-    /// What a plugin with preferences gets on standard input: `input` and `preferences`, as JSON.
     public static func standardInput(_ input: String, preferences: [String: String]) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return (try? encoder.encode(PluginHost.RunInput(input: input, preferences: preferences))).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 
-    /// `plugin` run on `input`. `preferences`: its preferences as the user set them (`PluginPreference.stored`), read
-    /// off the caller's thread (passwords come from the secret store) where it has some; the defaults filled in.
     public static func run(_ plugin: InstalledPlugin, input: String, language: Language? = nil,
                            preferences: (@Sendable () -> [String: String])? = nil,
                            executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0])

@@ -3,15 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the auto-drafted issue report (0.7.8, PR #307), written from its spec, not from the code.
-//
-// S1 Trigger: `@reportissue <one sentence>` ⏎, or `@reportissue` ⏎ with nothing after it; the sentence in any language.
-// The input menu's "Report an Issue…" (and Settings → About) start the same flow with an empty sentence.
-//
-// Settings → About's sheet is the Mac's own SwiftUI (not in the core): not covered here.
 @Suite(.serialized)
 struct ReportDraftTriggerAcceptanceTests {
-    /// The report the AI was asked to draft, and the sentence it went out with.
     private func expectStarted(_ rig: ReportDraftRig, sentence: String, _ comment: Comment) throws {
         let issue = try #require(rig.composer.pendingIssue, "no report started: \(comment)")
         #expect(issue.sentence == sentence, "\(comment)")
@@ -57,11 +50,8 @@ struct ReportDraftTriggerAcceptanceTests {
         }
     }
 
-    /// The input menu's "Report an Issue…" (`Composer.reportIssue`, as the Mac's menu runs it through the session): the same
-    /// flow as `@reportissue` ⏎ with nothing after it: the same request to the AI, the draft, ⏎ opens the page.
     @Test func s1_theMenuItemStartsTheSameFlowWithAnEmptySentence() async throws {
         try await withInterfaceLanguage("en") {
-            // The command typed with nothing after it (its name completed, as ⏎ on the list leaves it: "@reportissue ").
             let typed = ReportDraftRig()
             typed.host.type("@reportissue ")
             typed.press(FakeHost.enter)

@@ -1,13 +1,11 @@
 #if canImport(Darwin)
 import Foundation
 
-/// `UserDefaults`: the standard one (the app's domain), or a suite's.
-public struct UserDefaultsStore: KeyValueStore, @unchecked Sendable {  // UserDefaults is thread-safe
+public struct UserDefaultsStore: KeyValueStore, @unchecked Sendable {
     private let defaults: UserDefaults
 
     public init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    /// The suite named `suiteName`; nil when UserDefaults refuses the name (the app's own bundle ID, the global domain).
     public init?(suiteName: String) {
         guard let defaults = UserDefaults(suiteName: suiteName) else { return nil }
         self.defaults = defaults

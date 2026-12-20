@@ -1,33 +1,20 @@
 import Foundation
 
-/// The modifiers' first name, kept for the code written before `Modifiers` (Session/KeyInput.swift) told sides apart.
 public typealias KeyModifiers = Modifiers
 
-/// A key-down as the input method receives it from AppKit (or another system's shell: `init(key:usage:…)`).
 public struct KeyEvent: Equatable, Sendable {
-    /// The Mac's key code (`kVK_*`); `key` and `usage` follow it (`MacKeyCodes`), set or changed: they are never set
-    /// apart from it (another key for the engine: `replacingKey`).
     public var keyCode: UInt16 {
         didSet { (key, usage) = (MacKeyCodes.key(keyCode), MacKeyCodes.usage(keyCode)) }
     }
-    /// What the key does (Return, an arrow, a key that types), whatever the system and layout.
     public private(set) var key: Key
-    /// Where the key is: its USB HID usage (page 7), the same key on every layout (0: unknown).
     public private(set) var usage: UInt16
-    /// `NSEvent.characters`
     public var characters: String
-    /// `NSEvent.charactersIgnoringModifiers` (still reflects Shift)
     public var charactersIgnoringModifiers: String
     public var modifiers: KeyModifiers
-    /// Sent again because the key is held (`NSEvent.isARepeat`).
     public var isRepeat: Bool
-    /// A dead key (⌥E, AZERTY's ^): `characters` is its accent, which goes on the next key (`DeadKeyComposer`).
     public var isDeadKey = false
-    /// What this key types after a dead key ("é" for E after ⌥E; "´n" where the accent doesn't combine).
     public var composed: String?
 
-    /// The Mac's: `key` and `usage` from the key code (`MacKeyCodes`), unless the shell knows the key's place better
-    /// (`usage`: an ISO keyboard's two keys whose codes macOS swaps, `MacKeyboard` in AllInOneIMEMac).
     public init(
         keyCode: UInt16, usage: UInt16? = nil, characters: String, charactersIgnoringModifiers: String? = nil,
         modifiers: KeyModifiers = [], isRepeat: Bool = false
@@ -41,9 +28,6 @@ public struct KeyEvent: Equatable, Sendable {
         self.isRepeat = isRepeat
     }
 
-    /// Another system's: its key and usage (`WindowsKeyCodes`), and the Mac's key code at that usage (`noKeyCode` where
-    /// the Mac has none). With `Modifiers.altGraph`, a key that types is text: its Ctrl and Alt (AltGr's, as Windows
-    /// reports it) go, so it is never a ⌃⌥ shortcut; one that types nothing keeps them. The mark itself goes either way.
     public init(
         key: Key, usage: UInt16, characters: String, charactersIgnoringModifiers: String? = nil,
         modifiers: Modifiers = [], isRepeat: Bool = false
@@ -62,11 +46,8 @@ public struct KeyEvent: Equatable, Sendable {
         self.isRepeat = isRepeat
     }
 
-    /// The key code of a key the Mac doesn't have.
     public static let noKeyCode: UInt16 = 0xFFFF
 
-    /// The same event as another key, one the tables have (the row of candidates' ← sent to the engine as ↑): that key's
-    /// usage and Mac code.
     public func replacingKey(_ key: Key) -> KeyEvent {
         var event = self
         if let entry = MacKeyCodes.entries.first(where: { $0.key == key }) {
@@ -78,7 +59,6 @@ public struct KeyEvent: Equatable, Sendable {
         return event
     }
 
-    /// The text this key types, if it is printable and not a shortcut.
     public var printableText: String? {
         guard modifiers.isDisjoint(with: [.control, .command]), !characters.isEmpty,
               characters.unicodeScalars.allSatisfy(Self.isPrintable)
@@ -88,13 +68,11 @@ public struct KeyEvent: Equatable, Sendable {
 
     static func isPrintable(_ scalar: Unicode.Scalar) -> Bool {
         if scalar.properties.generalCategory == .control { return false }
-        if (0xF700...0xF8FF).contains(scalar.value) { return false }  // AppKit function-key range
+        if (0xF700...0xF8FF).contains(scalar.value) { return false }
         return true
     }
 }
 
-/// Carbon `kVK_*` virtual key codes, duplicated so Core does not depend on Carbon. The Mac shell's and its tests': the
-/// core goes by `KeyEvent.key` and `usage` (`MacKeyCodes` has every code).
 public enum VirtualKey {
     public static let returnKey: UInt16 = 0x24
     public static let keypadEnter: UInt16 = 0x4C
@@ -117,20 +95,16 @@ public enum VirtualKey {
     public static let rightOption: UInt16 = 0x3D
     public static let leftCommand: UInt16 = 0x37
     public static let rightCommand: UInt16 = 0x36
-    /// fn (🌐), kVK_Function.
     public static let function: UInt16 = 0x3F
-    /// F1–F12 in order.
     public static let functionKeys: [UInt16] = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F]
 }
 
-/// X11 keysyms and modifier masks: the key encoding librime expects.
 public enum RimeKey {
     public static let shiftMask: Int32 = 1 << 0
     public static let lockMask: Int32 = 1 << 1
     public static let controlMask: Int32 = 1 << 2
     public static let altMask: Int32 = 1 << 3
     public static let superMask: Int32 = 1 << 26
-    /// librime's flag for key-up events.
     public static let releaseMask: Int32 = 1 << 30
 
     public static let shiftL: Int32 = 0xFFE1
@@ -151,8 +125,6 @@ public enum RimeKey {
     public static let delete: Int32 = 0xFFFF
     public static let f1: Int32 = 0xFFBE
 
-    /// The keysym of a key that types nothing (F1–F12 only, as before the key model: F13 and up are nil, as other
-    /// function keys).
     static func special(_ key: Key) -> Int32? {
         switch key {
         case .enter, .keypadEnter: return returnKey
@@ -184,8 +156,6 @@ public enum RimeKey {
         return mask
     }
 
-    /// Maps a key-down to (keysym, mask), or nil when librime has no use for the key
-    /// (non-ASCII characters, dead keys, unknown function keys). Follows Squirrel's mapping.
     public static func map(_ event: KeyEvent) -> (keycode: Int32, mask: Int32)? {
         let mask = mask(for: event.modifiers)
         if let special = special(event.key) { return (special, mask) }
@@ -204,7 +174,7 @@ public enum RimeKey {
         else { return nil }
         var value = scalar.value
         if !event.modifiers.isDisjoint(with: [.shift, .capsLock]), (0x61...0x7A).contains(value) {
-            value -= 0x20  // lowercase → uppercase keysym
+            value -= 0x20
         }
         return (Int32(value), mask)
     }

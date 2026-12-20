@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The session's time, set by the test.
 final class CadenceClock: @unchecked Sendable {
     private let lock = NSLock()
     private var value: TimeInterval = 2000
@@ -13,8 +12,6 @@ final class CadenceClock: @unchecked Sendable {
     }
 }
 
-/// Autocomplete's cadence (AC-12): text typed at a steady rhythm, the pause's timers fired when they would run out (a
-/// timer whose pause a later key cut short does nothing, as on the Mac), what was read and asked counted.
 @Suite(.serialized)
 struct AutocompleteCadenceTests {
     struct Typist {
@@ -22,16 +19,14 @@ struct AutocompleteCadenceTests {
         let model: ContinuingModel
         let clock: CadenceClock
         let store: AutocompleteStore
-        /// The pauses started and not run out yet: when each runs out.
         private(set) var pending: [(timer: TimerID, at: TimeInterval)] = []
-        /// How long the last pause started was to be.
         private(set) var lastPause: TimeInterval?
         private var seen = 0
 
         init(answer: String = " and more.", store: AutocompleteStore = AutocompleteStore(), _ settings: Config? = nil) {
             var config = settings ?? .default
             if settings == nil {
-                config.provider = .apple  // the on-device model: the stand-in
+                config.provider = .apple
                 config.uiLanguage = "en"
                 config.setOrder([Language.english])
                 config.setOrder([OutputLanguage.english, .chinese])
@@ -53,7 +48,6 @@ struct AutocompleteCadenceTests {
             host.focus()
         }
 
-        /// The timers started since last looked at, with when they run out.
         private mutating func note() {
             for timer in host.timers.dropFirst(seen) {
                 guard case .autocomplete = timer else { continue }
@@ -63,7 +57,6 @@ struct AutocompleteCadenceTests {
             seen = host.timers.count
         }
 
-        /// The time goes on to `time`: the pauses that run out by then do, in order, and what they ask is answered.
         mutating func wait(until time: TimeInterval) {
             while let next = pending.filter({ $0.at <= time }).min(by: { $0.at < $1.at }) {
                 pending.removeAll { $0.timer == next.timer }
@@ -76,7 +69,6 @@ struct AutocompleteCadenceTests {
             clock.now = max(clock.now, time)
         }
 
-        /// `text` typed a key every `interval` seconds; `rest` seconds after its last key.
         mutating func type(_ text: String, every interval: TimeInterval, rest: TimeInterval = 0) {
             for (index, character) in text.enumerated() {
                 if index > 0 { wait(until: clock.now + interval) }
@@ -86,17 +78,12 @@ struct AutocompleteCadenceTests {
             wait(until: clock.now + max(rest, interval))
         }
 
-        /// The field's reads, and the requests made (`Autocomplete.Metrics.asked`).
         var reads: Int { host.fieldReads }
         var requests: Int { store.metrics.asked }
     }
 
     static let sentences = ["Thanks for the update.", " I will send you the report by Friday.", " Let me know if you have any questions."]
 
-    /// Three sentences typed at 5 keys a second (200 ms a key), each followed by a second's thought: the pause is
-    /// longer than the time between keys, so nothing is read or asked while the user types, only once they stop.
-    /// Before: with nothing to show, 99 reads and 98 requests for 99 keys (with a suggestion shown and typed past each
-    /// time, 8 and 7: the pause grew in the app where they were waved away).
     @Test(.bug(id: "AC-12", "the pause is shorter than the time between keys: a read and a request for nearly every key"),
           arguments: [" and more.", ""])
     func typingThreeSentencesAtFiveKeysASecondAsksOnlyAtThePauses(_ answer: String) async {
@@ -109,9 +96,6 @@ struct AutocompleteCadenceTests {
         }
     }
 
-    /// One who types slowly (a key every 400 ms): once their first keys have told it, the pause grows with their
-    /// rhythm, half as long again as the time between their keys, so it doesn't run out between two of them either; it
-    /// never grows past `longest`.
     @Test(.bug(id: "AC-12", "the pause doesn't follow the user's typing"))
     func thePauseFollowsTheUsersRhythm() async {
         await withInterfaceLanguage("en") {
@@ -125,13 +109,12 @@ struct AutocompleteCadenceTests {
         var rhythm = Autocomplete.Rhythm()
         #expect(rhythm.pause(0.35) == 0.35)
         for n in 0..<4 { rhythm.key(at: Double(n) * 0.1) }
-        #expect(rhythm.median == nil && rhythm.pause(0.35) == 0.35)  // too few keys yet to go by
+        #expect(rhythm.median == nil && rhythm.pause(0.35) == 0.35)
         for n in 4..<10 { rhythm.key(at: Double(n) * 0.1) }
-        #expect(rhythm.pause(0.35) == 0.35 && rhythm.pause(0.5) == 0.5)  // fast: the model's
+        #expect(rhythm.pause(0.35) == 0.35 && rhythm.pause(0.5) == 0.5)
         var slow = Autocomplete.Rhythm()
         for n in 0..<10 { slow.key(at: Double(n) * 0.5) }
         #expect(slow.pause(0.35) == 0.75)
-        // A stop isn't the rhythm; the pause never grows past the longest.
         slow.key(at: 100)
         #expect(slow.intervals.count == 9)
         var slowest = Autocomplete.Rhythm()
@@ -139,8 +122,6 @@ struct AutocompleteCadenceTests {
         #expect(slowest.pause(0.35) == Autocomplete.Rhythm.longest)
     }
 
-    /// A request only once the line has a word to go on from: not for one or two letters ("is" asked, the model
-    /// answered "a": "isa").
     @Test(.bug(id: "AC-12", "one or two letters in an empty field are asked about"))
     func aWordToGoOnFromFirst() async {
         func asks(_ before: String) -> Bool { Autocomplete.context(FieldText(before: before, after: "")) != nil }
@@ -153,8 +134,6 @@ struct AutocompleteCadenceTests {
         }
     }
 
-    /// The answer has as long as before to come, counted from when it was asked for (the pause over), not from the last
-    /// key: a longer pause leaves the model no less time.
     @Test(.bug(id: "AC-12", "a longer pause leaves the model less time"))
     func tooLateCountsFromTheRequest() async {
         await withInterfaceLanguage("en") {
@@ -164,7 +143,7 @@ struct AutocompleteCadenceTests {
             typist.clock.now += 1.2
             typist.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
             #expect(typist.host.settle(timeout: 20, until: typist.model.isWaiting))
-            typist.clock.now += 1.5  // 2.7 s from the last key, 1.5 s from the request
+            typist.clock.now += 1.5
             typist.model.release("ld, how are you?")
             #expect(typist.host.settle(timeout: 20) { typist.host.ghost != nil })
             #expect(typist.host.ghost == "ld, how are you?" && typist.store.metrics.late == 0)

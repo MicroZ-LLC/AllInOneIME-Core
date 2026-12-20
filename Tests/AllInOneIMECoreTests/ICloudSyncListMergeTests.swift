@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// `ICloudSync.listMerged`'s edges the acceptance tests (SyncListMergeAcceptanceTests) don't reach: values that aren't
-/// lists, duplicates, items with no identity, long lists, and a merge that settles; and a run's record of a list of
-/// iCloud's refused on its own, merged while Settings saved.
 struct ICloudSyncListMergeTests {
     typealias J = AIConfig.JSONValue
     static func words(_ items: [String]) -> J { .array(items.map { .string($0) }) }
@@ -21,7 +18,7 @@ struct ICloudSyncListMergeTests {
 
     @Test("an item twice in the file stays (no item neither side removed is dropped); one removed goes every time")
     func duplicates() {
-        #expect(Self.merged(["a", "b", "a"], ["a", "b"], ["a", "b", "c"]) == ["a", "b", "c", "a"])  // c after b, as in `new`
+        #expect(Self.merged(["a", "b", "a"], ["a", "b"], ["a", "b", "c"]) == ["a", "b", "c", "a"])
         #expect(Self.merged(["a", "b", "a", "x"], ["a", "b"], ["b"]) == ["b", "x"])
         #expect(Self.merged(["a", "x"], ["a"], ["a", "y", "y"]) == ["a", "y", "x"])
     }
@@ -44,7 +41,6 @@ struct ICloudSyncListMergeTests {
         let took = clock.measure { out = Self.merged(file, old, new) }
         #expect(took < .seconds(2))
         #expect(out?.count == 4992 && out?.first == "w10" && Set(out ?? []).count == 4992)
-        // Applied again on its own result: nothing changes.
         #expect(Self.merged(out ?? [], old, new) == out)
     }
 
@@ -66,10 +62,9 @@ struct ICloudSyncListMergeTests {
         let read = try #require(ICloudSync.Entry(json: entry.json))
         #expect(read.itemTimes == ["acme": earlier] && read.time(of: "acme") == earlier && read.time(of: "bolt") == stamp.modified)
         guard case var .object(fields) = entry.json else { throw CocoaError(.fileReadCorruptFile) }
-        fields["itemsModified"] = nil  // as a version before 0.7.9 writes it
+        fields["itemsModified"] = nil
         let older = try #require(ICloudSync.Entry(json: .object(fields)))
         #expect(older == read && older.itemTimes == nil && older.time(of: "acme") == stamp.modified)
-        // Never later than its list's stamp.
         let ahead = ICloudSync.Entry(value: nil, stamp: stamp, itemTimes: ["acme": stamp.modified.addingTimeInterval(60)])
         #expect(ahead.time(of: "acme") == stamp.modified)
     }
@@ -80,7 +75,6 @@ struct ICloudSyncListMergeTests {
         let earlier = Date(timeIntervalSince1970: 1_799_990_000)
         let record = ICloudSync.Entry(value: Self.words(["Acme", "Bolt", "Dune"]), stamp: stamp, itemTimes: ["acme": earlier, "bolt": earlier])
         let later = ICloudSync.Stamp(modified: stamp.modified.addingTimeInterval(60), by: "B")
-        // Acme's case changed and Cobalt added: as old as the change (no time of their own); Bolt and Dune as they were.
         let change = ICloudSync.change(ICloudSync.hiddenWordsKey, Self.words(["ACME", "Bolt", "Cobalt", "Dune"]), stamp: later, on: record)
         #expect(change.itemTimes == ["bolt": earlier, "dune": stamp.modified])
         #expect(change.time(of: "acme") == later.modified && change.time(of: "cobalt") == later.modified)
@@ -88,10 +82,6 @@ struct ICloudSyncListMergeTests {
         #expect(ICloudSync.change(ICloudSync.removedCandidatesKey, Self.words(["你好", "再见"]), stamp: later, on: removed).itemTimes == nil)
     }
 
-    /// iCloud's commands refused here on their own (two of one name, "Kappa" and "kappa", from a hand-edited config on
-    /// A), while B's merge of them with its own change passes (the merge makes them one): a save in Settings during
-    /// that run records iCloud's entry as it is (`ICloudSyncEngine.snapshot`), not B's list from before the run, so A's
-    /// deletion of them afterwards stays a deletion, and B's change and the save go up.
     @Test("a save during a run that merged a list of iCloud's refused on its own never brings back what another Mac deleted since",
           arguments: SaveMoment.duringTheRun)
     func aSaveDuringAMergeOfARefusedList(_ moment: SaveMoment) throws {

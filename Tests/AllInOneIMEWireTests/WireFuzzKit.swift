@@ -1,11 +1,6 @@
 import Foundation
 import Testing
 
-// A copy of Tests/AllInOneIMECoreTests/Fuzz/FuzzKit.swift for the Wire tests, which don't link that target: the seeded
-// generator, the run in a child process with each case's number written down, the mutations of valid JSON. Keep the two
-// in step (a change to one is made to the other); see that file for how a run and its report work.
-
-/// SplitMix64 (Steele, Lea, Flood 2014): small, fast, and the same numbers on every platform.
 struct SplitMix64: RandomNumberGenerator {
     var state: UInt64
 
@@ -19,10 +14,8 @@ struct SplitMix64: RandomNumberGenerator {
         return z ^ (z >> 31)
     }
 
-    /// 0 ..< n (n > 0).
     mutating func below(_ n: Int) -> Int { Int(next() % UInt64(n)) }
 
-    /// True one time in `n`.
     mutating func oneIn(_ n: Int) -> Bool { below(n) == 0 }
 
     mutating func pick<T>(_ items: [T]) -> T { items[below(items.count)] }
@@ -33,21 +26,16 @@ enum Fuzz {
 
     static var environment: [String: String] { ProcessInfo.processInfo.environment }
 
-    /// The seed: FUZZ_SEED, else `defaultSeed`.
     static var seed: UInt64 {
         guard let text = environment["FUZZ_SEED"] else { return defaultSeed }
         if text.hasPrefix("0x") { return UInt64(text.dropFirst(2), radix: 16) ?? defaultSeed }
         return UInt64(text) ?? defaultSeed
     }
 
-    /// FUZZ_KNOWN=1: the input classes of the crashes found (FuzzRegressionTests) are generated too; by default they are
-    /// left out, so that the suite stays green until they are fixed. Set it to check a fix.
     static var includeKnown: Bool { environment["FUZZ_KNOWN"] == "1" }
 
-    /// The cases to run per entry point: FUZZ_CASES, else `regular`.
     static func cases(_ regular: Int) -> Int { environment["FUZZ_CASES"].flatMap { Int($0) }.map { max($0, 1) } ?? regular }
 
-    /// Case `index`'s own generator: the same numbers whatever ran before it.
     static func generator(seed: UInt64, case index: Int) -> SplitMix64 {
         var generator = SplitMix64(seed: seed ^ (UInt64(truncatingIfNeeded: index) &* 0xD1B5_4A32_D192_ED03))
         _ = generator.next()
@@ -58,13 +46,10 @@ enum Fuzz {
         environment["FUZZ_LOG_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileManager.default.temporaryDirectory
     }
 
-    /// The files of one run of entry point `name` (the parent's process id in them: runs side by side don't mix).
     static func file(_ name: String, _ kind: String, run: Int32) -> URL {
         logDirectory.appendingPathComponent("allinoneime-fuzz-\(name)-\(run).\(kind)")
     }
 
-    /// The number of the case being run, written over in place before each case (a write is a system call, so it is
-    /// on disk when a trap ends the process).
     final class Progress {
         private let handle: FileHandle?
 
@@ -76,7 +61,6 @@ enum Fuzz {
 
         deinit { try? handle?.close() }
 
-        /// Unbuffered: each write is a system call, on disk when a trap ends the process.
         func mark(_ index: Int) {
             guard let handle else { return }
             var text = Array(String(index).utf8)
@@ -91,7 +75,6 @@ enum Fuzz {
         }
     }
 
-    /// What the child found that isn't a trap (a property that didn't hold): a line each, read by the parent.
     final class Findings {
         private let url: URL
         private(set) var count = 0
@@ -110,12 +93,8 @@ enum Fuzz {
         }
     }
 
-    /// Runs `count` cases of `body` (in the child process): each case's number written down first.
     static func run(_ name: String, seed: UInt64, count: Int, run: Int32,
                     _ body: (_ generator: inout SplitMix64, _ index: Int, _ findings: Findings) throws -> Void) rethrows {
-        // The child's standard error to a file the parent reads: a trap's message names its line. (Swift Testing gives
-        // the parent a failed exit test's result as nil, without what it observed.) Descriptor 2 is pointed at the file
-        // (`dup2`), not the C global `stderr` reopened: Swift 6 on Linux rejects that global as not concurrency-safe.
         fflush(nil)
         let descriptor = open(file(name, "stderr", run: run).path, O_WRONLY | O_CREAT | O_TRUNC, 0o666)
         if descriptor >= 0, descriptor != STDERR_FILENO {
@@ -124,7 +103,6 @@ enum Fuzz {
         }
         let progress = Progress(file(name, "progress", run: run))
         let findings = Findings(file(name, "findings", run: run))
-        // FUZZ_FROM: start at that case (to run one again alone: FUZZ_FROM=N FUZZ_CASES=N+1).
         let first = min(environment["FUZZ_FROM"].flatMap { Int($0) } ?? 0, count)
         for index in first..<count {
             progress.mark(index)
@@ -134,8 +112,6 @@ enum Fuzz {
         progress.mark(-1)
     }
 
-    /// In the parent, after the child: a trap reported with the case it was in (`input` makes that case's input again,
-    /// as text), the seed and the child's last lines of standard error; the findings as issues.
     static func report(_ result: ExitTest.Result?, name: String, seed: UInt64, count: Int, run: Int32,
                        input: (inout SplitMix64) -> String, sourceLocation: SourceLocation = #_sourceLocation) {
         let findings = (try? String(contentsOf: file(name, "findings", run: run), encoding: .utf8)) ?? ""
@@ -160,22 +136,16 @@ enum Fuzz {
             """, sourceLocation: sourceLocation)
     }
 
-    /// `data` for a report: as text when it is UTF-8, else hex.
     static func shown(_ data: Data) -> String {
         if let text = String(data: data, encoding: .utf8) { return "\(data.count) bytes: " + text.debugDescription }
         return "\(data.count) bytes (not UTF-8): " + data.map { String(format: "%02x", $0) }.joined()
     }
 }
 
-// MARK: - Values
-
 enum FuzzValues {
-    /// Integers where conversions and sums break: the ends of Int, Int32, UInt32, Double's exact range, NSNotFound
-    /// (Int.max on 64-bit), and small ones either side of 0.
     static let integers: [Int] = [0, 1, -1, 2, -2, 3, 7, 60, 255, 256, 1000, 65535, 65536, Int(Int32.max), Int(Int32.min),
                                   Int(UInt32.max), 1 << 53, -(1 << 53), Int.max, Int.min, Int.max - 1, Int.min + 1, NSNotFound]
 
-    /// Number literals as a JSON file may hold them: past Int, past Double, negative zero, subnormal.
     static let numberLiterals: [String] = [
         "0", "-0", "1", "-1", "0.5", "-0.5", "2", "10", "1000", "86400", "1e3", "1E-7", "3.14159",
         "2147483647", "2147483648", "-2147483649", "4294967295", "4294967296",
@@ -185,8 +155,6 @@ enum FuzzValues {
         "0.000000000000000000000000000001", "-1e30",
     ]
 
-    /// Pieces of text that break assumptions: decomposed and composed forms (Vietnamese, Korean, French), a ZWJ family,
-    /// flags, skin tones, a combining mark with nothing before it, surrogate pairs, controls, BOM, bidi overrides.
     static let textPieces: [String] = [
         "", "a", "ab", " ", "\n", "\r\n", "\t", "@", "#", "/", "~", ".", ",", "，", "。", "{", "}", "\"", "\\", "$1", "{input}",
         "\u{E9}", "e\u{301}", "caf\u{E9}", "cafe\u{301}", "Ti\u{1EBF}ng Vi\u{1EC7}t", "Tie\u{302}\u{301}ng Vie\u{323}\u{302}t",
@@ -196,7 +164,6 @@ enum FuzzValues {
         "\u{202E}", "\u{2028}", "Z\u{336}\u{337}\u{338}", "a\u{20DD}", "ﷺ", "ß", "İ", "ﬁ",
     ]
 
-    /// A string of 0 to `pieces` pieces, sometimes all in NFC or NFD, sometimes long.
     static func string(_ g: inout SplitMix64, pieces: Int = 5) -> String {
         var text = ""
         for _ in 0..<g.below(pieces + 1) { text += g.pick(textPieces) }
@@ -208,7 +175,6 @@ enum FuzzValues {
         }
     }
 
-    /// A string that may hold a lone surrogate (what an app's NSString can, a Swift literal can't), made through NSString.
     static func foreignString(_ g: inout SplitMix64) -> String {
         guard g.oneIn(4) else { return string(&g) }
         var units = Array(string(&g, pieces: 3).utf16)
@@ -221,7 +187,6 @@ enum FuzzValues {
         g.oneIn(3) ? g.below(400) - 100 : g.pick(integers)
     }
 
-    /// An integer near `length` (the text's UTF-16 count), or an extreme one.
     static func offset(_ g: inout SplitMix64, length: Int) -> Int {
         switch g.below(4) {
         case 0: return integer(&g)
@@ -230,7 +195,6 @@ enum FuzzValues {
         }
     }
 
-    /// A Range<Int> as a shell could make one (lower ≤ upper, its count an Int), with ends from `offset`.
     static func range(_ g: inout SplitMix64, length: Int) -> Range<Int> {
         let (a, b) = (offset(&g, length: length), offset(&g, length: length))
         var (lower, upper) = (min(a, b), max(a, b))
@@ -239,19 +203,14 @@ enum FuzzValues {
     }
 }
 
-// MARK: - JSON documents
-
-/// A JSON document as the mutations see it: objects keep their order and may hold a key twice.
 indirect enum FuzzJSON {
     case null
     case bool(Bool)
-    /// A number, as its literal.
     case number(String)
     case string(String)
     case array([FuzzJSON])
     case object([(String, FuzzJSON)])
 
-    /// The tree of `data` (valid JSON), keys sorted: the same in every process (a Dictionary's order isn't).
     static func parse(_ data: Data) -> FuzzJSON? {
         (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])).map(from)
     }
@@ -282,7 +241,6 @@ indirect enum FuzzJSON {
 
     var data: Data { Data(text.utf8) }
 
-    /// An object's keys in order (nil: not an object).
     var keys: [String]? {
         if case let .object(members) = self { return members.map(\.0) }
         return nil
@@ -304,7 +262,6 @@ indirect enum FuzzJSON {
         return out + "\""
     }
 
-    /// The keys of every object in it, at any depth.
     var allKeys: [String] {
         switch self {
         case let .array(items): return items.flatMap(\.allKeys)
@@ -313,7 +270,6 @@ indirect enum FuzzJSON {
         }
     }
 
-    /// Every value in it, at any depth (itself first).
     var allValues: [FuzzJSON] {
         switch self {
         case let .array(items): return [self] + items.flatMap(\.allValues)
@@ -322,7 +278,6 @@ indirect enum FuzzJSON {
         }
     }
 
-    /// How many values it holds, itself included.
     var size: Int {
         switch self {
         case let .array(items): return 1 + items.reduce(0) { $0 + $1.size }
@@ -331,7 +286,6 @@ indirect enum FuzzJSON {
         }
     }
 
-    /// It with the value at pre-order position `index` changed by `change`.
     func changing(at index: Int, _ change: (FuzzJSON) -> FuzzJSON) -> FuzzJSON {
         var position = index
         return changing(&position, change)
@@ -357,7 +311,6 @@ indirect enum FuzzJSON {
         }
     }
 
-    /// Every string and key in NFC or NFD.
     func normalized(decomposed: Bool) -> FuzzJSON {
         func form(_ s: String) -> String { decomposed ? s.decomposedStringWithCanonicalMapping : s.precomposedStringWithCanonicalMapping }
         switch self {
@@ -369,15 +322,9 @@ indirect enum FuzzJSON {
     }
 }
 
-/// Mutations of valid documents: a structural change or a few (a key removed, a value of another type, null, an extreme
-/// number, a key twice, an unknown key, a known key with any value, deep nesting, NFC ↔ NFD), then sometimes a change
-/// to the bytes (cut short, a byte flipped, a BOM, invalid UTF-8), and now and then bytes made up whole.
 struct FuzzMutator {
-    /// Valid documents to start from.
     var samples: [FuzzJSON]
-    /// The keys the decoder knows (any depth): set with any value, they reach the typed paths.
     var knownKeys: [String]
-    /// Values that are valid somewhere (every value of every sample): moved where they don't belong.
     var pool: [FuzzJSON]
 
     init(samples: [Data], knownKeys: [String] = []) {
@@ -419,7 +366,7 @@ struct FuzzMutator {
     func mutate(_ tree: FuzzJSON, _ g: inout SplitMix64) -> FuzzJSON {
         let at = g.below(tree.size)
         switch g.below(12) {
-        case 0:  // a key removed
+        case 0:
             return tree.changing(at: at) {
                 guard case var .object(members) = $0, !members.isEmpty else { return $0 }
                 members.remove(at: g.below(members.count))
@@ -427,13 +374,13 @@ struct FuzzMutator {
             }
         case 1: return tree.changing(at: at) { _ in .null }
         case 2, 3: return tree.changing(at: at) { _ in value(&g) }
-        case 4:  // a known key set, or set again (twice in the object)
+        case 4:
             return tree.changing(at: at) {
                 guard case var .object(members) = $0 else { return $0 }
                 members.append((g.pick(knownKeys + ["unknownKey"]), value(&g)))
                 return .object(members)
             }
-        case 5:  // a key twice: its value again, or another
+        case 5:
             return tree.changing(at: at) {
                 guard case var .object(members) = $0, let member = members.isEmpty ? nil : g.pick(members) else { return $0 }
                 members.append((member.0, g.oneIn(2) ? member.1 : value(&g)))
@@ -443,13 +390,13 @@ struct FuzzMutator {
         case 7: return tree.changing(at: at) { _ in .string(FuzzValues.string(&g)) }
         case 8: return g.oneIn(4) ? tree.changing(at: at) { _ in deep(&g) } : tree.changing(at: at) { .array([$0]) }
         case 9: return tree.normalized(decomposed: g.oneIn(2))
-        case 10:  // a list's item removed, or one added
+        case 10:
             return tree.changing(at: at) {
                 guard case var .array(items) = $0 else { return $0 }
                 if !items.isEmpty, g.oneIn(2) { items.remove(at: g.below(items.count)) } else { items.append(value(&g)) }
                 return .array(items)
             }
-        default:  // an unknown key
+        default:
             return tree.changing(at: at) {
                 guard case var .object(members) = $0 else { return $0 }
                 members.append(("unknown" + String(g.below(1000)), value(&g)))
@@ -458,7 +405,6 @@ struct FuzzMutator {
         }
     }
 
-    /// A document for one case.
     func document(_ g: inout SplitMix64) -> Data {
         if g.oneIn(60) { return Data((0..<g.below(64)).map { _ in UInt8(truncatingIfNeeded: g.next()) }) }
         if g.oneIn(80) { return Data(g.pick(["", " ", "null", "[]", "\"\"", "0", "{", "}", "{}", "[{}]", "\u{FEFF}{}", "{\"a\":}"]).utf8) }
@@ -466,14 +412,8 @@ struct FuzzMutator {
         for _ in 0..<(1 + g.below(4)) { tree = mutate(tree, &g) }
         var bytes = Array(tree.data)
         if g.oneIn(50) {
-            // Deep nesting, made as text (a tree that deep would overflow the test's own stack): under a known key, or
-            // as the document's first value.
             let objects = g.oneIn(2)
             var depth = g.pick([64, 300, 513, 2000, 20000])
-            // Objects nested ~500 deep overflow a 512 KB stack in JSONSerialization (FuzzRegressionTests): left out
-            // until that is fixed, unless FUZZ_KNOWN=1.
-            // Arrays ~300 deep overflow it in AIConfig.JSONValue (config.json's whole-file write, an unread custom command):
-            // the same (FuzzRegressionTests F10).
             if depth > 64, !Fuzz.includeKnown { depth = 64 }
             let (open, close) = objects ? ("{\"x\":", "}") : ("[", "]")
             let nested = String(repeating: open, count: depth) + "1" + String(repeating: close, count: depth)

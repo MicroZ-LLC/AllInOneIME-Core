@@ -1,54 +1,25 @@
-// POSIX links, file modes and folder permissions only (see Quality079PrivateConfigFilesAcceptanceTests); the Mac's
-// access lists in their own block below.
 #if !os(Windows)
 import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// PR #17's independent review, round 4 (at 4c83697): the saves of the files the user manages (config.json, the jargon
-/// list), whose link a write follows (`SystemFileOps.writeFollowingLinks`).
-/// - "Config.change can apply one profile's edit to another" (Config.swift:842): `Config.change` loads the config through
-///   the link (profile A), runs its caller's change, then `AIConfig.writing` reads the file again through the link
-///   (`patchingFile`'s `readFollowingLinks`) and binds the write to that second read. A link switched to profile B in
-///   between (a dotfiles tool switching profiles) is never seen: B gets A's edit (`maxTokens` 1234 + 1). Decided (the
-///   review's): the save is bound to the file `Config.change` read; it writes there or is refused. The seam is the
-///   change itself, which runs between the two reads.
-/// - "Saves now require permission to list the containing directory" (Platform/PrivateFiles.swift:211): a save that
-///   read the file first opens its folder with `O_RDONLY | O_DIRECTORY`, which needs read (listing) permission on the
-///   folder. A folder the user can search and write but not list (0300) holds a config.json they can read and replace
-///   by name: before PR #17 a save went through; now it fails at the open. Decided: a save needs what replacing the file
-///   by name needs (search and write on its folder), never the listing.
-/// - "Linked config and jargon files can gain read access through inherited ACLs" (Platform/PrivateFiles.swift:80): see
-///   the Mac's block at the end.
 struct Quality079LinkedSavesAcceptanceTests {
     typealias Links = Quality079ConfigLinksAcceptanceTests
     static var fm: FileManager { .default }
 
-    // MARK: - Config.change across a profile switch
-
-    /// Which link the profile switch re-points.
     enum Switch: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// config.json is a link to `dotfiles/a.json`, re-pointed to `dotfiles/b.json`.
         case fileLink
-        /// config.json is a link to `dotfiles/profiles/current/config.json`, `current` a link to the profile's folder
-        /// (`a`), switched to `b` (`ln -sfn b current`).
         case folderLink
         var testDescription: String { rawValue }
     }
 
-    /// `Config.change` (the input menu's edits, every caller outside Settings) on config.json linked to profile A
-    /// (`maxTokens` 1234); its change switches the link to profile B (`maxTokens` 4321, `provider` openai) and adds one
-    /// to `maxTokens`. After it: B keeps its bytes; the switched link still leads to B; and A is either untouched (the
-    /// save refused: it threw) or holds the change (`maxTokens` 1235, `typeOut` and the rest of A as they were).
-    /// (Fails today: B holds `maxTokens` 1235, A's edit written into the profile switched to.)
     @Test(arguments: Switch.allCases)
     func aProfileSwitchedDuringConfigChangeNeverGetsTheOtherProfilesEdit(_ kind: Switch) throws {
         let root = try Links.folder("change-\(kind.rawValue)")
         let dotfiles = root.appendingPathComponent("dotfiles", isDirectory: true)
         let config = root.appendingPathComponent("allinoneime/config.json")
         try Self.fm.createDirectory(at: config.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // The two profiles' files, the link the switch re-points and what it points to then.
         let fileA: URL, fileB: URL, switched: URL, toB: String
         switch kind {
         case .fileLink:
@@ -78,7 +49,6 @@ struct Quality079LinkedSavesAcceptanceTests {
         var threw: (any Error)?
         do {
             try Config.change(at: config) { edited in
-                // Between `Config.change`'s read (done: `edited` is A's) and its write: the profile switched.
                 try Self.fm.removeItem(at: switched)
                 try Self.fm.createSymbolicLink(atPath: switched.path, withDestinationPath: toB)
                 didSwitch = true
@@ -103,21 +73,12 @@ struct Quality079LinkedSavesAcceptanceTests {
         }
     }
 
-    // MARK: - A folder that can be searched but not listed
-
-    /// Where the config file is, in a folder of mode 0300 (the user writes and searches it, can't list it).
     enum Placement: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// config.json itself, in a config folder of 0300.
         case plain
-        /// The file config.json links to, in a dotfiles folder of 0300.
         case linked
         var testDescription: String { rawValue }
     }
 
-    /// config.json (the user's, 0600) in a folder of 0300: it reads by name (setup), and `Config.change` saves a change
-    /// to it: no error, the change and the rest of the file on disk, the folder still 0300 (a save never changes it),
-    /// a link still that link. (Fails today: `Config.change` throws "permission denied" opening the folder
-    /// (`openFolder`'s `O_RDONLY`), nothing saved.) Skipped, visibly, for root (permissions don't hold).
     @Test(.enabled(if: Quality079Permissions.hold, "this process ignores a folder's permissions (root): the case can't be made"),
           arguments: Placement.allCases)
     func aSaveIntoAFolderThatCanBeSearchedButNotListedGoesThrough(_ placement: Placement) throws {
@@ -150,35 +111,17 @@ struct Quality079LinkedSavesAcceptanceTests {
     }
 }
 
-// MARK: - A linked file in a folder that passes access on (the Mac's access lists)
-
 #if canImport(Darwin)
-/// "Linked config and jargon files can gain read access through inherited ACLs" (Platform/PrivateFiles.swift:80): the
-/// write of a file the user manages through a link (`writeFollowingLinks`) makes its new file in the linked file's own
-/// folder and renames it over that file, `shared`: the access list that folder passes on to new files
-/// (`file_inherit`) is left on it. A dotfiles folder that gives every account read access to what is made in it turns
-/// a 0600 config.json or jargon list (or one about to be made, a link to nothing) readable by every account, though its
-/// mode says the user's alone. Decided (the review's): the write never widens access: no entry the file didn't have
-/// before (a new one: none) allows anything after it; its mode as it was (a new one 0600). Whether an entry the user
-/// gave the file itself is carried over is not decided here (the file before these tests had none).
 extension Quality079LinkedSavesAcceptanceTests {
     typealias Writer = Quality079PrivateWritersAcceptanceTests.Writer
     typealias Access = Quality079InheritedAccessAcceptanceTests
 
-    /// The linked file before the write.
     enum Target: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// None: the link leads to nothing (the write makes the file).
         case missing
-        /// The user's file, 0600, with no access list (made before the folder passed anything on).
         case existing
         var testDescription: String { rawValue }
     }
 
-    /// Each writer of a file the user manages (config.json whole and patched, the jargon list a sync run brings), through
-    /// its entry point, its path a link to a file in a folder (the user's dotfiles, 0755) that passes read access for
-    /// every account on to new files. After it: the link stays that link, the linked file holds the writer's change, it
-    /// is 0600, and no entry of its access list allows anything. (Fails today for every case: the new file made in the
-    /// dotfiles folder keeps "group:everyone inherited allow read" through the rename.)
     @Test(arguments: [Writer.config, .configPatch, .jargon], Target.allCases)
     func aLinkedFileInAFolderThatPassesOnReadAccessGainsNoAccess(_ writer: Writer, _ target: Target) throws {
         let place = try Quality079PrivateWritersAcceptanceTests.place("acl-linked-\(writer.rawValue)-\(target.rawValue)")

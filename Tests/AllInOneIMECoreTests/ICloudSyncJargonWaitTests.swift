@@ -2,11 +2,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The custom commands of a Mac whose jargon list waited when it joined (`ICloudSyncEngine.planJoinedCommands`): once
-/// joined they sync as a joined category's values do, and not at all while the category is switched off.
 @Suite(.serialized)
 struct ICloudSyncJargonWaitTests {
-    /// A joined with its jargon list unreadable, B's command "shared" arrived; the list stays unreadable.
     static func partlyJoined(_ world: ProbeWorld, _ name: String) throws -> (a: ProbeMac, b: ProbeMac) {
         let drive = world.drive(name)
         let b = ProbeMac("wait-B", in: world, drive: drive) { $0.customCommands = [probeCommand("shared")] }
@@ -48,7 +45,6 @@ struct ICloudSyncJargonWaitTests {
             $0.iCloudSync.jargon = false
             $0.customCommands[0].prompt = "edited on A while off"
         }
-        // Nothing goes out: iCloud's commands are still B's entry (no deletion or edit stamped by A).
         let icloud = { () throws -> ICloudSync.Entry? in
             let data = try Data(contentsOf: a.engine.folder.url.appendingPathComponent(ICloudSync.settingsFile))
             return try ICloudSync.RemoteSettings.parse(data).entries[ICloudSync.commandsKey]
@@ -56,7 +52,6 @@ struct ICloudSyncJargonWaitTests {
         let before = try icloud()
         a.sync(at: pt(4))
         #expect(try icloud() == before, "A put its commands up while their switch was off")
-        // Nothing comes in: B's newer change doesn't replace A's list.
         b.edit(at: pt(5)) { $0.customCommands.append(probeCommand("new on B")) }
         b.sync(at: pt(6))
         let report = a.sync(at: pt(7))

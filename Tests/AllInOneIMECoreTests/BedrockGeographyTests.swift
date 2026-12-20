@@ -3,32 +3,25 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-/// Bedrock's model ID sent with the inference profile of the region's own geography (`BedrockGeography`), and the
-/// error that names the model and the region when Bedrock still refuses it. Bedrock is stubbed (`GeographyRecorder`).
 @Suite(.serialized)
 struct BedrockGeographyTests {
     static let haiku = "anthropic.claude-haiku-4-5-20251001-v1:0"
 
     @Test(arguments: [
-        // A "us." profile outside the US: the region's geography's, as the models' cards list them.
         ("us." + haiku, "eu-west-1", "eu." + haiku), ("us." + haiku, "eu-central-2", "eu." + haiku),
         ("us." + haiku, "ap-northeast-1", "jp." + haiku), ("us." + haiku, "ap-northeast-3", "jp." + haiku),
         ("us." + haiku, "ap-southeast-2", "au." + haiku), ("us." + haiku, "ap-southeast-6", "au." + haiku),
         ("us." + haiku, "ap-south-1", "in." + haiku),
-        ("us." + haiku, "ap-northeast-2", "apac." + haiku),  // Seoul: only the older models' APAC profiles
-        // Each way: another geography's into the US's, Europe's.
+        ("us." + haiku, "ap-northeast-2", "apac." + haiku),
         ("eu.anthropic.claude-sonnet-4-6", "us-east-1", "us.anthropic.claude-sonnet-4-6"),
         ("jp.amazon.nova-2-lite-v1:0", "eu-central-1", "eu.amazon.nova-2-lite-v1:0"),
         ("apac.amazon.nova-lite-v1:0", "us-west-2", "us.amazon.nova-lite-v1:0"),
-        // A profile the region can call: as it is.
         ("us." + haiku, "us-west-2", "us." + haiku), ("us." + haiku, "us-east-1", "us." + haiku),
         ("us." + haiku, "ca-central-1", "us." + haiku), ("us." + haiku, "us-gov-west-1", "us." + haiku),
         ("eu." + haiku, "eu-west-2", "eu." + haiku), ("jp." + haiku, "ap-northeast-1", "jp." + haiku),
         ("apac.anthropic.claude-sonnet-4-20250514-v1:0", "ap-northeast-1", "apac.anthropic.claude-sonnet-4-20250514-v1:0"),
         ("apac.amazon.nova-lite-v1:0", "ap-southeast-2", "apac.amazon.nova-lite-v1:0"),
-        // A region of no geography: as it is (never "global.").
         ("us." + haiku, "sa-east-1", "us." + haiku), ("us." + haiku, "me-central-1", "us." + haiku),
-        // Not a geography's profile: as it is.
         ("global." + haiku, "eu-west-1", "global." + haiku),
         ("anthropic.claude-sonnet-4-6", "eu-west-1", "anthropic.claude-sonnet-4-6"),
         ("amazon.nova-2-lite-v1:0", "ap-northeast-1", "amazon.nova-2-lite-v1:0"),
@@ -41,7 +34,6 @@ struct BedrockGeographyTests {
         #expect(BedrockGeography.modelId(id, in: region) == sent)
     }
 
-    /// Every region of a geography gets a profile of a geography that lists it, whatever profile it was given.
     @Test func everyListedRegionGetsAProfileItCanCall() {
         for region in BedrockGeography.geographies.flatMap(\.regions) {
             for given in BedrockGeography.geographies.map(\.prefix) {
@@ -53,7 +45,6 @@ struct BedrockGeographyTests {
         }
     }
 
-    /// The suggested models (the default among them) have a European and a Japanese profile, under the same name.
     @Test func theSuggestedModelsInEuropeAndJapan() {
         #expect(SuggestedModel.all.contains { $0.id == Config.default.modelId })
         for model in SuggestedModel.all {
@@ -86,7 +77,6 @@ struct BedrockGeographyTests {
         #expect(!BedrockError.modelNotInRegion(model: "us.x", region: "eu-west-1").isExpiredCredentials)
     }
 
-    /// Settings → AI's line under the model: only where the ID sent isn't the one set, with both it and the region.
     @Test func settingsSayWhichIdIsSent() {
         var config = Config.default
         UIText.$scopedLanguage.withValue("en") {
@@ -104,8 +94,6 @@ struct BedrockGeographyTests {
         }
     }
 
-    // MARK: Requests
-
     func converter(region: String?, profileRegion: String?, modelId: String) -> Converter {
         var config = Config.default
         config.region = region
@@ -120,7 +108,6 @@ struct BedrockGeographyTests {
                          hasAWSProfile: { _ in true })
     }
 
-    /// The region set in the config (not the profile's): its geography's profile goes there, and the answer comes.
     @Test func theConfiguredRegionsGeography() async throws {
         GeographyRecorder.reset(serving: ["au." + Self.haiku])
         var final: ConversionUpdate?
@@ -130,7 +117,6 @@ struct BedrockGeographyTests {
         #expect(GeographyRecorder.asked == ["ap-southeast-2 au." + Self.haiku])
     }
 
-    /// A region with no profile of the model's (São Paulo): sent as it is, refused, and the error names both.
     @Test func refusedTheErrorNamesTheModelAndTheRegion() async throws {
         GeographyRecorder.reset(serving: [])
         do {
@@ -147,7 +133,6 @@ struct BedrockGeographyTests {
         #expect(GeographyRecorder.asked == ["sa-east-1 us." + Self.haiku])
     }
 
-    /// Another refusal is shown as Bedrock said it, not as a model missing from the region.
     @Test func otherValidationErrorsAsBedrockSaidThem() async throws {
         GeographyRecorder.reset(serving: [], message: "Malformed input request, please reformat your input and try again.")
         await #expect(throws: BedrockError.http(status: 400, type: "ValidationException",
@@ -158,9 +143,6 @@ struct BedrockGeographyTests {
     }
 }
 
-/// bedrock-runtime serving only the model IDs given (`reset`), the captured stream for them; any other a 400
-/// ValidationException (Bedrock's "The provided model identifier is invalid.", or `message`). Records "REGION MODEL"
-/// for each request.
 final class GeographyRecorder: URLProtocol, @unchecked Sendable {
     private static let state = OSAllocatedUnfairLock(initialState: (serving: Set<String>(), message: "", asked: [String]()))
 

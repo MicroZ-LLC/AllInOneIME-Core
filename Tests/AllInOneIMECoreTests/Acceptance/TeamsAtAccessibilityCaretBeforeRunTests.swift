@@ -3,32 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The Teams accessibility answer where the record of what came before the run decides (0.7.9, "teams-at-ax", round 3 of the
-// review of PR #27, review-27-r3.md). Acceptance tests written by an author other than the fix's (AGENTS.md rule 11).
-//
-// The bug: Accessibility (`SessionOutput.readCaretOffset`, answered by `SessionEvent.caretOffset`) was used only when the
-// client's character is believed as it is. When the client tells a character ⌫ took out, the core goes by
-// `LastTyped.beforeRun`, which in a stale host was itself copied from the stale client when the run started (a new session; a
-// click and a ⌫). The answer was never used, the stale character decided, and the magic key typed a literal "@" in a box that
-// is really empty.
-//
-// The decided fix: in a stale host the current answer (asked off the key's path after the ⌫, the click, the focus) is also
-// used when the believed character comes from `beforeRun` and not from text the session typed or put in. Only an answer of 0
-// counts; any other answer keeps the mid-line rule. The stand-in answers each read before the next key
-// (`FakeHost.accessibilityCaretOffset`); "asked once" of the first version of these tests means here: an answer was asked
-// for and handed over before the key (at least one read), "at most once per key" means at most one read per event.
-//
-//   1. New session, the client tells "测试" while the box is empty (Accessibility 0): "a", ⌫, the key opens the list.
-//   2. Test (c) of TeamsAtAccessibilityCaretTests with ⌫ x2 (exactly the 你好 put in): the list opens.
-//   3. Control: text the session did not put in (a ⌃V the app takes, "bob" pasted), the key at once, Accessibility still
-//      says 0 (it lags): the key's own character after "bob", no list.
-//   4. Controls: real text "x" before the run (Accessibility 1): "a", ⌫, the key is the mid-line rule, the key's own
-//      character. At most one read per event.
-//   5-7. Follow-up (review of 4f0c6c2f): "hello", then a shortcut the app takes that empties the box (⌘⌫, ⌘X, ⌃U), the
-//      client still tells "hello" (stale or lagging), Accessibility 0, the key: the list opens, a read asked after the
-//      shortcut. Only a paste (3) may keep the key's own character.
-// Assumptions: 1 and 4 type in English input (a letter goes straight to the app, as the reviewer's reproduction); 2 in
-// Chinese input as test (c); 3 in English input with clipboard history off so that ⌃V is passed to the app.
 @Suite(.serialized)
 struct TeamsAtAccessibilityCaretBeforeRunTests {
     typealias Magic = TeamsAt.Magic
@@ -37,8 +11,6 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
     typealias Shows = TeamsAt.Shows
     typealias Tests = TeamsAtAccessibilityCaretTests
 
-    /// 1. A new session, the client tells "测试", the box is empty (Accessibility 0): "a" ⌫ then the key opens the list,
-    /// nothing literal typed, a read asked (after the ⌫) and answered before the key.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aTypedLetterBackspacedOutOfANewSessionTheListOpens(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -54,7 +26,6 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
         }
     }
 
-    /// 2. Test (c) with ⌫ x2, exactly the 你好 that was put in: the list opens, a read asked and answered before the key.
     @Test(arguments: Backspace.reads, Shows.behind)
     func theRunBackspacedExactlyTheListOpens(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -73,8 +44,6 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
         }
     }
 
-    /// 3. Control: "bob" put in by the app (⌃V passed through; the session did not put it in), the key at once, Accessibility
-    /// still 0 (it lags): the key's own character after "bob", no list. At most one read per event (the paste, the key).
     @Test(arguments: Backspace.reads, Shows.behind)
     func aPasteTheSessionDidNotPutInThenTheKeyIsItsOwn(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -97,8 +66,6 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
         }
     }
 
-    /// 4. Control: real text "x" before the run (the client tells it; Accessibility 1): "a" ⌫ then the key is the mid-line
-    /// rule, the key's own character, no list; at most one read per event.
     @Test(arguments: Backspace.reads, Shows.behind)
     func realTextBeforeTheRunKeepsTheMidLineRule(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -113,8 +80,6 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
         }
     }
 
-    /// 4. Control: two key presses ask at most once each (here the second key is typed after the first one's literal), after
-    /// the focus asked once.
     @Test(arguments: Backspace.reads, Shows.behind)
     func atMostOneQuestionPerKey(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -130,14 +95,10 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
         }
     }
 
-    // MARK: - 5-7: a shortcut that empties the box is not a paste
-
     static let commandBackspace = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: .command)
     static let commandX = KeyEvent(keyCode: 0x07, characters: "x", charactersIgnoringModifiers: "x", modifiers: .command)
     static let controlU = KeyEvent(keyCode: 0x20, characters: "\u{15}", charactersIgnoringModifiers: "u", modifiers: .control)
 
-    /// "hello" typed, `shortcut` passed on to the app which empties the box with it (the client still tells "hello": the
-    /// document is left as it is), Accessibility 0, the key: the list opens, nothing literal, a read asked after the shortcut.
     private func aShortcutEmptiesTheBox(_ shortcut: KeyEvent, _ name: String, field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
             let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .english)
@@ -154,19 +115,16 @@ struct TeamsAtAccessibilityCaretBeforeRunTests {
         }
     }
 
-    /// 5. ⌘⌫ empties the box.
     @Test(arguments: Backspace.reads, Shows.behind)
     func commandBackspaceEmptiesTheBoxTheListOpens(field: Magic.Field, shows: Shows) throws {
         try aShortcutEmptiesTheBox(Self.commandBackspace, "⌘⌫", field: field, shows: shows)
     }
 
-    /// 6. ⌘X empties the box (the app cuts all of it).
     @Test(arguments: Backspace.reads, Shows.behind)
     func commandXEmptiesTheBoxTheListOpens(field: Magic.Field, shows: Shows) throws {
         try aShortcutEmptiesTheBox(Self.commandX, "⌘X", field: field, shows: shows)
     }
 
-    /// 7. A ⌃ shortcut that is no paste (⌃U, kill the line) empties the box.
     @Test(arguments: Backspace.reads, Shows.behind)
     func controlUEmptiesTheBoxTheListOpens(field: Magic.Field, shows: Shows) throws {
         try aShortcutEmptiesTheBox(Self.controlU, "⌃U", field: field, shows: shows)

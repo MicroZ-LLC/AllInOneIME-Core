@@ -3,17 +3,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, the 0.7.9 core-sync fix round, second loop (reproductions), finding D: a jargon file deleted while
-// a run goes on. The original fix (5d7cf319) took iCloud's list in that same run, as a run that starts without the file
-// does. Now the link target still holds the deleted file's identity, so `writeFollowingLinks` refuses the write and the
-// run fails ("jargon.txt couldn't be saved"; config.json written, state.json not). Written by an independent test author;
-// the implementer may not edit them.
-
 @Suite(.serialized)
 struct Quality079CoreSyncReviewJargonAcceptanceTests {
-    /// A joins with its own list while B's is in iCloud; the user deletes the file in the run's window. Expected, in
-    /// that run: not `.failed`, B's list written to A's file, nothing of A's older read up (not in the report's uploads,
-    /// not in settings.json).
     @Test func aListDeletedDuringAJoinTakesICloudsListInTheSameRun() throws {
         let world = ProbeWorld()
         let drive = world.drive("review-d-join")
@@ -33,7 +24,6 @@ struct Quality079CoreSyncReviewJargonAcceptanceTests {
         expectProbe(!settings.contains("mine-on-A"), "settings.json has no line of the deleted list")
     }
 
-    /// The same in a normal run: both Macs share a list, B changed it, A deletes its file in the window.
     @Test func aListDeletedDuringANormalRunTakesICloudsListInTheSameRun() throws {
         let race = try JargonRace(base: "alpha\nbeta\n", incoming: "alpha\nbeta\ngamma-from-B\n")
         let window = RaceWindow()
@@ -44,7 +34,6 @@ struct Quality079CoreSyncReviewJargonAcceptanceTests {
         expectProbe(!run.uploaded.contains(ICloudSync.jargonKey), "nothing went up (\(run.uploaded))")
     }
 
-    /// The same through the `beforeJargonCheck` seam (the file deleted just before the re-read).
     @Test func aListDeletedJustBeforeTheReReadTakesICloudsListInTheSameRun() throws {
         let race = try JargonRace(base: "alpha\nbeta\n", incoming: "alpha\nbeta\ngamma-from-B\n")
         var e = race.a.engine

@@ -3,20 +3,9 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Plan row 14 (G9), config.json: a file the user, an editor, iCloud sync or another version of the app writes. Whatever
-// its bytes, reading it never traps: `Config.load` decodes it or throws, Settings' first look at it
-// (`ConfigFile.uiLanguage`) and Doctor's checks of it (`Doctor.configFindings`) read it, Settings builds its document
-// from it (`SettingsService.document`, every 16th case: it is the slowest), and a change written into it in place
-// (`Config.change`, `JSONFileText.patched`) neither traps nor drops a key this version doesn't know. A config it decodes
-// decodes again, the same, from what it encodes.
-//
-// Each run is in a child process (an exit test): a trap fails this test with the case it was in and its input, not the
-// run. Regular runs: `regularCases` cases; FUZZ_CASES=100000 for the plan's number (see FuzzKit.swift).
-
 struct ConfigFuzzTests {
     static let regularCases = 1500
 
-    /// A config with most of its parts filled in, as a file of a user who has set things holds it.
     static let richSample = #"""
     {"provider": "anthropic", "anthropic": {"model": "claude-test", "effort": "high", "baseURL": "https://api.example.com"},
      "openai": {"model": "gpt-test"}, "gemini": {"model": "gemini-test"},
@@ -53,7 +42,6 @@ struct ConfigFuzzTests {
         return FuzzMutator(samples: samples, knownKeys: Config.allKeys + Config.retiredKeys)
     }
 
-    /// The top-level members of `data` this version doesn't know, as JSON text (nil: not an object, or a key twice).
     static func unknownMembers(_ data: Data) -> [String: String]? {
         guard let keys = FuzzJSON.parse(data)?.keys, Set(keys).count == keys.count,
               let parsed = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
@@ -63,7 +51,6 @@ struct ConfigFuzzTests {
         return out
     }
 
-    /// One case: everything that reads `data` as config.json, in `folder`.
     static func exercise(_ data: Data, folder: URL, index: Int, findings: Fuzz.Findings) {
         let url = folder.appendingPathComponent("config.json")
         try? data.write(to: url)
@@ -76,8 +63,6 @@ struct ConfigFuzzTests {
         }
         _ = Doctor.configFindings(data: data, error: problem, config: loaded, language: "en")
         guard let config = loaded else { return }
-        // Encoding is a fixed point: what is written reads back as what writes the same (an empty app profile is read
-        // and not written, so the configs themselves may differ by one).
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         if let encoded = try? encoder.encode(config) {
@@ -87,13 +72,10 @@ struct ConfigFuzzTests {
                 findings.note("case \(index): the config's own encoding doesn't decode")
             }
         }
-        // (A typing speed past Int's range, 0 or near it traps Settings' label of it today: FuzzRegressionTests.)
         if index % 16 == 0, Fuzz.includeKnown || (1e-6...1e6).contains(config.typeOutRate) {
             let library = PluginLibrary(directory: folder.appendingPathComponent("plugins", isDirectory: true))
             _ = SettingsService(store: SettingsStore(configURL: url), platform: .mac, library: library).document()
         }
-        // A change written in place keeps the keys this version doesn't know.
-        // (Not a file that starts with a BOM: written whole, its numbers rewritten; FuzzRegressionTests has it.)
         let unknown = data.starts(with: [0xEF, 0xBB, 0xBF]) ? nil : unknownMembers(data)
         guard (try? Config.change(at: url, { $0.typeOut.toggle() })) != nil else { return }
         guard let unknown, let after = try? Data(contentsOf: url) else { return }
@@ -130,10 +112,6 @@ struct ConfigFuzzTests {
         }
     }
 
-    /// The in-place writer on its own, faster than through the file: any text, any keys set or removed. Never a trap. A
-    /// text that is a JSON object (as the config's readers read it, `supported`) is always patched, and what it returns
-    /// reads back as that object with each key asked for set to its value or gone, and every other key as it was. Any
-    /// other text it returns is a JSON object.
     @Test func thePatcherNeverTraps() async {
         let result = await #expect(processExitsWith: .success, observing: [\.standardErrorContent], "JSONFileText.patched fuzz") {
             Self.patcherChild()
@@ -157,7 +135,6 @@ struct ConfigFuzzTests {
                 return
             }
             for key in keys { expected[key] = object[key] }
-            // Nested too deep to be read back (none the generator makes): refused, as any reader refuses it.
             guard Self.depth(.object(expected)) <= OutsideJSON.maximumDepth else { return }
             guard let out else {
                 findings.note("case \(index): a valid JSON object wasn't patched (keys \(keys.sorted()))")
@@ -175,16 +152,11 @@ struct ConfigFuzzTests {
         }
     }
 
-    /// `data`'s members when it is a JSON object as the config's readers read it (`OutsideJSON`'s check and
-    /// `JSONSerialization`, which the patch and `AIConfig.patchingFile` use, and `JSONDecoder`, which `Config.load` uses);
-    /// nil for anything else. Read with `JSONDecoder`, as the values to set were (`patchInput`), so that a number
-    /// compares as the same `Double`.
     static func supported(_ data: Data) -> [String: AIConfig.JSONValue]? {
         guard (try? OutsideJSON.object(with: data)) is [String: Any] else { return nil }
         return try? JSONDecoder().decode([String: AIConfig.JSONValue].self, from: data)
     }
 
-    /// How deep `value` nests objects and arrays (a scalar: 0).
     static func depth(_ value: AIConfig.JSONValue) -> Int {
         switch value {
         case let .array(items): return 1 + (items.map(depth).max() ?? 0)

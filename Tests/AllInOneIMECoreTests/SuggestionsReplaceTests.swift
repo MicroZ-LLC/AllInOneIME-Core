@@ -3,26 +3,17 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A row may replace the token (0.6.7.1 §1): whether it shows is its `match`'s, never its template's; what it puts in is
-/// the first of its templates the item fills that can go in here. One that starts with the token follows it (only the rest
-/// goes in); one that doesn't takes the token's place where the field tells where its text is (the token, prefix and all,
-/// out by its range, the text in, as one `replace`), and is skipped for the next elsewhere (a terminal, a field that
-/// reports no ranges). The rig is the acceptance tests' (Acceptance/SuggestionsAcceptanceTests.swift).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsReplaceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
     static let link = "https://github.com/octo-org/octo-repo/issues/1234"
 
-    /// An issue as the GitHub plugin returns it: the row shows "#1234 Fix login"; `{title}` is the title alone, `{url}` its
-    /// link.
     static func issue(_ number: Int, _ title: String) -> CompletionItem {
         CompletionItem(match: "#\(number)", title: "#\(number) \(title)", arg: "#\(number)",
                        variables: ["url": "https://github.com/octo-org/octo-repo/issues/\(number)", "title": title])
     }
 
-    /// The GitHub-like plugin, its own templates `insert`, its issues #1234 (a title and a link), #1299 (a title, no link)
-    /// and #1277 (an `arg` that doesn't start with its match).
     static func world(insert: String) throws -> SuggestionsWorld {
         let world = SuggestionsWorld()
         try world.github(items: [Self.issue(1234, "Fix login"),
@@ -34,7 +25,6 @@ struct SuggestionsReplaceTests {
 
     static let markdown = #"{ "default": ["[{title}]({url})", "{arg}"], "terminal": "{match}" }"#
 
-    /// The outputs since `from` that put text in: commits as "+text", replacements as "range text".
     static func edits(_ field: SuggestionsField, since from: Int) -> [String] {
         field.host.outputs.dropFirst(from).compactMap { output -> String? in
             switch output {
@@ -45,8 +35,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// Types `text` in `field` as the field of an app that tells nothing of where its text is: no selected range with any
-    /// key.
     static func typeWithoutRanges(_ field: SuggestionsField, _ text: String) {
         for character in text { pressWithoutRanges(field, SuggestionKeys.key(character)) }
     }
@@ -62,10 +50,6 @@ struct SuggestionsReplaceTests {
         return handled
     }
 
-    // MARK: - Shown by match, put in in the token's place
-
-    /// `[{title}]({url})` never starts with "#12": the row shows all the same (by its match), and Tab puts the link in the
-    /// token's place, "#12" out by its range (what was before it kept), in one change.
     @Test func aLinkTakesTheTokensPlace() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -81,7 +65,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// An item without a link falls through to `{arg}`, which starts with the token: only the rest goes in, as before.
     @Test func theListFallsThroughToATemplateThatFollowsTheToken() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -94,7 +77,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// The prefix is part of what is taken out, typed in full-width form too ("＃12" goes, the link comes).
     @Test func thePrefixIsTakenOutWithTheRest() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -106,8 +88,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// A row put in with a click takes the token's place too, by the range the field told with the last key (the token
-    /// then, and what that key added to it).
     @Test func aClickedRowTakesTheTokensPlaceToo() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -120,7 +100,6 @@ struct SuggestionsReplaceTests {
             #expect(field.document == "a [Fix login](\(Self.link))", "\(field.document)")
             #expect(Self.edits(field, since: before) == ["2..<6 [Fix login](\(Self.link))"])
 
-            // After ⌫ too: the token where it was, one character shorter.
             let again = world.field()
             again.host.document = "b "
             again.type("#1234")
@@ -132,8 +111,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// An `arg` that doesn't start with its match (a plugin's "Fixes #1277") was never offered (spec 6.13); now it shows,
-    /// by its match, and takes the token's place where the field tells where it is.
     @Test func anArgThatDoesntStartWithTheMatchReplaces() async throws {
         try await inEnglish {
             let world = try Self.world(insert: #"{ "default": "{arg}", "terminal": "{match}" }"#)
@@ -145,10 +122,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    // MARK: - Where the field tells nothing
-
-    /// A field that reports no ranges: a template that doesn't start with the token is skipped for the next (`{arg}`);
-    /// a row with no other never shows.
     @Test func withoutRangesTheTemplateIsSkippedForTheNext() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -169,7 +142,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// A terminal never tells where its text is: Markdown link chosen, its `{arg}` goes in there, the rest of it.
     @Test func aTerminalGetsTheNextTemplate() async throws {
         try await inEnglish {
             let world = try Self.world(insert: #"{ "default": "{arg}", "terminal": "{match}" }"#)
@@ -183,8 +155,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// The field told ranges as the rows were made, but not with the key that puts one in: its next template that starts
-    /// with the token goes in, never a replacement by a range it no longer tells.
     @Test func aKeyWithoutRangesPutsInTheNextTemplate() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -196,9 +166,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    // MARK: - Markdown link, everywhere and per app
-
-    /// Markdown link chosen everywhere, or for an app, over the plugin's own templates; another app keeps its own.
     @Test func markdownLinkEverywhereAndPerApp() async throws {
         try await inEnglish {
             let world = try Self.world(insert: #"{ "default": ["{arg} {title}", "{arg}"], "terminal": "{match}" }"#)
@@ -219,8 +186,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// Markdown link is offered after With title and link, everywhere and per app (the input menu's This App ▸ Insert
-    /// too), named in both languages; its templates are the link, else the ID.
     @Test func markdownLinkIsOfferedAfterWithTitleAndLink() async {
         #expect(SuggestionsInsert.offered == [.title, .titleAndLink, .markdownLink])
         #expect(AppInsertChoice.offered.last == .off && AppInsertChoice.offered.dropLast().last == .insert(.markdownLink))
@@ -230,11 +195,6 @@ struct SuggestionsReplaceTests {
         await withInterfaceLanguage("zh-Hans") { #expect(SuggestionsInsert.markdownLink.label == "Markdown 链接") }
     }
 
-    // MARK: - After a click, or with the field changed
-
-    /// A click elsewhere in the field after the token (the input method isn't told of it: nothing is marked, so the app
-    /// asks nothing of it): Tab, Return, ↓ ↑, → and Esc are the app's then, and the token is over. No row goes in, and
-    /// nothing before the caret is taken out (by Tab's selection less the token's length: "llo" for a link).
     @Test func aClickSinceTheTokenGivesTheRowsKeysToTheApp() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -245,7 +205,6 @@ struct SuggestionsReplaceTests {
                 field.host.document = "Hello\nsee "
                 field.type("#12")
                 #expect(field.settle { field.issuesShown.first == "#1234" }, "\(key.key): \(field.rows.map(\.text))")
-                // A click right after "Hello".
                 world.pointerUsed = true
                 field.host.selection = 5..<5
                 let before = field.host.outputs.count
@@ -253,7 +212,6 @@ struct SuggestionsReplaceTests {
                 #expect(Self.edits(field, since: before).isEmpty, "\(key.key): \(Self.edits(field, since: before))")
                 #expect(field.document == "Hello\nsee #12" && field.rows.isEmpty, "\(key.key): \(field.document)")
             }
-            // A click at the end, then typing on: a token of its own, its row put in in its place.
             world.pointerUsed = false
             let field = world.field()
             field.host.document = "Hello\nsee "
@@ -269,9 +227,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// The caret elsewhere by Tab's time with no click seen (text dragged in, a menu's command): Tab's selection isn't
-    /// right after where the token started by the keys before, so nothing is taken out by it; the row goes in as a plain
-    /// insertion would (the rest of its `{arg}`).
     @Test func aCaretMovedUnseenTakesNoTokenOut() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -287,8 +242,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// What the shell checks before it replaces (`SessionOutput.checkNextReplace`): the token as typed in the range, and
-    /// what a plain insertion would put in instead (the rest of `{arg}`, the next template). The field holds it: replaced.
     @Test func aReplacementIsReadBackFirst() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -306,12 +259,8 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// A row a key puts in says so first (`SessionOutput.rowByKey`), before what puts it in: Tab's, Return's and keypad
-    /// Enter's, in the token's place, as a plain insertion of one character, and for a row that adds nothing (nothing
-    /// follows it then). A row clicked doesn't: there is no key to answer.
     @Test func aRowPutInByAKeySaysSoFirst() async throws {
         try await inEnglish {
-            /// What `outputs` say of putting text in, the marker too.
             func said(_ outputs: ArraySlice<SessionOutput>) -> [SessionOutput] {
                 outputs.filter { output in
                     switch output {
@@ -333,14 +282,12 @@ struct SuggestionsReplaceTests {
                             .replace("[Fix login](\(Self.link))", range: 0..<3)], "\(key.key)")
                 #expect(field.document == "[Fix login](\(Self.link))", "\(key.key): \(field.document)")
             }
-            // A plain insertion of one character: what wasn't typed of "#1299".
             let plain = world.field()
             plain.type("#129")
             #expect(plain.settle { plain.issuesShown == ["#1299"] }, "\(plain.rows.map(\.text))")
             var before = plain.host.outputs.count
             #expect(plain.press(SuggestionKeys.enter))
             #expect(said(plain.host.outputs.dropFirst(before)) == [.rowByKey, .commit("9")] && plain.document == "#1299")
-            // A row that adds nothing ("#1299" typed in full, its own row moved to): the marker alone, the key taken.
             let whole = world.field()
             whole.type("#1299")
             #expect(whole.settle { whole.issuesShown == ["#1299"] }, "\(whole.rows.map(\.text))")
@@ -348,7 +295,6 @@ struct SuggestionsReplaceTests {
             #expect(whole.pick(at: 0))
             #expect(said(whole.host.outputs.dropFirst(before)) == [.rowByKey] && whole.document == "#1299",
                     "\(said(whole.host.outputs.dropFirst(before)))")
-            // Clicked: in the token's place, no marker.
             let clicked = world.field()
             clicked.type("#12")
             #expect(clicked.settle { clicked.issuesShown.first == "#1234" }, "\(clicked.rows.map(\.text))")
@@ -359,9 +305,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// A row clicked once the text moved since the last key (text put in before the token by something the input method
-    /// doesn't see): the range that key told holds other text now, so nothing is taken out; what a plain insertion would
-    /// put in goes in at the caret, and nothing where there is none (a source whose only template is a link).
     @Test func aClickedRowWhereTheTextMovedTakesNothingOut() async throws {
         try await inEnglish {
             for (insert, expected) in [(Self.markdown, "Hi, a #1234"), (#"{ "default": "[{title}]({url})", "terminal": "{match}" }"#, "Hi, a #123")] {
@@ -378,8 +321,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    /// The check itself, as both shells make it (`ReplacementCheck.apply`): the text in place of the range only where the
-    /// field reads back what is expected there; else what goes in instead, at the caret, unless that's nothing.
     @Test func aCheckReplacesOnlyWhatItExpects() {
         func run(_ check: ReplacementCheck, on start: String, range: Range<Int>) -> (String, Bool) {
             var text = start as NSString
@@ -400,8 +341,6 @@ struct SuggestionsReplaceTests {
         #expect(run(ReplacementCheck(expected: "#12", otherwise: ""), on: "Hello see #12", range: 2..<5) == ("Hello see #12", false))
     }
 
-    /// The range of a token whose end is the word Code holds never ends before it starts, were the token ever shorter than
-    /// the word (it isn't): empty at worst, where a Range that ends before it starts would stop the input method.
     @Test func theWordsRangeNeverEndsBeforeItStarts() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -421,11 +360,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    // MARK: - Reading the field
-
-    /// The field's selection is read with a key only where it may matter: while a token is typed, or by a key that types a
-    /// token's character; not by a space, Return, an arrow or a shortcut with no token (each read is a call to the app),
-    /// nor in a terminal.
     @Test func theSelectionIsReadOnlyWhereItMayMatter() async throws {
         try await inEnglish {
             let world = try Self.world(insert: Self.markdown)
@@ -450,10 +384,6 @@ struct SuggestionsReplaceTests {
         }
     }
 
-    // MARK: - The rows' own
-
-    /// What a row puts in (`SuggestionRow.put`): a replacing one all of it where the field reports ranges, its plain text's
-    /// rest elsewhere (nothing where it has none).
     @Test func aReplacingRowsPut() {
         let row = SuggestionRow(text: "#1234", comment: "", insertion: "[Fix](u)", replaces: true, plainInsertion: "#1234",
                                 completion: "#1234", typed: "#12", pick: nil, source: "GitHub")
@@ -469,13 +399,7 @@ struct SuggestionsReplaceTests {
     }
 }
 
-// MARK: - A token the field doesn't hold
-
 extension SuggestionsReplaceTests {
-    /// A key the session had twice and the field once (the key tap's key the app handed over again, before 0.7.7:
-    /// `KeyEchoes`) left the token "#122" where the field holds "#12", at its start: the link can't take the token's
-    /// place (it would start before the field's text). Nothing goes in, nothing of the row at the caret either, and the
-    /// log says why, never "a row put in (0 characters)" alone (the owner's "CR-", 2026-12-02).
     @Test func aTokenLongerThanTheTextBeforeTheCaretPutsNothingInAndSaysWhy() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -483,7 +407,7 @@ extension SuggestionsReplaceTests {
                              manifest: SuggestionsPlugins.githubManifest(query: false, insert: #"{ "default": "[{title}]({url})" }"#))
             let field = world.field()
             field.type("#12")
-            field.host.press(SuggestionKeys.key("2"))  // the session's second "2": the field has one
+            field.host.press(SuggestionKeys.key("2"))
             #expect(field.settle { field.issuesShown == ["#1223"] }, "\(field.rows.map(\.text))")
             let heard = Locked<[String]>(initialState: [])
             let stop = CoreLog.listen { message in
@@ -500,13 +424,7 @@ extension SuggestionsReplaceTests {
     }
 }
 
-// MARK: - A plugin's own terminal template
-
 extension SuggestionsReplaceTests {
-    /// A plugin's `terminal` templates go in in terminals and code editors while the user chose nothing else (Insert: the
-    /// source's own), as its `default` and `chat` do in their classes: `["{arg} {title}", "{arg}"]` puts "#1234 Fix
-    /// login" in Terminal and in VS Code. Without a `terminal`, `{match}` there, as before; `null`, no rows; a choice
-    /// made is the choice's, there too.
     @Test func aPluginsTerminalTemplatesGoInInTerminalsAndCodeEditors() async throws {
         try await inEnglish {
             let own = #"{ "default": "[{title}]({url})", "terminal": ["{arg} {title}", "{arg}"] }"#
@@ -534,8 +452,6 @@ extension SuggestionsReplaceTests {
         }
     }
 
-    /// The one place a row's templates are decided (`PluginRows.templates`): a source's own `terminal` ones in the
-    /// terminal and code editor class, `{match}` where it has none, none where they're `null`, the choice's where one is made.
     @Test func theTerminalClassHasTheSourcesOwnTemplates() {
         func source(_ terminal: CompletionInsert.Templates?) -> CompletionSource {
             var source = CompletionSource(name: "issues", title: LocalizedText(en: "Issues"), prefix: "#")

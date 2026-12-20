@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// New API assumed for this acceptance contract: WeekStats.recordTypedCharacters(_:) adds an
-// already classified, nonnegative count without receiving text; Snapshot.charactersTyped is
-// the week's sum; WeekStatsText.charactersTyped is the optional card/share line. The daily
-// usage.json integer is named "charactersTyped". FakeHost exercises the actual commit path.
 @Suite(.serialized)
 struct WeekStatsCharactersTests {
     private final class Clock: @unchecked Sendable {
@@ -36,7 +32,7 @@ struct WeekStatsCharactersTests {
                       autocomplete: Bool = false, model: AppleModelBackend? = nil,
                       uptime: @escaping () -> TimeInterval = { 1000 }) -> FakeHost {
         var config = Config.default
-        config.uiLanguage = nil // withInterfaceLanguage owns the process-wide choice
+        config.uiLanguage = nil
         config.provider = .apple
         config.customCommands = custom
         config.autocomplete = autocomplete
@@ -93,8 +89,6 @@ struct WeekStatsCharactersTests {
             command.press(FakeHost.enter)
             #expect(command.document.contains("Private signature 71382"))
 
-            // Free text: ⏎ asks AI (0.7.8, "pickable drafts" point 0: Ask AI first), the conversation opens; ⇧⏎ on its
-            // empty line inserts the answer (point 4), which isn't typed.
             let ai = host(stats, english: true)
             ai.type("@please improve this sentence")
             ai.press(FakeHost.enter)

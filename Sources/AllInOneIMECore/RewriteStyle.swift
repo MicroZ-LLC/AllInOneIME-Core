@@ -1,17 +1,10 @@
 import Foundation
 
-/// A preset for the level-two rewrites ("润色" polish, "简洁" concise, …), written in the language the sentence was
-/// typed in. Which presets are offered, and in which order, comes from `Config.rewriteStyles`.
 public struct RewriteStyle: Equatable, Sendable {
-    /// Shown in the candidate panel and the input menu; also what `Config.rewriteStyles` lists.
     public let name: String
-    /// Line tag the model answers with, e.g. "CONCISE: …".
     public let tag: String
-    /// One-line description for the input menu.
     public let summary: String
-    /// What the model should do for this style.
     let instruction: String
-    /// Rewrites of the few-shot inputs in this style (same order as `Prompt.examples`).
     let exampleRewrites: [String]
 
     public static let catalog: [RewriteStyle] = [
@@ -96,12 +89,8 @@ public struct RewriteStyle: Equatable, Sendable {
 
     public static let defaultNames = ["润色", "简洁", "正式"]
 
-    /// The jargon (黑话) preset (it can use the user's own jargon list).
     public static let jargonTag = "JARGON"
     public static let jargonName = "黑话"
-    /// Its name in every interface language the String Catalog has it in (`style.jargon`, `name(in:)`), its Chinese
-    /// first: what a prompt asking for it may say (`Config.improveAsksForJargon`), one migrated from the rewrite styles
-    /// being in the interface language it was moved in. A test keeps it to the catalog's.
     public static let jargonNames = [jargonName, "行話", "Jargon", "Jerga", "Jargão", "業界用語", "업계 용어"]
 
     public static func named(_ name: String) -> RewriteStyle? {
@@ -109,17 +98,13 @@ public struct RewriteStyle: Equatable, Sendable {
         return catalog.first { $0.name == key || $0.tag.caseInsensitiveCompare(key) == .orderedSame }
     }
 
-    /// The presets for configured names, in the configured order (unknown names and repeats skipped).
     public static func resolve(_ names: [String]) -> [RewriteStyle] {
         var seen = Set<String>()
         return names.compactMap(named).filter { seen.insert($0.tag).inserted }
     }
 
-    /// The tag of its lines in the prompt and the answer: "STYLE_POLISH". A bare "POLISH" next to language
-    /// tags (ES, FR, DE) was taken for one: the line came back in Polish.
     var lineTag: String { "STYLE_" + tag }
 
-    /// Matches an answer line's tag (e.g. "STYLE_CONCISE", "CONCISE", "简洁") to a preset; older tag spellings included.
     static func forTag(_ tag: String) -> RewriteStyle? {
         for prefix in ["STYLE_", "STYLE-", "STYLE "] where tag.hasPrefix(prefix) { return forTag(String(tag.dropFirst(prefix.count))) }
         switch tag {
@@ -130,8 +115,6 @@ public struct RewriteStyle: Equatable, Sendable {
 }
 
 extension RewriteStyle {
-    /// Its name in the interface language `language` ("简洁" / "Concise"); the config keeps the Chinese name. A style
-    /// that isn't one of the presets keeps its own name.
     public func name(in language: String) -> String {
         let t = InterfaceWords(language: language)
         switch tag {
@@ -145,7 +128,6 @@ extension RewriteStyle {
         }
     }
 
-    /// Its one-line description in the interface language `language`.
     public func summary(in language: String) -> String {
         let t = InterfaceWords(language: language)
         switch tag {

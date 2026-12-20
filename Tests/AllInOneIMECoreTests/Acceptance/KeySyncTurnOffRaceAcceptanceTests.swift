@@ -2,26 +2,12 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests (written by the separate test agent, from behaviour alone) for two timing races when "API keys and
-// passwords" sync is turned OFF while the copy-back of iCloud Keychain's keys into the login keychain is running:
-//
-//  1. The moment key sync is off, a key saved or removed (Remove…) on this Mac goes to the login keychain only: never
-//     written into, nor deleted from, the synced (iCloud) store, even while the copy-back is still in flight. (0.7.5
-//     switched the route at once; a Remove… must never delete the key on the user's other Macs once sync is off.)
-//  2. A key removed (Remove…) while the copy-back runs stays removed: the copy-back does not put it back.
-//
-// Determinism: the synced store's `read` answers as of when it was asked, then waits at a gate (the "slow keychain"):
-// the copy-back is paused inside `KeySync.merge`, the test saves or removes through the routed store
-// (`Stores.store`, what Settings uses), then releases the gate. Every store is in memory; nothing touches a real
-// keychain, the network or iCloud.
-
 @Suite("Key sync turned off while the copy-back runs", .serialized)
 struct KeySyncTurnOffRaceAcceptanceTests {
     static let account = "openai"
     static let oldKey = "sk-old-EXAMPLE", newKey = "sk-new-EXAMPLE"
     static let long = Date(timeIntervalSinceNow: -86_400), recent = Date(timeIntervalSinceNow: -60)
 
-    /// A synced store that counts what is written to and deleted from it, and can pause a read.
     final class Gate: @unchecked Sendable {
         private let lock = NSLock()
         private var armed = false
@@ -72,7 +58,6 @@ struct KeySyncTurnOffRaceAcceptanceTests {
         let stores: KeySync.Stores
     }
 
-    /// Key sync on, iCloud Keychain holding `oldKey`, the login keychain holding `loginKey` when given.
     static func make(loginKey: String? = nil) -> Setup {
         var login = APIKeys.Keychain.inMemory(), replaced = APIKeys.Keychain.inMemory()
         login.kind = .legacy
@@ -86,8 +71,6 @@ struct KeySyncTurnOffRaceAcceptanceTests {
         return Setup(login: login, synced: synced, replaced: replaced, items: items, gate: gate, stores: stores)
     }
 
-    /// Runs the copy-back (key sync turned off) paused inside its first read of the synced key, runs `during` there,
-    /// then lets it finish. False when it never got to the pause.
     @discardableResult
     static func turnOff(_ setup: Setup, during: () -> Void) -> Bool {
         setup.gate.arm()
@@ -101,8 +84,6 @@ struct KeySyncTurnOffRaceAcceptanceTests {
         return reached
     }
 
-    // MARK: Item 2: a Remove… during the copy-back sticks
-
     @Test("A key removed while the copy-back runs is not copied back into the login keychain")
     func removedDuringCopyBackStaysRemoved() {
         let setup = Self.make()
@@ -113,8 +94,6 @@ struct KeySyncTurnOffRaceAcceptanceTests {
         #expect(setup.login.read(Self.account) == nil, "the removed key was copied back into the login keychain")
         #expect(setup.login.attributes(Self.account) == nil)
     }
-
-    // MARK: Item 1: once off, saves and removals stay on this Mac
 
     @Test("A key saved while the copy-back runs goes to the login keychain, never into the synced store")
     func savedDuringCopyBackGoesToLoginOnly() {
@@ -136,8 +115,6 @@ struct KeySyncTurnOffRaceAcceptanceTests {
         #expect(setup.gate.deleted.isEmpty, "the synced store was deleted from: \(setup.gate.deleted)")
         #expect(setup.items.read(Self.account) == Self.oldKey, "Remove… deleted the key from iCloud Keychain")
     }
-
-    // MARK: Behaviour that must stay
 
     @Test("Guard: turning off copies the synced key into the login keychain and leaves the synced one alone")
     func copyBackStillWorks() throws {

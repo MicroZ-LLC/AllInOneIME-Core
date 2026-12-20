@@ -4,18 +4,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Code, an input next to the input languages (decision 22): a tap of Shift goes through the languages, then Code; its
-/// rows come from its coding language's pack alone; picking a coding language whose pack isn't installed downloads it;
-/// an app may start in Code; the long press of Shift turns Translate as You Type on or off at once (no chooser), and
-/// says it can't in Code. The rig: Acceptance/SuggestionsAcceptanceTests.swift (Code's world and fields: `addCode`,
-/// `codeField`).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct CodeInputTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
     static func shipped(_ language: String) throws -> CodingLanguagePack { try SuggestionsCodingPacksTests.shipped(language) }
 
-    /// What the session said since output `start`: its notices on their own and on the panel.
     static func said(_ field: SuggestionsField, since start: Int = 0) -> [String] {
         field.host.outputs.dropFirst(start).compactMap { output in
             switch output {
@@ -26,11 +20,6 @@ struct CodeInputTests {
         }
     }
 
-    // MARK: - Rotation
-
-    /// A tap of Shift goes through the inputs added: the languages in their order, then Code, then the first again
-    /// (中 → EN → Code → 中), each said as it comes ("Code (Python)"). Code types English's letters, the word held as marked
-    /// text (decision 33) until the tap out of Code puts it in as typed.
     @Test func aTapOfShiftGoesThroughTheLanguagesThenCode() async throws {
         try await inEnglish {
             let world = SuggestionsWorld(input: .chinese)
@@ -58,9 +47,6 @@ struct CodeInputTests {
         }
     }
 
-    /// The notice of a tap of Shift into Code ("Code (Python)") is the candidate panel's, never a panel of its own: rows
-    /// typed while it's up take the panel, the notice on their footer's right until it's over, and a notice said while
-    /// rows show goes there too. One panel at the caret: nothing of ours sits behind the rows.
     @Test func codesNoticeYieldsToTheRows() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -74,7 +60,6 @@ struct CodeInputTests {
             #expect(field.host.panel?.detail == "Code (Python)", "the notice on the rows' footer: \(field.footer)")
             let outputs = field.host.outputs.dropFirst(before)
             #expect(!outputs.contains { if case .notice = $0 { true } else { false } }, "no notice of its own: \(Array(outputs))")
-            // Said while the rows show: on their footer.
             let said = field.host.outputs.count
             field.host.showNotice("Saved")
             #expect(!field.host.outputs.dropFirst(said).contains { if case .notice = $0 { true } else { false } }
@@ -82,8 +67,6 @@ struct CodeInputTests {
         }
     }
 
-    /// Code is an input only once its pack is installed, as a language is: without it a tap of Shift goes from the last
-    /// language back to the first. With one language and Code, Shift goes between the two.
     @Test func codeIsAnInputOnceItsPackIsInstalled() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -103,7 +86,6 @@ struct CodeInputTests {
             #expect(only.host.composer.input == .code)
             only.tapShift()
             #expect(only.host.composer.input == .language(.english))
-            // Code removed: a field in it goes back to its default input.
             only.tapShift()
             one.config.codingLanguage = nil
             only.host.send(.configChanged)
@@ -111,9 +93,6 @@ struct CodeInputTests {
         }
     }
 
-    /// While Translate as You Type is on in the field, a tap of Shift goes through the languages only: it can't run in
-    /// Code. A field in Code while it's on (an app that starts in Code) types as Code does, no chip, nothing collected to
-    /// translate: the word held is Code's (decision 33), and a space puts it in as typed.
     @Test func whileTranslateAsYouTypeIsOnShiftLeavesCodeOut() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -136,11 +115,6 @@ struct CodeInputTests {
         }
     }
 
-    // MARK: - Rows
-
-    /// Code's rows come from its coding language's pack alone, whatever else is installed: `if` in Python puts in
-    /// Python's (a colon, the main guard among them), in Java Java's (braces); the language changed, a field's rows are
-    /// the new one's.
     @Test func pythonAndJavaRowsComeFromTheirOwnPack() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -162,11 +136,6 @@ struct CodeInputTests {
         }
     }
 
-    // MARK: - The menu downloads a pack
-
-    /// Picking a coding language whose pack isn't installed (Code's menu) downloads it from the library, the newest this
-    /// version may use, checked against the signed index; once it is in, Code is in that language: Shift reaches it, its
-    /// rows are its pack's. One the library doesn't have: `notOffered`, nothing installed.
     @Test func pickingALanguageNotInstalledDownloadsItsPack() async throws {
         let lib = TestPackLibrary()
         defer { lib.cleanUp() }
@@ -199,7 +168,6 @@ struct CodeInputTests {
         #expect(store.installed().isEmpty)
         let pack = try await library.install(language: "java")
         #expect(pack == java && store.installed().map(\.language) == ["java"])
-        // What Code's menu then does: Java is Code's language, the packs read again.
         world.packs = [try Self.shipped("python")] + store.installed()
         world.config.codingLanguage = "java"
         try await inEnglish {
@@ -211,11 +179,6 @@ struct CodeInputTests {
         }
     }
 
-    // MARK: - An app's starting input
-
-    /// An app may start in Code (Settings → Apps): its fields do, where Code is among the inputs (its pack installed);
-    /// other apps start in the default input. Written `"inputLanguage": "code"`, which a version without Code reads as
-    /// none; the languages as before.
     @Test func anAppMayStartInCode() async throws {
         var config = Config.default
         config.setOrder([Language.chinese, .english])
@@ -234,7 +197,6 @@ struct CodeInputTests {
         #expect(try JSONDecoder().decode(AppProfile.self, from: Data(json.utf8)) == profile)
         #expect(try JSONDecoder().decode(AppProfile.self, from: Data(#"{"inputLanguage":"zh"}"#.utf8)).startingInput == .language(.chinese))
         #expect(try JSONDecoder().decode(AppProfile.self, from: Data(#"{"inputLanguage":"tlh"}"#.utf8)).startingInput == nil)
-        // A 0.6.6 file: its languages and apps as they were, no Code; written back, still none.
         let old = try JSONDecoder().decode(Config.self, from: Data(#"""
             {"inputLanguages": ["zh", "en"], "defaultInput": "zh", "appProfiles": {"com.apple.mail": {"inputLanguage": "en"}}}
             """#.utf8))
@@ -254,8 +216,6 @@ struct CodeInputTests {
         }
     }
 
-    /// Code syncs as the input languages do (each Mac downloads its pack), and an app's starting input Code with the app:
-    /// a coding language's id is taken, anything else refused; Code removed on a Mac (the key gone) removes it on others.
     @Test func codeSyncsAsTheLanguagesDo() {
         let environment = ICloudSync.Environment()
         #expect(ICloudSync.category(of: "codingLanguage") == .settings)
@@ -271,10 +231,6 @@ struct CodeInputTests {
         #expect(ICloudSync.values(of: config, in: [.settings])["codingLanguage"] == nil)
     }
 
-    /// The settings document (Windows' Settings app) has Code in Input after the languages, a field of its own: not
-    /// added, or one of the library's coding languages; a language whose pack isn't installed says so; removing the pack
-    /// of Code's language removes Code too. An app may start in Code there. Windows says its engine doesn't type in Code
-    /// yet.
     @Test func theSettingsDocumentHasCodeInInput() async throws {
         let folder = TestScratch.temporary("code-input-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -323,10 +279,6 @@ struct CodeInputTests {
         }
     }
 
-    // MARK: - The long press of Shift
-
-    /// A long press of Shift turns Translate as You Type on, another turns it off, as in 0.6.6: no chooser (no rows, no
-    /// panel), the input as it was, and a digit after it typed as any; half way, the shell's hint.
     @Test func aLongPressTogglesTranslateAsYouTypeWithNoChooser() async {
         await inEnglish {
             let world = SuggestionsWorld(input: .chinese)
@@ -352,8 +304,6 @@ struct CodeInputTests {
         }
     }
 
-    /// In Code the long press says Translate as You Type isn't available there and changes nothing: it stays as it was,
-    /// the input stays Code, and no hint comes half way.
     @Test func aLongPressInCodeSaysTranslateAsYouTypeIsUnavailable() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()

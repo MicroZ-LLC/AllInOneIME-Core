@@ -3,20 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 6 of the 0.7.9 quality plan, round 5: the independent review of Core #15 at 34a83d8, finding 1. Written by the
-// test author, an agent separate from the implementer, from the review's decision:
-//
-// A provider may echo what the user typed as its error's type or code: a project's name ("Project-Orchid"), a word
-// ("hello"), a person's name ("Robin.Lee"). Today `InputSession.closedSet` lets any value of
-// `^[A-Za-z0-9_.:-]{1,40}$` through, so such a value is in the public log ("conversion … failed: anthropic http 400
-// Project-Orchid"), in `@reportissue`'s trace, and through the trace in the issue draft's prompt and the new-issue
-// address. (The source calls it a known gap, accepted; the review makes it a blocker.) Decided: a type or code goes on
-// only when it is one the providers themselves send, from an explicit list (each provider's documented codes,
-// `R5Codes.recognized`); any other value, however short and whatever its characters, is `other`. The rest of row 6
-// stands: what is not of the closed set is `other` too (DiagnosticsClosedSetAcceptanceTests).
-
-/// What the user typed, which a provider echoes as its error's type or code: each short and of the closed set's
-/// characters only, so the character set alone can't tell it from a code.
 enum R5Typed {
     static let project = "Project-Orchid"
     static let word = "hello"
@@ -24,7 +10,6 @@ enum R5Typed {
     static let codeShaped = "Kestrel_7"
     static let values = [project, word, name, codeShaped]
 
-    /// What is searched for on the surfaces: each value as it is (the word "hello" too, which no surface says itself).
     static func found(_ value: String, in texts: [String: [String]]) -> [String] {
         var hits: [String] = []
         for (surface, lines) in texts.sorted(by: { $0.key < $1.key }) {
@@ -39,32 +24,24 @@ enum R5Typed {
     }
 }
 
-/// The codes each provider documents, which stay in the diagnostics as they are.
 enum R5Codes {
     static let recognized: [(family: String, codes: [String])] = [
-        // The Claude API's error types.
         ("anthropic", ["invalid_request_error", "authentication_error", "permission_error", "not_found_error",
                        "request_too_large", "rate_limit_error", "api_error", "overloaded_error"]),
-        // OpenAI's error types and codes.
         ("openai", ["invalid_request_error", "invalid_api_key", "insufficient_quota", "rate_limit_exceeded",
                     "model_not_found", "context_length_exceeded", "server_error"]),
-        // Gemini's statuses (google.rpc.Code).
         ("gemini", ["INVALID_ARGUMENT", "FAILED_PRECONDITION", "PERMISSION_DENIED", "UNAUTHENTICATED", "NOT_FOUND",
                     "RESOURCE_EXHAUSTED", "INTERNAL", "UNAVAILABLE", "DEADLINE_EXCEEDED"]),
-        // Bedrock's HTTP errors (x-amzn-ErrorType, __type).
         ("bedrock", ["AccessDeniedException", "ValidationException", "ThrottlingException", "ResourceNotFoundException",
                      "ServiceQuotaExceededException", "ModelTimeoutException", "ModelErrorException",
                      "ModelNotReadyException", "InternalServerException", "ServiceUnavailableException",
                      "ExpiredTokenException", "UnrecognizedClientException", "InvalidSignatureException"]),
-        // Bedrock's ConverseStream exceptions, as its event stream names them.
         ("bedrock stream", ["internalServerException", "modelStreamErrorException", "validationException",
                             "throttlingException", "serviceUnavailableException"]),
-        // Notion's codes of a 400 or 409 (the 4xx a note's save reports as Notion's code).
         ("notion", ["invalid_json", "invalid_request_url", "invalid_request", "invalid_grant", "validation_error",
                     "missing_version", "conflict_error"]),
     ]
 
-    /// `code` in each error of `family` it may be in, and the kind each must be.
     static func errors(_ family: String, _ code: String) -> [(error: Error, kind: String)] {
         let message = "R5MSG the server's words"
         switch family {
@@ -79,8 +56,6 @@ enum R5Codes {
     }
 }
 
-/// Where a server puts its type or code: every arm `InputSession.errorKind` reads one from, read from a stub by the
-/// product's own client, `value` in it.
 struct R5Arm: Sendable {
     let name: String
     let error: @Sendable (_ value: String) async throws -> Error?
@@ -146,7 +121,6 @@ struct R5Arm: Sendable {
 @Suite struct DiagnosticsKnownCodesTests {
     static var cases: [String] { R5Arm.all.flatMap { arm in R5Typed.values.map { "\(arm.name) / \($0)" } } }
 
-    /// What the user typed, echoed as the type or code of every arm: `other`, and on no surface.
     @Test(arguments: cases)
     func aTypedValueEchoedAsTheCodeIsOther(_ name: String) async throws {
         let parts = name.components(separatedBy: " / ")
@@ -158,7 +132,6 @@ struct R5Arm: Sendable {
         #expect(found.isEmpty, "\(name): what the user typed is in the diagnostics: \(found)")
     }
 
-    /// A control: the providers' own codes stay as they are (the ones the rig's legitimate cases send pass today).
     @Test(arguments: R5Codes.recognized.map(\.family))
     func aProvidersOwnCodeStays(_ family: String) throws {
         let codes = try #require(R5Codes.recognized.first { $0.family == family }).codes
@@ -169,7 +142,6 @@ struct R5Arm: Sendable {
         }
     }
 
-    /// The same through the product's client: a documented code in a real answer of each family stays.
     @Test(arguments: [("anthropic http type", "overloaded_error"), ("openai http type", "insufficient_quota"),
                       ("gemini http status", "UNAVAILABLE"), ("bedrock header type", "ServiceUnavailableException"),
                       ("bedrock stream exception type", "modelStreamErrorException"), ("notion code", "invalid_json")])
@@ -182,7 +154,6 @@ struct R5Arm: Sendable {
     }
 }
 
-/// End to end: a real session, the user's words echoed by the provider as its error's type; then `@reportissue`.
 @Suite(.serialized)
 struct DiagnosticsKnownCodesSessionTests {
     static func expectNothingTyped(_ surfaces: DXSurfaces, _ value: String, kind: String, _ name: String) {
@@ -191,7 +162,6 @@ struct DiagnosticsKnownCodesSessionTests {
         DiagnosticsClosedSetSessionTests.expect(surfaces, has: kind, name)
     }
 
-    /// `@zebra <text>`, the provider asked once and failed.
     static func askAndFail(_ rig: DXSessionRig, typing text: String) {
         rig.run("zebra", text) {
             if case .translating = rig.composer.phase { return false }
@@ -199,7 +169,6 @@ struct DiagnosticsKnownCodesSessionTests {
         }
     }
 
-    /// The review's case: the Claude API's error type is the project the user typed.
     @Test func theClaudeAPIEchoesTheProjectTyped() async {
         await withInterfaceLanguage("en") {
             let error = DiagnosticsClosedSetAcceptanceTests.anthropic(400, ["type": R5Typed.project, "message": R5Arm.message])
@@ -210,7 +179,6 @@ struct DiagnosticsKnownCodesSessionTests {
         }
     }
 
-    /// Bedrock's stream exception type is a word the user typed that looks like a code.
     @Test func bedrocksStreamExceptionEchoesAWordTyped() async {
         await withInterfaceLanguage("en") {
             let exception = DXWire.bedrockFrame([(":message-type", "exception"), (":exception-type", R5Typed.codeShaped),

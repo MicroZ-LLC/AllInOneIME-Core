@@ -2,13 +2,10 @@ import AllInOneIMECore
 @testable import AllInOneIMEWire
 import Foundation
 
-/// A client's document as the DLL has it after applying outputs (§6), and the `ctx` it sends (§5.1): what makes a
-/// golden's `>` lines what a real client would send.
 struct Document {
     var text: [UInt16] = []
     var selection = 0..<0
     var composition: Range<Int>?
-    /// The composition's text as typed (`composition.typed`), when that isn't what it shows.
     var typed: String?
     var contextBefore = 32
 
@@ -37,7 +34,6 @@ struct Document {
             self.typed = typed
             if units.isEmpty {
                 composition = nil
-                // The caret stays where it was in the text around (after the composition: moved back with it).
                 let at = selection.lowerBound >= range.upperBound ? selection.lowerBound - range.count : range.lowerBound
                 self.caret(at)
             } else {
@@ -49,8 +45,6 @@ struct Document {
         }
     }
 
-    /// The client ends the composition on its own (a key it gave up on, a lost engine: §2.5, §5.4): the text as typed
-    /// stays, the caret after it.
     mutating func endKeepingTyped() {
         guard let range = composition else { return }
         let units = typed.map { Array($0.utf16) } ?? Array(text[range])
@@ -60,7 +54,6 @@ struct Document {
         caret(range.lowerBound + units.count)
     }
 
-    /// What the app does with a key it has: types the key's text over the selection.
     mutating func type(_ text: String) {
         let units = Array(text.utf16)
         let start = selection.lowerBound
@@ -82,9 +75,6 @@ struct Document {
     }
 }
 
-/// Writes a golden by running a scenario against an in-process engine, as a client with a `Document` would: the `>`
-/// lines with the context the document gives, the `<` lines the engine sends. Its outputs are applied to the document,
-/// and each `apply` is answered with `applied`.
 final class GoldenWriter {
     let engine: TestEngine
     private(set) var lines: [String] = []
@@ -92,9 +82,7 @@ final class GoldenWriter {
     private var nextID: UInt32 = 1
     var t: UInt64 = 1000
     var documents: [UInt32: Document] = [:]
-    /// Answer each `apply` with `applied` (else the scenario does).
     var answersApplies = true
-    /// What a `<` line shows of an answer: all of it, unless a scenario leaves out what varies ("$any").
     var shown: (JSONValue) -> JSONValue = { $0 }
     private let directory: URL
 
@@ -114,10 +102,6 @@ final class GoldenWriter {
 
     func comment(_ text: String) { lines.append("# " + text) }
 
-    // MARK: Frames
-
-    /// Sends a frame (its `id` the client's next unless given), writes it and what the engine answers, and acts on the
-    /// answers as a client: a result's outputs go into the document of `sid`, an `apply` into its own.
     @discardableResult
     func send(_ fields: [String: JSONValue], id: UInt32? = nil, applyTo sid: UInt32? = nil,
               typed: String? = nil, timedOut: Bool = false) -> [JSONValue] {
@@ -131,7 +115,6 @@ final class GoldenWriter {
         }
         var afterKey: [Output] = []
         for answer in answers {
-            // The engine's version and process vary: "$any" (the spec's golden has them so).
             let written = answer["type"] == "welcome" ? answer.setting("engine", to: .any).setting("enginePid", to: .any)
                 : answer.removing("v")
             lines.append("< " + Self.line(shown(written)))
@@ -151,7 +134,6 @@ final class GoldenWriter {
             }
         }
         if timedOut, let sid {
-            // The client gave up on the key: it ends the composition keeping the text as typed, and the app types the key.
             documents[sid]?.endKeepingTyped()
             if let typed { documents[sid]?.type(typed) }
         }
@@ -182,7 +164,6 @@ final class GoldenWriter {
             engine.server.disconnect(connection!)
             engine.runUntilIdle()
             connection = nil
-            // The client ends its compositions, keeping their text as typed (§2.5).
             for sid in documents.keys { documents[sid]?.endKeepingTyped() }
         case "closed":
             precondition(!engine.server.isOpen(connection!), "the engine didn't close the connection")
@@ -205,8 +186,6 @@ final class GoldenWriter {
             answerApplies()
         }
     }
-
-    // MARK: The protocol's frames
 
     func hello(capabilities: [String] = ["allowForeground"]) {
         send(["v": 1, "type": "hello", "versions": [1], "client": .any, "platform": "win", "arch": "x64",
@@ -240,15 +219,10 @@ final class GoldenWriter {
 
     func ping() { send(["type": "ping"]) }
 
-    /// `#! expect-document`: the client's document now, as the outputs left it (a Windows host checks its own against
-    /// it; the engine's replayers skip it).
     func expectDocument(_ sid: UInt32) {
         lines.append("#! expect-document " + JSONValue.string(documents[sid]?.string ?? "").compact)
     }
 
-    // MARK: Keys
-
-    /// A key on a US layout: its virtual key, scan code and whether it takes Shift.
     static func usKey(_ c: Character) -> (vk: UInt16, scan: UInt16, shift: Bool)? {
         let letters: [UInt16] = [0x1E, 0x30, 0x2E, 0x20, 0x12, 0x21, 0x22, 0x23, 0x17, 0x24, 0x25, 0x26, 0x32,
                                  0x31, 0x18, 0x19, 0x10, 0x13, 0x1F, 0x14, 0x16, 0x2F, 0x11, 0x2D, 0x15, 0x2C]
@@ -273,7 +247,6 @@ final class GoldenWriter {
 
     static let shift: JSONValue = .array(["shift", "leftShift"])
 
-    /// Types `text` on a US layout, a key-down for each character (Shift down and up around the shifted ones).
     func type(_ sid: UInt32, _ text: String, step: UInt64 = 100) {
         for c in text {
             guard let key = Self.usKey(c) else { fatalError("no key for \(c)") }
@@ -296,7 +269,6 @@ final class GoldenWriter {
         var fields: [String: JSONValue] = ["type": "keyDown", "sid": .number(Double(sid)), "t": .number(Double(t)),
                                            "key": .object(key)]
         if let ctx = documents[sid]?.context { fields["ctx"] = Self.json(ctx) }
-        // Return the engine lets through: Notepad breaks the line.
         let typed = text == "\r" ? "\r\n" : text.flatMap { $0.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F } ? $0 : nil }
         send(fields, applyTo: sid, typed: typed, timedOut: timedOut)
     }
@@ -314,7 +286,6 @@ final class GoldenWriter {
         send(fields, applyTo: sid)
     }
 
-    /// Keys typed in a field the client sends none from (a password field): `#! keys`, the app types them.
     func unsentKeys(_ sid: UInt32, _ text: String) {
         lines.append("#! keys \(text)")
         documents[sid]?.type(text)
@@ -325,13 +296,10 @@ final class GoldenWriter {
     func escape(_ sid: UInt32) { keyDown(sid, vk: 0x1B, scan: 0x01, text: "\u{1B}"); t += 100 }
     func backspace(_ sid: UInt32) { keyDown(sid, vk: 0x08, scan: 0x0E, text: "\u{08}"); t += 100 }
 
-    // MARK: Writing JSON
-
     static func json<T: Encodable>(_ value: T) -> JSONValue {
         try! WireJSON.decode(JSONValue.self, from: WireJSON.encode(value))
     }
 
-    /// Keys in the spec's order (§10): the envelope first, then each message's own fields as the spec lists them.
     static let keyOrder = [
         "v", "id", "re", "type", "op", "sid", "focus", "ok", "t", "key", "ctx", "vk", "scan", "extended", "text",
         "textIgnoringModifiers", "isDeadKey", "isRepeat", "modifiers", "caret", "segments", "from", "to", "style",

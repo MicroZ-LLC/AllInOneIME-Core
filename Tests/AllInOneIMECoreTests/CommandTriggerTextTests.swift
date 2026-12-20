@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The interface's text names commands with the command trigger, not "@": the panel's and the notices' (`UIText`, as the
-/// session sets it), the settings document's (as its config has it), and a snippet expanded inside a text. Each in a
-/// scope of its own (`UIText.scopedCommandTrigger`): the process's trigger stays @ for the other tests.
 @Suite(MemorySecrets())
 struct CommandTriggerTextTests {
     func tilde<T>(_ body: () throws -> T) rethrows -> T {
@@ -27,19 +24,15 @@ struct CommandTriggerTextTests {
                 }
             }
         }
-        // As the session left it: @.
         #expect(UIText.summary(.translate).contains("@improve"))
     }
 
-    /// What the user (or a plugin's author) gave goes in as it is: its own "@" (a custom agent's program, a version, an
-    /// address) is no command's, and the trigger doesn't take its place.
     @Test func whatTheUserGaveKeepsItsOwnAt() {
         tilde {
             #expect(SessionText.shortName(.atAgent, picked: .custom, custom: ["/opt/tools/team@agent", "--run"], language: "en")
                 == "~agent's agent (team@agent)")
             #expect(UIText.triggered("Install @\(UIText.verbatim("stock")) \(UIText.verbatim("1.0@beta"))?") == "Install ~stock 1.0@beta?")
         }
-        // With @ itself the text is as it is, and nothing stands in for an argument's @ any more.
         let atAgent = SessionText.shortName(.atAgent, picked: .custom, custom: ["/opt/tools/team@agent"], language: "en")
         #expect(atAgent == "@agent's agent (team@agent)" && !atAgent.unicodeScalars.contains { $0.properties.isNoncharacterCodePoint })
     }
@@ -47,11 +40,10 @@ struct CommandTriggerTextTests {
     @Test func aPluginsOutputIsLabelledWithIt() {
         let manifest = PluginManifest(name: "acmeweather", version: "1.0.0", type: .script, script: "main.js")
         let plugin = InstalledPlugin(manifest: manifest, directory: URL(fileURLWithPath: "/nowhere/acmeweather"), isLocal: true)
-        let weather = Command(name: plugin.name, kind: .run, plugin: plugin)  // as the catalog makes it
+        let weather = Command(name: plugin.name, kind: .run, plugin: plugin)
         tilde { #expect(UIText.answerLabel(weather) == "~acmeweather") }
     }
 
-    /// Every text of the settings document (both platforms') that names a command names it with the config's trigger.
     @Test(arguments: [SettingsPlatform.mac, .windows])
     func theSettingsDocumentNamesCommandsWithIt(_ platform: SettingsPlatform) throws {
         let folder = TestScratch.temporary("trigger-text-\(UUID().uuidString)", isDirectory: true)
@@ -67,7 +59,6 @@ struct CommandTriggerTextTests {
         func collect(_ value: Any, key: String?) {
             switch value {
             case let object as [String: Any]:
-                // Ids and values are the settings' own (and the trigger's placeholder, its default, is @).
                 for (key, value) in object where !["id", "value", "placeholder"].contains(key) { collect(value, key: key) }
             case let array as [Any]: for value in array { collect(value, key: key) }
             case let text as String: texts.append(text)
@@ -75,7 +66,6 @@ struct CommandTriggerTextTests {
             }
         }
         collect(json, key: nil)
-        // An address's @ isn't a command's, nor the trigger field's example of one.
         let named = texts.filter { $0.contains("@") && !$0.contains("git@") && !$0.contains("such as @ or ~") }
         #expect(named.isEmpty, "\(named)")
         #expect(texts.contains { $0.contains("~improve") } && texts.contains("~py"), "\(texts.filter { $0.contains("~") })")

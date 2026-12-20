@@ -1,14 +1,8 @@
 import Foundation
 
-/// A question about the checks ("why doesn't translate work"): the model explains the likely cause from the checks' findings and
-/// names the fixes that would help. On Apple's on-device model whenever it is available (each area of the checks a tool
-/// it may call, the answer held to a schema), else on the configured provider with the findings in the instructions.
-/// What is sent is the findings (`Doctor.report`: no paths beyond ~, no keys, none of the user's text) and the question,
-/// with the values the user hides from the AI hidden as in any request.
 public final class DoctorService: Sendable {
     public struct Answer: Equatable, Sendable {
         public var explanation: String
-        /// The findings (by index) whose fixes would help.
         public var fixes: [Int]
         public var onDevice: Bool
     }
@@ -27,11 +21,8 @@ public final class DoctorService: Sendable {
 
     public var onDevice: Bool { client.apple.availability == .available }
 
-    /// Bump when the instructions change.
     public static let version = 1
 
-    /// The instructions: what to do, and on the configured provider the findings themselves (the on-device model asks
-    /// for them with its tools).
     public static func system(_ findings: [Doctor.Finding], tools: Bool) -> String {
         let troubled = Set(findings.filter { $0.status != .ok }.map(\.area.rawValue)).sorted()
         var text = """
@@ -54,12 +45,9 @@ public final class DoctorService: Sendable {
     public func ask(_ question: String, findings: [Doctor.Finding], config: Config) async throws -> Answer {
         let onDevice = self.onDevice
         if !onDevice, config.provider == .apple { throw AppleModelError.unavailable(client.apple.availability) }
-        // A key typed into the question never goes out, whatever the hiding settings.
         let question = AIConfig.droppingKeys(question).text
         var redaction = Redaction(config.redaction)
         let sent = redaction?.hide(question) ?? question
-        // At least 600 tokens whatever limit the user set: room for the explanation and its fixes. A floor of this
-        // answer's own, below the default (2000), which goes as it is.
         let request = ConverseRequest(system: [.init(Self.system(findings, tools: onDevice))], messages: [.init(role: "user", text: question)],
                                       inferenceConfig: .init(maxTokens: max(config.maxTokens, 600), temperature: 0))
         let body = redaction?.protect(request, sent: sent) ?? request
@@ -95,14 +83,11 @@ public final class DoctorService: Sendable {
         return answer
     }
 
-    /// The answer: its explanation and the fixes it names (ids of findings with a fix; others left out). Text that isn't
-    /// that JSON is taken as the explanation alone, cut short.
     public static func parse(_ text: String, findings: [Doctor.Finding]) -> Answer {
         let body = AIConfig.unfenced(text)
         if let data = body.data(using: .utf8), let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
            let explanation = object["explanation"] as? String {
             let fixes = (object["fixes"] as? [String] ?? []).compactMap { id -> Int? in
-                // n > 0 first: n - 1 of Int.min ("F-9223372036854775808") would trap.
                 guard id.hasPrefix("F"), let n = Int(id.dropFirst()), n > 0, findings.indices.contains(n - 1), findings[n - 1].fix != nil else { return nil }
                 return n - 1
             }

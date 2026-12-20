@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The MCP servers a session gets (`SessionMCP`): what the manager gives a process as it starts, Kiro's mode with them,
-/// and the TOML and HTTP forms read.
 struct SessionMCPTests {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("session-mcp-\(UUID().uuidString)")
 
@@ -73,7 +71,6 @@ struct SessionMCPTests {
     }
 }
 
-/// What the review of #139 found, kept from coming back.
 struct SessionMCPReviewTests {
     @Test func codexArraysOnSeveralLinesAndCommentsAfterAHeader() {
         let servers = MCPServers.fromTOML("""

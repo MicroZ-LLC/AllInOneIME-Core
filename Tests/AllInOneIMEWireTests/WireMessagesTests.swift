@@ -3,7 +3,6 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// The messages' JSON (§1, §3–§7): canonical form out, either form in, unknown names kept or skipped.
 struct WireMessagesTests {
     func json<T: Encodable>(_ value: T) throws -> String { String(decoding: try WireJSON.encode(value), as: UTF8.self) }
 
@@ -17,14 +16,12 @@ struct WireMessagesTests {
     }
 
     @Test func outputsKeepWhatTheyAre() throws {
-        // An empty composition ends it: its text is written; a panel's one field always.
         #expect(try json(Output.composition(text: "")) == #"{"op":"composition","text":""}"#)
         #expect(try json(Output.panel(shown: false)) == #"{"op":"panel","shown":false}"#)
         #expect(try json(Output.commit(text: "Hello.")) == #"{"op":"commit","text":"Hello."}"#)
         #expect(try json(Output.commit(text: "x", deleteBefore: 2, afterKey: true))
             == #"{"afterKey":true,"deleteBefore":2,"op":"commit","text":"x"}"#)
         #expect(try json(Output.allowForeground) == #"{"op":"allowForeground"}"#)
-        // The draft as typed, only where a composition has it.
         #expect(try json(Output.composition(text: "i", caret: 1, typed: "@i")) == #"{"caret":1,"op":"composition","text":"i","typed":"@i"}"#)
         #expect(try WireJSON.decode(Output.self, from: Data(#"{"op":"composition","text":"i","typed":"@i"}"#.utf8))
             == .composition(text: "i", typed: "@i"))
@@ -40,7 +37,6 @@ struct WireMessagesTests {
 
     @Test func welcomeKeepsItsShape() throws {
         let welcome = EngineFrame(id: 1, .welcome(re: 1, Welcome(engine: "0.7.0", enginePid: 3100)))
-        // Its shape never changes (§2.4): `capabilities` even when empty.
         #expect(try json(welcome) == #"{"capabilities":[],"engine":"0.7.0","enginePid":3100,"id":1,"limits":{"contextBefore":32,"selection":10002},"re":1,"type":"welcome","v":1,"version":1}"#)
     }
 
@@ -121,7 +117,6 @@ struct WireMessagesTests {
         for vk: UInt16 in [0x0D, 0x14, 0x20, 0x41, 0x5D, 0xA6] { #expect(!WireKey.isModifier(vk: vk)) }
     }
 
-    /// The engine reads raw Windows codes into the Composer's keys (§5.1).
     @Test func readingKeys() throws {
         let enter = try #require(ComposerSession.read(WireKey(vk: 0x0D, scan: 0x1C, text: "\r")))
         #expect(enter.key == .enter && enter.usage == 0x28)
@@ -129,21 +124,17 @@ struct WireMessagesTests {
         #expect(keypadEnter.key == .keypadEnter)
         let rightCtrl = try #require(ComposerSession.read(WireKey(vk: 0x11, scan: 0x1D, extended: true, modifiers: [.control, .rightControl])))
         #expect(rightCtrl.key == .modifier(.control, .right))
-        // A fake Shift (E0 2A) is no key at all.
         #expect(ComposerSession.read(WireKey(vk: 0x10, scan: 0x2A, extended: true, modifiers: [.shift])) == nil)
-        // AltGr+Q on a German layout: Ctrl+Alt with the right Alt down types "@", marked AltGr, and the event is text.
         let altGr = try #require(ComposerSession.read(WireKey(vk: 0x51, scan: 0x10, text: "@", textIgnoringModifiers: "q",
                                                               modifiers: [.control, .option, .leftControl, .rightOption])))
         #expect(altGr.modifiers.contains(.altGraph))
         let event = altGr.event(modifiers: altGr.modifiers.subtracting(.sides))
         #expect(event.modifiers.isEmpty && event.printableText == "@")
-        // Other clients send the key by name and its usage.
         let named = try #require(ComposerSession.read(WireKey(text: "a", key: .character, usage: 0x04)))
         #expect(named.key == .character && named.usage == 0x04)
     }
 }
 
-/// Frames (§2.2): the length prefix, the limits and the checks.
 struct WireFrameTests {
     @Test func prefixRoundTrips() throws {
         let body = Data(#"{"v":1,"id":1,"type":"ping"}"#.utf8)
@@ -178,10 +169,10 @@ struct WireFrameTests {
 
     @Test func utf8IsChecked() {
         #expect(WireFrame.isValidUTF8(Data("hi 你好 🎉 é".utf8)))
-        #expect(!WireFrame.isValidUTF8(Data([0xC0, 0xAF])))  // overlong "/"
-        #expect(!WireFrame.isValidUTF8(Data([0xED, 0xA0, 0x80])))  // a surrogate
-        #expect(!WireFrame.isValidUTF8(Data([0xF4, 0x90, 0x80, 0x80])))  // past U+10FFFF
-        #expect(!WireFrame.isValidUTF8(Data([0xE4, 0xBD])))  // cut off
+        #expect(!WireFrame.isValidUTF8(Data([0xC0, 0xAF])))
+        #expect(!WireFrame.isValidUTF8(Data([0xED, 0xA0, 0x80])))
+        #expect(!WireFrame.isValidUTF8(Data([0xF4, 0x90, 0x80, 0x80])))
+        #expect(!WireFrame.isValidUTF8(Data([0xE4, 0xBD])))
         #expect(!WireFrame.isValidUTF8(Data([0x80])))
         #expect(throws: WireFrame.Failure.self) { try WireFrame.check(Data([0x7B, 0xFF, 0x7D])) }
     }
@@ -192,7 +183,6 @@ struct WireFrameTests {
         }
         try WireFrame.check(nested(16))
         #expect(throws: WireFrame.Failure.self) { try WireFrame.check(nested(17)) }
-        // Brackets inside strings don't count.
         try WireFrame.check(Data(#"{"a":"[[[[[[[[[[[[[[[[[[[[\"]]]]"}"#.utf8))
         #expect(throws: WireFrame.Failure.self) { try WireFrame.check(Data("[1]".utf8)) }
         #expect(throws: WireFrame.Failure.self) { try WireFrame.check(Data("{} {}".utf8)) }

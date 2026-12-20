@@ -2,28 +2,6 @@ import Foundation
 import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Reads a host scenario (`HostCase`), one step a line (the host scenario contract, v1):
-///
-///     NAME     what it checks
-///     PROFILES all | nstextview chromium electron tellsnothing
-///     LANG     chinese | english            the field's starting language, before the first step that does something
-///     SET      switchKey capsLock           a config key set before the first step that does something (v1.1)
-///     TEXT     "Hi Bob|"                    the field's text: | caret, [..] selection, {..} marked
-///     TYPE     nihao                        plain keys, one a character (quoted for spaces or #)
-///     KEY      space enter shift cmd+z …    keys by name, modifiers joined with +; one or more
-///     CLICK    inside 2 | outside
-///     FOCUS    away | back | other | otherfield | otherapp | closewindow
-///     SWITCH   abc | back
-///     APP      clears
-///     WAIT     300ms | 1.5s
-///     EXPECT   doc "…" | marked "…" | marked none | preedit "…" | preedit none | panel shown|hidden
-///              | lang chinese|english
-///              | context before "…" | context after "…" | context unreadable | fallback none | switches 1
-///              | calls length<=1 | nolost
-///
-/// `#` starts a comment (not inside quotes). In quotes `\` makes the next character itself (`\"`, `\\`, `\|`, `\[` …);
-/// `\n` is a line break, `\t` a tab. A step for some profiles only ends with `@profile name …`, and a comment on its line
-/// or the one before gives the owner's OK for it: anything else is the same on every profile.
 enum HostCaseParser {
     static func parse(_ source: String, fallbackName: String) throws -> HostCase {
         var scenario = HostCase(name: fallbackName, profiles: HostProfile.allCases, language: .chinese, steps: [])
@@ -43,12 +21,10 @@ enum HostCaseParser {
         return scenario
     }
 
-    /// One line, without its comment.
     private static func read(_ line: String, into scenario: inout HostCase, line number: Int, commented: Bool) throws {
         let (word, rest) = firstWord(line)
         let (arguments, only) = try profileSuffix(rest)
         if only != nil, !commented { throw HostCaseError("@profile needs a comment giving the owner's OK") }
-        // TEXT sets the field before it has the focus: LANG may follow it.
         let started = scenario.steps.contains { if case .text = $0.action { false } else { true } }
         switch word.uppercased() {
         case "NAME":
@@ -94,7 +70,6 @@ enum HostCaseParser {
         case "marked":
             return .marked(rest.lowercased() == "none" ? nil : try text(rest))
         case "preedit":
-            // v1.3: the panel's input line; a `|` in it (optional) says where its caret is.
             guard rest.lowercased() != "none" else { return .preedit(nil, caret: nil) }
             let markup = try FieldMarkup(parsing: try quoted(rest))
             guard markup.selection == nil, markup.marked == nil else {
@@ -130,7 +105,6 @@ enum HostCaseParser {
         }
     }
 
-    /// `switchKey capsLock`: a key of the config and its value (quoted for spaces), checked against the settings before it.
     private static func setting(_ written: String, after earlier: [(key: String, value: String)]) throws -> (key: String, value: String) {
         let (key, rest) = firstWord(written)
         guard !key.isEmpty, !rest.isEmpty else { throw HostCaseError("SET <configKey> <value>") }
@@ -143,7 +117,6 @@ enum HostCaseParser {
         return (key, value)
     }
 
-    /// `length<=1`, `substring <= 4`, `total==3`.
     private static func calls(_ written: String) throws -> HostExpectation {
         let compact = written.filter { !$0.isWhitespace }
         let name = String(compact.prefix { $0.isLetter })
@@ -151,7 +124,6 @@ enum HostCaseParser {
         guard let call = HostCall(scenarioName: name) else {
             throw HostCaseError("EXPECT calls names one of \(HostCall.allCases.map(\.rawValue).joined(separator: ", "))")
         }
-        // The longest operator first ("<=" before "<"); "=" is "==".
         let operators = HostCallBudget.Comparison.allCases.map { ($0.rawValue, $0) } + [("=", .exactly)]
         guard let (written, comparison) = operators.sorted(by: { $0.0.count > $1.0.count }).first(where: { rest.hasPrefix($0.0) }),
               let limit = Int(rest.dropFirst(written.count)), limit >= 0 else {
@@ -160,9 +132,6 @@ enum HostCaseParser {
         return .calls(call, HostCallBudget(comparison: comparison, limit: limit))
     }
 
-    // MARK: Parts of a line
-
-    /// The line without its comment (`#` outside quotes), and whether it had one.
     private static func splitComment(_ line: String, line number: Int) throws -> (code: String, comment: Bool) {
         var inQuotes = false, escaped = false
         for index in line.indices {
@@ -181,7 +150,6 @@ enum HostCaseParser {
         return (line, false)
     }
 
-    /// The arguments, and the profiles of an `@profile …` suffix after them (one in quotes is the text's).
     private static func profileSuffix(_ rest: String) throws -> (arguments: String, only: Set<HostProfile>?) {
         var inQuotes = false, escaped = false
         for index in rest.indices {
@@ -228,7 +196,6 @@ enum HostCaseParser {
         }
     }
 
-    /// `300ms`, `1.5s`, `300` (milliseconds).
     private static func duration(_ written: String) throws -> TimeInterval {
         let lowered = written.lowercased().filter { !$0.isWhitespace }
         let (number, perSecond) = lowered.hasSuffix("ms") ? (lowered.dropLast(2), 1000.0)
@@ -237,10 +204,8 @@ enum HostCaseParser {
         return value / perSecond
     }
 
-    /// A key as named: `space`, `cmd+z`, `opt+1`, `shift` (tapped alone), `capslock`, `a`, `A`.
     static func keySpec(_ written: String) throws -> KeySpec {
         let parts = written.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
-        // "+" itself: the last part empty after a "+" ("cmd++", "+").
         let base = parts.last == "" && parts.count > 1 ? "+" : parts.last ?? ""
         let held = parts.count > 1 ? Array(parts.dropLast(parts.last == "" ? 2 : 1)) : []
         let modifiers = try held.map { name in
@@ -268,8 +233,6 @@ enum HostCaseParser {
         "up": .up, "down": .down, "home": .home, "end": .end, "pageup": .pageUp, "pagedown": .pageDown,
     ]
 
-    // MARK: Words and strings
-
     private static func firstWord(_ line: String) -> (word: String, rest: String) {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard let space = trimmed.firstIndex(where: \.isWhitespace) else { return (trimmed, "") }
@@ -287,8 +250,6 @@ enum HostCaseParser {
         return chosen
     }
 
-    /// The text in quotes, as written (its escapes left for `FieldMarkup`): the quotes are the first and last characters,
-    /// and a quote between them is written `\"`.
     private static func quoted(_ written: String) throws -> String {
         guard written.first == "\"" else { throw HostCaseError("text in quotes: \"…\"") }
         var escaped = false
@@ -306,7 +267,6 @@ enum HostCaseParser {
         throw HostCaseError("a quote not closed")
     }
 
-    /// Text quoted (its escapes read), or as written where it isn't.
     private static func text(_ written: String) throws -> String {
         guard written.first == "\"" else { return written }
         var result = "", escaped = false

@@ -4,9 +4,6 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// MARK: - Helpers (a temp HOME with the AWS files, a clock, canned STS and SSO answers)
-
-/// A temporary HOME with `.aws/config` and `.aws/credentials`, never the user's.
 struct AWSCTHome {
     let root: URL
 
@@ -23,7 +20,6 @@ struct AWSCTHome {
 
     var files: AWSFileLocations { AWSFileLocations(environment: ["HOME": root.path]) }
 
-    /// An SSO sign-in as the AWS CLI caches it.
     func signIn(_ key: String, expiresAt: Date, token: String = "sso-access-token-EXAMPLE") throws {
         let formatter = ISO8601DateFormatter()
         let json = """
@@ -34,7 +30,6 @@ struct AWSCTHome {
         try Data(json.utf8).write(to: AWSSSO.cacheFile(key: key, in: files.ssoCache))
     }
 
-    /// An executable script in the temp HOME.
     func script(_ name: String, _ body: String) throws -> String {
         let url = root.appendingPathComponent(name)
         try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: url)
@@ -47,13 +42,12 @@ struct AWSCTHome {
 
 final class AWSCTClock: Sendable {
     private let time: OSAllocatedUnfairLock<Date>
-    init(_ start: Date = Date(timeIntervalSince1970: 1_792_173_600)) { time = OSAllocatedUnfairLock(initialState: start) }  // 2026-10-16 18:00 UTC
+    init(_ start: Date = Date(timeIntervalSince1970: 1_792_173_600)) { time = OSAllocatedUnfairLock(initialState: start) }
     var now: Date { time.withLock { $0 } }
     func advance(_ seconds: TimeInterval) { time.withLock { $0 = $0.addingTimeInterval(seconds) } }
     var read: @Sendable () -> Date { { [self] in now } }
 }
 
-/// Canned HTTP answers by host, in order (the last one repeats), and every request seen.
 final class AWSCTHTTP: Sendable {
     struct Answer: Sendable {
         var status: Int
@@ -87,7 +81,6 @@ final class AWSCTHTTP: Sendable {
     }
 }
 
-/// A stand-in for `credential_process`: what it was asked to run, and what it answers.
 final class AWSCTRunner: Sendable {
     private let state = OSAllocatedUnfairLock(initialState: (runs: [AWSProcessRequest](), outputs: [AWSProcessResult](), held: false))
     let delay: TimeInterval
@@ -99,7 +92,6 @@ final class AWSCTRunner: Sendable {
 
     var runs: [AWSProcessRequest] { state.withLock { $0.runs } }
 
-    /// Runs from now on don't answer until `release`.
     func hold() { state.withLock { $0.held = true } }
     func release() { state.withLock { $0.held = false } }
 
@@ -120,7 +112,6 @@ enum AWSCT {
     static var iso: ISO8601DateFormatter { ISO8601DateFormatter() }
 
     #if os(Windows)
-    /// A program every system has, as a credential_process line writes it (its shlex rules keep "/", not "\").
     static let echo = WindowsTestTools.systemProgram("where.exe").replacingOccurrences(of: "\\", with: "/")
     #else
     static let echo = "/bin/echo"
@@ -133,7 +124,6 @@ enum AWSCT {
         return AWSProcessResult(status: 0, standardOutput: Data(("{" + fields.joined(separator: ", ") + "}").utf8))
     }
 
-    /// STS's AssumeRole answer, as in its API reference (the token wrapped over lines).
     static func assumeRoleXML(_ id: String, expiration: Date) -> String {
         """
         <AssumeRoleResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
@@ -175,7 +165,6 @@ enum AWSCT {
         """
     }
 
-    /// The SSO portal's GetRoleCredentials answer.
     static func ssoJSON(_ id: String, expiration: Date) -> String {
         #"{"roleCredentials": {"accessKeyId": "\#(id)", "secretAccessKey": "sso-secret", "sessionToken": "sso-session-token", "expiration": \#(Int64(expiration.timeIntervalSince1970 * 1000))}}"#
     }
@@ -194,10 +183,7 @@ enum AWSCT {
     static func body(_ request: URLRequest) -> String { String(decoding: request.httpBody ?? Data(), as: UTF8.self) }
 }
 
-// MARK: - credential_process: the command and its output
-
 struct AWSCredentialProcessTests {
-    /// Each expectation is Python's `shlex.split` (what the AWS CLI uses) on the same text.
     @Test(arguments: [
         ("/usr/local/bin/my-creds --profile dev", ["/usr/local/bin/my-creds", "--profile", "dev"]),
         (#"a 'b c' "d \" e" f\ g"#, ["a", "b c", #"d " e"#, "f g"]),
@@ -259,13 +245,10 @@ struct AWSCredentialProcessTests {
     }
 }
 
-// MARK: - STS and SSO requests and answers
-
 struct AWSSTSAndSSOTests {
     let example = AWSCredentials(accessKeyId: "AKIDEXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY")
-    let at1800 = Date(timeIntervalSince1970: 1_792_173_600)  // 2026-10-16T18:00:00Z
+    let at1800 = Date(timeIntervalSince1970: 1_792_173_600)
 
-    /// The AWS SigV4 test suite's `post-x-www-form-urlencoded` (the form STS takes), through the same signer.
     @Test func signerMatchesTheAWSTestSuiteFormPost() {
         var request = URLRequest(url: URL(string: "https://example.amazonaws.com/")!)
         request.httpMethod = "POST"
@@ -278,7 +261,6 @@ struct AWSSTSAndSSOTests {
             + "SignedHeaders=content-type;host;x-amz-date, Signature=ff11897932ad3f4e8b18135d722051e5ac45fc38421b1da7b9d196a0fe09473a")
     }
 
-    /// AssumeRole as botocore's SigV4Auth signs the same request (AWS's example credentials, a fixed time).
     @Test func assumeRoleRequestIsSignedAsBotocoreSignsIt() throws {
         let request = try AWSSTS.assumeRoleRequest(roleArn: "arn:aws:iam::123456789012:role/demo", sessionName: "allinoneime-1792188000",
                                                    region: "us-west-2", credentials: example, date: at1800)
@@ -321,7 +303,6 @@ struct AWSSTSAndSSOTests {
         #expect(parsed.credentials.sessionToken?.hasPrefix("AQoDYXdzEPT//////////wEXAMPLE") == true)
         #expect(parsed.credentials.sessionToken?.contains(where: \.isWhitespace) == false)
         #expect(parsed.expiration == expiration)
-        // The documentation's own fractional time.
         let docs = AWSCT.assumeRoleXML("A", expiration: expiration).replacingOccurrences(of: "2019-07-15T23:28:33Z", with: "2019-07-15T23:28:33.359Z")
         #expect(AWSSTS.parseAssumeRole(Data(docs.utf8))?.expiration.timeIntervalSince1970 == expiration.timeIntervalSince1970 + 0.359)
         let error = AWSSTS.parseError(Data(AWSCT.stsError("AccessDenied", "User: x is not authorized to perform: sts:AssumeRole").utf8))
@@ -356,7 +337,6 @@ struct AWSSTSAndSSOTests {
         #expect(AWSTime.parse("2026-10-16T18:00:00UTC")?.timeIntervalSince1970 == 1_792_173_600)
         #expect(AWSTime.parse("2026-10-16T20:00:00+02:00")?.timeIntervalSince1970 == 1_792_173_600)
         #expect(AWSTime.parse("soon") == nil)
-        // No time zone is UTC (as botocore reads it); a space for the "T"; +0000; z; any number of fractional digits.
         for text in ["2026-10-16T18:00:00", "2026-10-16 18:00:00", "2026-10-16 18:00:00Z", "2026-10-16T18:00:00+0000",
                      "2026-10-16T18:00:00z", " 2026-10-16T18:00:00Z\n", "2026-10-16T11:00:00-07:00"] {
             #expect(AWSTime.parse(text)?.timeIntervalSince1970 == 1_792_173_600, "\(text)")
@@ -366,7 +346,6 @@ struct AWSSTSAndSSOTests {
         for bad in ["2026-13-01T00:00:00Z", "2026-02-30T00:00:00Z", "2026-10-16T25:00:00Z", "2026-10-16", "2026-10-16T18:00Z"] {
             #expect(AWSTime.parse(bad) == nil, "\(bad)")
         }
-        // A program's Expiration without a zone.
         let parsed = try AWSCredentialProcess.parse(Data(#"{"Version":1,"AccessKeyId":"A","SecretAccessKey":"S","Expiration":"2026-10-16 18:00:00"}"#.utf8))
         #expect(parsed.expiration?.timeIntervalSince1970 == 1_792_173_600)
     }
@@ -386,8 +365,6 @@ struct AWSSTSAndSSOTests {
         }
     }
 }
-
-// MARK: - Resolving each kind of profile
 
 struct AWSCredentialResolverTests {
     @Test func staticKeysAndRegionAsBefore() async throws {
@@ -418,11 +395,8 @@ struct AWSCredentialResolverTests {
             #expect(resolved.credentials == AWSCredentials(accessKeyId: "AKIAENV", secretAccessKey: "envSecret", sessionToken: "envToken"))
             #expect(resolved.kind == .environment && resolved.region == "ca-central-1")
         }
-        // A named profile never takes the environment's keys.
         await #expect(throws: AWSCredentialError.profileNotFound("other")) { try await AWSCT.resolver(none, environment: env).resolve(profile: "other") }
         #expect(try await AWSCT.resolver(none, environment: env).resolve(profile: "work").credentials.accessKeyId == "AKIAWORK")
-        // "default" takes the environment's keys first, even over a default profile with keys (as the AWS CLI does); without
-        // them, the profile's.
         let withDefault = try AWSCTHome(credentials: "[default]\naws_access_key_id = AKIADEFAULT\naws_secret_access_key = d\n")
         defer { withDefault.remove() }
         let first = try await AWSCT.resolver(withDefault, environment: env).resolve(profile: "default")
@@ -430,13 +404,11 @@ struct AWSCredentialResolverTests {
         #expect(try await AWSCT.resolver(withDefault).resolve(profile: "default").credentials.accessKeyId == "AKIADEFAULT")
         #expect(try await AWSCT.resolver(withDefault, environment: ["AWS_ACCESS_KEY_ID": "AKIAHALF"]).resolve(profile: "default")
             .credentials.accessKeyId == "AKIADEFAULT", "only both the key ID and the secret count")
-        // A named profile without credentials still doesn't take them.
         let named = try AWSCTHome(config: "[profile work]\nregion = eu-west-1\n")
         defer { named.remove() }
         await #expect(throws: AWSCredentialError.noCredentials(profile: "work")) {
             try await AWSCT.resolver(named, environment: env).resolve(profile: "work")
         }
-        // One with only a region: the environment's keys, its region.
         let regionOnly = try AWSCTHome(config: "[default]\nregion = sa-east-1\n")
         defer { regionOnly.remove() }
         let fromEnvironment = try await AWSCT.resolver(regionOnly, environment: env).resolve(profile: "default")
@@ -476,15 +448,14 @@ struct AWSCredentialResolverTests {
         let run = try #require(runner.runs.first)
         #expect(run.arguments == ["/usr/local/bin/my-creds", "--profile", "dev"])
         #expect(run.directory == home.root && run.timeout == 60 && run.environment["PATH"] != nil)
-        clock.advance(3600 - 11 * 60)  // 11 minutes left: cached
+        clock.advance(3600 - 11 * 60)
         #expect(try await resolver.resolve(profile: "dev").credentials.accessKeyId == "ASIAONE")
         #expect(runner.runs.count == 1)
-        clock.advance(7 * 60)  // 4 minutes left: fetched again first
+        clock.advance(7 * 60)
         #expect(try await resolver.resolve(profile: "dev").credentials.accessKeyId == "ASIATWO")
         #expect(runner.runs.count == 2)
     }
 
-    // The limit only catches a request that waits for the refresh, which is held until the test lets it go.
     @Test(.timeLimit(.minutes(1)))
     func underTenMinutesLeftARequestGetsTheCachedOnesAndRefreshesInTheBackground() async throws {
         let home = try AWSCTHome(config: "[profile dev]\ncredential_process = my-creds\n")
@@ -494,12 +465,10 @@ struct AWSCredentialResolverTests {
                                   AWSCT.processJSON("ASIATWO", expiration: clock.now.addingTimeInterval(7200))])
         let resolver = AWSCT.resolver(home, clock: clock, runner: runner)
         _ = try await resolver.resolve(profile: "dev")
-        clock.advance(3600 - 8 * 60)  // 8 minutes left
-        // Answered while the refresh is held up: it didn't wait for it.
+        clock.advance(3600 - 8 * 60)
         runner.hold()
         #expect(try await resolver.resolve(profile: "dev").credentials.accessKeyId == "ASIAONE")
         #expect(resolver.fetchCount(profile: "dev") == 2)
-        // Another request meanwhile doesn't start a second refresh.
         #expect(try await resolver.resolve(profile: "dev").credentials.accessKeyId == "ASIAONE")
         runner.release()
         await resolver.waitForRefreshes()
@@ -531,11 +500,9 @@ struct AWSCredentialResolverTests {
         let first = try await resolver.resolve(profile: "dev")
         clock.advance(30 * 86400)
         #expect(try await resolver.resolve(profile: "dev").credentials.accessKeyId == "ASIAONE")
-        // Refused by AWS: run again.
         let refresh = try #require(first.refresh)
         let fresh = try await refresh()
         #expect(fresh.credentials.accessKeyId == "ASIATWO" && runner.runs.count == 2)
-        // A second request that failed with the old ones gets the new ones without another run.
         #expect(try await resolver.refresh(profile: "dev", replacing: first.credentials).credentials.accessKeyId == "ASIATWO")
         #expect(runner.runs.count == 2)
     }
@@ -710,7 +677,6 @@ struct AWSCredentialResolverTests {
         await #expect(throws: AWSCredentialError.sourceProfileLoop(["self", "self"])) { try await resolver.resolve(profile: "self") }
         #expect(http.requests.isEmpty)
         #expect(resolver.status(profile: "b").problem == .sourceProfileLoop(["b", "a", "b"]))
-        // A role naming itself with keys of its own: they're its source (botocore), not a loop.
         try home.write(config: "[profile self]\nrole_arn = arn:aws:iam::1:role/s\nsource_profile = self\n",
                        credentials: "[self]\naws_access_key_id = AKIASELF\naws_secret_access_key = s\n")
         http.on("sts.us-east-1.amazonaws.com", .init(status: 200, body: AWSCT.assumeRoleXML("ASIASELFROLE", expiration: Date().addingTimeInterval(3600))))
@@ -718,15 +684,12 @@ struct AWSCredentialResolverTests {
         #expect(assumed.kind == .role(source: "self") && assumed.credentials.accessKeyId == "ASIASELFROLE")
         #expect(AWSCT.header(try #require(http.requests.first), "Authorization")?.contains("Credential=AKIASELF/") == true)
         #expect(resolver.status(profile: "self").problem == nil)
-        // Met again further down the chain, a profile is a loop even with keys of its own (only itself may name itself).
         try home.write(config: "[profile c]\nrole_arn = arn:aws:iam::1:role/c\nsource_profile = d\n[profile d]\nrole_arn = arn:aws:iam::1:role/d\nsource_profile = c\n",
                        credentials: "[c]\naws_access_key_id = AKIAC\naws_secret_access_key = c\n")
         await #expect(throws: AWSCredentialError.sourceProfileLoop(["c", "d", "c"])) { try await resolver.resolve(profile: "c") }
         #expect(resolver.status(profile: "c").problem == .sourceProfileLoop(["c", "d", "c"]))
     }
 
-    /// Two roles naming each other, asked for at the same time: both fail at once with the loop (neither waits for the
-    /// other's fetch).
     @Test func aMutualLoopRequestedAtOnceFailsInsteadOfHanging() async throws {
         let home = try AWSCTHome(config: """
             [profile a]
@@ -741,7 +704,6 @@ struct AWSCredentialResolverTests {
             """)
         defer { home.remove() }
         let http = AWSCTHTTP()
-        // Reading the environment takes a moment, so the requests overlap.
         let resolver = AWSCredentialResolver(context: AWSCredentialContext(
             environment: { Thread.sleep(forTimeInterval: 0.05); return [:] }, files: home.files, processEnvironment: { [:] }, send: http.send))
         let outcomes = OSAllocatedUnfairLock(initialState: [String: String]())
@@ -752,7 +714,6 @@ struct AWSCredentialResolverTests {
                 outcomes.withLock { $0[profile, default: ""] += outcome + ";" }
             }
         }
-        // All five, which a busy test run can hold up for seconds (`Timing`): a hang would never.
         _ = await Timing.eventually { outcomes.withLock { $0.values.reduce(0) { $0 + $1.split(separator: ";").count } } == 5 }
         let seen = outcomes.withLock { $0 }
         #expect(seen["a"] == "\(AWSCredentialError.sourceProfileLoop(["a", "b", "a"]));\(AWSCredentialError.sourceProfileLoop(["a", "b", "a"]));",
@@ -805,7 +766,6 @@ struct AWSCredentialResolverTests {
         let home = try AWSCTHome(config: "[profile dev]\nrole_arn = arn:aws:iam::1:role/r\nsource_profile = keys\n[profile proc]\ncredential_process = \(AWSCT.echo)\n",
                                  credentials: "[keys]\naws_access_key_id = AKIAKEYS\naws_secret_access_key = k\n")
         defer { home.remove() }
-        // The checks tell the time by the real clock.
         let clock = AWSCTClock(Date()), http = AWSCTHTTP()
         http.on("sts.us-east-1.amazonaws.com", .init(status: 200, body: AWSCT.assumeRoleXML("ASIAROLE", expiration: clock.now.addingTimeInterval(3600))),
                 .init(status: 403, body: AWSCT.stsError("AccessDenied", "Not allowed any more")))
@@ -825,9 +785,8 @@ struct AWSCredentialResolverTests {
         #expect(rows("keys")[0].detail?.hasSuffix("credentials found") == true, "static keys as before")
         _ = try await resolver.resolve(profile: "dev")
         #expect(rows("dev")[0].detail?.contains("credentials expire at") == true)
-        // A refresh that failed while the credentials still hold.
         await #expect(throws: AWSCredentialError.self) { try await resolver.resolve(profile: "dev", forceRefresh: true) }
-        let after = rows("dev")  // problems and warnings first
+        let after = rows("dev")
         let failed = try #require(after.first { $0.title == "AWS credentials: the last refresh failed" }, "\(after)")
         #expect(failed.status == .warning && failed.detail?.contains("Not allowed any more") == true)
         #expect(after.map(\.status).sorted() == [.warning, .ok] && after.contains { $0.detail?.contains("credentials expire at") == true })
@@ -847,8 +806,6 @@ struct AWSCredentialResolverTests {
         #expect(status.secondsUntilChange(now: now) == 1, "never sooner than a second")
     }
 
-    /// botocore's order within a named profile: role_arn, SSO, the credentials file's keys, credential_process, the config
-    /// file's keys.
     @Test func withinAProfileTheAWSCLIsOrder() async throws {
         let home = try AWSCTHome(config: """
             [profile base]
@@ -904,29 +861,23 @@ struct AWSCredentialResolverTests {
         http.on("portal.sso.us-east-1.amazonaws.com", .init(status: 200, body: AWSCT.ssoJSON("ASIASSO", expiration: clock.now.addingTimeInterval(3600))))
         let runner = AWSCTRunner([AWSCT.processJSON("ASIAPROCESS")])
         let resolver = AWSCT.resolver(home, clock: clock, http: http, runner: runner)
-        // 1. A role, though the profile has keys too: assumed with its source's keys.
         let both = try await resolver.resolve(profile: "both")
         #expect(both.kind == .role(source: "base") && both.credentials.accessKeyId == "ASIAROLE")
         #expect(AWSCT.header(try #require(http.requests.last), "Authorization")?.contains("Credential=AKIABASE/") == true)
-        // 2. SSO before keys.
         #expect(try await resolver.resolve(profile: "ssoAndKeys").credentials.accessKeyId == "ASIASSO")
-        // 3. The credentials file's keys before credential_process, 4. which comes before the config file's keys.
         #expect(try await resolver.resolve(profile: "keysAndProcess").credentials.accessKeyId == "AKIACREDSFILE")
         #expect(runner.runs.isEmpty)
         let process = try await resolver.resolve(profile: "processAndConfigKeys")
         #expect(process.kind == .credentialProcess && process.credentials.accessKeyId == "ASIAPROCESS" && runner.runs.count == 1)
         #expect(try await resolver.resolve(profile: "configKeys").kind == .staticKeys)
-        // A source profile with keys of its own is used with them, not assumed as a role itself.
         let stsBefore = http.requests.count
         #expect(try await resolver.resolve(profile: "top").credentials.accessKeyId == "ASIAROLE")
         #expect(http.requests.count == stsBefore + 1)
         #expect(AWSCT.header(try #require(http.requests.last), "Authorization")?.contains("Credential=AKIAHYBRID/") == true)
-        // Resolved on its own, it is the role.
         #expect(try await resolver.resolve(profile: "hybrid").kind == .role(source: "base"))
         await #expect(throws: AWSCredentialError.invalidProfile(profile: "sessionOnly", reason: "an SSO profile needs sso_account_id and sso_role_name")) {
             try await resolver.resolve(profile: "sessionOnly")
         }
-        // The settings' picker says the same kinds.
         let kinds = Dictionary(uniqueKeysWithValues: resolver.profiles().map { ($0.name, $0.kind) })
         #expect(kinds["both"] == .role(source: "base") && kinds["ssoAndKeys"] == .sso && kinds["keysAndProcess"] == .staticKeys
                 && kinds["processAndConfigKeys"] == .credentialProcess && kinds["hybrid"] == .role(source: "base"))
@@ -1016,7 +967,6 @@ struct AWSCredentialResolverTests {
         #expect(request.url?.query == "role_name=BedrockUser&account_id=123456789012")
         #expect(AWSCT.header(request, "x-amz-sso_bearer_token") == "sso-access-token-EXAMPLE")
         #expect(resolver.profiles() == [AWSProfileSummary(name: "sso-dev", region: "us-west-2", kind: .sso)], "the session isn't a profile")
-        // The SSO cache is only read.
         let cached = try FileManager.default.contentsOfDirectory(atPath: home.files.ssoCache.path)
         #expect(cached == ["0ad374308c5a4e22f723adf10145eafad7c4031c.json"])
     }
@@ -1061,7 +1011,6 @@ struct AWSCredentialResolverTests {
             #expect(error.fixCommand == "aws sso login --profile sso-dev")
         }
         #expect(http.requests.isEmpty)
-        // The portal no longer taking the sign-in says the same.
         try home.signIn("my-sso", expiresAt: clock.now.addingTimeInterval(3600))
         http.on("portal.sso.us-east-1.amazonaws.com", .init(status: 401, body: #"{"message":"Session token not found or invalid"}"#,
                                                             headers: ["x-amzn-ErrorType": "UnauthorizedException"]))
@@ -1129,14 +1078,11 @@ struct AWSCredentialResolverTests {
         ])
         for name in ["default", "proc", "role", "sso"] { _ = resolver.status(profile: name) }
         #expect(runner.runs.isEmpty && http.requests.isEmpty)
-        // The Assistant's own listing is unchanged: names and regions.
         #expect(AIConfig.awsProfiles(environment: ["AWS_CONFIG_FILE": home.files.config.path,
                                                    "AWS_SHARED_CREDENTIALS_FILE": home.files.credentials.path]).map(\.name)
             == ["default", "proc", "role", "sso"])
     }
 
-    /// Bedrock counts as able to answer (the AI's status, the fast fallback) only with credentials its requests can be
-    /// signed with: a region alone isn't enough, and the environment's keys are, with no profile file at all.
     @Test func aProfileCanAuthenticateOnlyWithCredentials() throws {
         let home = try AWSCTHome(config: """
             [profile work]
@@ -1164,7 +1110,6 @@ struct AWSCredentialResolverTests {
         #expect(!resolver.requestProfiles().contains { $0.name == "default" })
         #expect(runner.runs.isEmpty && http.requests.isEmpty, "nothing runs or is fetched")
 
-        // The environment's keys and no files: "default" can authenticate, and is listed for the AI's status only.
         let bare = try AWSCTHome()
         defer { bare.remove() }
         let keys = ["AWS_ACCESS_KEY_ID": "AKIAENV", "AWS_SECRET_ACCESS_KEY": "e", "AWS_REGION": "eu-west-1"]
@@ -1214,7 +1159,6 @@ struct AWSCredentialResolverTests {
         #expect(line("role") == "Role via sso (signed in until 22:00): credentials expire at 19:30")
         #expect(line("sso") == "SSO (signed in until 22:00): credentials expire at 19:00")
         #expect(line("sso", chinese: true) == "SSO（登录有效至 22:00）：凭证 19:00 到期")
-        // Signed out meanwhile: the cached credentials still work; the line says what to run.
         try home.signIn("s", expiresAt: clock.now.addingTimeInterval(-1))
         let status = resolver.status(profile: "role")
         #expect(status.isReady && status.fixCommand == "aws sso login --profile sso")
@@ -1226,14 +1170,11 @@ struct AWSCredentialResolverTests {
     }
 }
 
-// MARK: - Bedrock: refreshed and sent again once when AWS says the credentials expired
-
 final class AWSRetryStub: URLProtocol, @unchecked Sendable {
     struct Answer: Sendable { var status: Int; var headers: [String: String]; var body: Data }
     private static let state = OSAllocatedUnfairLock(initialState: (answers: [String: [Answer]](), keys: [String: [String]]()))
 
     static func on(_ host: String, _ answers: [Answer]) { state.withLock { $0.answers[host] = answers } }
-    /// The access key ID each request to `host` was signed with.
     static func keys(_ host: String) -> [String] { state.withLock { $0.keys[host] ?? [] } }
 
     static func session() -> URLSession {
@@ -1362,8 +1303,6 @@ struct BedrockCredentialRetryTests {
     }
 }
 
-// MARK: - The real program runner
-
 struct AWSProcessRunnerTests {
     @Test func runsWithoutAShellStdinClosedAndOutputsApart() async throws {
         let home = try AWSCTHome()
@@ -1373,7 +1312,6 @@ struct AWSProcessRunnerTests {
             echo "stdin had ${#input} bytes; args: $1|$2; dir: $(pwd)" >&2
             printf '{"Version": 1, "AccessKeyId": "ASIAFAKE", "SecretAccessKey": "fake-secret", "Expiration": "2099-01-01T00:00:00Z"}'
             """)
-        // A time limit no busy test run reaches (`Timing`): how it's run is checked, not how long it takes.
         let result = try await AWSProcessRunner.run(AWSProcessRequest(arguments: [script, "a b", "$HOME"], environment: ["PATH": "/usr/bin:/bin"],
                                                                       directory: home.root, timeout: Double(Timing.longSleep)))
         #expect(result.status == 0)

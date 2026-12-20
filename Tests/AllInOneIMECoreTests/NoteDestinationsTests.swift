@@ -6,8 +6,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// What the acceptance tests leave to the implementation: iCloud placeholders and case when a name is taken, long
-/// emoji titles, a paragraph past Notion's pieces per block, the other 4xx answers, the settings' coding.
 struct NoteDestinationsTests {
     private func draft(_ text: String) -> NoteDraft {
         NoteDraft(text: text, created: Date(timeIntervalSince1970: 1_792_000_000), timeZone: TimeZone(identifier: "UTC")!)
@@ -19,7 +17,6 @@ struct NoteDestinationsTests {
         #expect(M.fileName(for: draft("Hello"), existing: [".Hello.md.icloud"]) == "Hello 2.md")
         #expect(M.fileName(for: draft("con.notes"), existing: []) == "con_.notes.md")
         #expect(M.fileName(for: draft("  \n  "), existing: []) == "Note 2026-10-14 1746.md")
-        // 80 emoji of 4 bytes each: cut by whole characters to fit 255 bytes.
         let emoji = M.fileName(for: draft(String(repeating: "😀", count: 80)), existing: [])
         #expect(emoji.utf8.count <= 255 && emoji.hasSuffix(".md") && emoji.dropLast(3).allSatisfy { $0 == "😀" })
     }
@@ -38,11 +35,10 @@ struct NoteDestinationsTests {
     }
 
     @Test func aHugeParagraphSpreadsOverBlocksWithinNotionsLimits() {
-        let paragraph = String(repeating: "x", count: 250_000)  // 125 pieces: more than one block holds
+        let paragraph = String(repeating: "x", count: 250_000)
         let blocks = NotionFormat.blocks(paragraph)
         #expect(blocks.count == 2 && blocks.allSatisfy { $0.count <= NotionFormat.maxPieces })
         #expect(blocks.flatMap { $0 }.joined() == paragraph)
-        // A character is never cut in two (UTF-16 counted as Notion counts it).
         let pieces = NotionFormat.pieces(String(repeating: "😀", count: 1500))
         #expect(pieces.allSatisfy { $0.utf16.count <= NotionFormat.maxText } && pieces.joined() == String(repeating: "😀", count: 1500))
     }
@@ -61,10 +57,8 @@ struct NoteDestinationsTests {
         let json = try #require(String(data: JSONEncoder().encode(settings), encoding: .utf8))
         #expect(json.contains(#""destination":"notion""#) && !json.contains("folder"))
         #expect(try JSONDecoder().decode(NoteSettings.self, from: Data(json.utf8)) == settings)
-        // A broken target is no target; the rest still reads.
         let odd = try JSONDecoder().decode(NoteSettings.self, from: Data(#"{"destination":"folder","folder":"~/x","notion":{"kind":"wiki"}}"#.utf8))
         #expect(odd.destination == .folder && odd.notion == nil && odd.folderURL?.path.hasSuffix("/x") == true)
-        // Without a folder, a folder destination saves to Notes.
         struct System: NoteDestination {
             var name: String { "Notes" }
             var leavesDevice: Bool { false }
@@ -75,8 +69,6 @@ struct NoteDestinationsTests {
         #expect(NoteDestinations.openURL(forSaved: "x-coredata://A/ICNote/p1", folder: nil) == nil)
         #expect(NoteDestinations.openURL(forSaved: "https://www.notion.so/x", folder: nil)?.absoluteString == "https://www.notion.so/x")
     }
-
-    // MARK: - Writing a file: never half of one, nothing left behind
 
     private func tempFolder() throws -> URL {
         let folder = TestScratch.temporary("note-dest-\(UUID().uuidString)", isDirectory: true)
@@ -92,7 +84,6 @@ struct NoteDestinationsTests {
         let folder = try tempFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         try Data("old".utf8).write(to: folder.appendingPathComponent("Big note.md"))
-        // The disk fills up half way: some of it written, then an error (not "the name is taken").
         let destination = MarkdownFolderDestination(folder: folder) { data, file in
             try data.prefix(10).write(to: file, options: .withoutOverwriting)
             throw CocoaError(.fileWriteOutOfSpace)
@@ -123,7 +114,6 @@ struct NoteDestinationsTests {
     @Test func aNameTakenWhileWritingGetsTheNextAndNothingIsOverwritten() async throws {
         let folder = try tempFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        // Another app makes "Hello.md" between the listing and the rename.
         let destination = MarkdownFolderDestination(folder: folder) { data, file in
             try data.write(to: file, options: .withoutOverwriting)
             try Data("theirs".utf8).write(to: folder.appendingPathComponent("Hello.md"), options: .withoutOverwriting)
@@ -144,8 +134,6 @@ struct NoteDestinationsTests {
         #expect(!MarkdownFolderDestination.isTaken(POSIXError(.EIO)))
     }
 
-    // MARK: - Vaults, looked up off the main thread
-
     @Test func aSlowLookupIsUnknownAndNotTriedAgainForAMinute() async throws {
         let calls = Locked(initialState: 0)
         let clock = Locked(initialState: Date(timeIntervalSince1970: 1_792_000_000))
@@ -156,14 +144,13 @@ struct NoteDestinationsTests {
             return nil
         }
         let folder = URL(fileURLWithPath: "/Volumes/Gone NAS/Vault/Inbox", isDirectory: true)
-        #expect(roots.lookUp(folder) == .unknown)  // waited half a second at most
-        #expect(roots.lookUp(folder, fresh: true) == .unknown)  // at once: not tried again
+        #expect(roots.lookUp(folder) == .unknown)
+        #expect(roots.lookUp(folder, fresh: true) == .unknown)
         #expect(roots.cached(folder) == .unknown)
         #expect(calls.withLock { $0 } == 1, "one lookup at a time")
         release.signal()
         for _ in 0..<200 where roots.cached(folder) == .unknown { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(roots.cached(folder) == VaultRoots.Answer.noVault, "what the slow lookup found is kept")
-        // A minute later it may be asked again.
         clock.withLock { $0 += 61 }
         release.signal()
         #expect(roots.lookUp(folder, fresh: true) == VaultRoots.Answer.noVault)
@@ -177,15 +164,13 @@ struct NoteDestinationsTests {
         let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
         try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         let roots = VaultRoots()
-        #expect(roots.cached(inbox) == .unknown)  // nothing yet: a lookup started
+        #expect(roots.cached(inbox) == .unknown)
         for _ in 0..<200 where roots.cached(inbox) == .unknown { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(roots.cached(inbox).isVault)
         #expect(MarkdownFolderDestination(folder: inbox, roots: roots).name == "Obsidian")
         let saved = try await MarkdownFolderDestination(folder: inbox, roots: roots).save(draft("Hi"))
         #expect(saved.destinationName == "Obsidian")
     }
-
-    // MARK: - Opening what was saved, and nothing else
 
     @Test func onlyMarkdownFilesInTheFolderAndNotionPagesOpen() throws {
         let fm = FileManager.default
@@ -224,8 +209,6 @@ struct NoteDestinationsTests {
         #expect(open("javascript:alert(1)") == nil)
     }
 
-    // MARK: - Names
-
     @Test func moreReservedNamesAndNoFormatCharacters() {
         typealias M = MarkdownFolderDestination
         #expect(M.fileName(for: draft("CONIN$"), existing: []) == "CONIN$_.md")
@@ -235,14 +218,10 @@ struct NoteDestinationsTests {
         #expect(M.fileName(for: draft("COM¹"), existing: []) == "COM¹_.md")
         #expect(M.fileName(for: draft("lpt³"), existing: []) == "lpt³_.md")
         #expect(M.fileName(for: draft("COM10"), existing: []) == "COM10.md")
-        // Right-to-left override, a byte order mark, a zero-width space: left out.
         #expect(M.fileName(for: draft("\u{FEFF}invoice\u{202E}dm.exe\u{200B}"), existing: []) == "invoicedm.exe.md")
         #expect(M.fileName(for: draft("\u{202E}"), existing: []) == "Note 2026-10-14 1746.md")
-        // Emoji sequences keep their joiners.
         #expect(M.fileName(for: draft("👩‍💻 notes"), existing: []) == "👩‍💻 notes.md")
     }
-
-    // MARK: - Notion
 
     @Test func notionComLinksAndUUIDs() {
         let id = "01234567-89ab-cdef-0123-456789abcdef"
@@ -278,7 +257,6 @@ struct NoteDestinationsTests {
         let database = "fedcba98-7654-3210-fedc-ba9876543210"
         #expect(try titleKeys(NotionTarget(id: database, kind: .database, dataSource: source, titleProperty: "Task name",
                                            titlePropertyID: "title")) == ["title"])
-        // A config from before the id was kept: the name.
         #expect(try titleKeys(NotionTarget(id: database, kind: .database, dataSource: source, titleProperty: "Task name")) == ["Task name"])
         let coded = try JSONDecoder().decode(NotionTarget.self, from: JSONEncoder().encode(
             NotionTarget(id: database, kind: .database, dataSource: source, titleProperty: "Name", titlePropertyID: "title")))
@@ -299,11 +277,9 @@ struct NoteDestinationsTests {
             #expect((error as? NoteError)?.message(language: "en") == "Notion refused the note: open Settings → Notes and press Test")
             #expect((error as? NoteError)?.needsTheUser == true)
         }
-        // A page answer's URL elsewhere isn't kept for the panel.
         let elsewhere = NoteTestStub.serve { _ in (200, #"{"object":"page","id":"99998888-7777-6666-5555-444433332222","url":"https://evil.example/x"}"#) }
         let page = NotionTarget(id: database, kind: .page)
         #expect(try await NotionDestination(target: page, token: elsewhere, session: session).save(draft("x")).id == nil)
-        // A database whose data source id isn't a UUID: not looked up.
         let odd = NoteTestStub.serve { path in
             path.hasPrefix("/v1/databases/")
                 ? (200, #"{"object":"database","id":"\#(database)","data_sources":[{"id":"../../users/me"}]}"#)
@@ -311,7 +287,6 @@ struct NoteDestinationsTests {
         }
         await #expect(throws: NoteError.self) { _ = try await NotionAPI.resolve(database, token: odd, session: session) }
         #expect(NoteTestStub.paths(odd) == ["/v1/pages/\(database)", "/v1/databases/\(database)"])
-        // The title property's id is kept.
         let good = NoteTestStub.serve { path in
             switch path {
             case "/v1/databases/\(database)":
@@ -332,7 +307,6 @@ struct NoteDestinationsTests {
     }
 }
 
-/// Notion's API, never reached: answers by the bearer token (a fresh one per test).
 private final class NoteTestStub: URLProtocol, @unchecked Sendable {
     typealias Handler = @Sendable (_ path: String) -> (Int, String)
     private static let routes = Locked(initialState: [String: (handler: Handler, paths: [String])]())

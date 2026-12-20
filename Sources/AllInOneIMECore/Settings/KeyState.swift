@@ -1,12 +1,8 @@
 import Foundation
 
-/// Whether a key is set, as a key row shows it: saved in the secret store (with its last 4 characters when they were
-/// kept, `APIKeys.ending(of:)`), set in the user's shell, or not set. The key itself is never read for this.
 public enum KeyState: Equatable, Sendable {
-    /// Not looked up yet.
     case loading
     case saved(ending: String?)
-    /// In the user's shell, under this variable.
     case shell(String)
     case missing
 
@@ -26,7 +22,6 @@ public enum KeyState: Equatable, Sendable {
         }
     }
 
-    /// "✓ Saved · ends in a1b2", "✓ From $OPENAI_API_KEY", or `missing` ("No API key yet").
     public func text(missing: String) -> String {
         switch self {
         case .loading: return ""

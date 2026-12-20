@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The shape-code trigger is a grave key to the engine after pinyin has started.
 private final class ShapeOptionSwallowEngine: PinyinEngine {
     let base = FakeEngine()
 
@@ -31,16 +30,6 @@ private final class ShapeOptionSwallowEngine: PinyinEngine {
     func selectSchema(_ id: String) -> Bool { true }
 }
 
-/// `SessionResponse.handled` is the portable pass-to-app result of a modifier event: true, the event is the input
-/// method's alone; false, the app gets it as well.
-///
-/// The refined spec (the owner's #171 decision under InputMethodKit's limits: each event is answered as it comes, and a
-/// press can't be handed to the app later): while pinyin is typed with shape codes on, the right Option's press and its
-/// release are both the input method's, whether it turns out a tap (the shape-code marker) or not (a hold, Option with
-/// another key: that key carries Option among its own modifiers). Only where another modifier changed while the right
-/// Option was down (the app learned of Option from that event's flags) does its release reach the app. With no pinyin,
-/// shape codes off, Zhuyin, the left Option, or the Option tap as the action key, the app gets the events as before.
-/// With fn held, a tap of the right Option is no shape-code tap.
 @Suite("Shape-code right Option tap: pass to app", .serialized)
 struct ShapeOptionTapSwallowTests {
     private func host(shapeCode: String? = "moqi", actionKey: ActionKey = .optionSpace,
@@ -59,12 +48,10 @@ struct ShapeOptionTapSwallowTests {
         return (host, engine)
     }
 
-    /// A modifier changed: `key`, with `modifiers` down after it.
     private func tell(_ host: FakeHost, _ key: Key, _ modifiers: Modifiers, at time: Double) -> SessionResponse {
         host.session.handle(.modifiers(ModifierChange(key: key, modifiers: modifiers, timestamp: time), host.context))
     }
 
-    /// An Option key pressed or released, nothing else down (but `with`).
     private func tell(_ host: FakeHost, side: Key.Side = .right, down: Bool, with others: Modifiers = [],
                       at time: Double) -> SessionResponse {
         let option: Modifiers = down ? [.option, Modifiers.side(side, of: .option)] : []
@@ -73,8 +60,6 @@ struct ShapeOptionTapSwallowTests {
 
     private static let digitWithOption = KeyEvent(keyCode: 0x12, characters: "¡", charactersIgnoringModifiers: "1",
                                                   modifiers: .option)
-
-    // MARK: The right Option while pinyin is typed with shape codes on: the input method's
 
     @Test func tapIsConsumedPressAndReleaseAndTypesTheMarker() {
         let (host, engine) = host()
@@ -101,7 +86,6 @@ struct ShapeOptionTapSwallowTests {
     }
 
     @Test func chordConsumesThePressAndHandlesTheKeyAsWithoutIt() {
-        // The same key with Option among its modifiers, the Option key's own events never told: how the key is handled.
         let (plain, plainEngine) = host()
         plain.type("yu")
         let plainHandled = plain.press(Self.digitWithOption)
@@ -120,8 +104,6 @@ struct ShapeOptionTapSwallowTests {
         #expect(!engine.rawInput.contains("`"), "Option with another key is no shape-code tap")
     }
 
-    /// Another modifier down and up while the right Option is held: the app got both of its changes, the first with
-    /// Option among its flags, so it knows Option is down and gets its release.
     @Test(arguments: [Key.ModifierKind.shift, .command, .control])
     func anotherModifierDuringTheHoldPassesTheRelease(_ kind: Key.ModifierKind) {
         let (host, engine) = host()
@@ -157,7 +139,6 @@ struct ShapeOptionTapSwallowTests {
         #expect(engine.rawInput == "yu")
     }
 
-    /// Once the app was told of a release, the next tap is a new one: both of its events the input method's again.
     @Test func tapAfterAPassedReleaseIsConsumedAgain() {
         let (host, engine) = host()
         host.type("yu")
@@ -178,14 +159,11 @@ struct ShapeOptionTapSwallowTests {
         #expect(engine.rawInput == "yu", "a tap of the right Option with fn held is no shape-code tap")
     }
 
-    // MARK: Unchanged: the app gets the events
-
     @Test func noPinyinPassesToApp() {
         let (host, engine) = host()
         #expect(!tell(host, down: true, at: 2).handled)
         #expect(!tell(host, down: false, at: 2.1).handled)
         #expect(engine.rawInput.isEmpty)
-        // A hold too.
         #expect(!tell(host, down: true, at: 3).handled)
         #expect(!tell(host, down: false, at: 4).handled)
         #expect(engine.rawInput.isEmpty)

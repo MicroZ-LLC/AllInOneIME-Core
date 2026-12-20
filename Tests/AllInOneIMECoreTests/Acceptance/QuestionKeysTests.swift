@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The owner's 0.7.3 key rule, driven through the same InputSession boundary as the macOS host.
 @Suite("QuestionKeys", .serialized)
 struct QuestionKeysTests {
     private func host() -> (FakeHost, String) {
@@ -32,7 +31,6 @@ struct QuestionKeysTests {
         host.type(input)
         host.press(FakeHost.enter)
         #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
-        // 0.7.8: `@improve` is an AI command, in the conversation as `@question` is.
         #expect(host.composer.isQuestionChat, "draft=\(host.composer.draft), command=\(String(describing: host.composer.activeCommand)), rows=\(String(describing: host.panel?.rows.map(\.text)))")
     }
 
@@ -88,9 +86,6 @@ struct QuestionKeysTests {
         #expect(host.document == "Answer: q1" && host.panel == nil)
     }
 
-    /// 0.7.8 (AI commands, spec rule 7): `@improve` runs in the conversation with `@question`'s keys: ⇧⏎ inserts
-    /// version 1, a digit picks its version, ⏎ on a typed line sends the next round and inserts nothing, Esc closes and
-    /// leaves nothing (the old ⏎ inserts / ⇧⏎ refines are gone).
     @Test func improveRunsInTheConversationWithTheQuestionsKeys() {
         let versions = AIDrafts.block(["Improved sentence.", "Better sentence."])
         let (insert, insertEndpoint) = host()

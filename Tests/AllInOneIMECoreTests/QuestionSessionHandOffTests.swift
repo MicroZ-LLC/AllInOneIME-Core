@@ -3,14 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// One writer per conversation: handing it to Terminal (⌘⏎) ends our process first and waits for it, the conversation is
-/// Terminal's from then on (a question or a prewarm after it starts a new one), our process holds the conversation's
-/// lock while it runs and Terminal's CLI holds it while it runs (`ClaudeSessionManager.terminalCommand`), and a relaunch
-/// never resumes the conversation it was answering in.
 struct QuestionSessionHandOffTests {
-    /// Takes the conversation lock, retrying for a moment: right after its holder lets go, a program another test starts
-    /// at that instant still holds a copy of the holder's descriptor (and so the flock) until it execs, which O_CLOEXEC
-    /// only closes then. Seen on the loaded CI runner as "our lock is still held".
     static func takeOnceFree(_ file: URL) async -> ConversationLock? {
         let held = Locked<ConversationLock?>(initialState: nil)
         _ = await Timing.eventually(within: 2) { held.withLock { $0 = ConversationLock.take(file); return $0 != nil } }
@@ -39,9 +32,6 @@ struct QuestionSessionHandOffTests {
         process.done(text)
     }
 
-    /// FakeClaude's processes, each still running for `dying` seconds after it is asked to end (nil: until killed; not
-    /// `killable`: even then). `conversation`: what each reads each time it is asked to end (the session's conversation
-    /// then: `askedIn`).
     final class Dying: ClaudeSessionLauncher, @unchecked Sendable {
         final class Process: ClaudeSessionProcess, @unchecked Sendable {
             let inner: FakeClaude.Process
@@ -76,11 +66,9 @@ struct QuestionSessionHandOffTests {
                 if killable { ends.withLock { $0 = Date() } }
             }
             var wasKilled: Bool { killed.withLock { $0 } }
-            /// When it was first asked to end, and first killed.
             var askedToEndAt: Date? { times.withLock { $0.askedToEnd } }
             var killedAt: Date? { times.withLock { $0.killed } }
             var isRunning: Bool { ends.withLock { $0.map { Date() < $0 } ?? false } }
-            /// What `conversation` read each time it was asked to end, in order.
             var askedIn: [String?] { asked.withLock { $0 } }
         }
 
@@ -118,16 +106,12 @@ struct QuestionSessionHandOffTests {
         let id = try store.sessionID()
         let before = Date()
         let (arguments, _, lock) = try await session.handOffOnceEnded(program: "/u/claude")
-        // Returned once our process had ended (it took 0.3 s), not killed.
         #expect(Date().timeIntervalSince(before) >= 0.25 && !process.isRunning && !process.wasKilled)
         #expect(arguments == ["/u/claude", "--resume", id] && lock == store.lockFile(id))
-        // Its lock let go: Terminal can have it.
         let terminal = try #require(await Self.takeOnceFree(lock))
         terminal.release()
     }
 
-    /// The hand-off asks our process to end and moves on to a new conversation at once, in one step, while it waits
-    /// for the process to end: the conversation is Terminal's already.
     @Test func theHandOffMovesOnAtOnceWhileItWaits() async throws {
         let launcher = Dying(dying: 0.3, conversation: { [folder] in try? ClaudeSessionStore(directory: folder).sessionID() })
         let session = claude(launcher)
@@ -136,8 +120,6 @@ struct QuestionSessionHandOffTests {
         let process = try #require(launcher.processes.last)
         let id = try store.sessionID()
         let handing = Task { try await session.handOffOnceEnded(program: "/u/claude") }
-        // Our process asked to end, and the conversation a new one already as it was: moved on before it could end, while
-        // the hand-off waits for it (to end by itself 0.3 s later). Read as it was asked, whenever this test gets to look.
         #expect(await Timing.eventually { process.inner.terminated }, "our process not asked to end")
         let next = try store.sessionID()
         #expect(next != id && process.askedIn.first == next, "not moved on as our process was asked to end: \(process.askedIn)")
@@ -154,18 +136,11 @@ struct QuestionSessionHandOffTests {
         let before = Date()
         _ = try await session.handOffOnceEnded(program: "/u/claude")
         #expect(process.wasKilled && !process.isRunning)
-        // Killed once `handOffGrace` was over, never before: what a loaded machine can only lengthen. How much longer
-        // it takes is the machine's (half a second alone; 19 s seen with two full core suites on the Mac mini), so the
-        // bound on the whole is a hang's only: a minute.
         let asked = try #require(process.askedToEndAt), killed = try #require(process.killedAt)
         #expect(killed.timeIntervalSince(asked) >= ClaudeSessionManager.handOffGrace - 0.01)
         #expect(Date().timeIntervalSince(before) < 60)
     }
 
-    /// The hand-off that can't end our process (still running a moment after it was killed) opens no Terminal, and the
-    /// conversation stays the one questions here go into, never a new one with Terminal not opened on the old: a retry
-    /// hands off the same. It says only that Terminal wasn't opened on it, and why, in the interface language: not that
-    /// the conversation is still here (the panel closed as ⌘⏎ was pressed).
     @Test func aProcessThatOutlivesItsKillKeepsTheConversationHere() async throws {
         let launcher = Dying(dying: nil, killable: false)
         let session = claude(launcher)
@@ -192,8 +167,6 @@ struct QuestionSessionHandOffTests {
         #expect(chinese == "没能在终端打开这个对话（会话的进程没有结束）")
     }
 
-    /// Terminal that can't be opened once our process has ended (`open` throws): the conversation stays here too, and
-    /// the next question resumes it in a process of ours.
     @Test func aTerminalThatWontOpenKeepsTheConversationHere() async throws {
         struct NoTerminal: LocalizedError { var errorDescription: String? { "no Terminal" } }
         let fake = FakeClaude()
@@ -221,8 +194,6 @@ struct QuestionSessionHandOffTests {
         withExtendedLifetime(next) {}
     }
 
-    /// A question asked while the hand-off waited went into the new conversation: a hand-off that fails then can't put
-    /// the old one back. It says the same as one that did: Terminal wasn't opened on the conversation, and why.
     @Test func aHandOffThatFailsAfterAQuestionMeanwhileLeavesTheNewConversation() async throws {
         let launcher = Dying(dying: nil, killable: false)
         let session = claude(launcher)
@@ -244,8 +215,6 @@ struct QuestionSessionHandOffTests {
         withExtendedLifetime(meanwhile) {}
     }
 
-    /// Our process ended, its exit told only later (its output still being read, say): the hand-off goes on, by the
-    /// process's own end, and lets go of its lock for Terminal; the next process starts once the exit is told.
     @Test func aLateExitDoesNotFailTheHandOff() async throws {
         let launcher = Dying(dying: 0.1)
         let session = claude(launcher)
@@ -257,7 +226,6 @@ struct QuestionSessionHandOffTests {
         #expect(!process.isRunning && !process.wasKilled)
         let terminal = try #require(await Self.takeOnceFree(lock), "our lock is still held")
         terminal.release()
-        // Told now: a prewarm meanwhile starts its process then.
         session.prewarm()
         #expect(launcher.processes.count == 1)
         process.inner.exit(143)
@@ -277,15 +245,12 @@ struct QuestionSessionHandOffTests {
         let (arguments, _, _) = try await session.handOffOnceEnded(program: "/u/claude", followUp: true)
         #expect(arguments == ["/u/claude", "--resume", id, "--"])
         #expect(await collect(answering).error is CancellationError && process.terminated)
-        // What our process still says is of no conversation now.
         process.text(" more")
-        // An @ typed during the hand-off: a process on a new conversation, never the one Terminal has.
         session.prewarm()
         let next = try #require(fake.last)
         #expect(fake.processes.count == 2 && !next.arguments.contains(id) && next.arguments.contains("--session-id"))
         let newID = try store.sessionID()
         #expect(newID != id && next.arguments.contains(newID))
-        // A later question (a new @question conversation) goes there too.
         let enteredConversation2: QuestionConversation? = QuestionConversation()
         let later = session.ask("two", in: enteredConversation2)
         #expect(fake.processes.count == 2 && next.messages == ["two"])
@@ -300,7 +265,7 @@ struct QuestionSessionHandOffTests {
         let process = try #require(fake.last)
         let file = store.lockFile(try store.sessionID())
         #expect(ConversationLock.take(file) == nil, "held while our process runs")
-        process.exit(0)  // it ended
+        process.exit(0)
         let lock = try #require(await Self.takeOnceFree(file))
         lock.release()
     }
@@ -339,10 +304,8 @@ struct QuestionSessionHandOffTests {
         process.started()
         process.text("Part")
         let id = try store.sessionID()
-        // The update quits the input method: every session's process ends.
         ClaudeSessionManager.stop([session], grace: 0.5)
         #expect(await collect(answering).error is CancellationError && process.terminated)
-        // Relaunched: the next question, of a new conversation, goes into a new agent conversation.
         let relaunched = claude(fake)
         defer { relaunched.stop() }
         let relaunchedConversation = QuestionConversation()
@@ -353,9 +316,6 @@ struct QuestionSessionHandOffTests {
     }
 
     #if os(macOS)
-    /// Terminal runs the CLI under `lockf`, which waits for our lock to be let go, then holds it while the CLI runs. The
-    /// CLI here runs until the test has looked (it ends once `finish` is there, or after a minute): one that slept a
-    /// second had ended, on a loaded machine, before the test looked at its lock.
     @Test func terminalHoldsTheConversationsLockWhileItsCLIRuns() async throws {
         guard FileManager.default.isExecutableFile(atPath: "/usr/bin/lockf") else { return }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -369,7 +329,6 @@ struct QuestionSessionHandOffTests {
         terminal.arguments = Array(command.dropFirst())
         try terminal.run()
         defer { if terminal.isRunning { terminal.terminate() } }
-        // Ours still held: the CLI waits.
         try await Task.sleep(for: .milliseconds(500))
         #expect(!FileManager.default.fileExists(atPath: ran.path))
         ours.release()

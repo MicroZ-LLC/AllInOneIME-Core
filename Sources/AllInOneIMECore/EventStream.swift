@@ -1,6 +1,5 @@
 import Foundation
 
-/// CRC-32 (IEEE 802.3, the zlib polynomial) as used by the AWS event-stream framing.
 enum CRC32 {
     private static let table: [UInt32] = (0..<256).map { i -> UInt32 in
         var c = UInt32(i)
@@ -26,7 +25,6 @@ public struct EventStreamMessage: Equatable, Sendable {
         case int64(Int64)
         case bytes([UInt8])
         case string(String)
-        /// Milliseconds since the Unix epoch.
         case timestamp(Int64)
         case uuid(UUID)
     }
@@ -47,11 +45,6 @@ public enum EventStreamError: Error, Equatable {
     case malformedHeaders
 }
 
-/// Incremental decoder for `application/vnd.amazon.eventstream`.
-///
-///     [total length u32][headers length u32][prelude CRC u32][headers][payload][message CRC u32]
-///
-/// Feed bytes as they arrive with `append`, then drain complete messages with `next()`.
 public struct EventStreamDecoder: Sendable {
     static let preludeLength = 12
     static let minimumLength = 16
@@ -68,14 +61,10 @@ public struct EventStreamDecoder: Sendable {
         buffer.append(contentsOf: bytes)
     }
 
-    /// Bytes received but not yet returned as part of a message.
     public var pendingByteCount: Int { buffer.count - start }
 
-    /// Returns the next complete message, or nil when more bytes are needed. O(1) when incomplete.
     public mutating func next() throws -> EventStreamMessage? {
         guard pendingByteCount >= Self.preludeLength else { return nil }
-        // Check the prelude CRC before trusting the lengths: a corrupted length could otherwise
-        // make us wait for bytes that never arrive.
         guard CRC32.checksum(buffer[start..<(start + 8)]) == readUInt32(at: start + 8) else {
             throw EventStreamError.preludeChecksumMismatch
         }

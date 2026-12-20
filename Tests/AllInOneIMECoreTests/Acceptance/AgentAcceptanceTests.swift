@@ -2,23 +2,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for "`@claude` becomes `@agent`" (0.6.5/agent), written from the spec only, independently of the
-// implementation's own tests. Each test names the spec point it checks ("s2" = point 2; "edge" = a case the spec
-// implies). What the input controller does (it lives in the app target, which these tests can't load) is played as the
-// spec says it does: `composer.claudeInBackground = config.claudeInBackground && config.agent == .claude`, and
-// `aiRefusal` / `secureInputActive` as the per-app and secure-input rules set them. Points 3, 4's Terminal side, 7 and
-// 10 are app-target behaviour (the prompt file, the installed-program check, palette text, Settings) and are only
-// checked here as far as `AllInOneIMECore` carries them.
-
 struct AgentAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 
     static let refusal = "AI is off in this app"
 
-    // MARK: Helpers
-
-    /// A text field as the controller sets it up for `config`: English typed, `commands` offered, background only for
-    /// Claude Code.
     func field(_ config: Config = .default, commands: [Command] = Command.builtins, secureInput: Bool = false,
                aiOff: Bool = false) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -36,7 +24,6 @@ struct AgentAcceptanceTests {
         for ch in text { _ = c.handleKeyDown(ch == "@" ? at : ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// Types `text` and presses ⏎: the effects of the ⏎.
     func run(_ text: String, _ c: Composer) -> [Composer.Effect] {
         typeKeys(text, c)
         return c.handleKeyDown(enterKey).effects
@@ -58,7 +45,6 @@ struct AgentAcceptanceTests {
         effects.compactMap { if case let .notice(s) = $0 { return s } else { return nil } }
     }
 
-    /// Whether `effects` start anything: a model request, a Terminal window, a background session, a program.
     func startsAnything(_ effects: [Composer.Effect]) -> Bool {
         effects.contains { effect in
             switch effect {
@@ -69,7 +55,6 @@ struct AgentAcceptanceTests {
         }
     }
 
-    /// Text put into the field (an empty commit is nothing inserted).
     func inserted(_ effects: [Composer.Effect]) -> [String] {
         effects.compactMap { effect in
             switch effect {
@@ -98,19 +83,15 @@ struct AgentAcceptanceTests {
         return config
     }
 
-    // MARK: 1. The built-in is @agent; @claude is not a built-in
-
     @Test func s1_agentIsABuiltInTerminalCommandAndClaudeIsNot() {
         #expect(Command.agent.name == "agent")
         #expect(Command.agent.kind == .terminal)
         #expect(Command.agent.custom == nil && Command.agent.plugin == nil && Command.agent.script == nil)
         #expect(Command.builtins.filter { $0.name == "agent" } == [.agent])
         #expect(!Command.builtins.contains { $0.name == "claude" })
-        // Offered in the catalog, no command named "claude" there without the user's own.
         let catalog = Command.catalog([])
         #expect(catalog.contains(.agent))
         #expect(!catalog.contains { $0.name == "claude" })
-        // Still sends text to an agent: an AI command.
         #expect(Command.agent.usesAI)
     }
 
@@ -132,13 +113,10 @@ struct AgentAcceptanceTests {
         #expect(Command.palette("ag", in: catalog, usage: CommandUsage()).first == .agent)
         #expect(!Command.palette("claude", in: catalog, usage: CommandUsage()).contains { $0.name == "claude" })
         #expect(!Command.palette("cla", in: catalog, usage: CommandUsage()).contains { $0.name == "claude" })
-        // Nothing typed: @agent is among the commands, in the catalog's order (no use yet).
         let all = Command.palette("", in: catalog, usage: CommandUsage(), limit: catalog.count)
         #expect(all == catalog)
     }
 
-    /// Types `text` into a field and presses ⏎ (or `finish`), as the app sees it: what ends up in the field (text
-    /// committed, and keys the composer passes on to the app), the draft left, and every effect.
     func typeIntoField(_ text: String, _ c: Composer, then finish: KeyEvent = enterKey) -> (field: String, effects: [Composer.Effect]) {
         var field = "", effects: [Composer.Effect] = []
         for ch in text {
@@ -154,8 +132,6 @@ struct AgentAcceptanceTests {
     }
 
     @Test func s1_typedClaudeIsPlainText() {
-        // Like any word after "@" that isn't a command: with Esc nothing starts, the text is the user's, as typed; ⏎ does
-        // what it does after such a word (one @, 0.7.0: the list's first row for the text), never the agent.
         let typed = typeIntoField("@claude fix the bug", field(), then: escKey)
         #expect(!startsAnything(typed.effects), "\(typed.effects)")
         #expect(typed.field == "@claude fix the bug", "\(typed.effects)")
@@ -174,8 +150,6 @@ struct AgentAcceptanceTests {
     }
 
     @Test func s1_typedClaudeIsPlainTextEvenWithAIOffOrSecureInput() {
-        // Not an AI command any more: the per-app "no AI" rule doesn't refuse it, nor does secure input hold it; Esc leaves
-        // it as typed (one @, 0.7.0: with AI off no AI row is offered, so nothing is refused on ⏎ either).
         let off = typeIntoField("@claude fix the bug", field(aiOff: true))
         #expect(!notices(off.effects).contains(Self.refusal), "\(off.effects)")
         let offLeft = typeIntoField("@claude fix the bug", field(aiOff: true), then: escKey)
@@ -196,13 +170,11 @@ struct AgentAcceptanceTests {
         #expect(command.custom == mine && command.kind == .generate)
         let parsed = try #require(Command.parse("@claude hello", in: catalog))
         #expect(parsed.command == command && parsed.content == "hello")
-        // Typed, it is that command, not the agent.
         let c = field(commands: catalog)
         let effects = run("@claude hello", c)
         #expect(terminal(effects).isEmpty && background(effects).isEmpty, "\(effects)")
         #expect(effects.contains { if case .startCommand = $0 { return true } else { return false } }, "\(effects)")
 
-        // A custom terminal command named "claude" runs its own argv.
         let term = CustomCommand(name: "claude", type: .terminal, argv: ["claude", "-p", CustomCommand.placeholder])
         #expect(term.problem(among: []) == nil)
         let termCatalog = Command.catalog([term])
@@ -220,8 +192,6 @@ struct AgentAcceptanceTests {
         #expect(catalog.filter { $0.name == "agent" } == [.agent])
     }
 
-    // MARK: 2. The agents
-
     @Test func s2_theFourKinds() {
         #expect(AgentKind.allCases == [.claude, .gemini, .kiro, .custom])
         #expect(AgentKind.allCases.map(\.rawValue) == ["claude", "gemini", "kiro", "custom"])
@@ -234,10 +204,8 @@ struct AgentAcceptanceTests {
         #expect(AgentKind.custom.displayName(custom: ["muse", "--"]) == "muse")
         #expect(AgentKind.custom.displayName(custom: ["/opt/homebrew/bin/muse", "--"]) == "muse")
         #expect(AgentKind.custom.displayName(custom: ["~/bin/my-agent"]) == "my-agent")
-        // The built-in agents' names don't depend on a custom command.
         #expect(AgentKind.gemini.displayName(custom: ["muse", "--"]) == "Gemini CLI")
         #expect(AgentKind.claude.displayName(custom: ["muse"]) == "Claude Code")
-        // No custom command: still a name to show (Settings lists the kind).
         #expect(!AgentKind.custom.displayName().isEmpty)
         #expect(!AgentKind.custom.displayName(custom: []).isEmpty)
     }
@@ -249,7 +217,6 @@ struct AgentAcceptanceTests {
         #expect(AgentKind.custom.program(custom: ["muse", "--"]) == "muse")
         #expect(AgentKind.custom.program(custom: ["/opt/homebrew/bin/muse", "--"]) == "/opt/homebrew/bin/muse")
         #expect(AgentKind.kiro.program(custom: ["muse"]) == "kiro-cli")
-        // Empty, or a blank first word: no custom agent.
         #expect(AgentKind.custom.program() == nil)
         #expect(AgentKind.custom.program(custom: []) == nil)
         #expect(AgentKind.custom.program(custom: [""]) == nil)
@@ -259,15 +226,12 @@ struct AgentAcceptanceTests {
     @Test func s2_terminalArgumentsWithoutThePrompt() {
         #expect(AgentKind.claude.terminalArguments() == ["claude", "--"])
         #expect(AgentKind.gemini.terminalArguments() == ["gemini", "-i"])
-        // Kiro CLI 3.11.0 drops a prompt after "--" (owner 2026-12-15).
         #expect(AgentKind.kiro.terminalArguments() == ["kiro-cli", "chat"])
         #expect(AgentKind.custom.terminalArguments(custom: ["muse", "--"]) == ["muse", "--"])
-        // As is: nothing added, nothing taken away.
         #expect(AgentKind.custom.terminalArguments(custom: ["muse"]) == ["muse"])
         #expect(AgentKind.custom.terminalArguments(custom: ["/usr/local/bin/aider", "--yes", "--message"])
                 == ["/usr/local/bin/aider", "--yes", "--message"])
         #expect(AgentKind.gemini.terminalArguments(custom: ["muse", "--"]) == ["gemini", "-i"])
-        // Nothing to run.
         #expect(AgentKind.custom.terminalArguments() == nil)
         #expect(AgentKind.custom.terminalArguments(custom: []) == nil)
         #expect(AgentKind.custom.terminalArguments(custom: ["", "--"]) == nil)
@@ -294,7 +258,6 @@ struct AgentAcceptanceTests {
         #expect(try decode(#"{"agent":"kiro"}"#).agent == .kiro)
         let custom = try decode(#"{"agent":"custom","agentCommand":["muse","--"]}"#)
         #expect(custom.agent == .custom && custom.agentCommand == ["muse", "--"])
-        // The command alone doesn't pick the custom agent.
         let commandOnly = try decode(#"{"agentCommand":["muse","--"]}"#)
         #expect(commandOnly.agent == .claude && commandOnly.agentCommand == ["muse", "--"])
     }
@@ -319,7 +282,6 @@ struct AgentAcceptanceTests {
             #expect(object["agent"] as? String == kind.rawValue)
             #expect(object["agentCommand"] as? [String] == ["muse", "--"])
         }
-        // Exact bytes of the two keys.
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let text = String(decoding: try encoder.encode(config(.custom, ["/opt/bin/muse", "--"])), as: UTF8.self)
@@ -337,8 +299,6 @@ struct AgentAcceptanceTests {
         }
     }
 
-    // MARK: 3. The prompt: the last argument, any length
-
     @Test func s3_thePromptGoesWholeAndAsTyped() {
         let long = String(repeating: "refactor the parser and keep the tests green ", count: 60)
             .trimmingCharacters(in: .whitespaces)
@@ -350,16 +310,11 @@ struct AgentAcceptanceTests {
     }
 
     @Test func s3_theBuiltInAgentsTakeThePromptAsTheirLastArgumentsValue() {
-        // Claude Code: after "--", so a prompt starting with "-" stays the prompt.
         #expect(AgentKind.claude.terminalArguments()?.last == "--")
-        // Kiro CLI 3.11.0 drops a prompt after "--" (owner 2026-12-15): the prompt is the last argument, no "--".
         #expect(AgentKind.kiro.terminalArguments()?.last == "chat")
-        // Gemini CLI: the prompt is the value of -i (--prompt-interactive), so it can't be read as an option either.
         #expect(AgentKind.gemini.terminalArguments()?.last == "-i")
         #expect(AgentKind.gemini.terminalArguments()?.contains("--") == false)
     }
-
-    // MARK: 4. Offered only when the agent's program is installed
 
     @Test func s4_theProgramAgentNeedsIsTheChosenAgents() throws {
         for kind in [AgentKind.claude, .gemini, .kiro] {
@@ -368,19 +323,14 @@ struct AgentAcceptanceTests {
         #expect(Command.agent.program(agent: .gemini) == "gemini")
         #expect(Command.agent.program(agent: .kiro) == "kiro-cli")
         #expect(Command.agent.program(agent: .custom, custom: ["muse", "--"]) == "muse")
-        // The default (no agent given) is Claude Code's.
         #expect(Command.agent.program == "claude")
-        // A custom agent without a command needs a program it can't have.
         #expect(AgentKind.custom.program(custom: []) == nil && AgentKind.custom.terminalArguments(custom: []) == nil)
-        // Other commands' programs don't depend on the agent: a custom run command's is its own, whichever agent is picked.
         let tr = try #require(Command.catalog([CustomCommand(name: "tr", type: .run, argv: ["tr", "a-z", "A-Z"])])
             .first { $0.name == "tr" })
         #expect(tr.program == "tr")
         #expect(tr.program(agent: .gemini) == tr.program && tr.program(agent: .custom, custom: ["muse", "--"]) == tr.program)
         #expect(Command.question.program(agent: .kiro) == nil)
     }
-
-    // MARK: 5. Background only with Claude Code
 
     @Test func s5_claudeCodeInTheBackground() {
         let c = field(config(.claude, background: true))
@@ -419,8 +369,6 @@ struct AgentAcceptanceTests {
         #expect(try decode(#"{"agent":"kiro","claudeInBackground":false}"#).claudeInBackground == false)
     }
 
-    // MARK: 6. @tasks unchanged; text says "@agent"
-
     @Test func s6_tasksIsUnchanged() {
         #expect(Command.tasks.name == "tasks" && Command.tasks.kind == .agents)
         #expect(Command.builtins.contains(.tasks))
@@ -435,8 +383,6 @@ struct AgentAcceptanceTests {
             #expect(!text.contains("@claude"), "\(text)")
         }
     }
-
-    // MARK: 8. Unchanged rules
 
     @Test(arguments: [AgentKind.claude, .gemini, .kiro, .custom])
     func s8_refusedDuringSecureInput(_ kind: AgentKind) {
@@ -467,8 +413,6 @@ struct AgentAcceptanceTests {
         #expect(!startsAnything(effects), "\(effects)")
     }
 
-    // MARK: 9. Command usage moves from "claude" to "agent", once
-
     @Test func s9_theScoreMoves() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var usage = CommandUsage()
@@ -491,7 +435,6 @@ struct AgentAcceptanceTests {
         usage.migrateRenamed(from: "claude", to: "agent")
         usage.migrateRenamed(from: "claude", to: "agent")
         #expect(abs(usage.score("agent", now: now) - moved) < 1e-9, "the score was moved more than once")
-        // Nothing to move: nothing changes.
         var none = CommandUsage()
         none.record("note", now: now)
         let copy = none
@@ -501,19 +444,16 @@ struct AgentAcceptanceTests {
 
     @Test func s9_thePaletteOrderStaysAsItWas() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        // As 0.6.4 kept it: @claude used most, then @note, then @translate.
         var usage = CommandUsage()
         for _ in 0..<5 { usage.record("claude", now: now) }
         for _ in 0..<3 { usage.record("note", now: now) }
         usage.record("translate", now: now)
-        // Kept across the update (the stored form), then migrated.
         var stored = (try? JSONDecoder().decode(CommandUsage.self, from: JSONEncoder().encode(usage))) ?? CommandUsage()
         #expect(stored == usage)
         stored.migrateRenamed(from: "claude", to: "agent")
         let catalog = Command.catalog([])
         let top = Command.palette("", in: catalog, usage: stored, now: now)
         #expect(Array(top.prefix(3)) == [.agent, .note, .translate], "\(top.map(\.name))")
-        // Without the move, @agent would have lost its place.
         let unmoved = Command.palette("", in: catalog, usage: usage, now: now)
         #expect(unmoved.first == .note)
     }

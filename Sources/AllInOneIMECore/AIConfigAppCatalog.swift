@@ -1,12 +1,9 @@
 import Foundation
 
 extension AIConfig {
-    /// The apps an app name in the answer can be ("WeChat", "微信", "com.tencent.xinWeChat"): the installed ones, the
-    /// ones typed in lately and those with settings of their own, each by its bundle id and its names.
     public struct AppCatalog: Equatable, Sendable {
         public struct App: Equatable, Sendable {
             public var bundleID: String
-            /// Its names: as Finder shows it, its bundle's name, and in other languages ("WeChat", "微信").
             public var names: [String]
 
             public init(bundleID: String, names: [String]) {
@@ -20,7 +17,6 @@ extension AIConfig {
         public enum Match: Equatable, Sendable {
             case found(bundleID: String, name: String)
             case none
-            /// More than one app has that name: which (by name).
             case ambiguous([String])
         }
 
@@ -28,9 +24,6 @@ extension AIConfig {
 
         public init(apps: [App] = []) { self.apps = apps }
 
-        /// The app `query` names: its bundle id (in any case); else the one app with that name (ignoring case, spaces and
-        /// ".app"); else the one app with it as a word of its name ("Word" → Microsoft Word). None when nothing matches,
-        /// ambiguous when several do: never a guess.
         public func resolve(_ query: String) -> Match {
             let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return .none }
@@ -48,7 +41,6 @@ extension AIConfig {
             return Self.match(words) ?? .none
         }
 
-        /// The apps whose names contain `query` (for the on-device model's lookup tool), at most `limit`.
         public func search(_ query: String, limit: Int = 8) -> [App] {
             let wanted = Self.normalized(query)
             guard !wanted.isEmpty else { return [] }

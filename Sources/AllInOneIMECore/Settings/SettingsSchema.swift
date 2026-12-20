@@ -1,19 +1,11 @@
 import Foundation
 
-/// The settings document's sections and fields (`SettingsDocument`), made from the settings as they are now: which fields
-/// apply (on this platform, and now: a provider's own fields only while it is the one in use), their text (as the Mac's
-/// window says it, in the interface language), how each one that can be changed is set (`setters`, given a value
-/// already checked against the field: `SettingsService.check`), and the actions only the schema knows how to do
-/// (`handlers`: an app added, a folder removed, an extension's password saved). Each change goes through the store, with
-/// its rules.
 struct SettingsSchema {
     typealias JSON = AIConfig.JSONValue
     typealias Field = SettingsDocument.Field
     typealias Choice = SettingsDocument.Choice
     typealias Handler = (SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem>
 
-    /// The apps added in the window without a setting of their own yet (a profile that sets nothing isn't saved): kept
-    /// by the service, listed until they are removed.
     final class AddedApps {
         var apps: [String] = []
     }
@@ -24,25 +16,14 @@ struct SettingsSchema {
     let tests: [String: SettingsStore.TestStatus]
     let libraryEntries: [PluginIndex.Entry]?
     let library: PluginLibrary
-    /// The settings the document is made from: the store's as the schema is made, read once rather than copied out of
-    /// the store by each field (nothing changes them while the document is made; the setters and handlers change the
-    /// store's, later).
     let config: Config
-    /// How each changeable field is set.
     private(set) var setters: [String: (JSON) throws -> Void] = [:]
-    /// The actions done here, by field.
     var handlers: [String: Handler] = [:]
-    /// The apps typed in lately, latest first (the engine's): offered when one is added.
     var recentApps: [String] = []
     var addedApps = AddedApps()
-    /// The script extensions in the folders the config names.
     var extensions = ExtensionIndex.empty
-    /// The extension sources' clones' folder (a script extension there is a source's, `Config.extensionOrigin`), and how a
-    /// file's SHA-256 is read to pin one (the service's: read again only when its size or date changed).
     var extensionSourcesFolder = ExtensionSources.directory
     var sha256: (URL) -> String? = PluginStore.sha256(of:)
-    /// How the completion sources are doing (the shell's, where it runs them), the coding packs installed, and what the
-    /// coding language library offers, once browsed.
     var suggestionStatuses: [CompletionSourceStatus] = []
     var codingPacks = CodingPackStore()
     var codingEntries: [CodingPackIndex.Entry]?
@@ -58,16 +39,10 @@ struct SettingsSchema {
         config = store.config
     }
 
-    /// What the document's platform calls its keys and places (Enter, a terminal window, this PC on Windows).
     var terms: PlatformTerms { platform == .mac ? .mac : .windows }
 
-    /// A path of this computer's as the document's platform writes it: on Windows with backslashes ("C:\Users\…",
-    /// `CorePaths.windowsWritten`), on the Mac as it is.
     func shown(path: String) -> String { platform == .windows ? CorePaths.windowsWritten(path) : path }
 
-    /// Where the jargon list is read from unless another file is named (`JargonLibrary.defaultURL`), as the document's
-    /// platform writes it, whatever the system it is made on: %APPDATA%\AllInOneIME on Windows, ~/.config/allinoneime on
-    /// the Mac. On Windows the placeholder typed as it is names that file (`Config.jargonURL`).
     var defaultJargonFile: String {
         platform == .windows ? #"%APPDATA%\AllInOneIME\jargon.txt"# : "~/.config/allinoneime/jargon.txt"
     }
@@ -102,18 +77,12 @@ struct SettingsSchema {
         ].filter { !$0.fields.isEmpty }
     }
 
-    // MARK: Building fields
-
-    /// Whether a field only some platforms have is on this one.
     func on(_ platforms: [SettingsPlatform]?) -> Bool { platforms.map { $0.contains(platform) } ?? true }
 
-    /// A field, if it is on this platform; `set` (nil: shown, not changed) is how it is set. A `choice` or `choices`
-    /// field's value that isn't among its choices (a later version's, one only the file names) is shown as a choice of
-    /// its own, `disabled`: kept as it is, not picked (`SettingsService.check`).
     mutating func add(_ field: Field, to fields: inout [Field], set: ((JSON) throws -> Void)? = nil) {
         guard on(field.platforms) else { return }
         var field = field
-        if field.value == .null { field.value = nil }  // null is left out, as every default is
+        if field.value == .null { field.value = nil }
         if field.kind == .choice || field.kind == .choices {
             let values = field.kind == .choice ? [field.value ?? .null] : field.value?.array ?? []
             for value in values where field.choices?.contains(where: { $0.value == value }) != true {
@@ -124,9 +93,6 @@ struct SettingsSchema {
         if let set { setters[field.id] = set }
     }
 
-    /// A `choices` field's new value, `list`, with what it `had` that this version doesn't know (`known` false: a later
-    /// version's style, a language only the file names) put back where it was when `list` leaves it out: shown
-    /// `disabled`, it is kept as it is, never dropped from here.
     static func keepingUnknown(_ list: [String], had: [String], known: (String) -> Bool) -> [String] {
         var kept = list
         for (index, item) in had.enumerated() where !known(item) && !kept.contains(item) {
@@ -141,8 +107,6 @@ struct SettingsSchema {
         return field
     }
 
-    /// A choice field; a choice only some platforms have is left out on the others, unless it is the value now (then it
-    /// shows, `disabled`).
     func choice(_ id: String, _ label: String, _ help: String? = nil, value: JSON, choices: [(Choice, [SettingsPlatform]?)],
                 platforms: [SettingsPlatform]? = nil) -> Field {
         var field = Field(id: id, kind: .choice, label: label, help: help, value: value)
@@ -170,7 +134,6 @@ struct SettingsSchema {
         return field
     }
 
-    /// A key, token or password: whether it is set and its last 4 characters, never itself.
     func secret(_ id: String, _ label: String, _ help: String? = nil, state: KeyState, missing: String, removable: Bool) -> Field {
         var field = Field(id: id, kind: .secret, label: label, help: help)
         field.status = state.text(missing: missing)
@@ -179,18 +142,14 @@ struct SettingsSchema {
         return field
     }
 
-    /// What a test's last outcome is kept by (`tests`): its field's id, or for one of an item's (a custom command's Test
-    /// run), the field's and the item's.
     static func testKey(_ field: String, item: String?) -> String { item.map { field + "/" + $0 } ?? field }
 
-    /// A test's outcome as an item's detail shows it: its first lines (what a program printed may be long).
     static func shortened(_ text: String) -> String {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         let kept = lines.prefix(6).joined(separator: "\n")
         return kept.count > 400 ? String(kept.prefix(400)) + "…" : kept + (lines.count > 6 ? "\n…" : "")
     }
 
-    /// A Test button's last outcome, as the Mac shows it.
     func outcome(_ id: String) -> String? {
         switch tests[id] {
         case let .passed(text)?: return "✓ " + text
@@ -203,12 +162,9 @@ struct SettingsSchema {
     static func int(_ value: JSON) -> Int { Int(clamping: value.number ?? 0, rounding: .towardZero) }
     static func strings(_ value: JSON) -> [String] { value.strings ?? [] }
 
-    // MARK: General
-
     mutating func general() -> [Field] {
         var fields: [Field] = []
         let store = store
-        // A recorded shortcut is the Mac's (its key recorder): shown as it is, not picked here.
         let terms = terms
         var keys: [(Choice, [SettingsPlatform]?)] = [
             (Choice("enter", UIText.pickerName(.enter, terms: terms)), nil),
@@ -252,8 +208,6 @@ struct SettingsSchema {
                           "Now and then a neighboring key or a doubled letter, fixed at once and never in a terminal: the text ends up exactly the result."),
                        config.typeOutMistakes), to: &fields) { store.config.typeOutMistakes = Self.bool($0) }
         }
-        // Windows' switch: the Mac has none (owner, 0.7.5), it learns the apps whose field doesn't take a result in place
-        // of the selection (`LearnedStore.selectionOff`); its `useSelection` off in the config still turns it off.
         add(toggle("useSelection", tr("使用选中的文字", "Use the selected text"),
                    tr("选中文字后打命令就处理选中的文字，选好的结果替换它；哪个应用里不正常就关掉。",
                       "Commands typed with text selected work on it, and the result you pick replaces it; turn it off if it misbehaves in an app.",
@@ -265,7 +219,6 @@ struct SettingsSchema {
         add(suggestionsInsert(), to: &fields) { value in
             store.config.suggestionsInsert = value.string.flatMap(SuggestionsInsert.init(rawValue:))
         }
-        // Clipboard history (the Mac's: its window has Clear History and the permission's state too), and how many it keeps.
         add(toggle("clipboardHistory", tr("剪贴板历史", "Clipboard history"), UIText.clipboardHistoryHelp(terms: terms),
                    config.clipboardHistoryOn, platforms: [.mac]), to: &fields) { store.config.clipboardHistory = Self.bool($0) ? nil : false }
         if config.clipboardHistoryOn {
@@ -287,7 +240,6 @@ struct SettingsSchema {
                        + shipped.map { (Choice($0, InterfaceLanguage.name($0)), nil) }), to: &fields) { value in
             store.setUILanguage(value.string.map(InterfaceLanguage.setting(for:)))
         }
-        // Sync through iCloud is the Mac's (its window turns it on, with what it takes): shown, not changed here.
         var sync = toggle("iCloudSync", tr("通过 iCloud 同步", "Sync through iCloud"), nil, config.iCloudSync.enabled, platforms: [.mac])
         sync.readOnly = true
         add(sync, to: &fields)
@@ -295,7 +247,6 @@ struct SettingsSchema {
                    tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句；只有你点「更新」才会安装。",
                       "Once a day, in the background; a new version is mentioned here and in the menu bar panel, and only installed when you click Update."),
                    config.checkForUpdates, platforms: [.mac]), to: &fields) { store.config.checkForUpdates = Self.bool($0) }
-        // A new version's notification, while checking is on.
         if config.checkForUpdates {
             add(toggle("notifiesUpdates", tr("有新版本时通知我", "Notify me when a new version is out"),
                        tr("每个新版本只发一次系统通知，带「更新」和「不再提示」；不会弹出窗口。",
@@ -305,15 +256,12 @@ struct SettingsSchema {
         return fields
     }
 
-    // MARK: Input
-
     mutating func input() -> [Field] {
         var fields: [Field] = []
         let store = store
         var languages = Field(id: "inputLanguages", kind: .choices, label: tr("输入语言", "Input languages"),
                               help: UIText.inputLanguagesHelp(config.switchKey, switches: config.inputLanguages.count > 1),
                               value: .array(config.inputLanguages.map { .string($0.rawValue) }))
-        // The characters Chinese is typed in (`Config.typedChinese`, which may read the system's languages): read once.
         let chinese = config.typedChinese
         languages.choices = Language.allCases.map {
             Choice($0.rawValue, SessionText.inputName($0, language: UIText.language, chinese: chinese))
@@ -322,32 +270,21 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
-        // Code, after the languages and apart from them (decision 22).
         code(&fields)
-        // The key that switches the inputs: Shift, or Caps Lock, whose lock the Mac turns off again after each press (Windows
-        // doesn't yet: Shift there).
         add(choice("switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
                    choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
             to: &fields) { value in
             store.config.switchKey = value.string.flatMap(SwitchKey.init(rawValue:)) ?? store.config.switchKey
         }
-        // How the candidate panel looks (SettingsSchema+Panel.swift).
         panel(&fields)
         if config.inputLanguages.contains(.chinese) {
-            // How it is typed, its characters, its shape codes, fuzzy pinyin (SettingsSchema+Chinese.swift).
             chineseTyping(&fields, characters: chinese)
             englishWords(&fields)
         }
-        // Voice input's switch and its limit (SettingsSchema+Voice.swift). Switched off: no field, the settings kept as
-        // they are.
         if Features.voiceInput { voice(&fields) }
         return fields
     }
 
-    /// The English words among pinyin's candidates (`EnglishWords`), as the Mac's window has them (Input → Chinese →
-    /// English Words): the switch that learns them, and the user's, the newest first. A word typed in is added as its Add
-    /// adds it (the user's: one that isn't a word, or that hiding sensitive information hides, refused), one taken out is
-    /// removed, learned or added (`EnglishWords.edit`).
     mutating func englishWords(_ fields: inout [Field]) {
         let store = store
         add(toggle("learnsEnglishWords", tr("学习英文词", "Learn English words"),
@@ -382,19 +319,14 @@ struct SettingsSchema {
         }
     }
 
-    // MARK: Translate & Rewrite
-
     mutating func writing() -> [Field] {
         var fields: [Field] = []
         let store = store
-        // A language the file names that the catalog doesn't (added by hand): kept, under its own name.
         let codes = config.outputLanguages.map(\.code)
         let inCatalog = { (code: String) in OutputLanguage.catalog.contains { $0.code == code } }
         var languages = Field(id: "outputLanguages", kind: .choices, label: tr("翻译成", "Translate to"),
                               help: tr("每种一行，拖动排序", "A line in each; drag to reorder"),
                               value: .array(codes.map(JSON.string)))
-        // "zh" is Simplified Chinese by name for someone typing Traditional characters: into it is a translation. The
-        // characters typed are read once, not for each language of the catalog (`Config.typedChinese`).
         let chinese = config.typedChinese
         languages.choices = OutputLanguage.catalog.map { Choice($0.code, UIText.name($0, typing: chinese)) }
             + config.outputLanguages.filter { !inCatalog($0.code) }.map { Choice(value: .string($0.code), label: UIText.name($0), disabled: true) }
@@ -403,8 +335,6 @@ struct SettingsSchema {
             let kept = Self.keepingUnknown(Self.strings(value), had: codes, known: inCatalog)
             store.config.setOrder(kept.map { code in OutputLanguage.catalog.first { $0.code == code } ?? OutputLanguage(code) })
         }
-        // Out of the window (cleanup 0.7.9, R9): only a config that has it on shows it, so it can be turned off; the key
-        // and what it does stay.
         let improve = toggle("improveTranslates", UIText.triggered(tr("@improve 同时翻译", "@improve also translates")), nil, true)
         if config.improveTranslates { add(improve, to: &fields) { store.config.improveTranslates = Self.bool($0) } }
         var jargon = text("jargonFile", tr("黑话库", "Jargon list"),
@@ -419,25 +349,17 @@ struct SettingsSchema {
         return fields
     }
 
-    // MARK: AI provider
-
     mutating func provider() -> [Field] {
         var fields: [Field] = []
         let store = store
         let offered = Provider.offered(apple: platform == .mac ? AppleModel.system.availability : .unsupportedSystem)
-        // The AI (`Config.ai`): a CLI on this Mac (the Mac's, as are the Cloud's sign-in and Apple's model; first, as
-        // Settings → AI lists them), or a provider. A CLI's own settings are the Mac's window's (its status, Start
-        // Over); with one chosen the provider's fields are left out.
         let clis = QuestionBackend.sessionAgents.map { (Choice(AIChoice.cli($0).id, $0.displayName), [SettingsPlatform.mac] as [SettingsPlatform]?) }
         let choices = clis + Provider.allCases.filter { offered.contains($0) || $0 == config.provider }.map { provider in
             (Choice(provider.rawValue, UIText.name(provider)), provider == .hosted || provider == .apple ? [SettingsPlatform.mac] : nil)
         }
         add(choice("provider", tr("服务", "Provider"), value: .string(config.ai.id), choices: choices), to: &fields) { value in
-            // Another CLI (or none) ends the sessions' processes (`SettingsStore.questionBackendChanged`): the one chosen
-            // starts with the next question.
             if let chosen = value.string.flatMap(AIChoice.init(id:)) { store.setAI(chosen) }
         }
-        // A CLI: nothing more here (nothing to test either).
         guard config.ai.agent == nil else { return fields }
         let provider = config.provider
         switch provider {
@@ -447,8 +369,6 @@ struct SettingsSchema {
             var model = text("\(provider.rawValue).model", tr("模型", "Model"), value: stored.model, placeholder: defaults.model)
             model.choices = SuggestedModel.suggested(for: provider).map { Choice($0.id, $0.title, note: $0.note) }
             add(model, to: &fields) { store.setProviderField(provider, \.model, to: $0.string ?? "") }
-            // A key in the shell only where it is sent (`APIKeys.shellKeyGoes`), one saved only for the host it was saved
-            // for: another base URL needs one saved here.
             let source = keySource(provider).sent(by: provider, in: config)
             add(secret("\(provider.rawValue).key", "API key", state: KeyState(source, ending: APIKeys.keyEnding(account: provider.rawValue)),
                        missing: tr("还没有 API key", "No API key yet"), removable: source == .keychain), to: &fields)
@@ -461,7 +381,6 @@ struct SettingsSchema {
                 to: &fields) { store.setProviderField(provider, \.effort, to: $0.string ?? "", empty: "") }
         case .bedrock:
             let region = AWSSharedConfig.region(profile: config.awsProfile) ?? "us-east-1"
-            // Under it, the ID sent where it isn't this one (a "us." profile to a region in Europe goes as "eu.").
             var model = Field(id: "bedrock.modelId", kind: .text, label: tr("模型", "Model"), help: UIText.bedrockModelSent(config, profileRegion: region), value: .string(config.modelId))
             model.choices = SuggestedModel.all.map { Choice($0.id, $0.title, note: $0.note) }
             add(model, to: &fields) { value in
@@ -482,7 +401,7 @@ struct SettingsSchema {
                 store.setBedrockRegion(value.string ?? "")
             }
         case .hosted, .apple:
-            break  // the Mac's: the sign-in, the system's model
+            break
         }
         var test = Field(id: "provider.test", kind: .button, label: tr("测试连接", "Test Connection"))
         test.actions = [SettingsAction.test]
@@ -490,8 +409,6 @@ struct SettingsSchema {
         add(test, to: &fields)
         return fields
     }
-
-    // MARK: Model settings
 
     mutating func request() -> [Field] {
         var fields: [Field] = []
@@ -512,8 +429,6 @@ struct SettingsSchema {
                     value: Int(config.timeoutSeconds), in: 5...60, step: 5), to: &fields) { store.config.timeoutSeconds = Double(Self.int($0)) }
         return fields
     }
-
-    // MARK: Privacy
 
     mutating func privacy() -> [Field] {
         var fields: [Field] = []
@@ -547,8 +462,6 @@ struct SettingsSchema {
         return fields
     }
 
-    // MARK: Agent
-
     mutating func agent() -> [Field] {
         var fields: [Field] = []
         let store = store
@@ -567,8 +480,8 @@ struct SettingsSchema {
                                 help: tr("你打的字加在最后，作为最后一个参数。", "What you typed is added as its last argument."),
                                 value: .array(config.agentCommand.map(JSON.string)))
             command.placeholder = tr("例如 ", "e.g. ") + "muse --"
-            command.ordered = true  // a command's arguments, in order
-            let rules = CustomCommand.LineRules(platform)  // the line as the system writes it
+            command.ordered = true
+            let rules = CustomCommand.LineRules(platform)
             command.text = CustomCommand.commandLine(config.agentCommand, rules: rules)
             add(command, to: &fields) { value in
                 guard let line = value.string else {
@@ -590,15 +503,12 @@ struct SettingsSchema {
         return fields
     }
 
-    // MARK: Plugins
-
     mutating func plugins() -> [Field] {
         var fields: [Field] = []
         let installed = PluginStore.load(from: library.directory).plugins
         var list = Field(id: "plugins.installed", kind: .items, label: tr("插件", "Plugins"))
         var items: [SettingsDocument.Item] = []
         for plugin in installed {
-            // Its completion sources and preferences (Suggestions), when it has any.
             let own = pluginFields(plugin)
             items.append(SettingsDocument.Item(id: plugin.name, title: config.commandTrigger + plugin.name,
                                                detail: [plugin.manifest.version, plugin.manifest.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandTrigger) }]
@@ -611,7 +521,6 @@ struct SettingsSchema {
                            "No plugins yet. Plugins are ready-made @ commands, like @stock for stock quotes; once installed they work like any command."))
         }
         add(list, to: &fields)
-        // What a row inserts is chosen in General: said here too while a plugin has completions.
         if installed.contains(where: { !$0.manifest.completions.isEmpty }) {
             add(Field(id: "plugins.suggestionsInsert", kind: .info, label: "", value: .string(SuggestionsInsert.chosenIn)), to: &fields)
         }
@@ -640,8 +549,6 @@ struct SettingsSchema {
         return fields
     }
 
-    // MARK: Notes
-
     mutating func notes() -> [Field] {
         var fields: [Field] = []
         let store = store
@@ -651,7 +558,6 @@ struct SettingsSchema {
                              (Choice("folder", tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)")), nil)]), to: &fields) { value in
             guard let destination = value.string.flatMap(NoteSettings.Destination.init(rawValue:)) else { return }
             if destination == .folder, store.config.notes.folderURL == nil {
-                // No folder yet: one is set first (`notes.folder`), as the Mac's window asks for one first.
                 throw SettingsProblem(.badValue, field: "notes.destination",
                                       message: tr("还没选文件夹：笔记先存到备忘录", "No folder chosen: notes go to Notes until you choose one"))
             }
@@ -683,37 +589,29 @@ struct SettingsSchema {
         return fields
     }
 
-    // MARK: Custom commands
-
     mutating func commands() -> [Field] {
         var fields: [Field] = []
         var list = Field(id: "commands.custom", kind: .items, label: UIText.triggered(tr("自定义 @ 命令", "Custom @ Commands")))
         list.actions = [SettingsAction.save]
-        // The Mac's only (Windows' editor is to follow): a command's icon and color, and its Test run on a sample typed
-        // beside it (`CommandTrial`).
         list.schema = Self.commandSchema(terms).filter { on($0.platforms) }
         let trials = platform == .mac
         if trials {
             list.textActions = [SettingsAction.test]
             list.placeholder = tr("样例输入", "Sample input", key: "commandTrial.sample")
         }
-        // A prompt command is an AI command: listed in AI → AI commands (`aiCommands`), not here (owner, 0.7.8).
         list.items = config.customCommands.filter { $0.type != .prompt }.map { command in
             let value = (try? JSONEncoder().encode(command)).flatMap { try? OutsideJSON.object(with: $0) }.flatMap(JSON.init)
-            // A suggestion source: how it is doing, or why it isn't used.
             let key = CompletionSourceKey(command: command.name)
             let state = command.suggestionsState(config, status: suggestionStatuses.first { $0.plugin == key.plugin && $0.source == key.source })
             let detail = [UIText.customKind(command), command.summary].compactMap { $0 }.joined(separator: " · ")
                 + (state.map { "\n" + $0.text } ?? "")
                 + (Command.builtins.contains { $0.name == command.name.lowercased() }
                    ? "\n" + tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it") : "")
-                // Its last test run's outcome, its first lines.
                 + (outcome(Self.testKey("commands.custom", item: command.name)).map { "\n" + Self.shortened($0) } ?? "")
             let test = trials && CommandTrial.offered(command.type) ? [SettingsAction.test] : []
             return SettingsDocument.Item(id: command.name, title: command.shownName(trigger: config.commandTrigger), detail: detail, value: value,
                                          actions: [SettingsAction.save, SettingsAction.delete] + test)
         }
-        // Those config.json has that can't be read (decision 25): why, and Delete only (no editor reads them).
         list.items? += config.refusedCustomCommands.enumerated().map { index, refused in
             SettingsDocument.Item(id: CustomCommand.Refused.itemPrefix + String(index), title: config.commandTrigger + (refused.name ?? "?"),
                                   detail: UIText.describe(refused), actions: [SettingsAction.delete])
@@ -722,9 +620,6 @@ struct SettingsSchema {
         return fields
     }
 
-    /// A custom command's definition (`CustomCommand`, as `config.json` has it), as the Mac's command editor shows it:
-    /// what `save` takes as its `value`. What runs where, and the keys, as `terms` names them (on Windows a terminal
-    /// window, this PC, cmd, Enter).
     static func commandSchema(_ terms: PlatformTerms) -> [Field] {
         let mac = terms.terminal == .terminalApp
         let types = ["prompt", "run", "terminal", "link", "snippet", "suggestions"].map(JSON.string)
@@ -738,8 +633,6 @@ struct SettingsSchema {
             .map { Choice(value: $0, label: $1) }
         var summary = Field(id: "summary", kind: .text, label: tr("说明", "Description"))
         (summary.placeholder, summary.optional) = (tr("命令列表里显示，可以不填", "Shown in the command list (optional)"), true)
-        // Its icon in the command list (the Mac's): a symbol's name or one emoji, the common symbols offered; and a named
-        // color. Null: its kind's (`IconToken.custom`), the key left out of config.json.
         let byDefault = Choice(value: .null, label: tr("默认", "Default", key: "choice.default"))
         var icon = Field(id: "icon", kind: .text, label: tr("图标", "Icon", key: "commandIcon.icon"),
                          help: tr("SF Symbols 里的名字（比如 terminal、globe），或者一个 emoji；不填就是这类命令的图标。",
@@ -792,9 +685,6 @@ struct SettingsSchema {
             + [argv, stdin, timeout, ascii, programs] + suggestionsSchema(terms, only: only("suggestions"), first: false)
     }
 
-    /// A `suggestions` command's own fields (decision 24), as the Mac's editor has them: its prefix before the program
-    /// (`first`); after it Look up as you type and from which character, how often the list runs again, what a row
-    /// inserts (the editor's presets), and what the program is given.
     static func suggestionsSchema(_ terms: PlatformTerms, only: [String: [JSON]], first: Bool) -> [Field] {
         guard !first else {
             var prefix = Field(id: "prefix", kind: .text, label: tr("前缀", "Prefix"),
@@ -831,8 +721,6 @@ struct SettingsSchema {
         return [query, from, refresh, insert, program]
     }
 
-    // MARK: Advanced
-
     mutating func advanced() -> [Field] {
         var fields: [Field] = []
         add(Field(id: "configFile", kind: .info, label: tr("配置文件", "Config file"), value: .string(shown(path: store.configURL.path))),
@@ -842,7 +730,6 @@ struct SettingsSchema {
 }
 
 extension ActionKey {
-    /// The action key a settings document names ("enter", "space", …); a recorded shortcut is none of these.
     static func named(_ name: String) -> ActionKey? {
         [ActionKey.enter, .optionTap, .optionSpace, .space].first { $0.rawName == name }
     }

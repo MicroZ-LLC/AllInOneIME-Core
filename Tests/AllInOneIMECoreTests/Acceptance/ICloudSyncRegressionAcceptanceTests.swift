@@ -2,22 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Regression acceptance tests for sync through iCloud, from the re-check of 2026-10-17 (icloud-recheck-20261017.md:
-// S26, S26b, D26c, D27b, S30, translateAlways), written by an independent reviewer; the implementer may not edit them.
-// The app-level cases of the same re-check (S33, S34 and its variants), which live in Settings and can't be reached from
-// the core, are specified for `make selftest` in ICloudSyncAppLevelCases.md beside this file.
-//
-// Every test says what the user sees: no Mac loses a real edit, and every Mac ends with the newest real change. They use
-// the rig of ICloudSyncAcceptanceTests (`ICAWorld`, `ICAMac`); `sync(at:whileSettingsSaves:)` below is a run during
-// which Settings saves another item under the same top-level key of config.json (another app's settings, a redaction
-// switch, the hidden words) just before the run writes the file, as the app's sync queue and Settings' main thread can.
-
-// MARK: - The rig's additions
-
 extension ICAMac {
-    /// One sync run at `seconds` during which Settings saves `change` (`AIConfig.writing`, the keys it changes, the file
-    /// stamped with this Mac's clock) just before the run writes config.json; the run then writes as it always does
-    /// (`ICloudSync.writeConfig`: a key changed meanwhile is left as Settings saved it).
     @discardableResult
     func sync(at seconds: TimeInterval, whileSettingsSaves change: @escaping (inout Config) -> Void) -> ICloudSyncEngine.Report {
         clock = ICA.t(seconds)
@@ -37,7 +22,6 @@ extension ICAMac {
         }
         let report = engine.run()
         if !saved.done {
-            // The run didn't write the config: the scenario didn't happen as described. Settings' save, after it.
             Issue.record("Mac \(name)'s run at \(seconds) wrote nothing into config.json: Settings' save came after it")
             edit(at: seconds, change)
         }
@@ -45,29 +29,23 @@ extension ICAMac {
     }
 }
 
-/// Whether Settings' save in `sync(at:whileSettingsSaves:)` happened.
 final class ICARSaved: @unchecked Sendable {
     var done = false
 }
 
-/// Several iCloud Drives that haven't met yet (each Mac sees only its own), and how they meet.
 enum ICAR {
-    /// A drive of its own in `world`, with its AllInOneIME folder (made on the first sync).
     static func folder(_ world: ICAWorld, _ name: String) -> ICloudSyncFolder {
         let drive = world.root.appendingPathComponent("Drive-\(name)", isDirectory: true)
         try! FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
         return ICloudSyncFolder(url: drive.appendingPathComponent("AllInOneIME", isDirectory: true))
     }
 
-    /// `to` now holds what `from` holds (iCloud brought one Mac's files to another).
     static func copy(_ from: ICloudSyncFolder, to: ICloudSyncFolder) {
         try? FileManager.default.removeItem(at: to.url)
         try! FileManager.default.createDirectory(at: to.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try! FileManager.default.copyItem(at: from.url, to: to.url)
     }
 
-    /// iCloud Drive meeting two Macs' independently written files of the same name: `server`'s keeps the name, `other`'s
-    /// becomes "name 2.ext" (the same content: one file).
     static func collide(server: ICloudSyncFolder, other: ICloudSyncFolder, into out: ICloudSyncFolder) {
         copy(server, to: out)
         let fm = FileManager.default
@@ -87,12 +65,8 @@ enum ICAR {
     static func hidden(_ mac: ICAMac) -> [String] { mac.config.redaction.customWords.sorted() }
 }
 
-// MARK: - The tests
-
 @Suite("ICloudSyncRegressionAcceptance")
 struct ICloudSyncRegressionAcceptanceTests {
-
-    // MARK: A join during which Settings saves a sibling (S26, S26b, D26c, D27b)
 
     @Test("join (S26): Settings saving another app's settings during a join never lets this Mac's pre-join value of an app beat iCloud's")
     func joinWithSiblingAppSavePreJoinValue() throws {
@@ -100,7 +74,6 @@ struct ICloudSyncRegressionAcceptanceTests {
         let a = world.mac("A") { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: true) }
         a.sync(at: 10)
         let b = world.mac("B") { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: false) }
-        // B turns sync on; while its join runs, Settings on B saves Safari's settings (the same top-level key, appProfiles).
         b.sync(at: 20) { $0.appProfiles["com.apple.Safari"] = AppProfile(noAI: true) }
         b.sync(at: 30)
         a.sync(at: 40)
@@ -137,11 +110,10 @@ struct ICloudSyncRegressionAcceptanceTests {
         let world = ICAWorld()
         let a = world.mac("A") { $0.redaction.enabled = true }
         a.sync(at: 10)
-        a.edit(at: 20) { $0.redaction.phones = false }  // A turns off hiding phone numbers
+        a.edit(at: 20) { $0.redaction.phones = false }
         a.sync(at: 20)
-        let b = world.mac("B") { $0.redaction.enabled = true }  // phone numbers hidden (the default); hidden words not synced
+        let b = world.mac("B") { $0.redaction.enabled = true }
         #expect(b.config.redaction.phones == true)
-        // While B's join runs, Settings on B saves a hidden word (the same top-level key, redaction; this Mac's only).
         b.sync(at: 100) { $0.redaction.customWords.append("Bolt") }
         b.sync(at: 110)
         a.sync(at: 120)
@@ -158,10 +130,9 @@ struct ICloudSyncRegressionAcceptanceTests {
         let world = ICAWorld()
         let a = world.mac("A") { $0.iCloudSync.hiddenWords = true }
         a.sync(at: 10)
-        a.edit(at: 20) { $0.redaction.customWords = ["Acme"] }  // a real edit, after A joined
+        a.edit(at: 20) { $0.redaction.customWords = ["Acme"] }
         a.sync(at: 20)
         let b = world.mac("B") { $0.iCloudSync.hiddenWords = true; $0.redaction.customWords = ["Bolt"] }
-        // While B's join runs, Settings on B saves the phone-number switch (the same top-level key, redaction).
         b.sync(at: 100) { $0.redaction.phones = false }
         for i in 0..<3 {
             b.sync(at: 110 + Double(i) * 20)
@@ -173,27 +144,23 @@ struct ICloudSyncRegressionAcceptanceTests {
         }
     }
 
-    // MARK: Provisional merges: a delete sticks, simultaneous joins drop nothing (S30, S30b, S18, S31)
-
     @Test("merge (S30): a command deleted on a Mac that already has another Mac's join merge stays deleted on every Mac")
     func deleteAfterSeeingJoinMergeSticks() throws {
         let world = ICAWorld()
         let b = world.mac("B") { $0.customCommands = [ICA.command("beta")] }
         b.sync(at: 10)
         let a = world.mac("A") { $0.customCommands = [ICA.command("alpha")] }
-        a.sync(at: 20)  // A joins: [beta, alpha] goes up. A then sleeps before its own upload brings it another run.
+        a.sync(at: 20)
         b.sync(at: 30)
         #expect(ICAR.names(b) == ["alpha", "beta"], "B got A's join merge: \(ICAR.names(b))")
-        // B, having seen A's merge, deletes alpha.
         b.edit(at: 40) { $0.customCommands.removeAll { $0.name == "alpha" } }
         b.sync(at: 40)
-        a.sync(at: 50)  // A wakes
+        a.sync(at: 50)
         b.sync(at: 60)
         a.sync(at: 70)
         for mac in [a, b] {
             #expect(ICAR.names(mac) == ["beta"], "Mac \(mac.name) has \(ICAR.names(mac)): B's delete of alpha was undone")
         }
-        // Deleted again (if it came back): it must stick this time at the latest.
         b.edit(at: 100) { $0.customCommands.removeAll { $0.name == "alpha" } }
         b.sync(at: 100)
         a.sync(at: 110)
@@ -211,7 +178,7 @@ struct ICloudSyncRegressionAcceptanceTests {
         b.sync(at: 10)
         let a = world.mac("A") { $0.customCommands = [ICA.command("alpha")] }
         a.sync(at: 20)
-        a.sync(at: 21)  // the run A's own upload brings it (its folder watcher)
+        a.sync(at: 21)
         b.sync(at: 30)
         b.edit(at: 40) { $0.customCommands.removeAll { $0.name == "alpha" } }
         b.sync(at: 40)
@@ -231,10 +198,8 @@ struct ICloudSyncRegressionAcceptanceTests {
         let c = world.mac("C") { $0.customCommands = [ICA.command("gamma")] }
         a.folder = fa; b.folder = fb; c.folder = fc
         a.sync(at: 60); b.sync(at: 66); c.sync(at: 72)
-        // iCloud keeps A's files; B and C each see A's (not each other's yet) and merge.
         ICAR.copy(fa, to: fb); ICAR.copy(fa, to: fc)
         b.sync(at: 120); c.sync(at: 126)
-        // B's and C's settings.json meet: C's keeps the name.
         ICAR.collide(server: fc, other: fb, into: world.folder)
         for mac in [a, b, c] { mac.folder = world.folder }
         for i in 0..<4 {
@@ -288,8 +253,6 @@ struct ICloudSyncRegressionAcceptanceTests {
                 "the hidden words differ: A \(ICAR.hidden(a)), B \(ICAR.hidden(b)), C \(ICAR.hidden(c))")
     }
 
-    // MARK: An app's "Always Translate as You Type"
-
     @Test("what (translateAlways): an app's \"Always Translate as You Type\" turned on, then off, on one Mac is so on the other")
     func translateAlwaysOffReachesOtherMac() throws {
         let (_, a, b) = ICA.pair()
@@ -297,7 +260,6 @@ struct ICloudSyncRegressionAcceptanceTests {
         a.sync(at: 110)
         b.sync(at: 120)
         #expect(b.config.appProfiles["com.apple.mail"]?.translateAlways == true, "turning it on didn't reach B")
-        // Off in Settings → Apps (the switch leaves it out); Mail keeps its other setting.
         a.edit(at: 200) { $0.appProfiles["com.apple.mail"]?.translateAlways = nil }
         a.sync(at: 210)
         b.sync(at: 220)

@@ -1,7 +1,6 @@
 import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Models the existing pinyin behavior for an Option chord while composing: commit, then pass the key to the app.
 final class OptionCommittingPinyinEngine: PinyinEngine {
     private let base = FakeEngine()
     private var pendingCommit: String?

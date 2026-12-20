@@ -3,14 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: the two properties that
-// matter most, each over every page shape of these suites (FrontContextPageScopeShapes.swift) it applies to.
-//  1. A conversation with 200 or more characters of messages before the box: what is sent holds its last message, in
-//     "@ this" (at both request limits), `@agent` (in `<thread>`) and `@reply` (in `<thread>`), never the draft alone
-//     (the third review's finding: a formatting bar or a "Replying to …" line before the box made the scope the draft).
-//  2. A page with a sidebar, an inbox, a navigation, a banner, a details pane or a page behind a dialog: none of their
-//     text is sent, in "@ this", `@agent` and `@reply` alike (A2, B5-B11, C13, C14).
-
 struct FrontContextPageScopePropertiesAcceptanceTests {
     typealias Rig = PageScopeRig
 
@@ -41,7 +33,6 @@ struct FrontContextPageScopePropertiesAcceptanceTests {
         }
     }
 
-    /// The catalogue covers what the two properties are about.
     @Test func theShapesCoverBothProperties() {
         #expect(Self.conversations.count >= 40, "\(Self.conversations.count) conversations")
         #expect(Self.withPanes.count >= 80, "\(Self.withPanes.count) pages with panes")

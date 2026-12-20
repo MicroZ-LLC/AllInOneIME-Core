@@ -3,24 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for "front context for @" (0.7.7): the spec's points 19-23 and Revision 5's held action key
-// (2026-12-04, after the second review), written from the spec by a separate agent (AGENTS.md rule 11), through a field's
-// session with FrontContextAcceptanceTests' stand-ins. Its readings A-F and FrontContextFollowsTextAcceptanceTests' G-I
-// hold; besides:
-//  J. "Never asked; the typed sentence is translated": after a pause (0.8 s, past the spec's 0.5 s) that would have
-//     shown a chip had the text pointed, the shell was never asked and the request is the one the same keys give where
-//     the switch is off.
-//  K. "The window is the text worked on": its text is in the request, the pointer's words aren't, and the language an
-//     instruction names is.
-//  L. "A saved question": one round kept in the recent questions (`SessionServices.loadQuestionHistory`), picked by its
-//     number in @question's list (its answer shown); ⌘R asks it again.
-//  M. "Sends only after the named chip was shown": when a request first reaches the model, a panel has already shown the
-//     chip that names what was read ("Slack: conversation, 3 messages"), not only "Reading…". Revision 6 settles what
-//     Revision 5 left open: the held key never sends by itself; the next key does.
-// Revision 10 (0.7.8): One @ and `@question` read the window on the device after a typing pause whatever the words, show
-// no chip, and let the words choose only which of the two ask rows is first; one key sends. Their cases here were
-// rewritten to it (FrontContextAskRowsRig.swift's readings R1-R9); `@translate` and `@improve` keep revisions 1-7.
-
 @Suite(.serialized, FrontContextOn())
 struct FrontContextRevision5AcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
@@ -32,8 +14,6 @@ struct FrontContextRevision5AcceptanceTests {
     static let conversationChip = "Slack: conversation, 3 messages"
     static let japanese = ["Japanese", "日本語", "日语"]
 
-    /// A request as the keys write it: a command picked ("" for One @'s "@"), then the text, as pinyin (then Space) or
-    /// English letters with the input on English.
     struct Request: Sendable, CustomTestStringConvertible {
         var command: String
         var text: String
@@ -53,8 +33,6 @@ struct FrontContextRevision5AcceptanceTests {
         }
     }
 
-    /// The same keys, then a pause and ⏎, here and where the switch is off: the shell never asked, no chip, the same
-    /// request, nothing of the window in it.
     static func expectAsBeforeTheFeature(_ request: Request, sourceLocation: SourceLocation = #_sourceLocation) async {
         let today = Follows.without(english: request.english)
         request.write(today)
@@ -80,15 +58,12 @@ struct FrontContextRevision5AcceptanceTests {
         }
     }
 
-    // MARK: - 19. @translate on a sentence with a pointer in it: never asked, the sentence translated
-
     static let sentences: [Request] = [
         Request("translate", "这个怎么卖", pinyin: "zhegezenmemai"),
         Request("translate", "我很喜欢这个", pinyin: "wohenxihuanzhege"),
         Request("translate", "I love this"),
         Request("translate", "This page is under construction"),
         Request("translate", "what does this mean"),
-        // @improve, the other command that works on the text (Revision 5).
         Request("improve", "I love this"),
         Request("improve", "这个怎么卖", pinyin: "zhegezenmemai"),
     ]
@@ -98,8 +73,6 @@ struct FrontContextRevision5AcceptanceTests {
         await Self.expectAsBeforeTheFeature(request)
     }
 
-    /// Revision 5: One @'s Translate row points only by the same rule. "@这个怎么卖" may read the window for Ask AI (a
-    /// frame); the Translate row, picked with ↓, translates the typed sentence, as before the feature.
     @Test func revision5_oneAtTranslateRowTranslatesTheSentenceAsTyped() async {
         func translateRow(_ field: Field) async -> String? {
             field.type("@")
@@ -122,13 +95,10 @@ struct FrontContextRevision5AcceptanceTests {
         #expect(!Follows.sentTheWindow(field), "the window was translated: \(sent ?? "")")
     }
 
-    // MARK: - 20. @translate with only the pointer (or "into <language>", or an instruction): the window worked on
-
     struct Worked: Sendable, CustomTestStringConvertible {
         var request: Request
         var context: FrontContext
         var chip: String
-        /// A line of the window's text.
         var line: String
         var pointer: String
         var language: [String]
@@ -161,21 +131,16 @@ struct FrontContextRevision5AcceptanceTests {
         #expect(field.shell.asks == 1, "asked \(field.shell.asks) times")
     }
 
-    // MARK: - 21. Location words: a place in a sentence never asks; what is above does
-
     static let places: [Request] = [
         Request("translate", "书在桌子上面", pinyin: "shuzaizhuozishangmian"),
         Request("translate", "需要三个月以上", pinyin: "xuyaosangeyueyishang"),
     ]
 
-    /// `@translate` (revisions 1-7); One @'s case is `point21_aLocationWordAsAPlaceKeepsOneAtsUsualOrder`.
     @Test(arguments: places)
     func point21_aLocationWordAsAPlaceNeverAsks(request: Request) async {
         await Self.expectAsBeforeTheFeature(request)
     }
 
-    /// Rewritten (revision 10) from One @'s case of the test above (was: never asked): "the temperature is above 30
-    /// degrees" doesn't point: the usual order, the window read on the device but never sent, ⏎ as without the feature.
     @Test func point21_aLocationWordAsAPlaceKeepsOneAtsUsualOrder() async {
         await AskRowsRig.expectUsualOrder(Request("", "the temperature is above 30 degrees"))
     }
@@ -185,16 +150,11 @@ struct FrontContextRevision5AcceptanceTests {
         Request("", "summarize the message above"),
     ]
 
-    /// Rewritten (revision 10; was: the chip in the header, then ⏎): what is above points: the second row first and
-    /// highlighted, naming the window; one ⏎ sends it.
     @Test(arguments: above)
     func point21_aLocationWordForWhatIsAbovePutsTheSecondRowFirst(request: Request) async {
         await AskRowsRig.expectSecondFirstAndSent(request)
     }
 
-    /// Revision 5 (from this agent's round 2): "他说的" as the whole request (@translate: the window is what is worked on,
-    /// revisions 1-7) and after a request verb (One @, rewritten to revision 10: the second row first, one ⏎ sends the
-    /// window); the 的 that belongs to the pointer isn't stripped.
     @Test func revision5_heSaidAsTheWholeRequestAndAfterAVerb() async {
         let translate = Field(Shell(Suite.window))
         translate.pick("translate")
@@ -207,8 +167,6 @@ struct FrontContextRevision5AcceptanceTests {
 
         await AskRowsRig.expectSecondFirstAndSent(Request("", "总结他说的", pinyin: "zongjietashuode"))
     }
-
-    // MARK: - 23. ⌘R on a saved question with a pointer: never asked
 
     @Test(arguments: ["what does this page say", "总结这个"])
     func point23_askingASavedQuestionAgainNeverReadsTheWindow(question: String) async {
@@ -234,13 +192,6 @@ struct FrontContextRevision5AcceptanceTests {
         #expect(!Follows.sentTheWindow(field), "the window went: \(prompt)")
     }
 
-    // MARK: - Revision 5: the held action key sends only after the named chip was shown
-
-    /// Point 6's way: the window is being read when the action key comes, the key is held. Nothing reaches the model
-    /// before the chip that names what was read has shown (reading M), nor by the held key at all (Revision 6); the next
-    /// key sends the request with the window, once. `@translate` (revisions 1-7); `@question`'s case, rewritten to
-    /// revision 10 (the held key sends once read, no second key), is FrontContextRevision6AcceptanceTests'
-    /// `point27_questionReturnWhileReadingSendsOnceRead`.
     @Test(arguments: [Request("translate", "这个", pinyin: "zhege")])
     func revision5_heldActionKeySendsOnlyAfterTheNamedChipWasShown(request: Request) async {
         let field = Field(Shell(Suite.conversation, held: true))
@@ -262,10 +213,6 @@ struct FrontContextRevision5AcceptanceTests {
         #expect(field.model.requests.count == 1, "\(field.model.requests.count) requests")
     }
 
-    /// Rewritten (revision 10; was revision 3's hold path: the key that made the text point brought the window, another
-    /// key while "Reading…" showed sent nothing, the key after the chip sent). Now one key: "summarize this", a pause (the
-    /// second row first), ⏎ while "Reading…" shows is held, and a second ⏎ meanwhile sends nothing more: once read,
-    /// exactly one request goes, with the window. One @ and `@question`.
     @Test(arguments: ["", "question"])
     func revision5_actionKeyDuringReadingInTheHoldPathDoesNotSend(command: String) async throws {
         typealias Rig = AskRowsRig

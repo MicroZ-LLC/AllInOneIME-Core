@@ -3,12 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The settings as a settings window changes them (`SettingsStore`): the Mac's window and Windows' Settings app (over the
-/// wire) share it. Each test has a config file of its own in a temporary folder, and keys only in an in-memory store
-/// (`Platform.override`): the user's are never touched.
 struct SettingsStoreTests {
-    /// A config file as a person might have left it: keys in their own order, spacing of their own, a key this version
-    /// doesn't know. Its `maxTokens` is the default before 0.6.7, which reads as today's (2000).
     static let handWritten = """
         {
           "provider" : "anthropic",
@@ -34,34 +29,27 @@ struct SettingsStoreTests {
 
     func text(_ url: URL) throws -> String { String(decoding: try Data(contentsOf: url), as: UTF8.self) }
 
-    /// A change elsewhere, dated later than the file was: what a store reading it again must see.
     func writeElsewhere(_ text: String, to url: URL) throws {
         try Data(text.utf8).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: url.path)
     }
 
-    /// A platform whose secret store is in memory, for what `body` does.
     func withMemorySecrets<T>(_ body: () throws -> T) rethrows -> T {
         var platform = Platform.current
         platform.secrets = .inMemory()
         return try Platform.$override.withValue(platform, operation: body)
     }
 
-    // MARK: The file
-
-    /// A save writes only the keys that changed, in place: every other key keeps its text (spacing, numbers, a later
-    /// version's key and field), and nothing is written when nothing changed.
     @Test func aSaveWritesOnlyWhatChanged() throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
         #expect(store.canSave && store.config.provider == .anthropic && store.config.maxTokens == 2000)
-        store.save()  // nothing changed: nothing written
+        store.save()
         #expect(try text(url) == Self.handWritten)
         store.config.maxTokens = 1500
         store.save()
         #expect(try text(url) == Self.handWritten.replacingOccurrences(of: "\"maxTokens\": 1000", with: "\"maxTokens\": 1500"))
         #expect(store.saveError == nil)
-        // A provider's field: only that field of the object.
         store.setProviderField(.anthropic, \.model, to: "  claude-sonnet-5-5 ")
         let written = try text(url)
         #expect(written.contains("\"claude-sonnet-5-5\"") && written.contains("\"aFieldOfLater\"")
@@ -69,12 +57,10 @@ struct SettingsStoreTests {
         #expect(try Config.load(from: url).anthropic.model == "claude-sonnet-5-5")
     }
 
-    /// A provider's text field: trimmed, an empty one unset (the default then applies, never written as if typed), and
-    /// nothing written when it doesn't change.
     @Test func aProviderFieldAsTyped() throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
-        store.setProviderField(.anthropic, \.model, to: "claude-haiku-5-5")  // as it is
+        store.setProviderField(.anthropic, \.model, to: "claude-haiku-5-5")
         #expect(try text(url) == Self.handWritten)
         store.setProviderField(.openai, \.baseURL, to: "   ")
         #expect(store.config.openai.baseURL == nil && store.config.settings(for: .openai).baseURL != nil)
@@ -82,10 +68,6 @@ struct SettingsStoreTests {
         #expect(store.config.openai.effort == "")
     }
 
-    /// A provider's text pasted with spaces or a line break around it (from a console, a table in the docs): saved
-    /// without them, Amazon Bedrock's model ID and region as the other providers' fields; a blank region unset (the
-    /// profile's applies). GitHub #65: the Mac's window saved Bedrock's as pasted, and every request failed ("Invalid
-    /// region: us-west-2 ", the space unseen).
     @Test func aPastedProviderFieldIsSavedTrimmed() throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
@@ -105,15 +87,13 @@ struct SettingsStoreTests {
         #expect(try Config.load(from: url).region == nil)
     }
 
-    /// Without a file the settings are a new user's (`fresh`, when given), and the first save writes the whole file, as
-    /// `Config.write` does.
     @Test func noFileYet() throws {
         let url = try folder().appendingPathComponent("config.json")
         var fresh = Config.default
         fresh.inputLanguages = [.english, .chinese]
         let store = SettingsStore(configURL: url, fresh: { fresh })
         #expect(store.canSave && store.config == fresh)
-        store.save()  // nothing changed yet
+        store.save()
         #expect(!FileManager.default.fileExists(atPath: url.path))
         store.config.typeOut = true
         store.save()
@@ -124,7 +104,6 @@ struct SettingsStoreTests {
         #expect(try Data(contentsOf: url) == Data(contentsOf: whole))
     }
 
-    /// A file that can't be read is left as it is: the error says why, and nothing is saved over it.
     @Test func aBrokenFileIsLeftAlone() throws {
         let broken = "{ \"maxTokens\": 1000,, }"
         let url = try file(broken)
@@ -133,13 +112,11 @@ struct SettingsStoreTests {
         store.setStyle(RewriteStyle.catalog[0], on: !store.isStyleOn(RewriteStyle.catalog[0]))
         store.save()
         #expect(try text(url) == broken)
-        // Fixed elsewhere: read again, and saving works.
         try writeElsewhere("{\"maxTokens\": 900}", to: url)
         store.reloadIfChanged()
         #expect(store.canSave && store.loadError == nil && store.config.maxTokens == 900)
     }
 
-    /// A preview (`persists` false) never writes, and never saves or removes a key.
     @Test func aPreviewWritesNothing() throws {
         let url = try file(Self.handWritten)
         try withMemorySecrets { () throws in
@@ -152,14 +129,12 @@ struct SettingsStoreTests {
         }
     }
 
-    /// What changed elsewhere (an input method's menu, sync, an editor) is read again before it is shown, and a save
-    /// doesn't put back what was there before; observers hear of it.
     @Test func readAgainWhenChangedElsewhere() throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
         var heard: [SettingsStore.Change] = []
         let observation = store.observe { heard.append($0) }
-        store.reloadIfChanged()  // not changed: not read
+        store.reloadIfChanged()
         #expect(heard.isEmpty)
         try writeElsewhere(Self.handWritten.replacingOccurrences(of: "\"maxTokens\": 1000", with: "\"maxTokens\": 700"), to: url)
         store.reloadIfChanged()
@@ -172,7 +147,6 @@ struct SettingsStoreTests {
         #expect(heard == [.config, .config])
     }
 
-    /// A save reads the file back: what was written elsewhere meanwhile (another key) is kept, and then shown.
     @Test func aSaveKeepsWhatWasWrittenMeanwhile() throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
@@ -184,9 +158,6 @@ struct SettingsStoreTests {
         #expect(store.config.maxTokens == 800)
     }
 
-    /// A save that fails (a folder that can't be written) says why and goes back to the file as it is: what wasn't saved
-    /// isn't shown as saved, nor written by the next save of something else. A save with nothing to save after it
-    /// clears the error: the file has what is shown.
     @Test func aFailedSaveGoesBack() throws {
         let url = try file(Self.handWritten)
         let store = SettingsStore(configURL: url)
@@ -197,17 +168,15 @@ struct SettingsStoreTests {
             store.config.maxTokens = 1500
             store.save()
         }
-        guard failed else { return }  // a folder nothing keeps from being written (run as root)
+        guard failed else { return }
         #expect(store.saveError != nil && store.failedSaves == 1)
         #expect(store.config.maxTokens == 2000 && heard == [.config, .status, .config])
         #expect(try text(url) == Self.handWritten)
-        // Writable again: the next change is saved, and only it.
         store.config.typeOut = true
         store.save()
         #expect(store.saveError == nil)
         let now = try Config.load(from: url)
         #expect(now.typeOut && now.maxTokens == 2000)
-        // Failed again; then nothing left to save: no error.
         _ = try whileReadOnly(url.deletingLastPathComponent()) {
             store.config.maxTokens = 3000
             store.save()
@@ -217,7 +186,6 @@ struct SettingsStoreTests {
         #expect(store.saveError == nil && store.config.maxTokens == 2000)
     }
 
-    /// The interface language not saved: back to the one the file has, in the process too.
     @Test func anInterfaceLanguageNotSaved() async throws {
         let url = try file(#"{"uiLanguage": "en"}"#)
         let store = SettingsStore(configURL: url)
@@ -228,8 +196,6 @@ struct SettingsStoreTests {
         }
     }
 
-    /// The file deleted while the store is in use (Windows' engine runs all along): read again as the store's new
-    /// user's settings (`fresh`, Windows' with Chinese), not `Config.fresh`, and the next change is saved over those.
     @Test func aFileDeletedLater() throws {
         let url = try file(#"{"maxTokens": 1500}"#)
         var fresh = Config.default
@@ -245,21 +211,15 @@ struct SettingsStoreTests {
         #expect(written.inputLanguages == [.english, .chinese] && written.typeOut && written.maxTokens == fresh.maxTokens)
     }
 
-    // MARK: Lists
-
-    /// Commands are saved and deleted by name in the list as the file has it now (sync may have changed it); a name
-    /// another command has by now isn't saved.
     @Test func commandsByName() throws {
         let url = try file("{}")
         let store = SettingsStore(configURL: url)
         #expect(store.saveCommand(CustomCommand(name: "polite", type: .prompt, prompt: "Make it polite"), editing: nil))
         #expect(store.saveCommand(CustomCommand(name: "terse", type: .prompt, prompt: "Make it short"), editing: nil))
-        // Elsewhere, "brief" was added first in the list.
         var elsewhere = try Config.load(from: url)
         elsewhere.customCommands.insert(CustomCommand(name: "brief", type: .prompt, prompt: "Brief"), at: 0)
         try elsewhere.write(to: url)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: url.path)
-        // Renaming "terse" to "brief" now takes another command's name: not saved.
         #expect(!store.saveCommand(CustomCommand(name: "brief", type: .prompt, prompt: "Short"), editing: "terse"))
         #expect(store.config.customCommands.map(\.name) == ["brief", "polite", "terse"])
         store.deleteCommand(named: "polite")
@@ -267,7 +227,6 @@ struct SettingsStoreTests {
         #expect(store.otherCommands(than: "terse").map(\.name) == ["brief"])
     }
 
-    /// The words hidden from the AI: the field's edit on the list as the file has it now.
     @Test func hiddenWords() throws {
         let url = try file("{}")
         let store = SettingsStore(configURL: url)
@@ -275,7 +234,6 @@ struct SettingsStoreTests {
         #expect(try Config.load(from: url).redaction.customWords == ["Acme", "Project X"])
     }
 
-    /// Input languages: one to five, the first the default; removing the only one leaves English.
     @Test func inputLanguages() throws {
         let store = SettingsStore(configURL: try file("{\"inputLanguages\": [\"en\"]}"))
         store.addInputLanguage(.chinese)
@@ -283,7 +241,7 @@ struct SettingsStoreTests {
         #expect(store.config.inputLanguages == [.english, .chinese, .french] && store.config.defaultInput == .english)
         store.moveInputLanguage(.chinese, by: -1)
         #expect(store.config.inputLanguages == [.chinese, .english, .french] && store.config.defaultInput == .chinese)
-        store.moveInputLanguage(.chinese, by: -1)  // the first already
+        store.moveInputLanguage(.chinese, by: -1)
         #expect(store.config.inputLanguages.first == .chinese)
         store.makeDefaultInput(.french)
         #expect(store.config.inputLanguages == [.french, .chinese, .english] && store.config.defaultInput == .french)
@@ -294,7 +252,6 @@ struct SettingsStoreTests {
         #expect(store.config.inputLanguages == [.english])
     }
 
-    /// Output languages: one always stays, and the first is the one in use.
     @Test func outputLanguages() throws {
         let store = SettingsStore(configURL: try file("{\"outputLanguages\": [\"en\"]}"))
         let french = try #require(OutputLanguage.catalog.first { $0.code == "fr" })
@@ -305,7 +262,6 @@ struct SettingsStoreTests {
         #expect(store.config.outputLanguages == [french])
     }
 
-    /// "Remember recent questions" off: the shell deletes the ones kept; on again, nothing is deleted.
     @Test func forgettingQuestions() throws {
         let store = SettingsStore(configURL: try file("{}"))
         var forgotten = 0
@@ -315,11 +271,9 @@ struct SettingsStoreTests {
         #expect(forgotten == 1 && store.config.rememberQuestions)
     }
 
-    /// The interface language, switched at once and saved (as "zh" and "en" for those two, as older versions read them).
     @Test func interfaceLanguage() async throws {
         let url = try file("{}")
         let store = SettingsStore(configURL: url)
-        // The process's language: in turn with the other tests that set it.
         try await withInterfaceLanguage("en") { () throws in
             store.setUILanguage("fr")
             #expect(UIText.choice == "fr")
@@ -327,7 +281,6 @@ struct SettingsStoreTests {
         }
     }
 
-    /// Notes: a folder destination without a folder asks for one first (cancelled: nothing changes).
     @Test func notesDestination() throws {
         let url = try file("{}")
         let store = SettingsStore(configURL: url)
@@ -339,7 +292,6 @@ struct SettingsStoreTests {
         #expect(store.config.notes.folder == "~/Vault" && store.config.notes.destination == .folder)
     }
 
-    /// Extensions: switched off by id, folders added and found ones hidden.
     @Test func extensions() throws {
         let url = try file("{}")
         let store = SettingsStore(configURL: url)
@@ -352,10 +304,6 @@ struct SettingsStoreTests {
         #expect(store.config.extensionFolders.filter { $0 == "~/Scripts" }.count == 1)
     }
 
-    // MARK: Keys
-
-    /// Keys go to the secret store, never the config file; a blank one saves nothing and removes nothing; observers
-    /// hear of each.
     @Test func keysInTheSecretStore() throws {
         let url = try file(Self.handWritten)
         try withMemorySecrets { () throws in
@@ -376,7 +324,6 @@ struct SettingsStoreTests {
         }
     }
 
-    /// As a key row says it.
     @Test func keyStateText() {
         #expect(KeyState(.keychain, ending: "a1b2").text(missing: "none").hasPrefix("✓ "))
         #expect(KeyState(.environment("OPENAI_API_KEY"), ending: nil).isSet)
@@ -385,11 +332,6 @@ struct SettingsStoreTests {
     }
 }
 
-/// `body` with `folder` read-only (a save into it fails), then writable again. False, `body` not run, where that keeps
-/// nothing from writing there (root). On Windows, where a folder's read-only attribute keeps nothing from being written
-/// in it (nor a file's from being replaced by an atomic write), writing is denied to everyone on the folder and what is
-/// in it (`denyWrites`), then allowed again; no one writes past that (an administrator neither), so a folder it can't
-/// make read-only is the helper broken: an issue, not a test skipped quietly.
 func whileReadOnly(_ folder: URL, _ body: () throws -> Void) throws -> Bool {
     #if os(Windows)
     guard let restore = denyWrites(in: folder) else {

@@ -3,13 +3,7 @@
 import Foundation
 import Testing
 
-// MARK: - The production code against the table, by client
-
-/// What `ComposerSession.map` does with each row of the effect table (`EffectPrivilegeTable.swift`), by who asks (an
-/// untrusted client, a trusted one in front or not) and from where (a key, a click in the engine's panel, later work).
 struct EffectPrivilegeByClientAcceptanceTests {
-    /// An untrusted client (and one in an AppContainer), whatever the origin: a privileged effect only gets the notice,
-    /// with no `allowForeground`; the rest are done exactly (`Rig.expectDone`).
     @Test(arguments: EffectTable.rows)
     func anUntrustedClientGetsNoPrivilegedEffect(_ row: EffectRow) {
         for peer in [WirePeer.untrustedClient, .sandboxedClient] {
@@ -27,9 +21,6 @@ struct EffectPrivilegeByClientAcceptanceTests {
         }
     }
 
-    /// A trusted client: everything is done exactly (`Rig.expectDone`): an output as the table's `outputs` says (a
-    /// commit after the key says so), an effect for the host with its own payload and request id; `allowForeground`
-    /// comes first exactly for the effects that take the foreground, and only for a client that asked for it.
     @Test(arguments: EffectTable.rows)
     func aTrustedClientInTheForegroundGetsEverything(_ row: EffectRow) {
         for allows in [true, false] {
@@ -39,9 +30,6 @@ struct EffectPrivilegeByClientAcceptanceTests {
         }
     }
 
-    /// A trusted client whose window isn't in front: the check column. From a key every privileged effect is refused;
-    /// from a click in the engine's panel or later work only the delayed window read is. What isn't refused is done
-    /// exactly (`Rig.expectDone`).
     @Test(arguments: EffectTable.rows)
     func aTrustedClientInTheBackground(_ row: EffectRow) {
         let refusedNotice = "sid 1: notice \(ComposerSession.backgroundNotice)"
@@ -63,7 +51,6 @@ struct EffectPrivilegeByClientAcceptanceTests {
         }
     }
 
-    /// From a key, the foreground is asked once for all the key's effects, not once per effect.
     @Test func theForegroundIsAskedOncePerKey() {
         final class CountingHost: WireHost, @unchecked Sendable {
             var asked = 0

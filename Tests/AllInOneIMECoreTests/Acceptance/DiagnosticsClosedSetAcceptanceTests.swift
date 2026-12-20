@@ -3,25 +3,15 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for row 6 of the 0.7.9 quality plan, written from the decision, not from a fix: diagnostics carry no
-// text from outside. An error's type or code goes on to the log, the trace, the draft's prompt and the issue's address
-// only when it matches `^[A-Za-z0-9_.:-]{1,40}$`; anything else is the literal `other`. (The rig: DiagnosticsClosedSetRig.)
-//
-// Here every error arm of every provider and of Notion, read from a stub server by the product's own client, then put
-// through the functions the session puts it through (`InputSession.errorKind`, the trace, `IssueDraft.prompt`,
-// `IssueReport.url`). DiagnosticsClosedSetSessionTests does it end to end in a session for a few of them.
-
-/// What a case's kind must say where its type goes: `other`, the server's own short code, or nothing from the server.
 enum DXExpected: Equatable {
     case other
     case code(String)
-    /// The server sent no type: nothing of its is in the kind (a control: these pass today).
     case none
 }
 
 struct DXCase {
     let name: String
-    let provider: Provider?  // nil: Notion
+    let provider: Provider?
     let reply: DXStub.Reply
     let expected: DXExpected
 }
@@ -34,7 +24,6 @@ struct DiagnosticsClosedSetAcceptanceTests {
 
     static func errorObject(_ status: Int, _ error: [String: Any]) -> DXStub.Reply { DXStub.json(status, ["error": error]) }
 
-    /// An HTTP error's body (the status isn't 200).
     static let httpCases: [DXCase] = [
         DXCase(name: "anthropic type with spaces", provider: .anthropic,
                reply: anthropic(400, ["type": DXS.typeWithSpaces, "message": DXS.message, "param": DXS.param]), expected: .other),
@@ -85,7 +74,6 @@ struct DiagnosticsClosedSetAcceptanceTests {
         DXCase(name: "bedrock plain-text body", provider: .bedrock, reply: DXStub.text(500, DXS.plainBody), expected: .none),
     ]
 
-    /// An error once the answer started (HTTP 200).
     static let streamCases: [DXCase] = [
         DXCase(name: "anthropic stream error type with quotes", provider: .anthropic,
                reply: DXStub.events([["type": "error", "error": ["type": DXS.quotes, "message": DXS.message]]]), expected: .other),
@@ -117,7 +105,6 @@ struct DiagnosticsClosedSetAcceptanceTests {
                expected: .code("throttlingException")),
     ]
 
-    /// Notion's answer to a note's save.
     static let notionCases: [DXCase] = [
         DXCase(name: "notion code with spaces", provider: nil,
                reply: DXStub.json(400, ["object": "error", "status": 400, "code": DXS.typeWithSpaces, "message": DXS.message]),
@@ -135,7 +122,6 @@ struct DiagnosticsClosedSetAcceptanceTests {
         DXCase(name: "notion non-JSON body", provider: nil, reply: DXStub.text(400, DXS.html, type: "text/html"), expected: .none),
     ]
 
-    /// Every case's error, read by the product's client; what it became on each surface.
     static func check(_ cases: [DXCase]) async throws {
         for item in cases {
             let error: Error?
@@ -165,7 +151,6 @@ struct DiagnosticsClosedSetAcceptanceTests {
         }
     }
 
-    /// Each case's error, one test each: which arms leak (a sentinel on a surface) and which don't, named in the report.
     @Test(arguments: httpCases.map(\.name) + streamCases.map(\.name) + notionCases.map(\.name))
     func oneCase(_ name: String) async throws {
         try await Self.check((Self.httpCases + Self.streamCases + Self.notionCases).filter { $0.name == name })

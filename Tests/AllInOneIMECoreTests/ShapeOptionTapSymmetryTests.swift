@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The shape-code trigger is a grave key to the engine after pinyin has started.
 private final class SymmetryEngine: PinyinEngine {
     let base = FakeEngine()
 
@@ -28,9 +27,6 @@ private final class SymmetryEngine: PinyinEngine {
     func selectSchema(_ id: String) -> Bool { true }
 }
 
-/// The right Option's press and release while pinyin is typed with shape codes on go to the app together or not at all
-/// (the owner, 2026-11-26): an app that follows the modifiers from their changes never gets one without the other. And
-/// what is no tap of the key on its own (fn held, a press told again after a chord, a key in secure input) types no "`".
 @Suite("Shape-code right Option tap: the app gets both of its changes or neither", .serialized)
 struct ShapeOptionTapSymmetryTests {
     private func host() -> (FakeHost, SymmetryEngine) {
@@ -49,12 +45,10 @@ struct ShapeOptionTapSymmetryTests {
 
     private static let rightDown: KeyModifiers = [.option, .rightOption]
 
-    /// Whether the session took the change for itself (kept from the app).
     private func tell(_ host: FakeHost, _ key: Key, _ modifiers: KeyModifiers, at time: Double) -> Bool {
         host.session.handle(.modifiers(ModifierChange(key: key, modifiers: modifiers, timestamp: time), host.context)).handled
     }
 
-    /// `tell` for the right Option.
     private func tell(_ host: FakeHost, _ modifiers: KeyModifiers, at time: Double) -> Bool {
         tell(host, .modifier(.option, .right), modifiers, at: time)
     }
@@ -98,8 +92,6 @@ struct ShapeOptionTapSymmetryTests {
         #expect(press == release)
     }
 
-    /// Another modifier's change reaches the app with Option among its flags: the app knows the key is down from then, so
-    /// it gets the release.
     @Test func theReleaseReachesAnAppToldOfTheKeyByAnotherModifiersChange() {
         let (host, engine) = host()
         host.type("yu")
@@ -117,7 +109,6 @@ struct ShapeOptionTapSymmetryTests {
         #expect(!tell(host, [], at: 8.1))
     }
 
-    // Item 5: fn held is no tap of the key on its own.
     @Test func aTapWithFnHeldTypesNothingAndIsTheApps() {
         let (host, engine) = host()
         host.type("yu")
@@ -127,7 +118,6 @@ struct ShapeOptionTapSymmetryTests {
         #expect(!press && !release)
     }
 
-    // Item 6: the key told down again after a chord's other modifier went up is the same press, no new one.
     @Test func aPressToldAgainAfterAChordIsNoTap() {
         let (host, engine) = host()
         host.type("yu")
@@ -141,7 +131,6 @@ struct ShapeOptionTapSymmetryTests {
         #expect(!press && !again && !release)
     }
 
-    // Item 6: a key that secure input took ends the press before it as any key does (the action key's tap too).
     @Test func aKeyTakenBySecureInputEndsThePress() {
         let (host, _) = host()
         _ = tell(host, Self.rightDown, at: 11)

@@ -3,20 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for rules of 0.7.8 that no test held (the test-quality review of release-0.7.8: each rule below was
-// broken in the code and every test still passed). Written by a separate agent from the rules as the review states them,
-// not from the implementation's tests (AGENTS.md rule 11). Each test goes through the field's session (`FakeHost`) where
-// the rule is the session's, or the composer where the rule is the conversation's own keys; the stand-ins are the
-// acceptance suites' (`FrontContextAcceptanceTests`' field and shell, `QCStubProtocol`'s Claude API endpoint).
-//  1. Secure input refuses every round of a conversation, not only the first: a later round sends nothing.
-//  2. With the privacy switch (`agentPageContext`) off, `@agent` and `@reply` in Chrome never read the page.
-//  3. A custom redaction word inside text the request escapes (a selection `@reply` answers: "AT&T" is "AT&amp;T" in
-//     its XML) comes back as the user wrote it in what is inserted.
-//  5. Ask AI with what's in front, on Finder's files: the row names the files and that their text goes too.
-//  6. Part of a message selected with the mouse, ⇧⏎ inserts that part (typed out where results are typed).
-//  7. ⌘V in a conversation pastes on its line in every app, those that paste on ⌘V themselves too (Terminal, Notes).
-//  8. A conversation too long for the model's context goes fitted (round 1 and the latest kept), and the panel says
-//     the earlier rounds were shortened.
 @Suite(.serialized, FrontContextOn())
 struct Review078GapsAcceptanceTests {
     typealias Suite = FrontContextAcceptanceTests
@@ -27,13 +13,8 @@ struct Review078GapsAcceptanceTests {
     private static let commandV = KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command)
     private static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
 
-    /// Everything a panel shows, as one text.
     private static func shown(_ panel: PanelModel?) -> String { panel.map(Suite.text(of:)) ?? "" }
 
-    // MARK: - 1. Secure input and a conversation's later round
-
-    /// An `@question` answered with secure input off; then secure input comes on (a password field elsewhere, the lock
-    /// screen) and the next question is typed and sent: nothing reaches the AI, and the panel says why.
     @Test func r1_secureInputRefusesALaterRoundOfAConversation() async throws {
         let field = Field(Shell(nil), english: true, reader: false)
         field.pick("question")
@@ -50,8 +31,6 @@ struct Review078GapsAcceptanceTests {
         #expect(field.model.requests.count == 1, "a later round went to the AI during secure input: \(field.model.requests.map(\.prompt))")
         #expect(Self.shown(field.host.panel).contains("Secure input is on"), "no word of secure input: \(Self.shown(field.host.panel))")
     }
-
-    // MARK: - 2. The privacy switch off: no Chrome page for @agent and @reply
 
     typealias ChromeField = FrontContextOffAcceptanceTests.ChromeField
 
@@ -71,10 +50,6 @@ struct Review078GapsAcceptanceTests {
         #expect(field.pageReads.withLock { $0 } == 0, "the page was read \(field.pageReads.withLock { $0 }) times")
     }
 
-    // MARK: - 3. A custom redaction word in escaped text, through the session
-
-    /// "Call AT&T" selected, "AT&T" a custom word to hide: `@reply confirm` sends neither form of it, and the reply picked
-    /// goes in after the message with "AT&T" as written (not "AT&amp;T", the form the request's XML has it in).
     @Test func r3_aCustomWordInTheSelectionComesBackAsWrittenInTheReply() async throws {
         try await withInterfaceLanguage("en") {
             var config = Suite.config()
@@ -105,8 +80,6 @@ struct Review078GapsAcceptanceTests {
         }
     }
 
-    // MARK: - 5. Finder's files: their text goes too, and the row says so
-
     static let finderFiles = FrontContext(app: "Finder", source: .files([
         FrontContext.File(name: "a.txt", path: "/Users/someone/a.txt", contents: "hello"),
         FrontContext.File(name: "b.png", path: "/Users/someone/b.png"),
@@ -124,8 +97,6 @@ struct Review078GapsAcceptanceTests {
         Words(language: "zh-Hans", row: "问 AI · 带上眼前的内容", comment: "Finder：2 个文件 · 1 个文件的内容也会发送"),
     ]
 
-    /// `@question 上面说的是什么意思` in front of two files selected in Finder, one with text: once read, the second ask row's
-    /// words are the chip and the note that the file's text goes too, exactly, in the interface language.
     @Test(arguments: words)
     func r5_finderFilesRowSaysTheirTextGoesToo(words: Words) async throws {
         var config = Suite.config()
@@ -140,13 +111,10 @@ struct Review078GapsAcceptanceTests {
         #expect(comment() == words.comment, "the row says: \(comment() ?? "nil")")
     }
 
-    // MARK: - 6 and 7. The conversation's keys (the composer)
-
     private static func type(_ text: String, in composer: Composer) {
         for character in text { _ = composer.handleKeyDown(character == " " ? spaceKey : k(String(character))) }
     }
 
-    /// An `@question` answered "First line\nSecond line", its line empty.
     private static func chat() -> Composer {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.setInputMode(.english)
@@ -166,8 +134,6 @@ struct Review078GapsAcceptanceTests {
         PanelPresenter(config: .default, language: "en", terms: .mac).model(for: composer).rows.firstIndex { $0.text.contains("First line") }
     }
 
-    /// "First" dragged over in the answer, then ⇧⏎: "First" goes in, not the whole answer; where the app's results are typed
-    /// out (`typesResults`), it is typed out.
     @Test(arguments: [false, true])
     func r6_partOfAMessageSelectedInsertsOnlyThatPart(typesResults: Bool) throws {
         let composer = Self.chat()
@@ -187,8 +153,6 @@ struct Review078GapsAcceptanceTests {
                 "the whole answer went in: \(insert.effects)")
     }
 
-    /// In an app that pastes on ⌘V itself (`pastesIntoDraft` false: Terminal, Notes), ⌘V in a conversation still pastes
-    /// on its line, at the caret.
     @Test func r7_commandVPastesOnTheConversationsLineInAnAppThatPastesItself() throws {
         let composer = Self.chat()
         composer.pastesIntoDraft = false
@@ -206,11 +170,6 @@ struct Review078GapsAcceptanceTests {
         #expect(composer.refineText == "aXb" && composer.isQuestionChat, "the line: \(composer.refineText)")
     }
 
-    // MARK: - 8. A long conversation fitted to the model's context
-
-    /// Sixty rounds of long answers from a model whose context the code doesn't know (`QuestionChat.defaultContextSize`):
-    /// the last request keeps round 1 and the latest question, leaves rounds out between them, and the panel says the
-    /// earlier rounds were shortened.
     @Test func r8_aLongConversationIsFittedAndThePanelSaysSo() async throws {
         try await withInterfaceLanguage("en") {
             let stub = "fit-\(UUID().uuidString.lowercased()).test"
@@ -250,7 +209,6 @@ struct Review078GapsAcceptanceTests {
             #expect(users.first?.contains("round 1 please") == true, "round 1 isn't first: \(users.first ?? "none")")
             #expect(users.last?.contains("round \(rounds) please") == true, "the latest question isn't last: \(users.last ?? "none")")
             #expect(users.count < rounds, "every round went: \(users.count) questions")
-            // Left out between round 1 and the latest that fit: the rounds after round 1 first.
             #expect(!users.contains { $0.contains("round 2 please") }, "round 2 went: \(users.count) questions")
             #expect(host.panel?.detail?.contains("earlier rounds shortened") == true, "the panel's detail: \(host.panel?.detail ?? "nil")")
         }

@@ -3,15 +3,11 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Clipboard history's filter and pages beyond the acceptance tests: pinyin in mixed text, a long text, Chinese input
-/// with marks typed, pages of what a filter keeps, ⇧↓ past a page's end and a page turned with a selection, a page of rows
-/// filtered as more, where typing doesn't filter (a command), and the footers that say so.
 @Suite(.serialized)
 struct ClipboardHistoryFilterTests {
     private let backspace = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}")
     private let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
 
-    /// A focused field, its history `texts` (newest first, the clipboard the newest), ⌃V pressed.
     private func host(_ texts: [String], chinese: Bool = false, terminal: Bool = false) -> FakeHost {
         let composer = Composer()
         composer.setInputMode(chinese ? .chinese : .english)
@@ -43,15 +39,12 @@ struct ClipboardHistoryFilterTests {
         for missed in ["fbx", "fabuv3", "zz", "releasex"] {
             #expect(!ClipboardFilter.matches(mixed, missed), "\(missed)")
         }
-        // Traditional characters too; a text without Chinese only by its text.
         #expect(ClipboardFilter.matches(key("發佈說明"), "fbsm") && ClipboardFilter.matches(key("發佈說明"), "fabushuo"))
         #expect(key("git status").spelled == nil && !ClipboardFilter.matches(key("git status"), "gitstatus"))
-        // The permission row is never found.
         #expect(ClipboardFilter.key(.permission, language: "en") == nil)
     }
 
     @Test func üIsTypedVAndFullWidthIsFolded() {
-        // ü as rime users type it (lv, nv), and as before (lu); full-width letters and digits as their ASCII forms.
         #expect(ClipboardFilter.matches(key("绿色"), "lvse") && ClipboardFilter.matches(key("绿色"), "luse"))
         #expect(ClipboardFilter.matches(key("女儿"), "nver") && ClipboardFilter.matches(key("女儿"), "nv"))
         #expect(ClipboardFilter.matches(key("订单１２３４５"), "12345") && ClipboardFilter.matches(key("订单１２３４５"), "dingdan12345"))
@@ -74,7 +67,6 @@ struct ClipboardHistoryFilterTests {
             try #require(h.panel?.input?.text == ": 4")
             #expect(h.panel?.rows.map(\.text) == ["release: 42"])
             #expect(h.marked.isEmpty && !h.composer.engineState.isComposing && h.panel?.candidates == nil)
-            // Letters right after: still the filter's, never pinyin.
             let pinyin = host(texts, chinese: true)
             pinyin.type("fabu")
             #expect(pinyin.panel?.input?.text == "fabu" && pinyin.panel?.rows.map(\.text) == ["发布：v2"])
@@ -83,8 +75,6 @@ struct ClipboardHistoryFilterTests {
         }
     }
 
-    /// #178: with a filter typed → isn't the list's to turn: the filter goes in as typed, and the keys are the app's
-    /// again. ↓ past the page's end shows the rows after it.
     @Test func aFiltersRowsScrollRightPutsTheFilterInAndBackspaceStartsAgainOnTheFirst() async throws {
         try await withInterfaceLanguage("en") {
             let h = host((1...8).map { "memo \($0)" } + (1...4).map { "note \($0)" })
@@ -96,18 +86,15 @@ struct ClipboardHistoryFilterTests {
 
             let typed = host((1...8).map { "memo \($0)" } + (1...4).map { "note \($0)" })
             typed.type("memo")
-            // As in the @ list: the filter goes in, and → itself goes on to the app.
             #expect(!typed.press(FakeHost.right), "→ goes on to the app, after the filter went in")
             #expect(typed.document == "memo" && typed.panel == nil)
-            // A terminal wouldn't act on the key after text went in during it: there → only ends the list, as the @ list's.
             let terminal = host((1...8).map { "memo \($0)" } + (1...4).map { "note \($0)" }, terminal: true)
             terminal.type("memo")
             #expect(terminal.press(FakeHost.right) && terminal.document == "memo" && terminal.panel == nil)
             let widened = host((1...8).map { "memo \($0)" } + (1...4).map { "note \($0)" })
             widened.type("memo 8")
             #expect(widened.panel?.rows.map(\.text) == ["memo 8"])
-            #expect(!widened.press(FakeHost.right) && widened.panel == nil && widened.document == "memo 8")  // one page too
-            // ← with a filter typed is as on one page: the panel hides and the key goes on.
+            #expect(!widened.press(FakeHost.right) && widened.panel == nil && widened.document == "memo 8")
             let left = host((1...8).map { "memo \($0)" } + (1...4).map { "note \($0)" })
             left.type("memo")
             #expect(!left.press(KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")) && left.panel == nil && left.document.isEmpty)
@@ -148,7 +135,7 @@ struct ClipboardHistoryFilterTests {
             #expect(few.panel?.footer == "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close")
             #expect(few.press(backspace) && few.panel?.rows.count == 5)
             few.press(backspace)
-            #expect(few.panel == nil)  // nothing typed: ⌫ hides it and goes on, as on more rows
+            #expect(few.panel == nil)
 
             let command = host((1...8).map { "memo \($0)" })
             command.press(FakeHost.escape)
@@ -160,10 +147,6 @@ struct ClipboardHistoryFilterTests {
         }
     }
 
-    /// A longer history (more text than `ClipboardFilter.atOnceLength`) is never read on a key: what its rows are found
-    /// by is worked out off the session's thread from when the panel opens, and each key's rows are found there too.
-    /// The filter shows at once, the rows it keeps once they're found, for what is typed by then (no count before); an
-    /// earlier panel's never land on one opened after. A short history is filtered on the key, as before.
     @Test func aLongerHistoryIsFilteredOffTheKey() async throws {
         try await withInterfaceLanguage("en") {
             let long = String(repeating: "长文本 long text ", count: 800)
@@ -172,19 +155,16 @@ struct ClipboardHistoryFilterTests {
             let h = host(texts)
             #expect(h.session.clipboard.index != nil && host(["你好世界", "nihao"]).session.clipboard.index == nil)
             h.type("niha")
-            // Nothing worked out on the keys: the filter shows, the rows are those before, without a count yet.
             #expect(h.session.clipboard.keys == nil)
             #expect(h.panel?.input?.text == "niha" && h.panel?.rows.count == 4 && h.panel?.detail == "Clipboard")
             h.type("o")
             #expect(h.settle { h.panel?.detail == "Clipboard · 2 matches" })
             #expect(h.panel?.rows.map(\.text) == ["你好世界", "nihao"] && h.panel?.highlighted == 0)
-            // ⌫ to no filter: every row at once.
             for _ in 0..<5 { #expect(h.press(backspace)) }
             #expect(h.panel?.rows.count == 4 && h.panel?.input == nil)
-            h.settle(timeout: 0.2) { false }  // what the keys before asked for, if any comes: not shown
+            h.settle(timeout: 0.2) { false }
             #expect(h.panel?.rows.count == 4 && h.panel?.input == nil)
 
-            // Hidden before its rows are in, opened again on a short history: the earlier panel's never show there.
             let held = host(texts)
             held.type("nihao")
             #expect(held.waitForAnswer { if case .task(_, .clipboardFiltered) = $0 { true } else { false } })
@@ -202,10 +182,6 @@ struct ClipboardHistoryFilterTests {
         }
     }
 
-    /// A longer history (`aLongerHistoryIsFilteredOffTheKey`), its rows for what is typed not in yet: ⏎ or Tab is taken and
-    /// puts in nothing then, never a row shown for what was typed before, and the first of the rows found goes in once
-    /// they're in (none: the panel stays, "no match"); what is typed after it follows that row, never the filter's
-    /// (`keysTypedAfterALongerHistorysEnterFollowItsRow`); a click on a row shown meanwhile puts nothing in.
     @Test func aLongerHistorysEnterPutsInARowOfWhatIsTypedOnly() async throws {
         try await withInterfaceLanguage("en") {
             let long = String(repeating: "长文本 long text ", count: 800)
@@ -247,11 +223,6 @@ struct ClipboardHistoryFilterTests {
         }
     }
 
-    /// A longer history, ⏎ or Tab pressed before its rows for what is typed are in, then more typed at once ("memo", ⏎,
-    /// " 1"): the keys are taken, never the filter's, and follow the row once it goes in, in the order typed (the app's
-    /// text as the app types it, pinyin composed with Chinese input). A key without text after it (⌫, ⏎ again) waits for
-    /// the rows there and then goes on to the app, after the row and what was typed before it. Rows found for none: the
-    /// panel stays, and the keys after ⏎ are its keys then (they filter).
     @Test func keysTypedAfterALongerHistorysEnterFollowItsRow() async throws {
         try await withInterfaceLanguage("en") {
             let long = String(repeating: "长文本 long text ", count: 800)
@@ -267,18 +238,15 @@ struct ClipboardHistoryFilterTests {
                 let answered = h.outputs.count
                 #expect(h.settle { !h.document.isEmpty })
                 #expect(h.document == "memo 1 1" && h.panel == nil, "\(h.document)")
-                // Handed on with no key being answered: none says the rows took one.
                 #expect(!h.outputs[answered...].contains(.rowsTookKey) && !h.outputs[answered...].contains(.rowByKey))
             }
 
-            // ⌫ after: the row and " 1" in first, then ⌫ to the app (the fake app types text only).
             let erased = host(texts)
             erased.type("memo")
             #expect(erased.press(FakeHost.enter))
             erased.type(" 1")
             #expect(!erased.press(backspace))
             #expect(erased.document == "memo 1 1" && erased.panel == nil, "\(erased.document)")
-            // ⏎ right after ⏎: the row in, then ⏎ to the app (a chat app sends it).
             let sent = host(texts)
             sent.type("memo")
             #expect(sent.press(FakeHost.enter))
@@ -287,9 +255,8 @@ struct ClipboardHistoryFilterTests {
             sent.settle(timeout: 0.2) { false }
             #expect(sent.document == "memo 1")
 
-            // Chinese input: the letters after ⏎ are pinyin after the row.
             let chinese = host(texts, chinese: true)
-            chinese.composer.setInputMode(.chinese)  // the field's own starting language took over at its focus
+            chinese.composer.setInputMode(.chinese)
             chinese.type("memo")
             #expect(chinese.press(FakeHost.enter))
             chinese.type("ni")
@@ -298,7 +265,6 @@ struct ClipboardHistoryFilterTests {
             #expect(chinese.document == "memo 1" && chinese.composer.engineState.isComposing && chinese.preedit == "ni",
                     "\(chinese.document) \(chinese.preedit)")
 
-            // No row for the filter: nothing goes in, the panel stays, and what was typed after ⏎ filters.
             let none = host(texts)
             none.type("zzz")
             #expect(none.press(FakeHost.enter))
@@ -310,8 +276,6 @@ struct ClipboardHistoryFilterTests {
         }
     }
 
-    /// A longer history's keys stop being worked out once its panel is gone (hidden, a row put in, clicked, the field
-    /// left), never left to run on; and a long text's pinyin stops partway once its work is stopped.
     @Test func aLongerHistorysWorkStopsWithItsPanel() async throws {
         try await withInterfaceLanguage("en") {
             let long = String(repeating: "长文本 long text ", count: 800)
@@ -345,10 +309,8 @@ struct ClipboardHistoryFilterTests {
         try await withInterfaceLanguage("en") {
             let h = host((1...8).map { "memo \($0)" })
             #expect(h.panel?.footer == "⏎ insert · ↑↓ choose · ← → page · type to filter · ⇧↓ select more · Esc close")
-            // Three keys drawn at most: Esc takes the place of "type to filter" (fixafter078 F4), which the footer's text says.
             #expect(h.panel?.footerHints.hints == [PanelModel.Hint("⏎", "insert"), PanelModel.Hint("← →", "page"), PanelModel.Hint("Esc", "close")])
             h.type("memo")
-            // More than a page with a filter typed: no page key is promised, → puts the filter in (#178).
             #expect(h.panel?.footer == "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close")
             h.type(" 1")
             #expect(h.panel?.footer == "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close")

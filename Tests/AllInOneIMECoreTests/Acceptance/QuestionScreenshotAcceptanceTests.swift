@@ -4,99 +4,28 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for "a screenshot's image goes to an AI that can see it" (owner decision 2026-11-16), written from
-// the spec only, independently of the implementation's own tests. When asking AI (an `@question` draft, the one-@ draft
-// that becomes Ask AI, the follow-ups of the question chat), ⌃V with an image on the clipboard attaches the screenshot:
-// the image itself goes to the AI when the chosen AI can see images; its text, read on the device, always goes along
-// (`Prompt.withScreenshot`, as before), so an AI that can't see images still gets the text.
-//
-// What the input controller does (the app target, which these tests can't load) is played as the spec says it does:
-// ⌃V's clipboard is handed to `pasted(_:id:)`, `.recognizeText` is answered with the text a fake `TextRecognizer` read
-// and the image it would have made smaller (`recognized(_:image:id:)`), and requests go through the real `Converter` to
-// a recording URL protocol that speaks each provider's wire, so what was sent is read back, not assumed. No network, no
-// CLI, no paid call.
-//
-// API PROMISES the tests rely on (from the spec, used exactly):
-//  1. `public struct PromptImage: Hashable, Sendable { init(data: Data, mediaType: String); var data: Data;
-//     var mediaType: String; static let longSide = 1568 }`; `mediaType` is "image/jpeg" or "image/png".
-//  2. `TextRecognizer` gains `func downscaled(_ image: Data, longSide: Int) -> PromptImage?`, a requirement with a
-//     default implementation returning nil (a fake recognizer may implement it).
-//  3. `Composer.aiSeesImages: () -> Bool` (default: false), set by the session from the AI chosen.
-//  4. `Composer.recognized(_ text: ScreenText?, image: PromptImage?, id: Int) -> [Effect]`; the existing
-//     `recognized(_:id:)` stays and means image nil.
-//  5. `QuestionConversation.attachments: [Int: QuestionConversation.Attachment]`, keyed by round (0 the first question,
-//     1 the first follow-up, …); `QuestionConversation.Attachment(text: String, image: PromptImage?)` with those two
-//     properties. `Composer.questionConversation` holds it.
-//  6. `Composer.followUpAttachment: Composer.Attachment?`: a screenshot pasted while typing a follow-up in the question
-//     chat (`.screenshot(.recognizing)`, then `.screenshot(.ready(_))`).
-//  7. `ConverseRequest.Message.images: [PromptImage]` (empty by default); Bedrock Converse JSON encodes each as a
-//     content block `{"image":{"format":"jpeg"|"png","source":{"bytes":"<base64>"}}}` before the text block.
-//  8. `Provider.seesImages(model: String, baseURL: String?) -> Bool`: `.anthropic` and `.gemini` true; `.openai` true
-//     only when the base URL's host is api.openai.com; `.bedrock` true for model ids containing "anthropic." or
-//     "amazon.nova-" except "nova-micro"; `.hosted` and `.apple` false.
-//  9. `ClaudeSession.userMessage(_ text: String, images: [PromptImage]) -> Data`: one stream-json line
-//     `{"type":"user","message":{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":…,
-//     "data":…}}…,{"type":"text","text":…}]}}`; with no images the content may stay a plain string.
-// 10. `SessionDriver.message(_ text: String, images: [PromptImage]) -> [Data]`. ACP (`ACPDriver`): the `session/prompt`
-//     content gets `{"type":"image","mimeType":…,"data":<base64>}` before the text block only when the agent's
-//     `initialize` result said `agentCapabilities.promptCapabilities.image == true`; otherwise text only. Codex
-//     (`CodexDriver`): `turn/start`'s input gets `{"type":"image","url":"data:<mediaType>;base64,<base64>"}` before the
-//     text item.
-// 11. HTTP bodies (`HTTPProviders.makeRequest`). Claude API: the user message's `content` is
-//     `[{"type":"image","source":{"type":"base64","media_type":…,"data":…}}, {"type":"text","text":…}]`. Gemini:
-//     `parts` has `{"inline_data":{"mime_type":…,"data":…}}` before the text part. OpenAI-compatible: `content` is
-//     `[{"type":"image_url","image_url":{"url":"data:…;base64,…"}}, {"type":"text","text":…}]`. AllInOneIME Cloud
-//     (`.hosted`): never an image (its service takes text blocks only).
-// 12. (Withdrawn.) The existing rule stays: a question asked with a screenshot, on the first question or on any
-//     follow-up, isn't kept in the recent questions at all (no `.rememberQuestion`, `questionHistory.entries` as they
-//     were): the screenshot's text may be someone else's and must not end up on disk or synced.
-//
-// ASSUMPTIONS (what the spec leaves open; the narrowest reading, for the implementation to match):
-//  A. The question's request starts as it does today, `.startCommand(.question, input:id:)`; the spec's text says
-//     `.startConversion`, so either is taken as the start (`QShot.questionStart`).
-//  B. "The recognizer found no text" reaches the composer as a nil `ScreenText` or as one with no lines: both are played.
-//     The attachment kept for it has an empty `text`.
-//  C. The converter learns the images from the `conversation:` it is given (`QuestionConversation.attachments`), with
-//     the input and turns the composer's effects carry; whether a follow-up's screenshot text is put into the turn's
-//     instruction by the composer or added by the converter isn't looked at, only that it is in the second user message.
-//  D. With words to hide configured and none of them in the screenshot's text, the image is sent as usual (the rule is
-//     about words "that appear in the screenshot's text").
-//  E. A question asked without a screenshot is kept as before; the entry's `question` stays what was typed.
-//  F. Esc with a follow-up's screenshot attached leaves the conversation (`isQuestionChat` false, not level two).
-
-// MARK: - Keys and test data
-
 fileprivate let qsAt = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 fileprivate let qsTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 fileprivate let qsControlV = KeyEvent(keyCode: 0x09, characters: "\u{16}", charactersIgnoringModifiers: "v",
                                       modifiers: .control)
-/// An image's bytes as the clipboard gives them (the composer never decodes them).
 fileprivate let qsClipboardPNG = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48])
-/// What the recognizer made of them for the AI (never decoded here either: obviously not real images).
 fileprivate let qsImage = PromptImage(data: Data("AllInOneIME acceptance test: the first screenshot, not a real JPEG".utf8),
                                       mediaType: "image/jpeg")
 fileprivate let qsSecondImage = PromptImage(data: Data("AllInOneIME acceptance test: the follow-up's screenshot, not a real PNG".utf8),
                                             mediaType: "image/png")
 
-/// The provider a request goes to, as the spec's cases name them.
 enum QShotWire: String, CaseIterable, Sendable, CustomTestStringConvertible {
-    /// The Claude API.
     case claude
     case gemini
-    /// OpenAI-compatible, at OpenAI's own base URL (https://api.openai.com/v1).
     case openAI
-    /// OpenAI-compatible, at another service's base URL (https://api.deepseek.com).
     case deepSeek
-    /// AllInOneIME Cloud.
     case hosted
 
     var testDescription: String { rawValue }
 
-    /// Whether its request carries the image.
     var takesImages: Bool { self == .claude || self == .gemini || self == .openAI }
 }
 
-/// A row of `Provider.seesImages`' table.
 struct QShotSeesCase: Sendable, CustomTestStringConvertible {
     var provider: Provider
     var model: String
@@ -128,9 +57,6 @@ struct QShotSeesCase: Sendable, CustomTestStringConvertible {
     ]
 }
 
-// MARK: - Fakes
-
-/// A recognizer that "reads" the lines it was made with, whatever the image, and makes the image `small`.
 fileprivate struct QShotRecognizer: TextRecognizer {
     var lines: [RecognizedLine] = []
     var small: PromptImage?
@@ -139,13 +65,10 @@ fileprivate struct QShotRecognizer: TextRecognizer {
     func downscaled(_ image: Data, longSide: Int) -> PromptImage? { small }
 }
 
-/// A recognizer from before the feature: it only reads text.
 fileprivate struct QShotTextOnlyRecognizer: TextRecognizer {
     func recognize(image: Data, languages: [String]) async throws -> [RecognizedLine] { [] }
 }
 
-/// Every provider's endpoint: answers each request with "OK", streamed in the wire its path is of (the Claude API's,
-/// Gemini's, an OpenAI-compatible service's, AllInOneIME Cloud's), and keeps every request body by host.
 fileprivate final class QShotRecorder: URLProtocol, @unchecked Sendable {
     private static let bodies = OSAllocatedUnfairLock(initialState: [String: [Data]]())
 
@@ -160,7 +83,6 @@ fileprivate final class QShotRecorder: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
-    /// The streamed answer "OK" for a request to `url`; nil: not a provider's path.
     private static func answer(for url: URL) -> String? {
         let path = url.path
         let lines: [String]
@@ -217,14 +139,10 @@ fileprivate final class QShotRecorder: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-// MARK: - Helpers
-
 fileprivate enum QShot {
     static let question = "这是什么"
     static let followUp = "那这个呢"
 
-    /// A word no other request has: the screenshot's text holds it, so a request is found by it on a host other tests
-    /// send to as well (api.openai.com, the hosted service's). Letters only: nothing a redaction pattern takes for a key.
     static func marker() -> String {
         "qs" + String(UUID().uuidString.lowercased().compactMap { character -> Character? in
             guard let value = character.hexDigitValue else { return nil }
@@ -232,17 +150,14 @@ fileprivate enum QShot {
         }.prefix(16))
     }
 
-    /// A line of the screenshot on the left (all on one side: no speakers), top-left origin, 0…1.
     static func line(_ text: String, y: Double) -> RecognizedLine {
         RecognizedLine(text: text, box: CGRect(x: 0.05, y: y, width: 0.35, height: 0.03), confidence: 0.95)
     }
 
-    /// A screenshot of a report, its first line with `marker`.
     static func report(_ marker: String, second: String = "Total due Friday") -> [RecognizedLine] {
         [line("Quarterly report \(marker)", y: 0.20), line(second, y: 0.30)]
     }
 
-    /// The text the recognizer reads in a screenshot of `lines`, as the session has it read.
     static func read(_ lines: [RecognizedLine]) async throws -> ScreenText {
         try await ScreenText.recognize(qsClipboardPNG, with: QShotRecognizer(lines: lines), languages: ["zh-Hans", "en-US"])
     }
@@ -259,7 +174,6 @@ fileprivate enum QShot {
         return nil
     }
 
-    /// The question's request among `effects` (assumption A).
     static func questionStart(_ effects: [Composer.Effect]) -> (input: String, id: Int)? {
         for effect in effects {
             switch effect {
@@ -276,7 +190,6 @@ fileprivate enum QShot {
         return nil
     }
 
-    /// Whether `effects` start anything at all.
     static func startsAnything(_ effects: [Composer.Effect]) -> Bool {
         effects.contains { effect in
             switch effect {
@@ -306,23 +219,18 @@ fileprivate enum QShot {
         return false
     }
 
-    /// Whether `data` (a request body, a stored file) has `image`'s bytes in it as base64 (JSON may write "/" as "\/").
     static func holds(_ data: Data, _ image: PromptImage) -> Bool {
         let text = String(decoding: data, as: UTF8.self)
         let base64 = image.data.base64EncodedString()
         return text.contains(base64) || text.contains(base64.replacingOccurrences(of: "/", with: "\\/"))
     }
 
-    /// The panel's header lines for `composer`, as one text.
     static func header(_ composer: Composer, language: String) -> String {
         PanelPresenter(config: .default, language: language).model(for: composer).header.joined(separator: "\n")
     }
 
-    // MARK: Sending through the converter
-
     static func newHost() -> String { "h\(UUID().uuidString.lowercased().prefix(12)).qshot-acc.test" }
 
-    /// `base` with `wire` as its provider, and the host its requests go to.
     static func config(_ wire: QShotWire, base: Config = .default) -> (config: Config, host: String) {
         var config = base
         var host = newHost()
@@ -352,8 +260,6 @@ fileprivate enum QShot {
         return (config, host)
     }
 
-    /// The question (`input`, with its `turns` for a follow-up) sent to `wire` as the session sends it, with the panel's
-    /// `conversation`: the bodies that hold `marker` (this request's), and the error, if it failed.
     static func send(_ wire: QShotWire, base: Config = .default, input: String, turns: [Refinement.Turn] = [],
                      conversation: QuestionConversation?, marker: String) async -> (bodies: [Data], error: Error?) {
         let (config, host) = Self.config(wire, base: base)
@@ -370,9 +276,6 @@ fileprivate enum QShot {
         return (mine, failure)
     }
 
-    // MARK: Reading a request body
-
-    /// Each user message's content blocks in `body`, oldest first (a plain string as one text block).
     static func userMessages(_ body: Data, _ wire: QShotWire) throws -> [[[String: Any]]] {
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let list = try #require(json[wire == .gemini ? "contents" : "messages"] as? [[String: Any]])
@@ -383,7 +286,6 @@ fileprivate enum QShot {
         }
     }
 
-    /// The image `block` is, in `wire`'s shape (promise 11); nil: not an image block of that shape.
     static func image(_ block: [String: Any], _ wire: QShotWire) -> PromptImage? {
         switch wire {
         case .claude:
@@ -405,7 +307,6 @@ fileprivate enum QShot {
         }
     }
 
-    /// `blocks` (one user message's) hold exactly `image`, before the text, which has every one of `texts`.
     static func expect(_ blocks: [[String: Any]], _ wire: QShotWire, image: PromptImage, texts: [String],
                        sourceLocation: SourceLocation = #_sourceLocation) {
         let images = blocks.compactMap { QShot.image($0, wire) }
@@ -421,14 +322,12 @@ fileprivate enum QShot {
         for wanted in texts { #expect(text.contains(wanted), "\(wanted) in \(text)", sourceLocation: sourceLocation) }
     }
 
-    /// `body` has no image at all: none of `images`' bytes, no image block in any user message; its text is there.
     static func expectNoImage(_ body: Data, _ wire: QShotWire, images: [PromptImage] = [qsImage, qsSecondImage], texts: [String],
                               sourceLocation: SourceLocation = #_sourceLocation) throws {
         for image in images { #expect(!holds(body, image), "\(wire) was sent the image", sourceLocation: sourceLocation) }
         let users = try userMessages(body, wire)
         for blocks in users {
             for block in blocks {
-                // The other wires' image shapes aren't there either.
                 for shape in QShotWire.allCases { #expect(image(block, shape) == nil, "\(block)", sourceLocation: sourceLocation) }
                 #expect(block["image"] == nil && block["image_url"] == nil && block["inline_data"] == nil
                         && block["type"] as? String != "image", "\(block)", sourceLocation: sourceLocation)
@@ -439,20 +338,16 @@ fileprivate enum QShot {
         for wanted in texts { #expect(text.contains(wanted), "\(wanted) in \(text)", sourceLocation: sourceLocation) }
     }
 
-    // MARK: Session drivers
-
     static func json(_ line: Data) throws -> [String: Any] {
         try #require(try JSONSerialization.jsonObject(with: line) as? [String: Any])
     }
 
-    /// The request of `method` among the lines a driver wrote.
     static func request(_ lines: [Data], _ method: String, sourceLocation: SourceLocation = #_sourceLocation) throws -> [String: Any] {
         let objects = try lines.map(json)
         return try #require(objects.first { $0["method"] as? String == method }, "no \(method) in \(objects)",
                             sourceLocation: sourceLocation)
     }
 
-    /// The agent's answer to `request`: its result, as a line.
     static func result(of request: [String: Any], _ result: [String: Any]) throws -> Data {
         let id = try #require(request["id"])
         var data = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": id, "result": result] as [String: Any])
@@ -463,11 +358,9 @@ fileprivate enum QShot {
     static var folder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("qshot-acc-\(UUID().uuidString)") }
 }
 
-/// A text field with a composer as the controller sets it up (a fake pinyin engine, ⏎ the action key).
 fileprivate final class QShotRig {
     let engine = FakeEngine()
     let c: Composer
-    /// Every effect the composer returned, in order.
     var effects: [Composer.Effect] = []
 
     init(seesImages: Bool) {
@@ -485,18 +378,15 @@ fileprivate final class QShotRig {
         return out
     }
 
-    /// Each character as a key ("@" and Space as their keys).
     func type(_ text: String) {
         for ch in text { key(ch == "@" ? qsAt : ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// Pinyin, then Space for its first candidate.
     func pinyin(_ letters: String) {
         type(letters)
         key(spaceKey)
     }
 
-    /// "@question 这是什么": "@", the command's name, Tab, the question in pinyin.
     func draftQuestion() {
         key(qsAt)
         type("question")
@@ -504,11 +394,9 @@ fileprivate final class QShotRig {
         pinyin("zheshishenme")
     }
 
-    /// The action key (⏎).
     @discardableResult
     func act() -> [Composer.Effect] { key(enterKey) }
 
-    /// ⌃V with an image on the clipboard: the recognition's id.
     func pasteImage() throws -> Int {
         let id = try #require(QShot.clipboardID(key(qsControlV)), "⌃V asked for no clipboard")
         let out = c.pasted(.image(qsClipboardPNG), id: id)
@@ -518,7 +406,6 @@ fileprivate final class QShotRig {
         return asked.id
     }
 
-    /// ⌃V with a screenshot on the clipboard, read as `text` and made `image` for the AI: what `recognized` returned.
     @discardableResult
     func screenshot(_ text: ScreenText?, image: PromptImage?) throws -> [Composer.Effect] {
         let id = try pasteImage()
@@ -527,7 +414,6 @@ fileprivate final class QShotRig {
         return out
     }
 
-    /// "@question 这是什么" with a screenshot (`text`, `image`), asked: the request.
     func ask(_ text: ScreenText?, image: PromptImage?) throws -> (input: String, id: Int) {
         draftQuestion()
         try screenshot(text, image: image)
@@ -535,14 +421,10 @@ fileprivate final class QShotRig {
         return try #require(QShot.questionStart(out), "no question asked: \(out)")
     }
 
-    /// The first question's attachment in the conversation.
     var first: QuestionConversation.Attachment? { c.questionConversation?.attachments[0] }
 }
 
-// MARK: - The tests
-
 struct QuestionScreenshotAcceptanceTests {
-    // MARK: Promises 1 and 2: the image, and the recognizer that makes it
 
     @Test func promptImageAndTheRecognizersDownscale() {
         #expect(PromptImage.longSide == 1568)
@@ -551,15 +433,12 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(image == PromptImage(data: Data([1, 2, 3]), mediaType: "image/png"))
         #expect(Set([image, image, qsImage]).count == 2)
 
-        // A recognizer that only reads text makes none; one that implements it is asked (a requirement, not a helper).
         let plain: any TextRecognizer = QShotTextOnlyRecognizer()
         #expect(plain.downscaled(qsClipboardPNG, longSide: PromptImage.longSide) == nil)
         #expect(UnsupportedTextRecognizer().downscaled(qsClipboardPNG, longSide: PromptImage.longSide) == nil)
         let own: any TextRecognizer = QShotRecognizer(small: qsImage)
         #expect(own.downscaled(qsClipboardPNG, longSide: PromptImage.longSide) == qsImage)
     }
-
-    // MARK: a. @question with a screenshot, the AI sees images
 
     @Test func a_aScreenshotInAQuestionIsAttachedWithItsImageAndItsText() async throws {
         let marker = QShot.marker()
@@ -584,7 +463,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(rig.c.questionConversation?.attachments.count == 1)
     }
 
-    /// The existing `recognized(_:id:)` means no image: the text goes as before.
     @Test func a_recognizedWithoutAnImageAttachesTheTextOnly() async throws {
         let marker = QShot.marker()
         let text = try await QShot.read(QShot.report(marker))
@@ -598,9 +476,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(rig.first?.image == nil)
     }
 
-    // MARK: b. No text in the screenshot
-
-    /// `emptyText`: the recognizer's nothing comes as a text with no lines, not as nil (assumption B).
     @Test(arguments: [false, true])
     func b_anImageWithNoTextIsKeptForAnAIThatSeesImages(emptyText: Bool) throws {
         let none: ScreenText? = emptyText ? ScreenText(lines: []) : nil
@@ -629,13 +504,11 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(!QShot.startsAnything(read), "\(read)")
         #expect(rig.c.draft == "@question \(QShot.question)")
 
-        // Asked all the same: the question alone, with nothing attached.
         let start = try #require(QShot.questionStart(rig.act()))
         #expect(start.input.contains(QShot.question))
         #expect(rig.first?.image == nil)
     }
 
-    /// With no image either (a recognizer that makes none), nothing is attached, whatever the AI sees.
     @Test(arguments: [false, true])
     func b_nothingReadAndNoImageIsTheNoTextNotice(seesImages: Bool) throws {
         let rig = QShotRig(seesImages: seesImages)
@@ -644,8 +517,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(QShot.notices(read).contains(rig.c.messages.reply.noText), "\(read)")
         #expect(rig.c.attachment == nil)
     }
-
-    // MARK: c. The AI can't see images: the text, as before
 
     @Test func c_anAIThatCannotSeeImagesIsAskedWithTheText() async throws {
         let marker = QShot.marker()
@@ -661,15 +532,12 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(start.input.contains("Quarterly report \(marker)") && start.input.contains("Total due Friday"), "\(start.input)")
         #expect(rig.first?.text == text.text)
 
-        // Whatever the conversation keeps, a provider that can't see images is sent none.
         let sent = await QShot.send(.deepSeek, input: start.input, conversation: rig.c.questionConversation, marker: marker)
         #expect(sent.error == nil, "\(String(describing: sent.error))")
         let body = try #require(sent.bodies.first)
         #expect(sent.bodies.count == 1)
         try QShot.expectNoImage(body, .deepSeek, texts: [QShot.question, "Quarterly report \(marker)"])
     }
-
-    // MARK: d. One @
 
     @Test func d_oneAtTakesTheScreenshotAndOffersAskAIFirst() async throws {
         let marker = QShot.marker()
@@ -684,7 +552,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(rig.c.draft == "@\(QShot.question)")
         let ready = rig.c.recognized(text, image: qsImage, id: id)
         #expect(!QShot.startsAnything(ready), "\(ready)")
-        // Attached, not pasted: the draft is as it was typed.
         #expect(QShot.isReady(rig.c.attachment), "\(String(describing: rig.c.attachment))")
         #expect(rig.c.draft == "@\(QShot.question)")
         #expect(!rig.c.draft.contains(marker) && !rig.c.draft.contains("Total due Friday"))
@@ -700,9 +567,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(commits(rig.effects).isEmpty, "nothing went into the field: \(rig.effects)")
     }
 
-    // MARK: e. A follow-up in the question chat
-
-    /// A question answered (no screenshot with it), "那这个呢" typed after it.
     private func chatWithAFollowUpTyped() throws -> QShotRig {
         let rig = QShotRig(seesImages: true)
         rig.draftQuestion()
@@ -725,7 +589,6 @@ struct QuestionScreenshotAcceptanceTests {
         let ready = rig.c.recognized(text, image: qsSecondImage, id: id)
         #expect(!QShot.startsAnything(ready), "\(ready)")
         #expect(QShot.isReady(rig.c.followUpAttachment), "\(String(describing: rig.c.followUpAttachment))")
-        // Still the conversation, the follow-up as typed (the screenshot's text isn't put on its line).
         #expect(rig.c.isQuestionChat && rig.c.phase == .choosing)
         #expect(rig.c.refineLine == QShot.followUp)
         #expect(QShot.header(rig.c, language: "en").lowercased().contains("screenshot"), "\(QShot.header(rig.c, language: "en"))")
@@ -758,8 +621,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(commits(rig.effects).isEmpty)
     }
 
-    // MARK: f. What each provider is sent
-
     @Test(arguments: QShotWire.allCases)
     func f_theImageGoesOnlyToAProviderThatSeesImages(wire: QShotWire) async throws {
         let marker = QShot.marker()
@@ -784,7 +645,6 @@ struct QuestionScreenshotAcceptanceTests {
         }
     }
 
-    /// The same question with no image in the conversation: every provider's body is text only, as before.
     @Test(arguments: QShotWire.allCases)
     func f_noImageInTheConversationNoImageInTheRequest(wire: QShotWire) async throws {
         let marker = QShot.marker()
@@ -829,8 +689,6 @@ struct QuestionScreenshotAcceptanceTests {
         QShot.expect(users[1], .claude, image: qsSecondImage, texts: [QShot.followUp, "Quarterly report \(second)", "Paid in full"])
     }
 
-    // MARK: g. Words to hide in the screenshot's text
-
     @Test func g_aScreenshotWithAWordToHideGoesAsRedactedTextWithoutItsImage() async throws {
         var config = Config.default
         config.redaction = RedactionSettings(enabled: true, emails: false, phones: false, cards: false, keys: false,
@@ -849,7 +707,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(!raw.contains("Phoenix"), "\(raw)")
         try QShot.expectNoImage(body, .claude, texts: [QShot.question, "Quarterly report \(marker)", "ships in May"])
 
-        // None of the words in the screenshot's text: the image goes (assumption D).
         let plainMarker = QShot.marker()
         let plainText = try await QShot.read(QShot.report(plainMarker))
         let plain = QShotRig(seesImages: true)
@@ -861,8 +718,6 @@ struct QuestionScreenshotAcceptanceTests {
         QShot.expect(try #require(try QShot.userMessages(plainBody, .claude).first), .claude, image: qsImage,
                      texts: [QShot.question, "Quarterly report \(plainMarker)"])
     }
-
-    // MARK: h. The session drivers
 
     @Test func h_claudeSessionsUserMessageHasTheImageBeforeTheText() throws {
         let line = ClaudeSession.userMessage(QShot.question, images: [qsImage, qsSecondImage])
@@ -877,7 +732,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(content.prefix(2).map { QShot.image($0, .claude) } == [qsImage, qsSecondImage], "\(content)")
         #expect(content[2]["type"] as? String == "text" && content[2]["text"] as? String == QShot.question, "\(content)")
 
-        // With no images: the text, as a plain string or as one text block.
         let plain = try #require(try QShot.json(ClaudeSession.userMessage(QShot.question, images: []))["message"] as? [String: Any])
         if let text = plain["content"] as? String {
             #expect(text == QShot.question)
@@ -887,12 +741,10 @@ struct QuestionScreenshotAcceptanceTests {
                     "\(blocks)")
         }
 
-        // Claude Code's driver writes that line.
         let driver: any SessionDriver = ClaudeStreamDriver()
         #expect(driver.message(QShot.question, images: [qsImage]) == [ClaudeSession.userMessage(QShot.question, images: [qsImage])])
     }
 
-    /// `image`: what the agent's `initialize` result says of `promptCapabilities.image` (nil: nothing).
     @Test(arguments: [true, false, nil] as [Bool?])
     func h_anACPAgentGetsTheImageOnlyWhenItSaidItTakesImages(image: Bool?) throws {
         let driver = ACPDriver(directory: QShot.folder, agentSessionID: nil, mode: nil)
@@ -942,15 +794,12 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(input[0]["url"] as? String == "data:image/jpeg;base64," + qsImage.data.base64EncodedString(), "\(input)")
         #expect(input[1]["type"] as? String == "text" && input[1]["text"] as? String == QShot.question, "\(input)")
 
-        // With no images: the text item alone, as before.
         _ = driver.received(try QShot.result(of: turn, ["turn": ["id": "turn1"]]))
         let plain = try QShot.request(session.message(QShot.followUp, images: []), "turn/start")
         let plainInput = try #require((plain["params"] as? [String: Any])?["input"] as? [[String: Any]])
         #expect(plainInput.count == 1 && plainInput.first?["type"] as? String == "text"
                 && plainInput.first?["text"] as? String == QShot.followUp, "\(plainInput)")
     }
-
-    // MARK: Promise 7: Bedrock Converse
 
     @Test func bedrockConverseEncodesImagesBeforeTheText() throws {
         var message = ConverseRequest.Message(role: "user", text: QShot.question)
@@ -975,8 +824,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(content[2]["text"] as? String == QShot.question && content[2]["image"] == nil, "\(content)")
     }
 
-    // MARK: i. The recent questions
-
     @Test func i_aQuestionAskedWithAScreenshotIsNotKept() async throws {
         let marker = QShot.marker()
         let text = try await QShot.read(QShot.report(marker))
@@ -990,7 +837,6 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(QShot.remembered(rig.effects) == nil)
         #expect(rig.c.questionHistory.entries.isEmpty, "\(rig.c.questionHistory.entries)")
         #expect(rig.c.questionHistory == before)
-        // Neither the image nor the text read in it is in what would be stored.
         let stored = try JSONEncoder().encode(rig.c.questionHistory)
         #expect(!QShot.holds(stored, qsImage))
         #expect(!String(decoding: stored, as: UTF8.self).contains(marker), "\(String(decoding: stored, as: UTF8.self))")
@@ -999,7 +845,6 @@ struct QuestionScreenshotAcceptanceTests {
     @Test func i_aFollowUpsScreenshotKeepsItsRoundOutOfTheRecentQuestions() async throws {
         let marker = QShot.marker()
         let text = try await QShot.read(QShot.report(marker, second: "Paid in full"))
-        // The first question, with no screenshot, is answered (and kept, as before) before the follow-up is typed.
         let rig = try chatWithAFollowUpTyped()
         #expect(rig.c.remembersQuestions)
         let before = rig.c.questionHistory
@@ -1027,14 +872,10 @@ struct QuestionScreenshotAcceptanceTests {
         #expect(rig.c.questionHistory.entries == [entry], "\(rig.c.questionHistory.entries)")
     }
 
-    // MARK: j. Which AI sees images
-
     @Test(arguments: QShotSeesCase.table)
     func j_providerSeesImages(row: QShotSeesCase) {
         #expect(row.provider.seesImages(model: row.model, baseURL: row.baseURL) == row.sees)
     }
-
-    // MARK: k. What the panel says of a screenshot that is ready
 
     @Test(arguments: [true, false])
     func k_theHeaderSaysTheImageStaysOnlyWhenItDoes(seesImages: Bool) async throws {

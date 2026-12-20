@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for rules 13, 19–21. The only new API used here is the agreed
-// Config.writeRewriteStyleMigration(at:). The effective prompt is observed through the provider
-// request, since the spec does not name a public preset-prompt property. `presetCommands` is read
-// and written as JSON so these tests do not assume a new Swift representation for it.
 @Suite(.serialized)
 struct AICommandsMigrationAcceptanceTests {
     private func temporary(_ text: String) throws -> URL {
@@ -43,8 +39,6 @@ struct AICommandsMigrationAcceptanceTests {
         #expect(!request.system.contains("STYLE_"))
     }
 
-    /// The styles' lines are written in the interface language (spec rule 19): pinned to English here, which other
-    /// tests running alongside may change.
     @Test func rule19_migrationPatchesOnlyStylesAndIsIdempotent() throws {
         try UIText.$scopedLanguage.withValue("en") {
             let source = #"{"rewriteStyles":["正式","简洁"],"appProfiles":{"com.example.editor":{"rewriteStyles":["黑话"],"noAI":true}},"futureTop":{"keep":true},"presetCommands":{"futurePreset":{"prompt":"later"},"improve":{"summary":"My preset","futureField":7}}}"#
@@ -93,9 +87,6 @@ struct AICommandsMigrationAcceptanceTests {
         }
     }
 
-    /// Settings' "Restore default" on a prompt migrated from the old styles: the default prompt again, and the old
-    /// styles (the jargon one) don't come back. (Was: the file edited by hand and "jargon" looked for in lower case,
-    /// which the migrated "Jargon" never matched, and `restorePreset` never called.)
     @Test func rule19_restoreDefaultCannotReviveOldStyles() throws {
         let url = try temporary(#"{"rewriteStyles":["黑话"]}"#)
         defer { try? FileManager.default.removeItem(at: url) }

@@ -3,14 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// One @ typed in Zhuyin (`PinyinScheme.zhuyin`, #298): the keys after the magic key compose Zhuyin as pinyin's letters
-/// compose pinyin there, the candidates on their line above the rows and the rows for the text as it would be with the
-/// first candidate; after a pick the next keys compose again. While a reading is open its digits (a tone's 3 4 6 7, or
-/// ㄅ ㄉ ㄓ…) are Zhuyin keys: never a row's or a candidate's number.
 @Suite(MacTerms())
 struct OneAtZhuyinTests {
-    /// `FakeEngine` with Zhuyin's keys as rime-bopomofo has them: the initials that aren't letters (1 ㄅ, 2 ㄉ, 5 ㄓ, 8 ㄚ,
-    /// 9 ㄞ, 0 ㄢ, , ㄝ, . ㄡ, / ㄥ, ; ㄤ, - ㄦ) start a syllable or go on with one; a tone (3 4 6 7) only goes on with one.
     final class ZhuyinKeysEngine: PinyinEngine {
         let base = FakeEngine()
 
@@ -57,8 +51,6 @@ struct OneAtZhuyinTests {
         for ch in s { _ = c.handleKeyDown(ch == "@" ? FakeHost.at : ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// "@" then ㄓㄨˋ ㄧㄣ (5 j 4 u p): composed, its candidates there, the rows for 注音; Space picks it into the text and the
-    /// next keys compose again, as "@ pin yin" does in pinyin.
     @Test func zhuyinComposesAfterTheMagicKey() throws {
         let (c, engine) = composer()
         type("@5j4up", c)
@@ -71,8 +63,6 @@ struct OneAtZhuyinTests {
         #expect(engine.rawInput == "5j4" && c.draft == "@注音" && c.oneAt?.text == "注音注", "\(engine.rawInput) \(c.draft)")
     }
 
-    /// A tone's digit, and a digit that is a Zhuyin key, while a reading is open: the engine's, never a candidate's or a
-    /// row's number (in full pinyin a digit there picks a candidate).
     @Test func digitsInAReadingAreZhuyinKeys() throws {
         let (c, engine) = composer()
         type("@su3", c)
@@ -81,8 +71,6 @@ struct OneAtZhuyinTests {
         #expect(engine.rawInput == "su32" && c.draft == "@" && c.draftCommand == nil && c.oneAtHighlighted == 0, "\(c.draft)")
     }
 
-    /// Right after the magic key, a mark that starts a Zhuyin syllable (- ㄦ, , ㄝ, ; ㄤ…) starts the text as a letter
-    /// does; in full pinyin it leaves "@" as typed, as before.
     @Test func aMarkThatStartsASyllableStartsTheText() throws {
         let (c, engine) = composer()
         type("@-6", c)
@@ -93,7 +81,6 @@ struct OneAtZhuyinTests {
         #expect(commits(full.handleKeyDown(k("-"))).first == "@" && full.draft.isEmpty)
     }
 
-    /// Letters still find a command by its name while they compose (`@im` finds @improve), as in pinyin.
     @Test func lettersStillFindCommands() throws {
         let (c, engine) = composer()
         type("@im", c)
@@ -101,7 +88,6 @@ struct OneAtZhuyinTests {
         #expect(c.paletteMatches.contains { $0.name == "improve" })
     }
 
-    /// The session, Zhuyin picked in Settings: the panel shows the candidates' line above the rows.
     @Test func thePanelShowsTheCandidatesLine() {
         var config = Config.default
         config.setOrder([Language.chinese, .english])

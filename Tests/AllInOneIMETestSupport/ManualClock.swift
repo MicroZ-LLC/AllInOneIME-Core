@@ -1,12 +1,8 @@
 import Foundation
 import AllInOneIMECore
 
-/// A clock that moves only when the test moves it (`advance(by:)`), for code that takes one (`AppleModel.stream`'s
-/// timeout). What sleeps on it wakes when the test says, however busy the test run is: the test waits for the code to
-/// be asleep on it (`sleepers`), not for time to pass, and a timeout is tested without a wall-clock budget (`Timing`).
 public final class ManualClock: Clock, Sendable {
     public struct Instant: InstantProtocol, CustomStringConvertible {
-        /// The time since the clock was made.
         public var offset: Duration
 
         public func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
@@ -24,7 +20,6 @@ public final class ManualClock: Clock, Sendable {
         var now = Instant(offset: .zero)
         var sleepers: [Int: Sleeper] = [:]
         var nextID = 0
-        /// Sleeps cancelled before they started.
         var cancelled: Set<Int> = []
     }
 
@@ -35,7 +30,6 @@ public final class ManualClock: Clock, Sendable {
     public var now: Instant { state.withLock { $0.now } }
     public var minimumResolution: Duration { .zero }
 
-    /// How many sleep on the clock now.
     public var sleeping: Int { state.withLock { $0.sleepers.count } }
 
     public func sleep(until deadline: Instant, tolerance: Duration? = nil) async throws {
@@ -65,7 +59,6 @@ public final class ManualClock: Clock, Sendable {
         }
     }
 
-    /// Moves the time on by `duration`, waking what sleeps until then (the earliest deadline first).
     public func advance(by duration: Duration) {
         let due = state.withLock { state in
             state.now = state.now.advanced(by: duration)
@@ -76,8 +69,6 @@ public final class ManualClock: Clock, Sendable {
         for sleeper in due { sleeper.continuation.resume() }
     }
 
-    /// Whether `count` tasks sleep on the clock, waited for up to `timeout` seconds: the code is asleep on it at once
-    /// unless it is wrong (or the test run very busy, which the limit leaves room for).
     public func sleepers(_ count: Int = 1, within timeout: TimeInterval = 20) async -> Bool {
         await Timing.eventually(within: timeout) { sleeping >= count }
     }
