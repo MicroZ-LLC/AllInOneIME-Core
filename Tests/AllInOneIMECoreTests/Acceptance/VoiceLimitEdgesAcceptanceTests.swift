@@ -3,39 +3,19 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance tests for the total length limit of a hands-free recording (the owner, 2026-12-05), written
-// from the specification only (the rig and its clock: VoiceRig.swift; the limit's other points:
-// VoiceLimitAcceptanceTests.swift). The points, as each test names them:
-// M6. An earlier recording's limit never ends a later one; each recording counts from its own start.
-// M7. A recording ended otherwise (Esc, the pair tapped again, the focus lost, the user away, a click, another key,
-//     30 s of silence): its limit's timer later does nothing.
-// M8. The 30 s silence rule still works; whichever comes first ends the recording, once.
-// M9. The core's log says "voice N stopped (limit, C chars)", or "voice N cancelled (limit, 0 chars)" when nothing was
-//     heard; never the words.
-// The limit is set to 1 minute here (`voiceLimitMinutes`), so that silence (30 s) and the limit can both come.
-
 @Suite("Voice input hands-free: the length limit with other recordings, other ends and silence")
 struct VoiceLimitEdgesAcceptanceTests {
     typealias Limit = VoiceLimitAcceptanceTests
 }
 
-// MARK: - M6 — an earlier recording's limit never ends a later one
-
 extension VoiceLimitEdgesAcceptanceTests {
-    /// How the earlier hands-free recording (new words every 20 s) ended.
     enum EarlierEnd: String, CaseIterable, Sendable {
-        /// The pair tapped again at 45 s, its final text in; the later one starts 5 s after.
         case tappedAgain
-        /// Esc at 45 s; the later one starts 5 s after.
         case esc
-        /// The pair tapped again at 45 s; the later one starts 2 s after, its final text not in yet.
         case stoppedAndTheNextStartsWhileItIsRecognized
-        /// Its own limit at 60 s, its final text in; the later one starts 10 s after.
         case itsLimit
     }
 
-    /// When the earlier recording's timers still to come fire: each as it comes due, or held back and fired late (the Mac
-    /// busy or asleep) so many seconds into the later recording.
     enum Fired: String, CaseIterable, Sendable {
         case whenDue, lateAfter1s, lateAfter25s, lateAfter59s
 
@@ -49,8 +29,6 @@ extension VoiceLimitEdgesAcceptanceTests {
         }
     }
 
-    /// Each way the earlier's timers fire, for each end of it and each start of the later one: the later one, new words
-    /// every 20 s, records until its own minute (a hold: on and on), and then stops once.
     @Test(arguments: EarlierEnd.allCases, VoiceStart.allCases)
     func anEarlierRecordingsLimitNeverEndsALaterOne(_ end: EarlierEnd, _ later: VoiceStart) throws {
         for fired in Fired.allCases { try earlierLimit(end, later, fired) }
@@ -90,7 +68,6 @@ extension VoiceLimitEdgesAcceptanceTests {
         #expect(rig.host.composer.listensHandsFree == (later == .pair), "\(what)")
         switch later {
         case .pair:
-            // Its own minute, counted from its own start: it stops, once.
             clock.advance(0.5)
             #expect(ended() == 1 && rig.host.platformActions.last == .stopVoice(id: next), "\(what): \(rig.host.platformActions)")
             clock.advance(120)
@@ -103,8 +80,6 @@ extension VoiceLimitEdgesAcceptanceTests {
         }
     }
 
-    /// Three recordings one after the other, each started a while after the last stopped at its own minute: each
-    /// records its full minute, from its own start.
     @Test func eachRecordingCountsFromItsOwnStart() throws {
         let rig = Limit.rig(minutes: 1), clock = VoiceRig.Clock(rig)
         for (index, pause) in [13.0, 0.5, 37.25].enumerated() {
@@ -122,18 +97,12 @@ extension VoiceLimitEdgesAcceptanceTests {
     }
 }
 
-// MARK: - M7 — a recording ended otherwise: its limit's timer later does nothing
-
 extension VoiceLimitEdgesAcceptanceTests {
-    /// How a hands-free recording that heard words ends before its minute (at 45 s; silence at 30 s).
     enum OtherEnd: String, CaseIterable, Sendable {
         case esc, tappedAgain
-        /// The pair tapped again; its final text comes only after the minute.
         case tappedAgainStillRecognizedAtTheLimit
         case focusLost, away, clickInTheField
-        /// ←: what was heard goes in, then the key is the app's.
         case anotherKey
-        /// 30 s with no new words.
         case silence
     }
 
@@ -160,8 +129,6 @@ extension VoiceLimitEdgesAcceptanceTests {
             clock.advance(0.25)
             rig.host.send(.voice(.finished(heard, id: id)))
         }
-        // Afterwards pinyin typed where the field still has the focus and nothing waits for its final text, then the
-        // minute and long after.
         if end != .focusLost && end != .tappedAgainStillRecognizedAtTheLimit { rig.host.type("ni") }
         let outputs = rig.host.outputs.count, actions = rig.host.platformActions
         let (voice, document, preedit, draft) = (rig.host.composer.voice, rig.host.document, rig.host.preedit,
@@ -183,20 +150,12 @@ extension VoiceLimitEdgesAcceptanceTests {
     }
 }
 
-// MARK: - M8 — the 30 s of silence still end it; whichever comes first
-
 extension VoiceLimitEdgesAcceptanceTests {
-    /// A hands-free recording with a limit of 1 minute: what it hears at its start and when new words come after.
     enum Race: String, CaseIterable, Sendable {
-        /// Words at the start, none after: silence at 30 s.
         case silenceFirst
-        /// Nothing heard at all: silence at 30 s, cancelled.
         case silenceFirstNothingHeard
-        /// New words at 20 s, none after: silence at 50 s.
         case silenceAfterLaterWords
-        /// New words at 20 and 40 s (silence would be at 70 s): the limit at 60 s.
         case limitFirst
-        /// New words at 15 and 30 s: silence and the limit both at 60 s.
         case bothAtOnce
 
         var heard: String { self == .silenceFirstNothingHeard ? "" : "hello" }
@@ -209,7 +168,6 @@ extension VoiceLimitEdgesAcceptanceTests {
             }
         }
 
-        /// When it ends, from its start.
         var end: TimeInterval {
             switch self {
             case .silenceFirst, .silenceFirstNothingHeard: 30
@@ -244,7 +202,6 @@ extension VoiceLimitEdgesAcceptanceTests {
             rig.host.send(.voice(.finished(heard, id: id)))
             #expect(rig.host.document == heard, "\(race): \(rig.host.document)")
         }
-        // Whatever else was due comes and goes: nothing more.
         clock.advance(3600)
         #expect(rig.starts == 1 && rig.stops + rig.cancels == 1, "\(race): \(rig.host.platformActions)")
         #expect(rig.host.document == heard && rig.host.composer.voice == .off, "\(race): \(rig.host.document)")
@@ -252,27 +209,18 @@ extension VoiceLimitEdgesAcceptanceTests {
     }
 }
 
-// MARK: - M9 — what the log says
-
-/// The log is heard as the core writes it (`CoreLog.listen`); it is the process's, so the suites running alongside log
-/// into it too: the stopped recording here hears `heard`, a length no other suite's does, and the cancelled one has an
-/// id no other suite's reaches (after 30 recordings in its field). This suite runs one test at a time.
 @Suite("Voice input hands-free: the log says a recording ended at its limit", .serialized)
 struct VoiceLimitLogAcceptanceTests {
     typealias Limit = VoiceLimitAcceptanceTests
 
-    /// What the stopped recording hears last: 45 characters.
     static let heard = "nimble wombats juggle saffron kumquats gently"
-    /// What it heard before, and what the cancelled one hears before its text is revised away.
     static let before = ["nimble wombats", "nimble wombats juggle"]
 
-    /// The lines holding any of the words heard.
     static func leaks(_ lines: [String]) -> [String] {
         let words = Set((before + [heard]).flatMap { $0.split(separator: " ") })
         return lines.filter { line in words.contains { line.contains($0) } }
     }
 
-    /// Hands-free with a limit of 1 minute: `texts` told at 10, 35 and 50 s; then the clock to 59.5 s. Its id.
     static func record(_ clock: VoiceRig.Clock, _ texts: [String]) throws -> Int {
         let id = try clock.listenHandsFree(), started = clock.rig.world.now
         for (at, text) in zip([10.0, 35, 50], texts) {
@@ -292,7 +240,6 @@ struct VoiceLimitLogAcceptanceTests {
         let lines = try VoiceEndLogAcceptanceTests.logged {
             id = try Self.record(clock, Self.before + [Self.heard])
             atTheLimit = VoiceEndLogAcceptanceTests.logged { clock.advance(0.5) }
-            // The final text, a long while after: nothing more.
             clock.advance(0.5)
             rig.host.send(.voice(.finished(Self.heard, id: id)))
             clock.advance(3600)
@@ -307,8 +254,6 @@ struct VoiceLimitLogAcceptanceTests {
     @Test(arguments: VoiceLimitAcceptanceTests.Blank.allCases)
     func atTheLimitWithNothingHeardTheLogSaysCancelledWithNoCharacters(_ blank: VoiceLimitAcceptanceTests.Blank) throws {
         let rig = Limit.rig(minutes: 1), clock = VoiceRig.Clock(rig)
-        // Thirty recordings the user ended first, so that this one's id is one no other suite's recording has as it logs
-        // alongside (an id's lines with 0 characters can't be told apart otherwise).
         for _ in 1...30 {
             let id = try clock.listen()
             rig.host.send(.voice(.text("ok", id: id)))

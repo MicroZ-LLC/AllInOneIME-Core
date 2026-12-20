@@ -8,16 +8,6 @@ import Glibc
 import OSLog
 #endif
 
-// Row 6 of the 0.7.9 quality plan, round 2: the independent review of Core #15, finding 4. A part of a log message marked
-// `\(private: …)` (`CoreLog.Message`) is never written where the log is public: `CoreLog.listen` hears it as `<private>`,
-// and so do standard error (the sink off Apple's platforms, read back from file descriptor 2 on Linux) and Apple's log
-// (`os.Logger`, `privacy: .private`: read back with `OSLogStore` of this process, which shows a private part as
-// `<private>` as `log show` does); the public parts stay as they are. DiagnosticsPublicLogSourceTests checks how the
-// callers mark parts.
-//
-// Each test's secret is a marker of its own, so a message another test logs meanwhile is told apart.
-
-/// One test's messages, logged through a `CoreLog` of its own and heard by `CoreLog.listen`.
 final class DXPrivateLog: @unchecked Sendable {
     let log = CoreLog(subsystem: "com.allinoneime.tests", category: "private-log")
     let marker: String
@@ -32,7 +22,6 @@ final class DXPrivateLog: @unchecked Sendable {
 
     deinit { stop?() }
 
-    /// What was heard with `marker` in it (the public text of each message carries it).
     var heard: [String] { heardLines.withLock { lines in lines.filter { $0.contains(marker) } } }
 }
 
@@ -57,14 +46,12 @@ struct DiagnosticsPrivateLogTests {
         #expect(rig.heard == ["<private> DXPL03 middle <private>"])
     }
 
-    /// An empty private part is still marked: nothing in the message says whether a part was empty.
     @Test func anEmptyPrivatePart() {
         let rig = DXPrivateLog("DXPL04")
         rig.log.debug("DXPL04 before \(private: "") after")
         #expect(rig.heard == ["DXPL04 before <private> after"])
     }
 
-    /// A message with no private part is heard as it is, interpolations and all (both overloads).
     @Test func noPrivatePartIsUnchanged() {
         let rig = DXPrivateLog("DXPL05")
         let count = 3
@@ -74,7 +61,6 @@ struct DiagnosticsPrivateLogTests {
         #expect(rig.heard == ["DXPL05 message 3 of <kind> open", "DXPL05 plain text 3"])
     }
 
-    /// Whatever the value's type: an error's description is private too.
     @Test func anErrorDescriptionIsPrivate() {
         struct Failure: Error, CustomStringConvertible { var description: String { DiagnosticsPrivateLogTests.secret } }
         let rig = DXPrivateLog("DXPL06")
@@ -84,8 +70,6 @@ struct DiagnosticsPrivateLogTests {
     }
 
     #if os(macOS)
-    /// Apple's log as `log show` reads it: the secret is not in it, `<private>` is. (Past the first private part
-    /// `OSLog.swift` makes all the rest one private part: a message is fixed when compiled.)
     @Test func applesLogHasPrivateNotTheSecret() throws {
         let start = Date().addingTimeInterval(-1)
         let log = CoreLog(subsystem: "com.allinoneime.tests.private-log", category: "private-log")
@@ -102,7 +86,6 @@ struct DiagnosticsPrivateLogTests {
     #endif
 
     #if os(Linux)
-    /// Off Apple's platforms the sink is standard error: what it writes, read back from file descriptor 2.
     @Test func standardErrorHasPrivateNotTheSecret() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("dxpl-\(UUID().uuidString).log").path
         let file = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)

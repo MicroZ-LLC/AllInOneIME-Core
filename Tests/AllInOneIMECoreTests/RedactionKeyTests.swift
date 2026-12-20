@@ -2,12 +2,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The key detector against random secrets made here (a seeded generator: the same strings every run) and against
-/// ordinary text that must stay. No real key is written in this file: bodies are generated.
 struct RedactionKeyTests {
     let on = RedactionSettings(enabled: true)
 
-    /// SplitMix64.
     struct Seeded {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -32,7 +29,6 @@ struct RedactionKeyTests {
         ("base64", 40, lower + upper + digits + "+/"),
     ]
 
-    /// Whether the keys found in `text` cover all of `secret` in it.
     func hidden(_ secret: String, in text: String) -> Bool {
         let range = (text as NSString).range(of: secret)
         let keys = Redaction.find(text, settings: on).filter { $0.kind == .key }.map(\.range)
@@ -59,7 +55,7 @@ struct RedactionKeyTests {
             "sk-" + rng.string(48, from: alnum),
             "sk-proj-" + rng.string(40, from: alnum + "_-"),
             "sk-\u{61}nt-api03-" + rng.string(60, from: alnum + "_-"),
-            "sk_live_" + rng.string(24, from: Self.lower + Self.upper),  // letters only: no digit needed
+            "sk_live_" + rng.string(24, from: Self.lower + Self.upper),
             "rk_test_" + rng.string(24, from: alnum),
             "ghp_" + rng.string(36, from: alnum),
             "xoxb-" + rng.string(11, from: Self.digits) + "-" + rng.string(24, from: alnum),
@@ -68,7 +64,6 @@ struct RedactionKeyTests {
             "eyJ" + rng.string(20, from: alnum) + ".eyJ" + rng.string(30, from: alnum) + "." + rng.string(43, from: alnum + "_-"),
         ]
         for key in keys { #expect(hidden(key, in: "use \(key) now"), "\(key.prefix(8))…") }
-        // A PEM block, built from random lines.
         let lines = (0..<4).map { _ in rng.string(64, from: alnum + "+/") }
         let pem = "-----B\u{45}GIN RSA PRIVATE KEY-----\n" + lines.joined(separator: "\n") + "\n-----END RSA PRIVATE KEY-----"
         #expect(hidden(pem, in: "key:\n" + pem + "\nthanks"))
@@ -78,19 +73,16 @@ struct RedactionKeyTests {
         var rng = Seeded(state: 7)
         let alnum = Self.lower + Self.upper + Self.digits
         for _ in 0..<50 {
-            // An AWS-style secret (40 base64 characters with "/" and "+").
             var chars = Array(rng.string(40, from: alnum))
             chars[Int(rng.next() % 12) + 2] = "/"
             chars[Int(rng.next() % 12) + 20] = "+"
             let secret = String(chars)
             #expect(hidden(secret, in: "aws_secret_access_key = \(secret)"), "\(secret.prefix(6))…")
-            // A webhook link: the path's words stay, the secret parts go.
             let hook = rng.string(13, from: Self.lower + Self.upper) + "/" + rng.string(7, from: Self.upper + Self.digits) + "/"
                 + rng.string(18, from: Self.lower + Self.upper)
             let link = "https://hooks.slack.com/services/" + hook
             #expect(hidden(hook, in: "post to \(link) please"), "\(hook.prefix(6))…")
             #expect(!Redaction.find(link, settings: on).contains { (link as NSString).substring(with: $0.range).contains("services") })
-            // Short random pieces joined by "/".
             let pieces = [10, 10, 10, 11].map { rng.string($0, from: alnum) }.joined(separator: "/")
             #expect(hidden(pieces, in: "secret \(pieces) ok"), "\(pieces.prefix(6))…")
         }
@@ -100,7 +92,6 @@ struct RedactionKeyTests {
         var rng = Seeded(state: 2024)
         let alnum = Self.lower + Self.upper + Self.digits
         for _ in 0..<200 {
-            // A base64 secret cut by "/" into short pieces, after path words.
             let cuts = [8, 11, 9, 12].map { rng.string($0, from: alnum + "+") }.joined(separator: "/")
             for text in ["https://example.com/api/v1/\(cuts)", "/usr/local/etc/\(cuts)", "token=\(cuts)", "key: \(cuts)/download"] {
                 #expect(hidden(cuts, in: text), "\(text.prefix(30))…")
@@ -123,7 +114,6 @@ struct RedactionKeyTests {
             "AWS_SECRET_ACCESS_KEY_ID_2024", "release-0.6.3/redact-sensitive", "feature/add-privacy-settings-page",
             "on 2024-10-14 at 12:30:45", "version 1.2.3 and v2.0.1", "it costs $1,299.99", "order #12345678",
             "build 20241014.1", "xoxo-hugs-and-kisses",
-            // Paths, links, branches and platforms that @question about code keeps.
             "/usr/local/lib/python3.12/site-packages/requests/adapters.py",
             "https://github.com/MicroZ-LLC/AllInOneIME/blob/release-0.6.3/Sources/AllInOneIMECore/Redaction.swift",
             "feature/AIO-1234-hide-sensitive-info", "1920x1080/2560x1440/3840x2160",
@@ -140,7 +130,6 @@ struct RedactionKeyTests {
             guard hex.contains(where: \.isNumber), hex.contains(where: \.isLetter) else { continue }
             #expect(hidden(hex, in: "sha \(hex)"))
         }
-        // All digits or all letters isn't.
         #expect(Redaction.find("n " + String(repeating: "1234567890", count: 4), settings: on).filter { $0.kind == .key }.isEmpty)
     }
 }

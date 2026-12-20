@@ -2,13 +2,9 @@ import Foundation
 @testable import AllInOneIMECore
 import Testing
 
-/// Clipboard history's text preview (`ClipboardTextPreview`), beyond the acceptance tests: whether a row has one agrees
-/// with what the row really shows (`InputSession.clipboardRowText`), the spaces, tabs and control characters it shows
-/// as spaces too, and a long line is told apart without being copied.
 struct ClipboardTextPreviewTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// Row text of `text` as the panel shows it.
     private static func row(_ text: String) -> String {
         InputSession.clipboardRowText(.text(text, copiedAt: now), now: now, passesPasteKey: true, in: InterfaceWords(language: "en")).text
     }

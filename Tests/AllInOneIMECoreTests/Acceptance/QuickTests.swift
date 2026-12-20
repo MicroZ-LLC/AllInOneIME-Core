@@ -3,34 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance contract for 速成 (Quick, Simplified Cangjie) as a way of typing (issue #234, owner approved
-// 2026-12-04), written from the spec's text by a separate agent; the implementer doesn't edit it (AGENTS.md rule 11).
-// It is added exactly the way Wubi 86 is (WubiTests.swift; AGENTS.md rule 1).
-//
-// The spec's interface: PinyinScheme gains `case quick = "quick5"` (rime-quick's schema id), so
-// PinyinScheme(setting: "quick5") is `.quick`, Config.pinyinScheme stores "quick5" and `Config.typedPinyin.schema` is
-// "quick5"; PinyinScheme.allCases and `others` list it; it is no Shuangpin scheme and `isPinyin` is false (no fuzzy
-// pinyin, personal dictionaries, English words or shape codes). TypingWay gains `.quick`
-// (`TypingWay(PinyinScheme.quick)`, `scheme(shuangpin:)` → `.quick`). Its name is tr("速成", "Quick (Sucheng)") for both
-// (`name(in:)`), in the existing "pinyinScheme" settings field, whose help has an example (你: `of`).
-// Assumed beyond the spec's words (as Wubi's were): TypingWay.quick's raw value is "quick" (a plain `case quick`) and it
-// comes after the four ways there were, which keep their order; its Rime patch is `quick5.custom.yaml` in the Rime user
-// folder, written by the existing writers (FuzzyPinyin.apply, PersonalDictionaryStore.importDictionary, given
-// `scheme: .quick`) from `quick5.schema.yaml` beside rime-ice's, as Wubi's `wubi86.custom.yaml` is; its lines are written
-// as Wubi's are, a key path and its value on a line (`reverse_lookup/dictionary: rime_ice`, `speller/delimiter: " '"`,
-// `speller/auto_select: false`, `Shift_L: commit_text`), and its characters as the spec gives them
-// (`switches/@<index of "simplification">/reset: 1`, `simplifier/opencc_config: t2s.json | t2tw.json | t2hk.json`, and
-// the Traditional quotation marks 「」『』 as for other Traditional output). PinyinScheme.applySchemaList(.quick, userDir:)
-// lists the schema. The characters: picking 速成 with none ever chosen chooses Hong Kong's (`setPinyinScheme`, as Zhuyin
-// chooses Taiwan's); characters chosen are kept. No new settings field, command or shortcut.
-//
-// Not seen here: the real librime (Tests/AllInOneIMERimeTests/Acceptance/QuickRimeTests.swift), the caret
-// (QuickCaretAcceptanceTests), and the Mac's settings search words (quick sucheng jianyi … 速成 簡易 简易: the Mac test
-// target, which this agent was not asked to write in).
-
-/// A stand-in for librime: 速成 codes (as librime 1.16.1 gave them on rime-quick @207d1ef with rime-cangjie's
-/// cangjie5.base.dict.yaml @fcb3d7d, in Hong Kong's characters, cut short) while "quick5" is selected, full pinyin
-/// otherwise.
 private final class QuickEngine: PinyinEngine {
     let base = FakeEngine()
     private(set) var selected: [String] = []
@@ -62,8 +34,6 @@ private final class QuickEngine: PinyinEngine {
 
 @Suite("Quick (Sucheng)", .serialized)
 struct QuickTests {
-    /// rime-quick's quick5.schema.yaml at the commit the spec pins (207d1efcc0dc9574510b61be861544edcf993736, sha256
-    /// f890706c…), as the Rime shared folder has it beside rime-ice's.
     static let quickSchema = """
         # Rime schema settings
         # encoding: utf-8
@@ -174,7 +144,6 @@ struct QuickTests {
 
         """
 
-    /// A small rime-ice schema: its Traditional switch, spelling rules (fuzzy pinyin's patch needs some), its dictionary.
     static let iceSchema = """
         schema:
           schema_id: rime_ice
@@ -210,8 +179,6 @@ struct QuickTests {
 
     private func remove(_ url: URL) { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
-    /// The Rime folders as the Mac has them: the shared one (rime-ice's schema and dictionary, Quick's schema, the app's
-    /// filter of the candidates removed in its `lua/`) and the user's. `quickSchema` is the schema written there.
     private func rimeFolders(quickSchema: String = QuickTests.quickSchema) throws -> (root: URL, schema: URL, user: URL) {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("quick-rime-\(UUID().uuidString)")
@@ -238,8 +205,6 @@ struct QuickTests {
         return host
     }
 
-    // MARK: The choice
-
     @Test func quick5IsAWayOfItsOwnNeitherPinyinNorShuangpin() {
         let scheme = PinyinScheme(setting: "quick5")
         #expect(scheme == .quick)
@@ -253,7 +218,6 @@ struct QuickTests {
         #expect(!PinyinScheme.shuangpin.contains(.quick))
         #expect(scheme != .wubi && scheme != .zhuyin && scheme != .full)
         #expect(scheme.schemaList == ["rime_ice", "quick5"], "full pinyin's first, then Quick's: \(scheme.schemaList)")
-        // The ones before it still mean what they did; others stay full pinyin.
         #expect(PinyinScheme(setting: "wubi86") == .wubi && PinyinScheme(setting: "bopomofo") == .zhuyin)
         #expect(PinyinScheme(setting: nil) == .full && PinyinScheme(setting: "full") == .full)
         for unknown in ["quick", "cangjie5", "quick3"] {
@@ -268,7 +232,6 @@ struct QuickTests {
         #expect(TypingWay(PinyinScheme.quick) == .quick)
         #expect(TypingWay.quick.scheme(shuangpin: .xiaohe) == .quick)
         #expect(TypingWay.quick.scheme(shuangpin: .ziguang) == .quick)
-        // Every scheme still has its way, Shuangpin exactly the Shuangpin schemes; every way has a scheme.
         for scheme in PinyinScheme.allCases {
             #expect((TypingWay(scheme) == .shuangpin) == scheme.isShuangpin, "\(scheme)")
         }
@@ -310,10 +273,8 @@ struct QuickTests {
             #expect(!choice.label.isEmpty, "\(language)")
             if language == "zh" { #expect(choice.label == "速成") }
             if language == "en" { #expect(choice.label == "Quick (Sucheng)") }
-            // Every other way is still offered beside it.
             #expect(field.choices?.contains { $0.value == .string("wubi86") } == true, "\(language)")
         }
-        // Every language the catalog translates the other ways into has Quick's name too (`make strings`).
         let languages = tables.filter { $0.value["Full pinyin"]?.isEmpty == false }.map(\.key)
         #expect(!languages.isEmpty)
         for language in languages {
@@ -321,13 +282,11 @@ struct QuickTests {
         }
     }
 
-    /// The help under the choice has an example for Quick as for the others (你: of), in Chinese and in English.
     @Test func theHelpHasAQuickExample() throws {
         for language in ["zh", "en"] {
             let (service, url) = try service(language: language)
             defer { remove(url) }
             let help = try #require(service.document().field("pinyinScheme")?.help, "\(language)")
-            // "你: of" (or "你：of", "你: `of`"), as Wubi's is "王: gggg".
             #expect(help.range(of: #"你\s*[:：]\s*`?of\b"#, options: .regularExpression) != nil, "\(language): \(help)")
             let named = language == "zh" ? help.contains("速成") : help.contains("Quick") || help.contains("Sucheng")
             #expect(named, "\(language): \(help)")
@@ -345,15 +304,10 @@ struct QuickTests {
         defer { remove(quickURL) }
         let after = Set(quick.document().sections.flatMap(\.fields).map(\.id))
         #expect(after.isSubset(of: before), "new fields with Quick: \(after.subtracting(before))")
-        // Shape codes are for pinyin: not shown with Quick, as with Wubi and Zhuyin.
         #expect(before.contains("shapeCode"))
         #expect(quick.document().field("shapeCode") == nil)
     }
 
-    // MARK: The characters
-
-    /// Quick's dictionary is in Traditional characters: picked by one who never chose characters, it chooses Hong Kong's,
-    /// as Zhuyin chooses Taiwan's; whichever way it is picked (the settings field, the typing way, the scheme).
     @Test func pickingQuickWithNoCharactersChosenChoosesHongKong() throws {
         let (service, url) = try service()
         defer { remove(url) }
@@ -374,7 +328,6 @@ struct QuickTests {
         #expect(try Config.load(from: schemeURL).chineseCharacters == .hongkong)
     }
 
-    /// Characters chosen are followed: Taiwan's, Hong Kong's, and Simplified (converted from Quick's Traditional).
     @Test(arguments: ["taiwan", "hongkong", "simplified"])
     func pickingQuickKeepsTheCharactersChosen(_ characters: String) throws {
         let (service, url) = try service(characters: characters)
@@ -389,7 +342,6 @@ struct QuickTests {
         #expect(try Config.load(from: wayURL).chineseCharacters == ChineseCharacters(rawValue: characters))
     }
 
-    /// The other ways' rule is as it was: Zhuyin chooses Taiwan's for one who never chose, Wubi and the rest none.
     @Test func theOtherWaysCharactersAreAsBefore() throws {
         let (_, zhuyin) = try service()
         defer { remove(zhuyin) }
@@ -403,8 +355,6 @@ struct QuickTests {
         store.setTypingWay(.fullPinyin)
         #expect(try Config.load(from: others).chineseCharacters == nil)
     }
-
-    // MARK: The typing picker's memory
 
     @Test func quickChosenAsAWaySavesQuick5AndTheShuangpinSchemeComesBack() throws {
         let (_, url) = try service()
@@ -421,7 +371,6 @@ struct QuickTests {
         store.setTypingWay(.quick)
         store.setTypingWay(.fullPinyin)
         #expect(store.config.pinyinScheme == nil && store.typingWay == .fullPinyin)
-        // The way shown follows the config.
         store.config.pinyinScheme = "quick5"
         #expect(store.typingWay == .quick)
         let (_, savedURL) = try service(scheme: "quick5")
@@ -429,8 +378,6 @@ struct QuickTests {
         #expect(SettingsStore(configURL: savedURL).typingWay == .quick)
         #expect(SettingsStore(configURL: savedURL).shuangpinScheme == .xiaohe)
     }
-
-    // MARK: Typing
 
     @Test func nextKeyTypesQuickInThePanelAsEveryWayDoes() throws {
         final class Box { var config = Config.default }
@@ -442,13 +389,10 @@ struct QuickTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好")
 
-        // Picked in Settings: the next key types Quick, without leaving the field.
         box.config.pinyinScheme = "quick5"
         host.type("of")
         #expect(engine.selected.last == "quick5")
         #expect(engine.rawInput == "of")
-        // Only in the panel (its input line, in the Latin letters typed), the first row chosen; nothing in the field
-        // before a pick, nor marked there.
         #expect(host.document == "你好")
         #expect(host.marked.isEmpty)
         #expect(host.preedit.contains("of"), "\(host.preedit)")
@@ -458,7 +402,6 @@ struct QuickTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你")
 
-        // One letter, one candidate: nothing goes in by itself; x and z are codes as the data has them (的, 我).
         host.type("x")
         #expect(engine.rawInput == "x" && host.document == "你好你")
         #expect(host.panel?.rows.map(\.text) == ["的"])
@@ -468,8 +411,6 @@ struct QuickTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你的我")
 
-        // A digit picks its row; the next row is chosen with pinyin's keys in each layout (side by side, the default:
-        // → moves; in a column: ↓ moves), and Space picks the row chosen.
         host.type("of")
         host.type("2")
         #expect(host.document == "你好你的我無")
@@ -479,26 +420,23 @@ struct QuickTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你的我無我")
         box.config.candidateLayout = .vertical
-        _ = host.session.applySettings()  // as the shell does when the settings change
+        _ = host.session.applySettings()
         host.type("hi")
         host.press(FakeHost.down)
         #expect(host.panel?.highlighted == 1)
         host.press(FakeHost.space)
         #expect(host.document == "你好你的我無我我")
 
-        // A phrase as Rime gives it.
         host.type("ofhi")
         #expect(host.panel?.rows.first?.text == "你的")
         host.press(FakeHost.space)
         #expect(host.document == "你好你的我無我我你的")
 
-        // Esc drops what is typed.
         host.type("a")
         host.press(FakeHost.escape)
         #expect(engine.rawInput.isEmpty && host.document == "你好你的我無我我你的")
         #expect(host.panel?.rows.contains { $0.text == "日" } != true)
 
-        // Back to full pinyin: the next key types it again.
         box.config.pinyinScheme = "full"
         host.type("nihao")
         #expect(engine.selected.last == "rime_ice")
@@ -517,8 +455,6 @@ struct QuickTests {
         #expect(host.composer.oneAt?.letters == "im")
         #expect(host.document.isEmpty)
     }
-
-    // MARK: What goes with pinyin and what doesn't
 
     @Test func englishWordsDoNotJoinQuickCandidates() {
         var config = Config.default
@@ -547,8 +483,6 @@ struct QuickTests {
         #expect(learned.isEmpty, "Quick codes are no English words: \(learned)")
     }
 
-    // MARK: Its patch
-
     @Test func quicksPatchHasTheRemovedCandidatesButNoFuzzyPinyinPersonalDictionariesOrShapeCodes() throws {
         let (root, schema, user) = try rimeFolders()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -564,7 +498,6 @@ struct QuickTests {
         #expect(quick.contains("lua_filter@*\(RemovedCandidates.luaFilter)"), "\(quick)")
         #expect(!quick.contains("derive/"), "no fuzzy pinyin: \(quick)")
         #expect(!quick.contains("allinoneime_personal"), "no pinyin personal dictionaries: \(quick)")
-        // Words learned stay in Quick's own user dictionary.
         #expect(!quick.contains("user_dict: rime_ice"), "\(quick)")
 
         _ = try FuzzyPinyin.apply(["n-l"], characters: .hongkong, scheme: .quick, shapeCode: .moqi, schema: schema, userDir: user)
@@ -572,8 +505,6 @@ struct QuickTests {
         #expect(try !text().contains("derive/"))
     }
 
-    /// The spec's own patch: the reverse lookup on rime-ice's dictionary (the app has no luna_pinyin), ";" punctuation
-    /// (only " " and "'" delimit, as Wubi's), a tap of Shift commits the text (as Wubi's), nothing goes in by itself.
     @Test func quicksPatchSetsTheLookupTheDelimiterShiftAndNoAutoSelect() throws {
         let (root, schema, user) = try rimeFolders()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -587,9 +518,6 @@ struct QuickTests {
         #expect(!patch.contains("luna_pinyin") && !patch.contains("luna_quanpin"), "\(patch)")
     }
 
-    /// The characters, on Quick's own switch (its dictionary is in Traditional ones): `simplification` on at the start of
-    /// every session, converting into the characters chosen (Simplified t2s, Taiwan t2tw, Hong Kong t2hk), Traditional
-    /// ones with their quotation marks; never rime-ice's Simplified-to-Traditional conversion.
     @Test func quicksPatchCarriesTheCharacters() throws {
         let (root, schema, user) = try rimeFolders()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -611,7 +539,6 @@ struct QuickTests {
         }
     }
 
-    /// The switch is found by its name in the schema, wherever it is.
     @Test func theSwitchIsFoundByItsName() throws {
         let moved = Self.quickSchema.replacingOccurrences(of: "  - name: simplification\n",
                                                           with: "  - name: extended_charset\n    states: [ 通用, 增廣 ]\n  - name: simplification\n")
@@ -630,22 +557,18 @@ struct QuickTests {
         let patch = user.appendingPathComponent("quick5.custom.yaml")
         #expect(try FuzzyPinyin.apply([], characters: .hongkong, scheme: .quick, schema: schema, userDir: user) == .written)
         #expect(FileManager.default.fileExists(atPath: patch.path))
-        // Another way picked: the app's Quick patch goes (only what is used is deployed).
         _ = try FuzzyPinyin.apply([], characters: .hongkong, scheme: .full, schema: schema, userDir: user)
         #expect(!FileManager.default.fileExists(atPath: patch.path))
-        // The user's own is left as it is.
         let mine = "patch:\n  menu/page_size: 9\n"
         try mine.write(to: patch, atomically: true, encoding: .utf8)
         _ = try FuzzyPinyin.apply([], characters: .hongkong, scheme: .quick, schema: schema, userDir: user)
         #expect(try String(contentsOf: patch, encoding: .utf8) == mine)
 
-        // The schema list names Quick's schema; a user's own list is left alone.
         let list = user.appendingPathComponent("default.custom.yaml")
         #expect(try PinyinScheme.applySchemaList(.quick, userDir: user) == .written)
         let listed = try #require(PinyinScheme.listedSchemas(String(contentsOf: list, encoding: .utf8)))
         #expect(listed == ["rime_ice", "quick5"], "\(listed)")
         #expect(try PinyinScheme.applySchemaList(.quick, userDir: user) == .unchanged)
-        // Wubi picked after: its list, not Quick's.
         #expect(try PinyinScheme.applySchemaList(.wubi, userDir: user) == .written)
         #expect(try PinyinScheme.listedSchemas(String(contentsOf: list, encoding: .utf8)) == ["rime_ice", "wubi86"])
         let theirs = "patch:\n  schema_list:\n    - schema: luna_pinyin\n"

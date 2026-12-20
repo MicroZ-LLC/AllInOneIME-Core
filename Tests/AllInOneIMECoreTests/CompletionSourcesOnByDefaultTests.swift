@@ -3,36 +3,21 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Completion sources on by default (owner 2026-10-25, 0.6.7.2: "这样用户不需要设置太多"). A plugin's are approved as it is
-/// installed, from the library or put in the plugins folder, and the first time this version finds one installed before
-/// (`Config.approveNewPlugins`, `pluginsSeen`); a plugin update that changes what was approved turns it off as before, and
-/// a source an update adds is off until turned on. A script extension of the user's own is on as it loads, and one from a
-/// trusted extension source too, with no approval (`CompletionSourceApproval.byDefault`); one from any other source once
-/// approved as the source is added (`Config.approveAddedSource`), a change turning it off and a source an update adds
-/// waiting until turned on. Turning "Trust its updates" on turns on those off because of a change and those waiting. One
-/// the user turned off stays off (`Config.completionSourcesOff`), through updates, restarts and a re-index, until turned
-/// on again. The plugins are written to a temporary folder and read as the app reads them; the bundles are the trust
-/// tests' (`ExtensionCompletionsTrustTests.Place`).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct CompletionSourcesOnByDefaultTests {
     typealias Place = ExtensionCompletionsTrustTests.Place
 
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    // MARK: - Plugins
-
-    /// A folder of plugins of a test's own, removed after it.
     final class Plugins: @unchecked Sendable {
         let folder = TestScratch.temporary("plugins-default-\(UUID().uuidString)", isDirectory: true)
         deinit { try? FileManager.default.removeItem(at: folder) }
 
-        /// The plugin `manifest` declares (its script `script`) written, or written again (an update), and read back.
         func install(_ manifest: String, script: String = SuggestionsPlugins.script) throws -> InstalledPlugin {
             try #require(try SuggestionsPlugins.install(manifest, script: script, in: folder))
         }
     }
 
-    /// GitHub's plugin with a second source, pull requests after "PR-" (a list).
     static let twoSources = SuggestionsPlugins.githubManifest(extra: #"""
         , { "name": "pulls", "title": "Pull requests", "prefix": "PR-", "list": true, "insert": { "default": "{arg}" } }
         """#)
@@ -41,9 +26,6 @@ struct CompletionSourcesOnByDefaultTests {
         try #require(plugin.manifest.completions.first { $0.name == name })
     }
 
-    /// A plugin installed (one this Mac hasn't found before) has each of its sources approved as it is now: its hosts,
-    /// whether it queries, its script, its terms, as turning one on approves; the plugin is noted, and found again it
-    /// approves nothing more. Kept in the config file (never synced), read back as it was written.
     @Test func aPluginIsOnOnceInstalled() throws {
         let plugins = Plugins()
         let plugin = try plugins.install(Self.twoSources)
@@ -68,8 +50,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(ICloudSync.neverSynced.contains("pluginsSeen") && ICloudSync.category(of: "pluginsSeen") == nil)
     }
 
-    /// A config of 0.6.7.1 (no `pluginsSeen`): a plugin installed then, its source never turned on, is approved as it is
-    /// the first time this version finds it; one approved then is kept as it was, and one marked lapsed stays off.
     @Test func aPluginInstalledBeforeIsOnTheFirstTimeThisVersionFindsIt() throws {
         let plugins = Plugins()
         let github = try plugins.install(SuggestionsPlugins.githubManifest())
@@ -91,14 +71,10 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(config.approval(of: accounts, in: aws)?.holds(for: accounts, of: aws) == false, "lapsed: still off")
     }
 
-    /// What a plugin update changes.
     enum Update: String, CaseIterable, Sendable {
         case hosts, prefix, query, queryMinChars, compare, script, version
     }
 
-    /// A plugin update that changes what was approved (its hosts, the source's prefix, query or when it starts, how it
-    /// compares, its script) turns it off again, as before, once; found again, nothing approves it again: off until turned
-    /// on. One that changes only its version keeps it on.
     @Test(arguments: Update.allCases)
     func aPluginUpdateThatChangesWhatWasApprovedTurnsItOff(_ update: Update) throws {
         let plugins = Plugins()
@@ -139,8 +115,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(config.approval(of: issues, in: updated)?.holds(for: issues, of: updated) == true, "\(update): turned on again")
     }
 
-    /// A source an update adds starts off until turned on (it is a change), the plugin's other sources still on; so does
-    /// one an update adds to a plugin that had none.
     @Test func aSourceAPluginUpdateAddsStartsOff() throws {
         let plugins = Plugins()
         let plugin = try plugins.install(SuggestionsPlugins.githubManifest())
@@ -169,10 +143,6 @@ struct CompletionSourcesOnByDefaultTests {
                 "its first source, added by an update: off")
     }
 
-    /// A plugin's source turned off stays off: kept in `completionSourcesOff` (never synced), through a restart (the config
-    /// file read again), a scan finding the plugin again and an update; the session doesn't run it. Turned on again, it is
-    /// off the list. Removed in Settings (`forgetPlugin`), its approvals and that it was found go, not what the user
-    /// turned off: installed again, it is still off.
     @Test func aPluginSourceTurnedOffStaysOff() throws {
         let plugins = Plugins()
         let plugin = try plugins.install(SuggestionsPlugins.githubManifest())
@@ -193,7 +163,7 @@ struct CompletionSourcesOnByDefaultTests {
                                                                                                     with: #""version": "1.1.0""#))
         let afterUpdate = restarted.approveNewPlugins([updated])
         #expect(!afterUpdate && restarted.approval(of: issues, in: updated) == nil, "an update: still off")
-        restarted.pluginsSeen = []  // as if found for the first time: still the user's choice
+        restarted.pluginsSeen = []
         let foundAgain = restarted.approveNewPlugins([updated])
         #expect(foundAgain && restarted.approval(of: issues, in: updated) == nil, "found again: still off")
         #expect(ICloudSync.neverSynced.contains("completionSourcesOff") && ICloudSync.category(of: "completionSourcesOff") == nil)
@@ -211,9 +181,6 @@ struct CompletionSourcesOnByDefaultTests {
                 "installed again: still off")
     }
 
-    /// A plugin removed in Settings (`SettingsStore.uninstall`: its folder, its approvals, that it was found) and installed
-    /// again (put in the folder, or from the library: `forgetPlugin` first) has its sources approved as they are then, but
-    /// one the user turned off: that stays off (docs/plugins.md), as saved, until turned on. Another plugin's choices stay.
     @Test(OwnTrash()) func aPluginRemovedAndInstalledAgainKeepsWhatTheUserTurnedOff() throws {
         let plugins = Plugins()
         let plugin = try plugins.install(Self.twoSources)
@@ -234,7 +201,7 @@ struct CompletionSourcesOnByDefaultTests {
 
         let again = try plugins.install(Self.twoSources)
         var config = try Config.load(from: url)
-        let forgot = config.forgetPlugin("github")  // from the library: what was kept of it forgotten first
+        let forgot = config.forgetPlugin("github")
         #expect(!forgot && config.completionSourcesOff == [pullsKey, otherKey], "nothing more to forget")
         let installed = config.approveNewPlugins([again])
         #expect(installed && config.pluginsSeen == ["github"])
@@ -246,7 +213,6 @@ struct CompletionSourcesOnByDefaultTests {
                 "turned on: off the list")
     }
 
-    /// The list the user turned off is read leniently: anything but a list of `{plugin, source}` reads as none.
     @Test func theOffListIsKeptAsKeys() throws {
         func read(_ json: String) throws -> Config { try JSONDecoder().decode(Config.self, from: Data(json.utf8)) }
         #expect(try read(#"{"completionSourcesOff": [{"plugin": "script-extensions", "source": "desk/tickets"}]}"#).completionSourcesOff
@@ -258,10 +224,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(empty["completionSourcesOff"] == nil && empty["pluginsSeen"] == nil, "not written while empty")
     }
 
-    // MARK: - Script extensions
-
-    /// The user's own extension is on as it loads, with nothing approved (its changes keep it on: nothing of it read); a
-    /// command added to it later is on too.
     @Test func theUsersOwnExtensionIsOnAsItLoads() throws {
         let place = try Place(.own)
         try place.desk()
@@ -284,9 +246,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(place.config.completionState(of: declared, in: notes, root: place.sources).on, "added later: on too")
     }
 
-    /// From a source whose updates aren't trusted: off (nothing approved it) until the source is added; adding it
-    /// approves the sources its extensions declare as they are then, pinned by its repository (`approveAddedSource`), but
-    /// one turned off before (a re-review). From a trusted source, approved with nothing read.
     @Test(arguments: [ExtensionCompletionsTrustTests.Origin.untrusted, .trusted])
     func aSourcesExtensionsAreOnOnceTheSourceIsAdded(_ origin: ExtensionCompletionsTrustTests.Origin) throws {
         let place = try Place(origin)
@@ -325,9 +284,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(!other, "another source's: none of these")
     }
 
-    /// From a source marked "Trust its updates", a source an update adds is on, nothing approved and nothing read; from any
-    /// other, it waits until turned on (nothing approved it), and the update, a change to the repository, turns off the one
-    /// approved as the source was added, said once.
     @Test(arguments: [ExtensionCompletionsTrustTests.Origin.trusted, .untrusted])
     func aSourceAnUpdateAdds(_ origin: ExtensionCompletionsTrustTests.Origin) throws {
         let place = try Place(origin)
@@ -359,10 +315,6 @@ struct CompletionSourcesOnByDefaultTests {
         }
     }
 
-    /// Turning "Trust its updates" on turns on the sources of its extensions off because of a change (marked lapsed) and
-    /// those waiting (added by an update), approved as they are then, nothing read; never one the user turned off.
-    /// Turning it off again turns nothing off by itself: those on are pinned as they are then, the one turned off stays
-    /// off.
     @Test func turningTrustOnTurnsOnTheChangedAndTheWaitingButNotOneTurnedOff() throws {
         let place = try Place(.untrusted)
         try place.desk()
@@ -375,7 +327,6 @@ struct CompletionSourcesOnByDefaultTests {
         guard case let .success(notesSource)? = notes.completion else { Issue.record("no source"); return }
         place.config.setCompletionSource(notesSource, of: notes, enabled: false, root: place.sources)
 
-        // An update: tickets changed (lapsed), docs added, a new command "links" (waiting).
         try place.write("extension.json", Self.bundle(["tickets": ExtensionCompletionsTrustTests.tickets(prefix: "TIX-"), "notes": Self.notes,
                                                        "links": Self.links]))
         try place.write("links.sh", place.script(body: ""))
@@ -413,9 +364,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(place.lapsed(tickets).isEmpty && place.lapsed(links).isEmpty)
     }
 
-    /// A source turned off stays off: kept in `completionSourcesOff`, through a re-index (the folder read again), a change
-    /// to the extension, a restart (the config file read again) and the source added again; the session doesn't run it.
-    /// Turned on again, it is off the list and on.
     @Test(arguments: ExtensionCompletionsTrustTests.Origin.allCases)
     func turnedOffStaysOffUntilTurnedOnAgain(_ origin: ExtensionCompletionsTrustTests.Origin) throws {
         let place = try Place(origin)
@@ -432,7 +380,7 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(place.config.completionSourcesOff == [key] && place.config.approval(of: source, in: command) == nil)
 
         try place.make(.lib)
-        let again = try place.command()  // the folder read again, after a change
+        let again = try place.command()
         #expect(CompletionSourceKey(extension: again) == key)
         #expect(!place.config.completionState(of: source, in: again, root: place.sources).on, "\(origin): re-indexed, changed: off")
         let file = place.root.appendingPathComponent("config.json")
@@ -451,9 +399,6 @@ struct CompletionSourcesOnByDefaultTests {
                 "\(origin): turned on again")
     }
 
-    /// A source turned off stays off as its extension leaves the load list and comes back (the user's folder removed and
-    /// added again, `SettingsStore.removeExtensionFolder`), or its extension source is removed and added again
-    /// (`ExtensionSources.remove`, then enabled and approved as added: `approveAddedSource`), saved each time.
     @Test(arguments: ExtensionCompletionsTrustTests.Origin.allCases)
     func turnedOffStaysOffThroughRemovedAndAddedAgain(_ origin: ExtensionCompletionsTrustTests.Origin) throws {
         let place = try Place(origin)
@@ -489,8 +434,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(again.completionState(of: source, in: try place.command(), root: place.sources).turnedOff, "\(origin): added again, still off")
     }
 
-    /// Where it can't be pinned (its repository too large, or not all of it readable) a source not trusted can't be on:
-    /// adding the source approves nothing, and Settings says why.
     @Test(.enabled(if: Available.permissionsApply, "as root, what its mode keeps out is read"))
     func whatCantBePinnedStaysOff() throws {
         let large = try ExtensionCompletionsRepositoryTests.place(.untrusted, files: ExtensionDigest.maxFiles + 1)
@@ -515,9 +458,6 @@ struct CompletionSourcesOnByDefaultTests {
         #expect(!said.on && said.unreadable && said.cantTurnOn == CompletionSource.repositoryUnreadable, "\(said)")
     }
 
-    /// Through a text field, nothing approved: the user's own extension and a trusted source's show their rows, their
-    /// program run; one from a source not trusted shows none and runs nothing. Turned off, none shows and nothing runs
-    /// again; its cached list is kept only while it may be on.
     @Test(arguments: ExtensionCompletionsTrustTests.Origin.allCases)
     func throughAFieldWithNothingApproved(_ origin: ExtensionCompletionsTrustTests.Origin) async throws {
         try await inEnglish {
@@ -555,9 +495,6 @@ struct CompletionSourcesOnByDefaultTests {
         }
     }
 
-    // MARK: - Bundles
-
-    /// A bundle "desk" with a command for each of `commands` (name → its completion), each running `<name>.sh`.
     static func bundle(_ commands: [String: String]) -> String {
         let entries = commands.sorted { $0.key > $1.key }.map { name, completion in
             #"{"script": "\#(name).sh", "name": "\#(name)", "title": "\#(name.capitalized)", "completion": \#(completion)}"#

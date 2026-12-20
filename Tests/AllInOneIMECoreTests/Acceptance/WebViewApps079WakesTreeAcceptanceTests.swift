@@ -3,21 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The session's half of 0.7.9 R6 (SPEC "Addendum"), written from the spec by an author other than the implementation's
-// (AGENTS.md rule 11): the session asks the shell for the window where the field's password state could not be told
-// only where the shell says its read wakes the app's tree and tells the focused element itself
-// (`SessionServices.wakesTree`), or the field is a Chromium browser's (as before). The Mac answers yes for a web view
-// host (Microsoft Teams) as for an Electron app whose tree is woken; no for every other app.
-//
-// What ReplyReadElectronAcceptanceTests already covers (Slack): an unknown password state read where the tree is woken,
-// a read that refuses a password field sends nothing, not read where the tree isn't woken, not read in an ordinary app
-// while another app's tree is woken. Added here: the same through `@reply` for a web view host's app id, and the gate
-// itself (`InputSession.frontMayBeRead`, `readTellsField`) across the cases the spec names: the field's app, a Chromium
-// browser, secure input, a field told to be a password field, a terminal.
-//
-// Assumptions: "the window is asked for" is `frontMayBeRead()` true (the composer may ask: `Composer.readsFrontContext`)
-// and, end to end, the shell's reader asked and run; the web view host is named by Teams's bundle id, the only one the
-// spec measured. The Mac half (which apps the Mac's service names) is not tested here.
 @Suite(.serialized, FrontContextOn())
 struct WebViewApps079WakesTreeAcceptanceTests {
     typealias Rig = ReplyFixRig
@@ -26,9 +11,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
     static let chrome = "com.google.Chrome"
     static let editor = "com.example.editor"
 
-    /// A field of `app` whose password check answers unknown (told so, as the Mac does without Accessibility's answer);
-    /// the shell says its read wakes the trees of `wakes`; secure input as `secure`; a terminal as `terminal`. The apps
-    /// `wakesTree` was asked about are kept in `asked`.
     final class Gate {
         let host: FakeHost
         var asked: [String?] = []
@@ -54,9 +36,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
         var mayBeRead: Bool { host.session.frontMayBeRead() }
     }
 
-    /// The password state unknown, secure input off: the window may be asked for in the app whose tree the shell wakes
-    /// (Teams), and in a Chromium browser whatever the service says; not in Teams where the service says no, nor in an
-    /// ordinary app while Teams's tree is the one woken.
     @Test func theWindowIsAskedForOnlyWhereTheReadTellsTheField() throws {
         let cases: [(app: String, wakes: Set<String>, read: Bool)] = [
             (Self.teams, [Self.teams], true),
@@ -73,7 +52,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
         }
     }
 
-    /// The service is asked about the field's own app.
     @Test func theServiceIsAskedAboutTheFieldsApp() {
         for app in [Self.teams, Self.editor] {
             let gate = Gate(app: app, wakes: [Self.teams])
@@ -82,8 +60,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
         }
     }
 
-    /// Where the tree is woken, every other guard holds: secure input on, a field told to be a password field, a terminal
-    /// (its text stays here): the window is never asked for.
     @Test func everyOtherGuardHolds() {
         let secure = Gate(app: Self.teams, wakes: [Self.teams], secure: true)
         #expect(!secure.mayBeRead && !secure.host.session.readTellsField, "secure input")
@@ -96,7 +72,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
         #expect(!terminal.mayBeRead, "a terminal")
     }
 
-    /// Told no password field, the window may be asked for whatever the service says (as before).
     @Test func aFieldToldNoPasswordFieldIsReadAsBefore() {
         for wakes in [Set<String>(), [Self.teams]] {
             let gate = Gate(app: Self.teams, wakes: wakes)
@@ -104,8 +79,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
             #expect(gate.mayBeRead, "wakes \(wakes)")
         }
     }
-
-    // MARK: - End to end: `@reply` in a web view host
 
     private func teamsField(_ shell: Rig.Shell, wakes: Bool) -> Rig.Field {
         Rig.Field(shell, app: Self.teams, english: true) { host in
@@ -115,8 +88,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
         }
     }
 
-    /// `@reply` with words in Teams, the password check unknown, its tree woken by the read: the window is read once, for
-    /// Teams, and the request carries the conversation.
     @Test func replyInAWebViewHostReadsTheConversation() async {
         let shell = Rig.Shell(Rig.Suite.conversation)
         let field = teamsField(shell, wakes: true)
@@ -128,7 +99,6 @@ struct WebViewApps079WakesTreeAcceptanceTests {
         #expect(Rig.sentTheWindow(field), "the conversation didn't go: \(Rig.prompts(field))")
     }
 
-    /// The same where the service says no for Teams: the window is never asked for.
     @Test func replyWhereTheTreeIsNotWokenNeverReads() async {
         let shell = Rig.Shell(Rig.Suite.conversation)
         let field = teamsField(shell, wakes: false)

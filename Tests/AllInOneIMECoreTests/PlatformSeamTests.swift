@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The platform's small-value store and clock (`Platform.defaults`, `Platform.clock`).
 struct PlatformSeamTests {
     @Test func memoryStoreKeepsTypedValues() {
         let store = MemoryKeyValueStore()
@@ -15,7 +14,6 @@ struct PlatformSeamTests {
         #expect(store.string(forKey: "a") == nil)
     }
 
-    /// Each value set, and what string, Boolean and data reading it as each type gives.
     static let readings: [(set: @Sendable (any KeyValueStore) -> Void, string: String?, bool: Bool, data: Data?)] = [
         ({ $0.set(true, forKey: "k") }, "1", true, nil),
         ({ $0.set(false, forKey: "k") }, "0", false, nil),
@@ -31,8 +29,6 @@ struct PlatformSeamTests {
         ({ $0.set(Data("hi".utf8), forKey: "k") }, nil, false, Data("hi".utf8)),
     ]
 
-    /// A value read as another type reads as UserDefaults reads it, so what a shell keeps in its own store and the tests'
-    /// memory agree.
     @Test func memoryStoreReadsOtherTypesAsUserDefaultsDoes() {
         for (index, reading) in Self.readings.enumerated() {
             let store = MemoryKeyValueStore()
@@ -65,23 +61,19 @@ struct PlatformSeamTests {
         let platform = Platform(defaults: MemoryKeyValueStore(), clock: clock)
         Platform.$override.withValue(platform) {
             #expect(Platform.current.clock.now == start.addingTimeInterval(90))
-            // What the core dates goes by it.
             #expect(NoteDraft(text: "x").created == start.addingTimeInterval(90))
         }
     }
 
-    /// AWS checks a request's signature against the real time, and credentials expire by it: a shell's or a test's clock
-    /// changes neither.
     @Test func signingAndCredentialsGoByTheRealTime() throws {
         let fixed = Platform(defaults: MemoryKeyValueStore(), clock: FixedWallClock(Date(timeIntervalSince1970: 1_000_000)))
         try Platform.$override.withValue(fixed) {
-            let today = SigV4Signer.amzDate(Date()).prefix(8)  // yyyyMMdd
+            let today = SigV4Signer.amzDate(Date()).prefix(8)
             var request = URLRequest(url: try #require(URL(string: "https://bedrock-runtime.us-east-1.amazonaws.com/x")))
             SigV4Signer(credentials: AWSCredentials(accessKeyId: "AKID", secretAccessKey: "secret"), region: "us-east-1",
                         service: "bedrock").sign(&request, body: Data())
             #expect(request.value(forHTTPHeaderField: "X-Amz-Date")?.hasPrefix(today) == true)
             #expect(abs(AWSCredentialContext().now().timeIntervalSinceNow) < 60)
-            // Credentials that expire in ten seconds: the settings look again then (by the fixed clock, decades away).
             var status = AWSProfileStatus(profile: "p")
             status.hasCredentials = true
             status.expiration = Date().addingTimeInterval(10)
@@ -89,8 +81,6 @@ struct PlatformSeamTests {
         }
     }
 
-    /// A default clock is the one of the platform in use where the value is made: read then, it holds on another queue,
-    /// which doesn't see `Platform.$override`.
     @Test func defaultClocksAreReadWhereTheyAreMade() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let fixed = Platform(defaults: MemoryKeyValueStore(), clock: FixedWallClock(start))
@@ -102,12 +92,10 @@ struct PlatformSeamTests {
     }
 }
 
-/// What the interface calls the keys and places (`PlatformTerms`, `Platform.terms`): the Mac's symbols, Windows' names.
 struct PlatformTermsTests {
     @Test func theMacsSymbols() {
         let mac = PlatformTerms.mac
         #expect([mac.copy, mac.paste, mac.again, mac.pick(2), mac.picks(1), mac.picks(3)] == ["⌘C", "⌃V", "⌘R", "⌥2", "⌥1", "⌥1–⌥3"])
-        // fn dictates, named alone (one key, no side; "fn" also where it shows 🌐).
         #expect(mac.voiceKey == "fn" && !mac.voiceKeyHasSide && mac.actionTap == "⌥" && mac.shortcut(.option, "Space") == "⌥Space")
         #expect([mac.enter, mac.shiftEnter, mac.backspace] == ["⏎", "⇧⏎", "⌫"])
         #expect(mac.isApp("/Applications/Calculator.app") && !mac.isApp("/Users/a/Calculator.app.zip") && !mac.isApp("C:/x/Word.lnk"))
@@ -117,16 +105,12 @@ struct PlatformTermsTests {
         let windows = PlatformTerms.windows
         #expect([windows.copy, windows.paste, windows.again, windows.pick(2), windows.picks(1), windows.picks(3)]
                 == ["Ctrl+C", "Ctrl+V", "Ctrl+R", "Alt+2", "Alt+1", "Alt+1–3"])
-        // The keys follow the roles: the right Ctrl dictates, a tap of Ctrl is the action key.
         #expect(windows.voiceKey == "Ctrl" && windows.voiceKeyHasSide && windows.actionTap == "Ctrl" && windows.shortcut(.command, "D") == "Win+D")
-        // Return, ⇧Return and Delete by the names Windows' keyboards print.
         #expect([windows.enter, windows.shiftEnter, windows.backspace] == ["Enter", "Shift+Enter", "Backspace"])
         #expect(windows.isApp(#"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Word.lnk"#) && windows.isApp("C:/Tools/x.EXE"))
         #expect(!windows.isApp("/Applications/Calculator.app"))
     }
 
-    /// A shortcut recorded on the Mac reads as it is pressed elsewhere: on Windows ⌘ is Ctrl, ⌃ the Windows key. On the Mac
-    /// it reads as it was recorded.
     @Test func aRecordedShortcutAsTheSystemNamesIt() {
         let j = KeyShortcut(keyCode: 0x26, modifiers: .command, name: "⌘J")
         let controlReturn = KeyShortcut(keyCode: VirtualKey.returnKey, modifiers: .control, name: "⌃⏎")
@@ -135,20 +119,15 @@ struct PlatformTermsTests {
         #expect([j, controlReturn, f5, delete].map { PlatformTerms.mac.name($0) } == ["⌘J", "⌃⏎", "⌥⇧F5", "⌥⌘⌫"])
         #expect([j, controlReturn, f5, delete].map { PlatformTerms.windows.name($0) }
                 == ["Ctrl+J", "Win+Enter", "Alt+Shift+F5", "Ctrl+Alt+Backspace"])
-        // Recorded on Windows (kept as ⌘⇧J), and a key the Mac doesn't have: as they were recorded there.
         let pc = KeyShortcut(usage: 0x0D, modifiers: [.command, .shift], name: "Ctrl+Shift+J")
         let f24 = KeyShortcut(usage: 0x73, modifiers: .command, name: "Ctrl+F24")
         #expect([pc, f24].map { PlatformTerms.windows.name($0) } == ["Ctrl+Shift+J", "Ctrl+F24"])
-        // As the action key: Space in the interface language.
         let space = KeyShortcut(keyCode: VirtualKey.space, modifiers: .control, name: "⌃空格")
         let (en, zh) = (InterfaceWords(language: "en"), InterfaceWords(language: "zh-Hans"))
         #expect(en.name(.shortcut(space), terms: .windows) == "Win+Space" && zh.name(.shortcut(space), terms: .windows) == "Win+空格")
         #expect(en.name(.shortcut(j), terms: .windows) == "Ctrl+J" && en.name(.shortcut(j), terms: .mac) == "⌘J")
     }
 
-    /// The panel's text takes ⏎, ⇧⏎ and ⌫ from the terms in every language: no catalog key used in Session/ (the
-    /// presenter's, the session's lines) writes them, nor any of its translations; each translation has the keys where
-    /// its English does (a German footer on Windows).
     @Test func theCatalogTakesTheKeysFromTheTerms() throws {
         let data = try Data(contentsOf: InterfaceTextTests.root.appendingPathComponent("Resources/Localizable.xcstrings"))
         let catalog = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -180,7 +159,6 @@ struct PlatformTermsTests {
         #endif
     }
 
-    /// The action key and the composer's own messages name the keys and places as the terms do.
     @Test func theActionKeyAndTheMessages() {
         let (en, zh) = (InterfaceWords(language: "en"), InterfaceWords(language: "zh-Hans"))
         #expect([en.name(.optionTap, terms: .mac), en.name(.optionSpace, terms: .mac)] == ["Tap ⌥", "⌥Space"])
@@ -202,7 +180,6 @@ struct PlatformTermsTests {
         #expect(windows.pickRecipient == "Pick a recipient first: ↑↓ choose, Enter / Tab confirm (or type a phone number or email)")
         #expect(TranslateMode.Messages.make(language: "en", terms: .mac).failed("offline") == "Not translated: offline (⏎ to retry)")
         #expect(TranslateMode.Messages.make(language: "zh-Hans", terms: .windows).failed("offline") == "没翻译成：offline（Enter 重试）")
-        // A command's summary and what the action key does with it.
         #expect(en.summary(.reply, terms: .windows) == "Reply: Ctrl+V their message or a screenshot")
         let terminal = CustomCommand(name: "top", type: .terminal, argv: ["/usr/bin/top"])
         #expect(en.customKind(terminal, terms: .mac) == "Run in Terminal: top" && en.customKind(terminal, terms: .windows) == "Run in a terminal: top")
@@ -214,16 +191,12 @@ struct PlatformTermsTests {
 }
 
 extension PlatformTermsTests {
-    /// The session's sources (Core/Sources/AllInOneIMECore/Session/), all in one text.
     static func sessionSources() throws -> String {
         let folder = InterfaceTextTests.root.appendingPathComponent("Sources/AllInOneIMECore/Session")
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         return try files.filter { $0.pathExtension == "swift" }.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
     }
 
-    /// Whether a catalog entry's Chinese text (its comment, the strings tool's translator context) is written in `sources`:
-    /// each piece of it between its placeholders (`%@`, `%lld` …, interpolations in the code) is there. The catalog no
-    /// longer records where a key is used.
     static func isUsed(chinese: String, in sources: String) -> Bool {
         let pieces = chinese.replacingOccurrences(of: #"%(\d+\$)?(@|lld|ld|d|f|\.\d+f)"#, with: "\u{0}", options: .regularExpression)
             .split(separator: "\u{0}").map(String.init).filter { !$0.isEmpty }

@@ -2,9 +2,6 @@ import Foundation
 import Testing
 import AllInOneIMECore
 
-/// Audit E (0.7.8, after the input method froze its owner's Mac on 2026-12-13): a crash (the newest crash report macOS
-/// wrote for the input method, read at launch) is one of `@reportissue`'s recent problems, counted and listed as a hang
-/// and an exception are.
 struct RecentProblemsCrashTests {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 

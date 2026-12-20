@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A preset put back to its default on one Mac reaches the others: with no preset edited, `presetCommands` leaves the
-/// config file, and the other Macs take that removal in rather than refusing it.
 @Suite(.serialized)
 struct ICloudSyncPresetRestoreTests {
     let t0 = SyncRig.t0
@@ -18,7 +16,6 @@ struct ICloudSyncPresetRestoreTests {
         a.sync(at: t(3))
         b.sync(at: t(4))
         #expect(try b.config().presetCommands["translate"]?.deleted == true)
-        // Added back on A: no preset differs from its default any more.
         try a.edit(at: t(5)) { $0.presetCommands["translate"] = nil }
         #expect(a.sync(at: t(6)).uploaded == ["presetCommands"])
         let report = b.sync(at: t(7))
@@ -40,8 +37,6 @@ struct ICloudSyncPresetRestoreTests {
         #expect(try b.config().presetCommands.isEmpty)
     }
 
-    /// A later version's preset (unknown here) stays in iCloud and on the other Macs when this Mac, before it came down,
-    /// restores the only preset it edited: what goes up is the later version's preset alone, not the removal of them all.
     @Test func aLaterVersionsPresetOutlivesTheOnlyPresetEditedRestored() throws {
         let rig = try SyncRig()
         let a = try rig.mac("A") { $0.presetCommands["improve"] = PresetOverride(prompt: "Shorter.") }
@@ -60,12 +55,9 @@ struct ICloudSyncPresetRestoreTests {
         #expect(report.refused.isEmpty && report.applied == ["presetCommands"])
         let presets = try #require(try object(b.configURL)["presetCommands"] as? [String: [String: Any]])
         #expect(presets.keys.sorted() == ["futurePreset"] && presets["futurePreset"]?["prompt"] as? String == "later")
-        // A has nothing more to send: what went up is its change as this version wrote it.
         #expect(a.sync(at: t(10)).uploaded.isEmpty)
     }
 
-    /// The later version's own removal (no preset edited there any more, its own too) is taken in whole: the presets this
-    /// version doesn't know go with it, and never come back up from here.
     @Test func aLaterVersionsRemovalOfEveryPresetTakesItsPresetsAlong() throws {
         let rig = try SyncRig()
         let a = try rig.mac("A") { $0.presetCommands["improve"] = PresetOverride(prompt: "Shorter.") }
@@ -93,7 +85,6 @@ struct ICloudSyncPresetRestoreTests {
         return try ICloudSync.RemoteSettings.parse(data).entries[key]
     }
 
-    /// `entries` put into iCloud's settings as another Mac (`by`) wrote them at `date`; `NSNull()`: removed there.
     private func put(_ rig: SyncRig, _ entries: [String: Any], at date: Date, by: String) throws {
         let url = rig.folder.url.appendingPathComponent(ICloudSync.settingsFile)
         var file = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])

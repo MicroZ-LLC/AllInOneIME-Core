@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Password managers have no suggestion rows or source lookups, including plain text fields that may display secrets.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct Issue74SuggestionsPasswordManagerTests {
     @Test(arguments: ["com.1password.1password", "com.bitwarden.desktop"])

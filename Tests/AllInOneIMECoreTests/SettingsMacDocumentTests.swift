@@ -2,25 +2,14 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The Mac's settings document as it is, text and all, against a golden (Fixtures/settings-mac-document.txt): with each
-/// of its action keys, so that what Windows' document says differently (its keys, places and paths) never changes the
-/// Mac's. In `SettingsServiceTests`: keys in memory only. `SETTINGS_WRITE_GOLDENS=1` writes the golden again.
 extension SettingsServiceTests {
-    /// The languages the core writes its text in. The others are the String Catalog's translations of the English, by
-    /// its key, which the core's tests have no lookup for (`InterfaceText.lookup`): they show English here.
     static let macGoldenLanguages = ["en", "zh-Hans"]
 
-    /// A config with the fields whose text the platforms word differently: the action key, Chinese (the English words),
-    /// a program among the custom commands (the editor's warning), no extension folder of the system's own.
     static func macGoldenConfig(_ language: String, actionKey: String) -> String {
         #"{"uiLanguage": "\#(language)", "provider": "anthropic", "inputLanguages": ["en", "zh"], "actionKey": "\#(actionKey)", "#
             + #""extensionFolders": [], "customCommands": [{"name": "py", "type": "run", "argv": ["python3", "-c", "{input}"]}]}"#
     }
 
-    /// The Mac's documents as lines, one a value: the whole document with the action key Return, and the action key's
-    /// field with each other key. What is the system's own is left out ("$any"): the config file's path, the interface
-    /// languages (by the system's names), Apple's model (offered where the system has it), the characters Chinese is typed
-    /// in (the system's languages' until one is picked).
     func macDocumentLines() async throws -> [String] {
         typealias JSON = AIConfig.JSONValue
         var lines: [String] = []
@@ -43,7 +32,6 @@ extension SettingsServiceTests {
         return lines
     }
 
-    /// `document` with the system's own values as "$any" (`macDocumentLines`).
     static func withoutTheSystemsOwn(_ document: AIConfig.JSONValue) -> AIConfig.JSONValue {
         func masked(_ field: AIConfig.JSONValue) -> AIConfig.JSONValue {
             guard case var .object(members) = field else { return field }
@@ -72,7 +60,6 @@ extension SettingsServiceTests {
         return .object(members)
     }
 
-    /// `value`'s leaves as "path = JSON" lines, in key order; a list's members by their id (or value) where they have one.
     static func flatten(_ value: AIConfig.JSONValue, _ path: String, into lines: inout [String]) {
         func joined(_ key: String) -> String { path.isEmpty ? key : path + "." + key }
         switch value {
@@ -112,7 +99,6 @@ extension SettingsServiceTests {
         let url = try #require(Bundle.module.url(forResource: "settings-mac-document", withExtension: "txt", subdirectory: "Fixtures"))
         let golden = try String(contentsOf: url, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let now = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        // The first lines that differ, each with the document it is in.
         var document = "", shown = 0
         for index in 0..<max(golden.count, now.count) where shown < 20 {
             let (was, is_) = (index < golden.count ? golden[index] : "(none)", index < now.count ? now[index] : "(none)")
@@ -130,7 +116,6 @@ private extension AIConfig.JSONValue {
         return members[key]
     }
 
-    /// An array's members; none for anything else.
     var members: [AIConfig.JSONValue] {
         guard case let .array(members) = self else { return [] }
         return members

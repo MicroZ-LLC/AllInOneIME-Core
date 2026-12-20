@@ -3,82 +3,20 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/*
- The API these tests need that 0.6.7 doesn't have (ExtensionCompletions-API.md has all of it, and how a session gets
- the commands):
-
-     extension ScriptCommand {
-         /// The completion source the command declares (`@allinoneime.completion {…}`, or its bundle entry's
-         /// `"completion": {…}`, the entry's over the line), read by a plugin `completions` entry's rules, its name the
-         /// command's name and its title the command's title. `.failure`: refused, and why; nil: none declared.
-         public var completion: Result<CompletionSource, CompletionRefusal>? { get }
-     }
-
-     extension CompletionSourceKey {
-         /// What `command`'s source is kept under (its list, status, picks, approval): a `plugin` no plugin can have.
-         public init(extension command: ScriptCommand)
-     }
-
-     extension CompletionSourceApproval {
-         /// What turning `command`'s source on in Settings → Commands approves now: its key, its extension's digest (every
-         /// file of its bundle, a single script's file: `ExtensionDigest`), whether it queries, its terms; no hosts. Nil: no
-         /// source declared (or one refused), or nothing of it to read.
-         public init?(enabling command: ScriptCommand)
-     }
-
- (`SuggestionsInsert.markdownLink`, which the last test uses: SuggestionsReplaceAcceptanceTests.swift.)
- */
-
-/// Script extensions as completion sources; replacing inserts (0.6.7.1, owner, 2026-10-24), section 2: a script
-/// extension's command declares one completion source, as a plugin's `completions` entry declares one; its program runs
-/// for the list (`ALLINONEIME_COMPLETION=load`) and the query (`=query`, the text after the prefix its one argument), on
-/// by default until the user turns it off (owner 2026-10-25); the Insert choices apply to it. Written from the spec by the tests' author, not from the
-/// implementation (whose changes don't edit them). The extensions are written to disk and read as the app reads them
-/// (`ScriptFolder`, `ExtensionStore.load`), and handed to a text field's `InputSession` as the shell hands them
-/// (`SessionServices.loadExtensions`); the field is driven as a shell drives it (the rig: SuggestionsAcceptanceTests.swift).
-/// Their programs are real bash scripts of the tests' own in a temporary folder, which note each run (how it was called,
-/// its environment, where it ran, its start and end) and print what the test wrote for them.
-///
-/// Section 4's bullets: an extension's declaration (single script line, bundle entry, entry over line, refused
-/// declarations with reasons, command still loads): `aScriptDeclaresItsSourceOnOneMetadataLine`,
-/// `aBundleEntryDeclaresItsSourceOverTheScriptsLine`, `aDeclarationThatBreaksTheRulesIsRefusedAloneWithItsReason`,
-/// `aCommandWithASourceIsStillACommand`; the run protocol (env, argument, no app/token, limits, 64 KB lifted, one at a
-/// time per bundle): `theListRunsWithLoadAndNoArguments`, `aQueryGetsTheTextAfterThePrefixAsItsOneArgument`,
-/// `theEnvironmentHasTheLanguageAndThePreferencesButNotTheAppOrTheToken`, `outputsOver64KBAreRead`,
-/// `aListOverTheItemsOrBytesLimitIsAFailure`, `aQueryIsStoppedAfterThreeSeconds`, `aListIsStoppedAfterTwentySecondsAtMost`,
-/// `aBundleRunsOneCompletionProgramAtATime`, `aNewerQueryCancelsTheOlderOne`; trust (on by default until turned off,
-/// owner 2026-10-25; from an extension source whose updates aren't trusted, turned off by a change to any file of the
-/// bundle or to its prefix, query or compare; the user's own kept on, owner 2026-10-24): `aSourceIsOnUntilTurnedOff`,
-/// `aChangeToItsScriptPrefixQueryOrCompareTurnsItOff`, `aChangeToAnythingElseKeepsItOn`,
-/// `nothingRunsForSecureInputOrPasswordFields`; Insert choices apply:
-/// `theInsertChoicesApplyToItsRows`.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct ExtensionCompletionsAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// How long a test waits for what a real program does (started while a whole test run keeps the machine busy).
     static let wait: TimeInterval = 15
 
-    // MARK: - The world
-
-    /// A Suggestions world (the rig's) with script extensions: their folder on disk, read as the app reads it (again with
-    /// `reload`, as a scan after a change), handed to every field's session as the shell hands it, with the values its
-    /// bundles' commands get (`extensionPreferences`: what the user set, passwords from the keychain); an approval reported
-    /// lapsed is marked so in the settings, as the shell marks it. The programs are bash scripts of the test's own
-    /// (`body`), which note each run in a folder of their own (`logs`) and print what the test wrote there for them.
-    /// With `source`, the extensions' folder is the extension sources' folder (as the shell has it, `Config.extensionSources`
-    /// naming it), the bundle "desk" that source's clone (`deskFolder`); without, a folder of the user's own.
     final class World: @unchecked Sendable {
         let suggestions: SuggestionsWorld
         let extensions = ScriptFolder()
         let logs = ScriptFolder()
         private let index = Locked(initialState: ExtensionIndex.empty)
-        /// What `extensionPreferences` gives each bundle's commands, by the bundle's name.
         let preferences = Locked<[String: [String: String]]>(initialState: [:])
-        /// The approvals the session reported lapsed (`approvalsLapsed`), in order.
         let lapsed = Locked<[CompletionSourceApproval]>(initialState: [])
 
-        /// The extension source "desk" is installed from (nil: the user's own folder).
         let source: ExtensionSource?
 
         init(source: ExtensionSource? = nil) {
@@ -87,13 +25,10 @@ struct ExtensionCompletionsAcceptanceTests {
             suggestions.config.extensionSources = source.map { [$0] } ?? []
         }
 
-        /// The bundle "desk"'s folder in the extensions' folder: "desk", or its source's clone.
         var deskFolder: String { source.map { ExtensionSources.folderName(for: $0.url) } ?? "desk" }
 
-        /// Writes `name` (folders made as needed) into the extensions' folder, executable.
         func add(_ name: String, _ text: String) { extensions.add(name, text) }
 
-        /// The folder read again, as the app reads it.
         func reload() {
             let read = extensions.load()
             index.withLock { $0 = read }
@@ -105,7 +40,6 @@ struct ExtensionCompletionsAcceptanceTests {
             try #require(loaded.commands.first { $0.name == name }, "\(name): \(loaded.commands.map(\.name)), skipped \(loaded.skipped)")
         }
 
-        /// `name`'s source turned on in Settings → Commands, with what it is now (an approval of it before, replaced).
         @discardableResult
         func enable(_ name: String) throws -> CompletionSourceApproval {
             let command = try command(name)
@@ -115,7 +49,6 @@ struct ExtensionCompletionsAcceptanceTests {
             return approval
         }
 
-        /// A text field of `app` that has the focus, its session given the extensions as they are when it asks.
         func field(app: String = SuggestionsApps.editor, terminal: Bool = false, passwordField: Bool = false) -> SuggestionsField {
             suggestions.field(app: app, terminal: terminal, passwordField: passwordField) { services in
                 services.loadExtensions = { _, _ in self.loaded }
@@ -133,18 +66,11 @@ struct ExtensionCompletionsAcceptanceTests {
 
         var reportedLapsed: [CompletionSourceApproval] { lapsed.withLock { $0 } }
 
-        /// The last status reported for `command`'s source.
         func status(_ command: ScriptCommand) -> CompletionSourceStatus? {
             let key = CompletionSourceKey(extension: command)
             return suggestions.statuses.withLock { $0 }.last { $0.plugin == key.plugin && $0.source == key.source }
         }
 
-        // MARK: The programs
-
-        /// What every program of these tests does, as `name`: notes the run in `logs` (how it was called: its
-        /// ALLINONEIME_COMPLETION, "command" without one, then its arguments; its environment as `env` prints it; where it
-        /// runs; its start, and its end once it gets there), waits first if the test says so (`delay`), then prints what the
-        /// test wrote for it (`list`, `answer`; a query without an answer: no items), or as a command a line of its own.
         func body(_ name: String) -> String {
             #"""
             log='\#(logs.url.path)'; name='\#(name)'
@@ -165,38 +91,30 @@ struct ExtensionCompletionsAcceptanceTests {
             """#
         }
 
-        /// A single script `name`: its title (the name, capitalized), `keys` (each "key value"), the completion it declares
-        /// (`completion`, the JSON of its `@allinoneime.completion` line; nil: none), then `body`.
         func program(_ name: String, completion: String?, keys: [String] = []) -> String {
             script(["title \(name.capitalized)"] + keys + (completion.map { ["completion \($0)"] } ?? []), body(name))
         }
 
-        /// What program `name` prints for its list: `items` (made at `fetchedAt`), or `json` as it is.
         func list(_ name: String, _ items: [CompletionItem], fetchedAt: Date? = nil) {
             write("\(name).list.json", SuggestionsJSON.list(items, fetchedAt: fetchedAt))
         }
 
         func list(_ name: String, json: String) { write("\(name).list.json", Data(json.utf8)) }
 
-        /// What program `name` prints for the query `text`.
         func answer(_ name: String, query text: String, _ items: [CompletionItem]) {
             write("\(name).query.\(text).json", SuggestionsJSON.list(items))
         }
 
-        /// How long program `name` waits before it prints, run for `kind` ("load", "query"; a query for `text` only).
         func delay(_ name: String, _ kind: String, query text: String? = nil, seconds: Double) {
             write("\(name).\(kind)\(text.map { "." + $0 } ?? "").sleep", Data("\(seconds)".utf8))
         }
 
         func write(_ file: String, _ data: Data) { try? data.write(to: logs.url.appendingPathComponent(file)) }
 
-        /// The bytes of what program `name` prints for its list.
         func listSize(_ name: String) -> Int {
             ((try? FileManager.default.attributesOfItem(atPath: logs.url.appendingPathComponent("\(name).list.json").path))?[.size]
                 as? Int) ?? 0
         }
-
-        // MARK: What they noted
 
         private func text(_ file: String) -> String {
             (try? String(contentsOf: logs.url.appendingPathComponent(file), encoding: .utf8)) ?? ""
@@ -207,34 +125,27 @@ struct ExtensionCompletionsAcceptanceTests {
             return names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(suffix) }.sorted().map(text)
         }
 
-        /// The runs of program `name` so far, in order: each how it was called (its ALLINONEIME_COMPLETION, "command"
-        /// without one), then its arguments.
         func calls(_ name: String) -> [[String]] {
             text("\(name).calls").split(separator: "\n").map { line in
                 line.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
             }
         }
 
-        /// The environments of `name`'s runs for `kind` ("load", "query"), each as `env` printed it.
         func environments(_ name: String, _ kind: String) -> [String] { files("\(name).\(kind).", ".env") }
 
-        /// Where `name`'s runs ran.
         func directories(_ name: String) -> [String] {
             files("\(name).", ".pwd").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         }
 
-        /// The runs' starts and ends, in order: "start <name> <kind> <arguments>", "end …".
         var events: [String] {
             text("events").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         }
     }
 
-    /// The value of the variable `name` in an environment as `env` printed it; nil: not there.
     static func variable(_ name: String, in environment: String) -> String? {
         environment.split(separator: "\n").first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) }
     }
 
-    /// Whether no two runs of `events` overlapped: each start followed by its own end before the next start.
     static func oneAtATime(_ events: [String]) -> Bool {
         var running: String?
         for event in events {
@@ -253,26 +164,18 @@ struct ExtensionCompletionsAcceptanceTests {
         return true
     }
 
-    // MARK: - Sources and items
-
-    /// A source of tickets after "TKT-": a list refreshed every hour and, with `query`, a lookup from `queryMinChars`
-    /// characters on, as `@allinoneime.completion` or a bundle entry writes it.
     static func tickets(prefix: String = "TKT-", compare: String = "prefix", query: Bool = true, queryMinChars: Int = 3,
                         refresh: String = "1h", insert: String = #"{"default": "{arg}"}"#) -> String {
         #"{"prefix": "\#(prefix)", "minChars": 1, "compare": "\#(compare)", "list": true, "refresh": "\#(refresh)", "query": \#(query), "queryMinChars": \#(queryMinChars), "insert": \#(insert)}"#
     }
 
-    /// A ticket with its title and address as variables too (`{title}`, `{url}`).
     static func ticket(_ match: String, _ title: String) -> CompletionItem {
         CompletionItem(match: match, title: title, variables: ["title": title, "url": "https://tickets.example.com/\(match)"])
     }
 
     static let ticketList = [ticket("TKT-101", "Fix login"), ticket("TKT-102", "Slow search"), ticket("TKT-205", "Dark mode")]
-    /// The matches a row may show, longest first where one starts another.
     static let ticketMatches = ["TKT-101", "TKT-102", "TKT-205", "TIX-101"]
 
-    /// A bundle "desk" (Help Desk) whose command "tickets" declares `completion` in its entry, its script without one;
-    /// with `preferences`, a region (a text, "eu" by default) and an API token (a password).
     static func desk(_ completion: String, preferences: Bool = false) -> String {
         let declared = preferences ? #""preferences": [{"name": "region", "type": "textfield", "title": "Region", "default": "eu"}, {"name": "apiToken", "type": "password", "title": "API token"}],"# : ""
         return #"""
@@ -281,8 +184,6 @@ struct ExtensionCompletionsAcceptanceTests {
             """#
     }
 
-    /// The world with the bundle "desk" (`desk`) written and read, its program printing `ticketList`; installed from
-    /// `source` (nil: a folder of the user's own).
     static func deskWorld(_ completion: String = tickets(), preferences: Bool = false, from source: ExtensionSource? = nil) -> World {
         let world = World(source: source)
         world.add(world.deskFolder + "/extension.json", desk(completion, preferences: preferences))
@@ -292,8 +193,6 @@ struct ExtensionCompletionsAcceptanceTests {
         return world
     }
 
-    /// The world with the single script "tickets.sh" declaring `completion` written and read, its program printing
-    /// `ticketList`.
     static func ticketsWorld(_ completion: String = tickets()) -> World {
         let world = World()
         world.add("tickets.sh", world.program("tickets", completion: completion))
@@ -302,13 +201,6 @@ struct ExtensionCompletionsAcceptanceTests {
         return world
     }
 
-    // MARK: - The declaration
-
-    /// "A single script: one metadata line, `# @allinoneime.completion {…JSON…}` (any comment mark, as other keys)", "with
-    /// the same fields and meaning as a plugin's `completions` entry", "`name` and `title` are not given: the source is the
-    /// command's (its name, its title)". What a key leaves out is a plugin entry's default (minChars 1 with a prefix,
-    /// compare prefix, refresh 1 h, queryMinChars 3, insert `{arg}`); a source without a prefix compares exact, from 3
-    /// digits. A script without the line declares none.
     @Test func aScriptDeclaresItsSourceOnOneMetadataLine() throws {
         let world = World()
         let insert = #"{"default": ["{arg} {title}", "{arg}"], "chat": ["{arg} {url}", "{arg}"], "terminal": "{match}"}"#
@@ -343,9 +235,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "A bundle (extension.json): the command's entry may have `"completion": {…}`; as with the other keys, the entry's
-    /// value is used over the script's own line." An entry's declaration is the command's; one that has none leaves the
-    /// script's line as it is; one over a script's line replaces it whole (its prefix, its query).
     @Test func aBundleEntryDeclaresItsSourceOverTheScriptsLine() throws {
         let world = World()
         world.add("desk/extension.json", #"""
@@ -373,10 +262,6 @@ struct ExtensionCompletionsAcceptanceTests {
         #expect(kept.prefix == "KEPT-", "no entry of its own: the line's (\(kept))")
     }
 
-    /// "A declaration that breaks the rules (same as a plugin's: e.g. `query` without `prefix`, a no-prefix source other
-    /// than `exact` over digits, a bad template) is refused on its own, with its reason shown under the command in
-    /// Settings; the command still loads." "One source per command." Each refused declaration has its own reason (the
-    /// rule it breaks); its command loads as it would without it (none is skipped), next to one whose declaration is good.
     @Test func aDeclarationThatBreaksTheRulesIsRefusedAloneWithItsReason() async throws {
         try await inEnglish {
             let world = World()
@@ -426,9 +311,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "One source per command. A command may still be run as a command as before." The command read with its
-    /// declaration is the one read without it (its name, title, input, arguments, output, timeout, how it starts), and it
-    /// runs as a command does: its arguments as typed, no ALLINONEIME_COMPLETION.
     @Test func aCommandWithASourceIsStillACommand() async throws {
         let world = World()
         let keys = ["output insert", #"argument1 {"type": "text", "placeholder": "words"}"#]
@@ -450,13 +332,6 @@ struct ExtensionCompletionsAcceptanceTests {
         #expect(world.calls("tickets") == [["command", "hello"]], "\(world.calls("tickets"))")
     }
 
-    // MARK: - Running it
-
-    /// "`load`: the script runs with `ALLINONEIME_COMPLETION=load` and no arguments; it prints `{ "items": [Item],
-    /// "fetchedAt"?: unixSeconds }` as JSON on standard output." "Working directory as for its commands." "`Item` as a
-    /// plugin's: … the same limits and checks." Turned on, its list loads once, its rows are its items in their order
-    /// (a bad one dropped alone), the footer says its title and how old the list is (`fetchedAt`), Settings is told its
-    /// item count; Return puts the row in.
     @Test func theListRunsWithLoadAndNoArguments() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld(Self.tickets(query: false))
@@ -486,9 +361,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "`query`: `ALLINONEIME_COMPLETION=query`, and the text after the prefix as its one argument (not in the
-    /// environment), as a Suggestions custom command gets it; it prints `{ "items": [Item] }`." "Called as a plugin's query
-    /// is": not before `queryMinChars` characters after the prefix; its items show after the list's.
     @Test func aQueryGetsTheTextAfterThePrefixAsItsOneArgument() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld()
@@ -507,11 +379,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "Environment: `ALLINONEIME_LANGUAGE`, the bundle's `ALLINONEIME_PREF_*` (passwords from the keychain as for its
-    /// commands); never the app in front or the token itself beyond the query argument. Working directory as for its
-    /// commands." For the list and the query alike: the interface language (Chinese here), the bundle's values as the shell
-    /// gives them (a password among them), nothing of the app (its id nowhere) and nothing of what was typed (the token
-    /// nowhere, `ALLINONEIME_QUERY` empty if there at all); run where the command runs.
     @Test func theEnvironmentHasTheLanguageAndThePreferencesButNotTheAppOrTheToken() async throws {
         try await withInterfaceLanguage("zh") {
             let world = Self.deskWorld(preferences: true)
@@ -542,8 +409,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "Up to 20 s, 20,000 items, 4 MB (the 64 KB output limit of commands doesn't apply to completion runs)." A list of
-    /// some 300 KB loads whole (its last item a row), and a query's answer of over 100 KB shows.
     @Test func outputsOver64KBAreRead() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld()
@@ -564,16 +429,11 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// What a list may be over.
     enum TooMuch: String, CaseIterable, Sendable {
-        /// 20,001 items.
         case items
-        /// 4,500 items, over 4 MB of them.
         case bytes
     }
 
-    /// "Up to … 20,000 items, 4 MB": 20,000 items load; a list of more items, or of more bytes, is a failure, as a
-    /// plugin's: Settings is told why, and no row shows.
     @Test(arguments: TooMuch.allCases)
     func aListOverTheItemsOrBytesLimitIsAFailure(_ tooMuch: TooMuch) async throws {
         try await inEnglish {
@@ -603,8 +463,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "`query`: … Up to 3 s." A query that takes longer is stopped: it never gets to its end, and what it would have
-    /// printed never shows.
     @Test func aQueryIsStoppedAfterThreeSeconds() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld()
@@ -620,8 +478,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "`load`: … Up to 20 s." A list that takes longer is stopped by then at the latest: a failure Settings is told of,
-    /// no rows.
     @Test func aListIsStoppedAfterTwentySecondsAtMost() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld(Self.tickets(query: false))
@@ -641,9 +497,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "Only one completion program of a bundle runs at a time (a bundle's programs may share state: a cookie file, a
-    /// cache)." Two commands of one bundle, each a source whose list takes a while, both wanted at once: one runs to its end
-    /// before the other starts, and both lists come.
     @Test func aBundleRunsOneCompletionProgramAtATime() async throws {
         try await inEnglish {
             let world = World()
@@ -671,9 +524,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// "A newer query for the same source cancels the older one, as for plugins." A query still running when the next
-    /// token's is asked is stopped (it never gets to its end), and what it would have printed never shows; the newer
-    /// one's answer does.
     @Test func aNewerQueryCancelsTheOlderOne() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld()
@@ -692,12 +542,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    // MARK: - Trust
-
-    /// "On by default" (owner 2026-10-25, 0.6.7.2; before, "off until the user turns the source on in Settings →
-    /// Commands"): with suggestions running (another source on), the source of a command of the user's own shows its rows
-    /// as it loads, nothing turned on; turned off in Settings (`SuggestionsSettings.off`), it shows no rows and its program
-    /// doesn't run again (no lookup), the other source still on.
     @Test func aSourceIsOnUntilTurnedOff() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld()
@@ -719,21 +563,13 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// What an update of the command changes.
     enum Change: String, CaseIterable, Sendable {
         case script, prefix, query, compare
-        /// Another file of its bundle, one its script could use (lib/common.sh).
         case lib
     }
 
-    /// The extension source "desk" is installed from in these tests, its updates not marked trusted.
     static let deskSource = ExtensionSource(url: "git@git.example.com:team/desk.git")
 
-    /// "When an extension source updates the command, a change to its script file, `prefix`, `query` or `compare` turns the
-    /// source off again (said once, as for plugins)"; since 2026-10-24 (owner): from an extension source whose updates
-    /// aren't trusted, a change to any file of its bundle (lib/ too) or to those terms. The command as an update leaves it
-    /// (its script file, its bundle entry's declaration, or a file in lib/ changed): the approval is reported lapsed once,
-    /// the source shows no rows and runs nothing until it is turned on again; then its rows.
     @Test(arguments: Change.allCases)
     func aChangeToItsScriptPrefixQueryOrCompareTurnsItOff(_ change: Change) async throws {
         try await inEnglish {
@@ -776,9 +612,6 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// Before 2026-10-24 the four were what turned it off, wherever it came from; now (owner) an extension of the user's own
-    /// (a folder of theirs, not an extension source's) is trusted: a change to it, here how often the list is refreshed,
-    /// what a row puts in and a file in lib/, keeps the source on (nothing said), with what it says now.
     @Test func aChangeToAnythingElseKeepsItOn() async throws {
         try await inEnglish {
             let world = Self.deskWorld()
@@ -799,19 +632,12 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    /// Where the field is secret.
     enum Secure: String, CaseIterable, Sendable {
-        /// Secure input on in the field's app (the Mac tells it with each key).
         case secureInput
-        /// A password field (Windows tells it with the focus).
         case passwordField
-        /// Secure input on anywhere (a password prompt, the lock screen).
         case anywhere
     }
 
-    /// "Secure input and password fields: no rows, nothing run for them, as for every source." Nothing typed there is
-    /// looked up (no query run), no rows; with secure input on anywhere nothing runs at all. Elsewhere, the same source's
-    /// rows.
     @Test(arguments: Secure.allCases)
     func nothingRunsForSecureInputOrPasswordFields(_ secure: Secure) async throws {
         try await inEnglish {
@@ -833,17 +659,11 @@ struct ExtensionCompletionsAcceptanceTests {
         }
     }
 
-    // MARK: - Insert
-
-    /// "The same as a plugin's source: the global and per-app Insert choices apply to it; its own `insert` is the
-    /// Default." Its own templates per class of app until a choice is made; With title everywhere; Markdown link in one
-    /// app, a link in place of the token there.
     @Test func theInsertChoicesApplyToItsRows() async throws {
         try await inEnglish {
             let world = Self.ticketsWorld(Self.tickets(query: false, insert: #"{"default": "{arg}", "chat": ["{arg} {url}", "{arg}"], "terminal": "{match}"}"#))
             try world.enable("tickets")
 
-            /// What the first row for "TKT-10" puts in, in `app`.
             func put(in app: String) -> String {
                 let field = world.field(app: app)
                 field.type("TKT-10")

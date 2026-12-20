@@ -3,12 +3,9 @@ import AllInOneIMECore
 import Foundation
 
 extension WirePeer {
-    /// A desktop app's client as the pipe finds it: medium integrity, not in an AppContainer (§8).
     static let trustedClient = WirePeer(integrity: .medium)
 }
 
-/// A queue that runs its work only when told (`drain`, or `sync`, which runs what is queued first): the goldens'
-/// task runner, run until idle after each step.
 final class ManualQueue: WireQueue, @unchecked Sendable {
     private let lock = NSLock()
     private var jobs: [@Sendable () -> Void] = []
@@ -26,7 +23,6 @@ final class ManualQueue: WireQueue, @unchecked Sendable {
 
     func drain() { _ = drained() }
 
-    /// Runs what is queued, and what that queues; how many jobs ran.
     func drained() -> Int {
         var ran = 0
         while let job = next() {
@@ -45,16 +41,13 @@ final class ManualQueue: WireQueue, @unchecked Sendable {
     var busyFor: Double { 0 }
 }
 
-/// The engine's side in the tests: level two from a `ScriptedProvider`, everything else recorded.
 final class TestHost: WireHost, @unchecked Sendable {
     var provider: ScriptedProvider?
-    /// Whether the client owns the foreground (§8).
     var foreground = true
     private let lock = NSLock()
     private var log: [String] = []
     private var known: [UInt32: ComposerSession] = [:]
 
-    /// The sessions the host has seen (a panel shown or hidden, a caret report), by sid.
     var sessions: [UInt32: ComposerSession] {
         lock.lock()
         defer { lock.unlock() }
@@ -67,7 +60,6 @@ final class TestHost: WireHost, @unchecked Sendable {
         lock.unlock()
     }
 
-    /// What the engine did, in order: "sid 1: notice", "sid 1: panel shown" …
     var performed: [String] {
         lock.lock()
         defer { lock.unlock() }
@@ -102,7 +94,6 @@ final class TestHost: WireHost, @unchecked Sendable {
     func sessionClosed(_ session: ComposerSession) { provider?.cancel(in: session) }
 }
 
-/// A server on a manual clock and manual queues, with a `TestHost`, as the goldens run it.
 final class TestEngine: @unchecked Sendable {
     let clock = ManualClock()
     let host = TestHost()
@@ -145,7 +136,6 @@ final class TestEngine: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// Runs every queue until nothing is left to run (a job may queue one on another queue: the settings' notices).
     func runUntilIdle() {
         var ran: Int
         repeat {
@@ -156,7 +146,6 @@ final class TestEngine: @unchecked Sendable {
         } while ran > 0
     }
 
-    /// The frames pushed to `id` since the last call.
     func takePushes(for id: ConnectionID) -> [Data] {
         lock.lock()
         defer { lock.unlock() }
@@ -165,7 +154,6 @@ final class TestEngine: @unchecked Sendable {
         return mine
     }
 
-    /// Sends a body and returns everything the engine sent, pushes first (they are written as they happen), until idle.
     func send(_ body: Data, on id: ConnectionID) -> [Data] {
         let answers = server.receive(body, on: id)
         let before = takePushes(for: id)
@@ -188,7 +176,6 @@ private final class QueueBox: @unchecked Sendable {
 }
 
 extension Language {
-    /// A golden's `#! inputLanguage` name.
     init?(goldenName: String) {
         switch goldenName {
         case "english": self = .english

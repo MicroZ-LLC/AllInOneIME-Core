@@ -3,20 +3,14 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Ask AI's two rows as 0.7.8 ships them (spec revision 10), and the review of the two-row build (F1, F3, F5-F7): the key
-/// acts on the rows as the panel showed them; nothing readable dims the second row in its place; a pending pause or read
-/// goes with the focus; the rows' checks are worked out once a text; a single Latin token (a mention, a command's name)
-/// reads nothing and offers no second row.
 extension FrontContextAskRowsTests {
     static let dimmedText = "Ask AI · with what's in front"
     static let cantRead = "Can't read this app"
 
-    /// "@question " written, then `text` typed (English).
     func question(_ text: String, _ c: Composer) -> [Effect] {
         c.handleKeyDown(at).effects + type("question", c) + c.handleKeyDown(tab).effects + type(text, c)
     }
 
-    /// The status line under the rows ("" without one).
     func status(_ model: PanelModel) -> String {
         switch model.status {
         case let .hint(text), let .loading(text), let .error(text): return text
@@ -24,11 +18,6 @@ extension FrontContextAskRowsTests {
         }
     }
 
-    // MARK: - F1, R10.6: the key acts on the rows as shown
-
-    /// One @: "@summarize this" with no pause shows the second row right after Ask AI ("this" at the end counts only once
-    /// typing pauses). Return at once does the highlighted row as shown, as it does where the window can't be offered:
-    /// no read, nothing of the window.
     @Test func f1_oneAtReturnBeforeThePauseActsOnTheRowAsShown() throws {
         let twin = composer(reads: false)
         _ = twin.handleKeyDown(at)
@@ -46,8 +35,6 @@ extension FrontContextAskRowsTests {
         #expect(c.attachment == nil)
     }
 
-    /// `@question`: a read that stands, then " this" typed with no pause: the panel highlights the plain row (the pointer
-    /// at the end doesn't count yet). Return sends the typed words only: the key doesn't make the text point for itself.
     @Test func f1_questionReturnBeforeThePauseSendsWhatThePanelHighlighted() throws {
         let c = composer()
         _ = c.frontContextRead(slack, id: try pause(after: question("summarize all", c), c))
@@ -58,9 +45,6 @@ extension FrontContextAskRowsTests {
         #expect(command == .question && input == "summarize this", "\(input)")
     }
 
-    /// `@question` while pinyin is composed: its rows aren't on the panel (the candidates are). The action key (⌥Space
-    /// here: it puts the pinyin in, as Space would pick it) sends the typed words only, never the window its rows would
-    /// have offered once the pinyin is put in.
     @Test func f1_questionWhileComposedTheKeyNeverTakesTheWindow() throws {
         let engine = FakeEngine()
         engine.dictionary = ["zongjiexia": ["总结下"], "zhege": ["这个"]]
@@ -78,8 +62,6 @@ extension FrontContextAskRowsTests {
         #expect(command == .question && input == "总结下这个", "\(input)")
     }
 
-    /// `@question`'s rows: Tab does the highlighted row, as ⏎ does (rule 1: Return and Tab alike), the row with what's
-    /// in front too.
     @Test func questionTabDoesTheHighlightedRow() throws {
         let c = composer()
         _ = c.frontContextRead(slack, id: try pause(after: question("summarize briefly", c), c))
@@ -92,11 +74,6 @@ extension FrontContextAskRowsTests {
         #expect(typed == "summarize briefly")
     }
 
-    // MARK: - F3, R10.4: nothing readable dims the second row in its place
-
-    /// Nothing readable: the rows and the highlight as they were, the second row dimmed with why; its key sends nothing
-    /// and keeps the draft; Ask AI sends the typed words; never read again. Where the text doesn't point, the line says
-    /// how only once a key was used on the dimmed row; where it points, at once.
     @Test func f3_nothingReadableDimsTheSecondRowInItsPlace() throws {
         let plain = composer(mode: .chinese)
         _ = plain.handleKeyDown(at)
@@ -130,8 +107,6 @@ extension FrontContextAskRowsTests {
         #expect(started(tabbed) == nil && pointed.draft == "@总结这个")
     }
 
-    /// A read too slow is nothing readable: the row dimmed in its place, the order and the highlight kept (no Ask AI
-    /// moved first), a pick waiting for it sends nothing.
     @Test func f3_aTimeoutIsNothingReadable() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -146,7 +121,6 @@ extension FrontContextAskRowsTests {
         #expect(started(c.handleKeyDown(enterKey).effects) == nil, "the dimmed row sent")
     }
 
-    /// `@question`: the same dimmed row, and a click on it only says why.
     @Test func f3_questionsDimmedRowOnlySaysWhy() throws {
         let c = composer()
         _ = c.frontContextRead(nil, id: try pause(after: question("summarize briefly", c), c))
@@ -164,9 +138,6 @@ extension FrontContextAskRowsTests {
         #expect(input == "summarize briefly")
     }
 
-    // MARK: - R10.3, R10.9: a held key, a moved highlight
-
-    /// A held pick is dropped once the highlight moves, even back to the row before the read answers.
     @Test func r10_3_aHeldPickMovedAwayAndBackSendsNothing() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -177,7 +148,6 @@ extension FrontContextAskRowsTests {
         #expect(started(c.frontContextRead(slack, id: id)) == nil && !c.startsWhenFrontRead)
     }
 
-    /// A held pick is dropped when another app is in front by the time the read answers.
     @Test func r10_3_aHeldPickInAnotherAppSendsNothing() throws {
         let c = composer(mode: .chinese)
         var app = "com.example.notes"
@@ -189,7 +159,6 @@ extension FrontContextAskRowsTests {
         #expect(started(c.frontContextRead(slack, id: id)) == nil)
     }
 
-    /// The highlight moved to the second row stays on it when the read answers (with the window, or nothing readable).
     @Test(arguments: [false, true])
     func r10_9_aHighlightMovedToTheSecondRowStaysOnIt(readable: Bool) throws {
         let c = composer(mode: .chinese)
@@ -200,8 +169,6 @@ extension FrontContextAskRowsTests {
         #expect(c.oneAtRows[c.oneAtHighlighted] == withFront, "\(c.oneAtRows) \(c.oneAtHighlighted)")
     }
 
-    /// Where the second row goes after all (the field told to be a password field), a highlight moved onto it goes to
-    /// the plain row beside it, never to another action.
     @Test func r10_9_theSecondRowGoneTheHighlightGoesToThePlainRow() throws {
         var reads = true
         let c = composer(mode: .chinese)
@@ -214,10 +181,6 @@ extension FrontContextAskRowsTests {
         #expect(!c.oneAtRows.contains(withFront) && c.oneAtRows[c.oneAtHighlighted] == ask, "\(c.oneAtRows)")
     }
 
-    // MARK: - F5, R10.8: a pending pause or read goes with the focus
-
-    /// The pending pause and read dropped (the field lost the focus, the Mac locked): the pause's end reads nothing, and
-    /// a read that answers sends nothing for a pick held before.
     @Test func f5_aPendingPauseOrReadIsDropped() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -234,8 +197,6 @@ extension FrontContextAskRowsTests {
         #expect(started(held.frontContextRead(slack, id: id)) == nil && !held.startsWhenFrontRead)
     }
 
-    /// Through the session: the field loses the focus (its draft kept) or the user goes away before the pause ends: the
-    /// window is never read.
     @Test(arguments: [false, true])
     func f5_theSessionDropsThePauseOnBlurOrAway(away: Bool) {
         let asked = Locked(initialState: 0)
@@ -251,9 +212,6 @@ extension FrontContextAskRowsTests {
         #expect(asked.withLock { $0 } == 0)
     }
 
-    // MARK: - F6: worked out once a text
-
-    /// The rows are read many times a key; whether the window may go with them is worked out once for a text.
     @Test func f6_theRowsChecksAreWorkedOutOnceAText() {
         let calls = Locked(initialState: 0)
         let c = composer()
@@ -265,10 +223,6 @@ extension FrontContextAskRowsTests {
         #expect(calls.withLock { $0 } == before, "\(calls.withLock { $0 } - before) more checks for the same text")
     }
 
-    // MARK: - F7, R10.7: one Latin token
-
-    /// One token of Latin letters, digits and punctuation (a mention, a command's name, a sum, an address): no second row
-    /// and no pause; a space and more words, or other scripts, bring both.
     @Test(arguments: ["john", "tr", "3*7", "john.doe", "Zoë"])
     func f7_oneLatinTokenOffersNoSecondRow(token: String) {
         let c = composer()
@@ -289,9 +243,6 @@ extension FrontContextAskRowsTests {
         #expect(!pauses(type(" not", asked)).isEmpty && !asked.questionAskRows.isEmpty)
     }
 
-    // MARK: - The switch off
-
-    /// With the window in front switched off (`Features.frontContext`), no second row in one @ nor `@question`.
     @Test func theSwitchOffOffersNoSecondRow() {
         Features.$frontContextInTests.withValue(false) {
             let c = composer()

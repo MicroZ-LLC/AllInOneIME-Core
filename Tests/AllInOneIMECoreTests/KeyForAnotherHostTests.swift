@@ -3,14 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A key saved for one host isn't sent to another (`APIKeys.load(_:for:)`: `keyForAnotherHost`), so nothing says it is
-/// set once the base URL names another host: the settings' key row and iCloud sync's check, as Settings' own rows and
-/// the fast fallback have it.
 @Suite("A key saved for another host is not set anywhere", .serialized)
 struct KeyForAnotherHostTests {
     private static let relayed = #"{"provider": "openai", "openai": {"baseURL": "https://relay.example.com/v1"}}"#
 
-    /// `body` with a keychain in memory holding OpenAI's key, saved for api.openai.com.
     private func withOpenAIKey<T>(_ body: () throws -> T) rethrows -> T {
         var platform = Platform.current
         platform.secrets = .inMemory()
@@ -47,7 +43,6 @@ struct KeyForAnotherHostTests {
 
     @Test func iCloudSyncRefusesTheProviderAsWithoutAKey() throws {
         try withOpenAIKey {
-            // As the Mac gives it (`ICloudSyncController.liveEnvironment`), over the keychain in memory.
             let environment = ICloudSync.Environment(keySource: { APIKeys.source($0) }, savedHost: { APIKeys.savedHost($0) })
             let (relayed, own) = (try config(Self.relayed), try config(#"{"provider": "anthropic"}"#))
             #expect(ICloudSync.problem("provider", .string("openai"), environment: environment, in: relayed) == .noKey)

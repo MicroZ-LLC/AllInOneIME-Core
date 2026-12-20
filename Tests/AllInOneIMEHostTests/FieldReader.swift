@@ -1,18 +1,11 @@
 import Foundation
 import AllInOneIMECore
 
-/// What a shell reads of the field for the session (`FieldContext`), through the host's API alone (`HostField`): the
-/// parts the session wants of a key (`InputSession.fieldWants`), as the Mac's input controller reads them, without
-/// trusting what a host gets wrong: a length of 0 is no length told (Chromium's), and a host that reads only near the
-/// caret (Chromium's 100 UTF-16 units) is read near it.
 struct FieldReader {
     let field: HostField
 
-    /// How far around the caret a host that reads only near it does (`HostProfile.substringReach`): a shell that got
-    /// nothing reading further tries this near.
     static let nearCaret = 100
 
-    /// What the field says, as the session wants it: asked again, given what was read, until it wants nothing more.
     func context(wants: (FieldContext) -> FieldContext.Parts) -> FieldContext {
         var context = FieldContext(field: field.profile.field)
         while true {
@@ -22,8 +15,6 @@ struct FieldReader {
         }
     }
 
-    /// What the field says when it is read outside a key (`SessionOutput.readField`, `readSelection`): whether it is
-    /// secure, where the selection is and what it holds, the text around it.
     func everything() -> FieldContext {
         var context = FieldContext(field: field.profile.field)
         read([.secure, .passwordField, .selectedRange, .selection, .text], into: &context)
@@ -43,13 +34,11 @@ struct FieldReader {
         context.read.formUnion(parts)
     }
 
-    /// The selected text where the field tells it; nil: nothing selected, or not told.
     private func selection() -> Composer.Selection? {
         guard let range = field.selectedRange(), !range.isEmpty, let text = field.substring(range) else { return nil }
         return Composer.Selection(text: text, range: range)
     }
 
-    /// What is right before the caret, as the Mac's input controller asks it.
     private func beforeCaret() -> FieldContext.BeforeCaret {
         guard let caret = field.selectedRange() else { return .unknown }
         guard caret.isEmpty, caret.lowerBound > 0 else { return .nothing }
@@ -57,14 +46,11 @@ struct FieldReader {
         return .text(before)
     }
 
-    /// The text around the caret (past the marked text or the selection), up to `before` characters before it and
-    /// `after` after it; nil where the field tells none.
     func text(before: Int, after: Int) -> FieldText? {
         guard let selected = field.selectedRange() else { return nil }
         let around = field.markedRange() ?? selected
         let length = field.length()
         let start = around.lowerBound, end = around.upperBound
-        // UTF-16 units, twice the characters: an emoji or a rare character takes two.
         let beforeText = textBefore(start, span: before * 2)
         let afterText = textAfter(end, span: after * 2, length: length)
         guard beforeText != nil || afterText != nil else { return nil }
@@ -79,7 +65,6 @@ struct FieldReader {
         return field.substring(start - Self.nearCaret..<start)
     }
 
-    /// With no length told, the longest run after the caret the host reads (it tells nil past the end), near it.
     private func textAfter(_ end: Int, span: Int, length: Int) -> String? {
         if length > 0 {
             let count = min(span, max(length - end, 0))

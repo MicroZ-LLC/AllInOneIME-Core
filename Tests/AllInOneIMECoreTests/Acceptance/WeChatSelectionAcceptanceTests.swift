@@ -3,13 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// WeChat 4.2 (`com.tencent.xinWeChat`): Accessibility tells no focused element, so the shell can't tell whether the field
-/// is a password field (`InputSession.PasswordField.unknown`), while the text input protocol (IMK) reads the selection fine.
-/// A field not known to be none was never read for the selection, so with "hello" selected the command trigger (`@`, or
-/// the owner's `~`) listed nothing acting on it and replaced the selected text. In an app whose Accessibility tells no
-/// field, with secure input off, the unknown answer counts as "no password field" for reading the selection (and the
-/// field's text for the command), as `no` does in TextEdit. Any other app stays as the owner decided (2026-11-26): unknown
-/// is not read. A told password field, or secure input, is never read, WeChat too.
 @Suite(.serialized)
 struct WeChatSelectionAcceptanceTests {
     static let weChat = "com.tencent.xinWeChat"
@@ -18,8 +11,6 @@ struct WeChatSelectionAcceptanceTests {
 
     enum Told { case unknown, yes, no }
 
-    /// A field of `app` with "hello" all selected, English input, `trigger` the command trigger; the shell's answer to
-    /// "is this a password field" is `told`; secure input is `secure`.
     func field(app: String, told: Told, trigger: String = "@", secure: Bool = false) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
@@ -49,16 +40,12 @@ struct WeChatSelectionAcceptanceTests {
         "header \((host.panel?.header ?? []).joined(separator: " / ")) rows \((host.panel?.rows ?? []).map(\.text))"
     }
 
-    // MARK: 1. WeChat, unknown, secure input off
-
     @Test(arguments: ["@", "~"])
     func weChatsSelectionIsReadAndTheDraftStartsOnIt(_ character: String) async {
         await withInterfaceLanguage("en") {
             let host = field(app: Self.weChat, told: .unknown, trigger: character)
             #expect(host.session.passwordField == .unknown && !host.session.secureInputActive())
             let key = character == "@" ? FakeHost.at : KeyEvent(keyCode: 0, characters: character)
-            // Where the key asks for the character before the caret first, told it as the field has it (owner, 2026-12-03:
-            // the magic key opens the list only at the start, `MagicKeyAtStartAcceptanceTests`), then asked again.
             var told = FieldContext(read: .secure)
             var wants = host.session.fieldWants(for: key, given: told)
             if wants.contains(.beforeCaret) {
@@ -75,8 +62,6 @@ struct WeChatSelectionAcceptanceTests {
         }
     }
 
-    // MARK: 2. Any other app: unknown stays unread
-
     @Test(arguments: ["@", "~"])
     func anotherAppsUnknownFieldIsStillNotRead(_ character: String) async {
         await withInterfaceLanguage("en") {
@@ -89,8 +74,6 @@ struct WeChatSelectionAcceptanceTests {
             #expect(!host.composer.draftInPanel)
         }
     }
-
-    // MARK: 3. WeChat, a told password field or secure input: not read
 
     @Test(arguments: ["@", "~"])
     func weChatWithAToldPasswordFieldIsNotRead(_ character: String) async {
@@ -111,8 +94,6 @@ struct WeChatSelectionAcceptanceTests {
             #expect(!shown(host).contains(Self.selected), "\(shown(host))")
         }
     }
-
-    // MARK: 4. Esc leaves the selected text as it is (as in TextEdit, where the answer is `no`)
 
     @Test(arguments: [Told.unknown, Told.no])
     func escLeavesTheSelectedTextAsItIs(_ told: Told) async {

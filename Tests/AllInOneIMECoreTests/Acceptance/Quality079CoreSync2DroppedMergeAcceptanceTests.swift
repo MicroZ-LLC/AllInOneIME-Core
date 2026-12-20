@@ -3,27 +3,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, the 0.7.9 core-sync2 fix round (reproductions), from the independent review of
-// MicroZ-LLC/AllInOneIME-Core#28 at 098a9d9, finding "Overwrite check is one-shot ...", its "related path": when
-// `settingsNow` drops a re-merge that went up as a put, `plan.entries[key]` falls back to the old `sent`, which undoes
-// the revert and drops the marker. Written by an independent test author; the implementer may not edit them.
-//
-// The rig is `Quality079CoreSync2OverlapAcceptanceTests`' (a copy of the iCloud folder put back) and round 5's
-// (`ProbeMac.sync(at:meanwhile:)`: another Mac's run goes while this run writes config.json). Nothing here touches
-// iCloud, the user's config or the network.
-
 @Suite(.serialized)
 struct Quality079CoreSync2DroppedMergeAcceptanceTests {
-    /// A adds delta and edits alpha to "same edit" (10), uploads at 11. B makes the identical edit of alpha (10.5) and
-    /// sets the temperature, and its run (11.5), on the folder from before A's upload, writes over A's: B's list is A's
-    /// without delta, with newer item times only. A's next run (12) finds the overwrite (`overwritten`) and merges the
-    /// lists: the merge is A's own list again (B's list brings nothing A lacks), so the run writes no commands to
-    /// config.json, but B's temperature comes in, so it does write config.json; there, B (which edited alpha again at
-    /// 11.9) runs and puts that list up. A's final read finds settings.json changed: its re-merge, a put with no config
-    /// write for the list, is dropped (`settingsNow`), and its record falls back to the old upload (the marker gone).
-    /// Then A, B, A, B. Expected: delta back on both Macs and in settings.json (B's newer edit of alpha too), the same
-    /// list, and then nothing left to upload. Today A's record equals its list, B's newer entry is taken whole, and
-    /// delta is lost on both Macs.
     @Test func aDroppedReMergeThatWentUpAsAPutDoesNotLoseTheOverwrittenItem() throws {
         let p = SyncedPair(.commands, "q079-sync2-dropped")
         try #require(p.ready, "setup: \(p.report)")
@@ -43,7 +24,6 @@ struct Quality079CoreSync2DroppedMergeAcceptanceTests {
         try #require(bRun.uploaded.contains(ICloudSync.commandsKey), "setup: B's run put its list up (\(bRun.uploaded))")
         let text = Quality079CoreSyncOverlapAcceptanceTests.settingsText(p)
         try #require(!text.contains("delta"), "setup: B's write replaced A's, as in the race")
-        // B edits alpha again; its run goes while A's run writes config.json.
         p.b.edit(at: pt(11.9), SyncListMergeItemAcceptanceTests.edit("alpha", "edited by B again"))
         var bInWindow: ICloudSyncEngine.Report?
         let went = p.a.sync(at: pt(12)) { bInWindow = p.b.sync(at: pt(12)) }

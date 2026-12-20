@@ -1,19 +1,12 @@
 import Foundation
 
-/// The Hindi pack's data (`hindi.json`): the Devanagari of the Latin letters as they sound (consonants; vowels as
-/// a letter of their own and as a sign after a consonant), and common words as Hindi spells them. The rules that
-/// use it are the app's (`HindiTransliteration`); the pack holds no code.
 public struct HindiTables: Codable, Equatable, Sendable {
     public var consonants: [String: String]
-    /// Latin → [letter on its own, sign after a consonant]: "aa": ["आ", "ा"], "a": ["अ", ""].
     public var vowels: [String: [String]]
-    /// "M": "ं".
     public var anusvara: [String: String]
     public var virama: String
     public var danda: String
-    /// The sign a word-final vowel takes after a consonant, as casual spelling means it: "a": "ा" (kya क्या).
     public var endings: [String: String]
-    /// Casual spellings (lowercase) → the word.
     public var words: [String: String]
 
     public static let fileName = "hindi.json"
@@ -23,18 +16,13 @@ public struct HindiTables: Codable, Equatable, Sendable {
     }
 }
 
-/// Hindi typed in Latin letters, as most people write it in chats ("aap kaise ho"), turned into Devanagari
-/// (आप कैसे हो). Common words come from the pack's list, spelled as Hindi writes them (करना, not कर्ना); any other
-/// word is transliterated by rule, with and without the consonant clusters casual spelling leaves ambiguous.
 public struct HindiTransliteration: Sendable {
     public let tables: HindiTables
 
     public init(tables: HindiTables) { self.tables = tables }
 
-    /// What a word may be written as, the likeliest first (at most `limit`).
     public func candidates(_ latin: String, limit: Int = 5) -> [String] {
         guard let first = latin.first else { return [] }
-        // A capital starting a sentence ("Main", "Theek") is no retroflex letter: only capitals inside a word are.
         let latin = first.isUppercase && latin.dropFirst().contains(where: \.isLowercase) ? first.lowercased() + latin.dropFirst() : latin
         var out: [String] = []
         if let word = tables.words[latin.lowercased()] { out.append(word) }
@@ -44,8 +32,6 @@ public struct HindiTransliteration: Sendable {
         return Array(out.prefix(limit))
     }
 
-    /// Letter by letter. `clusters`: two consonants in a row are joined (क्या, प्यार); otherwise the first keeps its
-    /// vowel (करना, समय), as Hindi often writes words whose "a" isn't said.
     public func transliterate(_ latin: String, clusters: Bool) -> String {
         let tokens = tokenize(latin)
         var out = ""
@@ -79,8 +65,6 @@ public struct HindiTransliteration: Sendable {
         case other(String)
     }
 
-    /// The longest match first ("chh" before "ch" before "c"); capitals for the retroflex letters (T ट, D ड, N ण,
-    /// Sh ष, R ड़), else a letter is read in lowercase.
     func tokenize(_ latin: String) -> [Token] {
         var tokens: [Token] = []
         var rest = Substring(latin)
@@ -113,9 +97,6 @@ public struct HindiTransliteration: Sendable {
     }
 }
 
-/// Level one in Hindi: the Latin letters of a word are composed, shown in Devanagari with the ways it may be
-/// written (`HindiTransliteration.candidates`), from the Hindi pack's tables. Space inserts the first and a space, a digit another, Return the
-/// letters as typed, "." the danda (।). In Latin mode (inside `@open`, code) letters go through as typed.
 public final class HindiEngine: PinyinEngine {
     public let transliteration: HindiTransliteration
     private var letters = ""
@@ -162,11 +143,10 @@ public final class HindiEngine: PinyinEngine {
         case RimeKey.up where composing, RimeKey.left where composing:
             highlighted = max(highlighted - 1, 0)
             return true
-        case 0x2E:  // "." is the danda
+        case 0x2E:
             emit((composing ? pick(highlighted) : "") + transliteration.tables.danda)
             return true
         default:
-            // Any other key: the word goes in first, then the key does what it does.
             if composing { emit(pick(highlighted)) }
             return false
         }

@@ -3,11 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// ⏎ on `@tasks` lists the tasks as last seen at once (`SessionServices.lastAgents`), while Claude Code is asked again;
-/// its answer replaces them, the row picked with the arrows staying picked where it's still listed.
 @Suite(.serialized)
 struct TasksAtOnceTests {
-    /// What `listAgents` answers, when the test lets it.
     final class Run: @unchecked Sendable {
         private let lock = NSLock()
         private var answer: Result<[(session: AgentSession, reply: String?)], Error>?
@@ -63,7 +60,6 @@ struct TasksAtOnceTests {
             #expect(host.panel?.rows.map(\.text) == ["task b", "task a"])
             host.press(FakeHost.down)
             #expect(host.composer.highlighted == 1, "task a")
-            // The answer: a new task first, the one picked still listed: still picked, one row further down.
             run.answer(.success([(Self.session("c", "working", started: 30), nil), (Self.session("b", "done", started: 20), "Done."),
                                  (Self.session("a", "done", started: 10), "Fixed it.")]))
             #expect(host.settle { host.composer.choices.count == 3 })
@@ -74,7 +70,6 @@ struct TasksAtOnceTests {
         }
     }
 
-    /// The run fails: the list as last seen stays, and why it isn't brought up to date is said.
     @Test func aFailedRunLeavesTheLastList() async {
         await withInterfaceLanguage("en") {
             let run = Run()
@@ -86,7 +81,6 @@ struct TasksAtOnceTests {
         }
     }
 
-    /// Esc on the list shown ahead, then another command's results: the run's late answer leaves them alone.
     @Test func aLateAnswerLeavesAnotherCommandAlone() async {
         await withInterfaceLanguage("en") {
             let run = Run()
@@ -101,7 +95,6 @@ struct TasksAtOnceTests {
         }
     }
 
-    /// None seen yet: the panel waits for the run, as before.
     @Test func noneSeenYetWaits() async {
         await withInterfaceLanguage("en") {
             let run = Run()

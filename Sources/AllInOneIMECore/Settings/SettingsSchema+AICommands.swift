@@ -1,13 +1,7 @@
 import Foundation
 
-/// Settings → AI → "AI commands" (owner, 0.7.8; spec rule 6) in the settings document: one list of the AI commands, the
-/// presets first (`PresetCommand`, marked "Preset"), then the user's prompt commands (`Config.customCommands` of type
-/// `prompt`, no longer on the Commands page). Each is edited as a name, a summary and a prompt (`save`) and deleted; an
-/// edited preset can be restored to its default (`restore`), a deleted one added back (`add` on its item); `add` on the
-/// list adds a new prompt command.
 extension SettingsSchema {
     static let aiCommandsField = "ai.commands"
-    /// The start of a preset's item id ("preset:improve"): no command's name has a ":".
     static let presetItemPrefix = "preset:"
 
     mutating func aiCommands() -> [Field] {
@@ -18,7 +12,6 @@ extension SettingsSchema {
         list.actions = [SettingsAction.add]
         list.schema = Self.aiCommandSchema()
         let trigger = config.commandTrigger, language = UIText.language
-        // A preset renamed to an installed plugin's name answers to its default: its item says so.
         let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
         list.items = PresetCommand.allCases.map { preset in
             let resolved = config.preset(preset, language: language, plugins: plugins)
@@ -41,7 +34,6 @@ extension SettingsSchema {
         return fields
     }
 
-    /// An AI command's editor: its name, summary and prompt.
     static func aiCommandSchema() -> [Field] {
         var name = Field(id: "name", kind: .text, label: tr("名字", "Name"))
         name.placeholder = tr("只用英文字母，比如 weekly", "Letters only, e.g. weekly")
@@ -52,16 +44,12 @@ extension SettingsSchema {
         return [name, summary, prompt]
     }
 
-    /// The list's actions: a preset's by its item ("preset:improve"), a prompt command's by its name, `plugins` the
-    /// installed plugins' names. A Save is the Mac's list's (`SettingsStore.saveAICommand`: refused, saying why, for a
-    /// name the command wouldn't answer to); a Delete deletes the command its item shows, not another of its name.
     static func aiCommandAction(_ action: SettingsAction, store: SettingsStore,
                                 plugins: [String]) -> Result<SettingsActionOutcome, SettingsProblem> {
         let preset = action.item.flatMap { $0.hasPrefix(presetItemPrefix) ? PresetCommand(rawValue: String($0.dropFirst(presetItemPrefix.count))) : nil }
         var fields: [String: JSON] = [:]
         if case let .object(values)? = action.value { fields = values }
         let (name, summary, prompt) = (fields["name"]?.string ?? "", fields["summary"]?.string ?? "", fields["prompt"]?.string ?? "")
-        // The item as the list has it now; none: a new one, or one deleted elsewhere meanwhile (its Save adds it again).
         let row = action.item.flatMap { item in store.config.aiCommandRows(plugins: plugins).first { $0.id.lowercased() == item.lowercased() } }
         switch (action.name, preset) {
         case let (SettingsAction.restore, preset?): store.restorePreset(preset)

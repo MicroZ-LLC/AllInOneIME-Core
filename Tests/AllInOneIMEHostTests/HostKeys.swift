@@ -1,11 +1,7 @@
 import Foundation
 import AllInOneIMECore
 
-/// Keys as a host hands them over on a U.S. keyboard (the Mac's key codes, `MacKeyCodes`): what a character typed is,
-/// whether Shift is held for it, and the named keys.
 enum HostKeys {
-    /// The key a character is typed with, and whether Shift is held for it; nil: no key types it (it goes in as a key of
-    /// its own, code 0, as `FakeHost.type` sends it).
     static func key(typing character: Character) -> (code: UInt16, shift: Bool)? {
         let lower = Character(character.lowercased())
         if let code = unshifted[lower], lower == character || character.isUppercase { return (code, character.isUppercase) }
@@ -13,7 +9,6 @@ enum HostKeys {
         return nil
     }
 
-    /// `character` typed (Shift held for it where it needs it), as AppKit hands it over.
     static func event(typing character: Character, modifiers: Modifiers = []) -> KeyEvent {
         let text = String(character)
         guard let (code, shift) = key(typing: character) else { return KeyEvent(keyCode: 0, characters: text, modifiers: modifiers) }
@@ -21,14 +16,10 @@ enum HostKeys {
                         modifiers: shift ? modifiers.union(.shift) : modifiers)
     }
 
-    /// `named` with `modifiers` held, as AppKit hands it over: ⌘ keeps the letter, ⌃ makes it a control character, ⌥ the
-    /// U.S. layout's character on its digits and some letters.
     static func event(_ named: NamedKey, modifiers held: [Key.ModifierKind]) -> KeyEvent {
         var modifiers = Modifiers(held.map { Modifiers.kind($0) })
         switch named {
         case let .character(character):
-            // Shift held types the key's shifted character (`shift+a` is "A", `shift+1` "!"); AppKit tells it in
-            // `charactersIgnoringModifiers` too, which ignores every modifier but Shift.
             let typed = held.contains(.shift) ? shifted(character) : character
             let base = event(typing: typed)
             modifiers.formUnion(base.modifiers)
@@ -45,7 +36,6 @@ enum HostKeys {
         }
     }
 
-    /// What `character`'s key types with Shift held: a capital, the symbol over a digit or punctuation key.
     private static func shifted(_ character: Character) -> Character {
         if character.isLetter { return Character(character.uppercased()) }
         return shifted.first { $0.value == character }?.key ?? character
@@ -61,7 +51,6 @@ enum HostKeys {
         return String(character)
     }
 
-    /// The modifier keys' codes (the left ones).
     static func code(of kind: Key.ModifierKind) -> UInt16 {
         switch kind {
         case .shift: 0x38
@@ -73,7 +62,6 @@ enum HostKeys {
 
     static let capsLockCode: UInt16 = 0x39
 
-    /// The left key of `kind` down: its kind and its side.
     static func left(_ kind: Key.ModifierKind) -> Modifiers { [Modifiers.kind(kind), Modifiers.side(.left, of: kind)] }
 
     private static let unshifted: [Character: UInt16] = [
@@ -85,13 +73,11 @@ enum HostKeys {
         "/": 0x2C, " ": 0x31,
     ]
 
-    /// The characters Shift types, by the key's own.
     private static let shifted: [Character: Character] = [
         "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
         "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'", "~": "`", "<": ",", ">": ".", "?": "/",
     ]
 
-    /// What ⌥ types on the U.S. layout's digits and the letters that aren't dead keys.
     private static let optionLayer: [Character: Character] = [
         "1": "¡", "2": "™", "3": "£", "4": "¢", "5": "∞", "6": "§", "7": "¶", "8": "•", "9": "ª", "0": "º",
         "a": "å", "b": "∫", "c": "ç", "d": "∂", "f": "ƒ", "g": "©", "h": "˙", "j": "∆", "k": "˚", "l": "¬", "m": "µ",
@@ -100,7 +86,6 @@ enum HostKeys {
 }
 
 extension NamedKey {
-    /// The key's code and what AppKit says it types (its function-key character where it types none).
     var keyCodeAndText: (UInt16, String) {
         switch self {
         case .space: (VirtualKey.space, " ")

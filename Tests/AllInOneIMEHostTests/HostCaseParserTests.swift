@@ -3,8 +3,6 @@ import Testing
 import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The host scenario format as the runner reads it (`HostCaseParser`, `FieldMarkup`): the contract's steps, its markup,
-/// and the lines it refuses, with their line numbers.
 struct HostCaseParserTests {
     @Test func theContractsExampleReads() throws {
         let scenario = try HostCaseParser.parse("""
@@ -56,7 +54,6 @@ struct HostCaseParserTests {
         #expect(try FieldMarkup(parsing: "Hi [Bob]") == FieldMarkup(text: "Hi Bob", selection: 3..<6))
         #expect(try FieldMarkup(parsing: "Hi {nihao}") == FieldMarkup(text: "Hi ", marked: ("nihao", 3)))
         #expect(try FieldMarkup(parsing: "你|好") == FieldMarkup(text: "你好", caret: 1))
-        // UTF-16: an emoji is two.
         #expect(try FieldMarkup(parsing: "😀|") == FieldMarkup(text: "😀", caret: 2))
         #expect(try FieldMarkup(parsing: #"a\|b\[c\]\{d\}\\\"e\nf|"#) == FieldMarkup(text: "a|b[c]{d}\\\"e\nf", caret: 14))
         for wrong in ["a|b|", "[a", "a]", "{a", "[a]{b}", "[a|]", "|{a}", "[{a}]", #"a\"#] {
@@ -64,7 +61,6 @@ struct HostCaseParserTests {
         }
     }
 
-    /// `EXPECT preedit` (contract v1.3): the panel's input line, a `|` in it for its caret (in characters), or none.
     @Test func preedit() throws {
         let scenario = try HostCaseParser.parse("""
             EXPECT preedit "ni hao"
@@ -77,7 +73,6 @@ struct HostCaseParserTests {
         for wrong in ["EXPECT preedit nihao", "EXPECT preedit \"[ni]\"", "EXPECT preedit \"{ni}\""] {
             #expect(throws: HostCaseError.self, "\(wrong)") { try HostCaseParser.parse(wrong, fallbackName: "file") }
         }
-        // A syllable split isn't compared: librime shows "ni hao", the fake engine "nihao".
         #expect(HostRun.unsplit("ni hao") == "nihao" && HostRun.unsplit("improve › ok") == "improve › ok")
         #expect(HostRun.unsplit("question › hi there") == "question › hithere" && HostRun.unsplit(" a ") == " a ")
     }
@@ -110,7 +105,6 @@ struct HostCaseParserTests {
             try HostCaseParser.parse("TYPE nihao\nEXPECT marked \"nihao\" @profile chromium", fallbackName: "file")
         }
         #expect(error?.line == 2)
-        // In quotes, it's the text's.
         let quoted = try HostCaseParser.parse(#"TYPE "a @profile b""#, fallbackName: "file")
         #expect(quoted.steps[0].action == .type("a @profile b") && quoted.steps[0].only == nil)
     }
@@ -157,7 +151,6 @@ struct HostCaseParserTests {
         ])
     }
 
-    /// v1.1: `SET`, `EXPECT context after`, `EXPECT fallback none`; `shift+a` is a chord.
     @Test func version1Point1() throws {
         let scenario = try HostCaseParser.parse("""
             TEXT "|"
@@ -177,7 +170,7 @@ struct HostCaseParserTests {
         #expect(try HostScenarioSettings.config(startingIn: .english, set: [("switchKey", "shift")]).switchKey == .shift)
         #expect(try HostScenarioSettings.config(startingIn: .english, set: [("inputLanguages", #"["en"]"#)]).inputLanguages == [.english])
         let wrong: [(String, Int)] = [
-            ("SET switchKey none", 1),  // the config has no such choice
+            ("SET switchKey none", 1),
             ("SET switchKey", 1),
             ("SET noSuchKey 1", 1),
             ("SET autocomplete maybe", 1),

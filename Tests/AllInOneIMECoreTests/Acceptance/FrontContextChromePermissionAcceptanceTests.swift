@@ -7,7 +7,6 @@ struct FrontContextChromePermissionAcceptanceTests {
     typealias Chrome = FrontContextAskRowsChromeAcceptanceTests
     typealias Rig = AskRowsRig
 
-    /// Without Accessibility the Mac can't tell the field, and its installed reader factory returns nil.
     private func deniedField() async throws -> Rig.Field {
         try await Chrome.chromeField { host in
             host.cannotTellPasswordField = true

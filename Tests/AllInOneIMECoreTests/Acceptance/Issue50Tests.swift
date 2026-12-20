@@ -3,11 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #50: a script command with `input required` whose argument1 is marked optional and argument2 isn't. The code makes
-/// the first argument required only when every argument is optional: at least one must be written, and one the author
-/// marked optional stays optional when a later one is required, so `@weather , tokyo` runs with an empty $1. That stays
-/// (the fix is to the docs, which said the first is required "whatever it says"). Through the composer as the user
-/// types the command (the scripts made in a temporary folder and really run, as ExtensionComposerTests runs them).
 struct Issue50Tests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 
@@ -15,7 +10,6 @@ struct Issue50Tests {
         for ch in text { _ = composer.handleKeyDown(ch == "@" ? at : ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// A composer in English mode, ⏎ the action key, offering `folder`'s commands.
     func composer(_ folder: ScriptFolder) -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -23,7 +17,6 @@ struct Issue50Tests {
         return c
     }
 
-    /// The run `effects` start: its command, arguments, text and request.
     func started(_ effects: [Composer.Effect]) -> (command: Command, arguments: [String], query: String, id: Int, action: Bool)? {
         for effect in effects {
             if case let .startScript(command, arguments, query, id, action) = effect { return (command, arguments, query, id, action) }
@@ -31,7 +24,6 @@ struct Issue50Tests {
         return nil
     }
 
-    /// Runs what `effects` start, as the controller does, and gives the composer each update (as ExtensionComposerTests).
     func finish(_ effects: [Composer.Effect], in c: Composer) async {
         guard let start = started(effects), var script = start.command.script else { return }
         script.timeout = Double(Timing.longSleep)
@@ -46,7 +38,6 @@ struct Issue50Tests {
         }
     }
 
-    /// `input required`, argument1 optional, argument2 required.
     func weather(_ folder: ScriptFolder) {
         folder.add("weather.sh", script(["title Weather", "input required",
                                          #"argument1 {"type": "text", "placeholder": "day", "optional": true}"#,
@@ -54,7 +45,6 @@ struct Issue50Tests {
                                         #"echo "<$1|$2>""#))
     }
 
-    /// The issue's trigger, kept as it is: `@weather , tokyo` runs with an empty $1 and "tokyo" as $2.
     @Test func aLaterRequiredArgumentLeavesTheFirstOptional() async throws {
         let folder = ScriptFolder()
         weather(folder)
@@ -71,8 +61,6 @@ struct Issue50Tests {
         #expect(c.choices.map(\.text) == ["<|tokyo>"])
     }
 
-    /// Something must still be written: the required one. With nothing written, or only the first, nothing runs and
-    /// the notice names argument2 (the one still needed), not argument1.
     @Test func nothingWrittenNamesTheLaterRequiredArgument() {
         let folder = ScriptFolder()
         weather(folder)

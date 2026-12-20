@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Contract for the existing custom-command editor, not a second settings page. Each fixture has its own config
-/// and plugin directory; no test reads or writes the user's config, keychain, or input field.
 @Suite(.serialized, MemorySecrets())
 struct CustomCommandAppearanceAndTestRunAcceptanceTests {
     private func fixture(_ json: String = "{}") throws -> (SettingsService, URL) {
@@ -30,14 +28,12 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         try await service.perform(SettingsAction(field: "commands.custom", name: "save", item: name, value: value)).get()
     }
 
-    /// Settings → AI → "AI commands" (0.7.8, spec rule 6), found by its label: where a prompt command is edited now.
     private func aiCommands(_ service: SettingsService) -> SettingsDocument.Field? {
         UIText.$scopedLanguage.withValue("en") {
             service.document().sections.flatMap(\.fields).first { $0.kind == .items && $0.label.localizedCaseInsensitiveContains("AI commands") }
         }
     }
 
-    /// A prompt command added in the AI commands list.
     private func addPrompt(_ name: String, in service: SettingsService) async throws -> SettingsDocument.Field {
         let list = try #require(aiCommands(service))
         try await service.perform(SettingsAction(field: list.id, name: "add", value: .object([
@@ -52,9 +48,9 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         let list = try #require(service.document().field("commands.custom"))
         let icon = try #require(list.schema?.first { $0.id == "icon" })
         let color = try #require(list.schema?.first { $0.id == "color" })
-        #expect(icon.kind == .text) // searchable symbol names and one typed emoji
+        #expect(icon.kind == .text)
         #expect(icon.optional == true)
-        #expect(icon.choices?.first?.value == .null) // Default: omit the config key
+        #expect(icon.choices?.first?.value == .null)
         let symbols = Set(icon.choices?.compactMap(\.value.string) ?? [])
         #expect(Set(["terminal", "doc.text", "globe", "link", "bolt", "star", "envelope", "calendar",
                      "checklist", "magnifyingglass", "wand.and.stars", "text.bubble"]).isSubset(of: symbols))
@@ -106,15 +102,12 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         let list = try #require(service.document().field("commands.custom"))
         #expect(list.textActions?.contains("test") == true)
         #expect(list.items?.first { $0.id == "shout" }?.actions?.contains("test") == true)
-        // The service owns only a settings store: no app client or insertion callback is supplied.
         let result = try await service.perform(SettingsAction(field: "commands.custom", name: "test", item: "shout",
                                                               value: .string("a sample"))).get()
         #expect(result.message?.contains("A SAMPLE") == true)
         #expect(service.document().field("commands.custom")?.items?.first { $0.id == "shout" }?.detail?.contains("A SAMPLE") == true)
     }
 
-    /// Every kind the Commands page lists can be tried in its editor. 0.7.8: a prompt command is an AI command, listed in
-    /// Settings → AI → AI commands instead (spec rules 5 and 6), not on the Commands page.
     @Test func testRunIsAvailableForEveryCommandKindOnTheCommandsPage() async throws {
         let (service, file) = try fixture()
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
@@ -147,15 +140,11 @@ struct CustomCommandAppearanceAndTestRunAcceptanceTests {
         #expect(problem.message.contains("sample-failure") || problem.message.contains("7"))
     }
 
-    /// Nothing typed as a sample goes to the AI without the user's yes. 0.7.8: a prompt command is an AI command, edited
-    /// in Settings → AI → AI commands (spec rule 6), which offers no Test run; the Commands page no longer has it either:
-    /// a Test asked of either sends nothing, and one the list offers must ask first.
     @Test func aiPromptRequiresConfirmationBeforeAnyProviderRequest() async throws {
         let (service, file) = try fixture(#"{"provider":"openai"}"#)
         defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         let list = try await addPrompt("polite", in: service)
         let requests = Locked<[String]>(initialState: [])
-        // Assumed injectable seam: the production path uses its provider; this closure records requests in tests.
         service.commandTestAI = { (_: CustomCommand, sample: String) async throws -> String in
             requests.withLock { $0.append(sample) }
             return "polite answer"

@@ -3,7 +3,6 @@ import Testing
 import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Clipboard history text preview: the full copied text travels with its row, while the short panel label stays short.
 @Suite(.serialized)
 struct ClipboardTextPreviewAcceptanceTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

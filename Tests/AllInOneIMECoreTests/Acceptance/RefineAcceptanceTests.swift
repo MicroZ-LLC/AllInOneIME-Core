@@ -3,17 +3,9 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Shared offline provider and composer rig retained for question and selection tests. The old
-// result-panel acceptance cases were replaced by AICommandsAcceptanceTests.
-
-// MARK: - A provider that records every request
-
-/// Serves queued replies per host and keeps every request body, in order.
 final class RAStubProtocol: URLProtocol, @unchecked Sendable {
     enum Reply: Sendable {
-        /// A streamed Claude API answer with this text.
         case answer(String)
-        /// An HTTP error.
         case status(Int)
     }
 
@@ -96,10 +88,8 @@ final class RAStubProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-/// A request as the Claude API got it.
 struct RASent {
     var system: String
-    /// (role, text), oldest first.
     var messages: [(role: String, text: String)]
 
     init(_ data: Data) throws {
@@ -113,23 +103,16 @@ struct RASent {
     var assistantTexts: [String] { messages.filter { $0.role == "assistant" }.map(\.text) }
 }
 
-// MARK: - Keys
-
 private let raAt = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 private let raTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 private let raOptionSpace = KeyEvent(keyCode: VirtualKey.space, characters: "\u{A0}", charactersIgnoringModifiers: " ", modifiers: .option)
 
-// MARK: - The input controller, stood in for
-
-/// A composer with a fake pinyin engine, wired to a `Converter` whose provider is `RAStubProtocol` at `host`.
 final class RARig {
     let engine = FakeEngine()
     let composer: Composer
     let host: String
     let converter: Converter
-    /// Every effect the composer returned for keys, in order.
     var effects: [Composer.Effect] = []
-    /// Secure input on: requests are refused as the input controller refuses them.
     var secureInput = false
     static let secureMessage = "Secure input is on (a password field or the lock screen): nothing was sent to the AI"
 
@@ -159,7 +142,6 @@ final class RARig {
         return out
     }
 
-    /// Each character as a key (English letters as typed, pinyin through the fake engine in Chinese).
     @discardableResult
     func type(_ s: String) -> [Composer.Effect] {
         s.flatMap { ch -> [Composer.Effect] in
@@ -169,7 +151,6 @@ final class RARig {
         }
     }
 
-    /// "@", the palette letters, Tab: "@name ".
     func pick(_ letters: String) {
         key(raAt)
         type(letters)
@@ -181,10 +162,8 @@ final class RARig {
         return composer.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: t + 0.1)
     }
 
-    /// The requests the provider got, decoded.
     func sent() throws -> [RASent] { try RAStubProtocol.bodies(host).map(RASent.init) }
 
-    /// Does what the input controller does with the start effects among `effects`, to the end of each stream.
     func perform(_ effects: [Composer.Effect]) async {
         for effect in effects {
             let stream: AsyncThrowingStream<ConversionUpdate, Error>
@@ -226,7 +205,6 @@ final class RARig {
 
     var lastFromCache = false
 
-    /// A key, and what the input controller would do with its effects.
     @discardableResult
     func press(_ event: KeyEvent) async -> [Composer.Effect] {
         let out = key(event)
@@ -234,7 +212,6 @@ final class RARig {
         return out
     }
 
-    /// The rows shown (not the original, row 0).
     var rows: [String] { composer.choices.filter { $0.kind != .original }.map(\.text) }
 }
 

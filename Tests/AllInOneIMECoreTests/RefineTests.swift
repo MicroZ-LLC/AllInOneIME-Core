@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Surviving behavior from the old refine tests. AI command rounds are covered in the independent
-/// AICommands acceptance suite; @question retains its own conversation tests.
 struct RefineTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -50,7 +48,6 @@ struct RefineTests {
         #expect(refine?.turns.last?.instruction == "warmer")
     }
 
-    // The writing and custom-prompt requests changed to ask for conversation drafts. @question and @edit did not.
     @Test func normalRequestsAreUnchangedSinceRelease063() throws {
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
         let golden = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])

@@ -3,31 +3,15 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance contract for shape-code filtering (辅助码 / 形码筛选), spec of 2026-11-23: after the pinyin (full
-// pinyin or any Shuangpin scheme), "`" and a table's shape letters narrow the candidates. Written from the spec alone; the
-// implementer doesn't edit it (AGENTS.md rule 11). This file covers the setting (the config file, Settings → Input →
-// Chinese, iCloud sync) and the session's keys on a stand-in engine; the Rime acceptance file of the same name
-// (Tests/AllInOneIMERimeTests/Acceptance) types on the real rime-ice data and librime, each table's real codes.
-
-// MARK: - Adapter: the implementation's names this file assumes (retarget here only)
-
 private enum ShapeCodeNames {
-    /// The config file's key, the Settings field's id, the synced setting's name.
     static let key = "shapeCode"
-    /// The tables offered, by the config's value, in the picker's order. A table left out of the app (its licence)
-    /// comes out of this list.
-    static let tables = ["moqi", "flypy", "wubi86", "cangjie"]  // ziranma: not shipped (no licence, "禁止商用")
+    static let tables = ["moqi", "flypy", "wubi86", "cangjie"]
     static func get(_ config: Config) -> String? { config.shapeCode }
     static func set(_ table: String?, in config: inout Config) { config.shapeCode = table }
-    /// The core's enum of the tables, by raw value; off is nil, not a case.
     static var enumValues: [String] { ShapeCode.allCases.map(\.rawValue) }
-    /// The picker's value for Off (the config keeps nil).
     static let offValue = AIConfig.JSONValue.string("off")
 }
 
-// MARK: - The spec's words
-
-/// Every table the spec names, as Settings names it (Chinese, English).
 private let tableNames: [String: (zh: String, en: String)] = [
     "moqi": ("墨奇码", "Moqi"), "flypy": ("鹤形", "Xiaohe shape"), "ziranma": ("自然码", "Ziranma"),
     "wubi86": ("五笔 86", "Wubi 86"), "cangjie": ("仓颉", "Cangjie"),
@@ -36,9 +20,6 @@ private let fieldWords = (zh: (label: "辅助码", help: "拼音后按 ` 或单�
                           en: (label: "Shape codes", help: "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates",
                                off: "Off"))
 
-/// rime-ice's way with "`", played by a stand-in engine: in its spelling's alphabet but starting nothing
-/// (`speller/initials`), so typed into the input while something is composed, and with nothing composed its punctuation
-/// ('`' : '·'). Its candidates for a few inputs play the filter's part (the Rime acceptance file has the real one).
 private final class ShapeCodeEngine: PinyinEngine {
     let base = FakeEngine()
     private(set) var selected: [String] = []
@@ -90,8 +71,6 @@ private final class ShapeCodeEngine: PinyinEngine {
 struct ShapeCodeAcceptanceTests {
     private typealias Names = ShapeCodeNames
 
-    // MARK: The config file
-
     @Test func offByDefaultAndInAFileFromBefore() throws {
         #expect(Names.get(.default) == nil)
         let old = try JSONDecoder().decode(Config.self, from: Data(#"{"inputLanguages":["zh","en"],"pinyinScheme":"double_pinyin_mspy"}"#.utf8))
@@ -120,7 +99,6 @@ struct ShapeCodeAcceptanceTests {
         #expect(Names.get(try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(off))) == nil)
     }
 
-    /// A table a later version adds (synced from it, say) leaves the file readable, the other settings as they were.
     @Test func aTableThisVersionDoesntKnowLeavesTheRestRead() throws {
         let file = #"{"inputLanguages":["zh","en"],"pinyinScheme":"double_pinyin_mspy","\#(Names.key)":"zhengma","fuzzyPinyin":["z-zh"]}"#
         let config = try JSONDecoder().decode(Config.self, from: Data(file.utf8))
@@ -128,7 +106,6 @@ struct ShapeCodeAcceptanceTests {
         #expect(Names.get(config).map { !Names.tables.contains($0) } ?? true)
     }
 
-    /// One setting of its own: the typing scheme changed keeps the table, and the table keeps the other settings.
     @Test func independentOfTheTypingSchemeAndTheOtherSettings() throws {
         var config = Config.default
         config.chineseCharacters = .taiwan
@@ -144,8 +121,6 @@ struct ShapeCodeAcceptanceTests {
             #expect(loaded.fuzzyPinyin == ["z-zh"] && loaded.removedCandidates == ["拟好"])
         }
     }
-
-    // MARK: Settings → Input → Chinese
 
     private func service(language: String, file: String? = nil) throws -> (SettingsService, URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shape-code-settings-\(UUID().uuidString)")
@@ -167,7 +142,6 @@ struct ShapeCodeAcceptanceTests {
         let choices = try #require(field.choices)
         #expect(choices.map(\.value) == [Names.offValue] + Names.tables.map(AIConfig.JSONValue.string))
         #expect(choices.map(\.label) == [fieldWords.en.off] + Names.tables.compactMap { tableNames[$0]?.en })
-        // Under Typing (Input → Chinese), after it.
         let section = try #require(document.sections.first { $0.fields.contains { $0.id == "pinyinScheme" } })
         let ids = section.fields.map(\.id)
         let typing = try #require(ids.firstIndex(of: "pinyinScheme"))
@@ -184,9 +158,6 @@ struct ShapeCodeAcceptanceTests {
         #expect(field.choices?.map(\.label) == [fieldWords.zh.off] + Names.tables.compactMap { tableNames[$0]?.zh })
     }
 
-    /// Shown for full pinyin and every Shuangpin scheme, hidden for the ways that aren't pinyin (Zhuyin; Wubi 86, whose
-    /// spec, issue #187, hides them too; 速成 Quick, whose spec, issue #234, has no shape codes); and, as Typing, only
-    /// with Chinese typed.
     @Test func shownForPinyinHiddenForZhuyin() throws {
         let (service, url) = try service(language: "en")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -209,21 +180,17 @@ struct ShapeCodeAcceptanceTests {
             #expect(Names.get(try Config.load(from: url)) == table)
             #expect(service.document().field(Names.key)?.value == .string(table))
         }
-        // Not a table: refused, the table kept.
         if case .success = service.set(Names.key, to: .string("zhengma")) { Issue.record("a table that isn't one was taken") }
         #expect(Names.get(try Config.load(from: url)) == Names.tables.last)
         _ = try service.set(Names.key, to: Names.offValue).get()
         #expect(Names.get(try Config.load(from: url)) == nil)
         #expect(service.document().field(Names.key)?.value == Names.offValue)
-        // Picking a Shuangpin scheme after keeps it.
         _ = try service.set(Names.key, to: .string(Names.tables[0])).get()
         _ = try service.set("pinyinScheme", to: .string(PinyinScheme.microsoft.rawValue)).get()
         let config = try Config.load(from: url)
         #expect(Names.get(config) == Names.tables[0] && config.typedPinyin == .microsoft)
     }
 
-    /// Every interface language the catalog has: the field's words translated (the core's tests read the catalog; the
-    /// app compiles it into its bundle).
     @Test func translatedInEveryInterfaceLanguage() throws {
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -242,8 +209,6 @@ struct ShapeCodeAcceptanceTests {
             #expect(field.choices?.allSatisfy { !$0.label.isEmpty } == true, "\(language)")
         }
     }
-
-    // MARK: iCloud sync, as the typing scheme
 
     @Test func syncCarriesTheTableBothWaysAndOffToo() {
         #expect(ICloudSync.settingsKeys.contains(Names.key))
@@ -277,8 +242,6 @@ struct ShapeCodeAcceptanceTests {
         #expect(ICloudSync.problem(Names.key, nil, environment: env) == nil, "deleted: off")
     }
 
-    // MARK: The keys, on a stand-in engine
-
     private func host(_ engine: ShapeCodeEngine, scheme: PinyinScheme, table: String?) -> FakeHost {
         var config = Config.default
         config.setOrder([Language.chinese, .english])
@@ -293,9 +256,6 @@ struct ShapeCodeAcceptanceTests {
         return host
     }
 
-    /// In full pinyin and every Shuangpin scheme "`" and the letters after it go to the engine while something is
-    /// composed, nothing reaches the field (nor is marked there) before a pick, and a pick (Space, a digit) puts in the
-    /// candidate alone.
     @Test func graveReachesTheEngineInEverySchemeAndOnlyThePickGoesIn() {
         for scheme in [PinyinScheme.full] + PinyinScheme.shuangpin {
             let engine = ShapeCodeEngine()
@@ -314,7 +274,6 @@ struct ShapeCodeAcceptanceTests {
         }
     }
 
-    /// Backspace takes the shape letters, then "`", then the pinyin: each the engine's.
     @Test func backspaceTakesTheLettersThenTheGraveThenThePinyin() {
         for scheme in [PinyinScheme.full, .microsoft] {
             let engine = ShapeCodeEngine()
@@ -330,7 +289,6 @@ struct ShapeCodeAcceptanceTests {
         }
     }
 
-    /// "`" with nothing composed is what it is with shape codes off (the engine's punctuation): nothing composed after.
     @Test func graveWithNothingComposedIsAsWithShapeCodesOff() {
         func grave(_ table: String?, _ scheme: PinyinScheme) -> (String, Bool) {
             let engine = ShapeCodeEngine()

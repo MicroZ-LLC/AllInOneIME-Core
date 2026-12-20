@@ -3,28 +3,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, round 3 of plan row 7 (a synced list keeps what each Mac added or removed), from the third
-// independent review of MicroZ-LLC/AllInOneIME-Core#11 (at 575078b), finding 2. Written by an independent test author;
-// the implementer may not edit them.
-//
-// Finding 2, "a concurrent Settings save can resurrect a command deleted on another Mac". B's run brings A's list (A
-// added X) while Settings on B saves B's list (Y added) between the run's read and its read-back (`SaveMoment.
-// duringTheRun`). The file ends with both (`ICloudSync.writeConfig`), the read-back finds it not as the run wrote it, and
-// the key's record is `savedRecord`'s: the record from BEFORE the run (`ICloudSyncEngine+Lists.swift`), without X. B's
-// next run takes what the run brought for B's own changes: A deletes X meanwhile, and B puts X back up as its
-// "addition"; A edits an item again, and B puts A's earlier version back up as its "edit", stamped newer.
-//
-// Decided (the review's words): the record holds the cloud snapshot the write incorporated (what the run took from
-// iCloud, as it is recorded when nothing is saved meanwhile), and what else the file holds (Settings' save) is tracked
-// against it: it goes up next run as this Mac's change, merged item by item with whatever iCloud has by then.
-//
-// The rig is round 1's (`SyncedPair`, `SyncedListKey`) with round 3's save moments (`SaveMoment`, `ProbeMac.sync(at:
-// saving:_:)`); Settings' save is made on the file as it is at that moment (`ProbeMac.saveInSettings`).
-
 @Suite(.serialized)
 struct SyncListMergeRound3SnapshotAcceptanceTests {
-    /// A adds X and syncs; B's run brings X while Settings on B adds Y; A deletes X and syncs; B syncs. Today B's record
-    /// is from before X came, so X is B's "addition", and goes back up: X is back on both Macs.
     @Test(arguments: SyncedListKey.all, SaveMoment.duringTheRun)
     func anItemDeletedOnAnotherMacStaysDeletedAfterASaveDuringTheRunThatBroughtIt(_ list: SyncedListKey, _ moment: SaveMoment) throws {
         let p = SyncedPair(list, "r3-snap-\(moment)")
@@ -43,9 +23,6 @@ struct SyncListMergeRound3SnapshotAcceptanceTests {
         expectProbe(list.start.allSatisfy(p.both), "\(who): nothing else lost (\(p.report))")
     }
 
-    /// The same for an edit: A edits `alpha` and syncs; B's run brings that edit while Settings on B adds `epsilon`; A
-    /// edits `alpha` again and syncs; B syncs. Today B takes A's first edit for its own (its record is from before it
-    /// came) and puts it back up, stamped newer: A's second edit is lost on both Macs.
     @Test(arguments: SaveMoment.duringTheRun)
     func anEditBroughtByARunDuringASaveIsNotTakenForThisMacsOwn(_ moment: SaveMoment) throws {
         let p = SyncedPair(.commands, "r3-snapEdit-\(moment)")
@@ -64,9 +41,6 @@ struct SyncListMergeRound3SnapshotAcceptanceTests {
         expectProbe(p.both("epsilon"), "\(moment): Settings' epsilon goes up (\(p.report))")
     }
 
-    // MARK: - Must not change (pass today)
-
-    /// With no save during B's run, A's deletion of what it added holds on both Macs.
     @Test(arguments: SyncedListKey.all)
     func withNoSaveAnItemDeletedOnAnotherMacStaysDeleted(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "r3-snapNone")
@@ -83,7 +57,6 @@ struct SyncListMergeRound3SnapshotAcceptanceTests {
         expectProbe(list.start.allSatisfy(p.both), "\(list.key): nothing else lost (\(p.report))")
     }
 
-    /// Settings' save just before B's run, or just after it: the deletion holds, and the save goes up.
     @Test(arguments: SyncedListKey.all, SaveMoment.outsideTheRun)
     func aSaveBeforeOrAfterTheRunKeepsTheDeletionAndGoesUp(_ list: SyncedListKey, _ moment: SaveMoment) throws {
         let p = SyncedPair(list, "r3-snapOut-\(moment)")

@@ -3,15 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 6 of the 0.7.9 quality plan, end to end: a real `InputSession` in a fake field, the user's provider (or Notion) at a
-// stub host answering with an error whose fields carry sentinels; then `@reportissue`. The four surfaces are read where
-// they really are: the core's log as `CoreLog.listen` hears it, the session's trace, the report's prompt (as built and as
-// sent to the AI) and the new-issue page opened. (The hosted service isn't here: its address is fixed, and other tests
-// check that no request goes to it; DiagnosticsClosedSetAcceptanceTests covers its arms.)
-
-/// A session whose AI provider is `provider` at a host of its own, answering `replies` in turn (the last again after them).
 struct DXSessionRig {
-    /// The test's own stub server: the provider's host and Notion's.
     let stub: DXStub
     let host: FakeHost
     let providerHost: String
@@ -73,7 +65,6 @@ struct DXSessionRig {
 
     var composer: Composer { host.composer }
 
-    /// `@<command> <text>` ⏎ on a line of its own, until it's done (then Esc, Esc).
     func run(_ command: String, _ text: String, until done: () -> Bool) {
         if let last = host.document.last, !last.isNewline { host.document += "\n" }
         host.type("@\(command) \(text)")
@@ -84,7 +75,6 @@ struct DXSessionRig {
         host.press(FakeHost.escape)
     }
 
-    /// The custom command asks the AI with the user's words, and it fails.
     func askAndFail() {
         run("zebra", DXS.echo) {
             if case .translating = composer.phase { return false }
@@ -92,7 +82,6 @@ struct DXSessionRig {
         }
     }
 
-    /// `@reportissue` ⏎, its draft in (or given up), ⏎ again: the page opened. The surfaces then.
     func report() -> DXSurfaces {
         let sentBefore = stub.requests(providerHost).count
         if let last = host.document.last, !last.isNewline { host.document += "\n" }
@@ -121,7 +110,6 @@ struct DiagnosticsClosedSetSessionTests {
         #expect(found.isEmpty, "\(name): the server's text left the Mac in the diagnostics: \(found)")
     }
 
-    /// `code` on the log, in the trace, in the prompt and on the page; `other` wherever the server's text was.
     static func expect(_ surfaces: DXSurfaces, has word: String, _ name: String) {
         for (surface, lines) in surfaces.all.sorted(by: { $0.key < $1.key }) {
             let read = lines.map { $0.removingPercentEncoding ?? $0 }
@@ -129,7 +117,6 @@ struct DiagnosticsClosedSetSessionTests {
         }
     }
 
-    /// The Claude API's error type echoes what the user typed.
     @Test func anthropicTypeEchoingTheUsersWords() async {
         await withInterfaceLanguage("en") {
             let error = DiagnosticsClosedSetAcceptanceTests.anthropic(
@@ -142,7 +129,6 @@ struct DiagnosticsClosedSetSessionTests {
         }
     }
 
-    /// A legitimate code stays on every surface, also under the AI's own draft.
     @Test func anthropicLegitimateCodeStays() async {
         await withInterfaceLanguage("en") {
             let error = DiagnosticsClosedSetAcceptanceTests.anthropic(429, ["type": "rate_limit_error", "message": DXS.message])
@@ -156,7 +142,6 @@ struct DiagnosticsClosedSetSessionTests {
         }
     }
 
-    /// An OpenAI-compatible server's problem object, its title where the type goes.
     @Test func openAIProblemTitle() async {
         await withInterfaceLanguage("en") {
             let problem = DXStub.events([#"{"title": "\#(DXS.title)", "detail": "\#(DXS.message)", "status": "\#(DXS.status)"}"#])
@@ -204,13 +189,11 @@ struct DiagnosticsClosedSetSessionTests {
         }
     }
 
-    /// Notion's `code`, from a note's save: in the log (it isn't an AI request, so not in the trace).
     @Test(arguments: [(DXS.typeWithSpaces, "other"), (DXS.tooLong, "other"), ("validation_error", "validation_error")])
     func notionCode(_ code: String, _ shown: String) async {
         await withInterfaceLanguage("en") {
             let notion = DXStub.json(400, ["object": "error", "status": 400, "code": code, "message": DXS.message])
             let rig = DXSessionRig(.anthropic, replies: [DXStub.text(500, "")], notion: notion)
-            // Other tests log "@note: not saved" too: this one's line has its sentinel, or the word it should have.
             rig.run("note", "milk") {
                 rig.log.heard.contains { $0.contains("@note: not saved") && ($0.contains("DXS") || $0.contains("refused \(shown)")) }
             }

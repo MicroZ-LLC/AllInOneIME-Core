@@ -3,22 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Round 3, finding S6 (N7, maintainer decision a) of the independent review of eff34839: the record survives a blur and a
-// focus back into the SAME app, with no key in between, ONLY where `SessionServices.staleAfterBackspace` is true for the
-// app (the new shell seam, coordinator decision 0: yes for a web view host such as Microsoft Teams, no for every other
-// app). That holds whether or not another app's field took the focus in between: Finder takes no text focus, which was the
-// on-screen case. Everywhere else every focus change forgets, as on release-0.7.9.
-//
-//   - Teams model (stale, lagging; flag true): "nihao ␣ ⌫ ⌫", blur, focus back to Teams directly, "@" opens the list; the
-//     same via another app's field (`TeamsAtFocusAndExtraBackspaceAcceptanceTests.switchAndBack`); the English typed one too.
-//   - Truthful host (flag false), "nihao ␣ ⌫ ⌫", away and back into another field of the same app that tells "你" before
-//     the caret: "@" is "你@", no list (the field decides). Likewise a field that tells "好", a character ⌫ took out: "好@".
-//   - A terminal or caret-only field (tells nothing), "nihao ␣": away and back, then "@" opens the list (the owner's
-//     2026-12-02 rule, `Since.fieldSwitch` and `Since.appSwitch` in TriggerPunctuationAfterOwnCommitAcceptanceTests: no
-//     switch of app counts as nothing happened), directly and via another app.
-//   - Kept (TeamsAtFocusAndExtraBackspaceAcceptanceTests): after a click the field decides.
-// The Teams tests guard the flag (they may pass on eff34839, which keeps the record for every app); the truthful and silent
-// ones fail on eff34839 and pass on release-0.7.9.
 @Suite(.serialized)
 struct TeamsAtFocusRoundTripAcceptanceTests {
     typealias Magic = TeamsAt.Magic
@@ -26,13 +10,11 @@ struct TeamsAtFocusRoundTripAcceptanceTests {
     typealias Typist = TeamsAt.Typist
     typealias Shows = TeamsAt.Shows
 
-    /// The focus leaves the field and comes back to the same one, no other field in between.
     static func blurAndBack(_ typist: Typist) {
         typist.host.send(.blur)
         typist.host.focus()
     }
 
-    /// Teams model: away and back directly, or via another app, the list opens (pinyin and English).
     @Test(arguments: Backspace.reads, Shows.behind)
     func inTeamsTheRecordSurvivesEitherWay(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -59,8 +41,6 @@ struct TeamsAtFocusRoundTripAcceptanceTests {
         }
     }
 
-    /// Truthful host: away and back into another field of the same app: the field decides (it tells "你", or "好" which a ⌫
-    /// took out: not held against it): the key's own character, no list.
     @Test(arguments: Backspace.reads)
     func aTruthfulHostForgetsAndTheFieldDecides(field: Magic.Field) throws {
         for trigger in Magic.allTriggers {
@@ -84,7 +64,6 @@ struct TeamsAtFocusRoundTripAcceptanceTests {
         }
     }
 
-    /// A terminal or caret-only field, "nihao ␣", away and back (directly or via another app): the list opens.
     @Test(arguments: [Magic.Field.unreadable, .caretOnly, .terminal, .terminalMacReads])
     func aSilentFieldForgetsOnEveryFocusChange(field: Magic.Field) throws {
         for direct in [true, false] {

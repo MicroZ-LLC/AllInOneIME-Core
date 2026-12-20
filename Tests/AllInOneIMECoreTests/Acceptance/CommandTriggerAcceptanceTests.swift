@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// User-visible behavior of the command prefix. These cases deliberately drive keys through Composer,
-/// independently of the implementation's own unit tests.
 struct CommandTriggerAcceptanceTests {
     private func composer(trigger: String = "@", before: Character? = nil) -> Composer {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)

@@ -3,24 +3,17 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: landmark and table panes
-// (B5, B6) on both sides of the box's branch (B11), the first level with a pane as the boundary (C14b, C14c), a wrapper
-// of landmarks keeping its own heading or label (D20), landmarks inside a message (B5).
-
 struct FrontContextPageScopePanesAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopePanesAcceptanceTests
 
     struct PaneCase: Sendable, CustomTestStringConvertible {
         var name: String
-        /// A wrapper's own heading or label, kept when the wrapper is left out (D20).
         var keeps: [String] = []
         var pane: @Sendable (PageColumn) -> PageNode
         var testDescription: String { name }
     }
 
-    /// A pane's text: three lines of about 50 characters (150 in all: under C14a's 200, so a main landmark here is a
-    /// pane like any other, never the thread's).
     static func paneText(_ column: PageColumn) -> [PageNode] {
         (1...3).map { column.text(about("Paneword\(two($0))", 50)) }
     }
@@ -56,8 +49,6 @@ struct FrontContextPageScopePanesAcceptanceTests {
         },
     ]
 
-    /// [messages (about 650 characters), composer, `pane`] in one level ("level"), a banner above it all: the level
-    /// with the pane beside the box's branch holds 200 before the branch, so it goes, the pane left out (C14b).
     static func besideTheBox(_ pane: (PageColumn) -> PageNode) -> PageNode {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0), right = PageColumn(x: 900)
         return Rig.web([.group([
@@ -70,14 +61,12 @@ struct FrontContextPageScopePanesAcceptanceTests {
         ])])
     }
 
-    /// B11: the panes are looked for after the box's branch too.
     @Test(arguments: panes)
     func b11_c14b_aPaneAfterTheBoxNeverGoesInAnyCommand(_ item: PaneCase) {
         Rig.expectScoped(Self.besideTheBox(item.pane), holds: (1...4).map(Rig.body) + [Rig.draft] + item.keeps,
                          not: ["Paneword", Rig.banner], chip: .thread, node: "level", "[messages, composer, \(item.name)]")
     }
 
-    /// The same pane before the messages, the level's own text before the branch still 200 or more (C14b).
     @Test(arguments: panes)
     func b11_c14b_aPaneBeforeTheMessagesNeverGoesInAnyCommand(_ item: PaneCase) {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0), right = PageColumn(x: 900)
@@ -89,7 +78,6 @@ struct FrontContextPageScopePanesAcceptanceTests {
                          chip: .thread, node: "level", "[\(item.name), messages, composer]")
     }
 
-    /// A short navigation landmark beside a chat is left out, however short (C19: no level with a pane is added).
     @Test func c19_aShortNavigationBesideAChatIsLeftOut() {
         let page = Rig.chatPage { .landmark("AXLandmarkNavigation", [$0.text("\(Rig.navigation) Chats")]) }
         Rig.expectScoped(page, holds: ["Chatword"] + (1...6).map { "Line\(two($0))" }, not: [Rig.navigation],
@@ -110,8 +98,6 @@ struct FrontContextPageScopePanesAcceptanceTests {
                          not: ["Detailword", Rig.navigation], chip: .thread, node: "level", "[messages, composer, Details]")
     }
 
-    /// A conversation level ("conversation") holding the messages (an AXList of six of about 160 characters), the
-    /// composer and a complementary "Details" pane, under a level adding a heading of its own.
     static func conversationLevelPage() -> PageNode {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0), right = PageColumn(x: 1000)
         return Rig.web([
@@ -128,19 +114,15 @@ struct FrontContextPageScopePanesAcceptanceTests {
         ])
     }
 
-    /// C14: a pane is never climbed past.
     @Test func c14b_theConversationLevelGoesWithoutItsDetailsOrAnythingAbove() {
         let page = Self.conversationLevelPage()
         Rig.expectScoped(page, holds: (1...6).map { "Chatline\(two($0))" } + [Rig.draft],
                          not: ["Detailword", "Aboveword", Rig.banner], chip: .thread, node: "conversation",
                          "a conversation level with a details pane")
-        // A2: @agent's <surrounding> is looked for inside the scope, the panes beside the branch left out.
         let prompt = Rig.context(page).prompt(request: "@agent summarize this")
         let surrounding = PageContextAcceptanceTests.tagBody("surrounding", in: prompt) ?? ""
         #expect(!surrounding.contains("Detailword") && !surrounding.contains("Aboveword"), "<surrounding>: \(surrounding)")
     }
-
-    // MARK: - C14c: too little before the branch at the first pane: the branch, the box's own pane
 
     struct PaneOfItsOwn: Sendable, CustomTestStringConvertible {
         var name: String
@@ -202,9 +184,6 @@ struct FrontContextPageScopePanesAcceptanceTests {
         Rig.expectScoped(item.page(), holds: item.holds, not: item.not, chip: .pane, node: item.node, item.name)
     }
 
-    /// A plain blog page: banner, navigation and footer landmarks, the post (300 characters) and its comment form
-    /// straight in the page, no main landmark. The first level with a pane is the web area, whose own text before the
-    /// branch is 200 or more: the web area goes, its panes left out, a thread (C14b: "the page's web area included").
     static func blogPage() -> PageNode {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0), right = PageColumn(x: 400),
             bottom = PageColumn(x: 0, y: 1400)
@@ -227,9 +206,6 @@ struct FrontContextPageScopePanesAcceptanceTests {
                          "a post straight in the page")
     }
 
-    // MARK: - B5: a landmark inside a message is the message's
-
-    /// An earlier mail with a header, a navigation and a footer of its own (an HTML newsletter) in the thread.
     static func htmlMailPage() -> PageNode {
         Rig.mailApp(conversation: { column in
             Rig.conversation(column, messages: { column in [

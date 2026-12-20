@@ -1,47 +1,26 @@
 import Foundation
 
-/// Settings → Assistant's "Change settings in a sentence": settings changed by describing them ("output languages English
-/// and French", "微信里不用 AI").
-/// One AI request turns the sentence into changes (`AIConfigPrompt`, `AIConfigService`; a sentence that only turns
-/// Autocomplete on or off needs none, `onlyAutocomplete`); the answer is JSON only, a list of
-/// `{ "key": <setting>, "value": <JSON> }` and an optional `"note"`, read strictly (`parse`). Each change is checked with
-/// the rules Settings uses (`preview`) and shown as a row, old → new, or refused with the reason; the user confirms, and
-/// the changes go through the config's save path (`apply`), which hands back what puts them back (`Edit`s, for undo).
-///
-/// Only the settings on the allowlist (`Setting`, `AppField`) can change. Every other key of the config, and anything that
-/// looks like a secret, is refused (`Key.forbidden`); a key that isn't a setting at all makes the whole answer unreadable.
-/// Of an app's own settings, only those Settings shows per app: an app's other fields (`RemovedAppField`) are refused too.
 public enum AIConfig {
-    /// At most this many output (translation) languages.
     public static let maxOutputLanguages = 5
-    /// Undo restores the last changes within this many seconds.
     public static let undoWindow: TimeInterval = 10 * 60
 
-    // MARK: - The allowlist
-
-    /// A setting the AI may change, by its path in the config file.
     public enum Setting: String, CaseIterable, Sendable {
         case outputLanguages, inputLanguages, defaultInput, candidateLayout
-        /// The magic key (`Config.commandTrigger`): only one of the symbols Settings offers (`checkCommandTrigger`).
         case commandTrigger
         case typeOut, typeOutRate, typeOutVaries, typeOutMistakes
         case useSelection, rememberQuestions
         case redactionEnabled = "redaction.enabled", redactionEmails = "redaction.emails", redactionPhones = "redaction.phones"
         case redactionCards = "redaction.cards", redactionKeys = "redaction.keys", redactionIPs = "redaction.ips"
-        /// Words added to the ones hidden; never removed or cleared here.
         case redactionWordsAdd = "redaction.customWords.add"
         case checkForUpdates
-        /// The provider and its non-secret settings (the keys are only ever entered in Settings).
         case provider, awsProfile, region, modelId
         case anthropicModel = "anthropic.model", geminiModel = "gemini.model", openaiModel = "openai.model"
         case openaiBaseURL = "openai.baseURL"
 
         public var path: String { rawValue }
 
-        /// An on/off setting.
         public var isFlag: Bool { AIConfig.flagPath(self) != nil }
 
-        /// The model setting of `provider` (nil for those without one to choose).
         public static func model(of provider: Provider) -> Setting? {
             switch provider {
             case .bedrock: return .modelId
@@ -63,19 +42,13 @@ public enum AIConfig {
         }
     }
 
-    /// A setting of one app's profile (`AppProfile`): `appProfiles.<app>.<field>`, the app by name or bundle id. The two
-    /// Settings shows per app: No AI, and what a suggestion row inserts there (Insert).
     public enum AppField: String, CaseIterable, Sendable {
         case noAI, suggestionsInsert
     }
 
-    /// The fields of an app's profile this set before 0.6.7 and no longer does: where an app starts is learned
-    /// (`LearnedStore.corrected`), rewrite styles and typing out are set for every app. One in an answer is refused like
-    /// any key off the allowlist (`Key.forbidden`), its row saying why (`Text.notPerApp`); it is never written.
     public enum RemovedAppField: String, CaseIterable, Sendable {
         case inputLanguage, rewriteStyles, typeOut
 
-        /// The app (as written) and the field `path` names ("appProfiles.WeChat.inputLanguage"), when it is one of these.
         static func of(_ path: String) -> (app: String, field: RemovedAppField)? {
             let path = path.trimmingCharacters(in: .whitespaces)
             guard path.hasPrefix("appProfiles.") else { return nil }
@@ -87,17 +60,11 @@ public enum AIConfig {
         }
     }
 
-    /// A key as the answer names it.
     public enum Key: Hashable, Sendable {
         case setting(Setting)
-        /// The app as written (a name or a bundle id), resolved later (`Environment.resolveApp`).
         case app(String, AppField)
-        /// A key of the config (or a secret) that can't be set here.
         case forbidden(String, secret: Bool)
-        /// Sync through iCloud on or off (`iCloudSync.enabled`); what syncs is only set in Settings.
         case iCloudSync
-        /// Autocomplete (「续写」) on or off (`Config.autocomplete`): it asks the provider picked (`Autocomplete.route`),
-        /// which the row says (`checkAutocomplete`).
         case autocomplete
 
         public var path: String {
@@ -110,7 +77,6 @@ public enum AIConfig {
             }
         }
 
-        /// The key `path` names, or nil when it is no setting at all (the answer is then unreadable).
         public static func parse(_ path: String) -> Key? {
             let path = path.trimmingCharacters(in: .whitespaces)
             guard !path.isEmpty, !path.contains(where: \.isNewline) else { return nil }
@@ -130,9 +96,7 @@ public enum AIConfig {
             return knownRoots.contains(root) ? .forbidden(path, secret: false) : nil
         }
 
-        /// A key, a token, a password or credentials: never set (nor shown) here, whatever its root.
         static func looksSecret(_ path: String) -> Bool {
-            // By each part of the path: "maxTokens" and "redaction.keys" (a switch) aren't secrets, "anthropic.apiKey" is.
             path.lowercased().split(separator: ".").contains { part in
                 part == "key" || ["apikey", "api_key", "apikeys", "secret", "token", "password", "credential", "credentials", "keychain",
                                   "access_key", "accesskey", "access_key_id", "secret_access_key"].contains { part == $0 || part.hasSuffix("_" + $0) }
@@ -140,14 +104,11 @@ public enum AIConfig {
             }
         }
 
-        /// The config's own keys (and a few names of what it holds elsewhere, and the keys earlier versions wrote:
-        /// `Config.retiredKeys`): one not on the allowlist is refused, not unreadable.
         static let knownRoots: Set<String> = Set(Config.allKeys + Config.retiredKeys).union([
             "extensionSources", "plugins", "extensions", "hosted", "apple", "bedrock", "jargon",
         ])
     }
 
-    /// The AWS regions Bedrock runs in (a region must be one of them).
     public static let regions = [
         "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "sa-east-1", "eu-central-1", "eu-central-2",
         "eu-west-1", "eu-west-2", "eu-west-3", "eu-north-1", "eu-south-1", "eu-south-2", "ap-northeast-1", "ap-northeast-2",
@@ -155,9 +116,6 @@ public enum AIConfig {
         "ap-east-2", "me-central-1", "il-central-1", "us-gov-west-1", "us-gov-east-1",
     ]
 
-    // MARK: - The answer
-
-    /// A JSON value as the answer has it.
     public indirect enum JSONValue: Hashable, Sendable {
         case null
         case bool(Bool)
@@ -177,7 +135,6 @@ public enum AIConfig {
             }
         }
 
-        /// As JSON text (keys sorted).
         public var json: String {
             guard let data = try? JSONSerialization.data(withJSONObject: foundation,
                                                          options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])
@@ -196,7 +153,6 @@ public enum AIConfig {
         }
     }
 
-    /// One change the answer asks for.
     public struct Change: Equatable, Sendable {
         public var key: Key
         public var value: JSONValue
@@ -207,7 +163,6 @@ public enum AIConfig {
         }
     }
 
-    /// What the model answered: the changes, in its order (a key written twice: the last), and its note.
     public struct Proposal: Equatable, Sendable {
         public var changes: [Change]
         public var note: String?
@@ -219,15 +174,10 @@ public enum AIConfig {
     }
 
     public enum ParseError: Error, Equatable, Sendable {
-        /// Not a JSON object of the right shape.
         case unreadable
-        /// A key that is no setting.
         case unknownKey(String)
     }
 
-    /// The answer read strictly: a JSON object `{"changes": [{"key": …, "value": …}, …], "note": …}` with nothing else in
-    /// it (one Markdown code fence around it is allowed), each change exactly a key and a value, each key a setting
-    /// (allowed or not: `Key.parse`). Anything else throws: the panel then says it couldn't turn that into a setting.
     public static func parse(_ text: String) throws -> Proposal {
         let body = unfenced(text)
         guard let data = body.data(using: .utf8),
@@ -246,87 +196,65 @@ public enum AIConfig {
                   let path = fields["key"] as? String, let raw = fields["value"], let value = JSONValue(raw)
             else { throw ParseError.unreadable }
             guard let key = Key.parse(path) else { throw ParseError.unknownKey(path) }
-            // The same key again replaces what it said before.
             changes.removeAll { $0.key.path.caseInsensitiveCompare(key.path) == .orderedSame }
             changes.append(Change(key: key, value: value))
         }
         return Proposal(changes: changes, note: note?.isEmpty == true ? nil : note)
     }
 
-    /// `text` without whitespace around it and one Markdown code fence around the JSON, if it has one.
     static func unfenced(_ text: String) -> String {
         var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if body.hasPrefix("```"), body.hasSuffix("```"), body.count >= 6 {
             body = String(body.dropFirst(3).dropLast(3))
             if let newline = body.firstIndex(of: "\n"), body[..<newline].allSatisfy({ $0.isLetter }) {
-                body = String(body[body.index(after: newline)...])  // "```json"
+                body = String(body[body.index(after: newline)...])
             }
             body = body.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return body
     }
 
-    // MARK: - Edits
-
-    /// One setting's new value, as applied (`apply`); also what undoes a change (the value before).
     public enum Edit: Equatable, Sendable {
         case outputLanguages([OutputLanguage])
         case inputLanguages([Language])
         case defaultInput(Language)
         case rewriteStyles([String])
         case candidateLayout(CandidateArrangement)
-        /// The magic key (`Config.commandTrigger`).
         case commandTrigger(String)
         case flag(Setting, Bool)
         case typeOutRate(Double)
-        /// Words added to `redaction.customWords` (those already there are skipped).
         case addWords([String])
-        /// `redaction.customWords` as a whole: only what undoes `addWords`.
         case customWords([String])
         case app(String, AppValue)
         case provider(Provider)
         case awsProfile(String)
-        /// Nil: the profile's own region.
         case region(String?)
-        /// Nil: the provider's default model.
         case model(Provider, String?)
-        /// Nil: the default base URL.
         case baseURL(String?)
-        /// Sync through iCloud on or off.
         case iCloudSync(Bool)
-        /// Autocomplete on or off.
         case autocomplete(Bool)
     }
 
-    /// What applying a preview does besides the settings: a finding's fixes.
     public enum Action: Equatable, Sendable {
-        /// The repeated languages taken out of the config file, nothing else (`Doctor.removeRepeatedLanguages`).
         case resaveConfig
         case enableInputMethod
         case openPrivacy(Doctor.PrivacyPane)
         case downloadPack(Language)
         case openAppleIntelligenceSettings
         case checkForUpdates
-        /// A command put on the clipboard, for Terminal (`Doctor.Fix.copyCommand`).
         case copyCommand(String)
     }
 
-    /// One field of an app's profile; nil: as everywhere.
     public enum AppValue: Equatable, Sendable {
         case noAI(Bool?)
         case suggestionsInsert(SuggestionsInsert?)
     }
 
-    /// `edits` made to `config`, in order, the way Settings makes them (languages through `setOrder`, a profile left
-    /// setting nothing removed); what puts each back is returned, last first, so applying it restores exactly the values
-    /// these keys had (`undo`).
     @discardableResult
     public static func apply(_ edits: [Edit], to config: inout Config) -> [Edit] {
         applyRecording(edits, to: &config).map(\.undo)
     }
 
-    /// `apply`, with each key's value right after its edit (`written`, in the order of the undo edits): undo only puts
-    /// back a key still holding what was written (`undoing`).
     static func applyRecording(_ edits: [Edit], to config: inout Config) -> [(undo: Edit, written: Edit)] {
         var out: [(undo: Edit, written: Edit)] = []
         for edit in edits {
@@ -369,11 +297,9 @@ public enum AIConfig {
         }
     }
 
-    /// What `edit` changes, as it is in `config` now.
     static func inverse(of edit: Edit, in config: Config) -> Edit {
         switch edit {
         case .outputLanguages: return .outputLanguages(config.outputLanguages)
-        // The default input leads the input languages: both come back with their list.
         case .inputLanguages, .defaultInput: return .inputLanguages(config.inputLanguages)
         case .rewriteStyles: return .rewriteStyles(config.rewriteStyles)
         case .candidateLayout: return .candidateLayout(config.candidateLayout)
@@ -397,15 +323,10 @@ public enum AIConfig {
         }
     }
 
-    /// The edits that undo `applied` (from `apply`), as one value with when it was applied: Undo within
-    /// `undoWindow`.
     public struct Applied: Equatable, Sendable {
         public var undo: [Edit]
         public var date: Date
-        /// The rows that were applied, for the confirmation ("Undone: …").
         public var count: Int
-        /// What each key of `undo` held right after it was applied (same order; empty: not checked): a key changed since
-        /// is left as it is.
         public var written: [Edit]
 
         public init(undo: [Edit], date: Date, count: Int, written: [Edit] = []) {
@@ -418,9 +339,6 @@ public enum AIConfig {
         public func canUndo(at now: Date) -> Bool { now.timeIntervalSince(date) <= AIConfig.undoWindow && now >= date.addingTimeInterval(-1) }
     }
 
-    /// Reads the config file, makes `edits` and writes back the keys they changed (`writing`): the input method and the
-    /// settings window read it again from there; every other key of the file, one this version doesn't know too, stays
-    /// as it was. What undoes them, with now.
     public static func applying(_ edits: [Edit], at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws -> Applied {
         fileLock.lock(); defer { fileLock.unlock() }
         let before = try Config.load(from: url)
@@ -430,15 +348,11 @@ public enum AIConfig {
         return Applied(undo: recorded.map(\.undo), date: now, count: edits.count, written: recorded.map(\.written))
     }
 
-    /// What an undo did: how many keys it put back, and the edits it skipped because their key changed since.
     public struct UndoReport: Equatable, Sendable {
         public var undone: Int
-        /// The keys left as they are (changed since the Assistant wrote them), as the edits that would have put them back.
         public var skipped: [Edit]
     }
 
-    /// Puts back what `applied` changed, if it is recent enough (nil: nothing to undo): each key still holding what was
-    /// written; one changed since (in Settings, by hand) is left as it is, and reported.
     public static func undoing(_ applied: Applied, at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws -> UndoReport? {
         guard applied.canUndo(at: now) else { return nil }
         fileLock.lock(); defer { fileLock.unlock() }
@@ -457,45 +371,28 @@ public enum AIConfig {
         return report
     }
 
-    /// Puts back what `applied` changed, if it is recent enough (false: nothing to undo).
     public static func undo(_ applied: Applied, at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws -> Bool {
         try undoing(applied, at: url, now: now) != nil
     }
 
-    // MARK: - Writing only what changed
-
-    /// Keys written with each other: the one in use leads its list.
     static let companions: [String: [String]] = [
         "outputLanguages": ["outputLanguage"], "outputLanguage": ["outputLanguages"],
         "inputLanguages": ["defaultInput"], "defaultInput": ["inputLanguages"],
     ]
 
-    /// The top-level keys whose encoded values differ between `old` and `new`.
     public static func changedKeys(_ old: Config, _ new: Config) -> Set<String> {
         let a = encoded(old), b = encoded(new)
         return Set(a.keys).union(b.keys).filter { a[$0] != b[$0] }
     }
 
-    // `writing` and `merged`: AIConfig+Writing.swift.
-
-    /// Held while this process reads the config file to change it and writes it back (`patchingFile`, `Config.write`,
-    /// `Config.change`, `applying`, `writing`, `ICloudSync.writeConfig`, Settings' edits of the English words), and
-    /// while it decides there is no file to write one whole (`writing`, `Config.writeIfMissing`): English words are
-    /// learned into it on a queue of their own (`EnglishWords.Writer`), and with it no writer of the process writes
-    /// between another's read (or look) and its write, which would put back what the file had before the other's
-    /// change. Recursive: a writer holding it patches the file.
     public static let fileLock = NSRecursiveLock()
 
-    // `patchingFile`: AIConfig+FileJSON.swift.
-
-    /// `config` as its file holds it, key by key.
     static func encoded(_ config: Config) -> [String: JSONValue] {
         guard let data = try? JSONEncoder().encode(config), case let .object(object)? = (try? OutsideJSON.object(with: data))
             .flatMap(JSONValue.init) else { return [:] }
         return object
     }
 
-    /// Where an on/off setting (`Setting.isFlag`) is kept in the settings; nil for the others.
     static func flagPath(_ setting: Setting) -> WritableKeyPath<Config, Bool>? {
         switch setting {
         case .typeOut: return \.typeOut
@@ -522,7 +419,6 @@ public enum AIConfig {
         if let path = flagPath(setting) { config[keyPath: path] = on }
     }
 
-    /// The model as stored for `provider` (nil: its default).
     static func storedModel(of provider: Provider, in config: Config) -> String? {
         switch provider {
         case .bedrock: return config.modelId

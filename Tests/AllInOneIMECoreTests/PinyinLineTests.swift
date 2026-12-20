@@ -3,9 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The pinyin line in syllables, as Apple's Pinyin shows it (PinyinLine.swift): the engine's line read into what is
-/// picked and the syllables, the line with the caret at a boundary or inside a syllable, where ← goes, and full pinyin's
-/// letters in syllables where the engine's aren't known. The behaviour in a field: PinyinCaretDisplayAcceptanceTests.
 struct PinyinLineTests {
     typealias Whole = PinyinLine.Whole
 
@@ -57,8 +54,6 @@ struct PinyinLineTests {
         for letters in ["", "Ni", "xi'an", "ni3"] { #expect(PinyinLine.split(letters) == nil, "\(letters)") }
     }
 
-    /// A letter typed with the caret inside (the engine writes the rest as typed until its caret is at an end again): the
-    /// line is full pinyin's letters in syllables, the caret after the letter.
     @Test func aLetterTypedInsideKeepsTheLineInSyllables() {
         let engine = CaretEngine("zheshixitngpinyin", ends: [3, 6, 8, 9, 11, 14, 17])
         let composer = Composer(engine: engine, actionKey: .enter)
@@ -72,7 +67,6 @@ struct PinyinLineTests {
         #expect(composer.markedText == "zhe shi xi t on g pin yin" && composer.markedCursor == 14, "\(composer.markedText)")
     }
 
-    /// Wubi's codes have no syllables: the engine's own line.
     @Test func wubisCodesAreTheEnginesOwn() {
         let engine = CaretEngine("wqvb", ends: [4])
         let composer = Composer(engine: engine, actionKey: .enter)

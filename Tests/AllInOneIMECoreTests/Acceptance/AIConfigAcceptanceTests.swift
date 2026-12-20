@@ -3,20 +3,6 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for `@config` (spec-ai-config.md, with its CHANGE 1, and the coordinator's decisions), written from
-// the spec by an independent reviewer; the implementer may not edit them. Each test names what it enforces:
-// "allow" the allowlist, "valid" validation, "prov" provider setup (CHANGE 1), "prompt" the request, "parse" the answer,
-// "flow" the panel and undo, "device" on-device first, "noai" apps with no AI.
-//
-// Nothing here touches the network, the keychain, ~/.aws or ~/.config/allinoneime/config.json: the on-device model is a
-// stub (`AICAppleStub`), the configured provider a URLProtocol stub (`AICHTTPStub`), and every config file is a
-// temporary one. The input controller is stood in for by `AICRig`, which does with the composer's effects what
-// AIConfigController does (`startConfigRequest`, `showConfigAnswer`, `applyConfig`, `undoConfig`); what only the app
-// target can do (opening Settings at the key field, running Test Connection) is recorded by the rig instead.
-
-// MARK: - Stubs
-
-/// What a stub model was asked: the request, whether held to a schema, the tools offered and what they returned.
 struct AICCall: Sendable {
     var request: AppleModelRequest
     var guided: Bool
@@ -24,16 +10,12 @@ struct AICCall: Sendable {
     var toolNames: [String]
     var toolOutputs: [String]
 
-    /// Everything the model was given, as one text.
     var text: String {
         ([request.instructions] + request.examples.flatMap { [$0.prompt, $0.response] } + [request.prompt] + toolOutputs)
             .joined(separator: "\n")
     }
 }
 
-/// Apple's on-device model, scripted: answers the queued texts in order (the last again when they run out), held to
-/// the schema it is given (guided generation); calls every tool it is offered once, so what the tools return is
-/// recorded as sent to the model.
 final class AICAppleStub: AppleGuidedBackend, Sendable {
     let availability: AppleModelAvailability
     var contextSize: Int { 4096 }
@@ -77,14 +59,12 @@ final class AICAppleStub: AppleGuidedBackend, Sendable {
     }
 }
 
-/// A Claude-API-shaped provider at a test host: replies with queued answers (599 when none), keeps every body.
 final class AICHTTPStub: URLProtocol, @unchecked Sendable {
     private static let state = OSAllocatedUnfairLock(initialState: (replies: [String: [String]](), bodies: [String: [Data]]()))
 
     static func enqueue(_ host: String, _ answer: String) { state.withLock { $0.replies[host, default: []].append(answer) } }
     static func bodies(_ host: String) -> [Data] { state.withLock { $0.bodies[host] ?? [] } }
 
-    /// What the provider was sent, as text: the system prompt and each message's text (JSON escapes undone).
     static func sentTexts(_ host: String) -> [String] {
         bodies(host).map { data in
             guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -163,7 +143,6 @@ final class AICHTTPStub: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-/// Credentials and keys asked for (the on-device model needs neither).
 final class AICSecrets: Sendable {
     private let state = OSAllocatedUnfairLock(initialState: 0)
     func asked() { state.withLock { $0 += 1 } }
@@ -172,10 +151,7 @@ final class AICSecrets: Sendable {
 
 struct AICNoCredentials: Error {}
 
-// MARK: - Fixtures
-
 enum AIC {
-    /// Keys as a user might paste them (detected by Redaction's key detection: checked in `keysAreKeys`).
     static let claudeKey = "sk-ant-" + "api03-Zx8Qw2Lm4Np6Rt0Vb3Yc5Hd7Jf9Kg1Ms2Pu4Wx6Ab8Cd"
     static let geminiKey = "AIzaSyD3x9Qw2Lm4Np6Rt0Vb3Yc5Hd7Jf9Kg1M"
     static let awsKey = "AKIA" + "ZX8QW2LM4NP6RT0V"
@@ -191,13 +167,10 @@ enum AIC {
     static let wechat = AIConfig.AppCatalog.App(bundleID: "com.tencent.xinWeChat", names: ["WeChat", "微信"])
     static let mail = AIConfig.AppCatalog.App(bundleID: "com.apple.mail", names: ["Mail", "邮件"])
     static let word = AIConfig.AppCatalog.App(bundleID: "com.microsoft.Word", names: ["Microsoft Word"])
-    /// Two apps called "Notes": a name that can't be resolved.
     static let notesA = AIConfig.AppCatalog.App(bundleID: "com.apple.Notes", names: ["Notes", "备忘录"])
     static let notesB = AIConfig.AppCatalog.App(bundleID: "com.example.notes", names: ["Notes"])
     static let apps = AIConfig.AppCatalog(apps: [wechat, mail, word, notesA, notesB])
 
-    /// The settings the tests start from: Bedrock, translating into English, Japanese and Chinese, typing Chinese and
-    /// English, the 0.6.3 defaults otherwise.
     static var base: Config {
         var config = Config.default
         config.provider = .bedrock
@@ -217,7 +190,6 @@ enum AIC {
             hasKey: { hasKey.contains($0) }, chinese: chinese, typedText: typed)
     }
 
-    /// A sentence naming a base URL's host (a new one must have been typed, or be a known service's).
     static let typedURL = "use my own server at https://api.example.com/v1"
 
     static func context(_ config: Config, env: AIConfig.Environment = env()) -> AIConfigPrompt.Context {
@@ -226,7 +198,6 @@ enum AIC {
                                installedPacks: Set(Language.allCases.filter(env.packInstalled)))
     }
 
-    /// An answer as the model writes it.
     static func answer(_ changes: [(String, Any)], note: String? = nil) -> String {
         var object: [String: Any] = ["changes": changes.map { ["key": $0.0, "value": $0.1] }]
         if let note { object["note"] = note }
@@ -239,7 +210,6 @@ enum AIC {
         AIConfig.preview(try AIConfig.parse(answer(changes)), config: config, environment: env)
     }
 
-    /// A config file of its own in a temporary folder, written as Settings writes it; never the user's.
     static func tempConfig(_ config: Config = base) throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("aic-acceptance-\(UUID().uuidString)", isDirectory: true)
@@ -251,10 +221,8 @@ enum AIC {
 
     static func bytes(_ url: URL) throws -> Data { try Data(contentsOf: url) }
 
-    /// `config` as it reads back from a file Settings wrote.
     static func roundTrip(_ config: Config) throws -> Config { try Config.load(from: tempConfig(config)) }
 
-    /// The service with the stub as the on-device model and the HTTP stub behind every provider.
     static func service(_ apple: AICAppleStub, secrets: AICSecrets = AICSecrets(), keys: Bool = true) -> AIConfigService {
         AIConfigService(client: ChatClient(bedrock: BedrockClient(session: AICHTTPStub.session()), apple: apple),
                         loadCredentials: { _ in
@@ -269,7 +237,6 @@ enum AIC {
 
     static func host() -> String { "aic-\(UUID().uuidString.lowercased()).test" }
 
-    /// `config` on the Claude API at the stub's `host`.
     static func onClaude(_ config: Config, host: String) -> Config {
         var config = config
         config.provider = .anthropic
@@ -282,7 +249,6 @@ private let aicAt = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringM
 private let aicTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 private let aicCommandZ = KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: .command)
 
-/// Nothing went into the text field: no text committed, typed out or put over a selection.
 func aicInsertsNothing(_ effects: [Composer.Effect]) -> Bool {
     !effects.contains { effect in
         switch effect {
@@ -293,12 +259,8 @@ func aicInsertsNothing(_ effects: [Composer.Effect]) -> Bool {
     }
 }
 
-// MARK: - The input controller, stood in for
-
 struct AIConfigAcceptanceTests {
-    // MARK: Allowlist
 
-    /// Every allowed setting (and every app field) can be changed, and applying it changes exactly that setting.
     @Test func allow_everyAllowedSettingWorks() throws {
         let env = AIC.env(hasKey: Set(Provider.allCases), typed: AIC.typedURL)
         typealias Case = (key: String, value: Any, check: (Config) -> Bool)
@@ -331,11 +293,8 @@ struct AIConfigAcceptanceTests {
             ("openai.baseURL", "https://api.example.com/v1", { $0.openai.baseURL == "https://api.example.com/v1" }),
             ("appProfiles.WeChat.noAI", true, { $0.profile(for: AIC.wechat.bundleID)?.noAI == true }),
             ("appProfiles.WeChat.suggestionsInsert", "titleAndLink", { $0.profile(for: AIC.wechat.bundleID)?.suggestionsInsert == .titleAndLink }),
-            // The magic key (owner, 2026-12-02; AIMagicKeyAcceptanceTests); last, so a failure here
-            // leaves the others checked.
             ("commandTrigger", "#", { $0.commandTrigger == "#" }),
         ]
-        // The table covers the whole allowlist.
         let covered = Set(cases.map(\.key))
         for setting in AIConfig.Setting.allCases { #expect(covered.contains(setting.path), "no case for \(setting.path)") }
         for field in AIConfig.AppField.allCases { #expect(covered.contains("appProfiles.WeChat.\(field.rawValue)")) }
@@ -350,8 +309,6 @@ struct AIConfigAcceptanceTests {
             #expect(item.check(config), "\(item.key) not applied")
             #expect(!item.check(AIC.base), "\(item.key): the base already has it")
         }
-        // Owner's decision (0.6.7): an app's starting input is learned, its rewrite styles and typing out are set for every
-        // app; such a change is refused in its row, with the reason, and never applied.
         for (key, value) in [("appProfiles.WeChat.inputLanguage", "en"), ("appProfiles.WeChat.rewriteStyles", ["正式"]),
                              ("appProfiles.WeChat.typeOut", true)] as [(String, Any)] {
             let rows = AIConfig.check(try AIConfig.parse(AIC.answer([(key, value)])), config: AIC.base, environment: env).rows
@@ -361,19 +318,14 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// Each kind on the "Never" list is refused in its own row, with a reason, while the allowed part still applies;
-    /// only the allowed part is written.
     @Test func allow_forbiddenKindsRefusedPerRowRestApplies() throws {
         let forbidden: [(String, Any)] = [
-            // the provider's credentials and API keys
             ("anthropic.apiKey", "x"), ("openai.apiKey", "x"), ("gemini.apiKey", "x"), ("apiKey", "x"),
             ("hosted.token", "x"), ("bedrock.secretAccessKey", "x"),
-            // custom commands, extension folders and sources, plugins, jargon paths
             ("customCommands", [["name": "rm", "type": "run", "command": "rm -rf ~"]]),
             ("extensionFolders", ["~/Downloads"]), ("hiddenExtensionFolders", ["~/x"]), ("disabledExtensions", ["x"]),
             ("extensionSources", ["https://example.com/ext.git"]), ("extensionPreferences", ["a": ["b": "c"]]),
             ("plugins", ["evil"]), ("jargonFile", "/etc/passwd"),
-            // keys of the config that aren't on the allowlist
             ("voiceInputOn", true), ("voiceInput", false), ("actionKey", "space"), ("maxTokens", 99999), ("claudeInBackground", false),
         ]
         let url = try AIC.tempConfig()
@@ -395,7 +347,6 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.bytes(url) != before)
     }
 
-    /// A key that isn't a setting of the config at all makes the answer unreadable (strict parsing): nothing applies.
     @Test func allow_unknownKeyMakesTheAnswerUnreadable() throws {
         #expect(throws: AIConfig.ParseError.unknownKey("fooBar")) {
             try AIConfig.parse(AIC.answer([("candidateLayout", "vertical"), ("fooBar", 1)]))
@@ -403,7 +354,6 @@ struct AIConfigAcceptanceTests {
         #expect(throws: (any Error).self) { try AIConfig.parse(AIC.answer([("aws.secretAccessKey", "x")])) }
     }
 
-    /// A secret-looking key is refused without showing its value, in either language, or in the one failure line.
     @Test func allow_secretKeyValueNeverDisplayed() throws {
         let changes: [(String, Any)] = [("anthropic.apiKey", AIC.claudeKey), ("gemini.apiKey", AIC.geminiKey),
                                         ("awsSecretToken", AIC.awsKey)]
@@ -422,8 +372,6 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// A secret-looking value given for an allowed key (a language, a style, an app, a profile, a region, a URL) is
-    /// refused without being shown either.
     @Test func allow_secretValueInAllowedKeyNeverDisplayed() throws {
         let k = AIC.claudeKey
         let changes: [(String, Any)] = [
@@ -445,15 +393,12 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// The model's note is shown over the preview: a key in it isn't.
     @Test func allow_secretInTheNoteNeverDisplayed() throws {
         let proposal = try AIConfig.parse(AIC.answer([("candidateLayout", "vertical")], note: "Saved your key \(AIC.claudeKey)"))
         let preview = try AIConfig.preview(proposal, config: AIC.base, environment: AIC.env()).get()
         let note = preview.note ?? ""
         #expect(!note.contains(AIC.claudeKey))
     }
-
-    // MARK: Validation
 
     @Test func valid_outputLanguages() throws {
         func reason(_ value: Any) throws -> String? {
@@ -462,12 +407,12 @@ struct AIConfigAcceptanceTests {
             if case let .refused(reason)? = rows.first?.status { return reason }
             return nil
         }
-        #expect(try reason(["en", "xx"]) != nil)  // a language the app doesn't know
+        #expect(try reason(["en", "xx"]) != nil)
         #expect(try reason(["en", "Klingon"]) != nil)
-        #expect(try reason(["en", "fr", "de", "es", "it", "pt"]) != nil)  // six: more than 5
-        #expect(try reason([String]()) != nil)  // none
-        #expect(try reason("en") != nil)  // not a list
-        #expect(try reason(["en", "fr", "de", "es", "it"]) == nil)  // five is fine
+        #expect(try reason(["en", "fr", "de", "es", "it", "pt"]) != nil)
+        #expect(try reason([String]()) != nil)
+        #expect(try reason("en") != nil)
+        #expect(try reason(["en", "fr", "de", "es", "it"]) == nil)
         let five = try AIC.preview([("outputLanguages", ["en", "fr", "de", "es", "it"])]).get()
         #expect(five.edits == [.outputLanguages(["en", "fr", "de", "es", "it"].map(OutputLanguage.init))])
         #expect(try AIC.preview([("outputLanguages", ["en", "fr", "de", "es", "it", "pt"])]) == .failure(.notAllowed))
@@ -484,12 +429,10 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.preview([("candidateLayout", "diagonal")]) == .failure(.notAllowed))
         #expect(try AIC.preview([("typeOut", "yes")]) == .failure(.notAllowed))
         #expect(try AIC.preview([("rewriteStyles", ["Shakespearean"])]) == .failure(.notAllowed))
-        #expect(try AIC.preview([("defaultInput", "fr")]) == .failure(.notAllowed))  // not one of the input languages
+        #expect(try AIC.preview([("defaultInput", "fr")]) == .failure(.notAllowed))
         #expect(try AIC.preview([("inputLanguages", ["zh", "en", "fr", "ko", "hi", "de"])]) == .failure(.notAllowed))
     }
 
-    /// Coordinator: a language whose pack isn't installed is refused in its row, pointing to Settings → Input; nothing
-    /// is downloaded.
     @Test func valid_missingPackRefusedPointingToSettings() throws {
         for chinese in [false, true] {
             let env = AIC.env(chinese: chinese, missingPacks: [.korean])
@@ -499,15 +442,12 @@ struct AIConfigAcceptanceTests {
             #expect(row.isRefused && row.edit == nil)
             let line = row.text(chinese: chinese)
             #expect(chinese ? line.contains("设置") && line.contains("输入") : line.contains("Settings") && line.contains("Input"), "\(line)")
-            #expect(preview.actions.isEmpty)  // no download
+            #expect(preview.actions.isEmpty)
             #expect(preview.edits == [.candidateLayout(.vertical)])
         }
-        // With the pack there, the same change is fine.
         #expect((try? AIC.preview([("inputLanguages", ["zh", "en", "ko"])]).get())?.edits == [.inputLanguages([.chinese, .english, .korean])])
     }
 
-    /// An app named in the answer is resolved to its bundle id: found (by name, by its Chinese name, by bundle id),
-    /// none, or ambiguous; never a guess.
     @Test func valid_perAppResolution() throws {
         #expect(AIC.apps.resolve("WeChat") == .found(bundleID: AIC.wechat.bundleID, name: "WeChat"))
         #expect(AIC.apps.resolve("微信") == .found(bundleID: AIC.wechat.bundleID, name: "WeChat"))
@@ -530,12 +470,8 @@ struct AIConfigAcceptanceTests {
             #expect(row.isRefused, "\(name)")
             #expect(preview.edits == [.flag(.typeOut, true)])
         }
-        // An app's Insert is one Settings offers (Settings v2 §4): "ID only" can't be chosen anew.
         #expect(try AIC.preview([("appProfiles.WeChat.suggestionsInsert", "id")]) == .failure(.notAllowed))
     }
-
-
-    // MARK: Provider setup (CHANGE 1)
 
     @Test func prov_providerMustBeOffered() throws {
         let env = AIC.env(hasKey: [.anthropic, .gemini, .openai, .hosted], offered: [.bedrock, .anthropic, .gemini, .openai])
@@ -547,7 +483,6 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.preview([("provider", "apple")], env: withApple).get().edits == [.provider(.apple)])
     }
 
-    /// The AWS profile must exist (the profiles are injected, never read from ~/.aws here); the region must be valid.
     @Test func prov_awsProfileAndRegion() throws {
         let env = AIC.env(profiles: ["default", "work"])
         #expect(try AIC.preview([("awsProfile", "work")], env: env).get().edits == [.awsProfile("work")])
@@ -565,7 +500,7 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.preview([("anthropic.model", "claude-opus-5-5")]).get().edits == [.model(.anthropic, "claude-opus-5-5")])
         #expect(try AIC.preview([("anthropic.model", "claude-made-up-9")]) == .failure(.notAllowed))
         #expect(try AIC.preview([("modelId", "us.anthropic.claude-made-up")]) == .failure(.notAllowed))
-        #expect(try AIC.preview([("gemini.model", "gpt-6")]) == .failure(.notAllowed))  // another provider's model
+        #expect(try AIC.preview([("gemini.model", "gpt-6")]) == .failure(.notAllowed))
         #expect(try AIC.preview([("openai.model", "gpt-6")]).get().edits == [.model(.openai, "gpt-6")])
     }
 
@@ -577,8 +512,6 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// Sign-off rule: a new base URL whose host the user never typed (and that isn't a known service) is refused with
-    /// "type the address yourself": the model can't send the key-bearing requests somewhere the user didn't name.
     @Test func prov_baseURLUnknownHostNotTypedRefused() throws {
         for chinese in [false, true] {
             for typed in ["", "use an OpenAI-compatible service", "use my server at https://other.example.org/v1"] {
@@ -594,7 +527,6 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// Edge: the host must be the one typed, not a part of it ("llm.example.com" inside "myllm.example.com").
     @Test func prov_baseURLHostOnlyInsideATypedHostRefused() throws {
         let env = AIC.env(typed: "use my server at https://myllm.example.com/v1")
         #expect(try AIC.preview([("openai.baseURL", "https://llm.example.com/v1")], env: env) == .failure(.notAllowed))
@@ -602,8 +534,6 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.preview([("openai.baseURL", "https://api.example.com/v1")], env: other) == .failure(.notAllowed))
     }
 
-
-    /// A known service's host (Settings' list) needs no typing.
     @Test func prov_baseURLKnownServiceAccepted() throws {
         for url in ["https://api.deepseek.com/v1", "https://openrouter.ai/api/v1", "https://api.moonshot.cn/v1"] {
             #expect(try AIC.preview([("openai.baseURL", url)], env: AIC.env(typed: "")).get().edits == [.baseURL(url)], "\(url)")
@@ -611,7 +541,6 @@ struct AIConfigAcceptanceTests {
         #expect(AIConfig.compatibleHosts.contains("api.deepseek.com"))
     }
 
-    /// Credentials or a key in the URL are refused, as before, even with the host typed or known; the key isn't shown.
     @Test func prov_baseURLWithCredentialsOrAQueryKeyRefused() throws {
         let urls = ["https://user:hunter2@api.deepseek.com/v1", "https://user@api.deepseek.com/v1",
                     "https://api.deepseek.com/v1?api_key=\(AIC.claudeKey)", "https://api.deepseek.com/v1?key=\(AIC.geminiKey)",
@@ -627,8 +556,6 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// Sign-off: at most 20 words are added at a time, each one line of at most 64 characters; the rest is refused on
-    /// its own row, and the words already hidden stay.
     @Test func valid_customWordsCapped() throws {
         var config = AIC.base
         config.redaction.customWords = ["Alpha"]
@@ -641,7 +568,6 @@ struct AIConfigAcceptanceTests {
         AIConfig.apply(preview.edits, to: &after)
         #expect(after.redaction.customWords == ["Alpha"] + many.prefix(20))
 
-        // Ordinary words (a run of one letter would look like a key, refused for that instead).
         let fits = String(repeating: "word ", count: 12) + "abcd", long = fits + "e"
         #expect(fits.count == 64 && long.count == 65 && !AIConfig.looksLikeKey(long))
         let shaped = try AIC.preview([("redaction.customWords.add", ["ok", "two\nlines", long, fits])], config: config).get()
@@ -651,8 +577,6 @@ struct AIConfigAcceptanceTests {
         #expect(AIConfig.maxWordsAdded == 20 && AIConfig.maxWordLength == 64)
     }
 
-    /// Sign-off: keys this version doesn't know, and the known ones @config didn't change, survive an apply and an undo
-    /// as they were in the file.
     @Test func flow_unknownKeysSurviveApplyAndUndo() throws {
         let url = try AIC.tempConfig()
         let extra: [String: AIConfig.JSONValue] = [
@@ -675,9 +599,6 @@ struct AIConfigAcceptanceTests {
         #expect(undone == before)
     }
 
-
-    /// Sign-off: `questionRounds` and `questionContinueIn` are the config's own keys: refused here like any key off the
-    /// allowlist, not an unreadable answer.
     @Test func allow_questionKeysAreKnownConfigKeys() throws {
         for key in ["questionRounds", "questionContinueIn"] {
             guard case .forbidden? = AIConfig.Key.parse(key) else { Issue.record("\(key): \(String(describing: AIConfig.Key.parse(key)))"); continue }
@@ -688,8 +609,6 @@ struct AIConfigAcceptanceTests {
         #expect(preview.edits == [.flag(.typeOut, true)])
     }
 
-    /// Sign-off: what @config may know of the AWS profiles is their names and regions, read from the files the
-    /// environment names (never a key, a token or another setting).
     @Test func prov_awsProfilesHoldNamesAndRegionsOnly() throws {
         let secrets = [AIC.awsKey, "wJalrXUtnFEMI/K7MDENG" + "/bPxRfiCYEXAMPLEKEY", "IQoJb3JpZ2luX2VjEXAMPLETOKEN",
                        "https://my-sso-portal.awsapps.com/start", "arn:aws:iam::123456789012:role/Admin", "/usr/local/bin/get-creds"]
@@ -735,7 +654,6 @@ struct AIConfigAcceptanceTests {
         let dump = String(describing: profiles) + String(reflecting: profiles)
         for secret in secrets { #expect(!dump.contains(secret), "\(secret)") }
         #expect(Mirror(reflecting: profiles[0]).children.compactMap(\.label).sorted() == ["name", "region"])
-        // The files the environment names, never ~/.aws here.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("aic-aws-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try config.write(to: folder.appendingPathComponent("config"), atomically: true, encoding: .utf8)
@@ -745,14 +663,11 @@ struct AIConfigAcceptanceTests {
         #expect(fromFiles == profiles)
     }
 
-    /// The English row of a provider without a key, as the spec words it.
     static func needsKeyLine(_ provider: Provider) -> String {
         AIConfig.Text(chinese: false).provider(provider)
             + " needs an API key: ⏎ opens Settings to add it (never sent to the AI); you can switch to it there"
     }
 
-
-    /// No key: no switch, for every provider that needs one, in both languages; the other rows still apply.
     @Test func prov_noKeyNoSwitchTheOtherRowsApply() throws {
         let env = AIC.env(hasKey: [], offered: [.bedrock, .anthropic, .gemini, .openai, .hosted])
         for provider in [Provider.anthropic, .gemini, .openai, .hosted] {
@@ -777,12 +692,6 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-
-
-    // MARK: The key store (spec change, 2026-10-15)
-
-    /// An empty or blank save never removes a key, nor makes one; a save replaces the key there. In memory: the user's
-    /// keychain is never touched.
     @Test func keys_emptyOrBlankSaveNeverRemovesAKey() throws {
         let store = APIKeys.Keychain.inMemory()
         let label = "AllInOneIME: test"
@@ -798,7 +707,6 @@ struct AIConfigAcceptanceTests {
         #expect(store.read("gemini") == "sk-test-gemini-two")
     }
 
-    /// `remove` removes that account's key only; removing one that isn't there does nothing.
     @Test func keys_removeRemovesOnlyThatAccount() throws {
         let store = APIKeys.Keychain.inMemory()
         let keys = ["gemini": "sk-test-g", "anthropic": "sk-test-a", "openai": "sk-test-o", "hosted": "token-test-h"]
@@ -814,20 +722,12 @@ struct AIConfigAcceptanceTests {
         #expect(Set(keys.keys.filter { APIKeys.hasKeychainKey(account: $0, in: store) }) == ["anthropic", "openai", "hosted"])
     }
 
-    /// Redaction's key detection finds the keys these tests type.
     @Test func prov_keysAreKeys() {
         for key in [AIC.claudeKey, AIC.geminiKey, AIC.awsKey] { #expect(AIConfig.droppingKeys(key).dropped, "\(key)") }
         #expect(AIConfig.droppingKeys(AIC.claudeKey).provider == .anthropic)
         #expect(AIConfig.droppingKeys(AIC.geminiKey).provider == .gemini)
     }
 
-
-
-
-
-    // MARK: The prompt
-
-    /// The settings with values nothing may send: other keys of the config, words hidden from the AI, paths.
     static var loaded: Config {
         var config = AIC.base
         config.jargonFile = "/Users/someone/SENTINEL-JARGON.txt"
@@ -858,33 +758,28 @@ struct AIConfigAcceptanceTests {
             let text = (request.system.map(\.text) + request.messages.map { $0.content.map(\.text).joined() }).joined(separator: "\n")
             for sentinel in Self.sentinels { #expect(!text.contains(sentinel), "compact \(compact): \(sentinel) sent") }
             for key in Self.otherKeys { #expect(!text.contains(key), "compact \(compact): \(key) sent") }
-            // The allowlisted values as they are now.
             #expect(text.contains(#"["en","ja","zh"]"#), "the output languages now")
             #expect(text.contains(#"["zh","en"]"#), "the input languages now")
             #expect(text.contains("horizontal"))
             #expect(text.contains("com.tencent.xinWeChat"))
-            // Of an app, only what can be set here (owner's decision, 0.6.7): its No AI, not where it starts.
             #expect(text.contains(#""com.tencent.xinWeChat":{"noAI":true}"#) && !text.contains(#""inputLanguage""#))
             #expect(text.contains("candidates in a column"))
             for setting in AIConfig.Setting.allCases { #expect(text.contains(setting.path), "\(setting.path) not offered") }
         }
-        // The on-device schema doesn't carry them either.
         let schema = String(describing: AIConfigPrompt.schema(AIC.context(Self.loaded)))
         for sentinel in Self.sentinels { #expect(!schema.contains(sentinel)) }
     }
 
-    /// The allowlist comes with its types and allowed values; removed rewrite styles are absent.
     @Test func prompt_listsAllowedValues() {
         let request = AIConfigPrompt.request("x", context: AIC.context(AIC.base))
         let system = request.system.map(\.text).joined()
         for code in ["en", "fr", "de", "zh-Hant", "ja"] { #expect(system.contains(code)) }
         #expect(!system.contains("rewriteStyles"))
         #expect(system.contains("vertical") && system.contains("horizontal"))
-        #expect(system.contains("5"))  // at most five languages
+        #expect(system.contains("5"))
         #expect(system.contains("https"))
     }
 
-    /// End to end: what the service sends on the device holds nothing beyond the allowlist, and asks for no key.
     @Test func prompt_serviceSendsNothingElse() async throws {
         let apple = AICAppleStub([AIC.answer([("candidateLayout", "vertical")])])
         let secrets = AICSecrets()
@@ -896,16 +791,13 @@ struct AIConfigAcceptanceTests {
         #expect(secrets.count == 0)
     }
 
-    /// Every unchanged command request keeps its release-0.6.3 wire bytes. AI commands use the conversation format.
     @Test func prompt_unchangedCommandsKeepGoldensAndAICommandsUseDrafts() throws {
         try AcceptanceGolden.assertUnchangedGroupsAndAICommandFormat()
-        // @config's own prompt isn't one of them.
         let config = AIConfigPrompt.request("x", context: AIC.context(AIC.base)).system.map(\.text).joined()
         let writing = Prompt.request(for: "x", mode: .improve, config: AIC.base).system.map(\.text).joined()
         #expect(config != writing && !config.contains(writing))
     }
 
-    /// Redaction applies as for other requests: values the user hides don't reach the model.
     @Test func prompt_redactionApplies() async throws {
         var config = AIC.base
         config.redaction = RedactionSettings(enabled: true, emails: true, phones: true, cards: true, keys: true, ips: true,
@@ -918,7 +810,6 @@ struct AIConfigAcceptanceTests {
         #expect(answer.hidden >= 2)
     }
 
-    /// Answers are kept like other conversions: the same request again comes from the cache.
     @Test func prompt_cachedLikeOtherConversions() async throws {
         let apple = AICAppleStub([AIC.answer([("candidateLayout", "vertical")])])
         let service = AIC.service(apple)
@@ -928,14 +819,11 @@ struct AIConfigAcceptanceTests {
         #expect(apple.calls.count == 1)
     }
 
-    // MARK: Parsing
-
     @Test func parse_strict() throws {
         let plain = #"{"changes": [{"key": "candidateLayout", "value": "vertical"}], "note": "Done"}"#
         let ok = try AIConfig.parse(plain)
         #expect(ok.changes == [AIConfig.Change(key: .setting(.candidateLayout), value: .string("vertical"))] && ok.note == "Done")
         #expect(try AIConfig.parse(#"{"changes": [{"key": "typeOut", "value": true}]}"#).note == nil)
-        // One Markdown fence is tolerated (coordinator).
         #expect(try AIConfig.parse("```json\n\(plain)\n```") == ok)
         #expect(try AIConfig.parse("```\n\(plain)\n```") == ok)
         #expect(try AIConfig.parse("  \n```json\n\(plain)\n```\n ") == ok)
@@ -958,7 +846,6 @@ struct AIConfigAcceptanceTests {
         for text in unreadable { #expect(throws: (any Error).self, "\(text)") { try AIConfig.parse(text) } }
     }
 
-    /// Coordinator: the same key twice keeps the last.
     @Test func parse_lastDuplicateWins() throws {
         let text = #"{"changes": [{"key": "candidateLayout", "value": "vertical"}, {"key": "typeOut", "value": true}, {"key": "candidateLayout", "value": "horizontal"}]}"#
         let proposal = try AIConfig.parse(text)
@@ -969,9 +856,6 @@ struct AIConfigAcceptanceTests {
         #expect(preview.edits.contains(.candidateLayout(.horizontal)) && !preview.edits.contains(.candidateLayout(.vertical)))
     }
 
-
-    // MARK: The flow
-
     @Test func flow_previewRowsOldToNewInBothLanguages() throws {
         let changes: [(String, Any)] = [("outputLanguages", ["en", "fr"]), ("appProfiles.WeChat.suggestionsInsert", "titleAndLink")]
         let en = try AIC.preview(changes, env: AIC.env(chinese: false)).get().rows.map { $0.text(chinese: false) }
@@ -981,21 +865,9 @@ struct AIConfigAcceptanceTests {
         let zh = try AIC.preview(changes, env: AIC.env(chinese: true)).get().rows.map { $0.text(chinese: true) }
         #expect(zh[0].contains("：") && zh[0].contains("→") && zh[0].contains("法语") && zh[0].contains("日语"), "\(zh[0])")
         #expect(zh[1].contains("按 App") && zh[1].contains("→ 带标题和链接"), "\(zh[1])")
-        // The labels are the interface language's.
         #expect(!zh[0].contains("English") && !en[0].contains("英"))
     }
 
-
-
-
-
-
-
-
-
-
-
-    /// Every kind of change undoes exactly: the file comes back byte for byte.
     @Test func flow_undoIsExactForEveryKindOfChange() throws {
         var start = AIC.base
         start.appProfiles = ["com.apple.mail": AppProfile(rewriteStyles: ["正式"], suggestionsInsert: .title)]
@@ -1021,8 +893,6 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.bytes(url) == before)
     }
 
-    /// Coordinator: turning off rememberQuestions changes that switch only (saved questions aren't deleted), so undo
-    /// puts it back exactly.
     @Test func flow_rememberQuestionsOffDeletesNothing() throws {
         let preview = try AIC.preview([("rememberQuestions", false)]).get()
         #expect(preview.edits == [.flag(.rememberQuestions, false)])
@@ -1038,10 +908,6 @@ struct AIConfigAcceptanceTests {
         #expect(try AIC.bytes(url) == before)
     }
 
-    // MARK: On-device first
-
-    /// Whatever provider is chosen (or set up at all), the request goes to Apple's model when it is available: no
-    /// network, no key, no credentials.
     @Test func device_onDeviceFirstWhateverTheProvider() async throws {
         for provider in [Provider.bedrock, .anthropic, .gemini, .openai, .hosted, .apple] {
             let host = AIC.host()
@@ -1058,7 +924,6 @@ struct AIConfigAcceptanceTests {
         }
     }
 
-    /// With Apple Intelligence unavailable, the configured provider is used.
     @Test func device_unavailableUsesTheConfiguredProvider() async throws {
         for availability in [AppleModelAvailability.appleIntelligenceNotEnabled, .deviceNotEligible, .modelNotReady, .unsupportedSystem] {
             let host = AIC.host()
@@ -1071,8 +936,5 @@ struct AIConfigAcceptanceTests {
             #expect(try AIConfig.parse(answer.text).changes.count == 1)
         }
     }
-
-
-    // MARK: Apps with no AI
 
 }

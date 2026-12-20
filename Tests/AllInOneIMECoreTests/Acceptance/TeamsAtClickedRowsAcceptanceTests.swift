@@ -3,17 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Round 3, finding S5 of the independent review of eff34839 (rule 1, one behaviour; the owner's 2026-12-03 rule: a
-// candidate picked with the mouse counts as one picked with a key): a pinyin candidate row clicked, a clipboard-history
-// row clicked and a suggestion row clicked (the last in TeamsAtClickedSuggestionAcceptanceTests) are remembered exactly as
-// the same row put in with a key: ⌫ goes back through all of it, and the magic key in a Teams box (stale, lagging: the
-// flag `staleAfterBackspace` true) emptied that way opens the list, as "nihao ␣ ⌫ ⌫ @" does. Fail on eff34839: a click's
-// text is only the last one put in (`LastTyped.forget(after:)`), ⌫ has nothing to go back through, the stale character
-// is believed. Truthful controls (the field decides) pass on release-0.7.9 and eff34839.
-//
-// A click as the Mac makes it (`Magic.Rig.clickRow`): the button down, the panel picks then (`SessionEvent.pick`), the button
-// up; the system tells when a button was last used. Clipboard: "hello world", ⌃V, the first row clicked, English input.
-// Assumption: "all of it" is ⌫ through everything put in; one ⌫ short is the key's own character, no list.
 @Suite(.serialized)
 struct TeamsAtClickedRowsAcceptanceTests {
     typealias Magic = TeamsAt.Magic
@@ -21,7 +10,6 @@ struct TeamsAtClickedRowsAcceptanceTests {
     typealias Typist = TeamsAt.Typist
     typealias Shows = TeamsAt.Shows
 
-    /// "nihao" typed, the row showing `word` clicked.
     static func clickedPinyin(_ field: Magic.Field, _ shows: Shows, trigger: String) throws -> Typist {
         let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese)
         typist.type("nihao")
@@ -30,7 +18,6 @@ struct TeamsAtClickedRowsAcceptanceTests {
         return typist
     }
 
-    /// ⌃V, the first row clicked: "hello world" goes in.
     static func clickedClipboard(_ field: Magic.Field, _ shows: Shows, trigger: String, input: Language) throws -> Typist {
         let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: input)
         let host = typist.host
@@ -47,7 +34,6 @@ struct TeamsAtClickedRowsAcceptanceTests {
         return typist
     }
 
-    /// Teams: "nihao", row 1 clicked, ⌫ ⌫, the magic key: the list opens (as with ␣). One ⌫: the key's own character.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aClickedCandidateIsRememberedAsAPickedOne(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
@@ -61,7 +47,6 @@ struct TeamsAtClickedRowsAcceptanceTests {
         }
     }
 
-    /// Control: a truthful field decides: ⌫ ⌫ empties it (opens), ⌫ leaves "你".
     @Test(arguments: Backspace.reads)
     func aTruthfulFieldDecidesAfterAClickedCandidate(field: Magic.Field) throws {
         for trigger in Magic.allTriggers {
@@ -77,7 +62,6 @@ struct TeamsAtClickedRowsAcceptanceTests {
         }
     }
 
-    /// Teams: ⌃V, the first row clicked, ⌫ through all of it, the magic key: the list opens; one ⌫ short: its own character.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aClickedClipboardRowIsRememberedAsAnInsertedOne(field: Magic.Field, shows: Shows) throws {
         let size = TeamsAtInsertedTextAcceptanceTests.copied.count
@@ -94,7 +78,6 @@ struct TeamsAtClickedRowsAcceptanceTests {
         }
     }
 
-    /// Control: a truthful field decides after a clicked clipboard row ("abc" there: "c"; nothing there: opens).
     @Test(arguments: Backspace.reads)
     func aTruthfulFieldDecidesAfterAClickedClipboardRow(field: Magic.Field) throws {
         let size = TeamsAtInsertedTextAcceptanceTests.copied.count

@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Acceptance at the field's panel boundary: a canned on-device answer, real session keys, and FakeHost's PanelModel.
 @Suite("Conversation pinyin", MacTerms())
 struct ConversationPinyinTests {
     private final class CannedModel: AppleModelBackend, @unchecked Sendable {
@@ -51,8 +50,6 @@ struct ConversationPinyinTests {
         #expect(host.composer.inputLanguage == .chinese)
     }
 
-    /// 0.7.8 ("@question conversation: pickable drafts", the owner's, 2026-12-10): after the answer the "continue" line
-    /// is selected, no row (point 3: it was the answer), and the line's round has no maximum (point 8: it was "2/5").
     @Test func questionKeepsItsFirstRoundWhileTheNextQuestionIsComposed() async throws {
         try await withInterfaceLanguage("en") {
             let host = field(answer: "OK")
@@ -92,9 +89,6 @@ struct ConversationPinyinTests {
         }
     }
 
-    /// 0.7.8 (AI commands, the owner's, 2026-12-11): `@improve` runs in the conversation, with `@question`'s keys: pinyin
-    /// typed on its continue line keeps the versions and the original in place, and ⏎ sends the line as the next round's
-    /// instruction (it was a refine line with its own prompt).
     @Test func improveKeepsItsVersionsWhileTheNextInstructionIsComposed() async throws {
         try await withInterfaceLanguage("en") {
             let host = field(answer: AIDrafts.block(["Hello.", "Hi there."]))

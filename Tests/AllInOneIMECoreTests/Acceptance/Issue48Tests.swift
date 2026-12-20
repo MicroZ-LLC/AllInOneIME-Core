@@ -4,13 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #48: a local plugin whose script is a link to a file elsewhere (main.js → ~/code/github.js). Its target edited, the
-/// completions were refused, and approving the source again didn't help: only a restart of the input method did. The
-/// session reads the script's SHA-256 through the hashes kept for the launch (`FileHashes`), whose stamp was the link's
-/// own (lstat), which an edit of its target doesn't change, so the hash first read was kept for the life of the process;
-/// approving reads the file as it is now (`PluginStore.sha256`), and the two no longer matched. Through a text field's
-/// session as the shell drives it (the rig: SuggestionsAcceptanceTests.swift), the source approved as Settings approves
-/// it (`CompletionSourceApproval(enabling:of:)`).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct Issue48Tests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
@@ -19,11 +12,8 @@ struct Issue48Tests {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// The script as edited: longer than `SuggestionsPlugins.script`, so its size changes too.
     static let edited = SuggestionsPlugins.script + "\nfunction extra() { return 1; }\n"
 
-    /// The spec's GitHub plugin installed in `folder`/plugins/github/, its main.js a link to `target` (outside the plugin's
-    /// folder), read back as the app reads it.
     static func installLinked(to target: URL, in folder: URL) throws -> InstalledPlugin {
         let plugins = folder.appendingPathComponent("plugins", isDirectory: true)
         let directory = plugins.appendingPathComponent("github", isDirectory: true)
@@ -33,7 +23,6 @@ struct Issue48Tests {
         return try #require(PluginStore.load(from: plugins).plugins.first { $0.name == "github" })
     }
 
-    /// The issue's test: the hash kept for a link is read again once its target changed, and is the one approving reads.
     @Test func theHashOfALinkFollowsItsTargetsEdits() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("issue48-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -51,10 +40,6 @@ struct Issue48Tests {
         #expect(hashes.sha256(of: link) == PluginStore.sha256(of: link), "the target edited: read again")
     }
 
-    /// The issue's trigger: the source approved and its rows shown, the link's target edited, then the source approved
-    /// again. Edited, the script is one the user didn't approve: the source is off (nothing sent) and marked lapsed, as
-    /// for a plugin updated (SuggestionsSessionTests' `anApprovalThatNoLongerHoldsIsKeptMarkedWithItsCache`). Approved
-    /// again, it is asked, with the edited script's SHA-256, and that approval isn't marked lapsed.
     @Test func approvedAgainAfterItsTargetIsEditedALinkedScriptIsAsked() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -86,7 +71,6 @@ struct Issue48Tests {
             #expect(first.waitForIssues(["#7001", "#7002", "#7090", "#7100", "#789"]), "approved: its rows (\(first.issuesShown))")
             #expect(lapsed.withLock { $0 }.isEmpty, "it holds")
 
-            // The target edited, where the user keeps it.
             Thread.sleep(forTimeInterval: 0.05)
             try Data(Self.edited.utf8).write(to: target)
             let calls = world.runtime.calls.count
@@ -98,7 +82,6 @@ struct Issue48Tests {
                     "edited since approved: nothing sent (\(world.runtime.calls.count - calls) calls, \(world.runtime.queryCalls.map(\.scriptSHA256)))")
             #expect(lapsed.withLock { $0 } == [approval], "edited since approved: marked lapsed (\(lapsed.withLock { $0 }))")
 
-            // Approved again in Settings → Plugins.
             let again = try #require(CompletionSourceApproval(enabling: issues, of: plugin))
             #expect(again.scriptSHA256 == Self.sha256(Self.edited), "the edited script approved")
             world.switches.enabled = [again]

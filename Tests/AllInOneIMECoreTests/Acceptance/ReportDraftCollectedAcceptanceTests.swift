@@ -3,22 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the auto-drafted issue report (0.7.8, PR #307), written from its spec, not from the code.
-//
-// S2 What is collected (never typed text):
-// 1. The event trace: the last 50 input events, each its kind and a time offset: trigger typed, draft opened or closed,
-//    panel shown or hidden; a key's class (letter, digit, punctuation, space, ⏎, Esc, arrow, ⌫, a modifier combo's name
-//    such as ⌥ or ⇧⏎); candidates shown (count), candidate picked (index), command row picked (its kind, never a custom
-//    command's name); commit (length only); AI request started / finished / failed (error kind); front app changed.
-//    (What it never holds, and "paused": ReportDraftPrivacyAcceptanceTests.)
-// 2. The input scheme (pinyin, shuangpin with its layout's name, zhuyin, others) and the script: a diagnostics line.
-// 3. The bundle id of the app the report was started in.
-// 4. Recent problems: counts and kinds from the hang and exception logs of the last 24 hours; only the kind, the time and
-//    the top frames' symbol names from our own module; no paths, no user text.
-// 5. The existing `IssueReport.Diagnostics` lines, unchanged.
 @Suite(.serialized)
 struct ReportDraftCollectedAcceptanceTests {
-    /// Whether one of `lines` holds all of `words` (case-insensitive).
     static func has(_ lines: [String], _ words: String...) -> Bool {
         lines.contains { line in words.allSatisfy { line.localizedCaseInsensitiveContains($0) } }
     }
@@ -27,8 +13,6 @@ struct ReportDraftCollectedAcceptanceTests {
         wanted.filter { words in !lines.contains { line in words.allSatisfy { line.localizedCaseInsensitiveContains($0) } } }
             .map { $0.joined(separator: "+") }
     }
-
-    // MARK: 1. The event trace
 
     @Test func s2_1_everyKeyIsKeptAsItsClass() async throws {
         try await withInterfaceLanguage("en") {
@@ -56,7 +40,7 @@ struct ReportDraftCollectedAcceptanceTests {
         try await withInterfaceLanguage("en") {
             let rig = ReportDraftRig(english: false)
             rig.type("nihao")
-            rig.press(KeyEvent(keyCode: 0, characters: "2"))  // the second candidate: 拟好
+            rig.press(KeyEvent(keyCode: 0, characters: "2"))
             #expect(rig.host.document.hasSuffix("拟好"), "the candidate wasn't put in: \(rig.host.document)")
             rig.clock.advance(30)
             rig.host.app = "com.example.other"
@@ -72,7 +56,6 @@ struct ReportDraftCollectedAcceptanceTests {
             #expect(Self.missing(trace, wanted).isEmpty, "the report's trace lacks \(Self.missing(trace, wanted)): \(trace)")
             #expect(trace.contains { $0.localizedCaseInsensitiveContains("candidate picked") && $0.contains(where: \.isNumber) },
                     "a candidate picked without its place: \(trace)")
-            // Each line has its time offset; the oldest was more than 30 s before the report.
             let offsets = trace.map { line -> Double? in
                 line.range(of: #"[0-9]+(\.[0-9]+)?\s?s\b"#, options: .regularExpression).flatMap { Double(line[$0].filter { $0.isNumber || $0 == "." }) }
             }
@@ -86,7 +69,7 @@ struct ReportDraftCollectedAcceptanceTests {
             let rig = ReportDraftRig(answers: [.draft("A rewritten line."), .httpError(429)]) {
                 $0.customCommands = [CustomCommand(name: "zebra", type: .prompt, prompt: "Rewrite it more politely.")]
             }
-            for text in ["hi", "yo"] {  // not the same twice: an answer kept would be used again, nothing asked
+            for text in ["hi", "yo"] {
                 rig.host.document += "\n"
                 rig.type("@zebra " + text)
                 rig.press(FakeHost.enter)
@@ -115,8 +98,6 @@ struct ReportDraftCollectedAcceptanceTests {
             #expect((rig.traceEntries.first?.time ?? 0) >= seventyFirst - 0.001, "the oldest events weren't the ones dropped")
         }
     }
-
-    // MARK: 2. The input scheme
 
     @Test func s2_2_theDiagnosticsSayTheSchemeAndTheScript() {
         func scheme(_ pinyin: String?, _ characters: ChineseCharacters?) -> String {
@@ -158,8 +139,6 @@ struct ReportDraftCollectedAcceptanceTests {
         }
     }
 
-    // MARK: 3. The front app
-
     @Test func s2_3_theReportNamesTheAppItWasStartedIn() async throws {
         try await withInterfaceLanguage("en") {
             let rig = ReportDraftRig(app: "com.example.first")
@@ -175,8 +154,6 @@ struct ReportDraftCollectedAcceptanceTests {
             #expect(!body.contains("com.example.first"), "the app before is named as the one the report was started in")
         }
     }
-
-    // MARK: 4. Recent problems
 
     @Test func s2_4_recentProblemsAreKindsTimesAndOurOwnSymbolsOnly() {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
@@ -203,7 +180,6 @@ struct ReportDraftCollectedAcceptanceTests {
                       "CoreFoundation", "0x0000"] {
             #expect(!text.contains(other), "\(other) is in the recent problems: \(lines)")
         }
-        // Each problem with its kind and when.
         let listed = lines.filter { $0.contains("$s") }
         #expect(listed.count == 2 && listed.allSatisfy { $0.contains(where: \.isNumber) }, "\(lines)")
         #expect(RecentProblems().lines(now: now).isEmpty, "something said of no problems")
@@ -226,15 +202,12 @@ struct ReportDraftCollectedAcceptanceTests {
         }
     }
 
-    // MARK: 5. The diagnostics as they were
-
     @Test func s2_5_theExistingDiagnosticsLinesAreUnchanged() {
         var diagnostics = IssueReport.Diagnostics(
             appVersion: "0.7.8", macOS: "26.1", architecture: "arm64", interfaceLanguage: "system (en)",
             inputLanguages: ["zh", "en"], languagePacks: ["zh-pinyin 1.0.0"], provider: "anthropic", model: "claude-haiku-4-5",
             actionKey: "optionTap", customCommands: 2, plugins: 1, extensions: 3, redaction: true)
         diagnostics.appProfiles = 4
-        // As 0.7.7 listed them (IssueReport.lines before this change).
         func old(_ d: IssueReport.Diagnostics) -> [String] {
             let lines = [
                 "AllInOneIME: \(d.appVersion)",
@@ -251,7 +224,6 @@ struct ReportDraftCollectedAcceptanceTests {
         }
         let scheme = { (line: String) in line.localizedCaseInsensitiveContains("input scheme") }
         #expect(IssueReport(title: "t", diagnostics: diagnostics).lines.filter { !scheme($0) } == old(diagnostics))
-        // From the settings too: the lines there were, as they were, and the scheme's besides.
         var config = Config.default
         config.customCommands = [CustomCommand(name: "mine", type: .prompt, prompt: "x")]
         let fromSettings = IssueReport.Diagnostics(config: config, appVersion: "0.7.8", macOS: "26.1", architecture: "arm64",

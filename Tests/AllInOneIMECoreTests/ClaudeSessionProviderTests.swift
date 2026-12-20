@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The session where Claude Code is set up for a provider other than a Claude subscription (Amazon Bedrock …): the
-/// user's provider settings passed with `--settings`, AWS credential errors, no answer in time; and what one long session
-/// needs across questions: placeholders that never stand for two values, rounds it didn't see told once.
 struct ClaudeSessionProviderTests {
     let root = TestScratch.temporary("claude-provider-\(UUID().uuidString)")
     var folder: URL { root.appendingPathComponent("session") }
@@ -39,7 +36,6 @@ struct ClaudeSessionProviderTests {
         process.done(text)
     }
 
-    /// Claude Code's failed turn: an `assistant` line with `code`, then the `result`, both saying `text`.
     func fail(_ process: FakeClaude.Process, code: String, _ text: String, status: Int? = nil) {
         process.started()
         process.say(["type": "assistant", "error": code, "message": ["content": [["type": "text", "text": text]]]])
@@ -69,8 +65,6 @@ struct ClaudeSessionProviderTests {
         Refinement.Turn(answer: ConversionResult(versions: [CandidateLine(answer)]), instruction: instruction)
     }
 
-    // MARK: - The provider's settings
-
     @Test func onlyTheProviderKeysOfTheUserSettingsAreKept() throws {
         let user: [String: Any] = [
             "env": ["CLAUDE_CODE_USE_BEDROCK": "1", "AWS_PROFILE": "work", "AWS_REGION": "us-west-2"],
@@ -83,11 +77,9 @@ struct ClaudeSessionProviderTests {
         let object = try #require(try JSONSerialization.jsonObject(with: kept) as? [String: Any])
         #expect(Set(object.keys) == ["env", "awsAuthRefresh", "awsCredentialExport", "apiKeyHelper", "model", "modelOverrides"])
         #expect((object["env"] as? [String: String])?["AWS_PROFILE"] == "work")
-        // None of them (an empty env counts as none), or not settings at all: nothing.
         #expect(ClaudeSession.providerSettings(Data(#"{"env":{},"hooks":{},"theme":"dark"}"#.utf8)) == nil)
         #expect(ClaudeSession.providerSettings(Data("not json".utf8)) == nil)
         #expect(ClaudeSession.providerSettings(Data("[1]".utf8)) == nil)
-        // Where the user's settings are.
         let home = URL(fileURLWithPath: "/Users/someone")
         #expect(ClaudeSession.userSettingsFile(environment: [:], home: home).path == "/Users/someone/.claude/settings.json")
         #expect(ClaudeSession.userSettingsFile(environment: ["CLAUDE_CONFIG_DIR": "/etc/cc"], home: home).path == "/etc/cc/settings.json")
@@ -122,13 +114,11 @@ struct ClaudeSessionProviderTests {
         answer(process, "hello")
         _ = await collect(stream)
 
-        // Bedrock taken out of the user's settings: the next start has no --settings, and the file goes.
         try writeUserSettings(["hooks": ["Stop": []]])
         session.stop()
         _ = session.ask("again", in: nil)
         #expect(fake.processes.count == 2 && fake.last?.arguments.contains("--settings") == false)
         #expect(!FileManager.default.fileExists(atPath: written.path))
-        // No user settings at all (none there, or none given).
         try FileManager.default.removeItem(at: userFile)
         #expect(session.authStatusArguments() == ["--setting-sources", "project", "auth", "status", "--json"])
     }
@@ -140,13 +130,10 @@ struct ClaudeSessionProviderTests {
         try store.prepare()
         let now = try String(contentsOf: file, encoding: .utf8)
         #expect(now == ClaudeSession.instructions && !now.contains("WebSearch") && now.contains("when you have a tool for it"))
-        // Instructions, not what keeps it to its tools (its flags do): the user's own stay.
         try Data("My own.".utf8).write(to: file)
         try store.prepare()
         #expect(try String(contentsOf: file, encoding: .utf8) == "My own.")
     }
-
-    // MARK: - Errors
 
     @Test func awsCredentialErrorsSayToSignInToAWSAndFallBack() {
         func error(_ code: String?, _ status: Int?, _ message: String) -> ClaudeSessionError {
@@ -158,7 +145,6 @@ struct ClaudeSessionProviderTests {
         #expect(error(nil, nil, "CredentialsProviderError: Could not load credentials from any providers") == .awsSignInExpired)
         #expect(error(nil, nil, "Error loading SSO Token: Token for work does not exist") == .awsSignInExpired)
         #expect(error(nil, nil, "The SSO session associated with this profile has expired or is otherwise invalid. To refresh this SSO session run aws sso login") == .awsSignInExpired)
-        // Bedrock's other errors as before: the account's access isn't a sign-in.
         let denied = "API Error: 400 Error 002: Access to Bedrock models is not allowed for this account"
         #expect(error(nil, 400, denied) == .failed(denied))
         #expect(error("authentication_failed", nil, "Not logged in · Please run /login") == .signedOut)
@@ -170,15 +156,13 @@ struct ClaudeSessionProviderTests {
         let session = manager(fake)
         let stream = session.ask("hi", in: nil)
         let process = try #require(fake.last)
-        // The error line says little, the result says what it was.
         process.started()
         process.say(["type": "assistant", "error": "authentication_failed", "message": ["content": [["type": "text", "text": "Please run /login"]]]])
         process.say(["type": "result", "subtype": "success", "is_error": true, "api_error_status": 403,
                      "result": "API Error: 403 The security token included in the request is expired"])
         #expect(await collect(stream).error as? ClaudeSessionError == .awsSignInExpired)
-        #expect(session.availability != .signedOut)  // the next question tries again (after aws sso login)
+        #expect(session.availability != .signedOut)
 
-        // Claude Code can't get credentials at all (awsCredentialExport failed): it ends before the session starts.
         session.stop()
         let next = session.ask("again", in: nil)
         try #require(fake.last).exit(1, "CredentialsProviderError: Could not load credentials from any providers")
@@ -224,8 +208,6 @@ struct ClaudeSessionProviderTests {
         #expect(apple.requests.count == 1)
     }
 
-    /// Whatever the session failed with, the provider answers while none of the answer came: a crash too, its note
-    /// saying so; once some of it came, the question fails saying why, and the provider isn't asked.
     @Test(TaskLanguage("en")) func aCrashBeforeAnyTextFallsBackAndOneAfterSaysWhy() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
@@ -255,15 +237,13 @@ struct ClaudeSessionProviderTests {
         #expect(apple.requests.count == 1)
     }
 
-    // MARK: - No answer in time
-
     @Test func noSignOfAnAnswerInTimeEndsTheProcessAndFallsBack() async throws {
         let fake = FakeClaude()
         let clock = ManualClock()
         let session = manager(fake, answerClock: clock)
         let stream = session.ask("hi", in: nil)
         let stuck = try #require(fake.last)
-        stuck.started()  // and then nothing (a sign-in waiting in a browser)
+        stuck.started()
         #expect(await clock.sleepers(1))
         clock.advance(by: .seconds(29))
         #expect(!stuck.terminated)
@@ -271,9 +251,8 @@ struct ClaudeSessionProviderTests {
         let got = await collect(stream)
         #expect(got.error as? ClaudeSessionError == .noResponse)
         #expect(stuck.terminated && !session.isRunning)
-        stuck.exit(15)  // of no session now
+        stuck.exit(15)
 
-        // The next question starts it again; once the model's message started, a long answer (a web search) is no timeout.
         let next = session.ask("again", in: nil)
         let process = try #require(fake.last)
         #expect(fake.processes.count == 2 && process.messages == ["again"])
@@ -295,14 +274,11 @@ struct ClaudeSessionProviderTests {
         #expect(await clock.sleepers(1))
         clock.advance(by: .seconds(30))
         #expect(await collect(first).error as? ClaudeSessionError == .noResponse)
-        // The waiting one went to a new process.
         #expect(await Timing.eventually { fake.processes.count == 2 && fake.last?.messages == ["two"] })
         let process = try #require(fake.last)
         answer(process, "2")
         #expect(await collect(second).answers == ["2"])
     }
-
-    // MARK: - One long session
 
     @Test func placeholdersAreNumberedAcrossTheSessionUntilStartOver() async throws {
         let fake = FakeClaude()
@@ -316,14 +292,12 @@ struct ClaudeSessionProviderTests {
         answer(process, "Sent to [EMAIL_1].")
         #expect(try await final(one)?.result.versions.first?.text == "Sent to ann@example.com.")
 
-        // Another question (a new conversation): a new value gets a new number, a known one keeps its own.
         let two = converter.generate(.question, input: "bob@example.org and ann@example.com")
         #expect(await Timing.eventually { process.messages.count == 2 })
         #expect(process.messages[1].hasPrefix("[EMAIL_2] and [EMAIL_1]"))
         answer(process, "[EMAIL_2] then [EMAIL_1]")
         #expect(try await final(two)?.result.versions.first?.text == "bob@example.org then ann@example.com")
 
-        // The input method restarted: the numbers go on (the values were in memory only).
         let restarted = manager(fake)
         let (again, _) = self.converter(restarted, redaction: true)
         let three = again.generate(.question, input: "cat@example.net")
@@ -333,7 +307,6 @@ struct ClaudeSessionProviderTests {
         answer(second, "Hi [EMAIL_3]")
         #expect(try await final(three)?.result.versions.first?.text == "Hi cat@example.net")
 
-        // Start over: a new session, numbered from 1.
         try restarted.startOver()
         let four = again.generate(.question, input: "dan@example.com")
         #expect(await Timing.eventually { fake.processes.count == 3 && fake.last?.messages.count == 1 })
@@ -344,7 +317,7 @@ struct ClaudeSessionProviderTests {
 
     @Test func roundsTheSessionDidntSeeAreToldOnce() async throws {
         let fake = FakeClaude()
-        fake.missing = true  // the first answer is the provider's
+        fake.missing = true
         let session = manager(fake)
         let (converter, _) = converter(session)
         let first = try await final(converter.generate(.question, input: "what is rust"))
@@ -360,7 +333,6 @@ struct ClaudeSessionProviderTests {
         answer(process, "Go is simpler.")
         #expect(try await final(two)?.result.versions.first?.text == "Go is simpler.")
 
-        // The next question: the session has all of it now, only the question goes.
         turns.append(turn("Go is simpler.", "which is faster?"))
         let three = converter.generate(.question, input: "what is rust", turns: turns)
         #expect(await Timing.eventually { process.messages.count == 2 })
@@ -368,7 +340,6 @@ struct ClaudeSessionProviderTests {
         answer(process, "Rust.")
         _ = try await final(three)
 
-        // A conversation from the saved history whose rounds the session answered in an earlier run, and one it never saw.
         let restarted = manager(fake)
         let (again, _) = self.converter(restarted)
         let saved = [turn("Go is simpler.", "x"), turn("Rust.", "y"), turn("An answer from elsewhere.", "and now?")]
@@ -383,10 +354,6 @@ struct ClaudeSessionProviderTests {
         _ = try await final(four)
     }
 
-    /// Review of 0.7.8: the rule about versions to insert (`Prompt.draftsRule`) goes with each @question to the session,
-    /// as the provider has it in @question's system prompt; never in the instruction files (CLAUDE.md, Codex's AGENTS.md,
-    /// Kiro's steering, Antigravity's agent), which every writing task sent there has too. The block it answers with is
-    /// read as the provider's.
     @Test func theDraftsRuleGoesWithEachQuestionNeverInTheInstructions() async throws {
         let backends: [any SessionBackend] = [ClaudeCodeBackend(), CodexBackend(), ACPBackend.kiro, AntigravityBackend()]
         for backend in backends {
@@ -408,9 +375,6 @@ struct ClaudeSessionProviderTests {
         _ = try await final(two)
     }
 
-    /// Review of 0.7.8: the rounds the session didn't see are fitted to its agent's model as a provider's request is
-    /// (`QuestionChat.fitting`: the first round and the latest that fit), not all put in one message that overflows it;
-    /// the footer says earlier rounds were shortened.
     @Test func roundsTheSessionDidntSeeAreFittedToItsContext() async throws {
         let long = String(repeating: "word ", count: 20_000)
         let answers = (1...6).map { "answer \($0) " + long }

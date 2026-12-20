@@ -3,21 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #47: a user typing Traditional Chinese (`chineseCharacters` "taiwan" or "hongkong", or unset on a Traditional-Chinese
-/// Mac) sees Chinese named with its characters where the input is named: the menu's "Chinese (Traditional)",
-/// 「中文（繁體）」. What an app learned and its own settings named it plain "Chinese": the notice "Slack
-/// starts in Chinese from now on" after two fields in a row switched to Chinese with Shift before typing, the
-/// Apps settings' summary and "Starts in" choices, and "Previous per-app settings". Through fields' sessions as the
-/// Settings v2 learning tests drive them (`SettingsV2World`), the settings document (`SettingsService`) and `Config`.
 @Suite(.serialized, MemorySecrets(), SuggestionsOneAtATime())
 struct Issue47Tests {
     typealias Apps = SettingsV2Apps
 
-    /// Chinese's name with Traditional characters in the interface language `language`, the part of it the tests look for.
     static func traditional(_ language: String) -> String { language == "zh" ? "繁體" : "Traditional" }
 
-    /// Two fields of Slack in a row switched from English to Chinese with Shift before typing, then the next one taking
-    /// the focus: what the fields said of Slack by then.
     func learnChinese(_ world: SettingsV2World) -> [String] {
         world.corrected(Apps.slack)
         world.corrected(Apps.slack)
@@ -25,10 +16,6 @@ struct Issue47Tests {
         return world.said.filter { $0.contains("Slack") }
     }
 
-    // MARK: - The notice
-
-    /// The issue's: Characters set to Traditional (Taiwan), an app that starts in English learns to start in Chinese, and
-    /// the notice names the Chinese the user types: "Slack starts in Chinese (Traditional) from now on".
     @Test(arguments: ["en", "zh"])
     func theNoticeOfALearnedChineseSaysTraditional(_ language: String) async throws {
         await withInterfaceLanguage(language) {
@@ -47,7 +34,6 @@ struct Issue47Tests {
         }
     }
 
-    /// Hong Kong's characters are Traditional too.
     @Test func hongKongsNoticeSaysTraditional() async throws {
         await withInterfaceLanguage("en") {
             let world = SettingsV2World([.english, .chinese])
@@ -57,8 +43,6 @@ struct Issue47Tests {
         }
     }
 
-    /// Characters left unset on a Mac whose first language is Traditional Chinese: Chinese is typed in Traditional
-    /// characters (`Config.typedChinese`), and the notice says so.
     @Test func unsetOnATraditionalChineseMacTheNoticeSaysTraditional() async throws {
         await withInterfaceLanguage("en") {
             TCA.onMac(preferring: ["zh-Hant-TW", "en-US"]) {
@@ -71,7 +55,6 @@ struct Issue47Tests {
         }
     }
 
-    /// Simplified as before: "Chinese", no "Traditional".
     @Test func simplifiedsNoticeIsAsBefore() async throws {
         await withInterfaceLanguage("en") {
             let world = SettingsV2World([.english, .chinese])
@@ -81,9 +64,6 @@ struct Issue47Tests {
         }
     }
 
-    // MARK: - The Apps settings
-
-    /// A config file of its own with `text`, and a settings service on it (its plugins in the test's own folder).
     func service(_ text: String) throws -> (service: SettingsService, folder: URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("issue47-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -93,8 +73,6 @@ struct Issue47Tests {
         return (SettingsService(store: SettingsStore(configURL: url), platform: .mac, library: library), folder)
     }
 
-    /// Per-App Settings: Slack's row, set to start in Chinese, says "Starts in Chinese (Traditional)", and its
-    /// "Starts in" names Chinese so among its choices.
     @Test(arguments: ["en", "zh"])
     func theAppsSettingsNameChineseTraditional(_ language: String) throws {
         let (service, folder) = try service("""
@@ -112,7 +90,6 @@ struct Issue47Tests {
         #expect(zh?.label.contains(Self.traditional(language)) == true, "Starts in: \(starts.choices ?? [])")
     }
 
-    /// "Same as everywhere (…)" names the default input, Chinese, with its characters too.
     @Test func sameAsEverywhereNamesChineseTraditional() throws {
         let (service, folder) = try service("""
             {"provider": "anthropic", "uiLanguage": "en", "inputLanguages": ["zh", "en"], "chineseCharacters": "taiwan",
@@ -124,7 +101,6 @@ struct Issue47Tests {
         #expect(same?.label == "Same as everywhere (Chinese (Traditional))", "\(starts.choices ?? [])")
     }
 
-    /// Simplified as before: "Starts in Chinese".
     @Test func simplifiedsAppsSettingsAreAsBefore() throws {
         let (service, folder) = try service("""
             {"provider": "anthropic", "uiLanguage": "en", "inputLanguages": ["en", "zh"], "chineseCharacters": "simplified",
@@ -136,9 +112,6 @@ struct Issue47Tests {
         #expect(slack?.detail?.contains("Traditional") == false, "\(slack?.detail ?? "-")")
     }
 
-    // MARK: - Previous per-app settings
-
-    /// "Previous per-app settings": an app's own starting input in Chinese reads "Slack: starts in Chinese (Traditional)".
     @Test func previousPerAppSettingsNameChineseTraditional() async throws {
         await withInterfaceLanguage("en") {
             var config = Config.default

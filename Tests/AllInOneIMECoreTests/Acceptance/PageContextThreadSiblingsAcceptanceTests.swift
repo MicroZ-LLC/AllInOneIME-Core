@@ -3,44 +3,17 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the review of PR #317 (0.7.8/gmail-thread), written from the review and README's design only by
-// a separate agent (AGENTS.md rules 11 and 20), without reading the implementation or its own tests.
-//
-// With the caret in a message or reply box, `@reply`, `@agent` and "with what's in front" send the box's thread (at
-// most 2000 characters, the part nearest the box kept), never the panes or other things beside it. The thread is found
-// by climbing from the box: the first level with at least 200 characters of visible text before the box; a level above
-// it goes only while it adds at most a quarter more visible text, or only headings and short labels, with no pane or
-// list of other things beside. PR #317 let a level above the thread go whatever it adds when its other children are two
-// or more of the branch's role, all before it, nothing showing text after it (Gmail's inline reply: the earlier
-// messages siblings of the last message's container). The review: in Chromium almost every div is an AXGroup, so that
-// alone also takes what a page with no landmarks draws as plain divs before its content: (a) a header and a prose card
-// ("About this community", a profile), (b) a strip of people's names, (c) another, unrelated conversation; at one level,
-// past a wrapper, or compounding over two levels. None of it may go. (The Gmail shapes still take their whole
-// conversation: PageContextGmailThreadAcceptanceTests.)
-//
-// The pages are trees as Chrome's Accessibility API reports plain divs (see FrontContextPageScopeRig.swift): AXGroups
-// with no landmark around them (the web area is the page's root), a container's frame around its children, frames on
-// the screen (top-left origin), everything in view. The box's branch (a post, or the conversation the box replies in)
-// starts with "Firstword" and ends with "Lastword"; each piece before it starts with a word of its own ("Headword",
-// "Proseword", "Nameword01", "Othermsg01", …), found nowhere else. All names and text are invented.
-
-/// Pages of plain divs: a post or a conversation with its reply box, other things before it as sibling groups.
 enum ThreadSiblingsRig {
     typealias Rig = PageScopeRig
 
     static let boxLabel = "Write a reply"
     static let draft = "Agreed, the lake house it is"
-    /// The first and the last words of the box's branch.
     static let first = "Firstword", last = "Lastword"
 
-    /// `words`, filler, `end` last: about `count` characters.
     static func ending(_ words: String, _ count: Int, _ end: String) -> String {
         about(words, count - end.count - 1) + " " + end
     }
 
-    // MARK: The branch
-
-    /// The post: its title (a heading), its by-line and three paragraphs, about 590 characters.
     static let post = [
         "\(first) Which venue suits a spring offsite for twenty people?",
         "Postby Posted by Sasha Example · 3 hours ago",
@@ -48,7 +21,6 @@ enum ThreadSiblingsRig {
         about("Posttwo The lake house has rooms for everyone and a hall; the barn is cheaper and has a terrace.", 170),
         ending("Postthree Has anyone booked either of them, and how were the catering and the travel?", 150, last),
     ]
-    /// This conversation's messages, a sender's line and a body each, about 440 characters.
     static let chat: [(sender: String, body: String)] = [
         ("Rowan Example · Dec 1", about("\(first) Can we hold the offsite at the lake house on the second weekend of May?", 125)),
         ("Sasha Example · Dec 2", about("Bodytwo The second weekend works for me, and the hall is free on both days.", 125)),
@@ -57,11 +29,8 @@ enum ThreadSiblingsRig {
     static let thisSubject = "Thisword Lake house dates for the offsite"
     static let formHint = "Replyhint Replying as Ann Example"
 
-    // MARK: What lies before the branch
-
     static let siteBar = ["Headword Example Circles", "Headlink Log in"]
     static let tabBar = ["Headtabs Popular · All · Newest", "Headsort Sort by best"]
-    /// A sidebar card: a heading, a paragraph of prose, a line of stats; about 440 characters.
     static let aboutCard = [
         "Aboutword About this community",
         about("Proseword A friendly place for people who plan team offsites, retreats and small conferences: share the "
@@ -72,20 +41,16 @@ enum ThreadSiblingsRig {
         "Rulesword Community rules",
         about("Ruleprose Be kind, stay on topic and do not advertise; venue owners say who they are in every post.", 220),
     ]
-    /// A profile card with no heading: a name, a bio, a line of stats; about 390 characters.
     static let profileCard = [
         "Profileword Wren Example",
         about("Bioword Event planner at a small design studio, organising two offsites a year and writing up what "
               + "worked and what did not for whoever plans the next one.", 330),
         "Followword 1,204 followers · 87 posts",
     ]
-    /// People's names, about 190 characters.
     static let names = ["Ines Example-Hartley", "Jon Example-Lundgren", "Kai Example-Marshall", "Lena Example-Novak",
                         "Milo Example-Okafor", "Nora Example-Prescott"]
         .enumerated().map { "Nameword\(two($0.offset + 1)) \($0.element)" }
 
-    /// Another conversation: its subject, then its messages (a sender's line and a body each), each piece starting with
-    /// a word of its own (`prefix` and "word", "msg01", "body01", …); about 520 characters.
     static func other(_ prefix: String, _ subject: String, _ messages: [(String, String)]) -> [String] {
         ["\(prefix)word \(subject)"] + messages.enumerated().flatMap { index, message in
             ["\(prefix)msg\(two(index + 1)) \(message.0)", about("\(prefix)body\(two(index + 1)) \(message.1)", 130)]
@@ -103,24 +68,18 @@ enum ThreadSiblingsRig {
         ("Uma Example · Oct 30", "Two more are fine; I will pick all of them up at the town hall on Tuesday."),
     ])
 
-    /// The word each piece before a branch starts with: none of them may go with the thread.
     static let extras: [String] = (siteBar + tabBar + aboutCard + rulesCard + profileCard + names + otherA + otherB)
         .compactMap { $0.split(separator: " ").first.map(String.init) }
 
-    // MARK: Building the pages
-
-    /// The frame around `nodes` (a container's, as Chrome reports it).
     static func extent(_ nodes: [PageNode]) -> CGRect? {
         nodes.compactMap { $0.frame ?? extent($0.children) }
             .reduce(CGRect?.none) { total, frame in total.map { $0.union(frame) } ?? frame }
     }
 
-    /// A plain div: an AXGroup with no subrole, its frame around its children.
     static func div(_ children: [PageNode], id: String? = nil) -> PageNode {
         PageNode(role: "AXGroup", domID: id, frame: extent(children), children: children)
     }
 
-    /// Pieces side by side on one row at `y` (a strip), each in a div of its own.
     static func strip(_ pieces: [String], y: CGFloat) -> [PageNode] {
         pieces.enumerated().map { index, words in
             let frame = CGRect(x: 400 + CGFloat(index) * 190, y: y, width: 180, height: 14)
@@ -128,7 +87,6 @@ enum ThreadSiblingsRig {
         }
     }
 
-    /// A card: its pieces down the column, the first a heading when `heading`.
     static func card(_ texts: [String], _ column: PageColumn, heading: Bool = true) -> PageNode {
         div(texts.enumerated().map { index, words in index == 0 && heading ? column.heading(words) : column.text(words) })
     }
@@ -137,14 +95,12 @@ enum ThreadSiblingsRig {
         [column.text(siteBar[0]), column.link(siteBar[1])]
     }
 
-    /// The header in one div: the site's name, a link, two short labels.
     static func header(_ column: PageColumn) -> PageNode {
         div(siteBarNode(column) + tabBar.map { column.text($0) })
     }
 
     enum Form { case region, plain }
 
-    /// The reply form, a region landmark or a plain div: a hint, the focused box with a draft, a button.
     static func form(_ column: PageColumn, _ kind: Form) -> PageNode {
         let children = [column.text(formHint), column.field("AXTextArea", boxLabel, draft, focused: true),
                         column.button("Reply")]
@@ -157,20 +113,17 @@ enum ThreadSiblingsRig {
         }
     }
 
-    /// The branch: the post in a div of its own, then the reply form.
     static func postBranch(_ column: PageColumn, form kind: Form) -> PageNode {
         let body = div([column.heading(post[0])] + post.dropFirst().map { column.text($0) })
         return div([body, form(column, kind)], id: "branch")
     }
 
-    /// The branch: the conversation's subject (if any), its messages in a div, then the reply form.
     static func conversationBranch(_ column: PageColumn, subject: String? = nil, form kind: Form) -> PageNode {
         let heading = subject.map { [column.heading($0)] } ?? []
         let messages = div(chat.map { div([column.text($0.sender), column.text($0.body)]) })
         return div(heading + [messages, form(column, kind)], id: "branch")
     }
 
-    /// Another conversation: its subject's heading and its messages in one div, or (`split`) each in a div of its own.
     static func otherConversation(_ texts: [String], _ column: PageColumn, split: Bool) -> [PageNode] {
         let heading = column.heading(texts.first ?? "")
         let lines = Array(texts.dropFirst())
@@ -180,10 +133,6 @@ enum ThreadSiblingsRig {
         return split ? [div([heading]), messages] : [div([heading, messages])]
     }
 
-    // MARK: The pages
-
-    /// (a) A header and an About card before the post, the card in a column to the right (`wrapped` false) or on the
-    /// left with the post in one more plain div.
     static func aboutPage(wrapped: Bool) -> PageNode {
         let top = PageColumn(x: 0, y: 50), side = PageColumn(x: wrapped ? 0 : 1100), main = PageColumn(x: 400)
         let branch = postBranch(main, form: .region)
@@ -191,14 +140,12 @@ enum ThreadSiblingsRig {
                             id: "level")])
     }
 
-    /// (a) One column: a header, a profile card with no heading, then the post; the form a plain div.
     static func profilePage() -> PageNode {
         let top = PageColumn(x: 0, y: 50), main = PageColumn(x: 400)
         return Rig.web([div([header(top), card(profileCard, main, heading: false), postBranch(main, form: .plain)],
                             id: "level")])
     }
 
-    /// (a) Two levels of plain divs: a site bar and a tab bar above; an About card and a rules card beside the post.
     static func twoLevelPage() -> PageNode {
         let top = PageColumn(x: 0, y: 50), side = PageColumn(x: 0), main = PageColumn(x: 400)
         return Rig.web([div([
@@ -208,8 +155,6 @@ enum ThreadSiblingsRig {
         ], id: "level")])
     }
 
-    /// (b) Six names before the conversation: a strip above it, or (`wrapped`) down the left side with the conversation
-    /// in one more plain div and the form a plain div.
     static func namesPage(wrapped: Bool) -> PageNode {
         let side = PageColumn(x: 0), main = PageColumn(x: 400)
         let people = wrapped ? names.map { div([side.text($0)]) } : strip(names, y: 108)
@@ -217,7 +162,6 @@ enum ThreadSiblingsRig {
         return Rig.web([div(people + [wrapped ? div([branch], id: "wrapper") : branch], id: "level")])
     }
 
-    /// (a, b) A header and a strip of five names before the post.
     static func headerAndNamesPage() -> PageNode {
         let top = PageColumn(x: 0, y: 50), main = PageColumn(x: 400)
         return Rig.web([div([header(top)] + strip(Array(names.prefix(5)), y: 114) + [postBranch(main, form: .region)],
@@ -226,8 +170,6 @@ enum ThreadSiblingsRig {
 
     enum Others { case one, split, two }
 
-    /// (c) Another conversation above this one in the column: one div; its subject's div and its messages' div; or two
-    /// other conversations.
     static func otherPage(_ others: Others) -> PageNode {
         let main = PageColumn(x: 400)
         let before: [PageNode]
@@ -267,8 +209,6 @@ struct PageContextThreadSiblingsAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Siblings = ThreadSiblingsRig
 
-    /// With the caret in the reply box, the thread sent is the box's branch: its first and last words and the box's
-    /// line, and nothing of what lies before it as sibling divs; no command sends any of that either.
     @Test(arguments: ThreadSiblingsRig.cases)
     func nothingBeforeTheBranchGoesWithTheThread(_ shape: PageScopeCase) throws {
         let page = shape.page()
@@ -296,10 +236,6 @@ struct PageContextThreadSiblingsAcceptanceTests {
         }
     }
 
-    /// The pages are the shapes the review describes: the branch alone has well over 200 characters before the box;
-    /// what lies before it adds clearly more than a quarter of it (so the size rule alone keeps it out); each marker is
-    /// said by one piece alone, never by the branch; and the largest page fits in what goes, so a marker missing from
-    /// the thread is left out by the scope, not cut by the size limit.
     @Test func thePagesAreTheReviewedShapes() {
         typealias S = ThreadSiblingsRig
         func size(_ texts: [String]) -> Int { texts.reduce(0) { $0 + $1.count + 1 } }

@@ -1,11 +1,6 @@
 import Foundation
 
-/// `@reportissue`'s panel (0.7.8): the draft as the AI writes it (its title and first lines, streaming like any answer),
-/// then the issue to confirm with what goes with it; that nothing is sent until the user clicks Submit on GitHub; and, on
-/// the last line, the screenshot ⏎ puts on the clipboard (`ReportScreenshot`).
 extension PanelPresenter {
-    /// The issue's row: its title (none: written on GitHub), the first lines of the AI's draft under it. ⏎ opens it (its
-    /// label); not while it is still written.
     func reportRow(_ choice: Composer.Choice, _ composer: Composer) -> PanelModel.Row {
         let lines: [String]
         if case .translating = composer.phase {
@@ -20,8 +15,6 @@ extension PanelPresenter {
                               secondLine: lines.isEmpty ? nil : lines.joined(separator: " · "))
     }
 
-    /// The status and the footer: while the AI writes, who writes it (Esc goes back); then what goes with it, and the
-    /// keys. Either way the one line that nothing is sent before Submit on GitHub, and the screenshot's last.
     func reportPanel(_ model: inout PanelModel, _ composer: Composer) {
         let enter = terms.enter, nothingSent = t.tr("在 GitHub 上点「Submit」之前，什么都不会发送", "Nothing is sent until you click Submit on GitHub")
         let screenshot = reportScreenshotLine(composer.report.screenshot(!composer.draft.isEmpty))
@@ -43,7 +36,6 @@ extension PanelPresenter {
             + (screenshot.map { " · " + $0 } ?? "")
     }
 
-    /// What the panel's last line says of the screenshot; nil: the shell takes none.
     func reportScreenshotLine(_ screenshot: ReportScreenshot) -> String? {
         let paste = terms.command("V")
         switch screenshot {

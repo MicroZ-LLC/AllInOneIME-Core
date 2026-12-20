@@ -3,29 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Quality review 0.7.9, plan row 10 (7-G8, "FILE": a whole-object rewrite dropped fields, an edit not saved at quit):
-/// every writer of config.json keeps what it does not own. This file is the shared rig of the three suites
-/// `Quality079SettingsWriters*AcceptanceTests`: a rich config.json written by hand as raw JSON, the table of writers
-/// (each through its own public entry point, as the shell calls it), and a JSON reader that tells every value apart
-/// (a large integer beyond 2^53 from the float it would round to, `true` from 1).
-///
-/// The writers, from the code (every one goes through `Config.write` or `AIConfig.patchingFile`): Settings
-/// (`SettingsStore`: a switch, an app's field, a provider's field, a preset AI command, a custom command, the hidden
-/// words, the quit-time save, and `SettingsService.set` over the wire), `Config.change` (the input menu),
-/// `EnglishWords.write` (words learned), the Assistant (`AIConfig.applying` and its undo), iCloud sync
-/// (`ICloudSync.writeConfig` and a whole `ICloudSyncEngine` run), script extensions (`ExtensionSources`
-/// quarantine and enable), the launch migrations (`Config.writeRenames`, `migrateGeminiCLISession`,
-/// `writeRewriteStyleMigration`, `Doctor.removeRepeatedLanguages`) and `Config.writeIfMissing`.
 enum Quality079SettingsWritersRig {
-    /// An unknown value of every JSON type, odd keys too; put inside each object the product has.
     static let future = #"""
     { "s" : "x", "n" : 2.5, "whole" : 2.0, "big" : 9007199254740993, "t" : false, "z" : null, "a" : [ 1, [], {} ], "o" : { "p" : {} }, "未来" : "值", "" : "empty key" }
     """#
 
-    /// The user's config.json, by hand. `{ROOT}`: the script extensions' folder of the test; `{DIR}`: config.json's folder.
-    /// Known keys hold values the product reads but would not write so: 1000 tokens (read as today's default, 2000),
-    /// 1 000 000 seconds and 500 minutes (clamped on read), 30.0 and 16.0 where it writes a whole number, the wrong type
-    /// (`autocomplete`: "yes", `switchKey`: 7 …) and values this version doesn't know (`chineseCharacters`: "klingon").
     static let template = """
     {
       "//" : "a note the user keeps",
@@ -93,7 +75,6 @@ enum Quality079SettingsWritersRig {
             .replacingOccurrences(of: "{ROOT}", with: root.path).replacingOccurrences(of: "{DIR}", with: dir.path)
     }
 
-    /// A test's own folders and config.json (Mac A's of a two-Mac iCloud world when `sync`), the rich file in it.
     final class Place: @unchecked Sendable {
         let root: URL
         let url: URL
@@ -102,7 +83,6 @@ enum Quality079SettingsWritersRig {
         var macA: ProbeMac?
         var macB: ProbeMac?
         var minute: Double = 0
-        /// What the Assistant's undo row saw: its apply written, and how many edits the undo put back.
         var undoSawApply = false
         var undone = -1
 
@@ -127,8 +107,6 @@ enum Quality079SettingsWritersRig {
 
     struct Failed: Error, CustomStringConvertible { let description: String }
 
-    // MARK: - The writers
-
     enum Writer: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case settingsSave, settingsAppProfile, settingsProvider, settingsPreset, settingsCommand, settingsHiddenWords
         case settingsQuitSave, settingsServiceSet, configChange, englishWordsWrite, aiConfigApplying, aiConfigApplyingApp
@@ -138,7 +116,6 @@ enum Quality079SettingsWritersRig {
 
         var isSettings: Bool { rawValue.hasPrefix("settings") }
 
-        /// The paths (prefixes) whose values the writer may change: what it owns. Everything else must come back as it was.
         var owns: [[String]] {
             switch self {
             case .settingsSave: return [["typeOut"]]
@@ -168,8 +145,6 @@ enum Quality079SettingsWritersRig {
 
         func owns(_ path: [String]) -> Bool { owns.contains { path.starts(with: $0) } }
 
-        /// The writer started where a window or a run would read the file (a Settings window opened, an edit typed but
-        /// not saved), and the write it then makes: run in between, another writer's change finds a stale copy.
         func start(_ place: Place) throws -> () throws -> Void {
             let url = place.url
             func store() -> SettingsStore { SettingsStore(configURL: url) }
@@ -201,7 +176,6 @@ enum Quality079SettingsWritersRig {
                 let s = store()
                 return { s.saveWords(field: "Alex Chen, Sam Lee", shown: ["Alex Chen"]); try saved(s) }
             case .settingsQuitSave:
-                // The edit made while the window was open, never saved; the window's quit-time save runs at quit.
                 let s = store()
                 s.config.typeOutMistakes = true
                 return { s.saveOnQuit()() }
@@ -222,7 +196,6 @@ enum Quality079SettingsWritersRig {
             case .aiConfigApplyingApp:
                 return { _ = try AIConfig.applying([.app("com.example.alpha", .noAI(false))], at: url) }
             case .aiConfigUndo:
-                // Applied when the Assistant answered; undone later (Undo within its window), after anything between.
                 let applied = try AIConfig.applying([.flag(.checkForUpdates, false)], at: url)
                 place.undoSawApply = (try? Config.load(from: url))?.checkForUpdates == false
                 return { place.undone = try AIConfig.undoing(applied, at: url)?.undone ?? -1 }
@@ -257,8 +230,6 @@ enum Quality079SettingsWritersRig {
 
         func run(_ place: Place) throws { try start(place)() }
 
-        /// A whole sync run that brings a value in: Mac A (the rich file) and Mac B join; B changes `maxTokens`; A's run
-        /// takes it. Run again: A syncs once more, nothing new coming in.
         static func syncRun(_ place: Place) throws {
             guard let a = place.macA, let b = place.macB else { throw Failed(description: "setup: no iCloud world") }
             guard place.minute == 0 else {
@@ -272,7 +243,6 @@ enum Quality079SettingsWritersRig {
             place.minute = 6
         }
 
-        /// Whether the writer's own change is in the file (`file` parsed): a row can't pass by not writing.
         func applied(_ file: Any, _ place: Place) -> Bool {
             func at(_ path: String...) -> Any? { Quality079SettingsWritersRig.value(at: path, in: file) }
             switch self {
@@ -305,9 +275,6 @@ enum Quality079SettingsWritersRig {
         }
     }
 
-    // MARK: - Reading JSON exactly
-
-    /// The value at `path` (an array's element as "[i]"), or nil.
     static func value(at path: [String], in json: Any) -> Any? {
         var here: Any = json
         for key in path {
@@ -323,8 +290,6 @@ enum Quality079SettingsWritersRig {
         return here
     }
 
-    /// Every leaf of `json` (a scalar, or an empty object or array) by its path, as an exact text: a number as its
-    /// digits (9007199254740993 is not 9007199254740992; 2.0 and 2 are the same value), `true` apart from 1.
     static func leaves(_ json: Any, _ path: [String] = []) -> [[String]: String] {
         switch json {
         case let object as [String: Any] where !object.isEmpty:
@@ -341,7 +306,6 @@ enum Quality079SettingsWritersRig {
         case is NSNull: return "null"
         case let number as NSNumber:
             if number.isBoolean { return "bool \(number.boolValue)" }
-            // A whole number read as a float ("2.0": Linux's Foundation spells it so) is the same value as 2.
             let text = number.stringValue, value = number.doubleValue
             if text.contains(where: { ".eE".contains($0) }), value == value.rounded(), abs(value) < 9e15 { return "number \(Int64(value))" }
             return "number " + text
@@ -356,7 +320,6 @@ enum Quality079SettingsWritersRig {
         path.map { $0.isEmpty ? "\"\"" : $0 }.joined(separator: ".")
     }
 
-    /// The leaves of `before` not owned by `writers` that `after` lost or changed: "path: before → after".
     static func lost(_ before: Any, _ after: Any, ownedBy writers: [Writer]) -> [String] {
         let now = leaves(after)
         return leaves(before).filter { path, _ in !writers.contains { $0.owns(path) } }
@@ -365,21 +328,17 @@ enum Quality079SettingsWritersRig {
     }
 }
 
-/// The rig's own checks: the rich file is what the rows assume.
 struct Quality079SettingsWritersRigAcceptanceTests {
     typealias Rig = Quality079SettingsWritersRig
 
     @Test func theRichFileReadsAsTheProductReadsIt() throws {
         let place = try Rig.Place("rig", sync: false)
         let config = try Config.load(from: place.url)
-        // Values the product reads as something else than the file says: a writer that doesn't own them must not write
-        // what it read.
         #expect(config.maxTokens == 2000)
         #expect(config.timeoutSeconds == 86_400)
         #expect(config.voiceLimitMinutes == 60)
         #expect(config.autocomplete == false)
         #expect(config.chineseCharacters == nil)
-        // A code this version doesn't know and a repeated one are left out on read.
         #expect(config.inputLanguages == [.chinese, .english])
         #expect(config.customCommands.map(\.name) == ["alpha", "beta"])
         #expect(config.unreadCustomCommands.count == 1)

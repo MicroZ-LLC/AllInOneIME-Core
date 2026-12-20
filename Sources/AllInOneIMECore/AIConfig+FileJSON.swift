@@ -1,24 +1,14 @@
 import Foundation
 
-// config.json's values as the file has them, for writing back exactly what a writer didn't change (`patchingFile`).
-// `AIConfig.JSONValue` keeps a number as a Double, which rounds an integer beyond 2^53 (9007199254740993 reads as
-// 9007199254740992) and a decimal with more digits than it holds (9007199254740993.25, 3.14159265358979323846): written
-// back from one, an object a writer changes one field of would round every such number in it, a later version's or
-// another app's too. Here a number keeps the text the file wrote it with; a writer still sees and changes `JSONValue`s,
-// and what it left as the file has it is written with the file's own value (`written(_:over:)`).
-
 extension AIConfig {
-    /// A JSON value as config.json holds it: as `JSONValue`, and a number with the text the file wrote it with.
     indirect enum FileJSON: Equatable, Sendable {
         case null
         case bool(Bool)
-        /// `text`: the number as the file wrote it (`JSONFileText.numbers`), else nil (a writer's).
         case number(Double, text: String?)
         case string(String)
         case array([FileJSON])
         case object([String: FileJSON])
 
-        /// As a writer sees it (an integer as a Double).
         var lossy: JSONValue {
             switch self {
             case .null: return .null
@@ -30,7 +20,6 @@ extension AIConfig {
             }
         }
 
-        /// What a writer made (no text of its own: written as `JSONValue` is).
         init(_ value: JSONValue) {
             switch value {
             case .null: self = .null
@@ -42,9 +31,6 @@ extension AIConfig {
             }
         }
 
-        /// A value `JSONSerialization` made from the file, each number with its text there (`numbers`: by its path, as
-        /// `JSONFileText.numbers` gives them); nil as `JSONValue.init?(_:)` (anything else, or nested deeper than
-        /// `OutsideJSON.maximumDepth`).
         init?(_ any: Any, numbers: [[String]: String]) {
             guard let value = Self.make(any, at: [], numbers) else { return nil }
             self = value
@@ -77,10 +63,6 @@ extension AIConfig {
             }
         }
 
-        /// `value`, what a writer made of `file` (the file's value, as it read it), with the file's own value wherever the
-        /// writer left it as it was, at every depth: an object's fields one by one, a list's items each with the one of
-        /// the file it is (`paired`). What it changed or added is the writer's. It reads as `value` does, and a number
-        /// the writer didn't touch keeps its text.
         static func written(_ value: JSONValue, over file: FileJSON?) -> FileJSON {
             guard let file else { return FileJSON(value) }
             if file.lossy == value { return file }
@@ -95,9 +77,6 @@ extension AIConfig {
             }
         }
 
-        /// For each of `items` (a list as a writer left it), the index in `had` (the file's list) of the item it is: one
-        /// equal to it, at the same place first; else, for an object, the one left with the most fields equal to its own
-        /// (the item it changed). Each of `had` is paired at most once; nil: a new item.
         static func paired(_ items: [JSONValue], _ had: [JSONValue]) -> [Int?] {
             var left = Dictionary(grouping: had.indices, by: { had[$0] })
             var pairs = [Int?](repeating: nil, count: items.count)
@@ -123,8 +102,6 @@ extension AIConfig {
 }
 
 extension AIConfig.FileJSON: Encodable {
-    /// As `JSONValue` writes it; a number of the file with its text, where an encoder can write that (an integer, or a
-    /// decimal `Decimal` spells as the file did; an exponent, 1e300, is written from its Double, as before).
     func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
         switch self {
@@ -148,20 +125,10 @@ extension AIConfig.FileJSON: Encodable {
 }
 
 extension AIConfig {
-    /// The config file at `url` as a JSON object, `change` made to its top-level keys, and written back with only the
-    /// keys that changed rewritten (`JSONFileText.patched`): every other key keeps its text as it was. Inside a key that
-    /// changed, what `change` left as it was keeps the file's value (`FileJSON.written`): a number isn't rounded (an
-    /// integer beyond 2^53, a decimal with more digits than a Double holds), wherever it is. Throws when it isn't a JSON
-    /// object, or one that can't be changed in place (nothing is written then). Under `fileLock`. A link at `url` (the
-    /// user's dotfiles) is followed once: the file read is the file written, and a link re-pointed between the two refuses
-    /// the save (`SystemFileOps.writeFollowingLinks`): no file gets another's bytes. `expected`: the file the change was
-    /// made to what it held before (`Config.change`'s read), when given: the file is read again bound to it, refused
-    /// (thrown, nothing written) when a link leads elsewhere now (`readFollowingLinks`).
     public static func patchingFile(at url: URL, readFrom expected: SystemFileOps.LinkTarget? = nil,
                                     _ change: (inout [String: JSONValue]) throws -> Void) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         let (data, source) = try SystemFileOps.readFollowingLinks(url, as: expected)
-        // The numbers' text from the file's text: `JSONSerialization` may have rounded them already.
         let numbers = JSONFileText.text(of: data).flatMap { JSONFileText.numbers(in: $0) } ?? [:]
         guard case let .object(exact)? = (try? OutsideJSON.object(with: data)).flatMap({ FileJSON($0, numbers: numbers) }) else {
             throw ConfigError.malformed(path: url.path, detail: "not a JSON object")
@@ -172,9 +139,6 @@ extension AIConfig {
         let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
         guard !changed.isEmpty else { return }
         let values = changed.reduce(into: [String: FileJSON]()) { out, key in out[key] = file[key].map { FileJSON.written($0, over: exact[key]) } }
-        // Text it can't patch in place (it parses, but not as expected): left as it is. Written whole it would lose the
-        // order and the layout of the keys it didn't change, and a change is never worth that.
-        // A UTF-16 or UTF-32 file is patched as its text and written as UTF-8 (`JSONFileText.text`).
         guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, writing: values, keys: changed) else {
             throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }

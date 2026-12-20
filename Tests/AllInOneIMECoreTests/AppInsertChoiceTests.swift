@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// An app's own choice in Settings → General → Suggestions → "In these apps" and the input menu's This App ▸ Insert
-/// (`AppInsertChoice`, the owner's decision of 2026-10-24): With title, With title and link, Markdown link (0.6.7.1), Off. It is the app's
-/// `suggestions` and `suggestionsInsert` (`AppProfile.insertChoice`), no key of its own: what each profile reads as, what
-/// each choice writes, and that an app with only Off is in the list and has settings of its own.
 struct AppInsertChoiceTests {
     @Test func offeredInOrderWithTheirNames() {
         #expect(AppInsertChoice.offered == [.insert(.title), .insert(.titleAndLink), .insert(.markdownLink), .off])
@@ -18,7 +14,6 @@ struct AppInsertChoiceTests {
         }
     }
 
-    /// The settings document's values: an insert's own, "off"; nothing else reads as one.
     @Test func rawValuesRoundTrip() {
         let every = SuggestionsInsert.allCases.map(AppInsertChoice.insert) + [.off]
         for choice in every { #expect(AppInsertChoice(rawValue: choice.rawValue) == choice, "\(choice)") }
@@ -26,8 +21,6 @@ struct AppInsertChoiceTests {
         #expect(AppInsertChoice(rawValue: "Off") == nil && AppInsertChoice(rawValue: "") == nil && AppInsertChoice(rawValue: "none") == nil)
     }
 
-    /// What a profile reads as: Off while its suggestions are off (whatever it inserts, an old choice too), else what it
-    /// inserts; suggestions on (true) is as everywhere.
     @Test func whatAProfileReadsAs() {
         let cases: [(AppProfile, AppInsertChoice?)] = [
             (AppProfile(), nil),
@@ -44,8 +37,6 @@ struct AppInsertChoiceTests {
         for (profile, choice) in cases { #expect(profile.insertChoice == choice, "\(profile)") }
     }
 
-    /// What each choice writes: Off turns the app's suggestions off and keeps what it inserts; an insert turns them back
-    /// on (as everywhere) with it; none (Remove, Restore Default, Same as everywhere) clears both. Its other fields stay.
     @Test func whatEachChoiceWrites() {
         let start = AppProfile(inputLanguage: .english, noAI: true, suggestionsInsert: .titleAndLink)
         var profile = start
@@ -64,8 +55,6 @@ struct AppInsertChoiceTests {
         #expect(off == AppProfile(suggestions: false) && !off.isEmpty, "Off alone is a setting of its own")
     }
 
-    /// An app with only Off has settings of its own: kept in the file, its suggestions off in the session's switches, and
-    /// none of what it inserts said there.
     @Test func anAppWithOnlyOffIsKept() throws {
         var config = Config.default
         config.changeProfile(for: "com.apple.Terminal", dropsEmpty: true) { $0.insertChoice = .off }

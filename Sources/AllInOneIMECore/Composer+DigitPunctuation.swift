@@ -1,7 +1,6 @@
 import Foundation
 
 extension Composer {
-    /// In idle Chinese pinyin, a digit already in the field starts a number, time or grouped quantity.
     func handleDigitPunctuation(_ event: KeyEvent, composing: Bool) -> Response? {
         guard !composing, draft.isEmpty, !isLevelTwo, voice == .off,
               input == .language(.chinese), !typesZhuyin,

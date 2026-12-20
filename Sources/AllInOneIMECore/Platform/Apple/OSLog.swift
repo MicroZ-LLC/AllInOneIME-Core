@@ -1,10 +1,8 @@
-#if canImport(Darwin)  // not canImport(os): the Linux tests' shim of os (Tests/LinuxShims) would count
+#if canImport(Darwin)
 import Foundation
 import os
 
 extension CoreLog {
-    /// `os.Logger`: a message's private parts `privacy: .private`, the rest public. (An `OSLogMessage` is fixed when
-    /// compiled: past one private part, all from the second on is one private part.)
     static func writer(subsystem: String, category: String) -> @Sendable (Level, Message) -> Void {
         let logger = Logger(subsystem: subsystem, category: category)
         return { level, message in

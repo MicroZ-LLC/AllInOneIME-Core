@@ -3,42 +3,16 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The third review of 0.7.9/egress-sentinel (at 67c3121): a launch's own order, reproduced end to end through a real
-// `InputSession` (the sentinel's rig, Quality079EgressSentinelRig.swift, and the second review's helpers, used as they
-// are). Written by a separate test author (AGENTS.md rule 11). The review's other findings:
-// Quality079EgressReview3AcceptanceTests.swift.
-//
-// 2. A launch that waits for the page (`@agent` in Terminal or in the background, `@reply`: `withPage`,
-//    `readPageContext`) starts as soon as the page is in, unless its field was told a password field by then
-//    (`launchWithheld`). The shell's answer for the field (asked as it took the focus, `SessionOutput.readPasswordField`,
-//    off the main thread on the Mac: Accessibility, which may wait on a slow app) can come after the page: then the
-//    prompt has gone, and the answer can't call it back. The tests so far gave the answer first. Here both orders, with
-//    the focus kept and moved to an ordinary field: the launch waits for its field's answer as it waits for the page
-//    (its field "pending" until the shell answers), whichever comes last; a password field, nothing goes; none, it goes.
-// 5. (From the last round.) A launch from the key (`@agent` in Terminal or in the background, a custom terminal
-//    command) checks what it sends (`Egress.check`: the hidden words, the key detectors) on the key's thread: in
-//    `Composer.startInTerminal`, and again in `InputSession.runAgent` without a page (`leavingForAgent`). The Mac's key
-//    thread is the main thread (rule 6: it must never be held). Two readings of "off the key's thread": what is launched
-//    is launched once the check, done elsewhere, is in (not while the key is handled: `theLaunchWaitsForItsCheck…`); and
-//    a check made slow (many hidden words, a long prompt; its cost measured here first) doesn't hold the key
-//    (`aSlowCheckDoesNotHoldTheKey`). In both, what goes is what went before (the same arguments, the same prompt, the
-//    same notice).
-
 @Suite(.serialized)
 struct Quality079EgressLaunchAcceptanceTests {
     typealias Review = Quality079EgressReviewAcceptanceTests
     typealias Review2 = Quality079EgressReview2AcceptanceTests
     typealias Pending = Quality079EgressReview2AcceptanceTests.Pending
 
-    // MARK: - 2. A launch waiting for the page, and its field's password check
-
     struct LaunchCase: Sendable, CustomTestStringConvertible {
         let pending: Pending
-        /// The page read before the field's answer comes in (else after).
         let pageFirst: Bool
-        /// The focus moved to an ordinary field (told none) before either.
         let focusMoves: Bool
-        /// What the field it was written in is: a password field, or none.
         let passwordField: Bool
         var testDescription: String {
             [pending.rawValue, pageFirst ? "page first" : "answer first", focusMoves ? "focus moved" : "focus kept",
@@ -54,14 +28,10 @@ struct Quality079EgressLaunchAcceptanceTests {
         }
     }
 
-    /// What reached `sink` holding `control`.
     static func went(_ rig: ESRig, _ sink: String, _ control: String) -> [String] {
         rig.sinks().entries.filter { $0.sink.hasPrefix(sink) && ESScan.holds($0.text, control) }.map { "\($0.sink): \($0.text.prefix(160))" }
     }
 
-    /// Submitted in a field not told yet (the shell's answer, asked as it took the focus, held back), the page read
-    /// slowly. Then, in the case's order, the page and the field's answer. Page first: nothing goes until the answer is
-    /// in. Once both are: a password field, nothing has gone (and `@reply`'s panel waits for no answer); none, it goes.
     @Test(arguments: launchCases)
     func aLaunchWaitingForThePageWaitsForItsFieldsPasswordCheckToo(_ test: LaunchCase) async {
         await withInterfaceLanguage("en") {
@@ -69,7 +39,7 @@ struct Quality079EgressLaunchAcceptanceTests {
                 let page = Review2.page()
                 let rig = Review2.rig(test.pending, page: page)
                 rig.host.passwordField = test.passwordField
-                rig.host.fieldReadsWait = true  // the shell's answer for this field, asked at its focus, held back
+                rig.host.fieldReadsWait = true
                 let control = Review.control()
                 Review2.submit(test.pending, rig, "\(control) fix it")
                 let sink = test.pending.sink(rig)
@@ -89,10 +59,10 @@ struct Quality079EgressLaunchAcceptanceTests {
                         return false
                     }
                     #expect(read, "\(test): the page wasn't read (the case is wrong)")
-                    rig.wait(0.3)  // the page handed to the session, the field's answer still held back
+                    rig.wait(0.3)
                     let early = Self.went(rig, sink, control)
                     #expect(early.isEmpty, "\(test): went before its field's password check was in: \(early)")
-                    rig.host.answerFieldReads()  // the field it was written in: its answer comes in only now
+                    rig.host.answerFieldReads()
                 } else {
                     rig.host.answerFieldReads()
                     page.release()
@@ -110,21 +80,15 @@ struct Quality079EgressLaunchAcceptanceTests {
         }
     }
 
-    // MARK: - 5. The check of a launch from the key, off the key's thread
-
-    /// A launch from the key, without a page (the field in an editor, not a browser).
     enum Launch: String, CaseIterable, CustomTestStringConvertible, Sendable {
         case agentInTerminal, agentInBackground, terminalCommand
         var testDescription: String { rawValue }
 
-        /// The rig's sink it leaves by.
         var sink: String { self == .agentInBackground ? "background agent" : "terminal" }
-        /// The command typed.
         var command: String { self == .terminalCommand ? "deploy" : "agent" }
 
         static let deploy = CustomCommand(name: "deploy", type: .terminal, argv: ["deploy", "--note", "{input}"])
 
-        /// A rig hiding `words` that launches so.
         func rig(words: [String]) -> ESRig {
             let rig = ESRig(words: words, app: ESRig.editor)
             rig.edit {
@@ -134,7 +98,6 @@ struct Quality079EgressLaunchAcceptanceTests {
             return rig
         }
 
-        /// What the sink gets for the prompt `sent` as it may go (hidden): as before.
         func expected(_ sent: String) -> String {
             switch self {
             case .agentInTerminal: return ((AgentKind.claude.terminalArguments() ?? []) + [sent]).joined(separator: "\n")
@@ -143,7 +106,6 @@ struct Quality079EgressLaunchAcceptanceTests {
             }
         }
 
-        /// The notice once it went, one value hidden: as before (in Terminal; in the background it says it started).
         func notice(_ messages: Composer.Messages) -> String? {
             switch self {
             case .agentInTerminal: return Egress.told(messages.openedTerminal, hidden: 1, language: messages.language)
@@ -153,9 +115,6 @@ struct Quality079EgressLaunchAcceptanceTests {
         }
     }
 
-    /// `@agent <prompt>` or `@deploy <prompt>` ⏎, a hidden word in the prompt: nothing is launched while the key is
-    /// handled (the check is done elsewhere, its answer handed back as the session's work is); then the same arguments,
-    /// the same prompt (the word as its placeholder) and the same notice as before.
     @Test(arguments: [Launch.agentInTerminal, .terminalCommand])
     func theLaunchWaitsForItsCheckDoneOffTheKeysThread(_ launch: Launch) async {
         await withInterfaceLanguage("en") {
@@ -176,12 +135,6 @@ struct Quality079EgressLaunchAcceptanceTests {
         }
     }
 
-    /// The prompt and the hidden words that make checking it take at least `target` seconds here, and what it takes: a
-    /// prompt as long as a paste into the draft may be (`Composer.maxPasteLength`), a word hidden in it, the rest of it
-    /// "a a a …"; and phrases hidden that it doesn't hold, each "a a a …" up to a word of its own, so that each of the
-    /// prompt's "a" starts a match of a hundred words that fails at the last (a long prompt against a long list, made
-    /// small), as many as it takes for the check (their patterns made already, `Redaction.wordRegexes`) to take that
-    /// long, the fastest of three.
     static func slowCheck(word: String, control: String, target: TimeInterval = 0.3) -> (words: [String], prompt: String, cost: TimeInterval) {
         let prompt = "\(control) \(word) " + String(repeating: "a ", count: 800) + "ok"
         func phrase() -> String { String(repeating: "a ", count: 100) + "qv" + ESSentinel.letters(8) }
@@ -200,9 +153,6 @@ struct Quality079EgressLaunchAcceptanceTests {
         }
     }
 
-    /// The same with a check made slow (`slowCheck`): the key that launches isn't held by it (it takes less than half the
-    /// check's own time, where checking on the key's thread takes the whole of it, twice for `@agent`); what goes is
-    /// what went before.
     @Test(arguments: Launch.allCases)
     func aSlowCheckDoesNotHoldTheKey(_ launch: Launch) async {
         await withInterfaceLanguage("en") {

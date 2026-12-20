@@ -1,8 +1,6 @@
 import Foundation
 
 extension BedrockError {
-    /// Whether Bedrock refused the credentials as expired or no longer known: `ExpiredTokenException`,
-    /// `UnrecognizedClientException`, `InvalidSignatureException` saying the token expired, or a 403 saying so.
     public var isExpiredCredentials: Bool {
         let type: String?, message: String, status: Int?
         switch self {
@@ -21,12 +19,6 @@ extension BedrockError {
 }
 
 extension ChatClient {
-    /// Bedrock with the profile's credentials (`loadCredentials`); refused as expired before any answer came, the
-    /// credentials are refreshed (`Resolved.refresh`, else loaded again) and the request sent again, once. The model ID
-    /// goes out as the region can call it (`Config.bedrockModelId`); refused as one Bedrock doesn't serve there, the
-    /// error names the two (`BedrockError.modelNotInRegion`), not only "The provided model identifier is invalid."
-    /// Both decided on the error as Bedrock said it; any other error masked with the attempt's credentials
-    /// (`CredentialMask`): a session token may share a run of characters with the type decided on.
     func bedrockStream(_ body: ConverseRequest, config: Config,
                        loadCredentials: @escaping CredentialLoader) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let bedrock = self.bedrock

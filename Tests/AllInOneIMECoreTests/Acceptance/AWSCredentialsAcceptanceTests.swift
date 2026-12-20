@@ -4,49 +4,23 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for 0.6.4's AWS credentials for Bedrock, written from the spec (every common profile type, cached
-// and refreshed automatically) and the coordinator's decisions, not from the implementation:
-//
-// - Within a named profile, as the AWS CLI does it: role_arn (a source_profile naming the profile itself takes its own
-//   static keys), then SSO, then the credentials file's keys, then credential_process, then the config file's keys.
-// - The environment's keys come first only for the profile setting "" or "default"; never for a named profile.
-//   AWS_PROFILE is ignored (Settings picks the profile). mfa_serial is refused before anything runs.
-// - STS ExpiredToken during AssumeRole fetches the source again, once. Bedrock refusing expired credentials: refreshed
-//   and sent again exactly once, only when no text has arrived yet.
-// - Error messages name the program, never its arguments. A refresh that fails in the last 5 minutes fails the request.
-//
-// Nothing here reads the user's ~/.aws, runs their credential_process or goes online: every test has its own temporary
-// HOME, and STS, the SSO portal, the program and the clock are the injected ones. The keys are AWS's documented
-// examples, put together at run time.
-
-// MARK: - Example keys
-
 enum AWSAccKeys {
-    /// The SigV4 test suite's key ID.
     static let id = "AKID" + "EXAMPLE"
-    /// The IAM documentation's example secret.
     static let secret = "wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY"
-    /// The SigV4 test suite's secret.
     static let vectorSecret = "wJalrXUtnFEMI/K7MDENG+" + "bPxRfiCYEXAMPLEKEY"
-    /// An SSO access token as `aws sso login` caches it.
     static let ssoToken = "aoaEXAMPLE" + "SSOTOKEN" + "Zm9vYmFyYmF6"
 
-    /// Keys told apart by `tag`: "AKIDEXAMPLE<tag>", the example secret and a session token with the tag.
     static func credentials(_ tag: String, token: Bool = true) -> AWSCredentials {
         AWSCredentials(accessKeyId: id + tag, secretAccessKey: secret + tag,
                        sessionToken: token ? "FwoGZXIvYXdzEXAMPLE" + "TOKEN" + tag : nil)
     }
 
-    /// None of the secrets used here (secret keys, session tokens, the SSO token) is in `text`.
     static func hidesSecrets(_ text: String) -> Bool {
         !text.contains("EXAMPLEKEY") && !text.contains("EXAMPLETOKEN") && !text.contains("EXAMPLESSOTOKEN")
             && !text.contains("bPxRfiCY") && !text.contains("Zm9vYmFyYmF6")
     }
 }
 
-// MARK: - A temporary HOME
-
-/// A temporary HOME with `.aws/config`, `.aws/credentials` and `.aws/sso/cache`, never the user's.
 struct AWSAccHome: Sendable {
     let root: URL
 
@@ -74,7 +48,6 @@ struct AWSAccHome: Sendable {
         return url
     }
 
-    /// An SSO sign-in as `aws sso login` caches it: `~/.aws/sso/cache/<SHA-1 of the session name or start URL>.json`.
     func signIn(_ key: String, expiresAt: Date, token: String = AWSAccKeys.ssoToken) throws {
         let name = Insecure.SHA1.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         let json = """
@@ -85,14 +58,12 @@ struct AWSAccHome: Sendable {
         try file(".aws/sso/cache/\(name).json", json)
     }
 
-    /// An executable shell script in `bin`.
     func script(_ name: String, _ body: String) throws -> URL {
         let url = try file("bin/\(name)", "#!/bin/sh\n" + body + "\n")
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         return url
     }
 
-    /// Every file and folder under HOME, with a hash of each file's contents.
     func snapshot() -> [String: String] {
         let base = root.resolvingSymlinksInPath().path
         var out: [String: String] = [:]
@@ -112,10 +83,7 @@ struct AWSAccHome: Sendable {
     func remove() { try? FileManager.default.removeItem(at: root) }
 }
 
-// MARK: - The clock, the program, STS and the SSO portal
-
 final class AWSAccClock: Sendable {
-    /// 2026-10-16 19:00 UTC, 12:00 in Los Angeles.
     static let start = Date(timeIntervalSince1970: 1_792_177_200)
     private let time = OSAllocatedUnfairLock(initialState: AWSAccClock.start)
     var now: Date { time.withLock { $0 } }
@@ -123,7 +91,6 @@ final class AWSAccClock: Sendable {
     var read: @Sendable () -> Date { { [self] in now } }
 }
 
-/// Holds a stub's answer until opened (at most `limit` seconds, so a test that waits on it can't hang).
 final class AWSAccGate: Sendable {
     private let opened = OSAllocatedUnfairLock(initialState: false)
     func open() { opened.withLock { $0 = true } }
@@ -133,8 +100,6 @@ final class AWSAccGate: Sendable {
     }
 }
 
-/// `credential_process` as a stub: every request recorded, each answered by `handler` (its index counts from 0). The
-/// default answers exit status 1: nothing real ever runs unless a test asks for the real runner.
 final class AWSAccRunner: Sendable {
     typealias Handler = @Sendable (_ request: AWSProcessRequest, _ index: Int) async throws -> AWSProcessResult
     private let state = OSAllocatedUnfairLock(initialState: [AWSProcessRequest]())
@@ -154,8 +119,6 @@ final class AWSAccRunner: Sendable {
         }
     }
 
-    /// Each run prints `<prefix><n>` credentials (n from 1) as the AWS CLI expects them, expiring `lifetime` after the
-    /// clock's time (no Expiration when nil), after `delay`.
     static func issuing(_ prefix: String, clock: AWSAccClock? = nil, lifetime: TimeInterval? = nil,
                         delay: Duration = .zero) -> AWSAccRunner {
         AWSAccRunner { _, index in
@@ -167,8 +130,6 @@ final class AWSAccRunner: Sendable {
     }
 }
 
-/// STS and the SSO portal as a stub: every request recorded, each host answered by its handler (index: the request's
-/// number to that host, from 0); an unknown host can't be reached.
 final class AWSAccHTTP: Sendable {
     struct Reply: Sendable {
         var status: Int
@@ -204,7 +165,6 @@ final class AWSAccHTTP: Sendable {
 enum AWSAccSTS {
     static func host(_ region: String) -> String { "sts.\(region).amazonaws.com" }
 
-    /// An `AssumeRoleResponse` as the STS API reference shows it.
     static func response(_ credentials: AWSCredentials, expiration: Date) -> String {
         """
         <AssumeRoleResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
@@ -229,7 +189,6 @@ enum AWSAccSTS {
         """
     }
 
-    /// An STS `ErrorResponse` as the API reference shows it.
     static func error(_ code: String, _ message: String) -> String {
         """
         <ErrorResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
@@ -246,7 +205,6 @@ enum AWSAccSTS {
     static let denied = "User: arn:aws:iam::123456789012:user/dev is not authorized to perform: sts:AssumeRole on resource: arn:aws:iam::123456789012:role/demo"
     static let expired = "The security token included in the request is expired"
 
-    /// Every AssumeRole answered with `<prefix><n>` credentials, expiring `lifetime` after the clock's time.
     static func issuing(_ prefix: String, clock: AWSAccClock, lifetime: TimeInterval = 3600, delay: Duration = .zero) -> AWSAccHTTP.Handler {
         { _, index in
             if delay != .zero { try? await Task.sleep(for: delay) }
@@ -259,7 +217,6 @@ enum AWSAccSTS {
 enum AWSAccSSO {
     static func host(_ region: String) -> String { "portal.sso.\(region).amazonaws.com" }
 
-    /// `GetRoleCredentials`' answer (expiration in milliseconds since 1970).
     static func response(_ credentials: AWSCredentials, expiration: Date) -> String {
         #"{"roleCredentials":{"accessKeyId":"\#(credentials.accessKeyId)","secretAccessKey":"\#(credentials.secretAccessKey)","sessionToken":"\#(credentials.sessionToken ?? "")","expiration":\#(Int64(expiration.timeIntervalSince1970 * 1000))}}"#
     }
@@ -285,8 +242,6 @@ enum AWSAccSSO {
         """
 }
 
-// MARK: - Shared helpers
-
 enum AWSAcc {
     static let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
     static let roleArn = "arn:aws:iam::123456789012:role/demo"
@@ -304,7 +259,6 @@ enum AWSAcc {
         return try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 
-    /// A section of keys, for either file (`section`: "dev", "default", "profile dev" …).
     static func keys(_ section: String, _ credentials: AWSCredentials) -> String {
         var text = "[\(section)]\naws_access_key_id = \(credentials.accessKeyId)\naws_secret_access_key = \(credentials.secretAccessKey)\n"
         if let token = credentials.sessionToken { text += "aws_session_token = \(token)\n" }
@@ -317,8 +271,6 @@ enum AWSAcc {
         return out
     }
 
-    /// A resolver on `home` (HOME set to it, the files found from it), with the stub program (or the real runner),
-    /// the stub STS/SSO and the clock.
     static func resolver(_ home: AWSAccHome, environment: [String: String] = [:], runner: AWSAccRunner? = AWSAccRunner(),
                          http: AWSAccHTTP = AWSAccHTTP(), clock: AWSAccClock = AWSAccClock(),
                          processTimeout: TimeInterval = 60) -> AWSCredentialResolver {
@@ -331,7 +283,6 @@ enum AWSAcc {
         return AWSCredentialResolver(context: context)
     }
 
-    /// The error `body` throws (nil: none).
     static func failure<T>(_ body: () async throws -> T) async -> Error? {
         do {
             _ = try await body()
@@ -341,14 +292,12 @@ enum AWSAcc {
         }
     }
 
-    /// What the user is shown for `error`.
     static func message(_ error: Error?, chinese: Bool = false) -> String {
         guard let error else { return "" }
         if let error = error as? AWSCredentialError { return error.message(chinese: chinese) }
         return error.localizedDescription
     }
 
-    /// The access key ID a request was signed with.
     static func signedKey(_ request: URLRequest) -> String? {
         authorization(request)?.keyId
     }
@@ -373,7 +322,6 @@ enum AWSAcc {
                              signedHeaders: signed.components(separatedBy: ";"), signature: signature)
     }
 
-    /// The form fields of an STS request's body.
     static func form(_ request: URLRequest) -> [String: String] {
         guard let body = request.httpBody else { return [:] }
         var out: [String: String] = [:]
@@ -390,8 +338,6 @@ enum AWSAcc {
         text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) }
     }
 }
-
-// MARK: - SigV4, computed here independently
 
 enum AWSAccSigV4 {
     static func hex<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 {
@@ -426,7 +372,6 @@ enum AWSAccSigV4 {
         return hex(HMAC<SHA256>.authenticationCode(for: Data(toSign.utf8), using: SymmetricKey(data: key)))
     }
 
-    /// The signature AWS would expect for `request` as sent: the headers it names in SignedHeaders, its body.
     static func expectedSignature(_ request: URLRequest, secret: String, region: String, service: String) -> String? {
         guard let auth = AWSAcc.authorization(request), let url = request.url, let amzDate = request.value(forHTTPHeaderField: "X-Amz-Date")
         else { return nil }
@@ -440,8 +385,6 @@ enum AWSAccSigV4 {
     }
 }
 
-// MARK: - Bedrock as a stub transport
-
 final class AWSAccBedrockStub: URLProtocol, @unchecked Sendable {
     struct Reply: Sendable {
         var status: Int
@@ -451,9 +394,7 @@ final class AWSAccBedrockStub: URLProtocol, @unchecked Sendable {
 
     private static let state = OSAllocatedUnfairLock(initialState: (replies: [String: [Reply]](), keys: [String: [String]]()))
 
-    /// The answers for `host`, in order; once they run out, a 500.
     static func on(_ host: String, _ replies: [Reply]) { state.withLock { $0.replies[host] = replies } }
-    /// The access key ID of each request sent to `host`.
     static func keys(_ host: String) -> [String] { state.withLock { $0.keys[host] ?? [] } }
 
     static func session() -> URLSession {
@@ -485,8 +426,6 @@ final class AWSAccBedrockStub: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {}
 
-    // The replies.
-
     static func refused(_ type: String?, status: Int = 403, message: String = AWSAccSTS.expired) -> Reply {
         var headers = ["Content-Type": "application/json"]
         if let type { headers["x-amzn-ErrorType"] = "\(type):http://internal.amazon.com/coral/com.amazon.coral.service/" }
@@ -502,7 +441,6 @@ final class AWSAccBedrockStub: URLProtocol, @unchecked Sendable {
     }
 }
 
-/// `application/vnd.amazon.eventstream` frames, written here (string headers only).
 enum AWSAccEventStream {
     static func crc32(_ bytes: [UInt8]) -> UInt32 {
         var crc: UInt32 = 0xFFFF_FFFF
@@ -556,8 +494,6 @@ enum AWSAccEventStream {
 }
 
 enum AWSAccBedrock {
-    /// One Bedrock request through the provider (`ChatClient.stream`) with the resolver's credentials for `profile`:
-    /// the text that came, and the error it ended with.
     static func ask(_ resolver: AWSCredentialResolver, region: String, profile: String = "dev") async -> (text: String, error: Error?) {
         var config = Config.default
         config.provider = .bedrock
@@ -581,8 +517,6 @@ enum AWSAccBedrock {
 
     static func host(_ region: String) -> String { "bedrock-runtime.\(region).amazonaws.com" }
 }
-
-// MARK: - Each source
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceSourceTests {
@@ -631,7 +565,6 @@ struct AWSCredentialsAcceptanceSourceTests {
         #expect(requests[0].arguments == ["/usr/local/bin/my-creds", "--profile", "dev"])
         #expect(requests[1].arguments == ["/opt/my tools/my-creds", "--name", "a b", "c d", "--flag=x y"])
         #expect(requests[2].arguments == ["my-creds", "$HOME", "~/x", "a|b", "c&&d", ">out"], "no expansion, no shell operators")
-        // The login shell's PATH and the home folder; 60 s unless the context says otherwise.
         #expect(requests[0].environment["PATH"] == home.bin.path + ":/usr/bin:/bin:/usr/sbin:/sbin")
         #expect(requests[0].environment["HOME"] == home.path)
         #expect(requests[0].timeout == 60)
@@ -660,7 +593,6 @@ struct AWSCredentialsAcceptanceSourceTests {
         let home = try AWSAccHome()
         defer { home.remove() }
         let keys = AWSAccKeys.credentials("REAL")
-        // Found on the PATH by name; reports what it got in the session token; writes noise to stderr.
         _ = try home.script("acc-creds", """
             input=$(cat)
             echo "progress: fetching credentials" >&2
@@ -717,7 +649,6 @@ struct AWSCredentialsAcceptanceSourceTests {
         let form = AWSAcc.form(try #require(http.requests().first))
         let name = try #require(form["RoleSessionName"])
         #expect(name.hasPrefix("allinoneime-") && name.count > "allinoneime-".count, "\(name)")
-        // What STS accepts: 2 to 64 of [\w+=,.@-].
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_+=,.@-"))
         #expect((2...64).contains(name.count) && name.unicodeScalars.allSatisfy { $0.isASCII && allowed.contains($0) }, "\(name)")
         #expect(form["ExternalId"] == nil && form["DurationSeconds"] == nil, "only sent when set")
@@ -871,7 +802,6 @@ struct AWSCredentialsAcceptanceSourceTests {
         let resolver = AWSAcc.resolver(home, environment: ["AWS_PROFILE": "other", "AWS_DEFAULT_PROFILE": "other"])
         #expect(try await resolver.resolve(profile: "").credentials == def)
         #expect(try await resolver.resolve(profile: "default").credentials == def)
-        // Nor does it stand in for a profile that isn't there.
         let empty = try AWSAccHome(credentials: AWSAcc.keys("other", other))
         defer { empty.remove() }
         let error = await AWSAcc.failure { try await AWSAcc.resolver(empty, environment: ["AWS_PROFILE": "other"]).resolve(profile: "") }
@@ -892,7 +822,6 @@ struct AWSCredentialsAcceptanceSourceTests {
         #expect(resolved.credentials == real)
         #expect(resolved.region == "ca-central-1")
         #expect(Set(resolver.profiles().map(\.name)) == ["dev", "proc"])
-        // @config's listing reads the same files.
         let listed = AIConfig.awsProfiles(environment: environment)
         #expect(listed.map(\.name).sorted() == ["dev", "proc"])
         #expect(listed.first { $0.name == "dev" }?.region == "ca-central-1")
@@ -907,8 +836,6 @@ struct AWSCredentialsAcceptanceSourceTests {
         }
     }
 }
-
-// MARK: - The order within a profile
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceOrderTests {
@@ -937,8 +864,6 @@ struct AWSCredentialsAcceptanceOrderTests {
         #expect(http.requests().map(AWSAcc.signedKey) == [own.accessKeyId])
     }
 
-    // botocore resolves a source profile that has keys of its own with those keys, not by assuming its role (a profile
-    // naming itself only works at the top): only the outer role is assumed.
     @Test func aSourceProfileWithKeysOfItsOwnIsUsedWithThem() async throws {
         let own = AWSAccKeys.credentials("SELF"), base = AWSAccKeys.credentials("BASE")
         let home = try AWSAccHome(config: """
@@ -964,7 +889,6 @@ struct AWSCredentialsAcceptanceOrderTests {
         let requests = http.requests()
         #expect(requests.map { AWSAcc.form($0)["RoleArn"] ?? "" } == ["arn:aws:iam::123456789012:role/outer", "arn:aws:iam::123456789012:role/outer2"])
         #expect(requests.map(AWSAcc.signedKey) == [own.accessKeyId, own.accessKeyId])
-        // Resolved on its own, inner is still a role (a profile naming itself takes its own keys as the source).
         #expect(try await resolver.resolve(profile: "inner").credentials == AWSAccKeys.credentials("ROLE3"))
         #expect(http.requests().last.flatMap(AWSAcc.signedKey) == own.accessKeyId)
     }
@@ -1032,8 +956,6 @@ struct AWSCredentialsAcceptanceOrderTests {
     }
 }
 
-// MARK: - Expiry and refresh
-
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceRefreshTests {
     func processHome() throws -> AWSAccHome {
@@ -1056,7 +978,7 @@ struct AWSCredentialsAcceptanceRefreshTests {
         let clock = AWSAccClock(), runner = AWSAccRunner.issuing("P", clock: clock, lifetime: 3600)
         let resolver = AWSAcc.resolver(home, runner: runner, clock: clock)
         #expect(try await resolver.resolve(profile: "dev").credentials == AWSAccKeys.credentials("P1"))
-        clock.advance(49 * 60)  // 11 minutes left
+        clock.advance(49 * 60)
         #expect(try await resolver.resolve(profile: "dev").credentials == AWSAccKeys.credentials("P1"))
         await resolver.waitForRefreshes()
         #expect(runner.count == 1)
@@ -1068,7 +990,7 @@ struct AWSCredentialsAcceptanceRefreshTests {
         let clock = AWSAccClock(), runner = AWSAccRunner.issuing("P", clock: clock, lifetime: 3600)
         let resolver = AWSAcc.resolver(home, runner: runner, clock: clock)
         _ = try await resolver.resolve(profile: "dev")
-        clock.advance(51 * 60)  // 9 minutes left
+        clock.advance(51 * 60)
         #expect(try await resolver.resolve(profile: "dev").credentials == AWSAccKeys.credentials("P1"))
         await resolver.waitForRefreshes()
         #expect(runner.count == 2, "refreshed in the background")
@@ -1104,7 +1026,7 @@ struct AWSCredentialsAcceptanceRefreshTests {
         let clock = AWSAccClock(), runner = AWSAccRunner.issuing("P", clock: clock, lifetime: 3600)
         let resolver = AWSAcc.resolver(home, runner: runner, clock: clock)
         _ = try await resolver.resolve(profile: "dev")
-        clock.advance(56 * 60)  // 4 minutes left
+        clock.advance(56 * 60)
         #expect(try await resolver.resolve(profile: "dev").credentials == AWSAccKeys.credentials("P2"))
         #expect(runner.count == 2)
     }
@@ -1112,14 +1034,12 @@ struct AWSCredentialsAcceptanceRefreshTests {
     @Test func theFiveMinuteBoundary() async throws {
         let home = try processHome()
         defer { home.remove() }
-        // 5 min 10 s left: still good (a background refresh may start).
         let clock = AWSAccClock(), runner = AWSAccRunner.issuing("P", clock: clock, lifetime: 3600)
         let resolver = AWSAcc.resolver(home, runner: runner, clock: clock)
         _ = try await resolver.resolve(profile: "dev")
         clock.advance(3600 - 310)
         #expect(try await resolver.resolve(profile: "dev").credentials == AWSAccKeys.credentials("P1"))
         await resolver.waitForRefreshes()
-        // 4 min 50 s left: fetched again first.
         let clock2 = AWSAccClock(), runner2 = AWSAccRunner.issuing("P", clock: clock2, lifetime: 3600)
         let resolver2 = AWSAcc.resolver(home, runner: runner2, clock: clock2)
         _ = try await resolver2.resolve(profile: "dev")
@@ -1167,7 +1087,6 @@ struct AWSCredentialsAcceptanceRefreshTests {
         clock.advance(30 * 86400)
         #expect(try await resolver.resolve(profile: "dev").credentials == first.credentials)
         #expect(runner.count == 1)
-        // AWS said they expired: run again.
         #expect(try await resolver.refresh(profile: "dev", replacing: first.credentials).credentials == AWSAccKeys.credentials("P2"))
         #expect(try await resolver.resolve(profile: "dev").credentials == AWSAccKeys.credentials("P2"))
         #expect(runner.count == 2)
@@ -1192,7 +1111,7 @@ struct AWSCredentialsAcceptanceRefreshTests {
         #expect(try await resolver.resolve(profile: "role").credentials == AWSAccKeys.credentials("ROLE1"),
                 "still more than 5 minutes left: the cached ones")
         await resolver.waitForRefreshes()
-        clock.advance(4 * 60)  // 4 minutes left
+        clock.advance(4 * 60)
         let error = await AWSAcc.failure { try await resolver.resolve(profile: "role") }
         #expect(error is AWSCredentialError)
         #expect(AWSAcc.message(error).contains("AccessDenied"), "\(AWSAcc.message(error))")
@@ -1227,8 +1146,6 @@ struct AWSCredentialsAcceptanceRefreshTests {
         #expect(runner.count == 2)
     }
 }
-
-// MARK: - Single flight
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceSingleFlightTests {
@@ -1297,8 +1214,6 @@ struct AWSCredentialsAcceptanceSingleFlightTests {
     }
 }
 
-// MARK: - STS ExpiredToken: the source fetched again, once
-
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceSTSRetryTests {
     func home() throws -> AWSAccHome {
@@ -1346,8 +1261,6 @@ struct AWSCredentialsAcceptanceSTSRetryTests {
         #expect(runner.count == 1 && http.requests().count == 1)
     }
 }
-
-// MARK: - Bedrock: refreshed and sent again once
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceBedrockRetryTests {
@@ -1501,8 +1414,6 @@ struct AWSCredentialsAcceptanceBedrockRetryTests {
     }
 }
 
-// MARK: - Cycles and MFA
-
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceCycleAndMFATests {
     @Test func twoProfilesNamingEachOther() async throws {
@@ -1590,8 +1501,6 @@ struct AWSCredentialsAcceptanceCycleAndMFATests {
         #expect(runner.count == 0 && http.requests().isEmpty, "refused before the program or STS")
     }
 }
-
-// MARK: - SSO
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceSSOTests {
@@ -1681,14 +1590,12 @@ struct AWSCredentialsAcceptanceSSOTests {
         _ = try await resolver.resolve(profile: "sso")
         clock.advance(56 * 60)
         _ = try await resolver.resolve(profile: "sso")
-        clock.advance(4 * 3600)  // the sign-in expired
+        clock.advance(4 * 3600)
         _ = await AWSAcc.failure { try await resolver.resolve(profile: "sso") }
         _ = resolver.status(profile: "sso")
         #expect(home.snapshot() == before)
     }
 }
-
-// MARK: - credential_process failures
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceProcessErrorTests {
@@ -1736,7 +1643,6 @@ struct AWSCredentialsAcceptanceProcessErrorTests {
         expectShown(error)
     }
 
-    // {ID} and {SECRET} are filled in at run time (the arguments are printed with the results).
     @Test(arguments: [
         "this is not JSON",
         "",
@@ -1809,8 +1715,6 @@ struct AWSCredentialsAcceptanceProcessErrorTests {
     }
 }
 
-// MARK: - STS answers, endpoints and the signature
-
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceSTSTests {
     @Test func stsErrorResponsesAreRead() {
@@ -1823,7 +1727,7 @@ struct AWSCredentialsAcceptanceSTSTests {
 
     @Test func theAssumeRoleResponseIsRead() throws {
         let keys = AWSAccKeys.credentials("DOC")
-        let expiration = Date(timeIntervalSince1970: 1_573_306_481)  // 2019-11-09T13:34:41Z, as in the API reference
+        let expiration = Date(timeIntervalSince1970: 1_573_306_481)
         let parsed = try #require(AWSSTS.parseAssumeRole(Data(AWSAccSTS.response(keys, expiration: expiration).utf8)))
         #expect(parsed.credentials == keys)
         #expect(parsed.expiration == expiration)
@@ -1896,25 +1800,20 @@ struct AWSCredentialsAcceptanceSTSTests {
         }
     }
 
-    // The signature, checked against AWS's published SigV4 test vectors and computed here from what is sent.
-
-    static let vectorDate = Date(timeIntervalSince1970: 1_440_938_160)  // 20150830T123600Z
+    static let vectorDate = Date(timeIntervalSince1970: 1_440_938_160)
 
     @Test func theIndependentSignerMatchesAWSsPublishedVectors() {
-        // aws-sig-v4-test-suite: get-vanilla.
         let vanilla = AWSAccSigV4.canonicalRequest(method: "GET", path: "/", query: "",
                                                    headers: ["Host": "example.amazonaws.com", "X-Amz-Date": "20150830T123600Z"],
                                                    signed: ["host", "x-amz-date"], body: Data())
         #expect(AWSAccSigV4.signature(secret: AWSAccKeys.vectorSecret, amzDate: "20150830T123600Z", region: "us-east-1", service: "service",
                                       canonicalRequest: vanilla) == "5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31")
-        // aws-sig-v4-test-suite: post-x-www-form-urlencoded.
         let form = AWSAccSigV4.canonicalRequest(method: "POST", path: "/", query: "",
                                                 headers: ["Content-Type": "application/x-www-form-urlencoded", "Host": "example.amazonaws.com",
                                                           "X-Amz-Date": "20150830T123600Z"],
                                                 signed: ["content-type", "host", "x-amz-date"], body: Data("Param1=value1".utf8))
         #expect(AWSAccSigV4.signature(secret: AWSAccKeys.vectorSecret, amzDate: "20150830T123600Z", region: "us-east-1", service: "service",
                                       canonicalRequest: form) == "ff11897932ad3f4e8b18135d722051e5ac45fc38421b1da7b9d196a0fe09473a")
-        // The SigV4 guide's IAM ListUsers example and its signing key example.
         let listUsers = AWSAccSigV4.canonicalRequest(
             method: "GET", path: "/", query: "Action=ListUsers&Version=2010-05-08",
             headers: ["Content-Type": "application/x-www-form-urlencoded; charset=utf-8", "Host": "iam.amazonaws.com", "X-Amz-Date": "20150830T123600Z"],
@@ -1982,8 +1881,6 @@ struct AWSCredentialsAcceptanceSTSTests {
     }
 }
 
-// MARK: - Settings, @doctor and @config: what is shown, and what never runs
-
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceStatusTests {
     func home() throws -> AWSAccHome {
@@ -2008,10 +1905,10 @@ struct AWSCredentialsAcceptanceStatusTests {
         let home = try home()
         defer { home.remove() }
         let clock = AWSAccClock(), http = AWSAccHTTP()
-        let runner = AWSAccRunner.issuing("PROC", clock: clock, lifetime: 3600)                    // 13:00 in Los Angeles
-        try home.signIn("my-sso", expiresAt: Date(timeIntervalSince1970: 1_792_189_800))             // 15:30
-        http.on(AWSAccSTS.host("us-east-1"), AWSAccSTS.issuing("ROLE", clock: clock, lifetime: 5400))  // 13:30
-        http.on(AWSAccSSO.host("us-east-1"), AWSAccSSO.issuing("SSO", clock: clock, lifetime: 7200))   // 14:00
+        let runner = AWSAccRunner.issuing("PROC", clock: clock, lifetime: 3600)
+        try home.signIn("my-sso", expiresAt: Date(timeIntervalSince1970: 1_792_189_800))
+        http.on(AWSAccSTS.host("us-east-1"), AWSAccSTS.issuing("ROLE", clock: clock, lifetime: 5400))
+        http.on(AWSAccSSO.host("us-east-1"), AWSAccSSO.issuing("SSO", clock: clock, lifetime: 7200))
         let resolver = AWSAcc.resolver(home, runner: runner, http: http, clock: clock)
         func line(_ profile: String, chinese: Bool = false) -> String {
             resolver.status(profile: profile).line(chinese: chinese, now: clock.now, timeZone: AWSAcc.losAngeles)
@@ -2041,7 +1938,6 @@ struct AWSCredentialsAcceptanceStatusTests {
         defer { home.remove() }
         let clock = AWSAccClock()
         try home.signIn("my-sso", expiresAt: clock.now.addingTimeInterval(3600))
-        // The real runner: had anything run the program, it would have left its mark.
         let http = AWSAccHTTP()
         let resolver = AWSAcc.resolver(home, runner: nil, http: http, clock: clock)
         let profiles = Dictionary(uniqueKeysWithValues: resolver.profiles().map { ($0.name, $0) })
@@ -2081,8 +1977,6 @@ struct AWSCredentialsAcceptanceStatusTests {
         #expect(status.problem?.message(chinese: false) == AWSCredentialsAcceptanceSSOTests.expiredMessage)
     }
 }
-
-// MARK: - Never on disk
 
 @Suite(.timeLimit(.minutes(1)))
 struct AWSCredentialsAcceptanceDiskTests {

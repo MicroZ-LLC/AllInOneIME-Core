@@ -4,19 +4,6 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for "Per-app settings" (Config.appProfiles), written from the spec only.
-//
-// What the input controller does per text field (it lives in the app target, which these tests can't load) is played
-// here as the controller is specified to: the starting language from `Config.startingInput`, typing out from
-// `Config.applying(app:)`, and `Composer.aiRefusal` from `Config.allowsAI`. Requests go through the real `Converter`
-// to a recording URL protocol, so "nothing was sent" is counted, not assumed.
-//
-// The golden prompts below (point 8) were produced from release-0.6.3 at 55d496e, before the feature, by compiling
-// the "Shared with the golden dump" section of this file unchanged into a test there and running it.
-
-// MARK: - Shared with the golden dump (compiled unchanged against release-0.6.3 @ 55d496e)
-
-/// Records every request it is given (with its body), per host; answers with a short Claude-style stream.
 final class PerAppAccRecorder: URLProtocol, @unchecked Sendable {
     private static let state = OSAllocatedUnfairLock(initialState: [String: [Data]]())
 
@@ -26,7 +13,6 @@ final class PerAppAccRecorder: URLProtocol, @unchecked Sendable {
         return URLSession(configuration: configuration)
     }
 
-    /// The bodies of the requests sent to `host`, in order.
     static func bodies(_ host: String) -> [Data] { state.withLock { $0[host] ?? [] } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -109,7 +95,6 @@ enum PerAppAccGolden {
         configs.flatMap { config in runs.map { Case(name: config.0 + "/" + $0.0, config: config.1, run: $0.1) } }
     }
 
-    /// `config` sending to `host` through `provider` (an API-key provider).
     static func pointed(_ config: Config, at host: String, provider: Provider) -> Config {
         var config = config
         config.provider = provider
@@ -128,7 +113,6 @@ enum PerAppAccGolden {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// The structure every provider's body is made from (Bedrock's and the hosted service's as they are).
     static func structure(_ c: Case) throws -> Data {
         let request: ConverseRequest
         switch c.run {
@@ -141,7 +125,6 @@ enum PerAppAccGolden {
     }
 }
 
-/// Unchanged @question and @edit cases: structure SHA-256, then Claude and OpenAI body SHA-256 and length.
 private let perAppAccGoldenTable = """
 default/question	f08e33204e95bded1f27d28cd760dd395d2191a0bc2b152c37d8ebd6f6e4a102	81cc52d71928ca80be8fc52927761162a7535421991eb7bd791c82104b86b249	776	d6d5b1b873c2d238efd9103664500e2df766a4111f12657f55eaf586d1dda880	759
 default/edit-selection	4a446a372622444365c704e1ec4ef93515cba7b65d7b295881db5926201f43ad	968d6e96c6828bf2f3583e5d08ee6ebc520348787ca8f5c857a296392737454f	1121	1090d983febb38f6b4637a4c571a8cc46f6b568d2dba0e5ba41c850f624cabb3	1104
@@ -173,8 +156,6 @@ private let perAppAccGoldens: [String: PerAppAccGoldenRow] = {
     return rows
 }()
 
-// MARK: - The tests
-
 struct PerAppAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -183,8 +164,6 @@ struct PerAppAcceptanceTests {
     static let slack = "com.tinyspeck.slackmacgap"
     static let bank = "com.example.bank"
     static let refusalNotice = "AI is off in this app"
-
-    // MARK: Helpers
 
     func decode(_ json: String) throws -> Config {
         try JSONDecoder().decode(Config.self, from: Data(json.utf8))
@@ -196,7 +175,6 @@ struct PerAppAcceptanceTests {
         return try #require(JSONSerialization.jsonObject(with: encoder.encode(config)) as? [String: Any])
     }
 
-    /// Base settings: Chinese and English typed, Chinese first, typing out off, the default styles.
     func base(_ profiles: [String: AppProfile] = [:]) -> Config {
         var config = Config.default
         config.inputLanguages = [.chinese, .english]
@@ -209,7 +187,6 @@ struct PerAppAcceptanceTests {
         return config
     }
 
-    /// A text field of `app` becoming active, as the controller sets it up for the app (`applySettings(app:)`).
     func field(_ app: String?, _ config: Config, usable: [Language] = [.chinese, .english],
                commands: [Command] = Command.builtins) -> (Composer, FakeEngine) {
         let engine = FakeEngine()
@@ -232,7 +209,6 @@ struct PerAppAcceptanceTests {
         return c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: t + 0.1)
     }
 
-    /// Whether `effects` start anything that sends text to a model, or a Claude Code session.
     func sendsToAI(_ effects: [Composer.Effect]) -> Bool {
         effects.contains { effect in
             switch effect {
@@ -249,8 +225,6 @@ struct PerAppAcceptanceTests {
     static let reply = PerAppAccGolden.reply
     static let catalog = Command.catalog([CustomCommand(name: "respond", type: .prompt, prompt: "Write a polite reply.")])
 
-    /// Sends `run` through a real converter for `app` with `config` (pointed at a fresh recording host).
-    /// The bodies sent and the error, if any.
     func send(_ run: PerAppAccGolden.Run, config: Config, app: String?, provider: Provider = .anthropic,
               converter existing: (Converter, String)? = nil) async -> (bodies: [Data], error: Error?) {
         let host = existing?.1 ?? "h\(UUID().uuidString.lowercased().prefix(12)).perapp-acc.test"
@@ -274,8 +248,6 @@ struct PerAppAcceptanceTests {
 
     func newHost() -> String { "h\(UUID().uuidString.lowercased().prefix(12)).perapp-acc.test" }
 
-    // MARK: 1. Per-app overrides, each optional, falling back to the global setting
-
     @Test func eachOverrideIsIndependentAndUnsetOnesFallBack() throws {
         var global = base()
         global.typeOut = true
@@ -289,23 +261,18 @@ struct PerAppAcceptanceTests {
             "a.empty": AppProfile(),
         ]
         let usable: [Language] = [.chinese, .english]
-        // Only its language.
         #expect(global.startingInput(in: "a.lang", among: usable) == .chinese)
         #expect(global.applying(app: "a.lang").rewriteStyles == ["简洁"] && global.applying(app: "a.lang").typeOut)
         #expect(global.allowsAI(in: "a.lang"))
-        // A legacy per-app style no longer overrides the global settings.
         #expect(global.startingInput(in: "a.styles", among: usable) == .english)
         #expect(global.applying(app: "a.styles").rewriteStyles == ["简洁"] && global.applying(app: "a.styles").typeOut)
         #expect(global.allowsAI(in: "a.styles"))
-        // Only typing out.
         #expect(global.startingInput(in: "a.typeout", among: usable) == .english)
         #expect(global.applying(app: "a.typeout").rewriteStyles == ["简洁"] && !global.applying(app: "a.typeout").typeOut)
         #expect(global.allowsAI(in: "a.typeout"))
-        // Only no AI.
         #expect(global.startingInput(in: "a.noai", among: usable) == .english)
         #expect(global.applying(app: "a.noai").rewriteStyles == ["简洁"] && global.applying(app: "a.noai").typeOut)
         #expect(!global.allowsAI(in: "a.noai"))
-        // A profile that sets nothing, and no profile at all: exactly the global settings.
         for app in ["a.empty", "com.unknown.app", nil] as [String?] {
             #expect(global.startingInput(in: app, among: usable) == .english)
             var expected = global
@@ -320,7 +287,6 @@ struct PerAppAcceptanceTests {
         #expect(config.applying(app: Self.mail) == config)
         #expect(config.startingInput(in: Self.mail, among: [.chinese, .english]) == .chinese)
         #expect(config.allowsAI(in: Self.mail))
-        // A field of it: Chinese, results inserted (not typed out), @improve sent.
         let (c, _) = field(Self.mail, config)
         #expect(c.inputLanguage == .chinese && !c.typesResults)
         c.setInputMode(.english)
@@ -328,15 +294,12 @@ struct PerAppAcceptanceTests {
         #expect(sendsToAI(c.handleKeyDown(enterKey).effects))
     }
 
-    // MARK: 2. Starting language
-
     @Test func aFieldStartsInTheAppsLanguage() {
         let config = base([Self.slack: AppProfile(inputLanguage: .english)])
         let (slack, _) = field(Self.slack, config)
         #expect(slack.inputLanguage == .english)
         let (mail, _) = field(Self.mail, config)
-        #expect(mail.inputLanguage == .chinese)  // the global default
-        // Also with more input languages, and the other way round.
+        #expect(mail.inputLanguage == .chinese)
         var four = base([Self.mail: AppProfile(inputLanguage: .french)])
         four.inputLanguages = [.english, .chinese, .french, .korean]
         four.defaultInput = .english
@@ -350,7 +313,6 @@ struct PerAppAcceptanceTests {
         #expect(c.inputLanguage == .english)
         let effects = shiftTap(c, at: 1)
         #expect(effects.contains(.inputLanguageChanged(.chinese)) && c.inputLanguage == .chinese)
-        // Typing and committing in the field doesn't take it back to the app's language.
         typeKeys("nihao", c)
         #expect(commits(c.handleKeyDown(spaceKey)) == ["你好"])
         #expect(c.inputLanguage == .chinese && !engine.ascii)
@@ -360,25 +322,19 @@ struct PerAppAcceptanceTests {
     }
 
     @Test func aLanguageThatIsNotAmongTheInputLanguagesFallsBack() {
-        // Korean for the app, but only Chinese and English are typed: the global default, not Korean.
         let config = base([Self.mail: AppProfile(inputLanguage: .korean)])
         #expect(config.startingInput(in: Self.mail, among: [.chinese, .english]) == .chinese)
         let (c, _) = field(Self.mail, config)
         #expect(c.inputLanguage == .chinese)
-        // Not usable now (its pack isn't there): the default.
         var withKorean = config
         withKorean.inputLanguages = [.chinese, .english, .korean]
         #expect(withKorean.startingInput(in: Self.mail, among: [.chinese, .english]) == .chinese)
-        // Neither the app's nor the default usable: the first that is, never one that can't be typed.
         var englishDefault = base([Self.mail: AppProfile(inputLanguage: .hindi)])
         englishDefault.defaultInput = .french
         #expect(englishDefault.startingInput(in: Self.mail, among: [.english, .chinese]) == .english)
         #expect(englishDefault.startingInput(in: Self.slack, among: [.english, .chinese]) == .english)
-        // Usable: then it's used.
         #expect(withKorean.startingInput(in: Self.mail, among: [.chinese, .english, .korean]) == .korean)
     }
-
-    // MARK: 3. Legacy per-app styles
 
     @Test func legacyPerAppStylesDoNotChangeImproveRequest() async throws {
         let config = try decode(#"{"appProfiles":{"com.tinyspeck.slackmacgap":{"rewriteStyles":["口语"]}}}"#)
@@ -388,19 +344,16 @@ struct PerAppAcceptanceTests {
         #expect(slack == mail)
     }
 
-    // MARK: 4. Typing out
-
     @Test func theAppsTypeOutSettingDecides() {
         var on = base([Self.slack: AppProfile(typeOut: false), Self.mail: AppProfile(inputLanguage: .english)])
         on.typeOut = true
         #expect(!on.applying(app: Self.slack).typeOut)
-        #expect(on.applying(app: Self.mail).typeOut)  // unset: global
+        #expect(on.applying(app: Self.mail).typeOut)
         #expect(on.applying(app: nil).typeOut)
         var off = base([Self.slack: AppProfile(typeOut: true)])
         off.typeOut = false
         #expect(off.applying(app: Self.slack).typeOut && !off.applying(app: Self.mail).typeOut)
 
-        // In a field: a result picked is typed out where the app says so, inserted where it says not.
         func pick(_ app: String, _ config: Config) -> [Composer.Effect] {
             let (c, _) = field(app, config)
             c.setInputMode(.english)
@@ -408,7 +361,7 @@ struct PerAppAcceptanceTests {
             let start = c.handleKeyDown(enterKey).effects
             #expect(start.contains(.startConversion(input: "hello", id: 1)))
             _ = c.receive(ConversionResult(versions: [CandidateLine("Greetings, friend.")]), isFinal: true, id: 1)
-            return c.handleKeyDown(k("1")).effects  // the version, by its label
+            return c.handleKeyDown(k("1")).effects
         }
         let typed = pick(Self.slack, off), inserted = pick(Self.mail, off)
         #expect(typed.contains(.typeOut("Greetings, friend.")) && commits(typed).isEmpty, "\(typed)")
@@ -416,8 +369,6 @@ struct PerAppAcceptanceTests {
         let notTyped = pick(Self.slack, on)
         #expect(notTyped.contains(.commit("Greetings, friend.")) && !notTyped.contains(.typeOut("Greetings, friend.")))
     }
-
-    // MARK: 5. No AI
 
     @Test func aiCommandsAreRefusedWithANoticeNothingStartsAndTheDraftStays() {
         let config = base([Self.bank: AppProfile(noAI: true)])
@@ -438,10 +389,8 @@ struct PerAppAcceptanceTests {
             let effects = c.handleKeyDown(enterKey).effects
             #expect(!sendsToAI(effects), "\(typed): \(effects)")
             #expect(notices(effects).contains(Self.refusalNotice), "\(typed): \(effects)")
-            // The draft stays, as it was, not waiting for anything.
             #expect(c.draft == draft && !c.isLevelTwo && c.phase == .drafting, "\(typed)")
             #expect(commits(effects).isEmpty, "\(typed)")
-            // And the same draft in an app with AI starts.
             let (other, _) = field(Self.mail, config, commands: Self.catalog)
             other.setInputMode(.english)
             typeKeys(typed, other)
@@ -459,8 +408,6 @@ struct PerAppAcceptanceTests {
         #expect(!sendsToAI(effects) && notices(effects).contains(Self.refusalNotice) && c.draft == "@agent fix the bug")
     }
 
-    /// 0.6.5: `@claude` became `@agent`; "@claude …" is plain text now, not an AI command to refuse (0.7.0, one @: no AI
-    /// row is offered in an app with no AI, so ⏎ sends nothing and nothing is refused).
     @Test func claudeIsNoLongerAnAICommandToRefuse() {
         let config = base([Self.bank: AppProfile(noAI: true)])
         let (c, _) = field(Self.bank, config)
@@ -486,17 +433,15 @@ struct PerAppAcceptanceTests {
                 let effects = c.handleKeyDown(enterKey).effects
                 #expect(!sendsToAI(effects), "\(command) \(instruction): \(effects)")
                 #expect(notices(effects).contains(Self.refusalNotice), "\(command) \(instruction)")
-                // Nothing replaced: the selection is as it was, the draft too.
                 #expect(!effects.contains { effect in
                     switch effect {
-                    case .replaceSelection, .commit, .typeOut, .updateMarkedText: return true  // the field is left alone
+                    case .replaceSelection, .commit, .typeOut, .updateMarkedText: return true
                     default: return false
                     }
                 }, "\(effects)")
                 #expect(c.selection?.text == "this sentance have a error" && c.draft.hasPrefix("@"))
             }
         }
-        // A question about the selection, and a multi-line selection (an edit).
         let (q, _) = field(Self.bank, config)
         q.setInputMode(.english)
         q.readSelection = { Composer.Selection(text: "line one\nline two") }
@@ -510,22 +455,18 @@ struct PerAppAcceptanceTests {
 
     @Test func nonAICommandsAndPlainTypingStillWork() {
         let config = base([Self.bank: AppProfile(noAI: true)])
-        // Plain typing in Chinese.
         let (typing, _) = field(Self.bank, config)
         typeKeys("nihao", typing)
         #expect(commits(typing.handleKeyDown(spaceKey)) == ["你好"])
-        // @js.
         let (js, _) = field(Self.bank, config)
         typeKeys("@js 23*17", js)
         let jsEffects = js.handleKeyDown(enterKey).effects
         #expect(jsEffects.first == .startRun(.js, input: "23*17", id: 1))
         #expect(!notices(jsEffects).contains(Self.refusalNotice))
-        // @open.
         let (open, _) = field(Self.bank, config)
         open.setInputMode(.english)
         typeKeys("@open notes", open)
         #expect(open.handleKeyDown(enterKey).effects.contains(.search(query: "notes", id: 1)))
-        // A script extension.
         let script = ScriptCommand(file: URL(fileURLWithPath: "/x/hello.sh"), name: "hello", arguments: [.init(placeholder: "who")])
         let (s, _) = field(Self.bank, config, commands: Command.catalog([], scripts: [script]))
         s.setInputMode(.english)
@@ -534,7 +475,6 @@ struct PerAppAcceptanceTests {
         let scriptEffects = s.handleKeyDown(enterKey).effects
         #expect(scriptEffects.contains { if case .startScript = $0 { return true } else { return false } }, "\(scriptEffects)")
         #expect(!notices(scriptEffects).contains(Self.refusalNotice))
-        // @note and @reportissue stay on this Mac.
         let (note, _) = field(Self.bank, config)
         note.setInputMode(.english)
         typeKeys("@note buy milk", note)
@@ -544,7 +484,6 @@ struct PerAppAcceptanceTests {
         typeKeys("@reportissue it broke", report)
         _ = report.handleKeyDown(enterKey)
         #expect(report.pendingIssue != nil)
-        // A custom program command (not a prompt) runs.
         let run = CustomCommand(name: "upper", type: .run, argv: ["tr", "a-z", "A-Z"])
         let (r, _) = field(Self.bank, config, commands: Command.catalog([run]))
         r.setInputMode(.english)
@@ -560,7 +499,6 @@ struct PerAppAcceptanceTests {
         #expect(effects.contains(.showPanel))
         #expect(!notices(effects).contains(Self.refusalNotice))
         #expect(c.paletteMatches.contains(.js) && c.paletteMatches.contains(.open))
-        // Picking an AI command only writes it: nothing is refused until it's run.
         typeKeys("i", c)
         let picked = c.handleKeyDown(tab).effects
         #expect(c.draft == "@improve " && !notices(picked).contains(Self.refusalNotice))
@@ -573,7 +511,6 @@ struct PerAppAcceptanceTests {
                 let refused = await send(run, config: config, app: Self.bank, provider: provider)
                 #expect(refused.bodies.isEmpty, "\(name) sent \(refused.bodies.count) request(s)")
                 #expect(refused.error != nil, "\(name) wasn't refused")
-                // The same request from an app with AI is sent.
                 let allowed = await send(run, config: config, app: Self.mail, provider: provider)
                 #expect(allowed.bodies.count == 1 && allowed.error == nil, "\(name)")
             }
@@ -593,8 +530,6 @@ struct PerAppAcceptanceTests {
         }
     }
 
-    // MARK: 6. Config
-
     @Test func appProfilesDecodeFromConfigJSON() throws {
         let config = try decode("""
         {"rewriteStyles": ["简洁"], "typeOut": true,
@@ -607,7 +542,6 @@ struct PerAppAcceptanceTests {
         #expect(config.appProfiles[Self.slack] == AppProfile(inputLanguage: .english, rewriteStyles: ["口语", "委婉"], typeOut: false, noAI: false))
         #expect(config.appProfiles[Self.bank] == AppProfile(noAI: true))
         #expect(config.appProfiles.count == 2)
-        // Without the key, and as an empty object: no profiles.
         #expect(try decode("{}").appProfiles.isEmpty)
         #expect(try decode(#"{"appProfiles": {}}"#).appProfiles.isEmpty)
     }
@@ -633,21 +567,17 @@ struct PerAppAcceptanceTests {
         }}
         """)
         #expect(config.rewriteStyles == ["简洁"] && config.typeOut && config.defaultInput == .english && !config.useSelection)
-        // Unknown keys ignored, the known one kept.
         #expect(config.appProfiles["ok.app"] == AppProfile(noAI: true))
-        // Entries that aren't profiles left out.
         for app in ["string.app", "number.app", "array.app", "null.app"] {
             #expect(config.appProfiles[app] == nil, "\(app)")
             #expect(config.allowsAI(in: app) && config.applying(app: app) == config, "\(app)")
         }
-        // Wrong types: those keys unset, the rest of the entry kept.
         let types = config.appProfiles["types.app"]
         #expect(types == nil || types == AppProfile(), "\(String(describing: types))")
         #expect(config.allowsAI(in: "types.app") && config.applying(app: "types.app").typeOut)
         #expect(config.appProfiles["half.app"]?.typeOut == true && config.appProfiles["half.app"]?.noAI == nil)
         #expect(config.appProfiles["half.app"]?.inputLanguage == nil)
         #expect(config.allowsAI(in: "half.app"))
-        // An unknown language code: unset, the global default applies; the other key is kept.
         #expect(config.appProfiles["lang.app"] == AppProfile(typeOut: false))
         #expect(config.startingInput(in: "lang.app", among: [.chinese, .english]) == .english)
         #expect(config.appProfiles["case.app"]?.inputLanguage == nil)
@@ -665,7 +595,6 @@ struct PerAppAcceptanceTests {
         }}
         """#)
         #expect(Array(config.appProfiles.keys) == ["com.example.valid"])
-        // Asked for no app, or an empty one: the global settings, even with a profile stored under "".
         var programmatic = base(["": AppProfile(inputLanguage: .english, rewriteStyles: [], typeOut: true, noAI: true)])
         programmatic.typeOut = false
         for app in [nil, ""] as [String?] {
@@ -673,7 +602,6 @@ struct PerAppAcceptanceTests {
             #expect(!programmatic.applying(app: app).typeOut && programmatic.applying(app: app).rewriteStyles == RewriteStyle.defaultNames)
             #expect(programmatic.startingInput(in: app, among: [.chinese, .english]) == .chinese)
         }
-        // A bundle id that differs only by case or whitespace is another app.
         let exact = base([Self.mail: AppProfile(noAI: true)])
         #expect(!exact.allowsAI(in: Self.mail))
         #expect(exact.allowsAI(in: " " + Self.mail) && exact.allowsAI(in: "com.apple.mail.compose"))
@@ -696,12 +624,10 @@ struct PerAppAcceptanceTests {
         #expect(!config.allowsAI(in: longID))
         #expect(config.appProfiles["deep.app"] == AppProfile(noAI: true))
         #expect(config.appProfiles["long.app"]?.inputLanguage == nil)
-        // Unknown style names: only the known ones are asked for.
         let plan = WritingPlan.make(.improve, text: "hello", config: config.applying(app: "styles.app"))
         #expect(plan.styles.isEmpty)
         let longPlan = WritingPlan.make(.improve, text: "hello", config: config.applying(app: "long.app"))
         #expect(longPlan.styles.isEmpty)
-        // And it all round-trips.
         let again = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(again == config)
     }
@@ -716,7 +642,6 @@ struct PerAppAcceptanceTests {
         ])
         let object = try encodeObject(config)
         let profiles = try #require(object["appProfiles"] as? [String: [String: Any]])
-        // "noAI": false sets nothing (the global setting has no "no AI"): dropped on save. No rewrite styles is a setting.
         #expect(Set(profiles.keys) == [Self.bank, Self.slack, Self.mail, "com.example.styles"])
         #expect(Set(profiles[Self.bank]!.keys) == ["noAI"])
         #expect(Set(profiles[Self.slack]!.keys) == ["inputLanguage", "rewriteStyles"])
@@ -729,14 +654,11 @@ struct PerAppAcceptanceTests {
         var expected = config
         expected.appProfiles["com.example.allowed"] = nil
         #expect(again == expected)
-        // And once more: stable.
         #expect(try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(again)) == expected)
-        // From a file's text, through decoding and encoding, the profiles come back as they were written.
         let written = #"{"appProfiles": {"com.example.bank": {"noAI": true}, "com.example.x": {"typeOut": true, "unknown": 1}}}"#
         let loaded = try decode(written)
         let out = try #require(try encodeObject(loaded)["appProfiles"] as? [String: [String: Any]])
         #expect(Set(out["com.example.bank"]!.keys) == ["noAI"] && Set(out["com.example.x"]!.keys) == ["typeOut"])
-        // The rest of the config doesn't change for having profiles.
         var plain = config
         plain.appProfiles = [:]
         var withoutKey = try encodeObject(config), plainObject = try encodeObject(plain)
@@ -744,8 +666,6 @@ struct PerAppAcceptanceTests {
         plainObject["appProfiles"] = nil
         #expect(NSDictionary(dictionary: withoutKey).isEqual(to: plainObject))
     }
-
-    // MARK: 7. @reportissue
 
     @Test func theIssueReportCountsProfilesButNeverNamesThem() throws {
         let apps = [Self.slack, "com.secretcompany.InternalTool", "org.example.MyDiary", "com.example.bank"]
@@ -764,9 +684,7 @@ struct PerAppAcceptanceTests {
                 #expect(!everything.lowercased().contains(part.lowercased()), "\(part) of \(app) is in the report")
             }
         }
-        // The number may be there.
         #expect(report.lines.contains { $0.contains("4") && $0.lowercased().contains("app") })
-        // Through the composer too.
         let (c, _) = field(Self.mail, config)
         c.issueDiagnostics = { diagnostics }
         c.setInputMode(.english)
@@ -776,8 +694,6 @@ struct PerAppAcceptanceTests {
         for app in apps { #expect(!issue.url.absoluteString.lowercased().contains(app.lowercased())) }
     }
 
-    // MARK: 8. Prompts byte-identical to release-0.6.3 (55d496e) without a profile
-
     @Test func oldGoldensCoverEveryUnchangedCase() {
         let unchanged = Set(PerAppAccGolden.cases.map(\.name).filter(Self.unchangedPrompt))
         #expect(unchanged.count == 12 && Set(perAppAccGoldens.keys) == unchanged)
@@ -786,10 +702,8 @@ struct PerAppAcceptanceTests {
     @Test func questionAndEditPromptStructuresStayByteIdentical() throws {
         for c in PerAppAccGolden.cases where Self.unchangedPrompt(c.name) {
             let row = try #require(perAppAccGoldens[c.name])
-            // An @question case without the live-data and drafts rules (`AcceptanceLiveRule`); the others as they are.
             let question = c.name.split(separator: "/").last?.hasPrefix("question") == true
             #expect(PerAppAccGolden.sha256(AcceptanceLiveRule.strip(try PerAppAccGolden.structure(c), question: question)) == row.structure, "\(c.name)")
-            // With profiles in the config (for other apps), the same.
             var profiled = c
             profiled.config.appProfiles = [Self.slack: AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true, noAI: true)]
             #expect(PerAppAccGolden.sha256(AcceptanceLiveRule.strip(try PerAppAccGolden.structure(profiled), question: question)) == row.structure, "\(c.name) with profiles")
@@ -802,7 +716,6 @@ struct PerAppAcceptanceTests {
             Self.bank: AppProfile(noAI: true),
             "com.example.empty": AppProfile(rewriteStyles: []),
         ]
-        // (config's profiles, the app typed in)
         let variants: [(String, [String: AppProfile], String?)] = [
             ("no profiles, no app", [:], nil),
             ("no profiles, an app", [:], Self.mail),
@@ -835,15 +748,12 @@ struct PerAppAcceptanceTests {
         name.hasSuffix("/question") || name.hasSuffix("/question-about-selection") || name.hasSuffix("/edit-selection")
     }
 
-    // MARK: 9. Switching apps
-
     @Test func switchingAppsAppliesEachAppsOwnSettings() {
         var config = base([
             Self.slack: AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true),
             Self.bank: AppProfile(noAI: true),
         ])
         config.typeOut = false
-        // Field after field, alternating: each app's, and the global settings for the one without a profile.
         let sequence = [Self.slack, Self.mail, Self.bank, Self.slack, Self.bank, Self.mail, Self.slack]
         for (i, app) in sequence.enumerated() {
             let (c, _) = field(app, config)
@@ -885,7 +795,6 @@ struct PerAppAcceptanceTests {
                 continue
             }
             #expect(sent.error == nil)
-            // A repeat may come from the cache; legacy styles cannot change the effective request.
             sentCount += new.count
         }
         let shas = PerAppAccRecorder.bodies(host).map(PerAppAccGolden.sha256)
@@ -895,11 +804,9 @@ struct PerAppAcceptanceTests {
 
     @Test func aProfileWithOnlyNoAI() async throws {
         let config = try decode(#"{"rewriteStyles": ["正式"], "typeOut": true, "defaultInput": "en", "appProfiles": {"com.example.bank": {"noAI": true}}}"#)
-        // Everything else is global there.
         #expect(config.startingInput(in: Self.bank, among: [.chinese, .english]) == .english)
         #expect(config.applying(app: Self.bank).typeOut && config.applying(app: Self.bank).rewriteStyles == ["正式"])
         #expect(!config.allowsAI(in: Self.bank))
-        // Refused there, sent elsewhere, both through the composer and the converter.
         let (c, _) = field(Self.bank, config)
         #expect(c.inputLanguage == .english && c.typesResults)
         typeKeys("@improve hello", c)
@@ -910,19 +817,14 @@ struct PerAppAcceptanceTests {
         #expect(await send(run, config: config, app: Self.mail).bodies.count == 1)
     }
 
-    // MARK: Spec update (14:20): saving only what is set, bundle ids ignoring case, the report's count
-
     @Test func appProfilesIsWrittenOnlyWhenSomeAppSetsSomething() throws {
-        // No profiles, and a file from before per-app settings: no key is added.
         #expect(try encodeObject(base())["appProfiles"] == nil)
         let old = try decode(#"{"typeOut": true, "rewriteStyles": ["简洁"]}"#)
         #expect(try encodeObject(old)["appProfiles"] == nil)
-        // Only profiles that set nothing ({} and "noAI": false, which equals unset): no key either.
         let nothing = base(["com.example.empty": AppProfile(), "com.example.allowed": AppProfile(noAI: false)])
         #expect(try encodeObject(nothing)["appProfiles"] == nil)
         let reloaded = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(nothing))
         #expect(reloaded.appProfiles.isEmpty)
-        // From a file: those dropped on save, the others kept, "rewriteStyles": [] among them (no rewrite styles).
         let file = try decode("""
         {"typeOut": false, "appProfiles": {
           "com.example.empty": {},
@@ -932,7 +834,6 @@ struct PerAppAcceptanceTests {
           "com.example.typer": {"noAI": false, "typeOut": true}
         }}
         """)
-        // Before saving, a profile that sets nothing behaves exactly like none.
         for app in ["com.example.empty", "com.example.allowed", "com.example.unknownonly"] {
             #expect(file.allowsAI(in: app) && file.applying(app: app) == file, "\(app)")
             #expect(file.startingInput(in: app, among: [.chinese, .english]) == file.startingInput(in: nil, among: [.chinese, .english]))
@@ -941,7 +842,6 @@ struct PerAppAcceptanceTests {
         #expect(Set(saved.keys) == ["com.example.nostyles", "com.example.typer"])
         #expect((saved["com.example.nostyles"]?["rewriteStyles"] as? [Any])?.isEmpty == true)
         #expect(saved["com.example.typer"]?["typeOut"] as? Bool == true)
-        // After saving and loading: the same behavior in every app, nothing set lost.
         let again = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(file))
         for app in ["com.example.empty", "com.example.allowed", "com.example.unknownonly", "com.example.nostyles", "com.example.typer",
                     Self.mail] {
@@ -954,7 +854,6 @@ struct PerAppAcceptanceTests {
     }
 
     @Test func bundleIDsMatchIgnoringCase() async throws {
-        // Written by hand with capitals; the app reports lowercase (and the other way round, and all capitals).
         var config = base([
             "com.apple.Mail": AppProfile(inputLanguage: .english, rewriteStyles: ["口语"], typeOut: true),
             "com.example.Bank": AppProfile(noAI: true),
@@ -970,14 +869,11 @@ struct PerAppAcceptanceTests {
             #expect(!config.allowsAI(in: app), "\(app)")
         }
         #expect(config.applying(app: "COM.TINYSPECK.SLACKMACGAP").rewriteStyles == RewriteStyle.defaultNames)
-        // Only case: another id is another app.
         for app in ["com.apple.mail2", "com.apple", "com.apple.mail.compose", " com.apple.mail", "com.example.bank "] {
             #expect(config.profile(for: app) == nil && config.allowsAI(in: app), "\(app)")
         }
-        // From a config file too.
         let file = try decode(#"{"appProfiles": {"COM.Example.Bank": {"noAI": true}}}"#)
         #expect(!file.allowsAI(in: "com.example.bank") && file.allowsAI(in: "com.example.bank2"))
-        // In a field, and through the converter: refused, nothing sent.
         let (c, _) = field("com.example.bank", config)
         c.setInputMode(.english)
         typeKeys("@improve hello", c)
@@ -985,7 +881,6 @@ struct PerAppAcceptanceTests {
         #expect(!sendsToAI(effects) && notices(effects).contains(Self.refusalNotice))
         let run = PerAppAccGolden.Run.convert("hello", .improve)
         #expect(await send(run, config: config, app: "COM.EXAMPLE.BANK").bodies.isEmpty)
-        // A legacy per-app style does not change the request.
         var styled = PerAppAccGolden.configs.first { $0.0 == "default" }!.1
         styled.appProfiles = ["COM.TINYSPECK.SlackMacGap": AppProfile(rewriteStyles: PerAppAccGolden.configs.first { $0.0 == "styles" }!.1.rewriteStyles)]
         let zh = PerAppAccGolden.Run.convert("今天天气很好，我们出去玩吧", .improve)
@@ -997,7 +892,6 @@ struct PerAppAcceptanceTests {
     @Test func duplicateIDsDifferingOnlyInCaseResolveDeterministically() throws {
         let variants = ["com.apple.Mail": #"{"noAI": true}"#, "com.apple.mail": #"{"typeOut": true}"#,
                         "COM.APPLE.MAIL": #"{"inputLanguage": "en"}"#]
-        // The same file written in each order of its keys: always the same single entry wins.
         let orders = [["com.apple.Mail", "com.apple.mail", "COM.APPLE.MAIL"], ["COM.APPLE.MAIL", "com.apple.mail", "com.apple.Mail"],
                       ["com.apple.mail", "COM.APPLE.MAIL", "com.apple.Mail"]]
         var winners: Set<String> = [], profiles: [AppProfile] = []
@@ -1011,13 +905,11 @@ struct PerAppAcceptanceTests {
                 winners.formUnion(mailKeys)
                 let profile = try #require(config.profile(for: "com.apple.mail"))
                 profiles.append(profile)
-                // Every spelling gets that one profile, and every setting comes from it (not a mix).
                 for app in ["com.apple.mail", "COM.APPLE.MAIL", "com.apple.Mail", "Com.apple.mail"] {
                     #expect(config.profile(for: app) == profile, "\(app)")
                     #expect(config.allowsAI(in: app) == (profile.noAI != true))
                     #expect(config.applying(app: app).typeOut == (profile.typeOut ?? config.typeOut))
                 }
-                // Saved and loaded: still one.
                 let again = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
                 #expect(again.appProfiles.keys.filter { $0.lowercased() == "com.apple.mail" }.count == 1)
                 #expect(again.profile(for: "com.apple.mail") == profile)
@@ -1025,8 +917,6 @@ struct PerAppAcceptanceTests {
         }
         #expect(winners.count == 1, "\(winners)")
         #expect(Set(profiles.map { "\($0)" }).count == 1)
-        // Set in code with several spellings: asking with a spelling that isn't a key gives the same answer every time,
-        // however the dictionary was built.
         var answers: Set<String> = []
         for order in orders {
             var config = base()
@@ -1044,30 +934,25 @@ struct PerAppAcceptanceTests {
         }
         let config = base([
             "com.secret.one": AppProfile(noAI: true),
-            "com.secret.two": AppProfile(rewriteStyles: []),  // no rewrite styles: a setting
+            "com.secret.two": AppProfile(rewriteStyles: []),
             "com.secret.three": AppProfile(typeOut: false),
             "com.secret.empty": AppProfile(),
             "com.secret.allowed": AppProfile(noAI: false),
         ])
         let three = report(config)
         #expect(three.diagnostics.appProfiles == 3)
-        // The one line that counts apps (other lines, a model id among them, may hold digits of their own).
         let appLines = three.lines.filter { $0.lowercased().contains("app") && !$0.hasPrefix("AllInOneIME:") }
         #expect(appLines.count == 1 && appLines[0].hasSuffix("3") && !appLines[0].contains("5"), "\(three.lines)")
         #expect(!three.url.absoluteString.lowercased().contains("secret"))
-        // Only profiles that set nothing: as with none at all.
         let none = report(base(["com.secret.empty": AppProfile(), "com.secret.allowed": AppProfile(noAI: false)]))
         #expect(none.diagnostics.appProfiles == 0 && none.lines == report(base()).lines)
-        // From a file with spellings of one id: one app.
         let file = try decode(#"{"appProfiles": {"com.apple.Mail": {"noAI": true}, "com.apple.mail": {"noAI": true}, "x.y": {}}}"#)
         #expect(report(file).diagnostics.appProfiles == 1)
     }
 
-    /// Point 6 ("never losing the rest of the config"): a spelling of the id that sets nothing must not shadow one that
-    /// sets something, or the setting would be gone on load and from the file on the next save.
     @Test func aCaseDuplicateThatSetsNothingNeverHidesOneThatDoes() throws {
         let empties = ["{}", #"{"noAI": false}"#, #"{"noAI": false, "colour": "red", "inputLanguage": "xx"}"#, #"{"typeOut": "yes"}"#]
-        let spellings = ["COM.APPLE.MAIL", "com.apple.Mail", "Com.Apple.Mail"]  // all sort before "com.apple.mail"
+        let spellings = ["COM.APPLE.MAIL", "com.apple.Mail", "Com.Apple.Mail"]
         for empty in empties {
             for spelling in spellings {
                 for setFirst in [true, false] {
@@ -1080,13 +965,11 @@ struct PerAppAcceptanceTests {
                     for app in ["com.apple.mail", spelling, "COM.apple.MAIL"] {
                         #expect(!config.allowsAI(in: app), "\(label), asked as \(app)")
                     }
-                    // Saved and loaded: still there.
                     let again = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
                     #expect(!again.allowsAI(in: "com.apple.mail") && again.appProfiles.count == 1, "\(label)")
                 }
             }
         }
-        // Two that set something and one that doesn't: one of the two, always the same, whatever the order in the file.
         var winners: Set<String> = []
         for order in [[0, 1, 2], [2, 1, 0], [1, 2, 0]] {
             let entries = [("COM.APPLE.MAIL", "{}"), ("com.apple.Mail", #"{"typeOut": true}"#), ("com.apple.mail", #"{"noAI": true}"#)]
@@ -1097,13 +980,10 @@ struct PerAppAcceptanceTests {
             winners.formUnion(kept.keys)
         }
         #expect(winners.count == 1, "\(winners)")
-        // A different app's empty profile is not touched by this (it's simply dropped on save).
         let other = try decode(#"{"appProfiles": {"com.example.empty": {}, "com.apple.mail": {"noAI": true}}}"#)
         #expect(other.appProfiles.count == 2 && !other.allowsAI(in: "COM.APPLE.MAIL"))
     }
 
-    /// Settings → Apps through `Config`: a change under another spelling of an app's id updates its one entry (never a
-    /// second), removing takes every spelling, and a lookup prefers the entry that sets something, whatever the spelling.
     @Test func addingASecondSpellingUpdatesTheExistingEntry() {
         func spellings(_ c: Config) -> [String] { c.appProfiles.keys.filter { $0.lowercased() == "com.apple.mail" }.sorted() }
         var config = base(["com.apple.Mail": AppProfile(noAI: true)])
@@ -1113,23 +993,18 @@ struct PerAppAcceptanceTests {
         config.changeProfile(for: "COM.APPLE.MAIL") { $0.inputLanguage = .english }
         #expect(spellings(config) == ["com.apple.Mail"] && config.profile(for: "com.apple.mail")?.inputLanguage == .english)
         #expect(!config.allowsAI(in: "com.apple.mail") && config.applying(app: "COM.apple.mail").typeOut)
-        // A new app is added as given; other apps untouched.
         config.changeProfile(for: "com.example.New") { $0.noAI = true }
         #expect(config.appProfiles["com.example.New"] == AppProfile(noAI: true) && config.appProfiles.count == 2)
-        // Two spellings already in memory (an empty one sorting first): a lookup by any spelling, the exact one too,
-        // finds the one that sets something; a change leaves one entry, keeping what was set.
         var two = base(["COM.APPLE.MAIL": AppProfile(), "com.apple.mail": AppProfile(noAI: true)])
         for app in ["COM.APPLE.MAIL", "com.apple.mail", "com.apple.Mail"] {
             #expect(two.profile(for: app) == AppProfile(noAI: true) && !two.allowsAI(in: app), "\(app)")
         }
         two.changeProfile(for: "COM.APPLE.MAIL") { $0.typeOut = false }
         #expect(spellings(two).count == 1 && two.profile(for: "com.apple.mail") == AppProfile(typeOut: false, noAI: true))
-        // Removing by any spelling takes every spelling, and nothing else.
         var many = base(["com.apple.Mail": AppProfile(noAI: true), "com.apple.mail": AppProfile(typeOut: true),
                          "COM.APPLE.MAIL": AppProfile(), Self.slack: AppProfile(noAI: true)])
         many.removeProfile(for: "Com.Apple.Mail")
         #expect(spellings(many).isEmpty && many.allowsAI(in: "com.apple.mail") && many.appProfiles.keys.sorted() == [Self.slack])
-        // A change that leaves it setting nothing removes it when asked to (as the input menu does), every spelling too.
         var off = base(["com.apple.Mail": AppProfile(noAI: true), "com.apple.mail": AppProfile()])
         off.changeProfile(for: "com.apple.mail", dropsEmpty: true) { $0.noAI = false }
         #expect(spellings(off).isEmpty && off.allowsAI(in: "com.apple.mail"))

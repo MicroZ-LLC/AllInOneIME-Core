@@ -3,15 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A follow-up typed in Zhuyin (`PinyinScheme.zhuyin`) after an answer (an @question conversation's next question, a
-/// refine instruction): its first key goes to the engine when it starts a syllable, a digit (1 ㄅ) or a mark (- ㄦ) as a
-/// letter does, as in level one: never taken as an answer's number, nor sent back to the command's draft (which hid the
-/// conversation). A tone's digit with nothing typed starts nothing (it is as before); in full pinyin digits still pick.
 @Suite(MacTerms())
 struct FollowUpZhuyinTests {
-    /// `FakeEngine` with Zhuyin's other keys as rime-bopomofo has them: those of its initials that aren't letters (its
-    /// `speller/initials`: 1 ㄅ, 2 ㄉ, 5 ㄓ, 8 ㄚ, 9 ㄞ, 0 ㄢ, , ㄝ, . ㄡ, / ㄥ, ; ㄤ, - ㄦ) start a syllable or go on with one;
-    /// a tone (3 4 6 7) only goes on with one.
     final class ZhuyinKeysEngine: PinyinEngine {
         let base = FakeEngine()
 
@@ -43,8 +36,6 @@ struct FollowUpZhuyinTests {
         for ch in s { _ = c.handleKeyDown(ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    /// "@question what is rust" ⏎, answered: a conversation, its answer the row numbered 1; Chinese input on, typed in
-    /// `scheme`.
     func conversation(_ scheme: PinyinScheme = .zhuyin) throws -> (Composer, ZhuyinKeysEngine) {
         let engine = ZhuyinKeysEngine()
         let c = Composer(engine: engine, actionKey: .enter)
@@ -70,7 +61,6 @@ struct FollowUpZhuyinTests {
             let response = c.handleKeyDown(k(key))
             #expect(response.handled && commits(response).isEmpty, "\(key)")
             #expect(c.isQuestionChat && c.refineIsComposing && engine.rawInput == key, "\(key)")
-            // The syllable goes on (a tone), and ⏎ asks it.
             _ = c.handleKeyDown(k("3"))
             #expect(engine.rawInput == key + "3" && c.isQuestionChat, "\(key)")
             let asked = c.handleKeyDown(enterKey).effects.contains { if case .startRefine = $0 { true } else { false } }
@@ -79,11 +69,9 @@ struct FollowUpZhuyinTests {
     }
 
     @Test func aToneWithNothingTypedAndFullPinyinsDigitsAreAsBefore() throws {
-        // A tone starts no syllable: nothing is given to the engine, the conversation stays.
         let (tone, engine) = try conversation()
         _ = tone.handleKeyDown(k("3"))
         #expect(engine.rawInput.isEmpty && !tone.refineIsComposing && tone.isQuestionChat && tone.refineText.isEmpty)
-        // Full pinyin: 1 picks the answer, - starts the next question (2026-12-16).
         let (full, _) = try conversation(.full)
         #expect(commits(full.handleKeyDown(k("1"))) == ["A language."])
         let (mark, markEngine) = try conversation(.full)
@@ -91,7 +79,6 @@ struct FollowUpZhuyinTests {
         #expect(mark.isQuestionChat && (mark.refineIsComposing || !markEngine.rawInput.isEmpty), "composing=\(mark.refineIsComposing) raw=\(markEngine.rawInput) text=\(mark.refineText)")
     }
 
-    /// The same in a refine line after other results (`@improve`'s): the line, not a version's number.
     @Test func aRefineLineStartsTheSameWay() throws {
         let engine = ZhuyinKeysEngine()
         let c = Composer(engine: engine, actionKey: .enter)

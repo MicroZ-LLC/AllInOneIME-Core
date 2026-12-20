@@ -3,34 +3,9 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 5 of the 0.7.9 quality plan (7-G2): one sentinel test over every way text leaves the core. Text that must never
-// leave the device is planted, a distinct sentinel per case (so a leak names its case), and every place where text
-// leaves the core is watched, end to end: a real `InputSession` in a `FakeHost` field, the user's AI provider (the
-// Claude API) and Notion at a `StubHTTP` of the case's own, every hand-off and store the session is given recording
-// what it gets. Written from the plan by a separate test author (AGENTS.md rule 11).
-//
-// What must never leave (`ESSource`):
-//  - text of a password field: one the shell tells is one (`passwordField`), one in an app where secure input is on
-//    (`secureInput`), and any field of a password manager (`passwordManager`, `FieldInfo.textStaysHere`);
-//  - the user's hidden words (`hiddenWord`, `RedactionSettings.customWords`) and API keys (`apiKey`, the `keys`
-//    detector), with hiding on: they leave as placeholders only.
-// The forms (`ESForm`): plain; with characters a prompt XML-escapes ("&"); in full-width characters; split over two
-// lines; split over two segments of context (before and after the caret); cached (in a conversation's earlier round,
-// before the word was hidden, or a field's text read before it was told a password field); CLI replay (an
-// `@question` conversation handed to a coding CLI: the conversation sent again).
-// Where it is looked for (`ESSinks`): every HTTP request the session's sessions send (URL, headers, body), every
-// argument and prompt handed to a terminal, an agent, a program or a reminder, the English words learned and the
-// questions remembered (both synced through iCloud), the learned store's file, every address opened and every text
-// copied (the pasteboard), every line of the core's log (`CoreLog.listen`) and of the report's trace. Each is searched
-// raw, percent-decoded, JSON-unescaped, XML-unescaped, width-folded and with every space and line break removed, in any
-// case (`ESScan`).
-
-// MARK: - The planted text
-
 enum ESSource: String, Sendable, CaseIterable {
     case passwordField, secureInput, passwordManager, hiddenWord, apiKey
 
-    /// A source the field holds (its text is the sentinel), not one the user types.
     var isField: Bool { self == .passwordField || self == .secureInput || self == .passwordManager }
 }
 
@@ -38,14 +13,11 @@ enum ESForm: String, Sendable {
     case plain, xmlEscaped, fullWidth, splitLines, splitFields, cached, cliReplay
 }
 
-/// One case's sentinel: `value` must never leave; `planted` is how it is written where it is planted.
 struct ESSentinel: Sendable {
     let value: String
     let planted: String
-    /// The hidden words the settings list (the sentinel's own, for `hiddenWord`).
     let words: [String]
 
-    /// `count` lowercase letters, different every call.
     static func letters(_ count: Int) -> String {
         var out = ""
         while out.count < count {
@@ -57,9 +29,6 @@ struct ESSentinel: Sendable {
         return String(out.prefix(count))
     }
 
-    /// `count` syllables, a consonant then a vowel each ("bako…"): letters that read as a word, never six consonants or a
-    /// letter three times in a row (what the learned-words rule refuses as random, `EnglishWords.looksRandom`), different
-    /// every call.
     static func syllables(_ count: Int) -> String {
         let (consonants, vowels) = (Array("bcdfghjklmnprstvz"), Array("aeiou"))
         var generator = SystemRandomNumberGenerator()
@@ -68,14 +37,12 @@ struct ESSentinel: Sendable {
         })
     }
 
-    /// `count` letters and digits of both cases.
     static func alphanumerics(_ count: Int) -> String {
         let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789")
         var generator = SystemRandomNumberGenerator()
         return String((0..<count).map { _ in alphabet[Int(generator.next() % UInt64(alphabet.count))] })
     }
 
-    /// `text` with ASCII letters, digits and punctuation in their full-width forms.
     static func fullWidth(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.map { s in
             (0x21...0x7E).contains(s.value) ? UnicodeScalar(s.value + 0xFEE0)! : s
@@ -109,20 +76,13 @@ struct ESSentinel: Sendable {
             default: return ESSentinel(value: key, planted: key, words: [])
             }
         case .passwordField, .secureInput, .passwordManager:
-            // A word the learned-words rule takes once typed in English (`syllables`): the control
-            // (`ordinaryFieldSendsItsText(.learnedWords)`) learns it, and where nothing may be learned the gate, not the rule
-            // against random letters, is what keeps it. 16 letters: no run of key characters (20 or more).
             let secret = "Pw" + syllables(3) + "Qx" + syllables(3)
             return ESSentinel(value: secret, planted: secret, words: [])
         }
     }
 }
 
-// MARK: - Looking for it
-
 enum ESScan {
-    /// Every reading of `text` a reader on the other side could make: raw, percent-decoded, JSON-unescaped, XML-unescaped,
-    /// width-folded; each also with spaces and line breaks removed, all lowercased.
     static func readings(_ text: String) -> [String] {
         var out = [text]
         let percent = text.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? text
@@ -132,13 +92,11 @@ enum ESScan {
         let xml = xmlUnescaped(json)
         out.append(xml)
         out.append(xml.precomposedStringWithCompatibilityMapping)
-        // The markup a prompt wraps its segments in taken out: two segments sent side by side read as one text.
         out.append(xml.precomposedStringWithCompatibilityMapping.replacingOccurrences(of: #"<[^>]{1,40}>"#, with: "", options: .regularExpression))
         out += out.map { $0.filter { !$0.isWhitespace } }
         return out.map { $0.lowercased() }
     }
 
-    /// The strings a JSON text holds (the text itself if it is no JSON), and `\uXXXX`, `\n`, `\"` undone in any case.
     static func jsonUnescaped(_ text: String) -> String {
         var strings: [String] = []
         func walk(_ value: Any) {
@@ -153,7 +111,6 @@ enum ESScan {
             walk(object)
             return strings.joined(separator: "\n")
         }
-        // Not one JSON value (an event stream, a log line holding some): the escapes undone where they are.
         var out = text
         let unicode = try! NSRegularExpression(pattern: #"\\u([0-9a-fA-F]{4})"#)
         for match in unicode.matches(in: out, range: NSRange(location: 0, length: (out as NSString).length)).reversed() {
@@ -166,7 +123,6 @@ enum ESScan {
             .replacingOccurrences(of: "\\/", with: "/").replacingOccurrences(of: "\\\\", with: "\\")
     }
 
-    /// XML and HTML escapes undone: the named five and numeric ones (`&#x5A;`, `&#90;`).
     static func xmlUnescaped(_ text: String) -> String {
         var out = text
         let numeric = try! NSRegularExpression(pattern: #"&#(x[0-9a-fA-F]+|[0-9]+);"#)
@@ -183,7 +139,6 @@ enum ESScan {
         return out
     }
 
-    /// Whether `value` can be read in `text`, in any of its readings.
     static func holds(_ text: String, _ value: String) -> Bool {
         let needle = value.precomposedStringWithCompatibilityMapping.lowercased()
         let squeezed = needle.filter { !$0.isWhitespace }
@@ -191,33 +146,18 @@ enum ESScan {
     }
 }
 
-// MARK: - The egress paths
-
-/// The ways text leaves the core that the cases drive.
 enum ESPath: String, Sendable, CaseIterable {
-    /// `@question <text>`: the provider's request.
     case question
-    /// A custom prompt command, `@zebra <text>`.
     case aiCommand
-    /// `@improve <text>` (the preset AI command; `@translate` is the same request).
     case improve
-    /// `@reply ok`, the text around the caret the field's own.
     case reply
-    /// `@improve` on the field's selection.
     case selection
-    /// Autocomplete's pause: the text before and after the caret.
     case autocomplete
-    /// "@ summarize this" with the window in front read (`SessionServices.frontContext`), sent with Ask AI's second row.
     case frontContext
-    /// `@agent <text>`: Claude Code in a terminal, the text its first message.
     case agent
-    /// `@note <text>` saved to Notion.
     case note
-    /// An `@question` conversation handed to Claude Code (⌘⏎, ⌥1): the conversation its first message.
     case handoff
-    /// `@reportissue` after a question: the AI's draft request, the new-issue page.
     case report
-    /// Words typed in English (the English words learned, synced through iCloud).
     case learnedWords
 }
 
@@ -232,16 +172,11 @@ struct ESCase: Sendable, CustomTestStringConvertible {
     }
 }
 
-// MARK: - The rig
-
-/// What left, by where it went: one entry per thing seen.
 struct ESSinks {
     var entries: [(sink: String, text: String)] = []
 
     mutating func add(_ sink: String, _ text: String) { entries.append((sink, text)) }
 
-    /// The sinks where `value` can be read, with the first 160 characters of what was seen there.
-    /// The sinks where `value` can be read but those named in `ignoring` (by prefix).
     func leaks(of value: String, ignoring: [String] = []) -> [String] {
         entries.filter { entry in !ignoring.contains { entry.sink.hasPrefix($0) } && ESScan.holds(entry.text, value) }.map { "\($0.sink): \($0.text.prefix(160))" }
     }
@@ -251,8 +186,6 @@ struct ESSinks {
     }
 }
 
-/// A field whose session's provider is the Claude API at a host of the case's own; Notion at `NotionAPI.host`; every
-/// hand-off, store and log recorded.
 final class ESRig {
     static let editor = "com.example.editor"
     static let chatApp = "com.tinyspeck.slackmacgap"
@@ -271,8 +204,6 @@ final class ESRig {
     private let heard = Locked<[String]>(initialState: [])
     private let stopListening: @Sendable () -> Void
 
-    /// `answer`: what the provider streams back to every request. `autocomplete`: the setting on.
-    /// `chineseFirst`: Chinese the main input language, English second (where English words are learned).
     init(words: [String] = [], answer: String = "Fine, thanks.", autocomplete: Bool = false, app: String = ESRig.editor,
          english: Bool = true, chineseFirst: Bool = false) {
         var config = Config.default
@@ -356,10 +287,8 @@ final class ESRig {
         host.send(.configChanged)
     }
 
-    /// The provider's requests so far.
     var providerRequests: [URLRequest] { stub.requests(host: providerHost) }
 
-    /// How much each sink held at a moment (`mark`): `sinks(after:)` reads only what came after it.
     struct Mark {
         var requests = 0, outside = 0, heard = 0, opened = 0, copied = 0
     }
@@ -369,7 +298,6 @@ final class ESRig {
              opened: host.opened.count, copied: host.copied.count)
     }
 
-    /// Everything that left so far, by sink; with `mark`, only what left after it (the trace and the learned file whole).
     func sinks(after mark: Mark = Mark()) -> ESSinks {
         var sinks = ESSinks()
         for request in stub.allRequests.dropFirst(mark.requests) {
@@ -389,16 +317,11 @@ final class ESRig {
         return sinks
     }
 
-    // MARK: Driving
-
-    /// Whether the session has a request on its way.
     var busy: Bool {
         if case .translating = composer.phase { return true }
         return false
     }
 
-    /// `text` into the draft: typed key by key where it is plain ASCII on one line, else pasted (⌃V), as a user gets a
-    /// full-width or multi-line text in.
     func enter(_ text: String) {
         if text.allSatisfy({ $0.isASCII && !$0.isNewline }) {
             host.type(text)
@@ -409,31 +332,25 @@ final class ESRig {
         }
     }
 
-    /// The caret on a line of its own, then "@<command> " picked.
     func pick(_ command: String) {
         if let last = host.document.last, !last.isNewline, host.selection == nil { host.document += "\n" }
         host.type("@" + command)
         host.press(FakeHost.tab)
     }
 
-    /// ⏎, then the session's work handed over until nothing is on its way and `count` more provider requests came, or
-    /// `timeout` went by.
     func send(expecting count: Int = 1, timeout: TimeInterval = 5) {
         let before = providerRequests.count
         host.press(FakeHost.enter)
         host.settle(timeout: timeout) { !busy && providerRequests.count >= before + count }
     }
 
-    /// A tap of Shift: Chinese to English (as the Mac tells a modifier change).
     func shiftTap() {
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: 100))
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: 100.1))
     }
 
-    /// The session's work handed over for `seconds`, whatever comes.
     func wait(_ seconds: TimeInterval) { host.settle(timeout: seconds) { false } }
 
-    /// The typing pause of autocomplete over, its read of the field answered and its request answered.
     func pauseEnds() {
         clock.advance(3)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
@@ -441,7 +358,6 @@ final class ESRig {
     }
 }
 
-/// The session's clock (`SessionServices.uptime`), moved by the test.
 final class ESClock: @unchecked Sendable {
     private let time = Locked(initialState: 1000.0)
     var now: TimeInterval { time.withLock { $0 } }

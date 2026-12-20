@@ -1,11 +1,5 @@
 import Foundation
 
-/// Script extensions in the settings document: the folders they are read from (`Config.extensionFolders`: one added by
-/// its path, one removed; a folder found by the Mac's Spotlight hidden or shown again), and what is in them, each bundle
-/// and script an item with its own fields: its switch (`Config.disabledExtensions`), a bundle's preferences
-/// (`Config.extensionPreferences`; a password in the secret store, as a key is), its commands' switches, and under a
-/// command that declares a completion source its switch (0.6.7.1 §2) and whether it is in the @ list, or why it is
-/// refused.
 extension SettingsSchema {
     mutating func scriptExtensions() -> [Field] {
         var fields: [Field] = []
@@ -14,7 +8,6 @@ extension SettingsSchema {
                             help: tr("选择放脚本或扩展包的文件夹", "Choose a folder of scripts or extension bundles"))
         folders.actions = [SettingsAction.add]
         (folders.textActions, folders.picker) = ([SettingsAction.add], .folder)
-        // On Windows written as Windows writes a path (`%USERPROFILE%\…`); one typed so is taken (`typedOnWindows`).
         let windows = platform == .windows
         folders.placeholder = windows ? ExtensionStore.windowsShown(ExtensionStore.defaultFolder) : ExtensionStore.defaultFolder
         let listed = ExtensionStore.folders(config, found: [])
@@ -36,8 +29,6 @@ extension SettingsSchema {
                                                                                  environment: ProcessInfo.processInfo.environment)
                                                  : ExtensionStore.abbreviated(path))
             case SettingsAction.remove, SettingsAction.hide, SettingsAction.show:
-                // By its id (its path as the config keeps it), or the folder however it was written when it was added
-                // (on Windows a path in the home folder is kept from "~").
                 let listed = ExtensionStore.folders(store.config, found: [])
                 let item = windows ? action.item.map {
                     ExtensionStore.typedOnWindows($0, home: NSHomeDirectory(), environment: ProcessInfo.processInfo.environment)
@@ -80,7 +71,6 @@ extension SettingsSchema {
         return fields
     }
 
-    /// A bundle's switch, its preferences, and its commands' switches while it is on.
     mutating func bundleFields(_ bundle: ExtensionBundle, commands: [ScriptCommand]) -> [Field] {
         var fields: [Field] = []
         let store = store
@@ -133,15 +123,6 @@ extension SettingsSchema {
         return fields
     }
 
-    /// The completion source `command` declares (0.6.7.1 §2), under its switch: its own switch (on by default, 0.6.7.2:
-    /// the user's own and a trusted source's, one from any other source once approved; turned off, kept off),
-    /// saying what it does (it runs the script in the background; one that queries gets what you type after its prefix),
-    /// then that its source's repository is too large, or can't be read all, to check for changes (it can't be turned on),
-    /// why it can't show
-    /// (the magic key), that it changed since it was turned on (an update of an extension source whose updates aren't
-    /// trusted: off until turned on again), that Suggestions are off, or how it is doing (its items, last refresh, last
-    /// error); then "Show in the @ list" (`commandListSwitch`); or why its declaration is refused. None for a command that
-    /// declares none.
     mutating func extensionCompletionFields(_ command: ScriptCommand) -> [Field] {
         var fields: [Field] = []
         switch command.completion {
@@ -172,7 +153,6 @@ extension SettingsSchema {
             let id = field.id
             add(field, to: &fields) { value in
                 let on = Self.bool(value)
-                // Too large to check for changes, or not all of it can be read: it can't be turned on (turned off, it can).
                 if on, let cantTurnOn = state.cantTurnOn { throw SettingsProblem(.badValue, field: id, message: cantTurnOn) }
                 store.config.setCompletionSource(source, of: command, enabled: on, root: root, sha256: sha256)
             }
@@ -181,6 +161,5 @@ extension SettingsSchema {
         return fields
     }
 
-    /// A bundle's or a command's switch: "extensions.on." and its id in `Config.disabledExtensions`.
     static func switchID(_ id: String) -> String { "extensions.on." + id }
 }

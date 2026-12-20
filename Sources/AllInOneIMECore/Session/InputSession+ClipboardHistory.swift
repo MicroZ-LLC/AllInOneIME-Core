@@ -1,19 +1,13 @@
 import Foundation
 
 extension InputSession {
-    // MARK: - Opening
 
-    /// Whether `event` is the paste-anywhere key (`ModifierRoles.pasteAnywhere` with V: ⌃V on the Mac), nothing else held.
     public func isPasteAnywhere(_ event: KeyEvent) -> Bool {
         guard let paste = composer.modifierRoles.pasteAnywhere else { return false }
         return event.modifiers.subtracting(.capsLock).subtracting(.sides) == Modifiers.kind(paste)
             && event.charactersIgnoringModifiers.lowercased() == "v"
     }
 
-    /// Where ⌃V opens the panel: the history on and kept by the shell, the panel allowed in this field
-    /// (`clipboardPanelAllowed`), no secure input, no voice, and a command's text or a conversation's follow-up line that
-    /// takes ⌃V (true; not while the history isn't allowed: there ⌃V is as before) or nothing composed but Code's word
-    /// (false). Nil: ⌃V is as before 0.6.8.
     func clipboardOpensIn() -> Bool? {
         let state = services.clipboardHistory.state()
         guard services.loadSettings().clipboardHistoryOn, state != .unavailable, clipboardPanelAllowed, !secureInputActive(),
@@ -23,15 +17,6 @@ extension InputSession {
         return composesBesidesCodeWord ? nil : false
     }
 
-    /// Before suggestions' rows and the composer have `event` (with `context`, what the field said with it): ⌃V opens the
-    /// panel (the clipboard read first, once the key is done: `SessionOutput.readClipboard`), and while it shows, its keys
-    /// (`clipboardKey`). Nil: the key goes on.
-    ///
-    /// ⏎ or Tab pressed while a longer history's rows for the filter are on their way (`putOnFound`) puts the first of
-    /// them in before any key typed after it, whatever that key is: never a filter's key then. One that types (it has
-    /// text: `KeyEvent.printableText`) is held, and follows once they are in (`clipboardFound`); any other the session
-    /// can't hand on to the app later (⏎ there, ⌫, an arrow, ⌘S): their rows are found now if they can be without a wait,
-    /// and the key goes on as it would after them (`clipboardFoundNow`).
     func clipboardBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
         if clipboard.putOnFound {
             if event.printableText != nil {
@@ -44,7 +29,6 @@ extension InputSession {
         }
         if clipboard.shown { return clipboardKey(event) }
         if clipboard.reading != nil {
-            // A key before the clipboard was read: the panel isn't shown for it; ⌃V again is as ⌃V again.
             let command = clipboard.reading?.command ?? false
             clipboard.reading = nil
             if isPasteAnywhere(event) {
@@ -56,7 +40,6 @@ extension InputSession {
         clipboardTookKey()
         autocompleteLeft(.ignored)
         if !command {
-            // Code's word goes in as typed; a paste ends the token, and suggestions' rows go (the history takes their place).
             if let word = composer.codeWord {
                 perform(composer.endCodeWord())
                 lastTyped.typedIn(word, at: ProcessInfo.processInfo.systemUptime)
@@ -71,19 +54,16 @@ extension InputSession {
         return true
     }
 
-    /// The clipboard as read for ⌃V (`id`, below 0): the panel with it and the history, unless the field changed
-    /// meanwhile (a command sent, something composed); with nothing to show, the composer's notice.
     func clipboardRead(_ content: ClipboardContent, id: Int) {
         guard let reading = clipboard.reading, reading.id == id else { return }
         clipboard.reading = nil
         guard clipboardOpensIn() == reading.command else { return }
         let rows = clipboardRows(content)
         guard !rows.isEmpty else { return say(composer.messages.nothingToPaste) }
-        clipboardForget()  // an earlier panel's filter: never these rows'
+        clipboardForget()
         clipboard = ClipboardHistoryField(reads: clipboard.reads, rows: rows, all: rows, shown: true, command: reading.command,
                                           first: services.clipboardHistory.firstShowing(),
                                           passesPasteKey: rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey())
-        // A longer history: what its rows are found by, worked out off the session's thread from now.
         if clipboardFilters, !ClipboardFilter.filtersAtOnce(rows) {
             clipboard.index = ClipboardFilter.Index(rows, language: UIText.language)
         }
@@ -91,9 +71,6 @@ extension InputSession {
         emit(.panel(clipboardPanel()))
     }
 
-    /// The panel's rows, newest first: an image on the clipboard unless it is the history's newest (its kept row stands for
-    /// it then), else its text unless it is the history's newest; the history's texts and images
-    /// (`Config.clipboardHistoryKept` at most), each once; how to keep a history, where it can't yet.
     func clipboardRows(_ content: ClipboardContent) -> [ClipboardHistoryField.Row] {
         let history = services.clipboardHistory
         let items = Array(history.items().prefix(services.loadSettings().clipboardHistoryKept))
@@ -103,7 +80,6 @@ extension InputSession {
         case .image:
             if !(items.first?.image != nil && history.clipboardIsNewest()) { rows.append(.image) }
         case let .text(text):
-            // As the history would have kept it: some text, not too long.
             if text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength,
                !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, items.first?.text != text {
                 rows.append(.text(text, copiedAt: nil))
@@ -119,27 +95,14 @@ extension InputSession {
         return rows
     }
 
-    /// Whether the panel shows (from the clipboard's read for ⌃V until it is hidden or a row goes in).
     public var clipboardShown: Bool { clipboard.shown }
 
-    // MARK: - Keys
-
-    /// A key the panel takes: no long press of Shift with it (as every key suggestions' rows see).
     func clipboardTookKey() {
         shiftHold.keyDown()
         suggesting.shift += 1
         holdHintEnds()
     }
 
-    /// While the panel shows: ↓ ↑ move the choice around the ends (a selection ends), ⇧↓ ⇧↑ extend the selection from the
-    /// row chosen when it started, with more rows than a page ← → turn it (`ListPage`; a selection ends), typing filters the
-    /// history outside a command, however many rows it has (`clipboardFilterKey`), ⏎ keypad Enter and Tab put in what is
-    /// selected (nothing where the filter keeps no row; a longer history's rows for the filter not in yet, the first of
-    /// them once they are, before any key after it: `clipboardFound`, `clipboardBeforeKey`), Esc (and → on one page) hide
-    /// the panel, ⌃V again hides it and pastes as the app does (0.6.8.2: outside a command the app's own paste key where
-    /// it can be posted, `PlatformAction.passPasteKey`, ⌘V in an app and ⌃V in a terminal; else ⌃V as it is, the app's:
-    /// false; in a command the composer's: nil), ⌃⌦ with pinyin composed only hides it. Any other key hides it and goes
-    /// on (nil): digits are typed (or filter), never pick.
     func clipboardKey(_ event: KeyEvent) -> Bool? {
         if isPasteAnywhere(event) {
             clipboardTookKey()
@@ -153,7 +116,7 @@ extension InputSession {
             clipboardTookKey()
             if !clipboard.command { emit(.rowsTookKey) }
             let (down, count) = (event.key == .arrow(.down), clipboard.rows.count)
-            guard count > 0 else { return true }  // the filter keeps no row
+            guard count > 0 else { return true }
             if modifiers == [.shift] {
                 if clipboard.anchor == nil { clipboard.anchor = clipboard.chosen }
                 clipboard.chosen = min(max(clipboard.chosen + (down ? 1 : -1), 0), count - 1)
@@ -165,12 +128,9 @@ extension InputSession {
             emit(.panel(clipboardPanel()))
             return true
         }
-        // ← → turn the page with no filter typed; with one, → puts it in as typed (`clipboardSideArrow`).
         if modifiers.isEmpty, let taken = clipboardSideArrow(event) { return taken }
         if let taken = clipboardFilterKey(event, modifiers: modifiers) { return taken }
         guard modifiers.isEmpty else {
-            // ⌃⌦ deletes the highlighted candidate (`Composer.deleteCandidate`): not one the history's rows hid. With
-            // nothing composed it goes on as it would (the app's; in a command's text, ⌦).
             let deletes = event.key == .forwardDelete && modifiers == .control && composer.engineState.isComposing
             if deletes { clipboardTookKey() }
             clipboardHide()
@@ -179,14 +139,11 @@ extension InputSession {
         switch event.key {
         case .enter, .keypadEnter, .tab:
             clipboardTookKey()
-            // A longer history's rows for the filter aren't in yet: none goes in now, never one shown for what was typed
-            // before; the first of them once they are (`clipboardFound`).
             if clipboard.found != clipboard.filter {
                 clipboard.putOnFound = true
                 if !clipboard.command { emit(.rowsTookKey) }
                 return true
             }
-            // The filter keeps no row: nothing goes in, the panel stays (⌫ widens it, Esc hides it).
             guard !clipboard.rows.isEmpty else {
                 if !clipboard.command { emit(.rowsTookKey) }
                 return true
@@ -204,13 +161,8 @@ extension InputSession {
         }
     }
 
-    /// Whether typing filters the rows (0.7.3): outside a command (⌃V there keeps its keys: what is typed goes into the
-    /// command's text), however many rows the history has (a page of them too: the same keys whatever its length).
     var clipboardFilters: Bool { !clipboard.command }
 
-    /// A key that types the filter (`clipboardFilters`): a letter, digit or mark (Shift too), as it is whatever the input
-    /// (no pinyin is composed in it); Space once something is typed; ⌫ the last character back. Each says `rowsTookKey`.
-    /// Nil: not the filter's (Space or ⌫ with nothing typed are as before: they hide the panel and go on).
     private func clipboardFilterKey(_ event: KeyEvent, modifiers: Modifiers) -> Bool? {
         guard clipboardFilters, modifiers.isSubset(of: .shift) else { return nil }
         switch event.key {
@@ -231,8 +183,6 @@ extension InputSession {
         return true
     }
 
-    /// The rows the filter keeps (`ClipboardFilter`; all of them with none). A longer history's are found off the
-    /// session's thread (`ClipboardFilter.Index`), the rows shown meanwhile those before (`clipboardFound`).
     private func clipboardFiltered() {
         tasks.cancel(.clipboardFilter)
         let filter = clipboard.filter
@@ -253,10 +203,6 @@ extension InputSession {
         }, filter)
     }
 
-    /// The rows `filter` keeps in a longer history, found off the session's thread (`clipboardFiltered`; by their place
-    /// in `all`): shown, unless the panel is gone or another filter is typed by now (its rows on their way). ⏎ or Tab
-    /// pressed while they were on their way (`putOnFound`): the first of them goes in, as a click puts it in; none, the
-    /// panel stays. Then the keys held after it (`clipboardHandOn`).
     func clipboardFound(_ found: [Int], filter: String) {
         guard clipboard.shown, filter == clipboard.filter else { return }
         let (put, held) = (clipboard.putOnFound, clipboard.held)
@@ -270,20 +216,13 @@ extension InputSession {
         clipboardHandOn(held)
     }
 
-    /// The rows ⏎ or Tab waits for (`putOnFound`), found now, on the session's thread, never waited for: a key came that
-    /// can't be held for them (`clipboardBeforeKey`). Found once what they are found by is worked out
-    /// (`ClipboardFilter.Index.rowsNow`); they are as `clipboardFound` has them.
     private func clipboardFoundNow() {
         let filter = clipboard.filter
-        // An index always: a short history's rows are in on the key (`clipboardFiltered`), never waited for.
         guard let found = clipboard.index.map({ $0.rowsNow(filter) }) ?? [] else { return clipboardNotFoundInTime() }
-        tasks.cancel(.clipboardFilter)  // the same rows, which would come after
+        tasks.cancel(.clipboardFilter)
         clipboardFound(found, filter: filter)
     }
 
-    /// ⏎'s rows not found yet for a key that can't be held for them (what they are found by still being worked out, off
-    /// the session's thread): nothing goes in for the ⏎, and the key goes on now, after the keys held since the ⏎; the
-    /// rows show as they come, never "no match" meanwhile.
     private func clipboardNotFoundInTime() {
         log.notice("clipboard history: ⏎'s rows not found in time, nothing put in")
         clipboard.putOnFound = false
@@ -292,30 +231,21 @@ extension InputSession {
         clipboardHandOn(held)
     }
 
-    /// The keys that type held while ⏎ or Tab waited for its rows (`ClipboardHistoryField.held`), now that it is done, in
-    /// the order typed, each as if typed now (`keyHandedOn`): what the session takes of them as it would then (pinyin, a
-    /// command, the panel's keys where it stays), and the text of each it leaves to the app put in as the app types it.
-    /// What the field said with each of its text is gone with what went in: only what it said of the field itself.
     private func clipboardHandOn(_ held: [(event: KeyEvent, context: FieldContext)]) {
         guard !held.isEmpty else { return }
         log.notice("clipboard history: \(held.count) keys typed after ⏎ handed on")
         for (event, context) in held {
-            // Whether it is a password field was taken as the key was held (`key`): not again.
             let told = FieldContext(read: context.read.intersection([.secure]), field: context.field, secure: context.secure)
             if !keyHandedOn(event, told), let text = event.printableText { emit(.commit(text)) }
         }
     }
 
-    /// `rows` shown, those `filter` keeps: the first chosen, a selection ended.
     private func clipboardKeeps(_ rows: [ClipboardHistoryField.Row], _ filter: String) {
         (clipboard.rows, clipboard.found, clipboard.putOnFound) = (rows, filter, false)
         (clipboard.chosen, clipboard.anchor, clipboard.top) = (0, nil, 0)
         log.notice("clipboard history: filtered (\(filter.count) characters, \(rows.count) of \(clipboard.all.count) rows)")
     }
 
-    /// ⌃V again (the panel showing, or before the clipboard was read for it): in a command the composer's (nil: today's
-    /// ⌃V); outside one the app's own paste key where it can be posted (`PlatformAction.passPasteKey`: true), else ⌃V as it
-    /// is (false: the app's).
     func clipboardPasteAgain(command: Bool) -> Bool? {
         if command {
             log.notice("clipboard history: ⌃V again, as it is")
@@ -331,8 +261,6 @@ extension InputSession {
         return true
     }
 
-    /// A row of the panel clicked (`index` among those shown): that row put in, alone (true); false: not ours. One shown
-    /// for what was typed before (a longer history's rows for the filter not in yet) puts nothing in.
     func clipboardPick(_ index: Int) -> Bool {
         guard clipboard.shown, index >= 0, clipboard.rows.indices.contains(clipboard.top + index) else { return false }
         guard clipboard.found == clipboard.filter else { return true }
@@ -340,11 +268,9 @@ extension InputSession {
         return true
     }
 
-    /// The wheel or the trackpad over the panel (`steps` rows, down positive): the choice moves, stopping at the first and
-    /// the last, a selection ending. True: ours.
     func clipboardScroll(_ steps: Int) -> Bool {
         guard clipboard.shown else { return false }
-        guard !clipboard.rows.isEmpty else { return true }  // the filter keeps no row
+        guard !clipboard.rows.isEmpty else { return true }
         let target = min(max(clipboard.chosen.saturatingAdding(steps), 0), clipboard.rows.count - 1)
         guard steps != 0, target != clipboard.chosen || clipboard.anchor != nil else { return true }
         (clipboard.chosen, clipboard.anchor) = (target, nil)
@@ -353,46 +279,31 @@ extension InputSession {
         return true
     }
 
-    /// The rows shown moved just enough to have the chosen one among them (`ListPage.first`).
     private func clipboardReveal() {
         clipboard.top = ListPage.first(top: clipboard.top, chosen: clipboard.chosen, count: clipboard.rows.count)
     }
 
-    /// The rows selected (⇧↓ ⇧↑ from `anchor` to the chosen one), in the panel's order; else the chosen row.
     func clipboardSelection() -> [Int] {
         guard let anchor = clipboard.anchor, anchor != clipboard.chosen else { return [clipboard.chosen] }
         return Array(min(anchor, clipboard.chosen)...max(anchor, clipboard.chosen))
     }
 
-    /// The panel hidden (→, Esc, ⌃V again, another key, the field left): the composer's panel back in a command.
     func clipboardHide() {
         let shown = clipboard.shown
         clipboardForget()
         if shown { emit(.panel(composer.wantsPanel ? panelModel() : nil)) }
     }
 
-    /// No panel any more (hidden, rows put in, the field focused, another panel's rows read): a longer history's work
-    /// stops with it, the rows a filter keeps and what they are found by (`ClipboardFilter.Index.stop`), never left to
-    /// run on.
     func clipboardForget() {
         tasks.cancel(.clipboardFilter)
         clipboard.index?.stop()
         clipboard = ClipboardHistoryField(reads: clipboard.reads)
     }
 
-    /// The field was left or closed, or a click in it: no panel, no read awaited.
     func clipboardLeft() {
         clipboardHide()
     }
 
-    // MARK: - Putting rows in
-
-    /// `picked` (rows of the panel) put in, the panel hidden. Texts in the order they were copied, oldest first (the
-    /// reverse of the rows'), one per line, each without the line breaks at its end; one alone as it was copied. Outside a
-    /// command as suggestions' rows go in (`rowByKey` first for a key, then a `commit`: in a terminal that can't take a
-    /// paste, on one line); in one, as ⌃V pastes into it (`Composer.pasteAnywhere`). An image alone: outside a command the
-    /// app's own paste key for the clipboard's (`PlatformAction.passPasteKey`), a kept one pasted (`pasteImage`); in one,
-    /// read as a screenshot; how to keep a history: where to allow it opens.
     func clipboardPut(_ picked: [Int], key: KeyEvent?) {
         let (rows, command) = (clipboard.rows, clipboard.command)
         let texts = picked.reversed().compactMap { index -> String? in
@@ -406,7 +317,6 @@ extension InputSession {
             clipboardForget()
             switch row {
             case let .keptImage(image, _)? where command:
-                // As ⌃V pastes an image into a command: `@reply` reads it as a screenshot.
                 log.notice("clipboard history: a kept image, into a command")
                 clipboardKeptImage(image.id)
             case let .keptImage(image, _)?:
@@ -415,7 +325,6 @@ extension InputSession {
                 countClipboardPaste()
                 emit(.platform(.pasteImage(id: image.id)))
             case .image? where command:
-                // Today's ⌃V in a command: the clipboard read, its image as `@reply` reads it.
                 log.notice("clipboard history: the image, as ⌃V in a command")
                 countClipboardPaste()
                 perform(composer.pasteAnywhere(nil) ?? [.showPanel])
@@ -437,13 +346,11 @@ extension InputSession {
         let text = texts.count == 1 ? texts[0] : texts.map(Self.withoutEndingLineBreaks).joined(separator: "\n")
         clipboardForget()
         log.notice("clipboard history: \(texts.count) put in (\(text.count) characters\(command ? ", into a command" : ""))")
-        // This week's stats count the paste, never what it was.
         countClipboardPaste()
         if command {
             perform(composer.pasteAnywhere(.text(text)) ?? [.showPanel])
             return
         }
-        // Line breaks into a terminal only as a paste (a line break typed there is Return): else on one line.
         let put = intoField(text)
         if key != nil { emit(.rowByKey) }
         emit(.commit(put))
@@ -452,10 +359,6 @@ extension InputSession {
         emit(.panel(nil))
     }
 
-    /// A kept image chosen inside a command (`clipboardPut`): its file (`ClipboardHistoryServices.imageFile`) read off the
-    /// session's thread, the Mac's main one (megabytes, the home folder maybe on a network volume), then put in as ⌃V
-    /// puts the clipboard's image (`clipboardKeptImageRead`), awaited as ⌃V's read of the clipboard is (`reading`: a key
-    /// meanwhile drops it). Gone: said so.
     private func clipboardKeptImage(_ id: String) {
         guard let file = services.clipboardHistory.imageFile(id) else { return clipboardNothingToPaste() }
         clipboard.reads += 1
@@ -464,37 +367,26 @@ extension InputSession {
         tasks.start(nil) { post in post(.clipboardKeptImage(try? Data(contentsOf: file), read: read)) }
     }
 
-    /// The kept image `clipboardKeptImage` read (nil: it couldn't be): into the command, unless a key came meanwhile or
-    /// the command is gone.
     func clipboardKeptImageRead(_ data: Data?, read: Int) {
         guard let reading = clipboard.reading, reading.id == read else { return }
         clipboard.reading = nil
-        // The command gone meanwhile: ⌃V's rows still shown are no longer this session's: the panel as it is now.
         guard clipboardOpensIn() == true else { return emit(.panel(composer.wantsPanel ? panelModel() : nil)) }
         guard let data else { return clipboardNothingToPaste() }
         countClipboardPaste()
         perform(composer.pasteAnywhere(.image(data)) ?? [.showPanel])
     }
 
-    /// The row chosen had nothing to put in (a kept image gone): the panel as the composer wants it, and a notice.
     private func clipboardNothingToPaste() {
         emit(.panel(composer.wantsPanel ? panelModel() : nil))
         say(composer.messages.nothingToPaste)
     }
 
-    /// `text` without the line breaks at its end: a line copied with its own.
     static func withoutEndingLineBreaks(_ text: String) -> String {
         var text = Substring(text)
         while text.last?.isNewline == true { text.removeLast() }
         return String(text)
     }
 
-    // MARK: - The panel
-
-    /// The panel while it shows: the filter typed on top, a page of the rows it keeps from `top` (`ListPage`), the chosen
-    /// one drawn selected, "✓" on those selected, no number on a row (digits are typed); the keys in the footer (the first
-    /// showing: where it's kept, how to turn it off), on its right "Clipboard" with how many are selected, how many match
-    /// and which rows show, or the notice. A filter that keeps no row: no rows, "no match".
     func clipboardPanel() -> PanelModel? {
         let filtered = !clipboard.filter.isEmpty
         guard clipboard.shown, !clipboard.rows.isEmpty || filtered else { return nil }
@@ -502,7 +394,6 @@ extension InputSession {
         let all = clipboard.rows.count, paged = ListPage.turns(all)
         let window = ListPage.window(first: ListPage.first(top: clipboard.top, chosen: clipboard.chosen, count: all), count: all)
         let selection = all == 0 ? [] : clipboardSelection()
-        // Several selected: the texts among them, which go in (an image goes in alone, so it isn't marked).
         let texts = selection.filter { !clipboard.rows[$0].isImage && clipboard.rows[$0] != .permission }
         let selected = selection.count > 1 ? Set(texts) : []
         let now = services.clipboardHistory.now()
@@ -516,31 +407,26 @@ extension InputSession {
         let footer = clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t)
         var detail = t.tr("剪贴板", "Clipboard")
         if !selected.isEmpty { detail += t.tr(" · 已选 \(selected.count) 条", " · \(selected.count) selected") }
-        // How many match once they are found (a longer history's: `clipboardFound`), not the rows shown till then.
         if filtered, clipboard.found == clipboard.filter {
             detail += all == 0 ? t.tr(" · 没有匹配", " · no match")
                 : all == 1 ? t.tr(" · 1 条匹配", " · 1 match") : t.tr(" · \(all) 条匹配", " · \(all) matches")
         }
         if let position = ListPage.position(window, count: all) { detail += " · " + position }
         let highlighted = window.contains(clipboard.chosen) ? clipboard.chosen - window.lowerBound : nil
-        // The filter on top, as a line typed into, its caret at its end.
         let input = filtered ? PanelModel.Input(prompt: t.tr("筛选 › ", "filter › "), text: clipboard.filter, caret: clipboard.filter.count) : nil
         return keyHinted(PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail))
     }
 
-    /// How large a kept image is: "820 KB", "2.4 MB".
     static func byteSize(_ bytes: Int, language: String = UIText.language) -> String {
         let megabyte = 1024.0 * 1024.0
         if Double(bytes) >= megabyte {
             let size = String(format: "%.1f", Double(bytes) / megabyte)
-            // A decimal comma where the language writes one.
             let comma = ["de", "fr", "es", "pt"].contains { language.hasPrefix($0) }
             return (comma ? size.replacingOccurrences(of: ".", with: ",") : size) + " MB"
         }
         return "\(max(1, Int((Double(bytes) / 1024).rounded()))) KB"
     }
 
-    /// An image row's icon: a kept image's thumbnail (drawn where the shell can read it, else an image icon); none for text.
     static func clipboardRowIcon(_ row: ClipboardHistoryField.Row) -> IconToken? {
         switch row {
         case let .keptImage(image, _):
@@ -552,13 +438,8 @@ extension InputSession {
         }
     }
 
-    /// The most of a text's first line a row shows.
     static let clipboardRowLength = 80
 
-    /// A row's text and comment: a text's first line that isn't blank, trimmed, with "+N lines" or its length and how
-    /// long ago it was copied (or that it is on the clipboard); the image on the clipboard, with how ⌃V pastes it where ⏎
-    /// can't (`passesPasteKey` false); a kept image's size, how large it is and when it was copied (where ⏎ can't paste it,
-    /// that it puts it on the clipboard); how to keep a history, and that ⏎ opens where.
     static func clipboardRowText(_ row: ClipboardHistoryField.Row, now: Date, passesPasteKey: Bool,
                                  in t: InterfaceWords) -> (text: String, comment: String) {
         let terms = Platform.current.terms
@@ -569,8 +450,6 @@ extension InputSession {
             return (t.tr("图片 \(image.width) × \(image.height)", "Image \(image.width) × \(image.height)"),
                     passesPasteKey ? comment : comment + t.tr(" · \(terms.enter) 放到剪贴板", " · \(terms.enter) puts it on the clipboard"))
         case .image:
-            // Without the paste key posted, ⌃V again is the app's ⌃V, which pastes nothing in most apps: the image is on the
-            // clipboard already, for the app's own paste.
             return (t.tr("剪贴板里的图片", "Image on the clipboard"),
                     passesPasteKey ? "" : t.tr("已在剪贴板上", "on the clipboard already"))
         case .permission:

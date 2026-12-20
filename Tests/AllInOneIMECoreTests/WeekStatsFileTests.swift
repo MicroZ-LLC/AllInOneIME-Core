@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// This week's stats read back from files of other versions: 0.7.4's first builds' (version 1: each command's source with
-/// its runs, the salt in the file) with every count, the apps too, the salt left in the file until the shell keeps it
-/// apart; a later version's refused, so that this one never writes over it with less. And a file read while the shell
-/// can't read the salt it keeps: its apps kept as they are.
 struct WeekStatsFileTests {
     private static func calendar() -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -14,14 +10,12 @@ struct WeekStatsFileTests {
         return calendar
     }
 
-    /// Tuesday, 10 November 2026, noon.
     private static let today = calendar().date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 12))!
 
     private static func stats(salt: Data? = nil) -> WeekStats {
         WeekStats(now: { today }, calendar: calendar(), salt: salt)
     }
 
-    /// The hash `salt` makes of `bundleID`, as a file has it.
     private static func appHash(_ bundleID: String, salt: Data) throws -> String {
         let stats = stats(salt: salt)
         stats.recordCommand(id: "x", source: .builtIn, bundleID: bundleID, usedAI: false)
@@ -30,8 +24,6 @@ struct WeekStatsFileTests {
         return try #require((days["2026-11-10"]?["apps"] as? [String])?.first)
     }
 
-    /// A file of version 1, as 0.7.4's first builds wrote it, its apps hashed with `salt`: last week's Tuesday and this
-    /// week's Monday.
     static func firstBuildsFile(salt: Data, app: String) -> Data {
         Data("""
         {"days":{"2026-11-03":{"apps":["\(app)"],"charactersTyped":15,"clipboardPastes":1,\
@@ -42,9 +34,6 @@ struct WeekStatsFileTests {
         """.utf8)
     }
 
-    /// Every count of a file of version 1 is read: the commands with their sources and AI runs, the pastes, the
-    /// characters, the first day, and the apps, by the file's salt, which hashes them from then on. Written again, it is
-    /// this version's, the salt in it until the shell keeps it apart, then without it; read back with that salt, the same.
     @Test func aFileOfTheFirstBuildsKeepsEveryCount() throws {
         let salt = Data((0..<32).map { UInt8(255 - $0) })
         let app = try Self.appHash("com.example.editor", salt: salt)
@@ -91,9 +80,6 @@ struct WeekStatsFileTests {
         #expect(again.snapshot(for: .previous) == stats.snapshot(for: .previous))
     }
 
-    /// The shell couldn't read the salt it keeps: the apps of the file read then are kept as they are (none dropped for
-    /// this one's salt, none added), written back with the same hashes and the same `saltCheck`, and no salt is given to
-    /// be kept; read back by the salt they were made with, every app is there. Forget All ends it: a new salt, kept.
     @Test func whileTheSaltIsUnreadTheFilesAppsAreKeptAsTheyAre() throws {
         let salt = Data((0..<32).map { UInt8($0) })
         let before = Self.stats(salt: salt)
@@ -130,7 +116,6 @@ struct WeekStatsFileTests {
         #expect(!unread.countsApps, "still none this run")
     }
 
-    /// A file of a later version isn't read (this one would write it again with less); nothing counted is changed.
     @Test func aFileOfALaterVersionIsNotRead() throws {
         let stats = Self.stats()
         stats.recordCommand(id: "improve", source: .builtIn, bundleID: nil, usedAI: true)

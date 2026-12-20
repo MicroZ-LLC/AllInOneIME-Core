@@ -3,19 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Controls of the click round (decision d and the narrow side of decisions a and b): they PASS TODAY and must keep passing
-// after the fix. The reproductions are in TeamsAtClickReturnAcceptanceTests (same rig: `comeBackByClick`, `Order`, `Click`).
-//
-// Decision d: hosts that tell the truth (TextEdit `readable`, Chrome and Slack web views `truthful` + `macReads`, WeChat
-// `unreadable`, terminals `terminal`; `staleAfterBackspace` off) behave exactly as release-0.7.9: a ⌫-emptied box, away, a click
-// back; when the field then truly tells the very characters ⌫ took out (the user undid), the FIELD decides ("你好@", no list);
-// when it tells nothing, the list opens. Core #19: the pick key asks the field for nothing more than before, also in the new
-// click flow (`fieldWants`, as TeamsAtNoReadWithTheKeyAcceptanceTests).
-// Teams, narrow side: a partly ⌫ed run, or a character that is not one ⌫ took out, is the field's to tell: no list.
-//
-// Assumptions: the truthful fields are `readable`, `macReads`, `unreadable`, `terminal` (the unreadable and terminal ones tell no text; what they do
-// after a click is what they do today, measured: the list opens in an emptied box as in a fresh one, which is what
-// release-0.7.9's `characterBeforeTrigger` says for a field that tells nothing); Space and 1 pick, no clock gap.
 @Suite(.serialized)
 struct TeamsAtClickControlsAcceptanceTests {
     typealias Magic = TeamsAt.Magic
@@ -27,7 +14,6 @@ struct TeamsAtClickControlsAcceptanceTests {
 
     static let aRead: FieldContext.Parts = [.beforeCaret, .text]
 
-    /// "nihao ␣ ⌫ ⌫" typed in a truthful host (the box is empty), back by a click, the field telling `returning`.
     static func emptiedAndBack(_ field: Magic.Field, trigger: String, returning: String, order: Order, click: Click) throws -> Typist {
         let typist = try TeamsAt.typist(field, .truthful, trigger: trigger, input: .chinese)
         TeamsAt.play(["nihao", "␣", "⌫", "⌫"], in: typist)
@@ -36,8 +22,6 @@ struct TeamsAtClickControlsAcceptanceTests {
         return typist
     }
 
-    /// The distinguishing control: a truthful host, ⌫-emptied, away, a click back, and the field truly tells "你好" (the user
-    /// undid): the field decides, the key's own character after it, no list.
     @Test(arguments: [Magic.Field.readable, .macReads], Order.allCases)
     func aTruthfulFieldTellingTheDeletedTextDecides(field: Magic.Field, order: Order) throws {
         for click in Click.allCases {
@@ -50,7 +34,6 @@ struct TeamsAtClickControlsAcceptanceTests {
         }
     }
 
-    /// A truthful host, the field tells nothing (it is empty) after the click back: the list opens.
     @Test(arguments: [Magic.Field.readable, .macReads, .unreadable, .terminal], Order.allCases)
     func aTruthfulEmptyFieldTheListOpens(field: Magic.Field, order: Order) throws {
         for click in Click.allCases {
@@ -61,8 +44,6 @@ struct TeamsAtClickControlsAcceptanceTests {
         }
     }
 
-    /// Teams: a run ⌫ed only in part ("nihao ␣ ⌫": 你 is left), away, a click back: the field tells "你好" (好 is stale): the
-    /// key's own character, no list (the click must not make the core forget that something is left).
     @Test(arguments: Backspace.reads, Shows.behind)
     func aPartTakenOutThenClickBackTheKeyIsItsOwn(field: Magic.Field, shows: Shows) throws {
         for (order, click) in Self.ways {
@@ -76,7 +57,6 @@ struct TeamsAtClickControlsAcceptanceTests {
         }
     }
 
-    /// Teams: after the click the field tells a character no ⌫ took out ("x", "hi x"): the key's own character, no list.
     @Test(arguments: Backspace.reads, Shows.behind)
     func aCharacterNoBackspaceTookOutTheFieldDecides(field: Magic.Field, shows: Shows) throws {
         for (order, click) in Self.ways {
@@ -93,8 +73,6 @@ struct TeamsAtClickControlsAcceptanceTests {
         }
     }
 
-    /// Teams model or truthful: "nihao ␣ ⌫ ⌫", away and back (`comeBack`), a field that tells what it told, "nihao" composed:
-    /// what the key `key` asks the field for (`fieldWants`, in the end), and how many reads it costs.
     static func theKey(_ key: KeyEvent, _ shows: Shows, comeBack: (Typist) -> Void) throws -> (wants: FieldContext.Parts, reads: Int) {
         let typist = try TeamsAt.typist(.macReads, shows, trigger: "@", input: .chinese)
         TeamsAt.play(["nihao", "␣", "⌫", "⌫"], in: typist)
@@ -109,8 +87,6 @@ struct TeamsAtClickControlsAcceptanceTests {
         return (wants, host.fieldReads - before)
     }
 
-    /// Core #19: after the click back, with "nihao" composed, Space, 1 and Return ask for neither `.beforeCaret` nor `.text`
-    /// and cost no more field reads than after the switch without the mouse (⌘Tab, as today).
     @Test(arguments: [Shows.stale, .lagging, .truthful], Order.allCases)
     func thePickKeyReadsNoMoreAfterAClick(shows: Shows, order: Order) throws {
         for click in Click.allCases {

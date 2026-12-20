@@ -3,28 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the addendum to "@ <request> points at the window in front" (0.7.7, the bare 下): who does it,
-// a helper before the verb, two-character verbs, Korean request endings, written from the spec by a separate agent
-// (AGENTS.md rule 11). The rule alone (`FrontPointer.points(at:final:converts:)`) is in
-// `FrontPointerWhoDoesItAcceptanceTests`; two of its cases typed through the Chinese input, with
-// FrontContextAcceptanceTests' stand-ins, in `FrontContextWhoDoesItAcceptanceTests`. The spec's examples are marked
-// "spec"; the rest are this agent's, a case on each side of each part of the rule.
-// Read narrowly:
-//  - "Points" is `points(at:)` with `converts: false`, at the action key (`final: true`) and, by point 6, while typing
-//    (`final: false`) too: every case of points 1 to 5 is checked both ways. "Does not point" holds for every `final`
-//    and `converts`, as in FrontPointerXiaAcceptanceTests.
-//  - "Traditional forms" (point 1): the same sentences in Traditional characters, 們, 來, 讓, 這個 for 们, 来, 让, 这个.
-//    This agent reads points 2 to 4 the same way (one behaviour everywhere): a few of their cases in Traditional too.
-//  - "The speaker (or someone else) will do it themselves" (point 1) covers 一下 as it covers 下 and no 下 at all: the
-//    一下 forms are this agent's cases.
-//  - "One helper" (point 3) is a word of the spec's list before the verb (帮我, 你, 能, 帮忙, 麻烦, 可以, 请); two helpers
-//    aren't tested, since the spec says nothing of them.
-
 @Suite
 struct FrontPointerWhoDoesItAcceptanceTests {
     typealias Cases = FrontPointerAcceptanceTests.Cases
 
-    /// Points at the action key and while typing (point 6).
     static func expectPoints(_ cases: Cases, sourceLocation: SourceLocation = #_sourceLocation) {
         for final in [true, false] {
             FrontPointerAcceptanceTests.expectPoints(cases.map { ("\($0.language), final: \(final)", $0.texts) },
@@ -32,12 +14,9 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         }
     }
 
-    /// Doesn't point, whatever `final` and `converts` are.
     static func expectNeverPoints(_ cases: Cases, sourceLocation: SourceLocation = #_sourceLocation) {
         FrontPointerXiaAcceptanceTests.expectNeverPoints(cases, sourceLocation: sourceLocation)
     }
-
-    // MARK: - 1. What the speaker (or someone else) will do themselves does not point
 
     static let speakerDoesIt: Cases = [
         ("spec", ["我看下这个", "我来改下这个", "我先看下这个", "让他看下这个", "让我看下这个", "我们看下这个", "咱们看下这个"]),
@@ -49,7 +28,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         Self.expectNeverPoints(Self.speakerDoesIt)
     }
 
-    /// With or without 下, and with 一下 (this agent's reading).
     static let speakerDoesItWithoutXia: Cases = [
         ("spec", ["我总结这个"]),
         ("spec zh-Hant", ["我總結這個"]),
@@ -82,8 +60,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         Self.expectNeverPoints(Self.speakerDoesItPointerFirst)
     }
 
-    // MARK: - 2. Asking the AI still points
-
     static let askingTheAI: Cases = [
         ("spec", ["帮我看下这个", "给我总结下这个", "跟我解释下这个", "你帮我看下这个", "能看下这个吗", "可以总结下这个吗",
                   "请看下这个", "麻烦看下这个"]),
@@ -95,7 +71,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         Self.expectPoints(Self.askingTheAI)
     }
 
-    /// The same verb and pointer: 帮我 / 给我 asks the AI, 我 / 让我 says who does it.
     @Test func point2_theHelperDecidesNotThePointer() {
         let pairs: [(asks: String, says: String)] = [
             ("帮我看下这个", "我看下这个"), ("帮我看下这个", "让我看下这个"), ("给我总结下这个", "我总结下这个"),
@@ -109,8 +84,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
             }
         }
     }
-
-    // MARK: - 3. The pointer or 上面 first: one helper may stand before the verb; with 我 between, no
 
     static let pointerFirstOneHelper: Cases = [
         ("spec", ["这个帮我总结下", "这个你看一下", "这个能翻译下吗", "这个帮忙看下", "这个麻烦总结下", "这个可以解释下吗",
@@ -133,8 +106,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         Self.expectNeverPoints(Self.pointerFirstWithWo)
     }
 
-    // MARK: - 4. Two-character verbs point in both orders
-
     static let twoCharacterVerbs: [(pointerFirst: String, verbFirst: String)] = [
         ("这个修改下", "修改下这个"), ("这个处理下", "处理下这个"), ("这个润色下", "润色下这个"), ("这个检查一下", "检查一下这个"),
     ]
@@ -143,7 +114,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         Self.expectPoints([("spec", Self.twoCharacterVerbs.flatMap { [$0.pointerFirst, $0.verbFirst] })])
     }
 
-    /// This agent's: the same verbs with 一下 (or 下, for 检查), in Traditional characters, and after a helper.
     @Test func point4_theSameWithYixiaInTraditionalAndAfterAHelper() {
         Self.expectPoints([
             ("一下 / 下", ["这个修改一下", "修改一下这个", "这个处理一下", "处理一下这个", "这个润色一下", "润色一下这个", "这个检查下",
@@ -154,12 +124,9 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         ])
     }
 
-    /// This agent's: points 1 and 3 hold for two-character verbs too.
     @Test func point4_theSpeakerDoingItWithATwoCharacterVerbDoesNotPoint() {
         Self.expectNeverPoints([("zh-Hans", ["我修改下这个", "我来处理下这个", "这个我润色下", "这个我检查一下"])])
     }
-
-    // MARK: - 5. Korean: a request ending on the verb, and only request words after it
 
     static let koreanRequests: Cases = [
         ("spec", ["이거 좀 요약해줘", "이것 좀 번역해줘", "이거 좀 설명해 주세요", "이거 요약 좀 해줘"]),
@@ -179,9 +146,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         Self.expectNeverPoints(Self.koreanNotRequests)
     }
 
-    // MARK: - 6. The same answer at the action key and while typing
-
-    /// Every case of points 1 to 5 in one place: `final: false` answers what `final: true` does.
     @Test func point6_theSameAnswerAtTheActionKeyAndWhileTyping() {
         let all = Self.speakerDoesIt + Self.speakerDoesItWithoutXia + Self.speakerDoesItWithAPlaceWord
             + Self.speakerDoesItPointerFirst + Self.askingTheAI + Self.pointerFirstOneHelper + Self.pointerFirstWithWo
@@ -196,8 +160,6 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         }
     }
 
-    // MARK: - 7. Still not pointing: 下 as an ordinary word, or the sentence goes on
-
     @Test func point7_xiaAsAnOrdinaryWordOrASentenceThatGoesOnDoesNotPoint() {
         Self.expectNeverPoints([
             ("spec", ["下这个决心", "记下这个", "留下这个", "接下这个", "看下这个月的", "这个下周", "这个看下来还行", "这个改下就好了",
@@ -207,21 +169,12 @@ struct FrontPointerWhoDoesItAcceptanceTests {
         ])
     }
 
-    // MARK: - Regression: the first round's cases keep their answers
-
     @Test func regression_theFirstRoundsCasesKeepTheirAnswers() {
         Self.expectPoints([("first round", ["总结下这个", "这个总结下", "这个总结一下", "解释下上面", "帮忙看下这个",
                                             "这个总结一下吧", "이거 좀 요약해줘"])])
         Self.expectNeverPoints([("first round", ["放下这个", "写下这个", "这个总结", "下这个", "이거 좀 이상해", "이거 좀"])])
     }
 }
-
-// MARK: - Points 1 and 3 through the composer
-
-// Through a field's session, typed as pinyin, with FrontContextAcceptanceTests' stand-ins (its readings A-F hold, and
-// FrontContextFollowsTextAcceptanceTests' G-I, FrontContextRevision5AcceptanceTests' J-M, FrontContextRevision6's N-P),
-// as FrontContextXiaAcceptanceTests reads them. Rewritten to revision 10 (0.7.8: One @'s two ask rows), with
-// FrontContextAskRowsRig.swift's readings R1-R9.
 
 @Suite(.serialized, FrontContextOn())
 struct FrontContextWhoDoesItAcceptanceTests {
@@ -232,15 +185,11 @@ struct FrontContextWhoDoesItAcceptanceTests {
     typealias Revision5 = FrontContextRevision5AcceptanceTests
     typealias Request = FrontContextRevision5AcceptanceTests.Request
 
-    /// Rewritten (revision 10; was: never asked). Point 1: "@我看下这个" and "@这个我看下" don't point: One @'s rows keep
-    /// their usual order (the window read on the device after the pause, never sent), ⏎ sends the same request.
     @Test(arguments: [Request("", "我看下这个", pinyin: "wokanxiazhege"), Request("", "这个我看下", pinyin: "zhegewokanxia")])
     func point1_theSpeakerDoingItIsAsBefore(request: Request) async {
         await AskRowsRig.expectUsualOrder(request)
     }
 
-    /// Rewritten (revision 10; was: the chip, then Ask AI first). Point 3 (and 6): "@这个帮我总结下" points while typing:
-    /// the second row first and highlighted, naming the window; one ⏎ sends the request with it.
     @Test func point3_thisHelpMeSummarizeReadsTheWindowAndAskAISendsIt() async {
         guard let sent = await AskRowsRig.expectSecondFirstAndSent(Request("", "这个帮我总结下", pinyin: "zhegebangwozongjiexia"))
         else { return }

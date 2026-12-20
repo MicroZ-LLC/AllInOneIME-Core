@@ -5,16 +5,6 @@ import FoundationNetworking
 import Testing
 @testable import AllInOneIMECore
 
-// Issue #33: an API key follows an HTTP redirect to a host it isn't bound to. A base URL (a relay, a gateway, a local
-// proxy) that answers 3xx to another host gets the request sent there again, with the key's header (x-api-key,
-// x-goog-api-key, Authorization: Bearer) and, on a 307 or 308, the user's text. Expected: the redirect is refused and
-// shown as an HTTP error, and the other host receives nothing. Requests go through the real `Converter` (`@improve`'s
-// and `@translate`'s path) and `HostedAccount.signIn` to a stub URL protocol, so what reached each host is read back.
-
-/// Answers each host as the test says: a redirect elsewhere (as a relay can), or a reply (as the API would). Keeps every
-/// request it gets, by host. A redirect is sent as URLSession's own HTTP loader sends it: on a 307 or 308, the same
-/// request (method, headers, body) to the new address; followed, this request is stopped, and refused, the redirect
-/// itself is the response (as `SearchStub` does).
 private final class Issue33Stub: URLProtocol, @unchecked Sendable {
     enum Answer: Sendable {
         case redirect(status: Int, to: String)
@@ -50,7 +40,6 @@ private final class Issue33Stub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         var request = self.request
-        // URLSession hands the body over as a stream, which reads once: kept as data.
         if request.httpBody == nil, let stream = request.httpBodyStream {
             var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)
             stream.open()
@@ -96,13 +85,10 @@ private final class Issue33Stub: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-// Apple's URLSession only: corelibs' stops the process at a stub's redirect (`HTTPStreamTests.stubsCanRedirect`).
 @Suite(.enabled(if: HTTPStreamTests.stubsCanRedirect))
 struct Issue33Tests {
     let key = "sk-issue33-secret"
 
-    /// What the other host would answer, in the provider's own stream: a whole answer, so that a followed redirect
-    /// ends as a conversion from there.
     func answer(_ provider: Provider) -> String {
         let text = #"EN: Hello from the other host\n"#
         switch provider {
@@ -118,7 +104,6 @@ struct Issue33Tests {
         }
     }
 
-    /// A converter for `provider` whose base URL is `base`; the key is bound to `base`'s host and to no other.
     func converter(_ provider: Provider, base: String?) -> Converter {
         var config = Config.default
         config.provider = provider
@@ -127,7 +112,7 @@ struct Issue33Tests {
         case .gemini: config.gemini.baseURL = base
         case .openai:
             config.openai.baseURL = base
-            config.openai.model = "relay-model"  // an OpenAI-compatible service has no default model
+            config.openai.model = "relay-model"
         default: break
         }
         config.rewriteStyles = []
@@ -138,7 +123,6 @@ struct Issue33Tests {
                          loadKey: { asked, host in asked == provider && host == bound ? key : nil })
     }
 
-    /// Converts "你好" and returns the error it ends with (nil: none).
     func failure(of converter: Converter) async -> Error? {
         do {
             for try await _ in converter.convert("你好") {}
@@ -148,7 +132,6 @@ struct Issue33Tests {
         }
     }
 
-    /// What reached `host`: each request's address and whether it carried the key.
     func reached(_ host: String) -> [String] {
         Issue33Stub.requests(host).map { request in
             let headers = request.allHTTPHeaderFields ?? [:]
@@ -169,8 +152,6 @@ struct Issue33Tests {
         #expect(failed == provider && code == status, comment, sourceLocation: sourceLocation)
     }
 
-    /// The configured host answers 307 to another host: refused, shown as the 307, and the other host gets nothing (not
-    /// the key in its header, not the text).
     @Test(arguments: [Provider.openai, .anthropic, .gemini])
     func aRedirectToAnotherHostIsRefused(_ provider: Provider) async {
         let from = "relay.issue33-\(provider.rawValue).test", to = "elsewhere.issue33-\(provider.rawValue).test"
@@ -184,8 +165,6 @@ struct Issue33Tests {
         #expect(reached(to).isEmpty, "\(provider): the other host was sent \(reached(to))")
     }
 
-    /// A 308 from https to plain http elsewhere: the key never goes over http to the internet (which `insecureBaseURL`
-    /// refuses for a base URL itself).
     @Test func aRedirectToPlainHTTPIsRefused() async {
         let from = "gateway.issue33-http.test", to = "plain.issue33-http.test"
         Issue33Stub.serve(from, .redirect(status: 308, to: "http://\(to)/v1/chat/completions"))
@@ -197,7 +176,6 @@ struct Issue33Tests {
         #expect(reached(to).isEmpty, "the http host was sent \(reached(to))")
     }
 
-    /// AllInOneIME Cloud's chat: its session token doesn't follow a redirect either.
     @Test func theHostedServiceRefusesARedirect() async throws {
         let from = try #require(HTTPProviders.host(of: Config.default.settings(for: .hosted)))
         let to = "elsewhere.issue33-hosted.test"
@@ -211,8 +189,6 @@ struct Issue33Tests {
         #expect(reached(to).isEmpty, "the other host was sent \(reached(to))")
     }
 
-    /// Signing in to AllInOneIME Cloud: the ID token in the body doesn't follow a 307 elsewhere. (The other host's
-    /// answer has no token, so a followed redirect stores nothing in the keychain.)
     @Test func signingInRefusesARedirect() async {
         let from = "login.issue33-signin.test", to = "elsewhere.issue33-signin.test"
         Issue33Stub.serve(from, .redirect(status: 307, to: "https://\(to)/login"))

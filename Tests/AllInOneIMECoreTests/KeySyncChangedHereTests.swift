@@ -2,16 +2,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A save or Remove… on this Mac while keys move (`KeySync.ChangedHere`, `Stores.turn`), beyond the acceptance tests'
-/// copy-back: a change since the move was asked for, one while the move writes the account (never waited for, made
-/// again after), one still being made across two moves, the move into iCloud Keychain, key sync turned off meanwhile,
-/// and a Remove… that fails. The move is paused inside a read of `from`'s key or a write, as a slow keychain or a
-/// password prompt would; all in memory.
 @Suite(.serialized)
 struct KeySyncChangedHereTests {
     static let key = "sk-test-EXAMPLE", newer = "sk-test-newer-EXAMPLE"
 
-    /// Wraps a store whose next read, once armed, answers as of when it was asked, then waits for `turn`'s `during`.
     final class SlowRead: @unchecked Sendable {
         let reached = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         private let armed = Locked(initialState: false)
@@ -29,8 +23,6 @@ struct KeySyncChangedHereTests {
             return store
         }
 
-        /// `stores` turned `syncing` on a thread of its own, `during` run while the move waits in its first read; nil
-        /// when it threw or never got to the pause.
         func turn(_ stores: KeySync.Stores, syncing: Bool, during: () -> Void) -> KeySync.Moves? {
             armed.withLock { $0 = true }
             let moves = Locked<KeySync.Moves?>(initialState: nil), done = DispatchSemaphore(value: 0)
@@ -53,22 +45,18 @@ struct KeySyncChangedHereTests {
         return store
     }
 
-    /// A store's calls of one kind made to wait, once armed, before they reach the store (a keychain slow to answer, a
-    /// password asked for), until released.
     final class Gate: @unchecked Sendable {
         let reached = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         private let armed = Locked(initialState: false)
 
         func arm() { armed.withLock { $0 = true } }
 
-        /// Waits here, the first time after `arm`, until released.
         func pass() {
             guard armed.withLock({ on in defer { on = false }; return on }) else { return }
             reached.signal()
             _ = release.wait(timeout: .now() + 20)
         }
 
-        /// `items` whose writes wait here first.
         func writes(_ items: APIKeys.Keychain) -> APIKeys.Keychain {
             var store = items
             store.write = { [self] account, key, label, comment, ending, saved in
@@ -79,7 +67,6 @@ struct KeySyncChangedHereTests {
         }
     }
 
-    /// `body` on a thread of its own: signalled once it returned.
     static func onThread(_ body: @escaping @Sendable () -> Void) -> DispatchSemaphore {
         let done = DispatchSemaphore(value: 0)
         Thread {
@@ -95,7 +82,7 @@ struct KeySyncChangedHereTests {
 
     @Test func aMoveLeavesAnAccountChangedSinceItWasAskedFor() throws {
         let changed = KeySync.ChangedHere()
-        _ = changed.change("gemini", made: { _ in true }) { 0 }  // before the move was asked for: written
+        _ = changed.change("gemini", made: { _ in true }) { 0 }
         let since = changed.now()
         #expect(try changed.write("gemini", since: since, unless: { false }) {} == .written)
         _ = changed.change("openai", made: { _ in true }) { 0 }
@@ -106,9 +93,6 @@ struct KeySyncChangedHereTests {
         #expect(try changed.write("openai", since: changed.now(), unless: { false }) {} == .written)
     }
 
-    /// Key sync off, the copy-back about to write iCloud Keychain's newer key over the login keychain's older one, the
-    /// write not there yet: a save of that account here returns at once (it never waits for the copy-back's keychain
-    /// calls), and stands, whichever of the two the keychain took last.
     @Test func aSaveWhileTheCopyBackWritesTheAccountNeverWaitsAndStands() throws {
         let gate = Gate(), login = Self.store(.legacy), synced = Self.store(.synced), replaced = Self.store(.legacy)
         Self.write(login, Self.key, ago: 3600)
@@ -130,7 +114,6 @@ struct KeySyncChangedHereTests {
         #expect(moves.withLock { $0 }?.remaining == ["openai"])
     }
 
-    /// The same, Remove… instead: the key and its replaced copy stay removed, iCloud Keychain's left for the other Macs.
     @Test func aRemoveWhileTheCopyBackWritesTheAccountStaysRemoved() throws {
         let gate = Gate(), login = Self.store(.legacy), synced = Self.store(.synced), replaced = Self.store(.legacy)
         Self.write(login, Self.key, ago: 3600)
@@ -148,8 +131,6 @@ struct KeySyncChangedHereTests {
         #expect(synced.read("openai") == Self.newer)
     }
 
-    /// Key sync off; Remove… took the key out of the login keychain and waits for the password to remove its replaced
-    /// copy: neither the copy-back going on nor its retry puts the key back meanwhile.
     @Test func aRemoveStillBeingMadeIsLeftAloneByEveryCopyBack() throws {
         let gate = Gate(), login = Self.store(.legacy), synced = Self.store(.synced), replaced = Self.store(.legacy)
         Self.write(login, Self.key, ago: 3600)
@@ -172,8 +153,6 @@ struct KeySyncChangedHereTests {
         #expect(login.attributes("openai") == nil && first.remaining == ["openai"] && retried.remaining == ["openai"])
     }
 
-    /// Remove… between the moment the sync controller asked for the copy-back (`now`, before it read the marker's
-    /// list) and the copy-back's start counts too: the key isn't copied back.
     @Test func aRemoveBeforeTheCopyBackStartsButAfterItWasAskedForCounts() throws {
         let login = Self.store(.legacy), synced = Self.store(.synced)
         Self.write(login, Self.key, ago: 3600)
@@ -187,8 +166,6 @@ struct KeySyncChangedHereTests {
         #expect(moves.remaining == ["openai"] && synced.read("openai") == Self.newer)
     }
 
-    /// Key sync turned off (`turnOff`, the main thread) after a run read the config with it on: that run neither turns
-    /// the routing on again nor moves a key; one asked for after it does.
     @Test func aMoveAskedForBeforeKeySyncWentOffDoesNotTurnItOn() throws {
         let login = Self.store(.legacy), synced = Self.store(.synced)
         Self.write(login, Self.key, ago: 60)
@@ -203,7 +180,6 @@ struct KeySyncChangedHereTests {
         #expect(stores.syncing && synced.read("openai") == Self.key)
     }
 
-    /// Key sync turned off while the move turning it on runs: it stops, the keys not moved yet left in the login keychain.
     @Test func turningKeySyncOffStopsAMoveIntoICloudKeychain() throws {
         let slow = SlowRead(), items = Self.store(.legacy), synced = Self.store(.synced)
         Self.write(items, Self.key, ago: 60)
@@ -215,8 +191,6 @@ struct KeySyncChangedHereTests {
         #expect(moves.moved.isEmpty && moves.remaining == ["gemini", "openai"])
     }
 
-    /// Turning key sync on, paused after reading the login keychain's key: Remove… there removes it everywhere, and the
-    /// move doesn't put it into iCloud Keychain, nor keep a replaced copy of it.
     @Test func aKeyRemovedWhileTurningOnIsNotMovedIntoTheSyncedStore() throws {
         let slow = SlowRead(), items = Self.store(.legacy), synced = Self.store(.synced), replaced = Self.store(.legacy)
         _ = items.write("openai", Self.key, "AllInOneIME: OpenAI", "api.openai.com", "MPLE", Date(timeIntervalSinceNow: -60))
@@ -230,8 +204,6 @@ struct KeySyncChangedHereTests {
         #expect(moves.moved.isEmpty && moves.remaining == ["openai"])
     }
 
-    /// Turning key sync off: the store is the login keychain's from the start of the copy-back, a key not copied back
-    /// yet not found there until it is.
     @Test func theCopyBackRoutesToTheLoginKeychainFromItsStart() throws {
         let slow = SlowRead(), items = Self.store(.synced), login = Self.store(.legacy)
         _ = items.write("openai", Self.key, "AllInOneIME: OpenAI", "api.openai.com", "MPLE", Date(timeIntervalSinceNow: -60))
@@ -244,8 +216,6 @@ struct KeySyncChangedHereTests {
         #expect(stores.store.read("openai") == Self.key)
     }
 
-    /// A Remove… refused during the copy-back (the login keychain asked for the password, and it was cancelled): the
-    /// account is left to the next try, which copies iCloud Keychain's newer key back as any other.
     @Test func aRemoveThatFailedDuringTheCopyBackIsCopiedBackLater() throws {
         let slow = SlowRead(), items = Self.store(.synced), replaced = Self.store(.legacy)
         var login = Self.store(.legacy)

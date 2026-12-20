@@ -9,12 +9,6 @@ import Glibc
 import Testing
 @testable import AllInOneIMECore
 
-// The 0.7.8 audit's waits with no end that a user can't get out of: a language pack install whose Cancel left tar
-// running (H21), an update check held up by a server that trickles bytes (H25), and a screenshot's thumbnail made
-// outside the OCR deadline (H29). Each test waits with a deadline of its own, so the code as it was fails in seconds
-// instead of hanging the run.
-
-/// A task's result, waited for with a deadline (`result(of:within:)`): nil if it hadn't ended by then.
 enum AuditDeadline {
     static func result<T: Sendable>(of task: Task<T, any Error>, within seconds: TimeInterval) async -> Result<T, any Error>? {
         let ended = Locked<Result<T, any Error>?>(initialState: nil)
@@ -31,10 +25,7 @@ enum AuditDeadline {
     }
 }
 
-// MARK: - H21: cancelling a language pack install stops tar
-
 struct AuditLanguagePackCancelAcceptanceTests {
-    /// Lose the notification in one run. Keep that reproduction finite even if cancellation waits for tar's timeout.
     struct LongTar: ProcessLauncher {
         let executable: URL
         let loseExit: Bool
@@ -65,7 +56,6 @@ struct AuditLanguagePackCancelAcceptanceTests {
             if let pid = Self.pid(in: pidFile) { kill(pid, SIGKILL) }
             try? FileManager.default.removeItem(at: directory)
         }
-        // A tar that takes 10 s (a big pack on a slow disk), then succeeds: its own end keeps the old wait finite.
         let tar = directory.appendingPathComponent("tar")
         let script = """
             #!/bin/sh
@@ -84,14 +74,12 @@ struct AuditLanguagePackCancelAcceptanceTests {
                 try await LanguagePackLibrary.unpackUnlessCancelled(archive, into: unpacked)
             }
         }
-        // Cancelled once tar runs (Settings' Cancel, Remove, the automatic update started over).
         let started = Date().addingTimeInterval(5)
         while Self.pid(in: pidFile) == nil, Date() < started { try await Task.sleep(nanoseconds: 20_000_000) }
         let pid = try #require(Self.pid(in: pidFile), "the fake tar started")
         let cancelled = Date()
         install.cancel()
 
-        // The code as it was waits for tar to end (10 s here, up to 300 s for a real one).
         let result = await AuditDeadline.result(of: install, within: 15)
         let waited = Date().timeIntervalSince(cancelled)
         #expect(waited < 2, "the unpack went on \(String(format: "%.1f", waited)) s after the install was cancelled")
@@ -100,7 +88,6 @@ struct AuditLanguagePackCancelAcceptanceTests {
         case .success: Issue.record("a cancelled install's unpack ended as if it had finished, not with .cancelled")
         case let .failure(error): #expect(error as? LanguagePackError == .cancelled, "\(error)")
         }
-        // tar itself is stopped, not left unpacking.
         let gone = Date().addingTimeInterval(2)
         while kill(pid, 0) == 0, Date() < gone { try await Task.sleep(nanoseconds: 20_000_000) }
         #expect(kill(pid, 0) != 0, "tar (pid \(pid)) still runs after the install was cancelled")
@@ -112,10 +99,6 @@ struct AuditLanguagePackCancelAcceptanceTests {
     }
 }
 
-// MARK: - H25: the update check's manifest and signature arrive within `manifestTimeout`
-
-/// Serves an update server on "this Mac" by full URL: a file whole, or a trickle (200, then one byte every 0.2 s until
-/// the request is stopped, two minutes at most). Anything else is a 404.
 final class AuditTrickleProtocol: URLProtocol, @unchecked Sendable {
     enum Answer: Sendable {
         case whole(Data)
@@ -138,7 +121,7 @@ final class AuditTrickleProtocol: URLProtocol, @unchecked Sendable {
         #if canImport(Darwin)
         let stub = self
         #else
-        nonisolated(unsafe) let stub = self  // URLProtocol isn't Sendable off Apple platforms
+        nonisolated(unsafe) let stub = self
         #endif
         Thread { stub.play(answer, url: url) }.start()
     }
@@ -172,8 +155,6 @@ final class AuditTrickleProtocol: URLProtocol, @unchecked Sendable {
 }
 
 struct AuditUpdateManifestTimeoutAcceptanceTests {
-    /// An updater for `base` with the update check's own configuration (its 30 s request and 3600 s resource timeouts
-    /// kept), answered by `AuditTrickleProtocol`, and a manifest timeout of one second.
     func updater(_ base: String) throws -> Updater {
         let configuration = Updater.makeConfiguration()
         configuration.protocolClasses = [AuditTrickleProtocol.self] + (configuration.protocolClasses ?? [])
@@ -183,9 +164,6 @@ struct AuditUpdateManifestTimeoutAcceptanceTests {
         return updater
     }
 
-    /// How long the check may take to give up: far more than giving up takes, whatever the load (GitHub's runners took
-    /// 3.3 s, then more than 8 s, running the core's tests in parallel), and half the trickle's 120 s, which the code as
-    /// it was read to its end (else to the resource timeout: an hour).
     static let givesUpWithin: TimeInterval = 60
 
     func expectFailsWithinTheManifestTimeout(_ updater: Updater, _ what: String, sent: Locked<Int>) async {
@@ -225,11 +203,7 @@ struct AuditUpdateManifestTimeoutAcceptanceTests {
     }
 }
 
-// MARK: - H29: the screenshot's thumbnail is made within the OCR deadline
-
 struct AuditScreenshotThumbnailDeadlineAcceptanceTests {
-    /// Reads text at once, but takes long to make the image smaller (a huge screenshot, a busy Mac): `downscaled` blocks
-    /// until released (`release`), 10 s at most.
     final class SlowThumbnails: TextRecognizer, @unchecked Sendable {
         private let gate = DispatchSemaphore(value: 0)
 
@@ -257,7 +231,6 @@ struct AuditScreenshotThumbnailDeadlineAcceptanceTests {
             _ = try await ScreenText.recognizeWithImage(Data([0x89, 0x50, 0x4E, 0x47]), with: recognizer, languages: ["en-US"],
                                                         timeout: 1)
         }
-        // The code as it was makes the thumbnail first, for as long as it takes (10 s here), and only then starts the clock.
         let result = await AuditDeadline.result(of: read, within: 4)
         let waited = Date().timeIntervalSince(started)
         recognizer.release()

@@ -3,17 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// With text the user didn't type in a question (a selection, a screenshot's text, a command's output inside it), the
-/// session's web tools may reach only the addresses the user typed, none typed: off (`SessionWeb`), so that the text
-/// can't have the agent send the conversation to an address of its own. Claude Code is kept to those addresses' sites;
-/// Codex, Gemini CLI and Kiro CLI, which can't be kept to addresses, have no web tools then; an agent that can't have
-/// them off isn't asked.
 struct QuestionSessionWebTests {
     let folder = TestScratch.temporary("session-web-\(UUID().uuidString)")
 
     func url(_ text: String) -> URL { URL(string: text)! }
-
-    // MARK: - The addresses typed
 
     @Test func theAddressesTypedAreFound() {
         #expect(SessionWeb.addresses(in: "compare https://example.com/a?b=1, and www.swift.org.") ==
@@ -29,8 +22,6 @@ struct QuestionSessionWebTests {
         #expect(web.allowing("and https://B.org/y").hosts == ["a.com", "b.org"])
         #expect(SessionWeb.open.allowing("https://a.com") == .open)
     }
-
-    // MARK: - What each CLI starts with
 
     @Test func claudeCodeIsKeptToTheSitesTypedOrHasNoTools() {
         let open = ClaudeSession.arguments(sessionID: "x", resume: false)
@@ -56,7 +47,6 @@ struct QuestionSessionWebTests {
         #expect(codex.arguments(sessionID: "x", resume: false, settings: nil, web: .open).contains("web_search=\"live\""))
         #expect(off.contains("features.shell_tool=false") && off.contains("agents.enabled=false"))
 
-        // Antigravity: its agent without tools (`allinoneime-offline`), decided by the conversation's web.
         let antigravity = AntigravityBackend(base: folder)
         #expect(antigravity.effective(typed) == .only([]))
         let offlineAgent = antigravity.arguments(sessionID: "x", resume: false, settings: nil, web: .only([]))
@@ -109,8 +99,6 @@ struct QuestionSessionWebTests {
         #expect(failure as? ClaudeSessionError == .notWebOnly && fake.processes.isEmpty)
     }
 
-    // MARK: - The process
-
     @Test func aQuestionWithTextNotTypedStartsClaudeCodeAgainKeptToTheWeb() async throws {
         let fake = FakeClaude()
         let store = ClaudeSessionStore(directory: folder)
@@ -120,8 +108,6 @@ struct QuestionSessionWebTests {
         let warm = try #require(fake.last)
         #expect(warm.arguments.contains("WebSearch,WebFetch"))
         let id = try store.sessionID()
-        // The question is about a selection: the process made ready (with every web tool) is started again without them,
-        // on the same new conversation.
         let enteredConversation3: QuestionConversation? = QuestionConversation(id: "panel", web: .only([]))
         let first = session.ask("what does this mean", in: enteredConversation3)
         let kept = try #require(fake.last)
@@ -132,20 +118,16 @@ struct QuestionSessionWebTests {
         kept.done("It means…")
         var answers: [String] = []
         for try await answer in first { answers.append(answer) }
-        // A follow-up with an address typed: started again on the same conversation, that site allowed.
         let enteredConversation4: QuestionConversation? = QuestionConversation(id: "panel", web: .only([url("https://example.com/docs")]))
         _ = session.ask("and https://example.com/docs?", in: enteredConversation4)
         let next = try #require(fake.last)
         #expect(fake.processes.count == 3 && kept.terminated)
         #expect(next.arguments.contains("WebFetch(domain:example.com)") && next.arguments.contains("--resume")
                 && next.arguments.contains(id))
-        // The next @question typed: made ready with the web tools as they are.
         session.stop()
         session.prewarm()
         #expect(fake.last?.arguments.contains("WebSearch,WebFetch") == true)
     }
-
-    // MARK: - The panel
 
     func type(_ text: String, _ c: Composer) {
         for ch in text { _ = c.handleKeyDown(ch == " " ? spaceKey : k(String(ch))) }
@@ -171,7 +153,6 @@ struct QuestionSessionWebTests {
         #expect(c.questionConversation?.web == .only([url("https://example.com")]))
         _ = c.receive(ConversionResult(versions: [CandidateLine("Yes.", isComplete: true)]), isFinal: true, id: 1)
         let id = c.questionConversation?.id
-        // A follow-up: an address typed in it is allowed too; the conversation stays the same.
         type("and https://swift.org", c)
         _ = c.handleKeyDown(enterKey)
         #expect(c.questionConversation?.id == id)

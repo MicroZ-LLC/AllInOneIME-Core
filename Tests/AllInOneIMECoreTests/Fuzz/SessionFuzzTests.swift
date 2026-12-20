@@ -3,15 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Plan row 14 (G9), the range math as a field's session meets it (see RangeFuzzTests.swift): a session in a focused
-// field, in English or Chinese (a stand-in pinyin engine), gets keys whose field context is made up (a selected range and
-// a selection's text that don't agree, ranges past the end, near Int.max or below 0, before-caret text of several
-// characters or half a surrogate pair, the text around the caret in any form), answers to its reads of the field and of
-// the selection just as made up, and a shell's panel events with any number (`pick`, `scroll`, `delete`, `handoff`,
-// `placeCaret`). It never traps. No AI request leaves: the converter's requests go to a stub, autocomplete is off.
-//
-// Each run is in a child process (an exit test): a trap fails the test with the case and its input (FuzzKit.swift).
-
 struct SessionFuzzTests {
     static let regularCases = 600
 
@@ -56,7 +47,6 @@ struct SessionFuzzTests {
         var parts: FieldContext.Parts = g.oneIn(4) ? [] : .all
         if g.oneIn(4) { parts = FieldContext.Parts(rawValue: g.below(128)) }
         var range = g.oneIn(5) ? nil : FuzzValues.range(&g, length: length)
-        // (A selected range starting near Int.min traps the token's start today: FuzzRegressionTests.)
         if !Fuzz.includeKnown, let r = range, r.lowerBound < Int.min / 2 { range = 0..<0 }
         let selection: Composer.Selection? = g.oneIn(3) ? nil
             : Composer.Selection(text: g.oneIn(4) ? "" : FuzzValues.foreignString(&g), range: g.oneIn(4) ? nil : g.oneIn(2) ? range : FuzzValues.range(&g, length: length))
@@ -82,12 +72,10 @@ struct SessionFuzzTests {
             case 0..<6: steps.append(.key(g.pick(keys), context(&g, document: document)))
             case 6:
                 let n = FuzzValues.integer(&g)
-                // (A scroll of steps near Int.max traps the list's highlight today: FuzzRegressionTests F11.)
                 let rows = Fuzz.includeKnown || n.magnitude < 1 << 40 ? n : 3
                 steps.append(.event(g.pick([.pick(n), .scroll(rows), .delete(n), .handoff(n), .placeCaret(n)])))
             case 7:
                 var id = FuzzValues.integer(&g)
-                // (A field read's id of Int.min traps it today: FuzzRegressionTests.)
                 if id == Int.min, !Fuzz.includeKnown { id = Int.min + 1 }
                 steps.append(.event(g.oneIn(2) ? .field(context(&g, document: document), id: id, focus: g.oneIn(2) ? nil : FuzzValues.integer(&g))
                                     : .selection(g.oneIn(4) ? nil : Composer.Selection(text: FuzzValues.foreignString(&g),

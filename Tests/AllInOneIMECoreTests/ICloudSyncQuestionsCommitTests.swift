@@ -2,21 +2,15 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The engine's seam before each commit of the recent questions (`ICloudSyncEngine.beforeQuestionsCommit`), and the
-/// rule it shows: a run commits questions (its merge written here, `questions.json` put up) only while this Mac's file is
-/// what the run read, or last wrote itself, and "Remember recent questions" is on in the config file at that moment.
-/// Otherwise it commits nothing more and waits; the next run syncs what changed.
 @Suite(.serialized)
 struct ICloudSyncQuestionsCommitTests {
     static let on = ICloudSyncSettings(enabled: true, recentQuestions: true)
 
-    /// iCloud's questions.json, as its questions.
     static func uploaded(_ mac: ProbeMac) -> [String] {
         let url = mac.engine.folder.url.appendingPathComponent(ICloudSync.questionsFile)
         return (try? Data(contentsOf: url)).flatMap(ICloudSyncEngine.decodedQuestions)?.history.entries.map(\.question) ?? []
     }
 
-    /// A Mac with a question iCloud doesn't have yet: its next run only uploads (its own list is the merge).
     static func macWithAnUploadPending(in world: ProbeWorld) -> ProbeMac {
         let a = ProbeMac("commit-A", in: world, drive: world.drive("commit")) { $0.iCloudSync = Self.on }
         a.ask("First", at: pt(1))
@@ -47,13 +41,12 @@ struct ICloudSyncQuestionsCommitTests {
         let url = a.engine.questionsURL
         engine.beforeQuestionsCommit = { commit in
             guard commit == .upload else { return }
-            _ = try? QuestionHistory.update(at: url) { $0 = QuestionHistory() }  // Clear, as the shell's store does it
+            _ = try? QuestionHistory.update(at: url) { $0 = QuestionHistory() }
         }
         let report = engine.run()
         #expect(!Self.uploaded(a).contains("Private second"), "cleared, but put up: \(Self.uploaded(a))")
         #expect(a.questions.isEmpty)
         #expect(report.outcome == .waiting && report.waitingFor.contains(.recentQuestions), "\(report.outcome)")
-        // The Clear's own record never made (a quit): the next run tells it from the questions the run had, and puts it up.
         a.sync(at: pt(5))
         #expect(Self.uploaded(a).isEmpty && a.questions.isEmpty, "after the next run: iCloud \(Self.uploaded(a)), A \(a.questions)")
         withExtendedLifetime(world) {}
@@ -83,7 +76,6 @@ struct ICloudSyncQuestionsCommitTests {
         withExtendedLifetime(world) {}
     }
 
-    /// Two Macs; B has a question A's next run merges into A's file, then puts up.
     static func macsWithAMergePending(_ world: ProbeWorld, _ name: String) -> (a: ProbeMac, b: ProbeMac) {
         let drive = world.drive(name)
         let a = ProbeMac("commit-A", in: world, drive: drive) { $0.iCloudSync = Self.on }
@@ -96,7 +88,6 @@ struct ICloudSyncQuestionsCommitTests {
         return (a, b)
     }
 
-    /// `mac`'s engine at `date`, `act` done before each commit of the kind `at`, on the run's thread. The commits come.
     static func run(_ mac: ProbeMac, at date: Date, before kind: ICloudSyncEngine.QuestionsCommit,
                     _ act: @escaping () -> Void) -> (report: ICloudSyncEngine.Report, commits: [ICloudSyncEngine.QuestionsCommit]) {
         var engine = mac.engine
@@ -148,7 +139,7 @@ struct ICloudSyncQuestionsCommitTests {
         let world = ProbeWorld()
         let (a, _) = Self.macsWithAMergePending(world, "commit-switch")
         let (report, commits) = Self.run(a, at: pt(6), before: .local) {
-            a.edit(at: pt(6)) { $0.rememberQuestions = false }  // the switch alone: the file is as the run read it
+            a.edit(at: pt(6)) { $0.rememberQuestions = false }
         }
         #expect(commits == [.local])
         #expect(report.outcome == .waiting, "\(report.outcome)")
@@ -175,7 +166,6 @@ struct ICloudSyncQuestionsCommitTests {
         let world = ProbeWorld()
         let (a, _) = Self.macsWithAMergePending(world, "commit-nothing")
         a.sync(at: pt(6))
-        // The record made to see nothing, so that only the next run can fill it.
         var state = a.state
         state.questionsSeen = [:]
         try state.write(to: a.engine.stateURL)
@@ -186,9 +176,6 @@ struct ICloudSyncQuestionsCommitTests {
         withExtendedLifetime(world) {}
     }
 
-    /// The run read a mark of a deletion without a Clear (left by an earlier launch: a switch-off going on in this process
-    /// refuses every commit, `QuestionsSwitchOff`), wrote its merge, and the file went before the upload. Nothing is seen,
-    /// so turned on again before any other run, no Clear is told from the questions gone: B keeps its own.
     @Test func aRunThatReadAMarkLeavesNothingSeenWhenItsUploadIsRefused() throws {
         let world = ProbeWorld()
         let (a, b) = Self.macsWithAMergePending(world, "commit-mark")
@@ -204,8 +191,6 @@ struct ICloudSyncQuestionsCommitTests {
         withExtendedLifetime(world) {}
     }
 
-    /// Remember turned off during a Mac's first sync (no record yet): the mark is left all the same (off the caller's
-    /// thread: once reported), so the questions deleted are never taken for a Clear.
     @Test func forgettingBeforeTheFirstRecordLeavesTheMark() {
         let world = ProbeWorld()
         let a = ProbeMac("commit-first", in: world, drive: world.drive("commit-first")) { $0.iCloudSync = Self.on }

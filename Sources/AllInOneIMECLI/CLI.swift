@@ -4,12 +4,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The command line, `allinoneime-cli`: level two (translate / polish + rewrites) from a terminal, with the same core
-/// code the input method uses, so that every platform (and an agent) can drive the core without an input method. Each
-/// shell has its own `main`: it installs its platform (`Platform.current`), then runs this.
 public enum CLI {
-    /// Reads the command line, runs `prepare` (the shell's own, such as moving old settings into place), loads the
-    /// config and runs; exits when done, with 1 when it failed and 2 for a wrong command line.
     @MainActor
     public static func run(prepare: () -> Void = {}) async -> Never {
         let options = parseOptions()
@@ -123,7 +118,6 @@ struct Timings {
     var total: TimeInterval = 0
 }
 
-/// Runs one conversion, printing each line as soon as it completes.
 func convert(_ input: String, with converter: Converter, mode: WritingMode, raw: Bool,
              jargon: [JargonEntry] = []) async throws -> (ConversionResult, Timings) {
     var printed = Set<String>()
@@ -135,7 +129,6 @@ func convert(_ input: String, with converter: Converter, mode: WritingMode, raw:
         if timings.firstEnglish == nil, update.result.versions.first?.isComplete == true {
             timings.firstEnglish = update.elapsed
         }
-        // The versions as the conversation reads them (`AICommand.round`), each once it is all in.
         let round = AICommand.round(question: input, written: update.result.versions.first?.text ?? "", complete: update.isFinal)
         for (index, version) in round.versions.map(AICommand.labelled).enumerated()
         where (update.isFinal || index < round.versions.count - 1) && !printed.contains(version.text) {
@@ -185,7 +178,6 @@ let benchSamples = [
     "好的",
 ]
 
-/// What the command line asks for, with the config it overrides.
 @MainActor
 func perform(_ options: Options) async {
     var config: Config

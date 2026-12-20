@@ -2,12 +2,6 @@ import Foundation
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A scenario replayed against one profile, through the core alone: the session (`InputSession`) in a field of the
-/// profile's host (`FakeHost`, told by `HostField`), with what a shell does between them done as the Mac's input
-/// controller does it: what the session wants of the field read through the host's API (`FieldReader`), copies of events
-/// dropped before the session sees them (`KeyEchoes`, `ModifierEchoes`, `CapsLockCopies`), the marked text watched
-/// (`MarkedTextWatch`). Time is the run's own (`now`): the keys `keyGap` apart, a profile's copies and the session's
-/// timers coming when it reaches them. Every check that fails is kept (`failures`), with the scenario's line.
 final class HostRun {
     let scenario: HostCase
     let profile: HostProfile
@@ -16,7 +10,6 @@ final class HostRun {
     let clock: HostClock
     let settings: HostSettings
 
-    /// Between two keys typed, and between Shift and the key it is held for.
     static let keyGap: TimeInterval = 0.08
     static let shiftLead: TimeInterval = 0.03
 
@@ -26,39 +19,26 @@ final class HostRun {
     var modifierEchoes = ModifierEchoes()
     var capsLockCopies = CapsLockCopies()
     var ledger = CommitLedger()
-    /// The marked text in the field is the session's (else the app's own, set by `TEXT`).
     var markedBySession = false
-    /// The field has the focus; the session was given it at all; the input source is ABC (keys go to the app).
     var focused = false
     var started = false
     var inABC = false
-    /// Caps Lock's lock, and the modifiers held.
     var lockOn = false
     var held: Modifiers = []
-    /// Language switches since the last `EXPECT switches`, and the language last seen.
     var switches = 0
     var language: Language?
-    /// The host calls each key made since the last `EXPECT calls`.
     var keyCalls: [(line: Int, key: String, calls: HostCallCount)] = []
-    /// Every key's, modifier change's and timer's host calls in the run, and how long they took (`HostField.answers`).
     var everyTurn: [HostTurnCalls] = []
-    /// The app's undo: the field before each change, with what the ledger held then.
     var undo: [(document: String, caret: Int, ledger: CommitLedger)] = []
-    /// The first field's state kept while `FOCUS other` has the focus in another field (`HostRun+Field.swift`),
-    /// restored if `FOCUS back` returns to it.
     var savedField: SavedField?
     var failures: [HostFailure] = []
-    /// After every step, the stress runs' checks too (`checkStrictInvariants`), not only `checkInvariants`.
     var strict = false
-    /// The modifier changes the session was told (their copies dropped), in order.
     var modifierChanges: [ModifierChange] = []
     var line = 0
 
     init(_ scenario: HostCase, profile: HostProfile) {
         self.scenario = scenario
         self.profile = profile
-        // The scenarios' settings, the Mac's replayer's too (`HostScenarioSettings`), with the scenario's `SET` lines (read
-        // and checked as it was parsed: one the config doesn't take never gets here).
         let language: Language = scenario.language == .chinese ? .chinese : .english
         let config = (try? HostScenarioSettings.config(startingIn: language, set: scenario.settings))
             ?? Config.default
@@ -84,10 +64,8 @@ final class HostRun {
         host.inserted = { [weak self] change in self?.changed(change) }
     }
 
-    /// The shell's reading of the field now.
     var reader: FieldReader { FieldReader(field: field) }
 
-    /// Runs the scenario's steps for this profile; what failed.
     func run() -> [HostFailure] {
         for step in scenario.steps where step.applies(to: profile) {
             line = step.line
@@ -119,15 +97,11 @@ final class HostRun {
         }
     }
 
-    /// The field takes the focus for the first time.
     private func start() {
         started = true
         focusAgain()
     }
 
-    // MARK: Time
-
-    /// The clock moved on to `time`: what is due by then comes, in order.
     func advance(to time: TimeInterval) {
         while let (due, item) = agenda.next(until: time) {
             clock.now = max(now, due)
@@ -147,7 +121,6 @@ final class HostRun {
         host.settle(timeout: 0) { false }
     }
 
-    /// Before a check: the copies still on their way come, and what the session's work answered meanwhile.
     func settle() {
         if let last = agenda.lastCopy { advance(to: last) }
         host.settle(timeout: 0) { false }
@@ -159,14 +132,10 @@ final class HostRun {
         host.fireTimers { $0 == timer }
         field.endTurn()
         followOutputs(from: start)
-        // A timer's reads aren't a key's, but they are on the main thread all the same.
         everyTurn.append(HostTurnCalls(line: line, what: "timer", calls: field.calls, spent: field.spent))
         _ = field.takeCalls()
     }
 
-    // MARK: Keys
-
-    /// A character typed: Shift held around it where it needs it.
     func type(_ character: Character) {
         let key = HostKeys.event(typing: character)
         down(key, shifted: key.modifiers.contains(.shift))
@@ -198,8 +167,6 @@ final class HostRun {
         pause(Self.keyGap)
     }
 
-    /// A key goes down (Shift down before it and up after, where it is typed with Shift not named); with Caps Lock's lock
-    /// on, a letter is a capital.
     private func down(_ key: KeyEvent, shifted: Bool) {
         var key = key
         if lockOn {
@@ -215,7 +182,7 @@ final class HostRun {
         if focused, !inABC {
             deliver(.key(key, time: now), copy: false)
         } else if focused {
-            appActs(on: key, typing: true)  // ABC: the app has it
+            appActs(on: key, typing: true)
         }
         if shifted {
             pause(Self.shiftLead)
@@ -234,17 +201,12 @@ final class HostRun {
         deliver(.modifiers(change, code: code), copy: false)
     }
 
-    /// The lock goes off as the input method asked (`PlatformAction.setCapsLock(false)`), and the host tells that change.
     private func lockGoesOff() {
         guard lockOn else { return }
         lockOn = false
         changeModifiers(.capsLock, code: HostKeys.capsLockCode)
     }
 
-    // MARK: Events
-
-    /// `event` handed to the session as a shell does: a copy of one handed over before is dropped first, and one that
-    /// isn't is a failure (the session took one key or change for two).
     func deliver(_ event: HostEvent, copy: Bool) {
         field.beginTurn()
         defer { field.endTurn() }
@@ -275,7 +237,6 @@ final class HostRun {
         }
         followOutputs(from: start)
         remember(before)
-        // A terminal's shell gets a key the session took, where the Mac's shell wouldn't have kept it from it.
         if handled, !copy, terminalSends(composing: composing, outputs: host.outputs[start...]) {
             appActs(on: key, typing: true)
         }
@@ -284,11 +245,6 @@ final class HostRun {
         everyTurn.append(HostTurnCalls(line: line, what: Self.describe(key), calls: calls, spent: spent))
     }
 
-    /// Whether a terminal sends a key the session took to its shell as well (`HostProfile.actsOnTakenKeys`): it does
-    /// unless text went in during the key or marked text is in the field after it, and the Mac's shell marks a space
-    /// during the key (`AllInOneIMEInputController.keepFromTerminal`) where the key composed (`keyComposes`: what is
-    /// being written before or after it) or the rows took it (`rowByKey`, `rowsTookKey`). What goes in once the key is
-    /// done (`commitAfterKey`) isn't during it.
     func terminalSends(composing: Bool, outputs: ArraySlice<SessionOutput>) -> Bool {
         guard profile.actsOnTakenKeys, host.marked.isEmpty else { return false }
         let rowsTook = outputs.contains { if case .rowByKey = $0 { true } else if case .rowsTookKey = $0 { true } else { false } }
@@ -323,9 +279,6 @@ final class HostRun {
         _ = field.takeCalls()
     }
 
-    /// What the session's outputs since `start` ask of the shell: its timers started, the marked text it set watched,
-    /// the lock it turned off; and whether the input language changed, as the user sees it: in the field with the focus
-    /// (a session left, or closed with its engine, tells a language no one types in).
     func followOutputs(from start: Int) {
         for output in host.outputs[start...] {
             switch output {
@@ -343,7 +296,6 @@ final class HostRun {
         language = current
     }
 
-    /// A change the session or the app made to the document (`FakeHost.inserted`).
     private func changed(_ change: FakeHost.Insertion) {
         if change.dropped {
             ledger.drop(change.text)

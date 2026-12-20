@@ -1,35 +1,17 @@
 import AllInOneIMECore
 import Foundation
 
-// The wire protocol's messages (docs/wire-protocol-v1.md): what a client (the Windows TSF DLL, later Android's JNI layer
-// and the C ABI) and the engine send each other, as JSON bodies. Each body is one object: the envelope (`v`, `id`,
-// `type`, `sid`, `re`) and the type's own fields, side by side. Written in canonical form (§1): keys sorted, an optional
-// field that holds its default (`false`, `[]`, nil, 0, "") left out; read either way, unknown fields ignored, an unknown
-// type kept as `.unknown(type)` (§9).
-
-/// The protocol's versions (`hello.versions`, `welcome.version`).
 public enum WireVersion {
-    /// The highest this build speaks.
     public static let current = 1
-    /// Every version this build speaks, oldest first: the current one and the one before it, once there is one (§9).
     public static let supported = [1]
 }
 
-// MARK: - Fields
-
-/// The text field a session is (§4's FieldInfo): `open`'s and `focus`'s `field`. Not the core's `FieldInfo`, what an
-/// `InputSession` is told of its field.
 public struct WireField: Codable, Equatable, Sendable {
-    /// `win:<exe>`, or `win:<AUMID>` for packaged apps. The Windows engine derives it from the client's process.
     public var app: String
-    /// The process's executable name.
     public var process: String
-    /// A password, PIN or numeric-password field: the DLL sends no keys from it.
     public var secure: Bool
     public var readOnly: Bool
-    /// The raw input scopes (`GUID_PROP_INPUTSCOPE`).
     public var scopes: [Int]
-    /// The keyboard layout's KLID ("00000409").
     public var layout: String
 
     public init(app: String = "", process: String = "", secure: Bool = false, readOnly: Bool = false,
@@ -66,31 +48,19 @@ public struct WireField: Codable, Equatable, Sendable {
 }
 
 extension WireField {
-    /// The input scopes of a password or a PIN, what the DLL makes `secure` of: `IS_PASSWORD` (31),
-    /// `IS_NUMERIC_PASSWORD` (63), `IS_NUMERIC_PIN`, `IS_ALPHANUMERIC_PIN`, `IS_ALPHANUMERIC_PIN_SET` (64–66).
     public static let passwordScopes: Set<Int> = [31, 63, 64, 65, 66]
-    /// `IS_PRIVATE`: a field whose text an input method is to keep nothing of (a browser's private window).
     public static let privateScope = 61
 
-    /// Whether nothing typed in the field is to be kept (an English word learned): a password field, however the
-    /// client said so (`secure`, or a password's scope), or a private one.
     public var keepsNothing: Bool {
         secure || scopes.contains { Self.passwordScopes.contains($0) || $0 == Self.privateScope }
     }
 }
 
-/// The document around the caret when a key is sent (§5.1's FieldContext, `ctx`, and `applied`'s). Offsets in UTF-16
-/// units. Not the core's `FieldContext`.
 public struct WireContext: Codable, Equatable, Sendable {
-    /// The selection `[start, end]` in absolute ACP; nil when unknown.
     public var sel: [Int]?
-    /// Up to `limits.contextBefore` units before the selection start, or before our composition if one exists.
     public var before: String
-    /// The selected text, for a non-empty selection, capped at `limits.selection`.
     public var selText: String
-    /// `selText` was cut off.
     public var selTruncated: Bool
-    /// The length of our composition as the document has it now; nil with no composition.
     public var comp: Int?
 
     public init(sel: [Int]? = nil, before: String = "", selText: String = "", selTruncated: Bool = false, comp: Int? = nil) {
@@ -101,7 +71,6 @@ public struct WireContext: Codable, Equatable, Sendable {
         self.comp = comp
     }
 
-    /// `sel` as a range, when it is one.
     public var selection: Range<Int>? {
         guard let sel, sel.count == 2, sel[0] >= 0, sel[1] >= sel[0] else { return nil }
         return sel[0]..<sel[1]
@@ -128,26 +97,15 @@ public struct WireContext: Codable, Equatable, Sendable {
     }
 }
 
-/// A key as a client sends it (§5.1 `key`). The Windows DLL sends the raw `vk`, `scan` and `extended`, and the engine
-/// works out `Key` and the usage (`WindowsKeyCodes`); other clients send `key` and `usage` instead. With both, the raw
-/// values win.
 public struct WireKey: Codable, Equatable, Sendable {
-    /// `wParam`.
     public var vk: UInt16?
-    /// `lParam` bits 16–23.
     public var scan: UInt16?
-    /// `lParam` bit 24.
     public var extended: Bool
-    /// What the key types (`ToUnicodeEx`); for a dead key, its accent.
     public var text: String
-    /// The same with Ctrl and Alt cleared and Shift kept; nil: as `text`.
     public var textIgnoringModifiers: String?
     public var isDeadKey: Bool
-    /// `lParam` bit 30.
     public var isRepeat: Bool
-    /// `Modifiers`' names, side bits included (`GetKeyState`).
     public var modifiers: Modifiers
-    /// Other clients': the key by name, and its USB HID usage.
     public var key: Key?
     public var usage: UInt16?
 
@@ -200,20 +158,14 @@ public struct WireKey: Codable, Equatable, Sendable {
         try c.encodeIfPresent(usage, forKey: .usage)
     }
 
-    /// The virtual keys of the modifier keys (Shift, Ctrl, Alt, the Windows keys, each side's): their downs and ups
-    /// are modifier changes (§5.2).
     public static func isModifier(vk: UInt16) -> Bool {
         (0x10...0x12).contains(vk) || vk == 0x5B || vk == 0x5C || (0xA0...0xA5).contains(vk)
     }
 }
 
-// MARK: - Outputs
-
-/// A stretch of a composition and how it is shown (§6 `segments`).
 public struct Segment: Codable, Equatable, Sendable {
     public var from: Int
     public var to: Int
-    /// `raw`, `draft`, `converted` or `target` (`Segment.Style`); unknown ones show as `raw`.
     public var style: String
 
     public init(from: Int, to: Int, style: String) {
@@ -230,21 +182,11 @@ public struct Segment: Codable, Equatable, Sendable {
     }
 }
 
-/// One thing for the client to do to the document (§6), in `result.outputs` and `apply.outputs`.
 public enum Output: Equatable, Sendable {
-    /// Replace our composition (else the selection), extended by `deleteBefore` / `deleteAfter` units, with `text`;
-    /// the composition ends. `afterKey`: once the app has had the key (the Composer's `commitAfterKey`).
     case commit(text: String, deleteBefore: Int = 0, deleteAfter: Int = 0, afterKey: Bool = false)
-    /// Our composition's text, caret (UTF-16) and styled stretches; empty text ends it. `typed`: the draft as the user
-    /// typed it, when that isn't what is shown ("@improve helo", shown `improve › helo`): what the client leaves in the
-    /// document if it ends the composition on its own (a key it gave up on, a lost engine, §2.5, §5.4).
-    /// The engine sends none (0.7.5): what is typed shows only in its panel's input line, never in the document.
     case composition(text: String, caret: Int = 0, segments: [Segment] = [], typed: String? = nil)
-    /// The engine is (or no longer is) showing UI anchored at the caret: report `caret` while it is.
     case panel(shown: Bool)
-    /// `AllowSetForegroundWindow(enginePid)`, for clients that announced `allowForeground`.
     case allowForeground
-    /// An op this version doesn't know: skipped (§9).
     case unknown(op: String)
 
     public var op: String {
@@ -294,13 +236,11 @@ extension Output: Codable {
             try c.encodeUnlessDefault(deleteAfter, forKey: .deleteAfter)
             try c.encodeUnlessDefault(afterKey, forKey: .afterKey)
         case let .composition(text, caret, segments, typed):
-            // Its text is the composition itself: written even when empty (that ends it).
             try c.encode(text, forKey: .text)
             try c.encodeUnlessDefault(caret, forKey: .caret)
             try c.encodeUnlessDefault(segments, forKey: .segments)
             try c.encodeIfPresent(typed, forKey: .typed)
         case let .panel(shown):
-            // Its one field: written either way, as `applied`'s `ok`.
             try c.encode(shown, forKey: .shown)
         case .allowForeground, .unknown:
             break
@@ -308,43 +248,28 @@ extension Output: Codable {
     }
 }
 
-// MARK: - Errors
-
-/// An `error` frame's code (§3). Unknown codes are kept as they came.
 public struct WireErrorCode: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public var description: String { rawValue }
 
-    /// Bad length or invalid UTF-8/JSON: fatal, the sender closes.
     public static let badFrame = WireErrorCode(rawValue: "badFrame")
-    /// A frame over the limit: fatal.
     public static let tooLarge = WireErrorCode(rawValue: "tooLarge")
-    /// No common version: fatal.
     public static let unsupportedVersion = WireErrorCode(rawValue: "unsupportedVersion")
     public static let unknownType = WireErrorCode(rawValue: "unknownType")
-    /// A required field missing or of the wrong type, or a field over its limit (§8).
     public static let badMessage = WireErrorCode(rawValue: "badMessage")
     public static let noSession = WireErrorCode(rawValue: "noSession")
     public static let notFocused = WireErrorCode(rawValue: "notFocused")
-    /// A rate or count exceeded.
     public static let limit = WireErrorCode(rawValue: "limit")
     public static let `internal` = WireErrorCode(rawValue: "internal")
-    /// A client that asked for the settings (§12) and isn't one that may have them: low integrity, an AppContainer.
     public static let notAllowed = WireErrorCode(rawValue: "notAllowed")
 
-    /// The codes after which the connection closes.
     public var isFatal: Bool { self == .badFrame || self == .tooLarge || self == .unsupportedVersion }
 }
 
-// MARK: - Client → engine
-
-/// `hello` (§2.4): its shape never changes.
 public struct Hello: Codable, Equatable, Sendable {
     public var versions: [Int]
-    /// "tip/0.7.0"
     public var client: String
-    /// "win", "android" …
     public var platform: String
     public var arch: String
     public var pid: UInt32?
@@ -375,17 +300,12 @@ public struct Hello: Codable, Equatable, Sendable {
         capabilities = try c.decodeIfPresent([String].self, forKey: .capabilities) ?? []
     }
 
-    /// The client capability for the `allowForeground` op (§9).
     public static let allowForeground = "allowForeground"
-    /// The client is a settings window (§12): the engine answers it with `settings` in `welcome.capabilities` when it
-    /// may have them, and then takes its `settingsGet`, `settingsSet` and `settingsAction`.
     public static let settings = "settings"
 }
 
-/// `keyDown` and `keyUp` (§5.1).
 public struct KeyFrame: Codable, Equatable, Sendable {
     public var sid: UInt32
-    /// `GetTickCount64()` in ms at the event: consistent within a connection.
     public var t: UInt64
     public var key: WireKey
     public var ctx: WireContext?
@@ -398,32 +318,21 @@ public struct KeyFrame: Codable, Equatable, Sendable {
     }
 }
 
-/// What a client sends (§3–§7). Each is a request (`hello`, `keyDown`, `keyUp`, `blur`, `endComposition`, `ping`), a
-/// response (`applied`), or a notification.
 public enum ClientMessage: Equatable, Sendable {
     case hello(Hello)
     case open(sid: UInt32, field: WireField)
-    /// `focus`: a serial per session, higher with each focus; re-sent with a new `field` while focused.
     case focus(sid: UInt32, focus: UInt32, field: WireField?)
     case blur(sid: UInt32)
     case close(sid: UInt32)
     case keyDown(KeyFrame)
     case keyUp(KeyFrame)
-    /// "terminated" (`OnCompositionTerminated`) or "timeout" (§5.4).
     case endComposition(sid: UInt32, reason: String)
     case ping
-    /// The caret's rectangle `[x, y, width, height]` in physical screen pixels (§6).
     case caret(sid: UInt32, rect: [Int], hwnd: UInt64?, exact: Bool)
-    /// The answer to the engine's `apply` `re`: `ok`, or why not (`reason`), and the document after it.
     case applied(re: UInt32, ok: Bool, reason: String?, ctx: WireContext?)
-    /// The settings as a document (§12).
     case settingsGet
-    /// One setting changed (§12.4): the field's id and its new value (null is one); made on the document of `revision`
-    /// (else `stale`), or for a list, as an edit of the list `shown` (made on the list as it is now).
     case settingsSet(field: String, value: AIConfig.JSONValue, revision: UInt64? = nil, shown: AIConfig.JSONValue? = nil)
-    /// One of a field's actions (§12): a key saved (`key`, sent once), a test, a plugin installed, a command saved….
     case settingsAction(SettingsAction)
-    /// A type this version doesn't know.
     case unknown(type: String)
 
     public var type: String {
@@ -446,7 +355,6 @@ public enum ClientMessage: Equatable, Sendable {
         }
     }
 
-    /// The session it is for, if any.
     public var sid: UInt32? {
         switch self {
         case let .open(sid, _), let .focus(sid, _, _), let .blur(sid), let .close(sid), let .endComposition(sid, _),
@@ -459,7 +367,6 @@ public enum ClientMessage: Equatable, Sendable {
         }
     }
 
-    /// `settingsGet`, `settingsSet`, `settingsAction` (§12).
     public var isSettings: Bool {
         switch self {
         case .settingsGet, .settingsSet, .settingsAction: return true
@@ -467,7 +374,6 @@ public enum ClientMessage: Equatable, Sendable {
         }
     }
 
-    /// Whether the engine answers it (§3): a request.
     public var isRequest: Bool {
         switch self {
         case .hello, .keyDown, .keyUp, .blur, .endComposition, .ping, .settingsGet, .settingsSet, .settingsAction: return true
@@ -476,7 +382,6 @@ public enum ClientMessage: Equatable, Sendable {
     }
 }
 
-/// A client's frame: the envelope and its message.
 public struct ClientFrame: Equatable, Sendable {
     public var v: Int
     public var id: UInt32
@@ -532,7 +437,6 @@ extension ClientFrame: Codable {
         case "settingsGet":
             message = .settingsGet
         case "settingsSet":
-            // The value is required, and may be null (a text field emptied, "follow the system").
             guard c.contains(.value) else {
                 throw DecodingError.keyNotFound(CodingKeys.value, .init(codingPath: c.codingPath, debugDescription: "no value"))
             }
@@ -597,13 +501,8 @@ extension ClientFrame: Codable {
     }
 }
 
-// MARK: - Engine → client
-
-/// What the engine may raise in `welcome.limits` (§2.4).
 public struct WireLimits: Codable, Equatable, Sendable {
-    /// UTF-16 units of `ctx.before` the client sends (up to 256).
     public var contextBefore: Int
-    /// UTF-16 units of `ctx.selText`.
     public var selection: Int
 
     public init(contextBefore: Int = 32, selection: Int = 10002) {
@@ -612,10 +511,8 @@ public struct WireLimits: Codable, Equatable, Sendable {
     }
 }
 
-/// `welcome` (§2.4): its shape never changes.
 public struct Welcome: Codable, Equatable, Sendable {
     public var version: Int
-    /// The engine's version ("0.7.0").
     public var engine: String
     public var enginePid: UInt32
     public var capabilities: [String]
@@ -630,29 +527,20 @@ public struct Welcome: Codable, Equatable, Sendable {
         self.limits = limits
     }
 
-    /// The engine capability: the client sends every key-up (§5.2).
     public static let keyUps = "keyUps"
 }
 
-/// What the engine sends (§3–§7).
 public enum EngineMessage: Equatable, Sendable {
     case welcome(re: UInt32, Welcome)
-    /// A key's, `blur`'s or `endComposition`'s answer: whether the key was handled, and what to do to the document.
     case result(re: UInt32, handled: Bool = false, outputs: [Output] = [])
-    /// `re`: the frame it answers, if any; `versions`: the engine's, for `unsupportedVersion`.
     case error(re: UInt32?, code: WireErrorCode, message: String, versions: [Int]? = nil)
     case pong(re: UInt32)
-    /// Outputs for a session the engine pushes on its own (a click in its panel, a stream into the field).
     case apply(sid: UInt32, focus: UInt32, outputs: [Output])
-    /// The engine is about to exit ("update", "restart"): reconnect after `retryMs`.
     case bye(reason: String, retryMs: Int)
-    /// The answer to `settingsGet`, `settingsSet` and `settingsAction` (§12).
     case settings(re: UInt32, SettingsAnswer)
-    /// The settings changed (here, by another client, or in the file): `settingsGet` has them (§12).
     case settingsChanged(revision: UInt64)
     case unknown(type: String)
 
-    /// The request it answers, if it is an answer (§3).
     public var re: UInt32? {
         switch self {
         case let .welcome(re, _), let .result(re, _, _), let .pong(re), let .settings(re, _): return re
@@ -676,7 +564,6 @@ public enum EngineMessage: Equatable, Sendable {
     }
 }
 
-/// An engine's frame: the envelope and its message.
 public struct EngineFrame: Equatable, Sendable {
     public var v: Int
     public var id: UInt32
@@ -769,9 +656,6 @@ extension EngineFrame: Codable {
     }
 }
 
-/// What the engine answers a settings request with (§12): the settings' revision and document as they are now, and,
-/// for a change or an action that was refused, why (`problem`, in the interface language); for an action that worked, what
-/// it says (`message`: a test's outcome).
 public struct SettingsAnswer: Equatable, Sendable {
     public var revision: UInt64
     public var document: SettingsDocument?
@@ -786,10 +670,7 @@ public struct SettingsAnswer: Equatable, Sendable {
     }
 }
 
-// MARK: - Canonical JSON
-
 public enum WireJSON {
-    /// The canonical form (§1, §11): keys sorted, "/" unescaped.
     public static func encode<T: Encodable>(_ value: T) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -802,7 +683,6 @@ public enum WireJSON {
 }
 
 extension KeyedEncodingContainer {
-    /// Writes `value` unless it is its type's default (canonical form, §1).
     mutating func encodeUnlessDefault(_ value: Bool, forKey key: Key) throws {
         if value { try encode(value, forKey: key) }
     }

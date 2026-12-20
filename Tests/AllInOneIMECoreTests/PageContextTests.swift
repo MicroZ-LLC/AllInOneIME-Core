@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 
 struct PageContextTests {
-    /// A text piece at row `y`.
     static func text(_ words: String, y: CGFloat, height: CGFloat = 16) -> PageNode {
         PageNode(role: "AXStaticText", value: words, frame: CGRect(x: 20, y: y, width: 200, height: height))
     }
@@ -14,7 +13,6 @@ struct PageContextTests {
                  domID: id, invalid: invalid, focused: focused, frame: CGRect(x: 20, y: y, width: 200, height: 24))
     }
 
-    /// A sign-in page: a search box up top, the form, a feedback box, and a footer scrolled out of view.
     static func signIn(focusUser: Bool = true) -> PageNode {
         let form = PageNode(role: "AXGroup", domID: "login", children: [
             Self.text("Username", y: 200),
@@ -29,7 +27,7 @@ struct PageContextTests {
             PageNode(role: "AXHeading", children: [Self.text("Sign in", y: 160)]),
             form,
             field("Comments", y: 420),
-            Self.text("Footer far below", y: 956, height: 0),  // pinned to the window's edge: off screen
+            Self.text("Footer far below", y: 956, height: 0),
         ])
     }
 
@@ -47,7 +45,6 @@ struct PageContextTests {
             [password: Password] <not read>
             [button: Sign in]
             """)
-        // Other fields on the page aren't its form; the footer off screen isn't visible.
         #expect(context.surrounding?.contains("Search") == false && context.surrounding?.contains("Comments") == false)
         #expect(context.visible?.contains("[field: Search]") == true && context.visible?.contains("[field: Comments]") == true)
         #expect(context.visible?.contains("Footer") == false && context.underPointer == nil)
@@ -55,8 +52,8 @@ struct PageContextTests {
 
     @Test func aPasswordIsNeverRead() {
         var page = Self.signIn(focusUser: false)
-        page.children[2].children[4].focused = true  // typing in the password field
-        page.children[2].children[4].value = "hunter2"  // even if a reader got it
+        page.children[2].children[4].focused = true
+        page.children[2].children[4].value = "hunter2"
         let context = PageContext.make(page: page, url: "u", title: "t", selection: nil, viewport: nil)
         #expect(context.field == nil)
         #expect(!context.prompt(request: "x").contains("hunter2"))

@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Review item 32: a named AI command remains in one @'s list in a No AI app or a password field, but its row
-/// says why it cannot run and is disabled. The existing `PanelModel.Row.pickable`, `choice` and `comment` are the
-/// presentation seam; `Composer.aiAllowed` and `secureInputActive` stand in for the two field contexts. Return on
-/// the disabled row leaves the draft alone and gives a notice, with no provider or network in this test.
 struct UnavailableNamedAICommandsAcceptanceTests {
     private func composer(noAI: Bool, secure: Bool) -> Composer {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)

@@ -3,41 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions v1, decision 24: a custom command of type "suggestions" (config.json's custom commands) as a suggestion
-/// source. Written from the spec by the tests' author, not from the implementation: each command is read from config
-/// JSON as the spec writes it, its program is a real sh script in a temporary folder of the test's own (the fixtures below
-/// are written there), and everything is observed through a text field's `InputSession` as a shell drives it (the rig:
-/// SuggestionsAcceptanceTests.swift). What it shares with plugin sources (spec 1–6) is checked as it applies to a
-/// command: the rows, the keys (one set in every class of app: decision 31), what goes in, frecency, the cache on disk,
-/// the back-off and the pause, the switches.
-///
-/// Decision 24, bullet by bullet:
-/// - the config's shape, what is refused and why, the rest still loading: `theSpecsCommandIsReadFromConfigJSON`,
-///   `refusedCommandsSayWhyAndTheRestOfTheConfigLoads`, `refusedCommandsNeverRun`, `aValueOfTheWrongKindIsRefusedAlone`
-/// - the program run as a `run` command's, its list with no input, its query with the token after the prefix:
-///   `linesAreMatchTitleAndURL` (the list), `aProgramWithoutASlashIsFoundOnThePath`,
-///   `aQuerySendsTheTextAfterThePrefixAsOneArgument`, `shellCharactersInTheQueryAreTextNeverRun`,
-///   `nothingElseOfTheFieldReachesTheProgram`
-/// - its output, lines or the plugins' JSON: `linesAreMatchTitleAndURL`, `jsonIsThePluginsItems`
-/// - the rows as plugin rows: `theInsertChoicesPerClassOfApp`, `onlyWhatWasntTypedGoesIn`, `rowsPickedOftenAndLateComeFirst`,
-///   `theKeysAreAPluginSourcesInEachClassOfApp`
-/// - no approval, on while it exists, the switches: `noApprovalAndOnWhileItExists`, `theMasterSwitchOffMeansItNeverRuns`,
-///   `anAppsSuggestionsOffMeansNoRowsThere`, `aPrefixStartingWithTheMagicKeyIsNeverUsed`
-/// - failures, back-off, pause and resume: `aFailedRunKeepsTheOldListAndBacksOff`, `theFifthFailureInARowPausesUntilAnEdit`
-/// - the command itself (0.6.8: no @ command, used by its prefix): `typingTheCommandIsTypingAName`
-/// - the cache on disk: `itsListIsCachedForTheUserOnlyAndGoesWithTheCommand`
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsCustomCommandsAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// How long a test waits for what a real program prints (started while a whole test run keeps the Mac busy).
     static let wait: TimeInterval = 15
 
-    // MARK: - The user's program
-
-    /// The user's own program: an sh script in a temporary folder the test makes (and removes), which notes each call's
-    /// arguments (`calls`), then does what its body says (`body.sh` in the folder, which a test may change: the user
-    /// fixing or breaking it). The fixtures it prints are files the test writes next to it.
     final class UserProgram: @unchecked Sendable {
         let folder: URL
         let script: URL
@@ -53,8 +24,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
 
         deinit { try? FileManager.default.removeItem(at: folder) }
 
-        /// The script at `url`: each call one line in calls.log (how many arguments, each after a unit separator), written
-        /// at once (a list and a query may run side by side); then the body, sourced (it has "$@" and `$dir`).
         func writeScript(at url: URL) throws {
             let text = """
                 #!/bin/sh
@@ -68,19 +37,16 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }
 
-        /// What it does from now on.
         func setBody(_ body: String) throws {
             try Data((body + "\n").utf8).write(to: folder.appendingPathComponent("body.sh"), options: .atomic)
         }
 
-        /// A file next to it (what it prints).
         func write(_ name: String, _ text: String) throws {
             try Data(text.utf8).write(to: folder.appendingPathComponent(name), options: .atomic)
         }
 
         func path(_ name: String) -> String { folder.appendingPathComponent(name).path }
 
-        /// The calls so far, each its arguments (the program's name left out).
         var calls: [[String]] {
             let text = (try? String(contentsOf: folder.appendingPathComponent("calls.log"), encoding: .utf8)) ?? ""
             return text.split(separator: "\n").map { line in
@@ -88,18 +54,12 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             }
         }
 
-        /// The files of the folder whose names start with `prefix` (what a body wrote per call).
         func files(startingWith prefix: String) -> [URL] {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             return names.filter { $0.hasPrefix(prefix) }.sorted().map { folder.appendingPathComponent($0) }
         }
     }
 
-    // MARK: - Fixtures
-
-    /// What the user's program prints as lines, "match<TAB>title<TAB>url": good lines, lines that aren't one (a space or a
-    /// semicolon in the match, no match, a match over 64 characters: each dropped alone), a blank line, a zero-width
-    /// space in a match and a bidi control in a title (taken out first).
     static let listLines = [
         "JIRA-4011\tFix login\thttps://jira.example.com/browse/JIRA-4011",
         "JIRA-4012\tSlow search\thttps://jira.example.com/browse/JIRA-4012",
@@ -113,12 +73,9 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         "JIRA-5913\tCrash\u{202E} on start\thttps://jira.example.com/browse/JIRA-5913",
     ].joined(separator: "\n") + "\n"
 
-    /// The matches a row may show, longest first where one starts another.
     static let matches = ["JIRA-4011", "JIRA-4012", "JIRA-4013", "JIRA-4014", "JIRA-433", "JIRA-58", "JIRA-5913", "JIRA-4099",
                           "JIRA-1239"]
 
-    /// The plugins' JSON (`{"items": [Item]}`): an item with `arg`, `subtitle` and a `{url}` variable, bad items (a
-    /// space in the match, none, not an object) dropped one by one; their order is their rank.
     static let listJSON = #"""
         {"items": [
           {"match": "JIRA-4011", "title": "Fix login", "subtitle": "In progress", "arg": "JIRA-4011 (login)",
@@ -130,11 +87,8 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         ]}
         """#
 
-    /// The program's body that prints the lines written as list.tsv.
     static let printsTheList = #"cat "$dir/list.tsv""#
 
-    /// The spec's command (decision 24) as config.json has it, its program `program`, with `fields` set over the spec's
-    /// (JSON values, written as they are: `"query": "true"` puts in `true`) and those in `without` left out.
     static func jiraJSON(_ program: UserProgram?, _ fields: [String: String] = [:], without: Set<String> = []) -> String {
         var all: [(String, String)] = [
             ("name", #""jira""#), ("type", #""suggestions""#), ("summary", #""Jira issues""#),
@@ -149,24 +103,19 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         return "{ " + all.map { "\"\($0.0)\": \($0.1)" }.joined(separator: ", ") + " }"
     }
 
-    /// A custom command read from config JSON, as config.json's `customCommands` has it.
     static func command(_ json: String) throws -> CustomCommand {
         try JSONDecoder().decode(CustomCommand.self, from: Data(json.utf8))
     }
 
-    /// The spec's command with `fields` over its own (`jiraJSON`).
     static func jira(_ program: UserProgram, _ fields: [String: String] = [:], without: Set<String> = []) throws -> CustomCommand {
         try command(jiraJSON(program, fields, without: without))
     }
 
-    /// `text` as a JSON string.
     static func quoted(_ text: String) -> String {
         String(decoding: try! JSONSerialization.data(withJSONObject: [text], options: [.withoutEscapingSlashes]), as: UTF8.self)
             .dropFirst().dropLast().description
     }
 
-    /// A world whose config has `commands` as its custom commands, and the switches as the settings make them
-    /// (`Config.suggestionsSettings`): no source of a plugin, nothing approved.
     static func world(_ commands: CustomCommand...) -> SuggestionsWorld {
         let world = SuggestionsWorld()
         world.config.customCommands = commands
@@ -174,7 +123,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         return world
     }
 
-    /// The commands changed as Settings changes them: in the config, in the switches, the session told.
     static func setCommands(_ commands: [CustomCommand], in world: SuggestionsWorld, field: SuggestionsField) {
         world.config.customCommands = commands
         world.switches.commands = world.config.suggestionsSettings().commands
@@ -183,7 +131,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
 
     static let key = CompletionSourceKey(command: "jira")
 
-    /// What went into the field since output `from`: the texts the session committed or replaced.
     static func inserted(_ field: SuggestionsField, since from: Int) -> [String] {
         field.host.outputs.dropFirst(from).compactMap { output -> String? in
             switch output {
@@ -194,13 +141,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - The config
-
-    /// The spec's command, as config.json writes it, is a source with what it says: its prefix, from 1 character after
-    /// it, compared by its start, its list refreshed every hour, no query (3 characters when it has one), its program
-    /// stopped after 10 s, its templates per class of app; its summary is its title. What it leaves out is what a plugin's
-    /// entry leaves out (docs/plugins.md: minChars 1, compare prefix, refresh 1h, query false, queryMinChars 3,
-    /// insert `{arg}`); its timeout a `run` command's (10 s).
     @Test func theSpecsCommandIsReadFromConfigJSON() throws {
         let command = try Self.command(Self.jiraJSON(nil))
         #expect(command.type == .suggestions && command.name == "jira" && command.argv == ["/Users/me/bin/jira-list"])
@@ -225,9 +165,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         #expect(read.query && read.queryMinChars == 2 && read.refresh == 900 && read.minChars == 2 && read.compare == .exact, "\(read)")
     }
 
-    /// Each command a rule refuses (no prefix, the magic key as its prefix, a template that isn't one, `timeoutSeconds`
-    /// over 20, a value out of a plugin entry's range) is refused on its own, with its own reason, which Settings shows
-    /// under it; the rest of config.json still loads (the other commands, the settings), and the good source is one.
     @Test func refusedCommandsSayWhyAndTheRestOfTheConfigLoads() async throws {
         try await inEnglish {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("custom-suggestions-config-\(UUID().uuidString)",
@@ -261,7 +198,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             #expect(source.inactiveReason(config) == nil)
             #expect(jira.suggestionsState(config, status: nil)?.problem == false)
 
-            /// Why `name` isn't used, as the rules have it (a refusal, or the source inactive with the config).
             func reason(_ name: String) -> String? {
                 guard let command = named[name] else { return nil }
                 switch command.suggestionSource {
@@ -287,13 +223,11 @@ struct SuggestionsCustomCommandsAcceptanceTests {
                     || reason("template")?.localizedCaseInsensitiveContains("template") == true, "\(reason("template") ?? "")")
             #expect(reason("often")?.localizedCaseInsensitiveContains("refresh") == true, "\(reason("often") ?? "")")
 
-            // 20 s is still within the limit.
             let twenty = try Self.command(Self.jiraJSON(nil, ["timeoutSeconds": "20"]))
             #expect((try? twenty.suggestionSource?.get()) != nil, "timeoutSeconds 20: used")
         }
     }
 
-    /// The commands refused never run and show no rows; the good one next to them does.
     @Test func refusedCommandsNeverRun() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -309,7 +243,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             ]
             let world = SuggestionsWorld()
             world.config.commandTrigger = "#"
-            defer { UIText.commandTrigger = "@" }  // the process's, which the session sets
+            defer { UIText.commandTrigger = "@" }
             world.config.customCommands = commands
             world.switches = world.config.suggestionsSettings()
             let field = world.field()
@@ -327,9 +261,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// A key of the wrong kind (`"minChars": "two"`) breaks a rule as an out-of-range one does (decision 24: the same
-    /// limits as a plugin entry's, which spec 6.9 refuses alone): that command isn't a source, and the rest of config.json
-    /// still loads.
     @Test func aValueOfTheWrongKindIsRefusedAlone() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("custom-suggestions-config-\(UUID().uuidString)",
                                                                                  isDirectory: true)
@@ -354,12 +285,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - The list
-
-    /// The list is the program run with no input (no argument), once, its rows what it printed as lines: each its match
-    /// and its title, a line that isn't one dropped alone; `{title}` and `{url}` are the line's title and url, a line
-    /// without them fine (the templates tried in turn); hidden characters taken out of what shows and goes in. No
-    /// approval asked.
     @Test func linesAreMatchTitleAndURL() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -396,8 +321,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// Its output may be the plugins' JSON (`{"items": [Item]}`): an item's `arg` is what `{arg}` inserts, its `variables`
-    /// fill the templates (`{url}`), its title shows; bad items are dropped one by one.
     @Test func jsonIsThePluginsItems() async throws {
         try await inEnglish {
             let program = try UserProgram(#"cat "$dir/list.json""#)
@@ -426,8 +349,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// A program without "/" is looked up on the PATH, as a `run` command's is; one found nowhere is the source's error
-    /// (as on a Mac the command synced to without the program), no rows.
     @Test func aProgramWithoutASlashIsFoundOnThePath() async throws {
         try await inEnglish {
             let name = "jira-list-\(UUID().uuidString.prefix(8).lowercased())"
@@ -449,22 +370,14 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - The query
-
     enum ArgvStyle: String, CaseIterable, Sendable {
-        /// `{input}` written in argv: the text goes there.
         case placed
-        /// No `{input}`: the text is the last argument.
         case appended
     }
 
-    /// With `query`, the program also runs with the text after the prefix as one argument, in place of `{input}` where
-    /// argv writes it, else appended; not before `queryMinChars` characters; its answer shows. The list runs with no
-    /// input (nothing typed in its arguments, no `{input}` left in them).
     @Test(arguments: ArgvStyle.allCases)
     func aQuerySendsTheTextAfterThePrefixAsOneArgument(_ style: ArgvStyle) async throws {
         try await inEnglish {
-            // The list, then for each argument that isn't a flag a row found by the query.
             let program = try UserProgram(#"""
                 cat "$dir/list.tsv"
                 for a in "$@"; do case "$a" in --*) ;; *) printf 'JIRA-%s9\tFound by query\n' "$a" ;; esac; done
@@ -487,9 +400,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// The query's text is one argument as it is: `;`, `$( )`, backquotes, `&&` and `#` are text, nothing runs in a
-    /// shell, in `{input}` alone or inside a longer argument. In a field, such characters end the token: only what is
-    /// typed after the prefix up to them goes, never what follows.
     @Test func shellCharactersInTheQueryAreTextNeverRun() async throws {
         let program = try UserProgram(Self.printsTheList)
         try program.write("list.tsv", Self.listLines)
@@ -523,14 +433,11 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             #expect(field.settle(timeout: Self.wait) { program.calls.contains(["a#b.c@d"]) }, "\(program.calls)")
             field.idle(0.5)
             let queries = program.calls.suffix(from: 2 * texts.count).filter { !$0.isEmpty }
-            // A query as the token grows ("a#" first, from `queryMinChars`), never what follows it.
             #expect(queries.allSatisfy { $0.count == 1 && (["12", "34"].contains($0[0]) || "a#b.c@d".hasPrefix($0[0])) },
                     "the token after the prefix only: \(queries)")
         }
     }
 
-    /// Nothing of the field but the token after the prefix reaches the program: not the text before it (in its arguments,
-    /// on its standard input, in its environment), nothing on standard input at all.
     @Test func nothingElseOfTheFieldReachesTheProgram() async throws {
         try await inEnglish {
             let program = try UserProgram(#"""
@@ -561,20 +468,12 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - The rows
-
     enum Insert: String, CaseIterable, Sendable {
-        /// "Just the match".
         case match
-        /// "With its title".
         case title
-        /// "With title and link": the link in chat apps, as the spec's own example has it.
         case titleAndLink
     }
 
-    /// The editor's three choices of what goes in, per class of app: just the match; with its title; with its title, and
-    /// in chat apps its link (decision 24's example). A row without title or url: the match alone. A terminal gets the
-    /// match only, whatever the choice.
     @Test(arguments: Insert.allCases)
     func theInsertChoicesPerClassOfApp(_ choice: Insert) async throws {
         try await inEnglish {
@@ -599,7 +498,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
                 #expect(field.document == inserted, "\(choice) in \(app): \(field.document)")
             }
             for app in [SuggestionsApps.editor, SuggestionsApps.slack] {
-                let field = Self.world(command).field(app: app)  // a world of its own: no row picked before
+                let field = Self.world(command).field(app: app)
                 field.type("JIRA-5")
                 #expect(field.settle(timeout: Self.wait) { field.shown(Self.matches) == ["JIRA-58", "JIRA-5913"] }, "\(app)")
                 #expect(field.press(SuggestionKeys.tab))
@@ -608,8 +507,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// Only what wasn't typed goes in, the typed part kept as typed (its case too): "jira-59" and the row JIRA-5913 with
-    /// its title put in "13 Crash on start".
     @Test func onlyWhatWasntTypedGoesIn() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -625,8 +522,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// Rows picked before come first, by how often and how recently each was picked (frecency, decision 18), then the
-    /// program's order; a pick is kept as the source's (the command's) and the row's match.
     @Test func rowsPickedOftenAndLateComeFirst() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -634,7 +529,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             let world = Self.world(try Self.jira(program, without: ["insert"]))
             let order = ["JIRA-4011", "JIRA-4012", "JIRA-433"]
 
-            /// A new field: "JIRA-4" typed, its rows `rows`, the row at `index` picked (↓ and Return; nil: none).
             func pick(_ index: Int?, expecting rows: [String], _ comment: String) {
                 let field = world.field()
                 field.type("JIRA-4")
@@ -657,10 +551,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         case ordinary, chat, terminal, noRows
     }
 
-    /// The keys while its rows show are a plugin source's, the same in every class of app with rows (spec decision 31;
-    /// it replaces 1.4's keys per class): the first row chosen from the start, Tab or Return inserts the chosen row, ↓↑
-    /// move it, → or Esc hide the rows and the keys are the app's then; in ordinary apps, chat apps and terminals alike
-    /// (a terminal gets the match only); remote desktops: no rows.
     @Test(arguments: AppClass.allCases)
     func theKeysAreAPluginSourcesInEachClassOfApp(_ kind: AppClass) async throws {
         try await inEnglish {
@@ -669,7 +559,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             let command = try Self.jira(program, without: ["insert"])
             let all = ["JIRA-4011", "JIRA-4012", "JIRA-433"]
 
-            /// A new field of the class, in a world of its own (no row picked before), `typed` typed and its rows shown.
             func typed(_ text: String = "JIRA-4", rows: [String] = all) -> SuggestionsField {
                 let world = Self.world(command)
                 let field: SuggestionsField
@@ -688,8 +577,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
 
             switch kind {
             case .ordinary, .chat, .terminal:
-                // Decision 31: one set of keys in every class (a command without an Insert of its own puts in the match
-                // in each).
                 let tab = typed()
                 #expect(tab.host.panel?.highlighted == 0, "\(kind): the first row chosen from the start")
                 #expect(tab.press(SuggestionKeys.tab))
@@ -719,10 +606,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - Switches
-
-    /// No approval: a command of type suggestions is a source as soon as it is in the config, and while it is; deleted, its
-    /// rows go and its program isn't run again.
     @Test func noApprovalAndOnWhileItExists() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -747,7 +630,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// Suggestions' master switch off: the program never runs (neither its list nor a query), no rows.
     @Test func theMasterSwitchOffMeansItNeverRuns() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -767,7 +649,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// An app's Suggestions off: no rows there, and nothing typed there goes to the program; other apps as before.
     @Test func anAppsSuggestionsOffMeansNoRowsThere() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
@@ -790,9 +671,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         case at = "@", hash = "#"
     }
 
-    /// A prefix starting with the magic key is never used (decision 24; spec 6.14): typing it at the start opens the command
-    /// list, the program never runs, no rows; Settings says why under the command. Typed after other text (`x @J1`) the
-    /// magic key is text (owner, 2026-12-03: it opens the list only at the start), and the prefix isn't used there either.
     @Test(arguments: MagicKey.allCases)
     func aPrefixStartingWithTheMagicKeyIsNeverUsed(_ magic: MagicKey) async throws {
         try await inEnglish {
@@ -801,7 +679,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             let command = try Self.jira(program, ["prefix": Self.quoted(magic.rawValue + "J")])
             let world = SuggestionsWorld()
             world.config.commandTrigger = magic.rawValue
-            defer { UIText.commandTrigger = "@" }  // the process's, which the session sets
+            defer { UIText.commandTrigger = "@" }
             world.config.customCommands = [command]
             world.switches = world.config.suggestionsSettings()
             let state = command.suggestionsState(world.config, status: nil)
@@ -822,22 +700,14 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - Failures
-
     enum Failure: String, CaseIterable, Sendable {
-        /// The program isn't there (deleted, or never on this Mac).
         case missing
-        /// It runs past `timeoutSeconds`.
         case timeout
-        /// It exits non-zero (what it printed on standard output is no list).
         case exitsNonZero
-        /// It prints what isn't a list: JSON cut short.
         case garbage
-        /// It prints more than the 4 MiB a list may be (each line a good one).
         case tooMuch
     }
 
-    /// The program broken as `failure` says, its new rows (JIRA-4099) never shown.
     static func breakProgram(_ program: UserProgram, _ failure: Failure) throws {
         switch failure {
         case .missing: try FileManager.default.removeItem(at: program.script)
@@ -849,15 +719,11 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// Uses the source as the user would after a while: the timers due fire, " JIRA-4" is typed.
     static func use(_ field: SuggestionsField) {
         field.fireTimers()
         field.type(" JIRA-4")
     }
 
-    /// A run that fails (the program missing, too slow, exiting non-zero, printing garbage or too much) keeps the old list
-    /// (its rows, its count), the source's status says the error, and it backs off: not run again within a minute, run
-    /// again after.
     @Test(arguments: Failure.allCases)
     func aFailedRunKeepsTheOldListAndBacksOff(_ failure: Failure) async throws {
         try await inEnglish {
@@ -900,8 +766,6 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    /// Failures in a row back off (1 min, 5 min, 30 min, 2 h) and the fifth pauses the source, Settings saying so and
-    /// why; paused, the program isn't run, fixed or not; editing the command runs it again, and a good run unpauses it.
     @Test func theFifthFailureInARowPausesUntilAnEdit() async throws {
         try await inEnglish {
             let program = try UserProgram(#"echo 'jira: not logged in' >&2; exit 3"#)
@@ -950,19 +814,13 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - The command itself
-
-    /// Typed after the magic key (`~jira` with the magic key ~, `@jira` with @), its name is no command's (0.6.8: a
-    /// Suggestions command is no @ command, used by its prefix): never in the command list, and the field ends up as it does
-    /// with no such command (a name no command has; 0.7.0, one @: Esc leaves it as typed); its summary isn't said, nothing
-    /// runs.
     @Test(arguments: ["~", "@"])
     func typingTheCommandIsTypingAName(_ trigger: String) async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)
             try program.write("list.tsv", Self.listLines)
             let command = try Self.jira(program)
-            defer { UIText.commandTrigger = "@" }  // the process's, which the session sets
+            defer { UIText.commandTrigger = "@" }
             func typed(_ commands: [CustomCommand]) -> (said: [String], document: String, offered: Bool, ran: Bool, acted: Bool) {
                 let world = SuggestionsWorld()
                 world.config.commandTrigger = trigger
@@ -999,16 +857,11 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         }
     }
 
-    // MARK: - The cache on disk
-
-    /// The regular files in `folder` and below.
     static func files(in folder: URL) -> [URL] {
         guard let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
         return all.compactMap { $0 as? URL }.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
     }
 
-    /// Its list is cached on disk, readable by the user only (0600); the next launch shows it while the program runs again
-    /// (failing now: the cached list kept); the command deleted, its file goes.
     @Test func itsListIsCachedForTheUserOnlyAndGoesWithTheCommand() async throws {
         try await inEnglish {
             let program = try UserProgram(Self.printsTheList)

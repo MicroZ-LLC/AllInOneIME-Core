@@ -5,8 +5,6 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-/// Serves canned responses by full URL (the library fetches several files from one host); anything else
-/// is a 404. Each test uses its own host, so tests run in parallel.
 final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
     private static let state = OSAllocatedUnfairLock(initialState: (responses: [String: (Int, Data)](), asked: [String](),
                                                                     userAgents: [String: String]()))
@@ -19,7 +17,6 @@ final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
         state.withLock { $0.asked.filter { URL(string: $0)?.host == host } }
     }
 
-    /// The User-Agent `url` was last asked for with, if the request set one.
     static func userAgent(_ url: String) -> String? {
         state.withLock { $0.userAgents[url] }
     }
@@ -49,8 +46,6 @@ final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-/// A library served from https://<host>/lib/, signed with a key made for the test, and a plugins folder
-/// in a temporary directory.
 struct TestLibrary {
     let host: String
     let key = Curve25519.Signing.PrivateKey()
@@ -72,7 +67,6 @@ struct TestLibrary {
         Data(#"{"name":"\#(name)","version":"\#(version)","api":1,"minAppVersion":"\#(minAppVersion)","type":"script","script":"main.js","hosts":[\#(hosts.map { "\"\($0)\"" }.joined(separator: ","))],"summary":{"en":"Test","zh":"测试"}}"#.utf8)
     }
 
-    /// Serves `files` for `name` `version` and returns its index entry (hashes of what's served).
     func publish(_ name: String, _ version: String, files: [String: Data]? = nil,
                  hosts: [String] = ["query1.finance.yahoo.com"]) -> [String: Any] {
         let files = files ?? ["plugin.json": Self.manifest(name, version, hosts: hosts),
@@ -84,7 +78,6 @@ struct TestLibrary {
                 "files": files.mapValues { PluginLibrary.sha256($0) }]
     }
 
-    /// Serves index.json with `plugins`, and its signature (nil: none).
     @discardableResult
     func serveIndex(_ plugins: [[String: Any]], schema: Int = 1, signWith signer: Curve25519.Signing.PrivateKey? = nil,
                     signed: Bool = true) throws -> Data {
@@ -116,7 +109,6 @@ struct TestLibrary {
 }
 
 struct PluginLibraryTests {
-    // MARK: Signature
 
     @Test func theIndexIsReadOnlyWhenItsSignatureChecksOut() async throws {
         let lib = TestLibrary()
@@ -128,21 +120,17 @@ struct PluginLibraryTests {
         #expect(index.plugins.first?.hosts == ["query1.finance.yahoo.com"] && index.plugins.first?.summary?.zh == "测试")
         #expect(LibraryStubProtocol.asked(host: lib.host).contains(lib.base + "index.json.sig"))
 
-        // Another key (the app's built-in one, here) refuses it.
         await #expect(throws: PluginLibraryError.badSignature) {
             try await lib.library(publicKey: PluginLibrary.publicKey).fetchIndex()
         }
-        // Signed by someone else.
         try lib.serveIndex([entry], signWith: Curve25519.Signing.PrivateKey())
         await #expect(throws: PluginLibraryError.badSignature) { try await lib.library().fetchIndex() }
 
-        // Tampered with after signing: a host added, the signature left as it was.
         try lib.serveIndex([entry])
         let tampered = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "query1.finance.yahoo.com", with: "evil.test")
         LibraryStubProtocol.serve(lib.base + "index.json", Data(tampered.utf8))
         await #expect(throws: PluginLibraryError.badSignature) { try await lib.library().fetchIndex() }
 
-        // Garbage and empty signatures, a missing one.
         try lib.serveIndex([entry])
         LibraryStubProtocol.serve(lib.base + "index.json.sig", Data("not base64!".utf8))
         await #expect(throws: PluginLibraryError.badSignature) { try await lib.library().fetchIndex() }
@@ -151,7 +139,6 @@ struct PluginLibraryTests {
         LibraryStubProtocol.serve(lib.base + "index.json.sig", Data(), status: 404)
         await #expect(throws: PluginLibraryError.missingSignature) { try await lib.library().fetchIndex() }
 
-        // The index itself missing.
         LibraryStubProtocol.serve(lib.base + "index.json", Data(), status: 404)
         await #expect(throws: PluginLibraryError.http(status: 404, file: "index.json")) { try await lib.library().fetchIndex() }
     }
@@ -166,12 +153,9 @@ struct PluginLibraryTests {
         #expect(throws: PluginLibraryError.unsupportedSchema(2)) { try verify(#"{"schema":2,"plugins":[]}"#) }
         #expect(throws: PluginLibraryError.malformedIndex) { try verify(#"{"plugins":[]}"#) }
         #expect(throws: PluginLibraryError.malformedIndex) { try verify("not json") }
-        // An entry this app can't read is left out; the rest of the index stays.
         let index = try verify(#"{"schema":1,"plugins":[{"name":"a","version":"1","type":"script","base":"plugins/a/1/","files":{}},{"name":"b"}]}"#)
         #expect(index.plugins.map(\.name) == ["a"])
     }
-
-    // MARK: Filtering
 
     @Test func onlyWhatThisAppCanRunIsOffered() async throws {
         let lib = TestLibrary()
@@ -183,11 +167,11 @@ struct PluginLibraryTests {
             return e
         }
         try lib.serveIndex([
-            entry("stock", "1.2.0", ["minAppVersion": "9.0.0"]),  // newest, but for a later app
+            entry("stock", "1.2.0", ["minAppVersion": "9.0.0"]),
             entry("stock", "1.1.0", ["minAppVersion": "0.5.0"]),
             entry("stock", "1.0.0"),
             entry("future", "1.0.0", ["api": 2]),
-            entry("widget", "1.0.0", ["type": "widget"]),  // a type this app doesn't know
+            entry("widget", "1.0.0", ["type": "widget"]),
             entry("Bad", "1.0.0"),
             entry("tone", "0.9", ["type": "prompt", "minAppVersion": "0.4.0"]),
         ])
@@ -197,8 +181,6 @@ struct PluginLibraryTests {
         #expect(lib.library(appVersion: "0.3.9").available(index).map(\.id) == ["stock@1.0.0"])
         #expect(lib.library(appVersion: "10.0").available(index).map(\.id) == ["stock@1.2.0", "tone@0.9"])
     }
-
-    // MARK: Installing
 
     @Test func installsAndUpdates() async throws {
         let lib = TestLibrary()
@@ -217,12 +199,10 @@ struct PluginLibraryTests {
         let record = try JSONDecoder().decode(PluginInstallRecord.self, from: Data(contentsOf: lib.folder("stock/install.json")))
         #expect(record.version == "1.0.0" && record.source == "registry" && record.files == entry.files)
         #expect(library.status(of: entry) == .installed)
-        // The store takes it as a library plugin (its hashes match the record).
         var loaded = PluginStore.load(from: lib.directory, appVersion: "0.5.0")
         #expect(loaded.plugins.map(\.name) == ["stock"] && loaded.plugins.first?.isLocal == false && loaded.skipped.isEmpty)
 
-        // A newer version: an update, installed by hand; files it no longer has are gone.
-        v1["version"] = "0.9.0"  // an older one listed too doesn't matter
+        v1["version"] = "0.9.0"
         let v2 = lib.publish("stock", "1.1.0")
         try lib.serveIndex([v2, v1])
         entry = try #require(library.available(try await library.fetchIndex()).first)
@@ -233,7 +213,6 @@ struct PluginLibraryTests {
         #expect(library.status(of: entry) == .installed && lib.leftovers().isEmpty)
         loaded = PluginStore.load(from: lib.directory, appVersion: "0.5.0")
         #expect(loaded.plugins.first?.manifest.version == "1.1.0")
-        // Only the library's host was contacted.
         #expect(LibraryStubProtocol.asked(host: lib.host).allSatisfy { $0.hasPrefix(lib.base) })
     }
 
@@ -248,12 +227,10 @@ struct PluginLibraryTests {
             entry["url"] = indexURL
             return entry
         }
-        // Installed like the others: only plugin.json, the address it opens checked against the index.
         try lib.serveIndex([link("1.0.0", url: "https://x.com/intent/post?text={input}", indexURL: "https://x.com/intent/post?text={input}")])
         let entry = try #require(library.available(try await library.fetchIndex()).first)
         let installed = try await library.install(entry)
         #expect(installed.manifest.type == .link && installed.manifest.destinationHosts == ["x.com"])
-        // A manifest sending the text elsewhere than the index showed isn't installed.
         try lib.serveIndex([link("1.1.0", url: "https://evil.test/?q={input}", indexURL: "https://x.com/intent/post?text={input}")])
         let swapped = try #require(library.available(try await library.fetchIndex()).first)
         await #expect(throws: PluginLibraryError.invalidManifest("doesn't match the index")) { try await library.install(swapped) }
@@ -268,7 +245,6 @@ struct PluginLibraryTests {
         try await library.install(try #require(library.available(try await library.fetchIndex()).first))
         let before = lib.contents("stock")
 
-        // A file that doesn't match its hash (damaged, or swapped on the server).
         var bad = lib.publish("stock", "1.1.0")
         LibraryStubProtocol.serve(lib.base + "plugins/stock/1.1.0/main.js", Data("function run() { return 'evil' }".utf8))
         try lib.serveIndex([bad])
@@ -276,7 +252,6 @@ struct PluginLibraryTests {
         await #expect(throws: PluginLibraryError.hashMismatch("main.js")) { try await library.install(update) }
         #expect(lib.contents("stock") == before && lib.leftovers().isEmpty)
 
-        // A file missing on the server.
         bad = lib.publish("stock", "1.2.0")
         var files = bad["files"] as! [String: String]
         files["extra.js"] = String(repeating: "a", count: 64)
@@ -286,7 +261,6 @@ struct PluginLibraryTests {
         await #expect(throws: PluginLibraryError.http(status: 404, file: "extra.js")) { try await library.install(missing) }
         #expect(lib.contents("stock") == before && lib.leftovers().isEmpty)
 
-        // A manifest unlike its index entry: more hosts than the user was shown.
         bad = lib.publish("stock", "1.3.0", files: ["plugin.json": TestLibrary.manifest("stock", "1.3.0", hosts: ["query1.finance.yahoo.com", "evil.test"]),
                                                     "main.js": Data("function run() { return '' }".utf8)])
         bad["hosts"] = ["query1.finance.yahoo.com"]
@@ -320,13 +294,13 @@ struct PluginLibraryTests {
                 try await library.install(entry(base: base, files: ["plugin.json": hash]))
             }
         }
-        await #expect(throws: PluginLibraryError.invalidFile("main.js")) {  // not a sha256
+        await #expect(throws: PluginLibraryError.invalidFile("main.js")) {
             try await library.install(entry(files: ["plugin.json": hash, "main.js": "abc"]))
         }
-        await #expect(throws: PluginLibraryError.invalidFile("plugin.json")) {  // no manifest
+        await #expect(throws: PluginLibraryError.invalidFile("plugin.json")) {
             try await library.install(entry(files: ["main.js": hash]))
         }
-        #expect(!FileManager.default.fileExists(atPath: lib.directory.path))  // nothing written, nothing asked
+        #expect(!FileManager.default.fileExists(atPath: lib.directory.path))
         #expect(LibraryStubProtocol.asked(host: lib.host).isEmpty)
     }
 

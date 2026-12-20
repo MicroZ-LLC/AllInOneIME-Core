@@ -7,12 +7,7 @@ import FoundationNetworking
 import FoundationXML
 #endif
 
-// MARK: - credential_process
-
-/// `credential_process`: the command from the profile, split into arguments as the AWS CLI splits it (POSIX shell words,
-/// no shell), and the JSON it prints.
 public enum AWSCredentialProcess {
-    /// Why a command can't be split.
     public enum SplitError: Error, Equatable, Sendable {
         case unclosedQuote
         case trailingBackslash
@@ -27,10 +22,6 @@ public enum AWSCredentialProcess {
         }
     }
 
-    /// `command` as arguments, the way Python's `shlex.split` (POSIX) does it for the AWS CLI: spaces, tabs and line breaks
-    /// separate words; '…' keeps everything as it is; "…" keeps everything but \" and \\; a backslash outside quotes keeps
-    /// the next character. Nothing is expanded (no `~`, `$VAR` or globs) and nothing runs in a shell. Read scalar by
-    /// scalar, as Python reads code points: a quote followed by a combining mark is still a quote.
     public static func arguments(_ command: String) throws -> [String] {
         var out: [String] = [], word = String.UnicodeScalarView(), inWord = false
         var quote: Unicode.Scalar?
@@ -71,14 +62,11 @@ public enum AWSCredentialProcess {
         return out
     }
 
-    /// Why the output can't be used (never quoting it: it may hold a secret).
     public struct OutputError: Error, Equatable, Sendable {
         public var reason: String
         public init(_ reason: String) { self.reason = reason }
     }
 
-    /// The credentials in what the program printed: `{"Version": 1, "AccessKeyId", "SecretAccessKey", "SessionToken"?,
-    /// "Expiration"?}` (an ISO 8601 time).
     public static func parse(_ output: Data) throws -> (credentials: AWSCredentials, expiration: Date?) {
         guard let object = try? OutsideJSON.object(with: output), let json = object as? [String: Any] else {
             throw OutputError(output.isEmpty ? "it printed nothing" : "it isn't a JSON object")
@@ -100,8 +88,6 @@ public enum AWSCredentialProcess {
         return (AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: text("SessionToken")), expiration)
     }
 
-    /// The last lines a failed program wrote to standard error, as shown: control characters out, at most 3 lines and
-    /// 300 characters, anything like a key masked.
     public static func lastLines(_ data: Data, lines: Int = 3, limit: Int = 300) -> String {
         let text = CommandRunner.cleanOutput(data)
         let kept = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -111,9 +97,6 @@ public enum AWSCredentialProcess {
     }
 }
 
-/// Times as AWS and credential programs write them: "2026-10-16T22:30:00Z", with fractional seconds (any number of
-/// digits), `z`, an offset ("+00:00", "+0000", "-07:00"), the AWS CLI's older "UTC", or none (UTC, as botocore reads
-/// it); a space for the "T" too.
 enum AWSTime {
     private static let pattern = try! NSRegularExpression(
         pattern: #"^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|z|UTC|[+-]\d{2}:?\d{2})?$"#)
@@ -145,19 +128,12 @@ enum AWSTime {
     }
 }
 
-// MARK: - STS AssumeRole
-
-/// STS `AssumeRole` at the regional endpoint, signed with SigV4, and its XML answer.
 public enum AWSSTS {
-    /// `https://sts.<region>.amazonaws.com/` (`.amazonaws.com.cn` in China); a region with anything but lowercase letters,
-    /// digits and dashes is refused.
     public static func endpoint(region: String) throws -> URL {
         let suffix = try AWSRegion.domain(region)
         return URL(string: "https://sts.\(region).\(suffix)/")!
     }
 
-    /// The signed request: `Action=AssumeRole&Version=2011-06-15&RoleArn=…&RoleSessionName=…` (then `DurationSeconds`,
-    /// `ExternalId` when set), form-encoded, the service `sts`.
     public static func assumeRoleRequest(roleArn: String, sessionName: String, externalId: String? = nil, durationSeconds: Int? = nil,
                                          region: String, credentials: AWSCredentials, date: Date, timeout: TimeInterval = 20) throws -> URLRequest {
         var parameters = [("Action", "AssumeRole"), ("Version", "2011-06-15"), ("RoleArn", roleArn), ("RoleSessionName", sessionName)]
@@ -172,11 +148,9 @@ public enum AWSSTS {
         return request
     }
 
-    /// The credentials and their expiration in an `AssumeRoleResponse`.
     public static func parseAssumeRole(_ data: Data) -> (credentials: AWSCredentials, expiration: Date)? {
         let fields = XMLFields.read(data, ["AccessKeyId", "SecretAccessKey", "SessionToken", "Expiration"])
         func value(_ name: String) -> String? {
-            // A token may be shown wrapped over lines (as in the documentation): it never holds whitespace itself.
             fields[name].map { $0.components(separatedBy: .whitespacesAndNewlines).joined() }.flatMap { $0.isEmpty ? nil : $0 }
         }
         guard let id = value("AccessKeyId"), let secret = value("SecretAccessKey"), let token = value("SessionToken"),
@@ -184,17 +158,14 @@ public enum AWSSTS {
         return (AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: token), expiration)
     }
 
-    /// An `ErrorResponse`'s code and message.
     public static func parseError(_ data: Data) -> (code: String?, message: String?) {
         let fields = XMLFields.read(data, ["Code", "Message"])
         return (fields["Code"]?.trimmingCharacters(in: .whitespacesAndNewlines), fields["Message"]?.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    /// STS codes that say the credentials it was called with have expired or aren't known: the source's are fetched again.
     static let expiredCodes: Set<String> = ["ExpiredToken", "ExpiredTokenException", "InvalidClientTokenId", "RequestExpired"]
 }
 
-/// The text of some elements of an XML document (the first of each), namespaces aside.
 final class XMLFields: NSObject, XMLParserDelegate {
     private let wanted: Set<String>
     private var values: [String: String] = [:]
@@ -234,28 +205,20 @@ final class XMLFields: NSObject, XMLParserDelegate {
     }
 }
 
-// MARK: - SSO
-
-/// IAM Identity Center (SSO): the sign-in the AWS CLI cached (`aws sso login`), only read, and the portal's
-/// `GetRoleCredentials`.
 public enum AWSSSO {
-    /// A cached sign-in: its token (never shown) and when it expires.
     public struct Token: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
         public var accessToken: String
         public var expiresAt: Date
 
-        /// Printed or logged, only when it expires: never the token.
         public var description: String { "AWSSSO.Token(expires \(ISO8601DateFormatter().string(from: expiresAt)))" }
         public var debugDescription: String { description }
     }
 
-    /// `<folder>/<SHA-1 of the session name or start URL>.json`, as the AWS CLI names it.
     public static func cacheFile(key: String, in folder: URL) -> URL {
         let hash = Insecure.SHA1.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return folder.appendingPathComponent(hash + ".json")
     }
 
-    /// The token cached at `url`; nil when there is none, or it can't be read.
     public static func readToken(at url: URL) -> Token? {
         guard let data = try? Data(contentsOf: url),
               let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
@@ -264,8 +227,6 @@ public enum AWSSSO {
         return Token(accessToken: token, expiresAt: expires)
     }
 
-    /// `GET https://portal.sso.<region>.amazonaws.com/federation/credentials?role_name=…&account_id=…` with the token in
-    /// `x-amz-sso_bearer_token`.
     public static func roleCredentialsRequest(region: String, accountId: String, roleName: String, token: String,
                                               timeout: TimeInterval = 20) throws -> URLRequest {
         let suffix = try AWSRegion.domain(region)
@@ -277,7 +238,6 @@ public enum AWSSSO {
         return request
     }
 
-    /// `{"roleCredentials": {"accessKeyId", "secretAccessKey", "sessionToken", "expiration"}}` (milliseconds since 1970).
     public static func parseRoleCredentials(_ data: Data) -> (credentials: AWSCredentials, expiration: Date)? {
         guard let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
               let role = json["roleCredentials"] as? [String: Any],
@@ -289,7 +249,6 @@ public enum AWSSSO {
                 Date(timeIntervalSince1970: milliseconds / 1000))
     }
 
-    /// The portal's error message (`{"message": …}`), if any.
     static func errorMessage(_ data: Data) -> String? {
         guard let json = (try? OutsideJSON.object(with: data)) as? [String: Any] else { return nil }
         return (json["message"] as? String) ?? (json["Message"] as? String)
@@ -297,26 +256,19 @@ public enum AWSSSO {
 }
 
 enum AWSRegion {
-    /// Lowercase letters, digits and dashes only: it goes into a host name.
     static func isValid(_ region: String) -> Bool {
         !region.isEmpty && region.unicodeScalars.allSatisfy {
             $0.isASCII && (CharacterSet.lowercaseLetters.contains($0) || CharacterSet.decimalDigits.contains($0) || $0 == "-")
         }
     }
 
-    /// The domain AWS's endpoints in `region` are under: amazonaws.com, amazonaws.com.cn in China. A region that can't go
-    /// into a host name (`isValid`) is refused (`BedrockError.invalidRegion`).
     static func domain(_ region: String) throws -> String {
         guard isValid(region) else { throw BedrockError.invalidRegion(region) }
         return region.hasPrefix("cn-") ? "amazonaws.com.cn" : "amazonaws.com"
     }
 }
 
-// MARK: - Running credential_process
-
-/// What `credential_process` is started with.
 public struct AWSProcessRequest: Equatable, Sendable {
-    /// The program, then its arguments.
     public var arguments: [String]
     public var environment: [String: String]
     public var directory: URL
@@ -347,15 +299,9 @@ public enum AWSProcessError: Error, Equatable, Sendable {
     case timedOut(TimeInterval)
 }
 
-/// Runs a program without a shell: found on the request's PATH, in its folder, standard input closed, standard output and
-/// standard error read apart (1 MB each at most), stopped (its process group) after the timeout or when the task is
-/// cancelled.
 public enum AWSProcessRunner {
     static let maxOutput = 1 << 20
 
-    /// The program as the AWS CLI finds it: a name without "/" on `path`, else the path itself (relative to `directory`),
-    /// with nothing expanded (no `~`). Nil when it isn't there or can't be run. On Windows as Windows finds one
-    /// (`WindowsPrograms.find`: "\" a separator too, `path` split on ";", PATHEXT's extensions added).
     public static func resolve(_ program: String, path: String?, directory: URL) -> URL? {
         #if os(Windows)
         return WindowsPrograms.find(program, path: path, directory: directory)
@@ -391,7 +337,6 @@ public enum AWSProcessRunner {
     private final class Run: @unchecked Sendable {
         private let lock = NSLock()
         private let processes = Platform.current.processes
-        /// Set once it started (under `lock`).
         private var process: (any LaunchedProcess)?
         private var output = Data(), errors = Data()
         private var timedOut = false, finished = false, started = false, cancelled = false
@@ -410,7 +355,7 @@ public enum AWSProcessRunner {
             for (pipe, isOutput) in [(stdout, true), (stderr, false)] {
                 pipes.enter()
                 pipe.fileHandleForReading.readabilityHandler = { [self] handle in
-                    repeat {  // all there is now (`FileHandle.hasMoreToRead`)
+                    repeat {
                         let chunk = handle.availableData
                         if chunk.isEmpty {
                             handle.readabilityHandler = nil
@@ -430,7 +375,6 @@ public enum AWSProcessRunner {
             let spec = LaunchSpec(executable: url, arguments: Array(request.arguments.dropFirst()), environment: request.environment,
                                   directory: request.directory, standardInput: .null, standardOutput: .pipe(stdout),
                                   standardError: .pipe(stderr)) { [self] process in
-                // Something it started in the background may keep the pipes open: don't wait long for that.
                 DispatchQueue.global().async { [self] in
                     _ = pipes.wait(timeout: .now() + 1)
                     finish(nil, status: process.terminationStatus)
@@ -449,7 +393,7 @@ public enum AWSProcessRunner {
             started = true
             let stopped = cancelled && !finished
             lock.unlock()
-            if stopped { kill() }  // cancelled while it was starting
+            if stopped { kill() }
             DispatchQueue.global().asyncAfter(deadline: .now() + max(request.timeout, 0.1)) { [self] in
                 lock.lock()
                 let running = !finished
@@ -467,7 +411,6 @@ public enum AWSProcessRunner {
             if running { kill() }
         }
 
-        /// It and what it started (its process group): asked to end (SIGTERM), then killed half a second later.
         private func kill() {
             guard let process = lock.withLock({ process }) else { return }
             process.terminate()

@@ -1,7 +1,5 @@
 import Foundation
 
-/// How the candidate panel looks, in Input: how a word's candidates are laid out (`Config.candidateLayout`), and whether
-/// the keys are explained at its bottom (`Config.keyHints`).
 extension SettingsSchema {
     mutating func panel(_ fields: inout [Field]) {
         let store = store

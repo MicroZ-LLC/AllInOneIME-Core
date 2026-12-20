@@ -3,9 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A suggestion kept for the text as it is now shows on the key that made that text, with no pause, no read of the field
-/// and no request, where the text is known for sure: as the last pause read it, with what went in since, no click since
-/// (`InputSession.autocompleteKeptAtOnce`). Anything that may have changed the text otherwise leaves it to the pause.
 @Suite(.serialized)
 struct AutocompleteAtOnceTests {
     final class Pointer: @unchecked Sendable {
@@ -15,8 +12,6 @@ struct AutocompleteAtOnceTests {
     static let backspace = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}")
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
 
-    /// A field with autocomplete on, the on-device model answering "See you" and what follows it with the rest of
-    /// "See you tomorrow at noon.", anything else with " and more.".
     func field(pointer: Pointer = Pointer()) -> (host: FakeHost, model: ContinuingModel, clock: Uptime) {
         var config = Config.default
         config.provider = .apple
@@ -49,13 +44,11 @@ struct AutocompleteAtOnceTests {
         host.settle(timeout: 5) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
     }
 
-    /// ⌫ the app had (one character, as the field took it back too).
     func backspace(_ host: FakeHost) {
         host.press(Self.backspace)
         host.document.removeLast()
     }
 
-    /// Typed past the suggestion and back, then on as it goes: its rest at once, nothing read or asked again.
     @Test func aKeptSuggestionIsUpOnTheKey() async {
         await withInterfaceLanguage("en") {
             let (host, model, clock) = field()
@@ -69,13 +62,11 @@ struct AutocompleteAtOnceTests {
             host.type(" ")
             #expect(host.ghost == "tomorrow at noon.", "at once, on the key")
             #expect(model.requests.count == 1 && host.fieldReads == 1)
-            // Typed along from there, as any suggestion up.
             host.type("to")
             #expect(host.ghost == "morrow at noon.")
         }
     }
 
-    /// A click or the wheel since the read: the caret may be elsewhere, so the pause reads the field again.
     @Test func notAfterAClick() async {
         await withInterfaceLanguage("en") {
             let pointer = Pointer()
@@ -93,8 +84,6 @@ struct AutocompleteAtOnceTests {
         }
     }
 
-    /// A key the app had that typed nothing (← may move the caret), or ⌫ of a character of several code points (an app
-    /// may take back one of them): the text isn't known any more.
     @Test func notAfterAKeyThatMayHaveChangedMore() async {
         await withInterfaceLanguage("en") {
             let (host, _, clock) = field()
@@ -102,7 +91,7 @@ struct AutocompleteAtOnceTests {
             pauseEnds(host, clock)
             host.type("x")
             host.press(Self.left)
-            host.press(KeyEvent(keyCode: 0x7C, characters: "\u{F703}"))  // → back to the end
+            host.press(KeyEvent(keyCode: 0x7C, characters: "\u{F703}"))
             backspace(host)
             host.type(" ")
             #expect(host.ghost == nil && host.fieldReads == 1)
@@ -110,7 +99,7 @@ struct AutocompleteAtOnceTests {
             let (other, _, otherClock) = field()
             other.type("See you")
             pauseEnds(other, otherClock)
-            other.type("e\u{301}")  // é as e and a combining accent, one character
+            other.type("e\u{301}")
             backspace(other)
             other.document = "See you"
             other.type(" ")
@@ -118,8 +107,6 @@ struct AutocompleteAtOnceTests {
         }
     }
 
-    /// No key for a while: what went in meanwhile without one (dictation, a symbol picked from the keyboard) isn't seen,
-    /// so the pause reads the field again.
     @Test func notAfterAWhileWithNoKey() async {
         await withInterfaceLanguage("en") {
             let (host, _, clock) = field()
@@ -133,7 +120,6 @@ struct AutocompleteAtOnceTests {
         }
     }
 
-    /// Text that went in some other way than at the caret (a result over the selection, a paste): not known.
     @Test func notAfterTextPutInElsewhere() async {
         await withInterfaceLanguage("en") {
             let (host, _, clock) = field()

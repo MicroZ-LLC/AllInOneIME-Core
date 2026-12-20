@@ -3,12 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// "[" and "]" with a candidate highlighted, and the ";" Microsoft, Sogou and Ziguang Shuangpin type a final with (0.7.7),
-// beyond the acceptance tests (which type in the real librime): the shared rules, and the engines over a stand-in for
-// librime that lets a mark through with nothing composed (English punctuation's). Every word and phrase is made up.
-
-/// FakeEngine in whatever scheme is selected: ";" is one of its letters while composing (Microsoft, Sogou and Ziguang
-/// Shuangpin's final), and a mark it doesn't take with nothing composed, as FakeEngine's "[" (English punctuation's).
 private final class SchemeEngine: PinyinEngine {
     let base = FakeEngine()
 
@@ -47,15 +41,12 @@ struct BracketKeysTests {
         for key in keys.unicodeScalars { _ = engine.processKey(Int32(key.value), mask: 0) }
     }
 
-    /// The made-up word offered among the candidates of `scheme`, the Text Replacement `phrase` for "wo".
     static func engine(_ scheme: PinyinScheme, phrase: String = chinesePhrase) -> TextReplacementsEngine {
         let level = EnglishWordsEngine(base: SchemeEngine(), dictionary: EnglishDictionary([]), words: [word])
         _ = level.selectSchema(scheme.schema)
         return TextReplacementsEngine(base: level) { ["wo": phrase] }
     }
 
-    /// The keys a scheme types with among the punctuation keys: ";" in three Shuangpin schemes and Zhuyin, Zhuyin's
-    /// , . / - too; never with a modifier (⇧; is ":", punctuation everywhere), never "[" or "]".
     @Test(arguments: PinyinScheme.allCases)
     func theKeysASchemeTypesWith(_ scheme: PinyinScheme) {
         let semicolon = Self.semicolonSchemes.contains(scheme) || scheme == .zhuyin
@@ -65,8 +56,6 @@ struct BracketKeysTests {
         for key: Character in ["[", "]", "'", "\\"] { #expect(!scheme.typesWith(Self.key(key), mask: 0), "\(scheme): \(key)") }
     }
 
-    /// A phrase's character "[" and "]" put in: the first and last of one in Chinese, its spaces and lines aside, in
-    /// full pinyin and Shuangpin; none (the whole phrase, then the mark) in Latin text, in Wubi and Zhuyin, for another key.
     @Test func thePhrasesCharacter() {
         let (left, right) = (Self.key("["), Self.key("]"))
         func character(_ phrase: String, _ key: Int32, _ scheme: PinyinScheme = .full, mask: Int32 = 0) -> String? {
@@ -81,8 +70,6 @@ struct BracketKeysTests {
         #expect(character(Self.chinesePhrase, Self.key(",")) == nil && character(Self.chinesePhrase, left, mask: RimeKey.shiftMask) == nil)
     }
 
-    /// An English word highlighted: "[" and "]" put it in, then the mark as librime puts it in with nothing composed;
-    /// one librime doesn't take (English punctuation's) is let through to the field, never swallowed.
     @Test(arguments: [PinyinScheme.full, .xiaohe, .microsoft])
     func anEnglishWordGoesInThenTheBracket(_ scheme: PinyinScheme) {
         let engine = Self.engine(scheme)
@@ -95,8 +82,6 @@ struct BracketKeysTests {
         }
     }
 
-    /// ";" with an English word highlighted: a final in Microsoft, Sogou and Ziguang Shuangpin (nothing goes in, the
-    /// composition goes on), else a mark after the word; ⇧; (":") a mark after the word in every scheme.
     @Test(arguments: [PinyinScheme.full, .xiaohe, .microsoft, .sogou, .ziguang])
     func theSemicolonWithAnEnglishWordHighlighted(_ scheme: PinyinScheme) {
         let engine = Self.engine(scheme)
@@ -112,8 +97,6 @@ struct BracketKeysTests {
         #expect(engine.takeCommit() == Self.word && !handled && engine.rawInput.isEmpty, "\(scheme): ⇧;")
     }
 
-    /// A Text Replacement phrase in Chinese moved onto: "[" and "]" its first or last character alone in full pinyin and
-    /// Shuangpin, the composition ended; in Wubi the whole phrase, then the mark (let through here), as before.
     @Test func aChinesePhrasesCharacterInPinyinTheWholePhraseInWubi() {
         for scheme in [PinyinScheme.full, .sogou] {
             let engine = Self.engine(scheme)
@@ -132,8 +115,6 @@ struct BracketKeysTests {
         #expect(wubi.takeCommit() == Self.chinesePhrase && !handled && wubi.rawInput.isEmpty)
     }
 
-    /// A Text Replacement phrase in Latin text moved onto, then "[": the phrase, then the bracket librime doesn't take
-    /// with nothing composed, let through to the field.
     @Test func aLatinPhraseThenTheBracketLetThrough() {
         let engine = Self.engine(.full, phrase: "Example phrase")
         Self.type("wo", into: engine)
@@ -143,7 +124,6 @@ struct BracketKeysTests {
     }
 }
 
-/// The same in a field: the key the engine lets through after the candidate goes in after it.
 @Suite(.serialized)
 struct BracketKeysSessionTests {
     @Test func theBracketReachesTheFieldAfterTheWord() async {
@@ -155,7 +135,7 @@ struct BracketKeysSessionTests {
             let settings = config
             var services = SessionServices(loadSettings: { settings })
             services.levelOne = { .engine(SchemeEngine()) }
-            services.englishDictionary = { EnglishDictionary([]) }  // the words are offered where rime-ice's dictionary is
+            services.englishDictionary = { EnglishDictionary([]) }
             let host = FakeHost(services: services)
             host.appTypesKeys = true
             host.focus()
