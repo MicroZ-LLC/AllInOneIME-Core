@@ -37,8 +37,8 @@ struct MagicKeyTextAcceptanceTests {
     }
 
     @Test func cardNotesPerKind() {
-        #expect(MagicKeyText.cardNote(chord: nil, language: "en") == "Typed at the start of a line or after a space, it opens the commands.")
-        #expect(MagicKeyText.cardNote(chord: nil, language: "zh-Hans") == "在行首或空格后打它，打开命令。")
+        #expect(MagicKeyText.cardNote(chord: nil, language: "en") == "Typed at the start of a line, it opens the commands.")
+        #expect(MagicKeyText.cardNote(chord: nil, language: "zh-Hans") == "行首打它，打开命令。")
         #expect(MagicKeyText.cardNote(chord: Self.chord, language: "en") == "Pressed anywhere, it opens the commands.")
         #expect(MagicKeyText.cardNote(chord: Self.chord, language: "zh-Hans") == "在哪里按都能打开命令。")
     }
@@ -72,17 +72,27 @@ struct MagicKeyTextAcceptanceTests {
 
     @Test func theWarningNamesTheTakerAndTheCharacter() {
         #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: "~", language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (Raycast). ~ still opens the commands at the start of a line or after a space.")
+                == "Right now ⌥Space doesn't reach AllInOneIME (Raycast). ~ still opens the commands at the start of a line.")
         #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: "~", language: "zh-Hans")
-                == "现在 ⌥空格 到不了 AllInOneIME（Raycast）。在行首或空格后打 ~ 照样能打开命令。")
+                == "现在 ⌥空格 到不了 AllInOneIME（Raycast）。在行首打 ~ 照样能打开命令。")
         let unknown = [MagicChordTaker(kind: .unknownApp, name: "")]
         #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: unknown, trigger: "~", language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (another app). ~ still opens the commands at the start of a line or after a space.")
+                == "Right now ⌥Space doesn't reach AllInOneIME (another app). ~ still opens the commands at the start of a line.")
         #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: unknown, trigger: "~", language: "zh-Hans")
-                == "现在 ⌥空格 到不了 AllInOneIME（别的 App）。在行首或空格后打 ~ 照样能打开命令。")
+                == "现在 ⌥空格 到不了 AllInOneIME（别的 App）。在行首打 ~ 照样能打开命令。")
         let system = [MagicChordTaker(kind: .system, name: "")]
         #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: system, trigger: "~", language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (macOS). ~ still opens the commands at the start of a line or after a space.")
+                == "Right now ⌥Space doesn't reach AllInOneIME (macOS). ~ still opens the commands at the start of a line.")
+    }
+
+    @Test func theWarningWhenTheCharacterIsNoneSaysNoCharacterOpensTheCommands() {
+        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: nil, language: "en")
+                == "Right now ⌥Space doesn't reach AllInOneIME (Raycast), and no character opens the commands: click Change to pick a character or another key combination.")
+        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: nil, language: "zh-Hans")
+                == "现在 ⌥空格 到不了 AllInOneIME（Raycast），也没有字符能打开命令：请点「更换」，选一个字符或别的组合键。")
+        let unknown = [MagicChordTaker(kind: .unknownApp, name: "")]
+        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: unknown, trigger: nil, language: "en")
+                == "Right now ⌥Space doesn't reach AllInOneIME (another app), and no character opens the commands: click Change to pick a character or another key combination.")
     }
 
     @Test func savedGuidanceNamesWhereToChangeIt() {
@@ -119,9 +129,9 @@ struct MagicKeyTextAcceptanceTests {
     }
 
     static let newTexts = [
-        "Typed at the start of a line or after a space, it opens the commands.",
+        "Typed at the start of a line, it opens the commands.",
         "Pressed anywhere, it opens the commands.",
-        "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line or after a space.",
+        "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line.",
         "Press %@ to see every command",
         "Space picks · %@ for commands",
         "Once saved, press %@ in any text field and type its name, like improve.",
@@ -143,7 +153,9 @@ struct MagicKeyTextAcceptanceTests {
         "%@ types text (capitals, symbols): it would stop you typing it.",
         "%@ opens clipboard history (paste anywhere).",
         "%@ is a key of AllInOneIME's panels.",
-        "%@ is a standard macOS shortcut every app uses: it never reaches an input method.",
+        "Right now %@ doesn't reach AllInOneIME (%@), and no character opens the commands: click Change to pick a character or another key combination.",
+        "Apps use ⌘ with letters for their menu shortcuts, so %@ can't open the commands.",
+        "%@ switches apps in macOS: it never reaches an input method.",
         "%@ is your action key (Settings → More Settings → Input and keys).",
     ]
 

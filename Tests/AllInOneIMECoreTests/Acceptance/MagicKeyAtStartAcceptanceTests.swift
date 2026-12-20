@@ -18,7 +18,7 @@ struct MagicKeyAtStartAcceptanceTests {
 
     static let starts: [(document: String, caret: Int?)] = [("", nil), ("hello\n", nil), ("你好\n", nil), ("hello", 0),
                                                              ("hello\nworld", 6)]
-    static let elsewhere = ["hello", "Bob", "v2", "3", "x_", "e.g.", "hi,", "hi?", "(",
+    static let elsewhere = ["hello", "Bob", "v2", "3", "x_", "e.g.", "hi ", "你好 ", "你好\u{3000}", "hi,", "hi?", "(",
                             "你好", "好，", "“你好”", "好……", "すし", "价格¥", "hello\nworld"]
 
     final class World: @unchecked Sendable {
@@ -214,7 +214,7 @@ struct MagicKeyAtStartAcceptanceTests {
     @Test(arguments: Field.telling, allTriggers)
     func typedBeforeTheCaretTheKeyTypesItsOwnCharacter(field: Field, trigger: String) throws {
         let chinese = Self.character(trigger, in: .chinese)
-        for (words, input) in [("hello", Language.english)] {
+        for (words, input) in [("hello", Language.english), ("hi ", .english)] {
             let rig = Rig(field, trigger: trigger, input: input)
             try Self.check(rig, types: input)
             rig.type(words)
@@ -235,7 +235,7 @@ struct MagicKeyAtStartAcceptanceTests {
         spaced.type(" ")
         try #require(spaced.document == "你好 ", "\(field): \(spaced.state)")
         spaced.magicKey()
-        #expect(spaced.listOpen && spaced.document == "你好 ", "\(field): 你好 \(trigger): \(spaced.state)")
+        #expect(spaced.document == "你好 " + chinese && spaced.idle, "\(field): 你好 \(trigger): \(spaced.state)")
 
         let asTyped = Rig(field, trigger: trigger)
         asTyped.pinyin("nihao", pick: FakeHost.enter)
@@ -278,12 +278,14 @@ struct MagicKeyAtStartAcceptanceTests {
 
     @Test(arguments: Field.silent, allTriggers)
     func whereTheFieldTellsNothingWhatWasTypedStraightInCounts(field: Field, trigger: String) throws {
-        let typed = Rig(field, trigger: trigger, input: .english)
-        try Self.check(typed, types: .english)
-        typed.type("hello")
-        try #require(typed.document == "hello", "\(field): \(typed.state)")
-        typed.magicKey()
-        #expect(typed.document == "hello" + trigger && typed.idle, "\(field), English: hello\(trigger): \(typed.state)")
+        for words in ["hello", "hi "] {
+            let rig = Rig(field, trigger: trigger, input: .english)
+            try Self.check(rig, types: .english)
+            rig.type(words)
+            try #require(rig.document == words, "\(field): \(rig.state)")
+            rig.magicKey()
+            #expect(rig.document == words + trigger && rig.idle, "\(field), English: \(words)\(trigger): \(rig.state)")
+        }
 
         let chinese = Self.character(trigger, in: .chinese)
         let digit = Rig(field, trigger: trigger)
@@ -298,7 +300,7 @@ struct MagicKeyAtStartAcceptanceTests {
         spaced.type(" ")
         try #require(spaced.document == "你好 ", "\(field): \(spaced.state)")
         spaced.magicKey()
-        #expect(spaced.listOpen && spaced.document == "你好 ", "\(field), Chinese: 你好 \(trigger): \(spaced.state)")
+        #expect(spaced.document == "你好 " + chinese && spaced.idle, "\(field), Chinese: 你好 \(trigger): \(spaced.state)")
     }
 
     @Test(arguments: Field.silent, allTriggers)

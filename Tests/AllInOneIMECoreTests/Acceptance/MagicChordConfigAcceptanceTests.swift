@@ -46,6 +46,8 @@ struct MagicChordConfigAcceptanceTests {
             #"{"keyCode": 49, "usage": 44, "modifiers": 0, "name": "Space"}"#,
             #"{"keyCode": 0, "usage": 4, "modifiers": 1, "name": "⇧A"}"#,
             #"{"keyCode": 49, "usage": 44, "modifiers": 6, "name": "⌃⌥Space"}"#,
+            #"{"keyCode": 38, "usage": 13, "modifiers": 8, "name": "⌘J"}"#,
+            #"{"keyCode": 48, "usage": 43, "modifiers": 8, "name": "⌘⇥"}"#,
         ]
         for chord in refused {
             let config = try Self.decode(#"{"commandTrigger": "~", "magicChord": \#(chord)}"#)

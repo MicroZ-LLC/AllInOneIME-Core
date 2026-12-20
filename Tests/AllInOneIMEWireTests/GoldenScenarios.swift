@@ -28,7 +28,7 @@ enum GoldenScenarios {
         w.comment("\"hi\" and Return: plain English passes through, Notepad breaks the line")
         w.type(1, "hi")
         w.enter(1)
-        w.comment("Shift+2 types \"@\" at the start of a line: a draft starts (after a space too; right after a word, \"@\" is")
+        w.comment("Shift+2 types \"@\" at the start of a line: a draft starts (anywhere else, after a word or a space, \"@\" is")
         w.comment("just text)")
         w.shiftDown(1)
         w.keyDown(1, vk: 0x32, scan: 0x03, text: "@", modifiers: GoldenWriter.shift)
@@ -229,10 +229,10 @@ enum GoldenScenarios {
 
     static func reconnect(_ directory: URL) throws -> String {
         let w = try GoldenWriter(fixture: fixture, directory: directory, header: [
-            "\"@\" after \"hi \" opens the list and \"imp\" goes into its draft (the field still holds \"hi \"). The pipe",
-            "breaks mid-draft (§2.5, §4): the engine closes the connection's sessions, with no outputs, and the draft is",
-            "gone. The client reconnects, says hello again (ids start over at 1 on both sides), re-opens its live context",
-            "and focuses it with a new serial; session ids survive.",
+            "The pipe breaks mid-draft (§2.5, §4): the engine closes the connection's sessions, with no outputs. The",
+            "client ends its composition keeping the draft as typed (\"@imp\", not the \"imp\" shown), reconnects, says",
+            "hello again (ids start over at 1 on both sides), re-opens its live context and focuses it with a new serial;",
+            "session ids survive.",
         ])
         w.hello()
         w.open(1)
@@ -247,7 +247,7 @@ enum GoldenScenarios {
         w.hello()
         w.open(1)
         w.focus(1, serial: 2)
-        w.comment("The draft never reached the field: typing goes on plainly, and a new draft starts after a space; Esc ends it")
+        w.comment("The draft stayed as typed text: typing goes on plainly, and a new draft starts after a space")
         w.type(1, " ")
         w.shiftDown(1)
         w.keyDown(1, vk: 0x32, scan: 0x03, text: "@", modifiers: GoldenWriter.shift)

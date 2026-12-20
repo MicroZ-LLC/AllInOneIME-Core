@@ -24,7 +24,7 @@ struct WebViewApps079TextBeforeTheRunAcceptanceTests {
     }
 
     static let endsWithWhatWasTakenOut: [(there: String, keys: [String])] = [
-        ("100", ["0", "⌫"]), ("hello", ["o", "⌫"]), ("ab", ["b", "c", "⌫", "⌫"]), ("hi,", [",", "⌫"]), ("1", ["1", "⌫"]),
+        ("100", ["0", "⌫"]), ("hello", ["o", "⌫"]), ("ab", ["b", "c", "⌫", "⌫"]), ("hi ", [" ", "⌫"]), ("1", ["1", "⌫"]),
     ]
 
     @Test(arguments: Backspace.reads)

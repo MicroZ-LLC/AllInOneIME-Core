@@ -6,28 +6,28 @@ import Testing
 struct TriggerPunctuationTests {
     @Test func whatIsTheStart() {
         #expect(Composer.opensList(after: nil))
-        for c: Character in ["\n", "\r", "\r\n", "\u{2028}", "\u{2029}", " ", "\u{3000}", "\t"] {
+        for c: Character in ["\n", "\r", "\r\n", "\u{2028}", "\u{2029}"] {
             #expect(Composer.opensList(after: c), "\(String(reflecting: c))")
         }
-        for c: Character in ["a", "Z", "3", ".", "_", "-", "!", "@", "好", "，", "…", "¥", "😀", "\u{00A0}"] {
+        for c: Character in ["a", "Z", "3", ".", "_", "-", " ", "\u{3000}", "\t", "!", "@", "好", "，", "…", "¥", "😀"] {
             #expect(!Composer.opensList(after: c), "\(String(reflecting: c))")
         }
     }
 
     @Test(arguments: ["!", "$", "^", "@"])
-    func afterAnIdeographicSpaceTheMagicKeyOpensTheList(_ trigger: String) {
+    func afterAnIdeographicSpaceTheMagicKeyIsItsKey(_ trigger: String) {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.commands = Command.builtins
         composer.commandTrigger = trigger
         composer.setInputMode(.chinese)
         composer.characterBeforeCaret = { "\u{3000}" }
-        #expect(composer.magicKeyAtStart())
-        #expect(composer.handleKeyDown(k(trigger)).handled && composer.draft == trigger, "\(trigger) after U+3000")
+        #expect(!composer.magicKeyAtStart())
+        #expect(!composer.handleKeyDown(k(trigger)).handled && composer.draft.isEmpty, "\(trigger) after U+3000")
     }
 
     @Test(arguments: ["!", "$", "^", "@", "~"])
     func inEnglishInputTheSameRule(_ trigger: String) {
-        for (before, opens) in [("好" as Character?, false), ("a", false), ("\n", true), (" ", true), (nil, true)] {
+        for (before, opens) in [("好" as Character?, false), ("a", false), ("\n", true), (nil, true)] {
             let composer = Composer(engine: FakeEngine(), actionKey: .enter)
             composer.commands = Command.builtins
             composer.commandTrigger = trigger

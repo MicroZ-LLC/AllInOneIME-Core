@@ -13,7 +13,7 @@
 < {"id":3,"re":5,"type":"result"}
 > {"id":6,"type":"keyDown","sid":1,"t":1200,"key":{"vk":13,"scan":28,"text":"\r","textIgnoringModifiers":"\r"},"ctx":{"sel":[2,2],"before":"hi"}}
 < {"id":4,"re":6,"type":"result"}
-# Shift+2 types "@" at the start of a line: a draft starts (after a space too; right after a word, "@" is
+# Shift+2 types "@" at the start of a line: a draft starts (anywhere else, after a word or a space, "@" is
 # just text)
 > {"id":7,"type":"keyDown","sid":1,"t":1300,"key":{"vk":16,"scan":42,"modifiers":["shift","leftShift"]},"ctx":{"sel":[4,4],"before":"hi\r\n"}}
 < {"id":5,"re":7,"type":"result"}
