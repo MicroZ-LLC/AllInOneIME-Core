@@ -32,6 +32,9 @@ public enum AWSProcessError: Error, Equatable, Sendable {
 }
 
 public enum AWSProcessRunner {
+    private static let liveRunRegistry = RunRegistry()
+    static func liveRuns(argvContaining token: String) -> Int { liveRunRegistry.count(argvContaining: token) }
+
     static let maxOutput = 1 << 20
 
     public static func resolve(_ program: String, path: String?, directory: URL) -> URL? {
@@ -106,7 +109,12 @@ public enum AWSProcessRunner {
             }
         }
 
+        deinit {
+            AWSProcessRunner.liveRunRegistry.remove(self)
+        }
+
         func start(_ url: URL, _ request: AWSProcessRequest, _ continuation: CheckedContinuation<AWSProcessResult, Error>) {
+            AWSProcessRunner.liveRunRegistry.add(self, argv: request.arguments)
             lock.lock()
             self.continuation = continuation
             timeout = request.timeout
@@ -128,11 +136,15 @@ public enum AWSProcessRunner {
             do {
                 process = try processes.launch(spec)
             } catch {
-                stdout.fileHandleForReading.readabilityHandler = nil
-                stderr.fileHandleForReading.readabilityHandler = nil
                 lock.lock()
+                let reading = Array(openReads.values)
                 openReads = [:]
                 lock.unlock()
+                for handle in reading {
+                    handle.readabilityHandler = nil
+                    pipes.leave()
+                    try? handle.close()
+                }
                 return finish(AWSProcessError.notFound(request.arguments.first ?? ""))
             }
             lock.lock()
