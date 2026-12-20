@@ -360,7 +360,7 @@ public enum CommandRunner {
                 // Stopping it reaches what it started (its process group). Kept while it runs: under `lock`, as
                 // `finish` drops it, so one that's over already (a quick program) is never kept.
                 lock.lock()
-                self.process = process
+                if !finished { self.process = process }
                 let stopped = cancelled, pending = pendingStop
                 pendingStop = nil
                 if !finished { CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = process } }
@@ -474,7 +474,6 @@ public enum CommandRunner {
             CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = nil }
             let reason = stopReason, output = output, errors = errors, cancelled = cancelled
             lock.unlock()
-            stopReading()
             let status = process.terminationStatus
             if cancelled { return continuation.finish() }
             if let reason { return continuation.finish(throwing: reason) }

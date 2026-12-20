@@ -445,7 +445,7 @@ public enum AWSProcessRunner {
                 return finish(AWSProcessError.notFound(request.arguments.first ?? ""))
             }
             lock.lock()
-            self.process = process
+            if !finished { self.process = process }
             started = true
             let stopped = cancelled && !finished
             lock.unlock()

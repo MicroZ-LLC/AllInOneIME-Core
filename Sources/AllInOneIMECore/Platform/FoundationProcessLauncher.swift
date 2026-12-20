@@ -41,8 +41,7 @@ public struct FoundationProcessLauncher: ProcessLauncher {
     /// `body` (a program started) on a thread of its own with no signal blocked. A program starts with the signal mask of
     /// the thread that starts it, and libdispatch's threads block nearly every signal (SIGTERM, SIGINT, SIGCHLD …):
     /// started from one (`CommandRunner` starts programs on a queue), it could never be asked to end, only killed.
-    /// Started with none blocked, as a shell starts it. The thread ends at once: one that started a Process keeps a run
-    /// loop of Foundation's (three descriptors) for as long as it lives, tens of seconds for a queue's.
+    /// Started with none blocked, as a shell starts it.
     private static func unblocked<T: Sendable>(_ body: @escaping () throws -> T) throws -> T {
         nonisolated(unsafe) let body = body
         let outcome = Locked<Result<T, Error>>(initialState: .failure(CocoaError(.fileNoSuchFile)))
@@ -54,7 +53,7 @@ public struct FoundationProcessLauncher: ProcessLauncher {
             outcome.withLock { $0 = Result { try body() } }
             finished.signal()
         }
-        // swiftlint:disable:next blocking_call - the caller's own thread, as the program's start already blocks it
+        // swiftlint:disable:next blocking_call
         finished.wait()
         return try outcome.withLock { $0 }.get()
     }
@@ -121,11 +120,11 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
 
     #if canImport(Glibc) || canImport(Musl)
     /// Told once it ended (`LaunchSpec.onExit`).
-    private let onExit: ((any LaunchedProcess) -> Void)?
+    private let onExit: Locked<((any LaunchedProcess) -> Void)?>
 
     init(_ process: Process, onExit: ((any LaunchedProcess) -> Void)? = nil) {
         self.process = process
-        self.onExit = onExit
+        self.onExit = Locked(initialState: onExit)
         ending.enter()
     }
     #else
@@ -242,7 +241,11 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
         }
         guard first else { return }
         ending.leave()
-        onExit?(self)
+        let notify = onExit.withLock { handler -> ((any LaunchedProcess) -> Void)? in
+            defer { handler = nil }
+            return handler
+        }
+        notify?(self)
     }
     #else
     var isRunning: Bool { process.isRunning }

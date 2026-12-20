@@ -122,7 +122,7 @@ public struct BedrockClient: Sendable {
     /// The OpenAI-compatible backends asked without streaming, for `ChatClient`.
     let streaming: StreamingSupport
 
-    /// The app's own client: the process's one session (`ownSession`, made by `makeSession`), the models that refuse a temperature and the origins a
+    /// The app's own client: the process's one session (`makeSession`), the models that refuse a temperature and the origins a
     /// request succeeded at kept in the caches (`TemperatureSupport.shared`, `WarmOrigins.shared`), the backends that
     /// can't stream the process's (`StreamingSupport.shared`).
     public init() {

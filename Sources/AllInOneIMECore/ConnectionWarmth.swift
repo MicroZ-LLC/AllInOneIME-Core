@@ -14,7 +14,7 @@ import FoundationNetworking
 /// host, never the hosted service; and only to one a real request has succeeded at before (`WarmOrigins`). Nothing of a
 /// key, the keychain, the environment or the AWS files is read for it. Made ready off the session's thread (`ready`,
 /// `prepare`: its request and its task, not started), it starts only as the session checks again that it may, in one step
-/// with nothing scheduled between (`InputSession.warmDue`, `WarmHead.start`). One for each session (`BedrockClient`).
+/// with nothing scheduled between (`InputSession.warmDue`, `WarmHead.start`). One for each client (`BedrockClient`).
 public final class ConnectionWarmth: Sendable {
     /// A service nothing went to for this long is idle: its connection may be gone by the time the request goes.
     public static let idle: TimeInterval = 90
