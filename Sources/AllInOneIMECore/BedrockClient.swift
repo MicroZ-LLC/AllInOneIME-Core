@@ -122,11 +122,11 @@ public struct BedrockClient: Sendable {
     /// The OpenAI-compatible backends asked without streaming, for `ChatClient`.
     let streaming: StreamingSupport
 
-    /// The app's own client: a session of its own (`makeSession`), the models that refuse a temperature and the origins a
+    /// The app's own client: the process's one session (`ownSession`, made by `makeSession`), the models that refuse a temperature and the origins a
     /// request succeeded at kept in the caches (`TemperatureSupport.shared`, `WarmOrigins.shared`), the backends that
     /// can't stream the process's (`StreamingSupport.shared`).
     public init() {
-        self.init(session: Self.makeSession(), temperatureSupport: .shared, warmOrigins: .shared, streaming: .shared)
+        self.init(session: Self.ownSession, temperatureSupport: .shared, warmOrigins: .shared, streaming: .shared)
     }
 
     /// A client on `session`, one of the caller's own (a stub's: the tests', the self-test's): the models that refuse a
@@ -153,6 +153,8 @@ public struct BedrockClient: Sendable {
         self.warmth = warmth
         self.streaming = streaming
     }
+
+    static let ownSession = makeSession()
 
     /// One long-lived session so the TLS connection is reused between conversions.
     public static func makeSession() -> URLSession {

@@ -479,6 +479,7 @@ public enum AWSProcessRunner {
             guard !finished, let continuation else { return lock.unlock() }
             finished = true
             self.continuation = nil
+            process = nil
             let (output, errors, timedOut, cancelled, timeout) = (output, errors, timedOut, cancelled, timeout)
             lock.unlock()
             if let error { return continuation.resume(throwing: error) }

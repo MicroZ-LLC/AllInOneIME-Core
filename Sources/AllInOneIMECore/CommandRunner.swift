@@ -317,6 +317,7 @@ public enum CommandRunner {
         private var streamPending = false
         /// Both output pipes closed.
         private let pipes = DispatchGroup()
+        private var openReads: [ObjectIdentifier: FileHandle] = [:]
 
         init(launch: Launch, continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation, exit: ProgramExit? = nil) {
             self.launch = launch
@@ -370,8 +371,7 @@ public enum CommandRunner {
                     stop(pending)  // too much output before it was kept
                 }
             } catch {
-                stdout.fileHandleForReading.readabilityHandler = nil
-                stderr.fileHandleForReading.readabilityHandler = nil
+                stopReading()
                 exit?.signal()
                 continuation.finish(throwing: CommandRunner.launchFailure(error, program: program))
                 return
@@ -396,12 +396,14 @@ public enum CommandRunner {
         /// Reads `pipe` until it closes, keeping at most `launch.maxOutput` in all.
         private func capture(_ pipe: Pipe, into append: @escaping @Sendable (Run, Data) -> Void) {
             pipes.enter()
+            lock.lock()
+            openReads[ObjectIdentifier(pipe.fileHandleForReading)] = pipe.fileHandleForReading
+            lock.unlock()
             pipe.fileHandleForReading.readabilityHandler = { [self] handle in
                 repeat {
                     let chunk = handle.availableData
                     if chunk.isEmpty {
-                        handle.readabilityHandler = nil
-                        pipes.leave()
+                        stopReading(handle)
                         return
                     }
                     lock.lock()
@@ -426,6 +428,26 @@ public enum CommandRunner {
             }
         }
 
+        private func stopReading(_ ended: FileHandle) {
+            lock.lock()
+            let wasReading = openReads.removeValue(forKey: ObjectIdentifier(ended)) != nil
+            lock.unlock()
+            if wasReading { stopped(ended) }
+        }
+
+        private func stopReading() {
+            lock.lock()
+            let reading = openReads.values
+            openReads = [:]
+            lock.unlock()
+            reading.forEach(stopped)
+        }
+
+        private func stopped(_ handle: FileHandle) {
+            handle.readabilityHandler = nil
+            pipes.leave()
+        }
+
         /// Stops the program (once): `reason` is reported, nil when the request was cancelled.
         private func stop(_ reason: RunError?) {
             lock.lock()
@@ -448,9 +470,11 @@ public enum CommandRunner {
             lock.lock()
             guard !finished else { return lock.unlock() }
             finished = true
+            self.process = nil
             CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = nil }
             let reason = stopReason, output = output, errors = errors, cancelled = cancelled
             lock.unlock()
+            stopReading()
             let status = process.terminationStatus
             if cancelled { return continuation.finish() }
             if let reason { return continuation.finish(throwing: reason) }

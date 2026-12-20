@@ -38,16 +38,25 @@ public struct FoundationProcessLauncher: ProcessLauncher {
     }
 
     #if canImport(Glibc) || canImport(Musl)
-    /// `body` (a program started) with no signal blocked on this thread, its mask as it was after. A program starts with
-    /// the signal mask of the thread that starts it, and libdispatch's threads block nearly every signal (SIGTERM,
-    /// SIGINT, SIGCHLD …): started from one (`CommandRunner` starts programs on a queue), it could never be asked to end,
-    /// only killed. Started with none blocked, as a shell starts it; only while it starts, never across a wait.
-    private static func unblocked<T>(_ body: () throws -> T) rethrows -> T {
-        var none = sigset_t(), mask = sigset_t()
-        sigemptyset(&none)
-        pthread_sigmask(SIG_SETMASK, &none, &mask)
-        defer { pthread_sigmask(SIG_SETMASK, &mask, nil) }
-        return try body()
+    /// `body` (a program started) on a thread of its own with no signal blocked. A program starts with the signal mask of
+    /// the thread that starts it, and libdispatch's threads block nearly every signal (SIGTERM, SIGINT, SIGCHLD …):
+    /// started from one (`CommandRunner` starts programs on a queue), it could never be asked to end, only killed.
+    /// Started with none blocked, as a shell starts it. The thread ends at once: one that started a Process keeps a run
+    /// loop of Foundation's (three descriptors) for as long as it lives, tens of seconds for a queue's.
+    private static func unblocked<T: Sendable>(_ body: @escaping () throws -> T) throws -> T {
+        nonisolated(unsafe) let body = body
+        let outcome = Locked<Result<T, Error>>(initialState: .failure(CocoaError(.fileNoSuchFile)))
+        let finished = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            var none = sigset_t()
+            sigemptyset(&none)
+            pthread_sigmask(SIG_SETMASK, &none, nil)
+            outcome.withLock { $0 = Result { try body() } }
+            finished.signal()
+        }
+        // swiftlint:disable:next blocking_call - the caller's own thread, as the program's start already blocks it
+        finished.wait()
+        return try outcome.withLock { $0 }.get()
     }
     #endif
 
@@ -162,8 +171,8 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
             // Foundation on Linux lets go of a Process (and so of its pipes' descriptors) only once something waited for
             // it with its own waitUntilExit: a program nobody waited for stayed in memory, its handler cleared or not
             // (measured with swift:6.4). Foundation knows of the end by now, so the wait returns at once.
-            // swiftlint:disable:next blocking_call - a global queue's thread, never main; returns at once (above)
-            DispatchQueue.global().async { process.waitUntilExit() }
+            // swiftlint:disable:next blocking_call - a thread of its own, never main; returns at once (above)
+            Thread.detachNewThread { process.waitUntilExit() }
         }
         do {
             try Self.watched.withLock { watched in
