@@ -254,7 +254,8 @@ public struct IssueReport: Equatable, Sendable {
             title = String(title.dropLast(max(1, title.count / 4)))
             made = address()
         }
-        return URL(string: made)!  // percent-encoded: always a valid address
+        guard let address = URL(string: made) else { preconditionFailure("A percent-encoded address is always a valid URL") }
+        return address
     }
 
     /// `title` as one line: line breaks and tabs are spaces, other control characters go, the ends are trimmed, and

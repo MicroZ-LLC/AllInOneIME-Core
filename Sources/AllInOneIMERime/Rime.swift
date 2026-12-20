@@ -102,18 +102,17 @@ public final class RimeService {
         let trail = Self.trail
         trail.begin(in: logDir ?? userDataDir)
 
-        func c(_ s: String) -> UnsafePointer<CChar> { UnsafePointer(strdup(s)!) }  // lives for the process
         var traits = RimeTraits()
         traits.data_size = Int32(MemoryLayout<RimeTraits>.size - MemoryLayout<Int32>.size)
-        traits.shared_data_dir = c(sharedDataDir.path)
-        traits.user_data_dir = c(userDataDir.path)
-        traits.distribution_name = c("AllInOneIME")
-        traits.distribution_code_name = c("AllInOneIME")
-        traits.distribution_version = c(
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
-        traits.app_name = c("rime.allinoneime")
+        traits.shared_data_dir = sharedDataDir.path.cStringLivingForTheProcess
+        traits.user_data_dir = userDataDir.path.cStringLivingForTheProcess
+        traits.distribution_name = "AllInOneIME".cStringLivingForTheProcess
+        traits.distribution_code_name = "AllInOneIME".cStringLivingForTheProcess
+        traits.distribution_version = (
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0").cStringLivingForTheProcess
+        traits.app_name = "rime.allinoneime".cStringLivingForTheProcess
         traits.min_log_level = 1  // warnings and errors only
-        traits.log_dir = c(logDir?.path ?? "")
+        traits.log_dir = (logDir?.path ?? "").cStringLivingForTheProcess
         trail.step("setup")
         api.pointee.setup(&traits)
         trail.step("notification handler")

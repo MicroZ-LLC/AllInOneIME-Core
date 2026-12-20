@@ -440,7 +440,7 @@ extension UIText {
     public static func verbatim(_ argument: String) -> String { argument.replacingOccurrences(of: "@", with: verbatimAt) }
 
     /// What stands for an argument's "@" until `triggered` puts it back: a noncharacter, never in text.
-    static let verbatimAt = String(Character(Unicode.Scalar(0xFDD0)!))  // a literal can't hold one
+    static let verbatimAt = String(decoding: [0xFDD0 as UInt16], as: UTF16.self)
 
     private static let clock24State = Locked<Bool?>(initialState: nil)
     private static let commandTriggerState = Locked(initialState: "@")
