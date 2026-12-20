@@ -692,7 +692,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             #expect(program.calls.isEmpty, "never run: \(program.calls)")
 
             let after = world.field()
-            after.type("x \(magic.rawValue)J1")
+            after.type("x\(magic.rawValue)J1")
             #expect(!after.host.composer.draft.hasPrefix(magic.rawValue), "no command list after x: \(after.host.composer.draft)")
             after.idle(0.8)
             #expect(!after.rows.contains { ($0.text + $0.comment).contains("J12") }, "\(after.rows.map(\.text))")

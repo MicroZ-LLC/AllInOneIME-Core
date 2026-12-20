@@ -68,7 +68,7 @@ struct MagicChordAcceptanceTests {
             #expect(host.press(Self.chordKey), "the chord is the input method's")
             #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit == "~",
                     "document \(host.document.debugDescription), draft \(host.composer.draft.debugDescription), preedit \(host.preedit)")
-            #expect(!(host.panel?.rows ?? []).isEmpty, "the commands are listed")
+            #expect(host.panel?.rows.isEmpty == false, "the commands are listed")
             #expect(Self.commits(host.outputs[before...]).isEmpty, "nothing is put into the field: \(Array(host.outputs[before...]))")
         }
     }
@@ -79,14 +79,14 @@ struct MagicChordAcceptanceTests {
             typed.type("ab")
             #expect(typed.document == "ab")
             #expect(typed.press(Self.chordKey))
-            #expect(typed.document == "ab" && typed.composer.draft == "~" && !(typed.panel?.rows ?? []).isEmpty,
+            #expect(typed.document == "ab" && typed.composer.draft == "~" && typed.panel?.rows.isEmpty == false,
                     "document \(typed.document.debugDescription), draft \(typed.composer.draft.debugDescription)")
 
             let read = Self.host(trigger: "@")
             read.readsWhatIsWanted = true
             read.document = "bob"
             #expect(read.press(Self.chordKey))
-            #expect(read.document == "bob" && read.composer.draft == "@" && !(read.panel?.rows ?? []).isEmpty,
+            #expect(read.document == "bob" && read.composer.draft == "@" && read.panel?.rows.isEmpty == false,
                     "document \(read.document.debugDescription), draft \(read.composer.draft.debugDescription)")
         }
     }
@@ -116,7 +116,7 @@ struct MagicChordAcceptanceTests {
             host.document = "hello world"
             host.selection = 6..<11
             #expect(host.press(Self.chordKey))
-            #expect(host.composer.selection?.text == "world" && host.composer.draft == "~" && !(host.panel?.rows ?? []).isEmpty,
+            #expect(host.composer.selection?.text == "world" && host.composer.draft == "~" && host.panel?.rows.isEmpty == false,
                     "selection \(String(reflecting: host.composer.selection?.text)), draft \(host.composer.draft.debugDescription)")
             #expect(host.document == "hello world")
         }
@@ -195,7 +195,7 @@ struct MagicChordAcceptanceTests {
             host.type("nihao")
             #expect(host.composer.isComposing && host.document.isEmpty)
             #expect(host.press(Self.chordKey))
-            #expect(host.document == "你好" && host.composer.draft == "~" && !(host.panel?.rows ?? []).isEmpty,
+            #expect(host.document == "你好" && host.composer.draft == "~" && host.panel?.rows.isEmpty == false,
                     "document \(host.document.debugDescription), draft \(host.composer.draft.debugDescription)")
         }
     }
@@ -269,7 +269,7 @@ struct MagicChordAcceptanceTests {
             option.modifiers(ModifierChange(key: .modifier(.option, .left), modifiers: [.option, .leftOption], timestamp: 100))
             #expect(option.press(Self.chordKey))
             option.modifiers(ModifierChange(key: .modifier(.option, .left), modifiers: [], timestamp: 100.1))
-            #expect(option.composer.draft == "~" && option.preedit == "~" && !(option.panel?.rows ?? []).isEmpty,
+            #expect(option.composer.draft == "~" && option.preedit == "~" && option.panel?.rows.isEmpty == false,
                     "draft \(option.composer.draft.debugDescription), preedit \(option.preedit)")
             #expect(option.composer.phase == .drafting && option.document.isEmpty, "\(option.composer.phase)")
 
@@ -298,7 +298,7 @@ struct MagicChordAcceptanceTests {
         await Self.inEnglish {
             let host = Self.host(input: .english)
             #expect(host.composer.input == .language(.english))
-            #expect(host.press(Self.chordKey) && host.composer.draft == "~" && !(host.panel?.rows ?? []).isEmpty)
+            #expect(host.press(Self.chordKey) && host.composer.draft == "~" && host.panel?.rows.isEmpty == false)
         }
     }
 

@@ -43,13 +43,25 @@ struct TeamsAtInsertedTextAcceptanceTests {
     func clipboardTextPartlyBackspacedOutNoList(field: Magic.Field, shows: Shows) throws {
         for input in Magic.inputs {
             for trigger in Magic.allTriggers {
-                for count in [1, 5, 10] {
+                for count in [1, 4, 10] {
                     let typist = try Self.clipboardTypist(field, shows, trigger: trigger, input: input)
                     TeamsAt.backspace(count, in: typist)
                     typist.magicKey()
                     #expect(TeamsAt.typedItsOwn(typist, trigger, input),
                             "\(field), \(shows), \(input): ⌃V ⏎ ⌫×\(count) \(trigger): \(typist.state)")
                 }
+            }
+        }
+    }
+
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func clipboardTextBackspacedBackToASpaceTheListOpens(field: Magic.Field, shows: Shows) throws {
+        for input in Magic.inputs {
+            for trigger in Magic.allTriggers {
+                let typist = try Self.clipboardTypist(field, shows, trigger: trigger, input: input)
+                TeamsAt.backspace(5, in: typist)
+                typist.magicKey()
+                #expect(typist.listOpen, "\(field), \(shows), \(input): ⌃V ⏎ ⌫×5 \(trigger): \(typist.state)")
             }
         }
     }
