@@ -78,7 +78,8 @@ public struct LastTyped: Equatable, Sendable {
     /// another field, another passed-on key that typed nothing) and with its 0.5 s expiry.
     public private(set) var pastedAt: TimeInterval?
     /// Whether the paste (`pastedAt`) was at most 0.5 s before `now` (`ProcessInfo.systemUptime`).
-    public func pasteJustSeen(now: TimeInterval) -> Bool { pastedAt.map { now - $0 <= 0.5 } ?? false }
+    public func pasteJustSeen(now: TimeInterval) -> Bool { pastedAt.map { now - $0 <= Self.pasteWindow } ?? false }
+    public static let pasteWindow: TimeInterval = 0.5
     /// `beforeRun` is text the session itself put in outside a run (dictation, a result typed out: `committed`; a row's
     /// text: `forget(after:)`; a selection replaced), or text a paste put in (`pastedAt` when the run started): the
     /// field's Accessibility may not tell it yet, so it never decides on its own (`InputSession.beforeRunDecides`).
@@ -140,6 +141,7 @@ public struct LastTyped: Equatable, Sendable {
                 let paste = !key.modifiers.intersection([.command, .control]).isEmpty
                     && key.charactersIgnoringModifiers.lowercased() == "v"
                 pastedAt = paste ? time : nil
+                if paste { caretOffsetRead.pasteSeen(at: time) }
                 self.time = time
                 return
             }

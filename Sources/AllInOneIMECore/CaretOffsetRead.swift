@@ -4,7 +4,7 @@ import Foundation
 /// may still tell text no longer there (`SessionServices.staleAfterBackspace`). It is asked off the key's path
 /// (`SessionOutput.readCaretOffset`) and the answer is used only while it is current: it answers the last ask, for the
 /// field that has the focus, no key was handled after the ask but the one using it, no mouse button was used since that
-/// the session did not hear as an event, and the ask was not made within the paste window (`LastTyped.pasteJustSeen`: the
+/// the session did not hear as an event, and the ask was not made within the paste window (`pasteJustSeen`: the
 /// host's Accessibility may lag a paste, so an answer of 0 asked then stays unbelieved even after the window). Nothing here
 /// waits for the shell.
 public struct CaretOffsetRead: Equatable, Sendable {
@@ -19,6 +19,7 @@ public struct CaretOffsetRead: Equatable, Sendable {
     private var letGo: TimeInterval = 0
     /// The ask was made within the paste window: the answer may be the lag of a paste, never used (`current`).
     private var atPaste = false
+    private var lastPasteAt: TimeInterval?
     /// The keys handled so far.
     private var keys = 0
     /// What the last ask was answered, once it was: nil when it wasn't, or the shell couldn't tell.
@@ -29,6 +30,10 @@ public struct CaretOffsetRead: Equatable, Sendable {
     public var secureOff = false
 
     public init() {}
+
+    public mutating func pasteSeen(at time: TimeInterval) { lastPasteAt = time }
+
+    public func pasteJustSeen(now: TimeInterval) -> Bool { lastPasteAt.map { now - $0 <= LastTyped.pasteWindow } ?? false }
 
     /// A key came.
     public mutating func keyCame() { keys += 1 }
