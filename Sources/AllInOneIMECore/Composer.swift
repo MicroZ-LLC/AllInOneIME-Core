@@ -1106,7 +1106,7 @@ public final class Composer {
         if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "c", oneAtStatsHighlighted {
             return .consumed(copyWeekStats())
         }
-        if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "v", let response = pasteIntoDraft(evenWhereTheAppPastes: pastesIntoCommand) {
+        if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "v", !(oneAt != nil && draft == commandTrigger && !engineState.isComposing), let response = pasteIntoDraft(evenWhereTheAppPastes: pastesIntoCommand) {
             return response
         }
         if let paste = roles.pasteAnywhere, modifiers == Modifiers.kind(paste), event.charactersIgnoringModifiers.lowercased() == "v",
@@ -1575,7 +1575,7 @@ public final class Composer {
 
     public var takesPasteAnywhere: Bool {
         guard !isLevelTwo, voice == .off, !draft.isEmpty else { return false }
-        if oneAt != nil { return draft != commandTrigger || engineState.isComposing }
+        if oneAt != nil { return true }
         if let query = paletteQuery, query.isEmpty || paletteMatches.isEmpty { return false }
         return true
     }
