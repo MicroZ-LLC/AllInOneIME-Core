@@ -90,7 +90,7 @@ extension KeySync {
                 condition.lock()
                 // On the thread that moves keys (the sync queue; the self-test's), never one that saves: waits for a
                 // change already being made to end.
-                // swiftlint:disable:next blocking_call
+                // swiftlint:disable:next blocking_call - the thread that moves keys (the sync queue; the self-test's), never one that saves
                 while inFlight[account] != nil { condition.wait() }
                 guard let changes = redo.removeValue(forKey: account), !changes.isEmpty else {
                     writing.remove(account)
