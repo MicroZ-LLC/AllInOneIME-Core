@@ -12,9 +12,12 @@ extension Composer {
     /// (`characterBeforeCaret`).
     func magicKeyAtStart() -> Bool { Self.opensList(after: characterBeforeCaret()) }
 
-    /// Whether the magic key typed right after `before` opens the command list: nothing before it (nil: nothing, or
-    /// nothing known) or a line break. The session reads no selection for it where it doesn't.
-    public static func opensList(after before: Character?) -> Bool { before?.isNewline ?? true }
+    public static let zeroWidthFillers: Set<Character> = ["\u{200B}", "\u{FEFF}", "\u{2060}"]
+
+    public static func opensList(after before: Character?) -> Bool {
+        guard let before else { return true }
+        return before.isNewline || zeroWidthFillers.contains(before)
+    }
 
     /// `handle`, the rest of a key, with the text put in earlier during the same key (`effects`: the words said so far, put
     /// in as the key ends a recording) the text before the caret: the field, and the session's own memory of it, know of
