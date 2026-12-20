@@ -573,7 +573,7 @@ BEGIN {
     ATTR = WS "+" NAME WS "*=" WS "*(\"[^\"<]*\"|'[^'<]*')"
     TAGRE = "^<" NAME "(" ATTR ")*" WS "*/?>"
     ENDRE = "^</" NAME WS "*>"
-    XMLDECL = "^<[?]xml version=\"1[.]0\"( encoding=\"[Uu][Tt][Ff]-8\")?( standalone=\"(yes|no)\")?" WS "*[?]>"
+    XMLDECL = "^<[?]xml version=\"1[.]0\"( encoding=\"(UTF-8|utf-8)\")?( standalone=\"(yes|no)\")?" WS "*[?]>"
     COUNT = "^[0-9]+$"    # a total, as the python3 reader takes it: digits only (not " 1", "+0")
     TIME = "^[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$"    # a finished test's time: Swift's Double description
     xmlfile = ENVIRON["RETRY_XML"]

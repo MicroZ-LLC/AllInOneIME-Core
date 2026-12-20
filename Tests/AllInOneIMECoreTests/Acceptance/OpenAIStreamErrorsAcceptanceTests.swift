@@ -8,42 +8,17 @@ import Darwin
 import Testing
 @testable import AllInOneIMECore
 
-/// #248: an OpenAI-compatible backend that answers `"stream": true` with HTTP 200, an empty assistant event and then a
-/// problem object (`{"title", "detail", "status"}`) that isn't a `data:` line, and answers `"stream": false` properly.
-/// The error names the provider in use, never Bedrock (1); an error after the stream started is read and shown with its
-/// status and detail, never the key (2); a streamed request that ends with no answer text (not an HTTP error) goes again
-/// once with `"stream": false`, and the backend is then asked without streaming for the process, in memory only (3);
-/// Test Connection passes for it and says it didn't stream (4). Point 5 (README lines, a changes/ fragment) is docs,
-/// checked by the review, not here. Since #252's follow-ups the backend is remembered only for the issue's pattern (an
-/// empty stream, a problem object outside the `data:` lines), not after a `data:` error event, and a whole JSON answer
-/// to a streamed request is read as it is: `OpenAIStreamErrorsAcceptanceTests+FollowUps.swift`.
-///
-/// The fake backend is `StubURLProtocol` (each host answers its responses in turn): every test has a host of its own
-/// and a `BedrockClient(session:)` of its own, whose memory is its own, so no test sees another's. Each request's body is
-/// read back for its `"stream"` value. Test Connection builds its own client (`SettingsStore.testConnection`), so its
-/// tests run against a service on this Mac (127.0.0.1, `LoopbackService`) that answers by the request's `"stream"`.
 struct OpenAIStreamErrorsAcceptanceTests {
-    /// Obviously fake: never in an error, a log line or anything shown.
     static let key = "sk-test-oai248-NOT-A-REAL-KEY-0000"
     static let detail = "The upstream model did not answer in time"
-    /// The issue's problem object, on a line of its own (not `data:`).
     static let problem = #"{"title":"Bad Gateway","detail":"The upstream model did not answer in time","status":502}"#
-    /// The empty assistant event the issue's backend sends first.
     static let emptyAssistant = #"data: {"id":"chatcmpl-oai248","object":"chat.completion.chunk","created":1764800000,"model":"oai248-model","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}"#
-    /// What the issue's backend streams.
     static let issueStream = emptyAssistant + "\n\n" + problem + "\n"
-    /// The answer the backend gives without streaming: three versions, as the candidate panel reads them.
     static let answer = "EN: Thanks for waiting.\nEN: Sorry for the wait.\nEN: Appreciate your patience.\n"
     static let versions = ["Thanks for waiting.", "Sorry for the wait.", "Appreciate your patience."]
-    /// The same versions as an AI command's answer gives them (0.7.8: the `drafts` block, `AIDrafts`), for the tests that
-    /// go through the converter.
     static let drafts = AIDrafts.block(versions)
-    /// What the user typed: never in a log line.
     static let typed = "oai248-typed-text 辛苦了"
 
-    // MARK: - The fake backend
-
-    /// An ordinary (non-streamed) Chat Completions body.
     static func completion(_ content: String, finish: String = "stop", promptTokens: Int = 21,
                            completionTokens: Int = 9) -> String {
         let object: [String: Any] = [
@@ -56,7 +31,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// A streamed OpenAI-compatible answer of `text`, in one delta, then `[DONE]`.
     static func streamed(_ text: String) -> String {
         let delta = (try? JSONSerialization.data(withJSONObject: [
             "id": "chatcmpl-oai248", "object": "chat.completion.chunk",
@@ -75,7 +49,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         .init(status: status, headers: ["Content-Type": type], chunks: [Data(body.utf8)])
     }
 
-    /// The OpenAI-compatible provider at `https://host/v1`, model `model`.
     func openAI(_ host: String, model: String = "oai248-model", temperature: Double? = nil) -> Config {
         var config = Config.default
         config.uiLanguage = "en"
@@ -88,7 +61,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
                                messages: [.init(role: "user", text: OpenAIStreamErrorsAcceptanceTests.typed)],
                                inferenceConfig: .init(maxTokens: 300, temperature: nil))
 
-    /// A client of its own (a fresh `BedrockClient(session:)`: nothing remembered).
     func client() -> ChatClient { ChatClient(bedrock: BedrockClient(session: StubURLProtocol.session())) }
 
     struct Outcome {
@@ -102,7 +74,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
             }.joined()
         }
 
-        /// The text and stop events in order (usage left out).
         var answerEvents: [BedrockStreamEvent] {
             events.filter { event in
                 guard case .metadata = event else { return true }
@@ -111,7 +82,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         }
     }
 
-    /// One request through `client` (as every caller sends one: the converter, autocomplete, the Assistant).
     func send(_ client: ChatClient, _ config: Config) async -> Outcome {
         var outcome = Outcome()
         do {
@@ -126,26 +96,19 @@ struct OpenAIStreamErrorsAcceptanceTests {
         return outcome
     }
 
-    /// The bodies of the requests `host` got, in order.
     static func bodies(_ host: String) -> [[String: Any]] {
         StubURLProtocol.requests(host: host).map { request in
             request.httpBody.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } ?? [:]
         }
     }
 
-    /// Each request's `"stream"` (nil: not sent).
     static func streamValues(_ host: String) -> [Bool?] { bodies(host).map { $0["stream"] as? Bool } }
 
-    /// What the user is shown for `error`, in English.
     static func shown(_ error: Error?) -> String {
         guard let error else { return "(no error)" }
         return UIText.$scopedLanguage.withValue("en") { UIText.describe(error) }
     }
 
-    // MARK: - 1. The provider's name, never Bedrock's
-
-    /// Every error a non-Bedrock provider has says that provider (or nothing), never Bedrock, in both interface languages:
-    /// the one place that names a provider (`UIText.describe` of `ProviderError`).
     @Test func providerErrorsNeverNameBedrockForAnotherProvider() {
         for provider in Provider.allCases where provider != .bedrock {
             let errors: [ProviderError] = [
@@ -165,9 +128,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         }
     }
 
-    // MARK: - 2. An error after the stream started
-
-    /// The streamed answer to one request, read as `SSEStream` reads it.
     func read(_ streamed: StubURLProtocol.Response, host: String) async throws -> Outcome {
         StubURLProtocol.register(host: host, streamed)
         let request = try HTTPProviders.makeRequest(body, provider: .openai,
@@ -184,8 +144,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         return outcome
     }
 
-    /// The issue's stream: an empty assistant event, then the problem object on a line of its own. An error, short, with
-    /// the status and the detail, naming the OpenAI-compatible API; no key, no Bedrock.
     @Test func aProblemObjectAfterAnEmptyAssistantEventIsAnError() async throws {
         let outcome = try await read(Self.sse(Self.issueStream), host: "oai248-sse-problem-line.test")
         let error = try #require(outcome.error, "the problem object was skipped: \(outcome.events)")
@@ -199,8 +157,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(outcome.text.isEmpty)
     }
 
-    /// A service that echoes the key in its detail: the error still says the status and the rest of the detail, never
-    /// the key.
     @Test func theKeyIsNeverInTheErrorEvenWhereTheDetailEchoesIt() async throws {
         let line = #"{"title":"Unauthorized","detail":"Upstream refused the token \#(Self.key) for this model","status":401}"#
         let outcome = try await read(Self.sse(Self.emptyAssistant + "\n\n" + line + "\n"), host: "oai248-sse-key-echo.test")
@@ -212,8 +168,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(text.contains("401") && text.contains("Upstream refused the token"), "\(text)")
     }
 
-    /// A problem object that is the whole body, over several lines (a service that doesn't stream at all): an error with
-    /// its status and detail.
     @Test func aWholeBodyProblemObjectIsAnError() async throws {
         let body = """
         {
@@ -233,7 +187,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
     struct DataProblem: Sendable, CustomTestStringConvertible {
         var name: String
         var line: String
-        /// What the error shown says (each).
         var says: [String]
         var testDescription: String { name }
     }
@@ -250,8 +203,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
                     says: ["429", "Too many requests upstream"]),
     ]
 
-    /// A `data:` event that is an error (an `error` object or string) or a problem (title / detail / status / message
-    /// and no `choices`) after the empty assistant event: an error that says what it said.
     @Test(arguments: dataProblems) func aDataEventThatIsAnErrorIsAnError(_ problem: DataProblem) async throws {
         let stream = Self.emptyAssistant + "\n\n" + problem.line + "\n\n"
         let outcome = try await read(Self.sse(stream), host: "oai248-sse-data-\(problem.name).test")
@@ -262,7 +213,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(!text.contains(Self.key), "\(text)")
     }
 
-    /// A long detail is capped like the other errors' messages.
     @Test func aLongProblemDetailIsCapped() async throws {
         let long = String(repeating: "upstream timeout ", count: 200)
         let line = #"{"title":"Bad Gateway","detail":"\#(long)","status":502}"#
@@ -273,7 +223,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(text.contains("502") && text.contains("upstream timeout upstream timeout"), "\(text)")
     }
 
-    /// A service that tells its usage in a chunk of its own (no `choices`, no problem fields): not an error.
     @Test func aUsageChunkIsNotAnError() async throws {
         let stream = Self.streamed("EN: Hi there.\n").replacingOccurrences(
             of: "data: [DONE]", with: #"data: {"usage":{"prompt_tokens":5,"completion_tokens":4}}"# + "\n\ndata: [DONE]")
@@ -282,7 +231,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(outcome.text == "EN: Hi there.\n")
     }
 
-    /// The Claude API's and Gemini's error events work as before.
     @Test func anthropicAndGeminiErrorEventsAreAsBefore() throws {
         #expect(throws: ProviderError.stream(provider: .anthropic, type: "overloaded_error", message: "Overloaded")) {
             try HTTPProviders.events(fromData: #"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#,
@@ -293,8 +241,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
                                      provider: .gemini)
         }
     }
-
-    // MARK: - 3. Sent again once without streaming
 
     struct NoAnswer: Sendable, CustomTestStringConvertible {
         var name: String
@@ -314,9 +260,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         NoAnswer(name: "whole-body-problem", response: json(problem, type: "application/problem+json")),
     ]
 
-    /// A streamed request that ends with no answer text (and no HTTP error) goes again once, to the same address with
-    /// the same key, with `"stream": false`; its answer comes as a streamed one's: the text, then the stop reason (and
-    /// the usage).
     @Test(arguments: noAnswers) func aStreamWithNoAnswerIsSentAgainOnceWithoutStreaming(_ shape: NoAnswer) async throws {
         let host = "oai248-retry-\(shape.name).test"
         StubURLProtocol.register(host: host, [shape.response, Self.json(Self.completion(Self.answer))])
@@ -334,7 +277,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer \(Self.key)")
     }
 
-    /// The non-streamed answer's finish reason reads as a streamed one's: "length" is cut off ("max_tokens").
     @Test func aCutOffNonStreamedAnswerSaysMaxTokens() async throws {
         let host = "oai248-retry-length.test"
         StubURLProtocol.register(host: host, [Self.sse(Self.issueStream),
@@ -345,8 +287,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true, false])
     }
 
-    /// Once it fell back, the same client asks the same backend (base URL and model) without streaming from the start:
-    /// one request, `"stream": false`.
     @Test func aBackendThatFellBackIsAskedWithoutStreamingFromTheStart() async throws {
         let host = "oai248-remembered.test"
         StubURLProtocol.register(host: host, [Self.sse(Self.issueStream), Self.json(Self.completion(Self.answer))])
@@ -361,7 +301,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true, false, false], "the second call streamed first")
     }
 
-    /// Remembered in memory only: a new client (as the app is after a restart) streams to the backend first again.
     @Test func aFreshClientDoesNotRemember() async throws {
         let host = "oai248-fresh-client.test"
         let config = openAI(host)
@@ -376,7 +315,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true, false], "a new client remembered the backend")
     }
 
-    /// The backend is its base URL and its model: another model at the same base URL still streams first.
     @Test func anotherModelAtTheSameBaseURLStreamsFirst() async throws {
         let host = "oai248-per-model.test"
         let client = client()
@@ -391,7 +329,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true], "another model was asked without streaming")
     }
 
-    /// A backend that streams fine gets exactly one request, streamed, each time: no extra request, nothing remembered.
     @Test func aBackendThatStreamsFineGetsOneRequest() async throws {
         let host = "oai248-streams-fine.test"
         StubURLProtocol.register(host: host, [Self.sse(Self.streamed(Self.answer)), Self.json(Self.completion("EN: Wrong."))])
@@ -419,7 +356,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         HTTPFailure(status: 502, body: problem),
     ]
 
-    /// An HTTP error status on the streamed request: today's error, and no request without streaming.
     @Test(arguments: httpFailures) func anHTTPErrorOnTheStreamIsNotRetried(_ failure: HTTPFailure) async throws {
         let host = "oai248-http-\(failure.status).test"
         StubURLProtocol.register(host: host, [Self.json(failure.body, status: failure.status),
@@ -432,8 +368,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(outcome.text.isEmpty)
     }
 
-    /// An answer that had begun, then failed: not sent again (the text already shown would be doubled), the error says
-    /// what failed.
     @Test func anAnswerThatStartedIsNotRetried() async throws {
         let host = "oai248-started.test"
         let stream = Self.emptyAssistant + "\n\n"
@@ -449,8 +383,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true])
     }
 
-    /// The request without streaming fails too: the error shown is the streamed attempt's problem detail (the better of
-    /// the two), naming the OpenAI-compatible API; never "no result".
     @Test func aRetryThatFailsShowsTheProblemDetail() async throws {
         let host = "oai248-retry-fails.test"
         StubURLProtocol.register(host: host, [
@@ -466,7 +398,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true, false])
     }
 
-    /// The stream ended with nothing and no problem object, and the request without streaming fails: its error is shown.
     @Test func aRetryThatFailsAfterAnEmptyStreamShowsItsOwnError() async throws {
         let host = "oai248-empty-retry-fails.test"
         let refusal = #"{"error":{"message":"No capacity right now","type":"server_error"}}"#
@@ -479,9 +410,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true, false])
     }
 
-    /// With the temperature retry (`TemperatureSupport.adapting`): a model that refuses the temperature is asked again
-    /// without it, streamed; that stream has no answer, so it's asked once more without streaming and without the
-    /// temperature. Then both are remembered: one request, neither.
     @Test func theFallbackComposesWithTheTemperatureRetry() async throws {
         let host = "oai248-temperature.test"
         let refused = #"{"error":{"message":"Unsupported value: 'temperature' does not support 0.4 with this model.","type":"invalid_request_error"}}"#
@@ -500,7 +428,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(again.map { $0["stream"] as? Bool } == [false] && again.allSatisfy { $0["temperature"] == nil }, "\(again)")
     }
 
-    /// The switch is logged once for the backend, with its host and model, never the key or any text.
     @Test func theSwitchIsLoggedOnceWithTheHostAndModel() async throws {
         let host = "oai248-logged.test", model = "oai248-logged-model"
         let heard = Locked<[String]>(initialState: [])
@@ -525,7 +452,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         }
     }
 
-    /// The other providers are as before: a Claude API or Gemini stream with no answer is one request.
     @Test func theOtherProvidersAreNotSentAgain() async throws {
         let claude = "oai248-claude.test"
         StubURLProtocol.register(host: claude, Self.sse(#"data: {"type":"message_start","message":{"id":"msg_1"}}"# + "\n\n"
@@ -546,7 +472,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(StubURLProtocol.requests(host: gemini).count == 1)
     }
 
-    /// The whole way through the converter (a command's request): the versions come from the answer without streaming.
     @Test func aConversionGetsTheAnswerWithoutStreaming() async throws {
         let host = "oai248-converter.test"
         StubURLProtocol.register(host: host, [Self.sse(Self.issueStream), Self.json(Self.completion(Self.drafts))])
@@ -559,11 +484,7 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(Self.streamValues(host) == [true, false])
     }
 
-    // MARK: - 4. Test Connection
-
     #if canImport(Darwin)
-    /// What Test Connection shows for `config` (in English), its key saved for this Mac's address the way Settings saves
-    /// one, in memory (`MemorySecrets`).
     func testConnection(_ config: Config, provider: Provider) async throws -> SettingsStore.TestStatus {
         try APIKeys.save(Self.key, for: provider, host: "127.0.0.1")
         return await UIText.$scopedLanguage.withValue("en") {
@@ -573,8 +494,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         }
     }
 
-    /// The OpenAI-compatible API at `service`, a model no other test uses (the app's own client remembers backends for
-    /// the process).
     func openAI(_ service: LoopbackService) -> Config {
         var config = openAI("127.0.0.1")
         config.openai = ProviderSettings(model: "oai248-\(UUID().uuidString.prefix(8))",
@@ -582,8 +501,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         return config
     }
 
-    /// Test Connection on the issue's backend passes, with the answer it gave without streaming, and says it didn't
-    /// stream; again, the same (asked without streaming from the start).
     @Test(MemorySecrets()) func testConnectionPassesThroughTheFallbackAndSaysSo() async throws {
         let service = try LoopbackService(streamed: .init(contentType: "text/event-stream", body: Self.issueStream),
                                           whole: .init(contentType: "application/json", body: Self.completion(Self.answer)))
@@ -608,7 +525,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
         #expect(service.streamValues == [true, false, false], "the second test streamed first")
     }
 
-    /// Test Connection on a backend that streams fine: passed as before, one streamed request, nothing about streaming.
     @Test(MemorySecrets()) func testConnectionOfAStreamingBackendIsUnchanged() async throws {
         let service = try LoopbackService(streamed: .init(contentType: "text/event-stream", body: Self.streamed(Self.answer)),
                                           whole: .init(contentType: "application/json", body: Self.completion("EN: Wrong.")))
@@ -640,7 +556,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
                name: "Gemini API"),
     ]
 
-    /// A backend that answers nothing (streamed or not): Test Connection fails naming the provider in use, never Bedrock.
     @Test(MemorySecrets(), arguments: silent) func testConnectionWithNoResultNamesTheProvider(_ silent: Silent) async throws {
         let service = try LoopbackService(streamed: .init(contentType: "text/event-stream", body: silent.streamed),
                                           whole: .init(contentType: "application/json", body: Self.completion("")))
@@ -668,9 +583,6 @@ struct OpenAIStreamErrorsAcceptanceTests {
 }
 
 #if canImport(Darwin)
-/// An HTTP service on this Mac (127.0.0.1, a port the system picks), for Test Connection, which builds its own client
-/// and so can't be given a stubbed session: a request whose body says `"stream": false` gets `whole`, every other
-/// `streamed`. One request at a time, each on a connection of its own; every body is kept, in order.
 final class LoopbackService: @unchecked Sendable {
     struct Reply: Sendable {
         var status = 200
@@ -709,7 +621,6 @@ final class LoopbackService: @unchecked Sendable {
         Thread { [self] in serve() }.start()
     }
 
-    /// Each request's `"stream"` (nil: not sent), in order.
     var streamValues: [Bool?] {
         state.withLock { $0.bodies }.map { ((try? JSONSerialization.jsonObject(with: $0)) as? [String: Any])?["stream"] as? Bool }
     }
@@ -752,7 +663,6 @@ final class LoopbackService: @unchecked Sendable {
         }
     }
 
-    /// The request's body (by its Content-Length), once its headers and body are in; nil if the connection ended first.
     private static func readBody(_ client: Int32) -> Data? {
         var received = Data()
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)

@@ -3,21 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// ⌃V clipboard history on the AI conversation's follow-up line (0.7.8, the owner 2026-12-16: on `@question`'s line in
-// round 1 ⌃V opens the history; on the follow-up line after an answer it put the latest copy in at once, no rows).
-// One behaviour everywhere: the follow-up line of any AI conversation opens the history as round 1's line does.
-//
-// roundOneQuestionLineOpensTheHistory: the control: round 1's line shows the rows, a row goes into the draft.
-// followUpLineOpensTheSameHistory: round 2's ⌃V shows round 1's rows and footer; nothing pasted, nothing to the app.
-// pickingARowPutsItOnTheFollowUpLine: ⏎ or a click puts the row on the line at the caret; the conversation stays and
-//     the next ⏎ asks it.
-// multiLineRowGoesOnOneLineAsInRoundOne: a row of lines goes on the follow-up line as round 1's line takes it.
-// escapeAndRightCloseBackToTheLineUnchanged: Esc and → close the history; the line and the conversation as they were.
-// whereRoundOneDoesNotOpenItRoundTwoDoesNot: history off, not kept, unavailable, secure input: ⌃V as before.
-// aiCommandsFollowUpLineOpensTheHistory: `@improve`'s conversation's follow-up line too.
 @Suite(.serialized, MacTerms())
 struct FollowUpClipboardHistoryTests {
-    /// An AI on the device that answers "OK" to anything, at once.
     private final class CannedModel: AppleModelBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
         let contextSize = 4096
@@ -56,7 +43,6 @@ struct FollowUpClipboardHistoryTests {
         return host
     }
 
-    /// "@command text" ⏎, answered: the conversation's follow-up line takes typing; `typed` typed on it.
     private func conversation(_ h: FakeHost, command: String = "question", text: String = "what is rust",
                               typed: String = "who ") throws {
         h.type("@\(command) ")
@@ -76,8 +62,6 @@ struct FollowUpClipboardHistoryTests {
         h.platformActions.contains { if case .passPasteKey = $0 { true } else { false } }
     }
 
-    // MARK: - Round 1 (the control)
-
     @Test func roundOneQuestionLineOpensTheHistory() async throws {
         try await withInterfaceLanguage("en") {
             let h = host()
@@ -95,11 +79,8 @@ struct FollowUpClipboardHistoryTests {
         }
     }
 
-    // MARK: - Round 2: the follow-up line
-
     @Test func followUpLineOpensTheSameHistory() async throws {
         try await withInterfaceLanguage("en") {
-            // Round 1's history, for what round 2's is compared with.
             let first = host()
             first.type("@question ")
             first.type("what ")
@@ -112,16 +93,13 @@ struct FollowUpClipboardHistoryTests {
             let rounds = h.composer.chatRounds
             let before = h.outputs.count
             #expect(h.press(FakeHost.controlV))
-            // The history shows: its rows to pick from, nothing put in yet.
             #expect(h.session.clipboardShown, "⌃V on the follow-up line opened no history")
             #expect(h.panel?.rows.map(\.text) == ["just copied", "older"])
             #expect(h.panel?.rows.map(\.text) == roundOne.rows.map(\.text))
             #expect(h.panel?.footer == roundOne.footer)
             #expect(h.panel?.detail == roundOne.detail)
             #expect(h.composer.refineText == "who ", "pasted at once: \(h.composer.refineText)")
-            // Nothing to the app.
             #expect(h.document.isEmpty && commits(h.outputs[before...]).isEmpty && !passedPasteKey(h))
-            // The conversation stays under it.
             #expect(h.composer.isQuestionChat && h.composer.canRefine && h.composer.chatRounds == rounds)
         }
     }
@@ -142,15 +120,12 @@ struct FollowUpClipboardHistoryTests {
                 #expect(h.panel?.highlighted == 1)
                 h.press(FakeHost.enter)
             }
-            // The row on the line at the caret, as typed; nothing in the app's field.
             #expect(!h.session.clipboardShown)
             #expect(h.composer.refineText == "who older")
             #expect(h.panel?.input?.text == "who older")
             #expect(h.document.isEmpty && commits(h.outputs[before...]).isEmpty && !passedPasteKey(h))
-            // The conversation, its rounds and the answer stay, shown again.
             #expect(h.composer.isQuestionChat && h.composer.canRefine && h.composer.chatRounds == rounds)
             #expect(h.panel?.transcript == true)
-            // The line goes on as typed, and ⏎ asks it.
             h.type("?")
             #expect(h.composer.refineText == "who older?")
             h.press(FakeHost.enter)
@@ -162,7 +137,6 @@ struct FollowUpClipboardHistoryTests {
 
     @Test func multiLineRowGoesOnOneLineAsInRoundOne() async throws {
         try await withInterfaceLanguage("en") {
-            // Round 1: the question's line takes "latest\ncopy" as one line.
             let first = host(clipboard: .text("latest\ncopy"))
             first.type("@question ")
             first.press(FakeHost.controlV)
@@ -191,7 +165,6 @@ struct FollowUpClipboardHistoryTests {
             try #require(h.session.clipboardShown, "⌃V on the follow-up line opened no history")
             #expect(h.press(right ? FakeHost.right : FakeHost.escape))
             #expect(!h.session.clipboardShown)
-            // Back on the follow-up line, as it was.
             #expect(h.composer.refineText == "who ")
             #expect(h.composer.isQuestionChat && h.composer.canRefine && h.composer.chatRounds == rounds)
             #expect(h.panel?.transcript == true && h.panel?.rows == shown.rows && h.panel?.input == shown.input)
@@ -201,8 +174,6 @@ struct FollowUpClipboardHistoryTests {
         }
     }
 
-    /// Where round 1's ⌃V opens no history, round 2's opens none either: ⌃V on the follow-up line as before (the clipboard
-    /// put on the line at once, as with no history kept at all).
     @Test func whereRoundOneDoesNotOpenItRoundTwoDoesNot() async throws {
         try await withInterfaceLanguage("en") {
             let legacy = host(withHistory: false)
@@ -218,7 +189,6 @@ struct FollowUpClipboardHistoryTests {
                 #expect(h.panel == legacy.panel && h.document.isEmpty)
             }
 
-            // Secure input: as with no history kept.
             let secureLegacy = host(withHistory: false)
             let secure = host()
             for h in [secureLegacy, secure] {
@@ -231,8 +201,6 @@ struct FollowUpClipboardHistoryTests {
             #expect(secure.panel == secureLegacy.panel && secure.document.isEmpty)
         }
     }
-
-    // MARK: - An AI command's conversation
 
     @Test func aiCommandsFollowUpLineOpensTheHistory() async throws {
         try await withInterfaceLanguage("en") {

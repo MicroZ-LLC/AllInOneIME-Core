@@ -3,40 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// The review of PR #21 (0.7.9/decoder-fuzz) at 0b973e8: "Rejecting Claude Code settings can bypass the configured
-// gateway" (ClaudeSession.swift:250). Written by the test author for the implementer (AGENTS.md rules 11, 19 and 20).
-// The refused and unreadable cases fail today; the controls pass.
-//
-// How it goes today: the user's settings.json (`ClaudeSession.userSettingsFile`) is read before each start
-// (`ClaudeSessionManager.providerSettings()` → `ClaudeSessionStore.writeProviderSettings(from:)` →
-// `ClaudeSession.providerSettings`), and every way of not getting its provider keys is the same nil: no file, a file
-// that can't be read (`try? Data(contentsOf:)`), one `OutsideJSON` refuses (nested past `maximumDepth`, 64), one that
-// isn't JSON or isn't an object. Nil deletes the copy in the session's folder and `claude` starts without `--settings`;
-// with `--setting-sources project` it doesn't read the user's settings itself, so it signs in with its saved Claude
-// login and the question goes to Anthropic, not to the gateway the user set (`env.ANTHROPIC_BASE_URL`). The deep files
-// are this PR's (5290b68): before it `JSONSerialization` read them whole and the gateway went with `--settings`; the
-// invalid and unreadable ones went around the gateway before it too.
-//
-// The maintainer's decision: a refused or unreadable settings file never means a request goes around the gateway the
-// user configured: it fails closed. No file, or a file read whole with none of the provider keys, starts as today (no
-// `--settings`).
-//
-// "Stopped", in the manager's terms: no `claude` process is started for it (the launcher's `start` is never called, by
-// the question or by `prewarm`), and the request's stream (`Request.answer`, `ask`) ends throwing a
-// `ClaudeSessionError` with no answer text, as a start that throws does (`ClaudeSessionManager.start` throws, `pump`
-// finishes the turns waiting with it). Which case it is, is the implementer's. The next question reads the file again:
-// once it is fixed, the session starts with the gateway.
-
-/// The user's Claude Code settings the tests write.
 private enum UserSettings {
-    /// The gateway the user set (`env.ANTHROPIC_BASE_URL`).
     static let gateway: String = "https://llm-gateway.example.com"
 
-    /// The user's settings with the gateway, and nothing else of note.
     static let withGateway: Data = Data(#"{"env":{"ANTHROPIC_BASE_URL":"\#(gateway)"},"theme":"dark"}"#.utf8)
 
-    /// The same settings with an unrelated field ("notes", no key Claude Code reads) nested `levels` below the top
-    /// object, in objects or arrays: the file is `levels + 1` deep.
     static func withDeepField(_ levels: Int, arrays: Bool = false) -> Data {
         let (open, close) = arrays ? ("[", "]") : (#"{"a":"#, "}")
         return Data((#"{"env":{"ANTHROPIC_BASE_URL":"\#(gateway)"},"theme":"dark","notes":"#
@@ -79,8 +50,6 @@ struct ClaudeSessionRefusedSettingsTests {
         process.done(text)
     }
 
-    /// The gateway `process` was started with: `env.ANTHROPIC_BASE_URL` of the file after its `--settings`; nil without
-    /// one (Claude Code then signs in with its saved login: Anthropic).
     func gateway(of process: FakeClaude.Process) -> String? {
         guard let at = process.arguments.firstIndex(of: "--settings"), at + 1 < process.arguments.count,
               let data = try? Data(contentsOf: URL(fileURLWithPath: process.arguments[at + 1])),
@@ -88,7 +57,6 @@ struct ClaudeSessionRefusedSettingsTests {
         return (object["env"] as? [String: Any])?["ANTHROPIC_BASE_URL"] as? String
     }
 
-    /// A settings file the input method refuses, each with the gateway in it as far as it can be read.
     enum Refused: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case justPastTheLimit = "an unrelated field nested in objects, 65 deep in all"
         case justPastTheLimitInArrays = "an unrelated field nested in arrays, 65 deep in all"
@@ -110,13 +78,9 @@ struct ClaudeSessionRefusedSettingsTests {
             }
         }
 
-        /// Refused by the depth check alone: Foundation reads it, the gateway in it.
         var deep: Bool { [.justPastTheLimit, .justPastTheLimitInArrays, .farPastTheLimit].contains(self) }
     }
 
-    /// `session` asked a question with the user's settings refused or unreadable: stopped. No process starts (one that
-    /// does today, without the gateway, answers, so that the stream ends and the test doesn't wait for it), and the
-    /// stream ends with a `ClaudeSessionError`, no answer.
     func expectStopped(_ session: ClaudeSessionManager, _ fake: FakeClaude, _ why: String,
                        sourceLocation: SourceLocation = #_sourceLocation) async {
         let before = fake.processes.count
@@ -138,7 +102,6 @@ struct ClaudeSessionRefusedSettingsTests {
                 sourceLocation: sourceLocation)
     }
 
-    /// `session` asked a question that starts a process: the process, answered; the stream's answer checked.
     func expectAnswered(_ session: ClaudeSessionManager, _ fake: FakeClaude,
                         sourceLocation: SourceLocation = #_sourceLocation) async throws -> FakeClaude.Process {
         let before = fake.processes.count
@@ -152,11 +115,6 @@ struct ClaudeSessionRefusedSettingsTests {
         return process
     }
 
-    // MARK: - Refused or unreadable: stopped
-
-    /// The finding: the session first started with the gateway; then the settings got a field nested past the depth
-    /// limit (or turned invalid) and the next start went without `--settings`, to Anthropic. Stopped instead; once the
-    /// file is fixed, the next question goes through the gateway again.
     @Test(arguments: Refused.allCases)
     func aRefusedSettingsFileStopsTheRequest(_ refused: Refused) async throws {
         try write(UserSettings.withGateway)
@@ -174,7 +132,6 @@ struct ClaudeSessionRefusedSettingsTests {
         #expect(gateway(of: fixed) == Self.gateway, "fixed, the next question goes through the gateway")
     }
 
-    /// The same, the first question already finding the file refused (no copy of it from an earlier start).
     @Test(arguments: Refused.allCases)
     func aRefusedSettingsFileStopsTheFirstRequest(_ refused: Refused) async throws {
         try write(refused.data)
@@ -184,8 +141,6 @@ struct ClaudeSessionRefusedSettingsTests {
         session.stop()
     }
 
-    /// The deep files hold the gateway, and only the depth check refuses them: Foundation reads them whole (as the
-    /// session did before 5290b68).
     @Test(arguments: Refused.allCases.filter(\.deep))
     func theDeepFilesHoldTheGateway(_ refused: Refused) throws {
         let object = try #require(try JSONSerialization.jsonObject(with: refused.data) as? [String: Any])
@@ -193,7 +148,6 @@ struct ClaudeSessionRefusedSettingsTests {
         #expect(!OutsideJSON.isShallow(refused.data))
     }
 
-    /// `prewarm` with the settings refused starts no process either: the question it is for would go into it.
     @Test func aPrewarmWithTheSettingsRefusedStartsNothing() async throws {
         try write(UserSettings.withDeepField(64))
         let fake = FakeClaude()
@@ -207,8 +161,6 @@ struct ClaudeSessionRefusedSettingsTests {
         session.stop()
     }
 
-    /// A settings.json that is there but can't be read (a folder at its path: an I/O error, not "no such file") is
-    /// unreadable, not absent.
     @Test func aSettingsPathThatIsAFolderStopsTheRequest() async throws {
         try FileManager.default.createDirectory(at: userFile, withIntermediateDirectories: true)
         let fake = FakeClaude()
@@ -217,7 +169,6 @@ struct ClaudeSessionRefusedSettingsTests {
         session.stop()
     }
 
-    /// A settings.json this user may not read (mode 000).
     @Test(.enabled(if: Quality079Permissions.hold, "this process reads a 000 file (root): the case can't be made"))
     func aSettingsFileThatCannotBeReadStopsTheRequest() async throws {
         try write(UserSettings.withGateway)
@@ -229,9 +180,6 @@ struct ClaudeSessionRefusedSettingsTests {
         session.stop()
     }
 
-    // MARK: - Controls: as today
-
-    /// No settings file (none at the path, or none given): Claude Code starts without `--settings`, as today.
     @Test func noSettingsFileStartsWithoutSettings() async throws {
         let fake = FakeClaude()
         let absent = try await expectAnswered(manager(fake, userSettings: userFile), fake)
@@ -241,7 +189,6 @@ struct ClaudeSessionRefusedSettingsTests {
         #expect(!none.arguments.contains("--settings"))
     }
 
-    /// A settings file read whole with none of the provider keys (no gateway): starts without `--settings`, as today.
     @Test(arguments: [#"{}"#, #"{"env":{}}"#,
                       #"{"theme":"dark","hooks":{"Stop":[]},"permissions":{"allow":["Bash"]}}"#])
     func aSettingsFileWithoutAGatewayStartsWithoutSettings(_ text: String) async throws {
@@ -251,7 +198,6 @@ struct ClaudeSessionRefusedSettingsTests {
         #expect(!process.arguments.contains("--settings"))
     }
 
-    /// A settings file with the gateway that is read whole.
     enum Within: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case shallow = "no field nested"
         case atTheLimit = "an unrelated field nested in objects, 64 deep in all"
@@ -268,7 +214,6 @@ struct ClaudeSessionRefusedSettingsTests {
         }
     }
 
-    /// The gateway with an unrelated field nested to the depth limit (64 in all), or not nested: read, passed.
     @Test(arguments: Within.allCases)
     func aSettingsFileWithinTheLimitPassesTheGateway(_ within: Within) async throws {
         try write(within.data)

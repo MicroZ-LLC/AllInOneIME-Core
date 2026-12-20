@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A custom command of type `suggestions` on its own (spec Suggestions v1, decision 24): read as a completion source by
-/// a plugin entry's rules, refused with their reasons, its insert presets, its program's arguments, what its program may
-/// print. The session's side, with real programs: CommandSuggestionsSessionTests.
 struct CommandSuggestionsTests {
     static func jira(_ adjust: (inout CustomCommand) -> Void = { _ in }) -> CustomCommand {
         var command = CustomCommand(name: "Jira", type: .suggestions, summary: "Jira issues", argv: ["/usr/local/bin/jira-list"],
@@ -13,11 +10,6 @@ struct CommandSuggestionsTests {
         return command
     }
 
-    // MARK: - The source
-
-    /// What it leaves out is what a plugin's entry leaves out: from 1 character after the prefix, compared by its start,
-    /// refreshed every hour, no query (3 characters when it has one), `{arg}` inserted; its list always on, its name in
-    /// small letters, its summary the title.
     @Test func aSuggestionsCommandIsASourceWithThePluginsDefaults() throws {
         let source = try #require(try Self.jira().suggestionSource?.get())
         #expect(source == CompletionSource(name: "jira", title: LocalizedText(en: "Jira issues"), prefix: "JIRA-", minChars: 1,
@@ -37,18 +29,14 @@ struct CommandSuggestionsTests {
         #expect(declared.title.en == "jira", "no summary: its name")
         #expect(declared.insert == CompletionInsert(default: .templates(["{arg} {title}", "{arg}"])))
         #expect(CustomCommand(name: "x", type: .run, argv: ["echo"]).suggestionSource == nil, "only the suggestions type")
-        // Full-width forms are typed as ASCII (`＃` is `#`).
         #expect(try Self.jira { $0.prefix = "＃" }.suggestionSource?.get().prefix == "#")
     }
 
-    /// A value out of a plugin entry's range is refused with that entry's own reason (the rules are the same), and
-    /// what a custom command adds: a prefix, and a list that loads within 20 s.
     @Test func whatBreaksTheRulesIsRefusedWithThePluginsReasons() throws {
         func reason(_ adjust: (inout CustomCommand) -> Void) -> String? {
             if case let .failure(refusal)? = Self.jira(adjust).suggestionSource { return refusal.reason }
             return nil
         }
-        /// The reason a plugin's entry with `key` set so is refused with.
         func pluginReason(_ key: String, _ value: AIConfig.JSONValue) -> String? {
             var fields: [String: AIConfig.JSONValue] = ["name": .string("jira"), "title": .string("Jira"), "prefix": .string("JIRA-"),
                                                         "list": .bool(true)]
@@ -76,8 +64,6 @@ struct CommandSuggestionsTests {
         #expect(reason { $0.timeoutSeconds = 20 } == nil)
     }
 
-    /// The editors' problems: the prefix (none, not one, the magic key at its start), the timeout, a template, then the
-    /// rest of the rules; a refused command isn't offered (`isValid`).
     @Test func theEditorsSayWhatKeepsItFromBeingSaved() {
         #expect(Self.jira().problem(among: []) == nil && Self.jira().isValid)
         #expect(Self.jira { $0.argv = [] }.problem(among: []) == .emptyCommand)
@@ -93,8 +79,6 @@ struct CommandSuggestionsTests {
         #expect(Self.jira().problem(among: [CustomCommand(name: "jira", type: .prompt, prompt: "x")]) == .nameTaken)
     }
 
-    // MARK: - Insert presets
-
     @Test func theInsertPresetsAreTemplatesHoweverWritten() {
         #expect(CustomCommand.InsertPreset.match.insert == nil)
         for preset in CustomCommand.InsertPreset.allCases {
@@ -107,10 +91,6 @@ struct CommandSuggestionsTests {
         #expect(CustomCommand.InsertPreset(.object(["default": .string("{arg")])) == nil)
     }
 
-    // MARK: - The program's arguments
-
-    /// The list runs with no input; a query's text is one argument, where `{input}` is written, else the last; the
-    /// program as it is.
     @Test func theQueryIsOneArgumentInPlaceOfInputOrLast() {
         let plain = CustomCommand(name: "j", type: .suggestions, argv: ["jira-list", "--project", "WEB"], prefix: "J-")
         #expect(plain.suggestionArguments(query: nil) == ["jira-list", "--project", "WEB"])
@@ -122,11 +102,6 @@ struct CommandSuggestionsTests {
         #expect(plain.queryTimeout == 3 && CustomCommand(name: "j", type: .suggestions, timeoutSeconds: 2).queryTimeout == 2)
     }
 
-    // MARK: - What the program prints
-
-    /// Lines "match<TAB>title<TAB>url": the match is the item's (its arg too), the title its title and `{title}`, the url
-    /// its `{url}`; title and url may be left out; a bad line is dropped on its own, blank lines skipped, a match kept
-    /// once; control and bidi characters taken out first.
     @Test func linesAreMatchTitleAndURL() throws {
         let printed = "JIRA-12\tFix login\thttps://jira.example.com/browse/JIRA-12\n"
             + "\n"
@@ -144,8 +119,6 @@ struct CommandSuggestionsTests {
         #expect(try CompletionOutput.readProgram(Data()).get().items.isEmpty, "nothing printed: no items")
     }
 
-    /// JSON first: the plugins' `{"items": [Item]}`, read as theirs (its title also its `{title}`); JSON that isn't an
-    /// object with items is a failure, as a plugin's; the same limits.
     @Test func jsonIsThePluginsItems() throws {
         let json = #"""
               {"items": [{"match": "JIRA-1", "title": "One", "variables": {"url": "https://x.example/1"}},
@@ -163,10 +136,6 @@ struct CommandSuggestionsTests {
         #expect(!CompletionOutput.Failure.notAList.programMessage.contains("plugin"))
     }
 
-    // MARK: - In the config
-
-    /// decision 24's command, as config.json has it: read, a source, written back as it was; the commands of other types
-    /// are written as before (none of the new keys).
     @Test func theConfigKeepsItAsWritten() throws {
         let json = #"""
             { "name": "jira", "type": "suggestions", "summary": "Jira issues",
@@ -189,8 +158,6 @@ struct CommandSuggestionsTests {
         #expect(config.suggestionsSettings().sourceKeys == [CompletionSourceKey(command: "jira")])
     }
 
-    /// Its source is kept under a name no plugin can have, and its cached list's file is known as its own (pruned with
-    /// the plugins').
     @Test func itsKeyIsNoPlugins() {
         let key = CompletionSourceKey(command: "Jira")
         #expect(key == CompletionSourceKey(plugin: "custom-commands", source: "jira") && key.isCustomCommand)
@@ -200,8 +167,6 @@ struct CommandSuggestionsTests {
         #expect(CompletionSourceKey(fileName: "custom-command.jira.json") == nil)
     }
 
-    /// What Settings says under it (the Mac's editor and command list, the settings document): how its source is doing,
-    /// or why nothing of it shows.
     @Test func settingsSayHowItIsDoing() async {
         await withInterfaceLanguage("en") {
             var config = Config.default
@@ -229,8 +194,6 @@ struct CommandSuggestionsTests {
         }
     }
 
-    /// It is no @ command (0.6.8): not in the command list, valid or refused, its name taken all the same (the rest:
-    /// CommandListTests).
     @Test func itIsNotInTheCommandList() {
         #expect(Self.jira().isValid && !Command.catalog([Self.jira()]).contains { $0.name == "jira" })
         #expect(Command.catalog([Self.jira { $0.refresh = "1m" }]).contains { $0.name == "jira" } == false, "refused: not offered")

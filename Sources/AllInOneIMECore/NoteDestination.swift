@@ -3,27 +3,13 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Where `@note` saves (`Config.notes`): Apple Notes (the shell's own destination, by AppleScript on the Mac), a folder of
-// Markdown files (`MarkdownFolderDestination`), or Notion (`NotionDestination`). The composer hands the text over
-// (`Composer.Effect.saveNote`); the shell makes the destination (`NoteDestinations.make`), saves, and says where the note
-// went. A failed save loses nothing: the shell puts the text back in the draft or on the clipboard. There is no outbox
-// and no retry.
-
-/// A place `@note` saves to.
 public protocol NoteDestination: Sendable {
-    /// Its name in the notices ("Saved to Notion"): "Notion", "Obsidian", a folder's name in quotes (“Inbox”), the
-    /// shell's name for Apple Notes.
     var name: String { get }
-    /// Whether the note leaves this device (Notion): such a save is refused while secure input is on.
     var leavesDevice: Bool { get }
-    /// Saves `draft` as a new note: never half of it, never over another note.
     func save(_ draft: NoteDraft) async throws -> SavedNoteRef
-    /// Checks that saving can work (Settings' Test): what it found, to show after a ✓.
     func check() async throws -> String
 }
 
-/// A note to save: the text as typed, and when it was written (in its time zone, for a file's front matter and a name
-/// made of the time).
 public struct NoteDraft: Equatable, Sendable {
     public var text: String
     public var created: Date
@@ -35,25 +21,19 @@ public struct NoteDraft: Equatable, Sendable {
         self.timeZone = timeZone
     }
 
-    /// The first line exactly (Notion's title).
     public var title: String {
         String(text[..<(text.firstIndex(where: \.isNewline) ?? text.endIndex)])
     }
 
-    /// Everything after the first line break ("\r\n" is one).
     public var body: String {
         guard let end = text.firstIndex(where: \.isNewline) else { return "" }
         return String(text[text.index(after: end)...])
     }
 }
 
-/// What a save made: its id, which the menu bar panel keeps and opens (`x-coredata:` a note in Notes, `file:` a file,
-/// `https:` a Notion page), and its title. Nil: a note the panel doesn't list.
 public struct SavedNoteRef: Equatable, Sendable {
     public var id: String?
     public var title: String
-    /// Where it went, as the "Saved to …" notice says it, when the save found out better than `NoteDestination.name`
-    /// could before (a folder found to be in an Obsidian vault: "Obsidian"); nil: the destination's name.
     public var destinationName: String?
 
     public init(id: String?, title: String, destinationName: String? = nil) {
@@ -63,37 +43,22 @@ public struct SavedNoteRef: Equatable, Sendable {
     }
 }
 
-/// Why a note wasn't saved to a folder or to Notion; each says what to do (`message(language:)`, which the shell shows).
 public enum NoteError: Error, LocalizedError, Equatable, Sendable {
-    /// The folder isn't there (an unmounted volume, a moved vault): it is never made.
     case folderMissing(path: String)
-    /// 401: the token was revoked, or is no token.
     case notionUnauthorized
-    /// 403, or 404: the page or database isn't shared with the integration.
     case notionNotShared
-    /// 429.
     case notionBusy
-    /// 400 (or another 4xx): Notion's error code, as Notion sent it (whatever it looks like: `InputSession.closedSet`).
     case notionRefused(code: String)
-    /// 400 (or another 4xx) with no code of Notion's (none, an empty one, an answer that isn't JSON): its status. Kept
-    /// apart from Notion's code, which could look the same ("HTTP 400").
     case notionRefusedHTTP(status: Int)
-    /// 400 for a row of a database: most likely the database changed since Test (its title column, its data source).
     case notionDatabaseRefused
-    /// 5xx, or an answer that can't be read.
     case notionTrouble(status: Int)
-    /// Not connected, the connection lost, the host not found.
     case offline
-    /// No answer within `seconds`.
     case notionTimedOut(seconds: Int)
-    /// No token, or no page or database.
     case notionNotSetUp
-    /// A link to check (Settings) that isn't one to a Notion page or database.
     case notNotionLink
 
     public var errorDescription: String? { message(language: "en") }
 
-    /// What the notices and Settings say.
     public func message(language: String) -> String {
         let t = InterfaceWords(language: language)
         switch self {
@@ -108,7 +73,7 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
             return t.tr("Notion 正忙：稍后再试", "Notion is busy: try again in a moment")
         case let .notionRefused(code):
             return t.tr("Notion 没有接受这条笔记（\(code)）", "Notion refused the note (\(code))")
-        case let .notionRefusedHTTP(status):  // as before the two were told apart
+        case let .notionRefusedHTTP(status):
             return Self.notionRefused(code: "HTTP \(status)").message(language: language)
         case .notionDatabaseRefused:
             return t.tr("Notion 没有接受这条笔记：打开设置 → 笔记，按「测试」",
@@ -126,7 +91,6 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         }
     }
 
-    /// Only the user can fix it, in Settings (the notice stays up longer, the text goes on the clipboard too).
     public var needsTheUser: Bool {
         switch self {
         case .folderMissing, .notionUnauthorized, .notionNotShared, .notionNotSetUp, .notNotionLink, .notionDatabaseRefused:
@@ -136,16 +100,13 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
     }
 }
 
-/// Where `@note` saves (`Config.notes`): Notes by default.
 public struct NoteSettings: Codable, Equatable, Sendable {
     public enum Destination: String, Codable, CaseIterable, Sendable {
         case notes, folder, notion
     }
 
     public var destination: Destination
-    /// The folder of Markdown files, as "~/…" when it is in the home folder.
     public var folder: String?
-    /// The Notion page or database, as Test resolved it (`NotionAPI.resolve`).
     public var notion: NotionTarget?
 
     public init(destination: Destination = .notes, folder: String? = nil, notion: NotionTarget? = nil) {
@@ -154,7 +115,6 @@ public struct NoteSettings: Codable, Equatable, Sendable {
         self.notion = notion
     }
 
-    /// `folder` with "~" expanded; nil when there is none.
     public var folderURL: URL? {
         guard let path = folder?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return nil }
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
@@ -164,7 +124,6 @@ public struct NoteSettings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        // One this version doesn't know (a later one's): Notes.
         destination = (try? c.decodeIfPresent(String.self, forKey: .destination)).flatMap { $0 }.flatMap(Destination.init(rawValue:))
             ?? .notes
         folder = (try? c.decodeIfPresent(String.self, forKey: .folder)).flatMap { $0 }
@@ -179,10 +138,7 @@ public struct NoteSettings: Codable, Equatable, Sendable {
     }
 }
 
-/// Makes the destination `Config.notes` names.
 public enum NoteDestinations {
-    /// `system` (the shell's Apple Notes) for Notes, and for a folder destination without a folder; a folder of Markdown
-    /// files; Notion, its token read from the keychain only when a note is saved (`NotionAPI.loadToken`).
     public static func make(_ settings: NoteSettings, system: any NoteDestination,
                             session: URLSession = NotionAPI.session,
                             token: @escaping @Sendable () -> String? = { NotionAPI.loadToken() }) -> any NoteDestination {
@@ -197,12 +153,6 @@ public enum NoteDestinations {
         }
     }
 
-    /// What opens a saved note (the menu bar panel), by its id's scheme, only when it is what a save made: a `file:` that
-    /// is a Markdown file (links followed: a plain file, ".md") inside `folder`, the one notes are saved to
-    /// (`MarkdownFolderDestination.openableFile`), opens in Obsidian when it is in a vault, else in its default app
-    /// (`MarkdownFolderDestination.openURL`, the only `obsidian:` there is); an `https:` Notion page (notion.so,
-    /// *.notion.so, *.notion.site) by its address. Nil for a note in Notes (`x-coredata:`, which only Notes shows), and
-    /// for anything else, which is logged. It looks at the disk: not on the main thread.
     public static func openURL(forSaved id: String, folder: URL?) -> URL? {
         guard let url = URL(string: id), let scheme = url.scheme?.lowercased() else {
             log.notice("not opening a saved note: no scheme")
@@ -216,7 +166,6 @@ public enum NoteDestinations {
                 log.notice("not opening a saved note: a file that isn't a Markdown file in the notes folder")
                 return nil
             }
-            // The vault looked up by the folder as saved to (as `VaultRoots` remembers it); a plain file opened as checked.
             let opened = MarkdownFolderDestination.openURL(for: url.standardizedFileURL)
             return opened.isFileURL ? file : opened
         case "https":

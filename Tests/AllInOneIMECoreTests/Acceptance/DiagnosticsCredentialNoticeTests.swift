@@ -6,41 +6,18 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 6 of the 0.7.9 quality plan, round 3: Core #15's round 2 masks a credential a server echoes in the errors the
-// clients throw (`CredentialMask`), and its tests (DiagnosticsEscapedKeyTests) look at the diagnostics only. Decided here:
-// what the user is SHOWN of the same errors holds no credential either: `errorDescription`, `UIText.describe` (the
-// candidate panel's line, the notices, Settings) in English and in Simplified Chinese, and `NoteError.message` in both.
-// The rule is the rig's: no 8 characters in a row of a credential the request carries, read as written, with its
-// percent-encoding or its JSON escapes undone (`DXKey.found`). Masked, not dropped: "***" where it was, the rest of the
-// notice as before (the controls: `Claude API rate_limit_error: ***`, `Notion refused the note (validation_error)`).
-//
-// Covered: the rig's paths, keys and escapes (its 51 escaped-key and 36 key-shape cases); Bedrock's session token (a
-// temporary credential's, sent as `X-Amz-Security-Token`); the OpenAI-compatible retry without streaming (`WholeAnswer`);
-// the hosted service's session token (`HostedAccount.call`, /me); Notion's Settings → Notes → Test (`NotionAPI.resolve`).
-//
-// Decided beyond round 2 (DiagnosticsIDTokenAndRawAnswerTests): the ID token /login sends in its body is a credential the
-// request carries, as any other; and an answer in JSON the notice shows as it came (no message where the client reads
-// one: the raw body, capped) still holds the key when JSON escapes it, for reading it back is all it takes.
-
-/// The credentials no rig file has: each with a marker, of its real shape.
 enum DXCredential {
-    /// A temporary credential's session token (STS's shape: base64 with "/", "+" and "="), 212 characters: longer than a
-    /// type may be (`BedrockClient.capped`, 100).
     static let sessionToken = "IQoJb3JpZ2luX2VjEDXKEY27/wEaCXVzLWVhc3QtMSJIMEYCIQCz8Hn4Pv2Ls6Qd1Rf7Tg3Yk9Uj5Wm0Xa+bNcE2iFgAiEAo4G"
         + "p7Kq1Ms8Nt3Ov6Pw9Qx2Ry5Sz0Ta4Ub7Vc1Wd8Xe/Yf3Zg6Ah9Bi2Cj5Dk8El1Fm4Gn7Ho0Ip3Jq6Kr9Ls2Mt5Nu8Ov1Pw4Qx7Ry0Sz3Ta6Ub9Vc=="
-    /// The secret key, which signs and is never sent.
     static let secretAccessKey = "dxsSecretAccessKeyNeverSent0000000000000"
     static var aws: AWSCredentials {
         AWSCredentials(accessKeyId: DXKey.accessKeyID, secretAccessKey: secretAccessKey, sessionToken: sessionToken)
     }
 
-    /// The hosted service's session token ("v1.<payload>.<mac>", `HostedAccount.sessionSubject`), sent to /me.
     static let hostedSession = "v1.eyJzdWIiOiIxMDAxIiwiZXhwIjoxNzk5OTk5OTk5fQ.DXKEY28Zr5Tq8Wn2Lp7Xk4Vb9Hc3Jd6Mf1Ns0Pg"
-    /// The user pool's ID token (a JWT), sent in /login's body to sign in.
     static let idToken = "eyJraWQiOiJkeHMyOSIsImFsZyI6IlJTMjU2In0.eyJ0b2tlbl91c2UiOiJpZCJ9.DXKEY29Hq3Lm7Pz2Wc5Ry8Tb4Nk1Vf6Xd0Sg9Ja"
 }
 
-/// What the user is shown of an error.
 enum DXShown {
     static let languages = ["en", "zh-Hans"]
 
@@ -48,8 +25,6 @@ enum DXShown {
         UIText.$scopedLanguage.withValue(language) { UIText.describe(error) }
     }
 
-    /// Each text by where it is shown: its `errorDescription`, `UIText.describe` in each language, and a note's error's
-    /// `message` in each.
     static func texts(_ error: Error) -> [String: String] {
         var texts = ["errorDescription": (error as? LocalizedError)?.errorDescription ?? "(none)"]
         for language in languages {
@@ -59,8 +34,6 @@ enum DXShown {
         return texts
     }
 
-    /// No piece of `key` in what the user is shown of `error`, nor in its diagnostics (`DXSurfaces`); "***" in every
-    /// text where it was (`masked`: masked, not dropped); its kind `other` where the type held it (`inType`).
     static func expectNoKey(_ error: Error?, key: String, inType: Bool = false, masked: Bool = true, _ name: String,
                             sourceLocation: SourceLocation = #_sourceLocation) {
         guard let error else {
@@ -85,14 +58,11 @@ enum DXShown {
         }
     }
 
-    /// How a server may write `key` in a JSON string: as it is, and escaped as the rig escapes it (`\/` too when it has
-    /// a slash); in a header or an event's header, only as it is.
     static func escapes(of key: String, json: Bool) -> [DXEscape] {
         guard json else { return [.none] }
         return [.none, .oneCharacter, .everyCharacter, .mixedCaseHex] + (key.contains("/") ? [.slash] : [])
     }
 
-    /// A part of `key` a server may echo, as it writes it.
     static let parts: [(name: String, value: @Sendable (String) -> String)] = [
         ("its last 24 characters", { String($0.suffix(24)) }),
         ("its last 24 characters, every one escaped", { DXEscape.everyCharacter.json(String($0.suffix(24))) }),
@@ -103,9 +73,7 @@ enum DXShown {
     ]
 }
 
-/// The errors of the paths no rig file reads, as the product reads them: one request to a stub of the test's own.
 enum DXShownWire {
-    /// Bedrock's error for `reply`, the request signed with `credentials` (an access key ID and a session token).
     static func bedrock(_ reply: DXStub.Reply, credentials: AWSCredentials = DXCredential.aws) async -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
@@ -121,7 +89,6 @@ enum DXShownWire {
         return nil
     }
 
-    /// The error of an OpenAI-compatible request asked again without streaming (`WholeAnswer`), carrying `key`.
     static func wholeAnswer(_ reply: DXStub.Reply, key: String) async throws -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
@@ -138,7 +105,6 @@ enum DXShownWire {
         return nil
     }
 
-    /// The hosted service's error for /me, asked with the session token `token` (`HostedAccount.call`).
     static func hostedMe(_ reply: DXStub.Reply, token: String = DXCredential.hostedSession) async -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
@@ -153,7 +119,6 @@ enum DXShownWire {
         return nil
     }
 
-    /// Signing in (/login) with `idToken`. Only refusals are served: no session token reaches the keychain.
     static func signIn(_ reply: DXStub.Reply, idToken: String = DXCredential.idToken) async -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
@@ -167,7 +132,6 @@ enum DXShownWire {
         return nil
     }
 
-    /// Settings → Notes → Test (`NotionAPI.resolve`) with `token`: the page's answer is `reply`.
     static func notionTest(_ reply: DXStub.Reply, token: String = DXKey.notion) async -> Error? {
         let stub = DXStub()
         defer { withExtendedLifetime(stub) {} }
@@ -180,7 +144,6 @@ enum DXShownWire {
         return nil
     }
 
-    /// The error the rig's `path` makes of `reply`, the request carrying `key` (`DXKeyPath.error`, without its log).
     static func error(_ path: DXKeyPath, _ reply: DXStub.Reply, key: String) async throws -> Error? {
         switch path.provider {
         case nil: return await DXWire.notionError(reply, token: key)
@@ -190,9 +153,6 @@ enum DXShownWire {
     }
 }
 
-/// A path no rig file reads: the credential its request carries (`key`), whether the server writes it in a JSON string
-/// (`json`: so it may be escaped) and where the type or code is read from (`inType`: so the kind is `other`), and the
-/// error the product makes of an answer that has `value` (the key, as the server writes it) there and in its message.
 struct DXEcho: Sendable {
     let name: String
     let key: String
@@ -244,7 +204,6 @@ struct DXEcho: Sendable {
 }
 
 @Suite struct DiagnosticsCredentialNoticeTests {
-    /// The rig's paths, each its own key escaped each way (DiagnosticsEscapedKeyTests.escapedKey), as the user is shown it.
     @Test(arguments: DiagnosticsEscapedKeyTests.escapedCases)
     func escapedKeyIsNotShown(_ name: String) async throws {
         let parts = name.components(separatedBy: " / ")
@@ -253,7 +212,6 @@ struct DXEcho: Sendable {
         DXShown.expectNoKey(error, key: path.key, inType: true, name)
     }
 
-    /// The rig's keys of other lengths and shapes, and its parts of a key (DiagnosticsEscapedKeyTests.keyShape).
     @Test(arguments: DiagnosticsEscapedKeyTests.shapePaths.flatMap { path in
         DiagnosticsEscapedKeyTests.shapes.map { "\(path) / \($0.name)" }
     })
@@ -269,8 +227,6 @@ struct DXEcho: Sendable {
         DXEcho.all.flatMap { echo in DXShown.escapes(of: echo.key, json: echo.json).map { "\(echo.name) / \($0)" } }
     }
 
-    /// Bedrock's session token, the retry without streaming, the hosted service's /me and Notion's Test: the key escaped
-    /// each way, shown nowhere and in no diagnostic.
     @Test(arguments: echoCases)
     func echoedCredentialIsNotShown(_ name: String) async throws {
         let parts = name.components(separatedBy: " / ")
@@ -283,7 +239,6 @@ struct DXEcho: Sendable {
         DXEcho.all.filter(\.json).flatMap { echo in DXShown.parts.map { "\(echo.name) / \($0.name)" } }
     }
 
-    /// A part of the key, as it is or escaped, on the same paths (those that read JSON).
     @Test(arguments: partCases)
     func partOfACredentialIsNotShown(_ name: String) async throws {
         let parts = name.components(separatedBy: " / ")
@@ -293,7 +248,6 @@ struct DXEcho: Sendable {
         DXShown.expectNoKey(error, key: echo.key, inType: echo.inType, name)
     }
 
-    /// Bedrock: both credentials its request carries, in one answer.
     @Test func bothOfBedrocksCredentialsInOneAnswer() async throws {
         let token = DXEscape.slash.json(DXCredential.sessionToken)
         let reply = DXKeyPath.body(403, #"{"__type":"com.amazon.coral#AccessDeniedException","message":"key \#(DXKey.accessKeyID) with token \#(token) denied"}"#)
@@ -303,7 +257,6 @@ struct DXEcho: Sendable {
         #expect(DXShown.describe(error, in: "en") == "Bedrock AccessDeniedException: key *** with token *** denied")
     }
 
-    /// The hosted service's own answers stay what they mean with the token in them: signed out, out of requests, refused.
     @Test func theHostedServicesOwnAnswersStay() async throws {
         let token = DXCredential.hostedSession
         let body = #"{"error":{"type":"\#(token)","message":"\#(token)"}}"#
@@ -313,19 +266,16 @@ struct DXEcho: Sendable {
         #expect(await DXShownWire.hostedMe(DXKeyPath.body(502, refusal)) as? ProviderError == .refused(.hosted))
     }
 
-    /// A control: an answer, what it is shown as (each text, `DXShown.texts`) and its kind.
     struct Control: Sendable {
         let name: String
         let error: @Sendable () async throws -> Error?
         let texts: [String: String]
         let kind: String
 
-        /// A provider's error: `errorDescription`, then `UIText.describe` in English and in Simplified Chinese.
         static func shown(_ description: String, en: String, zh: String) -> [String: String] {
             ["errorDescription": description, "describe en": en, "describe zh-Hans": zh]
         }
 
-        /// A note's error: its message in English (its `errorDescription` too) and in Simplified Chinese.
         static func note(en: String, zh: String) -> [String: String] {
             ["errorDescription": en, "describe en": en, "describe zh-Hans": zh, "message en": en, "message zh-Hans": zh]
         }
@@ -411,7 +361,6 @@ struct DXEcho: Sendable {
         ]
     }()
 
-    /// Controls: the notice as it was but for "***" where the key was (none here, where none of it was), each text exactly.
     @Test(arguments: controls.map(\.name))
     func theRestOfTheNoticeStays(_ name: String) async throws {
         let control = try #require(Self.controls.first { $0.name == name })
@@ -422,9 +371,7 @@ struct DXEcho: Sendable {
     }
 }
 
-/// Decided beyond round 2 (see the top of the file).
 @Suite struct DiagnosticsIDTokenAndRawAnswerTests {
-    /// Signing in: /login's ID token, which a refusal echoes in its type and its message, as it is and escaped.
     @Test(arguments: [DXEscape.none, .everyCharacter])
     func theIDTokenSignInSendsIsNotShown(_ escape: DXEscape) async {
         let value = escape.json(DXCredential.idToken)
@@ -433,8 +380,6 @@ struct DXEcho: Sendable {
         DXShown.expectNoKey(error, key: DXCredential.idToken, inType: true, "sign-in \(escape)")
     }
 
-    /// An answer in JSON with no message where its client reads one, which the notice shows as it came (the raw body or
-    /// event, capped): the key in it escaped (as the rig escapes it); and, the control, part of it as it is.
     static let raw: [(name: String, key: String, error: @Sendable () async throws -> Error?)] = {
         let short = DXKey.short, akid = DXKey.accessKeyID, session = DXCredential.hostedSession
         return [

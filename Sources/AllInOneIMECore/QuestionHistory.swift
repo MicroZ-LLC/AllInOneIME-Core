@@ -1,21 +1,10 @@
 import Foundation
 
-/// The last few `@question`s asked and their answers (`Config.rememberQuestions`): "@question " with nothing after it
-/// lists them, newest first, and picking one shows its answer again without asking anyone (`Composer.questionMatches`).
-/// Kept only on this Mac, in a small file (`defaultURL`). Never a question asked while secure input is on, nor one asked
-/// on selected text: its answer is about text that isn't part of the question (and may be someone else's document), so
-/// it couldn't be asked again as it was, and the text would end up on disk.
 public struct QuestionHistory: Codable, Equatable, Sendable {
     public struct Entry: Codable, Equatable, Sendable {
-        /// The question as typed after "@question": a conversation's first (its title).
         public var question: String
-        /// The answer; a conversation's last.
         public var answer: String
-        /// When it was answered.
         public var date: Date
-        /// A conversation of two rounds or more (`QuestionChat`), or one round that offered versions to insert
-        /// (`QuestionChat.Round.versions`), all of them, the first being `question`; nil for one question and its answer
-        /// (and in a file from before conversations: it loads as one round).
         public var rounds: [QuestionChat.Round]?
 
         public init(question: String, answer: String, date: Date) {
@@ -24,10 +13,6 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
             self.date = date
         }
 
-        /// A conversation (`rounds`); one round without versions is kept as a question and an answer, as before. An
-        /// answer that is only versions is kept as its first, for the list (`answer`). A long one is kept as its first
-        /// round and the latest `keptRounds` (review of 0.7.8: with no round limit, each entry grew without one, and the
-        /// file is written after every round and synced): what a request sends of it anyway (`QuestionChat.fitting`).
         public init(rounds: [QuestionChat.Round], date: Date) {
             let rounds = rounds.count > Self.keptRounds + 1 ? [rounds[0]] + rounds.suffix(Self.keptRounds) : rounds
             let last = rounds.last
@@ -36,31 +21,23 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
             self.rounds = rounds.count > 1 || rounds.contains { !$0.versions.isEmpty } ? rounds : nil
         }
 
-        /// The most rounds of a conversation kept after its first (`init(rounds:date:)`).
         public static let keptRounds = 20
 
-        /// Every round, oldest first: one for a single question.
         public var thread: [QuestionChat.Round] {
             if let rounds, !rounds.isEmpty { return rounds }
             return [QuestionChat.Round(question: question, answer: answer)]
         }
     }
 
-    /// Newest first, at most `limit`.
     public private(set) var entries: [Entry] = []
 
-    /// How many are kept: the oldest goes when another comes (the digits 1–5 pick them).
     public static let limit = 5
 
-    /// `entries` as they are, newest first (the file's order: not by their times, which a clock set back would reorder),
-    /// the same question once (its first, newest, wording and answer; a hand-edited file may have it twice), at most `limit`.
     public init(entries: [Entry] = []) {
         var seen = Set<String>()
         self.entries = Array(entries.filter { seen.insert(Self.key($0.question)).inserted }.prefix(Self.limit))
     }
 
-    /// `entry` was answered just now: it goes first, in place of the same question asked before (`key`), whose wording
-    /// and answer go. A conversation is kept by its first question: each round answered updates it.
     public mutating func record(_ entry: Entry) {
         let question = entry.question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !entry.answer.isEmpty else { return }
@@ -71,20 +48,14 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         entries = Array(([entry] + entries.filter { Self.key($0.question) != key }).prefix(Self.limit))
     }
 
-    /// What makes two questions the same one: they differ only in case or in spaces and line breaks (at the ends, or
-    /// how many between words).
     static func key(_ question: String) -> String {
         question.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
 
-    /// The questions with all of `query` in them, newest first; all of them for an empty query.
     public func matching(_ query: String) -> [Entry] {
         entries.filter { Self.matches($0.question, query) }
     }
 
-    /// Whether `question` holds every word of `query` (split at spaces) anywhere in it, in any case, full-width or not
-    /// ("ＡＩ" is "AI"). Chinese and Japanese aren't written with spaces between words, so a word is also found where the
-    /// question has a space inside it ("AI芯片" in "AI 芯片").
     public static func matches(_ question: String, _ query: String) -> Bool {
         let words = query.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
@@ -93,16 +64,10 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return words.allSatisfy { question.range(of: $0, options: options) != nil || unspaced.range(of: $0, options: options) != nil }
     }
 
-    // MARK: - The file
-
-    /// ~/Library/Application Support/AllInOneIME/recent-questions.json
     public static var defaultURL: URL {
         CorePaths.dataDir.appendingPathComponent("recent-questions.json")
     }
 
-    /// What `url` holds: nothing when there's no file or it can't be read (it's only a convenience: what changes the file
-    /// reads it through `update`, which never writes over one it can't read, and `write` sets aside one that isn't a
-    /// questions file).
     public static func load(from url: URL = defaultURL) -> QuestionHistory {
         guard let data = try? Data(contentsOf: url), let history = try? decoder.decode(QuestionHistory.self, from: data) else {
             return QuestionHistory()
@@ -110,30 +75,20 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return QuestionHistory(entries: history.entries)
     }
 
-    /// The questions file is there but its bytes can't be read now (`StoreFile.Found.unreadable`: permissions, an I/O
-    /// error): nothing was written, marked, moved or removed. The file is used again once it can be read.
     public struct UnreadableFile: Error, Sendable {}
 
-    /// Writes the questions to `url`, readable only by the user, under `fileLock` (a sync run going on sees the change
-    /// before it commits: `ICloudSyncEngine.syncQuestions`); none: the file goes, without being read (every question
-    /// deleted: nothing of it is kept, so one that can't be read now goes too). A file there whose bytes aren't a
-    /// questions file (truncated, one entry bad) is set aside first, never written over: "recent-questions (unreadable
-    /// 2026-11-06 120000).json" beside it, as the iCloud sync sets one aside. Its new name, if one was set aside. A file
-    /// there whose bytes can't be read throws `UnreadableFile` for a save, left as it is.
     @discardableResult
     public func write(to url: URL = defaultURL) throws -> String? {
         try Self.fileLock.withLock { try writeHeld(to: url) }
     }
 
-    /// `write`, with `fileLock` held by the caller. Told to a switch-off of "Remember" going on (`QuestionsSwitchOff`),
-    /// with the ticket the write was queued with (`updateLater`; nil: made now).
     func writeHeld(to url: URL, queued: Int? = nil) throws -> String? {
         let files = FileManager.default
         guard !entries.isEmpty else {
             do {
                 try files.removeItem(at: url)
             } catch {
-                if !StoreFile.isNoSuchFile(error) { throw error }  // none there: nothing to delete
+                if !StoreFile.isNoSuchFile(error) { throw error }
             }
             QuestionsSwitchOff.written(url, questions: false, queued: queued)
             return nil
@@ -148,24 +103,15 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         return aside
     }
 
-    /// The one lock every change to a questions file goes under (`update`); never taken on the main thread.
     static let fileLock = NSLock()
-    /// Where the input method's own changes are made (`updateLater`, `clearLater`), off the main thread.
     static let fileQueue = DispatchQueue(label: "com.allinoneime.recent-questions", qos: .utility)
 
-    /// Changes the questions in the file at `url` by `change` and writes them (`write`), read and written under one
-    /// lock: a question recorded (`updateLater`, on `fileQueue`) and the iCloud sync's merge (on its own queue) never
-    /// write over each other, so neither loses what the other wrote. Not on the main thread: it may wait for a merge.
-    /// What was written. A file that can't be read throws `UnreadableFile`, nothing changed: `change` is never made on
-    /// an empty history in its place (deleting one question would delete the file). Deleting every question isn't a
-    /// change of what was read: `clearLater`.
     @discardableResult
     public static func update(at url: URL = defaultURL, _ change: (inout QuestionHistory) -> Void) throws
         -> (history: QuestionHistory, setAside: String?) {
         try update(at: url, queued: nil, change)
     }
 
-    /// `update`, queued with the ticket `queued` (`updateLater`; nil: made now): run once done, written or not.
     static func update(at url: URL, queued: Int?, _ change: (inout QuestionHistory) -> Void) throws
         -> (history: QuestionHistory, setAside: String?) {
         try fileLock.withLock {
@@ -177,7 +123,6 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
                 if let read = try? decoder.decode(QuestionHistory.self, from: data) { history = QuestionHistory(entries: read.entries) }
             case .missing, .undecodable: break
             }
-            // Queued before "Remember" was turned off, run after its clear: it would put the question back.
             if let queued, QuestionsSwitchOff.forgotten(queued, at: url) { return (history, nil) }
             change(&history)
             let aside = try history.writeHeld(to: url, queued: queued)
@@ -185,14 +130,8 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         }
     }
 
-    /// Test seam, changes nothing: called with the file's URL on the caller's thread by `updateLater`, after it took its
-    /// ticket and before it submits the write to `fileQueue`.
     static let afterTicket = Locked<@Sendable (URL) -> Void>(initialState: { _ in })
 
-    /// `update` on `fileQueue`, not waited for: what the main thread does (`@question` recording a question, deleting
-    /// one), so a merge going on never holds typing up. `done` gets the outcome, on that queue. The write takes its ticket
-    /// here, on the caller's thread: one queued before "Remember" was turned off neither clears for that switch-off nor
-    /// ends it, and until it has run the switch-off holds whatever the file holds (`QuestionsSwitchOff`).
     public static func updateLater(at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
                                    done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }) {
         let queued = QuestionsSwitchOff.queue(url)
@@ -200,11 +139,8 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         fileQueue.async { done(Result { try update(at: url, queued: queued, change) }) }
     }
 
-    /// Every question deleted (Clear, "Remember recent questions" turned off) on `fileQueue`, not waited for: `write` of
-    /// none, which removes the file under `fileLock` without reading it, so one that can't be read now goes too (`update`
-    /// would throw `UnreadableFile` and keep it). `done` gets the outcome, on that queue.
     public static func clearLater(at url: URL = defaultURL, done: @escaping @Sendable (Result<Void, Error>) -> Void = { _ in }) {
-        let queued = QuestionsSwitchOff.queue(url)  // a ticket like `updateLater`'s: a switch-off waits for its own clear
+        let queued = QuestionsSwitchOff.queue(url)
         fileQueue.async {
             done(Result {
                 try fileLock.withLock {
@@ -215,17 +151,10 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         }
     }
 
-    /// Where an earlier build of 0.7.9 kept a record of the questions' last deletion ("recent-questions-deleted" beside
-    /// the file). Nothing reads or writes it now; the acceptance tests still put things there, to show that nothing there
-    /// matters.
     static func deletionsURL(of url: URL) -> URL {
         url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-deleted")
     }
 
-    /// Moves the file at `url` aside if its bytes (`found`, as read) aren't a questions file, marked first (`setAsideMark`)
-    /// so that a sync running meanwhile never takes the questions it held for a Clear; its new name. Only bytes it could
-    /// read: a file that can't be read is never moved (`writeHeld` throws first). A mark that can't be written (a full
-    /// disk) throws with the file left where it is, never moved unmarked: the sync then sets it aside itself.
     static func setAsideIfUnreadable(_ url: URL, found: StoreFile.Found<Data>) throws -> String? {
         let files = FileManager.default
         guard let data = found.value, (try? decoder.decode(QuestionHistory.self, from: data)) == nil else { return nil }
@@ -234,19 +163,14 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
             return try ICloudSyncFolder(url: url.deletingLastPathComponent()).setAside(url.lastPathComponent)
         } catch {
             if files.fileExists(atPath: url.path) { throw error }
-            return nil  // set aside meanwhile (by a sync)
+            return nil
         }
     }
 
-    /// The mark left beside the file at `url` when `write` set it aside: the questions it held went without a Clear, and
-    /// the iCloud sync forgets them as it does after `ICloudSyncEngine.forgetQuestionsSeen` ("recent-questions-set-aside").
     public static func setAsideMark(of url: URL) -> URL {
         url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-set-aside")
     }
 
-    /// Writes `data` to a new file in `url`'s folder that is the user's only from the start (0600), then renames it over
-    /// `url` in one step: the questions are never in a file others can read, not even for a moment, and a file that was
-    /// readable by others before is replaced, not reused.
     static func replace(_ url: URL, with data: Data) throws {
         try Platform.current.files.writePrivate(data, to: url)
     }

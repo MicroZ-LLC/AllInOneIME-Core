@@ -4,8 +4,6 @@ import Testing
 
 @Suite(FrontContextOn())
 struct FrontContextReplyRefusalTests {
-    /// Return while Chrome's window is being read. The focus moves, so that read refuses.
-    /// A separate page read would now pick up a different page, never shown on the draft.
     @Test func heldReplyDoesNotReadAnotherPageAfterRefusal() async throws {
         typealias Rig = FrontContextAcceptanceTests
         let shell = Rig.Shell(nil, held: true)

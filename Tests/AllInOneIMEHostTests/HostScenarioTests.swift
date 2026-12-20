@@ -2,8 +2,6 @@ import Foundation
 import Testing
 import AllInOneIMECore
 
-/// Every host scenario (Tests/HostScenarios/, its subfolders too) replayed through the core against every profile it
-/// names (`HostRun`): one test each, named by the file and the profile. A failure points at the scenario's line.
 struct HostScenarioTests {
     @Test(arguments: HostScenarioFiles.runs())
     func scenario(_ run: HostScenarioRun) throws {
@@ -27,7 +25,6 @@ struct HostScenarioTests {
         }
     }
 
-    /// The samples are there, and every file reads: one that doesn't fails its own test (`scenario`).
     @Test func theScenariosAreFound() throws {
         let files = HostScenarioFiles.all()
         #expect(files.contains { $0.pathComponents.contains("samples") }, "no samples in \(HostScenarioFiles.folder.path)")
@@ -35,7 +32,6 @@ struct HostScenarioTests {
     }
 }
 
-/// One file replayed against one profile; a file that can't be read is one run with no profile (its error recorded).
 struct HostScenarioRun: Sendable, CustomTestStringConvertible {
     let file: URL
     let profile: HostProfile?
@@ -51,11 +47,9 @@ struct HostScenarioRun: Sendable, CustomTestStringConvertible {
 }
 
 enum HostScenarioFiles {
-    /// Core/Tests/HostScenarios, beside this target's folder.
     static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("HostScenarios")
 
-    /// Every `.hostcase` file in the folder and its subfolders, in order.
     static func all() -> [URL] {
         guard let found = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return [] }
         return found.compactMap { $0 as? URL }.filter { $0.pathExtension == "hostcase" }
@@ -66,7 +60,6 @@ enum HostScenarioFiles {
         try HostCaseParser.parse(try String(contentsOf: file, encoding: .utf8), fallbackName: file.deletingPathExtension().lastPathComponent)
     }
 
-    /// Each file with each profile it names; a file that can't be read once, with none.
     static func runs() -> [HostScenarioRun] {
         all().flatMap { file -> [HostScenarioRun] in
             guard let scenario = try? read(file), !scenario.profiles.isEmpty else { return [HostScenarioRun(file: file, profile: nil)] }

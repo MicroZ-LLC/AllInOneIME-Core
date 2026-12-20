@@ -3,12 +3,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// Windows' sessions start a command on the selection the client reads only where the field's text may leave: never in
-/// a password manager or a terminal (`ComposerSession.textStaysHere`, the Mac's `FieldInfo.textStaysHere`, 0.7.5),
-/// whatever the field says of itself. The command starts there with no selection, as typed.
 struct PasswordManagerSelectionTests {
-    /// "@" pressed in a field of `process` (its app id `app`, else "win:<process>") with "secret" selected, as the client
-    /// reads the document: the session, its draft started.
     func at(process: String, app: String? = nil) throws -> ComposerSession {
         let engine = TestEngine()
         let connection = try #require(engine.server.connect(WirePeer.trustedClient))
@@ -35,7 +30,6 @@ struct PasswordManagerSelectionTests {
             let vault = try at(process: process)
             #expect(vault.textStaysHere && vault.composer.selection == nil && !vault.composer.draftInPanel, "\(process)")
         }
-        // A packaged app is known by its program too, whatever its app id.
         let packaged = try at(process: "bitwarden.exe", app: "win:8bitSolutionsLLC.bitwardendesktop_h4e712dmw3xyy!bitwardendesktop")
         #expect(packaged.textStaysHere && packaged.composer.selection == nil)
         let terminal = try at(process: "WindowsTerminal.exe")

@@ -3,18 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// What a suggestion row inserts is the user's choice (spec Suggestions v1, decision 28): the source's own templates (a
-/// plugin's `insert`, a custom command's Insert), ID only, with title, with title and link, a Markdown link (0.6.7.1);
-/// everywhere (Settings → General, `Config.suggestionsInsert`) and per app (Settings → Apps, `AppProfile.suggestionsInsert`),
-/// an app's own over the one everywhere. Every suggestion source follows it, plugins' and custom commands', never Code's
-/// packs; only what wasn't typed goes in, but for a Markdown link, which takes the token's place where the field reports
-/// ranges (a terminal: the ID). Rows are put in by a click here, which inserts the row in every class of app whatever its
-/// keys do. The rig is the acceptance tests' (Acceptance/SuggestionsAcceptanceTests.swift).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsInsertChoiceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// Where a row goes in: an ordinary app (a text editor), a chat app (Slack), a terminal.
     enum Place: String, CaseIterable, Sendable {
         case ordinary, chat, terminal
 
@@ -27,16 +19,10 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    /// Every choice, and none made (nil: the source's own, the default).
     static let choices: [SuggestionsInsert?] = [nil] + SuggestionsInsert.allCases.map(Optional.some)
 
-    // MARK: - A GitHub-like plugin
-
-    /// The GitHub plugin's `insert` as it ships: its title in documents, its title and link in chat apps, the number alone
-    /// in terminals.
     static let githubInsert = #"{ "default": ["{arg} {title}", "{arg}"], "chat": ["{arg} {title} {url}", "{arg} {url}", "{arg}"], "terminal": "{match}" }"#
 
-    /// An issue as the GitHub plugin returns it: the row shows "#1234 Fix login"; `{title}` is the title alone.
     static func issue(_ number: Int, _ title: String) -> CompletionItem {
         CompletionItem(match: "#\(number)", title: "#\(number) \(title)", arg: "#\(number)",
                        variables: ["url": "https://github.com/octo-org/octo-repo/issues/\(number)", "title": title])
@@ -44,7 +30,6 @@ struct SuggestionsInsertChoiceTests {
 
     static let link = "https://github.com/octo-org/octo-repo/issues/1234"
 
-    /// A world with the GitHub-like plugin's issues #1234 and #1299 (a list, no lookups).
     static func githubWorld() throws -> SuggestionsWorld {
         let world = SuggestionsWorld()
         try world.github(items: [issue(1234, "Fix login"), issue(1299, "Dark mode")],
@@ -52,7 +37,6 @@ struct SuggestionsInsertChoiceTests {
         return world
     }
 
-    /// What the row #1234 puts in for `choice` at `place`.
     static func github(_ choice: SuggestionsInsert?, _ place: Place) -> String {
         switch (choice ?? .source, place) {
         case (.source, .ordinary): return "#1234 Fix login"
@@ -66,8 +50,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    /// Each choice made everywhere, in an ordinary app, a chat app and a terminal: the source's own is the plugin's
-    /// template for the app's class; the others are the same in every class. Only what wasn't typed goes in.
     @Test(arguments: choices, Place.allCases)
     func eachChoiceForAPluginsSource(_ choice: SuggestionsInsert?, _ place: Place) async throws {
         try await inEnglish {
@@ -86,7 +68,6 @@ struct SuggestionsInsertChoiceTests {
                 if case let .replace(text, range) = output { return "\(range.map { "\($0)" } ?? "selection") \(text)" } else { return nil }
             }
             if choice == .markdownLink, place != .terminal {
-                // In the token's place, "#12" taken out: one change.
                 #expect(inserted.isEmpty && replaced == ["0..<3 " + Self.github(choice, place)], "\(inserted) \(replaced)")
             } else {
                 #expect(inserted == [String(Self.github(choice, place).dropFirst(3))], "only what wasn't typed: \(inserted)")
@@ -95,9 +76,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    // MARK: - A custom command
-
-    /// A custom suggestions command's program, as the tests run it: Jira tickets as lines "match⇥title⇥url".
     final class Tickets: CommandCompletionRuntime, @unchecked Sendable {
         func list(_ command: CustomCommand) async throws -> Data {
             Data("JIRA-12\tFix login\thttps://jira.example.com/browse/JIRA-12\nJIRA-17\tDark mode\n".utf8)
@@ -106,12 +84,9 @@ struct SuggestionsInsertChoiceTests {
         func query(_ text: String, _ command: CustomCommand) async throws -> Data { Data() }
     }
 
-    /// A Jira command whose own Insert is the editor's default ("Just the match": `{arg}`).
     static let jira = CustomCommand(name: "jira", type: .suggestions, summary: "Jira issues", argv: ["/Users/me/bin/jira-list"],
                                     prefix: "JIRA-")
 
-    /// What the row JIRA-12 puts in for `choice` at `place`: the command's own is the match in every class; a Markdown
-    /// link the ID in a terminal.
     static func jira(_ choice: SuggestionsInsert?, _ place: Place) -> String {
         switch choice ?? .source {
         case .source, .id: return "JIRA-12"
@@ -121,8 +96,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    /// Each choice made everywhere, for a custom command's rows, in an ordinary app, a chat app and a terminal: the
-    /// command's own Insert (the match), else the choice, its title and link from the program's lines.
     @Test(arguments: choices, Place.allCases)
     func eachChoiceForACustomCommand(_ choice: SuggestionsInsert?, _ place: Place) async throws {
         try await inEnglish {
@@ -137,10 +110,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    // MARK: - An app's own
-
-    /// An app's own choice (Settings → Apps) wins over the one everywhere, its id in any case; an app without one follows
-    /// the one everywhere; an app whose own is the source's has the plugin's templates whatever is chosen everywhere.
     @Test func anAppsOwnChoiceWinsOverTheOneEverywhere() async throws {
         try await inEnglish {
             var config = Config.default
@@ -168,10 +137,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    // MARK: - Fewer variables
-
-    /// An item without a title or a link falls back to what it has: "With title and link" puts in the title alone where
-    /// there's no link, the number alone where there's no title; "With title" the number alone without a title.
     @Test func anItemWithoutTitleOrLinkFallsBack() throws {
         let items = [CompletionItem(match: "#1201", arg: "#1201"),
                      CompletionItem(match: "#1202", title: "#1202 Only a title", variables: ["title": "Only a title"]),
@@ -188,14 +153,12 @@ struct SuggestionsInsertChoiceTests {
             #expect(inserted(.titleAndLink, appClass) == ["#1201", "#1202 Only a title", "#1203", both], "\(appClass)")
             #expect(inserted(.title, appClass) == ["#1201", "#1202 Only a title", "#1203", "#1204 Both"], "\(appClass)")
             #expect(inserted(.id, appClass) == ["#1201", "#1202", "#1203", "#1204"], "\(appClass)")
-            // A Markdown link needs both, and a field that tells where the token is; else the ID.
             #expect(inserted(.markdownLink, appClass) == ["#1201", "#1202", "#1203", "#1204"], "\(appClass)")
             #expect(inserted(.markdownLink, appClass, replacing: true)
                         == ["#1201", "#1202", "#1203", "[Both](https://github.com/octo-org/octo-repo/issues/1204)"], "\(appClass)")
         }
     }
 
-    /// The GitHub-like plugin's source as declared.
     static func githubSource() throws -> CompletionSource? {
         let folder = TestScratch.temporary("insert-choice-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -203,9 +166,6 @@ struct SuggestionsInsertChoiceTests {
             .manifest.completions.first
     }
 
-    /// One place decides a row's templates (`PluginRows.templates`): the source's for the app's class when its own is
-    /// chosen, else the choice's in every class. A class the source has no rows in (`null`) still has none: the choice
-    /// is what a row puts in, not where rows show.
     @Test func theTemplatesAreTheSourcesOrTheChoicesButNeverRowsWhereTheSourceHasNone() throws {
         let source = try #require(try Self.githubSource())
         #expect(PluginRows.templates(source, .ordinary) == ["{arg} {title}", "{arg}"])
@@ -226,10 +186,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    // MARK: - Code
-
-    /// Code's rows (its pack's keywords and snippets, the field's words) are never the choice's: a keyword goes in as
-    /// itself whatever is chosen everywhere or for the app.
     @Test func codesRowsAreNeverAffected() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -245,11 +201,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    // MARK: - The config
-
-    /// Both keys round-trip: everywhere's (`suggestionsInsert`) and an app's (in its profile), each of the five values; a
-    /// file without them doesn't gain them; a value this version doesn't know, or of the wrong type, reads as none and
-    /// the rest of the file loads; an app that only chooses this has settings of its own (it's kept).
     @Test func theConfigRoundTrips() throws {
         for choice in SuggestionsInsert.allCases {
             var config = Config.default
@@ -286,13 +237,9 @@ struct SuggestionsInsertChoiceTests {
         #expect(lenient.profile(for: "com.apple.Terminal") == AppProfile(noAI: true))
     }
 
-    // MARK: - iCloud
-
     let t0 = SyncRig.t0
     func t(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60) }
 
-    /// The choice everywhere syncs as the other settings do: set on one Mac, it comes to the other; back to the source's
-    /// own (no value), it goes there too.
     @Test func theChoiceEverywhereSyncs() throws {
         let rig = try SyncRig()
         let a = try rig.mac("A"), b = try rig.mac("B")
@@ -311,9 +258,6 @@ struct SuggestionsInsertChoiceTests {
         #expect(a.sync(at: t(8)).applied.isEmpty && b.sync(at: t(9)).uploaded.isEmpty)
     }
 
-    /// An app's own choice is a field of its settings iCloud knows, and syncs as the app's other fields do (what goes in
-    /// there is the same on every Mac), unlike its Suggestions switch, each Mac's own: set on A it comes to B, B's own
-    /// switch for the app staying B's; changed on B it comes back.
     @Test func anAppsChoiceSyncsAsItsOtherFieldsDo() throws {
         let terminal = "com.apple.Terminal"
         #expect(ICloudSync.knownFields(of: ICloudSync.appPrefix + terminal)?.contains("suggestionsInsert") == true)
@@ -336,9 +280,6 @@ struct SuggestionsInsertChoiceTests {
         #expect(a.sync(at: t(9)).applied.isEmpty && b.sync(at: t(10)).uploaded.isEmpty)
     }
 
-    /// Every field of an app's settings, this one too, is one this version knows; the choice everywhere is a synced
-    /// setting; a value iCloud brings that this version can't read is refused (the Mac's own kept), none (back to the
-    /// source's own) taken.
     @Test func iCloudKnowsBothKeysAndRefusesWhatItCantRead() throws {
         let every = AppProfile(inputLanguage: .english, rewriteStyles: [], typeOut: true, noAI: true, translateAlways: true,
                                autocomplete: true, suggestions: false, suggestionsInsert: .title)
@@ -368,13 +309,6 @@ struct SuggestionsInsertChoiceTests {
         #expect(taken.config.suggestionsInsert == nil && taken.applied == ["suggestionsInsert"])
     }
 
-    // MARK: - The settings document
-
-    /// Windows' Settings (and the Mac's document): the choice everywhere in General under the Suggestions switch (not in
-    /// Plugins), unset and the two Settings offers (Settings v2 §4: With title, With title and link), its help with
-    /// GitHub's example, set into the config; an app's own in its item in Apps, "Same as everywhere" naming the choice
-    /// everywhere, the two and Off among its values (`theSettingsDocumentHasAnAppsOff`), and in its summary. An app's ID
-    /// only from an older version stays honored: its value, shown under its name, never picked anew.
     @Test(arguments: [SettingsPlatform.windows, .mac])
     func theSettingsDocumentHasBothFields(_ platform: SettingsPlatform) async throws {
         let folder = TestScratch.temporary("insert-settings-\(UUID().uuidString)", isDirectory: true)
@@ -396,7 +330,6 @@ struct SuggestionsInsertChoiceTests {
             #expect(everywhere.choices?.map(\.value) == [.null, .string("title"), .string("titleAndLink"), .string("markdownLink")])
             #expect(everywhere.choices?.map(\.label) == ["Default (each source's own)", "With title", "With title and link", "Markdown link"])
             let help = try #require(everywhere.help)
-            // One sentence (Settings v2): the example with title, and that the link comes after it.
             #expect(help.contains("#1234 Fix login") && help.contains("link") && !help.contains("Settings →"), "\(help)")
 
             #expect((try? service.set("suggestionsInsert", to: .string("title")).get()) != nil)
@@ -415,7 +348,6 @@ struct SuggestionsInsertChoiceTests {
             #expect((try? service.set("apps.com.apple.Terminal.suggestionsInsert", to: .null).get()) != nil)
             #expect(try Config.load(from: url).profile(for: "com.apple.Terminal") == AppProfile(noAI: true))
 
-            // An app's ID only from an older version: honored and shown as it is.
             let old = try #require(service.document().field("apps.com.apple.mail.suggestionsInsert"))
             #expect(old.value == .string("id") && old.choices?.last == SettingsDocument.Choice(value: .string("id"), label: "ID only", disabled: true),
                     "\(old.choices ?? [])")
@@ -428,10 +360,6 @@ struct SuggestionsInsertChoiceTests {
         }
     }
 
-    /// An app's Off in the settings document (the owner's decision of 2026-10-24), on both platforms: the field's value
-    /// while the app's suggestions are off, whatever its insert (an old one too); picked, its suggestions go off and its
-    /// insert stays, the app's Suggestions field says Off and its summary says no suggestions, not what would go in; an
-    /// insert picked turns them back on with it; null clears both. Everywhere's Insert has no Off.
     @Test(arguments: [SettingsPlatform.windows, .mac])
     func theSettingsDocumentHasAnAppsOff(_ platform: SettingsPlatform) async throws {
         let folder = TestScratch.temporary("insert-off-\(UUID().uuidString)", isDirectory: true)
@@ -446,7 +374,6 @@ struct SuggestionsInsertChoiceTests {
         let terminal = "apps.com.apple.Terminal."
         try await withInterfaceLanguage("en") {
             #expect(service.document().field("suggestionsInsert")?.choices?.contains { $0.value == .string("off") } == false)
-            // An old insert under Off: Off is the value, the old one isn't shown.
             let mail = try #require(service.document().field("apps.com.apple.mail.suggestionsInsert"))
             #expect(mail.value == .string("off") && mail.choices?.contains { $0.value == .string("id") } == false, "\(mail.choices ?? [])")
 

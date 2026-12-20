@@ -2,11 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests, derived from the agreed personal-dictionary contract. The implementation author
-// owns production code only. These tests exercise the public store API without reading its generated integration
-// files; real candidate, commit, fuzzy-pinyin and process-persistence assertions live in the Rime acceptance suite.
-// Every path here is temporary. Neither the installed input method nor the user's configuration is used.
-
 private final class PersonalDictionaryAcceptanceWorld {
     let root: URL
     let user: URL
@@ -21,7 +16,6 @@ private final class PersonalDictionaryAcceptanceWorld {
         schema = root.appendingPathComponent("rime_ice.schema.yaml")
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
-        // A public Rime schema fixture, including ordinary algebra for the existing fuzzy-pinyin API.
         try """
         schema:
           schema_id: rime_ice
@@ -35,8 +29,6 @@ private final class PersonalDictionaryAcceptanceWorld {
           dictionary: rime_ice
           user_dict: rime_ice
         """.write(to: schema, atomically: true, encoding: .utf8)
-        // Importing supplements an installed Chinese pack. Its base vocabulary is present beside the schema,
-        // just as in a real pack; a one-row dictionary is sufficient for these store-only cases.
         try Self.dictionary("rime_ice", rows: ["你好\tni hao\t1000"])
             .write(to: root.appendingPathComponent("rime_ice.dict.yaml"), atomically: true, encoding: .utf8)
     }
@@ -58,7 +50,6 @@ private final class PersonalDictionaryAcceptanceWorld {
             + columnLine + extraHeader + "...\n" + rows.joined(separator: "\n") + "\n"
     }
 
-    /// Files, by relative path and bytes. A failed operation must not partially replace a working setup.
     func files(under directory: URL? = nil) throws -> [String: Data] {
         let directory = directory ?? user
         let entries = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isRegularFileKey])
@@ -158,7 +149,6 @@ struct PersonalDictionaryAcceptanceTests {
             "霁鸢星槎\tce shi ci ku"
         ]))
         _ = try world.store.importDictionary(from: first, fuzzyPinyin: [])
-        // The picker can select another file with the same basename from another folder.
         let secondDirectory = world.sources.appendingPathComponent("Second source", isDirectory: true)
         try FileManager.default.createDirectory(at: secondDirectory, withIntermediateDirectories: true)
         let second = secondDirectory.appendingPathComponent(first.lastPathComponent)
@@ -191,7 +181,6 @@ struct PersonalDictionaryAcceptanceTests {
         #expect(try world.store.list() == [second])
         try FileManager.default.removeItem(at: source)
         #expect(try world.store.list() == [second])
-        // A newly constructed store must obtain state from disk.
         #expect(try PersonalDictionaryStore(userDirectory: world.user, schema: world.schema).list() == [second])
     }
 

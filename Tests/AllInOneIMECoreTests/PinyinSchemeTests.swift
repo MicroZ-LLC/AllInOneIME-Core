@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Shuangpin, Zhuyin, Wubi and Quick (`PinyinScheme`) beside full pinyin: the schemes, the letters read as each reads them (what isn't
-/// learned as an English word, where one goes among the candidates), the files that deploy them (the schema list, the
-/// patch made for the scheme's schema; Zhuyin's own) and the interface text in every language the catalog has. librime
-/// on rime-ice's own schemas: `ShuangpinSchemaTests` in the shell's Rime tests; on rime-bopomofo's, `ZhuyinSchemaTests`.
 struct PinyinSchemeTests {
     @Test func theSchemesAreRimeIcesSchemas() {
         #expect(PinyinScheme.allCases.map(\.schema) == ["rime_ice", "double_pinyin_flypy", "double_pinyin", "double_pinyin_mspy",
@@ -18,22 +14,19 @@ struct PinyinSchemeTests {
         #expect(!PinyinScheme.zhuyin.isShuangpin && PinyinScheme.others == PinyinScheme.shuangpin + [.zhuyin, .wubi, .quick])
         #expect(PinyinScheme.zhuyin.schemaList == ["rime_ice", "bopomofo"] && PinyinScheme.zhuyin.algebra.isEmpty)
         var config = Config.default
-        config.pinyinScheme = "wubi98"  // a later version's: full pinyin here, and not kept
+        config.pinyinScheme = "wubi98"
         let reread = try? JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(reread?.pinyinScheme == nil && reread?.typedPinyin == .full)
         #expect(PinyinScheme.xiaohe.schemaList == ["rime_ice", "double_pinyin_flypy"] && PinyinScheme.full.schemaList == ["rime_ice"])
     }
 
-    // MARK: The letters
-
     @Test func shuangpinLettersAreReadAsTheSchemeReadsThem() {
-        #expect(Pinyin.isPinyin("nihc", scheme: .xiaohe) && Pinyin.isPinyin("vsgo", scheme: .xiaohe))  // 你好, 中国
+        #expect(Pinyin.isPinyin("nihc", scheme: .xiaohe) && Pinyin.isPinyin("vsgo", scheme: .xiaohe))
         #expect(Pinyin.isPinyin("nihk", scheme: .microsoft) && Pinyin.isPinyin("nihk", scheme: .ziranma))
         #expect(Pinyin.isPinyin("aaee", scheme: .xiaohe), "a syllable without an initial: its vowel twice")
         #expect(!Pinyin.isPinyin("bedrock", scheme: .xiaohe) && !Pinyin.isPinyinBeingTyped("bedrock", scheme: .xiaohe))
         #expect(Pinyin.isPinyinBeingTyped("nihcx", scheme: .xiaohe) && !Pinyin.isPinyin("nihcx", scheme: .xiaohe))
         #expect(!Pinyin.isPinyin("vsgo") && Pinyin.isPinyin("nihao"), "full pinyin as before")
-        // Fuzzy pinyin's rules before the scheme's: f ↔ h makes fong (hong) Xiaohe's fs.
         #expect(!Pinyin.isPinyin("fs", scheme: .xiaohe) && Pinyin.isPinyin("fs", fuzzy: ["f-h"], scheme: .xiaohe))
     }
 
@@ -44,8 +37,6 @@ struct PinyinSchemeTests {
         #expect(EnglishWords.learnable("bedrock", known: [], dictionary: none, hidden: [], scheme: .xiaohe))
     }
 
-    /// librime typing a Shuangpin scheme spells the syllables out in its preedit ("ni hao" for "nihc"): the English words
-    /// still go among the candidates, until a word is picked ("你好" before the letters).
     @Test func englishWordsAmongShuangpinCandidates() {
         let base = SpelledOutEngine()
         base.dictionary = ["bedr": ["被动"], "nihc": ["你好"]]
@@ -59,10 +50,6 @@ struct PinyinSchemeTests {
         #expect(!engine.selectSchema("double_pinyin_mspy") && engine.scheme == .xiaohe, "one the engine can't take: as before")
     }
 
-    // MARK: The files
-
-    /// A temporary Rime data folder with two schemas, rime-ice's and Xiaohe's, as much of them as the patch reads; and a
-    /// user folder.
     private func folders() throws -> (shared: URL, user: URL) {
         let root = TestScratch.temporary("pinyin-scheme-\(UUID().uuidString)")
         let shared = root.appendingPathComponent("shared"), user = root.appendingPathComponent("user")
@@ -77,7 +64,6 @@ struct PinyinSchemeTests {
         return (shared, user)
     }
 
-    /// rime-bopomofo's schema, as much of it as the patch reads: its switches (the characters' a switch of four options).
     private static let bopomofo = """
         schema:
           schema_id: bopomofo
@@ -111,7 +97,6 @@ struct PinyinSchemeTests {
         #expect(ChineseCharacters.optionSwitch(with: "zh_hans", inSchema: Self.bopomofo)?.options == ["zh_hant", "zh_hans", "zh_hant_hk", "zh_hant_tw"])
         #expect(ChineseCharacters.optionSwitch(with: "zh_hant_tw", inSchema: "switches:\n- name: ascii_mode\n- options: [zh_hant, zh_hant_tw]\n")?.index == 1)
         #expect(ChineseCharacters.optionSwitch(with: "zh_hant_tw", inSchema: "switches:\n  - name: traditionalization\n") == nil)
-        // Taiwan's: the fourth option, t2tw, the quotation marks; Hong Kong's the third; Simplified the second, converted too.
         let taiwan = ChineseCharacters.taiwan.patch(schema: Self.bopomofo) ?? ""
         #expect(taiwan.contains("  switches/@2/reset: 3\n") && taiwan.contains("  zh_hant_tw/opencc_config: t2tw.json\n"))
         #expect(taiwan.contains("「") && !taiwan.contains("traditionalize"))
@@ -130,17 +115,13 @@ struct PinyinSchemeTests {
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .taiwan, scheme: .zhuyin, schema: schema, userDir: user) == .written)
         let text = try String(contentsOf: patch, encoding: .utf8)
         #expect(text.hasPrefix(FuzzyPinyin.marker + "\n"))
-        // Its characters and the filter of the candidates removed, its translators without rime-ice's custom phrases; no
-        // fuzzy pinyin (rime-ice's patch keeps it).
         #expect(text.contains("switches/@2/reset: 3") && text.contains("zh_hant_tw/opencc_config: t2tw.json"))
         #expect(text.contains("lua_filter@*\(RemovedCandidates.luaFilter)"))
         #expect(text.contains("engine/translators: [ punct_translator, reverse_lookup_translator, script_translator ]"))
         #expect(!text.contains("derive/") && !text.contains("custom_phrase\n"))
         #expect(try String(contentsOf: user.appendingPathComponent(FuzzyPinyin.fileName), encoding: .utf8).contains("\"derive/^f/h/\""))
-        // A tap of Shift commits what is composed, converted (rime-ice's: the keys typed); full pinyin's as rime-ice's.
         #expect(text.contains("  ascii_composer/switch_key: { Caps_Lock: clear, Shift_L: commit_text, Shift_R: commit_text, Control_L: noop, Control_R: noop }\n"))
         #expect(try !String(contentsOf: user.appendingPathComponent(FuzzyPinyin.fileName), encoding: .utf8).contains("ascii_composer"))
-        // Simplified: converted too. Another scheme: Zhuyin's gone; the user's own left as it is.
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .simplified, scheme: .zhuyin, schema: schema, userDir: user) == .written)
         #expect(try String(contentsOf: patch, encoding: .utf8).contains("zh_hans/opencc_config: t2s.json"))
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .simplified, scheme: .xiaohe, schema: schema, userDir: user) == .written)
@@ -151,14 +132,11 @@ struct PinyinSchemeTests {
         #expect(!FileManager.default.fileExists(atPath: user.appendingPathComponent("double_pinyin_flypy.custom.yaml").path))
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .simplified, scheme: .zhuyin, schema: schema, userDir: user) == .unchanged)
         #expect(try String(contentsOf: patch, encoding: .utf8) == mine)
-        // Listed beside full pinyin.
         #expect(try PinyinScheme.applySchemaList(.zhuyin, userDir: user) == .written)
         #expect(PinyinScheme.listedSchemas(try String(contentsOf: user.appendingPathComponent("default.custom.yaml"), encoding: .utf8))
                 == ["rime_ice", "bopomofo"])
     }
 
-    /// Zhuyin's keys are digits and punctuation too, and its letters no word: none among its candidates, nothing put in
-    /// as typed learned, and its digits librime's whatever the page.
     @Test func noEnglishWordsAmongZhuyinsCandidates() {
         let base = SpelledOutEngine()
         base.dictionary = ["bed": ["貝德"]]
@@ -178,7 +156,6 @@ struct PinyinSchemeTests {
         defer { try? FileManager.default.removeItem(at: shared.deletingLastPathComponent()) }
         let list = user.appendingPathComponent("default.custom.yaml")
         func listed() throws -> [String]? { PinyinScheme.listedSchemas(try String(contentsOf: list, encoding: .utf8)) }
-        // None there: full pinyin leaves it to librime's start (the pack's copy); Shuangpin writes it.
         #expect(try PinyinScheme.applySchemaList(.full, userDir: user) == .unchanged)
         #expect(!FileManager.default.fileExists(atPath: list.path))
         #expect(try PinyinScheme.applySchemaList(.xiaohe, userDir: user) == .written)
@@ -186,7 +163,6 @@ struct PinyinSchemeTests {
         #expect(try PinyinScheme.applySchemaList(.xiaohe, userDir: user) == .unchanged)
         #expect(try PinyinScheme.applySchemaList(.microsoft, userDir: user) == .written && listed() == ["rime_ice", "double_pinyin_mspy"])
         #expect(try PinyinScheme.applySchemaList(.full, userDir: user) == .written && listed() == ["rime_ice"])
-        // The Chinese pack's copy, as it is now and under the app's first name: full pinyin's alone, this app's.
         let pack = "# Written by AllInOneIME: only the full-pinyin schema is used (its dictionaries are prebuilt\n"
             + "# into the app bundle, so deployment on first use is quick).\npatch:\n  schema_list:\n    - schema: rime_ice\n"
         try Data(pack.utf8).write(to: list)
@@ -194,16 +170,12 @@ struct PinyinSchemeTests {
         #expect(try PinyinScheme.applySchemaList(.zhuyin, userDir: user) == .written && listed() == ["rime_ice", "bopomofo"])
         try Data(pack.replacingOccurrences(of: "AllInOneIME", with: "AI" + "Pinyin").utf8).write(to: list)
         #expect(try PinyinScheme.applySchemaList(.xiaohe, userDir: user) == .written && listed() == ["rime_ice", "double_pinyin_flypy"])
-        // The user's own list: left as it is.
         let own = "patch:\n  schema_list:\n    - schema: luna_pinyin\n    - schema: rime_ice\n"
         try Data(own.utf8).write(to: list)
         #expect(try PinyinScheme.applySchemaList(.xiaohe, userDir: user) == .userFile)
         #expect(try String(contentsOf: list, encoding: .utf8) == own)
     }
 
-    /// A list of the user's own that names full pinyin's alone, with their notes in it (or the pack's copy edited)
-    /// isn't this app's: picking Shuangpin or Zhuyin leaves it as it is (it types once the user lists the scheme
-    /// there).
     @Test func theUsersOwnFullPinyinListIsLeftAlone() throws {
         let (shared, user) = try folders()
         defer { try? FileManager.default.removeItem(at: shared.deletingLastPathComponent()) }
@@ -233,19 +205,16 @@ struct PinyinSchemeTests {
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .taiwan, scheme: .xiaohe, schema: schema, userDir: user) == .written)
         let text = try String(contentsOf: patch, encoding: .utf8)
         #expect(text.hasPrefix(FuzzyPinyin.marker + "\n"))
-        // Fuzzy pinyin's rules first, then Xiaohe's own; its Traditional switch (third, not rime-ice's second); the filter.
         let rules = FuzzyPinyin.algebra(ofSchema: text.replacingOccurrences(of: "patch:\n  speller/algebra:", with: "speller:\n  algebra:"))
         #expect(rules == (["derive/^f/h/", "derive/^h/f/"] + PinyinScheme.xiaohe.algebra).map { "\"\($0)\"" })
         #expect(text.contains("switches/@2/reset: 1") && text.contains("traditionalize/opencc_config: s2twp.json"))
         #expect(text.contains("lua_filter@*\(RemovedCandidates.luaFilter)"))
         let own = try String(contentsOf: user.appendingPathComponent(FuzzyPinyin.fileName), encoding: .utf8)
         #expect(own.contains("switches/@1/reset: 1") && own.contains("\"derive/^f/h/\""))
-        // The same settings again: nothing to deploy. Another scheme: its patch, Xiaohe's gone.
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .taiwan, scheme: .xiaohe, schema: schema, userDir: user) == .unchanged)
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .taiwan, scheme: .microsoft, schema: schema, userDir: user) == .written)
         #expect(!FileManager.default.fileExists(atPath: patch.path))
         #expect(FileManager.default.fileExists(atPath: user.appendingPathComponent("double_pinyin_mspy.custom.yaml").path))
-        // Full pinyin: none; the user's own left as it is.
         let mine = "patch:\n  menu/page_size: 9\n"
         try Data(mine.utf8).write(to: patch)
         #expect(try FuzzyPinyin.apply(["f-h"], characters: .taiwan, scheme: .full, schema: schema, userDir: user) == .written)
@@ -255,13 +224,8 @@ struct PinyinSchemeTests {
         #expect(try String(contentsOf: patch, encoding: .utf8) == mine)
     }
 
-    // MARK: The text
-
-    /// The core's package (its catalog: Resources/Localizable.xcstrings).
     static let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The field's label, what it says and every scheme's name are translated in every language of the core's catalog,
-    /// and come out translated where a shell gives the core its catalog (`InterfaceText.tableLookup`, as Windows does).
     @Test func typingIsTranslatedInEveryLanguage() throws {
         let data = try Data(contentsOf: Self.package.appendingPathComponent("Resources/Localizable.xcstrings"))
         let lookup = InterfaceText.tableLookup(try StringCatalog.tables(from: data))
@@ -278,8 +242,6 @@ struct PinyinSchemeTests {
     }
 }
 
-/// A stand-in for librime typing a Shuangpin scheme: its preedit spells out the syllables (Xiaohe's "nihc" as "ni hao"),
-/// with what is picked before them.
 private final class SpelledOutEngine: PinyinEngine {
     let base = FakeEngine()
     var dictionary: [String: [String]] {
@@ -287,7 +249,6 @@ private final class SpelledOutEngine: PinyinEngine {
         set { base.dictionary = newValue }
     }
     private(set) var selected: [String] = []
-    /// A word picked from the composition: shown first in the preedit.
     var picked = ""
 
     func selectSchema(_ id: String) -> Bool {
@@ -298,7 +259,7 @@ private final class SpelledOutEngine: PinyinEngine {
     func snapshot() -> EngineSnapshot {
         var snap = base.snapshot()
         if snap.isComposing { snap.preedit = picked + ["nihc": "ni hao", "bedr": "be duan"][base.input, default: base.input] }
-        snap.cursor = snap.preedit.count  // librime's caret at the end of what it spells out
+        snap.cursor = snap.preedit.count
         return snap
     }
 

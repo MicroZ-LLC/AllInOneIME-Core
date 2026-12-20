@@ -29,7 +29,6 @@ struct EventStreamTests {
         #expect(CRC32.checksum([UInt8]()) == 0)
     }
 
-    /// Fixture encoded by Scripts/make-eventstream-fixture.py and validated with botocore.
     @Test func decodesEveryHeaderType() throws {
         let messages = try decodeAll(try fixture("all-header-types"))
         try #require(messages.count == 2)
@@ -61,7 +60,6 @@ struct EventStreamTests {
         }
     }
 
-    /// A real ConverseStream response captured from Bedrock with `allinoneime-cli --dump`.
     @Test func decodesRealBedrockResponse() throws {
         let messages = try decodeAll(try fixture("bedrock-converse-stream"))
         #expect(messages.count == 16)
@@ -109,7 +107,7 @@ struct EventStreamTests {
 
     @Test func detectsCorruptedPrelude() throws {
         var bytes = try fixture("all-header-types")
-        bytes[5] ^= 0x01  // headers length
+        bytes[5] ^= 0x01
         var decoder = EventStreamDecoder()
         decoder.append(contentsOf: bytes)
         #expect(throws: EventStreamError.preludeChecksumMismatch) { try decoder.next() }
@@ -117,7 +115,7 @@ struct EventStreamTests {
 
     @Test func detectsCorruptedTotalLength() throws {
         var bytes = try fixture("all-header-types")
-        bytes[1] ^= 0x01  // total length +65536: plausible, so only the CRC can catch it
+        bytes[1] ^= 0x01
         var decoder = EventStreamDecoder()
         decoder.append(contentsOf: bytes)
         #expect(throws: EventStreamError.preludeChecksumMismatch) { try decoder.next() }

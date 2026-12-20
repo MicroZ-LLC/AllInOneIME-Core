@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Where a folder swap isn't one step (Windows), the old folder is renamed aside for a moment (".<name>.swap-<UUID>"):
-/// nothing lists it, leftovers' removal keeps it, and an interrupted swap is put right before the next one and where the
-/// folders are read.
 struct SwapRecoveryTests {
     let folder: URL
 
@@ -34,7 +31,6 @@ struct SwapRecoveryTests {
         for name in ["stock", ".stock", ".stock.tmp", "stock.swap-\(UUID().uuidString)", "..swap-\(UUID().uuidString)", ".stock.swap-x"] {
             #expect(SystemFileOps.swappedName(name) == nil, "\(name)")
         }
-        // An old aside on its way to be deleted is no aside: no swap or recovery takes it back.
         let trash = SystemFileOps.trashName(for: folder.appendingPathComponent("stock")).lastPathComponent
         #expect(trash.hasPrefix(".stock.trash-") && SystemFileOps.trashedName(trash) == "stock" && SystemFileOps.swappedName(trash) == nil)
         #expect(SystemFileOps.trashedName(aside.lastPathComponent) == nil)
@@ -68,21 +64,17 @@ struct SwapRecoveryTests {
     #if os(Windows)
     @Test func anInterruptedSwapIsPutRight() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        // Stopped between the two renames: the old one goes back.
         _ = try folderHolding(SystemFileOps.swapAside(for: folder.appendingPathComponent("place")).lastPathComponent, "old")
         SystemFileOps().recoverInterruptedSwaps(in: folder)
         #expect(names == ["place"] && marker(folder.appendingPathComponent("place")) == "old")
-        // Stopped after them: the new one stays, the old one is deleted.
         _ = try folderHolding(SystemFileOps.swapAside(for: folder.appendingPathComponent("place")).lastPathComponent, "older")
         SystemFileOps().recoverInterruptedSwaps(in: folder)
         #expect(names == ["place"] && marker(folder.appendingPathComponent("place")) == "old")
-        // Before the next install, through moveIntoPlace.
         _ = try folderHolding(SystemFileOps.swapAside(for: folder.appendingPathComponent("other")).lastPathComponent, "other")
         let new = try folderHolding("new", "new")
         try PluginLibrary.moveIntoPlace(new, folder.appendingPathComponent("place", isDirectory: true))
         #expect(names == ["other", "place"] && marker(folder.appendingPathComponent("other")) == "other")
         #expect(marker(folder.appendingPathComponent("place")) == "new")
-        // What a recovery was deleting when it stopped: deleted.
         _ = try folderHolding(SystemFileOps.trashName(for: folder.appendingPathComponent("place")).lastPathComponent, "older")
         SystemFileOps().recoverInterruptedSwaps(in: folder)
         #expect(names == ["other", "place"])
@@ -90,12 +82,10 @@ struct SwapRecoveryTests {
 
     @Test func theFoldersReadersPutItRight() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
-        // The plugins: the old plugin back in place before the listing.
         let manifest = try JSONEncoder().encode(PluginManifest(name: "stock", version: "1.0.0", type: .prompt, prompt: "Say it"))
         let aside = try folderHolding(SystemFileOps.swapAside(for: folder.appendingPathComponent("stock")).lastPathComponent, "old")
         try manifest.write(to: aside.appendingPathComponent("plugin.json"))
         #expect(PluginStore.load(from: folder).plugins.map(\.name) == ["stock"] && names == ["stock"])
-        // A language pack's folder.
         let packs = folder.appendingPathComponent("packs", isDirectory: true)
         let store = LanguagePackStore(directory: packs)
         try FileManager.default.createDirectory(at: packs, withIntermediateDirectories: true)
@@ -103,7 +93,6 @@ struct SwapRecoveryTests {
         try FileManager.default.createDirectory(at: packAside, withIntermediateDirectories: true)
         _ = store.installed(.chinesePinyin)
         #expect(FileManager.default.fileExists(atPath: store.folder(.chinesePinyin).path) && !FileManager.default.fileExists(atPath: packAside.path))
-        // The extension sources' folder.
         let sources = folder.appendingPathComponent("sources", isDirectory: true)
         let clone = sources.appendingPathComponent("tools-1a2b3c4d", isDirectory: true)
         let cloneAside = SystemFileOps.swapAside(for: clone)
@@ -118,11 +107,9 @@ struct SwapRecoveryTests {
         let held = try FileHandle(forReadingFrom: place.appendingPathComponent("marker"))
         let start = Date()
         let error = #expect(throws: FileInUseError.self) { try SystemFileOps().swap(new, into: place, exists: true) }
-        #expect(error?.path == place.path && [5, 32].contains(error?.code))  // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION
-        // Tried for about 1.5 s, and nothing changed.
+        #expect(error?.path == place.path && [5, 32].contains(error?.code))
         #expect(Date().timeIntervalSince(start) >= 1.2)
         #expect(names == ["new", "place"] && marker(place) == "old" && marker(new) == "new")
-        // Let go while it tries: swapped.
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { try? held.close() }
         try SystemFileOps().swap(new, into: place, exists: true)
         #expect(names == ["new", "place"] && marker(place) == "new" && marker(new) == "old")

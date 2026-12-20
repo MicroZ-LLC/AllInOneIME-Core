@@ -3,22 +3,13 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// librime as a candidate the user removed meets it: pages of five, numbered 1–5; ↑↓ move the highlight, on to the next
-/// page past the last (its first) or the previous past the first (its last); Page Up and Down, - and =, turn the page
-/// (the highlight on its first); Space and the digits pick on the page, , and . the highlighted one and their mark, [ and ]
-/// its first or last character (rime-ice's `select_character`), ⏎ the letters as typed, the composition the highlighted
-/// one. A candidate deleted (`deleteCandidate`: a word of the dictionary never learned) stays where it is, recorded; with
-/// `resetsOnDelete`, as librime's `delete_candidate` does, the composition is laid out anew from its first page.
 final class PagesEngine: PinyinEngine {
     var pages: [String: [String]]
     var input = ""
     var highlighted = 0
     var page = 0
-    /// Every key given, in order.
     var keys: [Int32] = []
-    /// Every candidate deleted, by its page, its place on it and its text.
     var deleted: [String] = []
-    /// A candidate deleted puts the page and the highlight back on the first, as librime's `delete_candidate`.
     var resetsOnDelete = false
     private var commit: String?
     static let pageSize = 5
@@ -109,17 +100,10 @@ final class PagesEngine: PinyinEngine {
     func setAsciiMode(_ on: Bool) {}
 }
 
-/// A candidate removed for good (a right-click on its row, ⌃⌦ on the highlighted one: `Composer.deleteCandidate(index:)`)
-/// and those on the list (`Composer.removedCandidates`, the settings' `Config.removedCandidates`): never shown again, by
-/// their whole text, on any page; the rows shown numbered 1… as shown, and only a row shown is ever put in, whatever the
-/// key; a page with nothing shown skipped in the way the pages were turned (5 at most); nothing shown: Space puts the
-/// letters in as typed. With nothing removed, as before.
 struct RemovedCandidatesTests {
     static let dian = ["点", "电", "店", "垫", "殿", "典", "淀", "惦"]
     static let shiyan = ["实验", "试验", "事宴", "石砚", "誓言", "失言"]
-    /// Three pages of five.
     static let zhong = ["中", "种", "重", "众", "钟", "忠", "终", "肿", "仲", "衷", "踵", "冢", "锺", "盅", "螽"]
-    /// Eight pages of five.
     static let yi = (0..<40).map { "一\($0)" }
 
     let pageDown = KeyEvent(keyCode: VirtualKey.pageDown, characters: "\u{F72D}")
@@ -144,7 +128,6 @@ struct RemovedCandidatesTests {
 
     func rows(_ c: Composer) -> [String] { c.engineState.candidates.map(\.text) }
     func labels(_ c: Composer) -> [String] { c.engineState.candidates.map(\.label) }
-    /// The row shown highlighted.
     func highlighted(_ c: Composer) -> String? {
         let rows = rows(c)
         return rows.indices.contains(c.engineState.highlighted) ? rows[c.engineState.highlighted] : nil
@@ -154,10 +137,6 @@ struct RemovedCandidatesTests {
         effects.compactMap { if case let .candidateRemoved(text) = $0 { return text } else { return nil } }
     }
 
-    // MARK: - Removing one
-
-    /// A row's candidate removed: gone from the page at once, librime told by its place on librime's page; nothing
-    /// committed, the letters stay; the effect carries its text as shown, once; the composer's list has it.
     @Test func aRowsCandidateIsRemovedAndNothingCommitted() {
         let (c, engine) = composer()
         _ = type("shiyan", c)
@@ -169,13 +148,10 @@ struct RemovedCandidatesTests {
         #expect(effects.contains(.updateMarkedText) && effects.contains(.showPanel), "\(effects)")
         #expect(rows(c) == ["实验", "事宴", "石砚", "誓言"] && labels(c) == ["1", "2", "3", "4"], "\(rows(c)) \(labels(c))")
         #expect(c.removedCandidates == ["试验"])
-        // The second row now: librime's third.
         #expect(removed(c.deleteCandidate(index: 1)) == ["事宴"] && engine.deleted == ["试验", "事宴"])
         #expect(rows(c) == ["实验", "石砚", "誓言"] && c.removedCandidates == ["试验", "事宴"])
-        // Past the rows shown: nothing.
         let past = c.deleteCandidate(index: 3)
         #expect(past.isEmpty && engine.deleted == ["试验", "事宴"] && c.removedCandidates == ["试验", "事宴"], "\(past)")
-        // Never again, whatever comes later.
         _ = press(escKey, c)
         _ = type("shiyan", c)
         #expect(rows(c) == ["实验", "石砚", "誓言"], "\(rows(c))")
@@ -183,7 +159,6 @@ struct RemovedCandidatesTests {
         #expect(rows(c) == ["失言"])
     }
 
-    /// The highlighted one's ⌃⌦ removes the row shown highlighted, once (librime never has the key).
     @Test func controlForwardDeleteRemovesTheRowShownHighlighted() {
         let (c, engine) = composer(["实验"])
         _ = type("shiyan", c)
@@ -198,10 +173,6 @@ struct RemovedCandidatesTests {
         #expect(highlighted(c).map { !c.removedCandidates.contains($0) } == true, "the highlight on a row shown: \(c.engineState)")
     }
 
-    // MARK: - Only a row shown is put in
-
-    /// The rows numbered as shown; a digit picks the row shown with that number, a click the row; one with no row
-    /// (librime's own candidate there removed) picks nothing.
     @Test func digitsAndClicksPickTheRowShown() {
         let (c, engine) = composer(["电"])
         _ = type("dian", c)
@@ -219,8 +190,6 @@ struct RemovedCandidatesTests {
         _ = press(escKey, c)
     }
 
-    /// ↑↓ go from row shown to row shown, past those removed, on to the next page and back; the highlight never rests
-    /// on a removed one, also where librime's would (its last on the page before).
     @Test func arrowsSkipTheRemoved() {
         let (c, engine) = composer(["店", "殿"])
         _ = type("dian", c)
@@ -231,14 +200,12 @@ struct RemovedCandidatesTests {
         #expect(highlighted(c) == "电" && engine.highlighted == 1)
         _ = press(downKey, c, times: 2)
         #expect(c.engineState.pageNumber == 1 && rows(c) == ["典", "淀", "惦"] && highlighted(c) == "典", "\(rows(c))")
-        // Back: librime's highlight on its last of the page before, 殿, which is removed.
         _ = press(upKey, c)
         #expect(c.engineState.pageNumber == 0 && rows(c) == ["点", "电", "垫"])
         #expect(highlighted(c) == "垫", "the last shown, never 殿: \(c.engineState)")
         #expect(commits(press(spaceKey, c)) == ["垫"])
     }
 
-    /// Candidates in a row: ← → go from row shown to row shown.
     @Test func inARowLeftAndRightSkipTheRemoved() {
         let (c, _) = composer(["电"])
         c.horizontalCandidates = true
@@ -253,7 +220,6 @@ struct RemovedCandidatesTests {
         #expect(commits(press(spaceKey, c)) == ["点"])
     }
 
-    /// The first candidate removed: whatever makes librime commit its highlighted one puts in the row shown highlighted.
     @Test func everyKeyThatCommitsPutsInARowShown() {
         let (c, _) = composer(["实验"])
         func fresh() {
@@ -278,12 +244,10 @@ struct RemovedCandidatesTests {
         #expect(commits(c.commitAll()) == ["试验"], "the field left")
         fresh()
         #expect(commits(c.choose(index: 0)) == ["试验"], "a click")
-        // ⏎ is as typed.
         fresh()
         #expect(commits(press(enterKey, c)) == ["shiyan"])
     }
 
-    /// Two removed after the highlight moved past them: still only rows shown go in.
     @Test func theHighlightMovedOntoARowShownBeforeLibrimeCommits() {
         let (c, _) = composer(["试验", "事宴"])
         _ = type("shiyan", c)
@@ -295,10 +259,6 @@ struct RemovedCandidatesTests {
         #expect(commits(type("]", c)) == ["砚"])
     }
 
-    // MARK: - Pages with nothing shown
-
-    /// A page every candidate of which is removed is skipped in the way the pages were turned: forward with Page Down,
-    /// = and ↓ from the last row, back with Page Up and -.
     @Test func aPageWithEverythingRemovedIsSkipped() {
         let (c, _) = composer(Array(Self.zhong[5..<10]))
         _ = type("zhong", c)
@@ -318,7 +278,6 @@ struct RemovedCandidatesTests {
         #expect(c.engineState.isComposing && c.markedText == "zhong")
     }
 
-    /// The first page with everything removed: on to the next, also when the pages were turned back onto it.
     @Test func theFirstPageWithEverythingRemovedGoesForward() {
         let (c, _) = composer(Array(Self.zhong[0..<5]))
         _ = type("zhong", c)
@@ -329,8 +288,6 @@ struct RemovedCandidatesTests {
         #expect(commits(press(spaceKey, c)) == ["忠"])
     }
 
-    /// Five pages are turned at most: with the first five empty, the sixth; with six, nothing is shown, and Space puts the
-    /// letters in as typed (as ⏎); digits and [ ] put in nothing; Page Down goes on to a page with something shown.
     @Test func atMostFivePagesAreSkipped() {
         let (five, _) = composer(Array(Self.yi[0..<25]))
         _ = type("yi", five)
@@ -354,8 +311,6 @@ struct RemovedCandidatesTests {
         #expect(c.engineState.pageNumber == 6 && rows(c) == Array(Self.yi[30..<35]), "\(c.engineState)")
     }
 
-    /// Candidates in a row, where ↑↓ are the page keys: from a page with nothing shown, ↓ goes on to the next page with
-    /// something shown, ↑ back, as Page Down and Page Up do.
     @Test func inARowTheArrowsTurnPagesWithNothingShownToo() {
         let (c, engine) = composer(Array(Self.yi[0..<30]))
         c.horizontalCandidates = true
@@ -369,7 +324,6 @@ struct RemovedCandidatesTests {
         #expect(c.engineState.pageNumber == 6, "\(c.engineState)")
     }
 
-    /// Every candidate of a one-page spelling removed: nothing shown; Space puts the letters in as typed.
     @Test func noneShownSpacePutsInTheLetters() {
         let engine = FakeEngine()
         let c = Composer(engine: engine, actionKey: .enter)
@@ -382,7 +336,6 @@ struct RemovedCandidatesTests {
         #expect(commits(c.commitAll()) == ["nihao"])
     }
 
-    /// One removed leaves a page with nothing shown: the next one at once.
     @Test func removingTheLastShownTurnsThePage() {
         let (c, _) = composer(Array(Self.zhong[0..<4]))
         _ = type("zhong", c)
@@ -392,10 +345,6 @@ struct RemovedCandidatesTests {
         #expect(c.engineState.pageNumber == 1 && rows(c) == Array(Self.zhong[5..<10]), "\(c.engineState)")
     }
 
-    /// ↑ on a page's first row, the page before with nothing shown: that page skipped, the highlight on the last row shown
-    /// of the page reached (librime's last there removed: the one shown before it), which Space puts in. Page Up there:
-    /// where the engine's page keys put it (this one's: on the first row). With no page before that shows anything, ↑
-    /// stays on the first row shown, also when librime's first there is removed.
     @Test func upOverASkippedPageLandsOnTheLastRowShown() {
         for (list, last) in [(Array(Self.zhong[5..<10]), "钟"), (Array(Self.zhong[5..<10]) + ["钟"], "众")] {
             let (c, _) = composer(list)
@@ -424,12 +373,6 @@ struct RemovedCandidatesTests {
         }
     }
 
-    // MARK: - An emptied last page
-
-    /// The last page with nothing shown (every candidate on it removed): Page Down, = and ↓ past the last row shown
-    /// land back on the page before, never on an empty panel; after ↓ (→ in a row) the highlight is on its last row
-    /// shown, also when librime's last there is removed. librime gets page and arrow keys only, nothing that puts
-    /// anything in or changes the letters. Two pages ("dian") the same.
     @Test func anEmptiedLastPageGoesBackToThePageBefore() {
         let moves = [RimeKey.pageDown, RimeKey.pageUp, RimeKey.down, RimeKey.up, 0x3D]
         for (extra, horizontal) in [([String](), false), (["一34"], false), ([], true), (["一34"], true)] {
@@ -465,9 +408,6 @@ struct RemovedCandidatesTests {
         #expect(c.engineState.pageNumber == 0 && highlighted(c) == "殿", "\(c.engineState)")
     }
 
-    /// The only candidate shown on the last page removed (a right-click, ⌃⌦), librime laying the composition out anew
-    /// from its first page as its `delete_candidate` does: back on the page before, the highlight on its last row shown
-    /// (librime's last there removed: the one before it), which Space puts in. librime gets page and arrow keys only.
     @Test func removingTheOnlyShownOfTheLastPageGoesBack() {
         for (byKey, extra) in [(false, [String]()), (true, []), (false, ["一34"]), (true, ["一33", "一34"])] {
             let (c, engine) = composer(Array(Self.yi[36..<40]) + extra)
@@ -489,8 +429,6 @@ struct RemovedCandidatesTests {
         }
     }
 
-    /// Pages emptied up to the last: Page Down goes on over them to the last, then back over them to the page it came
-    /// from; ↓ past that page's last row the same, the highlight on its last row.
     @Test func severalEmptiedPagesAtTheEndAreGoneOverBack() {
         let (c, engine) = composer(Array(Self.yi[20..<40]))
         _ = type("yi", c)
@@ -505,9 +443,6 @@ struct RemovedCandidatesTests {
         #expect(engine.page == 3 && c.engineState.isComposing)
     }
 
-    /// Back from the last page: `maxSkipped` pages at most past those just turned on. Five emptied before it: the fifth
-    /// back, which shows nothing either (Space puts the letters in as typed); four: the one before them, the highlight on
-    /// its last row.
     @Test func backFromTheLastPageFivePagesAtMost() {
         for (emptied, shown) in [(Array(Self.yi[10..<35]), [String]()), (Array(Self.yi[15..<35]), Array(Self.yi[10..<15]))] {
             let (c, engine) = composer()
@@ -527,13 +462,6 @@ struct RemovedCandidatesTests {
         }
     }
 
-    // MARK: - After a removal: the page and the highlight
-
-    /// librime's `delete_candidate` lays the composition out anew from its first page (`PagesEngine.resetsOnDelete`): one
-    /// removed on the third page leaves the user on the third, laid out again without it. The highlighted one removed:
-    /// the highlight on the next one shown, else (the last shown) the one before; another row removed, before it or after
-    /// it: the highlight stays on the candidate it was on. librime gets only page and arrow keys meanwhile, none that puts
-    /// anything in or changes the letters.
     @Test func aRemovalOnTheThirdPageStaysThereTheHighlightAsItWas() {
         let (c, engine) = composer()
         engine.resetsOnDelete = true
@@ -562,8 +490,6 @@ struct RemovedCandidatesTests {
         #expect(commits(press(spaceKey, c)) == ["锺"])
     }
 
-    /// A page far on: back on it after the removal, turned on to it once each page (at most `maxReturned`); a page the
-    /// removal leaves with nothing shown: on to the next with something, the highlight on its first.
     @Test func aRemovalFarOnStaysOnItsPageOrGoesOnWhenItEmptiesIt() {
         let (c, engine) = composer()
         engine.resetsOnDelete = true
@@ -587,8 +513,6 @@ struct RemovedCandidatesTests {
         #expect(d.engineState.pageNumber == 6 && rows(d) == Array(Self.yi[30..<35]) && highlighted(d) == "一30", "\(d.engineState)")
     }
 
-    /// The highlight on an English word put on the page: another row removed, it stays on the word; the word removed
-    /// (⌃⌦), on the one shown after it, which Space puts in.
     @Test func theHighlightOnAWordStaysWhenAnotherRowIsRemoved() {
         let base = PagesEngine(["xiaomi": ["小米", "小蜜", "晓米", "笑眯", "小觅"]])
         let mixed = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), words: ["Xiaomi"])
@@ -606,10 +530,6 @@ struct RemovedCandidatesTests {
         #expect(commits(press(spaceKey, c)) == ["笑眯"])
     }
 
-    // MARK: - Nothing removed: as before
-
-    /// With nothing removed on the page (none at all, or only what isn't on it), and no English words, the composer shows
-    /// librime's page as it is and librime gets exactly the keys pressed.
     @Test func nothingRemovedIsAsBefore() {
         let keys: [KeyEvent] = [k("z"), k("h"), k("o"), k("n"), k("g"), downKey, downKey, pageDown, upKey, upKey, k("-"),
                                 k("="), pageUp, downKey, k("2")]
@@ -622,7 +542,6 @@ struct RemovedCandidatesTests {
                 if n == keys.count - 1 { #expect(commits(response) == ["种"], "\(response.effects)") }
             }
         }
-        // Words on the list, none for these letters.
         let base = PagesEngine(["zhong": Self.zhong])
         let mixed = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), words: ["Bedrock"], removedCandidates: ["Zorblax"])
         let c = Composer(engine: mixed, actionKey: .enter)
@@ -631,11 +550,6 @@ struct RemovedCandidatesTests {
         #expect(c.engineState == base.snapshot() && base.keys.count == 11, "\(c.engineState)")
     }
 
-    // MARK: - English words among the candidates
-
-    // (One removed among English words, and an English word removed: DeleteCandidateTests.englishWordsAmongTheCandidatesAreRemovedToo.)
-
-    /// Words on the page and a librime candidate removed: the rows numbered as shown, digits and Space by the place shown.
     @Test func wordsAndRemovedCandidatesOnOnePage() {
         let base = PagesEngine(["xiaomi": ["小米", "小蜜", "晓米", "笑眯", "小觅"]])
         let mixed = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), words: ["Xiaomi"], removedCandidates: ["小米"])
@@ -652,11 +566,6 @@ struct RemovedCandidatesTests {
         #expect(!space.contains("小米"))
     }
 
-    // MARK: - The engines level one has
-
-    /// Any engine the controller sets that isn't one with English words is put in one without (so it leaves out those
-    /// removed all the same); `primaryEngine` stays the one set. One with words is as it is, `LatinEngine` too. Either
-    /// is shown with the Mac's Text Replacements among its candidates (`TextReplacementsEngine`, #249).
     @Test func everyPinyinEngineLeavesThemOut() {
         let fake = FakeEngine()
         let c = Composer(engine: fake, actionKey: .enter)
@@ -671,8 +580,6 @@ struct RemovedCandidatesTests {
         #expect(c.engine == nil)
     }
 
-    /// The list stays with the composer when its engine is set again (librime deployed again): from the settings, or one
-    /// removed here.
     @Test func aNewEngineLeavesThemOutToo() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.removedCandidates = ["拟好"]
@@ -694,7 +601,6 @@ struct RemovedCandidatesTests {
         #expect(rows(c) == ["我"], "\(rows(c))")
     }
 
-    /// Hindi's engine in librime's place: its rows are no candidates removed for good.
     @Test func hindisRowsAreNone() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.hindiTables = PackData.hindi
@@ -707,10 +613,6 @@ struct RemovedCandidatesTests {
         #expect(removed(effects).isEmpty && c.removedCandidates.isEmpty && commits(effects).isEmpty, "\(effects)")
     }
 
-    // MARK: - Rows that aren't candidates
-
-    /// A refine instruction's pinyin at level two: its candidates are librime's, removed as anywhere; the results stay.
-    /// Level two's results themselves, the command list, voice input and nothing composed: nothing.
     @Test func onlyTheEnginesCandidates() {
         let engine = FakeEngine()
         let c = Composer(engine: engine, actionKey: .enter)
@@ -732,16 +634,13 @@ struct RemovedCandidatesTests {
         #expect(removed(effects) == ["拟好"] && rows(c) == ["你好"] && c.isLevelTwo && c.refineLine == "nihao", "\(effects)")
         #expect(c.choices.map(\.text) == results || c.isLevelTwo)
 
-        // The command list.
         let d = Composer(engine: FakeEngine(), actionKey: .enter)
         _ = d.handleKeyDown(KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift))
         #expect(d.paletteQuery != nil)
         #expect(d.deleteCandidate(index: 0).isEmpty && d.deleteCandidate(index: 1).isEmpty && d.removedCandidates.isEmpty)
-        // Nothing composed.
         let e = Composer(engine: FakeEngine(), actionKey: .enter)
         #expect(e.deleteCandidate(index: 0).isEmpty && e.removedCandidates.isEmpty)
         #expect(!e.handleKeyDown(DeleteKeys.controlForwardDelete).handled && e.removedCandidates.isEmpty)
-        // Voice input.
         let f = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .enter)
         _ = f.handleKeyDown(KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift))
         _ = type("i", f)
@@ -754,11 +653,6 @@ struct RemovedCandidatesTests {
     }
 }
 
-// MARK: - Through a field's session
-
-/// The same through a text field's session (`InputSession`, as the Mac's shell drives it: `FakeHost`): a candidate
-/// removed reaches the shell (`SessionServices.removeCandidate`), which keeps it in the settings a moment later; the
-/// settings' list reaches the composer, and one removed stays out while the file hasn't caught up.
 @Suite(.serialized)
 struct RemovedCandidatesSessionTests {
     final class Settings: @unchecked Sendable {
@@ -775,7 +669,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// `removing`: what the shell does with a candidate removed besides telling `settings` (the writer's write, done).
     func host(_ settings: Settings, engine: PinyinEngine = FakeEngine(), dictionary: Bool = false,
               load: (() -> Config)? = nil, removing: ((String) -> Void)? = nil) -> FakeHost {
         var services = SessionServices(loadSettings: load ?? { settings.config })
@@ -811,19 +704,14 @@ struct RemovedCandidatesSessionTests {
             #expect(host.press(DeleteKeys.controlForwardDelete))
             #expect(settings.removed == ["拟好", "你好"] && engine.deleted == [1, 0], "\(settings.removed)")
             #expect(candidates(host).isEmpty && host.document.isEmpty && host.preedit == "nihao")
-            // Nothing shown: Space puts the letters in as typed.
             host.press(FakeHost.space)
             #expect(host.document == "nihao", "\(host.document)")
-            // Nothing composed: nothing.
             host.send(.delete(0))
             #expect(!host.press(DeleteKeys.controlForwardDelete))
             #expect(settings.removed == ["拟好", "你好"])
         }
     }
 
-    /// One @, pinyin composed after the magic key: a right-click (or Control-click) on its third row removes nothing, the
-    /// pinyin's candidates on their line above the rows as they were, the shell told nothing; ⌃⌦ removes the line's
-    /// first, the one the rows are for. Without one @, a right-click on the third row removes its candidate.
     @Test func aRightClickOnOneAtsRowRemovesNoCandidate() async {
         await inEnglish {
             let settings = Settings()
@@ -842,7 +730,6 @@ struct RemovedCandidatesSessionTests {
             #expect(candidates(host) == ["你好", "拟好", "泥好"] && host.panel?.candidates == line && rows(host) == shown,
                     "\(host.panel?.candidates ?? "none") \(rows(host))")
             #expect(host.document.isEmpty && host.composer.oneAt?.text == "你好", "\(host.document)")
-            // ⌃⌦: the line's first.
             #expect(host.press(DeleteKeys.controlForwardDelete))
             #expect(settings.removed == ["你好"] && engine.deleted == [0], "\(settings.removed) \(engine.deleted)")
             #expect(candidates(host) == ["拟好", "泥好"] && host.composer.oneAt?.text == "拟好" && host.document.isEmpty,
@@ -868,7 +755,6 @@ struct RemovedCandidatesSessionTests {
             #expect(rows(host) == ["拟好"], "\(rows(host))")
             host.press(FakeHost.space)
             #expect(host.document == "拟好")
-            // Restored (Settings' ✕, another Mac's through iCloud): back.
             settings.config.removedCandidates = []
             host.send(.configChanged)
             host.type("nihao")
@@ -876,8 +762,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// Removed here, written a moment later: another change of the settings meanwhile doesn't bring it back; the file
-    /// caught up, it stays out; restored there, it comes back.
     @Test func oneRemovedStaysOutWhileTheFileHasntCaughtUp() async {
         await inEnglish {
             let settings = Settings()
@@ -903,7 +787,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// librime deployed again while the one removed isn't in the file yet: the new engine leaves it out too.
     @Test func oneRemovedStaysOutWhenLibrimeIsDeployedAgain() async {
         await inEnglish {
             let settings = Settings()
@@ -927,7 +810,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// Settings' ✕ (`SettingsStore.restoreCandidate`) on the file: the session reads it and shows the candidate again.
     @Test func restoredInSettingsItComesBack() async throws {
         try await inEnglish {
             let folder = TestScratch.temporary("removed-\(UUID().uuidString)")
@@ -948,9 +830,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// Removed here and restored in Settings right after: the file has it by the time the field is left for Settings
-    /// (`.blur`), so the field takes the file's list then, and the restore brings it back as the field takes the focus
-    /// again. Twice, the same.
     @Test func aRestoreRightAfterARemovalOnceTheFieldLostFocus() async throws {
         try await inEnglish {
             let folder = TestScratch.temporary("removed-\(UUID().uuidString)")
@@ -979,9 +858,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// A field as the Mac's shell makes it (`SessionServices.mac`): a candidate removed goes to `writer`
-    /// (`EnglishWords.Writer`), into the config file at `url` a moment later; the settings are read from there, and the
-    /// session asks the writer what it hasn't written yet (`SessionServices.unwrittenRemovals`).
     func field(_ url: URL, _ writer: EnglishWords.Writer, dictionary: Bool = false) -> FakeHost {
         var services = SessionServices(loadSettings: { (try? Config.load(from: url)) ?? .default })
         services.levelOne = { .engine(FakeEngine()) }
@@ -995,7 +871,6 @@ struct RemovedCandidatesSessionTests {
         return host
     }
 
-    /// A config file of these tests' settings (`change`d) in a folder of its own.
     func configFile(_ change: (inout Config) -> Void = { _ in }) throws -> URL {
         let folder = TestScratch.temporary("removed-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -1004,16 +879,12 @@ struct RemovedCandidatesSessionTests {
         return url
     }
 
-    /// What `host` shows for `letters`, the composition then cleared.
     func shown(_ letters: String, _ host: FakeHost) -> [String] {
         host.type(letters)
         defer { host.press(FakeHost.escape) }
         return candidates(host)
     }
 
-    /// Removed, the field left (for Settings, say) before the writer wrote it: out until it is written, through the blur
-    /// and a focus again (the file without it then). Written after the blur, restored in Settings (✕), the field takes
-    /// the focus again: it shows, though the field never read the file with it.
     @Test func writtenAfterTheFieldWasLeftThenRestoredInSettingsItShows() async throws {
         try await inEnglish {
             let url = try configFile()
@@ -1021,7 +892,7 @@ struct RemovedCandidatesSessionTests {
             let writer = EnglishWords.Writer()
             let host = field(url, writer)
             #expect(shown("nihao", host) == ["你好", "拟好"])
-            AIConfig.fileLock.lock()  // another writer holds the file: this one's write waits
+            AIConfig.fileLock.lock()
             host.type("nihao")
             host.send(.delete(1))
             let removedThere = candidates(host)
@@ -1044,9 +915,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// Removed in a field that keeps the focus throughout: written, then restored on another Mac (iCloud sync writes
-    /// this Mac's file without it), and the field reads the settings (another setting changed, the file watched): it
-    /// shows, whether the field read the settings before the write (with it unwritten) or not at all.
     @Test func focusedThroughoutWhileAnotherMacRestoresItItShows() async throws {
         try await inEnglish {
             for readBeforeTheWrite in [false, true] {
@@ -1072,9 +940,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// Two fields: one removed in the first is out in the second before it is written (asked of the writer as the second
-    /// takes the focus, and again as it reads the settings); written, the list's; restored in Settings before the second
-    /// read the file with it, it shows there and in the first. The other way round the same.
     @Test func aRemovalInOneFieldIsOutInAnotherBeforeTheWrite() async throws {
         try await inEnglish {
             let url = try configFile()
@@ -1103,7 +968,6 @@ struct RemovedCandidatesSessionTests {
             first.focus()
             #expect(shown("nihao", first) == ["你好", "拟好"], "restored, the first field")
 
-            // The other way round, and the list read meanwhile is an old one.
             first.send(.blur)
             second.focus()
             AIConfig.fileLock.lock()
@@ -1123,8 +987,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// One of the user's English words removed, then added again in Settings → English Words (`SettingsStore
-    /// .addEnglishWords`): off the list of those removed, it comes up in the field again as it reads the settings.
     @Test func anEnglishWordAddedAgainInSettingsComesUp() async throws {
         try await inEnglish {
             let url = try configFile {
@@ -1153,10 +1015,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// Removed here while the file lags (written a moment later): the settings' list changing meanwhile (another Mac's
-    /// removal through iCloud), librime deployed again (a new engine, with English words among its candidates or
-    /// without) and another setting changed don't bring it back. The file caught up, it is the file's: restored there,
-    /// it comes back, the other stays out, also under a new engine after.
     @Test func oneRemovedStaysOutWhileTheListChangesAndTheFileLags() async {
         await inEnglish {
             for dictionary in [false, true] {
@@ -1206,9 +1064,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// One of the user's own English words removed (`Config.englishWords`, added in Settings: `addedEnglishWords`): the
-    /// file keeps it among their words, as Settings' English Words lists them, and has it on the list; it isn't offered
-    /// again, in this field or another; ✕ in Removed candidates brings it back where it was.
     @Test func anEnglishWordOfTheUsersRemovedAndRestored() async throws {
         try await inEnglish {
             let folder = TestScratch.temporary("removed-\(UUID().uuidString)")
@@ -1254,8 +1109,6 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    /// One of the user's English words removed: the shell is told it as shown; it isn't offered again, and an English
-    /// word on the list is never learned (another is).
     @Test func anEnglishWordRemovedIsNeitherOfferedNorLearned() async {
         await inEnglish {
             let settings = Settings {
@@ -1286,10 +1139,6 @@ struct RemovedCandidatesSessionTests {
     }
 }
 
-// MARK: - Kept in the config file
-
-/// The list in the config file (`Config.removedCandidates`) and how it is written: off the key's thread
-/// (`EnglishWords.Writer`), only its keys patched, in order with the words learned, within `RemovedCandidates.maxCount`.
 @Suite(.serialized)
 struct RemovedCandidatesStorageTests {
     func folder() throws -> URL {
@@ -1308,12 +1157,10 @@ struct RemovedCandidatesStorageTests {
         #expect(try decoded("{}").removedCandidates == [])
         #expect(Config.default.removedCandidates == [])
         #expect(try decoded(#"{"removedCandidates": ["鸡虎", "Bedrock", "😂"]}"#).removedCandidates == ["鸡虎", "Bedrock", "😂"])
-        // A wrong type reads as none; the other settings as they are.
         for wrong in [#""鸡虎""#, "5", "[1, 2]", #"["鸡虎", 3]"#, #"{"a": "b"}"#, "null", "true"] {
             let config = try decoded(#"{"removedCandidates": \#(wrong), "typeOut": true}"#)
             #expect(config.removedCandidates == [] && config.typeOut, "\(wrong)")
         }
-        // Over the limit: the newest kept.
         let many = (0..<(RemovedCandidates.maxCount + 3)).map { "词\($0)" }
         let json = String(decoding: try JSONEncoder().encode(["removedCandidates": many]), as: UTF8.self)
         #expect(try decoded(json).removedCandidates == Array(many.suffix(RemovedCandidates.maxCount)))
@@ -1338,13 +1185,9 @@ struct RemovedCandidatesStorageTests {
         #expect(more.count == RemovedCandidates.maxCount && more.first == "词1" && more.last == "鸡虎", "the oldest go first")
         #expect(RemovedCandidates.restoring("鸡虎", from: ["鸭虎", "鸡虎", "压机"]) == ["鸭虎", "压机"])
         #expect(RemovedCandidates.restoring("鸡虎", from: ["鸭虎"]) == ["鸭虎"])
-        // English words by their letters; nothing else.
         #expect(RemovedCandidates.keys(["Bedrock", "鸡虎", "😂", "GitHub Pages", "2026-11-03"]) == ["bedrock", "githubpages"])
     }
 
-    /// Where librime's filter can't tell (`RimeSession.deleteCandidate` without it), a candidate with no letter or digit
-    /// isn't a word to ask librime to delete: an emoji (one of several code points too), a symbol, a radical that is one.
-    /// Any with a letter or digit of any script may be, and one this Mac doesn't know yet.
     @Test func whatMayBeAWordByItsTextAlone() {
         for emoji in ["👏", "🔑", "🗝", "👨‍👩‍👧", "✈️", "🇫🇯", "⺁", "·", "→", ""] {
             #expect(!RemovedCandidates.mayBeAWord(emoji), "\(emoji)")
@@ -1354,8 +1197,6 @@ struct RemovedCandidatesStorageTests {
         }
     }
 
-    /// What a field's session gives level one (`RemovedCandidates.Given`): the settings' list when it changed, with those
-    /// removed in the field it doesn't have yet; one the list has is the list's from then on, which a restore brings back.
     @Test func whatAFieldGivesLevelOne() {
         var given = RemovedCandidates.Given()
         #expect(given.taking([]) == [])
@@ -1373,10 +1214,6 @@ struct RemovedCandidatesStorageTests {
         #expect(given.taking(["压机", "鸭虎"]) == ["压机", "鸭虎", "你好"], "one caught up, the other not yet")
     }
 
-    /// The same where the shell tells those not written yet (`unwritten`, the Mac's `EnglishWords.Writer`): every one of
-    /// them is given, removed in this field or another, whatever list is read meanwhile; once written (no longer told),
-    /// the list's: one the list doesn't have then (restored there, before the field read it with it or after) comes
-    /// back, also when the list is the one taken last.
     @Test func whatAFieldGivesLevelOneWithWhatIsntWrittenYet() {
         var given = RemovedCandidates.Given()
         #expect(given.taking([], unwritten: []) == [])
@@ -1389,18 +1226,15 @@ struct RemovedCandidatesStorageTests {
         #expect(given.taking(["压机", "窝"], unwritten: []) == ["压机", "窝"], "restored")
         #expect(given.taking(["压机", "窝"], unwritten: []) == nil)
 
-        // Written while the field didn't read the list, then restored: the list read then is the one taken last.
         var focused = RemovedCandidates.Given()
         #expect(focused.taking(["窝"], unwritten: []) == ["窝"])
         focused.removed("拟好")
         #expect(focused.taking(["窝"], unwritten: ["拟好"]) == nil, "not written yet")
         #expect(focused.taking(["窝"], unwritten: []) == ["窝"], "written and restored before the field read it")
         #expect(focused.taking(["窝"], unwritten: []) == nil)
-        // Another field's, not written yet, then written and restored before this one read the list again.
         #expect(focused.taking(["窝"], unwritten: ["你好"]) == ["窝", "你好"])
         #expect(focused.taking(["窝"], unwritten: []) == ["窝"])
 
-        // The shell can't tell (nil): those removed here until the list has them, as before.
         var untold = RemovedCandidates.Given()
         #expect(untold.taking([], unwritten: nil) == [])
         untold.removed("拟好")
@@ -1410,9 +1244,6 @@ struct RemovedCandidatesStorageTests {
         #expect(untold.taking(["窝"], unwritten: nil) == ["窝"])
     }
 
-    /// The writer tells the candidates removed it hasn't written into a file yet (`unwrittenRemovals(at:)`), oldest
-    /// first, that file's only, never the words learned: waiting (the file held by another writer), kept after their
-    /// write failed (a file that doesn't parse), and drops each once it is in the file. Never waits for a write.
     @Test func theWriterTellsTheRemovalsNotWrittenYet() throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1423,7 +1254,6 @@ struct RemovedCandidatesStorageTests {
         let writer = EnglishWords.Writer()
         #expect(writer.unwrittenRemovals(at: url).isEmpty)
 
-        // Waiting: the file held by another writer.
         AIConfig.fileLock.lock()
         writer.remove("鸡虎", at: url)
         writer.learn("zorblax", at: url)
@@ -1433,27 +1263,23 @@ struct RemovedCandidatesStorageTests {
         AIConfig.fileLock.unlock()
         #expect(waiting == ["鸡虎", "😂"] && elsewhere == ["鸭虎"], "\(waiting) \(elsewhere)")
 
-        // Written where the file parses; kept where it doesn't, still unwritten.
         writer.flush()
         #expect(try Data(contentsOf: url) == broken)
         #expect(writer.unwrittenRemovals(at: url) == ["鸡虎", "😂"], "kept after a failed write")
         #expect(try writer.unwrittenRemovals(at: other).isEmpty && Config.load(from: other).removedCandidates == ["鸭虎"])
-        writer.remove("鸡虎", at: url)  // removed again in another field meanwhile
+        writer.remove("鸡虎", at: url)
         writer.flush()
         #expect(writer.unwrittenRemovals(at: url) == ["鸡虎", "😂", "鸡虎"])
 
-        // The file fixed: written, and no longer unwritten.
         try Data(#"{"typeOut": true, "englishWords": ["Bedrock"]}"#.utf8).write(to: url)
         writer.retry()
         writer.flush()
         let config = try Config.load(from: url)
         #expect(config.removedCandidates == ["鸡虎", "😂"] && config.englishWords == ["Bedrock", "zorblax"], "\(config.removedCandidates)")
         #expect(writer.unwrittenRemovals(at: url).isEmpty)
-        // One the file has already: nothing written, no longer unwritten either.
         writer.remove("😂", at: url)
         writer.flush()
         #expect(try writer.unwrittenRemovals(at: url).isEmpty && Config.load(from: url).removedCandidates == ["鸡虎", "😂"])
-        // Learned only: nothing unwritten.
         AIConfig.fileLock.lock()
         writer.learn("quuxify", at: url)
         let learned = writer.unwrittenRemovals(at: url)
@@ -1462,9 +1288,6 @@ struct RemovedCandidatesStorageTests {
         #expect(writer.drain(within: 10))
     }
 
-    /// Read from another thread while the writer's queue writes (as the session asks it, just before it reads the file):
-    /// from the moment it is told, each candidate removed is unwritten or in the file, never neither; at the end, all in
-    /// the file, none unwritten.
     @Test func eachRemovalIsUnwrittenOrInTheFile() throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1478,7 +1301,6 @@ struct RemovedCandidatesStorageTests {
             writer.remove(text, at: url)
             if i.isMultiple(of: 3) { writer.learn("zorb" + String(repeating: "a", count: i / 3 + 1), at: url) }
             told.append(text)
-            // The order the session asks in: what isn't written, then the file.
             let unwritten = Set(writer.unwrittenRemovals(at: url))
             let listed = Set((try? Config.load(from: url))?.removedCandidates ?? [])
             misses += told.filter { !unwritten.contains($0) && !listed.contains($0) }
@@ -1489,8 +1311,6 @@ struct RemovedCandidatesStorageTests {
         #expect(try Config.load(from: url).removedCandidates == told)
     }
 
-    /// A removal patches the file as it is: only `removedCandidates` changes, every other key keeps its text (spacing,
-    /// numbers, a later version's key), nothing of the English words when it isn't one.
     @Test func writtenIntoTheFileAlone() throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1519,29 +1339,22 @@ struct RemovedCandidatesStorageTests {
             let kept = line.hasSuffix(",") ? String(line.dropLast()) : String(line)
             #expect(written.contains(kept), "\(kept) in \(written)")
         }
-        // A second one at the end; the same again changes nothing.
         writer.remove("😂", at: url)
         writer.remove("鸡虎", at: url)
         writer.flush()
         #expect(try Config.load(from: url).removedCandidates == ["鸡虎", "😂"])
         #expect(try !RemovedCandidates.remove("鸡虎", at: url), "already there")
-        // No file yet: one is written.
         let fresh = dir.appendingPathComponent("fresh.json")
         #expect(try RemovedCandidates.remove("鸭虎", at: fresh))
         #expect(try Config.load(from: fresh).removedCandidates == ["鸭虎"])
     }
 
-    /// One of the user's English words removed: on the list, and still among their words, added or learned, as Settings'
-    /// English Words lists them (removing only leaves it out; the owner's decision). The engine made from the file doesn't
-    /// offer it, a word learned with its letters isn't learned again (also once the user takes it off their words), and a
-    /// restore (✕) offers it again as it was.
     @Test func anEnglishWordOfTheUsersStaysInTheirWords() throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.json")
         try Data(#"{"typeOut": true, "englishWords": ["BEDROCK", "frobnicate"], "addedEnglishWords": ["BEDROCK"], "futureKey": [1]}"#.utf8)
             .write(to: url)
-        /// What the engine made from the file shows for "bedrock" (librime's one candidate for it: 贝德).
         func shown() throws -> [String] {
             let config = try Config.load(from: url)
             let mixed = EnglishWordsEngine(base: PagesEngine(["bedrock": ["贝德"]]), dictionary: EnglishDictionary([]),
@@ -1564,14 +1377,12 @@ struct RemovedCandidatesStorageTests {
         let removed = try shown()
         #expect(removed == before.filter { $0 != "BEDROCK" }, "not offered: \(removed)")
         #expect(try !EnglishWords.learn("Bedrock", at: url))
-        // Restored: offered again as it was, the words as they were.
         SettingsStore(configURL: url).restoreCandidate("Bedrock")
         let restored = try Config.load(from: url)
         #expect(restored.removedCandidates.isEmpty && restored.englishWords == ["BEDROCK", "frobnicate"]
                 && restored.addedEnglishWords == ["BEDROCK"], "\(restored.englishWords) \(restored.addedEnglishWords)")
         let back = try shown()
         #expect(back == before, "\(back)")
-        // Removed, then taken off the user's words in Settings: never learned again.
         writer.remove("frobnicate", at: url)
         writer.flush()
         #expect(try Config.load(from: url).englishWords == ["BEDROCK", "frobnicate"])
@@ -1580,7 +1391,6 @@ struct RemovedCandidatesStorageTests {
         writer.learn("Frobnicate", at: url)
         writer.flush()
         #expect(try Config.load(from: url).englishWords == ["BEDROCK"], "on the list: not learned")
-        // In memory, as Settings would do it.
         var config = Config.default
         config.englishWords = ["Bedrock", "zorblax"]
         config.addedEnglishWords = ["Bedrock"]
@@ -1590,16 +1400,12 @@ struct RemovedCandidatesStorageTests {
         #expect(config.englishWords == ["Bedrock", "zorblax"] && config.removedCandidates == ["bedrock", "鸡虎"])
     }
 
-    /// Removed and learned at once, in either order: written in order; one on the list is never learned, also by a write
-    /// of its own (another field, another Mac's list); one learned and then removed stays among the words learned
-    /// (removing only leaves it out).
     @Test func removedAndLearnedInOrder() throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.json")
         try Data(#"{"englishWords": ["Bedrock"]}"#.utf8).write(to: url)
         let writer = EnglishWords.Writer()
-        // The file held by another writer meanwhile: they wait, and go in in order.
         AIConfig.fileLock.lock()
         writer.remove("Zorblax", at: url)
         writer.learn("zorblax", at: url)
@@ -1614,7 +1420,6 @@ struct RemovedCandidatesStorageTests {
         #expect(try !EnglishWords.learn("ZORBLAX", at: url))
         #expect(try !EnglishWords.learn("Wibble", at: url))
         #expect(try Config.load(from: url).englishWords == ["Bedrock", "wibble", "quuxify"])
-        // One by one too.
         writer.remove("Frobnicate", at: url)
         writer.flush()
         writer.learn("frobnicate", at: url)
@@ -1622,8 +1427,6 @@ struct RemovedCandidatesStorageTests {
         #expect(try !Config.load(from: url).englishWords.contains { EnglishWords.key($0) == "frobnicate" })
     }
 
-    /// A removal whose write failed (a file that doesn't parse) is kept, never lost: written once the file takes it, and
-    /// drained before the process ends.
     @Test func aRemovalWhoseWriteFailedIsKept() throws {
         let dir = try folder()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1654,7 +1457,6 @@ struct RemovedCandidatesStorageTests {
         #expect(list.count == RemovedCandidates.maxCount && list.first == "词1" && list.last == "鸡虎", "\(list.count)")
     }
 
-    /// One on the list (by its letters, `RemovedCandidates.keys`) is never learned; another word is.
     @Test func aRemovedWordIsNeverLearned() {
         let dictionary = EnglishDictionary(["hello"])
         #expect(EnglishWords.learnable("zorblax", known: [], dictionary: dictionary, hidden: []))
@@ -1677,7 +1479,6 @@ struct RemovedCandidatesStorageTests {
             #expect(!EnglishWords.learnsTypedInEnglish("zorblax", in: editor, secureInput: false, config: { .default },
                                                        offered: [], dictionary: dictionary, removed: ["zorblax"], typedOnce: typed))
         }
-        // The engine's keys.
         let engine = EnglishWordsEngine(base: FakeEngine(), dictionary: dictionary, removedCandidates: ["Zorblax", "鸡虎"])
         #expect(engine.removedKeys == ["zorblax"])
         engine.removedCandidates.append("Quuxify")
@@ -1685,10 +1486,6 @@ struct RemovedCandidatesStorageTests {
     }
 }
 
-// MARK: - Settings
-
-/// Settings → Input → Chinese → Removed candidates' ✕ (`SettingsStore.restoreCandidate`): on the list as the file has it
-/// then, only that key written.
 struct RemovedCandidatesSettingsTests {
     func file(_ text: String) throws -> URL {
         let dir = TestScratch.temporary("removed-settings-\(UUID().uuidString)", isDirectory: true)
@@ -1719,17 +1516,14 @@ struct RemovedCandidatesSettingsTests {
         let written = try text(url)
         #expect(written.contains("\"maxTokens\": 1000") && written.contains(#""aLaterVersionsKey" : {"kept": [1, 2.50, "as is"]}"#), "\(written)")
         #expect(try Config.load(from: url).englishWords == ["frobnicate"], "an English word restored isn't put back among the user's")
-        // One removed meanwhile (the writer, another field) stays.
         try RemovedCandidates.remove("压机", at: url)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: url.path)
         store.restoreCandidate("鸡虎")
         let meanwhile = try Config.load(from: url).removedCandidates
         #expect(meanwhile == ["鸭虎", "压机"], "\(meanwhile)")
-        // One not there: nothing written.
         let now = try text(url)
         store.restoreCandidate("鸡虎")
         #expect(try text(url) == now)
-        // The last ones: the key goes.
         store.restoreCandidate("鸭虎")
         store.restoreCandidate("压机")
         let last = try text(url)
@@ -1737,11 +1531,6 @@ struct RemovedCandidatesSettingsTests {
         #expect(try text(url).contains("\"maxTokens\": 1000"))
     }
 
-    /// Settings → English Words' Add (`EnglishWords.add`): each word added comes off the list of those removed by its
-    /// letters, whatever its spelling there (one of the user's own removed is added again, a learned one becomes theirs),
-    /// so that it comes up again; nothing else on the list does (Chinese, another word, a longer one with its letters
-    /// in it). Nothing added (not a word, one of theirs not removed): the list as it was. The settings window's list
-    /// (`EnglishWords.edit`, Windows' Settings app) the same for a word it adds.
     @Test func anEnglishWordAddedComesOffTheRemovedList() {
         var config = Config.default
         config.englishWords = ["BEDROCK", "frobnicate"]
@@ -1756,10 +1545,8 @@ struct RemovedCandidatesSettingsTests {
         for nothing in ["鸡虎", "Bedrock", "BEDROCK, zorblax", "2026"] {
             #expect(EnglishWords.add(nothing, to: &config) == EnglishWords.Added() && config == before, "\(nothing)")
         }
-        // A learned word of theirs removed: added, theirs now, off the list.
         #expect(EnglishWords.add("Frobnicate", to: &config).words == ["Frobnicate"])
         #expect(config.removedCandidates == ["鸡虎", "Bedrocks", "GitHub Pages"] && config.addedEnglishWords == ["bedrock", "zorblax", "Frobnicate"])
-        // The settings window's list.
         var listed = Config.default
         listed.englishWords = ["Bedrock"]
         listed.removedCandidates = ["鸡虎", "Quuxify"]
@@ -1767,16 +1554,12 @@ struct RemovedCandidatesSettingsTests {
         #expect(listed.removedCandidates == ["鸡虎"] && listed.englishWords == ["Bedrock", "quuxify"], "\(listed.removedCandidates)")
     }
 
-    /// The same through Settings (`SettingsStore.addEnglishWords`) on the file as it is: Settings' list of those removed
-    /// shows it gone at once, the file has it off the list and the other keys as they were, and the engine made from the
-    /// file offers it again.
     @Test func addedInSettingsItComesOffTheFileAndComesUp() throws {
         let url = try file("""
             {"typeOut": true, "englishWords": ["Bedrock"], "addedEnglishWords": ["Bedrock"],
              "removedCandidates": ["鸡虎", "Bedrock", "Zorblax"], "futureKey": [1]}
             """)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        /// What the engine made from the file shows for "bedrock" (librime's one candidate for it: 贝德).
         func shown() throws -> [String] {
             let config = try Config.load(from: url)
             let mixed = EnglishWordsEngine(base: PagesEngine(["bedrock": ["贝德"]]), dictionary: EnglishDictionary([]),
@@ -1799,7 +1582,6 @@ struct RemovedCandidatesSettingsTests {
         #expect(try store.config.removedCandidates == ["鸡虎"] && Config.load(from: url).removedCandidates == ["鸡虎"])
     }
 
-    /// Another setting saved by a window that read the file before a candidate was removed doesn't put the list back.
     @Test func anotherSettingSavedKeepsOneRemovedMeanwhile() throws {
         let url = try file(#"{"typeOut": false, "removedCandidates": ["鸡虎"]}"#)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -1812,10 +1594,6 @@ struct RemovedCandidatesSettingsTests {
     }
 }
 
-// MARK: - iCloud
-
-/// The list syncs with the learned words (`ICloudSync.Category.learnedWords`), merged by union when a Mac joins, as the
-/// English words added are; afterwards as those keys sync, the newer winning. Nothing else in the merge changes.
 @Suite(.serialized)
 struct RemovedCandidatesSyncTests {
     func t(_ minutes: Double) -> Date { SyncRig.t0.addingTimeInterval(minutes * 60) }
@@ -1851,11 +1629,9 @@ struct RemovedCandidatesSyncTests {
             let config = try mac.config()
             #expect(Set(config.removedCandidates) == ["鸡虎", "Bedrock", "鸭虎", "bedrock"] && config.removedCandidates.count == 4,
                     "each once, by its whole text: \(config.removedCandidates)")
-            // The rest of the join as before: the English words merged, a setting iCloud's.
             #expect(config.englishWords == ["frobnicate", "zorblax"], "\(config.englishWords)")
             #expect(config.typeOut)
         }
-        // Joined: one removed on a Mac gets to the other; one restored goes from both (the newer wins).
         try RemovedCandidates.remove("压机", at: a.configURL)
         try a.touch(a.configURL, at: t(3))
         a.sync(at: t(4))
@@ -1870,7 +1646,6 @@ struct RemovedCandidatesSyncTests {
         }
     }
 
-    /// A Mac that joins with none takes iCloud's list.
     @Test func aMacJoiningWithNoneTakesIcloudsList() throws {
         let rig = try SyncRig()
         let a = try rig.mac("A") { $0.removedCandidates = ["鸡虎"] }
@@ -1881,8 +1656,6 @@ struct RemovedCandidatesSyncTests {
         for mac in [a, b] { #expect(try mac.config().removedCandidates == ["鸡虎"]) }
     }
 
-    /// Macs that synced before the list (their records, and iCloud, without the key), then upgraded: one removed on one
-    /// gets to the other, which never puts its empty list over it, also with its config file last written by sync.
     @Test func aMacUpgradedFromBeforeTheListKeepsOnesRemovedOnAnother() throws {
         let rig = try SyncRig()
         let a = try rig.mac("A"), b = try rig.mac("B")

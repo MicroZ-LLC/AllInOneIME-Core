@@ -3,29 +3,16 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The settings for a settings window in another process (Windows' Settings app, over the wire): the document of what
-/// there is to set (`document`), one change at a time (`set`), the actions (`perform`: a key saved, a provider tested, a
-/// plugin installed or removed, a command saved or deleted; one that takes a while shown `running` until it is done,
-/// and stopped by `cancel`), and a revision that moves with each change, here or in the file (`changed`). Everything goes
-/// through a `SettingsStore`: the same rules as the Mac's window.
-///
-/// Safe from any thread: the store is only touched under a lock, and so are the hooks (`changed`, …), which may be set
-/// while it is in use. A test, a download or an install runs outside it.
 public final class SettingsService: @unchecked Sendable {
     public let platform: SettingsPlatform
     private let store: SettingsStore
     private let lock = NSRecursiveLock()
     private var observation: SettingsStore.Observation?
     private var revisionValue: UInt64 = 1
-    /// The Test buttons' last outcomes, by field.
     private var tests: [String: SettingsStore.TestStatus] = [:]
-    /// What the plugin library offers, once browsed (`browse`); and the coding language library.
     private var libraryEntries: [PluginIndex.Entry]?
     private var codingEntries: [CodingPackIndex.Entry]?
-    /// Where coding packs come from and are kept (Settings → Input, under Code).
     public let codingLibrary: CodingPackLibrary
-    /// The actions that take a while running now, by field and item (an install's plugin): shown `running`, with
-    /// `cancel` among the actions.
     private var runs: [Run: Running] = [:]
 
     struct Run: Hashable {
@@ -33,8 +20,6 @@ public final class SettingsService: @unchecked Sendable {
         var item: String?
     }
 
-    /// An action running: its task, and its request's answer, which comes from the task or, stopped, at once (a test
-    /// whose request doesn't stop when asked is left to end on its own, and what it finds isn't shown).
     final class Running: @unchecked Sendable {
         typealias Outcome = Result<SettingsActionOutcome, SettingsProblem>
         private let lock = NSLock()
@@ -42,7 +27,6 @@ public final class SettingsService: @unchecked Sendable {
         private var waiting: CheckedContinuation<Outcome, Never>?
         private var running: Task<Void, Never>?
 
-        /// The task it runs in: stopped by `stop`, also one set after it.
         var task: Task<Void, Never>? {
             get { lock.lock(); defer { lock.unlock() }; return running }
             set {
@@ -54,7 +38,6 @@ public final class SettingsService: @unchecked Sendable {
             }
         }
 
-        /// The answer, once: later ones are left out.
         func answer(_ outcome: Outcome) {
             lock.lock()
             guard answer == nil else { lock.unlock(); return }
@@ -86,79 +69,56 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
     private let library: PluginLibrary
-    /// The secret store its keys go to, when not the platform's (`Platform.secrets`): an engine's test mode keeps them
-    /// in memory, never in the user's.
     private let secrets: APIKeys.Keychain?
-    /// Apps added in the window that have no setting of their own yet: listed until one is set, or they are removed
-    /// (a profile that sets nothing isn't saved).
     private let addedApps = SettingsSchema.AddedApps()
-    /// The script extensions' files as last read: read again only when they changed; and the SHA-256s of those that pin
-    /// one's completion source (`ExtensionDigest`), by their size and date.
     private let extensionCache = ExtensionCache()
     private let hashes = FileHashes()
 
-    /// Called after each change (here, or found in the file by `checkForChanges`), with the new revision, on the thread
-    /// that made it, outside the lock; one at a time, the revisions in order (one passed by a later one is left out).
     public var changed: @Sendable (UInt64) -> Void {
         get { hooks.withLock { $0.changed } }
         set { hooks.withLock { $0.changed = newValue } }
     }
-    /// Where a provider's key comes from (`APIKeys.source`: the secret store, else the environment).
     public var keySource: @Sendable (Provider) -> APIKeys.Source {
         get { hooks.withLock { $0.keySource } }
         set { hooks.withLock { $0.keySource = newValue } }
     }
-    /// How the completion sources are doing, where the shell runs them (none: not known here).
     public var suggestionStatuses: @Sendable () -> [CompletionSourceStatus] {
         get { hooks.withLock { $0.suggestionStatuses } }
         set { hooks.withLock { $0.suggestionStatuses = newValue } }
     }
-    /// After a plugin is installed or removed: the shell's command lists pick it up.
     public var pluginsChanged: @Sendable () -> Void {
         get { hooks.withLock { $0.pluginsChanged } }
         set { hooks.withLock { $0.pluginsChanged = newValue } }
     }
-    /// The apps typed in lately (`win:notepad.exe`, a bundle id), latest first: offered when an app is added.
     public var recentApps: @Sendable () -> [String] {
         get { hooks.withLock { $0.recentApps } }
         set { hooks.withLock { $0.recentApps = newValue } }
     }
-    /// Bedrock's credentials for Test Connection, fetched again through the profile's whole chain.
     public var loadCredentials: Converter.CredentialLoader {
         get { hooks.withLock { $0.loadCredentials } }
         set { hooks.withLock { $0.loadCredentials = newValue } }
     }
-    /// The Notion link's Test.
     public var notionSession: URLSession {
         get { hooks.withLock { $0.notionSession } }
         set { hooks.withLock { $0.notionSession = newValue } }
     }
-    /// The extension sources' clones' folder (`ExtensionSources.directory`; a test's own): a script extension there is
-    /// a source's (`Config.extensionOrigin`), pinned by its repository.
     public var extensionSourcesFolder: URL {
         get { hooks.withLock { $0.extensionSourcesFolder } }
         set { hooks.withLock { $0.extensionSourcesFolder = newValue } }
     }
-    /// How a custom AI instruction's Test run asks the AI (once the user agreed): nil, the settings' provider, as its
-    /// real run does (`CommandTrial.ask`).
     public var commandTestAI: CommandTrial.Asker? {
         get { hooks.withLock { $0.commandTestAI } }
         set { hooks.withLock { $0.commandTestAI = newValue } }
     }
-    /// Awaited as an action that takes a while starts, before it does anything: a test's own holds it there.
     var actionStarts: @Sendable () async -> Void {
         get { hooks.withLock { $0.actionStarts } }
         set { hooks.withLock { $0.actionStarts = newValue } }
     }
-    /// The interface language the settings say (their `uiLanguage`, else the system's): what the document, the problems
-    /// and the outcomes are in, whatever the process's own is (`UIText.scopedLanguage`). Windows' engine picks it as its
-    /// panel does (Windows' own list of languages).
     public var interfaceLanguage: @Sendable (Config) -> String {
         get { hooks.withLock { $0.interfaceLanguage } }
         set { hooks.withLock { $0.interfaceLanguage = newValue } }
     }
 
-    /// What the owner hooks in, and the last revision `changed` was called with.
     private struct Hooks {
         var changed: @Sendable (UInt64) -> Void = { _ in }
         var keySource: @Sendable (Provider) -> APIKeys.Source = { APIKeys.source($0) }
@@ -177,11 +137,8 @@ public final class SettingsService: @unchecked Sendable {
     }
 
     private let hooks = Locked(initialState: Hooks())
-    /// Held while `changed` is called: one call at a time, in the order of the revisions.
     private let notifying = NSLock()
 
-    /// `codingLibrary` nil: the language library's, its packs kept in the app's data folder; or, for plugins kept in a
-    /// folder of their own (a test's), beside it.
     public init(store: SettingsStore, platform: SettingsPlatform, library: PluginLibrary = PluginLibrary(),
                 secrets: APIKeys.Keychain? = nil, codingLibrary: CodingPackLibrary? = nil) {
         self.store = store
@@ -191,35 +148,24 @@ public final class SettingsService: @unchecked Sendable {
             directory: library.directory == PluginStore.directory ? CodingPackStore.defaultDirectory
                 : library.directory.deletingLastPathComponent().appendingPathComponent("CodingPacks", isDirectory: true)))
         self.secrets = secrets
-        // Any change: the config, a key, the file turned unreadable or a save that failed (the document says so).
         observation = store.observe { [unowned self] _ in revisionValue += 1 }
     }
 
-    /// Moves with each change of the settings or the keys.
     public var revision: UInt64 { locked { revisionValue } }
 
-    /// The settings now (the file read again if something else changed it), for this platform.
     public func document() -> SettingsDocument {
         current().document
     }
 
-    /// The settings now and their revision, together (`document`'s, read again first if the file changed), in the
-    /// interface language they say: one just changed shows at once.
     public func current() -> (revision: UInt64, document: SettingsDocument) {
         changing { store.reloadIfChanged() }
         return scoped { locked { (revisionValue, build().document) } }
     }
 
-    /// Reads the file again if something else changed it (another process, an editor): `changed` says so.
     public func checkForChanges() {
         changing { store.reloadIfChanged() }
     }
 
-    /// `write`, another writer's change of the config file in this process (the Windows engine's English words, learned
-    /// on a queue of their own), under the lock every change here is made under: never between a save's reading of the
-    /// file and its writing (`AIConfig.patchingFile`), nor between a list's reading and its edit (`SettingsStore.refresh`),
-    /// so that neither puts back what the file had before the other's change. The file is read again after it: the
-    /// windows hear of it at once (`changed`).
     public func writingFile<T>(_ write: () throws -> T) throws -> T {
         try changing { () -> Result<T, Error> in
             defer { store.reloadIfChanged() }
@@ -227,12 +173,6 @@ public final class SettingsService: @unchecked Sendable {
         }.get()
     }
 
-    /// Changes one setting (`Field.id`) to `value`, checked against what the field takes, and saves it.
-    ///
-    /// Made on the settings as a window showed them, it may say which: `revision` (the document's), and the change is
-    /// refused (`stale`) when the settings changed since; or, for a list, `shown` (the list the window showed), and
-    /// `value` is taken as the window's edit of it, made on the list as it is now (`edited`): what was added elsewhere
-    /// meanwhile stays. With neither, `value` is the field's new value, whatever happened since.
     public func set(_ id: String, to value: AIConfig.JSONValue, revision: UInt64? = nil,
                     shown: AIConfig.JSONValue? = nil) -> Result<Void, SettingsProblem> {
         scoped { setting(id, to: value, revision: revision, shown: shown) }
@@ -268,13 +208,9 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// `change` (a problem: refused), then saved: `failed` when a save it made, or the one after it, failed (the store
-    /// went back to the file as it was, and its `saveError` says why). A change that saves nothing clears an earlier
-    /// failure: the file has what is shown.
     private func saving(_ id: String?, _ change: () -> SettingsProblem?) -> Result<Void, SettingsProblem> {
         let failures = store.failedSaves
         if let problem = change() { return .failure(problem) }
-        // A rule that saved and failed has nothing left to save: saving again would clear its error.
         if store.failedSaves == failures { store.save() }
         guard store.failedSaves == failures else {
             return .failure(SettingsProblem(.failed, field: id, message: store.saveError ?? ""))
@@ -282,15 +218,12 @@ public final class SettingsService: @unchecked Sendable {
         return .success(())
     }
 
-    /// The actions that run a while (a test, a download): `perform` them; any other is done at once (`performNow`).
     public static let longActions = [SettingsAction.test, SettingsAction.browse, SettingsAction.install]
 
-    /// Whether an action runs a while (a test, a download): `perform` it; any other is done at once (`performNow`).
     public static func takesAWhile(_ action: SettingsAction) -> Bool {
         longActions.contains(action.name)
     }
 
-    /// Runs one of a field's `actions`.
     public func perform(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         await UIText.$scopedLanguage.withValue(language) {
             guard let secrets else { return await performing(action) }
@@ -300,8 +233,6 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// Runs an action that is done at once (`takesAWhile` false), on the caller's thread; one that takes a while is
-    /// refused (`perform` it).
     public func performNow(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
         scoped { () -> Result<SettingsActionOutcome, SettingsProblem> in
             if let problem = check(action) { return .failure(problem) }
@@ -315,20 +246,14 @@ public final class SettingsService: @unchecked Sendable {
         return await running(action)
     }
 
-    /// An action that takes a while, in a task of its own: shown `running` (the document's revision moves when it starts
-    /// and when it is done). Another of the same field and item replaces it, as the Mac's Test does, and `cancel` stops
-    /// it: its request is then answered `cancelled`, and what it would have shown isn't. A custom command's Test run is
-    /// the command as it is when it starts here (`commandTest`), whatever is saved after.
     private func running(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         let run = Run(field: action.field, item: action.item)
         let (running, starts) = (Running(), actionStarts)
         changing {
             runs[run]?.stop(Self.cancelled(action.field))
             runs[run] = running
-            // The last outcome, gone while it runs.
             if action.name == SettingsAction.test { tests[SettingsSchema.testKey(action.field, item: action.item)] = nil }
             revisionValue += 1
-            // Started under the lock: a `cancel` finds it, and so does a save of the command it runs (`forgetTest`).
             let config = store.config
             running.task = Task {
                 await starts()
@@ -339,14 +264,13 @@ public final class SettingsService: @unchecked Sendable {
             running.stop(Self.cancelled(action.field))
         }
         changing {
-            guard runs[run] === running else { return }  // stopped or replaced: shown already
+            guard runs[run] === running else { return }
             runs[run] = nil
-            revisionValue += 1  // done, and what it found
+            revisionValue += 1
         }
         return result
     }
 
-    /// `config`: the settings as they were when it started.
     private func longAction(_ action: SettingsAction, config: Config) async -> Result<SettingsActionOutcome, SettingsProblem> {
         if action.field == SettingsSchema.codingLibraryField { return await codingPacks(action) }
         switch action.name {
@@ -356,24 +280,18 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// `cancel`: what runs for the field (and the item, if one is named) stopped. Nothing running (done already):
-    /// nothing to do.
     private func cancel(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
         if stop(field: action.field, where: { action.item == nil || $0 == action.item }) { revisionValue += 1 }
         return .success(SettingsActionOutcome())
     }
 
-    /// The runs of `field` whose item `item` picks stopped, each answered `cancelled`; whether there were any.
     private func stop(field: String, where item: (String?) -> Bool) -> Bool {
         let stopped = runs.keys.filter { $0.field == field && item($0.item) }
         for run in stopped { runs.removeValue(forKey: run)?.stop(Self.cancelled(field)) }
         return !stopped.isEmpty
     }
 
-    /// The actions done at once.
     private func now(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
-        // The schema's own (an app added or removed, a folder, an extension's password), else the service's: saved as
-        // the service's are, and, but for a password, nothing changed while the file can't be read.
         if let done = changing({ () -> Result<SettingsActionOutcome, SettingsProblem>? in
             guard let handler = build().handlers[action.field] else { return nil }
             if let error = loadError, ![SettingsAction.setKey, SettingsAction.removeKey].contains(action.name) {
@@ -387,7 +305,7 @@ public final class SettingsService: @unchecked Sendable {
                 }
                 return nil
             }
-            if case .success = done { revisionValue += 1 }  // the document changed (an app added: the store didn't)
+            if case .success = done { revisionValue += 1 }
             return done.map { outcome }
         }) {
             return done
@@ -401,8 +319,6 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// Whether the field is there and has the action (or an item of it does). `cancel` is for a field with an action
-    /// that takes a while, running or not (done meanwhile: nothing to stop).
     private func check(_ action: SettingsAction) -> SettingsProblem? {
         let found = changing { () -> Result<SettingsDocument.Field, SettingsProblem> in
             store.reloadIfChanged()
@@ -420,9 +336,6 @@ public final class SettingsService: @unchecked Sendable {
         return nil
     }
 
-    // MARK: Locking
-
-    /// `body` in the settings' interface language, and with the keys in `secrets` when the service has its own.
     private func scoped<T>(_ body: () -> T) -> T {
         UIText.$scopedLanguage.withValue(language) {
             guard let secrets else { return body() }
@@ -432,7 +345,6 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// The interface language the settings say now (`interfaceLanguage`).
     private var language: String { interfaceLanguage(locked { store.config }) }
 
     private func locked<T>(_ body: () -> T) -> T {
@@ -441,7 +353,6 @@ public final class SettingsService: @unchecked Sendable {
         return body()
     }
 
-    /// `body` under the lock, then `changed` with the new revision if it moved.
     private func changing<T>(_ body: () -> T) -> T {
         let (result, before, after) = locked { () -> (T, UInt64, UInt64) in
             let before = revisionValue
@@ -452,7 +363,6 @@ public final class SettingsService: @unchecked Sendable {
         return result
     }
 
-    /// `changed(revision)`, unless a later revision was told already (two threads' changes: the later one's covers both).
     private func notify(_ revision: UInt64) {
         notifying.lock()
         defer { notifying.unlock() }
@@ -464,9 +374,6 @@ public final class SettingsService: @unchecked Sendable {
         changed?(revision)
     }
 
-    // MARK: Actions
-
-    /// `setKey` and `removeKey` on a secret: a provider's API key, the Notion token.
     private func secret(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
         let setting = action.name == SettingsAction.setKey
         let key = action.key ?? ""
@@ -484,15 +391,12 @@ public final class SettingsService: @unchecked Sendable {
         return .success(SettingsActionOutcome())
     }
 
-    /// The provider a key field is for: "anthropic.key".
     private static func keyProvider(_ field: String) -> Provider? {
         guard field.hasSuffix(".key"), let provider = Provider(rawValue: String(field.dropLast(4))),
               [.anthropic, .gemini, .openai].contains(provider) else { return nil }
         return provider
     }
 
-    /// Test Connection, the Notion link's Test (its `value`: the link; none, the page kept), a custom
-    /// command's Test run (`commandTest`); of the settings as they were when it started (`config`).
     private func test(_ action: SettingsAction, config: Config) async -> Result<SettingsActionOutcome, SettingsProblem> {
         let status: SettingsStore.TestStatus
         switch action.field {
@@ -514,13 +418,11 @@ public final class SettingsService: @unchecked Sendable {
         default:
             return .failure(Self.unknown(action.field))
         }
-        // Stopped (`cancel`, or another run of it): what it found isn't shown.
         guard !Task.isCancelled else { return .failure(Self.cancelled(action.field)) }
-        locked { tests[action.field] = status }  // shown with the revision `running` moves when it is done
+        locked { tests[action.field] = status }
         return Self.answer(status, action.field)
     }
 
-    /// A test's answer: passed, its text after a ✓; failed, a `failed` problem, its text after a ✗.
     private static func answer(_ status: SettingsStore.TestStatus, _ field: String) -> Result<SettingsActionOutcome, SettingsProblem> {
         switch status {
         case let .passed(text): return .success(SettingsActionOutcome(message: "✓ " + text))
@@ -529,13 +431,6 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// A custom command's Test run (`item`: its name), on the sample its `value` is: the text, or `{"sample": text,
-    /// "confirmed": true}`. One that sends it to the AI (`CommandTrial.asks`) runs only with `confirmed`; without, it is
-    /// answered `confirm` with the question to ask ("This sends the sample to …"), and nothing is sent. What it
-    /// printed (or why it gave nothing) is the answer's message, and the item's detail until it runs again or the
-    /// command is saved or deleted (which stops one under way); nothing is inserted or opened anywhere. It runs the
-    /// command as `config` (the settings when it started: `running`) has it, never one saved after; stopped before it
-    /// runs (saved or deleted right after it started), nothing runs.
     private func commandTest(_ action: SettingsAction, config: Config) async -> Result<SettingsActionOutcome, SettingsProblem> {
         guard !Task.isCancelled else { return .failure(Self.cancelled(action.field)) }
         let sample: String, confirmed: Bool
@@ -560,9 +455,6 @@ public final class SettingsService: @unchecked Sendable {
         } catch {
             status = .failed(UIText.describe(error))
         }
-        // Stopped (`cancel`, another run of it, the command saved or deleted: `forgetTest`), or the command isn't the one
-        // it ran any more (config.json changed by something else meanwhile): what it found isn't shown. Asked under the
-        // lock a save stops it under, so that one never lands on the command as it is after.
         let shown = locked { () -> Bool in
             guard !Task.isCancelled,
                   store.config.customCommands.first(where: { $0.name.lowercased() == command.name.lowercased() }) == command
@@ -573,20 +465,18 @@ public final class SettingsService: @unchecked Sendable {
         return shown ? Self.answer(status, action.field) : .failure(Self.cancelled(action.field))
     }
 
-    /// The plugin library opened: what it offers this version.
     private func browse(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         let found = await SettingsStore.libraryEntries(library)
         guard !Task.isCancelled else { return .failure(Self.cancelled(action.field)) }
         switch found {
         case let .success(entries):
-            locked { libraryEntries = entries }  // shown with the revision `running` moves when it is done
+            locked { libraryEntries = entries }
             return .success(SettingsActionOutcome())
         case let .failure(error):
             return .failure(SettingsProblem(.failed, field: action.field, message: error.message))
         }
     }
 
-    /// The coding language library opened (`browse`: what it offers this version), or a pack of it installed.
     private func codingPacks(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         do {
             if action.name == SettingsAction.browse {
@@ -607,16 +497,12 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// A library plugin installed or updated. Installed (not an update), its completion sources are on, approved as they
-    /// are now (0.6.7.2, `Config.approveNewPlugins`), what was kept of one installed before it forgotten first (not those
-    /// the user turned off: they stay off).
     private func install(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         guard store.persists else { return .success(SettingsActionOutcome()) }
         guard let entry = locked({ libraryEntries?.first { $0.name == action.item } }) else {
             return .failure(Self.problem(.badValue, action.field))
         }
         let fresh = library.status(of: entry) == .notInstalled
-        // Installed, though cancelled meanwhile: done, and shown. Not installed: cancelled, or why.
         if let error = await SettingsStore.install(entry, from: library) {
             return .failure(Task.isCancelled ? Self.cancelled(action.field) : SettingsProblem(.failed, field: action.field, message: error))
         }
@@ -628,12 +514,11 @@ public final class SettingsService: @unchecked Sendable {
                 revisionValue += 1
             }
         }
-        if Task.isCancelled { changing { revisionValue += 1 } }  // its request answered already: the change is told
+        if Task.isCancelled { changing { revisionValue += 1 } }
         pluginsChanged()
         return .success(SettingsActionOutcome())
     }
 
-    /// An installed plugin removed.
     private func remove(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
         guard let plugin = PluginStore.load(from: library.directory).plugins.first(where: { $0.name == action.item }) else {
             return .failure(Self.problem(.badValue, action.field))
@@ -644,8 +529,6 @@ public final class SettingsService: @unchecked Sendable {
         return .success(SettingsActionOutcome())
     }
 
-    /// A custom command saved (`value`: its definition; `item`: the name it had, none for a new one) or deleted
-    /// (`item`), by name, with the editor's rules; one config.json has that can't be read deleted by its item's id.
     private func command(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
         guard store.canSave else { return .failure(Self.broken(loadError ?? "", action.field)) }
         if action.name == SettingsAction.delete, let item = action.item, item.hasPrefix(CustomCommand.Refused.itemPrefix) {
@@ -662,13 +545,12 @@ public final class SettingsService: @unchecked Sendable {
             guard let name = action.item, store.config.customCommands.contains(where: { $0.name.lowercased() == name.lowercased() }) else {
                 return .failure(Self.problem(.badValue, action.field))
             }
-            forgetTest(action.field, name)  // its last Test run's, of a command now gone
+            forgetTest(action.field, name)
             return saving(action.field) {
                 store.deleteCommand(named: name)
                 return nil
             }.map { SettingsActionOutcome() }
         }
-        // The form's command (`argv`) as typed, a command line: split as the Mac's editor splits it.
         var definition = action.value
         if case var .object(keys)? = definition, case let .string(line)? = keys["argv"] {
             guard let argv = CustomCommand.arguments(fromCommandLine: line, rules: .init(platform)) else {
@@ -686,7 +568,6 @@ public final class SettingsService: @unchecked Sendable {
                                          unread: store.config.unreadCustomCommandNames, trigger: store.config.commandTrigger) {
             return .failure(SettingsProblem(.badValue, field: action.field, message: UIText.describe(problem)))
         }
-        // Its last Test run's outcome was the command's as it was.
         for name in [action.item, command.name].compactMap({ $0 }) { forgetTest(action.field, name) }
         return saving(action.field) {
             store.saveCommand(command, editing: action.item)
@@ -694,20 +575,15 @@ public final class SettingsService: @unchecked Sendable {
         }.map { SettingsActionOutcome() }
     }
 
-    /// The custom command `name` saved anew or deleted: its last Test run's outcome gone, and one still running stopped
-    /// (answered `cancelled`): what either found was the command's as it was, never the one's of that name after.
     private func forgetTest(_ field: String, _ name: String) {
         tests[SettingsSchema.testKey(field, item: name)] = nil
         if stop(field: field, where: { $0?.lowercased() == name.lowercased() }) { revisionValue += 1 }
     }
 
-    // MARK: Checks
-
     static var notChangeable: String { tr("这个设置不能这样改", "This setting isn't changed this way") }
     static var noKey: String { tr("没有 key，什么都没保存", "No key: nothing was saved") }
     static var badValue: String { tr("这个设置不接受这个值", "This setting doesn't take that value") }
 
-    /// A `notChangeable` problem with its message, or a `badValue` one with its message.
     static func problem(_ code: SettingsProblem.Code, _ field: String?) -> SettingsProblem {
         SettingsProblem(code, field: field, message: code == .notChangeable ? notChangeable : badValue)
     }
@@ -729,7 +605,6 @@ public final class SettingsService: @unchecked Sendable {
         SettingsProblem(.configBroken, field: id, message: tr("配置文件有误，未做修改：", "The config file has an error and was left as is: ") + error)
     }
 
-    /// Whether `value` is one `field` takes, by its kind, bounds and choices.
     static func check(_ value: AIConfig.JSONValue, for field: SettingsDocument.Field) -> SettingsProblem? {
         func bad(_ message: String = badValue) -> SettingsProblem { SettingsProblem(.badValue, field: field.id, message: message) }
         if value == .null, field.kind != .choice {
@@ -752,8 +627,6 @@ public final class SettingsService: @unchecked Sendable {
             return nil
         case .text:
             return value.string == nil ? bad() : nil
-        // A `disabled` choice (another platform's, one this version doesn't offer) may be kept, not picked: only as
-        // the value now, or among it.
         case .choice:
             return field.choices?.contains(where: { $0.value == value && ($0.disabled != true || value == field.value ?? .null) }) == true
                 ? nil : bad()
@@ -771,7 +644,6 @@ public final class SettingsService: @unchecked Sendable {
             }
             return nil
         case .words:
-            // The list, or the line its `text` shows (split by the field's setter).
             if field.text != nil, value.string != nil { return nil }
             guard case let .array(values) = value, values.allSatisfy({ $0.string != nil }) else { return bad() }
             return nil
@@ -780,25 +652,14 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    // MARK: Lists edited elsewhere meanwhile
-
-    /// A list field's new value, `value`, as a window edited it from `shown` (the list it showed), made an edit of the
-    /// list as it is now (`field.value`): what the window took out goes, what it added is added, and what was added
-    /// elsewhere meanwhile stays (taken out elsewhere, it stays out). Words (`redaction.customWords`) by the Mac's rule
-    /// (`RedactionSettings.edited`); a list of choices keeps the window's order of what it showed (`merged`). A list
-    /// whose order is its meaning (`agentCommand`, a command's arguments) isn't merged: changed since, it is `stale`.
-    /// A `words` field with a line (`text`) may be sent as lines: the one it showed, and the one edited (a command line
-    /// split by `rules`, the system's).
     static func edited(_ value: AIConfig.JSONValue, shown: AIConfig.JSONValue, of field: SettingsDocument.Field,
                        rules: CustomCommand.LineRules = .shell) -> Result<AIConfig.JSONValue, SettingsProblem> {
         let now = field.value?.strings ?? []
-        /// The list a value stands for: a line split as the field's setter splits it.
         func list(_ value: AIConfig.JSONValue) -> [String]? {
             guard field.kind == .words, field.text != nil, let line = value.string else { return value.strings }
             return field.ordered == true ? CustomCommand.arguments(fromCommandLine: line, rules: rules) : RedactionSettings.words(from: line)
         }
         guard [.words, .choices].contains(field.kind), let shown = list(shown) else { return .failure(problem(.badValue, field.id)) }
-        // Not merged: the value as it came (a line too, which the setter splits), if nothing changed since.
         if field.kind == .words, field.ordered == true {
             return now == shown ? .success(value) : .failure(stale(field.id))
         }
@@ -811,9 +672,6 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    /// `now` after a window's edit of the list from `shown` to `edited`, in the window's order: what it shows that was
-    /// taken out elsewhere meanwhile stays out, and what was added elsewhere (in `now`, never shown) goes back in after
-    /// the item it came after in `now` (first, when none did).
     static func merged(_ now: [String], shown: [String], edited: [String]) -> [String] {
         var result = edited.filter { !shown.contains($0) || now.contains($0) }
         for (index, item) in now.enumerated() where !shown.contains(item) && !result.contains(item) {
@@ -823,15 +681,10 @@ public final class SettingsService: @unchecked Sendable {
         return result
     }
 
-    /// A bound as a person writes it: 200, 0.5.
     static func shown(_ number: Double) -> String {
         number.rounded() == number ? String(Int(number)) : String(format: "%g", number)
     }
 
-    // MARK: The document
-
-    /// The document, how each changeable field is set (its value already checked against the field), and the schema's
-    /// own actions.
     private func build() -> (document: SettingsDocument, setters: [String: (AIConfig.JSONValue) throws -> Void],
                              handlers: [String: SettingsSchema.Handler]) {
         var builder = SettingsSchema(store: store, platform: platform, keySource: keySource, tests: tests,
@@ -841,11 +694,9 @@ public final class SettingsService: @unchecked Sendable {
         builder.extensions = ExtensionStore.load(ExtensionStore.folders(store.config, found: []), cache: extensionCache)
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
         (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (suggestionStatuses(), codingLibrary.store, codingEntries)
-        // Its text names commands with the trigger its settings have, whatever the process's own is.
         let sections = UIText.$scopedCommandTrigger.withValue(store.config.commandTrigger) { builder.sections() }
         var document = SettingsDocument(language: UIText.language, platform: platform, loadError: loadError,
                                         saveError: store.saveError, sections: sections, strings: UIText.settingsWindowStrings)
-        // What runs now: `running`, and `cancel` to stop it.
         for s in document.sections.indices {
             for f in document.sections[s].fields.indices {
                 let id = document.sections[s].fields[f].id
@@ -868,15 +719,12 @@ public final class SettingsService: @unchecked Sendable {
         return (document, builder.setters, builder.handlers)
     }
 
-    /// Why the file can't be read (`SettingsStore.loadError`), the path it names as the platform writes it (on Windows
-    /// with backslashes: `SettingsSchema.shown(path:)`).
     private var loadError: String? {
         guard platform == .windows else { return store.loadError }
         let path = store.configURL.path
         return store.loadError?.replacingOccurrences(of: path, with: CorePaths.windowsWritten(path))
     }
 
-    /// A field shown, not changed (the file can't be read), and so are an item's own fields.
     static func readOnly(_ field: SettingsDocument.Field) -> SettingsDocument.Field {
         var field = field
         if [.toggle, .integer, .number, .text, .choice, .choices, .words].contains(field.kind) { field.readOnly = true }

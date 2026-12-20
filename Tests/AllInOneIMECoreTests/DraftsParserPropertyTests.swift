@@ -3,11 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The drafts block's reading (`QuestionChat.Drafts.Scanner`) on versions made at random from lines that read otherwise
-/// in a block (fences of 3 and 4 backticks, with and without an info string, `---`, colons, the tag), seeded, the same on
-/// every run: what is written is read back as it was, all in, streaming and cut off.
 struct DraftsParserPropertyTests {
-    /// SplitMix64: the same numbers from the same seed everywhere.
     struct Seeded: RandomNumberGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -19,15 +15,12 @@ struct DraftsParserPropertyTests {
         }
     }
 
-    /// The lines versions are made of. None ends in a space (`Converter.lines` trims those).
     static let pool = ["Dear team,", "label: Formal", "label:", "Run this:", "key: value", "a: b: c", "各位好：", "Thanks!",
                        "---", "--", "----", "--- not a separator", "- item", "```", "```swift", "```drafts", "````", "````md",
                        "````drafts", "```inline```", "``", "`code` here", "~~~", "  indented", ""]
 
-    /// Answers around the block: no fence in them (`Converter.lines` drops the answer's), a `---` and colons in some.
     static let answers = ["", "Here are three versions.", "Sure:\n\nTwo paragraphs --- with dashes", "label: not a version\n---\nstill the answer"]
 
-    /// `count` sets of 1 to 5 versions, each 1 to 4 lines of `pool`, trimmed and not empty, no two blank lines together.
     static func samples(_ count: Int, seed: UInt64) -> [[String]] {
         var random = Seeded(state: seed)
         return (0..<count).map { _ in
@@ -43,8 +36,6 @@ struct DraftsParserPropertyTests {
         }
     }
 
-    /// Versions written in their block (`Drafts.text`) are read back the same, all in, by `@question` and an AI command,
-    /// through the converter (which keeps them as written) and from a saved conversation (`QuestionChat.turns`, `shown`).
     @Test func versionsWrittenAreReadBackAsTheyWere() {
         for (index, versions) in Self.samples(400, seed: 2026_12_12).enumerated() {
             let answer = Self.answers[index % Self.answers.count], text = QuestionChat.Drafts.text(answer, versions: versions)
@@ -59,17 +50,12 @@ struct DraftsParserPropertyTests {
         }
     }
 
-    /// A plain version is written as the model writes it; one with a line that would read otherwise goes in a code block
-    /// whose fence is longer than any in it.
     @Test func onlyAVersionThatNeedsItGoesInACodeBlock() {
         #expect(QuestionChat.Drafts.text("Two:", versions: ["One", "Two"]) == "Two:\n\n```drafts\nOne\n---\nTwo\n```")
         #expect(QuestionChat.Drafts.text("", versions: ["---\ntitle: Hi\n---"]) == "```drafts\n```text\n---\ntitle: Hi\n---\n```\n```")
         #expect(QuestionChat.Drafts.text("", versions: ["A:\n```\nx\n````"]) == "```drafts\n`````text\nA:\n```\nx\n````\n`````\n```")
     }
 
-    /// While the block streams in, `@question` offers none of its versions or all of them, never part of one (each prefix
-    /// of the text read as still coming in); an AI command's versions so far are the finished ones, the last a start of
-    /// its own.
     @Test func streamedInEveryPrefixReadsAsPartOfTheWhole() {
         for versions in Self.samples(120, seed: 7) {
             let text = QuestionChat.Drafts.text("Here:", versions: versions)
@@ -87,12 +73,9 @@ struct DraftsParserPropertyTests {
         }
     }
 
-    /// Versions with no block (an AI command's from a model that left it out: `AICommand.round`) coming in, read as they
-    /// are and as the provider's path gives them (`Converter.lines`): the finished ones, the last a start of its own (a
-    /// "---" not yet ended waits: review of #308, 5).
     @Test func versionsWithNoBlockStreamedInReadAsPartOfTheWhole() {
         for sample in Self.samples(120, seed: 308) {
-            let versions = sample.filter { QuestionChat.Drafts.written($0) == $0 }  // no line that would read otherwise
+            let versions = sample.filter { QuestionChat.Drafts.written($0) == $0 }
             guard !versions.isEmpty else { continue }
             let text = versions.joined(separator: "\n---\n")
             for end in text.indices.dropFirst() {
@@ -106,13 +89,10 @@ struct DraftsParserPropertyTests {
         }
     }
 
-    /// Cut off at the token limit anywhere in a version after a finished one: only the finished ones are offered (a cut
-    /// that leaves a line "---", of "--- not a separator", ends that version there, as the rules read it all in). All in
-    /// with no closing fence (end_turn): every version is.
     @Test func cutOffAnywhereOffersOnlyTheFinishedVersions() {
         for versions in Self.samples(200, seed: 38) where versions.count > 1 {
             let written = QuestionChat.Drafts.text("", versions: versions)
-            let open = String(written.dropLast(4))  // without "\n```", the block's closing fence
+            let open = String(written.dropLast(4))
             #expect(DraftsParserCorpusTests.aiRound(open, stop: "end_turn").versions == versions, "\(open.debugDescription)")
             let finished = Array(versions.dropLast())
             let before = QuestionChat.Drafts.text("", versions: finished).dropLast(4) + "\n---\n"
@@ -130,9 +110,6 @@ struct DraftsParserPropertyTests {
         }
     }
 
-    // MARK: - The provider's answer and the CLI session's
-
-    /// The first review's finding 2 by the provider: the block never closed gives its versions, and ⇧⏎ inserts the first.
     @Test func aBlockNeverClosedFromTheProviderGivesItsVersions() async throws {
         let text = "Here are your versions:\n```drafts\nlabel: Formal\nDear Ann, the meeting moved.\n---\nlabel: Short\nMeeting moved to Friday."
         let rig = QCRig()
@@ -144,7 +121,6 @@ struct DraftsParserPropertyTests {
         #expect(rig.committed == ["Dear Ann, the meeting moved."])
     }
 
-    /// The same from the CLI's session (a later round of an AI command), its answer read as the provider's is.
     @Test func aBlockNeverClosedFromTheSessionGivesItsVersions() async throws {
         let root = TestScratch.temporary("drafts-session-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

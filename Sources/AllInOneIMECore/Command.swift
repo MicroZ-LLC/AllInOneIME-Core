@@ -1,56 +1,29 @@
 import Foundation
 
-/// A command typed at the start of a draft, e.g. "@question 量子计算是什么". The action key then
-/// runs it on the rest of the draft. Without one, nothing is sent: the input method just types.
-/// The built-in commands come first; the user's own (`Config.customCommands`) and script extensions
-/// (`ScriptCommand`) follow them (`catalog`).
 public struct Command: Hashable, Sendable {
     public let name: String
     public let kind: Kind
-    /// The user's definition, for a command from the config (nil for the built-in ones).
     public let custom: CustomCommand?
-    /// The installed plugin, for a command from one.
     public let plugin: InstalledPlugin?
-    /// The script extension, for a command from one (a `.run` command).
     public let script: ScriptCommand?
-    /// The extension bundle a snippet comes from (`ExtensionIndex.snippets`): its name ("team"); nil for every other
-    /// command, a snippet of the config's too.
     public let bundle: String?
-    /// A snippet's text, read (`SnippetTemplate`): `custom.text`. Nil for every other command.
     public let snippet: SnippetTemplate?
-    /// The preset AI command it is (`@improve`, `@translate`, maybe renamed: `Config.presetCommands`); nil for the others.
     public let preset: PresetCommand?
-    /// A preset's summary as the user wrote it (`PresetOverride.summary`); nil: its default.
     public let presetSummary: String?
 
     public enum Kind: Equatable, Sendable {
-        /// The improve conversion (versions and rewrites).
         case convert
-        /// One text written by the model from the input (`Prompt.commandRequest`).
         case generate
-        /// A program run in a terminal window with the input.
         case terminal
-        /// A Spotlight search; picking a result opens it.
         case search
-        /// A program run in the background with the input; what it prints can be inserted.
         case run
-        /// The background Claude Code tasks (`@tasks`): picking one opens it.
         case agents
-        /// Opens the settings window (`@settings`), right when it is picked.
         case settings
-        /// The text is saved to Apple Notes; nothing is inserted.
         case note
-        /// A reminder for Apple Reminders, its time read from the text (`ReminderParser`): shown to
-        /// confirm, then added; nothing is inserted.
         case reminder
-        /// Opens a web address with the text in it (`LinkTemplate`) in the browser; nothing is inserted.
         case link
-        /// Sends the text to someone picked in the panel (`@imessage`), after the user confirms it.
         case message
-        /// Opens GitHub's page for a new issue with the text as its title and a few diagnostics (`IssueReport`),
-        /// shown in the panel first; nothing is sent or inserted.
         case report
-        /// Inserts a saved text (`custom.text`, `SnippetTemplate`) with its placeholders filled: no AI, no program.
         case snippet
     }
 
@@ -61,8 +34,6 @@ public struct Command: Hashable, Sendable {
         snippet = kind == .snippet ? SnippetTemplate.parse(custom?.text ?? "") : nil
     }
 
-    /// What a snippet's row in the command list says: its summary, or else the start of its text (at most
-    /// `rowTextLength` characters, line breaks as "↵"). Nil for every other command.
     public var snippetRowText: String? {
         guard kind == .snippet, let custom else { return nil }
         if let summary = custom.summary?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty { return summary }
@@ -74,85 +45,43 @@ public struct Command: Hashable, Sendable {
 
     public static let rowTextLength = 40
 
-    /// The preset AI command that polishes in the text's own language (`PresetCommand.improve`, `WritingMode.improve`),
-    /// as it is by default: the catalog has it renamed, or not at all (`presets`).
     public static let improve = Command(name: "improve", kind: .convert, preset: .improve)
-    /// The preset AI command that translates into the output languages the user added (`PresetCommand.translate`,
-    /// `WritingMode.translate`); written together with `@improve`, one request does both.
     public static let translate = Command(name: "translate", kind: .convert, preset: .translate)
-    /// Answer a question; the answer can be inserted.
     public static let question = Command(name: "question", kind: .generate)
-    /// Three replies to the message being answered (selected, copied, or a screenshot pasted with ⌃V), in the other
-    /// party's language and the app's tone; what is typed after it says what to reply (`ReplyContext`, Reply.swift).
     public static let reply = Command(name: "reply", kind: .generate)
-    /// Hand the text to the coding agent picked in Settings (`Config.agent`: Claude Code, Gemini CLI, Kiro CLI or a
-    /// custom one), in Terminal with the text as its first message (long work, conversations); nothing is inserted.
     public static let agent = Command(name: "agent", kind: .terminal)
-    /// Find files and apps by name (Spotlight) or path, as you type, and open the one picked.
     public static let open = Command(name: "open", kind: .search)
 
-    /// Save the text to Apple Notes (a folder named "AllInOneIME").
     public static let note = Command(name: "note", kind: .note)
-    /// Add a reminder to Apple Reminders (a list named "AllInOneIME"), with the time written in the text:
-    /// `@reminder 明天下午3点给张三打电话`.
     public static let reminder = Command(name: "reminder", kind: .reminder)
 
-    /// JavaScript code (`InlineCode`): the value of its last expression, or what it prints, can be inserted:
-    /// `@js [1, 2, 3].map(x => x * 2)`. It runs in the platform's JavaScript
-    /// (JavaScriptCore on the Mac, QuickJS-ng off Apple platforms), in this app's own child process (no files,
-    /// programs or network).
     public static let js = Command(name: "js", kind: .run)
 
-    /// The background tasks `@agent` started (Claude Code's): how they're doing and what they replied.
     public static let tasks = Command(name: "tasks", kind: .agents)
 
-    /// The settings window.
     public static let settings = Command(name: "settings", kind: .settings)
 
-    /// This week's stats (`WeekStats`): its row in the list says how many commands ran this week; picked, the settings
-    /// open on the page (a settings command too), ⌘C copies the picture.
     public static let stats = Command(name: "stats", kind: .settings)
 
-    /// Send an iMessage: pick the recipient in the panel, write the message, confirm it in the panel.
     public static let imessage = Command(name: "imessage", kind: .message)
 
-    /// Report a problem: GitHub's page for a new issue, the text its title, with the versions and settings that
-    /// help (`IssueReport`); the user submits it there.
     public static let reportIssue = Command(name: "reportissue", kind: .report)
 
-    /// The text selected in the field, rewritten as an instruction says: `@improve` or `@translate` on a selection with
-    /// something typed after them ("@translate ja", "@improve more formal"), or on a selection of several lines (the
-    /// writing commands' answer has a line per version). One answer, which replaces the selection (`Prompt.editSystem`).
-    /// Never offered in the list: the composer starts it (`Composer.selection`).
     public static let edit = Command(name: "edit", kind: .generate)
 
-    /// `@reply` after the first five: the list opens on the ones it always had.
     public static let builtins: [Command] = [.improve, .translate, .question, .agent, .open, .reply, .note, .reminder,
                                              .js, .tasks, .settings, .imessage, .reportIssue, .stats]
 
-    /// Built-ins that are off for now: left out of `catalog` (what the input method offers), their names
-    /// still taken. None at the moment.
     public static let off: [Command] = []
 
-    /// `@js`: the text is code to run (`InlineCode`), used exactly as typed: other commands in it
-    /// don't run, so nothing they return (a web page, a program's output) is ever executed.
     public var isCode: Bool { self == .js }
 
-    /// Its text goes to code or a program the user wrote: `@js`, a custom `run` command (Settings' example `@py`), a
-    /// script extension. None of it runs inside another command's text unless typed there (`Composer`: not from a paste,
-    /// dictation or a restored draft), and other commands don't run inside its text.
     public var runsCode: Bool { isCode || (custom != nil || script != nil) && kind == .run }
 
-    /// The text after the command is typed as Latin letters (file names, paths, code): picking the
-    /// command switches the engine to English, and Chinese comes back when the command is done.
     public var typesLatin: Bool { self == .open || isCode || custom?.typesLatin == true || plugin?.manifest.typesLatin == true }
 
-    /// `program(agent:)` with Claude Code as the agent.
     public var program: String? { program(agent: .claude) }
 
-    /// The program this command needs on the Mac: the agent's for `@agent` (`AgentKind.program`; `agentCommand` is a
-    /// custom agent's), `argv[0]` for a custom `run` or `terminal` command, the app that sends for a
-    /// send command (an absolute ".app" path); nil when it needs none.
     public func program(agent: AgentKind, custom agentCommand: [String] = []) -> String? {
         if self == .agent { return agent.program(custom: agentCommand) }
         if self == .imessage { return "/System/Applications/Messages.app" }
@@ -160,23 +89,11 @@ public struct Command: Hashable, Sendable {
         return custom.argv?.first
     }
 
-    /// A `link` command's address, with `{input}` (`LinkTemplate`).
     public var linkTemplate: String? {
         guard kind == .link else { return nil }
         return custom?.url ?? plugin?.manifest.url
     }
 
-    /// The built-in commands, then the installed plugins, then the user's valid ones
-    /// (`CustomCommand.isValid`) whose names are still free, in the order of the config, then the script
-    /// extensions (`ExtensionIndex.commands`: a bundle's, a single script's, a Raycast script's) likewise, one
-    /// whose name is taken under its `alias` if that's free. When names clash, built-in > plugin > custom >
-    /// extension; a plugin or custom command hidden by a built-in is logged (`logHidden`), an extension's
-    /// shows in Settings (`hiddenScripts`). The bundles' snippets (`ExtensionIndex.snippets`) are extensions too: after
-    /// the bundles' commands, before single scripts and Raycast's.
-    /// What is no @ command takes its name all the same, so that no other command changes name with it, and isn't
-    /// offered: a custom command of type `suggestions` (used by its prefix alone, its source read from the config:
-    /// `SuggestionsSettings.commands`), and a plugin or script extension with suggestions taken out of the list
-    /// (`hidden`: `Config.hiddenFromCommandList`, `hidesFromCommandList`), its suggestions as they were.
     public static func catalog(_ custom: [CustomCommand], plugins: [InstalledPlugin] = [],
                                scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
                                presets: [String: PresetOverride] = [:]) -> [Command] {
@@ -192,7 +109,6 @@ public struct Command: Hashable, Sendable {
             case .script:
                 return Command(name: plugin.name, kind: .run, plugin: plugin)
             case .prompt:
-                // An AI instruction: the request is built like a custom prompt command's.
                 let definition = CustomCommand(name: plugin.name, type: .prompt, summary: plugin.manifest.summary?.en,
                                                prompt: plugin.manifest.prompt, ascii: plugin.manifest.ascii)
                 return Command(name: plugin.name, kind: .generate, custom: definition, plugin: plugin)
@@ -229,16 +145,12 @@ public struct Command: Hashable, Sendable {
                 }
             }
         }
-        // Without child processes (iOS, Android) the commands that run a program aren't offered.
         return Platform.current.processes.canLaunch ? all : all.filter { !$0.needsChildProcess }
     }
 
-    /// The built-ins' names, taken whether they are offered or not, and those offered (a built-in that's off isn't, but
-    /// its name stays taken): made once, not for each catalog.
     static let builtinNames = Set(builtins.map(\.name))
     static let offeredBuiltins = builtins.filter { !off.contains($0) }
 
-    /// An extension in the order its names are given out: the bundles' commands, their snippets, then the rest.
     private enum Extension {
         case script(ScriptCommand)
         case snippet(BundleSnippet)
@@ -257,19 +169,15 @@ public struct Command: Hashable, Sendable {
         return bundled.map(Extension.script) + snippets.map(Extension.snippet) + scripts.dropFirst(bundled.count).map(Extension.script)
     }
 
-    /// It runs a program in a child process (`ProcessLauncher`): `@js`, a custom `run` command, a script
-    /// extension, a plugin's script.
     public var needsChildProcess: Bool {
         isCode || kind == .run && (custom != nil || script != nil || plugin != nil)
     }
 
-    /// The extensions `catalog` leaves out because another command has their name (and alias), and which.
     public static func hiddenScripts(_ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin] = [],
                                      snippets: [BundleSnippet] = []) -> [(script: ScriptCommand, owner: ScriptCommand.Owner)] {
         hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets).scripts
     }
 
-    /// The bundles' snippets `catalog` leaves out because other commands have their name and alias, and which.
     public static func hiddenSnippets(_ snippets: [BundleSnippet], scripts: [ScriptCommand], custom: [CustomCommand],
                                       plugins: [InstalledPlugin] = []) -> [(snippet: BundleSnippet, owner: ScriptCommand.Owner)] {
         hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets).snippets
@@ -307,16 +215,11 @@ public struct Command: Hashable, Sendable {
     private static let catalogLog = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "commands")
     private static let loggedHidden = Locked(initialState: Set<String>())
 
-    /// A plugin or custom command a built-in one hides (say a custom "@note" from before @note was built in):
-    /// logged once per process, with no UI. The catalog is made on most keystrokes, hence once. The name is
-    /// the built-in's, so it may be logged.
     private static func logHidden(_ kind: String, _ name: String) {
         guard loggedHidden.withLock({ $0.insert(kind + " " + name).inserted }) else { return }
         catalogLog.notice("\(kind) @\(name) is hidden: a built-in command has that name")
     }
 
-    /// The draft's command and the text after it: "@question 量子计算" → (.question, "量子计算").
-    /// Nil without a known command (the "@" must be first, the name followed by a space).
     public static func parse(_ draft: String, in commands: [Command] = builtins,
                              trigger: String = "@") -> (command: Command, content: String)? {
         guard draft.hasPrefix(trigger), let space = draft.firstIndex(of: " ") else { return nil }
@@ -325,112 +228,53 @@ public struct Command: Hashable, Sendable {
         return (command, String(draft[draft.index(after: space)...]))
     }
 
-    /// Commands whose name starts with `prefix` (case-insensitive), in catalog order.
     public static func matching(_ prefix: String, in commands: [Command] = builtins) -> [Command] {
         let prefix = prefix.lowercased()
         return commands.filter { $0.name.hasPrefix(prefix) }
     }
 }
 
-// MARK: - Show in the @ list
-
-// A plugin or script extension command with suggestions can be taken out of the command list (Settings → Commands,
-// "Show in the @ list" under it, on by default), its suggestions as they are: kept in `Config.hiddenFromCommandList` by
-// a plugin's name or a command's id (`ScriptCommand.id`, which has a "/": never a plugin's name). Only while it has a
-// suggestion source: one that has none any more is in the list again, whatever the config says. A custom command of
-// type `suggestions` is never in it, and a built-in always is.
-
 extension InstalledPlugin {
-    /// It has a suggestion source: its plugin.json declares completions that were read (not only refused ones).
     public var hasSuggestions: Bool { !manifest.completions.isEmpty }
 
-    /// Left out of the command list (`Command.catalog`): it has suggestions and its name is in `hidden`.
     public func hidesFromCommandList(_ hidden: [String]) -> Bool { hasSuggestions && hidden.contains(name) }
 }
 
 extension ScriptCommand {
-    /// It has a suggestion source: a completion it declares that was read (not refused).
     public var hasSuggestions: Bool {
         if case .success? = completion { return true }
         return false
     }
 
-    /// Left out of the command list (`Command.catalog`): it has suggestions and its id is in `hidden`.
     public func hidesFromCommandList(_ hidden: [String]) -> Bool { hasSuggestions && hidden.contains(id) }
 }
 
 extension Config {
-    /// Whether the plugin or script extension command `id` (a plugin's name, a command's id) is shown in the command list
-    /// as far as "Show in the @ list" goes (`hiddenFromCommandList`): what its switch shows.
     public func showsInCommandList(_ id: String) -> Bool { !hiddenFromCommandList.contains(id) }
 
-    /// "Show in the @ list" for `id` turned on (taken off `hiddenFromCommandList`) or off (put on it once).
     public mutating func setShownInCommandList(_ id: String, _ shown: Bool) {
         hiddenFromCommandList.removeAll { $0 == id }
         if !shown { hiddenFromCommandList.append(id) }
     }
 }
 
-/// A command the user added in the config (`customCommands`), e.g.
-///
-///     { "name": "python", "type": "run", "argv": ["python3", "-c", "{input}"] }
-///
-/// - `prompt`: the text goes to the model with `prompt` as the instruction; the answer can be inserted.
-/// - `run`: `argv` runs in the background (no shell) with `{input}` replaced by the text, or the text
-///   on standard input (`stdin`); what it prints can be inserted.
-/// - `terminal`: `argv` runs in a new Terminal window; nothing is inserted.
-/// - `link`: `url` (with `{input}` in its query) opens in the browser with the text in it; nothing is
-///   inserted (`LinkTemplate`): `{ "name": "google", "type": "link", "url": "https://www.google.com/search?q={input}" }`.
-/// - `snippet`: `text` is inserted, its placeholders filled (`SnippetTemplate`); no AI, no program:
-///   `{ "name": "sig", "type": "snippet", "summary": "Email signature", "text": "Best,\nWei\n{cursor}" }`.
-/// - `suggestions`: a suggestion source, as a plugin's `completions` entry is (spec Suggestions v1, decision 24): typing
-///   `prefix` in any text field shows rows of what `argv` prints (its list, run with no input; with `query`, also run
-///   with what follows the prefix), Tab inserts one (`suggestionSource`, CommandSuggestions.swift). It is no @ command:
-///   never in the command list, its name after the magic key a word like any other (`Command.catalog`); its name is a
-///   custom command's all the same, unique among them, the built-ins' and the plugins':
-///   `{ "name": "jira", "type": "suggestions", "summary": "Jira issues", "prefix": "JIRA-", "argv": ["jira-list"] }`.
-///
-/// `{input}` always stays inside the one argument it is written in: the text is never parsed by a
-/// shell unless `argv` itself says so (`["zsh", "-c", "{input}"]`).
 public struct CustomCommand: Codable, Hashable, Sendable {
     public enum CommandType: String, Codable, Sendable {
         case prompt, run, terminal, link, snippet, suggestions
     }
 
-    /// Letters only, as typed after "@" (digits pick from the command list).
     public var name: String
     public var type: CommandType
-    /// Shown next to the name in the command list.
     public var summary: String?
-    /// `prompt`: the instruction for the model.
     public var prompt: String?
-    /// `run`, `terminal`, `suggestions`: the program and its arguments. A program without a "/" is looked up in the
-    /// user's shell PATH.
     public var argv: [String]?
-    /// `run`: what goes to the program's standard input (`{input}` is replaced); nil: nothing.
     public var stdin: String?
-    /// Type the text as Latin letters (code, paths). Default: true for `run` and `terminal`.
     public var ascii: Bool?
-    /// `run`, `suggestions`: the program is stopped after this many seconds (default 10; a source's 20 at most, its
-    /// query's 3).
     public var timeoutSeconds: Double?
-    /// Its icon in the command list: an SF Symbol name ("chart.bar") or one emoji ("🧮"), and a color (a system color's
-    /// name, "blue", or "#RRGGBB"); unset, one for its type (`IconToken.custom`). Settings → Commands sets them (its
-    /// Icon and Color).
     public var icon: String?
     public var color: String?
-    /// `link`: the web address, with `{input}` in its query (`LinkTemplate`).
     public var url: String?
-    /// `snippet`: the text it inserts, with its placeholders (`SnippetTemplate`).
     public var text: String?
-    /// `suggestions`: what a plugin's `completions` entry declares by these names, with its rules, limits and defaults
-    /// (docs/plugins.md, `CompletionDeclaration`; read as a source by `suggestionSource`), kept as config.json writes
-    /// them so that one that breaks a rule is refused with its reason (Settings shows it) rather than unreadable:
-    /// `prefix` the text a token starts with ("JIRA-"; required, not the magic key), `minChars` how many characters after
-    /// it before rows show (1), `compare` "prefix" or "exact" ("prefix"), `refresh` how often the list is run again
-    /// ("5m"…"7d", "1h"), `query` whether the program is also run with what follows the prefix (false), `queryMinChars`
-    /// from how many characters on (3), `insert` what a row inserts per app class (`{"default": "{arg}"}`;
-    /// `InsertPreset`).
     public var prefix: String?
     public var minChars: Int?
     public var compare: String?
@@ -468,7 +312,6 @@ public struct CustomCommand: Codable, Hashable, Sendable {
     public static let placeholder = "{input}"
     public static let defaultTimeout: Double = 10
 
-    /// A name of letters (what the command list can type), and what its type needs.
     public var isValid: Bool {
         guard !name.isEmpty, name.count <= 24, name.allSatisfy({ $0.isASCII && $0.isLetter }) else { return false }
         switch type {
@@ -480,7 +323,6 @@ public struct CustomCommand: Codable, Hashable, Sendable {
         }
     }
 
-    /// What keeps a snippet's text from being used: blank, or `{cursor}` twice.
     static func snippetProblem(_ text: String?) -> Problem? {
         guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .emptyText }
         return SnippetTemplate.parse(text).cursorCount > 1 ? .twoCursors : nil
@@ -488,30 +330,24 @@ public struct CustomCommand: Codable, Hashable, Sendable {
 
     public var typesLatin: Bool { ascii ?? Self.typesLatinByDefault(type) }
 
-    /// Programs take code and paths, typed as Latin letters; the AI and web pages take text as typed.
     public static func typesLatinByDefault(_ type: CommandType) -> Bool { type == .run || type == .terminal }
 
     public var timeout: Double { max(timeoutSeconds ?? Self.defaultTimeout, 0.1) }
 
-    /// `argv` with `{input}` replaced in each argument (each stays one argument).
     public func arguments(for input: String) -> [String] {
-        let text = substituted(input)  // Composer+Terminal.swift: what is checked as it leaves too
+        let text = substituted(input)
         return (argv ?? []).map { $0.replacingOccurrences(of: Self.placeholder, with: text) }
     }
 
-    /// What goes to standard input, if anything.
     public func standardInput(for input: String) -> String? {
         let text = substituted(input)
         return stdin.map { $0.replacingOccurrences(of: Self.placeholder, with: text) }
     }
 
-    /// Full-width punctuation a Chinese keyboard layout types, as the ASCII that code means by it:
-    /// `print（“牛逼”）` → `print("牛逼")`. Letters and Chinese text stay as they are.
     public static func halfWidth(_ text: String) -> String {
         String(text.flatMap { halfWidths[$0].map(Array.init) ?? [$0] })
     }
 
-    /// What `halfWidth` puts for each full-width mark, made once.
     private static let halfWidths: [Character: String] = [
         "（": "(", "）": ")", "【": "[", "】": "]", "「": "\"", "」": "\"", "『": "'", "』": "'",
         "“": "\"", "”": "\"", "‘": "'", "’": "'", "，": ",", "。": ".", "：": ":", "；": ";",
@@ -523,45 +359,25 @@ public struct CustomCommand: Codable, Hashable, Sendable {
 }
 
 extension CustomCommand {
-    /// Its name as Settings shows it: after the magic key (`@issues`), except a Suggestions command's, which is no @
-    /// command (0.6.8): used by its prefix, it is shown by its name alone.
     public func shownName(trigger: String) -> String { type == .suggestions ? name : trigger + name }
 
-    /// What keeps a definition from being saved, for the settings' editor.
     public enum Problem: Equatable, Sendable {
         case emptyName
-        /// Only letters can be typed after "@" (digits pick from the command list).
         case nameNotLetters
-        /// A built-in command, or another custom one, has this name.
         case nameTaken
         case emptyPrompt
         case emptyCommand
-        /// A quote in the command line isn't closed.
         case unbalancedQuote
-        /// A `link` command's address can't be used.
         case link(LinkTemplate.Problem)
-        /// A snippet without text.
         case emptyText
-        /// A snippet with `{cursor}` more than once.
         case twoCursors
-        /// A suggestion source without a prefix, or with one that isn't 1–16 letters, digits or . _ - # (not starting
-        /// with @).
         case badPrefix
-        /// A suggestion source whose prefix starts with the magic key (`Config.commandTrigger`), which opens the command
-        /// list there.
         case prefixIsMagicKey(String)
-        /// A suggestion source's `insert` with a template that isn't one (a `{` not closed).
         case badTemplate
-        /// A suggestion source stopped after more seconds than a list may take (`PluginManifest.maxTimeout`).
         case timeoutTooLong
-        /// Anything else the rules of a source refuse (a value out of range in config.json): the reason, as for a
-        /// plugin's completion entry (`CompletionRefusal.reason`, in English).
         case suggestions(String)
     }
 
-    /// The first problem with this definition among `others` (the other custom commands), the installed plugins'
-    /// names and `unread` (the names of the custom commands a later version wrote: `Config.unreadCustomCommandNames`),
-    /// or nil; a suggestion source's prefix also may not start with `trigger`, the magic key.
     public func problem(among others: [CustomCommand], plugins: [String] = [], unread: [String] = [],
                         trigger: String = "@") -> Problem? {
         let name = name.lowercased()
@@ -587,10 +403,6 @@ extension CustomCommand {
         return nil
     }
 
-    /// What an editor that shows only some of a command's fields starts its Save from, the command saved as a `type`
-    /// one: what config.json has that the form doesn't show kept (its `icon` and `color`, a `stdin` of its own like
-    /// "{input}\nquit\n", a source's `minChars`), the fields `type` doesn't use cleared. Turned into another type, only
-    /// its name, description, icon and color are kept. The editor then puts in what the form shows.
     public func kept(as type: CommandType) -> CustomCommand {
         var c = CustomCommand(name: name, type: type, summary: summary, icon: icon, color: color)
         guard type == self.type else { return c }
@@ -607,23 +419,11 @@ extension CustomCommand {
         return c
     }
 
-    // MARK: Editing the list by name
-
-    // Settings edits and deletes a command by the name it had when the editor or the Delete dialog opened, never by its
-    // place in the list: sync through iCloud may change the list meanwhile (another Mac deleted or added one), and a
-    // place would then be another command's, or none.
-
-    /// The commands of `list` other than the one named `original` (the one being edited; nil: one being added), names
-    /// matched ignoring case: what an edit's name is checked against (`problem(among:)`).
     public static func others(than original: String?, in list: [CustomCommand]) -> [CustomCommand] {
         guard let original = original?.lowercased() else { return list }
         return list.filter { $0.name.lowercased() != original }
     }
 
-    /// `list` with `command` saved: in place of the one named `original` wherever it is now, else (added, or deleted
-    /// elsewhere meanwhile) at the end. Nil when another command has its name by now.
-    /// Of two of one name (only a config edited by hand has them), the one that is `shown` (the command as the editor
-    /// or the Delete dialog opened on it) when it is still there, else the first.
     public static func saving(_ command: CustomCommand, as original: String?, in list: [CustomCommand],
                               shown: CustomCommand? = nil) -> [CustomCommand]? {
         let name = command.name.lowercased()
@@ -637,8 +437,6 @@ extension CustomCommand {
         return out
     }
 
-    /// `list` without the command named `name` (ignoring case): one only, of two of that name the one `shown` when it
-    /// is still there (see `saving`); as it is when there is none by now.
     public static func removing(_ name: String, from list: [CustomCommand], shown: CustomCommand? = nil) -> [CustomCommand] {
         guard let index = index(of: name, shown: shown, in: list) else { return list }
         var out = list
@@ -646,32 +444,19 @@ extension CustomCommand {
         return out
     }
 
-    /// Where the command named `name` (ignoring case) is in `list`: `shown` if it is there under that name, else the
-    /// first of that name.
     static func index(of name: String, shown: CustomCommand?, in list: [CustomCommand]) -> Int? {
         let name = name.lowercased()
         if let shown, shown.name.lowercased() == name, let index = list.firstIndex(of: shown) { return index }
         return list.firstIndex { $0.name.lowercased() == name }
     }
 
-    /// How a command line is written and split into arguments: as the Mac's command editor does it, or as a Windows
-    /// program reads its own, where `\` separates a path's folders (`C:\Tools\run.exe`) rather than escaping.
     public enum LineRules: Sendable {
-        /// A shell's words without its syntax: spaces separate them, "…" and '…' quote, \ escapes the next character.
         case shell
-        /// `CommandLineToArgvW`'s: spaces and tabs separate the arguments, "…" quotes, and a backslash is itself
-        /// except before a `"` (2n of them and a `"` are n and a quote that opens or closes; 2n + 1 are n and a `"`).
-        /// The program, first, is read as Windows reads a program's path: to the next space, or in quotes to the
-        /// next `"`, its backslashes as they are.
         case windows
 
-        /// The rules of the system the settings are made for: what a window there shows and sends is its line.
         public init(_ platform: SettingsPlatform) { self = platform == .windows ? .windows : .shell }
     }
 
-    /// Arguments as one line, quoted where needed: ["python3", "-c", "{input}"] → `python3 -c {input}`. With `.windows`,
-    /// an argument with a space, a tab or a `"` (or none at all) in quotes, its `"` and the backslashes before one
-    /// escaped; a path's backslashes as they are: `C:\Tools\run.exe "C:\My Files\a.txt"`.
     public static func commandLine(_ argv: [String], rules: LineRules = .shell) -> String {
         guard rules == .windows else {
             return argv.map { arg in
@@ -682,7 +467,6 @@ extension CustomCommand {
         return argv.enumerated().map { index, arg in
             let plain = !arg.isEmpty && !arg.unicodeScalars.contains { $0 == " " || $0 == "\t" || $0 == "\n" || $0 == "\u{0B}" || $0 == "\"" }
             if plain { return arg }
-            // The program: in quotes as it is (a file name has no `"`).
             if index == 0 { return "\"" + arg + "\"" }
             var out = "\""
             var backslashes = 0
@@ -690,19 +474,15 @@ extension CustomCommand {
                 if scalar == "\\" {
                     backslashes += 1
                 } else {
-                    // n backslashes before a `"` become 2n + 1: the `"` escaped.
                     if scalar == "\"" { out += String(repeating: "\\", count: backslashes + 1) }
                     backslashes = 0
                 }
                 out.unicodeScalars.append(scalar)
             }
-            // n backslashes before the closing `"` become 2n.
             return out + String(repeating: "\\", count: backslashes) + "\""
         }.joined(separator: " ")
     }
 
-    /// A command line split into arguments (`rules`; by default the Mac's): spaces separate them, "…" and '…' quote, \
-    /// escapes the next character. No other shell syntax: `;`, `|`, `$` are plain text. Nil if a quote isn't closed.
     public static func arguments(fromCommandLine line: String, rules: LineRules = .shell) -> [String]? {
         if rules == .windows { return windowsArguments(line) }
         var args: [String] = []
@@ -742,10 +522,6 @@ extension CustomCommand {
         return args
     }
 
-    /// `line` split as `CommandLineToArgvW` splits it (Wine's reading of it, which Windows' own agrees with): the
-    /// program to the first space or tab, or in quotes to the next `"`; then the arguments, where three `"` in a row in
-    /// quotes are a `"`. Unlike it, a line of blanks is no argument (not the program's own path), the blanks before the
-    /// program are skipped, and a quote not closed is nil, as with the Mac's rules.
     private static func windowsArguments(_ line: String) -> [String]? {
         func isBlank(_ c: Unicode.Scalar) -> Bool { c == " " || c == "\t" }
         var rest = Array(line.unicodeScalars)[...]
@@ -773,7 +549,6 @@ extension CustomCommand {
         while let c = rest.first, isBlank(c) { rest = rest.dropFirst() }
         guard !rest.isEmpty else { return args }
         var current = String.UnicodeScalarView()
-        // Quotes: odd while in quotes. Backslashes: those just before, which a `"` makes half as many.
         var quotes = 0, backslashes = 0
         while let c = rest.first {
             if isBlank(c), quotes == 0 {
@@ -819,25 +594,14 @@ extension CustomCommand {
     }
 }
 
-/// A file, folder or app found for `@open`.
 public struct SearchResult: Equatable, Sendable {
-    /// Shown in the panel ("Calculator", "报告.pdf").
     public var name: String
     public var path: String
-    /// A folder (not an app bundle): Tab goes into it.
     public var isFolder: Bool
-    /// Shown next to the name; what ⌘C copies instead of the path (a task's reply).
     public var detail: String?
-    /// Found by what is in it, not by its name: its row says so (「内容」).
     public var matchedContent: Bool
-    /// The name a Chinese interface shows instead of `name`, when known (an app's 计算器). Picked when the
-    /// row is drawn: the interface language may change while the results are up.
     public var chineseName: String?
-    /// Opening it shows it in the file manager instead (a script or a program, which opening would run: the Mac's
-    /// `FileOpenPolicy`); its row says so.
     public var reveals: Bool
-    /// The bundle ID of the app it opens (nil: not an app, or not known), as the platform read it where it made the
-    /// result, off the key's thread: the one @ list shows one row for the copies of an app (`OneAt.unlisted`).
     public var bundleID: String?
 
     public init(name: String, path: String, isFolder: Bool = false, detail: String? = nil, matchedContent: Bool = false,
@@ -850,15 +614,12 @@ public struct SearchResult: Equatable, Sendable {
         self.reveals = reveals
     }
 
-    /// A background task in the list (`@tasks`): its "path" names the session to open.
     public static let agentPrefix = "claude-agent:"
     public var agentID: String? { path.hasPrefix(Self.agentPrefix) ? String(path.dropFirst(Self.agentPrefix.count)) : nil }
 
-    /// A web address in the list (`@open github.com`): opened in the default browser. A coding app's link a conversation
-    /// goes on by (`ChatHandoff`'s claude:// and codex://) is opened as a link too, never a file.
     public var webURL: URL? {
         let scheme = path.prefix(9).lowercased()
-        guard ["http://", "https://", "claude://", "codex://"].contains(where: scheme.hasPrefix) else { return nil }  // HTTPS:// too
+        guard ["http://", "https://", "claude://", "codex://"].contains(where: scheme.hasPrefix) else { return nil }
         return URL(string: path)
     }
 }

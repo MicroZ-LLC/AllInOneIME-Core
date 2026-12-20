@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="9.2169e-05">
+
+  </testsuite>
+  <testsuite name="TestResults" errors="0" tests="2" failures="1" skipped="0" time="0.000726793">
+    <testcase classname="Mod.Suite" name="passes()" time="0.00010611"/>
+    <testcase classname="Mod.Suite" name="a()" time="0.000261794">
+      <failure message="Issue recorded (error): the probe failed"/>
+    </testcase>
+  </testsuite>
+  <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="0.000128363">
+
+  </testsuite>
+</testsuites>

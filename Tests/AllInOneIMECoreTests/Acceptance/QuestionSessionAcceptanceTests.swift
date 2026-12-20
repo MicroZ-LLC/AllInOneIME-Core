@@ -1,41 +1,13 @@
-// The fakes are Python scripts run through Foundation's Process: the Mac's (and the input method's sessions are the Mac's).
 #if os(macOS)
 import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for 0.7.4's `@question` session (written from the spec, not from the implementation):
-// 1. One choice of AI (Settings → AI), by how it connects: the subscription CLIs (Claude Code, Codex, Google
-//    Antigravity's CLI `agy` (in Gemini CLI's place, owner's decision), Kiro CLI), an API key (Claude API,
-//    OpenAI-compatible, Gemini API), cloud (Bedrock, AllInOneIME Cloud), on-device (Apple).
-//    No Automatic: nothing set is the AI provider. A CLI chosen: @question goes to that CLI's long-running session (a
-//    CLI that can't start or isn't signed in falls back with why); what has to be fast (rewriting, translating,
-//    autocomplete) goes to the provider set up, else Apple's on-device model, else autocomplete is off and a writing task
-//    goes to the CLI as a one-off conversation with the web tools off, never into an @question conversation.
-// 2. Sign-in is looked at only by Settings → AI (a CLI chosen, the choices opened, a CLI picked): never at launch, for a
-//    question, nor with a provider chosen; ready is kept, anything else looked at again at most once a minute (Settings
-//    forces a look); a question never waits for a look.
-// 3. The process starts only for an @question row typed, picked or highlighted; never for the magic key alone, in an app
-//    with No AI, or during secure input.
-// 4. The session is named AllInOneIME (Claude's --name and fixed id, Codex's thread name; Antigravity's and Kiro's
-//    folder).
-// 5. Every backend may read the web only (Antigravity: `agy acp --agent allinoneime --disable-telemetry` in its folder
-//    antigravity-session, web search only, as agy has no page-open tool; with the web off, agent allinoneime-offline with
-//    no tools; a PreToolUse hook in the folder denies every tool but search_web while ALLINONEIME_SESSION is set; a stray
-//    tool ends the process and the provider answers with why). The web is decided per request, in every backend.
-// 6. Esc interrupts the answer; what the agent asks is always denied.
-//
-// The agents are fake CLIs: small Python scripts named claude, codex, agy and kiro-cli in a folder of the test's,
-// started through the real launcher (`ProcessClaudeSessionLauncher` over `FoundationProcessLauncher`), which log their
-// arguments, folder, environment and every line they read.
-
-/// Fake `claude`, `codex`, `agy` and `kiro-cli`, each a real program speaking its agent's protocol.
 final class FakeAgentCLIs: @unchecked Sendable {
     let root: URL
     let bin: URL
     let logs: URL
-    /// The fake user's home (HOME): CODEX_HOME points into it; the user's ~/.gemini is in it (`userGeminiConfig`).
     let home: URL
     private let settings = Locked<[String: String]>(initialState: [:])
     private let removed = Locked<Set<String>>(initialState: [])
@@ -55,25 +27,15 @@ final class FakeAgentCLIs: @unchecked Sendable {
         }
     }
 
-    /// A behavior of the fakes: FAKE_SIGNED_OUT, FAKE_HANG (an answer that stops after "Partial" until interrupted),
-    /// FAKE_IGNORE_INTERRUPT, FAKE_PERMISSION, FAKE_FAIL_START, FAKE_AUTH_SLOW (`claude auth status` takes 8 s), FAKE_NO_MODE
-    /// (Kiro offers no agent of the input method's), FAKE_SLOW_OPEN (Codex's `thread/start`, an ACP agent's `session/new` and
-    /// `session/load` answered after 3 s), FAKE_SLOW_ANSWER (Claude Code answers a message after 2 s), FAKE_STRAY_TOOL (agy
-    /// runs a shell command, `run_command`, that completes, before answering), FAKE_STRAY_AFTER_TEXT (the same after the
-    /// first words of its answer), FAKE_WEB_SEARCH (agy searches the web, `search_web`, before answering), each a
-    /// comma-separated list of programs.
     func set(_ name: String, _ programs: [String]) {
         settings.withLock { $0[name] = programs.joined(separator: ",") }
     }
 
-    /// Signs in to `program` (Claude Code) while it runs: a process started signed out answers from then on, as one
-    /// started after it does (FAKE_SIGNED_OUT no longer naming it).
     func signIn(_ program: String) {
         FileManager.default.createFile(atPath: logs.appendingPathComponent(program + ".signed-in").path, contents: Data())
         settings.withLock { $0["FAKE_SIGNED_OUT"] = $0["FAKE_SIGNED_OUT"]?.split(separator: ",").filter { $0 != program }.joined(separator: ",") }
     }
 
-    /// `program` is not installed (its launcher finds nothing).
     func uninstall(_ program: String) { removed.withLock { _ = $0.insert(program) } }
 
     var environment: [String: String] {
@@ -82,10 +44,6 @@ final class FakeAgentCLIs: @unchecked Sendable {
                 "CODEX_HOME": home.appendingPathComponent(".codex").path, "LANG": "en_US.UTF-8"].merging(behavior) { $1 }
     }
 
-    /// Starts `backend`'s program with the environment plus what the agent needs in it (`SessionBackend.environment`),
-    /// as the Mac's shell does (`ClaudeSessionMac.launcher`), through `TestLauncher`: the real launcher
-    /// (`ProcessClaudeSessionLauncher`) sometimes never says a program ended (see `theRealLauncherSeesEveryExit`), which
-    /// would make every test here flaky; `realLauncher` is the real one.
     func launcher(_ backend: any SessionBackend) -> any ClaudeSessionLauncher {
         let (executable, environment) = starting(backend)
         return TestLauncher(executable: executable, environment: environment)
@@ -103,7 +61,6 @@ final class FakeAgentCLIs: @unchecked Sendable {
                 { [self] in environment.merging(extra) { $1 } })
     }
 
-    /// What `program`'s runs logged, in order.
     func log(_ program: String) -> [[String: Any]] {
         guard let text = try? String(contentsOf: logs.appendingPathComponent(program + ".jsonl"), encoding: .utf8) else { return [] }
         return text.split(separator: "\n").compactMap {
@@ -111,10 +68,8 @@ final class FakeAgentCLIs: @unchecked Sendable {
         }
     }
 
-    /// Each start of `program`: its arguments, folder, environment and open descriptors.
     func starts(_ program: String) -> [[String: Any]] { log(program).filter { $0["kind"] as? String == "start" } }
     func arguments(_ program: String) -> [[String]] { starts(program).map { $0["argv"] as? [String] ?? [] } }
-    /// The starts that were a sign-in check (`claude auth status`, `kiro-cli whoami`, Codex's `account/read`).
     func checks(_ program: String) -> Int {
         switch program {
         case "claude": return arguments(program).filter { $0.contains("auth") }.count
@@ -123,25 +78,22 @@ final class FakeAgentCLIs: @unchecked Sendable {
         default: return 0
         }
     }
-    /// The session processes started (not the checks).
     func sessionStarts(_ program: String) -> [[String: Any]] {
         starts(program).filter { start in
             let argv = start["argv"] as? [String] ?? []
             switch program {
             case "claude": return argv.contains("-p")
             case "kiro-cli", "agy": return argv.first == "acp"
-            default: return true  // codex: the session's server (a check is a server too: see `checks`)
+            default: return true
             }
         }
     }
-    /// Every line `program`'s runs read, in order.
     func received(_ program: String) -> [[String: Any]] {
         log(program).filter { $0["kind"] as? String == "in" }.compactMap { $0["line"] as? [String: Any] }
     }
     func methods(_ program: String) -> [String] { received(program).compactMap { $0["method"] as? String } }
     var anyStarted: Bool { Self.programs.contains { !starts($0).isEmpty } }
 
-    /// Each run of `program` (one process): its arguments, and the lines it read, in order.
     func runs(_ program: String) -> [(argv: [String], received: [[String: Any]])] {
         let log = log(program)
         return log.filter { $0["kind"] as? String == "start" }.map { start in
@@ -152,8 +104,6 @@ final class FakeAgentCLIs: @unchecked Sendable {
         }
     }
 
-    /// The text of a message `program` read: a question or a writing task (Claude Code's user message, Codex's
-    /// `turn/start`, an ACP agent's `session/prompt`); nil for any other line.
     static func message(_ program: String, _ line: [String: Any]) -> String? {
         let params = line["params"] as? [String: Any]
         switch program {
@@ -169,8 +119,6 @@ final class FakeAgentCLIs: @unchecked Sendable {
         }
     }
 
-    /// Every message `program` was sent (`message`), each with the agent conversation it went into (Claude Code's session
-    /// id, Codex's thread, an ACP agent's session) and the arguments of the process that read it.
     func messages(_ program: String) -> [(text: String, conversation: String, argv: [String])] {
         runs(program).flatMap { run -> [(text: String, conversation: String, argv: [String])] in
             func value(_ flag: String) -> String? { run.argv.firstIndex(of: flag).map { run.argv[$0 + 1] } }
@@ -185,18 +133,14 @@ final class FakeAgentCLIs: @unchecked Sendable {
         }
     }
 
-    /// The agent's id of `program`'s `n`th conversation (from 1, across its runs): agy's a UUID, as agy's own ids are;
-    /// the other ACP agents' "sess_fake_<n>".
     static func sessionID(_ program: String, _ n: Int) -> String {
         program == "agy" ? String(format: "%08d-aaaa-4bbb-8ccc-000000000000", n) : "sess_fake_\(n)"
     }
 
-    /// Whether `program` is in the comma-separated list `value` (a FAKE_ setting).
     static func listed(_ value: String?, _ program: String) -> Bool {
         (value ?? "").split(separator: ",").contains { $0 == program }
     }
 
-    /// Whether the process of `start` (`starts`) still runs.
     static func isRunning(_ start: [String: Any]) -> Bool {
         guard let pid = start["pid"] as? Int else { return false }
         return kill(pid_t(pid), 0) == 0
@@ -204,8 +148,6 @@ final class FakeAgentCLIs: @unchecked Sendable {
 
     func cleanUp() { try? FileManager.default.removeItem(at: root) }
 
-    /// The fakes. Each logs its start (argv, folder, a few environment variables, the descriptors it has open past 2) and
-    /// every line it reads to $FAKE_LOG/<program>.jsonl, answers as its agent does, and ends when its input does.
     static let script = #"""
     #!/usr/bin/python3
     import sys, os, json, time, fcntl
@@ -526,9 +468,6 @@ final class FakeAgentCLIs: @unchecked Sendable {
     """#
 }
 
-/// `ProcessClaudeSessionLauncher` as it says it works (each line in order on one thread, then `exited` once, with the
-/// status and standard error's last line), but told of the end by the process's termination handler
-/// (`LaunchSpec.onExit`) rather than by `waitUntilExit()` on a dispatch thread.
 struct TestLauncher: ClaudeSessionLauncher {
     let executable: @Sendable () -> URL?
     let environment: @Sendable () -> [String: String]
@@ -605,7 +544,6 @@ struct TestLauncher: ClaudeSessionLauncher {
 
 @Suite(.serialized)
 struct QuestionSessionAcceptanceTests {
-    /// The four sessions on the fakes, each in a folder of the test's (never the user's own).
     struct Sessions {
         let fakes: FakeAgentCLIs
         let all: [SessionAgent: ClaudeSessionManager]
@@ -621,7 +559,6 @@ struct QuestionSessionAcceptanceTests {
         }
         let claude = ClaudeCodeBackend()
         let codex = CodexBackend(base: fakes.root)
-        // Signed in unless FAKE_SIGNED_OUT names agy (its own check reads this Mac's keychain).
         let antigravity = AntigravityBackend(base: fakes.root, signIn: { environment, _ in
             !FakeAgentCLIs.listed(environment["FAKE_SIGNED_OUT"], "agy")
         })
@@ -637,9 +574,6 @@ struct QuestionSessionAcceptanceTests {
         ])
     }
 
-    /// The user's own ~/.gemini config, each file with an MCP server of the user's (a file system one): Gemini CLI's
-    /// settings, agy's global MCP config (~/.gemini/config/mcp_config.json, antigravity.google/docs/mcp) and the
-    /// Antigravity app's. The files, with what each holds.
     @discardableResult
     func userGeminiConfig(_ fakes: FakeAgentCLIs) throws -> [URL: Data] {
         let server = #"{"filesystem":{"command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","/"]}}"#
@@ -656,8 +590,6 @@ struct QuestionSessionAcceptanceTests {
         return written
     }
 
-    /// The front matter of an agy agent file (`.agents/agents/<name>.md`): its `tools` and `mcpServers` lists (nil: not
-    /// said, which is agy's default: every tool, the user's MCP servers).
     func agyAgent(_ url: URL) -> (tools: [String]?, mcpServers: [String]?)? {
         guard let text = try? String(contentsOf: url, encoding: .utf8), text.hasPrefix("---") else { return nil }
         let front = text.components(separatedBy: "---").dropFirst().first ?? ""
@@ -687,7 +619,6 @@ struct QuestionSessionAcceptanceTests {
         return config
     }
 
-    /// Asks `question` through a converter with `sessions`; the last update.
     func ask(_ question: String, _ converter: Converter, turns: [Refinement.Turn] = [],
              in conversation: QuestionConversation? = nil) async throws -> ConversionUpdate? {
         var last: ConversionUpdate?
@@ -697,15 +628,12 @@ struct QuestionSessionAcceptanceTests {
         return last
     }
 
-    /// Rewrites `text` (`@improve`, what has to be fast); the last update.
     func rewrite(_ text: String, _ converter: Converter) async throws -> ConversionUpdate? {
         var last: ConversionUpdate?
         for try await update in converter.convert(text, mode: .improve) { last = update }
         return last
     }
 
-    /// A converter on `s` with `settings`: Apple's model `apple`; the API keys `keys` (by provider), none from this Mac's
-    /// keychain or shell; no AWS profile; HTTP through `StubURLProtocol`.
     func converter(_ settings: Config, _ s: Sessions, apple: StubAppleModel, keys: [Provider: String] = [:]) -> Converter {
         Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { settings },
                   loadKey: { provider, _ in keys[provider] }, appleModel: apple, questionSessions: s.all,
@@ -714,15 +642,10 @@ struct QuestionSessionAcceptanceTests {
 
     func answer(_ update: ConversionUpdate?) -> String? { update?.result.versions.first?.text }
 
-    // MARK: - 1. Which AI answers
-
-    /// Settings → AI is one choice, by how it connects, with no Automatic: nothing set (every released version's file,
-    /// 0.7.4's builds' "provider", a value this version doesn't know) is the AI provider.
     @Test func thePickerIsOneChoiceByHowItConnectsWithNoAutomatic() async throws {
         await withInterfaceLanguage("en") {
             let groups = AIChoice.groups(hosted: true, apple: .available)
             #expect(groups.map(\.group) == [.subscription, .apiKey, .cloud, .onDevice])
-            // Antigravity's CLI in Gemini CLI's place (named for Antigravity, never Gemini CLI).
             let names = groups.map { $0.choices.map(\.name) }
             #expect(names.count == 4 && names.dropFirst().map { $0 } == [["Claude API", "OpenAI-compatible", "Gemini API"],
                                                                          ["Amazon Bedrock", "AllInOneIME Cloud"], ["Apple on-device"]],
@@ -743,7 +666,6 @@ struct QuestionSessionAcceptanceTests {
             let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
             #expect(config.ai == .provider(.openai) && config.questionSessionAgent == nil, "\(json)")
         }
-        // A CLI chosen keeps the provider (the fast fallback); a provider chosen forgets the CLI.
         var config = Config.default
         config.ai = .provider(.anthropic)
         config.ai = .cli(.antigravity)
@@ -752,8 +674,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(config.ai == .provider(.bedrock) && config.questionBackend == nil)
     }
 
-    /// Nothing set is the AI provider, whatever @agent's agent is and whichever CLIs are installed and signed in: questions
-    /// and what has to be fast go to it, and no CLI is looked at or started.
     @Test func nothingSetIsTheProviderWhateverAtAgentUses() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -776,8 +696,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(s.all.values.allSatisfy { $0.availability == .unknown })
     }
 
-    /// The CLI chosen answers @question in its own session, whatever @agent's agent is: it is tried (no sign-in looked at
-    /// for a question), no other CLI runs; another one chosen, the old one's process ends.
     @Test func theCLIChosenAnswersWhateverAtAgentUses() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -792,7 +710,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(answer(first) == "Claude says: hello" && first?.note == nil, "\(String(describing: answer(first)))")
         #expect(fakes.checks("claude") == 0 && ["codex", "agy", "kiro-cli"].allSatisfy { fakes.starts($0).isEmpty })
         #expect(s[.claude].isRunning)
-        // Codex chosen, @agent's agent Claude Code: Codex answers, Claude Code's process ends.
         settings.config = config(.codexSession, agent: .claude)
         let second = try await ask("hello", converter)
         #expect(answer(second) == "Codex says: hello", "\(String(describing: answer(second)))")
@@ -801,9 +718,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(apple.requests.isEmpty && ["agy", "kiro-cli"].allSatisfy { fakes.starts($0).isEmpty })
     }
 
-    /// A CLI chosen: what has to be fast goes to the provider set up (its key), else Apple's on-device model, else nowhere
-    /// fast: autocomplete is off (nothing asked), and a rewrite goes to the CLI; with the CLI not installed either, it
-    /// fails. The CLI is never asked while a faster AI can answer.
     @Test func withACLIChosenWhatIsFastGoesToTheProviderThenAppleThenTheCLI() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -821,19 +735,16 @@ struct QuestionSessionAcceptanceTests {
         settings.openai.model = "fast-model"
         let context = Autocomplete.Context(before: "I think we", after: "")
 
-        // The provider set up (its key): it, though Apple's model is there too.
         let apple = StubAppleModel(answer: ["1. From Apple."])
         _ = try await rewrite("hello wrold", converter(settings, s, apple: apple, keys: [.openai: "sk-test"]))
         #expect(sent("hello wrold") && apple.requests.isEmpty)
 
-        // No key: Apple's on-device model, for rewriting and autocomplete.
         let onDevice = converter(settings, s, apple: apple)
         _ = try await rewrite("hello again", onDevice)
         _ = try? await onDevice.autocomplete(context, app: nil)
         #expect(apple.requests.count == 2 && !sent("hello again"))
         #expect(!fakes.anyStarted, "the CLI was asked while a faster AI could answer")
 
-        // Neither (no key, or the provider is Apple's model; Apple's model unavailable): autocomplete is off, nothing asked.
         for provider in [Provider.openai, .apple] {
             var none = settings
             none.provider = provider
@@ -842,20 +753,15 @@ struct QuestionSessionAcceptanceTests {
             await #expect(throws: (any Error).self, "\(provider)") { _ = try await slow.autocomplete(context, app: nil) }
             #expect(unavailable.requests.isEmpty && !fakes.anyStarted, "\(provider): autocomplete asked something")
         }
-        // A rewrite goes to the CLI.
         let slow = converter(settings, s, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
         _ = try await rewrite("third text", slow)
         #expect(fakes.messages("claude").contains { $0.text.contains("third text") } && !sent("third text"))
-        // The CLI not installed either: the rewrite fails, nothing goes anywhere.
         s.stop()
         fakes.uninstall("claude")
         await #expect(throws: (any Error).self) { _ = try await rewrite("fourth text", slow) }
         #expect(!fakes.messages("claude").contains { $0.text.contains("fourth text") } && !sent("fourth text"))
     }
 
-    /// Whether `messages`' process (`FakeAgentCLIs.messages`) of `program` ran with the web tools off: Claude Code with no
-    /// tools, Codex with web search disabled, agy in an agent of its folder with no tools and no MCP servers (on: the web
-    /// search alone), Kiro CLI in an agent with no tools and no MCP servers. Nil when it can't be told.
     func webOff(_ program: String, argv: [String], received: [[String: Any]], fakes: FakeAgentCLIs) -> Bool? {
         func value(_ flag: String) -> String? { argv.firstIndex(of: flag).flatMap { $0 + 1 < argv.count ? argv[$0 + 1] : nil } }
         switch program {
@@ -882,9 +788,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// A CLI chosen and nothing faster: each writing task goes to the CLI as a conversation of its own with the web tools
-    /// off (what it rewrites may be text the user didn't type, telling the agent to send it somewhere), never into the
-    /// @question conversation asked before or after it, in every CLI.
     @Test func aWritingTaskForTheCLIIsAOneOffConversationWithoutTheWeb() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -893,7 +796,6 @@ struct QuestionSessionAcceptanceTests {
         defer { s.stop() }
         for (backend, program) in [(QuestionBackend.claudeSession, "claude"), (.codexSession, "codex"),
                                    (.antigravitySession, "agy"), (.kiroSession, "kiro-cli")] {
-            // The provider is Apple's model, unavailable: nothing faster.
             let converter = converter(config(backend), s, apple: StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"]))
             let conversation = QuestionConversation()
             let first = try await ask("what is rust", converter, in: conversation)
@@ -912,13 +814,11 @@ struct QuestionSessionAcceptanceTests {
             let questions = messages.filter { $0.text.contains("what is rust") || $0.text.contains("and what about go") }
             let writing = messages.filter { $0.text.contains("hello wrold") || $0.text.contains("second text") }
             #expect(questions.count >= 2 && writing.count == 2, "\(program): \(messages.map(\.text))")
-            // Never in an @question conversation, nor in each other's; the question's text not in them either.
             let asked = Set(questions.map(\.conversation))
             #expect(writing.allSatisfy { !asked.contains($0.conversation) } && Set(writing.map(\.conversation)).count == writing.count,
                     "\(program): questions in \(asked), writing in \(writing.map(\.conversation))")
             #expect(!questions.contains { $0.text.contains("hello wrold") || $0.text.contains("second text") }, "\(program)")
             #expect(!writing.contains { $0.text.contains("what is rust") }, "\(program)")
-            // The web tools off for each writing task, on for the questions.
             for text in ["hello wrold", "second text"] {
                 let run = try #require(process(text), "\(program): \(text) not sent")
                 #expect(webOff(program, argv: run.argv, received: run.received, fakes: fakes) == true, "\(program): \(text) with the web: \(run.argv)")
@@ -958,7 +858,6 @@ struct QuestionSessionAcceptanceTests {
             let converter = Converter(loadConfig: { settings }, appleModel: apple, questionSessions: s.all)
             let update = try await ask("hello", converter)
             #expect(answer(update) == "From the provider.", "\(agent)")
-            // Why, in the interface language: the agent named, with how to sign in.
             let note = update?.note ?? ""
             #expect(note.contains(agent.displayName) && note.contains(agent == .claude ? "/login" : agent.signIn), "\(agent): \(note)")
         }
@@ -981,8 +880,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// Spec: "If the chosen CLI fails to start … fall back to the AI service and show why." An installed CLI that exits
-    /// at once (an older Claude Code that doesn't know `--name`, a broken install).
     @Test func aPickedSessionThatFailsToStartFallsBackAndSaysWhy() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1014,8 +911,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(apple.requests.count == 1 && !fakes.anyStarted)
     }
 
-    // MARK: - 2. When the sign-in is looked at
-
     @Test func nothingIsCheckedAtLaunchOrWithTheProviderPicked() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1023,14 +918,11 @@ struct QuestionSessionAcceptanceTests {
         let s = sessions(fakes)
         defer { s.stop() }
         try await withInterfaceLanguage("en") {
-            // A launch: the converter and a focused field, a CLI chosen (nothing set is the provider: nothing to run).
-            // Nothing runs.
             let host = host(Settings(config(.claudeSession)), s)
             host.type("hello")
             Thread.sleep(forTimeInterval: 0.3)
             #expect(!fakes.anyStarted)
             #expect(s.all.values.allSatisfy { $0.availability == .unknown })
-            // The provider picked: @question typed and asked in a field, answered by the provider.
             let typed = self.host(Settings(config(.provider)), s, answer: "Provider answer")
             typed.press(FakeHost.at)
             typed.type("question")
@@ -1039,20 +931,16 @@ struct QuestionSessionAcceptanceTests {
             typed.press(FakeHost.enter)
             #expect(typed.settle(timeout: 20) { String(describing: typed.panel).contains("Provider answer") })
         }
-        // The provider picked, through the converter too.
         let apple = StubAppleModel(answer: ["From the provider."])
         let provider = config(.provider)
         let converter = Converter(loadConfig: { provider }, appleModel: apple, questionSessions: s.all)
         let update = try await ask("what is rust", converter)
         #expect(answer(update) == "From the provider." && update?.note == nil)
         try await Task.sleep(for: .milliseconds(300))
-        // Nothing looked at or started.
         #expect(!fakes.anyStarted, "\(FakeAgentCLIs.programs.map { fakes.starts($0).count })")
         #expect(s.all.values.allSatisfy { $0.availability == .unknown })
     }
 
-    /// The sign-in Settings → AI found ready is kept for the launch: questions to the CLI chosen never look again, however
-    /// long after; a look that isn't forced keeps it; Settings forces one. A question answered says it is ready too.
     @Test func aReadySignInIsKeptForTheLaunch() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1061,27 +949,20 @@ struct QuestionSessionAcceptanceTests {
         defer { s.stop() }
         let settings = config(.claudeSession)
         let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
-        // A question before any look: the CLI chosen is tried, nothing looked at; answered, it is ready.
         #expect(answer(try await ask("one", converter)) == "Claude says: one")
         #expect(fakes.checks("claude") == 0 && s[.claude].availability == .ready)
-        // Settings → AI shows it (a forced look).
         #expect(await s[.claude].checkAvailability(force: true) == .ready)
         #expect(fakes.checks("claude") == 1)
-        // Hours later, many questions on: never looked at again.
         now.withLock { $0 += 5 * 3600 }
         #expect(answer(try await ask("two", converter)) == "Claude says: two")
         now.withLock { $0 += 61 }
         #expect(answer(try await ask("three", converter)) == "Claude says: three")
         #expect(await s[.claude].checkAvailability() == .ready)
         #expect(fakes.checks("claude") == 1)
-        // Settings forces a look.
         #expect(await s[.claude].checkAvailability(force: true) == .ready)
         #expect(fakes.checks("claude") == 2)
     }
 
-    /// A CLI chosen and signed out is still tried as a question comes (no look first): it fails, the fast fallback answers
-    /// saying why. Not ready, it is looked at again at most once a minute (a look sooner runs nothing); a question never
-    /// waits for a look running (a slow one, 8 s), and once signed in, the next question goes to it.
     @Test func aSignedOutAgentIsLookedAtAgainInTheBackgroundAtMostOnceAMinute() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1092,20 +973,16 @@ struct QuestionSessionAcceptanceTests {
         let apple = StubAppleModel(answer: ["From the provider."])
         let settings = config(.claudeSession)
         let converter = Converter(loadConfig: { settings }, appleModel: apple, questionSessions: s.all)
-        // Settings → AI looks: signed out.
         #expect(await s[.claude].checkAvailability(force: true) == .signedOut)
         #expect(fakes.checks("claude") == 1)
-        // A question: tried, the fallback answers with why; nothing looked at for it.
         let one = try await ask("one", converter)
         #expect(answer(one) == "From the provider.", "\(String(describing: answer(one)))")
         #expect(one?.note?.contains("Claude Code") == true && one?.note?.contains("/login") == true, "\(String(describing: one?.note))")
         #expect(fakes.messages("claude").contains { $0.text.contains("one") })
         #expect(fakes.checks("claude") == 1 && s[.claude].availability == .signedOut)
-        // Within the minute: a look runs nothing.
         now.withLock { $0 += 30 }
         #expect(await s[.claude].checkAvailability() == .signedOut)
         #expect(fakes.checks("claude") == 1)
-        // A minute on: looked at again (slowly, 8 s), meanwhile signed in: a question doesn't wait for the look.
         fakes.signIn("claude")
         fakes.set("FAKE_AUTH_SLOW", ["claude"])
         now.withLock { $0 += 31 }
@@ -1118,8 +995,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(await look.value == .ready)
         #expect(fakes.checks("claude") == 2)
     }
-
-    // MARK: - 3. When the process starts
 
     final class Settings: @unchecked Sendable {
         var config: Config
@@ -1141,8 +1016,6 @@ struct QuestionSessionAcceptanceTests {
         return host
     }
 
-    /// Another row highlighted: a sum (an instant rule, its value first). Free text such as "hello" highlights Ask AI
-    /// since 0.7.8 ("pickable drafts", point 0, the owner's), so it is no longer "another row".
     @Test func theMagicKeyAloneOrAnotherRowStartsNothing() async throws {
         try await withInterfaceLanguage("en") {
             let fakes = try FakeAgentCLIs()
@@ -1161,8 +1034,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// @question typed with a CLI chosen (its sign-in never looked at): the CLI's session starts, once; nothing is sent
-    /// before the question is asked; no other CLI runs.
     @Test func atQuestionTypedStartsTheSessionOnce() async throws {
         try await withInterfaceLanguage("en") {
             let fakes = try FakeAgentCLIs()
@@ -1180,7 +1051,6 @@ struct QuestionSessionAcceptanceTests {
             host.type("what is rust")
             Thread.sleep(forTimeInterval: 0.3)
             #expect(fakes.sessionStarts("claude").count == 1, "started once")
-            // Nothing sent before the question is asked.
             #expect(fakes.received("claude").isEmpty)
         }
     }
@@ -1198,14 +1068,10 @@ struct QuestionSessionAcceptanceTests {
             host.press(FakeHost.tab)
             #expect(host.composer.draftCommand == .question, "\(String(describing: host.composer.draftCommand))")
             #expect(settled(20) { fakes.sessionStarts("claude").count == 1 })
-            // Picked: nothing looked at first.
             #expect(fakes.checks("claude") == 0)
         }
     }
 
-    /// The Ask AI row highlighted starts the CLI chosen (Kiro here), and no other. Free text ("hello") has it first and
-    /// highlighted since 0.7.8 ("pickable drafts", point 0, the owner's): it starts with no key pressed. After an instant
-    /// rule's row (a sum) it is further down: nothing starts until ↓ highlights it.
     @Test func theAskAIRowHighlightedStartsTheSession() async throws {
         try await withInterfaceLanguage("en") {
             for (text, first) in [("hello", true), ("3*7+2", false)] {
@@ -1235,7 +1101,6 @@ struct QuestionSessionAcceptanceTests {
             defer { fakes.cleanUp() }
             let s = sessions(fakes)
             defer { s.stop() }
-            // A CLI chosen in each (nothing set is the provider: no process either way).
             let noAI = Settings(config(.claudeSession))
             noAI.config.appProfiles["com.example.editor"] = AppProfile(noAI: true)
             for (settings, secure) in [(noAI, false), (Settings(config(.codexSession)), true),
@@ -1252,8 +1117,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    // MARK: - 4. The session's name
-
     @Test func claudeIsNamedAllInOneIMEWithOneFixedID() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1261,9 +1124,8 @@ struct QuestionSessionAcceptanceTests {
         let settings = config(.claudeSession)
         let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
         #expect(answer(try await ask("one", converter)) == "Claude says: one")
-        s.stop()  // ended (idle, a crash): the next question starts it again
+        s.stop()
         #expect(answer(try await ask("two", converter)) == "Claude says: two")
-        // The input method relaunched: a new manager on the same folder.
         let again = sessions(fakes)
         defer { again.stop() }
         let relaunched = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: again.all)
@@ -1298,9 +1160,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(fakes.methods("codex").filter { $0 == "thread/start" }.count == 1)
     }
 
-    /// Antigravity's and Kiro's session: one conversation kept in a fixed folder (antigravity-session, kiro-session),
-    /// loaded again after a restart. Antigravity's model is chosen with `session/set_model` in each process, after the
-    /// conversation opens and before anything is asked in it.
     @Test func antigravityAndKiroKeepOneSessionInAFixedFolder() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1328,7 +1187,6 @@ struct QuestionSessionAcceptanceTests {
             #expect(loadParams?["sessionId"] as? String == FakeAgentCLIs.sessionID(program, 1), "\(program): \(String(describing: loadParams))")
             #expect(URL(fileURLWithPath: loadParams?["cwd"] as? String ?? "").resolvingSymlinksInPath().path == expected)
             guard program == "agy" else { continue }
-            // Each process: the model set (one agy offered) in the conversation opened, before the question.
             let runs = fakes.runs(program).filter { $0.argv.first == "acp" }
             #expect(runs.count == 2)
             for run in runs {
@@ -1345,8 +1203,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    // MARK: - 5. The web only
-
     @Test func claudeMayReadTheWebOnly() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1354,12 +1210,10 @@ struct QuestionSessionAcceptanceTests {
         defer { s.stop() }
         let settings = config(.claudeSession)
         let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
-        // Settings → AI looks at the sign-in (the CLI chosen), then a question.
         #expect(await s[.claude].checkAvailability(force: true) == .ready)
         #expect(answer(try await ask("hello", converter)) == "Claude says: hello")
         #expect(fakes.checks("claude") == 1 && fakes.sessionStarts("claude").count == 1)
         for argv in fakes.arguments("claude") {
-            // The check sees what the session will: the project's settings only.
             #expect(argv.starts(with: ["--setting-sources", "project"]) || argv.contains("-p"), "\(argv)")
             #expect(!argv.contains { $0.contains("dangerously") || $0 == "--mcp-config" || $0 == "--add-dir" }, "\(argv)")
         }
@@ -1382,11 +1236,10 @@ struct QuestionSessionAcceptanceTests {
         defer { s.stop() }
         let settings = config(.codexSession, agent: .custom)
         let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
-        // Settings → AI looks at the sign-in (the CLI chosen), then a question.
         #expect(await s[.codex].checkAvailability(force: true) == .ready)
         #expect(answer(try await ask("hello", converter)) == "Codex says: hello")
         let starts = fakes.starts("codex")
-        #expect(starts.count >= 2 && fakes.checks("codex") == 1)  // the check, the session
+        #expect(starts.count >= 2 && fakes.checks("codex") == 1)
         for start in starts {
             #expect((start["env"] as? [String: Any])?["CODEX_EXEC_SERVER_URL"] as? String == "none", "\(start)")
             let argv = start["argv"] as? [String] ?? []
@@ -1398,24 +1251,16 @@ struct QuestionSessionAcceptanceTests {
                     "features.multi_agent=false"] {
             #expect(overrides.contains(off), "\(off) in \(overrides)")
         }
-        // The thread: read-only, never asking, every MCP server of the user's off.
         let start = try #require(fakes.received("codex").first { $0["method"] as? String == "thread/start" })
         let params = try #require(start["params"] as? [String: Any])
         #expect(params["sandbox"] as? String == "read-only" && params["approvalPolicy"] as? String == "never")
         let servers = ((params["config"] as? [String: Any])?["mcp_servers"] as? [String: Any]) ?? [:]
         #expect(Set(servers.keys) == ["files", "remote"], "\(servers)")
         #expect(servers.values.allSatisfy { ($0 as? [String: Any])?["enabled"] as? Bool == false }, "\(servers)")
-        // The user's config isn't written.
         #expect(try String(contentsOf: userConfig, encoding: .utf8) == "model = \"gpt-5\"\n[mcp_servers.files]\ncommand = \"npx\"\n")
         #expect(try FileManager.default.attributesOfItem(atPath: userConfig.path)[.modificationDate] as? Date == before)
     }
 
-    /// Antigravity's session: `agy acp --agent allinoneime --disable-telemetry` in its folder (antigravity-session), the
-    /// agent agy runs there the web search alone (agy has no tool that opens a page) with no MCP servers, its process
-    /// marked as the session's (ALLINONEIME_SESSION, what the folder's hook goes by); no MCP server asked for over ACP,
-    /// no file system or terminal offered; nothing in the folder names an MCP server; the user's ~/.gemini untouched.
-    /// (Whether agy itself leaves the user's global MCP servers unstarted for such an agent can't be told with a fake:
-    /// what the input method gives it is what is checked.)
     @Test func antigravityHasAnAgentOfTheWebSearchOnlyAndNoMCPServer() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1427,7 +1272,6 @@ struct QuestionSessionAcceptanceTests {
         defer { s.stop() }
         let settings = config(.antigravitySession, agent: .claude)
         let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
-        // Settings → AI looks at the sign-in (the CLI chosen), then a question.
         #expect(await s[.antigravity].checkAvailability(force: true) == .ready)
         #expect(answer(try await ask("hello", converter)) == "Antigravity says: hello")
         let start = try #require(fakes.sessionStarts("agy").first)
@@ -1436,7 +1280,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(URL(fileURLWithPath: start["cwd"] as? String ?? "").resolvingSymlinksInPath().path == folder.resolvingSymlinksInPath().path)
         #expect(((start["env"] as? [String: Any])?["ALLINONEIME_SESSION"] as? String ?? "").isEmpty == false,
                 "the session's process isn't marked as the session's: the hook would let every tool through: \(start)")
-        // The agent agy found by that name: the folder's, the web search alone, no MCP servers.
         let found = start["agent"] as? [String: Any]
         #expect(found?["found"] as? Bool == true && found?["tools"] as? [String] == ["search_web"]
                 && found?["mcpServers"] as? [String] == [], "\(String(describing: found))")
@@ -1444,7 +1287,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(agent.tools == ["search_web"] && agent.mcpServers == [], "\(agent)")
         let offline = try #require(agyAgent(folder.appendingPathComponent(".agents/agents/allinoneime-offline.md")))
         #expect(offline.tools == [] && offline.mcpServers == [], "\(offline)")
-        // Over ACP: no MCP server asked for as the conversation opens; no file system or terminal offered.
         let received = fakes.received("agy")
         let opens = received.filter { ["session/new", "session/load"].contains($0["method"] as? String ?? "") }
         #expect(!opens.isEmpty)
@@ -1456,7 +1298,6 @@ struct QuestionSessionAcceptanceTests {
         let fs = capabilities?["fs"] as? [String: Any]
         #expect(fs?["readTextFile"] as? Bool != true && fs?["writeTextFile"] as? Bool != true && capabilities?["terminal"] as? Bool != true,
                 "\(String(describing: capabilities))")
-        // Nothing in the folder names an MCP server: no workspace MCP config (.agents/mcp_config.json) or settings with one.
         let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
         for file in files where file.pathExtension == "json" {
             guard let object = (try? Data(contentsOf: file)).flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
@@ -1465,7 +1306,6 @@ struct QuestionSessionAcceptanceTests {
             #expect(servers == nil || (servers as? [String: Any])?.isEmpty == true || (servers as? [Any])?.isEmpty == true,
                     "\(file.path) names an MCP server: \(String(describing: servers))")
         }
-        // The user's ~/.gemini isn't written.
         for (url, data) in userFiles {
             #expect(try Data(contentsOf: url) == data, "\(url.path) changed")
             #expect(try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date == modified[url] ?? nil,
@@ -1480,7 +1320,6 @@ struct QuestionSessionAcceptanceTests {
         defer { s.stop() }
         let settings = config(.kiroSession, agent: .claude)
         let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
-        // Settings → AI looks at the sign-in (the CLI chosen), then a question.
         #expect(await s[.kiro].checkAvailability(force: true) == .ready)
         #expect(answer(try await ask("hello", converter)) == "Kiro says: hello")
         #expect(fakes.checks("kiro-cli") == 1 && fakes.sessionStarts("kiro-cli").count == 1)
@@ -1494,14 +1333,11 @@ struct QuestionSessionAcceptanceTests {
         #expect((agent["mcpServers"] as? [String: Any])?.isEmpty == true && agent["includeMcpJson"] as? Bool == false)
         let new = try #require(received.first { $0["method"] as? String == "session/new" })
         #expect(((new["params"] as? [String: Any])?["mcpServers"] as? [Any])?.isEmpty == true)
-        // No file system for the agent.
         let initialize = try #require(received.first { $0["method"] as? String == "initialize" })
         let fs = ((initialize["params"] as? [String: Any])?["clientCapabilities"] as? [String: Any])?["fs"] as? [String: Any]
         #expect(fs?["readTextFile"] as? Bool != true && fs?["writeTextFile"] as? Bool != true)
     }
 
-    /// One session's program is started (by the real launcher) with none of another's pipes: on quit each one's input
-    /// ends.
     @Test func aSessionsProcessHoldsNoOtherDescriptors() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1519,8 +1355,6 @@ struct QuestionSessionAcceptanceTests {
             }
         }
     }
-
-    // MARK: - 6. Esc, and what the agent asks
 
     @Test func escInterruptsTheAnswerInEveryBackendAndTheProcessStays() async throws {
         try await withInterfaceLanguage("en") {
@@ -1559,7 +1393,6 @@ struct QuestionSessionAcceptanceTests {
                     }
                 }
                 #expect(interrupted, "\(program): \(fakes.received(program).suffix(3))")
-                // The process stays: the next question goes to it.
                 #expect(fakes.sessionStarts(program).count == 1, "\(program)")
                 #expect(s[backend.agent!].isRunning, "\(program)")
             }
@@ -1578,13 +1411,11 @@ struct QuestionSessionAcceptanceTests {
             let converter = Converter(loadConfig: { settings }, appleModel: StubAppleModel(answer: ["P"]), questionSessions: s.all)
             _ = try await ask("hello", converter)
         }
-        // Claude Code: the can_use_tool request denied.
         #expect(await Timing.eventually(within: 10) { fakes.received("claude").contains { $0["type"] as? String == "control_response" } })
         let claude = try #require(fakes.received("claude").first { $0["type"] as? String == "control_response" })
         let response = claude["response"] as? [String: Any]
         #expect(response?["request_id"] as? String == "perm-1")
         #expect((response?["response"] as? [String: Any])?["behavior"] as? String == "deny", "\(claude)")
-        // Codex: every approval declined, anything else refused.
         #expect(await Timing.eventually(within: 10) { fakes.received("codex").filter { $0["method"] == nil && $0["id"] != nil }.count >= 4 })
         let codex = Dictionary(fakes.received("codex").filter { $0["method"] == nil }.compactMap { line in
             (line["id"] as? Int).map { ($0, line) }
@@ -1595,7 +1426,6 @@ struct QuestionSessionAcceptanceTests {
             #expect(reply["error"] != nil || decision == "decline" || decision == "denied", "\(id): \(reply)")
             #expect(decision != "accept" && decision != "approved" && decision != "acceptForSession", "\(id): \(reply)")
         }
-        // ACP: the permission never allowed, the file and the terminal refused.
         for program in ["agy", "kiro-cli"] {
             #expect(await Timing.eventually(within: 10) { fakes.received(program).filter { $0["method"] == nil }.count >= 3 })
             let replies = Dictionary(fakes.received(program).filter { $0["method"] == nil }.compactMap { line in
@@ -1609,10 +1439,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    // MARK: - Found in review
-
-    /// The real launcher (`ProcessClaudeSessionLauncher`) says each time that a program ended: a program that exits at
-    /// once (a CLI that fails to start, `claude auth status`, `kiro-cli whoami`) is seen to end within seconds, every time.
     @Test func theRealLauncherSeesEveryExit() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1633,8 +1459,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(missed.isEmpty, "\(missed)")
     }
 
-    /// What that means for the user: Claude Code signed in is found signed in each time Settings looks (a sign-in check
-    /// whose end isn't seen counts as signed out after `checkTimeout`, 15 s).
     @Test func aSignedInClaudeIsFoundSignedInEachTime() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1648,9 +1472,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(found.allSatisfy { $0 == .ready }, "\(found) after \(fakes.checks("claude")) checks")
     }
 
-
-    /// Esc before the question goes (a CLI chosen, its session still opening: Codex's thread, an ACP agent's session): the
-    /// question given up is never sent, to the agent once its session is open nor to the fast fallback.
     @Test func escWhileTheSessionOpensSendsNothing() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1665,7 +1486,7 @@ struct QuestionSessionAcceptanceTests {
             let converter = Converter(loadConfig: { settings }, appleModel: apple, questionSessions: s.all)
             let asking = Task { try await ask("my private question", converter) }
             #expect(await Timing.eventually(within: 20) { fakes.methods(program).contains(opening) }, "\(program)")
-            asking.cancel()  // Esc
+            asking.cancel()
             _ = try? await asking.value
             #expect(await Timing.eventually(within: 20) { fakes.log(program).contains { $0["kind"] as? String == "opened" } }, "\(program)")
             try await Task.sleep(for: .seconds(1))
@@ -1675,9 +1496,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// A writing task (no fast fallback: to the CLI) asked while a question is being answered waits behind it; another
-    /// @question asked meanwhile (another field) mustn't change where the writing task goes: still a conversation of its
-    /// own with the web tools off, never the new question's.
     @Test func aWritingTaskWaitingBehindAQuestionKeepsToItsOwnConversationWithoutTheWeb() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1706,8 +1524,6 @@ struct QuestionSessionAcceptanceTests {
                 "the writing task was sent with the web tools on: \(run.argv)")
     }
 
-    /// The same for an @question with text the user didn't type (its web kept to the addresses typed: none here) waiting
-    /// behind another question: another @question asked meanwhile mustn't open the web for it.
     @Test func aQuestionWithTextNotTypedWaitingBehindAnotherKeepsTheWebOff() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1732,8 +1548,6 @@ struct QuestionSessionAcceptanceTests {
                 "text the user didn't type was sent with the web tools on: \(run.argv)")
     }
 
-    /// A turn the agent never ends (stuck after its first words, deaf to the interrupt) doesn't hold up every later
-    /// question: the next one is answered (by the session or, saying why, the provider).
     @Test func aTurnThatNeverEndsDoesNotHoldUpTheNextQuestion() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1747,7 +1561,7 @@ struct QuestionSessionAcceptanceTests {
         let first = Task { try await ask("one", converter) }
         #expect(await Timing.eventually(within: 20) { fakes.received("claude").contains { $0["type"] as? String == "user" } })
         try await Task.sleep(for: .milliseconds(500))
-        first.cancel()  // Esc
+        first.cancel()
         _ = try? await first.value
         let finished = Locked<String?>(initialState: nil)
         let second = Task {
@@ -1763,8 +1577,6 @@ struct QuestionSessionAcceptanceTests {
         second.cancel()
     }
 
-    /// Kiro CLI without the input method's web-only agent (a Kiro that didn't take its agent file): the session isn't
-    /// asked in Kiro's default agent, which has the file tools; the provider answers and says why.
     @Test func kiroWithoutItsWebOnlyAgentIsNotAsked() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1780,11 +1592,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(answer(update) == "From the provider.", "\(String(describing: answer(update)))")
     }
 
-    /// ⌘⏎ with the next question typed: Terminal goes on in the same session with it as the first message, interactively
-    /// (the Mac's hand-off appends the follow-up as the last argument: `TerminalLauncher.agent`). Antigravity's: `agy
-    /// --conversation <id>` in its folder, the conversation the questions went into; agy's `-i` (`--prompt-interactive`)
-    /// keeps it interactive after the follow-up (`-p`, `--prompt` or `--print` would run it once and exit). It is the
-    /// user's own agy: nothing marks it as the session's (ALLINONEIME_SESSION), so the folder's hook leaves it alone.
     @Test func theHandOffWithAFollowUpStaysInteractive() async throws {
         let followUp = "and what about Go?"
         func oneShot(_ argv: [String]) -> Bool { argv.contains { ["-p", "--prompt", "--print", "acp"].contains($0) } }
@@ -1796,7 +1603,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(AntigravityBackend().terminalArguments(program: "/u/agy", sessionID: "x", agentSessionID: "4f1c", resume: true,
                                                        followUp: false) == ["/u/agy", "--conversation", "4f1c"])
 
-        // Through the session, after a question: its conversation, in its folder.
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
         let s = sessions(fakes)
@@ -1815,11 +1621,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(!command.contains { $0.contains(AntigravityBackend.sessionVariable) }, "\(command)")
     }
 
-    // MARK: - Antigravity's session (in Gemini CLI's place)
-
-    /// The command of the PreToolUse hook Antigravity's folder has for every tool (`.agents/hooks.json`, as
-    /// antigravity.google/docs/hooks has it: a hook's name, its PreToolUse matcher groups, "*" or "" for every tool); the
-    /// commands found.
     func agyHookCommands(_ folder: URL) throws -> [String] {
         let url = folder.appendingPathComponent(".agents/hooks.json")
         let hooks = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any], "\(url.path)")
@@ -1834,9 +1635,6 @@ struct QuestionSessionAcceptanceTests {
         return commands
     }
 
-    /// What the hook `command` decides for a call of the tool `name` (nil: a call without a name) with `args`, run as agy
-    /// runs a hook (the docs' input on stdin, `/bin/sh -c`) in `directory` with `environment`: its `decision`, its exit
-    /// status, its output.
     func agyHook(_ command: String, tool name: String?, args: [String: Any] = [:], in directory: URL,
                  environment: [String: String]) throws -> (decision: String?, status: Int32, output: String) {
         var call: [String: Any] = ["args": args]
@@ -1851,7 +1649,7 @@ struct QuestionSessionAcceptanceTests {
         process.environment = environment
         let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         (process.standardInput, process.standardOutput, process.standardError) = (stdin, stdout, stderr)
-        signal(SIGPIPE, SIG_IGN)  // a hook that ends without reading its input
+        signal(SIGPIPE, SIG_IGN)
         try process.run()
         try? stdin.fileHandleForWriting.write(contentsOf: input)
         try? stdin.fileHandleForWriting.close()
@@ -1861,18 +1659,11 @@ struct QuestionSessionAcceptanceTests {
         return (decision, process.terminationStatus, String(decoding: output, as: UTF8.self))
     }
 
-    /// The tools of agy (and its MCP servers') the session mustn't run, each with arguments that name the web search.
     static let agyOtherTools = ["run_command", "view_file", "list_dir", "grep_search", "write_to_file", "replace_file_content",
                                 "multi_replace_file_content", "read_url_content", "browser_subagent", "invoke_subagent",
                                 "manage_task", "schedule", "mcp_filesystem_read_file", "filesystem/read_file", "Search_web",
                                 "search_web_extra", " search_web", "search-web", ""]
 
-    /// Antigravity's PreToolUse hook, run as agy runs it: in the session's process (ALLINONEIME_SESSION as the session's
-    /// process has it) every tool but `search_web` is denied, whatever its arguments say, and the web search is let
-    /// through (the input method refuses every permission request, so one asked for would be no search); a call without a
-    /// name is denied too. Without the variable (the user's own agy in Terminal, the hand-off in that folder) it decides
-    /// nothing: "allow", which hands the call on to agy's own rules (antigravity.google/docs/hooks: "allow" delegates to
-    /// the default policy; "ask" prompts, "deny" blocks).
     @Test func antigravitysHookDeniesEveryToolButTheWebSearchOnlyInTheSession() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1887,7 +1678,6 @@ struct QuestionSessionAcceptanceTests {
         let commands = try agyHookCommands(folder)
         #expect(commands.count == 1, "\(commands)")
         let command = try #require(commands.first, "no PreToolUse hook for every tool in \(folder.path)/.agents/hooks.json")
-        // Where the implementation runs it (.agents, the hooks file's folder).
         let agents = folder.appendingPathComponent(".agents")
         let user = ["PATH": "/usr/bin:/bin", "HOME": fakes.home.path]
         let session = user.merging([AntigravityBackend.sessionVariable: marked]) { $1 }
@@ -1903,7 +1693,6 @@ struct QuestionSessionAcceptanceTests {
         let nameless = try agyHook(command, tool: nil, args: ["name": "search_web"], in: agents, environment: session)
         #expect(nameless.decision == "deny", "a call without a name: \(nameless)")
 
-        // Not the session's process: nothing decided, nothing prompted.
         for name in ["search_web", "run_command", "view_file", "mcp_filesystem_read_file"] {
             let run = try agyHook(command, tool: name, in: agents, environment: user)
             #expect(run.status == 0 && run.decision != "deny", "\(name) denied in the user's own agy: \(run)")
@@ -1912,8 +1701,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// agy's docs don't say which folder a hook's command runs in (their example, "./scripts/lint.sh", reads as the
-    /// project's): the session's hook denies a shell command whether agy runs it in the session's folder or in .agents.
     @Test func antigravitysHookDeniesWhicheverFolderItRunsIn() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1932,9 +1719,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// A tool other than the web search that agy ran anyway (it completed) ends its process at once, and the provider
-    /// answers saying why. With the web off (text the user didn't type: agent allinoneime-offline), the web search is
-    /// such a tool too. The web search with the web on is not: agy answers and its process stays.
     @Test func aStrayToolEndsAntigravitysProcessAndTheProviderAnswers() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -1945,17 +1729,15 @@ struct QuestionSessionAcceptanceTests {
                                   questionSessions: s.all)
         func last() throws -> [String: Any] { try #require(fakes.sessionStarts("agy").last) }
 
-        // The web search, the web on: agy answers, its process stays.
         fakes.set("FAKE_WEB_SEARCH", ["agy"])
         let searched = try await ask("what is new in swift", converter)
         #expect(answer(searched) == "Antigravity says: what is new in swift" && searched?.note == nil,
                 "\(String(describing: answer(searched))) \(String(describing: searched?.note))")
         let searching = try last()
         #expect(s[.antigravity].isRunning && FakeAgentCLIs.isRunning(searching))
-        s.stop()  // the next process starts with the next behavior
+        s.stop()
         #expect(await Timing.eventually(within: 10) { !FakeAgentCLIs.isRunning(searching) })
 
-        // A shell command that completed: the process ends, the provider answers with why.
         fakes.set("FAKE_WEB_SEARCH", [])
         fakes.set("FAKE_STRAY_TOOL", ["agy"])
         let stray = try await ask("hello", converter)
@@ -1965,7 +1747,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(await Timing.eventually(within: 10) { !FakeAgentCLIs.isRunning(strayProcess) }, "agy still runs after a stray tool")
         #expect(!s[.antigravity].isRunning)
 
-        // The web off for this question (text the user didn't type): the web search ends it too.
         fakes.set("FAKE_STRAY_TOOL", [])
         fakes.set("FAKE_WEB_SEARCH", ["agy"])
         let untrusted = QuestionConversation(web: SessionWeb(untrusted: true, typed: "summarize this"))
@@ -1977,7 +1758,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(await Timing.eventually(within: 10) { !FakeAgentCLIs.isRunning(offlineProcess) },
                 "agy searched the web with the web off and still runs")
 
-        // After the first words of the answer: the process ends all the same.
         fakes.set("FAKE_WEB_SEARCH", [])
         fakes.set("FAKE_STRAY_AFTER_TEXT", ["agy"])
         _ = try? await ask("hello again", converter)
@@ -1986,9 +1766,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(await Timing.eventually(within: 10) { !FakeAgentCLIs.isRunning(late) }, "agy still runs after a stray tool")
     }
 
-    /// A config that chose Gemini CLI's session (0.7.4's earlier builds: "geminiSession") chooses Antigravity's once agy
-    /// is on this Mac; without agy the key is removed and the AI provider answers. Nothing else in the file changes (@agent's
-    /// Gemini CLI stays); done once; a file with another choice, or none, isn't touched.
     @Test func geminiCLIsSessionChosenBecomesAntigravitysOrTheProvider() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
@@ -2013,7 +1790,6 @@ struct QuestionSessionAcceptanceTests {
                 && keys.allSatisfy { NSDictionary(dictionary: [$0: object[$0]!]).isEqual(to: [$0: original[$0]!]) }
         }
 
-        // agy on this Mac: Antigravity's.
         try Data(text.utf8).write(to: url)
         #expect(try Config.migrateGeminiCLISession(at: url, antigravityInstalled: { true }))
         var object = try file()
@@ -2025,7 +1801,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(try !Config.migrateGeminiCLISession(at: url, antigravityInstalled: { true }))
         #expect(try Data(contentsOf: url) == moved)
 
-        // No agy: the key removed, the provider is the AI and answers, no CLI started.
         try Data(text.utf8).write(to: url)
         #expect(try Config.migrateGeminiCLISession(at: url, antigravityInstalled: { false }))
         object = try file()
@@ -2041,7 +1816,6 @@ struct QuestionSessionAcceptanceTests {
         #expect(answer(update) == "From the provider." && update?.note == nil && apple.requests.count == 1)
         #expect(!fakes.anyStarted)
 
-        // Another choice, or none: untouched.
         for other in [#"{"provider": "apple", "questionBackend": "claudeSession"}"#, #"{"provider": "apple"}"#,
                       #"{"provider": "apple", "questionBackend": "antigravitySession"}"#] {
             try Data(other.utf8).write(to: url)
@@ -2050,14 +1824,10 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// The CLI chosen was found (its install check passed) but its program can't be started at all: gone since (an
-    /// uninstall or update meanwhile) or not runnable. The question falls back to the AI provider, which answers saying
-    /// why, in every backend; the launcher's error ("The file “agy” doesn't exist.") never reaches the user as a failed
-    /// question.
     @Test func aChosenCLIWhoseProgramCannotBeLaunchedFallsBackAndSaysWhy() async throws {
         let fakes = try FakeAgentCLIs()
         defer { fakes.cleanUp() }
-        let gone = fakes.root.appendingPathComponent("gone", isDirectory: true)  // never made
+        let gone = fakes.root.appendingPathComponent("gone", isDirectory: true)
         let notRunnable = fakes.root.appendingPathComponent("not-runnable", isDirectory: true)
         try FileManager.default.createDirectory(at: notRunnable, withIntermediateDirectories: true)
         for program in FakeAgentCLIs.programs {
@@ -2097,7 +1867,6 @@ struct QuestionSessionAcceptanceTests {
         }
     }
 
-    /// Whether `condition` holds within `timeout` seconds (blocking: for a FakeHost test's synchronous turn).
     func settled(_ timeout: TimeInterval = 20, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition(), Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }

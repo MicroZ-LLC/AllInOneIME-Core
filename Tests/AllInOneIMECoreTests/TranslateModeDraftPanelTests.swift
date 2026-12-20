@@ -1,9 +1,6 @@
 @testable import AllInOneIMECore
 import Testing
 
-/// Translate as You Type's draft shows on the candidate panel's input line, with the chip over it, as everything being
-/// typed does since nothing is marked in the field (0.7.5, no inline preedit). Found by the 0.7.5 on-screen self-test:
-/// after Space picked 你好 the panel lost its chip and the draft was shown nowhere.
 struct TranslateModeDraftPanelTests {
     let presenter = PanelPresenter(config: .default, language: "en",
                                    chip: { TranslateMode.Chip(source: .chinese, target: .english, choices: nil, chinese: .simplified) })
@@ -29,7 +26,6 @@ struct TranslateModeDraftPanelTests {
         #expect(model.chip != nil && model.rows.isEmpty)
     }
 
-    /// ⏎: while it comes the panel says so, the draft on its input line under the chip, no rows (owner, 0.7.5).
     @Test func whileItTranslatesThePanelSaysSo() {
         let c = composer()
         type("nihao", c)

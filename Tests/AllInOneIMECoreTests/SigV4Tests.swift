@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Vectors come from the AWS SigV4 documentation and from botocore's SigV4Auth
-/// (generated with fixed example credentials and timestamps).
 struct SigV4Tests {
     let exampleCredentials = AWSCredentials(
         accessKeyId: "AKIDEXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY")
@@ -58,7 +56,6 @@ struct SigV4Tests {
         #expect(sts.hasSuffix("f536975d06c0309214f805bb90ccff089219ecd68b2577efef23edd43b7e1a59"))
     }
 
-    /// botocore: POST converse-stream with a model ID containing ':' (double-encoded in the canonical URI).
     @Test(arguments: [
         (nil, "cbf66891f52a7d9a144e8c419460fb2eaefee84dba6b9dd102b8828d8ca9954d",
          "accept;content-type;host;x-amz-date"),

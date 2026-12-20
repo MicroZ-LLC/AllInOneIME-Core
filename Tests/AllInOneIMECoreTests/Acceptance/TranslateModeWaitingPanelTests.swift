@@ -3,14 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Translate as You Type, while the draft is being translated (after ⏎, before the result): the candidate panel says
-/// what is happening and which keys work (owner, 0.7.5).
-/// 1. The status is a loading status that it is translating ("AI 翻译中…" / "Translating…"), always in this mode,
-///    whatever the config's output language: with the output language Chinese and the mode Chinese → English it is
-///    still translating, never "AI 润色中…" / "Polishing…".
-/// 2. The footer names only the keys that work here: Esc stops and keeps the draft, ⇧⏎ inserts the draft as typed.
-///    No "0 原文" / "0 original" (there is no original row in this mode), not the generic "生成中… · 0 原文 · Esc 返回".
-/// Independent acceptance test (AGENTS.md rules 11/20); the implementer doesn't edit it.
 struct TranslateModeWaitingPanelTests {
     static let shiftEnter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
 
@@ -33,7 +25,6 @@ struct TranslateModeWaitingPanelTests {
         return c
     }
 
-    /// "nihao", Space (the draft 你好), ⏎: the translation starts.
     func translatingNihao() -> Composer {
         let c = composer()
         for ch in "nihao" { _ = c.handleKeyDown(k(String(ch))) }
@@ -43,8 +34,6 @@ struct TranslateModeWaitingPanelTests {
         if case .translating = c.phase {} else { Issue.record("⏎ starts the translation: \(c.phase)") }
         return c
     }
-
-    // MARK: 1. The status says it is translating
 
     @Test(arguments: [0, 1])
     func statusSaysTranslatingInChinese(_ index: Int) {
@@ -69,8 +58,6 @@ struct TranslateModeWaitingPanelTests {
         #expect(!text.contains("Polishing"), "[\(name)] \(text)")
     }
 
-    // MARK: 2. The footer names the keys that work
-
     @Test(arguments: [0, 1])
     func footerNamesEscAndShiftReturnInChinese(_ index: Int) {
         let (name, config) = Self.configs[index]
@@ -90,8 +77,6 @@ struct TranslateModeWaitingPanelTests {
         #expect(!footer.contains("0 original"), "[\(name)] \(footer)")
         #expect(footer != "Generating… · 0 original · Esc back", "[\(name)] \(footer)")
     }
-
-    // MARK: The keys do what the footer says
 
     @Test func escStopsAndKeepsTheDraft() {
         let c = translatingNihao()

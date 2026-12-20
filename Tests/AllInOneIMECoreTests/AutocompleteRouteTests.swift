@@ -3,13 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The model a pause asks, as the session goes by it: with a CLI chosen as the AI, its fast fallback (`Config.fastProvider`,
-/// `InputSession.autocompleteRoute`), never the provider as it is; with neither a ready provider nor Apple's model,
-/// autocomplete is off: nothing read, nothing asked. AllInOneIME Cloud is never asked, whatever else can't answer.
 @Suite(.serialized)
 struct AutocompleteRouteTests {
-    /// A field with autocomplete on and `change` made to the settings; the provider's key `key` (nil: none), the on-device
-    /// model `model`; cloud providers are stubs (`StubURLProtocol`), so nothing goes out.
     func field(model: ContinuingModel, key: String?, _ change: (inout Config) -> Void) -> (host: FakeHost, clock: Uptime) {
         var config = Config.default
         config.uiLanguage = "en"
@@ -33,14 +28,12 @@ struct AutocompleteRouteTests {
         return (host, clock)
     }
 
-    /// The pause over, and whatever it started done.
     func pauseEnds(_ host: FakeHost, _ clock: Uptime) {
         clock.advance(2)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
         host.settle(timeout: 5) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
     }
 
-    /// The fast fallback looked up (a CLI chosen), as it is a moment after the field takes the focus.
     func routeLookedUp(_ host: FakeHost) {
         _ = host.settle(timeout: 0.5) { false }
     }
@@ -49,8 +42,6 @@ struct AutocompleteRouteTests {
         host.timerDelays.compactMap { if case .autocomplete = $0.key { $0.value } else { nil } }
     }
 
-    /// A CLI chosen, the provider set up before it without a key, Apple's model not available: no faster AI, so
-    /// autocomplete is off (Settings says so under the CLI). Nothing is read of the field, nothing asked.
     @Test func aCLIWithNoFasterAIReadsAndAsksNothing() async {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel(.appleIntelligenceNotEnabled) { _ in " tomorrow." }
@@ -66,8 +57,6 @@ struct AutocompleteRouteTests {
         }
     }
 
-    /// A CLI chosen, the provider without a key, Apple's model available: the fast fallback is the on-device model, so the
-    /// pause is its (not a cloud provider's), and it answers.
     @Test func aCLIWithAppleAsTheFasterAIGoesByTheOnDeviceModel() async {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel { _ in " tomorrow at noon." }
@@ -83,7 +72,6 @@ struct AutocompleteRouteTests {
         }
     }
 
-    /// A CLI chosen and its fallback a provider with a key: that provider, as with it chosen.
     @Test func aCLIWithAReadyProviderAsksIt() async {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel(.appleIntelligenceNotEnabled)
@@ -97,8 +85,6 @@ struct AutocompleteRouteTests {
         }
     }
 
-    /// AllInOneIME Cloud picked and Apple's model not available: nothing is read or asked, and nothing goes to the hosted
-    /// service (README's Privacy: autocomplete never goes there).
     @Test func cloudPickedWithNoOnDeviceModelSendsNothing() async {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel(.appleIntelligenceNotEnabled) { _ in " tomorrow." }
@@ -110,8 +96,6 @@ struct AutocompleteRouteTests {
         }
     }
 
-    /// A CLI chosen with AllInOneIME Cloud signed in as its fallback, Apple's model not available: the fallback for
-    /// autocomplete is the on-device model (never the hosted service), which can't run: nothing goes out.
     @Test func aCLIWithCloudAsTheFallbackNeverSendsAutocompleteThere() async throws {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel(.appleIntelligenceNotEnabled) { _ in " tomorrow." }
@@ -140,8 +124,6 @@ struct AutocompleteRouteTests {
         #expect(StubURLProtocol.requests(host: HostedService.host ?? "").isEmpty)
     }
 
-    /// No pause, read or request without a key that typed: a field taking the focus, the settings taken again, time going
-    /// by with no key.
     @Test func nothingIsAskedWithoutTyping() async {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel { _ in " tomorrow." }

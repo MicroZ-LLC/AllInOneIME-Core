@@ -3,35 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for plan row 7 (quality079 8-final-plan.md; 5-B3, 6-B3): a synced list keeps what each Mac added or
-// removed. Written by an independent test author from the plan; the implementer may not edit them.
-//
-// The decided fix: for a list-valued key, apply the list's old→new difference (items added, items removed) to the
-// other side's list instead of replacing the whole list. Two places replace a list whole today:
-// - the writers of the config file (`AIConfig.writing` → `AIConfig.merged`, and the run's `ICloudSync.writeConfig` →
-//   `keepingChanges`): a Settings save made from a copy without what a sync run applied puts the old list back;
-// - a normal-mode run (`ICloudSync.plan`): when both Macs changed the same list since their last sync, the newer stamp's
-//   whole list wins, and the other Mac's change is gone on both Macs.
-// Each "old" here is the list as both Macs last synced it (this Mac's record, `ICloudSync.State.entries`), or the copy
-// the writer read before its change.
-//
-// Decisions the tests take where the notes leave it open:
-// - The same item changed on both Macs: the newer change of that item wins (the scalar rule, newest stamp, per item).
-// - An item removed on one Mac and edited on the other: the edit is kept (never lose what a user typed).
-// - A first sync (no common copy): the join's merge as today (both lists, iCloud's item on a clash).
-//
-// Two "Macs" share a temporary "iCloud Drive" (`ProbeWorld`, `ProbeMac` from ICloudSyncReviewTests). Nothing here
-// touches iCloud, the user's config or the network.
-
-/// A synced list-valued key: how to read its items (by the identity the sync matches them with), add one, remove one,
-/// and the items the scenarios use.
 struct SyncedListKey: Sendable, CustomTestStringConvertible {
     let key: String
-    /// Both Macs hold these before each scenario (the last one added by a real, stamped change).
     let start: [String]
-    /// Added on Mac A; added on Mac B.
     let x: String, y: String
-    /// One of `start`, removed in the removal scenarios.
     let gone: String
     let prepare: @Sendable (inout Config) -> Void
     let items: @Sendable (Config) -> [String]
@@ -70,7 +45,6 @@ struct SyncedListKey: Sendable, CustomTestStringConvertible {
         prepare: { _ in }, items: { $0.englishWords },
         add: { $0.englishWords.append($1) },
         remove: { c, w in c.englishWords.removeAll { $0 == w } })
-    /// An English word the user added is in both lists (`addedEnglishWords` and the words offered), as Settings adds it.
     static let addedEnglishWords = SyncedListKey(
         key: ICloudSync.addedEnglishWordsKey, start: ["Zorblax", "Quintor", "Vexmir"], x: "Plontik", y: "Grevzan", gone: "Quintor",
         prepare: { _ in }, items: { $0.addedEnglishWords },
@@ -85,7 +59,6 @@ struct SyncedListKey: Sendable, CustomTestStringConvertible {
     static let all: [SyncedListKey] = [commands, hiddenWords, outputLanguages, inputLanguages, fuzzyPinyin, englishWords,
                                        addedEnglishWords, removedCandidates]
 
-    /// `Config.default` (prepared) holding `items`, in that order, after whatever the default has.
     func config(with items: [String]) -> Config {
         var c = Config.default
         prepare(&c)
@@ -94,12 +67,8 @@ struct SyncedListKey: Sendable, CustomTestStringConvertible {
     }
 }
 
-/// Two Macs that synced `list.start` both ways: every record a real stamp (not a join's), nothing pending. With
-/// `stampedEdit` false (round 2), the Macs only joined: A put `list.start` up as it joined and B took it, so both
-/// records are A's joining stamp (the shared snapshot a join leaves, `Stamp.joining`), and nothing was changed since.
 struct SyncedPair {
     let world: ProbeWorld
-    /// The "iCloud Drive" both Macs share.
     let drive: URL
     let a: ProbeMac, b: ProbeMac
     let list: SyncedListKey
@@ -115,17 +84,14 @@ struct SyncedPair {
         b = ProbeMac("\(name)-B", in: world, drive: drive) { list.prepare(&$0) }
         a.sync(at: pt(1)); b.sync(at: pt(2)); a.sync(at: pt(3))
         guard stampedEdit else { return }
-        // A real change on top of the join, so that the scenarios start from a normal run.
         a.edit(at: pt(4)) { list.add(&$0, list.start.last!) }
         a.sync(at: pt(4)); b.sync(at: pt(5)); a.sync(at: pt(6))
     }
 
     func items(_ mac: ProbeMac) -> [String] { list.items(mac.config) }
 
-    /// The setup held: both Macs have `start`.
     var ready: Bool { Set(items(a)).isSuperset(of: list.start) && Set(items(b)).isSuperset(of: list.start) }
 
-    /// Runs both Macs until they agree (a few rounds after the scenario's last run).
     func settle(from minute: Double) {
         for i in 0..<3 {
             a.sync(at: pt(minute + Double(2 * i)))
@@ -141,10 +107,7 @@ struct SyncedPair {
 
 @Suite(.serialized)
 struct SyncListMergeAcceptanceTests {
-    // MARK: - (c) and (a): both Macs add, either one's run first
 
-    /// A adds X and syncs; then B, which has not seen it, adds Y and syncs (B's change the newer). Today B's whole list
-    /// wins and X is lost on both Macs.
     @Test(arguments: SyncedListKey.all)
     func itemsAddedOnBothMacsAreKeptWhenTheLaterAdditionSyncsSecond(_ list: SyncedListKey) {
         let p = SyncedPair(list, "addAB")
@@ -159,8 +122,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(list.start.allSatisfy(p.both), "\(list.key): nothing else lost (\(p.report))")
     }
 
-    /// B adds Y while offline (not synced); A adds X and syncs; then B syncs (A's change the newer). Today B takes A's
-    /// whole list and Y is lost on both Macs.
     @Test(arguments: SyncedListKey.all)
     func itemsAddedOnBothMacsAreKeptWhenTheEarlierAdditionSyncsSecond(_ list: SyncedListKey) {
         let p = SyncedPair(list, "addBA")
@@ -174,9 +135,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): B's offline addition \(list.y) is kept on both Macs (\(p.report))")
     }
 
-    // MARK: - Removals stay removed while the other Mac adds
-
-    /// A removes an item and syncs; then B adds one (newer). Today B's whole list wins and the removed item comes back.
     @Test(arguments: SyncedListKey.all)
     func anItemRemovedOnOneMacStaysRemovedWhenTheOtherAddsLater(_ list: SyncedListKey) {
         let p = SyncedPair(list, "rmAdd")
@@ -190,8 +148,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): B's addition \(list.y) is kept (\(p.report))")
     }
 
-    /// B adds an item offline; A removes another and syncs (newer); then B syncs. Today B takes A's list: B's addition
-    /// is lost.
     @Test(arguments: SyncedListKey.all)
     func anItemRemovedOnOneMacStaysRemovedWhenTheOtherAddedEarlier(_ list: SyncedListKey) {
         let p = SyncedPair(list, "addRm")
@@ -205,11 +161,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): B's offline addition \(list.y) is kept (\(p.report))")
     }
 
-    // MARK: - The run/Settings race (6-B3), both writer orders
-
-    /// B's run applies A's addition X; Settings on B saves its list with Y added between the run's read and its write
-    /// (the comment's "Known limit" in ICloudSyncEngine.run). Today the save wins locally, goes up next run as B's newer
-    /// change, and X is lost on both Macs.
     @Test(arguments: SyncedListKey.all)
     func aSettingsSaveDuringARunKeepsTheItemTheRunAdded(_ list: SyncedListKey) {
         let p = SyncedPair(list, "raceIn")
@@ -222,16 +173,13 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): Settings' addition \(list.y) is kept (\(p.report))")
     }
 
-    /// The other writer order: B's run writes A's addition X, then a Settings save made from the copy it had before the
-    /// run (its reload not landed yet) adds Y. Today `AIConfig.merged` writes Settings' list whole: X is dropped here,
-    /// and goes from iCloud next run.
     @Test(arguments: SyncedListKey.all)
     func aSettingsSaveFromACopyOlderThanTheRunKeepsTheItemTheRunAdded(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "raceOut")
         #expect(p.ready, Comment(rawValue: "setup: \(p.report)"))
         p.a.edit(at: pt(10)) { list.add(&$0, list.x) }
         p.a.sync(at: pt(10))
-        let shown = p.b.config  // what Settings shows on B, read before the run
+        let shown = p.b.config
         p.b.sync(at: pt(11))
         try p.b.save(from: shown, at: pt(11.5)) { list.add(&$0, list.y) }
         p.settle(from: 12)
@@ -239,8 +187,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): Settings' addition \(list.y) is kept (\(p.report))")
     }
 
-    /// B's run applies A's removal; Settings on B saves its list (still holding the item) with Y added during the run.
-    /// Today the removed item comes back on both Macs.
     @Test(arguments: SyncedListKey.all)
     func aSettingsSaveDuringARunDoesNotBringBackTheItemTheRunRemoved(_ list: SyncedListKey) {
         let p = SyncedPair(list, "raceRmIn")
@@ -253,7 +199,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): Settings' addition \(list.y) is kept (\(p.report))")
     }
 
-    /// The other writer order for a removal: the run removes the item, then a save from the older copy adds Y.
     @Test(arguments: SyncedListKey.all)
     func aSettingsSaveFromACopyOlderThanTheRunDoesNotBringBackTheItemTheRunRemoved(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "raceRmOut")
@@ -268,15 +213,12 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.both(list.y), "\(list.key): Settings' addition \(list.y) is kept (\(p.report))")
     }
 
-    // MARK: - The writers alone (one Mac, one file)
-
-    /// `AIConfig.writing` from an older copy: only that writer's difference goes into the file's list.
     @Test(arguments: SyncedListKey.all)
     func aWriteFromAnOlderCopyAddsOnlyItsOwnItems(_ list: SyncedListKey) throws {
         let url = try SyncListFile.make(list.config(with: list.start))
         let old = list.config(with: list.start)
-        try SyncListFile.write(list.config(with: list.start + [list.x]), from: old, to: url)  // another writer
-        try SyncListFile.write(list.config(with: list.start + [list.y]), from: old, to: url)  // the older copy's save
+        try SyncListFile.write(list.config(with: list.start + [list.x]), from: old, to: url)
+        try SyncListFile.write(list.config(with: list.start + [list.y]), from: old, to: url)
         let now = list.items(try Config.load(from: url))
         #expect(now.contains(list.x), "\(list.key): the other writer's \(list.x) stays: \(now)")
         #expect(now.contains(list.y), "\(list.key): this writer's \(list.y) is added: \(now)")
@@ -296,22 +238,17 @@ struct SyncListMergeAcceptanceTests {
         #expect(now.contains(list.y), "\(list.key): \(now)")
     }
 
-    /// The run's write (`ICloudSync.writeConfig`) over a list Settings changed since the run read it: the run's
-    /// difference goes on top of Settings' list, and the key counts as written.
     @Test(arguments: SyncedListKey.all)
     func theRunsWriteAppliesItsDifferenceOnTopOfASettingsSave(_ list: SyncedListKey) throws {
         let old = list.config(with: list.start)
         let url = try SyncListFile.make(old)
-        try SyncListFile.write(list.config(with: list.start + [list.y]), from: old, to: url)  // Settings
+        try SyncListFile.write(list.config(with: list.start + [list.y]), from: old, to: url)
         let run = list.config(with: list.start + [list.x])
         let written = try ICloudSync.writeConfig(run, readAs: old, keys: AIConfig.changedKeys(old, run), at: url)
         let now = list.items(try Config.load(from: url))
         #expect(now.contains(list.x) && now.contains(list.y), "\(list.key): both additions: \(now), written \(written)")
     }
 
-    // MARK: - Must not change
-
-    /// The same difference written twice (a save retried, a merge run again): no item twice, the same file.
     @Test(arguments: SyncedListKey.all)
     func aDifferenceAppliedTwiceAddsNothingTwice(_ list: SyncedListKey) throws {
         let old = list.config(with: list.start)
@@ -325,7 +262,6 @@ struct SyncListMergeAcceptanceTests {
         #expect(Set(twice).count == twice.count, "\(list.key): no item twice: \(twice)")
     }
 
-    /// A list replaced on one Mac only (every item different) reaches the other as it is, in its order.
     @Test(arguments: SyncedListKey.all)
     func aListReplacedOnOneMacOnlyArrivesWhole(_ list: SyncedListKey) {
         let p = SyncedPair(list, "replace")
@@ -334,7 +270,6 @@ struct SyncListMergeAcceptanceTests {
         p.a.edit(at: pt(10)) { c in
             for item in list.items(c) { list.remove(&c, item) }
             list.add(&c, list.x); list.add(&c, list.y)
-            // The language in use and the default input lead their lists (`Config.normalizeLanguages`).
             if let first = c.outputLanguages.first { c.outputLanguage = first }
             if let first = c.inputLanguages.first { c.defaultInput = first }
         }
@@ -345,7 +280,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(p.items(p.b) == replaced && p.items(p.a) == replaced, "\(list.key): \(replaced) on both (\(p.report))")
     }
 
-    /// After a merge, more runs change nothing and put nothing up: no item twice, the same list on both Macs.
     @Test(arguments: SyncedListKey.all)
     func aMergedListSettlesWithNoDuplicates(_ list: SyncedListKey) {
         let p = SyncedPair(list, "settle")
@@ -362,7 +296,6 @@ struct SyncListMergeAcceptanceTests {
         expectProbe(Set(before.0).count == before.0.count, "\(list.key): no item twice: \(before.0)")
     }
 
-    /// Both Macs end with the same order, the items they had keeping theirs.
     @Test(arguments: [SyncedListKey.commands, .hiddenWords, .outputLanguages, .removedCandidates])
     func aMergeKeepsTheOrderOfTheItemsBothHad(_ list: SyncedListKey) {
         let p = SyncedPair(list, "order")
@@ -377,8 +310,6 @@ struct SyncListMergeAcceptanceTests {
     }
 }
 
-/// The per-item scenarios, on the custom commands (identified by name, ignoring case) and the output languages (by code;
-/// the first is the one in use).
 @Suite(.serialized)
 struct SyncListMergeItemAcceptanceTests {
     static func edit(_ name: String, _ prompt: String) -> @Sendable (inout Config) -> Void {
@@ -390,8 +321,6 @@ struct SyncListMergeItemAcceptanceTests {
         mac.config.customCommands.first { $0.name == name }?.prompt
     }
 
-    /// (a) A adds a command while B, not having it yet, edits another (B the newer). Today B's list wins: the addition
-    /// is lost.
     @Test func aCommandAddedOnOneMacSurvivesAnEditOfAnotherOnTheOther() {
         let p = SyncedPair(.commands, "addEdit")
         p.a.edit(at: pt(10)) { $0.customCommands.append(probeCommand("delta")) }
@@ -403,7 +332,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(Self.prompt("alpha", p.a) == "edited on B" && Self.prompt("alpha", p.b) == "edited on B", "B's edit kept")
     }
 
-    /// (b) A removes a command while B edits another, either one the newer: the removal and the edit both hold.
     @Test(arguments: [true, false])
     func aCommandRemovedOnOneMacStaysRemovedWhileTheOtherEditsAnother(_ editIsNewer: Bool) {
         let p = SyncedPair(.commands, "rmEdit\(editIsNewer)")
@@ -417,8 +345,6 @@ struct SyncListMergeItemAcceptanceTests {
                     "B's edit kept: A \(Self.prompt("alpha", p.a) ?? "-"), B \(Self.prompt("alpha", p.b) ?? "-")")
     }
 
-    /// (d) A reorders the commands while B adds one (newer): A's order of the commands both had, B's addition, the same
-    /// on both Macs.
     @Test func aReorderOnOneMacAndAnAdditionOnTheOtherBothHold() {
         let p = SyncedPair(.commands, "reorder")
         p.a.edit(at: pt(10)) { c in c.customCommands = ["gamma", "alpha", "beta"].compactMap { n in c.customCommands.first { $0.name == n } } }
@@ -431,8 +357,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(p.items(p.a) == p.items(p.b), "the same order on both (\(p.report))")
     }
 
-    /// (d) A switches the output language in use (moves one to the front) while B adds a language (newer): the one in use
-    /// stays A's choice, and B's language is there.
     @Test func switchingTheLanguageInUseOnOneMacAndAddingOneOnTheOtherBothHold() {
         let p = SyncedPair(.outputLanguages, "inUse")
         p.a.edit(at: pt(10)) { c in
@@ -447,7 +371,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(p.items(p.a).first == "ko" && p.items(p.b).first == "ko", "A's language in use on both (\(p.report))")
     }
 
-    /// A plain reorder on one Mac (nothing else changed anywhere) arrives as it is.
     @Test func aReorderAloneArrivesAsItIs() {
         let p = SyncedPair(.commands, "reorderOnly")
         p.a.edit(at: pt(10)) { c in c.customCommands = ["gamma", "alpha", "beta"].compactMap { n in c.customCommands.first { $0.name == n } } }
@@ -456,7 +379,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(p.items(p.b) == ["gamma", "alpha", "beta"], "B: \(p.items(p.b))")
     }
 
-    /// (e) The same command edited on both Macs: the newer edit wins on both (the scalar rule, per item), either order.
     @Test(arguments: [true, false])
     func theSameCommandEditedOnBothMacsTakesTheNewerEdit(_ bIsNewer: Bool) {
         let p = SyncedPair(.commands, "editEdit\(bIsNewer)")
@@ -471,8 +393,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(p.items(p.a).count == 3 && p.items(p.b).count == 3, "one alpha (\(p.report))")
     }
 
-    /// (f) A command removed on A and edited on B, either one the newer: the edit is kept (a user's text is never lost),
-    /// on both Macs.
     @Test(arguments: [true, false])
     func aCommandRemovedOnOneMacAndEditedOnTheOtherKeepsTheEdit(_ editIsNewer: Bool) {
         let p = SyncedPair(.commands, "rmVsEdit\(editIsNewer)")
@@ -485,8 +405,6 @@ struct SyncListMergeItemAcceptanceTests {
                     "the edit kept: A \(Self.prompt("alpha", p.a) ?? "-"), B \(Self.prompt("alpha", p.b) ?? "-")")
     }
 
-    /// (g) No common copy (first sync of two Macs with different commands): both lists, iCloud's command on a name clash,
-    /// the replaced one reported (the join's merge, as today).
     @Test func aFirstSyncMergesBothListsAndIcloudsCommandWinsAClash() {
         let w = ProbeWorld()
         let g = w.drive("first")
@@ -504,9 +422,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(report.replacedCommands == ["shared"], "\(report.replacedCommands)")
     }
 
-    // MARK: - Scalars: unchanged
-
-    /// The same scalar set on both Macs: the newer wins on both, either order.
     @Test(arguments: [true, false])
     func theSameScalarSetOnBothMacsTakesTheNewer(_ bIsNewer: Bool) {
         let p = SyncedPair(.commands, "scalar\(bIsNewer)")
@@ -519,7 +434,6 @@ struct SyncListMergeItemAcceptanceTests {
         expectProbe(p.a.config.maxTokens == newer && p.b.config.maxTokens == newer, "A \(p.a.config.maxTokens), B \(p.b.config.maxTokens)")
     }
 
-    /// Different scalars set on each Mac: both changes hold.
     @Test func differentScalarsSetOnEachMacBothHold() {
         let p = SyncedPair(.commands, "scalars")
         p.a.edit(at: pt(10)) { $0.maxTokens = 2500 }
@@ -532,7 +446,6 @@ struct SyncListMergeItemAcceptanceTests {
     }
 }
 
-/// A config file in a temporary folder, and Settings' kind of write into it (`AIConfig.writing`, the changed keys).
 enum SyncListFile {
     static func make(_ config: Config) throws -> URL {
         let dir = TestScratch.temporary("aio-sync-list-\(UUID().uuidString)", isDirectory: true)
@@ -548,7 +461,6 @@ enum SyncListFile {
 }
 
 extension ProbeMac {
-    /// A Settings save of `change` made on `shown` (a copy read earlier), as `SettingsStore.save` writes it.
     func save(from shown: Config, at: Date, _ change: (inout Config) -> Void) throws {
         var c = shown
         change(&c)
@@ -558,7 +470,6 @@ extension ProbeMac {
 }
 
 extension ICloudSyncEngine {
-    /// One run at `at` during which Settings saves `change` (on the file as the run read it) just before the run writes.
     func runSavingDuringTheWrite(at: Date, _ change: @escaping (inout Config) -> Void) {
         var e = self
         e.now = { at }

@@ -3,9 +3,6 @@ import Testing
 import AllInOneIMETestSupport
 @testable import AllInOneIMECore
 
-/// What the review of `@reportissue`'s draft (PR #307) found in a field's session, each test one finding: a key for an
-/// app with No AI told before its focus, the trace a long sentence pushes out, Translate as You Type's draft taken for
-/// the trigger, and Settings' sheet's list (the panel's).
 struct ReportDraftReviewTests {
     static let app = "com.example.editor"
     static let noAIApp = "com.example.bank"
@@ -29,8 +26,6 @@ struct ReportDraftReviewTests {
 
     static let shiftEnter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
 
-    /// Keys for an app with No AI that come before its focus is told (the Mac: a key before activate) are that app's:
-    /// only "paused" is kept, as after its focus.
     @Test func keysForAnAppWithNoAIBeforeItsFocusKeepOnlyPaused() {
         let trace = ReportTraceRecorder()
         let host = host(StubAppleModel(), trace)
@@ -42,8 +37,6 @@ struct ReportDraftReviewTests {
         #expect(events == [.paused], "\(events)")
     }
 
-    /// A sentence after the command longer than the trace holds: what led to the command is still what goes with it, not
-    /// the typing of the command.
     @Test func aLongSentenceKeepsWhatLedToTheCommand() throws {
         let model = StubAppleModel(answer: [IssueDraftTests.answer])
         let trace = ReportTraceRecorder()
@@ -60,7 +53,6 @@ struct ReportDraftReviewTests {
         #expect(issue.trace.count <= 3, "the command's typing is in it: \(issue.trace)")
     }
 
-    /// The trace stops before the trigger's own key: its last line is what came before "@".
     @Test func theTraceStopsBeforeTheTriggersKey() throws {
         let model = StubAppleModel(answer: [IssueDraftTests.answer])
         let trace = ReportTraceRecorder()
@@ -74,7 +66,6 @@ struct ReportDraftReviewTests {
                 "\(issue.trace)")
     }
 
-    /// Translate as You Type's draft started by a letter is no command trigger: nothing said of one, no picture kept.
     @Test func translateAsYouTypesDraftIsNoTrigger() {
         let trace = ReportTraceRecorder()
         let host = host(StubAppleModel(), trace)
@@ -87,8 +78,6 @@ struct ReportDraftReviewTests {
         #expect(!host.outputs[start...].contains(.platform(.reportPicture(.keepPanel))))
     }
 
-    /// What led to the trigger outlasts the ring: the command's typing, however long, pushes none of it out; a trigger
-    /// typed where nothing is kept ("paused") marks it too, so an older trigger's isn't what a report gets.
     @Test func whatLedToTheTriggerIsKeptApartFromTheRing() {
         var trace = ReportTrace()
         trace.record(.key(.enter), at: 1)
@@ -102,7 +91,6 @@ struct ReportDraftReviewTests {
         #expect(trace.lines(at: 10, beforeTrigger: true).isEmpty)
     }
 
-    /// Settings' sheet lists what goes with the issue as the panel does: the diagnostics, the facts, the trace's count.
     @Test func thePanelAndSettingsSheetListTheSame() {
         let draft = IssueDraftTests()
         let report = IssueDraft.template(sentence: "x", context: draft.context, diagnostics: draft.diagnostics)

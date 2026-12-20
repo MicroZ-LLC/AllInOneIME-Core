@@ -2,45 +2,16 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance contract for the Typing picker split (Settings → Typing, 0.7.6, spec of 2026-11-27), written
-// from the spec's text only. Implementers do not edit Acceptance tests (AGENTS.md rule 11).
-//
-// "Row 1 打字方式 / Typing: four choices: 全拼 / 双拼 / 注音 / 五笔 86. It shows Shuangpin whenever the saved scheme is any
-// Shuangpin scheme. Row 2 双拼方案 / Shuangpin scheme … shown only while Shuangpin is chosen … Picking one saves that
-// scheme in `Config.pinyinScheme`. Choosing Shuangpin in row 1 selects the scheme used last, remembered in the settings
-// model (in memory is enough, and survives switching away to full pinyin / Zhuyin / Wubi and back within a session); if
-// none was used, 小鹤 (Xiaohe). If the saved scheme is already a Shuangpin one when Settings opens, that is the
-// remembered one." UI only: the same `Config.pinyinScheme` values, no new config key, no migration.
-//
-// The spec's fixed interface (Core, public):
-// - `enum TypingWay: String, CaseIterable, Sendable { case fullPinyin, shuangpin, zhuyin, wubi }`, in that order, with
-//   `init(_ scheme: PinyinScheme)` (every Shuangpin scheme → .shuangpin) and `name(in:)` (zh-Hans: 全拼/双拼/注音/五笔 86;
-//   en: Full pinyin/Shuangpin/Zhuyin/Wubi 86).
-// - `SettingsStore.typingWay` (from the config), `SettingsStore.shuangpinScheme` (the Shuangpin scheme used last,
-//   `.xiaohe` when none was), `SettingsStore.setTypingWay(_:)` (.shuangpin → `setPinyinScheme(shuangpinScheme)`, the
-//   others their scheme, .fullPinyin → `.full`), and `setPinyinScheme` remembering the Shuangpin schemes it sets.
-// - `setPinyinScheme` and `Config.pinyinScheme`'s values (nil, "double_pinyin_flypy" … "bopomofo", "wubi86") unchanged;
-//   the settings document's `pinyinScheme` field (SettingsSchema, and its fixture) stays consistent with them.
-// Not seen here: the Mac's two rows as drawn, and the settings search (TypingPickerSearchTests, in the Mac tests).
-//
-// Updated for 速成 (Quick, Simplified Cangjie; issue #234, owner approved 2026-12-04), from that spec's text: a fifth way,
-// `TypingWay.quick` (raw value "quick"), after the four, which keep their order; named tr("速成", "Quick (Sucheng)");
-// its scheme `PinyinScheme.quick`, saved as "quick5". It is chosen and kept as Wubi is (QuickTests has the rest).
-
 @Suite("Typing picker split", .serialized)
 struct TypingPickerTests {
-    /// Row 2's schemes, in the spec's order: 小鹤 / 自然码 / 微软 / 搜狗 / 智能ABC / 拼音加加 / 紫光.
     static let shuangpinSchemes: [PinyinScheme] = [.xiaohe, .ziranma, .microsoft, .sogou, .zhinengABC, .pinyinJiajia, .ziguang]
 
-    /// What `Config.pinyinScheme` keeps for each scheme, as it did before the change (nil for full pinyin).
     static let savedValues: [(scheme: PinyinScheme, value: String?)] = [
         (.full, nil), (.xiaohe, "double_pinyin_flypy"), (.ziranma, "double_pinyin"), (.microsoft, "double_pinyin_mspy"),
         (.sogou, "double_pinyin_sogou"), (.zhinengABC, "double_pinyin_abc"), (.pinyinJiajia, "double_pinyin_jiajia"),
         (.ziguang, "double_pinyin_ziguang"), (.zhuyin, "bopomofo"), (.wubi, "wubi86"), (.quick, "quick5"),
     ]
 
-    /// A config file of the test's own (Chinese and English typed, an English interface), with `scheme` saved as
-    /// `Config.pinyinScheme` and `characters` as `Config.chineseCharacters` when given. `remove` deletes its folder.
     private func configFile(scheme: String? = nil, characters: String? = nil) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("typing-picker-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -56,7 +27,6 @@ struct TypingPickerTests {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
-    /// The top-level keys of the config file at `url`.
     private func fileKeys(_ url: URL) throws -> Set<String> {
         let object = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         return Set(object.keys)
@@ -64,15 +34,11 @@ struct TypingPickerTests {
 
     private func isSendable<T: Sendable>(_: T.Type) -> Bool { true }
 
-    // MARK: TypingWay
-
-    /// The four ways, in the spec's order, then 速成 (Quick) after them.
     @Test func theWaysInTheSpecsOrder() {
         #expect(TypingWay.allCases == [.fullPinyin, .shuangpin, .zhuyin, .wubi, .quick])
         #expect(TypingWay.allCases.map(\.rawValue) == ["fullPinyin", "shuangpin", "zhuyin", "wubi", "quick"])
         #expect(TypingWay(rawValue: "shuangpin") == .shuangpin)
         #expect(TypingWay(rawValue: "quick") == .quick)
-        // A way is not a scheme: no scheme's saved value names one.
         for (_, value) in Self.savedValues {
             if let value { #expect(TypingWay(rawValue: value) == nil, "\(value)") }
         }
@@ -91,8 +57,6 @@ struct TypingPickerTests {
         }
     }
 
-    /// Interface text in every language (rule 14): each way's English name is in the core's catalog for every language
-    /// that has full pinyin's (`make strings`).
     @Test func eachWaysNameIsInEveryLanguageOfTheCatalog() throws {
         let catalog = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Localizable.xcstrings")
@@ -115,18 +79,13 @@ struct TypingPickerTests {
         #expect(TypingWay(PinyinScheme.zhuyin) == .zhuyin)
         #expect(TypingWay(PinyinScheme.wubi) == .wubi)
         #expect(TypingWay(PinyinScheme.quick) == .quick)
-        // Every scheme there is: Shuangpin exactly when it is a Shuangpin scheme, and each way has one.
         for scheme in PinyinScheme.allCases {
             #expect((TypingWay(scheme) == .shuangpin) == scheme.isShuangpin, "\(scheme)")
         }
         #expect(Set(PinyinScheme.allCases.map { TypingWay($0) }) == Set(TypingWay.allCases))
-        // Row 2 lists the Shuangpin schemes in the spec's order.
         #expect(PinyinScheme.shuangpin == Self.shuangpinSchemes)
     }
 
-    // MARK: The config
-
-    /// "UI only; same `Config.pinyinScheme` values, no new config key, no migration".
     @Test func theSavedValuesAreThoseOfBefore() throws {
         #expect(PinyinScheme.allCases.count == Self.savedValues.count)
         for (scheme, value) in Self.savedValues {
@@ -140,8 +99,6 @@ struct TypingPickerTests {
         }
         #expect(PinyinScheme(setting: "full") == .full)
     }
-
-    // MARK: SettingsStore
 
     @Test func shuangpinChosenFirstIsXiaohe() throws {
         let url = try configFile()
@@ -171,7 +128,6 @@ struct TypingPickerTests {
             #expect(store.typingWay == way)
             #expect(store.config.pinyinScheme == value, "\(way): \(store.config.pinyinScheme ?? "nil")")
             #expect(store.config.typedPinyin == PinyinScheme(setting: value), "\(way)")
-            // Saved, as a choice in Settings is.
             #expect(try Config.load(from: url).pinyinScheme == value, "\(way) saved")
         }
     }
@@ -181,7 +137,6 @@ struct TypingPickerTests {
         defer { remove(url) }
         let store = SettingsStore(configURL: url)
         store.setTypingWay(.shuangpin)
-        // Row 2: Ziranma picked.
         store.setPinyinScheme(.ziranma)
         #expect(store.shuangpinScheme == .ziranma)
         #expect(try Config.load(from: url).pinyinScheme == "double_pinyin")
@@ -193,7 +148,6 @@ struct TypingPickerTests {
             #expect(store.config.typedPinyin == .ziranma, "back from \(way)")
             #expect(try Config.load(from: url).pinyinScheme == "double_pinyin", "back from \(way)")
         }
-        // Away through all the others in a row, and back.
         store.setPinyinScheme(.ziguang)
         store.setTypingWay(.quick)
         store.setTypingWay(.wubi)
@@ -202,7 +156,6 @@ struct TypingPickerTests {
         #expect(store.shuangpinScheme == .ziguang)
         store.setTypingWay(.shuangpin)
         #expect(store.config.pinyinScheme == "double_pinyin_ziguang")
-        // Setting a way that isn't Shuangpin by its scheme doesn't change the one remembered.
         store.setPinyinScheme(.wubi)
         store.setPinyinScheme(.quick)
         store.setPinyinScheme(.zhuyin)
@@ -227,7 +180,6 @@ struct TypingPickerTests {
         }
     }
 
-    /// "If the saved scheme is already a Shuangpin one when Settings opens, that is the remembered one."
     @Test(arguments: [PinyinScheme.xiaohe, .ziranma, .microsoft, .sogou, .zhinengABC, .pinyinJiajia, .ziguang])
     func aShuangpinSchemeSavedBeforeIsTheOneRemembered(_ scheme: PinyinScheme) throws {
         let url = try configFile(scheme: scheme.rawValue)
@@ -243,8 +195,6 @@ struct TypingPickerTests {
         }
     }
 
-    /// Full pinyin, Zhuyin, Wubi and Quick saved show as themselves (a value this version doesn't know is full pinyin, as
-    /// before), and Shuangpin chosen then starts at Xiaohe: none was used.
     @Test func theOtherWaysSavedShowAsThemselvesAndShuangpinStartsAtXiaohe() throws {
         let saved: [(value: String?, way: TypingWay)] = [
             (nil, .fullPinyin), ("full", .fullPinyin), ("bopomofo", .zhuyin), ("wubi86", .wubi), ("wubi98", .fullPinyin),
@@ -262,7 +212,6 @@ struct TypingPickerTests {
         }
     }
 
-    /// `typingWay` is the config's: whatever set `Config.pinyinScheme`.
     @Test func theWayShownFollowsTheConfig() throws {
         let url = try configFile()
         defer { remove(url) }
@@ -273,8 +222,6 @@ struct TypingPickerTests {
         }
     }
 
-    /// Zhuyin chosen in row 1 does what choosing it in the one menu did (`setPinyinScheme`): Taiwan's characters for one
-    /// who never picked any, the characters picked kept; Shuangpin and Wubi leave them as they are.
     @Test func zhuyinChosenAsAWayPicksTaiwansCharactersAsBefore() throws {
         let url = try configFile()
         defer { remove(url) }
@@ -295,8 +242,6 @@ struct TypingPickerTests {
         #expect(try Config.load(from: others).chineseCharacters == nil)
     }
 
-    /// No new config key: a way chosen writes the file exactly as choosing its scheme did, and the remembered Shuangpin
-    /// scheme is written nowhere in it.
     @Test func aWayChosenWritesTheFileAsItsSchemeChosenDid() throws {
         let byWay = try configFile()
         let byScheme = try configFile()
@@ -320,7 +265,6 @@ struct TypingPickerTests {
             #expect(try fileKeys(byWay) == fileKeys(byScheme), "\(way)")
             #expect(try Config.load(from: byWay) == Config.load(from: byScheme), "\(way)")
         }
-        // Only the keys a scheme choice has always written (the scheme, and Zhuyin's characters).
         let after = try fileKeys(byWay)
         #expect(after.subtracting(before).isSubset(of: ["pinyinScheme", "chineseCharacters"]), "\(after.subtracting(before))")
         let encoded = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ways.config)) as? [String: Any])
@@ -328,11 +272,6 @@ struct TypingPickerTests {
         #expect(named.isEmpty, "\(named)")
     }
 
-    // MARK: The settings document
-
-    /// The settings document's `pinyinScheme` field (SettingsSchema; Windows' Settings and its fixture) stays as it was:
-    /// its value for each way (the four, and Quick) is the scheme's saved value, it still offers every scheme, and a
-    /// Shuangpin scheme picked through it is remembered too (it sets it with `setPinyinScheme`).
     @Test func theDocumentsSchemeFieldKeepsItsValuesForEveryWay() throws {
         let saved: [(value: String?, shown: String, way: TypingWay)] = [
             (nil, "full", .fullPinyin), ("double_pinyin_flypy", "double_pinyin_flypy", .shuangpin),

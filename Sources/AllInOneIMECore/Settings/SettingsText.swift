@@ -1,11 +1,6 @@
 import Foundation
 
-// What the settings say about a value, the same in every settings window: the Mac's and Windows' (the settings
-// document, `SettingsDocument`).
-
 extension UIText {
-    /// How the chosen action key works, and what Space does with it; the keys as `terms` names them (on Windows Enter,
-    /// a tap of Ctrl, Ctrl+Space, a recorded shortcut as it is pressed there), the commands with the trigger (`triggered`).
     public static func actionKeyNote(_ key: ActionKey, terms: PlatformTerms = Platform.current.terms) -> String {
         triggered(terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key))
     }
@@ -16,7 +11,6 @@ extension UIText {
             return tr("@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。",
                       "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return.")
         case .optionTap:
-            // Dictation is held on fn (`ModifierRoles.mac`), not on an Option key: nothing to tell apart here.
             return tr("按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
                       "Press either ⌥ and let go right away. @ commands also run on Return.")
         case .optionSpace:
@@ -33,7 +27,6 @@ extension UIText {
         }
     }
 
-    /// `actionKeyNote` with the keys' names (Windows'): no dictation there, so a tap of Ctrl does nothing else.
     private static func windowsActionKeyNote(_ key: ActionKey, terms: PlatformTerms) -> String {
         switch key {
         case .enter:
@@ -56,9 +49,6 @@ extension UIText {
         }
     }
 
-    /// The words of a settings window's own controls (`SettingsDocument.strings`), in the interface language: its title,
-    /// the buttons of the fields' actions ("action.<name>", and "action.<name>.item" where an item's differs), of the
-    /// lists and the editors, and the confirmation an action that deletes asks for ("confirm.<name>", "{name}" the thing's).
     public static var settingsWindowStrings: [String: String] {
         [
             "window.title": tr("AllInOneIME 设置", "AllInOneIME Settings"),
@@ -70,7 +60,7 @@ extension UIText {
             "action.remove": tr("移除", "Remove"),
             "action.save": tr("新建…", "New…"),
             "action.save.item": tr("编辑…", "Edit…"),
-            "action.delete": tr("移除…", "Remove…"),  // the ID stays "delete" (the wire format)
+            "action.delete": tr("移除…", "Remove…"),
             "action.add": tr("添加", "Add"),
             "action.hide": tr("隐藏", "Hide"),
             "action.show": tr("显示", "Show"),
@@ -90,7 +80,6 @@ extension UIText {
         ]
     }
 
-    /// What keeps a custom command from being saved, as its editor says it.
     public static func describe(_ problem: CustomCommand.Problem) -> String {
         switch problem {
         case .emptyName: return tr("给命令起个名字", "Give the command a name")
@@ -117,10 +106,6 @@ extension UIText {
         }
     }
 
-    /// When a custom `suggestions` command's program runs on `device`, as its editor says it (the Mac's, the settings
-    /// document's): as the session runs it (InputSession+Suggestions), its list as a text field takes the focus (before
-    /// anything is typed, so maybe in a password field; given nothing of the field) and at its refresh interval; a query
-    /// only with what follows the prefix, where rows may show (never in a password field).
     public static func suggestionsProgramRuns(on device: PlatformTerms.Device) -> String {
         device == .mac
             ? tr("这个程序会在你的 Mac 上运行：有输入框获得焦点时拿列表（可能是密码框，但输入框里的内容一概不给它），之后按刷新间隔再拿；边打边查时把前缀后面打的字作为一个参数给它，密码框里从不查。只加你自己写的、信得过的程序。",
@@ -129,46 +114,29 @@ extension UIText {
                  "The program runs on this PC: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust.")
     }
 
-    /// "Show in the @ list", the switch under a plugin or script extension command with suggestions, next to their
-    /// switch (`Config.hiddenFromCommandList`): the commands named with `trigger` (a window's own settings').
     public static func showInCommandList(trigger: String = UIText.commandTrigger) -> String {
         triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger)
     }
 
-    /// What "Show in the @ list" does, under it: off, the command is out of the list and its name after the magic key is
-    /// text like any other; its suggestions are as they were.
     public static func showInCommandListHelp(trigger: String = UIText.commandTrigger) -> String {
         triggered(tr("关掉后，它不在 @ 命令列表里，打 @ 加它的名字也只是普通文字；它的建议照常出现。",
                      "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger)
     }
 
-    /// Clipboard history's switch (Settings → General, `Config.clipboardHistory`), under its name: what ⌃V does with it,
-    /// what is kept and where, and that off, ⌃V is as before.
     public static func clipboardHistoryHelp(terms: PlatformTerms = Platform.current.terms) -> String {
         tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
            "\(terms.paste) lists the text and images you copied lately to put one back in; never what a password manager hides.")
     }
 
-    /// How many texts clipboard history keeps (`Config.clipboardHistoryLimit`), the label of its number.
     public static var clipboardHistoryLimitLabel: String { tr("保留最近几条", "Keep the last") }
 
-    /// The key hints' switch (Settings → Input, `Config.keyHints`), under its name: the keys the candidate panel explains
-    /// at its bottom, as `terms` names them (⏎; Enter), and why one would turn them off.
     public static func keyHintsHelp(terms: PlatformTerms = Platform.current.terms) -> String {
         tr("候选框底部的按键说明（\(terms.enter) 上屏、Esc 取消……）。熟悉以后可以关掉，候选框更小。",
            "The keys explained at the bottom of the candidate box (\(terms.enter) inserts, Esc cancels…). Turn them off once you know them for a smaller box.")
     }
 
-    /// Voice input's switch (the Mac's Settings → Typing, `Config.voiceInput`): its name, held on fn (`ModifierRoles.mac`),
-    /// and what it says under it, a line each: fn tapped with ⌃ talks hands-free (`ModifierRoles.voiceToggle`); where
-    /// speech is recognized, and that fn must reach the Mac (many keyboards of other makers handle their fn themselves,
-    /// and macOS never hears it: holding it then does nothing); another app listening for fn held, or fn with ⌃, too
-    /// (WeChat's voice input does both, out of the box) records as well. What macOS itself does on fn is said after it where it acts
-    /// (`FnKeyAction.voiceAdvice`).
     public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
     public static var voiceInputHelp: String {
-        // Short (owner, 0.7.8: five lines of caveats): the hands-free gesture, where it is recognized and that fn must
-        // reach the Mac, and the other app that records too.
         [tr("或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。", "Or press fn and ⌃ together and let go to talk hands-free; again to stop."),
          tr("在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘不把它发给 Mac）。",
             "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some external keyboards don't send it)."),
@@ -176,8 +144,6 @@ extension UIText {
             "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off.")].joined(separator: "\n")
     }
 
-    /// How long hands-free dictation goes on in all (the Mac's Settings → Typing, under voice input's switch while it is
-    /// on, `Config.voiceLimitMinutes`): its row's name, what it says under it, and a choice's name.
     public static var voiceLimitLabel: String { tr("不按键说话最长", "Hands-free talking stops after") }
     public static var voiceLimitHelp: String {
         tr("旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
@@ -187,17 +153,12 @@ extension UIText {
         minutes == 1 ? tr("1 分钟", "1 minute") : tr("\(minutes) 分钟", "\(minutes) minutes")
     }
 
-    /// The characters Chinese is typed in (Settings → Input → Chinese, `Config.chineseCharacters`): its name, and what it
-    /// says under it.
     public static var chineseCharactersLabel: String { tr("字形", "Characters") }
     public static var chineseCharactersHelp: String {
-        // Not "translates": into the other characters is a translation (the output languages name Simplified Chinese so).
         tr("拼音和 AI 的回复用简体字还是繁体字；台湾的还会换成台湾的用词（软件 → 軟體）。",
            "Simplified or Traditional characters, for pinyin and the AI's replies; Taiwan's also uses Taiwan's words (软件 → 軟體).")
     }
 
-    /// The key that switches the input language (Settings → Input, `Config.switchKey`): its row's name, each choice's,
-    /// and what the row says under it (with Caps Lock: that it no longer locks capitals).
     public static var switchKeyLabel: String { tr("切换输入语言", "Switch input language") }
     public static func name(_ key: SwitchKey) -> String {
         switch key {
@@ -209,8 +170,6 @@ extension UIText {
         key == .capsLock ? tr("大写锁定键不再锁大写，打大写用 Shift。", "Caps Lock no longer locks capitals; type them with Shift.") : nil
     }
 
-    /// What the input languages' row says under them: with more than one input (`switches`), the key that switches them
-    /// (`Config.switchKey`); with one, that it doesn't.
     public static func inputLanguagesHelp(_ key: SwitchKey, switches: Bool) -> String {
         switch (key, switches) {
         case (.shift, true): return tr("单按 Shift 切换；新的输入框从第一个开始。", "Tap Shift to switch; new text fields start in the first.")
@@ -221,16 +180,12 @@ extension UIText {
         }
     }
 
-    /// How Chinese is typed in pinyin (Settings → Input → Chinese, `Config.pinyinScheme`): its name, and what it says
-    /// under it.
     public static var pinyinSchemeLabel: String { tr("输入方式", "Typing") }
     public static var pinyinSchemeHelp: String {
         tr("全拼（nihao）· 双拼（小鹤：nihc）· 注音，大千键位（ㄋㄧˇ：su3）· 五笔 86（王：gggg）· 速成（你：of）",
            "Full pinyin (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, Daqian keys (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)")
     }
 
-    /// Shape codes after "`" while typing pinyin (Settings → Input → Chinese → Typing, `Config.shapeCode`): its name, what
-    /// it says under it (a tap of the right ⌥ is "`" there too: `Composer.shapeCodeTap`), and its Off.
     public static var shapeCodeLabel: String { tr("辅助码", "Shape codes") }
     public static var shapeCodeHelp: String {
         tr("拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
@@ -238,8 +193,6 @@ extension UIText {
     }
     public static var shapeCodeOff: String { tr("关闭", "Off", key: "shapeCode.off") }
 
-    /// Why a custom command in config.json isn't used (`CustomCommand.Refused`), as Settings → Custom Commands says it
-    /// under its name: "This command isn't used: “minChars” should be a whole number".
     public static func describe(_ refused: CustomCommand.Refused) -> String {
         let reason: String
         switch refused.reason {
@@ -260,7 +213,6 @@ extension UIText {
 }
 
 extension TypeOut {
-    /// The typing speed as shown: "每秒 16 个字" / "16 a second", or slower than one a second "6 秒一个字" / "6 s each".
     public static func label(rate: Double) -> String {
         if rate >= 1 { return tr("每秒 \(Int(clamping: rate)) 个字", "\(Int(clamping: rate)) a second") }
         let seconds = 1 / rate
@@ -268,7 +220,6 @@ extension TypeOut {
         return tr("\(shown) 秒一个字", "\(shown) s each")
     }
 
-    /// A speed rounded to what the label shows (whole characters a second, or whole / tenth seconds each).
     public static func rounded(rate: Double) -> Double {
         if rate >= 1 { return rate.rounded() }
         let seconds = 1 / rate

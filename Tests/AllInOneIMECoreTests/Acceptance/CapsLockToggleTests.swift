@@ -3,35 +3,15 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Owner's 2026-11-13 contract (0.7.4): the language switch key is Shift or Caps Lock, the user's choice
-/// (`Config.switchKey`, `SwitchKey.shift` by default). Replaces "a short press switches" and "two quick presses switch".
-///
-/// - Shift chosen: exactly as before the setting. A tap of Shift switches; Caps Lock is Caps Lock (never a switch, the lock
-///   never touched by the input method, letters with it go to the app as typed).
-/// - Caps Lock chosen: each press of Caps Lock on its own (no Shift, Control, Option or Command held; fn doesn't count) does
-///   everything a tap of Shift does with Shift chosen (`composer.shiftTapped()`), and the input method turns the lock off
-///   again at once (`PlatformAction.setCapsLock(false)`). That lock-off, and any lock-off, is never a switch. A tap of Shift
-///   switches nothing; Shift with letters and the long press of Shift are unchanged. With another modifier held, in a
-///   password field or under secure input, Caps Lock is the system's: no switch, the lock left alone.
-///
-/// macOS tells an input method only when the lock changes, so the Mac shell hands each lock change to the session as
-/// `ModifierChange(key: .capsLock, modifiers: <.capsLock when the lock is now on, plus the other modifiers held>,
-/// timestamp:)`; these tests drive it the same way (`FakeHost.modifiers`), and read what the input method asked of the
-/// lock in `FakeHost.platformActions`. Where it asked for the lock off, the rig plays the shell: the lock goes off, and
-/// macOS tells that change too.
-
-/// The settings as the session loads them (`SessionServices.loadSettings`): changed by the test as Settings changes them.
 private final class LoadedSettings {
     var config: Config
     init(_ config: Config) { self.config = config }
 }
 
-/// The rig's clock: the events' timestamps, and the session's uptime (the long press of Shift goes by it).
 private final class RigClock {
     var now: TimeInterval = 100
 }
 
-/// Translate as You Type, as the shell keeps it (`SuggestionsServices.translateAsYouType`).
 private final class TranslateSwitch {
     var on = false
 }
@@ -40,17 +20,12 @@ private final class SwitchRig {
     let settings: LoadedSettings
     let clock = RigClock()
     let translate = TranslateSwitch()
-    /// The lock as the rig last told it, and the other modifiers held (their kind and left side bits, fn as `.function`).
     private(set) var lockOn = false
     private(set) var held: Modifiers = []
-    /// The field with the focus: its own session, as each text field has one. Fields share the services (what is learned).
     private(set) var host: FakeHost
     private let services: SessionServices
-    /// What the input method asked of the fields before this one.
     private var earlierActions: [PlatformAction] = []
 
-    /// A field of "com.example.editor" with the focus, Chinese and English the input languages (Chinese first), `key` the
-    /// language switch key; `lockOn` the lock as it already is (on since before: the session wasn't told).
     init(_ key: SwitchKey = .shift, secureAnywhere: Bool = false, lockOn: Bool = false) {
         var config = Config.default
         config.inputLanguages = [.chinese, .english]
@@ -70,7 +45,6 @@ private final class SwitchRig {
         self.lockOn = lockOn
     }
 
-    /// A text field of `app` taking the focus, with an engine of its own.
     private static func field(_ services: SessionServices, app: String) -> FakeHost {
         var services = services
         let engine = FakeEngine()
@@ -82,7 +56,6 @@ private final class SwitchRig {
         return host
     }
 
-    /// The field loses the focus, and a new text field of `app` takes it (a session of its own).
     func newField(app: String = "com.example.editor") {
         host.send(.blur)
         earlierActions += host.platformActions
@@ -93,24 +66,18 @@ private final class SwitchRig {
     func advance(_ seconds: TimeInterval) { clock.now += seconds }
 
     var language: Language { host.composer.inputLanguage }
-    /// What the input method asked, in every field so far.
     var actions: [PlatformAction] { earlierActions + host.platformActions }
 
-    /// Settings → Input → Switch input language set to `key`: saved, and the session told (`SessionEvent.configChanged`).
     func choose(_ key: SwitchKey) {
         settings.config.switchKey = key
         host.send(.configChanged)
     }
 
-    /// Caps Lock's lock changed (on or off), as the Mac shell tells it: the lock in `modifiers`, with what else is held.
     func lock(_ on: Bool) {
         lockOn = on
         host.modifiers(ModifierChange(key: .capsLock, modifiers: held.union(on ? .capsLock : []), timestamp: now))
     }
 
-    /// One press of Caps Lock: the lock flips. Where that turned it on and the input method asked for it off
-    /// (`.setCapsLock(false)`), the shell turns it off and macOS tells that change too, `gap` later. What the input method
-    /// asked at the press, and at the change that followed it (none: none followed).
     @discardableResult
     func pressCapsLock(gap: TimeInterval = 0.01) -> (atPress: [PlatformAction], atOff: [PlatformAction]?) {
         let before = actions.count
@@ -123,7 +90,6 @@ private final class SwitchRig {
         return (atPress, Array(actions[middle...]))
     }
 
-    /// `kind`'s left key goes down or up, the lock as it is.
     func modifier(_ kind: Key.ModifierKind, down: Bool) {
         let bits = Self.left(kind)
         if down { held.formUnion(bits) } else { held.subtract(bits) }
@@ -131,20 +97,17 @@ private final class SwitchRig {
                                       timestamp: now))
     }
 
-    /// fn (🌐) goes down or up, the lock as it is.
     func fn(down: Bool) {
         if down { held.insert(.function) } else { held.remove(.function) }
         host.modifiers(ModifierChange(key: .function, modifiers: held.union(lockOn ? .capsLock : []), timestamp: now))
     }
 
-    /// Shift pressed and released on its own, 0.1 s apart.
     func shiftTap() {
         modifier(.shift, down: true)
         advance(0.1)
         modifier(.shift, down: false)
     }
 
-    /// Shift held on its own for `seconds`, the session's timers due meanwhile fired, then released.
     func holdShift(for seconds: TimeInterval = 1.2) {
         modifier(.shift, down: true)
         advance(seconds)
@@ -152,14 +115,12 @@ private final class SwitchRig {
         modifier(.shift, down: false)
     }
 
-    /// A letter key ("a") typed, a capital with the lock on: whether the session took it.
     @discardableResult
     func letter() -> Bool {
         host.press(KeyEvent(keyCode: 0, characters: lockOn ? "A" : "a", charactersIgnoringModifiers: "a",
                             modifiers: lockOn ? .capsLock : []))
     }
 
-    /// "A" typed with Shift held (Shift down, the key, Shift up): whether the session took the key.
     @discardableResult
     func shiftedLetter() -> Bool {
         modifier(.shift, down: true)
@@ -171,21 +132,18 @@ private final class SwitchRig {
         return handled
     }
 
-    /// The field loses the focus, and takes it again as a field of `app`: the same session (a page's next field).
     func refocus(app: String = "com.example.editor") {
         host.send(.blur)
         host.app = app
         host.focus()
     }
 
-    /// The commits since `start` (an index into `host.outputs`).
     func commits(since start: Int) -> [String] {
         host.outputs[start...].compactMap { output -> String? in
             if case let .commit(text) = output { text } else { nil }
         }
     }
 
-    /// The notices since `start` (an index into `host.outputs`).
     func notices(since start: Int) -> [String] {
         host.outputs[start...].compactMap { output -> String? in
             if case let .notice(text) = output { text } else { nil }
@@ -202,13 +160,11 @@ private final class SwitchRig {
     }
 }
 
-/// The input method never touched the lock: no `.setCapsLock` asked (nothing else in these rigs asks a `PlatformAction`).
 private func expectLockLeftAlone(_ rig: SwitchRig, sourceLocation: SourceLocation = #_sourceLocation) {
     #expect(rig.actions.isEmpty, "the input method must leave Caps Lock's lock alone here, asked: \(rig.actions)",
             sourceLocation: sourceLocation)
 }
 
-/// Every action asked is `.setCapsLock(false)`, `count` of them: one for each press that switched.
 private func expectLockTurnedOff(_ rig: SwitchRig, times count: Int, sourceLocation: SourceLocation = #_sourceLocation) {
     #expect(rig.actions == Array(repeating: PlatformAction.setCapsLock(false), count: count),
             "expected the lock turned off \(count) times, asked: \(rig.actions)", sourceLocation: sourceLocation)
@@ -216,7 +172,6 @@ private func expectLockTurnedOff(_ rig: SwitchRig, times count: Int, sourceLocat
 
 @Suite("The language switch key: Shift or Caps Lock")
 struct CapsLockToggleTests {
-    // MARK: Shift chosen (the default): Caps Lock is Caps Lock
 
     @Test func shiftIsTheDefaultSwitchKey() {
         #expect(Config.default.switchKey == .shift)
@@ -244,7 +199,6 @@ struct CapsLockToggleTests {
 
     @Test func withShiftQuickPressesOfCapsLockNeverSwitch() {
         let rig = SwitchRig()
-        // The older designs' gestures: a short press, two quick presses, and more in a row.
         for gap in [0.05, 0.2, 0.4, 0.05, 0.2, 2] {
             rig.lock(!rig.lockOn)
             #expect(rig.language == .chinese, "a lock change with Shift chosen switched (gap \(gap))")
@@ -265,8 +219,6 @@ struct CapsLockToggleTests {
         expectLockLeftAlone(rig)
     }
 
-    // MARK: Caps Lock chosen: a press is Shift's tap, and the lock goes off again
-
     @Test func aPressSwitchesAsShiftsTapAndTheLockGoesOffAgain() {
         let caps = SwitchRig(.capsLock), shift = SwitchRig()
         #expect(caps.language == .chinese)
@@ -278,7 +230,6 @@ struct CapsLockToggleTests {
         #expect(caps.host.noticeAlone != nil && caps.host.noticeAlone == shift.host.noticeAlone, "the same notice as Shift's tap")
         expectLockTurnedOff(caps, times: 1)
 
-        // The shell turned it off: macOS tells that change too. It is no press.
         let (notice, document, outputs) = (caps.host.noticeAlone, caps.host.document, caps.host.outputs.count)
         caps.advance(0.01)
         caps.lock(false)
@@ -301,7 +252,6 @@ struct CapsLockToggleTests {
     @Test func pressesInARowEachSwitch() {
         let caps = SwitchRig(.capsLock), shift = SwitchRig()
         var expected = Language.chinese
-        // Quick and slow: each press is a press (on, off by the input method, on, off …).
         for (index, gap) in [0.05, 0.05, 0.3, 1, 0.05, 2, 0.1].enumerated() {
             caps.advance(gap)
             shift.advance(gap)
@@ -320,7 +270,6 @@ struct CapsLockToggleTests {
         let rig = SwitchRig(.capsLock)
         rig.lock(true)
         #expect(rig.language == .english)
-        // The shell's change came late (a busy Mac): still just the lock going off.
         rig.advance(1.5)
         rig.lock(false)
         #expect(rig.language == .english)
@@ -328,7 +277,6 @@ struct CapsLockToggleTests {
     }
 
     @Test func aLockOffChangeAloneIsNoSwitch() {
-        // The lock on since before the session was told (another input source had it on): its press turns it off.
         let rig = SwitchRig(.capsLock, lockOn: true)
         let start = rig.host.outputs.count
         rig.lock(false)
@@ -363,7 +311,6 @@ struct CapsLockToggleTests {
         #expect(caps.language == shift.language, "back in the first app")
         #expect(caps.host.noticeAlone == shift.host.noticeAlone)
 
-        // New text fields, each a session of its own.
         caps.newField()
         shift.newField()
         #expect(caps.language == shift.language, "a new field of the app")
@@ -377,7 +324,6 @@ struct CapsLockToggleTests {
 
     @Test func aPressTeachesAnAppItsStartingInputAsShiftsTapDoes() {
         let caps = SwitchRig(.capsLock), shift = SwitchRig()
-        // Switched before typing, in two new fields in a row: the app learns to start in English.
         for round in 1...2 {
             if round > 1 {
                 caps.newField()
@@ -419,8 +365,6 @@ struct CapsLockToggleTests {
         expectLockTurnedOff(caps, times: 1)
     }
 
-    // MARK: Caps Lock chosen: Shift is just Shift
-
     @Test func aTapOfShiftSwitchesNothing() {
         let rig = SwitchRig(.capsLock)
         let (notice, start) = (rig.host.noticeAlone, rig.host.outputs.count)
@@ -431,7 +375,6 @@ struct CapsLockToggleTests {
         rig.shiftTap()
         #expect(rig.language == .chinese)
 
-        // The fields' language memory untouched: the field again, and new fields, still in Chinese.
         rig.refocus()
         #expect(rig.language == .chinese)
         rig.refocus(app: "com.example.other")
@@ -493,14 +436,11 @@ struct CapsLockToggleTests {
         expectLockLeftAlone(caps)
     }
 
-    // MARK: Caps Lock with another modifier held is the system's
-
     @Test func capsLockWithAnotherModifierHeldIsNoSwitch() {
         let rig = SwitchRig(.capsLock)
         var expected = Language.chinese
         var turnedOff = 0
         for kind in Key.ModifierKind.allCases {
-            // Held longer than a tap of it, so its own release is no tap either.
             rig.modifier(kind, down: true)
             rig.advance(0.6)
             rig.lock(true)
@@ -510,13 +450,11 @@ struct CapsLockToggleTests {
             rig.modifier(kind, down: false)
             #expect(rig.language == expected)
 
-            // The lock stays on, as macOS set it; the next press turns it off: a lock-off, no switch.
             rig.advance(0.5)
             rig.pressCapsLock()
             #expect(!rig.lockOn && rig.language == expected, "after \(kind): the press that turned the lock off switched")
             expectLockTurnedOff(rig, times: turnedOff)
 
-            // And the press after that is a press again.
             rig.advance(0.5)
             rig.pressCapsLock()
             expected = expected == .chinese ? .english : .chinese
@@ -539,8 +477,6 @@ struct CapsLockToggleTests {
         #expect(rig.language == .english)
         expectLockTurnedOff(rig, times: 1)
     }
-
-    // MARK: Caps Lock is the system's where nothing may leave the device
 
     @Test func secureInputInTheFieldLeavesCapsLockToTheSystem() {
         let rig = SwitchRig(.capsLock)
@@ -574,8 +510,6 @@ struct CapsLockToggleTests {
         expectLockLeftAlone(rig)
     }
 
-    // MARK: Changing the setting
-
     @Test func choosingCapsLockWhileTheLockIsOnChangesNothingUntilTheNextPress() {
         let rig = SwitchRig()
         rig.lock(true)
@@ -587,13 +521,11 @@ struct CapsLockToggleTests {
         #expect(!rig.letter(), "the lock still on: capitals go to the app")
         #expect(rig.host.document == "A")
 
-        // The next press turns the lock off: never a switch.
         rig.advance(0.5)
         rig.pressCapsLock()
         #expect(rig.language == .chinese)
         expectLockLeftAlone(rig)
 
-        // The one after it is a press.
         rig.advance(0.5)
         rig.pressCapsLock()
         #expect(rig.language == .english)
@@ -624,8 +556,6 @@ struct CapsLockToggleTests {
         #expect(rig.language == .chinese, "Shift's tap switches again")
         expectLockTurnedOff(rig, times: 1)
     }
-
-    // MARK: The setting in the config
 
     @Test func theConfigReadsAndWritesTheSwitchKey() throws {
         func decode(_ text: String) throws -> Config { try JSONDecoder().decode(Config.self, from: Data(text.utf8)) }
@@ -670,8 +600,6 @@ struct CapsLockToggleTests {
         #expect(ICloudSync.problem("switchKey", .bool(true), environment: env) != nil)
         #expect(ICloudSync.problem("switchKey", .string("fn"), environment: env) != nil)
     }
-
-    // MARK: Settings
 
     private func settings(language: String, _ extra: String = "") throws -> (SettingsService, URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("switch-key-settings-\(UUID().uuidString)")

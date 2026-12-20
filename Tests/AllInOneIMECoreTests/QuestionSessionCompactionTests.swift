@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// An agent that begins compacting the conversation's context before it answers (`ClaudeSession.Event.compacting`)
-/// isn't waited for: the question fails with `ClaudeSessionError.compacting` at once, the provider answers and the panel
-/// says why, rather than after the 30-second first-answer timeout.
 struct QuestionSessionCompactionTests {
     let folder = TestScratch.temporary("compaction-\(UUID().uuidString)")
 
@@ -31,7 +28,6 @@ struct QuestionSessionCompactionTests {
 
     @Test(TaskLanguage("en")) func compactingBeforeTheAnswerFallsBackAtOnceAndSaysWhy() async throws {
         let fake = FakeClaude()
-        // A first-answer timeout far off: what ends the wait is the compaction, not the timeout.
         let session = ClaudeSessionManager(launcher: fake, store: ClaudeSessionStore(directory: folder),
                                            firstAnswerTimeout: .seconds(600), userSettings: { nil })
         defer { session.stop() }
@@ -52,13 +48,10 @@ struct QuestionSessionCompactionTests {
         process.started()
         process.say(["type": "system", "subtype": "status", "status": "compacting"])
         let update = try await task.value
-        // Well inside the first-answer timeout's ten minutes (its note would be another, below); not 10 s: more than that
-        // with two full core suites on the Mac mini.
         #expect(ContinuousClock.now - started < .seconds(60))
         #expect(update?.result.versions.first?.text == "From the provider.")
         let note = try #require(update?.note)
         #expect(note == ClaudeSessionError.compacting.fallbackNote(for: .claude), "\(note)")
-        // The turn stopped as Esc stops it; the process stays for the next question.
         #expect(process.interrupts == 1 && !process.terminated && session.isRunning)
     }
 

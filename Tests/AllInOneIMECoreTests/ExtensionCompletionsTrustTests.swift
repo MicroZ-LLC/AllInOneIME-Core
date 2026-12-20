@@ -3,50 +3,27 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// What a change to a script extension does to its completion source, by where the extension comes from (0.6.7.1 §2,
-/// owner 2026-10-24): turning the source on pins the whole extension and its terms (query, prefix, queryMinChars,
-/// compare). The user's own extension (a folder of theirs) and one from an extension source marked "Trust its updates"
-/// stay on whatever changes, the approval following it (said nowhere), nothing of them read; one from any other source,
-/// pinned by a digest of every file of its source's repository, is turned off by any change, said once, until it's turned
-/// on again. The switch is off by default and kept with the source in the config. The bundles are written to a temporary
-/// folder: the user's own in a folder of theirs, a source's in its clone (`ExtensionSources.bundleFolder`: its bundle in
-/// extensions/desk, in a sources folder of the test's own, a shared file elsewhere in the repository), and read as the
-/// input method reads them; their program notes its runs outside the bundle.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct ExtensionCompletionsTrustTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// Where the bundle comes from.
     enum Origin: String, CaseIterable, Sendable {
-        /// A folder of the user's own (their extensions folder).
         case own
-        /// An extension source marked "Trust its updates".
         case trusted
-        /// An extension source not marked so.
         case untrusted
     }
 
-    /// A change to the bundle after its source was turned on.
     enum Change: String, CaseIterable, Sendable {
-        /// A file of `lib/` the script uses.
         case lib
-        /// A file the script uses elsewhere in its repository, out of its bundle (`../../shared/common.sh`).
         case shared
-        /// The script itself.
         case script
-        /// A new file anywhere in the bundle.
         case added
-        /// Its terms: the prefix, whether it queries, how it compares.
         case prefix, query, compare
-        /// Only how often its list is refreshed (a change to extension.json that isn't one of the terms).
         case refresh
     }
 
     static let teamURL = "git@git.example.com:team/desk.git"
 
-    /// A temporary folder with the user's extensions folder (`own`), the sources' clones (`sources`) and the program's
-    /// notes (`logs`, outside every bundle); the bundle "desk" written where `origin` puts it, the config naming its
-    /// source.
     final class Place: @unchecked Sendable {
         let root: URL
         let origin: Origin
@@ -69,16 +46,13 @@ struct ExtensionCompletionsTrustTests {
         var sources: URL { root.appendingPathComponent("Sources", isDirectory: true) }
         var logs: URL { root.appendingPathComponent("logs", isDirectory: true) }
 
-        /// The bundle's folder: in the user's folder, or the source's clone.
         var bundle: URL {
             guard let source = config.extensionSources.first else { return own.appendingPathComponent("desk", isDirectory: true) }
             return ExtensionSources.bundleFolder(for: source, root: sources)
         }
 
-        /// The source's clone (nil: the user's own).
         var clone: URL? { config.extensionSources.first.map { ExtensionSources.cloneFolder(for: $0.url, root: sources) } }
 
-        /// Writes `path` of the bundle (folders made as needed); a script executable.
         func write(_ path: String, _ text: String) throws {
             let file = bundle.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -86,8 +60,6 @@ struct ExtensionCompletionsTrustTests {
             if path.hasSuffix(".sh") { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path) }
         }
 
-        /// The bundle "desk": its command "tickets" declaring `completion`, its script sourcing lib/common.sh and a file
-        /// out of its bundle (in a source's repository, shared/common.sh), its list `ticketsList` (in `logs`).
         func desk(_ completion: String = ExtensionCompletionsTrustTests.tickets()) throws {
             try write("extension.json", ExtensionCompletionsTrustTests.manifest(completion))
             try write("lib/common.sh", "greeting=hello\n")
@@ -96,7 +68,6 @@ struct ExtensionCompletionsTrustTests {
             try Data(ExtensionCompletionsTrustTests.ticketsList.utf8).write(to: logs.appendingPathComponent("list.json"))
         }
 
-        /// Its script: notes each run in `logs` (what it was asked, its arguments), prints its list; `extra` after.
         func script(body extra: String) -> String {
             """
             #!/bin/sh
@@ -108,8 +79,6 @@ struct ExtensionCompletionsTrustTests {
             """
         }
 
-        /// What the folders hold, read as the input method reads them: the user's folder, then the source's bundle (only
-        /// ever its bundle, `ExtensionSources.loadFolders`).
         var index: ExtensionIndex {
             ExtensionStore.load([ExtensionStore.Folder(path: own.path, found: false)] + config.extensionSources.map {
                 ExtensionStore.Folder(path: ExtensionSources.bundleFolder(for: $0, root: sources).path, found: false, bundleOnly: true)
@@ -122,7 +91,6 @@ struct ExtensionCompletionsTrustTests {
 
         var calls: String { (try? String(contentsOf: logs.appendingPathComponent("calls.log"), encoding: .utf8)) ?? "" }
 
-        /// `change` made to the bundle.
         func make(_ change: Change) throws {
             switch change {
             case .lib: try write("lib/common.sh", "greeting=bonjour\n")
@@ -136,19 +104,14 @@ struct ExtensionCompletionsTrustTests {
             }
         }
 
-        /// Whether a change keeps its source on, as the session and Settings ask.
         func follows(_ command: ScriptCommand) -> Bool { config.followsChanges(of: command, root: sources) }
 
-        /// `command`'s digest, as one pinned is read (its source's repository, in this sources folder).
         func digest(_ command: ScriptCommand) -> String? { ExtensionDigest.of(command, root: sources) }
 
-        /// `source` of `command` turned on as Settings turns it on (this sources folder), `sha256` reading its files.
         func enable(_ source: CompletionSource, of command: ScriptCommand, sha256: (URL) -> String? = PluginStore.sha256(of:)) {
             config.setCompletionSource(source, of: command, enabled: true, root: sources, sha256: sha256)
         }
 
-        /// The approvals that no longer hold for `command` as it is now, and those that follow it, as the session finds
-        /// them (`digest` reading it).
         func lapsed(_ command: ScriptCommand, digest: ((ScriptCommand) -> String?)? = nil) -> [CompletionSourceApproval] {
             CompletionSourceApproval.lapsed(config.completionSources, extensions: [command], follows: follows, digest: digest ?? self.digest)
         }
@@ -157,13 +120,11 @@ struct ExtensionCompletionsTrustTests {
             CompletionSourceApproval.followed(config.completionSources, extensions: [command], follows: follows)
         }
 
-        /// Whether its approval holds for `source` of `command` now, as Settings and the session ask.
         func holds(_ source: CompletionSource, of command: ScriptCommand) -> Bool {
             config.approval(of: source, in: command)?.holds(for: source, of: command, follows: follows(command), root: sources) == true
         }
     }
 
-    /// A file's SHA-256 that counts the files it read.
     final class Reads: @unchecked Sendable {
         private let read = Locked(initialState: 0)
         var count: Int { read.withLock { $0 } }
@@ -183,12 +144,6 @@ struct ExtensionCompletionsTrustTests {
 
     static let ticketsList = #"{"items": [{"match": "TCK-12", "title": "Fix login"}, {"match": "TCK-17", "title": "Dark mode"}]}"#
 
-    // MARK: - What is pinned
-
-    /// The user's own bundle's digest is of every file of the bundle: its extension.json, its script, lib/, a hidden file,
-    /// one added anywhere, one renamed or removed; the same files, the same digest. The Finder's and Windows' own files and
-    /// git's folder aren't the bundle's. A file the bundle links to is read as itself. A single script's is its file's
-    /// SHA-256. (A source's is of its whole repository: ExtensionCompletionsRepositoryTests.)
     @Test func theDigestIsOfEveryFileOfTheBundle() throws {
         let place = try Place(.own)
         try place.desk()
@@ -216,7 +171,6 @@ struct ExtensionCompletionsTrustTests {
         }
         #expect(digest() == start, "not the bundle's: the Finder's, Windows', git's")
 
-        // A link to a file outside: what it leads to.
         let outside = place.root.appendingPathComponent("shared.sh")
         try Data("shared=1\n".utf8).write(to: outside)
         try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("lib/shared.sh"), withDestinationURL: outside)
@@ -231,8 +185,6 @@ struct ExtensionCompletionsTrustTests {
         #expect(ExtensionDigest.of(script) == PluginStore.sha256(of: script.file), "a single script: its file")
     }
 
-    /// Where an extension comes from: a folder of the user's own; an extension source's bundle (its clone in the sources
-    /// folder), trusted or not by its switch; in the sources folder as no source's bundle, as one not trusted.
     @Test func whereAnExtensionComesFrom() throws {
         let own = try Place(.own), trusted = try Place(.trusted), untrusted = try Place(.untrusted)
         for place in [own, trusted, untrusted] { try place.desk() }
@@ -243,22 +195,13 @@ struct ExtensionCompletionsTrustTests {
         #expect(untrusted.config.extensionOrigin(of: other, root: untrusted.sources) == .source(untrusted.config.extensionSources[0]))
         #expect(own.follows(mine) && trusted.follows(team) && !untrusted.follows(other))
 
-        // The same folder, its source gone from the config (a config copied from another Mac): no source's.
         var copied = untrusted.config
         copied.extensionSources = []
         #expect(copied.extensionOrigin(of: other, root: untrusted.sources) == .unknownSource)
         #expect(!copied.followsChanges(of: other, root: untrusted.sources))
-        // The sources folder elsewhere: this one is a folder like any other, the user's own.
         #expect(untrusted.config.extensionOrigin(of: other, root: untrusted.root.appendingPathComponent("Other")) == .own)
     }
 
-    // MARK: - The three cases
-
-    /// Every change, each of the three: the user's own and a trusted source's stay on (nothing lapsed), turned on with
-    /// nothing of them read (no digest), the approval following only their query and terms (`Config.follow`: a change to
-    /// a file has nothing to follow, one to the terms is kept in its place); an untrusted source's, pinned by its whole
-    /// repository, lapses (the approval marked so: off, said once), a change out of its bundle as much as one to its
-    /// script, and nothing follows. Before the change, all three hold.
     @Test(arguments: Origin.allCases)
     func whatAChangeDoes(_ origin: Origin) throws {
         for change in Change.allCases {
@@ -276,7 +219,6 @@ struct ExtensionCompletionsTrustTests {
             try place.make(change)
             let after = try place.command()
             guard case let .success(now)? = after.completion else { Issue.record("\(change): no source"); continue }
-            // (The user's own is read as a bundle, the file out of it not its own.)
             if origin != .own || change != .shared { #expect(place.digest(after) != pinned, "\(change): the repository changed") }
             let lapsed = place.lapsed(after, digest: { _ in reads.sha256(place.bundle.appendingPathComponent("tickets.sh")) })
             let followed = place.followed(after)
@@ -302,18 +244,12 @@ struct ExtensionCompletionsTrustTests {
                 let marked = place.config.markLapsed(place.lapsed(after))
                 #expect(marked && place.config.approval(of: now, in: after)?.lapsed == true)
                 #expect(place.lapsed(after).isEmpty, "\(change): said once")
-                // Turned on again: what it is now, on.
                 place.enable(now, of: after)
                 #expect(place.holds(now, of: after), "\(change): on again")
             }
         }
     }
 
-    /// Through a text field, the bundle changed in lib/, or the repository out of the bundle (not its script), since its
-    /// source was turned on: the user's own and a trusted source's show their rows, their program run as it is now,
-    /// nothing reported followed (nothing of them read: no terms changed) and none lapsed; an untrusted source's shows
-    /// none and runs nothing, its approval reported lapsed once (as the field takes the focus, and not again with the next
-    /// one).
     @Test(arguments: Origin.allCases, [Change.lib, .shared])
     func throughAField(_ origin: Origin, _ change: Change) async throws {
         try await inEnglish {
@@ -362,11 +298,6 @@ struct ExtensionCompletionsTrustTests {
         }
     }
 
-    // MARK: - Running it
-
-    /// The runner runs only the extension pinned, its source's repository read again as it starts: a change in lib/ since,
-    /// or out of the bundle elsewhere in the repository, as one to the script, and nothing runs; one that follows its
-    /// changes runs as it is now.
     @Test(arguments: [Change.lib, .shared])
     func theRunnerRunsOnlyWhatWasPinnedUnlessItFollows(_ change: Change) async throws {
         let place = try Place(.untrusted)
@@ -388,11 +319,6 @@ struct ExtensionCompletionsTrustTests {
         #expect(place.calls == "|\n|\n", "one that follows runs as it is (\(place.calls))")
     }
 
-    // MARK: - The switch
-
-    /// "Trust its updates" is off by default, and kept with the source in the config as its other fields are: an
-    /// optional key, absent for off, `true` when on; anything else read as off. Enabling a source again (a re-review)
-    /// keeps it. It is never synced: the source list isn't.
     @Test func theTrustSwitchIsOffByDefaultAndKeptWithTheSource() throws {
         let source = ExtensionSource(url: Self.teamURL)
         #expect(!source.trustUpdates)
@@ -410,7 +336,6 @@ struct ExtensionCompletionsTrustTests {
         #expect(try read(#"{"url": "\#(Self.teamURL)", "trustUpdates": "yes"}"#).trustUpdates == false)
         #expect(try read(#"{"url": "\#(Self.teamURL)", "trustUpdates": null}"#).trustUpdates == false)
 
-        // The config file: written with the source, read back.
         let place = try Place(.trusted)
         let file = place.root.appendingPathComponent("config.json")
         try place.config.write(to: file)
@@ -419,7 +344,6 @@ struct ExtensionCompletionsTrustTests {
         #expect(try Config.load(from: file).extensionSources.first?.trustUpdates == true)
         #expect(try Config.load(from: file).extensionSources == place.config.extensionSources)
 
-        // Enabled again (reviewed again after a force push): kept; a new source starts off.
         var config = place.config
         ExtensionSources.enable(ExtensionSource(url: Self.teamURL), in: &config, root: place.sources)
         #expect(config.extensionSources.map(\.trustUpdates) == [true])
@@ -429,10 +353,6 @@ struct ExtensionCompletionsTrustTests {
         #expect(ICloudSync.category(of: "extensionSources") == nil && ICloudSync.neverSynced.contains("extensionSources"))
     }
 
-    /// Turning the switch off turns nothing off by itself: what the repository is then (a change made while it was on, not
-    /// yet seen; nothing of it was read while trusted) is read and kept as what is approved, and only the next change, out
-    /// of the bundle too, turns the source off. Turning it on turns an approval marked lapsed back on, approved as it is
-    /// then (owner 2026-10-25; before, it stayed off until turned on again).
     @Test func turningTrustOffTurnsNothingOffByItself() throws {
         let place = try Place(.trusted)
         try place.desk()
@@ -440,7 +360,7 @@ struct ExtensionCompletionsTrustTests {
         guard case let .success(source)? = command.completion else { Issue.record("no source"); return }
         place.enable(source, of: command)
         #expect(place.config.approval(of: source, in: command)?.scriptSHA256 == "", "trusted: nothing of it read")
-        try place.make(.lib)  // an update while trusted, not yet seen
+        try place.make(.lib)
         let updated = try place.command()
 
         let off = place.config.setTrustUpdates(false, of: Self.teamURL, extensions: [updated], root: place.sources)
@@ -451,7 +371,7 @@ struct ExtensionCompletionsTrustTests {
         #expect(place.lapsed(updated).isEmpty, "nothing off by itself")
         #expect(place.holds(source, of: updated))
 
-        try place.make(.shared)  // the next update, out of the bundle
+        try place.make(.shared)
         let next = try place.command()
         let lapsed = place.lapsed(next)
         #expect(lapsed.count == 1, "the next change turns it off")

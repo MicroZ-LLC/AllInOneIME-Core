@@ -3,35 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests, round 2 of plan row 7, from the independent review of MicroZ-LLC/AllInOneIME-Core#11 (findings 3
-// and 4). Written by an independent test author; the implementer may not edit them.
-//
-// Finding 3, "sync can overwrite an edit just saved in Settings": Settings saves a new version of an item (a command's
-// prompt) after the run read the config, and the run brings the other Mac's new version of the SAME item. The run's
-// write (`ICloudSync.writeConfig` → `AIConfig.merged` → `listMerged(file: Settings' list, old: as the run read it,
-// new: the run's)`) gives the run's version precedence, and the read-back finds the file as the run wrote it, so the
-// Settings edit is gone and never goes up. Decided: an edit saved on this Mac during the run wins a same-item conflict
-// in that run (it is the newest thing the user did here), and it goes up. Items with an identity that leaves room for
-// an edit: a custom command (by its name: its prompt), a hidden word (ignoring case: its case), an English word (by its
-// letters, `EnglishWords.key`: its case). The other lists' items are their whole text (languages, fuzzy pairs, removed
-// candidates): an item can only be added or removed, so there is no same-item edit.
-//
-// Finding 4, "commands can resurrect deletions while the jargon file waits": the custom commands have synced (a record)
-// but the jargon category hasn't joined (iCloud's jargon.txt not downloaded). `ICloudSyncEngine.planJoinedCommands`
-// plans the commands apart and copies that plan's `merges` but not its `listMerged`, so the engine merges them as on a
-// join (the union): a command deleted on one Mac comes back when the other adds one. Only the custom commands are in
-// the jargon category, so only they are concerned.
-
-/// A list item that can be edited without changing its identity, and its versions.
 struct EditableItem: Sendable, CustomTestStringConvertible {
     let list: SyncedListKey
-    /// The item's identity, and an item of `list.start` that isn't it.
     let name: String, another: String
-    /// Puts `version` in place of the item called `name` (same identity).
     let set: @Sendable (inout Config, _ name: String, _ version: String) -> Void
-    /// The item's version on a Mac.
     let read: @Sendable (Config, _ name: String) -> String?
-    /// The other Mac's version, and the one Settings saves here.
     let theirs: String, saved: String
 
     var testDescription: String { list.key }
@@ -54,9 +30,6 @@ struct EditableItem: Sendable, CustomTestStringConvertible {
 
 @Suite(.serialized)
 struct SyncListMergeRound2SaveAcceptanceTests {
-    /// The other Mac edits the item and syncs; this Mac's run brings that edit while Settings saves this Mac's own edit
-    /// of the same item (`runSavingDuringTheWrite`: between the run's read and its write), either Mac in either role.
-    /// Today the run's write puts the other Mac's version over Settings' save, and the read-back takes it as written.
     @Test(arguments: EditableItem.all)
     func anEditSavedInSettingsDuringTheRunWinsOverTheIncomingEditOfTheSameItem(_ item: EditableItem) throws {
         for waiterIsA in [true, false] {
@@ -75,9 +48,6 @@ struct SyncListMergeRound2SaveAcceptanceTests {
         }
     }
 
-    // MARK: - Must not change (pass today)
-
-    /// No save during the run: the other Mac's edit arrives.
     @Test(arguments: EditableItem.all)
     func withNoSaveDuringTheRunTheIncomingEditArrives(_ item: EditableItem) throws {
         let p = SyncedPair(item.list, "saveNone")
@@ -89,7 +59,6 @@ struct SyncListMergeRound2SaveAcceptanceTests {
         expectProbe(item.read(p.a.config, item.name) == item.theirs && item.read(p.b.config, item.name) == item.theirs, "\(item.list.key): \(p.report)")
     }
 
-    /// Settings saves an edit of ANOTHER item during the run: both edits hold, on both Macs.
     @Test(arguments: EditableItem.all)
     func anEditOfAnotherItemSavedDuringTheRunAndTheIncomingEditBothHold(_ item: EditableItem) throws {
         let p = SyncedPair(item.list, "saveOther")
@@ -106,8 +75,6 @@ struct SyncListMergeRound2SaveAcceptanceTests {
     }
 }
 
-/// Two Macs: B synced the commands (a real stamped change) and a jargon list; A joined while iCloud's jargon.txt was
-/// still a placeholder, so A's commands have a record but its jargon category hasn't joined (`State.joined`).
 struct JargonWaitingPair {
     let world = ProbeWorld()
     let drive: URL
@@ -132,7 +99,6 @@ struct JargonWaitingPair {
         try #require(a.state.entries[ICloudSync.commandsKey] != nil && a.commands == ["alpha", "beta", "gamma"], "setup: A's commands \(a.commands)")
     }
 
-    /// iCloud's jargon.txt comes down on A.
     func arrive() throws {
         try FileManager.default.removeItem(at: placeholderURL)
         try jargon.write(to: jargonURL)
@@ -150,9 +116,6 @@ struct JargonWaitingPair {
 
 @Suite(.serialized)
 struct SyncListMergeRound2JargonAcceptanceTests {
-    /// While A's jargon list waits, one Mac deletes a command and the other adds one; B's run goes first, so A's run
-    /// merges. Either Mac the deleter, either edit the newer. Today A merges as on a join (the union): the deleted
-    /// command comes back on both Macs.
     @Test(arguments: [true, false], [true, false])
     func aCommandDeletedOnOneMacStaysDeletedWhileTheJargonListWaits(_ aDeletes: Bool, _ deletionIsNewer: Bool) throws {
         let p = try JargonWaitingPair("jw-\(aDeletes)-\(deletionIsNewer)")
@@ -168,10 +131,6 @@ struct SyncListMergeRound2JargonAcceptanceTests {
         expectProbe(p.a.commands.contains("delta") && p.b.commands.contains("delta"), "\(who): delta kept on both (\(p.report))")
     }
 
-    // MARK: - Must not change (pass today)
-
-    /// Only B deletes a command while A's jargon list waits: A takes B's list; when the jargon file comes down, A's
-    /// jargon joins (B's term arrives) and the command stays deleted.
     @Test func aDeletionAloneArrivesWhileTheJargonListWaitsAndAfter() throws {
         let p = try JargonWaitingPair("jw-alone")
         p.b.edit(at: pt(10)) { c in c.customCommands.removeAll { $0.name == "beta" } }

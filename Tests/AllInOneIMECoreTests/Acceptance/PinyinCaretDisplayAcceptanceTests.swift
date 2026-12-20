@@ -3,31 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The pinyin line and its arrows like Apple's Pinyin – Simplified (owner's decisions, 2026-12-03, 0.7.7), written from the
-// spec by an author other than the implementation's (AGENTS.md rule 11). Typing `zheshixitongpinyin`:
-//   - The pinyin line is always split into syllables with spaces: `zhe shi xi tong pin yin` (the caret at the end).
-//   - The caret at a syllable boundary: every syllable shown whole, `zhe shi xi| tong pin yin`.
-//   - The caret INSIDE a syllable: that syllable shown as separate letters, the others whole: `zhe shi xi t|o n g pin yin`;
-//     the candidates follow the text before the caret (这是系统 …). Not librime's line, which runs the part after the
-//     caret together (`zhe shi xi t|ongpinyin`).
-//   - → moves ONE LETTER on (inside a syllable letter by letter; at its end the line is whole syllables again; at a
-//     boundary into the next syllable: `xi t|o n g`). ← goes to the syllable boundary before the caret: at a boundary a
-//     syllable back, inside a syllable to its start. At the end → browses the candidates; at the start ← does nothing;
-//     ← → while browsing, ⌥← ⌥→, ⌘← ⌘→, a click in the line (between the letters), panel only: as #242/#245.
-//   - The panel's line and its caret (`PanelModel.Input`), the composer's `markedText` and `markedCursor` agree; a click's
-//     index maps to the right letter with the new spacing.
-// The owner's decisions on the first run: "|" is where the panel draws the caret. At a boundary the caret follows the
-// syllable before it and the space comes after it (`xi| tong`); inside a syllable the caret takes the place of the space
-// between two letters: the text `zhe shi xi to n g pin yin`, the caret at 12 (`t|o n g`): `line(_:caretAfter:)`. The
-// syllables are those of the whole pinyin (zhe shi xi tong pin yin), also where librime writes the part before the caret
-// otherwise (`z he shi x|itongpinyin`): `zhe shi x|i tong pin yin`. While the candidates are browsed the line shows the
-// whole pinyin in syllables (no caret drawn).
-//
-// The engine here stands in for librime with rime-ice as it showed `zheshixitongpinyin` on the Mac mini (2026-12-03):
-// its line with the caret after each letter (`ZheshiEngine.before`: librime's own spacing before the caret, the rest run
-// together), its first candidates there, its keys (← → a letter, ⌥← ⌥→ a syllable, going round at either end, Home
-// and End, ↑↓ the highlight, Page Up and Down). The same with the real librime, double pinyin, Zhuyin and Wubi:
-// Tests/AllInOneIMERimeTests/Acceptance/PinyinCaretDisplayRimeAcceptanceTests.swift.
 @Suite(.serialized)
 struct PinyinCaretDisplayAcceptanceTests {
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -40,12 +15,6 @@ struct PinyinCaretDisplayAcceptanceTests {
     static let syllables = ZheshiEngine.syllables
     static let letters = ZheshiEngine.word.count
 
-    // MARK: - The line as the spec draws it
-
-    /// The panel's pinyin line for `syllables` (the whole pinyin's), the caret after `letters` of its letters: at a
-    /// syllable boundary every syllable whole, the caret right after the one before it ("zhe shi xi| tong pin yin": text
-    /// "zhe shi xi tong pin yin", caret 10); inside a syllable its letters apart, the caret in place of the space between
-    /// the two it falls between ("zhe shi xi t|o n g pin yin": text "zhe shi xi to n g pin yin", caret 12).
     static func line(_ syllables: [String], caretAfter letters: Int) -> (text: String, caret: Int) {
         var text = "", caret = 0, seen = 0
         for syllable in syllables {
@@ -68,14 +37,12 @@ struct PinyinCaretDisplayAcceptanceTests {
         return (text, letters <= 0 ? 0 : caret)
     }
 
-    /// `text` with "|" where `caret` is (none: no caret drawn).
     static func drawn(_ text: String?, _ caret: Int?) -> String {
         guard let text else { return "nil" }
         guard let caret, caret >= 0, caret <= text.count else { return "\"\(text)\" (no caret)" }
         return "\"\(text.prefix(caret))|\(text.dropFirst(caret))\""
     }
 
-    /// The helper itself, on the spec's own examples.
     @Test func theLineAsTheSpecDrawsIt() {
         let cases: [(Int, String, Int)] = [
             (18, "zhe shi xi tong pin yin", 23), (8, "zhe shi xi tong pin yin", 10), (0, "zhe shi xi tong pin yin", 0),
@@ -88,9 +55,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         }
     }
 
-    // MARK: - The rig
-
-    /// A field's session over the stand-in librime, in a row (the default layout), `zheshixitongpinyin` typed.
     struct Typing {
         let host: FakeHost
         let engine: ZheshiEngine
@@ -117,7 +81,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         var shown: String { PinyinCaretDisplayAcceptanceTests.drawn(input?.text, input?.caret) }
         var rows: [String] { host.panel?.rows.map(\.text) ?? [] }
 
-        /// Presses `key`, a key of the pinyin line: taken (never the app's), nothing put in, the pinyin as typed.
         func press(_ key: KeyEvent, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             #expect(host.press(key), "\(what): taken, not the app's", sourceLocation: sourceLocation)
             #expect(host.document.isEmpty && host.composer.engineState.isComposing && engine.rawInput == ZheshiEngine.word,
@@ -125,11 +88,8 @@ struct PinyinCaretDisplayAcceptanceTests {
                     sourceLocation: sourceLocation)
         }
 
-        /// A click in the panel's line at `index` of its text (`SessionEvent.placeCaret`).
         func click(_ index: Int) { host.send(.placeCaret(index)) }
 
-        /// The line shows the caret after `letters` letters as the spec draws it, the panel and the composer agreeing; the
-        /// first candidate the first page's highlighted, the one librime has for the letters before the caret.
         func expectCaret(after letters: Int, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             let expected = PinyinCaretDisplayAcceptanceTests.line(ZheshiEngine.syllables, caretAfter: letters)
             let wanted = PinyinCaretDisplayAcceptanceTests.drawn(expected.text, expected.caret)
@@ -146,7 +106,6 @@ struct PinyinCaretDisplayAcceptanceTests {
                     sourceLocation: sourceLocation)
         }
 
-        /// The candidates are browsed: the line shows the whole pinyin in syllables, no caret drawn.
         func expectBrowsing(_ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             let whole = ZheshiEngine.syllables.joined(separator: " ")
             #expect(input?.text == whole && input?.caret == nil, "\(what): the line \(shown), the whole pinyin and no caret wanted",
@@ -155,19 +114,12 @@ struct PinyinCaretDisplayAcceptanceTests {
         }
     }
 
-    // MARK: 1. The line, the caret at the end
-
-    /// Typed: `zhe shi xi tong pin yin|`, the candidates all of it's (这是系统拼音).
     @Test func theLineIsInSyllablesWithTheCaretAtTheEnd() throws {
         let typing = try Typing()
         typing.expectCaret(after: Self.letters, "typed")
         #expect(typing.rows.first == "这是系统拼音", "\(typing.rows)")
     }
 
-    // MARK: 2. ← at a boundary: a syllable back, the line whole
-
-    /// ← from the end, step by step: `pin| yin`, `tong| pin`, `xi| tong`, `shi| xi`, `zhe| shi`, `|zhe`, every syllable
-    /// whole and the candidates those of the text before the caret; at the start ← does nothing (taken).
     @Test func leftAtABoundaryGoesASyllableBack() throws {
         let typing = try Typing()
         for letters in [15, 12, 8, 6, 3, 0] {
@@ -180,10 +132,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         }
     }
 
-    // MARK: 3. → one letter
-
-    /// From `xi| tong`, → one letter at a time: `t|o n g` (the candidates 这是系统 …), `t o|n g`, `t o n|g`, then `tong|`
-    /// (whole syllables again), `p|i n` … to the end; there → browses (candidate 2, the line whole, no caret).
     @Test func rightMovesOneLetterAtATime() throws {
         let typing = try Typing()
         for _ in 0..<3 { typing.press(Self.left, "←") }
@@ -197,8 +145,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectBrowsing("→ at the end")
     }
 
-    /// The caret inside `tong`: the candidates follow the text before it (`zheshixit`: 这是系统 first), the panel's rows the
-    /// engine's.
     @Test func theCandidatesFollowTheTextBeforeTheCaret() throws {
         let typing = try Typing()
         for _ in 0..<3 { typing.press(Self.left, "←") }
@@ -208,10 +154,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         #expect(typing.rows == typing.host.composer.engineState.candidates.map(\.text), "the panel shows the engine's: \(typing.rows)")
     }
 
-    // MARK: 4. ← inside a syllable: to its start
-
-    /// Inside `tong` (`t o|n g`), ← goes to its start, `xi| tong`; inside `pin` (`p|i n`) to `tong| pin`; inside `xi`
-    /// (`x|i`) to `shi| xi`. The next ← a syllable back as at any boundary.
     @Test func leftInsideASyllableGoesToItsStart() throws {
         let typing = try Typing()
         for _ in 0..<3 { typing.press(Self.left, "←") }
@@ -237,10 +179,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectCaret(after: 12, "← inside pin: its start")
     }
 
-    // MARK: 5. Browsing the candidates
-
-    /// While the candidates are browsed the line shows the whole pinyin in syllables, no caret; back on candidate 1 the
-    /// caret is drawn again where it was: at the end, and inside `tong` (↓ a page and ↑ back).
     @Test func whileBrowsingTheLineIsTheWholePinyin() throws {
         let typing = try Typing()
         typing.press(Self.right, "→ at the end")
@@ -259,9 +197,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectCaret(after: 9, "↑ back on the first page")
     }
 
-    // MARK: 6. ⌘← ⌘→ and ⌥← ⌥→, as #242 has them
-
-    /// ⌘← to the start, ⌘→ to the end, from the end and from a caret a click put inside `tong`.
     @Test func commandArrowsGoToTheStartAndTheEnd() throws {
         let typing = try Typing()
         typing.press(Self.commandLeft, "⌘←")
@@ -277,7 +212,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectCaret(after: Self.letters, "⌘→ from inside tong")
     }
 
-    /// ⌥← ⌥→ keep their syllable steps (librime's own): from the end ⌥← ⌥← to `tong|`, ⌥→ to `pin|`, the line whole.
     @Test func optionArrowsKeepTheirSyllableSteps() throws {
         let typing = try Typing()
         typing.press(Self.optionLeft, "⌥←")
@@ -288,12 +222,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectCaret(after: 15, "⌥→")
     }
 
-    // MARK: 7. A click: between the letters, with the new spacing
-
-    /// A click in the line puts the caret between the letters it falls between, counted in the line as shown: index 12 of
-    /// `zhe shi xi tong pin yin` is `t|o`; then, in `zhe shi xi to n g pin yin`, index 15 or 16 (by the space before `g`)
-    /// is `n|g`; in `zhe shi xi t o ng pin yin` index 12 is `t|o` again, index 10 (the space before `t`) `xi|`; index 1
-    /// `z|h`, index 0 the start, past the end the end.
     @Test func aClickPutsTheCaretBetweenTheLettersOfTheLineShown() throws {
         let typing = try Typing()
         typing.click(12)
@@ -314,7 +242,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectCaret(after: Self.letters, "a click past the end")
     }
 
-    /// A click while the candidates are browsed: the caret placed, candidate 1 highlighted, the caret drawn.
     @Test func aClickWhileBrowsingPlacesTheCaret() throws {
         let typing = try Typing()
         typing.press(Self.right, "→ at the end")
@@ -323,9 +250,6 @@ struct PinyinCaretDisplayAcceptanceTests {
         typing.expectCaret(after: 15, "a click at 19 while browsing (pin| yin)")
     }
 
-    // MARK: 8. Unchanged
-
-    /// In a column ← → keep turning the page (AGENTS.md rule 1): the caret stays at the end, the line whole.
     @Test func aColumnKeepsLeftAndRightForThePage() throws {
         let typing = try Typing(horizontal: false)
         typing.press(Self.right, "→ in a column")
@@ -335,16 +259,6 @@ struct PinyinCaretDisplayAcceptanceTests {
     }
 }
 
-// MARK: - librime, standing in
-
-/// librime with rime-ice typing `zheshixitongpinyin`, as it showed it on the Mac mini (2026-12-03): with the caret after
-/// `n` letters its line is `before[n]` (librime's own spacing, `z he shi x` after seven letters) then the rest run
-/// together (`zhe shi xi t|ongpinyin`); at the start and the end the whole pinyin in syllables. Its first candidates
-/// after each letter as it showed them, then more of its own to make two pages of five. ← → move the caret a letter
-/// (nothing at either end); ⌥← ⌥→ to the syllable boundary before or after it, going round at either end (⌥← at the start
-/// to `pin|yin`, ⌥→ at the end to `zhe|`); Home and End to either end (first the highlight back to candidate 1 while
-/// browsing); ↑↓ the highlight across pages; Page Up and Down a page. A letter goes in at the caret; anything else typed
-/// but the word shows as typed.
 final class ZheshiEngine: PinyinEngine {
     static let word = "zheshixitongpinyin"
     static let syllables = ["zhe", "shi", "xi", "tong", "pin", "yin"]
@@ -375,7 +289,6 @@ final class ZheshiEngine: PinyinEngine {
     var lettersBeforeCaret: Int { caret }
     private var isWord: Bool { input == Self.word }
 
-    /// All the candidates for the caret where it is.
     private var all: [String] {
         guard !input.isEmpty else { return [] }
         let first = isWord ? Self.words[caret == 0 ? input.count : caret] ?? [] : [input]

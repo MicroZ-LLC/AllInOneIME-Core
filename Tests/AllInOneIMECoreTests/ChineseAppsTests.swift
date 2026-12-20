@@ -1,8 +1,6 @@
 import Testing
 @testable import AllInOneIMECore
 
-/// WeChat starts in Chinese where Chinese is typed (`Config.chineseApps`), under the app's own setting and what was
-/// learned in it.
 struct ChineseAppsTests {
     let weChat = "com.tencent.xinWeChat"
 

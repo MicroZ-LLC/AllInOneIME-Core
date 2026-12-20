@@ -3,24 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance tests for what happens while hands-free dictation listens (fn ⌃ tapped; the owner,
-// 2026-12-01), written from the specification only (A1 to A7: VoiceHandsFreeAcceptanceTests.swift; the rig:
-// VoiceRig.swift). The points, as each test names them:
-// A8.  Esc: `cancelVoice`, nothing goes in, a late `finished` is ignored, the panel's mark goes.
-// A9.  With a command draft: ⏎ or the keypad's Enter (the action key ⏎), ⌥Space, a tap of ⌥, Space (where the action key
-//      is Space) each send one `stopVoice` and set `actsAfterVoice`; the command runs with the words once recognized.
-// A10. fn held alone, however long, and let go: no stop, no cancel, no start, nothing said.
-// A11. A click (`pointerDown`) or the focus leaving (`blur`): `cancelVoice`, nothing goes in, a late `finished` ignored.
-// A12. Any other key: `cancelVoice` first, what the last `.text` held goes in (or into the draft), then the key does what
-//      it does (a letter starts pinyin, a key not taken is the app's); a `finished` of that id later puts nothing in;
-//      with nothing heard yet, nothing goes in and "没听清，再说一次" / "Didn't catch that, try again" is said.
-// A13. The panel: the `.listening` mark, "正在听…" / "Listening…"; the footer "再按 fn ⌃ 结束 · Esc 取消" / "Press fn ⌃
-//      again to stop · Esc cancel", with a command "再按 fn ⌃ 结束 · {the action key} 直接执行 · Esc 取消" / "Press fn ⌃
-//      again to stop · {the action key} run now · Esc cancel"; once stopped, "识别中…" as after a hold.
-
 @Suite("Voice input hands-free: while it listens")
 struct VoiceHandsFreeWhileListeningAcceptanceTests {
-    // MARK: A8 — Esc cancels
 
     @Test(arguments: [false, true])
     func escCancelsAndNothingGoesInEvenLater(_ withCommand: Bool) throws {
@@ -41,9 +25,6 @@ struct VoiceHandsFreeWhileListeningAcceptanceTests {
         #expect(rig.host.panel?.statusIcon == nil)
     }
 
-    // MARK: A9 — the action key stops and runs the command once recognized
-
-    /// The action key pressed while hands-free dictation listens, with the setting that makes it the action key.
     enum RunKey: String, CaseIterable, Sendable {
         case returnKey, keypadEnter, optionSpace, optionTap, space
 
@@ -91,8 +72,6 @@ struct VoiceHandsFreeWhileListeningAcceptanceTests {
         #expect(rig.stops == 1 && rig.cancels == 0, "\(key): \(rig.host.platformActions)")
     }
 
-    // MARK: A10 — fn alone does nothing
-
     @Test(arguments: [0.1, 0.3, 0.6, 3.0])
     func fnHeldAloneAndLetGoDoesNothing(_ seconds: TimeInterval) throws {
         let rig = VoiceRig()
@@ -110,9 +89,6 @@ struct VoiceHandsFreeWhileListeningAcceptanceTests {
                 "held \(seconds) s: \(rig.noticesAlone(since: start))")
     }
 
-    // MARK: A11 — a click or the focus leaving cancels
-
-    /// What takes the user away: a click (`pointerDown`), the focus leaving (`blur`).
     enum Away: String, CaseIterable, Sendable {
         case click, focusLeaves
 
@@ -135,10 +111,7 @@ struct VoiceHandsFreeWhileListeningAcceptanceTests {
     }
 }
 
-// MARK: - A12 — any other key: what was heard goes in, then the key
-
 extension VoiceHandsFreeWhileListeningAcceptanceTests {
-    /// Where what was heard went in since the output `start`: the first output putting `text` in the field.
     private func putIn(_ text: String, _ rig: VoiceRig, since start: Int) -> Int? {
         rig.host.outputs.indices.dropFirst(start).first { index in
             switch rig.host.outputs[index] {
@@ -165,7 +138,6 @@ extension VoiceHandsFreeWhileListeningAcceptanceTests {
         #expect(cancel != nil && put != nil && (cancel ?? .max) < (put ?? .min), "cancel \(String(describing: cancel)), put in \(String(describing: put))")
         #expect(rig.engine.rawInput == "n" && rig.host.composer.isComposing, "the letter didn't start pinyin: \(rig.engine.rawInput)")
         #expect(rig.host.composer.voice == .off)
-        // The recognizer's final text of that recording comes later: nothing more goes in.
         rig.host.send(.voice(.finished("hello world and more", id: id)))
         rig.wait(1)
         #expect(rig.host.document == "hello world", "\(rig.host.document)")
@@ -220,11 +192,7 @@ extension VoiceHandsFreeWhileListeningAcceptanceTests {
     }
 }
 
-// MARK: - A13 — the panel
-
 extension VoiceHandsFreeWhileListeningAcceptanceTests {
-    /// The action key with a command draft, and how the footer names it in each interface language (the Chinese names as
-    /// the specification has them; the English ones as the settings name these keys).
     static let runNowKeys: [(ActionKey, zh: String, en: String)] = [
         (.enter, "⏎", "⏎"), (.optionSpace, "⌥空格", "⌥Space"), (.optionTap, "单按 ⌥", "Tap ⌥"), (.space, "空格", "Space"),
         (.shortcut(KeyShortcut(keyCode: 0x26, modifiers: .command, name: "⌘J")), "⌘J", "⌘J"),
@@ -257,7 +225,6 @@ extension VoiceHandsFreeWhileListeningAcceptanceTests {
         #expect(model.footer == footer, "\(key): \(model.footer)")
     }
 
-    /// Once stopped, as after a hold's release: the recognizing mark, "识别中…", the same footer.
     @Test(arguments: ["zh", "en"])
     func onceStoppedItIsRecognizingAsAfterAHold(_ ui: String) throws {
         let hold = VoiceRig(ui: ui), handsFree = VoiceRig(ui: ui)

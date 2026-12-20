@@ -1,8 +1,5 @@
 import Foundation
 
-/// A week's stats as words, in an interface language (`InterfaceLanguage`): what Settings → This Week's card, the shared
-/// picture, the menu bar panel's row and `@stats`'s row say, laid out as the owner's design has them ("这周你用了 / 132 /
-/// 次指令", "↑18% 比上周同期", "5 天都用了 · 在 8 个 App 里" …). The shells draw it; the numbers are the snapshot's.
 public struct WeekStatsText: Equatable, Sendable {
     public let week: WeekStats.Snapshot
     public let language: String
@@ -18,50 +15,32 @@ public struct WeekStatsText: Equatable, Sendable {
         lhs.week == rhs.week && lhs.language == rhs.language
     }
 
-    // MARK: The page
-
-    /// The page's name in the sidebar ("本周") and its title ("本周统计"), whatever the week.
     public static func sidebarTitle(language: String) -> String { WeekStatsWords(language: language).thisWeek }
     public static func pageTitle(language: String) -> String { WeekStatsWords(language: language).pageTitle }
-    /// What Settings → Privacy → Learned… lists for the stats, which its Forget All forgets too.
     public static func learnedRow(language: String) -> String {
         WeekStatsWords(language: language).kept(weeks: WeekStats.weeksKept)
     }
 
-    /// The sidebar's name for the page ("本周").
     public var sidebarTitle: String { words.thisWeek }
-    /// "本周统计".
     public var pageTitle: String { words.pageTitle }
-    /// The page's two tabs: this week, last week.
     public var tabTitles: [String] { [words.thisWeek, words.lastWeek] }
     public var hideNamesLabel: String { words.hideNames }
-    /// Under the switch: how one of the user's own commands shows in the picture ("@sig 会显示成「我的命令 1」"), the most
-    /// run of them, or the user's own in general when none ran.
     public var hideNamesNote: String {
         guard let own = week.topCommands.first(where: { $0.source == .own }) else { return words.hideNamesNoteGeneric }
         return words.hideNamesNote(UIText.commandTrigger + own.id, words.ownCommand(1))
     }
     public var saveImageLabel: String { words.saveImage }
     public var copyImageLabel: String { words.copyImage }
-    /// "统计只存在这台 Mac 上，不同步，也不上传。"
     public var privacyNote: String { words.privacyNote }
-    /// Under it, what is kept: "只记次数和命令名，不记你打的字。"
     public var keptNote: String { words.keptNote }
-    /// The notice once the picture is on the clipboard, and the one when it couldn't be put there.
     public var imageCopied: String { words.imageCopied }
     public var imageNotCopied: String { words.imageNotCopied }
 
-    // MARK: The card
-
-    /// "这周你用了" on the page, "这周我用了" in the shared picture (last week's: "上周…").
     public var headline: String { week.week == .current ? words.headlineYou : words.lastHeadlineYou }
     public var shareHeadline: String { week.week == .current ? words.headlineI : words.lastHeadlineI }
-    /// The big number, and what it counts ("次指令", "commands").
     public var count: String { "\(week.commandCount)" }
     public var countUnit: String { words.unit(week.commandCount) }
 
-    /// How the week compares with the one before, in a sentence: "比上周同期多 18%", "比上周同期少 25%"; in the first week
-    /// counted, "下周起会和上周比较"; nil when the week before had none on those days (or this is last week's first).
     public var comparison: String? {
         guard let comparison = week.comparison else {
             return week.week == .current && week.isFirstWeek ? words.firstWeek : nil
@@ -75,7 +54,6 @@ public struct WeekStatsText: Equatable, Sendable {
         }
     }
 
-    /// Which way the week went, for the badge's arrow; nil without a comparison.
     public enum Trend: Sendable {
         case up, down, same
     }
@@ -84,12 +62,10 @@ public struct WeekStatsText: Equatable, Sendable {
         week.comparison.map { $0.percent > 0 ? .up : $0.percent < 0 ? .down : .same }
     }
 
-    /// The badge's number ("18%"; "0%" the same), and the words beside it ("比上周同期"); nil without a comparison.
     public var comparisonPercent: String? { week.comparison.map { words.percent("\(abs($0.percent))") } }
     public var comparisonLabel: String? {
         week.comparison.map { _ in week.week == .previous ? words.againstWeekBefore : words.againstLastWeek }
     }
-    /// The badge as one text: "↑18%", "↓25%", "18%"…
     public var comparisonBadge: String? {
         guard let percent = comparisonPercent, let trend else { return nil }
         switch trend {
@@ -99,22 +75,16 @@ public struct WeekStatsText: Equatable, Sendable {
         }
     }
 
-    /// "5 天都用了 · 在 8 个 App 里".
     public var activity: String { words.daysUsed(week.daysUsed) + " · " + words.apps(week.distinctAppCount) }
-    /// Under it: "打了 12,340 个字", the characters typed through the input method in the week (the number grouped as
-    /// the language groups it); nil when there are none. Not on the menu bar panel's row or `@stats`'s.
     public var charactersTyped: String? {
         week.charactersTyped > 0 ? words.charactersTyped(week.charactersTyped) : nil
     }
 
-    /// The week's days ("11 月 9 日 – 15 日").
     public var dateRange: String {
         guard let first = week.days.first?.date, let last = week.days.last?.date else { return "" }
         return words.range(first, last, calendar: week.calendar)
     }
 
-    /// The line above the card: the days, then how far it goes ("截至周五") or, in the first week counted, the day it
-    /// started ("从周四开始统计").
     public var dateSubtitle: String {
         if week.isFirstWeek, let first = week.firstRecordedDay, week.days.contains(where: { $0.date == first }) {
             return dateRange + " · " + words.countingSince(words.weekday(first, week.calendar))
@@ -123,33 +93,23 @@ public struct WeekStatsText: Equatable, Sendable {
         return dateRange + " · " + words.through(words.weekday(today.date, week.calendar))
     }
 
-    /// "AllInOneIME 0.7.3", across from the days.
     public var versionLabel: String { "AllInOneIME " + AppVersion.string }
 
-    /// Over each bar: its count, or "–" for a day without any (and the days after today).
     public var barLabels: [String] { week.days.map { $0.commandCount > 0 && !$0.isFuture ? "\($0.commandCount)" : "–" } }
 
-    /// Under each bar: its day's weekday ("一" … "日", from the calendar's first weekday on), today as "今天" on the page;
-    /// the picture names every day.
     public func weekdayLabels(forShare: Bool) -> [String] {
         week.days.map { !forShare && $0.isToday ? words.today : words.shortWeekday($0.date, week.calendar) }
     }
 
-    /// "常用指令", over the commands.
     public var topCommandsTitle: String { words.mostUsed }
-    /// Under them: the rest ("另外 4 个指令共 32 次"); nil when they are all listed.
     public var otherCommands: String? {
         let others = week.otherCommands
         return others.count > 0 ? words.others(others.count, others.total) : nil
     }
-    /// Under them when they are all listed (none ran, or few): where to find every command.
     public var commandHint: String? { otherCommands == nil ? words.hint : nil }
 
-    /// "来自", over the split bar.
     public var sourcesTitle: String { words.from }
-    /// "其中 54 次用到 AI".
     public var aiSummary: String { words.usedAI(week.aiCommandCount) }
-    /// The split bar's legend: the user's own, built in, plugins.
     public func sourceName(_ source: WeekStats.CommandSource) -> String {
         switch source {
         case .own: return words.own
@@ -157,18 +117,15 @@ public struct WeekStatsText: Equatable, Sendable {
         case .plugin: return words.plugins
         }
     }
-    /// The split on one line: "我的命令 61 · 内置 52 · 插件 19".
     public var sourceSummary: String {
         let counts = week.sourceCounts
         return words.sourceSummary("\(counts.own)", "\(counts.builtIn)", "\(counts.plugin)")
     }
 
-    /// "另外，从剪贴板历史粘贴了 47 次", and what is (not) kept of them.
     public var clipboardPastes: String { words.pastes(week.clipboardPasteCount) }
     public var clipboardNote: String { words.countsOnly }
     public var clipboardFooter: String { clipboardPastes + " · " + clipboardNote }
 
-    /// The card read out (VoiceOver): the headline and number, the comparison, the days and apps, the commands.
     public func spoken(forShare: Bool = false, hideOwnCommandNames: Bool = false) -> String {
         var parts = [(forShare ? shareHeadline : headline) + " " + count + " " + countUnit]
         if let comparison { parts.append(comparison) }
@@ -182,24 +139,13 @@ public struct WeekStatsText: Equatable, Sendable {
         return parts.joined(separator: ". ")
     }
 
-    // MARK: The menu bar panel and @stats
-
-    /// "本周 132 次指令": the menu bar panel's row and `@stats`'s.
     public var menuBarTitle: String { words.thisWeekCount(week.commandCount) }
-    /// The row with its badge: "本周 132 次指令 ↑18%".
     public var menuBarRow: String { comparisonBadge.map { menuBarTitle + " " + $0 } ?? menuBarTitle }
     public var atStatsTitle: String { menuBarTitle }
-    /// Beside it: "比上周同期多 18%"; nil without a comparison.
     public var atStatsComparison: String? { week.comparison == nil ? nil : comparison }
-    /// ⏎'s word on `@stats`'s row (its keys are said in the panel's footer: `PanelPresenter`).
     public var openAction: String { words.open }
 }
 
-/// The stats' words in each interface language that ships: Simplified Chinese (the design's), English, Traditional
-/// Chinese, Japanese, Korean, German, French, Spanish and Brazilian Portuguese; English for any other. Kept here, with
-/// the code that uses them, rather than in the String Catalog: the shared picture and `@stats` read the same in every
-/// shell, the core's own tests included, which have no catalog's translations (a shell installs those). The formats take
-/// what `InterfaceText.fill` takes (%@, %n$@, %%).
 struct WeekStatsWords: Sendable {
     static let languages = ["zh-Hans", "en", "zh-Hant", "ja", "ko", "de", "fr", "es", "pt-BR"]
 
@@ -225,16 +171,11 @@ struct WeekStatsWords: Sendable {
         InterfaceText.fill(values[index], arguments) ?? InterfaceText.fill(values[1], arguments) ?? values[1]
     }
 
-    /// One of two forms by `count`: French and Portuguese take 0 and 1 as one, the others only 1. `number`: the count
-    /// as shown (`grouped`), else its digits.
     private func plural(_ count: Int, _ one: [String], _ other: [String], number: String? = nil) -> String {
         let single = ["fr", "pt-BR"].contains(code) ? count == 0 || count == 1 : count == 1
         return fill(single ? one : other, number ?? "\(count)")
     }
 
-    /// `count` with its thousands grouped as the language writes them: "12,340" (Chinese, Japanese, Korean, English),
-    /// "12.340" (German, Spanish, Portuguese; Spanish leaves four digits alone: "1234"), "12 340" (French, a narrow
-    /// no-break space). The same on every platform (no locale data needed).
     func grouped(_ count: Int) -> String {
         let digits = String(abs(count))
         let separator: String
@@ -253,8 +194,6 @@ struct WeekStatsWords: Sendable {
         }
         return (count < 0 ? "-" : "") + groups.joined(separator: separator)
     }
-
-    // The order of each list: zh-Hans, en, zh-Hant, ja, ko, de, fr, es, pt-BR.
 
     var thisWeek: String { pick(["本周", "This Week", "本週", "今週", "이번 주", "Diese Woche", "Cette semaine", "Esta semana", "Esta semana"]) }
     var lastWeek: String { pick(["上周", "Last Week", "上週", "先週", "지난주", "Letzte Woche", "Semaine dernière", "Semana pasada", "Semana passada"]) }
@@ -349,7 +288,6 @@ struct WeekStatsWords: Sendable {
               "contando desde el %@", "contando desde %@"], weekday)
     }
 
-    /// `date`'s weekday in `calendar`, as "截至周五" names it (the names Monday to Sunday).
     func weekday(_ date: Date, _ calendar: Calendar) -> String {
         let names: [[String]] = [
             ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
@@ -365,7 +303,6 @@ struct WeekStatsWords: Sendable {
         return names[self.index][Self.mondayFirst(date, calendar)]
     }
 
-    /// `date`'s weekday in `calendar`, under its bar (the names Monday to Sunday).
     func shortWeekday(_ date: Date, _ calendar: Calendar) -> String {
         let names: [[String]] = [
             ["一", "二", "三", "四", "五", "六", "日"],
@@ -381,13 +318,10 @@ struct WeekStatsWords: Sendable {
         return names[self.index][Self.mondayFirst(date, calendar)]
     }
 
-    /// Monday 0 … Sunday 6: where `date`'s weekday is in the names above.
     static func mondayFirst(_ date: Date, _ calendar: Calendar) -> Int { (calendar.component(.weekday, from: date) + 5) % 7 }
 
     var today: String { pick(["今天", "Today", "今天", "今日", "오늘", "Heute", "Auj.", "Hoy", "Hoje"]) }
 
-    /// The days from `first` to `last` ("11 月 9 日 – 15 日", "Nov 9 – 15", "Oct 26 – Nov 1"), read in `calendar` (the
-    /// snapshot's: its days are in its time zone).
     func range(_ first: Date, _ last: Date, calendar: Calendar) -> String {
         let a = calendar.dateComponents([.month, .day], from: first), b = calendar.dateComponents([.month, .day], from: last)
         let (m1, d1, m2, d2) = (a.month ?? 1, a.day ?? 1, b.month ?? 1, b.day ?? 1)
@@ -453,7 +387,6 @@ struct WeekStatsWords: Sendable {
                              ", %@ fois au total", ", %@ veces en total", ", %@ vezes no total"])
         return first + second
     }
-    /// With the user's command trigger in place of "@" (`UIText.triggered`); from the String Catalog.
     var hint: String {
         UIText.triggered(InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command"))
     }
@@ -573,7 +506,6 @@ struct WeekStatsWords: Sendable {
     var cancel: String { pick(["取消", "cancel", "取消", "キャンセル", "취소", "abbrechen", "annuler", "cancelar", "cancelar"]) }
     var open: String { pick(["打开", "open", "打開", "開く", "열기", "öffnen", "ouvrir", "abrir", "abrir"]) }
 
-    /// `@stats` in the command list.
     var commandSummary: String {
         pick(["本周用了多少次指令，可以复制成图片", "How much you used AllInOneIME this week, as a picture to share",
               "本週用了多少次指令，可以拷貝成圖片", "今週のコマンドの利用回数（画像で共有できます）",
@@ -583,7 +515,6 @@ struct WeekStatsWords: Sendable {
               "Quanto você usou o AllInOneIME esta semana, como imagem para compartilhar"])
     }
 
-    /// Settings → Privacy → Learned…'s row for them.
     func kept(weeks: Int) -> String {
         fill(["本周统计：最近 %@ 周用了多少次指令、打了多少字（只记次数和命令名，不记你打的字）",
               "This week's stats: how much you used it and how many characters you typed over the last %@ weeks (counts and command names, never what you typed)",

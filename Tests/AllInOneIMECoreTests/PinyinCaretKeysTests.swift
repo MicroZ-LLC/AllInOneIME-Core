@@ -3,26 +3,18 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A stand-in for librime with a caret of its own, as librime moves it (seen with rime-ice): `raw` typed, its syllables
-/// ending at `ends`; the preedit spells the syllables before the caret apart and the letters after it as typed
-/// ("d w z d w|da"), all of it apart with the caret at the end. ⌥← ⌥→ go a syllable back or on, round to the other end
-/// from either end (librime's ⌥← at the start: the end, then a syllable back); ← → a letter; Home End to either end. A
-/// move of the caret puts the highlight on the first candidate of the first page; the candidates are those for what is
-/// before the caret. ↑↓ move the highlight, Page Up and Down turn the page.
 final class CaretEngine: PinyinEngine {
     var raw: String
     let ends: [Int]
     var caret: Int
     var highlighted = 0
     var page = 0
-    /// Every key given, in order.
     var keys: [(keycode: Int32, mask: Int32)] = []
 
     init(_ raw: String = "dwzdwda", ends: [Int] = [1, 2, 3, 4, 5, 7]) {
         (self.raw, self.ends, caret) = (raw, ends, raw.count)
     }
 
-    /// The syllable boundaries the caret stops at with ⌥← ⌥→.
     var stops: [Int] { [0] + ends.filter { $0 < raw.count } + [raw.count] }
 
     var preedit: String {
@@ -39,7 +31,6 @@ final class CaretEngine: PinyinEngine {
         return caret == 0 ? stopsSpelledOut : before + String(letters[caret...])
     }
 
-    /// All of it apart (librime's preedit with the caret at the start).
     private var stopsSpelledOut: String {
         let letters = Array(raw)
         return zip(stops, stops.dropFirst()).map { String(letters[$0..<$1]) }.joined(separator: " ")
@@ -92,8 +83,6 @@ final class CaretEngine: PinyinEngine {
                               highlighted: highlighted, pageNumber: page, isLastPage: false)
     }
 
-    /// Where what is picked ends, in letters (librime's ← there would take the pick back): the caret placed never goes
-    /// before it.
     var picked = 0
 
     func placeCaret(atLetter letter: Int) -> Bool { PinyinCaret.place(self, atLetter: letter, start: picked) }
@@ -105,8 +94,6 @@ final class CaretEngine: PinyinEngine {
     func setAsciiMode(_ on: Bool) {}
 }
 
-/// librime on Wubi's lookup by pinyin, as it was seen on rime-wubi's wubi86: "zwo" typed, its hint "〔拼音〕" right after
-/// the caret ("zwo|〔拼音〕", "zw|〔拼音〕o"); ← → a letter, none past either end; ↑↓ move the highlight.
 final class HintEngine: PinyinEngine {
     let raw = "zwo"
     var caret = 3
@@ -139,11 +126,6 @@ final class HintEngine: PinyinEngine {
     func placeCaret(atLetter letter: Int) -> Bool { PinyinCaret.place(self, atLetter: letter) }
 }
 
-/// The caret in the pinyin (PINYIN-CARET-SPEC.md), over `CaretEngine`: in a row, with the highlight on the first
-/// candidate, ← moves the caret to the syllable boundary before it (librime's ← a letter at a time, as a click places it)
-/// and → (the caret inside the pinyin) a letter on, librime's → (owner, 2026-12-03, as Apple's Pinyin); → at the end and
-/// ← → while browsing the candidates move the highlight; ← at the start does nothing. ⌘← ⌘→ go to the start and end, as
-/// Home and End. In a column ← → turn the page as before. The line the panel shows: PinyinCaretDisplayAcceptanceTests.
 @Suite(MacTerms())
 struct PinyinCaretKeysTests {
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -151,7 +133,6 @@ struct PinyinCaretKeysTests {
     static let commandLeft = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .command)
     static let commandRight = KeyEvent(keyCode: VirtualKey.right, characters: "\u{F703}", modifiers: .command)
 
-    /// `dwzdwda` typed over a `CaretEngine` (its preedit "d w z d w da"), the candidates in a row or a column.
     func typing(horizontal: Bool = true) -> (Composer, CaretEngine) {
         let engine = CaretEngine()
         let composer = Composer(engine: engine, actionKey: .enter)
@@ -161,7 +142,6 @@ struct PinyinCaretKeysTests {
         return (composer, engine)
     }
 
-    /// The pinyin line with its caret, as `CaretEngine` shows it ("d w z d w|da").
     func line(_ composer: Composer) -> String {
         let state = composer.engineState
         return String(state.preedit.prefix(state.cursor)) + "|" + String(state.preedit.dropFirst(state.cursor))
@@ -209,7 +189,6 @@ struct PinyinCaretKeysTests {
         #expect(composer.engineState.highlighted == 0 && line(composer) == "d w z d w da|", "back on candidate 1, the caret at the end")
         press(composer, Self.left, "← on candidate 1")
         #expect(line(composer) == "d w z d w|da")
-        // Another page is browsing too: ← there is librime's ↑, not the caret.
         press(composer, downKey, "↓")
         #expect(composer.engineState.pageNumber == 1)
         press(composer, Self.left, "← on another page")
@@ -235,8 +214,6 @@ struct PinyinCaretKeysTests {
         #expect(line(composer) == "d w z d w da|" && engine.keys.last?.keycode == RimeKey.end)
     }
 
-    /// A click in the pinyin line, at a place in its text (`Composer.placeCaret(atIndex:)`): the caret after the letters
-    /// before it (librime's ← → to get there, a letter at a time); before the line its start, past it its end.
     @Test func aClickPlacesTheCaret() {
         for (index, expected) in [(5, "d w z|dwda"), (6, "d w z|dwda"), (1, "d|wzdwda"), (0, "|d w z d w da"), (11, "d w z d w d|a"),
                                   (12, "d w z d w da|"), (99, "d w z d w da|"), (-3, "|d w z d w da")] {
@@ -247,16 +224,13 @@ struct PinyinCaretKeysTests {
             #expect(commits(effects).isEmpty && composer.engineState.highlighted == 0)
             #expect(effects.contains(.updateMarkedText) == (expected != "d w z d w da|"), "\(index): \(effects)")
         }
-        // From a caret moved back, a click on its other side.
         let (composer, _) = typing()
         _ = composer.placeCaret(atIndex: 3)
         #expect(line(composer) == "d w|zdwda")
-        // The line shows every syllable apart, "d w| z d w da": 9 is after its fifth letter.
         _ = composer.placeCaret(atIndex: 9)
         #expect(line(composer) == "d w z d w|da", "the line as it is now (\(line(composer)))")
     }
 
-    /// A click never puts the caret into what is picked: to where it ends.
     @Test func aClickStopsWhereWhatIsPickedEnds() {
         let (composer, engine) = typing()
         engine.picked = 3
@@ -264,7 +238,6 @@ struct PinyinCaretKeysTests {
         #expect(engine.caret == 3, "\(line(composer))")
     }
 
-    /// A click where the caret already is, while the candidates are browsed: the highlight back on the first.
     @Test func aClickWhileBrowsingHighlightsTheFirst() {
         let (composer, _) = typing()
         press(composer, Self.right, "→ at the end")
@@ -273,9 +246,6 @@ struct PinyinCaretKeysTests {
         #expect(composer.engineState.highlighted == 0 && line(composer) == "d w z d w da|" && effects.contains(.updateMarkedText))
     }
 
-    /// With an English word first (`EnglishWordsEngine`: "Bedrock" before librime's candidates), → onto librime's first
-    /// candidate (librime's own highlight still on it, 0) or further (librime's moved too), then a click at the end of
-    /// the pinyin: the highlight back on the first row, the word, and the caret drawn again.
     @Test(arguments: [1, 3])
     func aClickWithAWordFirstHighlightsTheFirstRow(rights: Int) {
         let base = CaretEngine("bedrock", ends: [3, 5, 6, 7])
@@ -292,8 +262,6 @@ struct PinyinCaretKeysTests {
         #expect(base.caret == 7 && commits(effects).isEmpty)
     }
 
-    /// The caret isn't drawn while the candidates are browsed (the highlight off the first page's first), and is again
-    /// back on it; in either layout. In the panel's line of input: its caret nil.
     @Test(arguments: [true, false])
     func theCaretIsHiddenWhileBrowsing(horizontal: Bool) {
         let (composer, _) = typing(horizontal: horizontal)
@@ -307,8 +275,6 @@ struct PinyinCaretKeysTests {
         #expect(composer.hidesPinyinCaret && SessionText.panelInput(composer)?.caret == nil, "another page: no caret")
     }
 
-    /// Hindi's spellings, one @'s text and an engine without a caret of its own (FakeEngine's is at the end): a click on
-    /// the line moves nothing; Hindi's caret is drawn while its spellings are browsed, as before.
     @Test func aClickWhereThereIsNoCaretToPlace() {
         let hindi = Composer(engine: FakeEngine(), actionKey: .enter)
         hindi.hindiTables = PackData.hindi
@@ -331,8 +297,6 @@ struct PinyinCaretKeysTests {
         #expect(fake.placeCaret(atIndex: 0).isEmpty && fake.engineState.cursor == 5)
     }
 
-    /// Through a field's session, as the Mac's panel reports a click on its line of input (`SessionEvent.placeCaret`):
-    /// the panel shows the caret there and the candidates for the text before it; nothing goes into the field.
     @Test func aClickThroughASession() {
         let engine = CaretEngine("")
         var config = Config.default
@@ -351,9 +315,6 @@ struct PinyinCaretKeysTests {
         #expect(host.panel?.rows.first?.text == "dwz#0-1" && host.document.isEmpty)
     }
 
-    /// Where a click on the panel's line of input places the caret (`PanelModel.Input.boundary(atDrawn:)`): the boundary
-    /// of its text nearest the place in the line as drawn (prompt, text, "▏" at the caret) the shell's layout found, in
-    /// UTF-16; either side of the caret drawn is its place, the prompt the text's start, past it the end.
     @Test func aClickOnTheLineFindsTheNearestBoundary() {
         let end = PanelModel.Input(text: "d w z d w da", caret: 12)
         #expect(end.line == "d w z d w da▏")
@@ -365,9 +326,6 @@ struct PinyinCaretKeysTests {
         #expect([0, 1, 2, 3, 7, 99].map(prompt.boundary(atDrawn:)) == [0, 0, 0, 1, 5, 5])
     }
 
-    /// A text that starts with a combining mark (pasted: U+0301, U+FE0F) makes one character with the prompt's last
-    /// space: a click anywhere on the line still finds a boundary of the text (it crashed: the line was counted in
-    /// characters, one fewer than the prompt's and the text's).
     @Test(arguments: ["\u{301}", "\u{FE0F}", "\u{200D}"])
     func aTextStartingWithACombiningMark(first: String) {
         for caret in [nil, 0, 1, 2, 4] {
@@ -386,8 +344,6 @@ struct PinyinCaretKeysTests {
         #expect(PinyinCaret.letters(before: 5, in: "但我知道w da") == 5)
     }
 
-    /// Wubi's codes move their caret as pinyin does (owner, 2026-12-02), a letter a step, as a click places it (librime's
-    /// ← →: its ⌥← would go to the code's start), never into what is picked; → at the end moves the highlight.
     @Test func wubiMovesItsCaretALetterAtATime() {
         let (composer, engine) = typing()
         composer.pinyinScheme = .wubi
@@ -402,7 +358,6 @@ struct PinyinCaretKeysTests {
         #expect(engine.caret == 7 && composer.engineState.highlighted == 1 && composer.hidesPinyinCaret, "→ at the end: candidate 2")
         #expect(!composer.placeCaret(atIndex: 0).isEmpty, "a click places it")
 
-        // Where what is picked ends, ← does nothing: librime's ← there would take the pick back.
         let (picked, pickedEngine) = typing()
         picked.pinyinScheme = .wubi
         pickedEngine.picked = 6
@@ -412,8 +367,6 @@ struct PinyinCaretKeysTests {
         #expect(pickedEngine.caret == 6 && picked.engineState == atThePick, "never into what is picked (\(pickedEngine.caret))")
     }
 
-    /// Wubi's lookup by pinyin ("z" then pinyin) shows its hint after the caret ("zwo|〔拼音〕"): at the end of what is typed
-    /// → moves the highlight, the caret staying, as at the end of any code.
     @Test func wubiLookupsHintIsNotWhereTheCaretGoes() {
         let engine = HintEngine()
         let composer = Composer(engine: engine, actionKey: .enter)

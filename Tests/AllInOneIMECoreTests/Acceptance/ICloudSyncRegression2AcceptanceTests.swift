@@ -2,33 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Regression acceptance tests for sync through iCloud, round 2: the second and third independent reviews of
-// 0.6.5/icloud-fixes (aio-notes/icloud-r2/review.md, probes RP1-RP23b; review3.md, probes PB1, PB1j, PB1b, PB2),
-// written by an independent reviewer; the implementer may not edit them. Every test says what the user sees: no Mac
-// loses a real edit, and every Mac ends with the newest real change.
-// They use the rig of ICloudSyncAcceptanceTests (`ICAWorld`, `ICAMac`) and of ICloudSyncRegressionAcceptanceTests
-// (`ICAR`, `sync(at:whileSettingsSaves:)`).
-//
-// Left out on purpose, as known limits (not covered here):
-// - RP3: a 0.6.4 Mac deleting on top of a 0.6.5 Mac's provisional join merge. 0.6.4 doesn't know `base`, so it falls
-//   back to the old behaviour as documented: the first delete is undone, the second sticks.
-// - RP11: a crash during a join after config.json and settings.json were written but before the Mac's record
-//   (state.json) was; the Mac joins again under a new id and another Mac's delete meanwhile comes back. Tiny window.
-// - RP12, RP12b: a join made offline settles on the Mac's own copy of the folder; when it comes online the two
-//   settings.json files collide and one Mac's commands are lost.
-// - RP21: two Macs join at once; the other joiner wakes and merges with the whole merged list again, so an existing
-//   command a third Mac deleted meanwhile comes back.
-// - PT5: A is the first Mac to turn sync on; while A sleeps, B joins with its own commands (a real merge) and then
-//   deletes one of A's; A wakes and merges again (B's merge began a new base A doesn't know), so the delete comes back
-//   once on both Macs.
-// - PT2: the same with three Macs: B joins with its own (a merge), C joins and deletes one of A's before A and B
-//   wake; A slept through B's merge, so the delete comes back once.
-
-// MARK: - The rig's additions
-
 extension ICAMac {
-    /// One sync run at `seconds` by a 0.6.4 Mac: it neither reads nor writes `base` (taken out of its record before and
-    /// after the run, and out of the entries it uploaded).
     @discardableResult
     func syncAs064(at seconds: TimeInterval) -> ICloudSyncEngine.Report {
         ICAR2.stripBase(stateURL, keys: nil, nested: "entries")
@@ -40,9 +14,6 @@ extension ICAMac {
 }
 
 extension ICAMac {
-    /// "Remove from iCloud…" on this Mac at `seconds`, as Settings and ICloudSyncController do it: sync turned off first
-    /// (one run sees that), then the shared folder removed and this Mac's record forgotten. `newID`: the record is lost
-    /// outright instead (state.json gone, so a new Mac id), the control for a Mac that joins again as a new Mac.
     func removeFromICloud(at seconds: TimeInterval, newID: Bool = false) {
         edit(at: seconds) { $0.iCloudSync.enabled = false }
         sync(at: seconds)
@@ -52,7 +23,6 @@ extension ICAMac {
 }
 
 enum ICAR2 {
-    /// `url`'s entries (those under `nested`, or the top level) without `base`, for `keys` (nil: all of them).
     static func stripBase(_ url: URL, keys: Set<String>?, nested: String?) {
         guard let data = try? Data(contentsOf: url),
               var object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
@@ -74,12 +44,8 @@ enum ICAR2 {
     static func describe(_ profile: AppProfile?) -> String { profile.map { String(describing: $0) } ?? "none" }
 }
 
-// MARK: - The tests
-
 @Suite("ICloudSyncRegression2Acceptance", .serialized)
 struct ICloudSyncRegression2AcceptanceTests {
-
-    // MARK: A delete on top of another Mac's provisional join merge, more than one step on (RP1, RP2, RP2b, RP3b)
 
     @Test("merge (RP1): two quick edits on B on top of A's join merge, before A wakes: alpha stays deleted, delta kept")
     func twoEditsOnTopOfJoinMergeStick() throws {
@@ -87,7 +53,7 @@ struct ICloudSyncRegression2AcceptanceTests {
         let b = world.mac("B") { $0.customCommands = [ICA.command("beta")] }
         b.sync(at: 10)
         let a = world.mac("A") { $0.customCommands = [ICA.command("alpha")] }
-        a.sync(at: 20)  // A joins: [alpha, beta] goes up; A sleeps before its next run.
+        a.sync(at: 20)
         b.sync(at: 30)
         b.edit(at: 40) { $0.customCommands.removeAll { $0.name == "alpha" } }
         b.sync(at: 40)
@@ -143,7 +109,7 @@ struct ICloudSyncRegression2AcceptanceTests {
         let world = ICAWorld()
         let b = world.mac("B") { $0.customCommands = [ICA.command("beta")] }
         b.sync(at: 10)
-        let c = world.mac("C") { $0.customCommands = [ICA.command("beta")] }  // C runs 0.6.4
+        let c = world.mac("C") { $0.customCommands = [ICA.command("beta")] }
         c.syncAs064(at: 12)
         let a = world.mac("A") { $0.customCommands = [ICA.command("alpha")] }
         a.sync(at: 20)
@@ -160,8 +126,6 @@ struct ICloudSyncRegression2AcceptanceTests {
         #expect(a.config.maxTokens == 3000, "C's maxTokens edit didn't reach A (\(a.config.maxTokens))")
     }
 
-    // MARK: A join during which Settings saves something (RP4, RP5, RP5b)
-
     @Test("join (RP4): Settings saving an app iCloud already has during B's join keeps that save, and iCloud's other app")
     func joinWithSettingsSavingKnownAppKeepsTheSave() throws {
         let world = ICAWorld()
@@ -171,7 +135,6 @@ struct ICloudSyncRegression2AcceptanceTests {
         }
         a.sync(at: 10)
         let b = world.mac("B") { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: false) }
-        // While B's join runs, the user saves Safari's settings on B (after the join has read iCloud's Safari).
         b.sync(at: 20) { $0.appProfiles["com.apple.Safari"] = AppProfile(noAI: true) }
         b.sync(at: 30); a.sync(at: 40); b.sync(at: 50)
         for mac in [a, b] {
@@ -214,10 +177,6 @@ struct ICloudSyncRegression2AcceptanceTests {
         }
     }
 
-    // MARK: Sync turned back on, interrupted by Settings (RP6, RP7)
-
-    /// A and B synced; B turns sync off, edits Mail offline; A then makes a newer Mail edit; B turns sync on again
-    /// (with Settings saving Safari during that run when `interrupted`).
     private func rejoinWithMailEdits(interrupted: Bool) -> (ICAMac, ICAMac) {
         let (_, a, b) = ICA.pair { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: true) }
         b.edit(at: 10) { $0.iCloudSync.enabled = false }; b.sync(at: 10)
@@ -247,8 +206,6 @@ struct ICloudSyncRegression2AcceptanceTests {
         }
     }
 
-    /// A and B synced with hidden words on; B turns sync off and adds b1; A adds a1; B turns sync on again (with
-    /// Settings saving a redaction switch during that run when `interrupted`).
     private func rejoinWithWordEdits(interrupted: Bool) -> (ICAMac, ICAMac) {
         let world = ICAWorld()
         let a = world.mac("A") { $0.iCloudSync.hiddenWords = true; $0.redaction.customWords = ["x"] }
@@ -279,14 +236,12 @@ struct ICloudSyncRegression2AcceptanceTests {
         }
     }
 
-    // MARK: A join during which Settings saves the collection itself (RP8, RP8b)
-
     @Test("join (RP8): Settings adding a command during B's join keeps every Mac's commands, A's real edit too")
     func joinWithSettingsAddingCommandKeepsAll() throws {
         let world = ICAWorld()
         let a = world.mac("A")
         a.sync(at: 10)
-        a.edit(at: 15) { $0.customCommands = [ICA.command("alpha")] }  // a real edit, after A joined
+        a.edit(at: 15) { $0.customCommands = [ICA.command("alpha")] }
         a.sync(at: 15)
         let b = world.mac("B") { $0.customCommands = [ICA.command("beta")] }
         b.sync(at: 20) { $0.customCommands.append(ICA.command("delta")) }
@@ -311,25 +266,19 @@ struct ICloudSyncRegression2AcceptanceTests {
         }
     }
 
-    // MARK: The hidden-words field (RP9)
-
     @Test("Settings (RP9): editing the hidden words while another Mac deleted one: the deletion sticks, the typed word is added")
     func hiddenWordsFieldKeepsAnotherMacsDelete() throws {
-        // The field showed "Acme"; meanwhile another Mac deleted Acme (the list as it is now: []); the user types Bolt.
         let out = RedactionSettings.edited([], field: "Acme, Bolt", shown: ["Acme"])
         #expect(out == ["Bolt"], "the words saved are \(out): Acme, deleted on another Mac, came back")
-        // The same with another word added elsewhere meanwhile: it stays.
         let withOther = RedactionSettings.edited(["Coil"], field: "Acme, Bolt", shown: ["Acme"])
         #expect(Set(withOther) == ["Bolt", "Coil"], "the words saved are \(withOther)")
     }
-
-    // MARK: The first Mac's collection, still join-stamped (RP22, RP22b)
 
     @Test("merge (RP22): commands of the first Mac to turn sync on; a second Mac joins and deletes one; it stays deleted")
     func deleteOfFirstMacsCommandSticks() throws {
         let world = ICAWorld()
         let a = world.mac("A") { $0.customCommands = [ICA.command("alpha"), ICA.command("beta")] }
-        a.sync(at: 10); a.sync(at: 15)  // into an empty iCloud
+        a.sync(at: 10); a.sync(at: 15)
         let b = world.mac("B")
         b.sync(at: 20); b.sync(at: 25)
         b.edit(at: 30) { $0.customCommands.removeAll { $0.name == "alpha" } }
@@ -354,11 +303,6 @@ struct ICloudSyncRegression2AcceptanceTests {
         }
     }
 
-    // MARK: Remove from iCloud, then turned on again while the other Mac sleeps (PB1, PB1j, PB2)
-
-    /// A, the first Mac to turn sync on, with alpha and the hidden word Acme; B joins with nothing and adds beta and
-    /// Bolt. A does "Remove from iCloud…", adds gamma and Coil while sync is off, and turns sync on again while B sleeps
-    /// (iCloud is empty). B wakes and puts its own back.
     private func removeThenRejoinWhileOtherSleeps(newID: Bool) -> (ICAMac, ICAMac) {
         let world = ICAWorld()
         let a = world.mac("A") {
@@ -374,8 +318,8 @@ struct ICloudSyncRegression2AcceptanceTests {
         a.removeFromICloud(at: 50, newID: newID)
         a.edit(at: 60) { $0.customCommands.append(ICA.command("gamma")); $0.redaction.customWords.append("Coil") }
         a.edit(at: 70) { $0.iCloudSync.enabled = true }
-        a.sync(at: 70)  // into an empty iCloud
-        b.sync(at: 80)  // B wakes and puts its own back
+        a.sync(at: 70)
+        b.sync(at: 80)
         a.sync(at: 90); b.sync(at: 100); a.sync(at: 110); b.sync(at: 120)
         return (a, b)
     }
@@ -416,7 +360,7 @@ struct ICloudSyncRegression2AcceptanceTests {
         a.sync(at: 10)
         let b = world.mac("B") { $0.customCommands = [ICA.command("beta")] }
         b.sync(at: 20); b.sync(at: 25); a.sync(at: 27); b.sync(at: 28)
-        a.edit(at: 30) { $0.customCommands.append(ICA.command("delta")) }  // B's list is now stamped by A
+        a.edit(at: 30) { $0.customCommands.append(ICA.command("delta")) }
         a.sync(at: 30); b.sync(at: 35)
         a.removeFromICloud(at: 50)
         a.edit(at: 60) { $0.customCommands.append(ICA.command("gamma")) }
@@ -426,8 +370,6 @@ struct ICloudSyncRegression2AcceptanceTests {
             #expect(ICAR.names(mac) == ["alpha", "beta", "delta", "gamma"], "Mac \(mac.name) has \(ICAR.names(mac)): gamma, added on A while sync was off, was lost")
         }
     }
-
-    // MARK: Guards (RP20, RP22c, RP23, RP23b, RP13, PB1 control, PB1b): these pass now and must keep passing
 
     @Test("rejoin (PB1 control, guard): the same as PB1 with A's record lost (a new Mac id): the adds made while off are kept")
     func rejoinUnderNewIDKeepsAddsMadeWhileOff() throws {
@@ -448,7 +390,7 @@ struct ICloudSyncRegression2AcceptanceTests {
         b.edit(at: 30) { $0.customCommands.append(ICA.command("beta")) }
         b.sync(at: 30); a.sync(at: 40)
         a.removeFromICloud(at: 50)
-        b.sync(at: 55)  // B is awake: it puts its own back before A turns sync on again
+        b.sync(at: 55)
         a.edit(at: 60) { $0.customCommands.append(ICA.command("gamma")) }
         a.edit(at: 70) { $0.iCloudSync.enabled = true }
         a.sync(at: 70); b.sync(at: 80); a.sync(at: 90); b.sync(at: 100)

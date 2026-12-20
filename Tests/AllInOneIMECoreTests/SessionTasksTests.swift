@@ -3,17 +3,13 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The work a session starts that answers later (`SessionTasks`): what it delivers, in order; what a newer one in its slot
-/// stops; what is waited for while it's typed. Nothing here reaches a network or a model: the streams are the tests' own.
 @Suite(.serialized)
 struct SessionTasksTests {
-    /// What the tasks delivered, as the shell gets it (on any thread).
     final class Inbox: @unchecked Sendable {
         private let events = Locked<[SessionEvent]>(initialState: [])
         var all: [SessionEvent] { events.withLock { $0 } }
         func deliver(_ event: SessionEvent) { events.withLock { $0.append(event) } }
 
-        /// The updates of the work that still counts for `tasks`, as the session would take them.
         func updates(counting tasks: SessionTasks) -> [TaskUpdate] {
             all.compactMap { event in
                 guard case let .task(id, update) = event, tasks.isCurrent(id) else { return nil }
@@ -110,10 +106,10 @@ struct SessionTasksTests {
             searched.withLock { $0.append(query) }
             return [SearchResult(name: query, path: "/tmp/" + query)]
         }
-        tasks.searchAsTyped("n", history: { OpenHistory() }, with: search)  // one letter: only ⏎ searches it
+        tasks.searchAsTyped("n", history: { OpenHistory() }, with: search)
         tasks.searchAsTyped("no", history: { OpenHistory() }, with: search)
         tasks.searchAsTyped("not", history: { OpenHistory() }, with: search)
-        tasks.searchAsTyped("not", history: { OpenHistory() }, with: search)  // the same text: not again
+        tasks.searchAsTyped("not", history: { OpenHistory() }, with: search)
         #expect(await Timing.eventually { !inbox.all.isEmpty })
         try? await Task.sleep(for: .milliseconds(300))
         #expect(searched.withLock { $0 } == ["not"])
@@ -153,7 +149,7 @@ struct SessionTasksTests {
         tasks.searchAsTyped("notes", history: { OpenHistory() }, with: search)
         tasks.close()
         tasks.reopen()
-        tasks.searchAsTyped("notes", history: { OpenHistory() }, with: search)  // the same text: searched now
+        tasks.searchAsTyped("notes", history: { OpenHistory() }, with: search)
         #expect(await Timing.eventually { searched.withLock { $0 } == ["notes"] }, "\(searched.withLock { $0 })")
         #expect(await Timing.eventually { inbox.updates(counting: tasks).count == 1 })
     }

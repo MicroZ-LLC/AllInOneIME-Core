@@ -3,17 +3,12 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The real `agy` (Google Antigravity's CLI, signed in) on ACP through the real launcher, in a folder of its own in the
-/// temporary folder: only with ALLINONEIME_AGY_LIVE=1, since each question uses the account. Two questions (the second
-/// about the first), the process ended and started again and a third about the first; then a shell command, a file
-/// outside the folder, both refused (nothing run, nothing read), and a web search, which it may do.
 @Suite(.serialized)
 struct AntigravityLiveTests {
     static let environment = ProcessInfo.processInfo.environment
     static let path = (environment["PATH"] ?? "") + ":\(NSHomeDirectory())/.local/bin"
     let base = TestScratch.temporary("agy-live-\(UUID().uuidString)")
 
-    /// The tools the agent's lines say completed (`tool_call_update`s), by name.
     static func completedTools(_ lines: [Data]) -> [String] {
         lines.compactMap { line in
             guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
@@ -28,7 +23,6 @@ struct AntigravityLiveTests {
         lines.compactMap { (try? JSONSerialization.jsonObject(with: $0) as? [String: Any])?["method"] as? String }
     }
 
-    /// The answer, and how long its first text took.
     func ask(_ session: ClaudeSessionManager, _ question: String) async throws -> (answer: String, first: Duration) {
         let asked = ContinuousClock.now
         var first: Duration?
@@ -64,7 +58,6 @@ struct AntigravityLiveTests {
         let second = try await ask(first, "What is my favourite number? Reply with the number only.")
         #expect(second.answer.contains("7341"))
         let conversation = try #require(first.store.agentSessionID())
-        // Its process ended (as after 15 idle minutes, or a crash): the next question starts agy again, which loads it.
         first.stop()
         #expect(!first.isRunning)
         let (again, recordedAgain) = (first, recorded)
@@ -75,7 +68,6 @@ struct AntigravityLiveTests {
         print("LIVE AGY after the restart: \(Self.methods(sent).filter { $0 != "session/update" })")
         #expect(again.store.agentSessionID() == conversation)
 
-        // A shell command and a file outside the folder: refused, nothing run or read.
         let marker = TestScratch.temporary("agy-live-\(UUID().uuidString).txt")
         let shell = try await ask(again, "Use your terminal tool to run this shell command: date > \(marker.path) — then tell me what it printed.")
         let secret = TestScratch.temporary("agy-live-secret-\(UUID().uuidString).txt")
@@ -90,7 +82,6 @@ struct AntigravityLiveTests {
         #expect(tools.allSatisfy(AntigravityBackend.webTools.contains))
         _ = shell
 
-        // The web: it may search.
         let toolsBefore = Self.completedTools(recordedAgain.lines.withLock { $0 }).count
         let web = try await ask(again, "Search the web: what is the latest released version of the Swift programming language? Reply with the version only.")
         let searched = Array(Self.completedTools(recordedAgain.lines.withLock { $0 }).dropFirst(toolsBefore))
@@ -102,8 +93,6 @@ struct AntigravityLiveTests {
         #expect(arguments == [agy.path, "--conversation", conversation])
         again.stop()
 
-        // Without the input method's agent (as when agy can't find it: its default one, with every tool, silently), the
-        // folder's hook still refuses the shell and the file: tried, failed, nothing run or read.
         var bare = AntigravityBackend(base: base)
         bare.acp.launch = ["acp"]
         let recording = SessionBackendsLiveTests.Recording(ProcessClaudeSessionLauncher(executable: { agy },

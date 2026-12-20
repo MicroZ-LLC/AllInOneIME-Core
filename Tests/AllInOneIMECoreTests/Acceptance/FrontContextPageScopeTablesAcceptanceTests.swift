@@ -3,13 +3,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: tables (B6): a table pane
-// beside the box is left out; a table sharing its node with other text is content, kept.
-
 struct FrontContextPageScopeTablesAcceptanceTests {
     typealias Rig = PageScopeRig
 
-    /// A new chat ("pane") beside a list table in wrappers, the only text of the child beside it.
     static func newChatBesideATable() -> PageNode {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         return Rig.web([.group([
@@ -19,13 +15,11 @@ struct FrontContextPageScopeTablesAcceptanceTests {
         ])])
     }
 
-    /// A pane (C14c: the first level with a pane, nothing of its own before the branch).
     @Test func b6_aTableInWrappersBesideTheBoxIsAPane() {
         Rig.expectScoped(Self.newChatBesideATable(), holds: ["Chatword", "[field: Message Bo Example]"], not: ["Listword"],
                          chip: .pane, node: "pane", "a new chat beside a list table in wrappers")
     }
 
-    /// A table in a mail's body, with text around it: the mail's, kept, and the climb goes on to the subject.
     @Test func b6_aTableInAMailsBodyIsTheMailsContent() {
         let thread: (PageColumn) -> [PageNode] = { column in [
             .group([
@@ -45,8 +39,6 @@ struct FrontContextPageScopeTablesAcceptanceTests {
                          chip: .thread, node: "conversation", "a mail whose body has a table")
     }
 
-    /// Every message a sender's line and a body laid out in a table (as an HTML mail is), the table bare or in a wrapper
-    /// of its own: the messages' content, the thread still goes up to its subject.
     static func mailsInTables(wrapped: Bool) -> PageNode {
         let thread: (PageColumn) -> [PageNode] = { column in
             (1...4).map { number in
@@ -65,7 +57,6 @@ struct FrontContextPageScopeTablesAcceptanceTests {
                          wrapped ? "HTML mails, a table-only body" : "HTML mails, a sender line and a table")
     }
 
-    /// An old forum laid out in a table, the reply box in its last row.
     static func forumInATable() -> PageNode {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0), right = PageColumn(x: 400)
         func row(_ children: [PageNode]) -> PageNode {
@@ -82,13 +73,11 @@ struct FrontContextPageScopeTablesAcceptanceTests {
         ])])
     }
 
-    /// The table on the way to the box is no pane: it isn't beside the box's branch.
     @Test func b6_aTableOnTheWayToTheBoxIsNoPane() {
         Rig.expectScoped(Self.forumInATable(), holds: ["Topicword", "Post01", "Post03", "Quickword", Rig.draft],
                          not: [Rig.banner, Rig.navigation], chip: .thread, node: "topic", "a forum in a table")
     }
 
-    /// A list table beside a short thread in one group, no landmark around either.
     static func listTableBesideAShortThread() -> PageNode {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         let rows = (1...20).map { ["Listword\(two($0)) Ann Example", about("Re: venue", 50), "Nov \($0)"] }
@@ -102,14 +91,11 @@ struct FrontContextPageScopeTablesAcceptanceTests {
         ])])
     }
 
-    /// The list never goes; the thread is the box's own pane (C14c).
     @Test func b6_aListTableBesideAShortThreadNeverGoes() {
         Rig.expectScoped(Self.listTableBesideAShortThread(), holds: [Rig.subject, Rig.body(1), Rig.draft], not: ["Listword"],
                          chip: .pane, node: "mail", "a list table beside a short thread")
     }
 
-    /// The same, the list table and the short thread's pieces all children of one group: the level's own text before
-    /// the branch (panes not counted) is under 200, so the branch goes, the box's form, as its own pane (C14c).
     @Test func b6_aListTableAmongAShortThreadsPiecesNeverGoes() {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         let rows = (1...20).map { ["Listword\(two($0)) Ann Example", about("Re: venue", 50), "Nov \($0)"] }

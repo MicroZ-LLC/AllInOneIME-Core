@@ -3,12 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions v1, spec 1.1 and 2: a script plugin's `completions` and `preferences` in its plugin.json, as the app reads
-/// them (`PluginManifest`, `PluginStore`): the spec's example, the defaults (without a prefix, `exact`: spec 6.9), what
-/// is refused: a completion entry on its own, with its reason, the rest of the plugin loaded (spec 6.8, 6.9); a coding
-/// language pack's format (`CodingLanguagePack`). The fixtures: Fixtures/Suggestions/plugins/ and packs/.
 struct SuggestionsManifestAcceptanceTests {
-    /// A script plugin's manifest with `completions` (and `preferences`, `extra` keys) as given.
     static func manifest(completions: String, preferences: String? = nil, type: String = "script", extra: String = "") -> String {
         """
         { "name": "example", "version": "1.0.0", "type": "\(type)", "script": "main.js", "prompt": "Rewrite it",
@@ -17,7 +12,6 @@ struct SuggestionsManifestAcceptanceTests {
         """
     }
 
-    /// Why the app refuses `json` as a plugin.json: unreadable, or the manifest's problem; nil: it doesn't.
     static func refusal(_ json: String) -> String? {
         do {
             let manifest = try JSONDecoder().decode(PluginManifest.self, from: Data(json.utf8))
@@ -32,12 +26,8 @@ struct SuggestionsManifestAcceptanceTests {
     }
 
     static let issues = ##"{ "name": "issues", "title": "Issues", "prefix": "#", "list": true }"##
-    /// A good entry, beside the one a test refuses.
     static let pulls = ##"{ "name": "pulls", "title": "Pull requests", "prefix": "PR-", "list": true }"##
 
-    // MARK: - Read
-
-    /// The spec's example (Fixtures/Suggestions/plugins/github/plugin.json): one source, two preferences, api 1.
     @Test func theSpecsExampleIsRead() throws {
         let data = try SuggestionsFixtures.data("plugin", in: "plugins/github")
         let manifest = try JSONDecoder().decode(PluginManifest.self, from: data)
@@ -57,8 +47,6 @@ struct SuggestionsManifestAcceptanceTests {
         ], "\(manifest.preferences)")
     }
 
-    /// What a source leaves out: `minChars` 1 with a prefix (3 without), `compare` prefix, `list` and `query` false,
-    /// `refresh` 1 h, `queryMinChars` 3, `insert` `{"default": "{arg}"}`.
     @Test func theDefaults() throws {
         let withPrefix = try Self.read(Self.manifest(completions: ##"[{ "name": "issues", "title": "Issues", "prefix": "#" }]"##))
         #expect(withPrefix.completions == [CompletionSource(name: "issues", title: LocalizedText(en: "Issues"), prefix: "#")])
@@ -71,7 +59,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(exact.problem(appVersion: AppVersion.string) == nil)
     }
 
-    /// Without a prefix, a `compare` left out is `exact` (spec 6.9), and the entry is taken.
     @Test func withoutAPrefixCompareIsExact() throws {
         let manifest = try Self.read(Self.manifest(completions: ##"[{ "name": "accounts", "title": "Accounts", "list": true }]"##))
         #expect(manifest.completions == [CompletionSource(name: "accounts", title: LocalizedText(en: "Accounts"), compare: .exact, list: true)],
@@ -81,7 +68,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(CompletionSource(name: "accounts", title: LocalizedText(en: "Accounts")).compare == .exact, "the declaration's default too")
     }
 
-    /// `refresh` in minutes, hours or days, from 5 minutes to 7 days.
     @Test(arguments: [("5m", 300.0), ("15m", 900), ("90m", 5400), ("1h", 3600), ("12h", 43200), ("1d", 86400), ("7d", 604_800)])
     func refreshIsReadInMinutesHoursAndDays(_ value: String, _ seconds: TimeInterval) throws {
         let manifest = try Self.read(Self.manifest(completions: ##"[{ "name": "issues", "title": "Issues", "prefix": "#", "list": true, "refresh": "\##(value)" }]"##))
@@ -89,8 +75,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(manifest.completions.first?.refresh == seconds, "\(value): \(manifest.completions)")
     }
 
-    /// `insert`: a template, a list tried in turn, or `null` (no completions in that class); a class left out is
-    /// `default`'s.
     @Test func insertTakesATemplateAListOrNull() throws {
         let manifest = try Self.read(Self.manifest(completions: """
             [{ "name": "accounts", "title": "AWS accounts", "compare": "exact", "list": true,
@@ -101,7 +85,6 @@ struct SuggestionsManifestAcceptanceTests {
                                                                         chat: nil, terminal: .off), "\(manifest.completions)")
     }
 
-    /// Several sources, each with its own name; a name of digits and small letters.
     @Test func severalSourcesInOnePlugin() throws {
         let manifest = try Self.read(Self.manifest(completions: """
             [{ "name": "issues", "title": "Issues", "prefix": "#", "list": true },
@@ -112,7 +95,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(manifest.completions.last?.queryMinChars == 1 && manifest.completions.last?.prefix == "PR-")
     }
 
-    /// `completions` is optional: a plugin without it (Fixtures/plugins/stock) is as before, with none.
     @Test func aPluginWithoutCompletionsIsAsBefore() throws {
         let url = try #require(Bundle.module.url(forResource: "plugin", withExtension: "json", subdirectory: "Fixtures/plugins/stock"))
         let data = try Data(contentsOf: url)
@@ -121,7 +103,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(manifest.completions.isEmpty && manifest.preferences.isEmpty)
     }
 
-    /// The fixture plugins load from their folders as the app loads plugins.
     @Test func thePluginsLoadFromTheirFolders() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("suggestions-manifest-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -140,10 +121,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(plugins.first { $0.name == "github" }?.manifest.completions.first?.query == true)
     }
 
-    // MARK: - Refused
-
-    /// Checks that `json` is read with the completion entry `refused` (its name, nil: none) refused with a reason, the
-    /// others (`kept`) taken, and the plugin itself usable.
     static func expectRefused(_ json: String, _ what: String, refused: String?, kept: [String] = ["pulls"]) throws {
         let manifest = try read(json)
         #expect(manifest.problem(appVersion: AppVersion.string) == nil, "\(what): the plugin still loads")
@@ -154,8 +131,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(!refusal.reason.trimmingCharacters(in: .whitespaces).isEmpty, "\(what): Settings says why")
     }
 
-    /// An entry that breaks the spec's rules is refused on its own, with a reason shown in Settings; the other entries and
-    /// the rest of the plugin load (spec 6.8, 6.9).
     @Test(arguments: [
         ("a name with a capital", ##"{ "name": "Issues", "title": "Issues", "prefix": "#", "list": true }"##, "Issues"),
         ("a name with a dash", ##"{ "name": "my-issues", "title": "Issues", "prefix": "#", "list": true }"##, "my-issues"),
@@ -177,19 +152,16 @@ struct SuggestionsManifestAcceptanceTests {
         try Self.expectRefused(Self.manifest(completions: "[\(entry), \(Self.pulls)]"), what, refused: name)
     }
 
-    /// An entry without a name: refused, and said so (with no name).
     @Test func anEntryWithoutANameIsRefusedOnItsOwn() throws {
         try Self.expectRefused(Self.manifest(completions: ##"[{ "title": "Issues", "prefix": "#", "list": true }, \##(Self.pulls)]"##),
                                "no name", refused: nil)
     }
 
-    /// A name twice: the second entry is refused, the first taken.
     @Test func aNameTwiceRefusesTheSecond() throws {
         try Self.expectRefused(Self.manifest(completions: "[\(Self.issues), \(Self.issues), \(Self.pulls)]"), "a name twice",
                                refused: "issues", kept: ["issues", "pulls"])
     }
 
-    /// `completions` that aren't a list: none of them, said so; the plugin still loads.
     @Test func completionsThatArentAListAreRefused() throws {
         let manifest = try Self.read(Self.manifest(completions: Self.issues))
         #expect(manifest.problem(appVersion: AppVersion.string) == nil)
@@ -198,8 +170,6 @@ struct SuggestionsManifestAcceptanceTests {
                 "\(manifest.refusedCompletions)")
     }
 
-    /// A plugin `timeoutSeconds` over 20 s: its completion entries are refused (a load may take 20 s at most, spec 1.2,
-    /// 6.9); the plugin (its command) loads, with the timeout it has had.
     @Test func aTimeoutOverTwentySecondsRefusesTheEntries() throws {
         let manifest = try Self.read(Self.manifest(completions: "[\(Self.issues)]", extra: #", "timeoutSeconds": 30"#))
         #expect(manifest.problem(appVersion: AppVersion.string) == nil)
@@ -210,7 +180,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(within.completions.map(\.name) == ["issues"] && within.refusedCompletions.isEmpty, "20 s: \(within.refusedCompletions)")
     }
 
-    /// Preferences are `text` or `password`, each with a name: another is a problem of the plugin's.
     @Test(arguments: [
         ("another type", ##"[{ "name": "repos", "type": "checkbox", "title": "Repositories" }]"##),
         ("no name", ##"[{ "type": "text", "title": "Repositories" }]"##),
@@ -219,8 +188,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(Self.refusal(Self.manifest(completions: "[\(Self.issues)]", preferences: preferences)) != nil, "\(what)")
     }
 
-    /// Completions are a script plugin's: a `prompt` or `link` plugin declaring them has them refused (each, with its
-    /// reason), and loads as the command it is (spec 6.9).
     @Test(arguments: ["prompt", "link"])
     func completionsOnAPromptOrLinkPluginAreRefused(_ type: String) throws {
         let manifest = try Self.read(Self.manifest(completions: "[\(Self.issues), \(Self.pulls)]", type: type))
@@ -231,8 +198,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(empty.problem(appVersion: AppVersion.string) == nil && empty.refusedCompletions.isEmpty, "\(type): an empty list is no declaration")
     }
 
-    /// A plugin with a refused entry loads from its folder (not skipped), its command with it; the entry's reason is there
-    /// for Settings.
     @Test func aPluginWithARefusedEntryStillLoads() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("suggestions-refused-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -249,9 +214,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(plugin.manifest.refusedCompletions.first?.reason.isEmpty == false)
     }
 
-    // MARK: - Coding language packs
-
-    /// The spec's pack format: language, title, version, keywords, snippets (trigger, body, title).
     @Test func theSpecsPackFormatIsRead() throws {
         let json = #"""
             { "language": "python", "title": "Python", "version": "1.0.0",
@@ -265,7 +227,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(again == pack)
     }
 
-    /// The fixture packs (Fixtures/Suggestions/packs/): a snippet's title is optional.
     @Test func theFixturePacksAreRead() throws {
         let python = try JSONDecoder().decode(CodingLanguagePack.self, from: SuggestionsFixtures.data("python", in: "packs"))
         #expect(python.language == "python" && python.keywords.contains("lambda") && python.snippets.count == 4)
@@ -275,7 +236,6 @@ struct SuggestionsManifestAcceptanceTests {
         #expect(javascript.snippets.last == .init(trigger: "console", body: "console.log($0);", title: nil))
     }
 
-    /// A pack without its language isn't one.
     @Test func aPackWithoutItsLanguageIsRefused() {
         let json = ##"{ "title": "Python", "version": "1.0.0", "keywords": [], "snippets": [] }"##
         #expect(throws: (any Error).self) { try JSONDecoder().decode(CodingLanguagePack.self, from: Data(json.utf8)) }

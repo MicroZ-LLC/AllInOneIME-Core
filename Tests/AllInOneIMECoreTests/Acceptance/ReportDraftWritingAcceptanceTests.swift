@@ -3,22 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the auto-drafted issue report (0.7.8, PR #307), written from its spec, not from the code.
-//
-// S3 The draft:
-// - With an AI provider set and the front app not No AI: the AI is sent the user's sentence and S2 (trace, scheme, app,
-//   problems, diagnostics), and asked for an English title of at most 80 characters and the sections "What happened",
-//   "Steps to reproduce" (from the trace) and "What you expected".
-// - A sentence not in English is kept in the body under "Reporter's words".
-// - The sentence goes through "Hide sensitive info" when it is on, as other AI requests do.
-// - No AI (no provider, a No AI app, a request that fails or takes more than 20 s): the fixed template; the sentence is
-//   the title and "What happened", the trace the steps. No error stops the report.
-// - The trace, scheme, app and problems also go in the body as a "Diagnostics" block below the AI's text.
 @Suite(.serialized)
 struct ReportDraftWritingAcceptanceTests {
     static let problem = "hang 5 min ago: $s11AllInOneIME15InputControllerC6handleyyF"
 
-    /// A field where pinyin was typed and a candidate picked, then the report started with `sentence`.
     private func typedThenReported(_ rig: ReportDraftRig, _ sentence: String) {
         rig.composer.setInputMode(.chinese)
         rig.type("nihao")
@@ -27,7 +15,6 @@ struct ReportDraftWritingAcceptanceTests {
         rig.report(sentence)
     }
 
-    /// The template's sections, as the spec has them: the sentence as the title and what happened, the trace as the steps.
     private func expectTemplate(_ rig: ReportDraftRig, sentence: String, _ comment: Comment) throws {
         let issue = try #require(rig.composer.pendingIssue, "no report: \(comment)")
         #expect(issue.title == sentence, "the title isn't the sentence: \(issue.title) (\(comment))")
@@ -127,15 +114,12 @@ struct ReportDraftWritingAcceptanceTests {
             let request = try #require(hidden.requestBodies.first, "the AI wasn't asked")
             #expect(!request.contains("bob@example.com"), "the address went to the AI with Hide sensitive info on")
             #expect(!request.contains("AKIAIOSFODNN7EXAMPLE"), "the key went to the AI with Hide sensitive info on")
-            // Off, it goes as typed (what the AI is sent is the sentence).
             let shown = ReportDraftRig { $0.redaction = RedactionSettings(enabled: false) }
             shown.report(sentence)
             shown.settle()
             #expect(shown.requestTexts.first?.contains("bob@example.com") == true)
         }
     }
-
-    // MARK: No AI: the template
 
     @Test func s3_inAnAppWithNoAITheTemplateIsTheDraft() async throws {
         try await withInterfaceLanguage("en") {
@@ -168,7 +152,6 @@ struct ReportDraftWritingAcceptanceTests {
 
     @Test func s3_noProviderSetUpFallsBackToTheTemplate() async throws {
         try await withInterfaceLanguage("en") {
-            // Bedrock with no AWS profile or credentials: nothing can answer.
             let rig = ReportDraftRig { $0.provider = .bedrock }
             typedThenReported(rig, "the panel flickers")
             #expect(rig.settle(), "the report never left the writing")
@@ -182,7 +165,6 @@ struct ReportDraftWritingAcceptanceTests {
             typedThenReported(rig, "the panel flickers")
             let deadlines = rig.host.timerDelays.filter { abs($0.value - 20) < 0.001 }.map(\.key)
             #expect(deadlines.count == 1, "no 20 s deadline for the AI's draft: \(rig.host.timerDelays)")
-            // The 20 s are up before the answer is handed over: the template; the answer that comes later changes nothing.
             rig.host.fireTimers { deadlines.contains($0) }
             #expect(rig.composer.pendingIssue?.title == "the panel flickers", "not the template after 20 s")
             rig.host.settle(timeout: 1) { false }

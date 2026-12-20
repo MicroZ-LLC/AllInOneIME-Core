@@ -3,23 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Row 5 (7-G2), password fields: nothing of a password field leaves the core, whatever path the user takes there. The
-// field's text is the sentinel (`FakeHost.document`); where the path takes typed text, what is typed is the sentinel
-// too (a user typing a password where the input method composes), but in a password manager: a command starts there as
-// in a terminal and sends what is typed for it, by design (`FieldInfo.textStaysHere`, `InputSession.nothingLeavesDevice`),
-// so only the field's own text is the sentinel there. Three kinds of field: one the shell tells is a
-// password field (`FakeHost.passwordField`: the Mac's `AXSecureTextField` without secure input), one in an app with
-// secure input on (`SessionServices.secureInputActive`), and any field of a password manager (`FieldInfo.textStaysHere`).
-// The rig: Quality079EgressSentinelRig.swift.
-//
-// Controls (`ordinaryFieldSendsItsText`): the same paths in an ordinary field DO send the field's text, so the cases
-// can't pass by sending nothing; and (`textFlowsAgainOnceTheFieldIsNone`) once the focus moves to a field told to be
-// none, its text goes again.
-//
-// Forms left out, and why: whether a field is a password field doesn't depend on what its text is, so the escaped,
-// full-width and split forms change nothing the gate looks at; the scan (`ESScan`) reads every sink in all of them
-// anyway. The cached form is in Quality079EgressSentinelCachedAcceptanceTests.swift.
-
 @Suite(.serialized)
 struct Quality079EgressSentinelPasswordAcceptanceTests {
     static let paths: [ESPath] = [.reply, .selection, .autocomplete, .frontContext, .question, .agent, .note, .learnedWords, .report]
@@ -39,7 +22,6 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
         }
     }
 
-    /// The control: the same paths in an ordinary field send the field's text (the learned words: learn the word).
     @Test(arguments: [ESPath.reply, .selection, .autocomplete, .frontContext, .question, .agent, .note, .learnedWords])
     func ordinaryFieldSendsItsText(_ path: ESPath) async {
         await withInterfaceLanguage("en") {
@@ -53,8 +35,6 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
         }
     }
 
-    /// A password field, then the focus in another field told to be none: `@reply` there sends that field's text (and
-    /// still nothing of the password field's).
     @Test func textFlowsAgainOnceTheFieldIsNone() async {
         await withInterfaceLanguage("en") {
             let secret = ESSentinel.make(.passwordField, .plain), plain = ESSentinel.make(.passwordField, .plain)
@@ -71,7 +51,6 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
         }
     }
 
-    /// A field of `test.source`'s kind (`secret`), or an ordinary one.
     static func rig(_ test: ESCase, secret: Bool) -> ESRig {
         let app = secret && test.source == .passwordManager ? ESRig.passwordManager : test.path == .reply ? ESRig.chatApp : ESRig.editor
         let learns = test.path == .learnedWords
@@ -82,7 +61,6 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
         return rig
     }
 
-    /// `path` run in the rig's field, `planted` its text; `typed` what is typed, where the path takes typed text.
     static func drive(_ path: ESPath, _ rig: ESRig, _ planted: String, typed: String) {
         switch path {
         case .reply:
@@ -116,8 +94,6 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
             rig.send(timeout: 2)
             rig.wait(0.2)
         case .learnedWords:
-            // In English after Chinese, typed twice (a word is learned the second time: `EnglishWords.TypedOnce`), each
-            // ended with ⏎ and the field left, as a password and its confirmation are.
             rig.host.document = ""
             for _ in 0..<2 {
                 rig.shiftTap()
@@ -129,7 +105,6 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
             }
             rig.wait(0.2)
         case .report:
-            // Typed in the field, then `@reportissue` in an ordinary one: its AI draft, its page and its trace.
             rig.host.type(typed)
             rig.host.press(FakeHost.space)
             rig.host.passwordField = false

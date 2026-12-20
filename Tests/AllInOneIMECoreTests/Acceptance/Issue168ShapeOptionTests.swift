@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A small pinyin engine with the same grave-separated candidate lists as the shape-code table.
 private final class ShapeOptionEngine: PinyinEngine {
     let base = FakeEngine()
 
@@ -132,8 +131,6 @@ struct Issue168ShapeOptionTests {
         let (held, holdEngine) = host()
         held.type("yu")
         held.composer.voiceEnabled = true
-        // The owner's decisions (0.7.6/auto-language; 0.7.7): dictation is fn's alone, so the right ⌥ held starts none,
-        // and a press longer than a tap still types no "`".
         _ = option(held.composer, down: true, at: 5)
         let dictation = held.composer.voiceHoldElapsed()
         #expect(!dictation.contains { if case .startVoice = $0 { true } else { false } })

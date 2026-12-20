@@ -3,16 +3,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Plan row 8's measure: 100 raced runs, 0 local edits replaced (see Quality079JargonSaveRaceAcceptanceTests for the
-/// race and the rule). Each run is its own pair of Macs; a seeded generator picks the list both start from, B's change
-/// (1-2 lines added, maybe one removed), the user's save on A during A's run (1-2 lines added, maybe one removed), where
-/// in the window it lands (before or after the run's config write) and how the editor saves (in place, or renamed
-/// over). After the run and three more rounds: every line the user added is on A, every line they removed is gone, and
-/// the Macs agree. B's change counted too (its added lines in, its removal applied). Fails today: every raced run loses
-/// the user's save to B's list.
 @Suite(.serialized)
 struct Quality079JargonSaveRaceRunsAcceptanceTests {
-    /// A small deterministic generator (the same 100 runs every time).
     struct Seeded {
         var state: UInt64
         mutating func next(_ bound: Int) -> Int {

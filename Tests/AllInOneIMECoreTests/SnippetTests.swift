@@ -2,17 +2,12 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Snippets beyond the acceptance scenarios: `}}` only closing a `{{` (JSON and code kept), the text planned once with the
-// snippets in it (an "@" in a snippet's text runs and stops nothing), `{selection}` with a selection too long, the
-// narrow keeping of custom commands a later version wrote, and a bundle's snippets that can't be read.
-
 private let atKey = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 
 private func snippet(_ name: String, _ text: String) -> CustomCommand {
     CustomCommand(name: name, type: .snippet, text: text)
 }
 
-/// A text field typing English, with the built-ins and `custom`.
 private func field(_ custom: [CustomCommand], selection: Composer.Selection? = nil) -> Composer {
     let c = Composer(engine: FakeEngine(), voiceEnabled: false, actionKey: .enter)
     c.commands = Command.catalog(custom)
@@ -22,7 +17,6 @@ private func field(_ custom: [CustomCommand], selection: Composer.Selection? = n
     return c
 }
 
-/// Each character as a key ("@" as Shift-2, Space as the Space key).
 private func typeIn(_ text: String, _ c: Composer) {
     for ch in text {
         let event = ch == "@" ? atKey : ch == " " ? spaceKey : KeyEvent(keyCode: 0, characters: String(ch), modifiers: ch.isUppercase ? .shift : [])
@@ -40,7 +34,6 @@ private func rendered(_ template: String, input: String = "") -> String {
 
 @Suite struct SnippetEscapeTests {
     @Test func fullWidthMarksWorkAsTheirAsciiForms() {
-        // Typed with Chinese punctuation on: ？ ends a blank and ： starts a date or time format, as ? and : do.
         #expect(SnippetTemplate.parse("Dear {名字？}").fieldLabels == ["名字"])
         #expect(SnippetTemplate.parse("{名字?} and {名字？}").fieldLabels == ["名字"])
         let values = SnippetValues(now: Date(timeIntervalSince1970: 0))
@@ -49,14 +42,12 @@ private func rendered(_ template: String, input: String = "") -> String {
     }
 
     @Test func jsonAndCodeKeepTheirBraces() {
-        // No `{{` before them: every `}}` stays as written.
         #expect(rendered(#"{"a":{"b":1}}"#) == #"{"a":{"b":1}}"#)
         #expect(rendered(#"{"a":{"b":{"c":[1,{"d":2}]}}}"#) == #"{"a":{"b":{"c":[1,{"d":2}]}}}"#)
         #expect(rendered("function f(){return {a:1}}") == "function f(){return {a:1}}")
         #expect(rendered("if (x) { if (y) { z() }}") == "if (x) { if (y) { z() }}")
         #expect(rendered("fn main() { println!(\"{}\", 1); }}") == "fn main() { println!(\"{}\", 1); }}")
         #expect(rendered("}}") == "}}" && rendered("a }} b") == "a }} b")
-        // JSON with a placeholder in it: filled, the braces kept.
         #expect(rendered(#"{"user":"{input}","n":{"m":1}}"#, input: "wei") == #"{"user":"wei","n":{"m":1}}"#)
         let code = SnippetTemplate.parse("func f() {\n    {cursor}\n}}")
         let render = code.render(SnippetValues())
@@ -64,20 +55,15 @@ private func rendered(_ template: String, input: String = "") -> String {
     }
 
     @Test func doubledBracesStillEscape() {
-        // S11: the `}}` closing a `{{`.
         #expect(rendered("{{input}} {x}", input: "typed") == "{input} {x}")
         #expect(rendered(#"{{"a":1}}"#) == #"{"a":1}"#)
-        // Only one `}}` per `{{`; the next stays.
         #expect(rendered("{{ }} }}") == "{ } }}")
         #expect(rendered("{{a}} and {{b}}") == "{a} and {b}")
-        // Two open, two closed.
         #expect(rendered("{{{{x}}}}") == "{{x}}")
-        // An escape for a placeholder's braces: written, not filled.
         #expect(rendered("{{date}}") == "{date}" && SnippetTemplate.parse("{{cursor}}").cursorCount == 0)
     }
 
     @Test func lineBreaksAcrossPlaceholders() {
-        // `\r` in the text and `\n` from the input are one line break.
         #expect(rendered("a\r{input}", input: "\nb") == "a\nb")
         let render = SnippetTemplate.parse("a\r{cursor}\nb").render(SnippetValues())
         #expect(render.text == "a\nb" && render.caretBack == 2)
@@ -87,11 +73,9 @@ private func rendered(_ template: String, input: String = "") -> String {
 }
 
 @Suite struct SnippetInsideATextTests {
-    /// A signature with an address in it.
     let sig = snippet("sig", "Wei <wei@example.com>")
 
     @Test func anAtInASnippetDoesntStopTheUsersCommands() throws {
-        // `@py`: Settings' example, a run command of the user's own.
         let catalog = Command.catalog([CommandExamples.python, sig])
         let py = try #require(catalog.first { $0.name == "py" })
         let filled = CommandPlan.make("1+1 @py print(2) @sig 。", commands: catalog).fillingSnippets(SnippetValues())
@@ -99,7 +83,6 @@ private func rendered(_ template: String, input: String = "") -> String {
         #expect(filled.used.map(\.name) == ["sig"])
         #expect(filled.plan.input(outputs: ["2"]) == "1+1 2 Wei <wei@example.com> 。")
 
-        // In the composer: @py runs, the signature is text in the question, nothing said about code not run.
         let c = field([CommandExamples.python, sig])
         typeIn("@question 1+1 @py print(2) @sig 。", c)
         #expect(c.draft == "@question 1+1 @py print(2) @sig 。", "\(c.draft)")
@@ -115,7 +98,6 @@ private func rendered(_ template: String, input: String = "") -> String {
     }
 
     @Test func aCommandWrittenInASnippetIsText() {
-        // What a snippet inserts is never read for commands again: neither code nor a program in it runs.
         let memo = snippet("memo", "run @js 1+1 and @stock AAPL")
         let catalog = Command.catalog([memo, CustomCommand(name: "stock", type: .run, argv: ["stock", "{input}"])])
         let filled = CommandPlan.make("see @memo.", commands: catalog).fillingSnippets(SnippetValues())
@@ -167,8 +149,6 @@ private func rendered(_ template: String, input: String = "") -> String {
         let kept = try decode(#"{"name": "sig", "type": "snippet", "text": "Best"}, {"name": "Future", "type": "hologram", "beam": 1}"#)
         #expect(kept.customCommands.map(\.name) == ["sig"] && kept.unreadCustomCommandNames == ["Future"])
 
-        // A known type written wrong, a later type without a name that's a string, a type that isn't a string: not a later
-        // version's, so not kept as one; each refused alone, the file still read (decision 25: RefusedCustomCommandTests).
         for entry in [#"{"name": "ls", "type": "run", "argv": "ls"}"#, #"{"name": "x", "type": "prompt", "prompt": 5}"#,
                       #"{"name": 5, "type": "hologram"}"#, #"{"type": "hologram"}"#, #"{"name": "x", "type": 7}"#, #"{"name": "x"}"#,
                       #""just text""#] {
@@ -194,10 +174,8 @@ private func rendered(_ template: String, input: String = "") -> String {
         let future = J.object(["name": .string("x"), "type": .string("hologram"), "beam": .number(1)])
         let prompt = J.object(["name": .string("X"), "type": .string("prompt"), "prompt": .string("y")])
         #expect(problem([future]) == nil)
-        // A later type's name and a command of this version's: one name twice.
         #expect(problem([future, prompt]) == .invalidCommand)
         #expect(problem([future, future]) == .invalidCommand)
-        // Not a later type's entry: as wrong as it always was.
         #expect(problem([.object(["name": .number(5), "type": .string("hologram")])]) == .wrongType)
         #expect(problem([.object(["type": .string("hologram")])]) == .wrongType)
         #expect(problem([.object(["name": .string("ls"), "type": .string("run"), "argv": .string("ls")])]) == .wrongType)
@@ -217,7 +195,6 @@ private func rendered(_ template: String, input: String = "") -> String {
         let index = load(#"{"schemaVersion": 1, "name": "t", "snippets": [{"name": "a", "text": ["x", "y"]}, {"name": "n", "text": 42}, {"name": "b", "text": "ok"}]}"#)
         #expect(index.snippets.map(\.name) == ["b"])
         #expect(index.skipped.map(\.problem) == [.badValue(key: "text", value: #"["x","y"]"#), .badValue(key: "text", value: "42")])
-        // Nothing usable at all: the bundle says so.
         let none = load(#"{"schemaVersion": 1, "name": "t", "snippets": [{"name": "a"}]}"#)
         #expect(none.snippets.isEmpty && none.skipped.map(\.problem) == [.missing("text")])
     }

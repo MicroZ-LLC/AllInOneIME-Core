@@ -98,15 +98,12 @@ struct ConfigTests {
         #expect(try decode(#"{"temperature": null}"#).temperature == nil)
     }
 
-    /// The most output tokens: 2000 unless set. A file's 1000 is the default before 0.6.7 (every file of then has it,
-    /// the default is written too) and reads as today's; any other value is the user's and stays.
     @Test func maxTokens() throws {
         #expect(Config.default.maxTokens == 2000 && Config.fresh.maxTokens == 2000)
         #expect(try decode("{}").maxTokens == 2000)
         #expect(try decode(#"{"maxTokens": 1000}"#).maxTokens == 2000)
         #expect(try decode(#"{"maxTokens": 1500}"#).maxTokens == 1500)
         #expect(try decode(#"{"maxTokens": 4000}"#).maxTokens == 4000)
-        // Written and read again: still the default.
         let text = String(decoding: try JSONEncoder().encode(Config.default), as: UTF8.self)
         #expect(text.contains(#""maxTokens":2000"#))
         #expect(try decode(text).maxTokens == 2000)
@@ -123,8 +120,6 @@ struct ConfigTests {
         let set = try decode(#"{"outputLanguage": "zh", "defaultInput": "en", "voiceInputOn": true}"#)
         #expect(set.outputLanguage == .chinese && set.defaultInput == .english)
         #expect(set.voiceInput)
-        // Every file before 0.7.7 held "voiceInput": true, the old default, while voice input was switched off: it
-        // doesn't turn it on, and isn't written back.
         let old = try decode(#"{"voiceInput": true}"#)
         #expect(!old.voiceInput)
         let written = String(decoding: try JSONEncoder().encode(set), as: UTF8.self)
@@ -133,22 +128,18 @@ struct ConfigTests {
     }
 
     @Test func aNewUserTranslatesIntoTheirSystemsOtherLanguage() {
-        // The first preferred language that isn't English and can be translated into.
         #expect(OutputLanguage.preferred(from: ["en-US", "zh-Hans-CN"]) == .chinese)
         #expect(OutputLanguage.preferred(from: ["zh-Hant-TW", "en"])?.code == "zh-Hant")
         #expect(OutputLanguage.preferred(from: ["zh-HK"])?.code == "zh-Hant" && OutputLanguage.preferred(from: ["zh_CN"]) == .chinese)
         #expect(OutputLanguage.preferred(from: ["en-GB", "ja-JP", "fr-FR"])?.code == "ja")
         #expect(OutputLanguage.preferred(from: ["en-US", "en-GB"]) == nil && OutputLanguage.preferred(from: []) == nil)
-        #expect(OutputLanguage.preferred(from: ["eo", "de-DE"])?.code == "de")  // Esperanto isn't offered: the next one
-        // A new install: English in, the system's other language out; English out until one is added.
+        #expect(OutputLanguage.preferred(from: ["eo", "de-DE"])?.code == "de")
         let chinese = Config.fresh(preferring: ["en-US", "zh-Hans-CN"])
         #expect(chinese.inputLanguages == [.english] && chinese.outputLanguages == [.chinese] && chinese.outputLanguage == .chinese)
         let english = Config.fresh(preferring: ["en-US"])
         #expect(english.outputLanguages == [.english])
     }
 
-    /// `Config.fresh` reads the user's languages from the platform (`Platform.userLanguages`: Windows' own list on
-    /// Windows, where Foundation's says "en-001"), so the shells and the command line agree.
     @Test func aNewUsersLanguagesComeFromThePlatform() {
         struct Fixed: UserLanguages { var preferred: [String] }
         Platform.$override.withValue(Platform(userLanguages: Fixed(preferred: ["ja-JP", "en-US"]))) {
@@ -161,36 +152,27 @@ struct ConfigTests {
     }
 
     @Test func addedLanguages() throws {
-        // A new user: English in, English out (translations added in the settings).
         #expect(Config.default.inputLanguages == [.english] && Config.default.defaultInput == .english && Config.default.outputLanguages == [.english])
-        // A file from before languages could be added keeps both, as the menu and Shift had them.
         let old = try decode(#"{"outputLanguage": "zh"}"#)
-        // The chosen one comes first.
         #expect(old.inputLanguages == [.chinese, .english] && old.outputLanguages == [.chinese, .english] && old.outputLanguage == .chinese)
         let englishFirst = try decode(#"{"defaultInput": "en"}"#)
         #expect(englishFirst.inputLanguages == [.english, .chinese] && englishFirst.defaultInput == .english)
-        // Any output language can be added; the chosen one is always among them.
         let japanese = try decode(#"{"outputLanguage": "ja", "outputLanguages": ["en"], "inputLanguages": ["en"], "defaultInput": "zh"}"#)
         #expect(japanese.outputLanguages == [OutputLanguage("ja"), .english] && japanese.outputLanguage.code == "ja")
-        // The default input is one that's on; none on means English; no duplicates.
         #expect(japanese.inputLanguages == [.english] && japanese.defaultInput == .english)
         let none = try decode(#"{"inputLanguages": [], "outputLanguages": ["fr", "fr", "en"]}"#)
         #expect(none.inputLanguages == [.english] && none.outputLanguages.map(\.code) == ["fr", "en"] && none.outputLanguage.code == "fr")
-        // Reordering (dragging in the settings): the first becomes the one in use, the default input.
         var dragged = none
         dragged.setOrder([OutputLanguage.english, OutputLanguage("fr")])
         dragged.setOrder([Language.english, .chinese])
         #expect(dragged.outputLanguage == .english && dragged.outputLanguages.map(\.code) == ["en", "fr"])
         #expect(dragged.defaultInput == .english && dragged.inputLanguages == [.english, .chinese])
-        // Choosing one elsewhere (the menu) moves it to the front.
         dragged.defaultInput = .chinese
         dragged.outputLanguage = OutputLanguage("fr")
         dragged.normalizeLanguages()
         #expect(dragged.inputLanguages == [.chinese, .english] && dragged.outputLanguages.map(\.code) == ["fr", "en"])
-        // Written back as codes.
         let text = String(decoding: try JSONEncoder().encode(japanese), as: UTF8.self)
         #expect(text.contains(#""outputLanguages":["ja","en"]"#) && text.contains(#""inputLanguages":["en"]"#))
-        // Names, prompt names and tags.
         #expect(OutputLanguage("ja").name(chinese: true) == "日语" && OutputLanguage("ja").name(chinese: false) == "Japanese")
         #expect(OutputLanguage("zh-Hant").promptName == "Traditional Chinese" && OutputLanguage("zh-Hant").tag == "ZHHANT")
         #expect(Language.chinese.matches(.chinese) && !Language.chinese.matches(OutputLanguage("zh-Hant")))
@@ -198,10 +180,9 @@ struct ConfigTests {
 
     @Test func actionKey() throws {
         #expect(try decode("{}").actionKey == .enter)
-        #expect(try decode(#"{"translateKey": "optionTap"}"#).actionKey == .enter)  // the old name isn't read
+        #expect(try decode(#"{"translateKey": "optionTap"}"#).actionKey == .enter)
         #expect(try decode(#"{"actionKey": "optionSpace"}"#).actionKey == .optionSpace)
         #expect(try decode(#"{"actionKey": "space"}"#).actionKey == .space)
-        // One this version can't read is the default; the rest of the file still loads (`KeyShortcutTests`).
         #expect(try decode(#"{"actionKey": "fn"}"#).actionKey == .enter)
     }
 
@@ -212,8 +193,6 @@ struct ConfigTests {
         #expect(try decode(#"{"uiLanguage": "en"}"#).uiLanguage == "en")
     }
 
-    /// The menu bar icon is on unless turned off; the key is written either way (discoverable). An old
-    /// file's `floatingPanel` (the floating window is gone) is ignored.
     @Test func menuBarIcon() throws {
         #expect(Config.default.menuBarIcon && Config.fresh.menuBarIcon)
         #expect(try decode("{}").menuBarIcon)
@@ -230,8 +209,6 @@ struct ConfigTests {
         let dir = TestScratch.temporary("allinoneime-test-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.json")
-        // No file yet: a new user, on the hosted service once it is set up (an old file without
-        // `provider` stays on Bedrock: ProviderTests.configKeepsProviderSettings).
         #expect(try Config.load(from: url) == .fresh)
         #expect(Config.fresh.provider == (HostedService.isConfigured ? .hosted : .bedrock))
 
@@ -253,9 +230,6 @@ struct ConfigTests {
         #expect(throws: ConfigError.self) { try Config.load(from: url) }
     }
 
-    /// A file from an older version still loads: a key that is gone (here the old switch for English
-    /// drafts; its name is split so a search for removed settings finds only the cleanup in main.swift)
-    /// is ignored, and saving doesn't write it back.
     @Test func removedKeysInAnOldFileAreIgnored() throws {
         let dir = TestScratch.temporary("allinoneime-test-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -266,7 +240,7 @@ struct ConfigTests {
         var c = try Config.load(from: url)
         #expect(c.awsProfile == "work" && !c.voiceInput && c.actionKey == .space)
         c.outputLanguage = .chinese
-        c.normalizeLanguages()  // the chosen one leads the list, as when it's picked in the menu: it reads back the same
+        c.normalizeLanguages()
         try c.write(to: url)
         let text = try String(contentsOf: url, encoding: .utf8)
         #expect(!text.contains(removed) && text.contains("\"outputLanguage\" : \"zh\""))

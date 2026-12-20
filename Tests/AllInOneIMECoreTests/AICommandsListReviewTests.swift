@@ -3,16 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Settings → AI → AI commands, the Mac's list (`AICommandRow`; 0.7.8 review of the Mac's sources), each finding
-/// reproduced as a test before it was fixed: a prompt command's Save refuses a name another command has (a built-in's, a
-/// plugin's, a preset's new one) as the command editor's does; a preset's Save refuses a name it wouldn't answer to; a
-/// prompt command's Delete asks first and deletes the command its row shows. Then the review of that fix (PR #304): a
-/// Save edits the command its row shows, is checked against the settings as they are now and names it in lowercase; a
-/// preset's row shows the name it answers to; the settings document saves and deletes as the Mac's list does.
 @Suite(.serialized)
 struct AICommandsListReviewTests {
     private func file(_ json: String) throws -> URL {
-        let folder = TestScratch.temporary("ai-commands-list-\(UUID().uuidString)")  // removed as the tests end
+        let folder = TestScratch.temporary("ai-commands-list-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("config.json")
         try Data(json.utf8).write(to: url)
@@ -23,11 +17,6 @@ struct AICommandsListReviewTests {
         CustomCommand(name: name, type: .prompt, prompt: "Sum up the week.")
     }
 
-    // MARK: 1. A name another command has
-
-    /// A built-in's name (`question`, a preset's default), a plugin's, another prompt command's, and the name a preset was
-    /// renamed to are refused, as the command editor refuses them (`CustomCommand.problem(among:)`, `.nameTaken`). Every
-    /// name the list does save is offered under it, and no preset loses its new name to it.
     @Test func aPromptCommandCantTakeAnotherCommandsName() throws {
         let json = #"{"presetCommands":{"improve":{"name":"fix"}},"customCommands":[{"name":"weekly","type":"prompt","prompt":"Sum up."}]}"#
         let config = try Config.load(from: try file(json))
@@ -52,9 +41,6 @@ struct AICommandsListReviewTests {
         }
     }
 
-    /// A preset renamed to a name it wouldn't answer to (`PresetCommand.name(in:custom:plugins:)`: a built-in's, the other
-    /// preset's, a plugin's, a custom command's, not letters only) is refused, and nothing is saved; none typed or its
-    /// default name is its default again. Every name the list does save is the name it answers to.
     @Test func aPresetCantBeRenamedToANameItWouldNotAnswerTo() throws {
         let json = #"{"presetCommands":{"translate":{"name":"fanyi"}},"customCommands":[{"name":"weekly","type":"prompt","prompt":"Sum up."}]}"#
         let config = try Config.load(from: try file(json))
@@ -79,11 +65,6 @@ struct AICommandsListReviewTests {
         }
     }
 
-    // MARK: 2. Delete
-
-    /// A prompt command deleted is gone for good (with iCloud Sync, from every Mac): its Delete asks first, as the
-    /// Commands page's did in 0.7.7; a preset's doesn't (it stays in the list with Add Back). Confirmed, the command the
-    /// row shows goes, not another of its name (a run command before it, as a config edited by hand can have).
     @Test func aPromptCommandsDeleteAsksFirstAndDeletesTheCommandItsRowShows() throws {
         let url = try file(#"{"customCommands":[{"name":"weekly","type":"run","argv":["/usr/bin/true"]},{"name":"weekly","type":"prompt","prompt":"Sum up the week."}]}"#)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -99,9 +80,6 @@ struct AICommandsListReviewTests {
         #expect(left.map(\.type) == [.run], "the run command of the same name was deleted instead: \(left)")
     }
 
-    // MARK: 3. The review of this fix (PR #304)
-
-    /// The plugins folder next to the config file at `url`, with a plugin `name` installed in it.
     private func pluginsFolder(next url: URL, with name: String) throws -> URL {
         let plugins = url.deletingLastPathComponent().appendingPathComponent("plugins", isDirectory: true)
         let folder = plugins.appendingPathComponent(name, isDirectory: true)
@@ -111,15 +89,11 @@ struct AICommandsListReviewTests {
         return plugins
     }
 
-    /// `config.json` written as another Mac's sync writes it while the list is open, dated later than the store read it.
     private func writtenMeanwhile(_ json: String, to url: URL) throws {
         try Data(json.utf8).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(5)], ofItemAtPath: url.path)
     }
 
-    /// The Save of a prompt command edits the command its row shows, not another of its name (a run command before it,
-    /// as a config edited by hand can have): edited or renamed, the run command stays, and what the form doesn't show
-    /// (its icon) is kept.
     @Test func aPromptCommandsSaveEditsTheCommandItsRowShows() throws {
         let url = try file(#"{"customCommands":[{"name":"weekly","type":"run","argv":["/usr/bin/true"]},{"name":"weekly","type":"prompt","prompt":"Sum up the week.","icon":"star"}]}"#)
         let store = SettingsStore(configURL: url)
@@ -135,9 +109,6 @@ struct AICommandsListReviewTests {
         #expect(saved.map(\.name) == ["weekly", "standup"] && saved.map(\.type) == [.run, .prompt], "\(saved)")
     }
 
-    /// The core's settings document (`ai.commands`, Windows' Settings and any other client) saves and deletes as the
-    /// Mac's list does (rule 1): a name another command has, or a preset's name it wouldn't answer to, is refused with
-    /// nothing saved; a prompt command's Save and Delete are the command its row shows; a name is saved in lowercase.
     @Test func theSettingsDocumentsAICommandsSaveAndDeleteAsTheMacsListDoes() throws {
         let url = try file(#"{"presetCommands":{"improve":{"name":"fix"}},"customCommands":[{"name":"weekly","type":"run","argv":["/usr/bin/true"]},{"name":"weekly","type":"prompt","prompt":"Sum up the week."}]}"#)
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows,
@@ -171,9 +142,6 @@ struct AICommandsListReviewTests {
         #expect(config.customCommands.map(\.type) == [.run, .prompt], "the run command was deleted instead: \(config.customCommands)")
     }
 
-    /// A preset renamed to a plugin's name (one installed after, or synced from a Mac without it) answers to its default
-    /// name (`Command.catalog`), and its row says so, in the Mac's list and in the settings document: its Save, the name
-    /// as shown, goes through.
     @Test func aPresetsRowShowsTheNameItAnswersTo() throws {
         let url = try file(#"{"presetCommands":{"improve":{"name":"jira"}}}"#)
         let plugins = try pluginsFolder(next: url, with: "jira")
@@ -193,8 +161,6 @@ struct AICommandsListReviewTests {
         #expect(item.title == "@improve", "the settings document shows \(item.title); typing it runs the plugin")
     }
 
-    /// Save is checked against the settings as they are when it is pressed, not as the list read them: a name another
-    /// Mac gave a preset meanwhile (iCloud Sync), or a command took meanwhile, is refused, and the preset keeps its name.
     @Test func aSaveIsCheckedAgainstTheSettingsAsTheyAreNow() throws {
         let url = try file(#"{"customCommands":[]}"#)
         let store = SettingsStore(configURL: url)
@@ -211,8 +177,6 @@ struct AICommandsListReviewTests {
         #expect(saved.presetCommands["translate"]?.name == nil, "@translate was renamed polish, a name it doesn't answer to")
     }
 
-    /// A prompt command's name is saved in lowercase, as the command editor and a preset's Save save theirs: typed
-    /// "Weekly", it is @weekly.
     @Test func aPromptCommandsNameIsSavedInLowercase() throws {
         let url = try file(#"{"customCommands":[]}"#)
         let store = SettingsStore(configURL: url)

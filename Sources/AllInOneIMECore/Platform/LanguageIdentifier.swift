@@ -1,16 +1,9 @@
 import Foundation
 
-/// Tells the language a text is written in: NaturalLanguage on Apple platforms (`NaturalLanguageIdentifier`),
-/// elsewhere its letters, stop words and accents (`HeuristicLanguageIdentifier`).
 public protocol LanguageIdentifier: Sendable {
-    /// The language `text` is most likely in, as a language code ("en", "fr", "zh-Hans", …), and how sure that is
-    /// (0…1); nil when it can't tell. `candidates`: the codes to choose from (empty: any).
     func dominantLanguage(of text: String, among candidates: [String]) -> (code: String, confidence: Double)?
 }
 
-/// A guess from the text alone, for where there is no system language model: the script its letters are in (Han,
-/// Hangul, Devanagari, Cyrillic, …), and for Latin letters the common words and accents of English, French, German,
-/// Spanish, Italian and Portuguese.
 public struct HeuristicLanguageIdentifier: LanguageIdentifier {
     public init() {}
 
@@ -26,7 +19,6 @@ public struct HeuristicLanguageIdentifier: LanguageIdentifier {
         guard letters > 0, let (script, count) = counts.max(by: { $0.value < $1.value }) else { return nil }
         let share = Double(count) / Double(letters)
         if script != "latin" {
-            // Kana with Han is Japanese. Latin letters among them (a command, a name) don't make it less sure.
             let code = script == "zh" && (counts["ja"] ?? 0) > 0 ? "ja" : script
             let others = letters - (counts["latin"] ?? 0)
             return isAllowed(code) ? (code, Double(count) / Double(max(others, 1))) : nil
@@ -36,15 +28,12 @@ public struct HeuristicLanguageIdentifier: LanguageIdentifier {
             return nil
         }
         let total = scores.values.reduce(0, +)
-        // No common word or accent at all: English, unsure.
         guard total > 0 else { return isAllowed("en") ? ("en", 0.5 * share) : (best.key, 0.3 * share) }
         return (best.key, share * best.value / total)
     }
 
-    /// "zh-Hans" → "zh".
     static func base(_ code: String) -> String { String(code.prefix { $0 != "-" && $0 != "_" }).lowercased() }
 
-    /// The language code a letter's script stands for ("latin" for Latin letters).
     static func script(of scalar: Unicode.Scalar) -> String {
         switch scalar.value {
         case 0x3040...0x30FF, 0x31F0...0x31FF: return "ja"
@@ -62,7 +51,6 @@ public struct HeuristicLanguageIdentifier: LanguageIdentifier {
         }
     }
 
-    /// Each Latin language's evidence in `text`: its common words, two points each, and its own accents, one each.
     static func latinScores(_ text: String) -> [String: Double] {
         let words = text.lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)
         var scores: [String: Double] = [:]

@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A provider stand-in that records the actual request made by a field's session.
 final class PasswordFieldModel: AppleModelBackend, @unchecked Sendable {
     let availability = AppleModelAvailability.available
     let contextSize = 4096
@@ -20,7 +19,6 @@ final class PasswordFieldModel: AppleModelBackend, @unchecked Sendable {
     }
 }
 
-/// A Mac-like field: Accessibility can report a password field while secure input remains off.
 enum PasswordFieldRig {
     static func host(password: Bool, model: PasswordFieldModel = PasswordFieldModel(),
                      configure: (inout SessionServices) -> Void = { _ in }) -> FakeHost {
@@ -42,7 +40,6 @@ enum PasswordFieldRig {
         host.appTypesKeys = true
         host.focus()
         host.composer.setInputMode(.english)
-        // This shell can read the field type with a key. The session remembers the result for later keys.
         var firstKey = host.context
         firstKey.field = FieldInfo(app: host.app, secure: password)
         host.press(FakeHost.enter, with: firstKey)
@@ -55,12 +52,11 @@ enum PasswordFieldRig {
     }
 }
 
-/// #70: the text around the caret in a known password field must not be read for @reply or sent to its provider.
 @Suite(.serialized)
 struct Issue70Tests {
     private func reply(in host: FakeHost) {
         host.document = "hunter2"
-        host.selection = 0..<0 // The caret is before the existing field text, so @ starts a command.
+        host.selection = 0..<0
         host.type("@reply")
         host.press(FakeHost.tab)
         host.type("ok")

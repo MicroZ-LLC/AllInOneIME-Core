@@ -3,9 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// "Use the selected text" learned per app (0.7.5), as the apps that can't take a typo back are: an app whose field didn't
-/// take a result in place of the selection is kept on this device (`LearnedStore.selectionOff`), and "@" no longer reads
-/// its selection; `useSelection` off in the config still turns it off everywhere.
 extension InputSessionTests {
     @Test func theAppsWhoseSelectionIsntUsedAreKeptOnThisDevice() throws {
         let folder = TestScratch.temporary("selection-off-\(UUID().uuidString)")
@@ -57,9 +54,7 @@ extension InputSessionTests {
         await inEnglish {
             let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
             let host = host { $0.learned = learned }
-            /// What the key reads of the field, read after read as the Mac reads it.
             func at() -> FieldContext.Parts { host.context(wantedFor: FakeHost.at).read }
-            // Told to be no password field: only then is a field read at all (`fieldMayNotBeRead`).
             host.send(.passwordField(false, focus: host.session.fieldSession))
             #expect(at().contains(.selection), "\(at())")
             learned.turnSelectionOff(in: host.app ?? "")
@@ -68,7 +63,6 @@ extension InputSessionTests {
             host.selection = 6..<11
             pick("i", in: host)
             #expect(host.composer.selection == nil && !host.composer.draftInPanel, "the command is written in the field, as before")
-            // Another app's selection is used as before.
             let other = self.host { $0.learned = learned }
             other.app = "com.example.other"
             other.focus()

@@ -3,33 +3,6 @@
 import Foundation
 import Testing
 
-// The effect table (quality plan 0.7.9, row 20; 1-F4): for every case of `Composer.Effect`, and for each payload whose
-// privilege differs (`startRefine`'s refinement, `report`'s step), what `ComposerSession` decides today: whether it is
-// privileged (an untrusted client never gets it; from a key the client must own the foreground, §8), whether it lets
-// the engine's window or another program come to the front (`allowForeground`, §6), which way the adapter routes it, the
-// request id it carries, and what a refusal hands back to the Composer so the request doesn't stay pending.
-//
-// Exhaustive by construction:
-// - `EffectCase.init(_:)` names every case in a `switch` with no `default:`. A case added to `Composer.Effect` doesn't
-//   compile here until it gets a name, which adds it to `EffectCase.allCases`.
-// - `everyCaseHasARow` fails until that name has a row in `EffectTable.rows`, and `theTableHasFiftyThreeCases` pins
-//   the count as a literal, so the new case shows up as a diff of this file.
-// - `rowsAreNamedForTheirEffect` checks each name against the effect's own case name (its `String(describing:)`): a
-//   new case mapped onto an old name in the `switch` fails there as soon as it has a row, and without a row the
-//   mapping is a line a reviewer reads in the diff.
-// The expected values are literals in the rows, never computed from `ComposerSession`; the checks call the production
-// code and compare.
-//
-// Values that look wrong for the intent written in the code are pinned as they are and marked "SUSPICIOUS".
-//
-// The checks, by behaviour: the table's own and the classification (`EffectPrivilegeTableAcceptanceTests`), what each
-// client gets from each origin (`EffectPrivilegeByClientAcceptanceTests`), the 13 refusal paths
-// (`EffectPrivilegeRefusalPathsAcceptanceTests`), the foreground asked again for each key
-// (`EffectPrivilegeForegroundPerKeyAcceptanceTests`); the session they run in is `EffectPrivilegeTableSupport.swift`'s.
-
-// MARK: - The cases
-
-/// One name per case of `Composer.Effect`.
 enum EffectCase: String, CaseIterable, Sendable {
     case updateMarkedText, commit, commitAfterKey, replaceSelection, typeOut, startConversion, startCommand, startRefine,
          search, open, openLink, runInTerminal, continueInClaudeCode, continueInAgent, continueInCodex,
@@ -39,7 +12,6 @@ enum EffectCase: String, CaseIterable, Sendable {
          recognizeText, readFrontContext, frontPause, cancelConversion, showPanel, hidePanel, notice, report,
          inputLanguageChanged, armVoice, startVoice, stopVoice, cancelVoice, startTranslateMode, moveCaret
 
-    /// No `default:` on purpose: see the top of the file.
     init(_ effect: Composer.Effect) {
         switch effect {
         case .updateMarkedText: self = .updateMarkedText
@@ -99,31 +71,19 @@ enum EffectCase: String, CaseIterable, Sendable {
     }
 }
 
-// MARK: - The table
-
-/// When the client's foreground is checked before the effect runs (`ComposerSession.refusal(of:from:)`).
 enum ForegroundCheck: Sendable {
-    /// Never: not privileged.
     case none
-    /// For an effect from a key only (a click in the engine's panel, or later work, runs it).
     case fromAKey
-    /// From a key, and again right before it runs from later work (`readFrontContext` after a typing pause).
     case always
 }
 
-/// Where `ComposerSession.map` sends the effect.
 enum Route: Sendable {
-    /// Turned into an output (`commit`, `panel`) by the adapter itself: never refused, never the host's.
     case output
-    /// Past the trust check, to the `WireHost`.
     case host
 }
 
-/// What a refusal hands back to the Composer (`ComposerSession.refuse`), for the request `id` the effect carries.
 enum Refusal: Equatable, Sendable {
-    /// Not privileged: never refused.
     case never
-    /// Refused with the notice only: nothing is handed back.
     case noticeOnly
     case fail(id: Int)
     case pasted(id: Int)
@@ -146,7 +106,6 @@ struct EffectRow: Sendable, CustomTestStringConvertible {
     let foreground: Bool
     let check: ForegroundCheck
     let route: Route
-    /// The request id the effect carries (nil: none).
     let id: Int?
     let refused: Refusal
 
@@ -161,7 +120,6 @@ struct EffectRow: Sendable, CustomTestStringConvertible {
     var testDescription: String { label }
 }
 
-/// Payloads for the rows.
 enum Sample {
     static let selection = Composer.Selection(text: "Alex Chen", range: 0..<9)
     static let respond = Command.catalog([CustomCommand(name: "respond", type: .prompt, prompt: "Write a reply.")])
@@ -185,7 +143,6 @@ enum EffectTable {
     typealias R = EffectRow
 
     static let rows: [EffectRow] = [
-        // ── Typing: the adapter's own outputs ─────────────────────────────────── priv   front  check      route  id   refused
         R(.updateMarkedText,                                                        false, false, .none,     .output, nil, .never),
         R(.commit("Alex"),                                                          false, false, .none,     .output, nil, .never),
         R(.commitAfterKey("Alex"),                                                  false, false, .none,     .output, nil, .never),
@@ -194,16 +151,13 @@ enum EffectTable {
         R(.showPanel,                                                               false, false, .none,     .output, nil, .never),
         R(.hidePanel,                                                               false, false, .none,     .output, nil, .never),
 
-        // ── Typing: the host's, never refused ──────────────────────────────────
         R(.moveCaret(back: 2),                                                      false, false, .none,     .host,   nil, .never),
         R(.inputLanguageChanged(.english),                                          false, false, .none,     .host,   nil, .never),
         R(.notice("Saved"),                                                         false, false, .none,     .host,   nil, .never),
 
-        // ── AI on the client's own text ──────────────────────────────────────
         R(.startConversion(input: "hi", id: 6),                                     false, false, .none,     .host,   6,   .never),
         R(.startTranslateMode(input: "hi", session: Sample.translate, id: 52),      false, false, .none,     .host,   52,  .never),
         R(.cancelConversion,                                                        false, false, .none,     .host,   nil, .never),
-        // startRefine: privileged when the refinement is a conversation's next round (`isConversationRound`).
         R(.startRefine(Sample.refine(.writing(.improve, input: "hi")), id: 8),     true,  false, .fromAKey, .host,   8,   .fail(id: 8),  "writing @improve"),
         R(.startRefine(Sample.refine(.writing(.translate, input: "hi")), id: 8),   true,  false, .fromAKey, .host,   8,   .fail(id: 8),  "writing @translate"),
         R(.startRefine(Sample.refine(.writing(nil, input: "hi")), id: 8),          true,  false, .fromAKey, .host,   8,   .fail(id: 8),  "writing, no command"),
@@ -212,7 +166,6 @@ enum EffectTable {
         R(.startRefine(Sample.refine(.command(.reply, input: "hi")), id: 8),       false, false, .none,     .host,   8,   .never,        "@reply"),
         R(.startRefine(Sample.refine(.command(.edit, input: "hi")), id: 8),        false, false, .none,     .host,   8,   .never,        "edit on a selection"),
 
-        // ── Requests that go out, run or search ───────────────────────────────
         R(.startCommand(.question, input: "hi", id: 7),                             true,  false, .fromAKey, .host,   7,   .fail(id: 7)),
         R(.search(query: "notes", id: 9),                                           true,  false, .fromAKey, .host,   9,   .fail(id: 9)),
         R(.listAgents(id: 19),                                                      true,  false, .fromAKey, .host,   19,  .fail(id: 19)),
@@ -223,14 +176,9 @@ enum EffectTable {
         R(.startPlan(outer: .improve, plan: Sample.plan, id: 35),                   true,  false, .fromAKey, .host,   35,  .fail(id: 35)),
         R(.startBackgroundScript(Sample.script, arguments: ["a"], query: "a"),      true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.startBackgroundAgent(prompt: "fix the build"),                           true,  false, .fromAKey, .host,   nil, .noticeOnly),
-        // A `show` script that keeps running: the run itself was `startScript`'s.
         R(.detachScript(id: 28),                                                    false, false, .none,     .host,   28,  .never),
-        // SUSPICIOUS: "the `list` command being typed now" runs a script now (the Mac's `scheduleListRun(now:)`), and the
-        // intent of `isPrivileged` is that effects that run are privileged; an untrusted client gets it. (The host also
-        // runs the list as the text changes, with no effect at all, which is outside this table.)
         R(.refreshList,                                                             false, false, .none,     .host,   nil, .never),
 
-        // ── Programs and windows that come to the front ───────────────────────
         R(.open(path: "/tmp/effect-table/notes.txt"),                               true,  true,  .fromAKey, .host,   nil, .noticeOnly),
         R(.openLink(URL(string: "https://example.com/?q=hi")!),                     true,  true,  .fromAKey, .host,   nil, .noticeOnly),
         R(.runInTerminal(prompt: "fix the build"),                                  true,  true,  .fromAKey, .host,   nil, .noticeOnly),
@@ -242,44 +190,35 @@ enum EffectTable {
         R(.openSettings,                                                            true,  true,  .fromAKey, .host,   nil, .noticeOnly),
         R(.openSettingsAt(.weekStats),                                              true,  true,  .fromAKey, .host,   nil, .noticeOnly),
 
-        // ── Sends, keeps, the clipboard ─────────────────────────────────────
         R(.saveNote(text: "buy milk"),                                              true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.addReminder(Sample.reminder, input: "call Alex at 3"),                   true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.sendMessage(Sample.recipient, text: "hi", command: .imessage),           true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.rememberQuestion(Sample.entry),                                          true,  false, .fromAKey, .host,   nil, .noticeOnly),
-        // SUSPICIOUS: both are written to the user's files by the host (`saveCommandUsage`, `removeCandidate`), and the
-        // intent says effects that "keep" are privileged (`rememberQuestion` is); an untrusted client gets them.
         R(.commandUsed("question"),                                                 false, false, .none,     .host,   nil, .never),
         R(.candidateRemoved("Alex"),                                                false, false, .none,     .host,   nil, .never),
         R(.copy("Alex"),                                                            true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.copyWeekStatsImage,                                                      true,  false, .fromAKey, .host,   nil, .noticeOnly),
 
-        // ── Reads ────────────────────────────────────────────────────────
         R(.readClipboard(id: 38),                                                   true,  false, .fromAKey, .host,   38,  .pasted(id: 38)),
         R(.recognizeText(image: Data([0x89, 0x50]), id: 39),                        true,  false, .fromAKey, .host,   39,  .recognitionFailed(id: 39)),
         R(.readFrontContext(id: 40),                                                true,  false, .always,   .host,   40,  .frontContextFailed(id: 40)),
         R(.frontPause(id: 41),                                                      false, false, .none,     .host,   41,  .never),
-        // NOTE: `.deadline` carries the report's request id, but a refusal hands nothing back: the request itself is the
-        // `startCommand` that comes with it, refused with it (`Composer.startReport`).
         R(.report(.deadline(id: 46, seconds: 8)),                                   true,  false, .fromAKey, .host,   46,  .noticeOnly,  "deadline"),
         R(.report(.copyScreenshot(panel: true)),                                    true,  false, .fromAKey, .host,   nil, .noticeOnly,  "copyScreenshot"),
 
-        // ── Voice ────────────────────────────────────────────────────────
         R(.armVoice(delay: 0.4),                                                    true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.startVoice(id: 49, language: .english),                                  true,  false, .fromAKey, .host,   49,  .voiceFailed(id: 49)),
         R(.stopVoice(id: 50),                                                       false, false, .none,     .host,   50,  .never),
         R(.cancelVoice(id: 51),                                                     false, false, .none,     .host,   51,  .never),
     ]
 
-    /// What the client is handed for each `.output` row, exactly, in a fresh session (nothing typed, the panel hidden),
-    /// for every client and from every origin. (A `.host` row is handed to the host as it is: its own payload.)
     static let outputs: [EffectCase: [Output]] = [
-        .updateMarkedText: [],  // nothing typed: the panel stays hidden, and the client is told nothing
+        .updateMarkedText: [],
         .commit: [.commit(text: "Alex")],
         .commitAfterKey: [.commit(text: "Alex", afterKey: true)],
-        .replaceSelection: [.commit(text: "Alex")],  // replaces the selection: no composition to extend
-        .typeOut: [.commit(text: "Alex")],  // in one go
+        .replaceSelection: [.commit(text: "Alex")],
+        .typeOut: [.commit(text: "Alex")],
         .showPanel: [.panel(shown: true)],
-        .hidePanel: [],  // hidden already
+        .hidePanel: [],
     ]
 }

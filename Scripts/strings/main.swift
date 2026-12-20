@@ -1,39 +1,3 @@
-// Keeps a String Catalog of the interface text, Resources/Localizable.xcstrings, in step with the code. The Strings
-// command plugin runs it in the folder of the package it is run in, the core's or a shell's:
-//
-//   swift package --allow-writing-to-package-directory strings            updates the catalog
-//   swift package --allow-writing-to-package-directory strings --check    changes nothing; fails when the catalog is behind
-//
-// (`make strings` and `make strings-check` run it here; the macOS shell's run it in the shell, the core a checkout).
-//
-// The interface text is written in the code as `tr("中文", "English")`. The English text, as a printf format ("%@" for
-// each interpolation, "%%" for "%": `UIString.format`), is the catalog's key; Simplified Chinese and English come from
-// the code, other languages from the catalog (`InterfaceText`). This scans the sources for `tr` calls with two string
-// literals (not the self-tests, *SelfTest.swift: their text never reaches translators, and shows in English in the other
-// languages) and:
-//   - adds the English formats not in the catalog yet, with the Chinese text as the comment (what translators see;
-//     refreshed for every key in use; no source path, so moving a file doesn't rewrite the catalog);
-//   - marks the keys no longer used as stale (`extractionState: stale`), and unmarks those used again;
-//   - keeps every translation.
-// It reports English formats with more than one Chinese text: one key can't hold two meanings, so all but one of them
-// get a key of their own, a short dotted name for where or how it is used, `tr("删除", "Remove", key: "remove.delete")`,
-// with the English as that key's English value (catalog key ≠ source text). And the calls it can't read: anything but
-// two string literals (each may be literals joined with "+"), and a literal key.
-//
-// --check fails when an English text has more than one Chinese text without keys of their own (a later change can't
-// merge two meanings into one key unnoticed), a key in use is missing from the catalog (or stale there, or a key of its
-// own has another English there), or a shipped language (any in the catalog but English) has no translation for one;
-// it lists them.
-//
-// A shell's catalog holds only the shell's own text: the core's is the core's catalog. For a shell the plugin adds the
-// core's sources (`--sources`, any number; Sources by default) and the core's catalog (`--base`): what the core's
-// catalog has counts as there and isn't added to this one, and a key in both fails --check. Text that moves from the
-// shell's code to the core's is such a key: the core's run adds it to the core's catalog, then the shell's, given
-// `--move-to-base` (the plugin passes it when the core is a folder of the shell's, not a checkout of its repository),
-// gives the core's catalog the translations it lacks from this one and removes the key here. `--merge OUT` writes the
-// base catalogs and this one as one catalog, for xcstringstool, and fails on a key in both. `--catalog` names another
-// catalog than Resources/Localizable.xcstrings.
-
 import Foundation
 
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath()
@@ -75,10 +39,8 @@ let arguments: Arguments = {
     return parsed
 }()
 
-/// A path the arguments give, relative to this folder or absolute.
 func url(_ path: String) -> URL { URL(fileURLWithPath: path, relativeTo: root).standardizedFileURL.resolvingSymlinksInPath() }
 
-/// A file as reports name it: relative to this folder if it is in it.
 func shown(_ url: URL) -> String {
     let path = url.standardizedFileURL.resolvingSymlinksInPath().path
     return path.hasPrefix(root.path + "/") ? String(path.dropFirst(root.path.count + 1)) : path
@@ -87,9 +49,6 @@ func shown(_ url: URL) -> String {
 let catalogURL = url(arguments.catalog)
 let check = arguments.check
 
-// MARK: Reading Swift
-
-/// A string literal: its text, with the interpolations as "%@" and "%" as "%%" (as `UIString` makes its format).
 struct Literal {
     var format = ""
     var interpolations: [[Token]] = []
@@ -106,8 +65,6 @@ struct Located {
     var line: Int
 }
 
-/// Reads Swift source into tokens: identifiers, punctuation and string literals (whose interpolations are read too);
-/// skips comments, numbers, whitespace. Enough to find `tr(…)` calls, not a Swift parser.
 struct Lexer {
     let bytes: [UInt8]
     var index = 0
@@ -124,7 +81,6 @@ struct Lexer {
         (byte >= 0x61 && byte <= 0x7A) || (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x30 && byte <= 0x39) || byte == 0x5F || byte >= 0x80
     }
 
-    /// Tokens up to the end, or (`closing`) up to the ")" that closes an interpolation, after it.
     mutating func tokens(closing: Bool = false) throws -> [Located] {
         var out: [Located] = []
         var depth = 0
@@ -132,9 +88,9 @@ struct Lexer {
             switch byte {
             case 0x0A: line += 1; index += 1
             case 0x20, 0x09, 0x0D: index += 1
-            case 0x2F where peek(1) == 0x2F:  // "//"
+            case 0x2F where peek(1) == 0x2F:
                 while let b = peek(), b != 0x0A { index += 1 }
-            case 0x2F where peek(1) == 0x2A:  // "/*", nested
+            case 0x2F where peek(1) == 0x2A:
                 index += 2
                 var nesting = 1
                 while nesting > 0, let b = peek() {
@@ -143,7 +99,7 @@ struct Lexer {
                         index += 1
                     }
                 }
-            case 0x22,  // '"', or '#' starting a raw string ('#"')
+            case 0x22,
                  0x23 where isStringStart():
                 let start = line
                 out.append(Located(token: .string(try string()), line: start))
@@ -171,7 +127,6 @@ struct Lexer {
         return peek(offset) == 0x22
     }
 
-    /// A string literal from its opening delimiter: "…", """…""", #"…"#.
     mutating func string() throws -> Literal {
         var hashes = 0
         while peek() == 0x23 { hashes += 1; index += 1 }
@@ -183,7 +138,7 @@ struct Lexer {
         var body: [UInt8] = []
         while true {
             guard let b = peek(), b != 0x0A else { throw LexError.unterminated(line) }
-            if b == 0x5C, closesEscape(hashes) {  // "\" (with the hashes)
+            if b == 0x5C, closesEscape(hashes) {
                 body.append(contentsOf: bytes[index..<(index + 1 + hashes)])
                 index += 1 + hashes
                 if let next = peek() { body.append(next); index += 1 }
@@ -200,7 +155,6 @@ struct Lexer {
         return try Lexer.literal(body, hashes: hashes, line: line)
     }
 
-    /// A multi-line literal after its opening """: the lines between the delimiters, less the closing one's indentation.
     mutating func multiline(hashes: Int) throws -> Literal {
         while let b = peek(), b != 0x0A { index += 1 }
         index += 1
@@ -224,7 +178,6 @@ struct Lexer {
             raw.append(b)
             index += 1
         }
-        // The last line holds only the closing delimiter's indentation.
         var lines = raw.split(separator: 0x0A, omittingEmptySubsequences: false).map(Array.init)
         let indentation = lines.removeLast()
         let body = lines.map { $0.starts(with: indentation) ? Array($0.dropFirst(indentation.count)) : $0 }
@@ -237,7 +190,6 @@ struct Lexer {
         (0..<hashes).allSatisfy { start + $0 < bytes.count && bytes[start + $0] == 0x23 }
     }
 
-    /// Copies an interpolation's code, up to and with its ")", so the literal can be read afterwards.
     mutating func skipInterpolation(into body: inout [UInt8]) throws {
         var inner = Lexer(Array(bytes[index...]), line: line)
         _ = try inner.tokens(closing: true)
@@ -246,7 +198,6 @@ struct Lexer {
         line = inner.line
     }
 
-    /// A literal's text from the bytes between its delimiters: escapes resolved, interpolations read.
     static func literal(_ body: [UInt8], hashes: Int, line: Int) throws -> Literal {
         var literal = Literal()
         var text: [UInt8] = []
@@ -267,25 +218,25 @@ struct Lexer {
             let escaped = body[i]
             i += 1
             switch escaped {
-            case 0x6E: text.append(0x0A)  // \n
-            case 0x74: text.append(0x09)  // \t
-            case 0x72: text.append(0x0D)  // \r
-            case 0x30: text.append(0x00)  // \0
+            case 0x6E: text.append(0x0A)
+            case 0x74: text.append(0x09)
+            case 0x72: text.append(0x0D)
+            case 0x30: text.append(0x00)
             case 0x22, 0x27, 0x5C: text.append(escaped)
-            case 0x75:  // \u{…}
+            case 0x75:
                 guard let close = body[i...].firstIndex(of: 0x7D),
                       let value = UInt32(String(decoding: body[(i + 1)..<close], as: UTF8.self), radix: 16),
                       let scalar = Unicode.Scalar(value) else { throw LexError.badEscape(line) }
                 text.append(contentsOf: Array(String(Character(scalar)).utf8))
                 i = close + 1
-            case 0x28:  // \( … )
+            case 0x28:
                 flush()
                 var inner = Lexer(Array(body[i...]), line: line)
                 literal.interpolations.append(try inner.tokens(closing: true).map(\.token))
                 literal.format += "%@"
                 i += inner.index
-            case 0x0A: break  // a line continued (multi-line literals)
-            case 0x20, 0x09:  // spaces before a continued line
+            case 0x0A: break
+            case 0x20, 0x09:
                 while i < body.count, body[i] == 0x20 || body[i] == 0x09 { i += 1 }
                 if i < body.count, body[i] == 0x0A { i += 1 } else { throw LexError.badEscape(line) }
             default: throw LexError.badEscape(line)
@@ -300,8 +251,6 @@ enum LexError: Error {
     case unterminated(Int)
     case badEscape(Int)
 }
-
-// MARK: Finding the calls
 
 struct Use {
     var chinese: String
@@ -320,7 +269,6 @@ struct Unreadable {
 var uses: [Use] = []
 var unreadable: [Unreadable] = []
 
-/// The `tr` calls in `tokens`, and in the interpolations of their literals.
 func scan(_ tokens: [Located], file: String) {
     for (i, located) in tokens.enumerated() {
         if case let .string(literal) = located.token {
@@ -333,7 +281,6 @@ func scan(_ tokens: [Located], file: String) {
             guard j < tokens.count, case let .punctuation(found) = tokens[j].token else { return false }
             return found == byte
         }
-        /// A string literal at `j`, or several joined with "+"; and the index after it.
         func argument(at j: Int) -> (Literal, Int)? {
             guard j < tokens.count, case var .string(literal) = tokens[j].token else { return nil }
             var next = j + 1
@@ -363,7 +310,6 @@ func scan(_ tokens: [Located], file: String) {
     }
 }
 
-/// The Swift files of every source folder, each as `shown` names it, and where it is.
 let files = arguments.sources.flatMap { folder in
     (FileManager.default.enumerator(at: url(folder), includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? [])
         .filter { $0.pathExtension == "swift" && !$0.lastPathComponent.hasSuffix("SelfTest.swift") }
@@ -379,26 +325,21 @@ for (file, location) in files {
     } catch {}
 }
 
-// MARK: The catalog
-
-/// The key each use looks up: its own key, else its English format.
 func key(_ use: Use) -> String { use.key ?? use.english }
 
 var firstUse: [String: Use] = [:]
 var order: [String] = []
-var meanings: [String: [String: Use]] = [:]  // key → Chinese text → first use
+var meanings: [String: [String: Use]] = [:]
 for use in uses {
     let key = key(use)
     if firstUse[key] == nil { firstUse[key] = use; order.append(key) }
     if meanings[key, default: [:]][use.chinese] == nil { meanings[key, default: [:]][use.chinese] = use }
-    // A key of its own with two English texts is as wrong as one English text with two meanings.
     if use.key != nil, let first = firstUse[key], first.english != use.english {
         meanings[key, default: [:]]["(English: \(use.english))"] = use
     }
 }
 let conflicts = order.filter { (meanings[$0]?.count ?? 0) > 1 }
 
-/// A String Catalog as JSON, or a new empty one if there's no file.
 func readCatalog(_ url: URL) -> [String: Any] {
     guard let data = FileManager.default.contents(atPath: url.path) else {
         return ["sourceLanguage": "en", "version": "1.0", "strings": [String: Any]()]
@@ -419,7 +360,6 @@ func write(_ catalog: [String: Any], to url: URL) throws {
 var catalog = readCatalog(catalogURL)
 var strings = catalog["strings"] as? [String: Any] ?? [:]
 
-/// The base catalogs' entries (the core's, for a shell): there, so not this catalog's.
 var base: [String: [String: Any]] = [:]
 for path in arguments.bases {
     let entries = readCatalog(url(path))["strings"] as? [String: [String: Any]] ?? [:]
@@ -427,8 +367,6 @@ for path in arguments.bases {
 }
 
 if let out = arguments.merge {
-    // One catalog for xcstringstool: a key may be in only one of them, except as stale (`make strings` left it behind
-    // when it moved), where the one in use wins.
     var merged = base
     var twice: [String] = []
     for (key, value) in strings {
@@ -449,17 +387,13 @@ if let out = arguments.merge {
     exit(0)
 }
 
-/// The languages the catalog ships besides English.
 let shipped = Set(strings.values.flatMap { (($0 as? [String: Any])?["localizations"] as? [String: Any])?.keys ?? [String: Any]().keys })
     .subtracting(["en"]).sorted()
 
-/// What translators see: the Chinese text. No file or line, which would change the catalog with every move or edit
-/// above it (and conflict between branches that move files).
 func comment(_ use: Use) -> String { use.chinese }
 
 func isStale(_ entry: [String: Any]) -> Bool { entry["extractionState"] as? String == "stale" }
 
-/// A key of its own's English value in the catalog.
 func englishValue(_ entry: [String: Any]) -> String? {
     (((entry["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
 }
@@ -470,21 +404,17 @@ func hasTranslation(_ entry: [String: Any], _ language: String) -> Bool {
     return localization["variations"] != nil
 }
 
-/// A key in use that a base catalog (the core's) has: that catalog's, not this one's.
 func inBase(_ key: String) -> Bool {
     guard let entry = base[key], !isStale(entry) else { return false }
     return firstUse[key]!.key == nil || englishValue(entry) == firstUse[key]!.english
 }
 
 let inUse = Set(order)
-/// The keys in use that are this catalog's.
 let ours = order.filter { !inBase($0) }
-/// Keys in use in this catalog and a base catalog both: xcstringstool would get two.
 var twice = order.filter { inBase($0) && !isStale(strings[$0] as? [String: Any] ?? ["extractionState": "stale"]) }
 var missing: [String] = []
 var untranslated: [String: [String]] = [:]
 for key in ours {
-    // Missing, stale, or (a key of its own) with another English than the code's.
     guard let entry = strings[key] as? [String: Any], !isStale(entry),
           firstUse[key]!.key == nil || englishValue(entry) == firstUse[key]!.english else { missing.append(key); continue }
     for language in shipped where !hasTranslation(entry, language) { untranslated[language, default: []].append(key) }
@@ -534,8 +464,6 @@ if check {
 
 var added = 0, staled = 0, revived = 0, moved = 0
 if arguments.moveToBase && !twice.isEmpty {
-    // Text that moved from this package's code to the core's (whose run added its key there): the translations the
-    // base catalog lacks go there, and the key leaves this catalog.
     var bases = arguments.bases.map { (url: url($0), catalog: readCatalog(url($0))) }
     for key in twice {
         guard let i = bases.firstIndex(where: { base in
@@ -557,14 +485,12 @@ if arguments.moveToBase && !twice.isEmpty {
 }
 for key in ours {
     let use = firstUse[key]!
-    // New here: with the translations a base catalog kept for it when it left that catalog's code (stale there).
     var entry = strings[key] as? [String: Any]
         ?? base[key].flatMap { $0["localizations"] }.map { ["localizations": $0] as [String: Any] } ?? [:]
     if strings[key] == nil { added += 1 }
     if isStale(entry) { entry["extractionState"] = nil; revived += 1 }
     entry["comment"] = comment(use)
     if use.key != nil {
-        // A key of its own: its English is the code's English format.
         var localizations = entry["localizations"] as? [String: Any] ?? [:]
         localizations["en"] = ["stringUnit": ["state": "translated", "value": use.english]]
         entry["localizations"] = localizations

@@ -3,23 +3,13 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Quality review 0.7.9, plan row 2 (config.json): an unreadable or unparsable config.json is never written over with
-/// defaults, by any writer the core has. The bug history fixed this class four times, each time for one writer; this table
-/// covers every Core writer of config.json against both kinds of damage, except the pairs existing tests already pin
-/// (not JSON: `Config.change` in ConfigChangeTests, `SettingsStore.save` in SettingsStoreTests.aBrokenFileIsLeftAlone,
-/// `EnglishWords.write` in EnglishWordsTests and RemovedCandidatesTests; `SettingsService.set` in
-/// SettingsServiceTests.aBrokenFile). Correct: after the writer runs (it may throw), the original bytes are still at
-/// config.json or set aside in its folder.
 struct Quality079ConfigWritersAcceptanceTests {
     enum Damage: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        /// Not JSON: cut off halfway.
         case notJSON
-        /// Valid, but no read permission (000).
         case noReadPermission
         var testDescription: String { rawValue }
     }
 
-    /// A writer of config.json the core has, run once on the file at the URL.
     enum Writer: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case configChange, settingsStoreSave, englishWordsWrite, aiConfigApplying, iCloudWriteConfig, iCloudSyncRun
         case extensionQuarantine, extensionEnable, writeRenames, migrateGeminiCLISession, removeRepeatedLanguages
@@ -67,7 +57,6 @@ struct Quality079ConfigWritersAcceptanceTests {
         }
     }
 
-    /// The pairs already pinned by existing tests (named in the suite's comment): left out here.
     static let covered: Set<String> = ["configChange/notJSON", "settingsStoreSave/notJSON", "englishWordsWrite/notJSON"]
 
     static var cases: [(Writer, Damage)] {
@@ -75,7 +64,6 @@ struct Quality079ConfigWritersAcceptanceTests {
             .filter { !covered.contains("\($0.0.rawValue)/\($0.1.rawValue)") }
     }
 
-    /// A user's config.json: valid, with keys a writer would change and keys it wouldn't.
     static let userFile = Data("""
     {
       "customCommands" : [ { "name" : "alpha", "prompt" : "do alpha", "type" : "prompt" } ],
@@ -91,16 +79,12 @@ struct Quality079ConfigWritersAcceptanceTests {
 
     @Test(arguments: cases.filter { $0.1 == .notJSON })
     func noWriterReplacesAConfigItCouldNotRead(_ writer: Writer, _ damage: Damage) throws {
-        // Expected to pass today for every writer: each reads with Config.load or AIConfig.patchingFile, which throw on
-        // both damages (Config.swift:796-808, AIConfig.swift:575-579), and writes whole only when no file exists.
         try Self.check(writer, damage)
     }
 
-    /// The same with a config.json the process has no permission to read (000). Skipped, visibly, for root.
     @Test(.enabled(if: Quality079Permissions.hold, "this process reads a 000 file (root): the case can't be made"),
           arguments: cases.filter { $0.1 == .noReadPermission }.map(\.0))
     func noWriterReplacesAConfigItHasNoPermissionToRead(_ writer: Writer) throws {
-        // Expected to pass today, as above.
         try Self.check(writer, .noReadPermission)
     }
 
@@ -133,11 +117,7 @@ struct Quality079ConfigWritersAcceptanceTests {
         return names.contains { (try? Data(contentsOf: folder.appendingPathComponent($0))) == original }
     }
 
-    /// A sync run with a value coming in from another Mac (its config replacement really made: `writeConfig` called),
-    /// whose config.json becomes unreadable between the run's read and its write.
     @Test func aSyncRunNeverReplacesAConfigThatBecameUnparsableBeforeItsWrite() throws {
-        // Expected to pass today: ICloudSync.writeConfig (ICloudSync.swift:690-700) writes through AIConfig.writing, whose
-        // patchingFile throws on a file it can't read or parse.
         try Self.checkIncoming(.notJSON)
     }
 

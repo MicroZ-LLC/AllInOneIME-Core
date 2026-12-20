@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// `@open` as its text is typed, through a field's session (`InputSession`, `FakeHost`): what is known at once is listed
-/// on the key that changed the text (`SessionServices.instantResults`), the rows don't go while the full search runs
-/// (`searchFiles`), a text typed before comes back with what its search found, and a highlight moved with ↑↓ stays on its
-/// result. The searches are the tests' own; what they answer reaches the session only when the test settles.
 @Suite(.serialized)
 struct OpenAsYouTypeTests {
     static let safari = SearchResult(name: "Safari", path: "/Applications/Safari.app")
@@ -18,8 +14,6 @@ struct OpenAsYouTypeTests {
     static let nomad = SearchResult(name: "nomad.txt", path: "/Users/me/nomad.txt")
     static let notebook = SearchResult(name: "notebook.pdf", path: "/Users/me/notebook.pdf")
 
-    /// What is known at once, by text (else nothing); what the full search finds, by text (else nothing), and the texts it
-    /// was asked for.
     final class Stand: @unchecked Sendable {
         let instant: [String: [SearchResult]]
         let full: [String: [SearchResult]]
@@ -31,7 +25,6 @@ struct OpenAsYouTypeTests {
         }
     }
 
-    /// A session in a field with the focus, letters typed as they are (English), `@open` picked.
     func open(_ stand: Stand) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
@@ -52,14 +45,12 @@ struct OpenAsYouTypeTests {
         host.press(FakeHost.at)
         host.type("ope")
         host.press(FakeHost.tab)
-        // What one @ asked for its letters before @open was picked isn't @open's.
         stand.asked.withLock { $0 = [] }
         return host
     }
 
     func rows(_ host: FakeHost) -> [String] { host.panel?.rows.map(\.text) ?? [] }
 
-    /// The panels shown since output `from`, by their rows.
     func panelsShown(_ host: FakeHost, since from: Int) -> [[String]] {
         host.outputs.dropFirst(from).compactMap { if case let .panel(model) = $0 { model?.rows.map(\.text) ?? [] } else { nil } }
     }
@@ -69,7 +60,6 @@ struct OpenAsYouTypeTests {
             let stand = Stand(instant: ["s": [Self.safari, Self.slack, Self.settings]])
             let host = open(stand)
             host.type("s")
-            // On the key itself: no search answered (none runs for one letter).
             #expect(rows(host) == ["Safari", "Slack", "System Settings"] && host.composer.liveHighlight == 0, "\(rows(host))")
             #expect(stand.asked.withLock { $0 } == ["s"], "asked once for the text")
             host.press(FakeHost.down)
@@ -88,7 +78,6 @@ struct OpenAsYouTypeTests {
             #expect(host.settle { rows(host).count == 3 }, "the search for \"no\" answered (\(rows(host)))")
             let before = host.outputs.count
             host.type("t")
-            // What is known for "not", then the rows of "no" that still have it, each once: nomad.txt doesn't.
             #expect(rows(host) == ["Notes", "notes.md"], "\(rows(host))")
             #expect(host.settle { rows(host) == ["Notes", "notebook.pdf", "notes.md"] }, "its search's rows, ranked (\(rows(host)))")
             #expect(!panelsShown(host, since: before).contains { $0.isEmpty }, "never without rows: \(panelsShown(host, since: before))")
@@ -117,10 +106,8 @@ struct OpenAsYouTypeTests {
             host.type("t")
             #expect(host.settle { rows(host) == ["notebook.pdf"] }, "\(rows(host))")
             host.press(backspaceKey)
-            // On the key: all "no" found, not what is known at once for it (that isn't asked again).
             #expect(rows(host) == ["Notes", "notes.md", "nomad.txt"], "\(rows(host))")
             #expect(stand.asked.withLock { $0 } == ["n", "no", "not"])
-            // Its search runs again; what it finds takes the rows' place.
             #expect(host.settle { stand.searched.withLock { $0 } == ["no", "not", "no"] })
         }
     }
@@ -180,9 +167,6 @@ struct OpenAsYouTypeTests {
         }
     }
 
-    // MARK: - The composer's side
-
-    /// A session with `@open text` typed and what is known at once for each text, and its composer.
     func composer(typing text: String, instant: [String: [SearchResult]] = [:]) -> (FakeHost, Composer) {
         let host = open(Stand(instant: instant))
         host.type(text)
@@ -193,7 +177,6 @@ struct OpenAsYouTypeTests {
         let (_, c) = composer(typing: "not", instant: ["not": [Self.notesApp, Self.notesFile]])
         _ = c.handleKeyDown(downKey)
         #expect(c.liveHighlight == 1)
-        // "no" found nomad.txt (not "not"), notes.md again (listed already) and notebook.pdf: only that one is added, after.
         #expect(c.receiveLive([Self.nomad, Self.notesFile, Self.notebook], for: "no") == [.showPanel])
         #expect(c.currentLiveResults == [Self.notesApp, Self.notesFile, Self.notebook] && c.liveHighlight == 1)
         #expect(c.receiveLive([Self.nomad], for: "no").isEmpty, "nothing to add: nothing changes")
@@ -206,7 +189,6 @@ struct OpenAsYouTypeTests {
         #expect(c.currentLiveResults == [Self.notesFile])
         _ = c.receiveLive([Self.notesFile, Self.notebook], for: "not")
         #expect(c.currentLiveResults == [Self.notesFile, Self.notebook])
-        // A text found so far only isn't one to come back to: "no" lists what is known at once.
         _ = c.receiveLive([Self.nomad], for: "no", isFinal: false)
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.liveQuery == "no" && c.currentLiveResults == [Self.notesFile, Self.notebook], "the rows of \"not\" match \"no\" too")
@@ -239,8 +221,6 @@ struct OpenAsYouTypeTests {
         #expect(Composer.recentLiveLimit >= 20)
     }
 
-    // MARK: - The full search
-
     @Test func theFullSearchStartsAfterAShortPauseAndTellsWhatItFoundSoFar() async {
         #expect(SessionTasks.liveSearchPause <= 60_000_000)
         let events = Locked<[SessionEvent]>(initialState: [])
@@ -262,9 +242,6 @@ struct OpenAsYouTypeTests {
         #expect(FileSearchProgress.found == nil, "only while the search as you type runs")
     }
 
-    /// A row of the text before stays for a new text only as the full search would list it: a keyword in its name (or
-    /// other name), not only in its path ("wei" is in /Users/weijianz/, not in weekly.md). An empty answer so far (the
-    /// names, before the content search) leaves the rows as they are.
     @Test func aRowStaysByItsNameAndAnEmptyAnswerSoFarChangesNothing() async {
         await withInterfaceLanguage("en") {
             let weekly = SearchResult(name: "weekly.md", path: "/Users/weijianz/weekly.md")
@@ -282,8 +259,6 @@ struct OpenAsYouTypeTests {
         }
     }
 
-    /// A path being typed lists its folder alone: the rows of the text before that aren't in it (a file deep in another
-    /// folder) don't join, where Tab would complete somewhere else.
     @Test func aPathListsItsFolderAlone() async {
         await withInterfaceLanguage("en") {
             let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -300,8 +275,6 @@ struct OpenAsYouTypeTests {
         }
     }
 
-    /// The rows listed are at most `Composer.liveRowLimit` (8), also while what is known at once for a new text and the
-    /// rows of the text before are listed together. The panel shows them a page at a time (`ListPage`).
     @Test func theRowsMergedAreEightAtMost() async {
         await withInterfaceLanguage("en") {
             let instant = (0..<8).map { SearchResult(name: "sun \($0).txt", path: "/Users/me/sun \($0).txt") }
@@ -317,8 +290,6 @@ struct OpenAsYouTypeTests {
         }
     }
 
-    /// Once something is opened, what the full search found for the texts typed in this field is forgotten: what was
-    /// opened ranks first from now on, so a text typed again lists what is known at once, not the order from before.
     @Test func whatWasFoundIsForgottenOnceSomethingIsOpened() async {
         await withInterfaceLanguage("en") {
             let stand = Stand(instant: ["no": [Self.notesApp]], full: ["no": [Self.notesFile, Self.notesApp]])

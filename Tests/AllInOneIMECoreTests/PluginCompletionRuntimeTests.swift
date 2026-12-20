@@ -4,11 +4,7 @@ import Testing
 import AllInOneIMETestSupport
 
 #if !os(Windows)
-/// The completion runtime's child process (`PluginCompletionRuntime`, `CommandRunner.output`): what it is given and what
-/// it does with a script that hangs, prints too much, crashes or is no longer wanted. A shell script stands in for the
-/// input method's binary (`--run-plugin <folder> --completion load|query`), so these need no build of the app.
 struct PluginCompletionRuntimeTests {
-    /// A folder with a stand-in executable running `body` (sh), its arguments written to `arguments` beside it.
     final class StandIn {
         let folder = TestScratch.temporary("completion-runtime-\(UUID().uuidString)", isDirectory: true)
         var executable: URL { folder.appendingPathComponent("allinoneime") }
@@ -39,12 +35,8 @@ struct PluginCompletionRuntimeTests {
 
     static let sha = String(repeating: "5a", count: 32)
 
-    /// What it runs: `--run-plugin <folder> --completion query`, nothing else on the command line; the `ctx` (passwords
-    /// too), the query's text, the hosts and the script's SHA-256 approved on standard input; what it prints comes back as
-    /// it is.
     @Test func itRunsTheChildWithEverythingOnStandardInput() async throws {
         let standIn = try StandIn("cat")
-        // A time limit no busy test run reaches (`Timing`): what it's given is checked, not how long it takes.
         let call = Self.call(timeout: Double(Timing.longSleep))
         let output = try await standIn.runtime.query("12", call)
         let input = try JSONDecoder().decode(PluginHost.CompletionInput.self, from: output)
@@ -55,7 +47,6 @@ struct PluginCompletionRuntimeTests {
         #expect(!arguments.contains { $0.contains("t0ken") })
     }
 
-    /// A script that hangs is stopped at the call's timeout, well before it would end.
     @Test func aScriptThatHangsIsStoppedAtItsTimeout() async throws {
         let standIn = try StandIn("sleep \(Timing.longSleep)")
         let started = Date()
@@ -63,13 +54,11 @@ struct PluginCompletionRuntimeTests {
         #expect(Date().timeIntervalSince(started) < Timing.wellBeforeLongSleep)
     }
 
-    /// One that prints more than a list may be (4 MiB, and room for its JSON) is stopped, and fails.
     @Test func aScriptThatPrintsTooMuchIsStopped() async throws {
         let standIn = try StandIn("head -c 6000000 /dev/zero | tr '\\\\000' x")
         await #expect(throws: CommandRunner.RunError.tooMuchOutput) { try await standIn.runtime.load(Self.call(timeout: 20)) }
     }
 
-    /// One that crashes (or exits with an error) fails, with what it said on standard error.
     @Test func aScriptThatCrashesFails() async throws {
         let crash = try StandIn("kill -SEGV $$")
         await #expect(throws: CommandRunner.RunError.self) { try await crash.runtime.load(Self.call(timeout: 10)) }
@@ -79,15 +68,12 @@ struct PluginCompletionRuntimeTests {
         }
     }
 
-    /// A call no longer wanted (a newer token's query in its place) is cancelled as its task is: the child stops at once,
-    /// not at its timeout.
     @Test func aCancelledCallStopsItsChild() async throws {
         let placeholder = try StandIn("")
         let pidFile = placeholder.folder.appendingPathComponent("pid")
         let standIn = try StandIn("echo $$ > '\(pidFile.path)'; exec sleep \(Timing.longSleep * 2)")
         let runtime = standIn.runtime
         let task = Task { try await runtime.query("12", Self.call(timeout: Double(Timing.longSleep * 4))) }
-        // Started (under load, the first program run may wait for the user's shell's PATH).
         var pid: Int32?
         let waiting = Date()
         while pid == nil, Date().timeIntervalSince(waiting) < Double(Timing.longSleep) {
@@ -99,7 +85,6 @@ struct PluginCompletionRuntimeTests {
         task.cancel()
         _ = try? await task.value
         #expect(Date().timeIntervalSince(cancelled) < Timing.wellBeforeLongSleep)
-        // Gone (asked to end, killed after a grace): signal 0 reaches no process, soon (`Timing`).
         #expect(await Timing.eventually { kill(child, 0) != 0 }, "the child \(child) still runs")
     }
 }

@@ -3,32 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests asked for by the review of PR #339 (the UI cleanup of 0.7.9, round 1), written by a separate agent
-// (AGENTS.md rule 11): the implementer never edits this file; if a test looks wrong, say so in the PR.
-//
-// 1. The conversation's title names the AI that answered (R3 took who answered out of the footer's detail, so the title
-//    is the one place left): a conversation answered by one session's CLI keeps that name after the session set in the
-//    settings changes.
-// 2. R4.2, refined: the line under Ask AI's rows goes only where it repeats them. With ⏎ the action key it said "⏎ → ask"
-//    beside rows that say "do it ⏎": gone (Cleanup079HeaderAndRepeatsAcceptanceTests). With Space the action key in
-//    English mode it says "Space twice → …", which the rows' keycap doesn't: it stays.
-// 3. Keycaps in every interface language: in each catalog language, each part of a footer is drawn as the English one
-//    is (`PanelModel.footerHints`): the same key, then only the action's words, nothing of the keys or of the words
-//    between them left in them ("→ ou Esc fermer" drawn as [→] "ou Esc fermer" is wrong; [Esc] "fermer" is right). How
-//    (the catalog writing "/" and key names the parser knows, or the parser learning the language's connectors and key
-//    names) is the implementer's.
-// 4. One word per action in each language: every footer with "↑↓ choose" says the word after ↑↓ the same way in a
-//    language, and that word is not the word the same footer uses for "pick"; and in a footer with both ⌫ delete and
-//    Esc clear, the two words differ.
-//
-// The catalog is Core/Resources/Localizable.xcstrings, read from this file's place: its keys are the English, each
-// language's text under `localizations`; the Simplified Chinese is the key's `comment` (the `tr("中文", …)` text).
-// A footer is a key with "Esc" and " · " (as the R2 sweep reads them); "%@" and "%1$@" (keys: the action key, ⏎, ⌫ on
-// the Mac) are put in as "⏎" before a footer is read. Parts are matched to the English ones by their place, which every
-// translation keeps today.
-// Where the spec decides otherwise: zh 「数字选择」 (digits pick) stays beside 「↑↓ 选择」 (the word list); a pick word is
-// told apart as a whole word (split at spaces), so it doesn't flag it. "⏎ pick from a list" (@open's "list them to pick
-// from") is not the action "pick" (a key takes a row) and is left out.
 @Suite(MacTerms())
 struct Cleanup079ReviewAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -38,9 +12,6 @@ struct Cleanup079ReviewAcceptanceTests {
         for ch in s { _ = c.handleKeyDown(ch == " " ? spaceKey : k(String(ch))) }
     }
 
-    // MARK: - 1. The title names who answered
-
-    /// "@question what is rust" ⏎ with the input method's session of `agent` set, answered.
     func asked(session agent: SessionAgent) throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.remembersQuestions = false
@@ -66,7 +37,6 @@ struct Cleanup079ReviewAcceptanceTests {
             let presenter = PanelPresenter(config: .default, language: language, terms: .mac, elapsed: 1, answer: answer)
             let before = presenter.model(for: c).chat?.title ?? ""
             #expect(before == answered.shortName, "\(language): answered by \(answered): \(before)")
-            // The session set in the settings changes while the conversation is open.
             c.questionSessionAgent = setNow
             let after = presenter.model(for: c).chat?.title ?? ""
             #expect(after == answered.shortName && !after.contains(setNow.shortName),
@@ -75,7 +45,6 @@ struct Cleanup079ReviewAcceptanceTests {
         }
     }
 
-    /// A guard: where the AI provider answered in place of the session, the title is the model's name.
     @Test func whenTheProviderAnsweredForTheSessionTheTitleIsTheModel() throws {
         let c = try asked(session: .kiro)
         for language in ["en", "zh-Hans"] {
@@ -86,8 +55,6 @@ struct Cleanup079ReviewAcceptanceTests {
         }
     }
 
-    // MARK: - 2. The hint under Ask AI's rows stays where it says more than they do
-
     @Test func withSpaceTheActionKeyTheHintUnderAskAIsRowsStays() throws {
         let c = Composer(engine: FakeEngine(), actionKey: .space)
         c.setInputMode(.english)
@@ -96,7 +63,7 @@ struct Cleanup079ReviewAcceptanceTests {
         _ = c.handleKeyDown(at)
         type("question", c)
         _ = c.handleKeyDown(tab)
-        type("move the meeting", c)  // more than one Latin token: a request that may take the window
+        type("move the meeting", c)
         try #require(!c.questionAskRows.isEmpty && !c.aheadSaysUnreadable, "the premise: Ask AI's rows offered: \(c.draft)")
         try #require(!c.spaceActs, "the premise: in English mode Space types a space; Space twice runs it")
         for (language, words) in [("en", "Space twice"), ("zh-Hans", "连按两次空格")] {
@@ -106,12 +73,8 @@ struct Cleanup079ReviewAcceptanceTests {
         }
     }
 
-    // MARK: - The catalog
-
     struct Footer {
-        /// The English footer, "%@" put in as "⏎".
         var english: String
-        /// Each language's, the same way: the catalog's, and "zh-Hans" from the key's comment.
         var languages: [String: String]
     }
 
@@ -122,7 +85,6 @@ struct Cleanup079ReviewAcceptanceTests {
         text.replacingOccurrences(of: #"%(\d+\$)?@"#, with: "⏎", options: .regularExpression)
     }
 
-    /// Every footer of the catalog (a key with "Esc" and " · ").
     static func footers() throws -> [Footer] {
         let data = try Data(contentsOf: catalogURL)
         let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -144,17 +106,12 @@ struct Cleanup079ReviewAcceptanceTests {
 
     static func parts(_ footer: String) -> [String] { footer.components(separatedBy: " · ") }
 
-    /// One part of a footer read as the Mac draws it: its key and its words (none: no key).
     static func keycap(_ part: String) -> PanelModel.Hint? {
         var model = PanelModel()
         model.footer = part
         return model.footerHints.hints.first { !$0.key.isEmpty }
     }
 
-    // MARK: - 3. Every part's keys drawn in every language
-
-    /// How many tokens at the start of an English part are its keys and the words between them ("→ or Esc close": 3,
-    /// "⏎ / Tab / Space pick": 5, "← → page": 2), and the place of each key among them.
     static func englishKeys(_ part: String) -> (length: Int, places: [String: Int]) {
         let tokens = part.split(separator: " ").map(String.init)
         var places: [String: Int] = [:], index = 0
@@ -174,11 +131,6 @@ struct Cleanup079ReviewAcceptanceTests {
         return (index, places)
     }
 
-    /// Every part of every footer, in every catalog language, is drawn as the English one is (`PanelModel.footerHints`,
-    /// the part read alone): the same key, and after it the translation's words for the action only, nothing of the keys
-    /// before them, no word between two keys. The key drawn may be the English key's name ("Esc", "Space") or the
-    /// translation's name for it, in the same place among the part's keys ("Espace"); the words drawn are the
-    /// translation's tokens after as many as the English part has keys and words between them.
     @Test func everyLanguageDrawsEachFootersKeysAsEnglishDoes() throws {
         let footers = try Self.footers()
         try #require(footers.count > 30, "the premise: the catalog's footers: \(footers.count)")
@@ -186,7 +138,7 @@ struct Cleanup079ReviewAcceptanceTests {
         for footer in footers {
             let english = Self.parts(footer.english)
             for (index, part) in english.enumerated() {
-                guard let drawnInEnglish = Self.keycap(part) else { continue }  // a part without a key drawn (↑↓, digits, words)
+                guard let drawnInEnglish = Self.keycap(part) else { continue }
                 let (length, places) = Self.englishKeys(part)
                 guard let place = places[drawnInEnglish.key] else {
                     Issue.record("the premise: English \"\(part)\" draws [\(drawnInEnglish.key)], not one of its keys \(places)")
@@ -213,10 +165,6 @@ struct Cleanup079ReviewAcceptanceTests {
         for line in wrong { Issue.record("not drawn as in English: \(line)") }
     }
 
-    // MARK: - 4. One word per action in each language
-
-    /// The words of a part after its keys ("⏎ / Tab elegir destinatario": "elegir destinatario"), its connectors
-    /// ("/", "or" and the language's, a word between two keys) left out with the keys.
     static func words(_ part: String) -> String {
         let tokens = part.split(separator: " ")
         var start = 0
@@ -228,7 +176,6 @@ struct Cleanup079ReviewAcceptanceTests {
         return tokens[start...].joined(separator: " ")
     }
 
-    /// The word after "↑↓" in a part that starts with it ("↑↓ seleccionar": "seleccionar").
     static func afterArrows(_ part: String) -> String? {
         part.hasPrefix("↑↓ ") ? String(part.dropFirst(3)).trimmingCharacters(in: .whitespaces) : nil
     }
@@ -236,11 +183,10 @@ struct Cleanup079ReviewAcceptanceTests {
     @Test func everyLanguageSaysChooseOneWayAndApartFromPick() throws {
         let footers = try Self.footers().filter { $0.english.contains("↑↓ choose") }
         try #require(footers.count >= 10, "the premise: the footers with ↑↓ choose: \(footers.count)")
-        var said: [String: [String: [String]]] = [:]  // language → word → the footers
+        var said: [String: [String: [String]]] = [:]
         var clashes: [String] = []
         for footer in footers {
             let english = Self.parts(footer.english)
-            // English parts that pick a row ("⏎ / Tab pick", "Digits pick", "⏎ pick the recipient").
             let picks = english.indices.filter {
                 english[$0].split(separator: " ").contains("pick") && !english[$0].contains("pick from")
             }
@@ -265,10 +211,8 @@ struct Cleanup079ReviewAcceptanceTests {
         #expect(clashes.isEmpty, "\(clashes.joined(separator: "\n"))")
     }
 
-    /// ⌫'s "delete" (a character) and Esc's "clear" (all that was typed) are two actions: each said one way in a
-    /// language, and never with the other's word (French says 「effacer」 for both today, and 「supprimer」 too for ⌫).
     @Test func deleteAndClearAreTwoWordsInEveryLanguage() throws {
-        var deletes: [String: [String: [String]]] = [:], clears: [String: [String: [String]]] = [:]  // language → word → footers
+        var deletes: [String: [String: [String]]] = [:], clears: [String: [String: [String]]] = [:]
         for footer in try Self.footers() {
             let english = Self.parts(footer.english)
             let delete = english.indices.filter { Self.words(english[$0]) == "delete" }

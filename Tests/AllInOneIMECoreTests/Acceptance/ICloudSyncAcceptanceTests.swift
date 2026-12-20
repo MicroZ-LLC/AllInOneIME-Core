@@ -2,31 +2,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for "sync through iCloud" (spec-icloud-sync.md and the coordinator's decisions on it, with the later
-// ones: a first join merges collections, turning sync back on is a rejoin, stamps from the future are accepted), written from
-// the spec by an independent reviewer; the implementer may not edit them. Each test's name says what it enforces:
-// "what" what syncs, "never" what never does, "merge" newest-wins per key, "join" a Mac turning sync on, "versions" keys
-// and names of a newer version, "files" placeholders, missing and corrupt files, "valid" checking incoming values, "off"
-// turning it off and Remove from iCloud, "@config", "rime" the learned words' sync_dir, "unavailable" no iCloud Drive.
-//
-// Two or three "Macs" (`ICAMac`) share one temporary "iCloud Drive" folder (`ICAWorld`). Each has its own config.json,
-// sync record, recent questions and jargon list in a temporary home, its own clock, and its own keys and AWS profiles
-// (what the checks are told). A change is made as Settings makes it: the config file is rewritten and gets the Mac's
-// clock as its modification time. Nothing here touches ~/.config/allinoneime, iCloud Drive, the Rime folder or ~/.aws;
-// the one test of "Remove from iCloud…" takes its own uniquely named folder back out of the Trash.
-//
-// `questionRounds`, the whole-number setting with a range that the file leaves out at its default, was dropped in 0.7.8
-// ("@question conversation: pickable drafts", point 8, the owner's): `voiceLimitMinutes`, a setting of the same kind,
-// stands in for it where a test used it as an example.
-
-// MARK: - The rig
-
 enum ICA {
-    /// The tests' clocks count seconds from here: earlier than the real time, which the files the engine writes get.
     static let base = ISO8601DateFormatter().date(from: "2026-10-16T10:00:00Z")!
     static func t(_ seconds: TimeInterval) -> Date { base.addingTimeInterval(seconds) }
 
-    /// ISO 8601, as another Mac writes a stamp.
     static func iso(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
 
     static func date(_ text: Any?) -> Date? {
@@ -38,7 +17,6 @@ enum ICA {
         return formatter.date(from: text)
     }
 
-    /// A Mac's settings to start from: the defaults, with sync turned on (the switches under it at their defaults).
     static var syncOn: Config {
         var config = Config.default
         config.iCloudSync.enabled = true
@@ -53,12 +31,10 @@ enum ICA {
         data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
-    /// `config` as its file holds it, key by key.
     static func encoded(_ config: Config) -> [String: Any] {
         object(try? JSONEncoder().encode(config)) ?? [:]
     }
 
-    /// A JSON value as comparable text ("<absent>" for none).
     static func canon(_ any: Any?) -> String {
         guard let any else { return "<absent>" }
         guard let data = try? JSONSerialization.data(withJSONObject: any, options: [.fragmentsAllowed, .sortedKeys]) else {
@@ -67,13 +43,10 @@ enum ICA {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// A JSON value from its text.
     static func json(_ text: String) -> Any {
         try! JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])
     }
 
-    /// What a file holding `file` holds after `after` replaces `before` in it: objects field by field, so fields the
-    /// config doesn't know (in neither) stay, as Settings' writes keep them.
     static func merged(file: Any?, before: Any?, after: Any?) -> Any? {
         guard let new = after as? [String: Any], var fields = file as? [String: Any] else { return after }
         let old = before as? [String: Any] ?? [:]
@@ -82,18 +55,14 @@ enum ICA {
         return fields
     }
 
-    /// A jargon list's lines (empty ones left out), in order.
     static func lines(_ text: String?) -> [String] {
         (text ?? "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    /// A question as the recent questions tell them apart: case and spacing aside.
     static func normalized(_ question: String) -> String {
         question.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
 
-    /// Mac B, set up by `setup`, joining what iCloud has for `category`: turning sync on with the category on (its first
-    /// sync), or, already syncing with the category off, turning it on later.
     static func join(_ world: ICAWorld, firstSync: Bool, _ category: WritableKeyPath<ICloudSyncSettings, Bool>,
                      _ setup: (inout Config) -> Void, before: (ICAMac) -> Void = { _ in }) -> ICAMac {
         let b = world.mac("B") { c in
@@ -119,7 +88,6 @@ enum ICA {
 
     static func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
-    /// Values from iCloud that Settings wouldn't save.
     static let badValues: [ICABadValue] = [
         ICABadValue(key: "maxTokens", json: "99999"),
         ICABadValue(key: "maxTokens", json: "\"lots\""),
@@ -138,7 +106,6 @@ enum ICA {
         ICABadValue(key: "redaction", json: "\"on\""),
     ]
 
-    /// Two Macs with sync on that have both synced: A first (with `a`'s settings), then B (fresh), then A again.
     static func pair(_ a: (inout Config) -> Void = { _ in }) -> (world: ICAWorld, a: ICAMac, b: ICAMac) {
         let world = ICAWorld()
         let macA = world.mac("A", a)
@@ -150,7 +117,6 @@ enum ICA {
     }
 }
 
-/// The shared iCloud Drive (a temporary folder standing for com~apple~CloudDocs) and the AllInOneIME folder in it.
 final class ICAWorld {
     let root: URL
     let drive: URL
@@ -169,7 +135,6 @@ final class ICAWorld {
         try? FileManager.default.removeItem(at: root)
     }
 
-    /// A Mac whose config is `ICA.syncOn` changed by `setup`, written at `seconds` on its clock.
     func mac(_ name: String, at seconds: TimeInterval = 0, _ setup: (inout Config) -> Void = { _ in }) -> ICAMac {
         let mac = ICAMac(name: name, world: self)
         var config = ICA.syncOn
@@ -190,7 +155,6 @@ final class ICAWorld {
     func entry(_ key: String) -> [String: Any]? { settings[key] as? [String: Any] }
     func value(_ key: String) -> Any? { entry(key)?["value"] }
 
-    /// Every file in the shared folder (hidden ones too), by its path in it.
     var snapshot: [String: Data] {
         guard let walker = FileManager.default.enumerator(at: folder.url, includingPropertiesForKeys: [.isRegularFileKey]) else { return [:] }
         var out: [String: Data] = [:]
@@ -206,7 +170,6 @@ final class ICAWorld {
 
     var files: Set<String> { Set(snapshot.keys) }
 
-    /// Everything in the shared folder, as text.
     var everything: String { snapshot.values.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") }
 
     func write(_ name: String, _ data: Data) {
@@ -214,14 +177,12 @@ final class ICAWorld {
         recordIfThrown { try data.write(to: url(name)) }
     }
 
-    /// Entries put into settings.json as another Mac (`by`) writes them, the file's other entries left as they are.
     func put(_ entries: [String: Any], at date: Date, by mac: String = "MacZ") {
         var file = settings
         for (key, value) in entries { file[key] = ["value": value, "modified": ICA.iso(date), "by": mac] }
         write("settings.json", try! JSONSerialization.data(withJSONObject: file, options: [.prettyPrinted, .sortedKeys]))
     }
 
-    /// `name` not downloaded yet: iCloud Drive's ".<name>.icloud" placeholder in its place. Its data, to "download" later.
     @discardableResult
     func placeholder(_ name: String) -> Data {
         let data = recordIfThrown(or: Data()) { try Data(contentsOf: url(name)) }
@@ -230,24 +191,19 @@ final class ICAWorld {
         return data
     }
 
-    /// `name` downloaded: the placeholder replaced by the file.
     func download(_ name: String, _ data: Data) {
         try? FileManager.default.removeItem(at: url("." + name + ".icloud"))
         write(name, data)
     }
 }
 
-/// One Mac: its own files, clock, keys and AWS profiles, and the iCloud Drive it sees.
 final class ICAMac {
     let name: String
-    /// Kept while the Mac is: its files are in the world's temporary folder.
     let world: ICAWorld
     let home: URL
     var clock = ICA.base
-    /// The providers with a key on this Mac (all of them unless a test says otherwise).
     var keys: Set<Provider> = Set(Provider.allCases)
     var awsProfiles = ["default", "work"]
-    /// The providers Settings offers on this Mac (Apple's model only where Apple Intelligence is).
     var offered: [Provider] = Provider.allCases
     var folder: ICloudSyncFolder
 
@@ -271,7 +227,6 @@ final class ICAMac {
                                 environment: environment, now: { now })
     }
 
-    /// One sync run at `seconds` on this Mac's clock.
     @discardableResult
     func sync(at seconds: TimeInterval) -> ICloudSyncEngine.Report {
         clock = ICA.t(seconds)
@@ -289,10 +244,8 @@ final class ICAMac {
 
     var configData: Data? { try? Data(contentsOf: configURL) }
     var configText: String { configData.map { String(decoding: $0, as: UTF8.self) } ?? "" }
-    /// config.json as JSON, key by key.
     var file: [String: Any] { ICA.object(configData) ?? [:] }
 
-    /// A change made in Settings at `seconds`: the keys it changes rewritten in config.json (the others as they were).
     func edit(at seconds: TimeInterval, _ change: (inout Config) -> Void) {
         let old = config
         var new = old
@@ -305,7 +258,6 @@ final class ICAMac {
         }
     }
 
-    /// config.json changed as JSON at `seconds` (a hand edit, or a key this version doesn't know).
     func editFile(at seconds: TimeInterval, _ change: (inout [String: Any]) -> Void) {
         clock = ICA.t(seconds)
         var json = file
@@ -315,7 +267,6 @@ final class ICAMac {
         ICA.touch(configURL, clock)
     }
 
-    /// An @question answered at `seconds`, remembered as the app remembers it.
     func ask(_ question: String, at seconds: TimeInterval) {
         clock = ICA.t(seconds)
         var history = QuestionHistory.load(from: questionsURL)
@@ -324,7 +275,6 @@ final class ICAMac {
         ICA.touch(questionsURL, clock)
     }
 
-    /// "Clear" in the recent questions.
     func clearQuestions(at seconds: TimeInterval) {
         clock = ICA.t(seconds)
         recordIfThrown { try QuestionHistory().write(to: questionsURL) }
@@ -344,19 +294,14 @@ final class ICAMac {
     var jargon: String? { (try? Data(contentsOf: jargonURL)).map { String(decoding: $0, as: UTF8.self) } }
 }
 
-/// A value from iCloud Settings wouldn't save (as JSON text), for the parameterized check.
 struct ICABadValue: Sendable, CustomTestStringConvertible {
     var key: String
     var json: String
     var testDescription: String { "\(key) = \(json)" }
 }
 
-// MARK: - The tests
-
 @Suite("ICloudSyncAcceptance")
 struct ICloudSyncAcceptanceTests {
-
-    // MARK: What syncs
 
     @Test("what: off by default; Settings, jargon and learned words on under it, hidden words and recent questions off")
     func defaults() throws {
@@ -365,12 +310,10 @@ struct ICloudSyncAcceptanceTests {
         #expect(sync.settings && sync.jargon && sync.learnedWords)
         #expect(sync.hiddenWords == false)
         #expect(sync.recentQuestions == false)
-        // A config file from before sync has none of it: the same.
         let world = ICAWorld()
         let old = world.mac("Old") { $0.iCloudSync.enabled = false }
         old.editFile(at: 1) { $0["iCloudSync"] = nil }
         #expect(old.config.iCloudSync == ICloudSyncSettings())
-        // Off: nothing is read or written in iCloud.
         let report = old.sync(at: 2)
         #expect(report.outcome == .off)
         #expect(!ICA.exists(world.folder.url))
@@ -392,7 +335,7 @@ struct ICloudSyncAcceptanceTests {
             c.setOrder([OutputLanguage("ja"), OutputLanguage(.english)])
             c.setOrder([Language.chinese, .english, .french])
             c.improveTranslates = true
-            c.voiceInput = true  // off unless turned on (the owner, 2026-12-01): on here, so that it shows on B
+            c.voiceInput = true
             c.actionKey = .optionTap
             c.uiLanguage = .chinese
             c.claudeInBackground = false
@@ -429,10 +372,7 @@ struct ICloudSyncAcceptanceTests {
         for key in keys {
             #expect(ICA.canon(theirs[key]) == ICA.canon(ours[key]), "\(key) didn't reach B")
         }
-        // The stored key is `voiceInputOn` since 0.7.7 (the older `voiceInput` is no longer written): the comparison
-        // above must not be of nothing with nothing.
         #expect(ours["voiceInputOn"] as? Bool == true && b.config.voiceInput, "voice input turned on on A didn't reach B")
-        // A's own settings are as they were.
         #expect(a.config == mine)
     }
 
@@ -451,7 +391,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(noSettings.config.customCommands.map(\.name) == ["alpha"])
         a.sync(at: 40)
         #expect(a.config.maxTokens == 2000)
-        // A turning sync on (and its switches) didn't turn anything on elsewhere.
         #expect(off.config.iCloudSync.enabled == false)
         #expect(noSettings.config.iCloudSync.settings == false)
     }
@@ -468,7 +407,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(b.config.jargonFile == b.jargonURL.path)
         #expect(!world.everything.contains(a.jargonURL.path))
         #expect(world.settings["jargonFile"] == nil)
-        // Edited on both: the newer list wins, on both.
         a.writeJargon("A's version\n", at: 100)
         b.writeJargon("B's version\n", at: 150)
         a.sync(at: 200)
@@ -492,13 +430,10 @@ struct ICloudSyncAcceptanceTests {
         b.sync(at: 110)
         a.sync(at: 120)
         #expect(b.jargon == "shared list\n")
-        // Nor in iCloud: a Mac joining later still gets it.
         let c = world.mac("C", at: 200)
         c.sync(at: 210)
         #expect(c.jargon == "shared list\n")
     }
-
-    // MARK: Never synced
 
     @Test("never: extension sources, extension folders and plugins, apps without typos, recent apps, the jargon path and the sync switches stay on their Mac")
     func neverSyncedStayHome() throws {
@@ -607,7 +542,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(b.config.openai.baseURL == "https://api.deepseek.com/v1")
         #expect(!world.everything.contains("ICASECRET"), "a secret is in iCloud")
         #expect(!b.configText.contains("ICASECRET"), "a secret reached the other Mac")
-        // A's file keeps them (local data is A's).
         #expect(a.configText.contains("ICASECRET1"))
     }
 
@@ -620,7 +554,6 @@ struct ICloudSyncAcceptanceTests {
         b.sync(at: 20)
         #expect(b.config.redaction.enabled == true, "the redaction switch didn't sync")
         #expect(b.config.redaction.customWords == ["Nightjar"])
-        // A switch changed on B reaches A; each Mac's words stay its own.
         b.edit(at: 30) { $0.redaction.emails = false }
         b.sync(at: 40)
         a.sync(at: 50)
@@ -750,13 +683,11 @@ struct ICloudSyncAcceptanceTests {
 
     @Test("never (opt-in): recent questions sync only while \"Remember recent questions\" is on")
     func questionsOnlyWhileRemembered() throws {
-        // Not remembered: a list left from before doesn't go up.
         let world = ICAWorld()
         let a = world.mac("A") { $0.iCloudSync.recentQuestions = true; $0.rememberQuestions = false }
         a.ask("A leftover question", at: 1)
         a.sync(at: 10)
         #expect(!world.everything.contains("leftover"))
-        // Nor do they come down to a Mac that doesn't remember them (its Settings switch off, so that stays so).
         let other = ICAWorld()
         let c = other.mac("C") { $0.iCloudSync.recentQuestions = true }
         c.ask("C's question", at: 1)
@@ -765,8 +696,6 @@ struct ICloudSyncAcceptanceTests {
         b.sync(at: 20)
         #expect(b.questions.isEmpty)
     }
-
-    // MARK: Merging
 
     @Test("merge: different keys edited on two Macs both survive; each entry keeps the Mac that set it")
     func differentKeysBothSurvive() throws {
@@ -834,7 +763,7 @@ struct ICloudSyncAcceptanceTests {
         a.edit(at: 100) { $0.timeoutSeconds = 20 }
         b.edit(at: 500) { $0.timeoutSeconds = 45 }
         b.sync(at: 600)
-        a.sync(at: 3600)  // A syncs an hour later: its change is still the older one
+        a.sync(at: 3600)
         b.sync(at: 3700)
         #expect(a.config.timeoutSeconds == 45)
         #expect(b.config.timeoutSeconds == 45)
@@ -848,12 +777,11 @@ struct ICloudSyncAcceptanceTests {
     func stampNeverInTheFuture() throws {
         let (world, a, b) = ICA.pair()
         a.edit(at: 100) { $0.maxTokens = 1500 }
-        ICA.touch(a.configURL, ICA.t(100 + 86_400))  // written by a clock a day ahead
+        ICA.touch(a.configURL, ICA.t(100 + 86_400))
         a.sync(at: 200)
         let stamp = ICA.date(world.entry("maxTokens")?["modified"])
         #expect(stamp != nil)
         #expect(stamp.map { $0 <= ICA.t(200) } == true, "stamped \(String(describing: stamp)), now is \(ICA.t(200))")
-        // So a later change on another Mac still wins.
         b.edit(at: 300) { $0.maxTokens = 2500 }
         b.sync(at: 400)
         a.sync(at: 500)
@@ -877,7 +805,6 @@ struct ICloudSyncAcceptanceTests {
                 "stamped \(String(describing: stamp)); the value it replaced was stamped \(future)")
         b.sync(at: 220)
         #expect(b.config.maxTokens == 2500)
-        // And a change after that, on the other Mac, wins in turn.
         b.edit(at: 300) { $0.maxTokens = 3000 }
         b.sync(at: 310)
         a.sync(at: 320)
@@ -915,8 +842,6 @@ struct ICloudSyncAcceptanceTests {
             #expect(mac.config.appProfiles["com.apple.mail"]?.inputLanguage == .chinese, "Mac \(mac.name)")
             #expect(mac.config.appProfiles["com.tinyspeck.slackmacgap"]?.typeOut == true, "Mac \(mac.name)")
         }
-        // (0.7.8: the app's rewrite styles this used are gone; another field that syncs. Autocomplete's switch is each
-        // Mac's own, never synced, so it can't show the older edit giving way.)
         a.edit(at: 300) { $0.appProfiles["com.apple.mail"]?.translateAlways = true }
         b.edit(at: 310) { $0.appProfiles["com.apple.mail"]?.noAI = true }
         b.sync(at: 400)
@@ -949,7 +874,7 @@ struct ICloudSyncAcceptanceTests {
             }
         }
         set(a, 3, at: 100)
-        set(b, 8, at: 150)  // newer
+        set(b, 8, at: 150)
         a.sync(at: 200)
         b.sync(at: 210)
         a.sync(at: 220)
@@ -972,7 +897,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(notes[0].first?.value == notes[1].first?.value)
     }
 
-    // Decision (plan row 7, pull request #11): a synced LIST merges item by item; the older "newer whole list wins" rule is gone.
     @Test("merge: a custom-command list merges item by item: an addition on one Mac and a removal on the other both hold")
     func listsMergeItemByItem() throws {
         let (_, a, b) = ICA.pair { c in
@@ -991,7 +915,6 @@ struct ICloudSyncAcceptanceTests {
         for mac in [a, b] {
             #expect(mac.config.customCommands.map(\.name) == ["beta", "gamma"], "Mac \(mac.name)")
         }
-        // One more run on each Mac changes nothing: both converged.
         b.sync(at: 230)
         a.sync(at: 240)
         for mac in [a, b] {
@@ -1017,7 +940,6 @@ struct ICloudSyncAcceptanceTests {
             }
         }
         if deletionIsNewer {
-            // The deletion is a stamped entry, not a gap (another Mac's old copy can't bring it back).
             let tombstone = try #require(world.settings.first { $0.key.lowercased() == "appprofiles.com.apple.mail" }?.value as? [String: Any])
             #expect(tombstone["modified"] != nil)
             #expect(tombstone["by"] != nil)
@@ -1042,8 +964,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(b.config.questionContinueIn == nil)
     }
 
-    // MARK: Joining
-
     @Test("join: a fresh Mac turning sync on takes iCloud's settings; its defaults never overwrite them")
     func freshMacTakesICloud() throws {
         let world = ICAWorld()
@@ -1058,7 +978,6 @@ struct ICloudSyncAcceptanceTests {
         a.writeJargon("A's jargon\n", at: 1)
         a.sync(at: 10)
         let mine = a.config
-        // B's settings file is newer than anything A wrote, and all defaults.
         let b = world.mac("B", at: 3000)
         let report = b.sync(at: 3600)
         #expect(report.outcome == .synced)
@@ -1185,8 +1104,6 @@ struct ICloudSyncAcceptanceTests {
         }
     }
 
-    // MARK: Versions
-
     @Test("versions: a key this version doesn't know is kept in settings.json byte for byte, and ignored here")
     func unknownKeyKeptByteForByte() throws {
         let world = ICAWorld()
@@ -1298,8 +1215,6 @@ struct ICloudSyncAcceptanceTests {
         let cloud = ICA.object(try Data(contentsOf: world.settingsURL)) ?? [:]
         #expect(cloud["rewriteStyles"] != nil)
     }
-
-    // MARK: Files: placeholders, missing, corrupt
 
     @Test("files: a settings.json not downloaded yet is never empty settings for a Mac turning sync on")
     func placeholderForAJoiningMac() throws {
@@ -1445,7 +1360,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(a.config == aBefore)
         let kept = world.snapshot.filter { $0.key != "settings.json" && $0.value == corrupt }
         #expect(kept.count == 1, "the unreadable file wasn't kept as it was: \(world.files.sorted())")
-        // A new settings.json works for both Macs afterwards; the copy set aside stays.
         a.edit(at: 200) { $0.typeOut = true }
         a.sync(at: 210)
         b.sync(at: 220)
@@ -1461,13 +1375,11 @@ struct ICloudSyncAcceptanceTests {
         world.write("settings.json", first)
         a.sync(at: 100)
         world.write("settings.json", second)
-        a.sync(at: 100)  // the same second
+        a.sync(at: 100)
         let values = Set(world.snapshot.values)
         #expect(values.contains(first))
         #expect(values.contains(second))
     }
-
-    // MARK: Checking incoming values
 
     @Test("valid: a provider without a key on this Mac is refused for that key, logged, and taken once a key is there")
     func providerWithoutKey() throws {
@@ -1483,13 +1395,11 @@ struct ICloudSyncAcceptanceTests {
         let second = b.sync(at: 130)
         #expect(second.refused["provider"] != nil)
         #expect(b.config.provider == .bedrock)
-        // iCloud's value stays for the other Macs.
         #expect(world.value("provider") as? String == "anthropic")
         b.edit(at: 140) { $0.typeOut = true }
         b.sync(at: 150)
         a.sync(at: 160)
         #expect(a.config.provider == .anthropic, "a Mac that refused the value put its own over it")
-        // The key saved in Settings: the next sync takes it.
         b.keys = [.anthropic]
         let third = b.sync(at: 200)
         #expect(b.config.provider == .anthropic)
@@ -1535,8 +1445,6 @@ struct ICloudSyncAcceptanceTests {
         #expect(report.refused[bad.key] != nil)
     }
 
-    // MARK: Off, and Remove from iCloud
-
     @Test("off: turning sync off stops it and leaves the local data and the iCloud folder as they are")
     func turningOffLeavesData() throws {
         let (world, a, b) = ICA.pair { $0.maxTokens = 2000 }
@@ -1555,12 +1463,10 @@ struct ICloudSyncAcceptanceTests {
         #expect(a.jargon == "A list\n")
         #expect(world.snapshot == iCloud)
         #expect(ICA.exists(world.settingsURL))
-        // A change on A while it's off doesn't go out.
         a.edit(at: 400) { $0.typeOut = true }
         a.sync(at: 410)
         b.sync(at: 420)
         #expect(b.config.typeOut == false)
-        // On again: B's changes come in, and A's change made while off goes out.
         a.edit(at: 500) { $0.iCloudSync.enabled = true }
         a.sync(at: 510)
         b.sync(at: 520)
@@ -1617,7 +1523,6 @@ struct ICloudSyncAcceptanceTests {
         a.edit(at: 100) { $0.maxTokens = 1500 }
         a.sync(at: 110)
         #expect(world.folder.exists)
-        // Remove from iCloud… (Settings turns sync off on this Mac first).
         a.edit(at: 200) { $0.iCloudSync.enabled = false }
         let trash = try FileManager.default.url(for: .trashDirectory, in: .userDomainMask, appropriateFor: world.folder.url, create: false)
         let trashed = trash.appendingPathComponent(name)
@@ -1628,16 +1533,12 @@ struct ICloudSyncAcceptanceTests {
         #expect(ICA.exists(trashed), "the folder isn't in the Trash")
         #expect(ICA.exists(trashed.appendingPathComponent("settings.json")))
         #expect(a.config.maxTokens == 1500, "local data went with it")
-        // B, still on, puts its settings up again (it never got A's 1500).
         b.sync(at: 300)
         #expect(ICA.canon(world.value("maxTokens")) == "2000")
-        // A turned on again joins as a Mac that never synced: what iCloud has wins.
         a.edit(at: 400) { $0.iCloudSync.enabled = true }
         a.sync(at: 410)
         #expect(a.config.maxTokens == 2000)
     }
-
-    // MARK: @config
 
     @Test("@config: turns sync through iCloud on and off, into config.json")
     func configTurnsSyncOnAndOff() throws {
@@ -1682,15 +1583,13 @@ struct ICloudSyncAcceptanceTests {
         let world = ICAWorld()
         let mac = world.mac("A") { $0.iCloudSync.enabled = false }
         let env = AIConfig.Environment(iCloudDriveAvailable: { true })
-        guard let proposal = try? AIConfig.parse(answer) else { return }  // not even understood: nothing changes
+        guard let proposal = try? AIConfig.parse(answer) else { return }
         if case let .success(preview) = AIConfig.preview(proposal, config: mac.config, environment: env) {
             _ = try AIConfig.applying(preview.edits, at: mac.configURL)
         }
         #expect(mac.config.iCloudSync.hiddenWords == false)
         #expect(mac.config.iCloudSync.recentQuestions == false)
     }
-
-    // MARK: Rime's sync_dir
 
     static let installation = """
         distribution_code_name: AllInOneIME
@@ -1711,13 +1610,10 @@ struct ICloudSyncAcceptanceTests {
         let setLines = set.split(separator: "\n").map(String.init)
         #expect(setLines.filter { $0.hasPrefix("sync_dir") }.count == 1)
         #expect(setLines.filter { !$0.hasPrefix("sync_dir") } == lines)
-        // Again: still one.
         #expect(RimeSync.installation(set, syncDir: folder) == set)
-        // Another folder named before (Dropbox …): replaced.
         let moved = RimeSync.installation(Self.installation + "sync_dir: /Users/someone/Dropbox/Rime\n", syncDir: folder)
         #expect(RimeSync.syncDir(in: moved) == folder)
         #expect(!moved.contains("Dropbox"))
-        // Taken out: the file as it was.
         let removed = RimeSync.installation(set, syncDir: nil)
         #expect(RimeSync.syncDir(in: removed) == nil)
         #expect(removed.split(separator: "\n").map(String.init) == lines)
@@ -1738,11 +1634,9 @@ struct ICloudSyncAcceptanceTests {
             #expect(RimeSync.syncDir(in: text) == shared.path)
             #expect(text.contains("installation_id: \"\(id)\""))
             ids.append(id)
-            // The same folder again: not written.
             ICA.touch(file, ICA.t(0))
             #expect(try RimeSync.setSyncDir(shared, userDataDir: user) == false)
             #expect(ICA.mtime(file) == ICA.t(0))
-            // Off: taken out, the id kept.
             #expect(try RimeSync.setSyncDir(nil, userDataDir: user) == true)
             let off = try String(contentsOf: file, encoding: .utf8)
             #expect(RimeSync.syncDir(in: off) == nil)
@@ -1750,8 +1644,6 @@ struct ICloudSyncAcceptanceTests {
         }
         #expect(Set(ids).count == 2)
     }
-
-    // MARK: iCloud Drive unavailable
 
     @Test("unavailable: without iCloud Drive a run says so and writes nothing; the switch is left as it is")
     func unavailableDrive() throws {

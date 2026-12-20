@@ -3,31 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the UI cleanup of 0.7.9, round 1, requirements R3 ("A conversation's header says each thing
-// once") and R4 ("No line that repeats the line beside it"), written from the spec (aio-notes/cleanup079/SPEC-r1.md) by
-// a separate agent (AGENTS.md rule 11): the implementer never edits this file; if a test looks wrong, say so in the PR.
-//
-// R3.1 In round 1 a conversation's title (`PanelModel.Chat.title`) has no round: "Claude Haiku 4.5", "AI", "Kiro",
-//      "Saved answer" / 「保存的回答」, "@name" (an AI command with no summary). From round 2 it is as today ("… · Round 2",
-//      「… · 第 2 轮」); an AI command's round 1 with a summary is as today ("@improve · Polish").
-// R3.2 The detail at the right of the footer (`PanelModel.detail`) doesn't name who answered: "new conversation · 12k
-//      tokens · 2.0s", "1.2s", "2.6s", "cached".
-// R4.1 `@reply`'s answer rows have no grey tag (`Row.comment` empty); the other commands' tags stay.
-// R4.2 While the `@question` draft shows Ask AI's rows, the line under them (`PanelModel.status`) doesn't say what ⏎
-//      does ("⏎ → ask"): no hint text then.
-// R4.3 The "@" list's value row ("@ 6*7") has no grey text; its action stays `insert` / 「上屏」.
-// (R4.4, the recent questions' footer with keys only, is in Cleanup079FooterWordsAcceptanceTests.)
-//
-// Driven through what exists today: the composer's keys and `receive`, its `questionHistory`, `questionSession` and
-// `questionSessionAgent`, and the presenter (`PanelPresenter(…, elapsed:, fromCache:, hidden:, shortened:, note:,
-// answer:)`).
-//
-// Assumptions where the spec leaves a choice:
-// 1. "Claude Haiku 4.5" is the default config's model as the settings name it (`PanelPresenter.modelName`); the tests
-//    compare with `modelName`, so a later default model doesn't break them.
-// 2. R4.2 "no hint text": with ⏎ the action key (the row says "do it ⏎"), the status is `.none`, or a hint with empty
-//    text. The line goes only where it repeats the row: with Space the action key it stays (review of PR #339:
-//    Cleanup079ReviewAcceptanceTests).
 @Suite(MacTerms())
 struct Cleanup079HeaderAndRepeatsAcceptanceTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -49,9 +24,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
 
     func title(_ model: PanelModel) -> String { model.chat?.title ?? "<no chat>" }
 
-    // MARK: - Conversations
-
-    /// "@question what is rust" ⏎, answered (round 1); by the input method's session of `agent` when given.
     func asked(session agent: SessionAgent? = nil) throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.remembersQuestions = false
@@ -69,7 +41,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         return c
     }
 
-    /// The next question asked and answered.
     func followUp(_ c: Composer, _ question: String = "who made it", answer: String = "Graydon Hoare.") throws {
         type(question, c)
         let id = c.handleKeyDown(enterKey).effects.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first
@@ -77,13 +48,10 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         _ = c.receive(ConversionResult(versions: [CandidateLine(answer)]), isFinal: true, id: started)
     }
 
-    // MARK: - R3.1 The title in round 1
-
     @Test func r3_1_roundOnesTitleIsTheModelsNameAlone() throws {
         let c = try asked()
         #expect(title(en.model(for: c)) == en.modelName, "was \"\(en.modelName) · Round 1\": \(title(en.model(for: c)))")
         #expect(title(zh.model(for: c)) == zh.modelName, "was 「\(zh.modelName) · 第 1 轮」: \(title(zh.model(for: c)))")
-        // A model the settings don't name: "AI".
         var other = Config.default
         other.modelId = "a-model-nobody-names"
         #expect(presenter("en", config: other).modelName == "AI", "the premise: an unnamed model is \"AI\"")
@@ -113,7 +81,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         #expect(title(zh.model(for: c)) == "保存的回答", "was 「保存的回答 · 第 1 轮」: \(title(zh.model(for: c)))")
     }
 
-    /// Must not change: from round 2 the title is as today, the round after the name.
     @Test func r3_1_fromRoundTwoTheTitleHasItsRound() throws {
         let c = try asked()
         try followUp(c)
@@ -125,7 +92,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         #expect(title(en.model(for: session)) == SessionAgent.claude.shortName + " · Round 2", "\(title(en.model(for: session)))")
     }
 
-    /// Must not change: the round marks inside the conversation (each round's start, the "↑ Round 1" pill): `roundName`.
     @Test func r3_1_theRoundMarksInsideStay() throws {
         let c = try asked()
         try followUp(c)
@@ -134,7 +100,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         #expect(zh.model(for: c).rows.compactMap(\.roundName) == ["第 1 轮", "第 2 轮"])
     }
 
-    /// An AI command's conversation, "@name text" ⏎ with versions in.
     func aiCommand(_ name: String, commands: [Command], text: String = "did a and b") throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -155,18 +120,14 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         let c = try aiCommand("weekly", commands: Command.catalog([weekly]))
         #expect(title(en.model(for: c)) == "@weekly", "was \"@weekly · Round 1\": \(title(en.model(for: c)))")
         #expect(title(zh.model(for: c)) == "@weekly", "was 「@weekly · 第 1 轮」: \(title(zh.model(for: c)))")
-        // Must not change: round 2 as today.
         try followUp(c, "one line", answer: "```drafts\nDone.\n```")
         #expect(title(en.model(for: c)) == "@weekly · Round 2", "\(title(en.model(for: c)))")
     }
 
-    /// Must not change: an AI command's round 1 with a summary.
     @Test func r3_1_anAICommandWithASummaryIsAsToday() throws {
         let c = try aiCommand("improve", commands: Command.catalog([]), text: "hello")
         #expect(title(en.model(for: c)) == "@improve · Polish", "\(title(en.model(for: c)))")
     }
-
-    // MARK: - R3.2 The detail doesn't name who answered
 
     @Test func r3_2_theDetailDoesNotNameWhoAnswered() throws {
         let c = try asked(session: .claude)
@@ -187,10 +148,7 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
                 "was \"AI provider · cached\": \(String(describing: presenter("en", fromCache: true, answer: .init(by: .provider)).model(for: provider).detail))")
     }
 
-    /// Must not change: the other parts of the detail, in their order; a notice replaces it; "new conversation" only when
-    /// the answer started one, the tokens only when there are some.
     @Test func r3_2_theOtherPartsOfTheDetailStay() throws {
-        // No answerer given (`answer` nil): the parts as they are today, whoever answered.
         let c = try asked(session: .claude)
         let plain: PanelPresenter.Answer? = nil
         #expect(presenter("en", elapsed: 1, hidden: 1, answer: plain).model(for: c).detail == "1 item hidden from the AI · 1.0s",
@@ -204,8 +162,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
                 == "Claude Code couldn't answer · 1.0s")
         #expect(presenter("en", elapsed: 1, notice: "Something to say", answer: plain).model(for: c).detail == "Something to say")
     }
-
-    // MARK: - R4.1 @reply's rows have no grey tag
 
     @Test func r4_1_replysAnswerRowsHaveNoTag() throws {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -232,7 +188,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         }
     }
 
-    /// Must not change: the other commands' tags.
     @Test func r4_1_otherCommandsKeepTheirTags() throws {
         #expect(InterfaceWords(language: "en").answerLabel(nil) == "answer")
         #expect(InterfaceWords(language: "zh-Hans").answerLabel(nil) == "回答")
@@ -241,9 +196,6 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
         #expect(InterfaceWords(language: "en").answerLabel(stock) == "output")
     }
 
-    // MARK: - R4.2 The typed question with Ask AI's rows
-
-    /// ⏎ the action key: the hint "⏎ → ask" repeats the rows' "do it ⏎", so it goes.
     @Test func r4_2_askAIsRowsHaveNoHintUnderThem() throws {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -259,12 +211,9 @@ struct Cleanup079HeaderAndRepeatsAcceptanceTests {
             let said: String? = if case let .hint(text) = status { text } else { nil }
             #expect(status == .none || said?.isEmpty == true, "\(presenter.language): was \"⏎ → ask\" / 「⏎ → 提问」: \(status)")
         }
-        // Must not change: the rows themselves (what they say ⏎ does).
         #expect(en.model(for: c).rows.prefix(c.questionAskRows.count).allSatisfy { $0.action == "do it" },
                 "\(en.model(for: c).rows.map { $0.action ?? "-" })")
     }
-
-    // MARK: - R4.3 The "@" list's value row
 
     @Test func r4_3_aValueRowSaysInsertOnce() throws {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)

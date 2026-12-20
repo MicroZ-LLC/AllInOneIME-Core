@@ -25,13 +25,12 @@ struct ProviderTests {
         #expect(r.value(forHTTPHeaderField: "anthropic-version") == "2023-06-01")
         let j = try json(r)
         #expect(j["model"] as? String == "claude-opus-5-5" && j["stream"] as? Bool == true)
-        #expect(try json(request(.anthropic))["model"] as? String == "claude-haiku-5-5")  // the default
+        #expect(try json(request(.anthropic))["model"] as? String == "claude-haiku-5-5")
         #expect(j["system"] as? String == "You are the writing assistant.")
         #expect((j["messages"] as? [[String: String]])?.map { $0["role"]! } == ["user", "assistant", "user"])
         #expect((j["output_config"] as? [String: String])?["effort"] == "low")
-        #expect(j["max_tokens"] as? Int == 1000 + HTTPProviders.thinkingHeadroom)  // thinking counts toward it
-        #expect(j["temperature"] == nil)  // current Claude models reject other values
-        // The refusal fallback, on the models that take it.
+        #expect(j["max_tokens"] as? Int == 1000 + HTTPProviders.thinkingHeadroom)
+        #expect(j["temperature"] == nil)
         #expect(j["fallbacks"] as? String == "default")
         #expect(r.value(forHTTPHeaderField: "anthropic-beta") == "server-side-fallback-2026-07-01")
         let haiku = try request(.anthropic, ProviderSettings(effort: ""))
@@ -56,8 +55,7 @@ struct ProviderTests {
     }
 
     @Test func openAICompatibleRequest() throws {
-        #expect(try json(request(.openai))["model"] as? String == "gpt-6-luna")  // the default, at OpenAI
-        // Another service has no default model: a clear error rather than OpenAI's model sent there.
+        #expect(try json(request(.openai))["model"] as? String == "gpt-6-luna")
         #expect(throws: ProviderError.missingModel(.openai)) {
             try request(.openai, ProviderSettings(baseURL: "https://api.moonshot.cn/v1"))
         }
@@ -73,17 +71,14 @@ struct ProviderTests {
         let messages = try #require(j["messages"] as? [[String: String]])
         #expect(messages.map { $0["role"]! } == ["system", "user", "assistant", "user"])
         #expect(j["max_tokens"] as? Int == 1000 && j["temperature"] as? Double == 0.5 && j["reasoning_effort"] == nil)
-        // OpenAI itself takes max_completion_tokens.
         let openai = try json(request(.openai, ProviderSettings(model: "some-model", effort: "low")))
         #expect(openai["max_completion_tokens"] as? Int == 1000 && openai["max_tokens"] == nil)
         #expect(openai["reasoning_effort"] as? String == "low")
-        // OpenAI's base URL written another way is still OpenAI's: its default model, max_completion_tokens.
         let written = try json(request(.openai, ProviderSettings(baseURL: "HTTPS://API.OpenAI.com/v1/")))
         #expect(written["model"] as? String == "gpt-6-luna" && written["max_completion_tokens"] as? Int == 1000)
         #expect(throws: ProviderError.invalidBaseURL("not a url")) {
             try request(.openai, ProviderSettings(model: "m", baseURL: "not a url"))
         }
-        // http:// only to this Mac or the local network; the scheme in any case.
         #expect(throws: ProviderError.insecureBaseURL("http://relay.example.com/v1")) {
             try request(.openai, ProviderSettings(model: "m", baseURL: "http://relay.example.com/v1"))
         }
@@ -137,14 +132,13 @@ struct ProviderTests {
             """.utf8))
         #expect(config.provider == .openai && config.activeModel == "openai:deepseek-chat")
         #expect(config.settings(for: .openai).baseURL == "https://api.deepseek.com/v1")
-        #expect(config.settings(for: .anthropic).model == "claude-haiku-5-5")  // defaults for the others
+        #expect(config.settings(for: .anthropic).model == "claude-haiku-5-5")
         let old = try JSONDecoder().decode(Config.self, from: Data("{}".utf8))
-        #expect(old.provider == .bedrock && old.activeModel == Config.default.modelId)  // existing files keep Bedrock
+        #expect(old.provider == .bedrock && old.activeModel == Config.default.modelId)
         let again = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(again == config)
     }
 
-    /// The whole way through the converter: SSE from a stubbed Claude API into candidates.
     @Test func convertsThroughTheClaudeAPI() async throws {
         let host = "claude.test"
         let sse = [
@@ -165,12 +159,10 @@ struct ProviderTests {
                                   loadKey: { provider, _ in provider == .anthropic ? "sk-test" : nil })
         var final: ConversionUpdate?
         for try await update in converter.convert("辛苦了") where update.isFinal { final = update }
-        // The answer whole, its block of versions read out of it by the conversation (0.7.8).
         #expect(final?.result.versions.map(\.text) == ["```drafts\nlabel: Warm\nThanks for all\n---\nYou worked hard.\n---\nMuch appreciated.\n```"])
         #expect(final?.result.aiCommandVersions() == ["Thanks for all", "You worked hard.", "Much appreciated."])
         #expect(StubURLProtocol.lastRequest(host: host)?.value(forHTTPHeaderField: "x-api-key") == "sk-test")
 
-        // Without a key: a clear error, nothing sent.
         let noKey = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { fixed }, loadKey: { _, _ in nil })
         await #expect(throws: ProviderError.missingKey(.anthropic)) {
             for try await _ in noKey.convert("你好") {}
@@ -183,7 +175,7 @@ struct ProviderTests {
         #expect(r.url?.absoluteString == "https://svc.test/chat")
         #expect(r.value(forHTTPHeaderField: "Authorization") == "Bearer v1.session")
         let j = try json(r)
-        #expect(j["model"] == nil)  // the service picks it
+        #expect(j["model"] == nil)
         #expect((j["system"] as? [[String: String]])?.first?["text"] == "You are the writing assistant.")
         #expect((j["messages"] as? [[String: Any]])?.count == 3)
         #expect((j["inferenceConfig"] as? [String: Any])?["maxTokens"] as? Int == 1000)
@@ -196,8 +188,6 @@ struct ProviderTests {
         #expect(HTTPProviders.httpError(provider: .hosted, status: 402, body: []) == .quotaExhausted)
     }
 
-    /// A signed-out or used-up AllInOneIME Cloud suggests switching to Apple Intelligence in Settings → Assistant only where
-    /// Apple Intelligence runs (the Assistant would fail the same way elsewhere); there, signing in or a key of one's own.
     @Test func theHostedAdviceNamesAppleIntelligenceOnlyWhereItRuns() {
         for error in [ProviderError.signedOut, .quotaExhausted] {
             #expect(ProviderError.hostedAdvice(error, onDevice: true)?.contains("switch to Apple Intelligence in Settings → Assistant") == true, "\(error)")
@@ -220,12 +210,12 @@ struct ProviderTests {
         #expect(q["client_id"] == "client-1" && q["redirect_uri"] == "allinoneime://auth" && q["response_type"] == "code")
         #expect(q["scope"] == "openid email" && q["code_challenge_method"] == "S256" && q["state"] == signIn.state)
         #expect(q["code_challenge"] != signIn.verifier && (q["code_challenge"]?.count ?? 0) == 43)
-        #expect(q["identity_provider"] == nil)  // the pool's page: email, with sign-up
-        #expect(items(signIn.authorizationURL(.google))["identity_provider"] == "Google")  // straight to Google
+        #expect(q["identity_provider"] == nil)
+        #expect(items(signIn.authorizationURL(.google))["identity_provider"] == "Google")
         let back = try #require(URL(string: "allinoneime://auth?code=abc-123&state=\(signIn.state)"))
         #expect(signIn.code(from: back) == "abc-123")
         let forged = try #require(URL(string: "allinoneime://auth?code=abc-123&state=other"))
-        #expect(signIn.code(from: forged) == nil)  // not the answer to this sign-in
+        #expect(signIn.code(from: forged) == nil)
     }
 
     @Test func checkoutCarriesTheUser() throws {
@@ -239,7 +229,6 @@ struct ProviderTests {
         #expect(HostedAccount.sessionSubject("garbage") == nil)
     }
 
-    /// The whole way through the converter, against a stubbed service.
     @Test func convertsThroughTheHostedService() async throws {
         let host = "hosted.test"
         let sse = #"data: {"text":"EN: Thanks a lot.\nEN: Appreciate it.\nEN: Thank you!\n"}"# + "\n\n" + #"data: {"stop":"end_turn"}"# + "\n\n"
@@ -248,7 +237,6 @@ struct ProviderTests {
         config.provider = .hosted
         config.rewriteStyles = []
         let fixed = config
-        // The hosted base URL comes from HostedService; here the stub's host stands in for it.
         let request = try HTTPProviders.makeRequest(body, provider: .hosted, settings: ProviderSettings(baseURL: "https://\(host)"),
                                                     key: "v1.s", maxTokens: 10, timeout: 5)
         var texts: [String] = []
@@ -256,7 +244,6 @@ struct ProviderTests {
             if case let .textDelta(text) = event { texts.append(text) }
         }
         #expect(texts.joined() == "EN: Thanks a lot.\nEN: Appreciate it.\nEN: Thank you!\n")
-        // Signed out: a clear error, nothing sent.
         let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { fixed }, loadKey: { _, _ in nil })
         await #expect(throws: ProviderError.signedOut) {
             for try await _ in converter.convert("你好") {}

@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The keys kept in memory once read (`APIKeys.KeyCache`), with reads counted instead of the keychain's.
 struct KeyCacheTests {
     typealias Stamp = APIKeys.KeyCache.Stamp
     let saved = Stamp(created: Date(timeIntervalSince1970: 1000), modified: Date(timeIntervalSince1970: 1000))
@@ -36,7 +35,7 @@ struct KeyCacheTests {
     @Test func savedOrRemovedHereItIsReadAgain() {
         let cache = APIKeys.KeyCache(), reads = Reads()
         _ = cache.key("anthropic", stamp: saved, read: reads.read)
-        cache.forget("anthropic")  // as `APIKeys.save` does
+        cache.forget("anthropic")
         reads.value = "sk-new"
         #expect(cache.key("anthropic", stamp: saved, read: reads.read) == "sk-new")
         #expect(reads.made == 2)
@@ -48,7 +47,6 @@ struct KeyCacheTests {
         reads.value = "sk-new"
         let changed = Stamp(created: saved.created, modified: Date(timeIntervalSince1970: 2000))
         #expect(cache.key("anthropic", stamp: changed, read: reads.read) == "sk-new")
-        // Removed and saved again (made anew).
         reads.value = "sk-newer"
         let remade = Stamp(created: Date(timeIntervalSince1970: 3000), modified: changed.modified)
         #expect(cache.key("anthropic", stamp: remade, read: reads.read) == "sk-newer")
@@ -59,14 +57,12 @@ struct KeyCacheTests {
         let cache = APIKeys.KeyCache(), reads = Reads()
         _ = cache.key("anthropic", stamp: saved, read: reads.read)
         #expect(cache.key("anthropic", stamp: nil, read: reads.read) == nil)
-        #expect(reads.made == 1)  // no item: nothing to read
-        // Saved again with the same dates (to the second): read, not the key kept before.
+        #expect(reads.made == 1)
         reads.value = "sk-again"
         #expect(cache.key("anthropic", stamp: saved, read: reads.read) == "sk-again")
     }
 
     @Test func aReadThatFailedIsTriedAgain() {
-        // Denied (or the prompt closed): asked again next time, as before.
         let cache = APIKeys.KeyCache(), reads = Reads()
         reads.value = nil
         #expect(cache.key("anthropic", stamp: saved, read: reads.read) == nil)
@@ -82,7 +78,6 @@ struct KeyCacheTests {
         cache.restamp("anthropic", bound)
         #expect(cache.key("anthropic", stamp: bound, read: reads.read) == "sk-one")
         #expect(reads.made == 1)
-        // Nothing kept, or no item: nothing to restamp.
         cache.restamp("gemini", bound)
         cache.restamp("anthropic", nil)
         #expect(cache.key("anthropic", stamp: bound, read: reads.read) == "sk-one")
@@ -90,7 +85,6 @@ struct KeyCacheTests {
     }
 
     @Test func requestsMadeTogetherReadOnce() {
-        // Two prompts at once for one key (an @improve's parallel requests) would be one too many.
         let cache = APIKeys.KeyCache(), reads = Reads()
         let read: @Sendable () -> String? = {
             Thread.sleep(forTimeInterval: 0.05)
@@ -102,7 +96,6 @@ struct KeyCacheTests {
         #expect(reads.made == 1)
     }
 
-    /// A read held up (a prompt not answered yet) until `release` is signalled, with `started` signalled first.
     func heldRead(_ reads: Reads, started: DispatchSemaphore, release: DispatchSemaphore) -> @Sendable () -> String? {
         {
             started.signal()
@@ -115,15 +108,11 @@ struct KeyCacheTests {
         let cache = APIKeys.KeyCache(), held = Reads(), other = Reads()
         let (started, release, done) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
         let read = heldRead(held, started: started, release: release)
-        // The requests on threads of their own: a busy test run's synchronous tests can take every thread of the
-        // global queues for longer than the waits below.
         Thread {
             _ = cache.key("hosted", stamp: saved, read: read)
             done.signal()
         }.start()
-        // The waits only catch a hang (the first read is held until it's released): long enough for a busy test run.
         #expect(started.wait(timeout: .now() + 20) == .success)
-        // Another account's key comes while the first's read (its prompt) is still up.
         let otherDone = DispatchSemaphore(value: 0)
         Thread {
             #expect(cache.key("anthropic", stamp: saved, read: other.read) == "sk-one")
@@ -136,16 +125,15 @@ struct KeyCacheTests {
     }
 
     @Test func savedDuringAReadTheOldKeyIsNotKept() {
-        // Saved in the settings while a request's read was under way, within the same second (same stamp).
         let cache = APIKeys.KeyCache(), reads = Reads()
         let (started, release, done) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
         let read = heldRead(reads, started: started, release: release)
-        Thread {  // on a thread of its own, as above
-            #expect(cache.key("anthropic", stamp: saved, read: read) == "sk-one")  // that request gets what it read
+        Thread {
+            #expect(cache.key("anthropic", stamp: saved, read: read) == "sk-one")
             done.signal()
         }.start()
         #expect(started.wait(timeout: .now() + 20) == .success)
-        cache.forget("anthropic")  // as `APIKeys.save` does
+        cache.forget("anthropic")
         release.signal()
         #expect(done.wait(timeout: .now() + 20) == .success)
         reads.value = "sk-new"
@@ -154,8 +142,6 @@ struct KeyCacheTests {
     }
 }
 
-/// A key is removed only by `APIKeys.remove` (Settings' Remove Key…, confirmed): a save with an empty or blank key —
-/// a key field submitted, left or closed empty — never removes it. In an in-memory keychain: the user's isn't touched.
 struct KeyRemovalTests {
     let label = "AllInOneIME: Gemini API"
 
@@ -167,7 +153,6 @@ struct KeyRemovalTests {
         }
         #expect(store.read("gemini") == "sk-test-gemini")
         #expect(APIKeys.hasKeychainKey(account: "gemini", in: store))
-        // Nor is one made for an account without a key.
         #expect(throws: APIKeys.EmptyKey.self) { try APIKeys.save("", account: "openai", label: label, in: store) }
         #expect(!APIKeys.hasKeychainKey(account: "openai", in: store))
     }
@@ -178,11 +163,9 @@ struct KeyRemovalTests {
         try APIKeys.save("sk-test-openai", account: "openai", label: label, in: store)
         try APIKeys.remove(account: "gemini", in: store)
         #expect(!APIKeys.hasKeychainKey(account: "gemini", in: store) && store.read("openai") == "sk-test-openai")
-        try APIKeys.remove(account: "gemini", in: store)  // none there: nothing to do, no error
+        try APIKeys.remove(account: "gemini", in: store)
     }
 
-    /// Settings says which key is saved by its last 4 characters, kept with it at save time (an attribute: the key isn't
-    /// read to show it); none for a key shorter than 12, nor for one saved before endings were kept.
     @Test func aSavedKeyKeepsItsLast4ForTheStatus() throws {
         #expect(APIKeys.ending(of: "sk-test-abcdef-a1b2") == "a1b2")
         #expect(APIKeys.ending(of: "  sk-test-abcdef-a1b2\n") == "a1b2")
@@ -191,10 +174,9 @@ struct KeyRemovalTests {
         let store = APIKeys.Keychain.inMemory()
         try APIKeys.save("sk-test-abcdef-a1b2", account: "openai", label: label, in: store)
         #expect(APIKeys.keyEnding(account: "openai", in: store) == "a1b2")
-        try APIKeys.save("short-c3d4", account: "openai", label: label, in: store)  // replaced by a short one: no ending
+        try APIKeys.save("short-c3d4", account: "openai", label: label, in: store)
         #expect(APIKeys.keyEnding(account: "openai", in: store) == nil)
         #expect(APIKeys.keyEnding(account: "gemini", in: store) == nil)
-        // The attribute as the keychain keeps it: only "ends:" and 4 characters count.
         #expect(APIKeys.ending(fromAttribute: APIKeys.endingAttribute("a1b2")) == "a1b2")
         #expect(APIKeys.ending(fromAttribute: APIKeys.endingAttribute(nil)) == nil)
         #expect(APIKeys.ending(fromAttribute: Data("ends:a1b2c3".utf8)) == nil && APIKeys.ending(fromAttribute: nil) == nil)
@@ -209,10 +191,6 @@ struct KeyRemovalTests {
     }
 }
 
-/// A key set in the login shell (OPENAI_API_KEY, …) goes only to its provider's own service and to this computer
-/// (`APIKeys.shellKeyGoes`): a base URL changed to another service (DeepSeek, a relay) gets a key saved for it in
-/// Settings, never the user's OpenAI one, and Settings doesn't show it as set there. In memory, with the shell's
-/// variables given (`MemorySecrets`): the user's keychain and shell are never read.
 @Suite(MemorySecrets(environment: ["OPENAI_API_KEY": "sk-proj-shell-0000-a1b2", "ANTHROPIC_API_KEY": "sk-ant-shell-0000-c3d4",
                                    "GOOGLE_API_KEY": "AIza-shell-0000-e5f6"]))
 struct ShellKeyHostTests {
@@ -242,7 +220,6 @@ struct ShellKeyHostTests {
         #expect(throws: ProviderError.shellKeyForAnotherHost(.gemini, variable: "GOOGLE_API_KEY")) {
             try APIKeys.load(.gemini, for: "gemini-proxy.example")
         }
-        // What the user reads: where that key goes, and to save one for this service.
         let error = ProviderError.shellKeyForAnotherHost(.openai, variable: "OPENAI_API_KEY")
         #expect(error.errorDescription == "$OPENAI_API_KEY is sent only to api.openai.com, not this base URL: save a key for this service in the settings")
         UIText.$scopedLanguage.withValue("en") {
@@ -251,7 +228,6 @@ struct ShellKeyHostTests {
         #expect(AIConfigService.TooLong(provider: .openai, providerError: error).providerNotSetUp)
     }
 
-    /// Settings shows a key in the shell as set only for a base URL it is sent to (the same rule as the request's).
     @Test func settingsShowAShellKeyOnlyWhereItIsSent() {
         let shell = APIKeys.source(.openai)
         #expect(shell == .environment("OPENAI_API_KEY"))
@@ -264,8 +240,6 @@ struct ShellKeyHostTests {
         #expect(KeyState(shell.sent(by: .openai, to: HTTPProviders.host(of: .defaults(for: .openai))), ending: nil).isSet)
     }
 
-    /// A keychain item that couldn't be read (its password prompt denied) is asked for once per request, not again on
-    /// the way to the shell's key.
     @Test func aDeniedKeychainReadIsNotAskedAgain() throws {
         final class Reads: @unchecked Sendable {
             let lock = NSLock()
@@ -289,8 +263,6 @@ struct ShellKeyHostTests {
         }
     }
 
-    /// The whole way through the converter, with its own key lookup: nothing is sent to another host with the shell's
-    /// key; to a model on this computer it goes.
     @Test func noRequestGoesToAnotherHostWithTheShellKey() async throws {
         let relay = "relay.shell-key.test", local = "127.0.0.2"
         let sse = #"data: {"choices":[{"delta":{"content":"EN: Hi\n"}}]}"# + "\n\ndata: [DONE]\n\n"

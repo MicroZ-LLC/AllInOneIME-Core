@@ -3,18 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions v1, spec 1.3: the token (what was typed into this field since a boundary, in English mode and in pinyin
-/// mode), its boundaries, `@` first, the full-width `＃`; whether a source applies (its prefix, `minChars`, `exact`; spec
-/// 6.7: Latin letters in any case, the prefix's too; 6.8: without a prefix, only a token of digits). The rig:
-/// SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsTokenAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    // MARK: - The token
-
-    /// English mode: the keys go to the app, and the session follows them: "#7" shows the issues starting with it (5 at
-    /// most, in the list's order), each digit after it narrows them, a token nothing matches shows none.
     @Test func aPrefixAndDigitsTypedInEnglishModeShowTheSourcesRows() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -34,8 +26,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// Pinyin mode: "#" typed while pinyin is composed ends the composition as usual (the first candidate goes in) and
-    /// starts a token; the digits after it extend it. Its rows take the panel: nothing is composed any more.
     @Test func aPrefixTypedWhilePinyinIsComposedStartsAToken() async throws {
         try await inEnglish {
             let world = SuggestionsWorld(input: .chinese)
@@ -54,7 +44,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// "#" typed with nothing composed in pinyin mode starts a token too.
     @Test func aPrefixTypedInPinyinModeWithNothingComposedStartsAToken() async throws {
         try await inEnglish {
             let world = SuggestionsWorld(input: .chinese)
@@ -65,8 +54,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// The full-width "＃" (pinyin mode's, or a full-width layout's) counts as "#": the rows are the same, and what was
-    /// typed stays as typed when a row goes in.
     @Test func aFullWidthHashCountsAsTheHash() async throws {
         try await inEnglish {
             let world = SuggestionsWorld(input: .chinese)
@@ -89,8 +76,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// Text the input method didn't see (there before the field had the focus) is no token: a digit typed after "#7"
-    /// already in the field shows nothing.
     @Test func textTheInputMethodDidntSeeIsNoToken() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -109,15 +94,10 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    // MARK: - Boundaries
-
     enum Boundary: String, CaseIterable, Sendable {
         case space, comma, semicolon, slash, returnKey, click, anotherField, paste, left, right, home, end
     }
 
-    /// Each boundary ends the token: the rows go, and a digit typed after it is a token of its own (none of the issues'
-    /// rows). Space, other punctuation, Return, a click, another field, a paste, a caret moved by the arrows (→ while rows
-    /// show hides them first: decision 31), Home or End.
     @Test(arguments: Boundary.allCases)
     func aBoundaryEndsTheToken(_ boundary: Boundary) async throws {
         try await inEnglish {
@@ -141,8 +121,6 @@ struct SuggestionsTokenAcceptanceTests {
             case .paste: field.press(SuggestionKeys.commandV)
             case .left: field.press(SuggestionKeys.left)
             case .right:
-                // Decision 31: while rows show → is ours and hides them (the caret stays); the next → is the app's and
-                // moves the caret, the boundary.
                 #expect(field.press(SuggestionKeys.right), "→ hides the rows")
                 #expect(!field.press(SuggestionKeys.right), "the next → moves the caret")
             case .home: field.press(SuggestionKeys.home)
@@ -155,7 +133,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// After a boundary, a new token starts: "#7 #8" shows the issues of "#8".
     @Test func aNewTokenStartsAfterABoundary() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -168,10 +145,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    // MARK: - "@"
-
-    /// "@" first is the command list's, never a token's start: the list opens as without suggestions, and what is typed
-    /// after it shows no source's rows.
     @Test func atFirstIsTheCommandListsNeverAToken() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -189,9 +162,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    // MARK: - Which source applies
-
-    /// A source applies once the token starts with its prefix and has `minChars` characters after it.
     @Test func minCharsCountsTheCharactersAfterThePrefix() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -208,7 +178,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// A token that doesn't start with the prefix isn't the source's, whatever follows.
     @Test func aTokenThatDoesntStartWithThePrefixIsntTheSources() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -225,8 +194,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// A source without a prefix compares the whole token (`exact`): no row for a partial AWS account id, its row once
-    /// all 12 digits are typed.
     @Test func aSourceWithoutPrefixShowsOnlyAWholeMatch() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -245,7 +212,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// The part after the prefix is compared without case: "#docs" shows "#Docs-42".
     @Test func thePartAfterThePrefixIsComparedWithoutCase() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -259,7 +225,6 @@ struct SuggestionsTokenAcceptanceTests {
     static let tickets = [CompletionItem(match: "PROJ-1201", title: "Login page"), CompletionItem(match: "PROJ-1234", title: "Export"),
                           CompletionItem(match: "PROJ-77", title: "Docs")]
 
-    /// The prefix too is compared without case (spec 6.7): "proj-12" shows PROJ-1201 and PROJ-1234, "Proj-7" PROJ-77.
     @Test func thePrefixIsComparedWithoutCaseToo() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -278,8 +243,6 @@ struct SuggestionsTokenAcceptanceTests {
         }
     }
 
-    /// Without a prefix a source is only for tokens of digits (spec 6.8): an item whose `match` has letters never shows,
-    /// typed in full or not; the account ids do.
     @Test func aSourceWithoutPrefixIsOnlyForTokensOfDigits() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()

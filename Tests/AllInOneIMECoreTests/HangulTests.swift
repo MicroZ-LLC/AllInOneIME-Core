@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 
 struct HangulTests {
-    /// Types `jamo` one by one: what came out, then what is still being typed.
     private func type(_ jamo: String) -> (committed: String, preedit: String) {
         var hangul = HangulComposer(tables: PackData.hangul)
         var out = ""
@@ -18,7 +17,6 @@ struct HangulTests {
 
     @Test func aFinalBeforeAVowelStartsTheNextSyllable() {
         #expect(type("ㅎㅏㄴㅏ") == ("하", "나"))
-        // Of two finals, the second moves: 닭 + ㅏ → 달가.
         #expect(type("ㄷㅏㄹㄱㅏ") == ("달", "가"))
     }
 
@@ -33,7 +31,6 @@ struct HangulTests {
         #expect(type("ㄱㄴ") == ("ㄱ", "ㄴ"))
         #expect(type("ㅏ") == ("", "ㅏ"))
         #expect(type("ㅏㄱ") == ("ㅏ", "ㄱ"))
-        // ㄸ can't end a syllable: it starts the next one.
         #expect(type("ㅏㄸ").preedit == "ㄸ")
         #expect(type("ㄱㅏㄸ") == ("가", "ㄸ"))
     }
@@ -69,13 +66,12 @@ struct HangulTests {
                         "kVK \(entry.code)")
             }
         }
-        #expect(PackData.hangul.jamo(usage: 0x14, shift: false) == "ㅂ")  // Q
+        #expect(PackData.hangul.jamo(usage: 0x14, shift: false) == "ㅂ")
         #expect(PackData.hangul.jamo(usage: 0x14, shift: true) == "ㅃ")
         #expect(PackData.hangul.jamo(usage: 0, shift: false) == nil)
-        #expect(PackData.hangul.jamo(usage: 0x46, shift: false) == nil)  // Print Screen: no Mac key
+        #expect(PackData.hangul.jamo(usage: 0x46, shift: false) == nil)
     }
 
-    /// Typed through the composer: the same syllables from the Mac's events and from another system's.
     @Test func macAndOtherSystemsEventsTypeTheSameText() {
         let codes: [Character: UInt16] = ["d": 0x02, "k": 0x28, "s": 0x01, "u": 0x20, "g": 0x05, "t": 0x11, "p": 0x23,
                                           "y": 0x10, "r": 0x0F, "m": 0x2E, "f": 0x03, "e": 0x0E]
@@ -85,7 +81,6 @@ struct HangulTests {
             c.inputLanguages = [.english, .korean]
             c.setInputMode(.korean)
             var out: [String] = []
-            // 안녕하세요 한글 닭 까
             for letter in "dkssudgktpdy gksrmf ekfr Rk" {
                 guard letter != " " else {
                     out += commits(c.handleKeyDown(KeyEvent(keyCode: VirtualKey.space, characters: " ")))
@@ -107,17 +102,15 @@ struct HangulTests {
         #expect(run(mac: false) == expected)
     }
 
-    /// The same letters' scan codes on a PC keyboard (set 1).
     static let scanCodes: [Character: UInt8] = ["d": 0x20, "k": 0x25, "s": 0x1F, "u": 0x16, "g": 0x22, "t": 0x14, "p": 0x19,
                                                 "y": 0x15, "r": 0x13, "m": 0x32, "f": 0x21, "e": 0x12]
 
     @Test func keysOfThe2SetLayout() {
-        // g k s → ㅎ ㅏ ㄴ; Shift for the tense consonants and ㅒ ㅖ; other keys are no jamo.
         #expect(PackData.hangul.jamo(keyCode: 5, shift: false) == "ㅎ")
         #expect(PackData.hangul.jamo(keyCode: 40, shift: false) == "ㅏ")
         #expect(PackData.hangul.jamo(keyCode: 15, shift: true) == "ㄲ")
         #expect(PackData.hangul.jamo(keyCode: 35, shift: true) == "ㅖ")
         #expect(PackData.hangul.jamo(keyCode: 40, shift: true) == "ㅏ")
-        #expect(PackData.hangul.jamo(keyCode: 18, shift: false) == nil)  // 1
+        #expect(PackData.hangul.jamo(keyCode: 18, shift: false) == nil)
     }
 }

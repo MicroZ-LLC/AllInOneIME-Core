@@ -3,14 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A custom command in config.json that can't be read, a field with a value of the wrong kind (spec Suggestions v1,
-/// decision 25), in each type: refused alone with its reason, the rest of the file loaded; it never runs; its JSON is kept
-/// and written back; its name is taken; Settings → Custom Commands says why and deletes it.
 @Suite(.serialized, MemorySecrets())
 struct RefusedCustomCommandTests {
     typealias Reason = CustomCommand.Refused.Reason
 
-    /// A config.json of its own (in a temporary folder) with `commands` (JSON, an entry each) as its custom commands.
     static func file(_ commands: [String]) throws -> URL {
         let folder = TestScratch.temporary("refused-commands-\(UUID().uuidString)",
                                                                                  isDirectory: true)
@@ -25,14 +21,12 @@ struct RefusedCustomCommandTests {
         try JSONDecoder().decode(AIConfig.JSONValue.self, from: Data(text.utf8))
     }
 
-    /// The custom commands in the file at `url`, as it has them.
     static func entries(_ url: URL) throws -> [AIConfig.JSONValue] {
         guard case let .object(file) = try JSONDecoder().decode(AIConfig.JSONValue.self, from: Data(contentsOf: url)),
               case let .array(commands)? = file["customCommands"] else { return [] }
         return commands
     }
 
-    /// One command of each type that is fine.
     static let good = [
         #"{"name": "polite", "type": "prompt", "prompt": "Make it polite"}"#,
         #"{"name": "py", "type": "run", "argv": ["python3", "-c", "{input}"], "timeoutSeconds": 5}"#,
@@ -43,10 +37,6 @@ struct RefusedCustomCommandTests {
     ]
     static let goodNames = ["polite", "py", "top", "google", "sig", "jira"]
 
-    // MARK: - Refused alone
-
-    /// In each type, a field with a value of the wrong kind (one of its own, and one any type has): that command is
-    /// refused with its reason, the others (one of each type) and the rest of the file load, and it never runs.
     @Test(arguments: [
         (#"{"name": "bad", "type": "prompt", "prompt": 5}"#, Reason.wrongKind(field: "prompt", .text)),
         (#"{"name": "bad", "type": "prompt", "prompt": "x", "ascii": "yes"}"#, .wrongKind(field: "ascii", .trueOrFalse)),
@@ -78,13 +68,10 @@ struct RefusedCustomCommandTests {
         #expect(config.refusedCustomCommands.count == 1 && refused.name == "bad" && refused.reason == reason, "\(refused.reason)")
         #expect(refused.json == (try Self.json(entry)))
         #expect(config.unreadCustomCommands.isEmpty)
-        // Never run: not among the commands typed after @, nor a suggestion source.
         #expect(!Command.catalog(config.customCommands).contains { $0.name == "bad" })
         #expect(!config.customCommands.contains { $0.name == "bad" })
     }
 
-    /// No name or type (or null), a type or name that isn't text, not an object: refused alone too. A later version's
-    /// type with a name is still kept as one, not refused.
     @Test func withoutANameOrATypeOrNotAnObject() throws {
         let cases: [(String, Reason)] = [
             (#"{"type": "run", "argv": ["ls"]}"#, .missing(field: "name")),
@@ -106,8 +93,6 @@ struct RefusedCustomCommandTests {
         #expect(later.refusedCustomCommands.isEmpty && later.unreadCustomCommandNames == ["beam"])
     }
 
-    /// Every field a command writes has the kind of value it takes (`Refused.fields`), and only `insert` (any JSON) is
-    /// left out: a field added to `CustomCommand` without its kind is caught here.
     @Test func everyFieldOfACommandHasItsKind() throws {
         let full = CustomCommand(name: "a", type: .suggestions, summary: "", prompt: "", argv: [""], stdin: "", ascii: true,
                                  timeoutSeconds: 1.5, icon: "", color: "", url: "", text: "", prefix: "", minChars: 1, compare: "",
@@ -122,11 +107,6 @@ struct RefusedCustomCommandTests {
         }
     }
 
-    // MARK: - Kept
-
-    /// Rewriting the config never loses it: as Settings saves (`SettingsStore`, a command added: the list written again)
-    /// or written whole, its JSON is in the file as it was (a field this version doesn't know too), after the others; it
-    /// reads back refused.
     @Test func itsJSONIsWrittenBackAsItWas() throws {
         let entry = #"{"name": "wrong", "type": "suggestions", "prefix": "W-", "argv": ["/bin/echo"], "minChars": "two", "later": {"x": [1, true]}}"#
         let json = try Self.json(entry)
@@ -138,7 +118,6 @@ struct RefusedCustomCommandTests {
         #expect(saved.customCommands.map(\.name) == ["polite", "py", "terse"])
         #expect(saved.refusedCustomCommands.map(\.json) == [json] && saved.maxTokens == 1234)
 
-        // A later version's entry stays last.
         let later = #"{"name": "beam", "type": "hologram"}"#
         try Data(#"{"customCommands": [\#(later), \#(entry), \#(Self.good[4])]}"#.utf8).write(to: url)
         let config = try Config.load(from: url)
@@ -149,8 +128,6 @@ struct RefusedCustomCommandTests {
         #expect(read.unreadCustomCommands == config.unreadCustomCommands)
     }
 
-    /// Its name is taken, as a later version's command's is: no command saved in Settings may have it, and a built-in's
-    /// name given up (`freeBuiltinNames`) doesn't become it.
     @Test func itsNameIsTaken() throws {
         let config = try Config.load(from: Self.file([#"{"name": "jira", "type": "suggestions", "prefix": "J-", "argv": ["x"], "minChars": "two"}"#]))
         #expect(config.unreadCustomCommandNames == ["jira"])
@@ -162,10 +139,6 @@ struct RefusedCustomCommandTests {
         #expect(renaming.freeBuiltinNames(taken: []).map(\.new) == ["myownreply"])
     }
 
-    // MARK: - Settings
-
-    /// Settings → Commands lists unreadable commands, even though prompt commands moved to Settings → AI.
-    /// They say why they are unused and offer only Delete; Delete takes only that entry out of the file.
     @Test func settingsSayWhyAndDeleteIt() async throws {
         let url = try Self.file([Self.good[0], #"{"name": "wrong", "type": "suggestions", "prefix": "W-", "argv": ["/bin/echo"], "minChars": "two"}"#,
                                  #""just text""#])
@@ -188,16 +161,13 @@ struct RefusedCustomCommandTests {
         var config = try Config.load(from: url)
         #expect(config.customCommands.map(\.name) == ["polite"] && config.refusedCustomCommands.map(\.reason) == [.unreadable])
         #expect(config.maxTokens == 1234)
-        // One that isn't there (deleted meanwhile): nothing deleted.
         let again = await service.perform(SettingsAction(field: "commands.custom", name: "delete", item: "refused:1"))
         #expect((try? again.get()) == nil)
         config = try Config.load(from: url)
         #expect(config.customCommands.map(\.name) == ["polite"] && config.refusedCustomCommands.count == 1)
     }
 
-    /// What Settings says, for each kind of value and the other reasons, in English and Simplified Chinese.
     @Test func theReasonsAsSettingsSaysThem() async {
-        // The JSON is the test's own.
         func said(_ entry: String) -> String { UIText.describe(CustomCommand.Refused(try! Self.json(entry))) }
         await withInterfaceLanguage("en") {
             #expect(said(#"{"name": "a", "type": "run", "argv": "ls"}"#) == "This command isn't used: “argv” should be a list, [ … ]")

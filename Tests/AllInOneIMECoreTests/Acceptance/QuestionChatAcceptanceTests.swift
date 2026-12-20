@@ -3,20 +3,6 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the @question conversation (0.6.4) and its 0.7.3 answer keys, written from the spec
-// (spec-question-chat.md with its CHANGE 1 and CHANGE 2, and the coordinator's decisions after it), independently of
-// the implementation's own tests. Each test names the clause it checks ("conv" the conversation, "keys" CHANGE 1's keys,
-// "req" the requests, "ctx" the context limit, "limit" the round limit, "handoff" continuing elsewhere, "hist" the
-// history, "c2" CHANGE 2, "live" the live-data rule). 0.7.8 ("@question conversation: pickable drafts", the owner's,
-// 2026-12-10) replaces two of its rules, and the tests that pinned them say so: after an answer the "continue" line is
-// selected, no answer (point 3), and there is no round limit (point 8): "limit" now checks that none is left. The
-// provider is a Claude API endpoint stubbed at the HTTP level (`QCStubProtocol`), so what was sent can be read back;
-// `QCRig` does with the composer's effects what the input controller does.
-
-// MARK: - A provider that records every request
-
-/// Answers each request with "Answer: <the last user message as sent>" (or a reply queued for its host) as a streamed
-/// Claude API answer, and keeps every body. Other wires get an error (their bodies are still kept).
 final class QCStubProtocol: URLProtocol, @unchecked Sendable {
     enum Reply: Sendable {
         case answer(String)
@@ -106,11 +92,9 @@ final class QCStubProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-/// A Claude API request as it was sent.
 struct QCSent {
     var raw: Data
     var system: String
-    /// (role, text), oldest first.
     var messages: [(role: String, text: String)]
 
     init(_ data: Data) throws {
@@ -131,8 +115,6 @@ struct QCSent {
     var body: String { String(decoding: raw, as: UTF8.self) }
 }
 
-// MARK: - Keys
-
 private let qcAt = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 private let qcTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 private let qcShiftReturn = acceptanceShiftReturn
@@ -146,10 +128,6 @@ private func qcOptionDigit(_ n: Int) -> KeyEvent {
                     charactersIgnoringModifiers: String(n), modifiers: .option)
 }
 
-// MARK: - The input controller, stood in for
-
-/// A composer with a fake pinyin engine, wired to a `Converter` whose provider is `QCStubProtocol` at `host`, and a
-/// recent-questions file in a temp folder (never the user's).
 final class QCRig {
     let host: String
     let converter: Converter
@@ -162,14 +140,10 @@ final class QCRig {
     private let commands: [Command]
     private let selection: Composer.Selection?
     private let english: Bool
-    /// The programs on this Mac ("claude", "gemini", "kiro-cli", a custom agent's): which agents are installed.
     let programs: Set<String>
 
-    /// Secure input on: the composer is told, and requests are refused as the controller refuses them.
     var secure = false { didSet { let on = secure; composer.secureInputActive = { on } } }
-    /// The app has no AI (`AppProfile.noAI`): the composer's refusal.
     var noAI: String? { didSet { let refusal = noAI; composer.aiRefusal = { refusal } } }
-    /// `Config.rememberQuestions`.
     var rememberQuestions = true
 
     private(set) var log: [Composer.Effect] = []
@@ -177,9 +151,7 @@ final class QCRig {
     private(set) var replaced: [String] = []
     private(set) var copied: [String] = []
     private(set) var opened: [URL] = []
-    /// The agents started in Terminal with the conversation, in order (Claude Code by either effect).
     private(set) var launched: [(agent: AgentKind, prompt: String)] = []
-    /// What Claude Code was started with.
     var claudeCode: [String] { launched.filter { $0.agent == .claude }.map(\.prompt) }
     private(set) var notices: [String] = []
     private(set) var updates: [ConversionUpdate] = []
@@ -222,8 +194,6 @@ final class QCRig {
         composer.commands = commands
         if let selection { composer.readSelection = { selection } }
         if english { composer.setInputMode(.english) }
-        // As the controller does: the choices from the config and the agents whose program is here, @agent's first; a
-        // custom agent named by its program once it has a command.
         let config = self.config, programs = self.programs
         composer.handoffChoices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: {
             ChatHandoff.installed($0, in: config, program: programs.contains)
@@ -237,7 +207,6 @@ final class QCRig {
         composer.aiRefusal = { refusal }
     }
 
-    /// Another text field: a new composer, the same converter (its cache) and history file.
     func newField() {
         engine = FakeEngine()
         composer = Composer(engine: engine, actionKey: actionKey)
@@ -246,7 +215,6 @@ final class QCRig {
 
     var c: Composer { composer }
 
-    /// As the controller does before each key: the history, when nothing is being composed.
     private func reload() {
         guard !composer.isComposing else { return }
         composer.remembersQuestions = rememberQuestions
@@ -261,7 +229,6 @@ final class QCRig {
         return out
     }
 
-    /// Each character as a key (Space as the Space key).
     func type(_ text: String) async {
         for ch in text {
             if ch == " " { await key(spaceKey); continue }
@@ -282,14 +249,12 @@ final class QCRig {
         _ = composer.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: t + 0.1)
     }
 
-    /// "@", the palette letters, Tab: "@name ".
     func pick(_ letters: String) async {
         await key(qcAt)
         await type(letters)
         await key(qcTab)
     }
 
-    /// "@question <question>" ⏎, answered.
     func ask(_ question: String) async {
         await pick("q")
         #expect(composer.draft == "@question ")
@@ -297,14 +262,12 @@ final class QCRig {
         await key(enterKey)
     }
 
-    /// Types `question` after the answer shown and asks it with ⏎.
     @discardableResult
     func followUp(_ question: String) async -> [Composer.Effect] {
         await type(question)
         return await key(enterKey)
     }
 
-    /// A conversation of `rounds` rounds: "q1", then "q2" … as follow-ups.
     func converse(_ rounds: Int) async {
         await ask("q1")
         for n in stride(from: 2, through: rounds, by: 1) { await followUp("q\(n)") }
@@ -316,12 +279,9 @@ final class QCRig {
     var saved: QuestionHistory { QuestionHistory.load(from: historyURL) }
     var rows: [String] { composer.choices.filter { $0.kind != .original }.map(\.text) }
     var selected: String? { composer.choices.indices.contains(composer.highlighted) ? composer.choices[composer.highlighted].text : nil }
-    /// The panel as the user sees it, in English.
     var panel: PanelModel { PanelPresenter(config: config, language: "en").model(for: composer) }
-    /// The answer on the row the panel highlights; nil with no row highlighted (0.7.8: the "continue" line selected).
     var highlightedAnswer: String? { panel.highlighted == nil ? nil : selected }
 
-    /// ↑ (or ↓) until the panel highlights the row of `answer`, at most `limit` presses: whether it got there.
     @discardableResult
     func highlight(_ answer: String, with arrow: KeyEvent = upKey, limit: Int = 12) async -> Bool {
         for _ in 0..<limit where highlightedAnswer != answer { await key(arrow) }
@@ -381,7 +341,6 @@ final class QCRig {
         }
     }
 
-    /// Whether anything was asked of the model by `effects`.
     static func asks(_ effects: [Composer.Effect]) -> Bool {
         effects.contains {
             switch $0 {
@@ -392,7 +351,6 @@ final class QCRig {
     }
 }
 
-/// Effects that touch the text field, hand the conversation over or start anything in Terminal.
 func qcLeavesThePanel(_ effects: [Composer.Effect]) -> [Composer.Effect] {
     effects.filter {
         switch $0 {
@@ -403,16 +361,13 @@ func qcLeavesThePanel(_ effects: [Composer.Effect]) -> [Composer.Effect] {
     }
 }
 
-/// ⌥ and the number of `destination` among the choices shown (⌥1 the first).
 func qcOptionKey(for destination: ChatHandoff.Destination, in rig: QCRig) throws -> KeyEvent {
     let index = try #require(rig.c.handoffChoices.firstIndex(of: destination), "\(destination) not in \(rig.c.handoffChoices)")
     return qcOptionDigit(index + 1)
 }
 
-/// The answer the stub gives to `question` (sent as is).
 func qcAnswer(_ question: String) -> String { "Answer: " + question }
 
-/// @question's system prompt as release 0.6.3 sent it (55d496e).
 let qcSystem063 = "The user is typing in a text field on a Mac, and your reply is inserted at their cursor as is. Reply in the "
     + "language of their message unless they ask for another. Write plain text: line breaks only where they help (code, "
     + "steps, a short list), and code as plain lines with its indentation, exactly as it would be pasted into a file. No "
@@ -420,38 +375,27 @@ let qcSystem063 = "The user is typing in a text field on a Mac, and your reply i
     + "remarks. Answer the user's question accurately and concisely: two or three sentences, unless the question asks for "
     + "more. If you are not sure, say so briefly."
 
-/// "What is Rust?" as release 0.6.3 sent it, byte for byte: the Claude API, then OpenAI-compatible (55d496e).
 let qcGolden063Anthropic = #"{"max_tokens":6096,"messages":[{"content":"What is Rust?","role":"user"}],"model":"claude-haiku-5-5","output_config":{"effort":"low"},"stream":true,"system":"The user is typing in a text field on a Mac, and your reply is inserted at their cursor as is. Reply in the language of their message unless they ask for another. Write plain text: line breaks only where they help (code, steps, a short list), and code as plain lines with its indentation, exactly as it would be pasted into a file. No Markdown (no headings, bold, tables or code fences), no preamble such as \"Sure\" or \"Here is\", and no closing remarks. Answer the user's question accurately and concisely: two or three sentences, unless the question asks for more. If you are not sure, say so briefly."}"#
 let qcGolden063OpenAI = #"{"max_tokens":2000,"messages":[{"content":"The user is typing in a text field on a Mac, and your reply is inserted at their cursor as is. Reply in the language of their message unless they ask for another. Write plain text: line breaks only where they help (code, steps, a short list), and code as plain lines with its indentation, exactly as it would be pasted into a file. No Markdown (no headings, bold, tables or code fences), no preamble such as \"Sure\" or \"Here is\", and no closing remarks. Answer the user's question accurately and concisely: two or three sentences, unless the question asks for more. If you are not sure, say so briefly.","role":"system"},{"content":"What is Rust?","role":"user"}],"model":"test-model","stream":true}"#
 
-/// What 0.6.4 adds after 0.6.3's @question system prompt (the live-data rule; since 0.7.8 the drafts rule after it), read
-/// from a system prompt sent: nil when that prompt isn't 0.6.3's followed by " " and more.
 func qcLiveRule(in system: String) -> String? {
     guard system.hasPrefix(qcSystem063 + " "), system.count > qcSystem063.count + 1 else { return nil }
     return String(system.dropFirst(qcSystem063.count + 1))
 }
 
-/// The rule's own words, as a live-data rule should have them: a few of its subjects, and that it can't check.
 func qcLooksLikeTheLiveRule(_ rule: String) -> Bool {
     let lower = rule.lowercased()
     return ["weather", "news", "price", "score"].allSatisfy(lower.contains) && lower.contains("live information")
 }
 
-// MARK: - The tests
-
 @Suite("QuestionChatAcceptance")
 struct QuestionChatAcceptanceTests {
 
-    // MARK: The conversation
-
-    /// conv: the answer in, typing goes on as the next question (not a refine), ⏎ asks it, and the transcript grows a
-    /// round at a time, oldest first, the latest answer selected.
     @Test func conv_typingAfterAnAnswerIsAFollowUpThatReturnAsksAndTheTranscriptGrows() async throws {
         let rig = QCRig()
         await rig.ask("what is rust")
         #expect(rig.requestCount == 1 && rig.c.isQuestionChat && rig.c.chatRound == 1)
         #expect(rig.c.chatRounds == [QuestionChat.Round(question: "what is rust", answer: qcAnswer("what is rust"))])
-        // Typing: a line for the next question; nothing is sent yet.
         await rig.type("who made it")
         #expect(rig.c.refineLine == "who made it" && rig.requestCount == 1 && rig.c.isLevelTwo)
         let ask = await rig.key(enterKey)
@@ -459,22 +403,19 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.c.chatRound == 2 && rig.c.chatRounds.map(\.question) == ["what is rust", "who made it"])
         #expect(rig.c.chatRounds.map(\.answer) == [qcAnswer("what is rust"), qcAnswer("who made it")])
         #expect(rig.c.refineLine == nil || rig.c.refineLine == "")
-        // A third round.
         await rig.followUp("when")
         #expect(rig.requestCount == 3 && rig.c.chatRound == 3)
         #expect(rig.c.chatRounds.map(\.question) == ["what is rust", "who made it", "when"])
-        // Every round's answer is a row, numbered 1… in round order; the questions aren't rows; the latest is selected.
         #expect(rig.c.choices.map(\.text) == [qcAnswer("what is rust"), qcAnswer("who made it"), qcAnswer("when")])
         #expect(rig.c.choices.map(\.label) == ["1", "2", "3"])
         #expect(rig.selected == qcAnswer("when"))
         #expect(rig.committed.isEmpty)
     }
 
-    /// conv: pinyin in the next question goes through the engine as usual; ⏎ asks what it makes.
     @Test func conv_aFollowUpCanBeTypedInPinyin() async throws {
         let rig = QCRig()
         await rig.ask("greet me")
-        rig.shiftTap(at: 10)  // to Chinese
+        rig.shiftTap(at: 10)
         await rig.type("nihao")
         #expect(rig.requestCount == 1)
         await rig.key(enterKey)
@@ -483,8 +424,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.c.chatRounds.last?.question == "你好")
     }
 
-    /// CHANGE 1: Space while typing is a space in the question. Owner 2026-11-15: Space with nothing typed does nothing
-    /// (it no longer inserts the selected answer): the conversation stays, nothing is asked; ⇧⏎ inserts it.
     @Test func keys_spaceIsASpaceWhileTypingAndDoesNothingWithNothingTyped() async throws {
         let rig = QCRig()
         await rig.ask("what is rust")
@@ -492,7 +431,7 @@ struct QuestionChatAcceptanceTests {
         await rig.key(spaceKey)
         await rig.type("it")
         #expect(rig.c.refineLine == "who made it" && rig.committed.isEmpty)
-        for _ in "who made it" { await rig.key(backspaceKey) }  // ⌫ clears it (Esc would close: owner 2026-11-15)
+        for _ in "who made it" { await rig.key(backspaceKey) }
         #expect(rig.c.isLevelTwo && rig.c.refineText.isEmpty && rig.c.chatRound == 1 && rig.committed.isEmpty)
         let space = await rig.key(spaceKey)
         #expect(!QCRig.asks(space) && qcLeavesThePanel(space).isEmpty, "Space with nothing typed did: \(space)")
@@ -502,7 +441,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.committed == [qcAnswer("what is rust")] && !rig.c.isComposing)
     }
 
-    /// ⇧⏎ inserts the selected answer even with a follow-up half typed, which is dropped (nothing asked).
     @Test func keys_shiftReturnInsertsTheSelectedAnswerAndDropsAHalfTypedFollowUp() async throws {
         let rig = QCRig()
         await rig.converse(2)
@@ -513,7 +451,6 @@ struct QuestionChatAcceptanceTests {
         #expect(!rig.committed.joined().contains("and th") && !rig.c.isComposing)
     }
 
-    /// CHANGE 1: any round's answer: a digit picks it and inserts it at once.
     @Test func keys_aDigitInsertsThatRoundsAnswer() async throws {
         for n in 1...3 {
             let rig = QCRig()
@@ -524,9 +461,6 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// ↑/↓ move between the answers and ⇧⏎ inserts the one selected. 0.7.8 ("pickable drafts", point 3, the owner's):
-    /// the selection starts on the "continue" line, no answer highlighted (it was the latest); ↑ moves into the answers,
-    /// the row it lands on first is the implementer's; then ↑ goes to the earlier answer, ↓ to the later one.
     @Test func keys_upAndDownMoveBetweenAnswersAndShiftReturnInsertsIt() async throws {
         let rig = QCRig()
         await rig.converse(3)
@@ -534,7 +468,6 @@ struct QuestionChatAcceptanceTests {
         await rig.key(upKey)
         let answers = ["q1", "q2", "q3"].map(qcAnswer)
         let entered = try #require(rig.highlightedAnswer.flatMap(answers.firstIndex(of:)), "↑ highlighted no answer")
-        // From the latest (or the middle): ↑ the earlier one, ↓ back; from the first: ↓ the next, ↑ back.
         let (there, back) = entered > 0 ? (upKey, downKey) : (downKey, upKey)
         let other = entered > 0 ? entered - 1 : entered + 1
         await rig.key(there)
@@ -548,7 +481,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.committed == [qcAnswer("q2")] && rig.requestCount == 3)
     }
 
-    /// CHANGE 1: clicking an answer inserts it.
     @Test func keys_clickingAnAnswerInsertsIt() async throws {
         let rig = QCRig()
         await rig.converse(3)
@@ -560,9 +492,6 @@ struct QuestionChatAcceptanceTests {
         #expect(other.committed == [qcAnswer("q2")])
     }
 
-    /// CHANGE 1: ⌘C copies the selected answer (the latest, or the one moved to), and the conversation stays up. 0.7.8
-    /// (point 3): with the "continue" line selected, no row, "the latest" is what ⇧⏎ there inserts (point 4), the latest
-    /// answer; ↑ moves into the answers (point 3), up to the first.
     @Test func keys_commandCCopiesTheSelectedAnswer() async throws {
         let rig = QCRig()
         await rig.converse(2)
@@ -575,7 +504,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.c.chatRound == 2 && rig.committed.isEmpty && rig.c.isQuestionChat)
     }
 
-    /// CHANGE 1: a long answer (several lines) is one selectable item, inserted whole.
     @Test func keys_aLongAnswerIsOneItem() async throws {
         let rig = QCRig()
         let long = "Line one of the answer.\nLine two of the answer.\nLine three of the answer."
@@ -587,21 +515,18 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.committed.first?.contains("Line one") == true && rig.committed.first?.contains("Line three") == true)
     }
 
-    /// ⏎ with nothing typed inserts nothing and keeps the conversation panel.
     @Test func keys_returnWithNothingTypedKeepsTheConversation() async throws {
         let rig = QCRig()
         await rig.ask("what is rust")
         let out = await rig.key(enterKey)
         #expect(!QCRig.asks(out) && rig.requestCount == 1)
         #expect(rig.committed.isEmpty && rig.c.isQuestionChat && rig.c.isComposing)
-        // At a later round too.
         let later = QCRig()
         await later.converse(2)
         await later.key(enterKey)
         #expect(later.requestCount == 2 && later.committed.isEmpty && later.c.isQuestionChat)
     }
 
-    /// Coordinator: the action key (⌥Space here) and ⏎ send a typed follow-up.
     @Test func keys_theActionKeySendsATypedFollowUp() async throws {
         let rig = QCRig(actionKey: .optionSpace)
         await rig.pick("q")
@@ -616,11 +541,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requestCount == 3 && rig.committed.isEmpty && rig.c.chatRounds.last?.question == "and")
     }
 
-    // MARK: ⌫ and Esc
-
-    /// ⌫ (owner 2026-11-15: this was Esc's, and is now ⌫'s alone): the text typed is deleted first, then the choices
-    /// (⌘⏎) are hidden, then a round goes (the last Q and A are dropped, and not sent again), and at round 1 the
-    /// conversation is left as before (back to the question's text).
     @Test func back_backspaceDeletesTheTextThenHidesTheChoicesThenGoesBackARoundThenLeaves() async throws {
         let rig = QCRig()
         await rig.converse(3)
@@ -628,35 +548,26 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.c.showsHandoff)
         await rig.type("more")
         #expect(rig.c.refineLine == "more")
-        // 1. The text.
         for _ in "more" { await rig.key(backspaceKey) }
         #expect(rig.c.refineText.isEmpty && rig.c.chatRound == 3)
         #expect(rig.c.showsHandoff, "⌫ with text typed only deletes it")
-        // 2. The choices.
         await rig.key(backspaceKey)
         #expect(!rig.c.showsHandoff && rig.c.chatRound == 3 && rig.c.isQuestionChat)
-        // 3. A round back: the latest answer is round 2's, selected.
         await rig.key(backspaceKey)
         #expect(rig.c.chatRound == 2 && rig.c.chatRounds.map(\.question) == ["q1", "q2"])
         #expect(rig.c.choices.map(\.text) == [qcAnswer("q1"), qcAnswer("q2")] && rig.selected == qcAnswer("q2"))
         await rig.key(backspaceKey)
         #expect(rig.c.chatRound == 1 && rig.c.chatRounds.map(\.question) == ["q1"] && rig.c.isLevelTwo)
-        // The round dropped isn't sent with the next question.
         await rig.followUp("q2b")
         let last = try #require(rig.requests.last)
         #expect(last.messages.map(\.text) == ["q1", qcAnswer("q1"), "q2b"])
-        // The saved thread is the conversation as it now is (the saved-answer-replaces rule).
         #expect(rig.saved.entries.map { $0.thread.map(\.question) } == [["q1", "q2b"]])
         await rig.key(backspaceKey)
-        // 4. At round 1: left, back to the question as typed; nothing inserted, nothing asked.
         await rig.key(backspaceKey)
         #expect(!rig.c.isLevelTwo && rig.c.draft == "@question q1")
         #expect(rig.committed.isEmpty && rig.requestCount == 4)
     }
 
-    /// Esc (owner 2026-11-15): at any round, whatever is typed on the line and with the choices (⌘⏎) shown or not, the
-    /// panel closes at once and nothing goes into the field: it no longer clears the line, hides the choices, goes back a
-    /// round or goes back to the question's text. Nothing is asked; the conversation stays in the recent questions.
     @Test(arguments: [1, 3])
     func esc_closesThePanelAtOnceAtAnyRoundLeavingNothing(round: Int) async throws {
         for line in ["", "more"] {
@@ -680,10 +591,6 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    // MARK: The requests
-
-    /// req: a follow-up is a multi-turn request: the same system prompt, the earlier questions and answers as user and
-    /// assistant turns, then the new question, as plain messages (not the `<refine>` wording).
     @Test func req_followUpsAreMultiTurnWithPlainUserMessages() async throws {
         let rig = QCRig()
         await rig.converse(3)
@@ -694,12 +601,10 @@ struct QuestionChatAcceptanceTests {
         #expect(sent[1].messages.map(\.text) == ["q1", qcAnswer("q1"), "q2"])
         #expect(sent[2].messages.map(\.role) == ["user", "assistant", "user", "assistant", "user"])
         #expect(sent[2].messages.map(\.text) == ["q1", qcAnswer("q1"), "q2", qcAnswer("q2"), "q3"])
-        // The same system prompt every round, nothing about refining in it or in the turns.
         #expect(sent[1].system == sent[0].system && sent[2].system == sent[0].system)
         for request in sent {
             #expect(!request.body.contains("<refine>") && !request.body.contains("refine"), "\(request.body)")
         }
-        // The rest of the request (model, limits, stream) as round 1's.
         func others(_ s: QCSent) throws -> NSDictionary {
             var json = try #require(try JSONSerialization.jsonObject(with: s.raw) as? [String: Any])
             json["messages"] = nil
@@ -708,9 +613,6 @@ struct QuestionChatAcceptanceTests {
         #expect(try others(sent[2]) == others(sent[0]))
     }
 
-    /// req: round 1 is byte for byte 0.6.3's @question request, apart from the rules added at the end of its system
-    /// prompt: the live-data rule and, since 0.7.8, the drafts rule right after it (`AcceptanceLiveRule.added`), nothing
-    /// else (Claude API, through the panel; OpenAI-compatible, through the converter).
     @Test func req_roundOneIsByteIdenticalTo063ApartFromTheLiveDataAndDraftsRules() async throws {
         let rig = QCRig()
         await rig.ask("What is Rust?")
@@ -720,15 +622,12 @@ struct QuestionChatAcceptanceTests {
         #expect(" " + rule == AcceptanceLiveRule.added, "added: \(rule)")
         #expect(AcceptanceLiveRule.strip(first.body, question: true) == qcGolden063Anthropic, "sent \(first.body)")
 
-        // OpenAI-compatible.
         let openai = QCRig { $0.provider = .openai }
         do { for try await _ in openai.converter.generate(.question, input: "What is Rust?") {} } catch {}
         let body = String(decoding: try #require(openai.rawBodies.first), as: UTF8.self)
         #expect(AcceptanceLiveRule.strip(body, question: true) == qcGolden063OpenAI, "sent \(body)")
     }
 
-    /// req: values hidden from the AI are hidden in every round's turns (the questions and the answers sent back), each
-    /// with the same placeholder throughout; the answers shown have the real values back.
     @Test func req_redactionAppliesToEveryRound() async throws {
         let rig = QCRig { $0.redaction = RedactionSettings(enabled: true, customWords: ["Phoenix"]) }
         let phone = "+86 138 0013 8000"
@@ -747,19 +646,15 @@ struct QuestionChatAcceptanceTests {
                 for secret in secrets { #expect(!message.text.contains(secret), "request \(n + 1) \(message.role): \(message.text)") }
             }
         }
-        // The word has one placeholder, the same in every turn of the last request.
         let third = sent[2].messages.map(\.text)
         let placeholder = try #require(third[0].components(separatedBy: " ").first { $0.hasPrefix("[") && $0.contains("_") })
         #expect(third[0] == "is \(placeholder) on track")
         #expect(third[2].hasSuffix("about \(placeholder)") && third[4] == "and \(placeholder) again")
         #expect(third[1].contains(placeholder) && third[3].contains(placeholder))
-        // What is shown has the real values.
         #expect(rig.c.chatRounds.map(\.answer) == [qcAnswer("is Phoenix on track"), qcAnswer("call \(phone) about Phoenix"),
                                                    qcAnswer("and Phoenix again")])
     }
 
-    /// req: a follow-up is cached like other conversions: the same conversation in another field isn't sent again;
-    /// another question is.
     @Test func req_followUpsAreCached() async throws {
         let rig = QCRig()
         await rig.converse(2)
@@ -772,14 +667,11 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requestCount == 3)
     }
 
-    // MARK: The context limit
-
     func appleModelSize(_ request: AppleModelRequest) -> Int {
         AppleModel.estimatedTokens(request.instructions) + AppleModel.estimatedTokens(request.prompt)
             + request.examples.reduce(0) { $0 + AppleModel.estimatedTokens($1.prompt) + AppleModel.estimatedTokens($1.response) }
     }
 
-    /// Four long rounds and a last question, as the composer keeps them.
     func longConversation() -> (first: String, turns: [Refinement.Turn], questions: [String], answers: [String]) {
         let questions = (1...5).map { "question number \($0)?" }
         let answers = (1...4).map { "Start of answer \($0). " + String(repeating: "Some words of the answer. ", count: 160) + "End of answer \($0)." }
@@ -789,10 +681,6 @@ struct QuestionChatAcceptanceTests {
         return (questions[0], turns, questions, answers)
     }
 
-    /// ctx: on the on-device model a conversation too long for the context is fitted: the oldest answers' middles or
-    /// the oldest rounds go first, the last question goes whole, and the update says "shortened". It is then answered
-    /// (the framework would refuse a request that doesn't fit). With 8K (macOS 27) at least as much is kept as with 4K;
-    /// where the whole conversation fits, it goes whole and nothing is said.
     @Test func ctx_theOnDeviceModelGetsAShortenedConversationAndSaysSo() async throws {
         let (first, turns, questions, answers) = longConversation()
         var wholeAnswers: [Int: Int] = [:]
@@ -812,18 +700,15 @@ struct QuestionChatAcceptanceTests {
             #expect(contextSize != 4096 || final.shortened, "4K: this conversation can't fit whole")
             #expect(request.prompt == questions[4], "\(contextSize): the last question whole")
             #expect(appleModelSize(request) + room <= contextSize)
-            // What's left of the earlier rounds is in order, the newest kept; shortening goes from the oldest.
             let kept = request.examples
             #expect(!kept.isEmpty && kept.count <= 4)
             let offset = 4 - kept.count
             for (i, example) in kept.enumerated() { #expect(example.prompt == questions[offset + i], "\(contextSize)") }
             let whole = kept.enumerated().map { $0.element.response == answers[offset + $0.offset] }
-            // Once an answer is whole, every newer one is too.
             if let firstWhole = whole.firstIndex(of: true) { #expect(whole[firstWhole...].allSatisfy { $0 }, "\(contextSize): \(whole)") }
             #expect(whole.last == true, "\(contextSize): the newest answer should be kept whole here")
             for (i, example) in kept.enumerated() where !whole[i] {
                 let answer = answers[offset + i]
-                // A shortened answer keeps its start (or its end) and is shorter.
                 #expect(example.response.count < answer.count)
                 #expect(example.response.hasPrefix("Start of answer \(offset + i + 1)") || example.response.hasSuffix("End of answer \(offset + i + 1)."))
             }
@@ -833,7 +718,6 @@ struct QuestionChatAcceptanceTests {
         #expect((wholeAnswers[8192] ?? 0) >= (wholeAnswers[4096] ?? 0))
     }
 
-    /// ctx: a conversation that fits is sent whole to the on-device model, and nothing is said.
     @Test func ctx_aShortConversationIsSentWholeOnDevice() async throws {
         let model = ScriptedAppleModel(.frameworkLike("Fine."), contextSize: 4096)
         let converter = AppleAcceptance.converter(AppleAcceptance.apple(), model)
@@ -846,8 +730,6 @@ struct QuestionChatAcceptanceTests {
         #expect(request.prompt == "who made it?")
     }
 
-    /// Coordinator: only conversations on the on-device model are trimmed: another provider gets the whole of a long
-    /// one, not said to be shortened.
     @Test func ctx_otherProvidersGetTheWholeConversation() async throws {
         let rig = QCRig()
         let (first, turns, questions, answers) = longConversation()
@@ -865,11 +747,6 @@ struct QuestionChatAcceptanceTests {
         #expect(!update.shortened)
     }
 
-    // MARK: The round limit (none since 0.7.8)
-
-    /// limit, 0.7.8 ("pickable drafts", point 8, the owner's: "这个不限制轮数了"): there is no 5th (or any) last answer:
-    /// after it the next-question line is still there, no hand-off row; typing then ⏎ asks a 6th question in the panel,
-    /// and nothing typed is inserted.
     @Test func limit_afterTheFifthAnswerNoHandoffRowAndASixthQuestionIsAsked() async throws {
         let rig = QCRig()
         await rig.converse(4)
@@ -877,7 +754,6 @@ struct QuestionChatAcceptanceTests {
         await rig.followUp("q5")
         #expect(rig.requestCount == 5 && rig.c.chatRound == 5)
         #expect(!rig.c.showsHandoff && rig.panel.handoff == nil && rig.panel.input != nil)
-        // A 6th question is asked here.
         await rig.type("tell me more")
         let out = await rig.key(enterKey)
         #expect(rig.requestCount == 6 && QCRig.asks(out) && rig.c.chatRound == 6 && !rig.c.showsHandoff)
@@ -885,8 +761,6 @@ struct QuestionChatAcceptanceTests {
         #expect(!rig.committed.contains { $0.contains("tell me more") } && rig.launched.isEmpty)
     }
 
-    /// limit: the text typed goes with the hand-off as its first message (here, to Claude Code), at any round: 0.7.8
-    /// (point 8) the choices come only with ⌘⏎, and what was typed before it stays for them.
     @Test func limit_typingThenCommandReturnIsTheHandoffsFirstMessage() async throws {
         let rig = QCRig { $0.questionContinueIn = [.claudeCode, .copy] }
         await rig.converse(5)
@@ -901,11 +775,7 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requestCount == 5)
     }
 
-    /// Coordinator (after review, unchanged by the agent hand-off): ⏎ with text while the choices are shown only shows
-    /// them: no agent is started, nothing opened or copied, the text stays for the hand-off, and ⌥1–⌥9 is needed to
-    /// pick where it goes. 0.7.8 (point 8): the choices are shown by ⌘⏎ only, never by a last round.
     @Test func limit_returnWithTextWhileTheChoicesAreShownOnlyShowsThem() async throws {
-        // The default choices with two agents installed: @agent's (Claude Code by default) on ⌥1, then Gemini CLI.
         let rig = QCRig(programs: ["claude", "gemini"])
         await rig.converse(5)
         await rig.key(qcCommandReturn)
@@ -916,13 +786,10 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requestCount == 5 && rig.committed.isEmpty)
         #expect(rig.c.isQuestionChat && rig.c.showsHandoff, "the choices should be shown")
         #expect(rig.c.refineText == "tell me more", "the text typed should stay, for the hand-off")
-        // ⌥1 then hands it off, with the text.
         await rig.key(qcOptionDigit(1))
         #expect(rig.claudeCode.count == 1 && rig.claudeCode.first?.hasSuffix("tell me more") == true)
     }
 
-    /// limit: after many rounds (12, past the old limit's most, 10) ⇧⏎ on the empty line inserts the latest answer and
-    /// digits pick answers (no versions here: the rows are every round's answer, point 2).
     @Test func limit_shiftReturnAndDigitsInsertAnswersAfterManyRounds() async throws {
         let rig = QCRig()
         await rig.converse(12)
@@ -935,8 +802,6 @@ struct QuestionChatAcceptanceTests {
         #expect(digits.committed == [qcAnswer("q2")] && digits.opened.isEmpty && digits.copied.isEmpty)
     }
 
-    /// limit: ⌫ with nothing typed goes back a round, where the question can be asked again; never a hand-off. Owner
-    /// 2026-11-15: that is ⌫'s, no longer Esc's; Esc closes the panel, nothing inserted.
     @Test func limit_backspaceGoesBackARoundAndEscCloses() async throws {
         let rig = QCRig()
         await rig.converse(5)
@@ -951,11 +816,8 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.copied.isEmpty && rig.opened.isEmpty && rig.launched.isEmpty)
     }
 
-    /// limit, 0.7.8 (point 8): the rounds are no longer a setting. A config that still has `questionRounds` (2, the old
-    /// least) limits nothing: past 2 and past 10 (the old most) the questions are asked in the panel, no hand-off.
     @Test func limit_anOldRoundsSettingLimitsNothing() async throws {
         let old = try JSONDecoder().decode(Config.self, from: Data(#"{"questionRounds": 2, "questionContinueIn": ["chatgpt", "copy"]}"#.utf8))
-        // That config, with the rig's provider (the stub).
         let two = QCRig { config in
             var file = old
             (file.provider, file.anthropic, file.openai) = (config.provider, config.anthropic, config.openai)
@@ -971,42 +833,32 @@ struct QuestionChatAcceptanceTests {
         #expect(eleven.c.showsHandoff && eleven.requestCount == 11)
     }
 
-    /// limit, 0.7.8 (point 8): a config file that still has `questionRounds` (any value: out of the old 2–10 too) loads,
-    /// the rest of it read; `questionContinueIn` is read and kept as before.
     @Test func limit_anOldConfigWithTheRoundsStillLoads() throws {
         func decoded(_ json: String) throws -> Config { try JSONDecoder().decode(Config.self, from: Data(json.utf8)) }
         for rounds in ["1", "2", "7", "10", "50"] {
             let config = try decoded(#"{"questionRounds": "# + rounds + #", "maxTokens": 1234, "questionContinueIn": ["gemini", "copy"]}"#)
             #expect(config.maxTokens == 1234 && config.questionContinueIn == [.gemini, .copy], "questionRounds \(rounds)")
         }
-        // Through a save and a load.
         var config = Config.default
         config.questionContinueIn = [.gemini, .copy]
         let back = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(back.questionContinueIn == [.gemini, .copy])
-        // The names in the spec, the agents' too, in the order written; a name this version doesn't know is left out.
         let names = try decoded(#"{"questionContinueIn": ["kiroCLI","claudeCode","geminiCLI","customAgent","claudeWeb","chatgpt","gemini","copy"]}"#)
         #expect(names.questionContinueIn == [.kiroCLI, .claudeCode, .geminiCLI, .customAgent, .claudeWeb, .chatgpt, .gemini, .copy])
         #expect(try decoded(#"{"questionContinueIn": ["geminiCLI","someFutureAgent","copy"]}"#).questionContinueIn == [.geminiCLI, .copy])
         config.questionContinueIn = [.customAgent, .kiroCLI, .geminiCLI, .claudeCode]
         let agents = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(agents.questionContinueIn == [.customAgent, .kiroCLI, .geminiCLI, .claudeCode])
-        // `claudeCode` is Claude Code, whatever @agent hands to.
         var gemini = try decoded(#"{"agent": "gemini", "questionContinueIn": ["claudeCode"]}"#)
         #expect(gemini.agent == .gemini && gemini.questionContinueIn == [.claudeCode])
         gemini = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(gemini))
         #expect(gemini.agent == .gemini && gemini.questionContinueIn == [.claudeCode])
     }
 
-    // MARK: Continuing elsewhere
-
-    /// Coordinator: ⌘⏎ opens the choices at any round (round 1 here), numbered 1, 2 …; ⌥1–⌥9 pick one while they're shown; digits still
-    /// pick answers; ⌫ hides them (owner 2026-11-15: Esc there closes the panel instead).
     @Test func handoff_commandReturnOpensTheChoicesAtAnyRound() async throws {
         let beforeChoices = QCRig()
         await beforeChoices.ask("what is rust")
         #expect(!beforeChoices.c.showsHandoff)
-        // ⌥1 before the choices are shown must not hand the conversation off.
         await beforeChoices.key(qcOptionDigit(1))
         #expect(beforeChoices.copied.isEmpty && beforeChoices.opened.isEmpty && beforeChoices.launched.isEmpty)
 
@@ -1016,7 +868,6 @@ struct QuestionChatAcceptanceTests {
         await rig.key(qcCommandReturn)
         #expect(rig.c.showsHandoff && rig.requestCount == 1 && rig.committed.isEmpty)
         #expect(rig.c.handoffChoices.contains(.copy))
-        // 0.7.5 (owner): each choice shows its plain number; the footer says "⌥+number continue" once. Key hints.
         let numbers = rig.c.handoffChoices.indices.map { String($0 + 1) }
         var noHints = rig.config
         noHints.keyHints = false
@@ -1038,18 +889,15 @@ struct QuestionChatAcceptanceTests {
         await rig.key(backspaceKey)
         #expect(!rig.c.showsHandoff && rig.c.isQuestionChat)
         await rig.key(qcCommandReturn)
-        // Copy, by its number among the choices.
         await rig.key(try qcOptionKey(for: .copy, in: rig))
         #expect(rig.copied.count == 1 && rig.committed.isEmpty && !rig.c.isComposing)
 
-        // A digit with the choices shown still picks an answer.
         let digits = QCRig()
         await digits.converse(2)
         await digits.key(qcCommandReturn)
         await digits.key(k("1"))
         #expect(digits.committed == [qcAnswer("q1")] && digits.copied.isEmpty && digits.opened.isEmpty)
 
-        // Esc with the choices shown closes the panel (owner 2026-11-15): nothing handed over or inserted.
         let esc = QCRig()
         await esc.ask("what is rust")
         await esc.key(qcCommandReturn)
@@ -1060,14 +908,11 @@ struct QuestionChatAcceptanceTests {
         #expect(esc.requestCount == 1)
     }
 
-    /// Coordinator (after review): ⌘⏎ while an answer is streaming (round 1's, or a follow-up's) is the input method's:
-    /// consumed, not passed to the app; nothing is inserted or handed over, and the answer still comes in.
     @Test func handoff_commandReturnWhileAnswerStreamsIsConsumed() async throws {
-        // Round 1's answer coming in.
         let first = QCRig()
         await first.pick("q")
         await first.type("q1")
-        let start = first.c.handleKeyDown(enterKey).effects  // not performed: the answer is still to come
+        let start = first.c.handleKeyDown(enterKey).effects
         #expect(QCRig.asks(start))
         let during = first.c.handleKeyDown(qcCommandReturn)
         #expect(during.handled, "⌘⏎ during round 1's answer went to the app")
@@ -1076,7 +921,6 @@ struct QuestionChatAcceptanceTests {
         _ = first.c.receive(ConversionResult(versions: [CandidateLine("A1", isComplete: true)]), isFinal: true, id: 1)
         #expect(first.c.isQuestionChat && first.c.chatRounds.map(\.answer) == ["A1"])
 
-        // A follow-up's answer coming in.
         let later = QCRig()
         await later.ask("q1")
         await later.type("q2")
@@ -1091,9 +935,6 @@ struct QuestionChatAcceptanceTests {
         #expect(later.committed.isEmpty && later.launched.isEmpty && later.opened.isEmpty)
     }
 
-    /// Coordinator (after review): a question about a selection hands off without the `<selected_text>` tags: the
-    /// question's line is the question alone, and the selection is a block of its own (once, before the answer). The
-    /// selection in the field is left as it is. The same for every agent and the web.
     @Test func handoff_aSelectionIsItsOwnBlockWithoutTags() async throws {
         let selected = "Error 404 at the users page"
         for destination in [ChatHandoff.Destination.copy, .claudeCode, .geminiCLI, .kiroCLI, .customAgent, .claudeWeb] {
@@ -1133,11 +974,9 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// handoff: Claude Code gets the transcript, "Let's continue this discussion" (English), then the follow-up typed;
-    /// the panel closes and nothing is inserted.
     @Test func handoff_claudeCodeGetsTheTranscriptAndTheContinuation() async throws {
         let rig = QCRig()
-        rig.c.chatMessages = .chinese  // the hand-off text is English whatever the interface's language
+        rig.c.chatMessages = .chinese
         await rig.converse(2)
         await rig.key(qcCommandReturn)
         await rig.type("and in 2020")
@@ -1153,7 +992,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requestCount == 2)
     }
 
-    /// handoff: Copy puts the conversation on the clipboard as Markdown, "**Q:**" and "**A:**" lines in order.
     @Test func handoff_copyIsMarkdownWithQAndALines() async throws {
         let rig = QCRig { $0.questionContinueIn = [.copy] }
         await rig.converse(2)
@@ -1165,7 +1003,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.committed.isEmpty && !rig.c.isComposing)
     }
 
-    /// handoff: Claude and ChatGPT on the web: the text in `?q=` when it fits a safe length.
     @Test func handoff_theWebGetsTheTextInTheAddressWhenItFits() async throws {
         let rig = QCRig { $0.questionContinueIn = [.claudeWeb, .chatgpt] }
         await rig.ask("what is a & b + c # d = e?")
@@ -1187,8 +1024,6 @@ struct QuestionChatAcceptanceTests {
         #expect(chat.absoluteString.components(separatedBy: "?q=").last?.removingPercentEncoding?.contains("what is rust") == true)
     }
 
-    /// handoff: too long for an address: the conversation on the clipboard, the site opened without it, and the notice
-    /// says to paste it.
     @Test func handoff_aLongConversationGoesOnTheClipboard() async throws {
         let rig = QCRig { $0.questionContinueIn = [.claudeWeb, .chatgpt] }
         QCStubProtocol.enqueue(rig.host, .answer(String(repeating: "长回答。", count: 1500)))
@@ -1202,8 +1037,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.notices.contains { $0.lowercased().contains("clipboard") && $0.lowercased().contains("paste") }, "\(rig.notices)")
     }
 
-    /// handoff: the length rule itself (about 6000 characters): short text in the address, long text on the clipboard,
-    /// and no address longer than the limit.
     @Test func handoff_theLengthRule() throws {
         #expect((5000...7000).contains(ChatHandoff.maxURLLength))
         for destination in [ChatHandoff.Destination.claudeWeb, .chatgpt] {
@@ -1221,19 +1054,16 @@ struct QuestionChatAcceptanceTests {
                 }
             }
         }
-        // Gemini: copied, its app opened (no prefill).
         switch ChatHandoff.action(.gemini, prompt: "hi", copied: "copied") {
         case let .open(url, clipboard): #expect(url.absoluteString == "https://gemini.google.com/app" && clipboard == "hi")
         default: Issue.record("gemini: not opened")
         }
     }
 
-    /// Every agent's program, and the names of the agents a note may name.
     static let allPrograms: Set<String> = ["claude", "gemini", "kiro-cli", "muse"]
     static let agentNames = ["Claude Code", "Gemini CLI", "Kiro CLI", "muse"]
     static let web: [ChatHandoff.Destination] = [.claudeWeb, .chatgpt, .copy]
 
-    /// The choices for `picked` with the agents whose programs are `programs` (a custom agent's command: "muse --").
     func choices(_ configured: [ChatHandoff.Destination]? = nil, picked: AgentKind, programs: Set<String>,
                  agentCommand: [String] = ["muse", "--"]) -> [ChatHandoff.Destination] {
         var config = Config.default
@@ -1243,9 +1073,6 @@ struct QuestionChatAcceptanceTests {
         return ChatHandoff.choices(configured, picked: picked, installed: { ChatHandoff.installed($0, in: fixed, program: programs.contains) })
     }
 
-    /// The agent hand-off (spec change, 2026-10-16): by default @agent's agent first (⌥1), then every other installed
-    /// agent in the order Claude Code, Gemini CLI, Kiro CLI, the custom one, then Claude on the web, ChatGPT and Copy.
-    /// Gemini on the web stays opt-in.
     @Test func handoff_theDefaultChoicesPickedAgentFirstThenTheOtherInstalledAgentsThenTheWeb() async throws {
         #expect(Config.default.questionContinueIn == nil && Config.default.agent == .claude)
         let all = Self.allPrograms
@@ -1256,11 +1083,9 @@ struct QuestionChatAcceptanceTests {
         #expect(choices(picked: .claude, programs: ["claude"]) == [.claudeCode] + Self.web)
         #expect(choices(picked: .claude, programs: []) == Self.web)
         #expect(!choices(picked: .gemini, programs: all).contains(.gemini), "Gemini on the web is opt-in")
-        // The same through the defaults themselves.
         #expect(ChatHandoff.defaultChoices(picked: .kiro, installed: { $0 == .kiro || $0 == .claude }) == [.kiroCLI, .claudeCode] + Self.web)
         #expect(ChatHandoff.defaultChoices(picked: .claude, installed: { _ in false }) == Self.web)
 
-        // In the panel: @agent hands to Gemini CLI, Claude Code is installed too.
         let rig = QCRig(programs: ["claude", "gemini"]) { $0.agent = .gemini }
         await rig.ask("what is rust")
         await rig.key(qcCommandReturn)
@@ -1269,8 +1094,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.launched.map(\.agent) == [.gemini], "⌥1 started \(rig.launched.map(\.agent))")
     }
 
-    /// The agent hand-off: another agent (Gemini CLI, Kiro CLI, a custom one) gets the conversation as Claude Code does,
-    /// started as @agent starts it, and the note names the agent it opened.
     @Test func handoff_anotherAgentGetsTheConversationAndTheNoteNamesIt() async throws {
         for (agent, name) in [(AgentKind.gemini, "Gemini CLI"), (.kiro, "Kiro CLI"), (.custom, "muse")] {
             let rig = QCRig(programs: Self.allPrograms) {
@@ -1289,15 +1112,12 @@ struct QuestionChatAcceptanceTests {
             #expect(prompt.contains("**Q:** q1") && prompt.contains("**A:** " + qcAnswer("q2")), "\(agent): \(prompt)")
             #expect(prompt.contains("Let's continue this discussion") && prompt.hasSuffix("and then"), "\(agent): \(prompt)")
             #expect(rig.committed.isEmpty && rig.opened.isEmpty && rig.copied.isEmpty && !rig.c.isComposing)
-            // The note: this agent, by name, and no other.
             let note = try #require(rig.notices.last, "\(agent): no note")
             #expect(note.contains(name), "\(agent): the note is \(note)")
             for other in Self.agentNames where other != name { #expect(!note.contains(other), "\(agent): the note is \(note)") }
         }
     }
 
-    /// The agent hand-off: `claudeCode` is Claude Code, also while @agent hands to another agent (⌥2 here, or first in
-    /// a configured list), and its note says Claude Code.
     @Test func handoff_claudeCodeMeansClaudeCodeWhileAnotherAgentIsPicked() async throws {
         let rig = QCRig(programs: ["claude", "gemini"]) { $0.agent = .gemini }
         await rig.ask("what is rust")
@@ -1318,8 +1138,6 @@ struct QuestionChatAcceptanceTests {
         #expect(configured.launched.map(\.agent) == [.claude], "started \(configured.launched.map(\.agent))")
     }
 
-    /// The agent hand-off: a list configured in Settings keeps its own order (@agent's agent isn't moved first), each
-    /// choice once.
     @Test func handoff_aConfiguredListKeepsItsOrder() async throws {
         let all = Self.allPrograms
         #expect(choices([.copy, .chatgpt, .kiroCLI, .claudeCode], picked: .gemini, programs: all) == [.copy, .chatgpt, .kiroCLI, .claudeCode])
@@ -1338,23 +1156,16 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.launched.map(\.agent) == [.kiro], "⌥3 started \(rig.launched.map(\.agent))")
     }
 
-    /// The agent hand-off: an agent that isn't installed is never offered, configured or not, nor @agent's own; Claude
-    /// Code doesn't stand in for it. A custom agent without a command isn't installed.
     @Test func handoff_agentsThatArentInstalledStayHidden() async throws {
-        // Configured: only those installed, in their order; nothing put in the place of the others.
         #expect(choices([.geminiCLI, .kiroCLI, .customAgent, .claudeCode, .copy], picked: .claude, programs: ["kiro-cli"]) == [.kiroCLI, .copy])
         #expect(choices([.geminiCLI, .copy], picked: .gemini, programs: ["claude"]) == [.copy])
         #expect(choices([.geminiCLI], picked: .gemini, programs: ["claude"]) == [.copy], "never no choice at all")
-        // By default: @agent's agent missing is left out, the others installed stay in their order.
         #expect(choices(picked: .gemini, programs: ["claude", "kiro-cli"]) == [.claudeCode, .kiroCLI] + Self.web)
         #expect(choices(picked: .gemini, programs: []) == Self.web)
-        // A custom agent: with no command, not offered even when it's picked.
         #expect(choices(picked: .custom, programs: Self.allPrograms, agentCommand: []) == [.claudeCode, .geminiCLI, .kiroCLI] + Self.web)
         #expect(choices([.customAgent, .copy], picked: .claude, programs: Self.allPrograms, agentCommand: []) == [.copy])
-        // Its program not here: not offered either.
         #expect(choices(picked: .custom, programs: ["claude"]) == [.claudeCode] + Self.web)
 
-        // In the panel: Gemini CLI picked but missing; ⌥1 is the first installed (Claude Code), and nothing starts Gemini.
         let rig = QCRig(programs: ["claude"]) { $0.agent = .gemini }
         await rig.ask("what is rust")
         await rig.key(qcCommandReturn)
@@ -1362,7 +1173,6 @@ struct QuestionChatAcceptanceTests {
         for agent in [ChatHandoff.Destination.geminiCLI, .kiroCLI, .customAgent] { #expect(!rig.c.handoffChoices.contains(agent)) }
         await rig.key(qcOptionDigit(1))
         #expect(rig.launched.map(\.agent) == [.claude])
-        // And nothing installed: ⌥1 is Claude on the web, no Terminal.
         let none = QCRig(programs: [])
         await none.ask("what is rust")
         await none.key(qcCommandReturn)
@@ -1371,7 +1181,6 @@ struct QuestionChatAcceptanceTests {
         #expect(none.launched.isEmpty && none.opened.first?.host == "claude.ai")
     }
 
-    /// The agent hand-off: with more than 5 choices ⌥6–⌥9 pick them too; a number past the last does nothing.
     @Test func handoff_optionSixToNinePickTheLaterChoices() async throws {
         let eight: [ChatHandoff.Destination] = [.claudeCode, .geminiCLI, .kiroCLI, .customAgent, .claudeWeb, .chatgpt, .gemini, .copy]
         func shown(_ list: [ChatHandoff.Destination]? = nil) async -> QCRig {
@@ -1383,7 +1192,6 @@ struct QuestionChatAcceptanceTests {
             await rig.key(qcCommandReturn)
             return rig
         }
-        // The default list with every agent installed: 7 choices; ⌥6 ChatGPT, ⌥7 Copy.
         let six = await shown()
         #expect(six.c.handoffChoices.count == 7)
         await six.key(qcOptionDigit(6))
@@ -1391,7 +1199,6 @@ struct QuestionChatAcceptanceTests {
         let seven = await shown()
         await seven.key(qcOptionDigit(7))
         #expect(seven.copied.count == 1 && seven.opened.isEmpty, "⌥7: \(seven.copied)")
-        // All eight: ⌥7 Gemini on the web, ⌥8 Copy, ⌥9 nothing.
         let gemini = await shown(eight)
         #expect(gemini.c.handoffChoices == eight)
         await gemini.key(qcOptionDigit(7))
@@ -1404,9 +1211,6 @@ struct QuestionChatAcceptanceTests {
         #expect(qcLeavesThePanel(out).isEmpty && nine.c.isQuestionChat && nine.c.showsHandoff, "⌥9 with 8 choices: \(out)")
     }
 
-    // MARK: "@agent's agent" in the list (2026-10-16)
-
-    /// The agents whose programs are `programs`, as `installed` takes them (a custom agent's command: "muse --").
     func installed(_ programs: Set<String>, agentCommand: [String] = ["muse", "--"]) -> (AgentKind) -> Bool {
         var config = Config.default
         config.agentCommand = agentCommand
@@ -1414,15 +1218,12 @@ struct QuestionChatAcceptanceTests {
         return { ChatHandoff.installed($0, in: fixed, program: programs.contains) }
     }
 
-    /// The chips Settings shows for `list` (`shownIndices`), and the list after they are edited to `chips`.
     func edit(_ list: [ChatHandoff.Destination], picked: AgentKind, programs: Set<String>,
               _ change: ([ChatHandoff.Destination]) -> [ChatHandoff.Destination]) -> [ChatHandoff.Destination] {
         let shown = ChatHandoff.shownIndices(list, picked: picked, installed: installed(programs))
         return ChatHandoff.edited(list, shown: shown, to: change(shown.map { list[$0] }))
     }
 
-    /// "agent" in a list is whatever @agent hands to, in its place, and follows it when the agent picked changes; the
-    /// default list starts with it; a list without it (one configured before) doesn't follow.
     @Test func handoff_aListWithAtAgentFollowsTheAgentPicked() async throws {
         #expect(ChatHandoff.defaultList == [.atAgent, .claudeCode, .geminiCLI, .kiroCLI, .customAgent, .claudeWeb, .chatgpt, .copy])
         let all = Self.allPrograms
@@ -1432,16 +1233,13 @@ struct QuestionChatAcceptanceTests {
             #expect(choices(nil, picked: agent, programs: all) == choices(ChatHandoff.defaultList, picked: agent, programs: all))
             #expect(choices(nil, picked: agent, programs: all).first == own, "\(agent): ⌥1")
         }
-        // A list without it stays as it was configured.
         #expect(choices([.claudeCode, .geminiCLI, .copy], picked: .gemini, programs: all) == [.claudeCode, .geminiCLI, .copy])
         #expect(choices([.chatgpt, .kiroCLI], picked: .kiro, programs: all) == [.chatgpt, .kiroCLI])
-        // In the config file it's "agent".
         let decoded = try JSONDecoder().decode(Config.self, from: Data(#"{"questionContinueIn": ["copy", "agent", "chatgpt"]}"#.utf8))
         #expect(decoded.questionContinueIn == [.copy, .atAgent, .chatgpt])
         let written = String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self)
         #expect(written.contains(#""questionContinueIn":["copy","agent","chatgpt"]"#), "\(written)")
 
-        // In the panel: the same configured list, @agent on Kiro CLI, then on Gemini CLI.
         for (agent, name) in [(AgentKind.kiro, "Kiro CLI"), (.gemini, "Gemini CLI")] {
             let rig = QCRig(programs: all) {
                 $0.agent = agent
@@ -1456,8 +1254,6 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// "agent" never makes a choice twice: it stands for the picked agent's own entry, which is left out; it is never a
-    /// choice itself; and only installed agents are offered. Every agent picked, every set installed, a few lists.
     @Test func handoff_atAgentNeverMakesDuplicates() {
         #expect(choices([.atAgent, .geminiCLI, .claudeCode, .atAgent], picked: .gemini, programs: Self.allPrograms) == [.geminiCLI, .claudeCode])
         #expect(choices([.geminiCLI, .chatgpt, .atAgent], picked: .gemini, programs: Self.allPrograms) == [.chatgpt, .geminiCLI])
@@ -1484,13 +1280,10 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// "agent" with the agent picked not installed: neither it nor that agent's own entry is offered, in the list or in
-    /// the panel (Claude Code doesn't stand in for it).
     @Test func handoff_atAgentForAMissingAgentIsHidden() async throws {
         #expect(choices([.atAgent, .geminiCLI, .claudeCode, .copy], picked: .gemini, programs: ["claude"]) == [.claudeCode, .copy])
         #expect(choices([.atAgent, .copy], picked: .kiro, programs: ["claude", "gemini"]) == [.copy])
         #expect(choices(nil, picked: .kiro, programs: ["claude"]) == [.claudeCode] + Self.web)
-        // A custom agent without a command isn't installed.
         #expect(choices([.atAgent, .customAgent, .copy], picked: .custom, programs: Self.allPrograms, agentCommand: []) == [.copy])
 
         let rig = QCRig(programs: ["claude"]) {
@@ -1504,47 +1297,34 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.copied.count == 1 && rig.launched.isEmpty)
     }
 
-    /// An edit in Settings (a reorder, a chip taken out, one added) keeps the entries not shown now (an agent not
-    /// installed, the agent "agent" stands for) in their places; only the chip taken out goes, with any copy of it;
-    /// one added goes at the end. An agent installed later is then offered where it was.
     @Test func handoff_editsKeepTheAgentsNotShown() throws {
         let list = ChatHandoff.defaultList
         let shown = ChatHandoff.shownIndices(list, picked: .claude, installed: installed(["claude"]))
         #expect(shown.map { list[$0] } == [.atAgent, .claudeWeb, .chatgpt, .copy])
-        // Nothing changed: the same list.
         #expect(ChatHandoff.edited(list, shown: shown, to: shown.map { list[$0] }) == list)
 
-        // Reordered: the chips in their new order, the hidden agents still there and in their places.
         let reordered = edit(list, picked: .claude, programs: ["claude"]) { _ in [.copy, .chatgpt, .atAgent, .claudeWeb] }
         #expect(reordered == [.copy, .claudeCode, .geminiCLI, .kiroCLI, .customAgent, .chatgpt, .atAgent, .claudeWeb], "\(reordered)")
         #expect(choices(reordered, picked: .claude, programs: ["claude"]) == [.copy, .chatgpt, .claudeCode, .claudeWeb])
-        // Gemini CLI and Kiro CLI installed later: offered, where they were.
         #expect(choices(reordered, picked: .claude, programs: ["claude", "gemini", "kiro-cli"])
                 == [.copy, .geminiCLI, .kiroCLI, .chatgpt, .claudeCode, .claudeWeb])
-        // The agent picked changed: "agent" is Gemini CLI now, and Claude Code (which it stood for) is back in its place.
         #expect(choices(reordered, picked: .gemini, programs: ["claude", "gemini"]) == [.copy, .claudeCode, .chatgpt, .geminiCLI, .claudeWeb])
 
-        // A chip taken out: it goes, with its copies; the hidden agents stay.
         let twice: [ChatHandoff.Destination] = [.kiroCLI, .chatgpt, .geminiCLI, .copy, .chatgpt]
         let removed = edit(twice, picked: .claude, programs: []) { $0.filter { $0 != .chatgpt } }
         #expect(removed == [.kiroCLI, .geminiCLI, .copy], "\(removed)")
-        // One added: at the end.
         let added = edit([.kiroCLI, .copy, .geminiCLI], picked: .claude, programs: []) { $0 + [.gemini] }
         #expect(added == [.kiroCLI, .copy, .geminiCLI, .gemini], "\(added)")
-        // Agents not installed keep their exact places through a reorder.
         let swapped = edit([.kiroCLI, .claudeWeb, .geminiCLI, .copy], picked: .claude, programs: []) { _ in [.copy, .claudeWeb] }
         #expect(swapped == [.kiroCLI, .copy, .geminiCLI, .claudeWeb], "\(swapped)")
         #expect(choices(swapped, picked: .claude, programs: ["kiro-cli", "gemini"]) == [.kiroCLI, .copy, .geminiCLI, .claudeWeb])
 
-        // Saved and loaded: the edited list as it is.
         var config = Config.default
         config.questionContinueIn = reordered
         let back = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(back.questionContinueIn == reordered)
     }
 
-    /// Coordinator: during secure input, and in an app with no AI, the hand-off is refused (no agent started, nothing
-    /// opened, the conversation still up), except Copy.
     @Test func handoff_refusedInSecureInputAndNoAIAppsExceptCopy() async throws {
         for refusal in ["secure", "noAI"] {
             let rig = QCRig(programs: Self.allPrograms) { $0.agentCommand = ["muse", "--"] }
@@ -1565,7 +1345,6 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// Privacy: the hand-off carries the real text, not the placeholders of values hidden from our own requests.
     @Test func handoff_carriesTheRealValuesNotPlaceholders() async throws {
         let rig = QCRig {
             $0.redaction = RedactionSettings(enabled: true, customWords: ["Phoenix"])
@@ -1580,9 +1359,6 @@ struct QuestionChatAcceptanceTests {
         #expect(!text.contains("[ITEM_") && !text.contains("[PHONE_") && !text.contains("_1]"), "\(text)")
     }
 
-    // MARK: History
-
-    /// hist: the whole thread is saved, by its first question, once; each round updates it.
     @Test func hist_theWholeThreadIsSavedByItsFirstQuestion() async throws {
         let rig = QCRig()
         await rig.ask("what is rust")
@@ -1599,7 +1375,6 @@ struct QuestionChatAcceptanceTests {
         ])
     }
 
-    /// hist: a file from 0.6.3 (single answers) loads, each entry one round, and can be continued.
     @Test func hist_oldSingleAnswerFilesLoadAsOneRoundAndCanBeContinued() async throws {
         let json = """
             {
@@ -1623,7 +1398,6 @@ struct QuestionChatAcceptanceTests {
         #expect(loaded[0].thread == [QuestionChat.Round(question: "what is rust", answer: "A systems language.")])
         #expect(loaded[1].thread == [QuestionChat.Round(question: "量子计算是什么", answer: "量子比特。")])
         #expect(loaded[0].rounds == nil || loaded[0].rounds?.count == 1)
-        // Picked, then continued.
         await rig.pick("q")
         await rig.key(k("1"))
         #expect(rig.c.showsSavedAnswer && rig.c.chatRounds == loaded[0].thread && rig.requestCount == 0)
@@ -1634,7 +1408,6 @@ struct QuestionChatAcceptanceTests {
         #expect(entries.count == 2 && entries[0].question == "what is rust" && entries[0].thread.count == 2)
     }
 
-    /// hist: a saved conversation picked shows its transcript and goes on; the saved thread is updated, not doubled.
     @Test func hist_aSavedThreadShowsItsTranscriptAndGoesOn() async throws {
         let rounds = [QuestionChat.Round(question: "what is rust", answer: "A language."),
                       QuestionChat.Round(question: "who made it", answer: "Graydon Hoare.")]
@@ -1654,8 +1427,6 @@ struct QuestionChatAcceptanceTests {
         #expect(entries[0].thread == rounds + [QuestionChat.Round(question: "when", answer: qcAnswer("when"))])
     }
 
-    /// hist: a saved conversation of 5 rounds (the old limit's default; 12 too) picked shows no hand-off row and goes on:
-    /// 0.7.8 (point 8) has no round limit. The next question is sent with every round before it.
     @Test func hist_aSavedLongThreadShowsNoHandoffRowAndGoesOn() async throws {
         for count in [5, 12] {
             let rounds = (1...count).map { QuestionChat.Round(question: "q\($0)", answer: "a\($0)") }
@@ -1671,7 +1442,6 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// Coordinator: ⌘R (and ⌘⇧R) re-asks a saved answer, past the cache; the fresh answer replaces the saved one.
     @Test func hist_commandRReasksASavedAnswer() async throws {
         let rig = QCRig()
         await rig.ask("what is rust")
@@ -1695,8 +1465,6 @@ struct QuestionChatAcceptanceTests {
         }
     }
 
-    /// Coordinator: ⌘R on a saved conversation asks its latest question again with the rounds before it; the thread
-    /// keeps its length, the latest answer replaced.
     @Test func hist_commandRReasksASavedThreadsLatestQuestion() async throws {
         let rounds = [QuestionChat.Round(question: "what is rust", answer: "A language."),
                       QuestionChat.Round(question: "who made it", answer: "Graydon Hoare.")]
@@ -1713,8 +1481,6 @@ struct QuestionChatAcceptanceTests {
         #expect(entries.count == 1 && entries.first?.thread.map(\.answer) == ["A language.", "Graydon Hoare, at Mozilla."])
     }
 
-    /// Coordinator: ⌘R on a saved conversation goes past the cache: the conversation asked here before (cached) is
-    /// asked again.
     @Test func hist_commandRReasksASavedThreadPastTheCache() async throws {
         let rig = QCRig()
         await rig.converse(2)
@@ -1729,7 +1495,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requests.last?.messages.map(\.text) == ["q1", qcAnswer("q1"), "q2"])
     }
 
-    /// Coordinator: R is an ordinary letter on a saved answer: it starts a follow-up; nothing is asked.
     @Test func hist_plainRStartsAFollowUp() async throws {
         let rig = QCRig(history: QuestionHistory(entries: [QuestionHistory.Entry(question: "what is rust", answer: "A language.",
                                                                                   date: Date(timeIntervalSince1970: 1_790_000_000))]))
@@ -1742,7 +1507,6 @@ struct QuestionChatAcceptanceTests {
         #expect(rig.requests.last?.messages.map(\.text) == ["what is rust", "A language.", "rust history"])
     }
 
-    // @question keeps its live-data rule; AI command conversations have their own request tests.
     @Test func live_questionStillCarriesItsLiveDataRule() async throws {
         let question = QCRig()
         await question.converse(2)

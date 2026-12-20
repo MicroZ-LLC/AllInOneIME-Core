@@ -3,14 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The characters Chinese is typed in (`ChineseCharacters`, `Config.chineseCharacters`): the setting and the system's
-/// languages when it isn't set, Rime's patch, and Chinese as the language typed everywhere else (the prompts, Translate as
-/// You Type, `@reply`, screen text, `@remind`).
 @Suite(MemorySecrets())
 struct ChineseCharactersTests {
     struct Languages: UserLanguages { var preferred: [String] }
 
-    /// What the system's preferred languages are, for what reads them (`Config.typedChinese`).
     func preferring<T>(_ languages: [String], _ body: () throws -> T) rethrows -> T {
         try Platform.$override.withValue(Platform(userLanguages: Languages(preferred: languages)), operation: body)
     }
@@ -23,29 +19,23 @@ struct ChineseCharactersTests {
         return config
     }
 
-    // MARK: The setting
-
     @Test func theSystemsLanguagesDecideUntilOneIsPicked() {
         let cases: [([String], ChineseCharacters)] = [
             (["zh-Hans-CN"], .simplified), (["zh-CN"], .simplified), (["zh"], .simplified),
             (["zh-Hant-TW"], .taiwan), (["zh-TW"], .taiwan), (["zh_TW"], .taiwan), (["zh-Hant"], .taiwan),
             (["zh-MO"], .taiwan), (["zh-Hant-MO"], .taiwan),
             (["zh-HK"], .hongkong), (["zh-Hant-HK"], .hongkong), (["zh_HK"], .hongkong),
-            // The script says it: Simplified written in Hong Kong is Simplified.
             (["zh-Hans-HK"], .simplified),
-            // The first Chinese one decides, wherever it is.
             (["en-US", "zh-Hant-TW"], .taiwan), (["ja-JP", "zh-HK", "zh-Hans"], .hongkong),
             (["en-US", "fr-FR"], .simplified), ([], .simplified),
         ]
         for (languages, characters) in cases {
             #expect(ChineseCharacters.preferred(from: languages) == characters, "\(languages)")
         }
-        // Absent: worked out each time it is read, so a Mac whose language changes follows it.
         let config = self.config(nil)
         #expect(preferring(["zh-Hant-TW", "en"]) { config.typedChinese } == .taiwan)
         #expect(preferring(["zh-HK"]) { config.typedChinese } == .hongkong)
         #expect(preferring(["en-US", "zh-Hans-CN"]) { config.typedChinese } == .simplified)
-        // Picked: the same whatever the system says.
         #expect(preferring(["zh-Hant-TW"]) { self.config(.simplified).typedChinese } == .simplified)
         #expect(preferring(["en-US"]) { self.config(.hongkong).typedChinese } == .hongkong)
     }
@@ -56,10 +46,8 @@ struct ChineseCharactersTests {
         #expect(try decode(#"{"chineseCharacters": "taiwan"}"#).chineseCharacters == .taiwan)
         #expect(try decode(#"{"chineseCharacters": "hongkong"}"#).chineseCharacters == .hongkong)
         #expect(try decode(#"{"chineseCharacters": "simplified"}"#).chineseCharacters == .simplified)
-        // One this version doesn't know, or of the wrong type: the system's, not an error.
         #expect(try decode(#"{"chineseCharacters": "macau"}"#).chineseCharacters == nil)
         #expect(try decode(#"{"chineseCharacters": 2}"#).chineseCharacters == nil)
-        // Written only once picked.
         let unset = String(decoding: try JSONEncoder().encode(Config.default), as: UTF8.self)
         #expect(!unset.contains("chineseCharacters"))
         var picked = Config.default
@@ -69,7 +57,6 @@ struct ChineseCharactersTests {
         #expect(Config.allKeys.contains("chineseCharacters"))
     }
 
-    /// Synced through iCloud as fuzzy pinyin is: one of the three, and taken out (the system's again) too.
     @Test func syncedThroughICloud() {
         let env = ICloudSync.Environment()
         #expect(ICloudSync.category(of: "chineseCharacters") == .settings)
@@ -81,8 +68,6 @@ struct ChineseCharactersTests {
         #expect(applied.config.chineseCharacters == .taiwan && applied.applied == ["chineseCharacters"])
     }
 
-    /// In the settings document, next to fuzzy pinyin while Chinese is typed: the three, the one in use chosen (the
-    /// system's until one is picked), and picking one saves it.
     @Test func inTheSettingsDocument() throws {
         let folder = TestScratch.temporary("characters-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -101,19 +86,15 @@ struct ChineseCharactersTests {
             #expect(try service.set("chineseCharacters", to: .string("taiwan")).get() == ())
             #expect(try Config.load(from: url).chineseCharacters == .taiwan)
             #expect(service.set("chineseCharacters", to: .string("macau")).isSuccess == false)
-            // Translating into "zh" from Traditional characters: Simplified Chinese by name.
             let writing = try #require(service.document().sections.first { $0.id == "writing" })
             let zh = writing.fields.first { $0.id == "outputLanguages" }?.choices?.first { $0.value == .string("zh") }
             #expect(zh?.label == OutputLanguage.chinese.name(in: UIText.language, typing: .taiwan)
                         && zh?.label != OutputLanguage.chinese.name(in: UIText.language), "\(String(describing: zh))")
         }
-        // Without Chinese typed, there's nothing to set.
         try Data(#"{"inputLanguages": ["en"]}"#.utf8).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: url.path)
         #expect(service.document().field("chineseCharacters") == nil)
     }
-
-    // MARK: Rime's patch
 
     let schema = """
     schema:
@@ -142,7 +123,6 @@ struct ChineseCharactersTests {
         #expect(ChineseCharacters.switchIndex("ascii_mode", inSchema: schema) == 0)
         #expect(ChineseCharacters.switchIndex("emoji", inSchema: schema) == 3)
         #expect(ChineseCharacters.switchIndex("full_shape", inSchema: schema) == nil)
-        // Written in braces, and the list not indented under its key.
         let braces = "switches:\n- { name: ascii_mode, states: [中, A] }\n- {name: traditionalization, reset: 0}\nengine:\n  - x\n"
         #expect(ChineseCharacters.switchIndex("traditionalization", inSchema: braces) == 1)
         #expect(ChineseCharacters.switchIndex("traditionalization", inSchema: "speller:\n  alphabet: abc\n") == nil)
@@ -162,13 +142,10 @@ struct ChineseCharactersTests {
 
             """)
         #expect(ChineseCharacters.hongkong.patch(schema: schema)?.contains("traditionalize/opencc_config: s2hk.json\n") == true)
-        // A schema without the switch can't be patched.
         #expect(ChineseCharacters.taiwan.patch(schema: "speller:\n  alphabet: abc\n") == nil)
         #expect(ChineseCharacters.allCases.compactMap(\.openCCConfig).allSatisfy(ChineseCharacters.openCCFiles.contains))
     }
 
-    /// The same file as fuzzy pinyin's (`rime_ice.custom.yaml`), this app's by its first line: there with Traditional
-    /// characters alone, with fuzzy pinyin too, and gone again with neither; the user's own file never touched.
     @Test func writtenWithFuzzyPinyin() throws {
         let dir = TestScratch.temporary("characters-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -192,15 +169,12 @@ struct ChineseCharactersTests {
         #expect(try apply(["n-l"], .hongkong) == .written && text().contains("opencc_config: s2hk.json"))
         #expect(try apply(["n-l"], .simplified) == .written && !text().contains("opencc"))
         #expect(try apply([], .simplified) == .removed && !FileManager.default.fileExists(atPath: file.path))
-        // The user's own file: left as it is, and said so.
         try "patch:\n  menu/page_size: 9\n".write(to: file, atomically: true, encoding: .utf8)
         #expect(try apply([], .taiwan) == .userFile)
         #expect(try apply([], .simplified) == .unchanged)
         #expect(try text() == "patch:\n  menu/page_size: 9\n")
     }
 
-    /// With personal dictionaries the patch holds theirs and the characters' lines (the store's branch with them), and an
-    /// import or a removal writes it with the characters it is given; the last one removed, the characters stay.
     @Test func keptWithThePersonalDictionaries() throws {
         let dir = TestScratch.temporary("characters-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -222,13 +196,11 @@ struct ChineseCharactersTests {
         #expect(written.hasPrefix(FuzzyPinyin.marker + "\n# And the personal dictionaries (Settings → Input → Chinese).\npatch:\n  speller/algebra:\n")
                 && written.contains("\"derive/^n/l/\"")
                 && written.contains("  translator/dictionary: allinoneime_personal\n") && written.hasSuffix(taiwan), "\(written)")
-        // Fuzzy pinyin changed with a dictionary there: the characters kept.
         #expect(try store.applyFuzzyPinyin([], characters: .taiwan) == .written)
         written = try text()
         #expect(!written.contains("speller/algebra") && written.contains("translator/dictionary") && written.hasSuffix(taiwan), "\(written)")
         #expect(try store.applyFuzzyPinyin([], characters: .hongkong) == .written && text().contains("opencc_config: s2hk.json"))
         #expect(try store.applyFuzzyPinyin([], characters: .simplified) == .written && !text().contains("opencc"))
-        // An import and a removal with the characters given.
         let second = dir.appendingPathComponent("more.dict.yaml")
         try "---\nname: more\nversion: \"1\"\n...\n星槎\txing cha\n".write(to: second, atomically: true, encoding: .utf8)
         _ = try store.importDictionary(from: second, fuzzyPinyin: [], characters: .hongkong)
@@ -237,13 +209,10 @@ struct ChineseCharactersTests {
         #expect(try text().contains("translator/dictionary") && text().hasSuffix(taiwan))
         try store.removeDictionary(named: "team", fuzzyPinyin: [], characters: .taiwan)
         #expect(try text() == FuzzyPinyin.marker + "\npatch:\n" + taiwan)
-        try store.removeDictionary(named: "team", fuzzyPinyin: [], characters: .simplified)  // none left: nothing changes
+        try store.removeDictionary(named: "team", fuzzyPinyin: [], characters: .simplified)
         #expect(try text() == FuzzyPinyin.marker + "\npatch:\n" + taiwan)
     }
 
-    /// No characters picked and the system's languages changed while Rime runs: the patch is to be written again for the
-    /// characters they give now, once (`ChineseCharacters.Written`); before Rime's start first wrote it (config.json
-    /// didn't parse then) too, not while they stay, not when picked ones don't change.
     @Test func theCandidatesFollowTheSystemsLanguages() {
         let written = ChineseCharacters.Written()
         let absent = config(nil)
@@ -254,13 +223,10 @@ struct ChineseCharactersTests {
         #expect(preferring(["zh-Hant-TW", "en"]) { written.changed(absent) } == nil, "asked once")
         #expect(preferring(["zh-HK"]) { written.changed(absent) } == .hongkong)
         #expect(preferring(["en-US"]) { written.changed(absent) } == .simplified)
-        // Picked: the system's languages have no say.
         written.wrote(.taiwan)
         #expect(preferring(["en-US"]) { written.changed(self.config(.taiwan)) } == nil)
         #expect(preferring(["zh-Hant-TW"]) { written.changed(self.config(.simplified)) } == .simplified)
     }
-
-    // MARK: The language typed
 
     @Test func chineseTypedInTraditionalCharactersIsTraditionalChinese() {
         #expect(OutputLanguage(.chinese, chinese: .simplified) == .chinese)
@@ -268,13 +234,11 @@ struct ChineseCharactersTests {
         #expect(OutputLanguage(.chinese, chinese: .hongkong).code == "zh-Hant-HK")
         #expect(OutputLanguage(.english, chinese: .taiwan) == .english)
         #expect(config(.taiwan).typedLanguage(.chinese) == .traditionalTaiwan)
-        // Named in the prompts by region: their words differ.
         #expect(OutputLanguage.chinese.promptName == "Simplified Chinese")
         #expect(OutputLanguage.traditionalTaiwan.promptName == "Traditional Chinese (Taiwan)")
         #expect(OutputLanguage.traditionalHongKong.promptName == "Traditional Chinese (Hong Kong)")
         #expect(OutputLanguage.traditionalTaiwan.name(in: "zh-Hans") == "繁体中文（台湾）")
         #expect(OutputLanguage.traditionalHongKong.name(in: "en") == "Traditional Chinese (Hong Kong)")
-        // The same language as "zh-Hant", never as "zh"; Simplified as before.
         let hant = OutputLanguage("zh-Hant")
         #expect(Language.chinese.matches(hant, chinese: .taiwan) && Language.chinese.matches(hant, chinese: .hongkong))
         #expect(!Language.chinese.matches(.chinese, chinese: .taiwan) && !Language.chinese.matches(hant))
@@ -282,7 +246,6 @@ struct ChineseCharactersTests {
         #expect(OutputLanguage.traditionalTaiwan.isSame(as: hant) && !OutputLanguage.traditionalTaiwan.isSame(as: .chinese))
         #expect(!OutputLanguage.chinese.isTraditionalChinese && OutputLanguage.traditionalHongKong.isTraditionalChinese)
         #expect(!OutputLanguage("ja").isChinese)
-        // Traditional typed with only Traditional Chinese out: nothing to translate into (English typed has).
         #expect(config(.taiwan, outputs: [hant]).hasLanguageToTranslateInto)
         var only = config(.taiwan, outputs: [hant])
         only.inputLanguages = [.chinese]
@@ -291,7 +254,6 @@ struct ChineseCharactersTests {
         #expect(only.hasLanguageToTranslateInto)
     }
 
-    /// The input menu and Settings say so where it matters: 中文（繁體）.
     @Test func theInputsName() {
         #expect(SessionText.inputName(.chinese, language: "zh-Hans") == "中文")
         #expect(SessionText.inputName(.chinese, language: "zh-Hans", chinese: .taiwan) == "中文（繁體）")
@@ -302,8 +264,6 @@ struct ChineseCharactersTests {
         #expect(ChineseCharacters.allCases.map { $0.name(in: "en") } == ["Simplified", "Traditional (Taiwan)", "Traditional (Hong Kong)"])
     }
 
-    /// Privacy → Learned… names a starting input learned in Chinese with its characters too (#47), in either interface
-    /// language.
     @Test func theLearnedListNamesTraditional() {
         let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
         learned.corrected("com.tinyspeck.slackmacgap", to: .language(.chinese))
@@ -314,23 +274,16 @@ struct ChineseCharactersTests {
         #expect(!traditional.contains { row(.simplified).contains($0) }, "\(row(.simplified))")
     }
 
-    // MARK: Writing
-
-    /// @improve and polishing keep the characters typed: Traditional is never written in Simplified, and the examples are
-    /// typed and answered in Traditional characters too (0.7.8: said in the AI command's request, the versions in its block).
     @Test func improveKeepsTraditional() {
         let request = Prompt.request(for: "這個方案還不夠好", mode: .improve, config: config(.taiwan))
         let system = request.system.first?.text ?? ""
         #expect(system.contains("It is written in Traditional Chinese (Taiwan); keep that language and its characters"))
         #expect(!system.contains("Simplified") && !system.contains("Target language"))
         let examples = request.messages.dropLast().compactMap(\.content.first?.text).joined(separator: "\n")
-        // @improve's versions of them (natural, more formal, shorter) in Traditional characters, Taiwan's words.
         #expect(request.messages.count > 1 && examples.contains("這個功能太難用了") && examples.contains("這個功能用起來太彆扭了。"))
         #expect(examples.contains("明天的會議我可能無法參加") && examples.contains("主管認為該方案仍有待完善"))
-        // Not one character only Simplified Chinese writes.
         #expect(!examples.contains { "这个说会们团么对时发" .contains($0) }, "\(examples)")
         #expect(Prompt.version == 9)
-        // Hong Kong's, named so; Simplified as before.
         let hongKong = Prompt.request(for: "這個方案還不夠好", mode: .improve, config: config(.hongkong)).system.first?.text ?? ""
         #expect(hongKong.contains("It is written in Traditional Chinese (Hong Kong); keep that language and its characters"))
         let simplified = Prompt.request(for: "这个方案还不够好", mode: .improve, config: config(.simplified))
@@ -338,7 +291,6 @@ struct ChineseCharactersTests {
         #expect(simplified.messages.compactMap(\.content.first?.text).contains("这个功能太难用了"))
     }
 
-    /// Into Traditional Chinese from Traditional typed: the same language, polished; from Simplified typed, a translation.
     @Test func translatingIntoTraditionalChinese() {
         let hant = OutputLanguage("zh-Hant")
         let traditional = WritingPlan.make(.translate, text: "這個方案", config: config(.taiwan, outputs: [hant, .english]))
@@ -347,8 +299,6 @@ struct ChineseCharactersTests {
         #expect(polished.versions == .traditionalTaiwan)
         let simplified = WritingPlan.make(.translate, text: "这个方案", config: config(.simplified, outputs: [hant]))
         #expect(simplified.input == .chinese && simplified.versions == hant)
-        // English typed into Traditional Chinese: the Chinese examples are typed in Traditional characters and polished in
-        // them (the examples have no versions in "zh-Hant" itself, as before).
         let request = Prompt.request(for: "this plan isn't good enough", mode: .translate, config: config(.taiwan, outputs: [hant]))
         let texts = request.messages.compactMap(\.content.first?.text)
         let answered = request.messages.filter { $0.role == "assistant" }.compactMap(\.content.first?.text)
@@ -356,7 +306,6 @@ struct ChineseCharactersTests {
         #expect(texts.contains("這個功能太難用了") && answered.contains { $0.hasPrefix("這個功能") }, "\(texts)")
         #expect(!answered.contains { text in text.contains { "这个说会们团么对时发".contains($0) } }, "\(answered)")
         #expect((request.system.first?.text ?? "").contains("Target language: Traditional Chinese. Give 3 versions in Traditional Chinese."))
-        // What the action key will do says so.
         let words = InterfaceWords(language: "en")
         let polish = words.action(.translate, input: .chinese, config: config(.taiwan, outputs: [hant]))
         let translate = words.action(.translate, input: .chinese, config: config(.simplified, outputs: [hant]))
@@ -365,25 +314,18 @@ struct ChineseCharactersTests {
         #expect(SessionText.hasTranslationTarget(for: "这个", config: config(.simplified, outputs: [hant])))
     }
 
-    /// Text the user didn't just type says by its own characters which Chinese it is (`Config.writtenLanguage`): a
-    /// Simplified selection is translated into Traditional Chinese for a Taiwan user, a Traditional one into Simplified
-    /// Chinese for a Simplified user; text that can't tell is in the characters typed.
     @Test func theTextsOwnCharactersSayWhichChineseItIs() {
         #expect(ChineseCharacters.writtenTraditional("这个功能太难用了，下个版本再改吧") == false)
         #expect(ChineseCharacters.writtenTraditional("這個功能太難用了") == true)
         #expect(ChineseCharacters.writtenTraditional("台灣很美") == true && ChineseCharacters.writtenTraditional("台湾很美") == false)
-        // What both write alike (皇后, 公里, ICU reads the words), or no Chinese: can't tell.
         #expect(ChineseCharacters.writtenTraditional("香港很美") == nil && ChineseCharacters.writtenTraditional("皇后很美") == nil)
         #expect(ChineseCharacters.writtenTraditional("hello") == nil && ChineseCharacters.writtenTraditional("") == nil)
-        // A quote in the other: the side more of it is on.
         #expect(ChineseCharacters.writtenTraditional("他說「这个」這個版本還是太難用了") == true)
-        // Hong Kong's forms that Simplified writes too (温, 脱) don't tell for a Hong Kong user, the others still do.
         #expect(ChineseCharacters.writtenTraditional("今日温度好高") == false)
         #expect(ChineseCharacters.writtenTraditional("今日温度好高", chinese: .hongkong) == nil)
         #expect(ChineseCharacters.writtenTraditional("今日温度好高", chinese: .taiwan) == false)
         #expect(ChineseCharacters.writtenTraditional("今日温度好高，記得脱咗件外套先", chinese: .hongkong) == true)
         #expect(ChineseCharacters.writtenTraditional("今天温度很高，记得多喝水", chinese: .hongkong) == false)
-        // 着 too, which s2hk keeps and only Taiwan writes 著; 沉 and 喂, which both keep.
         #expect(ChineseCharacters.writtenTraditional("瞓着咗") == false)
         #expect(ChineseCharacters.writtenTraditional("瞓着咗", chinese: .hongkong) == nil)
         #expect(ChineseCharacters.writtenTraditional("今日温度好高，要着多件衫", chinese: .hongkong) == nil)
@@ -400,26 +342,20 @@ struct ChineseCharactersTests {
         let simplified = config(.simplified, outputs: [.english, .chinese])
         #expect(simplified.writtenLanguage(of: "這個功能太難用了") == hant && simplified.writtenLanguage(of: "香港很美") == .chinese)
         #expect(simplified.writtenLanguage(of: "this is fine") == .english)
-        // @translate: a Simplified selection into Traditional Chinese, a Traditional one into Simplified.
         #expect(WritingPlan.make(.translate, text: "这个功能太难用了", config: taiwan).translations == [.english, hant])
         #expect(WritingPlan.make(.translate, text: "這個功能太難用了", config: simplified).translations == [.english, .chinese])
         #expect(WritingPlan.make(.translate, text: "这个功能太难用了", config: simplified).versions == .english)
-        // Its examples in the sentence's characters, Simplified here (into English: lines the examples have).
         let examples = Prompt.request(for: "这个功能太难用了", mode: .translate, config: config(.taiwan)).messages.dropLast()
             .compactMap(\.content.first?.text).joined(separator: "\n")
         #expect(examples.contains("这个功能太难用了") && !examples.contains("這個功能"), "\(examples)")
-        // What the action key will do with such a selection; whether there's a language to translate into.
         #expect(InterfaceWords(language: "en").action(.translate, input: .chinese, config: taiwan, text: "这个功能太难用了")
                     == "translate to English, Traditional Chinese")
         #expect(SessionText.hasTranslationTarget(for: "这个", config: config(.taiwan, outputs: [hant])))
         #expect(!SessionText.hasTranslationTarget(for: "這個", config: config(.taiwan, outputs: [hant])))
         #expect(SessionText.hasTranslationTarget(for: "這個", config: config(.simplified, outputs: [.chinese])))
-        // Translate as You Type's draft (pasted into it, say): by its characters too.
         #expect(TranslateMode.plan(for: "这个", target: hant, config: taiwan).input == .chinese)
     }
 
-    /// Japanese has kanji that read as either (学 Simplified, 語 Traditional): with any kana it can't tell; the text is
-    /// Japanese ("ja"), whatever the characters typed (owner, 2026-11-14).
     @Test func japaneseTextIsJapaneseWhateverTheSetting() {
         let japanese = ["日本の学校に来た", "会社に行きます", "日本語の勉強", "東京駅で待っています", "ﾃｽﾄの結果"]
         for text in japanese { #expect(ChineseCharacters.writtenTraditional(text) == nil, "\(text)") }
@@ -428,12 +364,9 @@ struct ChineseCharactersTests {
             #expect(taiwan.writtenLanguage(of: text) == .japanese, "\(text)")
             #expect(simplified.writtenLanguage(of: text) == .japanese, "\(text)")
         }
-        // Chinese without kana still tells.
         #expect(ChineseCharacters.writtenTraditional("会社") == false && ChineseCharacters.writtenTraditional("東京駅") == true)
     }
 
-    /// "zh" is Simplified Chinese by name for someone typing Traditional characters, where into it is a translation: the
-    /// output languages, the chip (「简」, "ZH-HANS") and its list, what the action key does. As before for Simplified.
     @Test func simplifiedChineseIsNamedSoForTraditionalTypers() {
         #expect(OutputLanguage.chinese.name(in: "zh-Hans", typing: .taiwan) == "简体中文")
         #expect(OutputLanguage.chinese.name(in: "en", typing: .hongkong) == "Simplified Chinese")
@@ -452,9 +385,6 @@ struct ChineseCharactersTests {
                     == "翻译成中文")
     }
 
-    /// Translate as You Type into Traditional Chinese while Simplified is typed, then Traditional picked: Chinese would go
-    /// in as typed, the chip 「繁 → 繁」. The target gives way as a removed one does, to the next (none: off); picked
-    /// again on the chip, it's the user's.
     @Test func translateAsYouTypeIntoWhatIsTypedNowGivesWay() {
         let hant = OutputLanguage("zh-Hant")
         var config = config(.simplified, outputs: [hant, .english])
@@ -467,27 +397,22 @@ struct ChineseCharactersTests {
         #expect(follow(.taiwan) && state.session?.target == .english)
         state.retarget(hant)
         #expect(follow(.taiwan) == false && state.session?.target == hant)
-        // Back to Simplified with Simplified Chinese the target: the same, the other way round.
         config.setOrder([OutputLanguage.chinese, .english])
         config.chineseCharacters = .hongkong
         state = TranslateMode.State()
         #expect(state.enter(last: .chinese, config: config)?.target == .chinese)
         #expect(follow(.simplified) && state.session?.target == .english)
-        // Nothing else to translate into: off (the shell says where to add one).
         config.setOrder([hant])
         config.chineseCharacters = .simplified
         state = TranslateMode.State()
         #expect(state.enter(last: nil, config: config)?.target == hant)
         #expect(follow(.hongkong) && !state.isOn)
-        // A Simplified typer translating English into Chinese keeps it: the characters didn't change.
         config.setOrder([OutputLanguage.chinese])
         state = TranslateMode.State()
         #expect(state.enter(last: nil, config: config)?.target == .chinese)
         #expect(follow(.simplified) == false && state.isOn)
     }
 
-    /// The Taiwan examples are Taiwan's words where they differ from what ICU's transform gives (儘快, 主管, 使用者, 下週),
-    /// Hong Kong's ICU's; Simplified as written.
     @Test func taiwanExamplesUseTaiwansWords() {
         let all = Prompt.examples.flatMap { [$0.input] + $0.chinese } + RewriteStyle.catalog.flatMap(\.exampleRewrites)
             + Prompt.autocompleteChineseExamples.flatMap { [$0.context.before, $0.context.after, $0.answer] }
@@ -502,8 +427,6 @@ struct ChineseCharactersTests {
         #expect(typed.contains("我們下週會公布最終結果。"), "\(typed)")
     }
 
-    /// Translate as You Type: Traditional typed isn't collected for Traditional Chinese, the chip's source says 繁, and the
-    /// target is the first output language something typed is translated into.
     @Test func translateAsYouType() {
         let hant = OutputLanguage("zh-Hant")
         #expect(TranslateMode.first(of: [hant, .english], from: [.chinese], chinese: .taiwan) == .english)
@@ -520,7 +443,6 @@ struct ChineseCharactersTests {
         #expect(state.enter(last: nil, config: typed)?.target == .english)
     }
 
-    /// The composer's mode knows the characters typed: Traditional typed into Traditional Chinese goes in as typed.
     @Test func theComposersModeKnowsTheCharacters() {
         let composer = Composer(engine: nil)
         composer.inputLanguages = [.chinese]
@@ -532,7 +454,6 @@ struct ChineseCharactersTests {
         #expect(composer.translateModeChip()?.sourceText == "中")
     }
 
-    /// The on-device model's autocomplete examples are in the characters typed.
     @Test func autocompleteExamples() {
         let traditional = Prompt.autocompleteExamples(for: "這週五晚上", chinese: .taiwan)
         #expect(traditional.first?.context.before == "這週五晚上我們" && traditional.first?.answer == "一起去吃火鍋吧？")
@@ -541,8 +462,6 @@ struct ChineseCharactersTests {
         let request = Prompt.autocompleteRequest(.init(before: "這週五晚上"), app: nil, onDevice: true, chinese: .hongkong)
         #expect(request.messages.compactMap(\.content.first?.text).contains("一起去吃火鍋吧？"))
     }
-
-    // MARK: Everywhere else
 
     @Test func replyInTheUsersCharacters() {
         #expect(ReplyContext.name(ofCode: "zh-Hant", chinese: .simplified) == "Simplified Chinese")
@@ -558,7 +477,6 @@ struct ChineseCharactersTests {
         #expect(!ScreenText.languages(config(.taiwan)).contains("zh-Hant-TW"))
     }
 
-    /// `@remind` reads Traditional characters as it reads Simplified ones; the title keeps them.
     @Test func remindersInTraditionalCharacters() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
@@ -574,9 +492,6 @@ struct ChineseCharactersTests {
         #expect(ReminderParser.Written("這個禮拜五").text == "这个礼拜五")
     }
 
-    /// The Doctor says what to do when librime can't use OpenCC's data. librime 1.16.1 logs a config that is missing and
-    /// one it can't read alike, "opencc config not found" with the path quoted (its simplifier loads the config lazily and
-    /// catches what OpenCC throws); an older librime's "Error initializing opencc" is the same event.
     @Test func theDoctorNamesTheOpenCCData() {
         let lines = [
             #"E20261102 10:00:00.000 1234 simplifier.cc:46] opencc config not found: "/Users/alice/Library/Application Support/AllInOneIME/Rime/opencc/s2twp.json""#,
@@ -595,9 +510,6 @@ struct ChineseCharactersTests {
                     && chinese.hasSuffix("，2 次"), "\(chinese)")
     }
 
-    /// Earlier runs' errors about OpenCC's data don't keep the warning once the app's files are in the Rime folder, or
-    /// Simplified is chosen, as lua/lunar.db's don't once it's there; not known, they are errors. Only the runs before the
-    /// copy: one since couldn't read it (a damaged install), and its line stays an error.
     @Test func earlierOpenCCErrorsAreResolvedAsTheLunarDatabasesAre() throws {
         let line = #"E20261102 10:00:00.000 1234 simplifier.cc:46] opencc config not found: "/Users/alice/Rime/opencc/s2twp.json""#
         func finding(_ openCC: Doctor.OpenCCNow) -> Doctor.Finding? {
@@ -613,7 +525,6 @@ struct ChineseCharactersTests {
             #expect(found?.status == .ok && found?.title == "An earlier Rime error is resolved", "\(openCC): \(String(describing: found))")
             #expect(found?.detail?.hasSuffix(why) == true, "\(String(describing: found?.detail))")
         }
-        // Logged as the copy was made or after it: still an error.
         for since in [logged.addingTimeInterval(-60), logged] {
             #expect(finding(.provided(since: since))?.status == .warning, "copied \(since), logged \(logged)")
         }
@@ -621,7 +532,6 @@ struct ChineseCharactersTests {
         #expect(chinese == "之前运行 Rime 时用不了繁体字的转换数据（OpenCC）；现在选的是简体")
     }
 
-    /// glog's time on librime's lines, in local time, to the microsecond.
     @Test func theTimeOfALibrimeLine() throws {
         let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
         let at = Doctor.glogTime("E20261102 10:00:00.250000 1234 simplifier.cc:46] opencc config not found", timeZone: tokyo)
@@ -630,8 +540,6 @@ struct ChineseCharactersTests {
         #expect(Doctor.glogTime("opencc config not found") == nil && Doctor.glogTime("E1102 10:00:00.0 1 x.cc:1] y") == nil)
     }
 
-    /// The OpenCC files each characters convert with: their config and its dictionaries, of the app's (the Rime tests
-    /// check them against the configs themselves).
     @Test func theOpenCCDataOfEachCharacters() {
         #expect(ChineseCharacters.simplified.openCCData.isEmpty)
         #expect(ChineseCharacters.taiwan.openCCData.first == "s2twp.json" && ChineseCharacters.hongkong.openCCData.first == "s2hk.json")

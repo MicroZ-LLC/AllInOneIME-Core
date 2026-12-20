@@ -2,12 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// What the command list costs a keystroke with many script extensions: the composer's work for the key, and
-/// what the controller reads to draw the panel (`panelModel`, `refreshStatuses`, the marked text), measured
-/// over typed names and ⌫, in the CPU time of the thread typing (`Timing`: the suite's load doesn't add to it). Printed
-/// for the record; the bound is loose (machines differ).
 struct ExtensionPerformanceTests {
-    /// `count` extension commands with made-up names, titles and keywords.
     static func commands(_ count: Int) -> [Command] {
         var generator = SystemRandomNumberGenerator()
         let letters = Array("abcdefghijklmnopqrstuvwxyz")
@@ -20,7 +15,6 @@ struct ExtensionPerformanceTests {
         return Command.catalog([], scripts: scripts)
     }
 
-    /// The controller's reads for one key while the list is shown (see `AllInOneIMEInputController.panelModel`).
     static func panelReads(_ c: Composer) {
         _ = c.markedText
         _ = c.markedCursor
@@ -30,17 +24,15 @@ struct ExtensionPerformanceTests {
         _ = c.paletteHighlighted - first + total
         let matches = c.paletteMatches
         _ = matches.indices.contains(c.paletteHighlighted)
-        _ = c.paletteQuery != nil ? c.paletteVisible.compactMap(\.script) : []  // refreshStatuses
+        _ = c.paletteQuery != nil ? c.paletteVisible.compactMap(\.script) : []
     }
 
-    /// Milliseconds a key takes on average: typing "@", letters, then ⌫ them, again and again.
     static func perKey(_ count: Int) -> Double {
         let commands = commands(count)
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
         c.commands = commands
         let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
-        // Another word each round: each letter typed is a query not asked before (⌫ goes back over known ones).
         let words = ["beta", "cmdx", "does", "list", "zqvw", "alph", "thin", "comm", "abcd", "mnop",
                      "fors", "yous", "beta1", "rstu", "efgh", "ijkl", "wxyz", "lmno", "ghij", "opqr"]
         var spent: Duration = .zero
@@ -58,7 +50,6 @@ struct ExtensionPerformanceTests {
         return Double(spent.components.attoseconds) / 1e15 / Double(pressed) + Double(spent.components.seconds) * 1000 / Double(pressed)
     }
 
-    /// Milliseconds a key takes inside another command's text: "@question hello " then "@", letters and ⌫.
     static func perKeyInside(_ count: Int) -> Double {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -81,8 +72,6 @@ struct ExtensionPerformanceTests {
         return (Double(spent.components.seconds) * 1000 + Double(spent.components.attoseconds) / 1e15) / Double(pressed)
     }
 
-    /// Milliseconds the controller spends on the command list for a key typed outside a command: building the
-    /// catalog and comparing it with the one before (as it did), and asking the `CatalogCache` (as it does).
     static func catalogPerKey(_ count: Int) -> (rebuilt: Double, cached: Double) {
         let scripts = commands(count).compactMap(\.script)
         var index = ExtensionIndex(commands: scripts)
@@ -106,9 +95,6 @@ struct ExtensionPerformanceTests {
     @Test func typingStaysFast() {
         let small = Self.perKey(300), large = Self.perKey(1000)
         print(String(format: "command list per key: 300 extensions %.3f ms, 1000 extensions %.3f ms", small, large))
-        // 31 ms in release before the command list kept its matches (more in a debug build): room for a debug build on a
-        // slow machine busy with the rest of the run, whose CPU time per key a core shared with the other tests stretches
-        // (Linux's runners: 10 ms); a Mac keeps the 5 ms it had, so a twofold slowdown there still fails.
         #if os(Linux)
         #expect(large < 10, "per key at 1000 extensions: \(large) ms")
         #else

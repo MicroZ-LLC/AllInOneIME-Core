@@ -2,7 +2,6 @@ import Foundation
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// What a scenario checks (`EXPECT`), and what must hold after every step whatever it checks (`checkInvariants`).
 extension HostRun {
     func check(_ expectation: HostExpectation) {
         switch expectation {
@@ -30,11 +29,6 @@ extension HostRun {
         }
     }
 
-    /// The candidate panel's input line (v1.3): what is being typed shows there and only there. Its prompt and text as
-    /// one line; none where the panel is hidden or has no input line, or nothing typed in it (a prompt alone, "question
-    /// 2 › ", is no composition). A space between two Latin letters is a syllable split and isn't compared: librime
-    /// shows "ni hao", the core's fake engine the letters as typed, and the scenario is replayed with both. A caret, where
-    /// the scenario gives one, is compared the same way, by what is before it.
     private func checkPreedit(_ expected: String?, caret: Int?) {
         let input = host.panel?.input
         let shown = input.flatMap { $0.text.isEmpty ? nil : $0.prompt + $0.text }
@@ -49,7 +43,6 @@ extension HostRun {
         }
     }
 
-    /// `text` without its syllable splits: the spaces between two Latin letters.
     static func unsplit(_ text: String) -> String {
         let characters = Array(text)
         var kept = ""
@@ -74,9 +67,6 @@ extension HostRun {
         }
     }
 
-    /// What autocomplete (or a command) would read before the caret: the field's text as the shell reads it, else what
-    /// the session kept of what was typed (only where the field tells nothing, and not past a click). An expected
-    /// empty text is met by nothing to read too.
     private func checkContext(_ expected: String?) {
         let read = reader.text(before: Autocomplete.beforeLimit, after: Autocomplete.afterLimit)
         _ = field.takeCalls()
@@ -89,8 +79,6 @@ extension HostRun {
         }
     }
 
-    /// What autocomplete would read after the caret: the field's text as the shell reads it (nothing where it tells none;
-    /// an expected empty text is met by that too).
     private func checkContextAfter(_ expected: String) {
         let after = reader.text(before: Autocomplete.beforeLimit, after: Autocomplete.afterLimit)?.after
         _ = field.takeCalls()
@@ -99,8 +87,6 @@ extension HostRun {
         }
     }
 
-    /// What autocomplete uses where the field tells nothing: what was typed since the focus, unless the caret may have
-    /// moved since (a click), as the session decides it (`InputSession+Autocomplete`).
     var typedFallback: String {
         let session: InputSession = host.session
         return session.caretMayHaveMoved(within: now - session.autocomplete.typedAt) ? "" : session.autocomplete.typed.text
@@ -122,11 +108,6 @@ extension HostRun {
         fail("characters lost or doubled: \(listed)\(dropped)\(state)")
     }
 
-    /// After every step: the caret and the selection inside the text; nothing composed where the field has lost the
-    /// focus (`blur` puts what's pending in), but a draft the session keeps for the field with nothing of it showing
-    /// (#180: `InputSession.keptDraft`), and never one once the input source is ABC; no marked text of the session's
-    /// left in the field with nothing composed.
-    /// (Copies of events that reach the session fail as they come: `deliver`.)
     func checkInvariants() {
         let length = (host.document as NSString).length
         if host.caret > length || host.selection.map({ $0.upperBound > length }) == true {
@@ -135,18 +116,14 @@ extension HostRun {
         if started, !focused, host.composer.isComposing, host.session.keptDraft == nil || host.panel != nil {
             fail("the field lost the focus with \(Self.quote(host.composer.markedText)) still composed\(state)")
         }
-        // Another input source selected is leaving what is typed, not the field losing the focus: nothing is kept.
         if started, inABC, host.composer.isComposing || host.session.keepsDraft {
             fail("the input source is ABC with \(Self.quote(host.composer.markedText)) still composed or kept\(state)")
         }
         if markedBySession, !host.marked.isEmpty, !host.composer.isComposing {
             fail("marked text \(Self.quote(host.marked)) left in the field with nothing composed\(state)")
         }
-        // `APP clears` (v1.3): with nothing marked in the field, the app emptying it doesn't touch the composition, and
-        // the input method may keep it; the scenario checks the user's next step instead.
     }
 
-    /// The field and the session as they are now, for a failure's message.
     var state: String {
         let panel = host.panel == nil ? "hidden" : "shown"
         return " [\(profile.rawValue): field \(Self.quote(host.document)), caret \(host.caret), marked \(Self.quote(host.marked)), "

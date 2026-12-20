@@ -42,9 +42,6 @@ struct CandidateParserTests {
         #expect(CandidateParser.parse("优化：好呀", isFinal: true).rewrite("润色")?.text == "好呀")
     }
 
-    /// Traditional Chinese asked for (Taiwan's or Hong Kong's, Chinese typed in their characters; plain "zh-Hant", a
-    /// Traditional selection's for a Simplified typer): a line the model tags as any Chinese is in it, not dropped, as a
-    /// version or a translation; one tagged as a language asked for too is that's.
     @Test func anyChineseTagIsTheTraditionalVariantAsked() {
         for variant in [OutputLanguage.traditionalTaiwan, .traditionalHongKong, OutputLanguage("zh-Hant")] {
             for tag in ["ZHHANTTW:", "ZH-HANT-TW:", "ZHHANT:", "ZH-HANT:", "ZH-TW:", "ZH-HK:", "ZH:", "中文：", "**ZH-Hant:**"] {
@@ -63,7 +60,6 @@ struct CandidateParserTests {
         }
         let both = CandidateParser.parse("ZH: 软件\nZHHANTTW: 軟體", isFinal: true, output: nil, translations: [.chinese, .traditionalTaiwan])
         #expect(both.translations.map(\.language) == [.chinese, .traditionalTaiwan] && both.translations.map(\.line.text) == ["软件", "軟體"])
-        // Simplified asked for: as before, "ZHHANT" isn't it.
         #expect(CandidateParser.parse("ZH: 软件\nZHHANT: 軟體", isFinal: true, output: .chinese).versions.map(\.text) == ["软件"])
     }
 
@@ -166,16 +162,12 @@ struct CandidateParserTests {
     }
 
     @Test func quotesInsideTheTextStay() {
-        // Marks that open and close only part of the text (a quote, then words, then another quote) aren't a pair
-        // around all of it: they stay.
         let zh = CandidateParser.parse("ZH: “我不去，”他说，“你自己去吧。”", isFinal: true, output: .chinese)
         #expect(zh.versions.first?.text == "“我不去，”他说，“你自己去吧。”")
         let en = CandidateParser.parse(#"EN: "Yes," he said, "I will.""#, isFinal: true)
         #expect(en.versions.first?.text == #""Yes," he said, "I will.""#)
-        // Around all of it, as before: they go.
         #expect(CandidateParser.clean("“你自己去吧。”") == "你自己去吧。" && CandidateParser.clean(#""I will.""#) == "I will.")
         #expect(CandidateParser.clean("「好的」") == "好的" && CandidateParser.clean("**Done**") == "Done")
-        // An apostrophe between letters isn't a quote: the marks around the text still go.
         #expect(CandidateParser.parse("EN: 'I'm ready.'", isFinal: true).versions.first?.text == "I'm ready.")
         #expect(CandidateParser.clean("‘Don’t go.’") == "Don’t go." && CandidateParser.clean("\"John's car\"") == "John's car")
         #expect(CandidateParser.clean("'Yes,' I said, 'I'm in.'") == "'Yes,' I said, 'I'm in.'")

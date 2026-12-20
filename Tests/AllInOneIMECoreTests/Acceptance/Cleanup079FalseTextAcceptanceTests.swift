@@ -3,34 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the UI cleanup of 0.7.9, round 1, requirement R5 ("Text that says something false"), the rows
-// whose text is the core's, and the round's rule 3 for them, written from the spec (aio-notes/cleanup079/SPEC-r1.md,
-// "Rules for this round" and R5) by a separate agent (AGENTS.md rule 11): the implementer never edits this file; if a
-// test looks wrong, say so in the PR.
-//
-//   Row 1   `AIChoice.fallbackNote`, under a CLI's card in Settings › AI: with AllInOneIME Cloud the fast AI, autocomplete
-//           isn't named (autocomplete never asks the Cloud: `Autocomplete.offersCloud`); every other fast AI, and no fast
-//           AI, as today.
-//   Rows 2, 3, 3b  Notion's messages no longer name Settings → Plugins. (Superseded by the review of PR #8: they no longer
-//           name "Commands → Notes" either, but the Notes section with no parent: Cleanup079SettingsReviewAcceptanceTests.)
-//   Rows 4, 5  Troubleshoot's "Accessibility isn't allowed" names the commands with the Magic key (`UIText.triggered`).
-//   Row 6   This Week's hint: "at the start of a line", in its 9 languages.
-//   Row 10  The template of a new jargon file: the line that named the removed "jargon" rewrite style.
-// The Mac shell's rows (7, 8, 9) are Tests/AllInOneIMEMacTests/Acceptance/Cleanup079SettingsTextMacAcceptanceTests.swift.
-//
-// Rule 3 ("For each changed English key the catalog entry is replaced, not added beside the old one"; the other 7
-// languages follow by translation) is read from Core/Resources/Localizable.xcstrings: a changed key's new entry is there
-// with the Chinese as its comment and a translation in each of the 7 languages, and the old key is gone (or stale).
-//
-// Assumptions where the spec leaves a choice:
-// 1. Row 1, "the same name" in the Chinese: `AIChoice.provider(.hosted).name`, as the sentence names it today.
-// 2. Rows 4 and 5 are read with the Magic key "~" set as the interface's command trigger (`UIText.commandTrigger`, scoped
-//    to the test) and in the facts' config: either source of the key gives the same text.
-// 3. Row 6: the 7 other languages are checked to have changed (none is still 0.7.8's sentence) and to keep "@" where
-//    the trigger goes; their wording is the translators'.
 struct Cleanup079FalseTextAcceptanceTests {
-
-    // MARK: - Row 1: the note under a CLI's card
 
     @Test func withAllInOneIMECloudTheFastAITheNoteDoesNotNameAutocomplete() async throws {
         try #require(!Autocomplete.offersCloud(.hosted), "the premise: autocomplete never asks AllInOneIME Cloud")
@@ -40,7 +13,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         #expect(chinese.0 == "改写、翻译这些要快的，自动用「\(chinese.1)」。", "\(chinese.0)")
     }
 
-    /// Must not change: with any other fast AI autocomplete may ask it, and the note says so as today; with none, as today.
     @Test(arguments: [Provider.anthropic, .gemini, .openai, .bedrock, .apple])
     func withAnotherFastAITheNoteIsAsToday(_ fast: Provider) async {
         let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }
@@ -56,9 +28,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         #expect(chinese == "没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。")
     }
 
-    // MARK: - Rows 2, 3, 3b: Notion's messages
-
-    /// Must not change: Notion's other messages.
     @Test func notionsOtherMessagesAreAsToday() {
         #expect(NoteError.notionNotShared.message(language: "en") == "The Notion page isn't shared with your integration: ··· → Connections")
         #expect(NoteError.folderMissing(path: "/tmp/notes").message(language: "en") == "The notes folder is gone: choose it again in Settings")
@@ -66,7 +35,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         #expect(NoteError.notNotionLink.message(language: "zh-Hans") == "不是 Notion 链接")
     }
 
-    /// No message of Notion's points at Settings → Plugins any more (there is no Notes under Plugins).
     @Test func noNotionMessageNamesPlugins() {
         let all: [NoteError] = [.folderMissing(path: "/tmp/notes"), .notionUnauthorized, .notionNotShared, .notionBusy, .notionRefused(code: "x"),
                                 .notionDatabaseRefused, .notionTrouble(status: 500), .offline, .notionTimedOut(seconds: 15),
@@ -79,9 +47,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         }
     }
 
-    // MARK: - Rows 4, 5: Troubleshoot names the commands with the Magic key
-
-    /// The detail of "Accessibility isn't allowed", one line per item, with the Magic key `trigger`.
     func accessibilityLines(trigger: String, chinese: Bool) -> [String] {
         var facts = Doctor.Facts()
         var config = Config.default
@@ -109,8 +74,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         #expect(changed.count == 2, "the two lines that name commands follow the Magic key: \(changed)")
     }
 
-    /// Must not change: with "@" the lines are as today; with "~" every line that names no command is the same, and a
-    /// line that differs differs only by the Magic key.
     @Test func troubleshootsOtherLinesAreAsToday() {
         for chinese in [false, true] {
             let at = accessibilityLines(trigger: "@", chinese: chinese)
@@ -124,8 +87,6 @@ struct Cleanup079FalseTextAcceptanceTests {
         let english = accessibilityLines(trigger: "@", chinese: false)
         #expect(english.contains("• @agent and @reply can't take the Chrome page along"), "\(english)")
     }
-
-    // MARK: - Row 6: This Week's hint
 
     static let oldHints = [
         "zh-Hans": "在输入框开头打 @，可以看到全部指令", "en": "Type @ at the start of a text field to see every command",
@@ -143,9 +104,6 @@ struct Cleanup079FalseTextAcceptanceTests {
     @Test func thisWeeksHintSaysTheStartOfALine() {
         #expect(weekHint("en") == "Type @ at the start of a line to see every command", "\(String(describing: weekHint("en")))")
         #expect(weekHint("zh-Hans") == "在行首打 @，可以看到全部命令", "\(String(describing: weekHint("zh-Hans")))")
-        // Addendum after the review of group B: zh-Hant keeps its word 指令. After the review of PR #8 the hint comes from
-        // the catalog, which the core's tests have no translations of: that is read from the catalog
-        // (Cleanup079SettingsReviewAcceptanceTests.theCatalogHoldsThisWeeksHintInEveryLanguage).
         for (language, old) in Self.oldHints.sorted(by: { $0.key < $1.key }) {
             let hint = weekHint(language)
             #expect(hint != nil && hint != old, "\(language): still 0.7.8's \"\(old)\"")
@@ -153,22 +111,13 @@ struct Cleanup079FalseTextAcceptanceTests {
         }
     }
 
-    // MARK: - Row 10: the template of a new jargon file
-
     @Test func theJargonTemplateNoLongerNamesTheRemovedStyle() {
-        // Read in Simplified Chinese (the review of PR #18 at fbcd7ad: the header goes through the interface language,
-        // Cleanup079JargonHeaderLanguageAcceptanceTests; the process's language is the system's, English on most Macs).
         let template = UIText.$scopedLanguage.withValue("zh-Hans") { JargonLibrary.template }
         let lines = template.components(separatedBy: "\n")
-        // The new line's wording is superseded by the review of PR #8 (it may promise nothing the panel doesn't show:
-        // Cleanup079SettingsReviewAcceptanceTests): only that the removed style isn't named.
         #expect(!template.contains("改写风格"), "\(template)")
-        // Must not change: the other lines.
         #expect(lines.first == "# AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。")
         for line in ["# 例：", "# bandwidth：精力、时间", "# 抓手：着力点"] { #expect(lines.contains(line), "\(line)") }
     }
-
-    // MARK: - Rule 3: the catalog entry replaced, translated
 
     static let catalogURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources/Localizable.xcstrings")
@@ -180,12 +129,10 @@ struct Cleanup079FalseTextAcceptanceTests {
         return strings.compactMapValues { $0 as? [String: Any] }
     }
 
-    /// "%1$@", "%lld" … as "%@": a key's arguments, whatever their order or type.
     static func plain(_ text: String) -> String {
         text.replacingOccurrences(of: #"%(\d+\$)?(@|lld|ld|d)"#, with: "%@", options: .regularExpression)
     }
 
-    /// The live entry (not stale) whose key is `english`, arguments as "%@".
     static func entry(_ english: String, in strings: [String: [String: Any]]) -> [String: Any]? {
         strings.first { plain($0.key) == plain(english) && $0.value["extractionState"] as? String != "stale" }?.value
     }
@@ -214,7 +161,6 @@ struct Cleanup079FalseTextAcceptanceTests {
             }
             #expect(!translated.values.contains { $0.contains("Plugins") || $0.contains("autocomplete") }, "\(new): \(translated)")
         }
-        // Must not change: the sentence for every other fast AI stays, translated.
         let kept = try #require(Self.entry("What has to be fast (rewriting, translating, autocomplete) uses %@.", in: strings))
         #expect(Self.others.allSatisfy { !(Self.translations(kept)[$0] ?? "").isEmpty })
     }

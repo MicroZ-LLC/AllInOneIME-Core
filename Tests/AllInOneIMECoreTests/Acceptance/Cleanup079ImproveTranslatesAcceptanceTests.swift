@@ -3,31 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the UI cleanup of 0.7.9, round 1, requirement R9 ("@improve also translates" leaves Settings;
-// decided by the owner), the core's side, written from the spec (aio-notes/cleanup079/SPEC-r1.md, R9) by a separate agent
-// (AGENTS.md rule 11): the implementer never edits this file; if a test looks wrong, say so in the PR.
-//
-// Option A, decided: the config key `improveTranslates` stays read and written and keeps its effect; its switch leaves
-// Settings and the input menu; a config with it on shows a Restore Default row in its place, one with it off nothing.
-//
-//   R9.4  The core's settings document (`SettingsSchema.writing()`, section "writing", the one Windows' window draws, and
-//         the Mac's flavor of it) has the `improveTranslates` field only while the value is true: off (the default, or
-//         false in the file), no field, on either platform, in English and Chinese. On, the field is there as today (its
-//         label "@improve also translates" / "@improve 同时翻译", the Magic key in place of "@"), and setting it to
-//         false writes false (the row's Restore Default); then the field is gone.
-//   R9.5  With the value true, `@improve` behaves as in 0.7.8: it does both (`WritingMode`), its conversation's title names
-//         the languages ("@improve · Translate into Japanese"), its waiting line is "Translating…".
-//   R9.6  With the value false, the two commands typed together still give both, either way round.
-// Must not change: the key read from and written to the config file (Settings075Tests.theMovedAndRemovedKeysRoundTrip),
-// synced by iCloud (`ICloudSync.settingsKeys`).
-// The Mac window's switch, its Restore Default row and the input menu are the Mac shell's:
-// Tests/AllInOneIMEMacTests/Acceptance/Cleanup079SettingsTextMacAcceptanceTests.swift.
 struct Cleanup079ImproveTranslatesAcceptanceTests {
     typealias Field = SettingsDocument.Field
 
     static let languages = ["en", "zh-Hans"]
 
-    /// A settings service on a config file of its own (`json`); keys in memory.
     func service(_ json: String, platform: SettingsPlatform) throws -> (SettingsService, URL) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cleanup079-improve-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -48,8 +28,6 @@ struct Cleanup079ImproveTranslatesAcceptanceTests {
         return document.sections.flatMap { all($0.fields) }
     }
 
-    // MARK: - R9.4 The document has the switch only while it is on
-
     @Test(arguments: [SettingsPlatform.mac, .windows])
     func offTheDocumentHasNoImproveTranslatesField(platform: SettingsPlatform) async throws {
         for language in Self.languages {
@@ -59,7 +37,6 @@ struct Cleanup079ImproveTranslatesAcceptanceTests {
                 let document = await withInterfaceLanguage(language) { service.document() }
                 let left = Self.allFields(document).filter { $0.id == "improveTranslates" }
                 #expect(left.isEmpty, "\(platform), \(language), \(rest.isEmpty ? "no key" : rest): \(left.map(\.label))")
-                // Must not change: the section keeps its other rows.
                 let writing = document.sections.first { $0.id == "writing" }
                 #expect(writing?.fields.contains { $0.id == "outputLanguages" } == true, "\(platform), \(language): \(writing?.fields.map(\.id) ?? [])")
             }
@@ -85,15 +62,12 @@ struct Cleanup079ImproveTranslatesAcceptanceTests {
         }
     }
 
-    /// Must not change: on, the label names the command with the Magic key.
     @Test func onTheLabelNamesTheCommandWithTheMagicKey() async throws {
         let (service, url) = try service(Self.config("en", #""improveTranslates": true, "commandTrigger": "~""#), platform: .mac)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let document = await withInterfaceLanguage("en") { service.document() }
         #expect(document.field("improveTranslates")?.label == "~improve also translates", "\(String(describing: document.field("improveTranslates")))")
     }
-
-    // MARK: - Must not change: the key itself
 
     @Test func theKeyIsStillReadWrittenAndSynced() throws {
         let on = try JSONDecoder().decode(Config.self, from: Data(#"{"improveTranslates": true}"#.utf8))
@@ -104,12 +78,9 @@ struct Cleanup079ImproveTranslatesAcceptanceTests {
         #expect(ICloudSync.settingsKeys.contains("improveTranslates"))
     }
 
-    // MARK: - R9.5 On, @improve does both, as in 0.7.8
-
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 
-    /// "@improve" Tab "hello" ⏎: its round 1 asked, not answered yet.
     func improveAsked() -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -142,8 +113,6 @@ struct Cleanup079ImproveTranslatesAcceptanceTests {
         #expect(WritingMode.parse(improve, "hello", improveTranslates: true) == (.both, "hello"))
         #expect(WritingMode.parse(improve, "hello", improveTranslates: false) == (.improve, "hello"))
     }
-
-    // MARK: - R9.6 Off, the two commands together still do both
 
     @Test func offTheTwoCommandsTogetherStillGiveBoth() {
         #expect(WritingMode.parse(Command.improve, "@translate 你好") == (.both, "你好"))

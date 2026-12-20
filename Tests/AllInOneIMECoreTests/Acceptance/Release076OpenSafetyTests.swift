@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Return after Tab completes a folder opens that folder; rows for its children remain available below it.
 @Suite(.serialized)
 struct Release076OpenSafetyTests {
     @Test func completedFolderIsTheFirstRowAndReturnOpensIt() async {

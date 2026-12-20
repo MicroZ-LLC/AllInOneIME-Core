@@ -3,11 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// MARK: - Every page shape of FrontContextPageScope*AcceptanceTests (see FrontContextPageScopeRig.swift)
-
-/// A page shape, for FrontContextPageScopePropertiesAcceptanceTests: `last`, the text of the last message before the box
-/// where the shape is a conversation with 200 or more characters of messages before it; `never`, the words of its
-/// sidebars, inbox, navigation, banner, details panes and the page behind its dialog.
 struct PageShape: Sendable, CustomTestStringConvertible {
     var name: String
     var last: String?
@@ -130,7 +125,6 @@ enum PageScopeShapes {
         }
     }
 
-    /// Chats with under 200 characters of messages: their sidebars and banner never go.
     static let shortChats: [PageShape] = Rig.Bar.allCases.map { bar in
         PageShape("a short chat, \(bar.rawValue) before the box", never: chatNever) {
             Rig.shortChatApp(before: { [Rig.bar(bar, $0)] })
@@ -141,7 +135,6 @@ enum PageScopeShapes {
         }
     }
 
-    /// Boxes with little or nothing before them: the box's own pane.
     static let composers: [PageShape] = Panes.ownPanes.map { item in
         PageShape("a pane of its own: \(item.name)", never: item.not) { item.page() }
     } + Lists.navigationLists.map { item in

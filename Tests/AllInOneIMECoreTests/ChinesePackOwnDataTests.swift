@@ -3,17 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// What the Chinese pack has of its own since its 1.1.0 (Quick's data and the Cangjie shape codes' table: what has a GPL
-/// header, never in the app), beside what the app links in: the app's tables linked file by file into the pack's own
-/// `aux_code` (never in place of its Cangjie table, never into the app's folder an earlier version linked whole), the
-/// settings that need the newer pack (`LanguagePack.filesNeeded`, the Doctor's `outdated`), its update (only a newer
-/// version replaces an installed pack, or the same one a pack of it without its own files: the Doctor's `damaged`), and
-/// the schema list without a schema the pack hasn't.
 struct ChinesePackOwnDataTests {
     let root = TestScratch.temporary("pack-own-\(UUID().uuidString)", isDirectory: true)
     var store: LanguagePackStore { LanguagePackStore(directory: root.appendingPathComponent("packs", isDirectory: true)) }
     var pack: URL { store.folder(.chinesePinyin) }
-    /// The app's `Contents/SharedSupport/rime-aux-code`, its three tables.
     var app: URL { root.appendingPathComponent("App.app/Contents/SharedSupport/rime-aux-code", isDirectory: true) }
 
     private func write(_ text: String, _ url: URL) throws {
@@ -25,7 +18,6 @@ struct ChinesePackOwnDataTests {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
     }
 
-    /// A pack installed (1.0.0 or 1.1.0), its own files `own` (path → text), the app's tables in `app`.
     private func setUp(version: String = "1.0.0", own: [String: String] = [:]) throws {
         for (path, text) in ["default.yaml": "1", "rime_ice.schema.yaml": "1", "build/rime_ice.table.bin": "1"].merging(own) { $1 } {
             try write(text, pack.appendingPathComponent(path))
@@ -43,8 +35,6 @@ struct ChinesePackOwnDataTests {
         #expect(!LanguagePack.chinesePinyin.requiredFiles.contains { PinyinScheme.quickData.contains($0) || $0.hasPrefix(ShapeCode.folder) })
     }
 
-    /// The new pack's own `aux_code` (its Cangjie table): the app's tables linked in beside it, file by file, and followed
-    /// when the app moves; the pack's own table stays; without the app's, their links go and the pack's own stays.
     @Test func theAppsTablesAreLinkedBesideThePacksOwn() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try setUp(version: "1.1.0", own: [ShapeCode.cangjie.tablePath: "日\ta\n"])
@@ -60,7 +50,6 @@ struct ChinesePackOwnDataTests {
         try store.linkData(.chinesePinyin, from: moved, names: ShapeCode.appTables)
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: pack.appendingPathComponent(ShapeCode.appTables[0]).path)
                 == moved.appendingPathComponent(ShapeCode.appTables[0]).path)
-        // Every table there, the pack's and the app's: each shape code's patch has its table.
         for code in ShapeCode.allCases {
             #expect(FileManager.default.fileExists(atPath: pack.appendingPathComponent(code.tablePath).path), "\(code)")
         }
@@ -69,9 +58,6 @@ struct ChinesePackOwnDataTests {
         #expect(type(pack.appendingPathComponent(ShapeCode.cangjie.tablePath)) == .typeRegular)
     }
 
-    /// Pack 1.0.0 as 0.7.6 left it: `aux_code` a link to that app's whole folder. The link goes (nothing is ever linked
-    /// into the app's folder), a folder of the pack's own takes its place with the app's three tables; Cangjie's isn't
-    /// there (the pack lacks it), and the app's folder is as it was.
     @Test func anEarlierAppsWholeFolderLinkIsReplaced() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try setUp()
@@ -85,14 +71,12 @@ struct ChinesePackOwnDataTests {
         #expect(type(pack.appendingPathComponent(ShapeCode.cangjie.tablePath)) == nil, "pack 1.0.0 has no Cangjie table")
         #expect(try FileManager.default.contentsOfDirectory(atPath: old.path).count == ShapeCode.allCases.count, "the old app's folder untouched")
 
-        // The same with no app tables at all: the old link goes, nothing is made.
         try FileManager.default.removeItem(at: pack.appendingPathComponent(ShapeCode.folder))
         try FileManager.default.createSymbolicLink(at: pack.appendingPathComponent(ShapeCode.folder), withDestinationURL: old)
         try store.linkData(.chinesePinyin, from: nil, names: ShapeCode.appTables)
         #expect(type(pack.appendingPathComponent(ShapeCode.folder)) == nil)
     }
 
-    /// What the settings pick that only the newer pack has: Quick's data, the Cangjie table while pinyin is typed.
     @Test func whatNeedsTheNewerPack() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         var config = Config.fresh
@@ -115,8 +99,6 @@ struct ChinesePackOwnDataTests {
         #expect(store.lacksFiles(.chinesePinyin, for: config), "nor the Cangjie table")
     }
 
-    /// The pack lacks what the settings pick: a warning (pinyin types on) whose fix downloads the Chinese pack, which
-    /// names what waits for it; the pack still counts as installed.
     @Test func theDoctorOffersTheUpdate() {
         func findings(scheme: PinyinScheme?, shapeCode: ShapeCode?, language: String) -> [Doctor.Finding] {
             var config = Config.fresh
@@ -141,8 +123,6 @@ struct ChinesePackOwnDataTests {
         #expect(cangjieInEnglish?.detail == "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before")
     }
 
-    /// Quick picked with a pack without its schema: the schema list names full pinyin's alone (nothing librime would fail
-    /// to find), and Quick's once the pack has it.
     @Test func theSchemaListNamesOnlyWhatThePackHas() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try setUp()
@@ -156,14 +136,11 @@ struct ChinesePackOwnDataTests {
         try FileManager.default.removeItem(at: pack.appendingPathComponent("quick5.schema.yaml"))
         #expect(try PinyinScheme.applySchemaList(.quick, userDir: user, sharedData: pack) == .written)
         #expect(PinyinScheme.listedSchemas(try String(contentsOf: list, encoding: .utf8)) == ["rime_ice"])
-        // A Shuangpin scheme rime-ice's data has is listed as before.
         try write("schema:\n  schema_id: double_pinyin_flypy\n", pack.appendingPathComponent("double_pinyin_flypy.schema.yaml"))
         #expect(try PinyinScheme.applySchemaList(.xiaohe, userDir: user, sharedData: pack) == .written)
         #expect(PinyinScheme.listedSchemas(try String(contentsOf: list, encoding: .utf8)) == ["rime_ice", "double_pinyin_flypy"])
     }
 
-    /// An installed pack is replaced only by a newer version: asked for again with the same one on offer (before the
-    /// newer is published), nothing is downloaded and it stays; once the newer one is, it replaces it.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func onlyANewerVersionReplacesAnInstalledPack() async throws {
         let lib = TestPackLibrary()
@@ -178,23 +155,18 @@ struct ChinesePackOwnDataTests {
         #expect(try await lib.library().install(.chinesePinyin).version == "1.1.0")
         let folder = lib.store.folder(.chinesePinyin)
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent(ShapeCode.cangjie.tablePath).path))
-        // A newer one for later apps only (its minimum app version): nothing newer for this one, which keeps 1.1.0.
         try lib.serveIndex([lib.publish(try lib.archive(version: "1.1.0", files: files), version: "1.1.0"),
                             lib.publish(try lib.archive(version: "1.2.0", files: files), version: "1.2.0", minAppVersion: "9.0.0")])
         await #expect(throws: LanguagePackError.noNewerVersion("zh-pinyin")) { try await lib.library().install(.chinesePinyin) }
         #expect(lib.store.installed(.chinesePinyin)?.version == "1.1.0")
     }
 
-    /// What a 1.1.0 pack's archive has: rime-ice's files and its own (`LanguagePack.ownFiles`).
     static func packFiles(version text: String) -> [String: String] {
         var files = ["default.yaml": text, "rime_ice.schema.yaml": text, "build/rime_ice.table.bin": text]
         for path in LanguagePack.chinesePinyin.ownFiles?.files ?? [] { files[path] = "# \(path)" }
         return files
     }
 
-    /// A pack of 1.1.0 or later without one of its own files (removed by hand, a copy made without them) is damaged, not
-    /// outdated: whatever the settings pick, and the Doctor's fix downloads the same version again, which repairs it. One
-    /// of 1.0.0 without them is only outdated, and only for what needs them.
     @Test func aPackOfTheNewVersionWithoutItsOwnFilesIsDamaged() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let own = try #require(LanguagePack.chinesePinyin.ownFiles)
@@ -228,8 +200,6 @@ struct ChinesePackOwnDataTests {
         #expect(damaged?.fix == .downloadPack(.chinese))
     }
 
-    /// The Doctor's fix for such a pack: the same version, downloaded again, replaces it, its files back; a whole one of
-    /// that version isn't downloaded again.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func theSameVersionAgainRepairsAPackWithoutItsOwnFiles() async throws {
         let lib = TestPackLibrary()
@@ -248,7 +218,6 @@ struct ChinesePackOwnDataTests {
         await #expect(throws: LanguagePackError.noNewerVersion("zh-pinyin")) { try await lib.library().install(.chinesePinyin) }
     }
 
-    /// Settings' failed download says there is no newer version in the interface language, without the pack's id.
     @Test func noNewerVersionIsSaidInTheInterfaceLanguage() {
         let error = LanguagePackError.noNewerVersion("zh-pinyin")
         let english = UIText.$scopedLanguage.withValue("en") { error.errorDescription }

@@ -3,15 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Assumed API, written before implementation: WeekStats(now:calendar:salt:) records
-// completed commands with recordCommand(id:source:bundleID:usedAI:) and clipboard
-// history pastes with recordClipboardPaste(). CommandSource is .own/.builtIn/.plugin;
-// script extensions are plugins. snapshot(for: .current/.previous) is a Monday–Sunday
-// Snapshot with days, totals, sourceCounts, topCommands, otherCommands, comparison,
-// and firstRecordedDay. WeekStatsText is the localized page/card/menu/@stats model;
-// shareCommands(hideOwnCommandNames:) changes display names only. SessionServices
-// reports FakeHost runs. SettingsPlace.weekStats and PlatformAction.copyWeekStatsImage
-// bridge @stats to the Mac shell. Injectable salt makes privacy tests repeatable.
 @Suite(.serialized)
 struct WeekStatsTests {
     private static func calendar(_ zone: String = "America/Los_Angeles") -> Calendar {
@@ -96,8 +87,6 @@ struct WeekStatsTests {
                 #expect(field.settle(timeout: 5) { stats.snapshot(for: .current).commandCount == index + 1 })
             }
             let week = stats.snapshot(for: .current)
-            // A sentence after the magic key is free text: its first row is Ask AI since 0.7.8 ("pickable drafts", point
-            // 0), so ⏎ ran @question, and that is what is counted.
             #expect(Dictionary(uniqueKeysWithValues: week.topCommands.map { ($0.id, $0.count) }) ==
                     ["question": 1, "shout": 1, "wordcount": 1, "tsconv": 1])
             #expect(week.sourceCounts.own == 1)
@@ -179,8 +168,8 @@ struct WeekStatsTests {
         let utc = WeekStats(now: { instant }, calendar: Self.calendar("UTC"), salt: Data(repeating: 2, count: 32))
         la.recordCommand(id: "open", source: .builtIn, bundleID: nil, usedAI: false)
         utc.recordCommand(id: "open", source: .builtIn, bundleID: nil, usedAI: false)
-        #expect(la.snapshot(for: .current).days[6].commandCount == 1) // Sunday in Los Angeles
-        #expect(utc.snapshot(for: .current).days[0].commandCount == 1) // Monday in UTC
+        #expect(la.snapshot(for: .current).days[6].commandCount == 1)
+        #expect(utc.snapshot(for: .current).days[0].commandCount == 1)
     }
 
     @Test func topFiveOthersAndEmptyHintMatchTheCanvas() {

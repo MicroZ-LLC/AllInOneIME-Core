@@ -1,8 +1,5 @@
 import Foundation
 
-/// Voice input, in Input, as the Mac's Settings → Typing has it (`Features.voiceInput`; the Mac's alone): its switch, and
-/// right under it while it is on, how long hands-free dictation goes on in all (`Config.voiceLimitMinutes`), a choice of
-/// minutes (`Config.voiceLimitChoices`: one set by hand in the file is among them).
 extension SettingsSchema {
     mutating func voice(_ fields: inout [Field]) {
         let store = store

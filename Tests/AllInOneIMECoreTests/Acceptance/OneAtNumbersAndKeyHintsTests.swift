@@ -36,8 +36,6 @@ struct OneAtNumbersAndKeyHintsTests {
         PanelPresenter(config: config, language: "en", terms: terms).model(for: composer)
     }
 
-    /// 0.7.5 (owner, replaces "no labels"): each row shown carries its plain number "1", "2" … (from 1 again after
-    /// scrolling); one key hint "⌥+number" "pick" (Windows "Alt+number") says ⌥digit picks the n-th row. All key hints.
     @Test func oneAtRowsArePlainNumberedAndOnePickHintSaysOptionNumber() throws {
         let composer = composer()
         type("@", into: composer)
@@ -189,8 +187,6 @@ struct OneAtNumbersAndKeyHintsTests {
         _ = rewrite.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         type("hello", into: rewrite)
         _ = rewrite.handleKeyDown(enterKey)
-        // 0.7.8: `@improve` is an AI command, its versions in the answer's `drafts` block, shown in the conversation:
-        // 1…n, then 0 the original (spec rule 10), plain digits that pick.
         _ = rewrite.receive(ConversionResult(versions: [CandidateLine(AIDrafts.block(["Better.", "Best."]))]),
                             isFinal: true, id: 1)
         #expect(model(rewrite).rows.map(\.label).filter { !$0.isEmpty } == ["1", "2", "0"])
@@ -326,7 +322,7 @@ struct OneAtNumbersAndKeyHintsTests {
         host.app = "com.example.editor"
         host.focus()
         host.type("@")
-        try #require(!host.preedit.isEmpty && host.panel != nil)  // in the panel's input line, not marked (#128)
+        try #require(!host.preedit.isEmpty && host.panel != nil)
         let first = try #require(host.composer.oneAtVisible.first?.command)
         let appReceivedKey = !host.press(shortcut(1))
         #expect(!appReceivedKey)
@@ -376,7 +372,6 @@ struct OneAtNumbersAndKeyHintsTests {
             #expect(hidden.footerHints.note == shown.footerHints.note)
             #expect(hidden.note == shown.note && hidden.detail == shown.detail)
             #expect(hidden.candidatesHint == nil)
-            // The @ list's row numbers are key hints too: gone with them, the rows otherwise unchanged.
             if composer.oneAtVisible.isEmpty {
                 #expect(hidden.rows == shown.rows)
             } else {
@@ -415,8 +410,6 @@ struct OneAtNumbersAndKeyHintsTests {
         off.keyHints = false
         let writing = PanelPresenter(config: on, language: "en", notice: "Saved").model(for: composer)
         let quiet = PanelPresenter(config: off, language: "en", notice: "Saved").model(for: composer)
-        // 0.7.8: `@improve` writes its versions in the conversation; the status says so ("Polishing…"), and the footer's
-        // note doesn't say it again (owner, 0.7.8: the waiting said once), with the hints on or off.
         #expect({ if case .loading = writing.status { true } else { false } }(), "\(writing.status)")
         #expect(writing.footerHints.note == nil)
         #expect(quiet.footer.isEmpty && quiet.hints.isEmpty && quiet.footerHints.hints.isEmpty)

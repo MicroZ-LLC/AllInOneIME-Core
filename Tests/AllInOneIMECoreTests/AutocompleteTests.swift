@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Stands in for the on-device model in autocomplete's tests: answers each request with what `answer` gives for its
-/// prompt (the whole answer at once), or waits for the test (`hold`, then `release`); records the requests.
 final class ContinuingModel: AppleModelBackend, @unchecked Sendable {
     let availability: AppleModelAvailability
     let contextSize = 4096
@@ -41,7 +39,6 @@ final class ContinuingModel: AppleModelBackend, @unchecked Sendable {
         }
     }
 
-    /// The held requests answered with `text`.
     func release(_ text: String) {
         let waiting = lock.withLock { () -> [AsyncThrowingStream<AppleModelSnapshot, Error>.Continuation] in
             defer { held = [] }
@@ -58,7 +55,6 @@ extension AutocompleteStore {
     func hasLate() -> Bool { metrics.late == 1 }
 }
 
-/// The session's time (`SessionServices.uptime`), moved by the test.
 final class Uptime: @unchecked Sendable {
     private let lock = NSLock()
     private var value: TimeInterval = 1000
@@ -68,17 +64,14 @@ final class Uptime: @unchecked Sendable {
 
 @Suite(.serialized)
 struct AutocompleteTests {
-    // MARK: - What is shown
 
     @Test func aSuggestionEndsWithItsSentence() {
         #expect(Autocomplete.trimmed("ld, how are you? I hope all is well.", before: "Hello wor") == "ld, how are you?")
         #expect(Autocomplete.trimmed(" see you tomorrow. Bye", before: "OK,") == " see you tomorrow.")
         #expect(Autocomplete.trimmed("今天下午三点开会。然后吃饭", before: "我们") == "今天下午三点开会。")
-        // A decimal point or an abbreviation's dot inside isn't a sentence's end.
         #expect(Autocomplete.trimmed(" version 3.5 of the app", before: "We shipped") == " version 3.5 of the app")
         #expect(Autocomplete.trimmed(" Dr. Chen, i.e. the new lead. Then", before: "Ask") == " Dr. Chen, i.e. the new lead.")
         #expect(Autocomplete.trimmed(" until the summer. Then", before: "Wait") == " until the summer.")
-        // Closing quotes stay with the sentence.
         #expect(Autocomplete.trimmed(" said “no.” Then", before: "She") == " said “no.”")
     }
 
@@ -93,38 +86,30 @@ struct AutocompleteTests {
         #expect(Autocomplete.trimmed("\"the meeting at noon\"", before: "Let's move ") == "the meeting at noon")
         #expect(Autocomplete.trimmed("<continuation> at noon</continuation>", before: "Lunch") == " at noon")
         #expect(Autocomplete.trimmed("\n\nfirst line\nsecond line", before: "A ") == "first line")
-        // The model said the end of the text again: only what follows.
         #expect(Autocomplete.trimmed("move the meeting to Friday", before: "I think we should move the meeting") == " to Friday")
-        // A small model's answer in the request's tags, without the space before a new word, or with the text again.
         #expect(Autocomplete.trimmed("<after>day.</after>", before: "by the end of the ") == "day.")
         #expect(Autocomplete.trimmed("<after>file?</after>", before: "Can you send me the") == " file?")
         #expect(Autocomplete.trimmed("<after>ld</after>", before: "Hello wor") == "ld")
         #expect(Autocomplete.trimmed("<after>今天天气很好，我们去公园散步吧</after>", before: "今天天气很好，我们") == "去公园散步吧")
-        // After a space (or CJK, or a line's start) no space of its own.
         #expect(Autocomplete.trimmed("   tomorrow", before: "See you ") == "tomorrow")
         #expect(Autocomplete.trimmed(" 明天见", before: "好的，") == "明天见")
-        // Nothing worth showing.
         #expect(Autocomplete.trimmed("", before: "Hi") == nil)
         #expect(Autocomplete.trimmed("  ...  ", before: "Hi") == nil)
         #expect(Autocomplete.trimmed("\n\n", before: "Hi") == nil)
     }
 
     @Test func anAnswerInAnotherScriptThanTheTextsIsNotShown() {
-        // Real (0.6.7's request): "Hi" + "你好。"; with examples, "Thanks for the update." + "我们下周再聚。".
         #expect(Autocomplete.trimmed("你好。", before: "Hi") == nil)
         #expect(Autocomplete.trimmed("我们下周再聚。", before: "Thanks for the update.") == nil)
-        // Text with Chinese in it may go on in it.
         #expect(Autocomplete.trimmed("周五见。", before: "Swift 课程，") == "周五见。")
     }
 
     @Test func anAnswerInAnotherScriptThanTheCaretsLineIsNotShown() {
-        // The owner's note (Notes, on-device): under a Chinese paragraph, the English line got Chinese, taken with Tab.
         let paragraph = "我原本计划明天去hiking，天气不太适合户外活动。改天再考虑户外活动。明天去图书馆看看书吧。图书馆有新书推荐。"
         let english = paragraph + "\n\nI have an appointment today, "
         #expect(Autocomplete.trimmed("图书馆有新书推荐。", before: english) == nil)
         #expect(Autocomplete.trimmed("明天去图书馆看看书吧。", before: english) == nil)
         #expect(Autocomplete.trimmed("so I will call you later.", before: english) == "so I will call you later.")
-        // A Chinese line with an English word in it is Chinese; a line with under two words goes by the lines above it.
         #expect(Autocomplete.trimmed("天气不太适合户外活动。", before: "我原本计划明天去hiking，") == "天气不太适合户外活动。")
         #expect(Autocomplete.trimmed("明天见。", before: paragraph + "\nOK，") == "明天见。")
         #expect(Autocomplete.trimmed("明天见。", before: "Thanks for the update.\nOK，") == nil)
@@ -137,7 +122,6 @@ struct AutocompleteTests {
         #expect(Autocomplete.trimmed("<after>Thanks!</after>", before: "Done!") == " Thanks!")
         #expect(Autocomplete.trimmed("<after>grep.</after>", before: "Use a tool, e.g.") == " grep.")
         #expect(Autocomplete.trimmed("<after>maybe later</after>", before: "Well...") == " maybe later")
-        // None inside a number, a time, a web address, after a number's ending.
         #expect(Autocomplete.trimmed("<after>000 people</after>", before: "About 1,") == "000 people")
         #expect(Autocomplete.trimmed("<after>30 tomorrow</after>", before: "See you at 10:") == "30 tomorrow")
         #expect(Autocomplete.trimmed("<after>com for details</after>", before: "Go to example.") == "com for details")
@@ -149,34 +133,27 @@ struct AutocompleteTests {
         #expect(Autocomplete.trimmed("<after>later today</after>", before: "Thanks for the mee") == nil)
         #expect(Autocomplete.trimmed("Tomorrow works.", before: "Thanks for the mee") == nil)
         #expect(Autocomplete.trimmed("<after>ting tomorrow</after>", before: "Thanks for the mee") == "ting tomorrow")
-        // A piece that is no word may finish one the word list lacks; a word of the field written whole: its rest.
         #expect(Autocomplete.trimmed("<after>ur à tous</after>", before: "Bonjo") == "ur à tous")
         #expect(Autocomplete.trimmed("<after>Zorblax 2.</after>", before: "Zorblax 1 is out. Next: zor") == "blax 2.")
-        // After a word on its own, a new word: its space.
         #expect(Autocomplete.trimmed("<after>later today</after>", before: "Let's talk") == " later today")
-        // The unfinished word's last letters said again (real, on-device): what finishes it from before them.
         #expect(Autocomplete.trimmed("morrow at ten.", before: "Sounds good, see you tomo") == "rrow at ten.")
         #expect(Autocomplete.trimmed("mand: make install", before: "Run this comm") == "and: make install")
         #expect(Autocomplete.trimmed("so good.", before: "This is") == " so good.")
     }
 
     @Test func theTextAfterTheCaretSaidAgainIsNotShown() {
-        // Its start, all of its first line with something on it and more, two words of it or more.
         #expect(Autocomplete.trimmed("Best regards,", before: "Thanks again.", after: "\n\nBest regards,\nTom") == nil)
         #expect(Autocomplete.trimmed(" see you then.", before: "Great,", after: "\nSee you then! Bye") == nil)
         #expect(Autocomplete.trimmed("<after>带伞</after>", before: "周末我想去", after: "\n记得带伞") == nil)
         #expect(Autocomplete.trimmed("the report tomorrow morning.", before: "I will send you the report", after: "\ntomorrow morning") == nil)
-        // Not one word of it the same elsewhere, nor a next line without words.
         #expect(Autocomplete.trimmed(" the park.", before: "Let's go to", after: "\nThe end") == " the park.")
         #expect(Autocomplete.trimmed(" the next one.", before: "Let's go to", after: "\nAfter that, the next one") == nil)
         #expect(Autocomplete.trimmed(" tomorrow.", before: "See you", after: "  \n---\nTomorrow") == " tomorrow.")
     }
 
     @Test func theEndOfTheTextSaidAgainIsNotShown() {
-        // All of the answer is the end of the text, from a word's start, in any case: nothing.
         #expect(Autocomplete.trimmed("Hello.", before: "Just say hello") == nil)
         #expect(Autocomplete.trimmed("<after>会议</after>", before: "明天下午三点的会议") == nil)
-        // The unfinished word written whole: its rest. A word that is one on its own stays.
         #expect(Autocomplete.trimmed("Schedule a call.", before: "Please sched") == "ule a call.")
         #expect(Autocomplete.trimmed("documents by Friday.", before: "Sign the docu") == "ments by Friday.")
         #expect(Autocomplete.trimmed("there.", before: "Over there") == nil)
@@ -184,8 +161,6 @@ struct AutocompleteTests {
     }
 
     @Test func anEarlierSentenceWrittenAgainIsNotShown() {
-        // The owner's note: each sentence taken in turn was new, though with words of the text before it ("户外活动",
-        // "明天去", "图书馆"); the same ones again weren't.
         var before = "我原本计划明天去hiking，"
         for sentence in ["天气不太适合户外活动。", "改天再考虑户外活动。", "明天去图书馆看看书吧。", "图书馆有新书推荐。"] {
             #expect(Autocomplete.trimmed(sentence, before: before) == sentence)
@@ -193,16 +168,13 @@ struct AutocompleteTests {
         }
         #expect(Autocomplete.trimmed("明天去图书馆看看书吧。", before: before) == nil)
         #expect(Autocomplete.trimmed("天气不太适合户外活动", before: before + "\n\n今天") == nil)
-        // On the owner's English line once a Chinese one was taken there: the second and the third.
         let line = before + "\n\nI have an appointment today, 图书馆有新书推荐。"
         #expect(Autocomplete.trimmed("明天去图书馆看看书吧。", before: line) == nil)
         #expect(Autocomplete.trimmed("图书馆有新书推荐。", before: line + "明天去图书馆看看书吧。") == nil)
-        // In English, four words of it or more; a word being finished too.
         let mail = "Hi Sarah,\n\nThanks for sending the slides. I will review them and get back to you by Friday.\n\n"
         #expect(Autocomplete.trimmed(" I will review them and get back to you by Friday.", before: mail + "As I said,") == nil)
         #expect(Autocomplete.trimmed("Thanks for sending the slides.", before: mail + "Best,\nTom\n\nP.S. ") == nil)
         #expect(Autocomplete.trimmed("iew them and get back to you by Friday.", before: mail + "I will rev") == nil)
-        // A phrase of it in a sentence of its own, fewer words of it: shown.
         #expect(Autocomplete.trimmed(" get back to you on that.", before: mail + "If anything changes, I will") == " get back to you on that.")
         #expect(Autocomplete.trimmed(" let me know if you need anything else.", before: "Let me know if you have any questions.\n\nAlso, please")
             == " let me know if you need anything else.")
@@ -230,7 +202,6 @@ struct AutocompleteTests {
         #expect(Autocomplete.isEnough(" and then\nmore"))
         #expect(Autocomplete.isEnough(" a b c d e f g h i j k l m n"))
         #expect(Autocomplete.isEnough("然后我们去吃饭。"))
-        // Chinese characters count up to 25, not as words (real: "<after>性能优化和用户体验提升</" was read only so far).
         #expect(!Autocomplete.isEnough("<after>性能优化和用户体验提升"))
         #expect(Autocomplete.isEnough(String(repeating: "很", count: 26)))
     }
@@ -241,23 +212,17 @@ struct AutocompleteTests {
         #expect(Autocomplete.trimmed(" and more <a", before: "Lunch") == " and more")
     }
 
-    // MARK: - What is sent
-
     @Test func onlyAtTheEndOfALineWithNothingSelected() {
         #expect(Autocomplete.context(FieldText(before: "Hello wor", after: "")) == Autocomplete.Context(before: "Hello wor"))
         #expect(Autocomplete.context(FieldText(before: "Hello wor", after: "  \nnext line")) == Autocomplete.Context(before: "Hello wor", after: "  \nnext line"))
         #expect(Autocomplete.context(FieldText(before: "Hello ", after: "world")) == nil)
         #expect(Autocomplete.context(FieldText(before: "Hello", after: ""), selection: 2..<4) == nil)
         #expect(Autocomplete.context(FieldText(before: "Hello", after: ""), selection: 5..<5) != nil)
-        // Two characters on the line at least; not a code or a card's number.
         #expect(Autocomplete.context(FieldText(before: "Long line\nH", after: "")) == nil)
         #expect(Autocomplete.context(FieldText(before: "Code: \n4921 8812", after: "")) == nil)
         #expect(Autocomplete.context(FieldText(before: "Room 4921 is", after: "")) != nil)
-        // The field tells nothing: what was typed into it stands in.
         #expect(Autocomplete.context(nil, typed: "我们明天") == Autocomplete.Context(before: "我们明天"))
         #expect(Autocomplete.context(nil, typed: "") == nil)
-        // A field read as empty (a chat app's, cleared once its message was sent) is empty: what was typed before it was
-        // cleared doesn't stand in (nil is a field that can't be read, `FieldContext.text`).
         #expect(Autocomplete.context(FieldText(before: "", after: ""), typed: "hello wor") == nil)
     }
 
@@ -278,7 +243,6 @@ struct AutocompleteTests {
     }
 
     @Test func onlyTheNextLineAfterTheCaretIsSent() {
-        // What a model needs so as not to write it again: up to the end of the first line with something on it.
         #expect(Autocomplete.context(FieldText(before: "Dear Ann,", after: "\n\nBest regards,\nTom\n"))?.after == "\n\nBest regards,")
         #expect(Autocomplete.context(FieldText(before: "Dear Ann,", after: "  \n \n"))?.after == "")
     }
@@ -290,19 +254,15 @@ struct AutocompleteTests {
         func answers(_ request: ConverseRequest) -> [String] {
             request.messages.filter { $0.role == "assistant" }.map { $0.content[0].text }
         }
-        // English: four, asked to start with no space (the English words put it in), and the text last, as it was.
         let english = request("Sounds good, see you tomo")
         #expect(english.messages.count == 9 && english.messages.last?.content[0].text == "<before>Sounds good, see you tomo</before>")
         #expect(answers(english).contains("next Wednesday?") && !answers(english).contains { $0.hasPrefix(" ") })
         #expect(english.system[0].text.contains("Never start with a space"))
-        // Another language in Latin letters keeps the model's spaces; Chinese gets the Chinese ones; Japanese none.
         let german = request("Vielen Dank für die schnelle Antwort. Wir sehen uns")
         #expect(answers(german).contains(" next Wednesday?") && !german.system[0].text.contains("Never start with a space"))
         #expect(answers(request("谢谢你的帮助，")) == Prompt.autocompleteChineseExamples.map(\.answer))
         #expect(request("明日の会議は").messages.count == 1)
-        // A cloud model gets none.
         #expect(request("Sounds good, see you tomo", onDevice: false).messages.count == 1)
-        // As the on-device model takes it: the examples earlier turns, the text the prompt.
         let apple = AppleModel.request(from: english, maxTokens: Autocomplete.maxTokens, contextSize: 4096)
         #expect(apple.examples.count == 4 && apple.prompt == "<before>Sounds good, see you tomo</before>")
     }
@@ -316,8 +276,6 @@ struct AutocompleteTests {
         }
         let english = Prompt.autocompleteEnglishExamples.map { String($0.answer.drop { $0 == " " }) }
         let chinese = Prompt.autocompleteChineseExamples.map(\.answer)
-        // The owner's note: an English line under a Chinese paragraph gets the English examples, with no space at the
-        // start; the Chinese line with an English word in it, the Chinese ones and the model's own spaces.
         let paragraph = "我原本计划明天去hiking，天气不太适合户外活动。改天再考虑户外活动。明天去图书馆看看书吧。图书馆有新书推荐。"
         #expect(answers(paragraph + "\n\nI have an appointment today, ") == english)
         #expect(request(paragraph + "\n\nI have an appointment today, ").system[0].text.contains("Never start with a space"))
@@ -325,11 +283,9 @@ struct AutocompleteTests {
         #expect(!request("我原本计划明天去hiking，").system[0].text.contains("Never start with a space"))
         #expect(answers("我们明天 review the new design，") == chinese)
         #expect(!request("我们明天 review the new design，").system[0].text.contains("Never start with a space"))
-        // English under Japanese, Chinese under English, Japanese or Korean under Chinese: the line's.
         #expect(answers("明日の会議は十時からです。\nSee you at the") == english)
         #expect(answers("Thanks for the update.\n明天下午三点开会") == chinese)
         #expect(answers("今天天气很好。\n明日の会議は").isEmpty && answers("图书馆有新书推荐。\n오늘 회의는").isEmpty)
-        // A line with under two words to tell by goes by the lines above it.
         #expect(answers(paragraph + "\nOK") == chinese)
         #expect(answers("会议纪要：\n1. 确认了项目预算\n2. ") == chinese)
         #expect(answers("Thanks for the update.\n2. ") == english)
@@ -342,13 +298,8 @@ struct AutocompleteTests {
         #expect(!Autocomplete.looksEnglish("Merci pour votre message. Je vous envoie le rapport"))
     }
 
-    // MARK: - The model
-
-    /// The provider Settings → AI Provider has, the one the @ commands use: a cloud provider of the user's own is asked,
-    /// with its model and settings; Apple Intelligence is the on-device model, and so is AllInOneIME Cloud (never asked:
-    /// its free requests a day are the @ commands'). Nothing asks first, and nothing is kept to agree to.
     @Test func itAsksTheProviderTheCommandsUse() {
-        var config = Config.default  // Bedrock
+        var config = Config.default
         #expect(Autocomplete.route(config) == .cloud(.bedrock))
         for provider in [Provider.anthropic, .gemini, .openai] {
             config.provider = provider
@@ -361,8 +312,6 @@ struct AutocompleteTests {
         #expect(Autocomplete.Route.onDevice.pause == 0.35 && Autocomplete.Route.cloud(.anthropic).pause == 0.5)
     }
 
-    /// Only the switch is kept (and an app's own choice). An answer about the cloud an early 0.6.7 build kept is ignored,
-    /// never an error, whatever it said: the provider picked is asked.
     @Test func onlyTheSwitchIsKeptAndAnOldAnswerIsIgnored() throws {
         let plain = String(decoding: try JSONEncoder().encode(Config.default), as: UTF8.self)
         #expect(!plain.contains("autocomplete"))
@@ -379,14 +328,11 @@ struct AutocompleteTests {
         #expect(no.autocomplete && Autocomplete.route(no) == .cloud(.bedrock))
         let early = try JSONDecoder().decode(Config.self, from: Data(#"{"autocomplete": true, "autocompleteCloud": true, "provider": "openai"}"#.utf8))
         #expect(early.autocomplete && Autocomplete.route(early) == .cloud(.openai))
-        // A value of the wrong type reads as the default.
         let odd = try JSONDecoder().decode(Config.self, from: Data(#"{"autocomplete": "yes", "autocompleteCloud": "no"}"#.utf8))
         #expect(!odd.autocomplete)
         #expect(!Config.allKeys.contains("autocompleteCloud") && !ICloudSync.neverSynced.contains("autocompleteCloud"))
     }
 
-    /// Apple Intelligence picked: the on-device model, and no key or AWS credentials are looked for. Where it can't run,
-    /// an error: never another model in its place.
     @Test func withAppleIntelligenceTheOnDeviceModelAndNothingElse() async throws {
         let model = ContinuingModel { _ in " tomorrow at noon. And more" }
         var config = Config.default
@@ -407,8 +353,6 @@ struct AutocompleteTests {
         #expect(asked.withLock { $0 } == 0)
     }
 
-    /// AllInOneIME Cloud is never autocomplete's model: its free requests a day are the @ commands', and a few minutes of
-    /// pauses would use them up. The on-device model is asked instead, no sign-in looked for, and turning it on says so.
     @Test func allInOneIMECloudIsNeverAsked() async throws {
         var config = Config.default
         config.provider = .hosted
@@ -426,13 +370,10 @@ struct AutocompleteTests {
             == ["Autocomplete (Beta): off → on. Uses Apple Intelligence; set your own AI provider for faster suggestions"])
     }
 
-    /// A converter whose cloud providers are stubs (`StubURLProtocol`), with a key and AWS credentials that are no one's
-    /// (`key` nil: no key), and `config`; `model` the on-device model, to show it is never asked in their place.
     static func stubbed(_ config: Config, model: ContinuingModel, key: String? = "test-key") -> Converter {
         stubbed(loading: { config }, model: model, key: key)
     }
 
-    /// `stubbed`, its config as `config` gives it at each request (a session's settings, changed by the test).
     static func stubbed(loading config: @escaping @Sendable () -> Config, model: ContinuingModel, key: String? = "test-key") -> Converter {
         Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { config() },
                   loadCredentials: { _ in
@@ -441,14 +382,12 @@ struct AutocompleteTests {
                   loadKey: { _, _ in key }, loadJargon: { _ in [] }, appleModel: model)
     }
 
-    /// The JSON of the last request to `host`.
     static func sent(to host: String) throws -> [String: Any] {
         let request = try #require(StubURLProtocol.lastRequest(host: host))
         let body = try #require(request.httpBody ?? request.httpBodyStream.map(read))
         return try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
     }
 
-    /// The Claude API's stream for a suggestion.
     static let claudeEvents = [
         #"data: {"type":"message_start","message":{"id":"msg_1","usage":{"input_tokens":120}}}"#,
         #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" at the station. Then"}}"#,
@@ -456,9 +395,6 @@ struct AutocompleteTests {
         #"data: {"type":"message_stop"}"#,
     ].map { Data(($0 + "\n\n").utf8) }
 
-    /// The provider picked gets the request, with its model: here the OpenAI-compatible service at its own address. The
-    /// on-device model is never asked. A small request: the 48 tokens of a suggestion, and no reasoning effort where
-    /// none is set.
     @Test func theProviderPickedGetsTheRequestWithItsModel() async throws {
         let host = "autocomplete-cloud.test"
         let events = [
@@ -480,8 +416,6 @@ struct AutocompleteTests {
         #expect(messages.last?["content"] as? String == "<before>Meet me</before>")
     }
 
-    /// A model of the Claude API, the effort set for it, and what autocomplete's request asks of it: `thinking`'s type (nil:
-    /// none sent), the effort and the token limit.
     struct ClaudeCase: Sendable, CustomTestStringConvertible {
         let model: String
         let effort: String?
@@ -492,23 +426,17 @@ struct AutocompleteTests {
     }
 
     static let claudeCases = [
-        // Claude Haiku 5.5, the default, thinks unless asked not to: asked not to, in the suggestion's 48 tokens.
         ClaudeCase(model: "claude-haiku-5-5", effort: nil, thinking: "disabled", sentEffort: "low", maxTokens: 48),
         ClaudeCase(model: "claude-haiku-5-5", effort: "high", thinking: "disabled", sentEffort: "low", maxTokens: 48),
         ClaudeCase(model: "claude-sonnet-5", effort: "xhigh", thinking: "disabled", sentEffort: "low", maxTokens: 48),
         ClaudeCase(model: "claude-opus-5", effort: "medium", thinking: "disabled", sentEffort: "low", maxTokens: 48),
-        // Claude Sonnet 5.5 refuses `disabled`: `between_tools` is its no thinking.
         ClaudeCase(model: "claude-sonnet-5-5", effort: "medium", thinking: "between_tools", sentEffort: "low", maxTokens: 48),
-        // Thinking that can't be turned off: the lowest effort, and room for the thinking.
         ClaudeCase(model: "claude-opus-5-5", effort: "max", thinking: nil, sentEffort: "low", maxTokens: 48 + 4096),
         ClaudeCase(model: "claude-opus-5-5", effort: "", thinking: nil, sentEffort: "low", maxTokens: 48 + 4096),
         ClaudeCase(model: "claude-fable-5-1", effort: nil, thinking: nil, sentEffort: "low", maxTokens: 48 + 4096),
-        // Claude 4 doesn't think unless asked: nothing about it, and no effort where none is set.
         ClaudeCase(model: "claude-haiku-4-5", effort: "", thinking: nil, sentEffort: nil, maxTokens: 48),
     ]
 
-    /// The Claude API is asked for no thinking where the model can be, else at the lowest effort; the effort set is
-    /// lowered to "low", never raised.
     @Test(arguments: Array(claudeCases.enumerated()))
     func theClaudeAPIIsAskedForNoThinking(_ index: Int, _ c: ClaudeCase) async throws {
         let host = "autocomplete-claude-\(index).test"
@@ -527,9 +455,6 @@ struct AutocompleteTests {
         #expect(body["max_tokens"] as? Int == c.maxTokens)
     }
 
-    /// Bedrock, by its model: a Claude model that thinks unless asked not to is asked (Bedrock's
-    /// `additionalModelRequestFields`), one whose thinking can't be turned off gets room for it, and the others (the
-    /// default Claude Haiku 4.5, another maker's) are sent nothing about it. The suggestion's 48 tokens otherwise.
     @Test(arguments: [
         ("us.anthropic.claude-haiku-4-5-20251001-v1:0", nil as String?, 48),
         ("anthropic.claude-haiku-5-5", "disabled", 48),
@@ -554,8 +479,6 @@ struct AutocompleteTests {
         #expect((body["inferenceConfig"] as? [String: Any])?["maxTokens"] as? Int == maxTokens)
     }
 
-    /// OpenAI-compatible reasoning models (an effort set for them): the lowest effort every one of them takes ("low"; one
-    /// set lower stays), with room for the reasoning, which counts toward the limit. Gemini's thinking level the same.
     @Test(arguments: [("high", "low"), ("medium", "low"), ("low", "low"), ("minimal", "minimal"), ("none", "none")])
     func reasoningModelsAtTheLowestEffort(_ effort: String, _ sent: String) async throws {
         let host = "autocomplete-reasoning-\(effort).test"
@@ -576,8 +499,6 @@ struct AutocompleteTests {
         #expect((generation?["thinkingConfig"] as? [String: Any])?["thinkingLevel"] as? String == sent)
     }
 
-    /// The provider picked can't answer (no key, an error): an error, and nothing else is asked: not the on-device model,
-    /// not another provider.
     @Test func noOtherModelWhenTheProviderCantAnswer() async throws {
         let model = ContinuingModel { _ in " never asked." }
         var config = Config.default
@@ -604,7 +525,6 @@ struct AutocompleteTests {
         #expect(model.requests.first?.examples.count == 4 && model.requests.first?.prompt == "<before>See you</before>\n<after>\nTomorrow at noon, then</after>")
     }
 
-    /// Values hidden as for the @ commands: on the on-device model, and on a cloud provider (where it matters most).
     @Test func theConverterHidesValuesAndPutsThemBack() async throws {
         let model = ContinuingModel { prompt in
             prompt.contains("[EMAIL_1]") ? " [EMAIL_1] by Friday." : " nowhere."
@@ -640,22 +560,17 @@ struct AutocompleteTests {
         return data
     }
 
-    // MARK: - Settings → Assistant
-
     static func assistant(_ offered: [Provider], chinese: Bool = false) -> AIConfig.Environment {
         AIConfig.Environment(packInstalled: { _ in true }, apps: AIConfig.AppCatalog(apps: []), awsProfiles: { [] },
                              knownModels: { _ in [] }, offeredProviders: offered, hasKey: { _ in true }, chinese: chinese)
     }
 
-    /// Turned on in a sentence, the row says where the text goes, as the switch does (`Autocomplete.Words`): the provider
-    /// and its model, and what each pause sends there (the hidden words removed, where hiding is on). Nothing to agree to:
-    /// `autocompleteCloud` is no setting at all.
     @Test func theAssistantTurnsItOnAndSaysWhereTheTextGoes() throws {
         #expect(AIConfig.Key.parse("autocomplete") == .autocomplete)
         #expect(AIConfig.Key.parse("autocompleteCloud") == nil)
         let env = Self.assistant([.bedrock, .anthropic])
         let on = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": true}]}"#)
-        var config = Config.default  // Bedrock
+        var config = Config.default
         let rows = AIConfig.check(on, config: config, environment: env).rows
         #expect(rows.map { $0.text(chinese: false) } == ["Autocomplete (Beta): off → on. Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to Amazon Bedrock · us.anthropic.claude-haiku-4-5-20251001-v1:0"])
         let undo = AIConfig.apply(rows.compactMap { $0.edit }, to: &config)
@@ -669,20 +584,16 @@ struct AutocompleteTests {
             == ["续写（Beta）：关 → 开。每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 Claude API · claude-haiku-5-5，先去掉隐藏词"])
         config.provider = .apple
         #expect(AIConfig.check(on, config: config, environment: env).rows.map { $0.text(chinese: false) } == ["Autocomplete (Beta): off → on"])
-        // Off says nothing more.
         (config.autocomplete, config.provider) = (true, .anthropic)
         let off = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": false}]}"#)
         #expect(AIConfig.check(off, config: config, environment: env).rows.map { $0.text(chinese: false) } == ["Autocomplete (Beta): on → off"])
         let refused = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": "yes"}]}"#)
         #expect(AIConfig.check(refused, config: config, environment: env).rows.allSatisfy { $0.isRefused })
-        // The on-device model's small context gets it with the typing settings.
         let prompt = AIConfigPrompt.system(AIConfigPrompt.Context(config: config), compact: true, refining: false,
                                            scope: AIConfigPrompt.Scope(parts: [.typing]))
         #expect(prompt.contains("autocomplete: true or false"))
     }
 
-    /// What the switch says about the model and where the text goes, by the provider picked, in the input menu, the menu
-    /// bar panel and Settings → Assistant.
     @Test func theSwitchSaysWhereTheTextGoes() async {
         let words = Autocomplete.Words(language: "en")
         var config = Config.default
@@ -691,7 +602,6 @@ struct AutocompleteTests {
         config.provider = .gemini
         config.redaction = RedactionSettings(enabled: true)
         #expect(words.destination(config) == "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to Gemini API · gemini-3.8-flash, hidden words removed")
-        // An OpenAI-compatible service without a model: its name.
         config.provider = .openai
         config.openai = ProviderSettings(baseURL: "https://api.deepseek.com/v1")
         #expect(words.model(config) == "OpenAI-compatible API")
@@ -707,9 +617,6 @@ struct AutocompleteTests {
                 && chinese.destination(config) == "用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快")
     }
 
-    /// The input menu is made again after every key in some apps (Notes): its model's name asks whether the on-device
-    /// model is available only where that is the model asked, and the shell asks that at most once in a while
-    /// (`RecentAvailability`): asking makes the model's bundle each time.
     @Test func theModelsNameAsksForTheOnDeviceModelOnlyWhereItIsAsked() {
         let words = Autocomplete.Words(language: "en")
         var asked = 0
@@ -732,7 +639,6 @@ struct AutocompleteTests {
         #expect(recent.availability(now: 50, ask: ask(.deviceNotEligible)) == .deviceNotEligible && calls == 3, "a clock gone back asks")
     }
 
-    /// Sentences that turn Autocomplete on, and off, in the interface's languages, with the usual words for it.
     static let turnedOn = ["我要把 auto complete 打开", "打开续写", "开启自动补全", "启用自动联想", "把续写开了", "turn on autocomplete",
                            "I want auto complete on", "enable auto-complete", "打開續寫", "オートコンプリートをオンにして", "자동 완성 켜 줘",
                            "Autovervollständigen einschalten", "Active la complétion automatique", "Activa el autocompletado",
@@ -742,10 +648,6 @@ struct AutocompleteTests {
                             "Autovervollständigung ausschalten", "Désactive la complétion automatique", "Desactiva el autocompletado",
                             "Desligue o autocompletar"]
 
-    /// The bug as reported: "我要把 auto complete 关闭" and "我要把 auto complete 打开" both said "Already set that way", the
-    /// on-device model answering with the setting as it was (on macOS 27.2; with nothing, or another app's settings, too).
-    /// A sentence that only turns Autocomplete on or off is done as it says, whatever the model would answer: it isn't
-    /// asked.
     @Test func aSentenceThatOnlyTurnsItOnOrOffIsDoneAsItSays() async throws {
         for (sentences, on) in [(Self.turnedOn, true), (Self.turnedOff, false)] {
             for sentence in sentences {
@@ -767,8 +669,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// A sentence that says more goes to the model: Autocomplete is as the sentence turns it whatever the model answered
-    /// for it (the other way, or nothing, its note about that left out), the rest as the model answered.
     @Test func aSentenceThatSaysMoreTurnsItAsItSaysToo() async throws {
         var config = Config.default
         config.candidateLayout = .horizontal
@@ -786,16 +686,12 @@ struct AutocompleteTests {
             #expect(shown.edits == [.candidateLayout(.vertical), .autocomplete(on)] && shown.note == nil, "“\(sentence)”: \(shown)")
             #expect(model.schemas.count == 1)
         }
-        // For one app, it is set in Settings → Apps: the answer is taken as it is.
         let wechat = AIConfig.AppCatalog(apps: [.init(bundleID: "com.tencent.xinWeChat", names: ["WeChat", "微信"])])
         config.autocomplete = false
         let env = AIConfig.Environment(apps: wechat, chinese: true, typedText: "在微信里打开续写")
         #expect(AIConfig.preview(try AIConfig.parse(#"{"changes": [], "note": "-"}"#), config: config, environment: env) == .failure(.notUnderstood))
     }
 
-    /// "Already set that way" only when what the answer keeps as it is is what the sentence asks for: a switch it turns
-    /// the other way ("打开逐字上屏" answered with it off, as it is), or only settings it isn't about, say what wasn't
-    /// understood instead.
     @Test func alreadySetOnlyWhenItIsWhatTheSentenceAsks() throws {
         var config = Config.default
         config.typeOut = false
@@ -818,21 +714,15 @@ struct AutocompleteTests {
         #expect(preview == .failure(.unclearSetting) && line == "没看懂这句话要改哪项设置", "\(preview) \(line ?? "")")
         (preview, line) = try outcome("candidates in a column", inputs, chinese: false)
         #expect(line == "Couldn't tell which setting that is about", "\(line ?? "")")
-        // Autocomplete, which the sentence doesn't name, is another setting than the typing out it names.
         let autocompleteOff = #"{"changes": [{"key": "autocomplete", "value": false}]}"#
         #expect(try outcome("打开逐字上屏", autocompleteOff).0 == .failure(.unclearSetting))
-        // Already so as it asks: said so.
         for (sentence, answer) in [("关闭逐字上屏", typeOutOff), ("候选竖排", #"{"changes": [{"key": "candidateLayout", "value": "vertical"}]}"#),
                                    ("关闭自动补全", inputs), ("我要把 auto complete 关闭", autocompleteOff), ("关掉灰字", autocompleteOff),
-                                   // Neither on nor off (a negation), or no setting named: taken at the answer's word.
                                    ("别打开逐字上屏", typeOutOff), ("", typeOutOff), ("就这样吧", inputs)] {
             #expect(try outcome(sentence, answer).0 == .failure(.alreadySet), "“\(sentence)” → \(answer)")
         }
     }
 
-    /// Autocomplete by the names the interface gives it in its languages and the usual others: the on-device model's
-    /// small context gets its setting (`AIConfigFit.relevance`), the instructions have them; on or off as the
-    /// interface's languages say it, nothing when the sentence says both or a negation.
     @Test func itsNamesAndOnAndOffInTheInterfacesLanguages() async throws {
         let context = AIConfigPrompt.Context(config: .default)
         for name in ["auto complete", "Autocomplete", "autocompletion", "续写", "續寫", "自动补全", "自动完成", "自动联想", "自動完成", "オートコンプリート",
@@ -840,7 +730,6 @@ struct AutocompleteTests {
                      "Autocompletar", "autocompletado"] {
             #expect(AIConfigFit.relevance(["\(name)?"], context: context).parts == [.typing], "\(name)")
         }
-        // Fitted to a 4096-token context, a sentence that says more has Autocomplete's switch in its schema.
         let model = ContextLimitedModel(contextSize: 4096)
         let big = AIConfigContextTests.context(AIConfigContextTests.bigConfig(apps: 60))
         _ = try await AIConfigContextTests.service(model).ask("Autovervollständigen ausschalten und Kandidaten in einer Spalte", context: big,
@@ -858,8 +747,6 @@ struct AutocompleteTests {
         }
     }
 
-    // MARK: - Keys
-
     @Test func tabTakesItOnlyOnceItHasBeenUpAMoment() {
         let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
         #expect(Autocomplete.tab(tab, shownFor: 0.5) == .accept)
@@ -869,8 +756,6 @@ struct AutocompleteTests {
         #expect(Autocomplete.tab(KeyEvent(keyCode: VirtualKey.tab, characters: "\t", modifiers: .capsLock), shownFor: 1) == .accept)
         #expect(Autocomplete.tab(KeyEvent(keyCode: VirtualKey.escape, characters: "\u{1B}"), shownFor: 1) == nil)
     }
-
-    // MARK: - Where it never runs
 
     @Test func neverInPasswordFieldsTerminalsRemoteDesktopsPasswordManagersOrAppsWithoutAI() {
         var config = Config.default
@@ -904,8 +789,6 @@ struct AutocompleteTests {
         #expect(Autocomplete.isOn(in: "com.a", config: config, stopped: false))
     }
 
-    /// Code editors: Tab indents there and takes the editor's own completion, so it's off there unless the app is set to
-    /// autocomplete always.
     @Test func offInCodeEditorsUnlessTheAppIsSetToAlways() async {
         var config = Config.default
         config.autocomplete = true
@@ -932,8 +815,6 @@ struct AutocompleteTests {
         }
     }
 
-    // MARK: - Kept, learned, counted
-
     @Test func aSuggestionKeptIsShownAgainAndAsItIsTypedAlong() {
         var cache = Autocomplete.Cache()
         cache.add(" world, how are you?", after: "Hello")
@@ -942,7 +823,6 @@ struct AutocompleteTests {
         #expect(cache.rest(after: "Hello world, how are you?") == nil)
         #expect(cache.rest(after: "Hello there") == nil)
         #expect(cache.rest(after: "Oh Hello") == nil)
-        // A long text read up to its last 1,500 characters: the same end is the same text.
         let long = String(repeating: "x", count: 1500)
         cache.add(" and so on.", after: long)
         #expect(cache.rest(after: String((long + " and").suffix(1500))) == " so on.")
@@ -957,11 +837,9 @@ struct AutocompleteTests {
         let thirtieth = learning.record(false, in: "com.example.app")
         #expect(thirtieth && learning.stopped("com.example.APP"))
         let again = learning.record(false, in: "com.example.app")
-        #expect(!again)  // said once
-        // Waved away often: it waits longer, up to twice as long.
+        #expect(!again)
         #expect(learning.pause(0.15, in: "com.example.app") == 0.3)
         #expect(learning.pause(0.15, in: "com.other") == 0.15)
-        // One taken among the last 30 keeps it going.
         var kept = Autocomplete.Learning()
         _ = kept.record(true, in: "com.b")
         for _ in 0..<29 { _ = kept.record(false, in: "com.b") }
@@ -986,7 +864,7 @@ struct AutocompleteTests {
         store.switched(on: false, at: start.addingTimeInterval(3600))
         store.switched(on: true, at: start.addingTimeInterval(7200))
         store.switched(on: false, at: start.addingTimeInterval(7200 + 2 * 86400))
-        store.flush()  // else written a moment later (`whatIsCountedIsWrittenLaterAllAtOnce`)
+        store.flush()
         let again = AutocompleteStore(defaults: defaults).metrics
         #expect(again.shown == 2 && again.fromCache == 1 && again.acceptance == 0.5 && again.acceptedShare == 3.0 / 8)
         #expect(again.p90 == 400 && again.turnedOn == 2 && again.turnedOffWithinADay == 1 && again.offWithinADayShare == 0.5)
@@ -994,8 +872,6 @@ struct AutocompleteTests {
         #expect(Autocomplete.Metrics().summary(language: "en") == nil)
     }
 
-    /// Counting and learning never write the defaults as they happen (a key's end of a suggestion would wait for it): a
-    /// while later, all at once, off the session's thread.
     @Test func whatIsCountedIsWrittenLaterAllAtOnce() async throws {
         final class Writes: KeyValueStore, @unchecked Sendable {
             let kept = MemoryKeyValueStore()
@@ -1025,19 +901,15 @@ struct AutocompleteTests {
         #expect(again.metrics.shown == 10 && again.learning.apps["com.example.editor"]?.outcomes.count == 10)
     }
 
-    /// With the switch off (and no app set to always), a key does nothing for autocomplete: no pointer asked, nothing typed
-    /// kept, no pause.
     @Test func offItDoesNothingForAKey() async {
         await withInterfaceLanguage("en") {
             let asked = Locked(initialState: 0)
             let settings = Settings()
             settings.config.autocomplete = false
-            // A shell that tells buttons, as the Mac: a shell that can't falls back to the pointer once per key (`LastTyped.endRun`).
             let r = rig(settings) { $0.buttonUsedWithin = { _ in false }; $0.pointerUsedWithin = { _ in asked.withLock { $0 += 1 }; return false } }
             r.host.type("Hello world, how are you?")
             r.host.press(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
             #expect(asked.withLock { $0 } == 0 && r.host.session.autocomplete.typed.text.isEmpty && r.pauses.isEmpty)
-            // On in this app by its own choice: it runs.
             settings.config.appProfiles = ["com.example.editor": AppProfile(autocomplete: true)]
             r.host.focus()
             r.host.type("Hello wor")
@@ -1045,11 +917,8 @@ struct AutocompleteTests {
         }
     }
 
-    // MARK: - In a session
-
     final class Settings: @unchecked Sendable {
         var config: Config
-        /// Apple Intelligence picked: the on-device model (the rig's stand-in) is what a pause asks.
         init() {
             config = .default
             config.provider = .apple
@@ -1068,9 +937,6 @@ struct AutocompleteTests {
 
         var pauses: [TimerID] { host.timers.filter { if case .autocomplete = $0 { true } else { false } } }
 
-        /// The pause runs out: the field is read, and what it asks is answered. Expecting nothing to show, a moment as
-        /// before, then until the field's reading and the request it made (if any) are over, which a busy test run can
-        /// hold up past that moment.
         func pauseEnds(expecting text: String? = nil) {
             clock.advance(0.2)
             host.fireTimers { if case .autocomplete = $0 { true } else { false } }
@@ -1115,14 +981,11 @@ struct AutocompleteTests {
             let metrics = r.store.metrics
             #expect(metrics.asked == 1 && metrics.shown == 1 && metrics.accepted == 1 && metrics.acceptedCharacters == 16)
             #expect(metrics.latencies == [200])
-            // ⌘Z right after is counted as taken by mistake.
             r.host.press(KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: .command))
             #expect(r.store.metrics.undone == 1)
         }
     }
 
-    /// A suggestion the shell couldn't show (no room for its text after the caret, at the field's edge): it ends unseen,
-    /// nothing of it counted, and Tab is the app's. One that has gone by then is left alone.
     @Test func aSuggestionTheShellCouldntShowLeavesTabToTheApp() async {
         await withInterfaceLanguage("en") {
             let r = rig()
@@ -1140,8 +1003,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// What Tab puts in goes in as the input method's own commits do: the letters typed before it in English mode ("zorbl"
-    /// of "zorble") are the start of a word, not one, and never learned as one (`EnglishModeWords`).
     @Test func whatTabPutsInEndsNoWordTypedInEnglishMode() async {
         await withInterfaceLanguage("en") {
             let learned = Locked(initialState: [String]())
@@ -1162,9 +1023,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// Tab, then ⌘Z as the next key within a few seconds (`Autocomplete.undoWindow`): taken back, so not taken at all
-    /// (a habitual Tab after a pause in Jupyter, say): counted as waved away and undone, and learned so for the app, where
-    /// it may stop. Later, or after another key, ⌘Z is the user's own.
     @Test func aTabTakenBackWithCommandZIsNotTaken() async {
         await withInterfaceLanguage("en") {
             let undo = KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: .command)
@@ -1183,7 +1041,6 @@ struct AutocompleteTests {
             #expect(store.learning.apps["com.example.editor"]?.outcomes.contains(true) == false)
             #expect(store.stopped(in: "com.example.editor") && metrics.stoppedApps == 1)
             #expect(r.host.noticeAlone == "Autocomplete wasn't used in Editor, so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)")
-            // Too late, or not the next key: the user's own ⌘Z, the Tab taken.
             for (wait, key) in [(6.0, nil), (0.5, FakeHost.space)] as [(TimeInterval, KeyEvent?)] {
                 let later = rig()
                 later.host.type("Hello wor")
@@ -1206,7 +1063,6 @@ struct AutocompleteTests {
             r.clock.advance(0.05)
             #expect(!r.host.press(FakeHost.tab))
             #expect(r.host.ghost == nil && r.host.document == "Hello wor")
-            // Typed on: the rest of what was kept, with no request.
             r.host.type("l")
             r.pauseEnds(expecting: "x")
             #expect(r.host.ghost == "d, how are you?" && r.model.requests.count == 1)
@@ -1217,8 +1073,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// The model's answer to what ends "Hello wor" or "Hello worl" (the rest of "Hello world, how are you?"), and to
-    /// anything else.
     static func helloWorld() -> ContinuingModel {
         ContinuingModel { prompt in
             prompt.hasSuffix("Hello wor</before>") ? "ld, how are you?" : prompt.hasSuffix("Hello worl</before>") ? "d, how are you?" : " and so on."
@@ -1233,8 +1087,6 @@ struct AutocompleteTests {
             #expect(r.host.ghost == "ld, how are you?")
             #expect(r.host.press(FakeHost.escape))
             #expect(r.host.ghost == nil)
-            // Not this one: not shown again for the same text, nor as it's typed along, from what was kept or said again
-            // by the model.
             r.host.type("l")
             r.pauseEnds()
             #expect(r.host.ghost == nil && r.model.requests.count == 2 && r.store.metrics.fromCache == 0)
@@ -1243,7 +1095,6 @@ struct AutocompleteTests {
             r.host.type("r")
             r.pauseEnds()
             #expect(r.host.ghost == nil && r.model.requests.count == 3 && r.store.metrics.shown == 1)
-            // Other text: suggestions as before; any key but Tab and Esc goes on to the app.
             r.host.document = "Hello there"
             r.host.type(",")
             r.pauseEnds(expecting: "x")
@@ -1254,10 +1105,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// The keys it takes are the input method's, as the rows' are (`SuggestionsScrollTests.theKeysTheRowsTakeSaySo`), for
-    /// a shell whose app would act on them as well (Chromium's: Esc closed Slack's thread, a single character put in left
-    /// Tab to the page): Esc says it puts nothing in (`rowsTookKey`), first; Tab says a row goes in (`rowByKey`) before
-    /// its text, one character or more; a key it leaves to the app says neither.
     @Test func theKeysItTakesSaySo() async {
         await withInterfaceLanguage("en") {
             func press(_ key: KeyEvent, suggested: String) -> (handled: Bool, outputs: [SessionOutput]) {
@@ -1293,7 +1140,6 @@ struct AutocompleteTests {
             r.host.type(" how are you?")
             #expect(r.host.ghost == nil && r.host.document == "Hello world, how are you?")
             #expect(r.store.metrics.typedThrough == 1 && r.store.metrics.acceptedCharacters == 16 && r.model.requests.count == 1)
-            // Something else typed: it goes.
             r.host.document = "Hello wor"
             r.host.type("l")
             r.pauseEnds(expecting: "x")
@@ -1329,7 +1175,6 @@ struct AutocompleteTests {
             r.clock.advance(0.2)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
             #expect(r.host.settle(timeout: 20, until: model.isWaiting))
-            // Waited past what the on-device model is allowed: dropped, and counted.
             r.clock.advance(3)
             model.release("d today.")
             r.host.settle(timeout: 20, until: r.store.hasLate)
@@ -1343,7 +1188,7 @@ struct AutocompleteTests {
             settings.config.setOrder([Language.chinese, .english])
             let r = rig(settings, model: ContinuingModel { _ in "，今天怎么样？" })
             r.host.type("nihao")
-            #expect(r.pauses.isEmpty)  // composing: no pause
+            #expect(r.pauses.isEmpty)
             r.host.press(FakeHost.space)
             #expect(r.host.document == "你好" && r.pauses.count == 1)
             r.pauseEnds(expecting: "x")
@@ -1351,7 +1196,7 @@ struct AutocompleteTests {
             r.host.type(",")
             #expect(r.host.document == "你好，" && r.host.ghost == "今天怎么样？")
             r.host.type("jintian")
-            #expect(r.host.ghost == nil)  // held while pinyin is composed
+            #expect(r.host.ghost == nil)
             r.host.press(FakeHost.space)
             #expect(r.host.document == "你好，今天" && r.host.ghost == "怎么样？" && r.model.requests.count == 1)
             r.host.type("wo")
@@ -1362,7 +1207,6 @@ struct AutocompleteTests {
 
     @Test func neverWhereItMustNot() async {
         await withInterfaceLanguage("en") {
-            // A terminal, a password manager, a remote desktop, an app with no AI, a password field.
             for app in ["com.apple.Terminal", "com.1password.1password", "com.microsoft.rdc.macos", "com.example.quiet"] {
                 let settings = Settings()
                 settings.config.appProfiles = ["com.example.quiet": AppProfile(noAI: true)]
@@ -1378,20 +1222,17 @@ struct AutocompleteTests {
             secure.host.secure = true
             secure.host.type("Hello wor")
             #expect(secure.pauses.isEmpty)
-            // Secure input on anywhere when the pause ends: nothing read, nothing asked.
             let elsewhere = Locked(initialState: false)
             let late = rig { $0.secureInputActive = { elsewhere.withLock { $0 } } }
             late.host.type("Hello wor")
             elsewhere.withLock { $0 = true }
             late.pauseEnds()
             #expect(late.host.fieldReads == 0 && late.model.requests.isEmpty)
-            // Off: nothing.
             let settings = Settings()
             settings.config.autocomplete = false
             let off = rig(settings)
             off.host.type("Hello wor")
             #expect(off.pauses.isEmpty)
-            // An @ command being written.
             let command = rig()
             command.host.press(FakeHost.at)
             command.host.type("improve")
@@ -1438,7 +1279,6 @@ struct AutocompleteTests {
             r.host.type("Hello wor")
             r.pauseEnds(expecting: "x")
             #expect(r.model.requests.first?.prompt == "<before>Hello wor</before>" && r.host.ghost != nil)
-            // A click: what was typed is forgotten (the caret may be anywhere).
             r.host.send(.commit)
             #expect(r.host.ghost == nil)
             r.host.type("l")
@@ -1447,13 +1287,10 @@ struct AutocompleteTests {
         }
     }
 
-    /// A field the shell tells is a password field when it's read (the Mac's Accessibility), secure input off: nothing of it
-    /// is sent, nor what was typed into it where it tells nothing of its text, and it's off in that field from then on.
     @Test func aFieldMarkedSecureWhenReadSendsNothingNotEvenWhatWasTyped() async {
         await withInterfaceLanguage("en") {
             let r = rig()
             r.host.tellsNoText = true
-            // Told none as it took the focus (asked then, answered by the first key): a password field by the read.
             r.host.type("h")
             r.host.passwordField = true
             r.host.type("unter2pass")
@@ -1462,7 +1299,6 @@ struct AutocompleteTests {
             r.host.type("x")
             r.pauseEnds()
             #expect(r.host.fieldReads == 1 && r.model.requests.isEmpty && r.pauses.isEmpty, "off in the field")
-            // Another field: on again.
             r.host.passwordField = false
             r.host.focus()
             r.host.type("Hello wor")
@@ -1471,8 +1307,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// Where the shell can't tell whether the field is a password field when it's read (the Mac without Accessibility,
-    /// no answer in time), autocomplete runs as it always did there (only the English words learned take it as one).
     @Test func aFieldTheShellCantTellRunsAsBefore() async {
         await withInterfaceLanguage("en") {
             let r = rig()
@@ -1483,8 +1317,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// A field told to be a password field with a key (the Mac asks Accessibility once a field, where suggestions may
-    /// show): autocomplete goes by the same answer as suggestions, nothing of the field read or sent.
     @Test func aFieldToldSecureWithAKeyIsReadForNothing() async {
         await withInterfaceLanguage("en") {
             for password in [true, false] {
@@ -1523,20 +1355,18 @@ struct AutocompleteTests {
             let r = rig(store: store)
             #expect(r.store.pause(0.15, in: "com.example.editor") == 0.3)
             r.host.type("Hello wor")
-            #expect(r.host.timerDelays[r.pauses.last!] == 0.7)  // waved away often: it waits longer
+            #expect(r.host.timerDelays[r.pauses.last!] == 0.7)
             r.pauseEnds(expecting: "x")
             #expect(r.host.press(FakeHost.escape))
             #expect(store.stopped(in: "com.example.editor") && store.metrics.stoppedApps == 1)
             #expect(r.host.noticeAlone == "Autocomplete wasn't used in Editor, so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)")
             r.host.type("l")
             #expect(r.pauses.isEmpty)
-            // The app set to autocomplete always: on again there.
             let settings = Settings()
             settings.config.appProfiles = ["com.example.editor": AppProfile(autocomplete: true)]
             let always = rig(settings, store: store)
             always.host.type("Hello wor")
             #expect(!always.pauses.isEmpty)
-            // Set never: off there, the switch on.
             settings.config.appProfiles = ["com.example.editor": AppProfile(autocomplete: false)]
             let never = rig(settings, store: AutocompleteStore())
             never.host.type("Hello wor")
@@ -1544,9 +1374,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// Turned on elsewhere than the input method's own switch (Settings → Assistant, a hand edit of the config file): seen
-    /// as the next field takes the focus or the settings change, it is counted and every app starts over, as with the
-    /// switch; the switch itself isn't counted twice.
     @Test func turnedOnByTheAssistantEveryAppStartsOver() async {
         await withInterfaceLanguage("en") {
             let store = AutocompleteStore()
@@ -1555,22 +1382,18 @@ struct AutocompleteTests {
             settings.config.autocomplete = false
             let r = rig(settings, store: store)
             #expect(store.stopped(in: "com.example.editor") && store.metrics.turnedOn == 0)
-            // "Turn on autocomplete", as Settings → Assistant applies it.
             _ = AIConfig.apply([.autocomplete(true)], to: &settings.config)
             r.host.focus()
             #expect(!store.stopped(in: "com.example.editor") && store.metrics.turnedOn == 1)
             r.host.type("Hello wor")
             #expect(!r.pauses.isEmpty)
-            // Off the same way, within a day: counted as the switch counts it.
             _ = AIConfig.apply([.autocomplete(false)], to: &settings.config)
             r.host.send(.configChanged)
             #expect(store.metrics.turnedOffWithinADay == 1)
-            // The input method's own switch says so itself (`switched`): seen after it, it isn't counted again.
             settings.config.autocomplete = true
             store.switched(on: true)
             r.host.focus()
             #expect(store.metrics.turnedOn == 2)
-            // What was kept says what was seen last: another launch counts nothing for the same switch.
             let defaults = MemoryKeyValueStore()
             let first = AutocompleteStore(defaults: defaults)
             first.saw(switch: true)
@@ -1580,8 +1403,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// With Apple Intelligence picked, the on-device model can't run: nothing would answer, so the field isn't even read
-    /// at the pause; said once.
     @Test func theOnDeviceModelUnavailableShowsNothingAndSaysSoOnce() async {
         await withInterfaceLanguage("en") {
             let r = rig(model: ContinuingModel(.appleIntelligenceNotEnabled))
@@ -1597,7 +1418,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// A cloud provider is asked less often: the pause is 500 ms at least.
     @Test func aCloudProviderWaitsLonger() async {
         await withInterfaceLanguage("en") {
             let settings = Settings()
@@ -1609,9 +1429,6 @@ struct AutocompleteTests {
         }
     }
 
-    /// The provider picked can't answer (here, no key): nothing shows, nothing else is asked (the on-device model is
-    /// there, and never asked), and it's said once while the field has the focus; in a field taking the focus afresh, once
-    /// again.
     @Test func aProviderThatCantAnswerIsSaidOncePerField() async {
         await withInterfaceLanguage("en") {
             let settings = Settings()
@@ -1638,13 +1455,11 @@ struct AutocompleteTests {
         }
     }
 
-    /// The provider changed (in Settings, by the Assistant or by iCloud sync): the next pause asks the one picked now, as
-    /// the @ commands do, and nothing asks or says so first.
     @Test func theProviderPickedNowIsAskedWithoutAQuestion() async {
         await withInterfaceLanguage("en") {
             let host = "autocomplete-session.test"
             StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: Self.claudeEvents))
-            let settings = Settings()  // Apple Intelligence
+            let settings = Settings()
             let model = ContinuingModel { _ in "ld, how are you? Fine." }
             let r = rig(settings, model: model) { $0.converter = Self.stubbed(loading: { settings.config }, model: model) }
             r.host.type("Hello wor")

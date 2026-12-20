@@ -9,35 +9,14 @@ import Darwin
 import Glibc
 #endif
 
-// The review of PR #21 (0.7.9/decoder-fuzz) at 7a73235: "A failed gateway settings copy can send the conversation to
-// the fallback provider" (ClaudeSession+UserSettings.swift:61). Written by the test author for the implementer
-// (AGENTS.md rules 11, 19 and 20). The gateway cases fail today; the controls pass.
-//
-// How it goes today: the user's Claude Code settings are read whole and name a gateway (`env.ANTHROPIC_BASE_URL`), but
-// their copy for `--settings` (`ClaudeSessionStore.copyProviderSettings`, the session folder's provider-settings.json)
-// can't be written. The write's own error (a CocoaError) is kept in `LaunchInputs.settings`; `start` looks at it only
-// after `store.prepare()`, the session id, the lock and `writeMCP`, so a failure of those (the same unwritable folder)
-// comes first. `pump` turns either into `ClaudeSessionError.failed(...)`, and `FastRoute.fallbackNote` lets the fast
-// provider answer every error but `.settingsUnreadable`: the question, and a conversation's earlier rounds, go to that
-// provider, not through the gateway the user set for Claude Code.
-//
-// What these tests ask: with a gateway in the settings and their copy not written, whatever else fails with it, no
-// provider is asked (the stub fast provider gets no request), no `claude` process starts, and the question ends with an
-// error (the user sees why; its words are the implementer's). Without a gateway there is nothing to copy: the session
-// answers, or the provider does as before when the session can't start (the controls).
-
-/// The user's Claude Code settings the tests write.
 private enum Round6Settings {
     static let gateway = "https://llm-gateway.example.com"
 
-    /// Settings with the gateway, read whole.
     static let withGateway = Data(#"{"env":{"ANTHROPIC_BASE_URL":"\#(gateway)"},"theme":"dark"}"#.utf8)
 
-    /// Settings read whole that name no provider settings at all: nothing to copy.
     static let withoutGateway = Data(#"{"theme":"dark"}"#.utf8)
 }
 
-/// Whether this process can write into a folder whose permissions say it can't (root: the Linux CI's container).
 private let writesThroughPermissions: Bool = getuid() == 0
 
 struct Round6GatewayCopyFailureTests {
@@ -49,7 +28,6 @@ struct Round6GatewayCopyFailureTests {
     var store: ClaudeSessionStore { ClaudeSessionStore(directory: sessionFolder) }
     var userFile: URL { root.appendingPathComponent("config/settings.json") }
 
-    /// The ways the copy of the settings can't be written.
     enum Unwritable: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case folderAtTheCopy = "a folder (with a file in it) at the session folder's provider-settings.json"
         case fileAtTheSessionFolder = "a file where the session folder goes"
@@ -74,7 +52,6 @@ struct Round6GatewayCopyFailureTests {
         }
     }
 
-    /// A session folder this process may read but not write (its permissions 0o555).
     func makeReadOnlySessionFolder() throws {
         try FileManager.default.createDirectory(at: sessionFolder, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: sessionFolder.path)
@@ -85,8 +62,6 @@ struct Round6GatewayCopyFailureTests {
         try? FileManager.default.removeItem(at: root)
     }
 
-    /// A Converter whose questions go to the Claude Code session, with a ready fast provider (Apple's model, stubbed)
-    /// that answers "From the provider." and counts what it is sent.
     func converter(_ fake: FakeClaude) -> (Converter, StubAppleModel, ClaudeSessionManager) {
         let session = ClaudeSessionManager(launcher: fake, store: store, userSettings: { [userFile] in userFile })
         var settings = Config.default
@@ -135,9 +110,6 @@ struct Round6GatewayCopyFailureTests {
         process.done(text)
     }
 
-    // MARK: - The gateway's settings not copied: no provider is asked
-
-    /// The finding: an `@question` with the gateway in the settings and their copy not written. Nothing is sent.
     @Test(TaskLanguage("en"), arguments: Unwritable.allCases)
     func aQuestionWhoseGatewaySettingsCantBeCopiedGoesToNoProvider(_ unwritable: Unwritable) async throws {
         try writeUserSettings(Round6Settings.withGateway)
@@ -150,7 +122,6 @@ struct Round6GatewayCopyFailureTests {
         restoreSessionFolder()
     }
 
-    /// The same in a conversation: neither the question nor the earlier rounds go to the fast provider.
     @Test(TaskLanguage("en"), arguments: Unwritable.allCases)
     func aConversationWhoseGatewaySettingsCantBeCopiedGoesToNoProvider(_ unwritable: Unwritable) async throws {
         try writeUserSettings(Round6Settings.withGateway)
@@ -166,9 +137,6 @@ struct Round6GatewayCopyFailureTests {
         restoreSessionFolder()
     }
 
-    /// A session folder that can't be written (its permissions): the copy fails, and so does `prepare`, which `start`
-    /// runs before it looks at the copy. Neither may let the provider answer. (Not as root, which writes anyway: the
-    /// Linux CI's container. The two cases above stand for it there.)
     @Test(TaskLanguage("en"), .enabled(if: !writesThroughPermissions, "root writes into a read-only folder"))
     func aReadOnlySessionFolderWithAGatewayGoesToNoProvider() async throws {
         try writeUserSettings(Round6Settings.withGateway)
@@ -181,8 +149,6 @@ struct Round6GatewayCopyFailureTests {
         session.stop()
     }
 
-    /// Settings whose copy was written for an earlier start (the session answered through the gateway); the copy can't be
-    /// written now: the next question isn't sent to the provider either.
     @Test(TaskLanguage("en")) func aCopyThatFailsLaterStopsTheNextQuestion() async throws {
         try writeUserSettings(Round6Settings.withGateway)
         let fake = FakeClaude()
@@ -193,7 +159,6 @@ struct Round6GatewayCopyFailureTests {
         #expect(await collect(first).texts.last == "From the session.")
         session.stop()
 
-        // The gateway changes, and the copy (now a folder) can't take the new one.
         try writeUserSettings(Data(#"{"env":{"ANTHROPIC_BASE_URL":"https://other-gateway.example.com"}}"#.utf8))
         try? FileManager.default.removeItem(at: store.providerSettingsFile)
         try make(.folderAtTheCopy)
@@ -206,9 +171,6 @@ struct Round6GatewayCopyFailureTests {
         restoreSessionFolder()
     }
 
-    // MARK: - Controls (pass today)
-
-    /// The gateway's settings copied: the session answers, the provider isn't asked.
     @Test func aCopiedGatewayAnswersThroughTheSession() async throws {
         try writeUserSettings(Round6Settings.withGateway)
         let fake = FakeClaude()
@@ -225,7 +187,6 @@ struct Round6GatewayCopyFailureTests {
         restoreSessionFolder()
     }
 
-    /// No gateway (settings with nothing to copy), a folder at the copy's path: nothing is copied, the session answers.
     @Test func withoutAGatewayAFolderAtTheCopyIsNoObstacle() async throws {
         try writeUserSettings(Round6Settings.withoutGateway)
         try make(.folderAtTheCopy)
@@ -240,7 +201,6 @@ struct Round6GatewayCopyFailureTests {
         restoreSessionFolder()
     }
 
-    /// No gateway, and the session can't start (a file where its folder goes): the provider answers, as before.
     @Test(TaskLanguage("en")) func withoutAGatewayASessionThatCantStartStillFallsBack() async throws {
         try writeUserSettings(Round6Settings.withoutGateway)
         try make(.fileAtTheSessionFolder)
@@ -253,7 +213,6 @@ struct Round6GatewayCopyFailureTests {
         restoreSessionFolder()
     }
 
-    /// No settings file at all, the session can't start: the provider answers, as before.
     @Test(TaskLanguage("en")) func withoutSettingsASessionThatCantStartStillFallsBack() async throws {
         try make(.fileAtTheSessionFolder)
         let fake = FakeClaude()

@@ -1,8 +1,5 @@
 import Foundation
 
-/// Level one without a language pack: English letters only. Every key goes to the application (or to
-/// the draft of an @ command), as librime does in Latin mode, so typing and commands work before any
-/// pack is installed; asking it for Chinese leaves it in Latin mode.
 public final class LatinEngine: PinyinEngine {
     public init() {}
 

@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #71: a field Accessibility identifies as a password field must have the same AI and script boundaries as secure input.
 @Suite(.serialized)
 struct Issue71Tests {
     private func aiRows(_ host: FakeHost) -> [OneAt.Action] {
@@ -29,7 +28,6 @@ struct Issue71Tests {
         await withInterfaceLanguage("en") {
             let model = PasswordFieldModel()
             let host = PasswordFieldRig.host(password: false, model: model)
-            // "@" at the start: the only place it opens the command list (owner, 2026-12-03; after "x!" it is text).
             host.type("@abc123")
             #expect(host.session.passwordField == .no)
             #expect(!aiRows(host).isEmpty, "normal field still offers an AI row")

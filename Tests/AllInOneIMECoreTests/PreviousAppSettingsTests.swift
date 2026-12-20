@@ -2,10 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The per-app settings no setting sets any more (`Config.previousAppSettings`, Settings v2 §2): which apps have any, what
-/// their row says word for word, their order, and Remove, which changes nothing of an app without them. Suggestions off
-/// in an app is no longer one of them (Off in "In these apps", the owner's decision of 2026-10-24): never listed, never
-/// removed.
 struct PreviousAppSettingsTests {
     let slack = "com.tinyspeck.slackmacgap"
     let mail = "com.apple.mail"
@@ -57,7 +53,6 @@ struct PreviousAppSettingsTests {
         #expect(config == before)
     }
 
-    /// Remove keeps an app's Off ("In these apps": its suggestions off, what its rows insert) with its No AI.
     @Test func removeKeepsAnAppsOff() {
         var config = Config.default
         config.appProfiles = [slack: AppProfile(inputLanguage: .english, noAI: true, autocomplete: true, suggestions: false,

@@ -3,10 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// What the third review of the 0.7.6 review's fixes found in the core, each test one finding.
 @Suite("0.7.6 review, third pass: the right Option across secure input, iCloud sync's checks and the keychain", .serialized)
 struct Review076ThirdPassTests {
-    // MARK: The right Option released untold under secure input
 
     private func host() -> FakeHost {
         var config = Config.default
@@ -23,14 +21,11 @@ struct Review076ThirdPassTests {
         return host
     }
 
-    /// The right Option pressed or released, nothing else down: whether it was kept from the app.
     private func rightOption(_ host: FakeHost, down: Bool, at time: Double) -> Bool {
         let change = ModifierChange(key: .modifier(.option, .right), modifiers: down ? [.option, .rightOption] : [], timestamp: time)
         return host.session.handle(.modifiers(change, host.context)).handled
     }
 
-    /// The right Option down while pinyin is typed with shape codes on (its press kept from the app), secure input
-    /// turned on, the key released untold, and a plain key typed there: pinyin is over.
     private func releasedUntoldInSecureInput() -> FakeHost {
         let host = host()
         host.type("yu")
@@ -48,9 +43,6 @@ struct Review076ThirdPassTests {
         #expect(!rightOption(host, down: false, at: 10.1), "its release was kept from the app")
     }
 
-    // MARK: iCloud sync's check of a provider's key never asks the keychain itself (rule 12)
-
-    /// The platform's secret store holding OpenAI's key, saved for api.openai.com, and how often its items were asked.
     private func withOpenAIKeySaved<T>(_ body: (_ asked: Locked<Int>) throws -> T) rethrows -> T {
         let asked = Locked(initialState: 0)
         var store = APIKeys.Keychain.inMemory()
@@ -73,8 +65,6 @@ struct Review076ThirdPassTests {
         "provider": .string("openai"), "openai": .object(["model": .string("deepseek-chat"), "baseURL": .string("https://api.deepseek.com/v1")]),
     ]
 
-    /// The checks ask only what their environment gives them (`ICloudSync.Environment`): with a key source of the
-    /// test's, what this Mac's keychain holds changes nothing, and it isn't asked.
     @Test func theChecksAskOnlyTheirEnvironment() {
         withOpenAIKeySaved { asked in
             let saved = ICloudSync.applying(Self.deepSeek, to: .default, environment: .init(keySource: { _ in .keychain }))

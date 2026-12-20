@@ -3,26 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Clipboard history acceptance index (the shell supplies copied items and clipboard contents):
-// defaultHistoryShowsNewestClipboardTextOnceAndReturnInsertsIt: default panel, deduplication, choice, insertion.
-// limitsClampAndLoweringDropsOldestRows: 20 default, 5…100 bounds, immediate lower limit.
-// rowsShowTrimmedFirstLineLengthLinesAndAge: text and comment presented to the user.
-// fiveRowsScrollWithKeysAndWheelAndWrapWithKeys: viewport, footer range, arrows, wheel, wrap.
-// typingFiltersEvenOneOrTwoRowsAndDigitsNeverChoose: typing filters a history of any length; digits never choose.
-// rightAndEscapeDismissAndConsumeTheirKeys: panel dismissal and key ownership.
-// shiftSelectionMarksRowsAndInsertsOldestFirst: selection, footer, insertion order.
-// clickInsertsOnlyClickedRowAndPlainArrowEndsSelection: click and selection reset.
-// commandChoicePastesLikeControlV: command panel and one-line, 2,000-character paste.
-// noteChoiceKeepsLinesAndItsLargerLimit: @note paste rules.
-// imageRowPassesPasteKeyOrHidesAndCommandReadsImage: screenshot behavior.
-// secondControlVFallsThroughOrUsesTodaysCommandPaste: escape hatch while panel is open.
-// offAndUnavailableMatchLegacyControlV: history-disabled/unavailable behavior.
-// deniedPermissionShowsCurrentTextAndHowToAllow: permission row and command fallback.
-// secureInputAndEmptyClipboardNeverShowRows: secure and empty cases.
-// rowKeysUseChromiumSafeOutputsAndNeverChangeClipboard: rowsTookKey, rowByKey, commit.
-// terminalMultilineInsertsAsOneCommit: terminal paste semantics.
-// firstShowingFooterAppearsOnce: local-only and off guidance.
-// settingsAreLocalAndDefaultOn: config defaults, clamp, and iCloud exclusion.
 @Suite(.serialized)
 struct ClipboardHistoryAcceptanceTests {
     private func host(items: [String] = [], clipboard: ClipboardContent = .none,
@@ -85,7 +65,6 @@ struct ClipboardHistoryAcceptanceTests {
             h.send(.scroll(200))
             #expect(h.panel?.rows.last?.text == "item 99")
             config.clipboardHistoryLimit = 5
-            // A Settings change is observed by an existing session.
             h.session.services.loadSettings = { config }
             h.send(.configChanged)
             h.press(FakeHost.escape)
@@ -137,9 +116,6 @@ struct ClipboardHistoryAcceptanceTests {
 
     @Test func typingFiltersEvenOneOrTwoRowsAndDigitsNeverChoose() async throws {
         try await withInterfaceLanguage("en") {
-            // Changed by the spec's owner (0.7.3): outside a command, a letter or digit typed while the history shows
-            // filters it whatever its length (no "5 rows or fewer: the key hides the panel and goes on" exception).
-            // A digit is the filter's, never a row's number: "2" finds neither row and puts nothing in.
             let digit = host(items: ["one", "two"], clipboard: .text("one"))
             digit.appTypesKeys = true
             open(digit)
@@ -239,8 +215,6 @@ struct ClipboardHistoryAcceptanceTests {
             h.press(FakeHost.enter)
             #expect(h.composer.draft == "@improve older text")
 
-            // "As ⌃V appends the clipboard today": today's ⌃V refuses more than 2,000 characters with a notice (it
-            // doesn't cut them), so a row that long leaves the draft as it was and says so.
             let long = String(repeating: "a", count: 2_100)
             let capped = host(items: [long], clipboard: .text("now"))
             command(capped)
@@ -266,7 +240,6 @@ struct ClipboardHistoryAcceptanceTests {
             h.press(FakeHost.down)
             #expect(h.panel?.highlighted == 1)
             h.press(FakeHost.enter)
-            // Today's ⌃V refuses more than 20,000 characters for a note with a notice: the draft stays as it was.
             #expect(h.composer.draft == noteDraft)
             #expect(h.panel?.detail?.hasPrefix("The clipboard text is too long") == true)
             let lines = host(items: ["first\nsecond"], clipboard: .text("now"))
@@ -292,8 +265,6 @@ struct ClipboardHistoryAcceptanceTests {
             let denied = host(items: ["old"], clipboard: image)
             denied.passesPasteKey = false
             open(denied)
-            // Changed by the spec's owner (0.6.8.2): without the paste key posted, ⌃V again gives the app ⌃V, which pastes
-            // nothing in most apps (Slack); the row says the image is on the clipboard already, for the app's own paste.
             #expect(denied.panel?.rows.first?.comment == "on the clipboard already")
             denied.press(FakeHost.enter)
             #expect(denied.pasteKeysPassed == 0 && denied.panel == nil)
@@ -309,9 +280,6 @@ struct ClipboardHistoryAcceptanceTests {
 
     @Test func secondControlVFallsThroughOrUsesTodaysCommandPaste() async throws {
         try await withInterfaceLanguage("en") {
-            // Changed by the spec's owner (0.6.8.2, the owner: in Slack ⌃V ⌃V didn't paste the image): outside a command ⌃V
-            // again gives the app its own paste key where it can be posted (⌘V in an app, ⌃V in a terminal); without
-            // that (no Accessibility) the app gets ⌃V as it is, as before.
             let outside = host(items: ["old"], clipboard: .text("now"))
             open(outside)
             #expect(outside.press(FakeHost.controlV) && outside.pasteKeysPassed == 1)
@@ -428,7 +396,6 @@ struct ClipboardHistoryAcceptanceTests {
             h.firstClipboardPanel = true
             open(h)
             #expect(h.panel?.footer.contains("Kept on this Mac only") == true)
-            // #120: the clipboard history row moved from General to Common.
             #expect(h.panel?.footer.contains("Settings → Common → Clipboard history") == true)
             h.press(FakeHost.escape)
             open(h)

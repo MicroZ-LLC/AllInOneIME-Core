@@ -2,10 +2,7 @@
 import Foundation
 import Testing
 
-/// How a transcript is read, whatever the checkout made of its line ends.
 struct WireTranscriptTests {
-    /// A golden checked out or exported with CRLF (core.autocrlf on Windows) reads as the same steps as with LF: Swift
-    /// takes "\r\n" for one Character, so split on "\n" alone it was one line, a comment, and no steps at all.
     @Test(arguments: WireGoldenTests.names)
     func aGoldenWithCRLFReadsAsWithLF(_ name: String) throws {
         let url = WireGoldenTests.goldens.appendingPathComponent(name + ".jsonl")

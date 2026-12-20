@@ -3,13 +3,9 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// The settings over the wire (§12): who may have them, their messages' JSON, an action that takes a while, and the
-/// notice every settings client gets. The settings are the test's own (`useTestSettings`: a config in a folder of its
-/// own, keys in memory).
 struct WireSettingsTests {
     func json<T: Encodable>(_ value: T) throws -> String { String(decoding: try WireJSON.encode(value), as: UTF8.self) }
 
-    /// An engine with the test's settings, and a client connected as `peer` that said hello with `capabilities`.
     func engine(_ config: String = #"{"provider": "anthropic"}"#, peer: WirePeer = WirePeer.trustedClient,
                 capabilities: [String] = [Hello.settings]) -> (TestEngine, ConnectionID, Welcome?) {
         let engine = TestEngine()
@@ -20,24 +16,19 @@ struct WireSettingsTests {
         return (engine, id, welcome)
     }
 
-    // MARK: Who has them
-
     @Test func onlyATrustedClientThatAsks() {
         let (_, _, welcome) = engine()
         #expect(welcome?.capabilities == [Hello.settings])
-        // Low integrity, or an AppContainer: not the settings (§8), though it asked.
         for peer in [WirePeer(integrity: .low), WirePeer(integrity: .medium, appContainer: true)] {
             let (engine, id, welcome) = self.engine(peer: peer)
             #expect(welcome?.capabilities == [])
             let answer = engine.send(ClientFrame(id: 2, .settingsGet), on: id)
             #expect(answer.map(\.message) == [.error(re: 2, code: .notAllowed, message: "the settings are for a trusted client only")])
         }
-        // A peer the transport said nothing about: untrusted.
         let (unchecked, uncheckedID, uncheckedWelcome) = engine(peer: WirePeer())
         #expect(!WirePeer().trusted && uncheckedWelcome?.capabilities == [])
         #expect(unchecked.send(ClientFrame(id: 2, .settingsGet), on: uncheckedID).map(\.message)
                 == [.error(re: 2, code: .notAllowed, message: "the settings are for a trusted client only")])
-        // An engine without settings: none; asked for anyway, not allowed.
         let bare = TestEngine()
         let id = bare.server.connect(WirePeer.trustedClient)!
         let welcomed = bare.send(ClientFrame(id: 1, .hello(Hello(client: "settings/test", capabilities: [Hello.settings]))), on: id)
@@ -47,18 +38,14 @@ struct WireSettingsTests {
                 == [.error(re: 2, code: .notAllowed, message: "the settings are for a trusted client only")])
     }
 
-    // MARK: Their JSON
-
     @Test func theClientsFramesReadAsTheSpecWritesThem() throws {
         func read(_ text: String) throws -> ClientMessage { try WireJSON.decode(ClientFrame.self, from: Data(text.utf8)).message }
         #expect(try read(#"{"v":1,"id":2,"type":"settingsGet"}"#) == .settingsGet)
         #expect(try read(#"{"v":1,"id":3,"type":"settingsSet","field":"maxTokens","value":1500}"#)
                 == .settingsSet(field: "maxTokens", value: .number(1500)))
-        // Null is a value; no value is no change.
         #expect(try read(#"{"v":1,"id":3,"type":"settingsSet","field":"uiLanguage","value":null}"#)
                 == .settingsSet(field: "uiLanguage", value: .null))
         #expect(throws: DecodingError.self) { try read(#"{"v":1,"id":3,"type":"settingsSet","field":"maxTokens"}"#) }
-        // Made on a revision, or as an edit of the list shown (§12.4).
         #expect(try read(#"{"v":1,"id":3,"type":"settingsSet","field":"maxTokens","value":1500,"revision":7}"#)
                 == .settingsSet(field: "maxTokens", value: .number(1500), revision: 7))
         #expect(try read(#"{"v":1,"id":3,"type":"settingsSet","field":"redaction.customWords","value":["Acme","Mine"],"shown":["Acme"]}"#)
@@ -72,9 +59,7 @@ struct WireSettingsTests {
                 == .settingsAction(SettingsAction(field: "openai.key", name: "setKey", key: "sk-test-1")))
         #expect(try read(#"{"v":1,"id":5,"type":"settingsAction","field":"commands.custom","action":"delete","item":"polite"}"#)
                 == .settingsAction(SettingsAction(field: "commands.custom", name: "delete", item: "polite")))
-        // Each is a request (§3).
         #expect(ClientMessage.settingsGet.isRequest && ClientMessage.settingsSet(field: "x", value: .null).isRequest)
-        // Written back as read.
         let set = ClientFrame(id: 3, .settingsSet(field: "uiLanguage", value: .null))
         #expect(try json(set) == #"{"field":"uiLanguage","id":3,"type":"settingsSet","v":1,"value":null}"#)
         #expect(try WireJSON.decode(ClientFrame.self, from: WireJSON.encode(set)) == set)
@@ -97,15 +82,12 @@ struct WireSettingsTests {
         #expect(try WireJSON.decode(EngineFrame.self, from: WireJSON.encode(answer)) == answer)
     }
 
-    // MARK: Over a connection
-
-    /// A key is never sent back: not in the answer, not in the document, not in the notice.
     @Test func aKeyIsNeverSentBack() throws {
         let (engine, id, _) = engine()
         let key = "sk-test-never-back-0123-z9y8"
         let sent = try WireJSON.encode(ClientFrame(id: 2, .settingsAction(SettingsAction(field: "anthropic.key", name: "setKey", key: key))))
         let answers = engine.send(sent, on: id)
-        #expect(answers.count == 2)  // the answer, the notice
+        #expect(answers.count == 2)
         for answer in answers { #expect(!String(decoding: answer, as: UTF8.self).contains("never-back")) }
         guard case let .settings(_, settings) = try WireJSON.decode(EngineFrame.self, from: answers[0]).message else {
             Issue.record("no settings answer")
@@ -115,7 +97,6 @@ struct WireSettingsTests {
         #expect(settings.document?.field("anthropic.key")?.status?.hasSuffix("z9y8") == true)
     }
 
-    /// The engine's log has the field and the action, never a key, a value or a link sent (§12.8).
     @Test func noKeyInTheWiresLog() throws {
         let lines = Locked<[String]>(initialState: [])
         let engine = TestEngine(log: { line in lines.withLock { $0.append(line) } })
@@ -132,9 +113,6 @@ struct WireSettingsTests {
         for text in sent { #expect(!log.contains { $0.contains(text) }, "\(text) logged") }
     }
 
-    /// The settings as the engine makes them (no secret store of their own, keys looked up as `APIKeys.source` does,
-    /// in the platform's store: in memory here, with no login environment), over the wire: a key saved shows its last 4,
-    /// removed it is gone, and it never comes back.
     @Test func theEnginesConfiguration() throws {
         var platform = Platform.current
         platform.secrets = .inMemory()
@@ -165,7 +143,6 @@ struct WireSettingsTests {
         }
     }
 
-    /// Every client that has the settings hears of a change, the one that made it too (after its answer).
     @Test func everySettingsClientIsTold() throws {
         let (engine, first, _) = engine()
         let second = engine.server.connect(WirePeer.trustedClient)!
@@ -181,8 +158,6 @@ struct WireSettingsTests {
         #expect(engine.takePushes(for: typing).isEmpty)
     }
 
-    /// An answer the frame limit (1 MiB) can't hold (a document with a huge word list) is an error with its `re`, not
-    /// left out: the client isn't left waiting, and the connection goes on.
     @Test func anAnswerOverTheLimit() throws {
         let words = (0..<20_000).map { "\"a-very-long-word-to-hide-from-the-model-number-\($0)\"" }.joined(separator: ",")
         let (engine, id, _) = engine(#"{"redaction": {"enabled": true, "customWords": ["# + words + #"]}}"#)
@@ -195,12 +170,8 @@ struct WireSettingsTests {
         #expect(engine.send(ClientFrame(id: 3, .ping), on: id).map(\.message) == [.pong(re: 3)])
     }
 
-    /// Settings windows and the engine's own check of the file at once, on real queues as the engine runs them: every
-    /// change is answered, the revision counts each once, and each window is told of the changes in order (never an
-    /// older revision after a newer one), the last one too.
     @Test func manyWindowsAtOnce() throws {
         let server = WireServer(environment: WireEnvironment(host: TestHost()))
-        // 4000: none of the values the windows set, so that each is a change.
         #expect(server.useTestSettings(config: #"{"provider": "anthropic", "maxTokens": 4000}"#))
         let service = try #require(server.settings)
         let pushes = Locked<[ConnectionID: [EngineMessage]]>(initialState: [:])
@@ -219,8 +190,6 @@ struct WireSettingsTests {
             }
             _ = send(ClientFrame(id: 1, .hello(Hello(client: "settings/\(window)", capabilities: [Hello.settings]))))
             for change in 0..<changes {
-                // A value of its own each: 200 … 900, 1100 … 3400. Not 1000: a file's 1000 (the default before 0.6.7)
-                // reads as today's default, so the engine's check would find it changed.
                 let n = window * changes + change
                 let tokens = 200 + 100 * Double(n < 8 ? n : n + 1)
                 let answer = send(ClientFrame(id: UInt32(2 + 2 * change), .settingsSet(field: "maxTokens", value: .number(tokens))))
@@ -245,8 +214,6 @@ struct WireSettingsTests {
         }
     }
 
-    /// The file changed by something else (allinoneime-cli, an editor): the engine's check finds it, and the clients
-    /// are told.
     @Test func aChangeInTheFile() throws {
         let (engine, id, _) = engine()
         let service = try #require(engine.server.settings)
@@ -265,7 +232,6 @@ struct WireSettingsTests {
         #expect(told == [.settingsChanged(revision: before.revision + 1)])
     }
 
-    /// The frames pushed to `id` until `done` says so (a test's task runs on its own), at most 2 s.
     func pushes(_ engine: TestEngine, for id: ConnectionID, until done: ([EngineMessage]) -> Bool) async throws -> [EngineMessage] {
         var pushed: [EngineMessage] = []
         for _ in 0..<200 where !done(pushed) {
@@ -285,10 +251,6 @@ struct WireSettingsTests {
         messages.compactMap { if case let .settingsChanged(revision) = $0 { revision } else { nil } }
     }
 
-    /// An action that takes a while (a test) is answered when it is done, through a push with its `re`; meanwhile the
-    /// connection goes on. It is a change when it starts (shown `running`) and when it is done (what it found): a
-    /// notice each, then the answer. (The Notion link's Test with no link and no page kept: it fails at once, with no
-    /// network.)
     @Test func anActionThatTakesAWhile() async throws {
         let (engine, id, _) = engine(#"{"notes": {"destination": "notion"}}"#)
         let answers = engine.send(ClientFrame(id: 2, .settingsAction(SettingsAction(field: "notes.notion", name: "test"))), on: id)
@@ -302,9 +264,6 @@ struct WireSettingsTests {
         #expect(field?.status == answer.problem?.message && field?.running == nil && field?.actions == ["test"])
     }
 
-    /// A test that doesn't come back (Bedrock's credentials never found): shown `running`, with `cancel`; cancelled, its
-    /// request is answered `cancelled`, and nothing it would have found is shown. Stopping one that isn't running (done
-    /// meanwhile) does nothing. (No request ever leaves: the credentials never come.)
     @Test func cancellingATest() async throws {
         let (engine, id, _) = engine(#"{"provider": "bedrock"}"#)
         let service = try #require(engine.server.settings)
@@ -324,18 +283,15 @@ struct WireSettingsTests {
         let cancel = engine.send(ClientFrame(id: 4, .settingsAction(SettingsAction(field: "provider.test", name: "cancel"))), on: id)
         guard case let .settings(4, stopped)? = cancel.first?.message else { Issue.record("no answer: \(cancel)"); return }
         #expect(stopped.problem == nil && stopped.revision == 3 && stopped.document?.field("provider.test")?.running == nil)
-        // Answered at once (perhaps with the cancel's own answer), though the test's task may still be on its way out.
         let ended = cancel.map(\.message) + (try await pushes(engine, for: id) { Self.answer(to: 2, in: cancel.map(\.message) + $0) != nil })
         let answer = try #require(Self.answer(to: 2, in: ended))
         #expect(answer.problem?.code == .cancelled && answer.revision == 3)
         #expect(answer.document?.field("provider.test")?.status == nil)
-        // Nothing running: nothing to stop, nothing changes.
         guard case let .settings(5, idle)? = engine.send(ClientFrame(id: 5, .settingsAction(SettingsAction(field: "provider.test", name: "cancel"))), on: id).first?.message else {
             Issue.record("no answer")
             return
         }
         #expect(idle.problem == nil && idle.revision == 3)
-        // The same test again while one runs: the new one replaces it, and the first is answered cancelled.
         #expect(engine.send(ClientFrame(id: 7, .settingsAction(SettingsAction(field: "provider.test", name: "test"))), on: id).isEmpty)
         _ = try await pushes(engine, for: id) { Self.notices($0).contains(4) }
         let again = engine.send(ClientFrame(id: 8, .settingsAction(SettingsAction(field: "provider.test", name: "test"))), on: id).map(\.message)
@@ -344,7 +300,6 @@ struct WireSettingsTests {
         let last = engine.send(ClientFrame(id: 9, .settingsAction(SettingsAction(field: "provider.test", name: "cancel"))), on: id).map(\.message)
         let stoppedToo = last + (try await pushes(engine, for: id) { Self.answer(to: 8, in: last + $0) != nil })
         #expect(Self.answer(to: 8, in: stoppedToo)?.problem?.code == .cancelled)
-        // A field without an action that takes a while has no cancel.
         guard case let .settings(6, refused)? = engine.send(ClientFrame(id: 6, .settingsAction(SettingsAction(field: "maxTokens", name: "cancel"))), on: id).first?.message else {
             Issue.record("no answer")
             return
@@ -352,8 +307,6 @@ struct WireSettingsTests {
         #expect(refused.problem?.code == .notChangeable)
     }
 
-    /// The settings' work isn't on the connection's queue: the watchdog (`longestBusy`) never counts it, however long
-    /// the secret store takes.
     @Test func theSettingsAreOffTheConnectionsQueue() throws {
         let server = WireServer(environment: WireEnvironment(host: TestHost()))
         #expect(server.useTestSettings(config: #"{"provider": "anthropic"}"#))
@@ -361,7 +314,6 @@ struct WireSettingsTests {
         _ = server.receive(try WireJSON.encode(ClientFrame(id: 1, .hello(Hello(client: "settings/test", capabilities: [Hello.settings])))), on: id)
         let busy = Locked<[Double]>(initialState: [])
         server.settings?.keySource = { (_: Provider) -> APIKeys.Source in
-            // The secret store taking its time.
             Thread.sleep(forTimeInterval: 0.05)
             busy.withLock { $0.append(server.longestBusy) }
             return .none

@@ -3,40 +3,16 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// PR #17's independent review, round 4 (at 4c83697), finding "A superseded launch can remove the active session's MCP
-/// file" (ClaudeSessionManager.swift:1339): a start reads what it needs and writes the MCP servers' files with the
-/// session's lock let go (`launch`, `launchInputs`, `ClaudeSessionStore.writeMCP(_:while:)`), and gives up only when a
-/// `stop` came meanwhile. Each answer given to a request still waiting for its process asks for a start (`pump` →
-/// `.launch`), so two answers queued behind a restricted question (web tools kept to what the user typed: no MCP
-/// servers, their files removed) make two starts for the same question. One stalls before its write; the other starts
-/// the process, the question is answered, and the next question (open web, an MCP server checked) starts its own
-/// process with the server's file. No stop came, so the stalled start, going on, writes its files (none: the server's
-/// file removed) under the running process. Kiro reads that file before each question (`SessionDriver.refusal`) and
-/// refuses the session; any agent's process started again (a retry) finds it gone.
-///
-/// Decided (the review's): a start that another start superseded (the process it was for was started by another, or
-/// it would start none) writes nothing: the files of a running process are those its own start wrote, there until
-/// another start or a stop. The stall is the making of the files' content (`SessionBackend.mcpFiles`, a backend of the
-/// test's: Claude Code's but for that hold), the last step before the write, so a start that looks whether it is still
-/// current before that and writes after it isn't taken for one that looks as it writes.
 struct Quality079SupersededLaunchAcceptanceTests {
     let folder = TestScratch.temporary("aio-q079-superseded-\(UUID().uuidString)", isDirectory: true)
 
     typealias MCPLock = Quality079SessionMCPLockAcceptanceTests
 
-    /// The path a process was started with for its MCP servers (`--mcp-config`), nil: none.
     static func mcpConfig(_ process: FakeClaude.Process) -> URL? {
         guard let flag = process.arguments.firstIndex(of: "--mcp-config"), flag + 1 < process.arguments.count else { return nil }
         return URL(fileURLWithPath: process.arguments[flag + 1])
     }
 
-    /// A restricted question (no web: a writing task's own conversation) is answered twice over: the first answer's start
-    /// stalls as it makes its MCP servers' files (none), the second's (not waiting for it, as today) starts the process
-    /// and the question goes to it. It is answered; the next question, of a conversation with open web tools, starts a
-    /// process of its own with the MCP server checked (its file holding the server's token). Then the stalled start goes
-    /// on, and returns. After it: the file that process was started with still holds the server, the process runs, and
-    /// no other process was started. (Fails today: the stalled start, never stopped, removes the file under the running
-    /// process.)
     @Test func aStartSupersededByAnotherNeverRemovesTheRunningProcesssMCPServersFile() async throws {
         let fake = FakeClaude()
         let hold = AuditHold()
@@ -51,7 +27,6 @@ struct Quality079SupersededLaunchAcceptanceTests {
         let restricted = session.request(QuestionConversation(web: .only([])))
         let open = session.request(QuestionConversation(web: .open))
 
-        // Each stream kept (one let go of ends its turn), made outside the lock that keeps them: the first call stalls.
         let first = AuditCall {
             let stream = restricted.answer("q1")
             streams.withLock { $0.append(stream) }
@@ -66,7 +41,6 @@ struct Quality079SupersededLaunchAcceptanceTests {
                      "the restricted question never went to a process (\(fake.processes.map(\.messages)))")
         let restrictedProcess = try #require(fake.processes.first)
 
-        // The restricted question answered; the next one, open, starts a process of its own with the MCP server.
         restrictedProcess.started()
         restrictedProcess.done("a1")
         try #require(await Timing.eventually(within: 10) { fake.processes.count == 2 && fake.processes[1].messages == ["q2"] },
@@ -86,8 +60,6 @@ struct Quality079SupersededLaunchAcceptanceTests {
     }
 }
 
-/// Claude Code's backend, but for its making of the MCP servers' files (`mcpFiles`), which waits for `hold` the first
-/// time it is asked (whatever the servers: none too).
 struct Q079GatedMCPBackend: SessionBackend {
     let base = ClaudeCodeBackend()
     let hold: AuditHold

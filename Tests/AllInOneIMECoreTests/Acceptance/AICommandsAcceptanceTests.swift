@@ -3,12 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for the 0.7.8 AI command spec. The request rig and URL protocol are
-// shared with QuestionChatAcceptanceTests; every request stays on its in-memory stub endpoint.
-// Assumptions where no new API was agreed: InputSession obtains the effective preset catalog from
-// Config when FakeHost focuses a field; the #290 `drafts` fence separates versions with `---`;
-// an AI command uses the existing conversation presentation in PanelModel.Chat; and a deleted
-// preset's name does not produce a `.startCommand`/`.startConversion` effect.
 @Suite(.serialized)
 struct AICommandsAcceptanceTests {
     private let shiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
@@ -107,7 +101,6 @@ struct AICommandsAcceptanceTests {
         #expect(rig.panel.rows.contains { $0.text.contains("Short version.") })
         #expect(!rig.panel.rows.contains { $0.label == "0" && $0.text.contains("rough words") && $0.chatLine == .version })
         let sent = try #require(rig.requests.last)
-        // Round 1's text, its versions, then the instruction: as messages, not words found anywhere in the body.
         #expect(sent.messages.map(\.role) == ["user", "assistant", "user"], "\(sent.messages.map(\.role))")
         #expect(sent.messages.first?.text.contains("rough words") == true, "\(sent.messages.first?.text ?? "none")")
         #expect(sent.messages.dropFirst().first?.text.contains("First version.") == true, "\(sent.messages.map(\.text))")

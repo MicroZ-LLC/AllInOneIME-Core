@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions through a text field's session beyond the acceptance tests: what an approval covers. The rig:
-/// Acceptance/SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsSessionTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
@@ -13,9 +11,6 @@ struct SuggestionsSessionTests {
         case prefix, queryMinChars, compare
     }
 
-    /// Enabling a source approves what its switch said (spec 1.5: "sends what you type after # to api.github.com"): an
-    /// update that changes its prefix, how much is typed before its query is first asked, or how it compares needs
-    /// enabling again; until then nothing is sent, and Settings says why.
     @Test(arguments: Change.allCases)
     func anApprovalCoversThePrefixAndWhenTheQueryIsAsked(_ change: Change) async throws {
         try await inEnglish {
@@ -55,9 +50,6 @@ struct SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// An approval without terms (made before they were kept) holds no more, as one lapsed: the source shows no rows and
-    /// nothing is sent, not even its list loaded, it is marked lapsed, and Settings says to turn it on again. Turned on
-    /// again, it is asked.
     @Test func anApprovalWithoutTermsHoldsNoMore() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -86,9 +78,6 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// Each call into a plugin's script carries the hosts the user approved with the source: its child process fetches
-    /// from those only (that plugin.json still lists, `PluginHost.completion`); and the SHA-256 of the script approved,
-    /// which the child checks before it runs the script (a plugin updated meanwhile: none run).
     @Test func theCallsCarryTheApprovedHostsAndScript() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -106,17 +95,10 @@ extension SuggestionsSessionTests {
 
 extension SuggestionsSessionTests {
     enum Gone: String, CaseIterable, Sendable {
-        /// A scan without the plugin (none read, or it skipped for its minAppVersion).
         case missing
-        /// Updated since in a way that needs enabling again.
         case updated
     }
 
-    /// An approval that no longer holds (its plugin updated since in a way that needs enabling again) is kept, marked
-    /// lapsed (the shell marks it in the settings, which say so), and the source's cached list is kept: the source is off,
-    /// the plugin as it was again too, until enabled again. A scan without the plugin has nothing to compare it with: it
-    /// lapses nothing, and with the plugin back the source is on as before. (Removing a plugin forgets its approvals,
-    /// `SettingsStore.uninstall`, and with them its cached lists.)
     @Test(arguments: Gone.allCases)
     func anApprovalThatNoLongerHoldsIsKeptMarkedWithItsCache(_ gone: Gone) async throws {
         try await inEnglish {
@@ -153,7 +135,7 @@ extension SuggestionsSessionTests {
                 world.plugins = [try #require(try SuggestionsPlugins.install(SuggestionsPlugins.githubManifest(), script: script, in: world.folder))]
             }
             _ = field()
-            SuggestionsStore.disk.sync {}  // what the focus pruned on disk, done
+            SuggestionsStore.disk.sync {}
             if gone == .updated {
                 #expect(lapsed.withLock { $0 } == [approval], "\(gone): marked lapsed (\(lapsed.withLock { $0 }))")
                 #expect(world.switches.enabled.map(\.lapsed) == [true], "\(gone): kept (\(world.switches.enabled))")
@@ -162,7 +144,6 @@ extension SuggestionsSessionTests {
             }
             #expect(FileManager.default.fileExists(atPath: file.path), "\(gone): its cached list kept")
 
-            // The plugin as it was, again.
             world.plugins = [try #require(try SuggestionsPlugins.install(SuggestionsPlugins.githubManifest(), in: world.folder))]
             let calls = world.runtime.calls.count
             let again = field()
@@ -178,10 +159,6 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// While the settings are only the defaults (their file doesn't parse, and the shell says so:
-    /// `SuggestionsServices.settingsValid`), neither a field taking the focus nor the settings changing forgets a source
-    /// or deletes its cached list for what they say (the defaults approve none); with the user's own settings again it is
-    /// all there, and a source they disable goes as before.
     @Test func theDefaultsOfABrokenSettingsFileDeleteNoCachedList() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -200,7 +177,7 @@ extension SuggestionsSessionTests {
             world.switches = Config.default.suggestionsSettings()
             let broken = world.field { $0.suggestions.settingsValid = { false } }
             broken.host.send(.configChanged)
-            SuggestionsStore.disk.sync {}  // what the focus and the change pruned on disk, done
+            SuggestionsStore.disk.sync {}
             #expect(FileManager.default.fileExists(atPath: file.path), "the defaults deleted the cached list")
 
             world.switches = users
@@ -217,8 +194,6 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// The list cached on disk (up to 4 MB of JSON) is read and decoded off the session's thread (the main thread on the
-    /// Mac): a key never waits for the disk, the cached list shows once read, and no load starts before it is.
     @Test func theCachedListIsReadOffTheSessionsThread() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -232,7 +207,6 @@ extension SuggestionsSessionTests {
             SuggestionsStore.write(cached, of: CompletionSourceKey(plugin: "github", source: "issues"), in: cache)
             SuggestionsStore.disk.sync {}
 
-            // The disk busy for a while (another list being written, a slow volume).
             let busy = DispatchSemaphore(value: 0)
             SuggestionsStore.disk.async { _ = busy.wait(timeout: .now() + 3) }
             let clock = ContinuousClock()
@@ -252,8 +226,6 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// Tab in a terminal or a code editor puts in the chosen row's match, the first from the start (decision 31; no longer
-    /// what every item matching the token shares): "#1" with #100–#104 and #1999 puts in "#100"; after ↓, "#101".
     @Test(arguments: [("com.apple.Terminal", true), (SuggestionsApps.vsCode, false)])
     func tabInATerminalOrCodeEditorPutsInTheChosenRowsMatch(_ app: String, _ terminal: Bool) async throws {
         try await inEnglish {
@@ -279,20 +251,14 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// Presses `key` as the Mac's shell does: with only what the session asks of the field for it (`fieldWants`); a
-    /// printable key the session lets through is typed by the app. Whether it asked for the field's text.
     @discardableResult
     func pressAsTheMacDoes(_ key: KeyEvent, in field: SuggestionsField) -> Bool {
         pressAsTheMac(key, in: field).askedText
     }
 
-    /// `pressAsTheMacDoes`, in a field Accessibility tells is a password field (`passwordField`, secure input off) or
-    /// not (nil: it can't tell): whether the session asked for the field's text, and whether it asked if it is a
-    /// password field.
     @discardableResult
     func pressAsTheMac(_ key: KeyEvent, in field: SuggestionsField, passwordField: Bool? = false) -> (askedText: Bool, askedPassword: Bool) {
         var (askedText, askedPassword) = (false, false)
-        // What the shell answers where it was asked as the field took the focus (`SessionOutput.readPasswordField`): the same.
         (field.host.passwordField, field.host.cannotTellPasswordField) = (passwordField == true, passwordField == nil)
         var context = FieldContext(field: FieldInfo(app: field.host.app, terminal: field.host.terminal))
         let all = field.host.context
@@ -312,21 +278,17 @@ extension SuggestionsSessionTests {
             }
             context.read.formUnion(missing)
         }
-        // The app types a key the session let through (Code's word held as marked text is the session's: decision 33).
         let took = field.host.press(key, with: context)
         if !took, key.key == .character || key.key == .space, let typed = key.printableText { field.host.document += typed }
         field.noteTimers()
         return (askedText, askedPassword)
     }
 
-    /// Types `text` as `pressAsTheMac` does: how many keys asked whether the field is a password field.
     @discardableResult
     func typeAsTheMac(_ text: String, into field: SuggestionsField, passwordField: Bool?) -> Int {
         text.filter { pressAsTheMac(SuggestionKeys.key($0), in: field, passwordField: passwordField).askedPassword }.count
     }
 
-    /// A password field Accessibility tells (`AXSecureTextField`) where secure input isn't on: no rows, nothing queried.
-    /// The Mac asks it once a field, with the first key where rows may show; another field is asked again.
     @Test func aPasswordFieldAccessibilityTellsHasNoRowsAndSendsNothing() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -337,7 +299,6 @@ extension SuggestionsSessionTests {
             #expect(field.issuesShown.isEmpty, "\(field.issuesShown)")
             #expect(world.runtime.queries.isEmpty, "nothing typed is queried (\(world.runtime.queries))")
 
-            // Another field takes the focus: asked again, and rows there.
             field.host.focus()
             field.host.document = ""
             #expect(typeAsTheMac("#7", into: field, passwordField: false) == 1, "asked again")
@@ -346,8 +307,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// Where Accessibility can't tell whether the field is a password field (not allowed, no answer in time), rows show
-    /// as they always did (only the English words learned take it as one): asked once a field, not with every key.
     @Test func rowsShowWhereAccessibilityCantTell() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -359,8 +318,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// Code reached with a tap of Shift in a password field Accessibility tells: no rows for what was typed there, its
-    /// words never read. No key in Code asks: the field was asked about as it took the focus, and told by the first key.
     @Test func codeInAPasswordFieldShowsNoRows() async throws {
         try await inEnglish {
             for password in [true, false] {
@@ -382,15 +339,11 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// Types `text` (letters, digits, marks, spaces, in English) as the Mac's shell does (`pressAsTheMacDoes`). How many
-    /// keys asked for the field's text.
     @discardableResult
     func typeAsTheMacDoes(_ text: String, into field: SuggestionsField) -> Int {
         text.filter { pressAsTheMacDoes(SuggestionKeys.key($0), in: field) }.count
     }
 
-    /// Code reads the field's text once a pause in typing (spec 2: "read once per pause"), asked of the shell after it
-    /// (`SessionOutput.readField`), never with a key; its words are rows from then on.
     @Test func codeReadsTheFieldOncePerPause() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -411,8 +364,6 @@ extension SuggestionsSessionTests {
         case masterOff, appOff, remoteDesktop, virtualMachine, sshClient, launcher
     }
 
-    /// Where no rows may show (Suggestions off, or off for the app; a remote desktop, virtual machine, SSH client or
-    /// launcher) Code reads nothing of the field: not once typing pauses, nor with a key.
     @Test(arguments: NoRows.allCases)
     func codeReadsNothingOfTheFieldWhereNoRowsMayShow(_ place: NoRows) async throws {
         try await inEnglish {
@@ -436,8 +387,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// A snippet of more than one line put in with Tab gets the caret's line's indentation as the field tells it with
-    /// that Tab, typed in a hurry (no pause, no read since the line was indented); one line only, nothing is read.
     @Test func aSnippetIsIndentedAsTheLineIsWhenItGoesIn() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -462,8 +411,6 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// fn held with Shift is no long press of Shift (the Mac tells fn as `.function`): Translate as You Type stays as it
-    /// is; a tap of Shift with fn held still switches the input language, as it always did (the composer isn't told of fn).
     @Test func fnHeldTogglesNothingAndATapStillSwitches() async {
         await inEnglish {
             let world = SuggestionsWorld()
@@ -485,8 +432,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// When the long press's time comes, Shift is asked of the system (`SuggestionsServices.shiftHeld`): its release went
-    /// unseen (another app had it, an event lost), nothing turned on.
     @Test func aReleaseMissedTogglesNothing() async {
         await inEnglish {
             let world = SuggestionsWorld()
@@ -494,7 +439,7 @@ extension SuggestionsSessionTests {
             let field = world.field { $0.suggestions.shiftHeld = { held.withLock { $0 } } }
             field.host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: world.clock.timestamp))
             field.noteTimers()
-            held.withLock { $0 = false }  // let go, unseen
+            held.withLock { $0 = false }
             world.clock.advance(1.2)
             field.fireTimers()
             #expect(!world.translateAsYouType, "Shift no longer down: nothing turned on")
@@ -504,9 +449,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// Shift went down in a field that lost the focus before Shift came up (Shift+Tab): its release reached the next
-    /// field. Back in the first, the first long press turns Translate as You Type on: the change seen last there (Shift
-    /// down) is no longer one a copy repeats.
     @Test func aLongPressBackInAFieldLeftWithShiftDownCounts() async {
         await inEnglish {
             let world = SuggestionsWorld()
@@ -524,8 +466,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// Another app becomes active while Shift is held in a field (`InputSession.otherAppActivated`, the shell's): the press
-    /// ends there, nothing turned on when its time comes; Shift as it is now, so the next press counts.
     @Test func anotherAppActiveEndsTheLongPress() async {
         await inEnglish {
             let world = SuggestionsWorld()
@@ -543,8 +483,6 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// A field takes the focus with Shift down already (`SuggestionsServices.shiftDown`: pressed in the field before,
-    /// Shift+Tab): Shift's down coming late (a copy, the page busy) starts no long press. Let go and held again: on.
     @Test func shiftDownAsAFieldTakesTheFocusStartsNoLongPress() async {
         await inEnglish {
             let world = SuggestionsWorld()
@@ -567,14 +505,10 @@ extension SuggestionsSessionTests {
 }
 
 extension SuggestionsSessionTests {
-    /// With no source enabled and the input not Code no rows may show: a key asks nothing of the pointer (as autocomplete
-    /// off does nothing for a key), and the token is followed all the same. A source enabled meanwhile has rows for it;
-    /// where a click may have moved the caret since it started, none until the next word.
     @Test func whereNoRowsMayShowAKeyAsksNothingOfThePointer() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
             let (asked, clicked) = (Locked(initialState: 0), Locked(initialState: false))
-            // A shell that tells buttons, as the Mac: a shell that can't falls back to the pointer once per key (`LastTyped.endRun`).
             let field = world.field { $0.buttonUsedWithin = { _ in false }; $0.pointerUsedWithin = { _ in asked.withLock { $0 += 1 }; return clicked.withLock { $0 } } }
             field.type("See #7")
             field.idle()
@@ -599,14 +533,12 @@ extension SuggestionsSessionTests {
         }
     }
 
-    /// Autocomplete's gray text taken with Tab goes into the token as typed text does: what follows it is no longer the
-    /// token typed before it ("…12345678901", then "2 is the prod account." taken, then "2": no account's row).
     @Test func aGhostTakenWithTabIsFollowedAsTypedText() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
             try world.aws()
             world.config.autocomplete = true
-            world.config.provider = .apple  // autocomplete asks the on-device model: the stand-in
+            world.config.provider = .apple
             let model = SuggestionsGhostModel(answer: "2 is the prod account.")
             let uptime = Locked<TimeInterval>(initialState: 1000)
             let field = world.field { services in

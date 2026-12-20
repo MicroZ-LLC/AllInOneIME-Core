@@ -2,14 +2,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// After "@", while the field's selection is still being read (`selectionPending`), ↓ moves the one @ highlight. When
-/// the read comes back with nothing selected (or gives up, which is the same), the highlight stays on the row the user
-/// moved to: it doesn't jump back to the first row, in the composer or in the panel built from it.
 @Suite(.serialized)
 struct OneAtHighlightDuringSelectionReadTests {
-    /// A field with "hello there", nothing selected, that reads the selection after the key (`selectionFollows`); "@"
-    /// typed, the read still in flight. Such a field can't tell what is before the caret with the key either (owner,
-    /// 2026-12-03: else "e" before it would make the "@" text, MagicKeyAtStartAcceptanceTests).
     func reading() -> FakeHost {
         var services = SessionServices(loadSettings: { .default })
         services.levelOne = { .engine(FakeEngine()) }
@@ -64,7 +58,6 @@ struct OneAtHighlightDuringSelectionReadTests {
         }
     }
 
-    /// Straight on the composer: `selectionRead(nil)` after ↓.
     @Test func selectionReadNilKeepsTheHighlight() async throws {
         try await withInterfaceLanguage("en") {
             try check(downs: 2) { _ = $0.composer.selectionRead(nil) }

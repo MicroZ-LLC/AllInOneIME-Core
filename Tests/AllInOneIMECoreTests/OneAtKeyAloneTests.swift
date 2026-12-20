@@ -3,23 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The magic key alone, nothing selected (owner, 2026-11-06, after trying 0.7.0): the list is the command list, and ⏎ and
-/// the action key do the highlighted row there too, exactly as after a typed name: a command row picks the command (then
-/// its text), one that takes no input runs. An empty list types the key as typed. Space, a mark and → after the key give
-/// it back as typed and Esc gives it up, as before; with a selection, its rows as before. The same while the selection is
-/// still read after the key: a parked ⏎ settled as nothing selected does the row it was pressed on, if still listed.
 @Suite(.serialized)
 struct OneAtKeyAloneTests {
-    // MARK: - Stand-ins
 
-    /// The owner's own commands: a program that runs the text, a terminal command, an AI instruction, and a snippet that
-    /// needs nothing typed.
     static let python = CustomCommand(name: "python", type: .run, summary: "Run Python", argv: ["/usr/bin/python3", "-c", "{input}"])
     static let sh = CustomCommand(name: "sh", type: .terminal, summary: "Shell", argv: ["zsh", "-c", "{input}"])
     static let myreply = CustomCommand(name: "myreply", type: .prompt, summary: "My reply", prompt: "Write a short, friendly reply.")
     static let sig = CustomCommand(name: "sig", type: .snippet, summary: "Signature", text: "Best,\nWei")
 
-    /// The on-device model (`Provider.apple`): keeps each request, answers it with one line. Nothing leaves the test.
     final class Model: AppleModelBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
         let contextSize = 4096
@@ -37,9 +28,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// A field with `trigger` the magic key and the owner's commands, the input on English or Chinese, `selected` its text
-    /// (all of it selected), the AI on the device (`model`); what the programs and the terminal were given is kept in
-    /// `ran` ("python hello", "terminal zsh -c ls"). `secure`: secure input on elsewhere, as the test says.
     struct Field {
         let host: FakeHost
         let model: Model
@@ -78,7 +66,6 @@ struct OneAtKeyAloneTests {
         return Field(host: host, model: model, ran: ran)
     }
 
-    /// A program's output: `text`, at once.
     static func printing(_ text: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             continuation.yield(ConversionUpdate(result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,
@@ -87,18 +74,15 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// The magic key as typed: "@" with Shift, "~" a character.
     static func key(_ trigger: String) -> KeyEvent {
         trigger == "@" ? FakeHost.at : KeyEvent(keyCode: 0, characters: trigger)
     }
 
-    /// The command of a row (nil: another kind of row).
     static func command(_ row: OneAt.Action?) -> Command? {
         if case let .command(command)? = row { return command }
         return nil
     }
 
-    /// ↓ from the first row to the command named `name`: whether it is highlighted then.
     @discardableResult
     func highlight(_ name: String, in field: Field) -> Bool {
         guard let index = field.rows.firstIndex(where: { Self.command($0)?.name == name }) else { return false }
@@ -108,10 +92,6 @@ struct OneAtKeyAloneTests {
 
     static let places: [(trigger: String, english: Bool)] = [("~", true), ("~", false), ("@", true), ("@", false)]
 
-    // MARK: - ⏎ on the key alone
-
-    /// "~" ⏎: the first row's command is picked ("~improve ", its text to follow), nothing typed into the field; "~" ↓ ⏎:
-    /// the second's. In English and Chinese mode, with "~" and "@" the magic key.
     @Test func returnOnTheKeyAlonePicksTheHighlightedCommand() async {
         await withInterfaceLanguage("en") {
             for (trigger, english) in Self.places {
@@ -140,8 +120,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// The owner's own commands from the list of the key alone: python (a program) picked with ⏎, then its text, then ⏎
-    /// runs it with that text; sh (a terminal command) the same; myreply (an AI instruction) sends its text with it.
     @Test func theUsersOwnCommandPickedFromTheListThenItsTextRuns() async {
         await withInterfaceLanguage("en") {
             for trigger in ["~", "@"] {
@@ -178,7 +156,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// A command that takes no input runs on ⏎ from the list of the key alone: the snippet goes in at once.
     @Test func aCommandThatTakesNoInputRuns() async {
         await withInterfaceLanguage("en") {
             for (trigger, english) in Self.places {
@@ -191,8 +168,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// The action key does what ⏎ does there: ⌥Space and the Option tap pick the highlighted command, and Tab picks the
-    /// same row. ⏎, when the action key is another, still does the row.
     @Test func theActionKeyAndTabDoTheSameRow() async {
         await withInterfaceLanguage("en") {
             for (trigger, english) in Self.places {
@@ -227,8 +202,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// Nothing at all listed for the key alone: ⏎ and the action key put the key in as typed, never a dead end, and the
-    /// footer says so.
     @Test func anEmptyListTypesTheKey() async {
         await withInterfaceLanguage("en") {
             for trigger in ["~", "@"] {
@@ -248,7 +221,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// Space, a mark and → right after the key give it back as typed, and Esc gives it up, as before.
     @Test func spaceAMarkRightAndEscAreAsBefore() async {
         await withInterfaceLanguage("en") {
             for (trigger, english) in Self.places {
@@ -274,7 +246,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    /// With a selection, the key alone lists the selection's rows, and ⏎ does the first of them on it, as before.
     @Test func withASelectionItIsTheSelectionsRows() async {
         await withInterfaceLanguage("en") {
             for (trigger, english) in Self.places {
@@ -292,10 +263,6 @@ struct OneAtKeyAloneTests {
         }
     }
 
-    // MARK: - While the selection is read after the key
-
-    /// A field that reads the selection after the key (`selectionFollows`), nothing selected, the read in flight until the
-    /// test lands it: the key typed.
     func reading(_ trigger: String, english: Bool = true, secure: Locked<Bool> = Locked(initialState: false)) -> Field {
         let field = field(trigger, english: english, secure: secure)
         field.host.selectionReadsWait = true
@@ -306,9 +273,6 @@ struct OneAtKeyAloneTests {
         return field
     }
 
-    /// ⏎ on the key alone while the selection is read is parked; settled as nothing selected (the read lands with none,
-    /// gives up, or a key comes), it does the row it was pressed on: "~" ↓ ⏎ picks the second command. The action key's
-    /// tap and ⌥Space the same. A row no longer listed then (secure input turned on: no AI command) types the key.
     @Test func aParkedReturnOnTheKeyAloneDoesItsRow() async {
         await withInterfaceLanguage("en") {
             for (trigger, english) in Self.places {
@@ -349,8 +313,6 @@ struct OneAtKeyAloneTests {
                 tap.host.answerFieldReads()
                 #expect(second != nil && tap.composer.draftCommand == second, "\(place): the tap: \(tap.composer.draft)")
 
-                // Improve highlighted (the first row), then secure input on before the read gives up: no AI command is
-                // listed then, so the key goes in as typed, nothing picked, nothing sent.
                 let secure = Locked(initialState: false)
                 let gone = reading(trigger, english: english, secure: secure)
                 #expect(gone.rows.first == .command(.improve), "\(place): \(gone.rows.map(\.id))")

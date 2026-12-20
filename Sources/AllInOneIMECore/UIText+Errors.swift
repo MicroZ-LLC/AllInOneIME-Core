@@ -3,29 +3,18 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// An error of a shell's own (the Mac's Notes and Reminders bridges, its voice input) that says what it is in the
-/// interface language: `UIText.describe` asks it before anything else it doesn't know.
 public protocol InterfaceDescribedError: Error {
-    /// What it is in the interface language (`tr`); nil: described as any other error (in English, its
-    /// `LocalizedError` text, or in Chinese that one, which is Chinese, through `UIText.chineseOnly`).
     var interfaceDescription: String? { get }
 }
 
-// Errors in the interface language: what the candidate panel, the notices and the settings say when something fails.
 extension UIText {
-    /// An error as the settings window shows it.
     public static func describe(_ error: Error) -> String {
-        // One line that says what to do ("SSO sign-in expired: run aws sso login --profile X").
         if let error = error as? AWSCredentialError { return error.shortMessage(language: language) }
-        // Settings → Assistant's request too long for Apple Intelligence on this Mac: a shorter one, or the provider to set up.
         if let error = error as? AIConfigService.TooLong { return error.line(language: language, describe: { describe($0) }) }
-        // A command inside a text that failed (`@question x @js 1`): its name, then what it says on its own; the same for
-        // every command, built in or the user's own (`@py`, Settings' example).
         if let error = error as? CommandPipelineError, case let .inner(name, underlying) = error {
             return commandTrigger + name + tr("：", ": ") + underlying
         }
         if let error = error as? NoteError { return error.message(language: language) }
-        // A shell's own (the Mac's Notes and Reminders, its voice input): as it says itself.
         if let error = error as? InterfaceDescribedError, let text = error.interfaceDescription { return text }
         if let error = error as? MessageSendError {
             switch error {
@@ -66,11 +55,9 @@ extension UIText {
             case let .http(p, status, type, message): return "\(name(p)) \(type ?? "HTTP \(status)")" + tr("：", ": ") + message
             case let .stream(p, type, message): return "\(name(p)) \(type)" + tr("：", ": ") + message
             case .refused(.apple): return tr("Apple Intelligence 拒绝了这个请求", "Apple Intelligence declined this request")
-            // The service's name says "sign in", which isn't why: its model's content filter refused it.
             case .refused(.hosted): return tr("AI 拒绝了这个请求", "The AI declined this request")
             case let .refused(p): return tr("\(name(p)) 拒绝了这个请求", "The \(name(p)) declined this request")
             case let .invalidResponse(p, detail): return tr("\(name(p)) 的响应无法解析：\(detail)", "Couldn't read the \(name(p)) response: \(detail)")
-            // With Apple Intelligence here, Settings → AI can switch to it; without, it would fail the same way.
             case .signedOut:
                 return AppleModel.system.availability == .available
                     ? tr("请先在设置里登录 AllInOneIME 云，或者在设置 → AI 里改用 Apple 智能",
@@ -111,7 +98,6 @@ extension UIText {
         }
     }
 
-    /// A plugin library's error in Simplified Chinese (`describe`).
     private static func describeInChinese(_ error: PluginLibraryError) -> String {
         switch error {
         case let .unreachable(host): return "连不上 \(host)"
@@ -130,9 +116,6 @@ extension UIText {
         }
     }
 
-    /// An error of Apple Intelligence on this Mac: what to do about it. Too long for its context (@improve on a long text,
-    /// say): in every interface language, as Settings → Assistant says it (`AIConfigService.TooLong`); the others in
-    /// Chinese and English.
     public static func describe(_ error: AppleModelError) -> String {
         if error == .contextExceeded {
             return tr("内容太长，本机的 Apple Intelligence 处理不了（它的上下文很小）：缩短一些，或换一个 AI 服务",
@@ -142,7 +125,6 @@ extension UIText {
         return chineseOnly(describeInChinese(error))
     }
 
-    /// An error of Apple Intelligence in Simplified Chinese (`describe`).
     private static func describeInChinese(_ error: AppleModelError) -> String {
         switch error {
         case let .unavailable(reason):
@@ -161,8 +143,6 @@ extension UIText {
         }
     }
 
-    /// An error in Simplified Chinese, for what has no words of its own here: a network failure's, or its
-    /// `LocalizedError` text (the core's are Chinese), or how Swift prints it.
     public static func chineseDescription(_ error: Error) -> String {
         if let urlError = error as? URLError {
             switch urlError.code {

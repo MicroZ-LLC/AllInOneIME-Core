@@ -3,18 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the auto-drafted issue report (0.7.8, PR #307), written from its spec, not from the code.
-//
-// S4 Preview and opening:
-// - The panel shows the draft (its title and the first lines of the body) while it is written, streaming like other AI
-//   answers.
-// - ⏎ opens GitHub's new-issue page with the title and the body (`IssueReport.url`, with its length limit: the trace is
-//   cut first, then the diagnostics, then the body).
-// - Esc cancels: nothing is opened.
-// - The panel says, in one line, that nothing is sent until the user clicks Submit on GitHub.
 @Suite(.serialized)
 struct ReportDraftPreviewAcceptanceTests {
-    /// The one line that says nothing is sent before Submit on GitHub, among `texts`.
     static func saysNothingSent(_ texts: [String]) -> Bool {
         texts.contains { line in
             !line.contains("\n") && ["nothing", "sent", "submit", "github"].allSatisfy { line.localizedCaseInsensitiveContains($0) }
@@ -29,14 +19,12 @@ struct ReportDraftPreviewAcceptanceTests {
             if case .loading = writing.status {} else { Issue.record("the panel doesn't say the draft is being written: \(writing.status)") }
             let before = rig.panels.count
             rig.settle()
-            // Between the request and the draft being in: panels still writing, with the title and the body's first lines.
             let streamed = rig.panels.dropFirst(before).filter { if case .loading = $0.status { true } else { false } }
             let texts = streamed.map { ReportDraftRig.texts($0).joined(separator: "\n") }
             #expect(texts.contains { $0.contains("Candidates disappear after picking one") },
                     "no panel showed the title as it was written: \(texts)")
             #expect(texts.contains { $0.contains("The candidate panel closed") },
                     "no panel showed the body's first lines as it was written: \(texts)")
-            // Written: the title and the first lines stay shown, to confirm.
             let done = ReportDraftRig.texts(rig.host.panel).joined(separator: "\n")
             #expect(done.contains("Candidates disappear after picking one") && done.contains("The candidate panel closed"), "\(done)")
         }
@@ -61,8 +49,6 @@ struct ReportDraftPreviewAcceptanceTests {
         }
     }
 
-    /// A report whose page is too long: `trace` lines of the trace, `facts` lines under the diagnostics, `written` the AI's
-    /// draft.
     private func report(trace: Int, facts: Int, written: String) -> IssueReport {
         let diagnostics = IssueReport.Diagnostics(
             appVersion: "0.7.8", macOS: "26.1", architecture: "arm64", interfaceLanguage: "en", inputLanguages: ["zh", "en"],
@@ -115,14 +101,12 @@ struct ReportDraftPreviewAcceptanceTests {
 
     @Test func s4_escCancelsAndNothingIsOpened() async throws {
         try await withInterfaceLanguage("en") {
-            // Once written.
             let written = ReportDraftRig()
             written.report("the panel flickers")
             written.settle()
             written.press(FakeHost.escape)
             #expect(written.issuePages.isEmpty && written.host.opened.isEmpty, "\(written.host.opened)")
             #expect(!written.pictureSteps.contains { if case .copy = $0 { true } else { false } }, "a screenshot after Esc")
-            // While it is written.
             let writing = ReportDraftRig()
             writing.report("the panel flickers")
             writing.press(FakeHost.escape)
@@ -139,7 +123,6 @@ struct ReportDraftPreviewAcceptanceTests {
             #expect(Self.saysNothingSent(ReportDraftRig.texts(rig.host.panel)), "while written: \(ReportDraftRig.texts(rig.host.panel))")
             rig.settle()
             #expect(Self.saysNothingSent(ReportDraftRig.texts(rig.host.panel)), "written: \(ReportDraftRig.texts(rig.host.panel))")
-            // The template too.
             let template = ReportDraftRig(answer: .httpError(500))
             template.report("the panel flickers")
             template.settle()

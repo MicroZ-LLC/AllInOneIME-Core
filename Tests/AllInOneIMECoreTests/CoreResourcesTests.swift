@@ -3,12 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Where the core looks for the bundle of its resources (`CoreResources`).
 struct CoreResourcesTests {
-    /// A core loaded as a library into another program (a DLL or .so: its bundle is the folder it's in) finds the
-    /// bundle beside it, even where that bundle's resources are a folder of their own (the library's bundle here has
-    /// Contents/Resources, as a framework does); the program's own resources come first, and a place without the
-    /// bundle finds nothing.
     @Test func theLibrarysFolderIsLookedIn() throws {
         let root = TestScratch.temporary("core-resources-\(UUID().uuidString)", isDirectory: true)
         let host = root.appendingPathComponent("host", isDirectory: true)
@@ -30,7 +25,6 @@ struct CoreResourcesTests {
         #expect(CoreResources.url(forResource: "Words", withExtension: "txt", in: [host]) == nil)
         #expect(CoreResources.url(forResource: "Other", withExtension: "txt", in: places) == nil)
 
-        // The program's resources (a .bundle there) before the library's folder.
         _ = try Self.bundle(in: host, kind: "bundle", word: "host")
         let first = try #require(CoreResources.url(forResource: "Words", withExtension: "txt", in: places))
         #expect(try String(contentsOf: first, encoding: .utf8) == "host\n")
@@ -42,7 +36,6 @@ struct CoreResourcesTests {
         <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.library</string></dict></plist>
         """
 
-    /// The core's bundle (flat, as SwiftPM makes a .resources folder) in `folder`, with Words.txt holding `word`.
     static func bundle(in folder: URL, kind: String, word: String) throws -> URL {
         let bundle = folder.appendingPathComponent("\(CoreResources.bundleName).\(kind)", isDirectory: true)
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
