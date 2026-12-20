@@ -212,7 +212,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 | Field | Meaning |
 |---|---|
 | `sel` | the document selection `[start, end]` in absolute ACP; omitted when unknown |
-| `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (the start-of-line check for the Magic key); 32 units covers the longest common clusters. |
+| `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (the check for the Magic key: it opens the commands at the start of a line or after a space, except a no-break space; the key combination `magicChord` needs no `before`); 32 units covers the longest common clusters. |
 | `selText` | sent only for a non-empty selection, capped at `limits.selection` |
 | `selTruncated` | true if `selText` was cut off |
 | `comp` | the length of our composition as the document has it now; omitted with no composition |
@@ -394,7 +394,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 < {"id":3,"re":5,"type":"result"}
 > {"id":6,"type":"keyDown","sid":1,"t":1250,"key":{"vk":13,"scan":28,"text":"\r","textIgnoringModifiers":"\r"},"ctx":{"sel":[2,2],"before":"hi"}}
 < {"id":4,"re":6,"type":"result"}
-# Shift+2 types "@" at the start of a line: a draft starts (anywhere else, after a word or a space, "@" is just text)
+# Shift+2 types "@" at the start of a line: a draft starts (after a space too; right after a word, "@" is just text)
 > {"id":7,"type":"keyDown","sid":1,"t":1400,"key":{"vk":16,"scan":42,"modifiers":["shift","leftShift"]},"ctx":{"sel":[4,4],"before":"hi\r\n"}}
 < {"id":5,"re":7,"type":"result"}
 > {"id":8,"type":"keyDown","sid":1,"t":1480,"key":{"vk":50,"scan":3,"text":"@","textIgnoringModifiers":"@","modifiers":["shift","leftShift"]},"ctx":{"sel":[4,4],"before":"hi\r\n"}}

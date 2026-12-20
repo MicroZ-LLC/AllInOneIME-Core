@@ -397,8 +397,8 @@ public final class InputSession {
         let app = app ?? self.app
         composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()
         composer.actionKey = config.actionKey
-        composer.commandTrigger = config.commandTrigger
-        UIText.commandTrigger = config.commandTrigger
+        (composer.commandTrigger, composer.magicChord) = (config.commandTrigger, config.magicChord)
+        (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         composer.typesResults = config.applying(app: app).typeOut
         (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
         if let englishWords {
@@ -585,18 +585,7 @@ public final class InputSession {
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
         if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
-        if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
-           !engine.snapshot().isComposing {
-            let staysHere = (context.field ?? field).textStaysHere
-            let range = mayRead || selectionRangeMayBeRead(given: context)
-            if !staysHere { wants.formUnion(range ? [.beforeCaret, .selectedRange] : .beforeCaret) }
-            if passwordField(for: context) == nil { wants.insert(.passwordField) }
-            let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
-            if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
-               usesSelection(in: (context.field ?? field).app, config: config), mayRead {
-                wants.formUnion([.selection, .selectedRange])
-            }
-        }
+        wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
            key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key) {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
@@ -647,8 +636,8 @@ public final class InputSession {
         ensureLevelOne()
         if !composer.isComposing {
             let config = services.loadSettings()
-            composer.commandTrigger = config.commandTrigger
-            UIText.commandTrigger = config.commandTrigger
+            (composer.commandTrigger, composer.magicChord) = (config.commandTrigger, config.magicChord)
+            (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
             let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
             applyAgent(config)
             if changed || agentChanged && !checkedCommands.isEmpty {

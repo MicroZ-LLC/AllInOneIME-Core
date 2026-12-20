@@ -43,6 +43,8 @@ public struct Config: Codable, Equatable, Sendable {
         didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" }
     }
 
+    public var magicChord: KeyShortcut?
+
     public var uiLanguage: String?
     public var customCommands: [CustomCommand]
     public var presetCommands: [String: PresetOverride] = [:]
@@ -219,7 +221,7 @@ public struct Config: Codable, Equatable, Sendable {
         case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
-        case switchKey
+        case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
@@ -259,8 +261,7 @@ public struct Config: Codable, Equatable, Sendable {
         (voiceInput, voiceLimitMinutes) = try Self.decodeVoice(c, default: d)
         jargonFile = try c.decodeIfPresent(String.self, forKey: .jargonFile)
         actionKey = (try? c.decodeIfPresent(ActionKey.self, forKey: .actionKey)).flatMap { $0 } ?? d.actionKey
-        let trigger = (try? c.decodeIfPresent(String.self, forKey: .commandTrigger)).flatMap { $0 } ?? "@"
-        commandTrigger = Self.validCommandTrigger(trigger) ? trigger : "@"
+        (commandTrigger, magicChord) = Self.decodeMagicKey(c)
         uiLanguage = (try? c.decodeIfPresent(String.self, forKey: .uiLanguage)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
@@ -436,7 +437,7 @@ public struct Config: Codable, Equatable, Sendable {
         try encodeVoice(into: &c)
         try c.encode(jargonFile, forKey: .jargonFile)
         try c.encode(actionKey, forKey: .actionKey)
-        if commandTrigger != "@" { try c.encode(commandTrigger, forKey: .commandTrigger) }
+        try encodeMagicKey(into: &c)
         try c.encode(uiLanguage, forKey: .uiLanguage)
         var commands = c.nestedUnkeyedContainer(forKey: .customCommands)
         for command in customCommands { try commands.encode(command) }
@@ -540,11 +541,6 @@ public struct Config: Codable, Equatable, Sendable {
         try AIConfig.writing(new, from: old, keys: AIConfig.changedKeys(old, new), at: url, readFrom: read)
         return new
     }
-}
-
-public enum SwitchKey: String, Codable, CaseIterable, Sendable {
-    case shift
-    case capsLock
 }
 
 public enum ConfigError: Error, LocalizedError, Equatable {

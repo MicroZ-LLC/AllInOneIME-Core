@@ -3,7 +3,40 @@ import Foundation
 extension Composer {
     func magicKeyAtStart() -> Bool { Self.opensList(after: characterBeforeCaret()) }
 
-    public static func opensList(after before: Character?) -> Bool { before?.isNewline ?? true }
+    public static func opensList(after before: Character?) -> Bool {
+        guard let before else { return true }
+        return before.isNewline || before.isWhitespace && !before.unicodeScalars.contains(where: noBreakSpaces.contains)
+    }
+
+    private static let noBreakSpaces: Set<Unicode.Scalar> = ["\u{00A0}", "\u{2007}", "\u{202F}"]
+
+    func openCommandList(byChord: Bool) -> Response {
+        selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }
+        selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
+        selectionPending = selection == nil && selectionFollows()
+        parkedForSelection = nil
+        draft = commandTrigger
+        paletteHighlight = 0
+        oneAtReset()
+        oneAtCache = nil
+        setLevelOnePhase()
+        draftOpenedByChord = byChord
+        return .consumed([.updateMarkedText, .showPanel])
+    }
+
+    var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }
+
+    func handleMagicChord(_ event: KeyEvent) -> Response? {
+        guard let chord = magicChord, chord.matches(event, roles: modifierRoles) else { return nil }
+        guard opensOnChord else { return isActionKey(event) ? nil : .consumed() }
+        if event.isRepeat { return .consumed() }
+        let composed = engineState.isComposing || pendingAccent != nil || !hangul.isEmpty
+        return .consumed((composed ? commitAll() : []) + openCommandList(byChord: true).effects)
+    }
+
+    func typedByUser(_ text: String) -> String {
+        draftOpenedByChord && text.hasPrefix(commandTrigger) ? String(text.dropFirst(commandTrigger.count)) : text
+    }
 
     func afterPutting(_ effects: [Effect], _ handle: () -> Response) -> Response {
         let put = effects.last { if case .commit = $0 { true } else { false } }

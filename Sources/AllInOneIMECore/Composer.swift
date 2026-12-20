@@ -274,6 +274,8 @@ public final class Composer {
         }
     }
     public var commandTrigger = "@"
+    public var magicChord: KeyShortcut?
+    var draftOpenedByChord = false
     var triggerCharacter: Character { commandTrigger.first ?? "@" }
     var hiddenTrigger: String {
         let scalar = commandTrigger.unicodeScalars.first?.value ?? 64
@@ -348,7 +350,7 @@ public final class Composer {
     public var instantRecipients: (String) -> (rows: [Recipient], note: String?)? = { _ in nil }
     private var restoreChineseAfterOpen = false
     private var nestedLatinFrom: Int?
-    private var paletteHighlight = 0 {
+    var paletteHighlight = 0 {
         didSet { if paletteHighlight == 0 { paletteTop = 0 } }
     }
     private var paletteTop = 0
@@ -1026,7 +1028,7 @@ public final class Composer {
         shiftPressedAt = nil
         optionTapEnded(by: event)
         voiceKeys.keyPressed()
-        if let response = handleCodeWordKey(event) { return response }
+        if let response = handleCodeWordKey(event) ?? handleMagicChord(event) { return response }
         if event.isRepeat, isLevelTwo || !draft.isEmpty,
            [.enter, .keypadEnter, .space, .tab].contains(event.key)
             || isLevelTwo && event.printableText?.first?.isNumber == true {
@@ -1465,6 +1467,7 @@ public final class Composer {
 
     func finishAsTyped(_ text: String, typed: Bool = true) -> [Effect] {
         guard draftIsNoteWithLines, let content = parse(text)?.content else {
+            let text = typedByUser(text)
             return finish(committing: text, leaving: true, selection: .kept, typed: typed ? text : nil)
         }
         let note = content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1497,18 +1500,7 @@ public final class Composer {
         if !composing {
             if !draft.isEmpty, let response = handleDraftKey(event, afterVoice: afterVoice) { return response }
             if draft.isEmpty {
-                if event.printableText == commandTrigger, magicKeyAtStart() {
-                    selection = readSelection().flatMap { Selection.isNone($0.text) ? nil : $0 }
-                    selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
-                    selectionPending = selection == nil && selectionFollows()
-                    parkedForSelection = nil
-                    draft = commandTrigger
-                    paletteHighlight = 0
-                    oneAtReset()
-                    oneAtCache = nil
-                    setLevelOnePhase()
-                    return .consumed([.updateMarkedText, .showPanel])
-                }
+                if event.printableText == commandTrigger, magicKeyAtStart() { return openCommandList(byChord: false) }
                 let shortcuts: Modifiers = [.control, .option, .command]
                 if !modifiers.isDisjoint(with: shortcuts.subtracting(Modifiers.kind(modifierRoles.primary))) { return .passThrough }
                 if event.modifiers.contains(.capsLock) { return .passThrough }
@@ -1749,7 +1741,8 @@ public final class Composer {
     }
 
     func commitPalette(then event: KeyEvent) -> Response {
-        let effects = finish(committing: draft, typed: draft)
+        let typed = typedByUser(draft)
+        let effects = finish(committing: typed, typed: typed)
         let next = handleLevelOne(event)
         guard !next.handled, !appTakesKeysAfterInsert else { return Response(effects: effects + next.effects, handled: next.handled) }
         let text = event.printableText
@@ -1885,6 +1878,7 @@ public final class Composer {
     func setLevelOnePhase() {
         phase = draft.isEmpty && !engineState.isComposing && hangul.isEmpty && pendingAccent == nil && voice == .off ? .idle : .drafting
         if phase == .idle {
+            draftOpenedByChord = false
             selection = nil
             selectionPending = false
             parkedForSelection = nil
@@ -2488,6 +2482,7 @@ public final class Composer {
         let wasRequesting = isLevelTwo
         let recording = voiceEnds(.app)
         draft = ""
+        draftOpenedByChord = false
         pendingAccent = nil
         _ = hangul.flush()
         messageRecipient = nil

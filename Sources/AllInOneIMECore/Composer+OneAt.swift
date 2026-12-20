@@ -309,7 +309,7 @@ extension Composer {
     }
 
     private func finishOneAsTyped() -> [Effect] {
-        var text = draft
+        var text = typedByUser(draft)
         if let engine, engine.snapshot().isComposing { text += engine.rawInput }
         return finish(committing: text, selection: .kept, typed: text)
     }
