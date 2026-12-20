@@ -51,7 +51,7 @@ public final class InputSession {
     var weekStatsRuns = WeekStatsRuns()
     public var clipboardPanelAllowed = true
     var passwordField: PasswordField?
-    var passwordFieldAsked = -1, frontAwaitsField: (id: Int, focus: Int)?
+    var passwordFieldAsked = -1, frontAwaitsField: (id: Int, focus: Int, composerWaits: Bool)?
     var keyField: FieldInfo?
     private var panelWheelAt: TimeInterval?
     lazy var shiftHold = TranslateMode.ShiftHold(now: { [weak self] in self?.services.uptime() ?? 0 },
