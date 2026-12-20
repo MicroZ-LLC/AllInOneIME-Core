@@ -1575,7 +1575,7 @@ public final class Composer {
 
     public var takesPasteAnywhere: Bool {
         guard !isLevelTwo, voice == .off, !draft.isEmpty else { return false }
-        if oneAt != nil { return draft != commandTrigger || engineState.isComposing }
+        if oneAt != nil { return true }
         if let query = paletteQuery, query.isEmpty || paletteMatches.isEmpty { return false }
         return true
     }
