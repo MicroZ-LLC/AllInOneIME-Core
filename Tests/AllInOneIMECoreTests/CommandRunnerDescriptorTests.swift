@@ -90,16 +90,21 @@ struct CommandRunnerDescriptorTests {
 
     @Test func aBackgroundChildGetsAllOfItsInputAfterTheCommandEnds() async throws {
         let target = NSTemporaryDirectory() + "late-input-\(UUID().uuidString)"
-        defer { try? FileManager.default.removeItem(atPath: target) }
+        let go = target + ".go"
+        defer {
+            try? FileManager.default.removeItem(atPath: target)
+            try? FileManager.default.removeItem(atPath: go)
+        }
         let input = Self.pattern(Self.inputBytes)
-        let script = "exec 3<&0; (sleep 1; cat <&3 > \"$1\") >/dev/null 2>&1 & exit 0"
-        let command = CustomCommand(name: "late-reader", type: .run, argv: ["sh", "-c", script, "sh", target], stdin: input)
-        let started = ContinuousClock.now
+        let script = "exec 3<&0; (n=0; while [ ! -e \"$2\" ] && [ $n -lt 1000 ]; do sleep 0.05; n=$((n+1)); done; cat <&3 > \"$1\") >/dev/null 2>&1 & exit 0"
+        let command = CustomCommand(name: "late-reader", type: .run, argv: ["sh", "-c", script, "sh", target, go], stdin: input)
         _ = try await Self.runToItsResult(command)
-        #expect(ContinuousClock.now - started < .seconds(1), "the command did not end before its child read, so the test proves nothing")
+        #expect(!FileManager.default.fileExists(atPath: target), "the child read before the command ended, so the test proves nothing")
+        FileManager.default.createFile(atPath: go, contents: Data())
         let expected = Data(input.utf8)
         var received = Data()
-        while ContinuousClock.now - started < .seconds(10) {
+        let started = ContinuousClock.now
+        while ContinuousClock.now - started < .seconds(30) {
             received = (try? Data(contentsOf: URL(fileURLWithPath: target))) ?? Data()
             if received.count >= expected.count { break }
             try await Task.sleep(for: .milliseconds(100))
