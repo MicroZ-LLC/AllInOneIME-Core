@@ -56,6 +56,18 @@ struct MagicChordConfigAcceptanceTests {
         }
     }
 
+    @Test func anOptionChordWithAKeyThatTypesIsDroppedOnLoadAndTheCharacterStaysOn() throws {
+        let refused = [
+            #"{"keyCode": 38, "usage": 13, "modifiers": 4, "name": "⌥J"}"#,
+            #"{"keyCode": 14, "usage": 8, "modifiers": 4, "name": "⌥E"}"#,
+        ]
+        for chord in refused {
+            let config = try Self.decode(#"{"commandTrigger": "~", "commandTriggerOn": false, "magicChord": \#(chord)}"#)
+            #expect(config.magicChord == nil, "\(chord) is dropped")
+            #expect(config.commandTrigger == "~" && config.commandTriggerOn, "the character stays and is on: \(chord)")
+        }
+    }
+
     @Test func theChordIsAKnownKeyAndNotSynced() {
         #expect(Config.allKeys.contains("magicChord"))
         #expect(!ICloudSync.settingsKeys.contains("magicChord"))

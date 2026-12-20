@@ -157,6 +157,7 @@ struct MagicKeyTextAcceptanceTests {
         "Apps use ⌘ with letters for their menu shortcuts, so %@ can't open the commands.",
         "%@ switches apps in macOS: it never reaches an input method.",
         "%@ is your action key (Settings → More Settings → Input and keys).",
+        "⌥ with a letter types characters (for example accents).",
     ]
 
     @Test func theCatalogHoldsTheNewTextsInEveryLanguage() throws {
