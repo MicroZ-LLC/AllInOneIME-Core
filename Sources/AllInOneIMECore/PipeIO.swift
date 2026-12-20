@@ -8,6 +8,7 @@ final class InputFeeder: @unchecked Sendable {
     private var offset = 0
     private var done = false
     private let argv: [String]
+    private var watcher: DispatchSourceTimer?
 
     private static let registry = RunRegistry()
     static func live(argvContaining token: String) -> Int { registry.count(argvContaining: token) }
@@ -21,6 +22,11 @@ final class InputFeeder: @unchecked Sendable {
             close()
         } else {
             handle.writeabilityHandler = { [self] _ in feed() }
+            let timer = DispatchSource.makeTimerSource(queue: .global())
+            timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
+            timer.setEventHandler { [self] in checkReader() }
+            watcher = timer
+            timer.resume()
         }
     }
 
@@ -28,6 +34,16 @@ final class InputFeeder: @unchecked Sendable {
         lock.lock()
         close()
         lock.unlock()
+    }
+
+    private func checkReader() {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !done else { return }
+        #if !os(Windows)
+        var state = pollfd(fd: handle.fileDescriptor, events: Int16(POLLOUT), revents: 0)
+        if poll(&state, 1, 0) > 0, state.revents & Int16(POLLERR | POLLHUP) != 0 { close() }
+        #endif
     }
 
     private func feed() {
@@ -48,6 +64,8 @@ final class InputFeeder: @unchecked Sendable {
         guard !done else { return }
         done = true
         Self.registry.remove(self)
+        watcher?.cancel()
+        watcher = nil
         handle.writeabilityHandler = nil
         data = Data()
         let handle = handle
