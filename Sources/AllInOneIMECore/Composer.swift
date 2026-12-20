@@ -1744,7 +1744,7 @@ public final class Composer {
         let typed = typedByUser(draft)
         let effects = finish(committing: typed, typed: typed)
         let next = handleLevelOne(event)
-        guard !next.handled, !appTakesKeysAfterInsert else { return Response(effects: effects + next.effects, handled: next.handled) }
+        guard !next.handled, !appTakesKeysAfterInsert, !typed.isEmpty else { return Response(effects: effects + next.effects, handled: next.handled) }
         let text = event.printableText
         if let text, effects.contains(where: { if case .commit = $0 { true } else { false } }) { typedIntoField(text) }
         let afterKey = effects.flatMap { effect -> [Effect] in
@@ -2640,7 +2640,7 @@ public final class Composer {
         if let id = voice.id { effects += cancelVoice(id, refresh: false, because: .other) }
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
-        draft = ""
+        (draft, draftOpenedByChord) = ("", false)
         pendingAccent = nil
         _ = hangul.flush()
         messageRecipient = nil
