@@ -56,19 +56,18 @@ struct CommandRunnerDescriptorTests {
     @Test func aFinishedCommandIsFreedWhileItsBackgroundChildStillWrites() async throws {
         let marker = NSTemporaryDirectory() + "background-child-\(UUID().uuidString)"
         defer { try? FileManager.default.removeItem(atPath: marker) }
-        let runsBefore = CommandRunner.liveRuns
         let descriptorsBefore = try await Self.fewestOpenDescriptors(samples: 5, every: .milliseconds(50))
         let started = ContinuousClock.now
         let text = try await Self.runWithBackgroundChild(marker: marker)
         #expect(text.contains("done"))
-        var liveRuns = CommandRunner.liveRuns
+        var liveRuns = CommandRunner.liveRuns(argvContaining: marker)
         let settle = ContinuousClock.now + .milliseconds(500)
-        while liveRuns != runsBefore, ContinuousClock.now < settle {
+        while liveRuns != 0, ContinuousClock.now < settle {
             try await Task.sleep(for: .milliseconds(50))
-            liveRuns = CommandRunner.liveRuns
+            liveRuns = CommandRunner.liveRuns(argvContaining: marker)
         }
         #expect(!FileManager.default.fileExists(atPath: marker), "the background child ended before the check, so the test proves nothing")
-        #expect(liveRuns == runsBefore, "a finished command still has \(liveRuns - runsBefore) run alive while its background child holds the output open")
+        #expect(liveRuns == 0, "a finished command still has \(liveRuns) run alive while its background child holds the output open")
         while !FileManager.default.fileExists(atPath: marker), ContinuousClock.now - started < .seconds(10) {
             try await Task.sleep(for: .milliseconds(100))
         }
