@@ -108,7 +108,9 @@ extension ICloudSync {
             let record = known[key].flatMap { $0.stamp.isJoining ? nil : $0 }
             guard let before = known[beforeKey(key)] ?? record else { continue }
             plan.entries[beforeKey(key)] = before
-            for (index, upload) in ([sent] + keptUploads(of: key, in: known)).prefix(keptUploadCount).enumerated() {
+            let kept = keptUploads(of: key, in: known)
+            let uploads = kept.first?.stamp == sent.stamp ? kept : [sent] + kept
+            for (index, upload) in uploads.prefix(keptUploadCount).enumerated() {
                 plan.entries[uploadKey(key, index + 1)] = upload
             }
         }
