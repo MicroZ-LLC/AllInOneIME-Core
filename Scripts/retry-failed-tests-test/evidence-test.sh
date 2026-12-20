@@ -71,6 +71,48 @@ EOF
 echo 0 > "$FAKE/run2.rc"
 retry_verdict "real: a parameterised test (2 cases, one entry) and one with a known issue, passing: passes" passed
 
+linux_retry_report() {
+    printf '%b\n' "$1"
+    printf '%s\n' '<testsuites>' \
+        '  <testsuite name="TestResults" errors="0" tests="1" failures="0" skipped="0" time="0.000377">' \
+        '    <testcase classname="Mod.Suite" name="a()" time="0.00033"/>' \
+        '  </testsuite>' \
+        '  <testsuite name="TestResults" errors="0" tests="0" failures="0" skipped="0" time="9.4125e-05">' '' '  </testsuite>' \
+        '</testsuites>'
+}
+linux_declaration='<?xml version="1.0" encoding="utf-8" standalone="no"?>'
+linux_retry_setup() {
+    retry_setup "$1" 'Mod.Suite|a()'
+    cp "$here/retry-failed-tests-test/linux-first-run.xml" "$FAKE/run1.xml"
+}
+linux_retry_setup real-linux
+linux_retry_report "$linux_declaration" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "real: Linux's report for the first run and for the retry (utf-8 declaration, standalone no): passes" passed
+
+retry_setup real-linux-retry-only 'Mod.Suite|a()'
+linux_retry_report "$linux_declaration" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+retry_verdict "real: Linux's report for the retry only (utf-8 declaration, standalone no): passes" passed
+
+linux_retry_setup real-linux-failed
+{ printf '%s\n' "$linux_declaration" '<testsuites>' '  <testsuite name="TestResults" errors="0" tests="1" failures="1" skipped="0" time="0.000377">' \
+    '    <testcase classname="Mod.Suite" name="a()" time="0.00033">' '      <failure message="Issue recorded (error): the probe failed"/>' '    </testcase>' '  </testsuite>' '</testsuites>'; } > "$FAKE/run2.xml"
+echo 1 > "$FAKE/run2.rc"
+retry_verdict "real: Linux's report for the first run and for the retry, the retry failing: not accepted" rejected
+
+linux_retry_variant() {
+    retry_setup "real-linux-$1" 'Mod.Suite|a()'
+    linux_retry_report "$3" > "$FAKE/run2.xml"; echo 0 > "$FAKE/run2.rc"
+    retry_verdict "real: Linux's retry report with $2: not accepted" rejected
+}
+linux_retry_variant leading-newline "its declaration after a newline" '\n<?xml version="1.0" encoding="utf-8" standalone="no"?>'
+linux_retry_variant twice "its declaration twice" '<?xml version="1.0" encoding="utf-8" standalone="no"?>\n<?xml version="1.0" encoding="utf-8" standalone="no"?>'
+linux_retry_variant encoding-unknown "encoding utf-9" '<?xml version="1.0" encoding="utf-9" standalone="no"?>'
+linux_retry_variant encoding-utf16 "encoding utf-16 on UTF-8 bytes" '<?xml version="1.0" encoding="utf-16" standalone="no"?>'
+linux_retry_variant standalone-first "standalone before encoding" '<?xml version="1.0" standalone="no" encoding="utf-8"?>'
+linux_retry_variant standalone-maybe "standalone maybe" '<?xml version="1.0" encoding="utf-8" standalone="maybe"?>'
+linux_retry_variant extra-attribute "an extra attribute in the declaration" '<?xml version="1.0" encoding="utf-8" standalone="no" extra="1"?>'
+linux_retry_variant no-version "no version" '<?xml encoding="utf-8" standalone="no"?>'
+
 retry_setup real-skipped 'ProbeTests.Outer|disabledWithComment()'
 cat > "$FAKE/run2.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
