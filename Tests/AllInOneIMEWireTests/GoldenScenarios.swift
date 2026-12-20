@@ -229,10 +229,10 @@ enum GoldenScenarios {
 
     static func reconnect(_ directory: URL) throws -> String {
         let w = try GoldenWriter(fixture: fixture, directory: directory, header: [
-            "The pipe breaks mid-draft (§2.5, §4): the engine closes the connection's sessions, with no outputs. The",
-            "client ends its composition keeping the draft as typed (\"@imp\", not the \"imp\" shown), reconnects, says",
-            "hello again (ids start over at 1 on both sides), re-opens its live context and focuses it with a new serial;",
-            "session ids survive.",
+            "\"@\" after \"hi \" opens the list and \"imp\" goes into its draft (the field still holds \"hi \"). The pipe",
+            "breaks mid-draft (§2.5, §4): the engine closes the connection's sessions, with no outputs, and the draft is",
+            "gone. The client reconnects, says hello again (ids start over at 1 on both sides), re-opens its live context",
+            "and focuses it with a new serial; session ids survive.",
         ])
         w.hello()
         w.open(1)
@@ -247,7 +247,7 @@ enum GoldenScenarios {
         w.hello()
         w.open(1)
         w.focus(1, serial: 2)
-        w.comment("The draft stayed as typed text: typing goes on plainly, and a new draft starts after a space")
+        w.comment("The draft never reached the field: typing goes on plainly, and a new draft starts after a space; Esc ends it")
         w.type(1, " ")
         w.shiftDown(1)
         w.keyDown(1, vk: 0x32, scan: 0x03, text: "@", modifiers: GoldenWriter.shift)
