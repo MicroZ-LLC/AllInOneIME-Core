@@ -247,6 +247,7 @@ public enum CommandRunner {
         private var streamPending = false
         private let pipes = DispatchGroup()
         private var openReads: [ObjectIdentifier: FileHandle] = [:]
+        private var inputFeeder: InputFeeder?
 
         init(launch: Launch, continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation, exit: ProgramExit? = nil) {
             self.launch = launch
@@ -302,13 +303,12 @@ public enum CommandRunner {
                 continuation.finish(throwing: CommandRunner.launchFailure(error, program: program))
                 return
             }
-            let text = launch.stdin
-            DispatchQueue.global().async {
-                if let text { try? stdin.fileHandleForWriting.write(contentsOf: Data(text.utf8)) }
-                try? stdin.fileHandleForWriting.close()
-            }
+            let feeder = InputFeeder(stdin.fileHandleForWriting, text: launch.stdin)
+            lock.lock()
+            if finished { feeder.cancel() } else { inputFeeder = feeder }
+            lock.unlock()
             let timeout = max(launch.timeout, 0.1)
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in stop(.timedOut(timeout)) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.stop(.timedOut(timeout)) }
         }
 
         func cancel() {
@@ -394,7 +394,16 @@ public enum CommandRunner {
             self.process = nil
             CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = nil }
             let reason = stopReason, output = output, errors = errors, cancelled = cancelled
+            let leftOpen = Array(openReads.values)
+            openReads = [:]
+            let feeder = inputFeeder
+            inputFeeder = nil
             lock.unlock()
+            feeder?.cancel()
+            leftOpen.forEach { handle in
+                handle.drainAndDrop()
+                pipes.leave()
+            }
             let status = process.terminationStatus
             if cancelled { return continuation.finish() }
             if let reason { return continuation.finish(throwing: reason) }
@@ -414,16 +423,5 @@ public enum CommandRunner {
                                                 firstTokenLatency: nil, fromCache: false))
             continuation.finish()
         }
-    }
-}
-
-extension FileHandle {
-    var hasMoreToRead: Bool {
-        #if canImport(Glibc) || canImport(Musl)
-        var pipe = pollfd(fd: fileDescriptor, events: Int16(POLLIN), revents: 0)
-        return poll(&pipe, 1, 0) > 0
-        #else
-        return false
-        #endif
     }
 }
