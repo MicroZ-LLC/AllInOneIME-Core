@@ -62,6 +62,9 @@ public struct FoundationProcessLauncher: ProcessLauncher {
         #if canImport(Glibc) || canImport(Musl)
         let child = FoundationProcess(process, onExit: spec.onExit)
         try child.start()
+        if case let .pipe(pipe) = spec.standardInput { try? pipe.fileHandleForReading.close() }
+        if case let .pipe(pipe) = spec.standardOutput { try? pipe.fileHandleForWriting.close() }
+        if case let .pipe(pipe) = spec.standardError { try? pipe.fileHandleForWriting.close() }
         #else
         let child = FoundationProcess(process)
         if let onExit = spec.onExit { process.terminationHandler = { _ in onExit(child) } }
