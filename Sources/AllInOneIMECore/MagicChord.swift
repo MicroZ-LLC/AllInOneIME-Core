@@ -23,6 +23,7 @@ public enum MagicChord {
         if kinds == roles.pasteAnywhere.map(Modifiers.kind), chord.usage == 0x19 { return .pasteAnywhere }
         if takenByPanels(chord, kinds: kinds, roles: roles) { return .panelKey }
         if kinds == Modifiers.kind(roles.primary), key == .character, chord.usage != 0x35 { return .menuShortcut }
+        if kinds == .option, key == .character { return .optionTypes }
         return isActionKey(chord, actionKey) ? .actionKey : nil
     }
 
