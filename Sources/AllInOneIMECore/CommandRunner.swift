@@ -141,6 +141,7 @@ public enum CommandRunner {
 
     private static let liveRunRegistry = RunRegistry()
     static func liveRuns(argvContaining token: String) -> Int { liveRunRegistry.count(argvContaining: token) }
+    static func liveFeeders(argvContaining token: String) -> Int { InputFeeder.live(argvContaining: token) }
     private static let running = Locked(initialState: [ObjectIdentifier: any LaunchedProcess]())
 
     public static func stopAll(grace: Double = stopGrace) {
@@ -310,9 +311,9 @@ public enum CommandRunner {
                 continuation.finish(throwing: CommandRunner.launchFailure(error, program: program))
                 return
             }
-            let feeder = InputFeeder(stdin.fileHandleForWriting, text: launch.stdin)
+            let feeder = InputFeeder(stdin.fileHandleForWriting, text: launch.stdin, argv: argv)
             lock.lock()
-            if finished { feeder.cancel() } else { inputFeeder = feeder }
+            if !finished { inputFeeder = feeder } else if cancelled || stopReason != nil { feeder.cancel() }
             lock.unlock()
             let timeout = max(launch.timeout, 0.1)
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.stop(.timedOut(timeout)) }
@@ -406,7 +407,7 @@ public enum CommandRunner {
             let feeder = inputFeeder
             inputFeeder = nil
             lock.unlock()
-            feeder?.cancel()
+            if cancelled || reason != nil { feeder?.cancel() }
             leftOpen.forEach { handle in
                 handle.drainAndDrop()
                 pipes.leave()

@@ -7,10 +7,16 @@ final class InputFeeder: @unchecked Sendable {
     private var data: Data
     private var offset = 0
     private var done = false
+    private let argv: [String]
 
-    init(_ handle: FileHandle, text: String?) {
+    private static let registry = RunRegistry()
+    static func live(argvContaining token: String) -> Int { registry.count(argvContaining: token) }
+
+    init(_ handle: FileHandle, text: String?, argv: [String] = []) {
         self.handle = handle
+        self.argv = argv
         data = Data((text ?? "").utf8)
+        Self.registry.add(self, argv: argv)
         if data.isEmpty {
             close()
         } else {
@@ -41,6 +47,7 @@ final class InputFeeder: @unchecked Sendable {
     private func close() {
         guard !done else { return }
         done = true
+        Self.registry.remove(self)
         handle.writeabilityHandler = nil
         data = Data()
         let handle = handle
