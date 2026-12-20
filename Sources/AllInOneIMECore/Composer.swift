@@ -1106,7 +1106,7 @@ public final class Composer {
         if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "c", oneAtStatsHighlighted {
             return .consumed(copyWeekStats())
         }
-        if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "v", !(oneAt != nil && draft == commandTrigger && !engineState.isComposing), let response = pasteIntoDraft(evenWhereTheAppPastes: pastesIntoCommand) {
+        if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "v", let response = pasteIntoDraft(evenWhereTheAppPastes: pastesIntoCommand) {
             return response
         }
         if let paste = roles.pasteAnywhere, modifiers == Modifiers.kind(paste), event.charactersIgnoringModifiers.lowercased() == "v",
