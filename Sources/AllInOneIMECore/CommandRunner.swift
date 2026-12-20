@@ -139,6 +139,8 @@ public enum CommandRunner {
     static let streamInterval: Double = 0.1
     public static let stopGrace: Double = 0.5
 
+    private static let liveRunCount = Locked(initialState: 0)
+    static var liveRuns: Int { liveRunCount.withLock { $0 } }
     private static let running = Locked(initialState: [ObjectIdentifier: any LaunchedProcess]())
 
     public static func stopAll(grace: Double = stopGrace) {
@@ -253,6 +255,11 @@ public enum CommandRunner {
             self.launch = launch
             self.continuation = continuation
             self.exit = exit
+            CommandRunner.liveRunCount.withLock { $0 += 1 }
+        }
+
+        deinit {
+            CommandRunner.liveRunCount.withLock { $0 -= 1 }
         }
 
         func start(environment: [String: String]) {
