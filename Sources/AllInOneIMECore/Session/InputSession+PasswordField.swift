@@ -170,7 +170,10 @@ extension InputSession {
 
     func passwordFieldTold(_ told: Bool?, focus: Int) {
         if told == true, focus != fieldSession, waitsForPage { launchesWithheld.insert(focus) }
-        defer { releaseLaunches(focus) }
+        defer {
+            releaseLaunches(focus)
+            frontFieldAnswered(focus: focus)
+        }
         guard focus == fieldSession else { return }
         let before = passwordField
         takePasswordField(told.map { $0 ? .yes : .no } ?? .unknown)
