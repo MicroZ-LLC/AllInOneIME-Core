@@ -69,6 +69,7 @@ extension InputSession {
 
     func readFront(_ id: Int) {
         guard frontMayBeRead() else {
+            if askFrontFieldAgain(id: id) { return }
             log.notice("front context: not read, password field \(passwordField.map { "\($0)" } ?? "not told yet")")
             return perform(composer.frontContextRefused(.privateField, id: id))
         }
