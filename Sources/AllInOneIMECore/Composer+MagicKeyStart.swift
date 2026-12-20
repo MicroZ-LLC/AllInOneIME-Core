@@ -3,7 +3,12 @@ import Foundation
 extension Composer {
     func magicKeyAtStart() -> Bool { Self.opensList(after: characterBeforeCaret()) }
 
-    public static func opensList(after before: Character?) -> Bool { before?.isNewline ?? true }
+    public static let zeroWidthFillers: Set<Character> = ["\u{200B}", "\u{FEFF}", "\u{2060}"]
+
+    public static func opensList(after before: Character?) -> Bool {
+        guard let before else { return true }
+        return before.isNewline || zeroWidthFillers.contains(before)
+    }
 
     func afterPutting(_ effects: [Effect], _ handle: () -> Response) -> Response {
         let put = effects.last { if case .commit = $0 { true } else { false } }
