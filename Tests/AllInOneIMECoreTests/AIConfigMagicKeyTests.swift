@@ -68,6 +68,23 @@ struct AIConfigMagicKeyTests {
         #expect(String(describing: schema).contains(String(describing: expected)), "\(schema)")
     }
 
+    @Test func theLineSaysWhenOnlyTheKeyCombinationOpensTheCommands() {
+        var config = Config.default
+        config.commandTrigger = "~"
+        config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        config.commandTriggerOn = false
+        let line = "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
+            + "; a key combination (magicChord, such as ⌥Space) is set in Settings only"
+        let off = " (off: only the key combination opens the commands)"
+        let full = AIConfigPrompt.settings(.init(config: config), compact: false).filter { $0.hasPrefix("commandTrigger:") }
+        #expect(full == [line + ##" — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "~""## + off], "\(full)")
+        let compact = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
+        #expect(compact == [line + #" — now "~""# + off], "\(compact)")
+        config.commandTriggerOn = true
+        let on = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
+        #expect(on == [line + #" — now "~""#], "\(on)")
+    }
+
     @Test func itsLabels() {
         let english = AIConfig.Text(chinese: false), chinese = AIConfig.Text(chinese: true)
         #expect(english.label(.commandTrigger) == "Magic key" && chinese.label(.commandTrigger) == "魔法键")

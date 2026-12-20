@@ -71,6 +71,16 @@ struct MagicChordRulesAcceptanceTests {
         }
     }
 
+    @Test func underWindowsRolesControlIsThePrimaryModifier() {
+        let controlJ = Self.shortcut(0x26, .control, "⌃J")
+        let commandJ = Self.shortcut(0x26, .command, "⌘J")
+        #expect(MagicChord.problem(controlJ, actionKey: nil, roles: .windows) == .menuShortcut)
+        #expect(MagicChord.problem(commandJ, actionKey: nil, roles: .windows) != .menuShortcut)
+        #expect(MagicChord.problem(controlJ, actionKey: nil) == nil)
+        #expect(MagicChord.problem(commandJ, actionKey: nil) == .menuShortcut)
+        #expect(MagicChord.problem(Self.shortcut(0x30, .command, "⌘⇥"), actionKey: nil, roles: .mac) == .switchesApps)
+    }
+
     @Test func theActionKeyIsRefused() {
         #expect(MagicChord.problem(Self.optionSpace, actionKey: .optionSpace) == .actionKey)
         let control = Self.shortcut(0x26, .control, "⌃J")
