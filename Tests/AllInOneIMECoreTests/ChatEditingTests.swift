@@ -69,7 +69,9 @@ struct ChatEditingTests {
         #expect(composer.handleKeyDown(escKey).handled && composer.isQuestionChat && engine.input == "ni")
         #expect(composer.refineSelection == nil && panel(composer).input?.text == "abnic", "the pinyin at the caret, c back")
         _ = composer.handleKeyDown(escKey)
-        #expect(!composer.isQuestionChat, "the next Esc closes, as Esc on pinyin always did in a conversation")
+        #expect(composer.isQuestionChat && composer.refineText.isEmpty && engine.input.isEmpty, "the next Esc clears the line")
+        _ = composer.handleKeyDown(escKey)
+        #expect(!composer.isQuestionChat, "and the one after closes")
     }
 
     @Test func modifiedArrowsAndUndoNeverReachTheAppOnAnEmptyLine() {
@@ -278,6 +280,7 @@ struct ChatEditingTests {
         type("c", in: composer)
         _ = composer.handleKeyDown(shortcut("z"))
         try #require(composer.refineText == "ab" && composer.refineEditor.canUndo && composer.refineEditor.canRedo)
+        _ = composer.handleKeyDown(escKey)
         _ = composer.handleKeyDown(escKey)
         try #require(!composer.isQuestionChat, "Esc didn't close the conversation")
         #expect(composer.refineText.isEmpty, "the line: \(composer.refineText)")

@@ -217,6 +217,7 @@ struct ChatKeysAcceptanceTests {
         let chat = try answered(round: round)
         try fill(line, chat)
         let (requests, mark) = (chat.requests, chat.host.outputs.count)
+        if line != .empty { chat.host.press(FakeHost.escape) }
         chat.host.press(FakeHost.escape)
         let composer = chat.composer
         #expect(chat.host.panel == nil, "the panel closes")

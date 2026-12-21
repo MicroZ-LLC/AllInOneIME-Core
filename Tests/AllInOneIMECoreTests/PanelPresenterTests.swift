@@ -335,7 +335,7 @@ struct PanelPresenterTests {
         #expect(model.input == PanelModel.Input(text: "", caret: 0) && model.chat?.placeholder == "Ask a follow-up…")
         #expect(model.handoff == nil && model.header.isEmpty)
         #expect(model.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc close")
-        #expect(zh.model(for: c).footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–2 选 · Esc 关闭")
+        #expect(zh.model(for: c).footer == "⏎ 追问 · ⇧⏎ 上屏 · 1–2 选 · Esc 取消选中")
         #expect(zh.model(for: c).chat?.title.hasSuffix(" · 第 2 轮") == true && model.chat?.title.hasSuffix(" · Round 2") == true)
         for ch in "when" { _ = c.handleKeyDown(k(String(ch))) }
         #expect(en.model(for: c).input == PanelModel.Input(text: "when", caret: 4))
@@ -357,10 +357,10 @@ struct PanelPresenterTests {
         for ch in "and" { _ = c.handleKeyDown(k(String(ch))) }
         let typed = en.model(for: c)
         #expect(typed.input == PanelModel.Input(text: "and", caret: 3))
-        #expect(typed.footer == "⌥+number continue, with what you typed · ⇧⏎ insert · 1–2 pick · ⌘C copy · Esc close")
+        #expect(typed.footer == "⌥+number continue, with what you typed · ⇧⏎ insert · 1–2 pick · ⌘C copy · Esc clear")
         let onWindows = windows(c)
         #expect(onWindows.handoff?.choices.map(\.shortcut) == ["1", "2", "3", "4", "5"])
-        #expect(onWindows.footer == "Alt+number continue, with what you typed · Shift+Enter insert · 1–2 pick · Ctrl+C copy · Esc close")
+        #expect(onWindows.footer == "Alt+number continue, with what you typed · Shift+Enter insert · 1–2 pick · Ctrl+C copy · Esc clear")
         let early = conversation(handoff: [.copy])
         #expect(en.model(for: early).handoff == nil)
         _ = early.handleKeyDown(commandReturn)

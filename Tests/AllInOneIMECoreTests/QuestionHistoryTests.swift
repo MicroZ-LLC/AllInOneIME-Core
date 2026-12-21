@@ -254,6 +254,7 @@ extension ComposerTests {
         _ = d.handleKeyDown(k("s"))
         #expect(d.isLevelTwo && d.isQuestionChat && d.refineText == "s" && d.showsSavedAnswer)
         _ = d.handleKeyDown(escKey)
+        _ = d.handleKeyDown(escKey)
         #expect(d.draft == "@question " && !d.isLevelTwo && d.questionHighlight == 2)
     }
 
@@ -263,7 +264,7 @@ extension ComposerTests {
         _ = c.handleKeyDown(enterKey)
         _ = c.handleKeyDown(k("s"))
         #expect(c.showsSavedAnswer && c.refineText == "s")
-        #expect(PanelPresenter(config: .default, language: "en").model(for: c).footer.hasSuffix("Esc back"))
+        #expect(PanelPresenter(config: .default, language: "en").model(for: c).footer.hasSuffix("Esc clear"))
     }
 
     @Test func aClickShowsTheSavedAnswer() {
