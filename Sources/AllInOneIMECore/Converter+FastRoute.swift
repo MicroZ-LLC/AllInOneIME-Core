@@ -102,7 +102,7 @@ extension Converter {
             let text = message.content.map(\.text).joined(separator: "\n")
             return message.role == "assistant" ? "Your earlier answer:\n" + text : text
         }
-        return "This is a writing task, not a question: follow these instructions exactly and write only what they ask for.\n\n"
+        return Prompt.writingTaskOpening + ": follow these instructions exactly and write only what they ask for.\n\n"
             + "<instructions>\n" + instructions + "\n</instructions>\n\n" + messages.joined(separator: "\n\n")
     }
 }
