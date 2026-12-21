@@ -39,6 +39,10 @@ struct TranscriptTimesRedactionTests {
 
     static let centredValues: [String] = ["212-555-0100", "192.168.1.10"]
 
+    static let valuesAfterDigits: [String] = ["4111 1111 1111 1111", "212 555 0100", "192.168.1.10"]
+
+    static let dayWordLines: [[String]] = [["昨天"], ["昨天", "14:32"], ["昨天 14:32"]]
+
     let settings = RedactionSettings(enabled: true, customWords: ["Project Falcon"])
     let image = PromptImage(data: Data([0xFF, 0xD8, 0xFF, 0x01, 0x02]), mediaType: "image/jpeg")
 
@@ -71,8 +75,8 @@ struct TranscriptTimesRedactionTests {
         Prompt.replyMessageWithLayers(ReplyContext(screenshot: text))
     }
 
-    func hidden(_ prompt: PromptText) throws -> (sent: String, redaction: Redaction) {
-        var redaction = try #require(Redaction(settings))
+    func hidden(_ prompt: PromptText, with custom: RedactionSettings? = nil) throws -> (sent: String, redaction: Redaction) {
+        var redaction = try #require(Redaction(custom ?? settings))
         let sent = redaction.hide(prompt)
         return (sent, redaction)
     }
@@ -81,8 +85,8 @@ struct TranscriptTimesRedactionTests {
         ChatHandoff.prompt([QuestionChat.Round(question: "what did they say", answer: "")], screenshot: text, hiding: hide)
     }
 
-    func handOff(_ text: String) throws -> (sent: String, count: Int) {
-        let verdict = Egress.check(to: .handOff, settings: settings, composing: { handOffPrompt(text, hiding: $0) })
+    func handOff(_ text: String, with custom: RedactionSettings? = nil) throws -> (sent: String, count: Int) {
+        let verdict = Egress.check(to: .handOff, settings: custom ?? settings, composing: { handOffPrompt(text, hiding: $0) })
         let unhidden = handOffPrompt(text, hiding: { $0 })
         let sent = try #require(verdict.sent([unhidden])?.first)
         return (sent, verdict.hiddenCount)
@@ -210,5 +214,39 @@ struct TranscriptTimesRedactionTests {
         }
         let sent = try handOff(text)
         #expect(!sent.sent.contains(value), "\(sent.sent)")
+    }
+
+    @Test(arguments: valuesAfterDigits, timeLines)
+    func aValueFoundAfterATimeStaysHiddenWhenTheMessageBeforeEndsInDigits(value: String, between: [String]) throws {
+        let text = ScreenText(lines: [them("room 12", y: 0.10)] + times(between, from: 0.20) + [them(value, y: 0.35)]).text
+        for prompt in [questionPrompt(text), replyPrompt(text)] {
+            let result = try hidden(prompt)
+            #expect(!result.sent.contains(value), "\(result.sent)")
+        }
+        let sent = try handOff(text)
+        #expect(!sent.sent.contains(value), "\(sent.sent)")
+    }
+
+    @Test(arguments: dayWordLines)
+    func aCustomWordThatIsInATimeLineIsNotSent(between: [String]) throws {
+        let custom = RedactionSettings(enabled: true, customWords: ["昨天"])
+        let text = ScreenText(lines: times(between, from: 0.10) + [them("lunch at noon?", y: 0.25)]).text
+        for prompt in [questionPrompt(text), replyPrompt(text)] {
+            let result = try hidden(prompt, with: custom)
+            #expect(!result.sent.contains("昨天"), "\(result.sent)")
+        }
+        let sent = try handOff(text, with: custom)
+        #expect(!sent.sent.contains("昨天"), "\(sent.sent)")
+    }
+
+    @Test(arguments: timeLines)
+    func aSplitPhoneInATranscriptFlattenedToOneLineIsHidden(between: [String]) throws {
+        let value = SplitValue(name: "phone", first: "212 555", second: "0100", pieces: ["0100"])
+        var plain = try #require(Redaction(settings))
+        let untimed = plain.hide(Composer.oneLine(splitText(value, times: [])))
+        try #require(!untimed.contains("0100"), "\(untimed)")
+        var redaction = try #require(Redaction(settings))
+        let sent = redaction.hide(Composer.oneLine(splitText(value, times: between)))
+        #expect(!sent.contains("0100"), "\(sent)")
     }
 }
