@@ -129,4 +129,35 @@ struct AIConfigMagicKeyTests {
         #expect(left.undone == 0 && left.skipped == [.commandTrigger("@")])
         #expect(try Config.load(from: url).commandTrigger == "!", "Settings' pick kept")
     }
+
+    @Test func undoTurnsAnOffCharacterOffAgain() {
+        var config = Config.default
+        config.commandTrigger = "~"
+        config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        config.commandTriggerOn = false
+        let before = config
+        for symbol in ["#", "~"] {
+            var changed = before
+            let undo = AIConfig.apply([.commandTrigger(symbol)], to: &changed)
+            #expect(changed.commandTrigger == symbol && changed.commandTriggerOn)
+            AIConfig.apply(undo, to: &changed)
+            #expect(changed == before, "\(symbol): \(changed.commandTrigger) on: \(changed.commandTriggerOn)")
+        }
+    }
+
+    @Test func aCharacterTurnedOffSinceTheChangeIsLeftAsItIs() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("aio-magic-undo-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var config = Config.default
+        config.commandTrigger = "~"
+        config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        try JSONEncoder().encode(config).write(to: url)
+        let applied = try AIConfig.applying([.commandTrigger("#")], at: url)
+        var since = try Config.load(from: url)
+        since.commandTriggerOn = false
+        try JSONEncoder().encode(since).write(to: url)
+        let left = try #require(try AIConfig.undoing(applied, at: url))
+        let now = try Config.load(from: url)
+        #expect(left.undone == 0 && now.commandTrigger == "#" && !now.commandTriggerOn, "\(left)")
+    }
 }
