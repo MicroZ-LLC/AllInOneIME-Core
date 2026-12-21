@@ -254,10 +254,15 @@ extension Composer {
         if case let .front(.ready(front))? = attachment {
             built = Prompt.withFrontContextWithLayers(input, front, limit: FrontContext.limit(provider))
         } else {
-            built = Prompt.withScreenshotWithLayers(input, text)
+            built = Prompt.withScreenshotWithLayers(input, text, undatedChat: attachedUndatedChat)
         }
         replyState.escapedPrompt = built
         return built.text
+    }
+
+    var attachedUndatedChat: Bool {
+        guard case let .screenshot(.ready(text))? = attachment else { return false }
+        return text.isUndatedChat
     }
 
     public var yourNameForText: String {

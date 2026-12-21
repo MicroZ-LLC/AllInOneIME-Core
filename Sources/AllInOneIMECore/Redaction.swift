@@ -113,7 +113,7 @@ public struct Redaction: Sendable {
             let ns = input.text as NSString
             let placeholders = found.map { placeholder(for: Self.canonicalValue($0, ns: ns, customWords: settings.customWords, escapedLayers: input.escapedLayers), kind: $0.kind) }
             let out = NSMutableString(string: input.text)
-            for (item, placeholder) in zip(found, placeholders).reversed() { out.replaceCharacters(in: item.range, with: placeholder) }
+            for (item, placeholder) in zip(found, placeholders).reversed() { replace(item, in: out, with: placeholder) }
             self.texts.append((input.text, out as String))
             return out as String
         }
@@ -162,7 +162,7 @@ public struct Redaction: Sendable {
         let replaced = NSMutableString(string: out)
         for item in Self.find(out, settings: settings).reversed() {
             let value = Self.canonicalValue(item, ns: ns, customWords: settings.customWords)
-            if let entry = hidden.first(where: { $0.value == value }) { replaced.replaceCharacters(in: item.range, with: entry.placeholder) }
+            if let entry = hidden.first(where: { $0.value == value }) { replace(item, in: replaced, with: entry.placeholder) }
         }
         out = replaced as String
         for entry in hidden.sorted(by: { $0.value.count > $1.value.count }) where entry.kind != .item {
@@ -301,7 +301,7 @@ public struct Redaction: Sendable {
         }
     }
 
-    public static func find(_ text: String, settings: RedactionSettings) -> [Found] {
+    static func search(_ text: String, settings: RedactionSettings) -> [Found] {
         let folded = Folded(text)
         let ns = folded.text as NSString
         let all = NSRange(location: 0, length: ns.length)

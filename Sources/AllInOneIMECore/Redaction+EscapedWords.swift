@@ -174,7 +174,7 @@ extension Redaction {
     }
 
     static func canonicalValue(_ item: Found, ns: NSString, customWords: [String], escapedLayers: [NSRange] = []) -> String {
-        let matched = ns.substring(with: item.range)
+        let matched = withoutTimes(ns.substring(with: item.range))
         guard item.kind == .item, matched.contains("&"), isInEscapedLayer(item.range, escapedLayers: escapedLayers) else {
             return matched
         }
