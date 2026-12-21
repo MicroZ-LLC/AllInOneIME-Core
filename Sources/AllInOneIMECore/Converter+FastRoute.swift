@@ -27,10 +27,10 @@ extension Converter {
         return FastRoute(config: fast)
     }
 
-    public func fastConfig(_ config: Config, readingKeys: Bool = true) -> Config? {
+    public func fastConfig(_ config: Config, readingKeys: Bool = true, asksOnDevice: Bool = true) -> Config? {
         guard case .cli = config.ai else { return config }
         return config.fastConfig(ready: { readingKeys ? isReady($0, config: config) : hasKey($0, config: config) },
-                                 apple: client.apple.availability)
+                                 apple: asksOnDevice ? client.apple.availability : client.apple.presumedAvailability)
     }
 
     func hasKey(_ provider: Provider, config: Config) -> Bool {

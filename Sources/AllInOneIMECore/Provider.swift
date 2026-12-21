@@ -11,7 +11,7 @@ public enum Provider: String, Codable, CaseIterable, Sendable {
     case hosted
     case apple
 
-    public static var offered: [Provider] { offered(apple: AppleModel.system.availability) }
+    public static var offered: [Provider] { offered(apple: AppleModel.system.presumedAvailability) }
 
     static func offered(apple: AppleModelAvailability) -> [Provider] {
         [.bedrock, .anthropic, .gemini, .openai] + (HostedService.isConfigured ? [.hosted] : [])
