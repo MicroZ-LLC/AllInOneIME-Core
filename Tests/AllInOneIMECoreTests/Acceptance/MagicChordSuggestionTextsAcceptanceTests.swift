@@ -68,7 +68,7 @@ struct MagicChordSuggestionTextsAcceptanceTests {
     static let noModifierTranslations: [String: String] = [
         "de": "Eine einzelne Taste wird zum Tippen gebraucht: Nimm ⌃ mit einem Buchstaben oder ⌥Leertaste.",
         "es": "Una tecla sola se necesita para escribir: usa ⌃ con una letra o ⌥Espacio.",
-        "fr": "Une touche seule sert à saisir du texte : utilisez ⌃ avec une lettre ou ⌥Espace.",
+        "fr": "Une touche seule sert à saisir du texte\u{00A0}: utilisez ⌃ avec une lettre ou ⌥Espace.",
         "ja": "キー単独は文字入力に使います。⌃ と文字のキー、または ⌥スペースにしてください。",
         "ko": "키 하나만 누르는 것은 입력에 쓰입니다. ⌃와 글자 키, 또는 ⌥Space를 쓰세요.",
         "pt-BR": "Uma tecla sozinha é necessária para digitar: use ⌃ com uma letra ou ⌥Espaço.",
@@ -78,7 +78,7 @@ struct MagicChordSuggestionTextsAcceptanceTests {
     static let editingTranslations: [String: String] = [
         "de": "%@ bewegt den Cursor oder bearbeitet Text: Nimm ⌃ mit einem Buchstaben oder ⌥Leertaste.",
         "es": "%@ mueve el cursor o edita el texto: usa ⌃ con una letra o ⌥Espacio.",
-        "fr": "%@ déplace le curseur ou modifie le texte : utilisez ⌃ avec une lettre ou ⌥Espace.",
+        "fr": "%@ déplace le curseur ou modifie le texte\u{00A0}: utilisez ⌃ avec une lettre ou ⌥Espace.",
         "ja": "%@ はカーソル移動やテキスト編集に使います。⌃ と文字のキー、または ⌥スペースにしてください。",
         "ko": "%@ 키는 커서 이동이나 텍스트 편집에 쓰입니다. ⌃와 글자 키, 또는 ⌥Space로 바꾸세요.",
         "pt-BR": "%@ move o cursor ou edita o texto: use ⌃ com uma letra ou ⌥Espaço.",
