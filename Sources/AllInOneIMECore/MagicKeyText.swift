@@ -17,7 +17,11 @@ public enum MagicKeyText {
     }
 
     public static func cardTaken(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
-        sentences(takers.map { takenBy($0, chord: chord, language: language) }, language: language)
+        MagicChordTaker.primary(takers).map { takenBy($0, chord: chord, language: language) } ?? ""
+    }
+
+    public static func takenReason(chord: KeyShortcut, takers: [MagicChordTaker], modifier: Key.ModifierKind?, language: String) -> String {
+        MagicChordTaker.primary(takers)?.reason(chord, modifier: modifier, language: language) ?? ""
     }
 
     public static func cardTakenNext(trigger: String, language: String) -> String {
@@ -26,7 +30,7 @@ public enum MagicKeyText {
 
     public static func cardTakenOff(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
         let t = InterfaceWords(language: language)
-        let taker = takers.first ?? MagicChordTaker(kind: .unknownApp, name: "")
+        let taker = MagicChordTaker.primary(takers) ?? MagicChordTaker(kind: .unknownApp, name: "")
         let name = takerName(taker, language: language)
         let shown = MagicChord.name(chord, language: language)
         return t.tr("\(chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)，魔法键现在不能用。请点「更换」。",

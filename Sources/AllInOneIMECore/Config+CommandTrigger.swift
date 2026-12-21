@@ -32,6 +32,7 @@ extension Config {
         public func message(typed: String, language: String) -> String {
             let t = InterfaceWords(language: language)
             let first = Config.commandTriggers.prefix(3).map { String($0) }
+            guard first.count == 3 else { return "" }
             let examples = t.tr("\(first[0])、\(first[1]) 或 \(first[2])", "\(first[0]), \(first[1]) or \(first[2])")
             switch self {
             case .notASymbol:

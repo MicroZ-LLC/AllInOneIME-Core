@@ -21,6 +21,10 @@ public struct MagicChordTaker: Equatable, Sendable {
         return false
     }
 
+    public static func primary(_ takers: [MagicChordTaker]) -> MagicChordTaker? {
+        takers.first { !$0.canTurnOff } ?? takers.first
+    }
+
     public func reason(_ chord: KeyShortcut?, modifier: Key.ModifierKind?, language: String) -> String {
         let t = InterfaceWords(language: language)
         guard let chord else {
