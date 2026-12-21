@@ -24,6 +24,7 @@ public enum MagicChord {
         if kinds == .option, key == .character { return .optionTypes }
         if takenByPanels(chord, kinds: kinds, roles: roles) { return .panelKey }
         if kinds == Modifiers.kind(roles.primary), key == .character, chord.usage != 0x35 { return .menuShortcut }
+        if kinds == .control, textEditingLetters.contains(chord.usage) { return .editingKey }
         return isActionKey(chord, actionKey) ? .actionKey : nil
     }
 
@@ -66,9 +67,10 @@ public enum MagicChord {
     }
 
     private static func takenByPanels(_ chord: KeyShortcut, kinds: Modifiers, roles: ModifierRoles) -> Bool {
-        let digit = (0x1E...0x27).contains(chord.usage) || (0x59...0x62).contains(chord.usage)
-        return kinds == Modifiers.kind(roles.pick) && digit || kinds == Modifiers.kind(roles.primary) && chord.usage == 0x15
+        kinds == Modifiers.kind(roles.primary) && chord.usage == 0x15
     }
+
+    private static let textEditingLetters: Set<UInt16> = [0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0x0E, 0x11, 0x12, 0x13, 0x17, 0x1C]
 
     private static func isActionKey(_ chord: KeyShortcut, _ actionKey: ActionKey?) -> Bool {
         let kinds = chord.modifiers.intersection(KeyShortcut.kinds)

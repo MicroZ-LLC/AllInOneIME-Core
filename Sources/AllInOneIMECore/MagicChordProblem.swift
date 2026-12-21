@@ -13,14 +13,14 @@ public enum MagicChordProblem: Equatable, Sendable {
             return t.tr("Esc 在每个面板里都用来交还按键，不能用来打开命令。",
                         "Esc gives the keys back in every panel, so it can't open the commands.")
         case .noModifier:
-            return t.tr("单按一个键是用来打字的：请用 ⌃ 加字母，或 ⌥空格。",
-                        "A key alone is needed for typing: use ⌃ with a letter, or ⌥Space.")
+            return t.tr("单按一个键是用来打字的：请用 ⌥空格。",
+                        "A key alone is needed for typing: use ⌥Space.")
         case .twoModifiers:
             return t.tr("只用一个修饰键加一个键，例如 ⌥空格；\(name) 多了。",
                         "Use one modifier with one key, like ⌥Space; \(name) has more.")
         case .editingKey:
-            return t.tr("\(name) 用来移动光标或编辑文字：请用 ⌃ 加字母，或 ⌥空格。",
-                        "\(name) moves or edits text: use ⌃ with a letter, or ⌥Space.")
+            return t.tr("\(name) 用来移动光标或编辑文字：请用 ⌥空格。",
+                        "\(name) moves or edits text: use ⌥Space.")
         case .shiftTypes:
             return t.tr("\(name) 用来打字（大写字母、符号）：占用它就打不出来了。",
                         "\(name) types text (capitals, symbols): it would stop you typing it.")
@@ -29,8 +29,8 @@ public enum MagicChordProblem: Equatable, Sendable {
         case .panelKey:
             return t.tr("\(name) 是 AllInOneIME 面板里用的键。", "\(name) is a key of AllInOneIME's panels.")
         case .menuShortcut:
-            return t.tr("App 用 ⌘ 加字母作菜单快捷键，所以 \(name) 不能用来打开命令。",
-                        "Apps use ⌘ with letters for their menu shortcuts, so \(name) can't open the commands.")
+            return t.tr("App 用 ⌘ 加字母、数字或符号作菜单快捷键，所以 \(name) 不能用来打开命令。",
+                        "Apps use ⌘ with a letter, digit or symbol for their menu shortcuts, so \(name) can't open the commands.")
         case .optionTypes:
             return t.tr("⌥ 加字母、数字或符号会打出字符（例如重音符号）。",
                         "⌥ with a letter, digit or symbol types characters (for example accents).")

@@ -7026,6 +7026,7 @@
     },
     "%@ moves or edits text: use ⌃ with a letter, or ⌥Space." : {
       "comment" : "%@ 用来移动光标或编辑文字：请用 ⌃ 加字母，或 ⌥空格。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7067,6 +7068,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 用來移動游標或編輯文字：請改用 ⌃ 加字母，或 ⌥空白鍵。"
+          }
+        }
+      }
+    },
+    "%@ moves or edits text: use ⌥Space." : {
+      "comment" : "%@ 用来移动光标或编辑文字：请用 ⌥空格。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bewegt den Cursor oder bearbeitet Text: Nimm ⌥Leertaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mueve el cursor o edita el texto: usa ⌥Espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ déplace le curseur ou modifie le texte : utilisez ⌥Espace."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はカーソル移動やテキスト編集に使います。⌥スペースにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 커서 이동이나 텍스트 편집에 쓰입니다. ⌥Space로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ move o cursor ou edita o texto: use ⌥Espaço."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用來移動游標或編輯文字：請改用 ⌥空白鍵。"
           }
         }
       }
@@ -11502,6 +11550,7 @@
     },
     "A key alone is needed for typing: use ⌃ with a letter, or ⌥Space." : {
       "comment" : "单按一个键是用来打字的：请用 ⌃ 加字母，或 ⌥空格。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11543,6 +11592,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "單按一個鍵是用來打字的：請改用 ⌃ 加字母，或 ⌥空白鍵。"
+          }
+        }
+      }
+    },
+    "A key alone is needed for typing: use ⌥Space." : {
+      "comment" : "单按一个键是用来打字的：请用 ⌥空格。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzelne Taste wird zum Tippen gebraucht: Nimm ⌥Leertaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tecla sola se necesita para escribir: usa ⌥Espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une touche seule sert à saisir du texte : utilisez ⌥Espace."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キー単独は文字入力に使います。⌥スペースにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 하나만 누르는 것은 입력에 쓰입니다. ⌥Space를 쓰세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma tecla sozinha é necessária para digitar: use ⌥Espaço."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單按一個鍵是用來打字的：請改用 ⌥空白鍵。"
           }
         }
       }
@@ -16012,8 +16108,56 @@
         }
       }
     },
+    "Apps use ⌘ with a letter, digit or symbol for their menu shortcuts, so %@ can't open the commands." : {
+      "comment" : "App 用 ⌘ 加字母、数字或符号作菜单快捷键，所以 %@ 不能用来打开命令。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps nutzen ⌘ mit einem Buchstaben, einer Ziffer oder einem Symbol für ihre Menü-Kurzbefehle, deshalb kann %@ die Befehle nicht öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las apps usan ⌘ con una letra, un dígito o un símbolo para los atajos de sus menús, así que %@ no puede abrir los comandos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps utilisent ⌘ avec une lettre, un chiffre ou un symbole pour les raccourcis de leurs menus : %@ ne peut donc pas ouvrir les commandes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appはメニューのショートカットに ⌘ と文字、数字、記号のキーを使うため、%@ ではコマンドを開けません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱은 메뉴 단축키에 ⌘와 글자, 숫자 또는 기호 키를 쓰므로 %@ 키로는 명령을 열 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os apps usam ⌘ com uma letra, um dígito ou um símbolo nos atalhos dos menus, então %@ não pode abrir os comandos."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 用 ⌘ 加字母、數字或符號當選單快速鍵，所以 %@ 不能用來開啟指令。"
+          }
+        }
+      }
+    },
     "Apps use ⌘ with letters for their menu shortcuts, so %@ can't open the commands." : {
       "comment" : "App 用 ⌘ 加字母作菜单快捷键，所以 %@ 不能用来打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
