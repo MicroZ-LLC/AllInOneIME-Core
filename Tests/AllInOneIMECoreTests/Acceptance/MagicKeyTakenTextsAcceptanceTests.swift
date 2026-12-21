@@ -150,14 +150,13 @@ struct MagicKeyTakenTextsAcceptanceTests {
         #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "行首打 # 仍可用。")
     }
 
-    @Test func severalTakersAreJoinedByTheSentenceRule() {
+    @Test func severalTakersNameOnlyThePrimaryOne() {
         let takers = [Self.raycast, Self.system]
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "en") == "Raycast uses ⌥␣. macOS uses ⌥␣.")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "zh-Hans") == "Raycast 占用了 ⌥␣。macOS 占用了 ⌥␣。")
+        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "en") == "Raycast uses ⌥␣.")
+        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "zh-Hans") == "Raycast 占用了 ⌥␣。")
         Self.serveCatalog()
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "ja")
-                == "Raycast が ⌥␣ を使用中。macOS が ⌥␣ を使用中。")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "de") == "Raycast nutzt ⌥␣. macOS nutzt ⌥␣.")
+        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "ja") == "Raycast が ⌥␣ を使用中。")
+        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "de") == "Raycast nutzt ⌥␣.")
     }
 
     @Test func theTakenCardInOtherLanguagesComesFromTheCatalog() {
