@@ -244,7 +244,7 @@ extension Composer {
     }
 
     public func oneAtUnavailable(_ action: OneAt.Action) -> OneAt.Unavailable? {
-        if action == .askFront { return aheadUnreadable ? .frontUnreadable : nil }
+        if action == .askFront { return aheadUnavailable }
         guard case let .command(command) = action, command.usesAI else { return nil }
         if secureInputActive() { return .passwordField }
         return aiAllowed() ? nil : .noAI

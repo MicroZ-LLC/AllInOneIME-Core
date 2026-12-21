@@ -212,6 +212,10 @@ public protocol AppleModelBackend: Sendable {
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error>
 }
 
+extension AppleModelBackend {
+    public var presumedAvailability: AppleModelAvailability { self is any AppleGuidedBackend ? .available : availability }
+}
+
 public enum AppleModelError: Error, LocalizedError, Equatable {
     case unavailable(AppleModelAvailability)
     case contextExceeded

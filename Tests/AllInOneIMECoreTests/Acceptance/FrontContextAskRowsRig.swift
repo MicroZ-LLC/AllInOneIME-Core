@@ -13,6 +13,7 @@ enum AskRowsRig {
     static let plain = "Ask AI"
     static let second = "Ask AI · with what's in front"
     static let cantRead = "Can't read this app"
+    static let nothingInWindow = "Nothing in this window"
     static let reading = Suite.reading
     static let windowChip = Follows.windowChip
     static let windowLine = "Bread \(Suite.marker)"
