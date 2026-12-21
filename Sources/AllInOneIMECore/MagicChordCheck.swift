@@ -30,9 +30,8 @@ public struct MagicChordTaker: Equatable, Sendable {
         if case .app = kind {
             let shown = MagicChord.name(chord, language: language)
             let before = MagicKeyText.chineseSpaced(name, leading: false, trailing: true)
-            let after = MagicKeyText.chineseSpaced(name, leading: true, trailing: true)
-            return t.tr("\(before)占用了 \(shown)。请在\(after)里改掉，或换一个。",
-                        "\(t.chinese ? before : name) uses \(shown). Change it in \(t.chinese ? after : name), or pick another.")
+            return t.tr("\(before)占用了 \(shown)。请在该 App 里改掉，或换一个。",
+                        "\(t.chinese ? before : name) uses \(shown). Change it there, or pick another.")
         }
         return MagicKeyText.sentences([MagicKeyText.takenBy(self, chord: chord, language: language), next(language: language)], language: language)
     }

@@ -5283,7 +5283,7 @@
       }
     },
     "%@ edits text and controls terminals." : {
-      "comment" : "%@ 用于编辑文本和终端。",
+      "comment" : "%@ 是文本编辑和终端的快捷键。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9813,49 +9813,49 @@
         }
       }
     },
-    "%@ uses %@. Change it in %@, or pick another." : {
-      "comment" : "%@占用了 %@。请在%@里改掉，或换一个。",
+    "%@ uses %@. Change it there, or pick another." : {
+      "comment" : "%@占用了 %@。请在该 App 里改掉，或换一个。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ nutzt %2$@. Ändere das in %3$@ oder wähle eine andere."
+            "value" : "%1$@ nutzt %2$@. Ändere es dort oder wähle eine andere."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ usa %2$@. Cámbiala en %3$@ o elige otra."
+            "value" : "%1$@ usa %2$@. Cámbiala allí o elige otra."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ utilise %2$@. Changez-la dans %3$@ ou prenez-en une autre."
+            "value" : "%1$@ utilise %2$@. Changez-la là-bas ou prenez une autre."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$@ は %1$@ が使用中。%3$@ で変えるか、別のキーにしてください。"
+            "value" : "%2$@ は %1$@ が使用中。その App で変えるか、別のキーに。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@에서 %2$@ 키를 사용합니다. %3$@에서 바꾸거나 다른 키를 고르세요."
+            "value" : "%1$@에서 %2$@ 키를 씁니다. 거기서 바꾸거나 다른 키를 고르세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ usa %2$@. Altere-a no %3$@ ou escolha outra."
+            "value" : "%1$@ usa %2$@. Altere-a lá ou escolha outra."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@佔用了 %2$@。請在%3$@裡改掉，或換一個。"
+            "value" : "%1$@佔用了 %2$@。請在該 App 裡改掉，或換一個。"
           }
         }
       }
@@ -53683,49 +53683,49 @@
         }
       }
     },
-    "Saved. Turn off %@'s %@ in System Settings." : {
-      "comment" : "已保存。请在系统设置里关掉%@的 %@。",
+    "Saved. %@ still uses %@; turn it off in System Settings." : {
+      "comment" : "已保存。%@仍在用 %@，请在系统设置里关掉它。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gespeichert. Schalte %1$@ %2$@ in den Systemeinstellungen aus."
+            "value" : "Gespeichert. %1$@ nutzt %2$@ noch; in Systemeinstellungen aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado. Desactiva %2$@ de %1$@ en Ajustes del Sistema."
+            "value" : "Guardado. %1$@ aún usa %2$@; apágalo en Ajustes del Sistema."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré. Désactivez %2$@ de %1$@ dans Réglages Système."
+            "value" : "Enregistré. %1$@ utilise encore %2$@ : coupez-le dans Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存しました。システム設定で %1$@ の %2$@ をオフにしてください。"
+            "value" : "保存しました。%1$@ がまだ %2$@ を使用中。システム設定でオフに。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "저장했습니다. 시스템 설정에서 %1$@의 %2$@ 키를 끄세요."
+            "value" : "저장했습니다. %1$@에서 아직 %2$@ 키를 씁니다. 시스템 설정에서 끄세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo. Desative %2$@ de %1$@ nos Ajustes do Sistema."
+            "value" : "Salvo. %1$@ ainda usa %2$@; desative-o nos Ajustes do Sistema."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已儲存。請在系統設定裡關掉%1$@的 %2$@。"
+            "value" : "已儲存。%1$@仍在用 %2$@，請在系統設定裡關掉它。"
           }
         }
       }
@@ -61416,49 +61416,49 @@
         }
       }
     },
-    "That key combination didn't arrive. Another app may be using it." : {
-      "comment" : "没有收到这个组合键。可能被别的 App 占用了。",
+    "That key combination didn't arrive. macOS or another app may use it." : {
+      "comment" : "没有收到这个组合键。可能被 macOS 或别的 App 占用了。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Kombination kam nicht an. Eine andere App nutzt sie vielleicht."
+            "value" : "Die Kombination kam nicht an. Evtl. nutzt sie macOS oder eine App."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La combinación de teclas no llegó. Puede que otra app la use."
+            "value" : "La combinación no llegó. Puede que macOS u otra app la use."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La combinaison n’est pas arrivée. Une autre app l’utilise peut-être."
+            "value" : "Combinaison non reçue. macOS ou une autre app l’utilise peut-être."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "組み合わせが届きませんでした。別の App が使っているかもしれません。"
+            "value" : "組み合わせが届きません。macOS か別の App が使用中かもしれません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "키 조합이 전달되지 않았습니다. 다른 앱이 쓰고 있을 수 있습니다."
+            "value" : "키 조합이 전달되지 않았습니다. macOS나 다른 앱이 쓰고 있을 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A combinação de teclas não chegou. Outro app pode estar usando-a."
+            "value" : "A combinação não chegou. Talvez o macOS ou outro app a use."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有收到這個組合鍵。可能被別的 App 佔用了。"
+            "value" : "沒有收到這個組合鍵。可能被 macOS 或別的 App 佔用了。"
           }
         }
       }

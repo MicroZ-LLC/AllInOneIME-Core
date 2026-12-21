@@ -17,8 +17,8 @@ public enum MagicKeyText {
     }
 
     public static func nothingArrived(language: String) -> String {
-        InterfaceWords(language: language).tr("没有收到这个组合键。可能被别的 App 占用了。",
-                                              "That key combination didn't arrive. Another app may be using it.")
+        InterfaceWords(language: language).tr("没有收到这个组合键。可能被 macOS 或别的 App 占用了。",
+                                              "That key combination didn't arrive. macOS or another app may use it.")
     }
 
     public static func cardTaken(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
@@ -91,9 +91,9 @@ public enum MagicKeyText {
     public static func turnOffFailed(chord: KeyShortcut, names: String, language: String) -> String {
         let t = InterfaceWords(language: language)
         let shown = MagicChord.name(chord, language: language)
-        let spaced = chineseSpaced(names, leading: true, trailing: true)
-        return t.tr("已保存。请在系统设置里关掉\(spaced)的 \(shown)。",
-                    "Saved. Turn off \(t.chinese ? spaced : names)'s \(shown) in System Settings.")
+        let spaced = chineseSpaced(names, leading: false, trailing: true)
+        return t.tr("已保存。\(spaced)仍在用 \(shown)，请在系统设置里关掉它。",
+                    "Saved. \(t.chinese ? spaced : names) still uses \(shown); turn it off in System Settings.")
     }
 
     static func takerName(_ taker: MagicChordTaker, language: String) -> String {

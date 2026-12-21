@@ -39,7 +39,7 @@ public enum MagicChordProblem: Equatable, Sendable {
     private func editingReason(_ chord: KeyShortcut, name: String, language: String) -> String {
         let t = InterfaceWords(language: language)
         if chord.modifiers.intersection(KeyShortcut.kinds) == .control, MagicChord.letterUsages.contains(chord.usage) {
-            return t.tr("\(name) 用于编辑文本和终端。", "\(name) edits text and controls terminals.")
+            return t.tr("\(name) 是文本编辑和终端的快捷键。", "\(name) edits text and controls terminals.")
         }
         return t.tr("\(name) 是文本框的编辑键。", "\(name) is an editing key in text fields.")
     }
