@@ -36,11 +36,11 @@ struct MagicKeyTextAcceptanceTests {
         return body()
     }
 
-    @Test func cardNotesPerKind() {
-        #expect(MagicKeyText.cardNote(chord: nil, language: "en") == "Typed at the start of a line, it opens the commands.")
-        #expect(MagicKeyText.cardNote(chord: nil, language: "zh-Hans") == "行首打它，打开命令。")
-        #expect(MagicKeyText.cardNote(chord: Self.chord, language: "en") == "Pressed anywhere, it opens the commands.")
-        #expect(MagicKeyText.cardNote(chord: Self.chord, language: "zh-Hans") == "在哪里按都能打开命令。")
+    @Test func cardLinesPerKind() {
+        #expect(MagicKeyText.cardLine(chord: nil, trigger: "~", language: "en") == "Type ~ at line start to open the command panel.")
+        #expect(MagicKeyText.cardLine(chord: nil, trigger: "~", language: "zh-Hans") == "在行首输入 ~，打开命令面板。")
+        #expect(MagicKeyText.cardLine(chord: Self.chord, trigger: "~", language: "en") == "Press ⌥␣ anywhere to open the command panel.")
+        #expect(MagicKeyText.cardLine(chord: Self.chord, trigger: "~", language: "zh-Hans") == "在任意位置按 ⌥␣，打开命令面板。")
     }
 
     @Test func withoutAChordTheTextsAreTodays() async {
@@ -56,57 +56,46 @@ struct MagicKeyTextAcceptanceTests {
     }
 
     @Test func withAChordTheTextsShowIt() {
-        #expect(MagicKeyText.weekHint(chord: Self.chord, language: "en") == "Press ⌥Space to see every command")
-        #expect(MagicKeyText.weekHint(chord: Self.chord, language: "zh-Hans") == "按 ⌥空格，可以看到全部命令")
-        #expect(MagicKeyText.pinyinFooter(chord: Self.chord, language: "en") == "Space picks · ⌥Space for commands")
-        #expect(MagicKeyText.pinyinFooter(chord: Self.chord, language: "zh-Hans") == "空格 选词 · ⌥空格 用命令")
+        #expect(MagicKeyText.weekHint(chord: Self.chord, language: "en") == "Press ⌥␣ to see every command")
+        #expect(MagicKeyText.weekHint(chord: Self.chord, language: "zh-Hans") == "按 ⌥␣，可以看到全部命令")
+        #expect(MagicKeyText.pinyinFooter(chord: Self.chord, language: "en") == "Space picks · ⌥␣ for commands")
+        #expect(MagicKeyText.pinyinFooter(chord: Self.chord, language: "zh-Hans") == "空格 选词 · ⌥␣ 用命令")
         #expect(MagicKeyText.customCommandsFooter(chord: Self.chord, language: "en")
-                == "Once saved, press ⌥Space in any text field and type its name, like improve.")
+                == "Once saved, press ⌥␣ in any text field and type its name, like improve.")
         #expect(MagicKeyText.customCommandsFooter(chord: Self.chord, language: "zh-Hans")
-                == "保存后，在任意输入框按 ⌥空格 再打名字就能用，和 improve 一样。")
+                == "保存后，在任意输入框按 ⌥␣ 再打名字就能用，和 improve 一样。")
         #expect(MagicKeyText.commandsSummary(languages: "Chinese, English", chord: Self.chord, language: "en")
-                == "A regular input method: Chinese, English. For everything else, press ⌥Space and say what you want.")
+                == "A regular input method: Chinese, English. For everything else, press ⌥␣ and say what you want.")
         #expect(MagicKeyText.commandsSummary(languages: "中文、英文", chord: Self.chord, language: "zh-Hans")
-                == "平时就是普通输入法：中文、英文。别的事，按 ⌥空格，再打你想做的事。")
+                == "平时就是普通输入法：中文、英文。别的事，按 ⌥␣，再打你想做的事。")
     }
 
-    @Test func theWarningNamesTheTakerAndTheCharacter() {
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: "~", language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (Raycast). ~ still opens the commands at the start of a line.")
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: "~", language: "zh-Hans")
-                == "现在 ⌥空格 到不了 AllInOneIME（Raycast）。在行首打 ~ 照样能打开命令。")
+    @Test func theTakenTextNamesTheTakerAndTheNextStep() {
+        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: [Self.raycast], language: "en") == "Raycast uses ⌥␣.")
+        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: [Self.raycast], language: "zh-Hans") == "Raycast 占用了 ⌥␣。")
         let unknown = [MagicChordTaker(kind: .unknownApp, name: "")]
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: unknown, trigger: "~", language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (another app). ~ still opens the commands at the start of a line.")
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: unknown, trigger: "~", language: "zh-Hans")
-                == "现在 ⌥空格 到不了 AllInOneIME（别的 App）。在行首打 ~ 照样能打开命令。")
+        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: unknown, language: "en") == "Another app uses ⌥␣.")
+        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: unknown, language: "zh-Hans") == "别的 App 占用了 ⌥␣。")
         let system = [MagicChordTaker(kind: .system, name: "")]
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: system, trigger: "~", language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (macOS). ~ still opens the commands at the start of a line.")
-    }
-
-    @Test func theWarningWhenTheCharacterIsNoneSaysNoCharacterOpensTheCommands() {
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: nil, language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (Raycast), and no character opens the commands: click Change to pick a character or another key combination.")
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: [Self.raycast], trigger: nil, language: "zh-Hans")
-                == "现在 ⌥空格 到不了 AllInOneIME（Raycast），也没有字符能打开命令：请点「更换」，选一个字符或别的组合键。")
-        let unknown = [MagicChordTaker(kind: .unknownApp, name: "")]
-        #expect(MagicKeyText.cardWarning(chord: Self.chord, takers: unknown, trigger: nil, language: "en")
-                == "Right now ⌥Space doesn't reach AllInOneIME (another app), and no character opens the commands: click Change to pick a character or another key combination.")
+        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: system, language: "en") == "macOS uses ⌥␣.")
+        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "~ still works at line start.")
+        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "行首打 ~ 仍可用。")
+        #expect(MagicKeyText.cardTakenNext(trigger: nil, language: "en") == "Click Change.")
+        #expect(MagicKeyText.cardTakenNext(trigger: nil, language: "zh-Hans") == "请点「更换」。")
     }
 
     @Test func savedGuidanceNamesWhereToChangeIt() {
         let app = MagicKeyText.savedGuidance(chord: Self.chord, taker: Self.raycast, language: "en")
-        #expect(app == "Saved. ⌥Space works once Raycast lets go of it: in Raycast, Settings → General → Raycast Hotkey.", "\(app)")
+        #expect(app == "Saved. ⌥␣ works once Raycast lets go of it: in Raycast, Settings → General → Raycast Hotkey.", "\(app)")
         let unknown = MagicKeyText.savedGuidance(chord: Self.chord, taker: MagicChordTaker(kind: .unknownApp, name: ""), language: "en")
-        #expect(unknown == "Saved. ⌥Space works once the app that takes it lets go of it.", "\(unknown)")
+        #expect(unknown == "Saved. ⌥␣ works once the app that takes it lets go of it.", "\(unknown)")
         let system = MagicKeyText.savedGuidance(chord: Self.chord, taker: MagicChordTaker(kind: .system, name: ""), language: "en")
-        #expect(system == "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and ⌥Space works.", "\(system)")
+        #expect(system == "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and ⌥␣ works.", "\(system)")
         let failed = MagicKeyText.turnOffFailed(chord: Self.chord, names: "Spotlight", language: "en")
-        #expect(failed == "Saved, but Spotlight's ⌥Space couldn't be turned off: turn it off in System Settings → Keyboard → Keyboard Shortcuts.",
+        #expect(failed == "Saved, but Spotlight's ⌥␣ couldn't be turned off: turn it off in System Settings → Keyboard → Keyboard Shortcuts.",
                 "\(failed)")
-        let failedZh = MagicKeyText.turnOffFailed(chord: Self.chord, names: "聚焦（Spotlight）", language: "zh-Hans")
-        #expect(failedZh == "已保存，但没能关闭「聚焦（Spotlight）」的 ⌥空格：请在「系统设置 → 键盘 → 键盘快捷键」里关闭。", "\(failedZh)")
+        let failedZh = MagicKeyText.turnOffFailed(chord: Self.chord, names: "聚焦", language: "zh-Hans")
+        #expect(failedZh == "已保存，但没能关闭「聚焦」的 ⌥␣：请在「系统设置 → 键盘 → 键盘快捷键」里关闭。", "\(failedZh)")
     }
 
     @Test func thePanelFooterShowsTheChord() async {
@@ -114,7 +103,7 @@ struct MagicKeyTextAcceptanceTests {
             Self.withChord(nil) {
                 let host = Self.host(chord: Self.chord)
                 host.type("nihao")
-                #expect(host.panel?.footer == "Space picks · ⌥Space for commands", "\(host.panel?.footer ?? "no footer")")
+                #expect(host.panel?.footer == "Space picks · ⌥␣ for commands", "\(host.panel?.footer ?? "no footer")")
             }
         }
     }
@@ -122,43 +111,52 @@ struct MagicKeyTextAcceptanceTests {
     @Test func theWeekHintShowsTheChord() async {
         await withInterfaceLanguage("en") {
             Self.withChord(Self.chord) {
-                #expect(Self.hint("en") == "Press ⌥Space to see every command", "\(Self.hint("en") ?? "none")")
-                #expect(Self.hint("zh-Hans") == "按 ⌥空格，可以看到全部命令", "\(Self.hint("zh-Hans") ?? "none")")
+                #expect(Self.hint("en") == "Press ⌥␣ to see every command", "\(Self.hint("en") ?? "none")")
+                #expect(Self.hint("zh-Hans") == "按 ⌥␣，可以看到全部命令", "\(Self.hint("zh-Hans") ?? "none")")
             }
         }
     }
 
     static let newTexts = [
-        "Typed at the start of a line, it opens the commands.",
-        "Pressed anywhere, it opens the commands.",
-        "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line.",
+        "Type %@ at line start to open the command panel.",
+        "Press %@ anywhere to open the command panel.",
         "Press %@ to see every command",
         "Space picks · %@ for commands",
         "Once saved, press %@ in any text field and type its name, like improve.",
         "A regular input method: %@. For everything else, press %@ and say what you want.",
-        "%@ belongs to %@ in macOS: it never reaches an input method.",
-        "%@ is a macOS keyboard shortcut: it never reaches an input method.",
-        "%@ belongs to %@: it never reaches an input method.",
-        "%@ didn't reach AllInOneIME: another app takes it first.",
         "Nothing reached AllInOneIME: if you pressed a key with %@, another app takes that combination first.",
+        "%@ didn't reach AllInOneIME: another app takes it first.",
         "Saved. %@ works once %@ lets go of it: in %@, %@.",
         "Saved. %@ works once the app that takes it lets go of it.",
         "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and %@ works.",
         "Saved, but %@'s %@ couldn't be turned off: turn it off in System Settings → Keyboard → Keyboard Shortcuts.",
+    ]
+
+    static let removedTexts = [
+        "Typed at the start of a line, it opens the commands.",
+        "Pressed anywhere, it opens the commands.",
+        "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line.",
+        "Right now %@ doesn't reach AllInOneIME (%@), and no character opens the commands: click Change to pick a character or another key combination.",
+        "%@ belongs to %@ in macOS: it never reaches an input method.",
+        "%@ is a macOS keyboard shortcut: it never reaches an input method.",
+        "%@ belongs to %@: it never reaches an input method.",
         "Hold one modifier and press one key, like ⌥Space.",
         "Esc gives the keys back in every panel, so it can't open the commands.",
-        "A key alone is needed for typing: use ⌥Space.",
         "Use one modifier with one key, like ⌥Space; %@ has more.",
-        "%@ moves or edits text: use ⌥Space.",
         "%@ types text (capitals, symbols): it would stop you typing it.",
         "%@ opens clipboard history (paste anywhere).",
         "%@ is a key of AllInOneIME's panels.",
-        "Right now %@ doesn't reach AllInOneIME (%@), and no character opens the commands: click Change to pick a character or another key combination.",
-        "Apps use ⌘ with a letter, digit or symbol for their menu shortcuts, so %@ can't open the commands.",
         "%@ switches apps in macOS: it never reaches an input method.",
         "%@ is your action key (Settings → More Settings → Input and keys).",
         "⌥ with a letter, digit or symbol types characters (for example accents).",
     ]
+
+    @Test func theTextsThisRoundReplacedAreNoLongerLive() throws {
+        let strings = try Cleanup079FalseTextAcceptanceTests.strings()
+        for english in Self.removedTexts {
+            #expect(Cleanup079FalseTextAcceptanceTests.entry(english, in: strings) == nil, "\"\(english)\" is still live")
+        }
+    }
 
     @Test func theCatalogHoldsTheNewTextsInEveryLanguage() throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()

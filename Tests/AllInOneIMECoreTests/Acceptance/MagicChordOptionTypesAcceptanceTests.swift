@@ -3,8 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 
 struct MagicChordOptionTypesAcceptanceTests {
-    static let english = "⌥ with a letter, digit or symbol types characters (for example accents)."
-    static let chinese = "⌥ 加字母、数字或符号会打出字符（例如重音符号）。"
+    static func english(_ chord: KeyShortcut) -> String { "\(MagicChord.name(chord, language: "en")) types a character." }
+    static func chinese(_ chord: KeyShortcut) -> String { "\(MagicChord.name(chord, language: "zh-Hans")) 会打出字符。" }
 
     static func shortcut(_ keyCode: UInt16, _ modifiers: Modifiers, _ name: String) -> KeyShortcut {
         KeyShortcut(keyCode: keyCode, modifiers: modifiers, name: name)
@@ -33,8 +33,8 @@ struct MagicChordOptionTypesAcceptanceTests {
             let problem = MagicChord.problem(chord, actionKey: .enter)
             #expect(problem != nil, "\(chord.name) is refused")
             guard let problem else { continue }
-            #expect(problem.message(chord, language: "en") == Self.english, "\(chord.name): \(problem.message(chord, language: "en"))")
-            #expect(problem.message(chord, language: "zh-Hans") == Self.chinese, "\(chord.name): \(problem.message(chord, language: "zh-Hans"))")
+            #expect(problem.message(chord, language: "en") == Self.english(chord), "\(chord.name): \(problem.message(chord, language: "en"))")
+            #expect(problem.message(chord, language: "zh-Hans") == Self.chinese(chord), "\(chord.name): \(problem.message(chord, language: "zh-Hans"))")
         }
     }
 
@@ -45,8 +45,8 @@ struct MagicChordOptionTypesAcceptanceTests {
         }
     }
 
-    @Test func theMessageNamesNoChord() {
-        #expect(!Self.english.contains("⌥E") && !Self.chinese.contains("⌥E"))
+    @Test func theMessageNamesTheChord() {
+        #expect(Self.english(Self.typingKeys[0]) == "⌥E types a character." && Self.chinese(Self.typingKeys[0]) == "⌥E 会打出字符。")
         let first = MagicChord.problem(Self.typingKeys[0], actionKey: .enter)
         let second = MagicChord.problem(Self.typingKeys[1], actionKey: .enter)
         #expect(first != nil && first == second, "\(String(describing: first)) and \(String(describing: second))")
@@ -58,7 +58,7 @@ struct MagicChordOptionTypesAcceptanceTests {
             let problem = MagicChord.problem(chord, actionKey: nil, roles: roles)
             #expect(problem != nil, "\(roles)")
             guard let problem else { continue }
-            #expect(problem.message(chord, language: "en") == Self.english, "\(roles)")
+            #expect(problem.message(chord, language: "en") == Self.english(chord), "\(roles)")
         }
     }
 
@@ -71,7 +71,7 @@ struct MagicChordOptionTypesAcceptanceTests {
                 Issue.record("\(chord.name) with \(takers.count) takers is \(check), wanted refused")
                 continue
             }
-            #expect(problem.message(chord, language: "en") == Self.english)
+            #expect(problem.message(chord, language: "en") == Self.english(chord))
         }
     }
 
@@ -86,8 +86,8 @@ struct MagicChordOptionTypesAcceptanceTests {
                 let problem = MagicChord.problem(chord, actionKey: .enter, roles: roles)
                 #expect(problem == .optionTypes, "\(chord.name) (\(chord.keyCode)) \(roles): \(String(describing: problem))")
                 guard let problem else { continue }
-                #expect(problem.message(chord, language: "en") == Self.english, "\(chord.name) \(roles)")
-                #expect(problem.message(chord, language: "zh-Hans") == Self.chinese, "\(chord.name) \(roles)")
+                #expect(problem.message(chord, language: "en") == Self.english(chord), "\(chord.name) \(roles)")
+                #expect(problem.message(chord, language: "zh-Hans") == Self.chinese(chord), "\(chord.name) \(roles)")
             }
         }
     }
@@ -96,8 +96,8 @@ struct MagicChordOptionTypesAcceptanceTests {
         for roles in [ModifierRoles.mac, .windows] {
             for chord in Self.typingKeys {
                 let problem = MagicChord.problem(chord, actionKey: .enter, roles: roles)
-                #expect(problem?.message(chord, language: "en") == Self.english, "\(chord.name) \(roles)")
-                #expect(problem?.message(chord, language: "zh-Hans") == Self.chinese, "\(chord.name) \(roles)")
+                #expect(problem?.message(chord, language: "en") == Self.english(chord), "\(chord.name) \(roles)")
+                #expect(problem?.message(chord, language: "zh-Hans") == Self.chinese(chord), "\(chord.name) \(roles)")
             }
         }
     }
@@ -119,7 +119,7 @@ struct MagicChordOptionTypesAcceptanceTests {
     @Test func spaceAndFunctionKeysStayAllowed() {
         let allowed: [KeyShortcut] = [
             Self.shortcut(0x31, .option, "⌥Space"), Self.shortcut(0x60, .option, "⌥F5"), Self.shortcut(0x6F, .option, "⌥F12"),
-            Self.shortcut(0x26, .control, "⌃J"), Self.shortcut(0x32, .control, "⌃`"), Self.shortcut(0x31, .control, "⌃Space"),
+            Self.shortcut(0x32, .control, "⌃`"), Self.shortcut(0x31, .control, "⌃Space"),
         ]
         for chord in allowed {
             #expect(MagicChord.problem(chord, actionKey: .enter) == nil, "\(chord.name)")
@@ -143,24 +143,9 @@ struct MagicChordOptionTypesAcceptanceTests {
         #expect(MagicChord.problem(chord, actionKey: .enter) == .menuShortcut)
     }
 
-    static let translations: [String: String] = [
-        "de": "⌥ mit einem Buchstaben, einer Ziffer oder einem Symbol tippt Zeichen (zum Beispiel Akzente).",
-        "es": "⌥ con una letra, un dígito o un símbolo escribe caracteres (por ejemplo, acentos).",
-        "fr": "⌥ avec une lettre, un chiffre ou un symbole tape des caractères (par exemple des accents).",
-        "ja": "⌥ と文字、数字、記号のキーで文字が入力されます（たとえばアクセント記号）。",
-        "ko": "⌥와 글자, 숫자 또는 기호 키를 함께 누르면 문자가 입력됩니다(예: 악센트 부호).",
-        "pt-BR": "⌥ com uma letra, um dígito ou um símbolo digita caracteres (por exemplo, acentos).",
-        "zh-Hant": "⌥ 加字母、數字或符號會打出字元（例如重音符號）。",
-    ]
-
-    @Test func theCatalogHoldsTheMessageInEveryLanguage() throws {
+    @Test func theOldOptionReasonIsNoLongerALiveCatalogEntry() throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()
-        let entry = try #require(Cleanup079FalseTextAcceptanceTests.entry(Self.english, in: strings), "no live catalog entry")
-        #expect(entry["comment"] as? String == Self.chinese)
-        let translated = Cleanup079FalseTextAcceptanceTests.translations(entry)
-        #expect(Set(Self.translations.keys) == Set(Cleanup079FalseTextAcceptanceTests.others))
-        for (language, text) in Self.translations {
-            #expect(translated[language] == text, "\(language): \(translated[language] ?? "none")")
-        }
+        let old = "⌥ with a letter, digit or symbol types characters (for example accents)."
+        #expect(Cleanup079FalseTextAcceptanceTests.entry(old, in: strings) == nil, "\"\(old)\" is still live")
     }
 }

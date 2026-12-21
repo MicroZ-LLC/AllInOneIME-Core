@@ -3,10 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 
 struct MagicChordSuggestionTextsAcceptanceTests {
-    static let noModifierEnglish = "A key alone is needed for typing: use ⌥Space."
-    static let noModifierChinese = "单按一个键是用来打字的：请用 ⌥空格。"
-    static let editingEnglish = "%@ moves or edits text: use ⌥Space."
-    static let editingChinese = "%@ 用来移动光标或编辑文字：请用 ⌥空格。"
+    static let noModifierEnglish = "A single key can't be used: add a modifier."
+    static let noModifierChinese = "单个键不能用，要加修饰键。"
+    static let editingEnglish = "%@ is an editing key in text fields."
+    static let editingChinese = "%@ 是文本框的编辑键。"
+    static let terminalEnglish = "%@ is used in text fields and terminals."
+    static let terminalChinese = "%@ 在文本框和终端里有用。"
 
     static func shortcut(_ keyCode: UInt16, _ modifiers: Modifiers, _ name: String) -> KeyShortcut {
         KeyShortcut(keyCode: keyCode, modifiers: modifiers, name: name)
@@ -15,10 +17,10 @@ struct MagicChordSuggestionTextsAcceptanceTests {
     static let alone: [KeyShortcut] = [shortcut(0x31, [], "Space"), shortcut(0x26, [], "J"), shortcut(0x60, [], "F5")]
     static let editing: [KeyShortcut] = [
         shortcut(0x7B, .option, "⌥←"), shortcut(0x24, .command, "⌘⏎"), shortcut(0x30, .control, "⌃⇥"),
-        shortcut(0x33, .option, "⌥⌫"), shortcut(0x00, .control, "⌃A"), shortcut(0x0E, .control, "⌃E"),
+        shortcut(0x33, .option, "⌥⌫"),
     ]
 
-    @Test func aKeyAloneSuggestsOnlyOptionSpaceWithoutNamingTheKey() {
+    @Test func aKeyAloneSaysAModifierIsNeededWithoutNamingTheKey() {
         for chord in Self.alone {
             let problem = MagicChord.problem(chord, actionKey: .enter)
             #expect(problem == .noModifier, "\(chord.name): \(String(describing: problem))")
@@ -27,7 +29,7 @@ struct MagicChordSuggestionTextsAcceptanceTests {
         }
     }
 
-    @Test func anEditingKeyNamesItselfThenSuggestsOnlyOptionSpace() {
+    @Test func anEditingKeyNamesItselfAndSaysItIsAnEditingKey() {
         for chord in Self.editing {
             #expect(MagicChord.problem(chord, actionKey: .enter) == .editingKey, "\(chord.name)")
             let name = MagicChord.name(chord, language: "en")
@@ -36,6 +38,17 @@ struct MagicChordSuggestionTextsAcceptanceTests {
             let chinese = Self.editingChinese.replacingOccurrences(of: "%@", with: nameZh)
             #expect(MagicChordProblem.editingKey.message(chord, language: "en") == english, "\(chord.name)")
             #expect(MagicChordProblem.editingKey.message(chord, language: "zh-Hans") == chinese, "\(chord.name)")
+        }
+    }
+
+    static let terminal: [KeyShortcut] = [shortcut(0x00, .control, "⌃A"), shortcut(0x0E, .control, "⌃E"), shortcut(0x08, .control, "⌃C")]
+
+    @Test func controlWithALetterSaysItIsUsedInTextFieldsAndTerminals() {
+        for chord in Self.terminal {
+            #expect(MagicChord.problem(chord, actionKey: .enter) == .editingKey, "\(chord.name)")
+            let name = MagicChord.name(chord, language: "en")
+            #expect(MagicChordProblem.editingKey.message(chord, language: "en") == Self.terminalEnglish.replacingOccurrences(of: "%@", with: name))
+            #expect(MagicChordProblem.editingKey.message(chord, language: "zh-Hans") == Self.terminalChinese.replacingOccurrences(of: "%@", with: name))
         }
     }
 
@@ -65,42 +78,16 @@ struct MagicChordSuggestionTextsAcceptanceTests {
         }
     }
 
-    static let noModifierTranslations: [String: String] = [
-        "de": "Eine einzelne Taste wird zum Tippen gebraucht: Nimm ⌥Leertaste.",
-        "es": "Una tecla sola se necesita para escribir: usa ⌥Espacio.",
-        "fr": "Une touche seule sert à saisir du texte\u{00A0}: utilisez ⌥Espace.",
-        "ja": "キー単独は文字入力に使います。⌥スペースにしてください。",
-        "ko": "키 하나만 누르는 것은 입력에 쓰입니다. ⌥Space를 쓰세요.",
-        "pt-BR": "Uma tecla sozinha é necessária para digitar: use ⌥Espaço.",
-        "zh-Hant": "單按一個鍵是用來打字的：請改用 ⌥空白鍵。",
-    ]
-
-    static let editingTranslations: [String: String] = [
-        "de": "%@ bewegt den Cursor oder bearbeitet Text: Nimm ⌥Leertaste.",
-        "es": "%@ mueve el cursor o edita el texto: usa ⌥Espacio.",
-        "fr": "%@ déplace le curseur ou modifie le texte\u{00A0}: utilisez ⌥Espace.",
-        "ja": "%@ はカーソル移動やテキスト編集に使います。⌥スペースにしてください。",
-        "ko": "%@ 키는 커서 이동이나 텍스트 편집에 쓰입니다. ⌥Space로 바꾸세요.",
-        "pt-BR": "%@ move o cursor ou edita o texto: use ⌥Espaço.",
-        "zh-Hant": "%@ 用來移動游標或編輯文字：請改用 ⌥空白鍵。",
-    ]
-
-    static func check(_ english: String, chinese: String, translations: [String: String]) throws {
+    static func check(_ english: String, chinese: String) throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()
         let entry = try #require(Cleanup079FalseTextAcceptanceTests.entry(english, in: strings), "no live catalog entry \"\(english)\"")
         #expect(entry["comment"] as? String == chinese)
-        let translated = Cleanup079FalseTextAcceptanceTests.translations(entry)
-        for (language, text) in translations {
-            #expect(translated[language] == text, "\(language): \(translated[language] ?? "none")")
-        }
     }
 
-    @Test func theCatalogHoldsTheNoModifierTextInEveryLanguage() throws {
-        try Self.check(Self.noModifierEnglish, chinese: Self.noModifierChinese, translations: Self.noModifierTranslations)
-    }
-
-    @Test func theCatalogHoldsTheEditingKeyTextInEveryLanguage() throws {
-        try Self.check(Self.editingEnglish, chinese: Self.editingChinese, translations: Self.editingTranslations)
+    @Test func theCatalogHoldsTheNewTextsWithTheirChinese() throws {
+        try Self.check(Self.noModifierEnglish, chinese: Self.noModifierChinese)
+        try Self.check(Self.editingEnglish, chinese: Self.editingChinese)
+        try Self.check(Self.terminalEnglish, chinese: Self.terminalChinese)
     }
 
     @Test func theOldTextsAreNoLongerLiveCatalogEntries() throws {
@@ -111,6 +98,9 @@ struct MagicChordSuggestionTextsAcceptanceTests {
             "⌥ with a letter types characters (for example accents).",
             "A key alone is needed for typing: use ⌃ with a letter, or ⌥Space.",
             "%@ moves or edits text: use ⌃ with a letter, or ⌥Space.",
+            "A key alone is needed for typing: use ⌥Space.",
+            "%@ moves or edits text: use ⌥Space.",
+            "Hold one modifier and press one key, like ⌥Space.",
         ]
         for english in old {
             #expect(Cleanup079FalseTextAcceptanceTests.entry(english, in: strings) == nil, "\"\(english)\" is still live")

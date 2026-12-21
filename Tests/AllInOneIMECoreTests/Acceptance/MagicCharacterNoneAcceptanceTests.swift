@@ -153,10 +153,9 @@ struct MagicCharacterNoneAcceptanceTests {
         }
     }
 
-    @Test func theWarningTextsWhenTheCharacterIsNoneAreForTheCard() {
-        let taker = MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast")
-        let none = MagicKeyText.cardWarning(chord: Chord.chord, takers: [taker], trigger: nil, language: "en")
-        let on = MagicKeyText.cardWarning(chord: Chord.chord, takers: [taker], trigger: "~", language: "en")
-        #expect(none != on && none.contains("no character opens the commands") && on.contains("~ still opens the commands at the start of a line."))
+    @Test func theTakenTextsWhenTheCharacterIsNoneAreForTheCard() {
+        let none = MagicKeyText.cardTakenNext(trigger: nil, language: "en")
+        let on = MagicKeyText.cardTakenNext(trigger: "~", language: "en")
+        #expect(none == "Click Change." && on == "~ still works at line start.", "\(none) / \(on)")
     }
 }

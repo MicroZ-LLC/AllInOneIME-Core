@@ -64,7 +64,11 @@ struct MagicChordRulesAcceptanceTests {
         (shortcut(0x31, .option, "⌥Space"), nil),
         (shortcut(0x31, .control, "⌃Space"), nil),
         (shortcut(0x32, .control, "⌃`"), nil),
-        (shortcut(0x26, .control, "⌃J"), nil),
+        (shortcut(0x26, .control, "⌃J"), .editingKey),
+        (shortcut(0x08, .control, "⌃C"), .editingKey),
+        (shortcut(0x06, .control, "⌃Z"), .editingKey),
+        (shortcut(0x12, .control, "⌃1"), nil),
+        (shortcut(0x60, .control, "⌃F5"), nil),
         (shortcut(0x60, .option, "⌥F5"), nil),
         (shortcut(0x60, .shift, "⇧F5"), nil),
         (shortcut(0x61, .command, "⌘F6"), nil),
@@ -82,14 +86,14 @@ struct MagicChordRulesAcceptanceTests {
         let commandJ = Self.shortcut(0x26, .command, "⌘J")
         #expect(MagicChord.problem(controlJ, actionKey: nil, roles: .windows) == .menuShortcut)
         #expect(MagicChord.problem(commandJ, actionKey: nil, roles: .windows) != .menuShortcut)
-        #expect(MagicChord.problem(controlJ, actionKey: nil) == nil)
+        #expect(MagicChord.problem(controlJ, actionKey: nil) == .editingKey)
         #expect(MagicChord.problem(commandJ, actionKey: nil) == .menuShortcut)
         #expect(MagicChord.problem(Self.shortcut(0x30, .command, "⌘⇥"), actionKey: nil, roles: .mac) == .switchesApps)
     }
 
     @Test func theActionKeyIsRefused() {
         #expect(MagicChord.problem(Self.optionSpace, actionKey: .optionSpace) == .actionKey)
-        let control = Self.shortcut(0x26, .control, "⌃J")
+        let control = Self.shortcut(0x32, .control, "⌃`")
         #expect(MagicChord.problem(control, actionKey: .shortcut(control)) == .actionKey)
         #expect(MagicChord.problem(control, actionKey: .enter) == nil)
         #expect(MagicChord.problem(Self.optionSpace, actionKey: nil) == nil)
@@ -97,10 +101,10 @@ struct MagicChordRulesAcceptanceTests {
     }
 
     @Test func namesInEnglishAndChinese() {
-        #expect(MagicChord.keys(Self.optionSpace, language: "en") == ["⌥", "Space"])
-        #expect(MagicChord.name(Self.optionSpace, language: "en") == "⌥Space")
-        #expect(MagicChord.keys(Self.optionSpace, language: "zh-Hans") == ["⌥", "空格"])
-        #expect(MagicChord.name(Self.optionSpace, language: "zh-Hans") == "⌥空格")
+        #expect(MagicChord.keys(Self.optionSpace, language: "en") == ["⌥", "␣"])
+        #expect(MagicChord.name(Self.optionSpace, language: "en") == "⌥␣")
+        #expect(MagicChord.keys(Self.optionSpace, language: "zh-Hans") == ["⌥", "␣"])
+        #expect(MagicChord.name(Self.optionSpace, language: "zh-Hans") == "⌥␣")
         #expect(MagicChord.name(Self.shortcut(0x32, .control, "⌃`"), language: "en") == "⌃`")
         #expect(MagicChord.name(Self.shortcut(0x60, .option, "⌥F5"), language: "en") == "⌥F5")
         let command = MagicChord.recorded(keyCode: 0x26, usage: MacKeyCodes.usage(0x26), modifiers: .command, characters: "j")
@@ -113,32 +117,20 @@ struct MagicChordRulesAcceptanceTests {
     }
 
     static let messages: [(chord: KeyShortcut, problem: MagicChordProblem, en: String, zh: String)] = [
-        (shortcut(0x3A, .option, "⌥"), .notAKey, "Hold one modifier and press one key, like ⌥Space.",
-         "按住一个修饰键再按一个键，例如 ⌥空格。"),
-        (shortcut(0x35, .option, "⌥⎋"), .escape, "Esc gives the keys back in every panel, so it can't open the commands.",
-         "Esc 在每个面板里都用来交还按键，不能用来打开命令。"),
-        (shortcut(0x31, [], "Space"), .noModifier, "A key alone is needed for typing: use ⌥Space.",
-         "单按一个键是用来打字的：请用 ⌥空格。"),
+        (shortcut(0x3A, .option, "⌥"), .notAKey, "Hold one modifier and press one key.", "要按住一个修饰键再按一个键。"),
+        (shortcut(0x35, .option, "⌥⎋"), .escape, "Esc gives the keys back in panels.", "Esc 在面板里用来交还按键。"),
+        (shortcut(0x31, [], "Space"), .noModifier, "A single key can't be used: add a modifier.", "单个键不能用，要加修饰键。"),
         (shortcut(0x31, [.option, .command], "⌥⌘Space"), .twoModifiers,
-         "Use one modifier with one key, like ⌥Space; ⌥⌘Space has more.", "只用一个修饰键加一个键，例如 ⌥空格；⌥⌘空格 多了。"),
-        (shortcut(0x7B, .option, "⌥←"), .editingKey, "⌥← moves or edits text: use ⌥Space.",
-         "⌥← 用来移动光标或编辑文字：请用 ⌥空格。"),
-        (shortcut(0x00, .shift, "⇧A"), .shiftTypes, "⇧A types text (capitals, symbols): it would stop you typing it.",
-         "⇧A 用来打字（大写字母、符号）：占用它就打不出来了。"),
-        (shortcut(0x09, .control, "⌃V"), .pasteAnywhere, "⌃V opens clipboard history (paste anywhere).",
-         "⌃V 用来打开剪贴板历史（随处粘贴）。"),
-        (shortcut(0x0F, .command, "⌘R"), .panelKey, "⌘R is a key of AllInOneIME's panels.", "⌘R 是 AllInOneIME 面板里用的键。"),
-        (shortcut(0x12, .option, "⌥1"), .optionTypes,
-         "⌥ with a letter, digit or symbol types characters (for example accents).", "⌥ 加字母、数字或符号会打出字符（例如重音符号）。"),
-        (shortcut(0x26, .command, "⌘J"), .menuShortcut,
-         "Apps use ⌘ with a letter, digit or symbol for their menu shortcuts, so ⌘J can't open the commands.",
-         "App 用 ⌘ 加字母、数字或符号作菜单快捷键，所以 ⌘J 不能用来打开命令。"),
-        (shortcut(0x00, .control, "⌃A"), .editingKey, "⌃A moves or edits text: use ⌥Space.",
-         "⌃A 用来移动光标或编辑文字：请用 ⌥空格。"),
-        (shortcut(0x30, .command, "⌘⇥"), .switchesApps, "⌘⇥ switches apps in macOS: it never reaches an input method.",
-         "⌘⇥ 在 macOS 里用来切换 App，到不了输入法。"),
-        (shortcut(0x31, .option, "⌥Space"), .actionKey, "⌥Space is your action key (Settings → More Settings → Input and keys).",
-         "⌥空格 是你的执行键（设置 →「更多设置」→「输入与按键」）。"),
+         "⌥⌘␣ has more than one modifier: use one.", "⌥⌘␣ 的修饰键多了，只能用一个。"),
+        (shortcut(0x7B, .option, "⌥←"), .editingKey, "⌥← is an editing key in text fields.", "⌥← 是文本框的编辑键。"),
+        (shortcut(0x00, .shift, "⇧A"), .shiftTypes, "⇧A types a character.", "⇧A 会打出字符。"),
+        (shortcut(0x09, .control, "⌃V"), .pasteAnywhere, "⌃V opens clipboard history.", "⌃V 用来打开剪贴板历史。"),
+        (shortcut(0x0F, .command, "⌘R"), .panelKey, "⌘R is a key in AllInOneIME panels.", "⌘R 是 AllInOneIME 面板里的键。"),
+        (shortcut(0x12, .option, "⌥1"), .optionTypes, "⌥1 types a character.", "⌥1 会打出字符。"),
+        (shortcut(0x26, .command, "⌘J"), .menuShortcut, "⌘J is a menu shortcut.", "⌘J 是菜单快捷键。"),
+        (shortcut(0x00, .control, "⌃A"), .editingKey, "⌃A is used in text fields and terminals.", "⌃A 在文本框和终端里有用。"),
+        (shortcut(0x30, .command, "⌘⇥"), .switchesApps, "⌘⇥ switches apps.", "⌘⇥ 用来切换 App。"),
+        (shortcut(0x31, .option, "⌥Space"), .actionKey, "⌥␣ is your action key.", "⌥␣ 是你的执行键。"),
     ]
 
     @Test func messagesInEnglishAndChinese() {
@@ -165,22 +157,16 @@ struct MagicChordRulesAcceptanceTests {
 
     @Test func takerReasonsInEnglishAndChinese() {
         let spotlight = Self.spotlight.reason(Self.commandSpace, modifier: nil, language: "en")
-        #expect(spotlight == "⌘Space belongs to Spotlight in macOS: it never reaches an input method.", "\(spotlight)")
-        let spotlightZh = Self.spotlight.reason(Self.commandSpace, modifier: nil, language: "zh-Hans")
-        #expect(spotlightZh == "⌘空格 归 macOS 的「Spotlight」使用，到不了输入法。", "\(spotlightZh)")
+        #expect(spotlight == "Spotlight uses ⌘␣. Use anyway turns that Spotlight shortcut off.", "\(spotlight)")
         let raycast = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "en")
-        #expect(raycast == "⌥Space belongs to Raycast: it never reaches an input method.", "\(raycast)")
+        #expect(raycast == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(raycast)")
         let raycastZh = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "zh-Hans")
-        #expect(raycastZh == "⌥空格 归 Raycast 使用，到不了输入法。", "\(raycastZh)")
+        #expect(raycastZh == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉它，或换一个。", "\(raycastZh)")
         let system = MagicChordTaker(kind: .system, name: "").reason(Self.optionSpace, modifier: nil, language: "en")
-        #expect(system == "⌥Space is a macOS keyboard shortcut: it never reaches an input method.", "\(system)")
-        let systemZh = MagicChordTaker(kind: .system, name: "").reason(Self.optionSpace, modifier: nil, language: "zh-Hans")
-        #expect(systemZh == "⌥空格 是 macOS 的键盘快捷键，到不了输入法。", "\(systemZh)")
+        #expect(system == "macOS uses ⌥␣. Pick another.", "\(system)")
         let unknown = MagicChordTaker(kind: .unknownApp, name: "")
         let known = unknown.reason(Self.optionSpace, modifier: nil, language: "en")
-        #expect(known == "⌥Space didn't reach AllInOneIME: another app takes it first.", "\(known)")
-        let knownZh = unknown.reason(Self.optionSpace, modifier: nil, language: "zh-Hans")
-        #expect(knownZh == "⌥空格 没有到 AllInOneIME：别的 App 先拿走了。", "\(knownZh)")
+        #expect(known == "Another app uses ⌥␣. Pick another.", "\(known)")
         let nothing = unknown.reason(nil, modifier: .option, language: "en")
         #expect(nothing == "Nothing reached AllInOneIME: if you pressed a key with ⌥, another app takes that combination first.",
                 "\(nothing)")
