@@ -119,13 +119,17 @@ public struct ReplyContext: Equatable, Sendable {
 public enum ReplyParser {
     public static let maxReplies = 3
 
-    public static func parse(_ text: String, isFinal: Bool) -> [CandidateLine] {
+    public static func parse(_ text: String, isFinal: Bool, appClass: AppClass = .chat) -> [CandidateLine] {
         var lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
         if !isFinal, let last = lines.last, separatorMark(last) != nil { lines.removeLast() }
         var parts: [[String]] = [[]]
         for line in lines {
             if isSeparator(line) { parts.append([]) } else { parts[parts.count - 1].append(line) }
+        }
+        if isFinal, parts.count == 1, appClass == .chat {
+            let blocks = blankLineBlocks(lines)
+            if blocks.count == maxReplies { parts = blocks }
         }
         let open = isFinal ? nil : parts.indices.last
         var out: [CandidateLine] = []
@@ -134,6 +138,10 @@ public enum ReplyParser {
             if !reply.isEmpty { out.append(CandidateLine(reply, isComplete: index != open)) }
         }
         return out
+    }
+
+    private static func blankLineBlocks(_ lines: [String]) -> [[String]] {
+        lines.split { $0.allSatisfy(\.isWhitespace) }.map(Array.init)
     }
 
     static func isSeparator(_ line: String) -> Bool {
@@ -336,7 +344,7 @@ extension Converter {
         let request = Prompt.replyRequest(input: input, tone: tone, appClass: appClass, config: config, turns: turns)
         let stream = self.stream(redaction?.protect(request, sent: lastMessage) ?? request, route)
         func replies(_ text: String, final: Bool) -> ConversionResult {
-            let parsed = ReplyParser.parse(text, isFinal: final)
+            let parsed = ReplyParser.parse(text, isFinal: final, appClass: appClass)
             return ConversionResult(versions: parsed.map { line in
                 CandidateLine(redaction?.restore(line.text, complete: line.isComplete) ?? line.text, isComplete: line.isComplete)
             })

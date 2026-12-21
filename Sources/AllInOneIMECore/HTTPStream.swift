@@ -355,6 +355,7 @@ extension URLSessionTask {
             guard !isDone() else { return }
             cancel()
             let deadline = Date().addingTimeInterval(30)
+            // swiftlint:disable:next blocking_call - the session's own delegate queue, never the main thread
             while error == nil, state != .completed, Date() < deadline { Thread.sleep(forTimeInterval: 0.0005) }
         }
     }
