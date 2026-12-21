@@ -280,7 +280,6 @@ struct OneAtKeyAloneTests {
                 let settles: [(String, (Field) -> Void)] = [
                     ("the read with none", { $0.host.answerFieldReads() }),
                     ("the read giving up", { $0.host.selectionReadsGiveUp() }),
-                    ("a key", { #expect($0.host.press(FakeHost.space), "\(place): Space goes on in the text") }),
                 ]
                 for (way, settle) in settles {
                     let field = reading(trigger, english: english)
@@ -294,6 +293,17 @@ struct OneAtKeyAloneTests {
                             "\(place), \(way): \(field.composer.draft) | \(field.host.document)")
                     #expect(!field.composer.selectionPending && field.composer.parkedForSelection == nil && field.host.platformActions.isEmpty)
                 }
+
+                let plain = reading(trigger, english: english)
+                plain.host.press(FakeHost.down)
+                plain.host.press(FakeHost.space)
+                let typedOn = reading(trigger, english: english)
+                typedOn.host.press(FakeHost.down)
+                typedOn.host.press(FakeHost.enter)
+                #expect(typedOn.host.press(FakeHost.space), "\(place): Space goes on in the text")
+                #expect(typedOn.composer.draftCommand == nil && !typedOn.composer.isLevelTwo && typedOn.model.requests.isEmpty, "\(place)")
+                #expect(typedOn.composer.draft == plain.composer.draft && typedOn.host.document == plain.host.document,
+                        "\(place): \(typedOn.composer.draft) | \(typedOn.host.document)")
 
                 let space = reading(trigger, english: english)
                 #expect(space.rows.first == .command(.improve), "\(place): \(space.rows.map(\.id))")
