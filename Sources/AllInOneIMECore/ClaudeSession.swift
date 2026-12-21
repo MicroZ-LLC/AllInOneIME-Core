@@ -120,7 +120,7 @@ public enum ClaudeSession {
         if servers != nil, let allowed = tools.firstIndex(of: "--allowedTools") { tools[allowed + 1] += "," + mcp.claudeTools.joined(separator: ",") }
         return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
             + (resume ? ["--resume", sessionID] : ["--session-id", sessionID]) + ["--name", SessionAgent.sessionName]
-            + tools + ["--permission-mode", "dontAsk",
+            + tools + ["--permission-mode", "dontAsk", "--append-system-prompt", Prompt.sessionDraftsRule,
                "--setting-sources", "project"] + settingsArguments(settings) + ["--strict-mcp-config"]
             + (servers.map { ["--mcp-config", $0.path] } ?? [])
     }
@@ -159,7 +159,7 @@ public enum ClaudeSession {
     }
 
     public static func message(_ message: String, guide: String?) -> String {
-        (guide.map { message + "\n\n" + Prompt.userGuide($0) } ?? message) + "\n\n(" + Prompt.draftsRule + ")"
+        guide.map { message + "\n\n" + Prompt.userGuide($0) } ?? message
     }
 
     public static func fingerprint(_ answer: String) -> String {
