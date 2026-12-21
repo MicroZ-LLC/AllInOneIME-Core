@@ -123,15 +123,16 @@ struct QuestionScreenshotDatesTests {
     }
 
     @Test(arguments: Shot.allCases, Destination.allCases)
-    func aHandOffSaysWhenAFollowUpsChatScreenshotHasNoDate(_ shot: Shot, _ destination: Destination) throws {
+    func aHandOffLeavesOutAFollowUpsScreenshotAndItsDateNote(_ shot: Shot, _ destination: Destination) throws {
         let c = try asked("what is rust", screenshot: nil).composer
         _ = try followUp(c, "and this", screenshot: shot.text)
         answer(c, id: 2)
         let prompt = try handedOn(c, to: destination)
         #expect(prompt.contains("what is rust") && prompt.contains("and this"), "\(prompt)")
-        let count = shot.saysUndated ? 1 : 0
-        #expect(times(Prompt.undatedMessages, in: prompt) == count, "\(prompt)")
-        #expect(times(Prompt.undatedMessages, in: outsideTheQuotes(outsideTheScreenshotTags(prompt))) == count, "\(prompt)")
+        for line in shot.lines {
+            #expect(!prompt.contains(line.text), "\(prompt)")
+        }
+        #expect(times(Prompt.undatedMessages, in: prompt) == 0, "\(prompt)")
     }
 
     @Test(FrontContextSwitchedOn())
