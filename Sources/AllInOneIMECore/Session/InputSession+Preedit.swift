@@ -2,6 +2,7 @@ import Foundation
 
 extension InputSession {
     func left(_ event: SessionEvent) {
+        defer { followBefore() }
         if case .pointerDown = event { autoLanguageClicked() }
         if keptDraft != nil {
             if case .pointerDown = event { return }

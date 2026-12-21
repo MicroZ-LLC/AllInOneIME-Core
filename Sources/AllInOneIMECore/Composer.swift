@@ -556,7 +556,7 @@ public final class Composer {
         return draft.hasPrefix(header) ? header.count : 0
     }
 
-    private var beforeCursor: Substring { draft.dropLast(tail.count) }
+    var beforeCursor: Substring { draft.dropLast(tail.count) }
 
     var cursorTailCount: Int { tail.count }
 
