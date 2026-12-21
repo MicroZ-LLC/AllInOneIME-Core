@@ -24,17 +24,29 @@ public enum MagicChord {
         if kinds == .option, key == .character { return .optionTypes }
         if takenByPanels(chord, kinds: kinds, roles: roles) { return .panelKey }
         if kinds == Modifiers.kind(roles.primary), key == .character, chord.usage != 0x35 { return .menuShortcut }
-        if kinds == .control, textEditingLetters.contains(chord.usage) { return .editingKey }
+        if kinds == .control, Self.letterUsages.contains(chord.usage) { return .editingKey }
         return isActionKey(chord, actionKey) ? .actionKey : nil
     }
 
     public static func keys(_ chord: KeyShortcut, language: String) -> [String] {
-        let symbols = symbols(chord.modifiers.intersection(KeyShortcut.kinds))
-        return [symbols, label(chord, language: language)].filter { !$0.isEmpty }
+        parts(chord, language: language, spoken: false)
     }
 
     public static func name(_ chord: KeyShortcut, language: String) -> String {
         keys(chord, language: language).joined()
+    }
+
+    public static func spokenName(_ chord: KeyShortcut, language: String) -> String {
+        parts(chord, language: language, spoken: true).joined()
+    }
+
+    public static func isRecommended(_ chord: KeyShortcut?) -> Bool {
+        guard let chord else { return false }
+        return chord.usage == recommended.usage && chord.modifiers.intersection(KeyShortcut.kinds) == .option
+    }
+
+    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker]) -> KeyShortcut? {
+        check(recommended, actionKey: actionKey, takers: takers) == .free ? recommended : nil
     }
 
     public static func check(_ chord: KeyShortcut, actionKey: ActionKey?, takers: [MagicChordTaker]) -> MagicChordCheck {
@@ -42,9 +54,14 @@ public enum MagicChord {
         return takers.isEmpty ? .free : .taken(takers)
     }
 
-    static func label(_ chord: KeyShortcut, language: String) -> String {
+    private static func parts(_ chord: KeyShortcut, language: String, spoken: Bool) -> [String] {
+        let symbols = symbols(chord.modifiers.intersection(KeyShortcut.kinds))
+        return [symbols, label(chord, language: language, spoken: spoken)].filter { !$0.isEmpty }
+    }
+
+    static func label(_ chord: KeyShortcut, language: String, spoken: Bool) -> String {
         let key = key(of: chord)
-        if let named = namedLabel(key, language: language) { return named }
+        if let named = namedLabel(key, language: language, spoken: spoken) { return named }
         let symbols = symbols(chord.modifiers.intersection(KeyShortcut.kinds))
         let written = chord.name.hasPrefix(symbols) ? String(chord.name.dropFirst(symbols.count)) : chord.name
         return key == .character ? printable(written) ?? usLabel(chord.usage) ?? "" : written
@@ -70,7 +87,7 @@ public enum MagicChord {
         kinds == Modifiers.kind(roles.primary) && chord.usage == 0x15
     }
 
-    private static let textEditingLetters: Set<UInt16> = [0x04, 0x05, 0x07, 0x08, 0x09, 0x0B, 0x0E, 0x11, 0x12, 0x13, 0x17, 0x1C]
+    static let letterUsages: ClosedRange<UInt16> = 0x04...0x1D
 
     private static func isActionKey(_ chord: KeyShortcut, _ actionKey: ActionKey?) -> Bool {
         let kinds = chord.modifiers.intersection(KeyShortcut.kinds)
@@ -81,9 +98,9 @@ public enum MagicChord {
         }
     }
 
-    private static func namedLabel(_ key: Key, language: String) -> String? {
+    private static func namedLabel(_ key: Key, language: String, spoken: Bool = true) -> String? {
         switch key {
-        case .space: return InterfaceWords(language: language).tr("空格", "Space")
+        case .space: return spoken ? InterfaceWords(language: language).tr("空格", "Space") : "␣"
         case let .f(number): return "F\(number)"
         case .enter: return "⏎"
         case .keypadEnter: return "⌤"

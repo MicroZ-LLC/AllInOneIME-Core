@@ -1,22 +1,51 @@
 import Foundation
 
 public enum MagicKeyText {
-    public static func cardNote(chord: KeyShortcut?, language: String) -> String {
+    public static func cardLine(chord: KeyShortcut?, trigger: String, language: String) -> String {
         let t = InterfaceWords(language: language)
-        guard chord != nil else { return t.tr("行首打它，打开命令。", "Typed at the start of a line, it opens the commands.") }
-        return t.tr("在哪里按都能打开命令。", "Pressed anywhere, it opens the commands.")
+        guard let chord else { return t.tr("在行首输入 \(trigger)，打开命令面板。", "Type \(trigger) at line start to open the command panel.") }
+        let shown = MagicChord.name(chord, language: language)
+        return t.tr("在任意位置按 \(shown)，打开命令面板。", "Press \(shown) anywhere to open the command panel.")
     }
 
-    public static func cardWarning(chord: KeyShortcut, takers: [MagicChordTaker], trigger: String?, language: String) -> String {
+    public static func cardExample(language: String) -> String {
+        InterfaceWords(language: language).tr("例如 ", "e.g. ").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public static func cardAlsoCharacter(trigger: String, language: String) -> String {
+        InterfaceWords(language: language).tr("行首打 \(trigger) 也行", "\(trigger) at line start works too")
+    }
+
+    public static func cardTaken(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
+        sentences(takers.map { takenBy($0, chord: chord, language: language) }, language: language)
+    }
+
+    public static func cardTakenNext(trigger: String?, language: String) -> String {
         let t = InterfaceWords(language: language)
+        guard let trigger else { return t.tr("请点「更换」。", "Click Change.") }
+        return t.tr("行首打 \(trigger) 仍可用。", "\(trigger) still works at line start.")
+    }
+
+    public static func takenBy(_ taker: MagicChordTaker, chord: KeyShortcut, language: String) -> String {
+        let t = InterfaceWords(language: language)
+        let name = takerName(taker, language: language)
         let shown = MagicChord.name(chord, language: language)
-        let names = takers.map { takerName($0, language: language) }.joined(separator: t.chinese ? "、" : ", ")
-        guard let trigger else {
-            return t.tr("现在 \(shown) 到不了 AllInOneIME（\(names)），也没有字符能打开命令：请点「更换」，选一个字符或别的组合键。",
-                        "Right now \(shown) doesn't reach AllInOneIME (\(names)), and no character opens the commands: click Change to pick a character or another key combination.")
-        }
-        return t.tr("现在 \(shown) 到不了 AllInOneIME（\(names)）。在行首打 \(trigger) 照样能打开命令。",
-                    "Right now \(shown) doesn't reach AllInOneIME (\(names)). \(trigger) still opens the commands at the start of a line.")
+        return t.tr("\(chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)。", "\(name) uses \(shown).")
+    }
+
+    public static func sentences(_ parts: [String], language: String) -> String {
+        let compact = InterfaceLanguage.isChinese(language) || language == "ja" || language.hasPrefix("ja-")
+        return parts.joined(separator: compact ? "" : " ")
+    }
+
+    static func chineseSpaced(_ name: String, leading: Bool, trailing: Bool) -> String {
+        let before = leading && name.unicodeScalars.first.map(isAsciiWordScalar) == true ? " " : ""
+        let after = trailing && name.unicodeScalars.last.map(isAsciiWordScalar) == true ? " " : ""
+        return before + name + after
+    }
+
+    private static func isAsciiWordScalar(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.isASCII && CharacterSet.alphanumerics.contains(scalar)
     }
 
     public static func weekHint(chord: KeyShortcut, language: String) -> String {
@@ -69,10 +98,10 @@ public enum MagicKeyText {
         "com.runningwithcrayons.Alfred": "Alfred Preferences → General → Alfred Hotkey",
     ]
 
-    private static func takerName(_ taker: MagicChordTaker, language: String) -> String {
+    static func takerName(_ taker: MagicChordTaker, language: String) -> String {
         let t = InterfaceWords(language: language)
         switch taker.kind {
-        case .unknownApp: return t.tr("别的 App", "another app")
+        case .unknownApp: return t.tr("别的 App", "Another app")
         case .system: return "macOS"
         case .systemHotkey, .app: return taker.name
         }

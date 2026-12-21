@@ -2170,6 +2170,100 @@
         }
       }
     },
+    "“%@” can't be used any more. Type another symbol, for example %@." : {
+      "comment" : "“%@” 不能再用了。请输入别的符号，例如 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ geht nicht mehr. Tippe ein anderes Symbol, zum Beispiel %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» ya no se puede usar. Escribe otro símbolo, por ejemplo %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %1$@ » ne peut plus servir. Tapez un autre symbole, par exemple %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」はもう使えません。別の記号を入力してください（例：%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”은(는) 더 이상 쓸 수 없습니다. 다른 기호를 입력하세요. 예: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” não pode mais ser usado. Digite outro símbolo, por exemplo %2$@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」不能再用了。請輸入別的符號，例如 %2$@。"
+          }
+        }
+      }
+    },
+    "“%@” can't be used. Type a symbol, for example %@." : {
+      "comment" : "“%@” 不能用。请输入一个符号，例如 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ geht nicht. Tippe ein Symbol, zum Beispiel %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» no se puede usar. Escribe un símbolo, por ejemplo %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %1$@ » ne peut pas servir. Tapez un symbole, par exemple %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」は使えません。記号を入力してください（例：%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”은(는) 쓸 수 없습니다. 기호를 입력하세요. 예: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” não pode ser usado. Digite um símbolo, por exemplo %2$@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」不能用。請輸入一個符號，例如 %2$@。"
+          }
+        }
+      }
+    },
     "“%@” is missing" : {
       "comment" : "缺少「%@」",
       "localizations" : {
@@ -2213,6 +2307,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少「%@」"
+          }
+        }
+      }
+    },
+    "“%@” is needed for typing. Type another symbol, for example %@." : {
+      "comment" : "“%@” 打字时要用。请输入别的符号，例如 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ wird zum Tippen gebraucht. Tippe ein anderes Symbol, zum Beispiel %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» se necesita para escribir. Escribe otro símbolo, por ejemplo %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %1$@ » sert à la saisie. Tapez un autre symbole, par exemple %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」は入力に使います。別の記号を入力してください（例：%2$@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”은(는) 입력에 필요합니다. 다른 기호를 입력하세요. 예: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” é necessário para digitar. Digite outro símbolo, por exemplo %2$@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」打字時要用。請輸入別的符號，例如 %2$@。"
           }
         }
       }
@@ -4149,8 +4290,56 @@
         }
       }
     },
+    "%@ at line start works too" : {
+      "comment" : "行首打 %@ 也行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ am Zeilenanfang geht auch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ al inicio de la línea también sirve"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en début de ligne marche aussi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行頭の %@ でも開けます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "줄 시작의 %@ 키도 됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no início da linha também funciona"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行首輸入 %@ 也行"
+          }
+        }
+      }
+    },
     "%@ belongs to %@ in macOS: it never reaches an input method." : {
       "comment" : "%@ 归 macOS 的「%@」使用，到不了输入法。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4198,6 +4387,7 @@
     },
     "%@ belongs to %@: it never reaches an input method." : {
       "comment" : "%@ 归 %@ 使用，到不了输入法。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4905,6 +5095,7 @@
     },
     "%@ didn't reach AllInOneIME: another app takes it first." : {
       "comment" : "%@ 没有到 AllInOneIME：别的 App 先拿走了。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5181,6 +5372,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 小時"
+          }
+        }
+      }
+    },
+    "%@ has more than one modifier: use one." : {
+      "comment" : "%@ 的修饰键多了，只能用一个。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat mehr als eine Sondertaste: Nimm nur eine."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene más de una tecla modificadora: usa solo una."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a plus d’une touche de modification : n’en utilisez qu’une."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は修飾キーが多すぎます。1つだけにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에는 보조 키가 너무 많습니다. 하나만 쓰세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tem mais de uma tecla modificadora: use só uma."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的修飾鍵多了，只能用一個。"
           }
         }
       }
@@ -5655,8 +5893,56 @@
         }
       }
     },
+    "%@ is a key in AllInOneIME panels." : {
+      "comment" : "%@ 是 AllInOneIME 面板里的键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist eine Taste der AllInOneIME-Fenster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es una tecla de los paneles de AllInOneIME."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est une touche des panneaux d’AllInOneIME."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は AllInOneIME のパネルで使うキーです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 AllInOneIME 패널에서 쓰는 키입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é uma tecla dos painéis do AllInOneIME."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 是 AllInOneIME 面板裡的鍵。"
+          }
+        }
+      }
+    },
     "%@ is a key of AllInOneIME's panels." : {
       "comment" : "%@ 是 AllInOneIME 面板里用的键。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5704,6 +5990,7 @@
     },
     "%@ is a macOS keyboard shortcut: it never reaches an input method." : {
       "comment" : "%@ 是 macOS 的键盘快捷键，到不了输入法。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5745,6 +6032,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 是 macOS 的鍵盤快速鍵，到不了輸入法。"
+          }
+        }
+      }
+    },
+    "%@ is a menu shortcut." : {
+      "comment" : "%@ 是菜单快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist ein Menükurzbefehl."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es un atajo de menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est un raccourci de menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はメニューのショートカットです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 메뉴 단축키입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é um atalho de menu."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 是選單快速鍵。"
           }
         }
       }
@@ -5840,6 +6174,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 是每個 App 都會用的 macOS 標準快速鍵，到不了輸入法。"
+          }
+        }
+      }
+    },
+    "%@ is an editing key in text fields." : {
+      "comment" : "%@ 是文本框的编辑键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist eine Bearbeitungstaste in Textfeldern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es una tecla de edición en los campos de texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est une touche d’édition dans les champs de texte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はテキストフィールドの編集キーです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 텍스트 필드의 편집 키입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é uma tecla de edição nos campos de texto."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 是文字框的編輯鍵。"
           }
         }
       }
@@ -6080,6 +6461,53 @@
         }
       }
     },
+    "%@ is used in text fields and terminals." : {
+      "comment" : "%@ 在文本框和终端里有用。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird in Textfeldern und Terminals gebraucht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se usa en los campos de texto y los terminales."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sert dans les champs de texte et les terminaux."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はテキストフィールドやターミナルで使われます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 텍스트 필드와 터미널에서 쓰입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é usado em campos de texto e terminais."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 在文字框和終端機裡有用。"
+          }
+        }
+      }
+    },
     "%@ is writing the report…" : {
       "comment" : "%@ 在写问题报告…",
       "localizations" : {
@@ -6176,6 +6604,7 @@
     },
     "%@ is your action key (Settings → More Settings → Input and keys)." : {
       "comment" : "%@ 是你的执行键（设置 →「更多设置」→「输入与按键」）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6217,6 +6646,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 是你的執行鍵（設定 →「更多設定」→「輸入與按鍵」）。"
+          }
+        }
+      }
+    },
+    "%@ is your action key." : {
+      "comment" : "%@ 是你的执行键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist deine Ausführungstaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es tu tecla de acción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est votre touche d’action."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は実行キーです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 실행 키입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é a sua tecla de ação."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 是你的執行鍵。"
           }
         }
       }
@@ -7074,6 +7550,7 @@
     },
     "%@ moves or edits text: use ⌥Space." : {
       "comment" : "%@ 用来移动光标或编辑文字：请用 ⌥空格。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7498,6 +7975,7 @@
     },
     "%@ opens clipboard history (paste anywhere)." : {
       "comment" : "%@ 用来打开剪贴板历史（随处粘贴）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7539,6 +8017,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 用來開啟剪貼簿記錄（隨處貼上）。"
+          }
+        }
+      }
+    },
+    "%@ opens clipboard history." : {
+      "comment" : "%@ 用来打开剪贴板历史。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ öffnet den Zwischenablageverlauf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ abre el historial del portapapeles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ouvre l’historique du presse-papiers."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はクリップボード履歴を開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 클립보드 기록을 엽니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ abre o histórico da área de transferência."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用來開啟剪貼簿記錄。"
           }
         }
       }
@@ -8673,8 +9198,56 @@
         }
       }
     },
+    "%@ still works at line start." : {
+      "comment" : "行首打 %@ 仍可用。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ am Zeilenanfang funktioniert weiterhin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ al inicio de la línea sigue funcionando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en début de ligne fonctionne toujours."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行頭の %@ は引き続き使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "줄 시작의 %@ 키는 계속 쓸 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no início da linha continua funcionando."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在行首輸入 %@ 仍可使用。"
+          }
+        }
+      }
+    },
     "%@ switches apps in macOS: it never reaches an input method." : {
       "comment" : "%@ 在 macOS 里用来切换 App，到不了输入法。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8716,6 +9289,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 在 macOS 裡用來切換 App，到不了輸入法。"
+          }
+        }
+      }
+    },
+    "%@ switches apps." : {
+      "comment" : "%@ 用来切换 App。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wechselt die App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambia de app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ change d’app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は App の切り替えに使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 앱 전환에 쓰입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ alterna entre apps."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用來切換 App。"
           }
         }
       }
@@ -8908,8 +9528,56 @@
         }
       }
     },
+    "%@ types a character." : {
+      "comment" : "%@ 会打出字符。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tippt ein Zeichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ escribe un carácter."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tape un caractère."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は文字を入力します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 문자를 입력합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ digita um caractere."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 會打出字元。"
+          }
+        }
+      }
+    },
     "%@ types text (capitals, symbols): it would stop you typing it." : {
       "comment" : "%@ 用来打字（大写字母、符号）：占用它就打不出来了。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8951,6 +9619,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 用來打字（大寫字母、符號）：佔用它就打不出來了。"
+          }
+        }
+      }
+    },
+    "%@ uses %@." : {
+      "comment" : "%@占用了 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ verwendet %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usa %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ utilise %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ が %2$@ を使っています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@에서 %2$@ 키를 사용합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usa %2$@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 佔用了 %2$@。"
           }
         }
       }
@@ -10042,6 +10757,7 @@
     },
     "⌥ with a letter, digit or symbol types characters (for example accents)." : {
       "comment" : "⌥ 加字母、数字或符号会打出字符（例如重音符号）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11598,6 +12314,7 @@
     },
     "A key alone is needed for typing: use ⌥Space." : {
       "comment" : "单按一个键是用来打字的：请用 ⌥空格。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12156,6 +12873,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一項設定"
+          }
+        }
+      }
+    },
+    "A single key can't be used: add a modifier." : {
+      "comment" : "单个键不能用，要加修饰键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzelne Taste geht nicht: Nimm eine Sondertaste dazu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sola tecla no sirve: añade una tecla modificadora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une touche seule ne convient pas : ajoutez une touche de modification."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キー1つだけでは使えません。修飾キーを加えてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 하나만으로는 쓸 수 없습니다. 보조 키를 더하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma tecla sozinha não serve: adicione uma tecla modificadora."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單個鍵不能用，要加修飾鍵。"
           }
         }
       }
@@ -15113,6 +15877,7 @@
     },
     "another app" : {
       "comment" : "别的 App",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15148,6 +15913,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "outro app"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別的 App"
+          }
+        }
+      }
+    },
+    "Another app" : {
+      "comment" : "别的 App",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのApp"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 앱"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro app"
           }
         },
         "zh-Hant" : {
@@ -16110,6 +16922,7 @@
     },
     "Apps use ⌘ with a letter, digit or symbol for their menu shortcuts, so %@ can't open the commands." : {
       "comment" : "App 用 ⌘ 加字母、数字或符号作菜单快捷键，所以 %@ 不能用来打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19654,6 +20467,53 @@
         }
       }
     },
+    "Change it in %@, or pick another." : {
+      "comment" : "请在 %@ 里改掉它，或换一个。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändere sie in %@ oder wähle eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cámbiala en %@ o elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiez-la dans %@ ou choisissez-en une autre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で変更するか、別のものを選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에서 바꾸거나 다른 키를 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altere-a no %@ ou escolha outra."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在 %@ 裡改掉它，或換一個。"
+          }
+        }
+      }
+    },
     "change it in Settings → Advanced (output tokens, timeout, temperature)" : {
       "comment" : "在设置 → 高级里改（最多输出 tokens、超时、temperature）",
       "extractionState" : "stale",
@@ -21354,6 +22214,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude 工作階段：輸入法自己的一個 Claude Code 工作階段，使用你的 Claude 訂閱，記得以前問過的問題。改寫、翻譯、自動完成一律使用上面的 AI 服務。"
+          }
+        }
+      }
+    },
+    "Click Change." : {
+      "comment" : "请点「更换」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf „Ändern“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en «Cambiar»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Changer »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「変更」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘변경’을 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em “Alterar”."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請點「更換」。"
           }
         }
       }
@@ -26906,6 +27813,7 @@
     },
     "Esc gives the keys back in every panel, so it can't open the commands." : {
       "comment" : "Esc 在每个面板里都用来交还按键，不能用来打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26947,6 +27855,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esc 在每個面板裡都用來交還按鍵，不能用來開啟指令。"
+          }
+        }
+      }
+    },
+    "Esc gives the keys back in panels." : {
+      "comment" : "Esc 在面板里用来交还按键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc gibt in den Fenstern die Tasten zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc devuelve las teclas en los paneles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échap rend les touches dans les panneaux."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc はパネルでキーを返すのに使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc는 패널에서 키를 돌려줄 때 씁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc devolve as teclas nos painéis."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc 在面板裡用來交還按鍵。"
           }
         }
       }
@@ -30087,6 +31042,7 @@
     },
     "Hold one modifier and press one key, like ⌥Space." : {
       "comment" : "按住一个修饰键再按一个键，例如 ⌥空格。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30128,6 +31084,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按住一個修飾鍵再按一個鍵，例如 ⌥空白鍵。"
+          }
+        }
+      }
+    },
+    "Hold one modifier and press one key." : {
+      "comment" : "要按住一个修饰键再按一个键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte eine Sondertaste gedrückt und drücke eine Taste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada una tecla modificadora y pulsa una tecla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez une touche de modification et appuyez sur une touche."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修飾キーを1つ押したまま、キーを1つ押してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보조 키 하나를 누른 채 키 하나를 누르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure uma tecla modificadora e pressione uma tecla."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要按住一個修飾鍵再按一個鍵。"
           }
         }
       }
@@ -44273,6 +45276,53 @@
         }
       }
     },
+    "Pick another." : {
+      "comment" : "请换一个。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-en une autre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のものを選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 키를 고르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha outra."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請換一個。"
+          }
+        }
+      }
+    },
     "Pick at least %@" : {
       "comment" : "至少选 %@ 个",
       "localizations" : {
@@ -45548,6 +46598,53 @@
         }
       }
     },
+    "Press %@ anywhere to open the command panel." : {
+      "comment" : "在任意位置按 %@，打开命令面板。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke %@ an beliebiger Stelle, um das Befehlsfenster zu öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ en cualquier lugar para abrir el panel de comandos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur %@ n’importe où pour ouvrir le panneau des commandes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どこでも %@ を押すと、コマンドパネルが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "어디서든 %@ 키를 누르면 명령 패널이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ em qualquer lugar para abrir o painel de comandos."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在任意位置按 %@，開啟命令面板。"
+          }
+        }
+      }
+    },
     "Press %@ to see every command" : {
       "comment" : "按 %@，可以看到全部命令",
       "localizations" : {
@@ -45927,6 +47024,7 @@
     },
     "Pressed anywhere, it opens the commands." : {
       "comment" : "在哪里按都能打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49659,6 +50757,7 @@
     },
     "Right now %@ doesn't reach AllInOneIME (%@), and no character opens the commands: click Change to pick a character or another key combination." : {
       "comment" : "现在 %@ 到不了 AllInOneIME（%@），也没有字符能打开命令：请点「更换」，选一个字符或别的组合键。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49754,6 +50853,7 @@
     },
     "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line." : {
       "comment" : "现在 %@ 到不了 AllInOneIME（%@）。在行首打 %@ 照样能打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -63196,6 +64296,7 @@
     },
     "The magic key must be one symbol, not a letter, digit or space. These work: %@" : {
       "comment" : "魔法键只能是一个符号，不能是字母、数字或空格。可以用：%@",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -63237,6 +64338,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "魔法鍵只能是一個符號，不能是字母、數字或空格。可以用：%@"
+          }
+        }
+      }
+    },
+    "The magic key's character must be one symbol, not a letter, digit or space. These work: %@" : {
+      "comment" : "魔法键的字符只能是一个符号，不能是字母、数字或空格。可以用：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zeichen der magischen Taste muss ein einzelnes Symbol sein, kein Buchstabe, keine Ziffer und kein Leerzeichen. Möglich sind: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El carácter de la tecla mágica debe ser un solo símbolo, no una letra, un dígito ni un espacio. Sirven: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le caractère de la touche magique doit être un seul symbole, ni lettre, ni chiffre, ni espace. Possibles : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マジックキーの文字は記号1文字にしてください（英字・数字・スペースは使えません）。使える記号：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매직 키의 문자는 기호 하나여야 하며 글자, 숫자, 공백은 안 됩니다. 쓸 수 있는 기호: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O caractere da tecla mágica deve ser um único símbolo, não uma letra, um dígito ou um espaço. Funcionam: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "魔法鍵的字元只能是一個符號，不能是字母、數字或空格。可以用：%@"
           }
         }
       }
@@ -67774,6 +68922,53 @@
         }
       }
     },
+    "Try %@." : {
+      "comment" : "试试 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probier %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayez %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 써 보세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimente %@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試試 %@。"
+          }
+        }
+      }
+    },
     "turn it on in System Settings → Apple Intelligence & Siri" : {
       "comment" : "在系统设置 → Apple 智能与 Siri 里打开",
       "localizations" : {
@@ -68005,6 +69200,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在行首打 @，可以看到全部指令"
+          }
+        }
+      }
+    },
+    "Type %@ at line start to open the command panel." : {
+      "comment" : "在行首输入 %@，打开命令面板。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe %@ am Zeilenanfang, um das Befehlsfenster zu öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe %@ al inicio de la línea para abrir el panel de comandos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez %@ en début de ligne pour ouvrir le panneau des commandes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行頭で %@ を入力すると、コマンドパネルが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "줄 시작에서 %@ 키를 입력하면 명령 패널이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite %@ no início da linha para abrir o painel de comandos."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在行首輸入 %@，開啟命令面板。"
           }
         }
       }
@@ -68721,6 +69963,7 @@
     },
     "Typed at the start of a line, it opens the commands." : {
       "comment" : "行首打它，打开命令。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69424,8 +70667,56 @@
         }
       }
     },
+    "Use anyway turns that %@ shortcut off." : {
+      "comment" : "选「仍然使用」会关掉%@的这个快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Trotzdem verwenden“ schaltet diesen Kurzbefehl von %@ aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Usar igualmente» desactiva ese atajo de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Utiliser quand même » désactive ce raccourci de %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「このまま使う」を選ぶと、%@ のこのショートカットがオフになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘그래도 사용’을 선택하면 %@의 이 단축키가 꺼집니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Usar mesmo assim” desativa esse atalho do %@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選「仍然使用」會關掉 %@ 的這個快速鍵。"
+          }
+        }
+      }
+    },
     "Use one modifier with one key, like ⌥Space; %@ has more." : {
       "comment" : "只用一个修饰键加一个键，例如 ⌥空格；%@ 多了。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
