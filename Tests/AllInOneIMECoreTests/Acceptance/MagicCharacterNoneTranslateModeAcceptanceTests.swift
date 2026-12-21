@@ -82,4 +82,30 @@ struct MagicCharacterNoneTranslateModeAcceptanceTests {
         _ = composer.handleKeyDown(k("~"))
         #expect(composer.draft == "~" && composer.oneAt != nil && !composer.inModeComposition, "\(composer.draft.debugDescription)")
     }
+
+    @Test func aTypedCommandNameIsTranslateTextWhenNone() {
+        let composer = Self.englishComposer(on: false)
+        Self.type("~improve", composer)
+        _ = composer.handleKeyDown(spaceKey)
+        Self.type("hello", composer)
+        #expect(composer.draft == "~improve hello", "\(composer.draft.debugDescription)")
+        #expect(composer.draftCommand == nil && !composer.isCommandDraft && composer.inModeComposition)
+        let effects = composer.handleKeyDown(enterKey).effects
+        #expect(Self.request(effects) == "~improve hello", "\(effects)")
+    }
+
+    @Test func aCommandOpenedWithTheChordIsStillACommandWhenNone() {
+        let composer = Self.englishComposer(on: false)
+        _ = composer.openCommandList(byChord: true)
+        Self.type("improve", composer)
+        _ = composer.handleKeyDown(spaceKey)
+        #expect(composer.isCommandDraft && !composer.inModeComposition, "\(composer.draft.debugDescription)")
+    }
+
+    @Test func aRestoredCommandIsStillACommandWhenNone() throws {
+        let composer = Self.englishComposer(on: false)
+        let improve = try #require(Command.preset(.improve, in: composer.commands))
+        #expect(composer.restoreDraft(improve, text: "hello") != nil)
+        #expect(composer.draftCommand == improve && !composer.inModeComposition, "\(composer.draft.debugDescription)")
+    }
 }
