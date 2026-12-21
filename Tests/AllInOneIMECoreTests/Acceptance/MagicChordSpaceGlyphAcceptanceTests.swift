@@ -103,22 +103,40 @@ struct MagicChordSpaceGlyphAcceptanceTests {
 
     @Test func optionSpaceIsSuggestedWhenNothingHoldsIt() {
         for action in [ActionKey.enter, .optionTap, .space, .shortcut(Self.shortcut(0x60, .option, "⌥F5"))] {
-            #expect(MagicChord.suggestion(actionKey: action, takers: []) == MagicChord.recommended, "\(action)")
+            #expect(MagicChord.suggestion(actionKey: action, takers: [], current: nil) == MagicChord.recommended, "\(action)")
         }
-        #expect(MagicChord.suggestion(actionKey: nil, takers: []) == MagicChord.recommended)
+        #expect(MagicChord.suggestion(actionKey: nil, takers: [], current: nil) == MagicChord.recommended)
     }
 
     @Test func noSuggestionWhenOptionSpaceIsTheActionKey() {
         let recorded = KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: .option, name: "⌥Space")
-        #expect(MagicChord.suggestion(actionKey: .optionSpace, takers: []) == nil)
-        #expect(MagicChord.suggestion(actionKey: .shortcut(recorded), takers: []) == nil)
+        #expect(MagicChord.suggestion(actionKey: .optionSpace, takers: [], current: nil) == nil)
+        #expect(MagicChord.suggestion(actionKey: .shortcut(recorded), takers: [], current: nil) == nil)
     }
 
     @Test func noSuggestionWhenSomethingTakesOptionSpace() {
-        #expect(MagicChord.suggestion(actionKey: .enter, takers: [Self.raycast]) == nil)
-        #expect(MagicChord.suggestion(actionKey: .enter, takers: [Self.spotlight]) == nil)
-        #expect(MagicChord.suggestion(actionKey: nil, takers: [Self.raycast, Self.spotlight]) == nil)
-        #expect(MagicChord.suggestion(actionKey: .enter, takers: [MagicChordTaker(kind: .unknownApp, name: "")]) == nil)
-        #expect(MagicChord.suggestion(actionKey: .enter, takers: [MagicChordTaker(kind: .system, name: "")]) == nil)
+        #expect(MagicChord.suggestion(actionKey: .enter, takers: [Self.raycast], current: nil) == nil)
+        #expect(MagicChord.suggestion(actionKey: .enter, takers: [Self.spotlight], current: nil) == nil)
+        #expect(MagicChord.suggestion(actionKey: nil, takers: [Self.raycast, Self.spotlight], current: nil) == nil)
+        #expect(MagicChord.suggestion(actionKey: .enter, takers: [MagicChordTaker(kind: .unknownApp, name: "")], current: nil) == nil)
+        #expect(MagicChord.suggestion(actionKey: .enter, takers: [MagicChordTaker(kind: .system, name: "")], current: nil) == nil)
+    }
+
+    @Test func theCurrentChordIsNeverSuggestedBack() {
+        let recorded = KeyShortcut(keyCode: 0x00, usage: 0x2C, modifiers: .option, name: "⌥空格")
+        for current in [MagicChord.recommended, recorded] {
+            #expect(MagicChord.suggestion(actionKey: .enter, takers: [], current: current) == nil, "\(current.name)")
+            #expect(MagicChord.suggestion(actionKey: nil, takers: [], current: current) == nil, "\(current.name)")
+        }
+    }
+
+    @Test func anotherCurrentChordOrNoneStillGetsTheSuggestion() {
+        let others: [KeyShortcut?] = [nil, Self.shortcut(0x60, .option, "⌥F5"), Self.shortcut(0x26, .command, "⌘J"),
+                                      Self.shortcut(0x31, .command, "⌘Space")]
+        for current in others {
+            #expect(MagicChord.suggestion(actionKey: .enter, takers: [], current: current) == MagicChord.recommended, "\(current?.name ?? "nil")")
+        }
+        #expect(MagicChord.suggestion(actionKey: .optionSpace, takers: [], current: Self.shortcut(0x60, .option, "⌥F5")) == nil)
+        #expect(MagicChord.suggestion(actionKey: .enter, takers: [Self.raycast], current: Self.shortcut(0x60, .option, "⌥F5")) == nil)
     }
 }
