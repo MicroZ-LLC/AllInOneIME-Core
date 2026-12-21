@@ -241,6 +241,10 @@ extension Composer {
             let typing = !refineText.isEmpty || (engine?.snapshot().isComposing ?? false)
             return typing ? nil : .consumed([.showPanel])
         }
+        if event.key == .escape, refineLine != nil {
+            dropNextQuestion()
+            return .consumed([.showPanel])
+        }
         if event.key == .escape {
             return .consumed(showsSavedAnswer ? backToDraft() : finish(committing: "", selection: .kept))
         }
