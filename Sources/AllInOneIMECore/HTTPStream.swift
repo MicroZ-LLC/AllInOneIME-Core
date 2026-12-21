@@ -12,6 +12,33 @@ public enum HTTPStream {
         return try await prepared.response()
     }
 
+    static func data(for request: URLRequest, session: URLSession,
+                     redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil) async throws -> (Data, URLResponse) {
+        #if canImport(Darwin)
+        return try await session.data(for: request, delegate: redirect.map(Redirects.init))
+        #else
+        let (body, response) = try await bytes(for: request, session: session, redirect: redirect)
+        var data = Data()
+        while let chunk = try await body.reader.next() { data.append(chunk) }
+        return (data, response)
+        #endif
+    }
+
+    #if canImport(Darwin)
+    private final class Redirects: NSObject, URLSessionTaskDelegate, Sendable {
+        let redirect: @Sendable (URLRequest) -> URLRequest?
+
+        init(redirect: @escaping @Sendable (URLRequest) -> URLRequest?) {
+            self.redirect = redirect
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            redirect(request)
+        }
+    }
+    #endif
+
     static func prepare(_ request: URLRequest, session: URLSession, redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil,
                         refusesAuthentication: Bool = false) -> Prepared {
         let receiver = Receiver(redirect: redirect, refusesAuthentication: refusesAuthentication)
@@ -217,16 +244,7 @@ public enum HTTPStream {
         }
 
         func cancel() {
-            guard let delegateQueue else {
-                if !receiver.isDone { task.cancel() }
-                return
-            }
-            delegateQueue.addOperation { [receiver, task] in
-                guard !receiver.isDone else { return }
-                task.cancel()
-                let deadline = Date().addingTimeInterval(30)
-                while task.error == nil, task.state != .completed, Date() < deadline { Thread.sleep(forTimeInterval: 0.0005) }
-            }
+            task.cancel(on: delegateQueue) { [receiver] in receiver.isDone }
         }
     }
 
@@ -323,6 +341,21 @@ public enum HTTPStream {
                 $0.done = true
                 $0.error = error
             }
+        }
+    }
+}
+
+extension URLSessionTask {
+    func cancel(on delegateQueue: OperationQueue?, unless isDone: @escaping @Sendable () -> Bool) {
+        guard let delegateQueue else {
+            if !isDone() { cancel() }
+            return
+        }
+        delegateQueue.addOperation { [self] in
+            guard !isDone() else { return }
+            cancel()
+            let deadline = Date().addingTimeInterval(30)
+            while error == nil, state != .completed, Date() < deadline { Thread.sleep(forTimeInterval: 0.0005) }
         }
     }
 }

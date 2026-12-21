@@ -309,7 +309,7 @@ public struct PluginLibrary: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await HTTPStream.data(for: request, session: session)
         } catch {
             throw PluginLibraryError.unreachable(url.host ?? url.absoluteString)
         }
