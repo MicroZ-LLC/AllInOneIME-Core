@@ -335,7 +335,6 @@ extension Composer {
         if selected != nil || screenshot != nil || askedWithFront, let shown = chatRounds.first, !rounds.isEmpty {
             rounds[0].question = shown.question
         }
-        let undatedChat = screenshot != nil && attachedUndatedChat
         let followUp = refineText
         var front: FrontContext?
         if case let .front(.ready(read))? = attachment { front = read }
@@ -344,7 +343,7 @@ extension Composer {
         func handoffPrompt(guide: String? = nil) -> String {
             let conversation = { ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot,
                                                     front: front, limit: limit, guide: guide, hiding: $0,
-                                                    undatedChat: undatedChat) }
+                                                    undatedChat: self.attachedUndatedChat) }
             shownPrompt = conversation { $0 }
             guard destination != .copy else { return shownPrompt }
             hidden = sending(to: .handOff, composing: conversation)
@@ -355,7 +354,7 @@ extension Composer {
         guard let action = ChatHandoff.action(destination, prompt: handedOn,
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
                                                                          screenshot: screenshot, front: front, limit: limit,
-                                                                         undatedChat: undatedChat),
+                                                                         undatedChat: attachedUndatedChat),
                                               atAgent: pickedAgent, shown: shownPrompt) else { return [] }
         func guided(_ sent: String) -> String {
             let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")
