@@ -74,9 +74,9 @@ struct MagicKeyTakenTextsAcceptanceTests {
 
     @Test func theReasonOfAnAppSaysWhereToChangeIt() {
         let english = Self.raycast.reason(Self.optionSpace, language: "en")
-        #expect(english == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(english)")
+        #expect(english == "Raycast uses ⌥␣. Change it there, or pick another.", "\(english)")
         let chinese = Self.raycast.reason(Self.optionSpace, language: "zh-Hans")
-        #expect(chinese == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。", "\(chinese)")
+        #expect(chinese == "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。", "\(chinese)")
     }
 
     @Test func theReasonOfTheSystemOrAnUnknownAppSaysPickAnother() {
@@ -89,11 +89,11 @@ struct MagicKeyTakenTextsAcceptanceTests {
     @Test func theComposedReasonsOfOtherLanguagesComeFromTheCatalog() {
         Self.serveCatalog()
         let german = Self.raycast.reason(Self.optionSpace, language: "de")
-        #expect(german == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.", "\(german)")
+        #expect(german == "Raycast nutzt ⌥␣. Ändere es dort oder wähle eine andere.", "\(german)")
         let japanese = Self.raycast.reason(Self.optionSpace, language: "ja")
-        #expect(japanese == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。", "\(japanese)")
+        #expect(japanese == "⌥␣ は Raycast が使用中。その App で変えるか、別のキーに。", "\(japanese)")
         let traditional = Self.raycast.reason(Self.optionSpace, language: "zh-Hant")
-        #expect(traditional == "Raycast 佔用了 ⌥␣。請在 Raycast 裡改掉，或換一個。", "\(traditional)")
+        #expect(traditional == "Raycast 佔用了 ⌥␣。請在該 App 裡改掉，或換一個。", "\(traditional)")
         let french = Self.unknown.reason(Self.optionSpace, language: "fr")
         #expect(french == "Une autre app utilise ⌥␣. Choisissez-en une autre.", "\(french)")
         let hotkey = Self.spotlightEnglish.reason(Self.commandSpace, language: "de")

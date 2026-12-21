@@ -36,13 +36,13 @@ struct MagicKeyTakenReasonAcceptanceTests {
 
     @Test func theTakenReasonOfAMixedListIsTheLineOfTheTakerWeCannotTurnOff() {
         let spotlightRaycast = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "en")
-        #expect(spotlightRaycast == "Raycast uses ⌘␣. Change it in Raycast, or pick another.", "\(spotlightRaycast)")
+        #expect(spotlightRaycast == "Raycast uses ⌘␣. Change it there, or pick another.", "\(spotlightRaycast)")
         let spotlightRaycastZh = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "zh-Hans")
-        #expect(spotlightRaycastZh == "Raycast 占用了 ⌘␣。请在 Raycast 里改掉，或换一个。", "\(spotlightRaycastZh)")
+        #expect(spotlightRaycastZh == "Raycast 占用了 ⌘␣。请在该 App 里改掉，或换一个。", "\(spotlightRaycastZh)")
         let twoApps = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "en")
-        #expect(twoApps == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(twoApps)")
+        #expect(twoApps == "Raycast uses ⌥␣. Change it there, or pick another.", "\(twoApps)")
         let twoAppsZh = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "zh-Hans")
-        #expect(twoAppsZh == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。", "\(twoAppsZh)")
+        #expect(twoAppsZh == "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。", "\(twoAppsZh)")
     }
 
     @Test func theTakenReasonOfOneTakerOrNoneIsTheTakersOwnReason() {

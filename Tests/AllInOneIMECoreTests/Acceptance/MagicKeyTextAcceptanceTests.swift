@@ -112,11 +112,15 @@ struct MagicKeyTextAcceptanceTests {
         "Space picks · %@ for commands",
         "Once saved, press %@ in any text field and type its name, like improve.",
         "A regular input method: %@. For everything else, press %@ and say what you want.",
-        "That key combination didn't arrive. Another app may be using it.",
-        "Saved. Turn off %@'s %@ in System Settings.",
+        "That key combination didn't arrive. macOS or another app may use it.",
+        "Saved. %@ still uses %@; turn it off in System Settings.",
+        "%@ uses %@. Change it there, or pick another.",
     ]
 
     static let removedTexts = [
+        "That key combination didn't arrive. Another app may be using it.",
+        "Saved. Turn off %@'s %@ in System Settings.",
+        "%@ uses %@. Change it in %@, or pick another.",
         "%@ didn't reach AllInOneIME: another app takes it first.",
         "Typed at the start of a line, it opens the commands.",
         "Pressed anywhere, it opens the commands.",

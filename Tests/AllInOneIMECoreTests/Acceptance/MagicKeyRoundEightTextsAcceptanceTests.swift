@@ -23,8 +23,8 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
             (Self.spotlightEnglish, Self.commandSpace, "Spotlight uses ⌘␣. “Use anyway” turns that shortcut off.",
              "Spotlight 占用了 ⌘␣。选「仍然使用」会关闭该快捷键。"),
             (Self.spotlightChinese, Self.commandSpace, "聚焦 uses ⌘␣. “Use anyway” turns that shortcut off.", "聚焦占用了 ⌘␣。选「仍然使用」会关闭该快捷键。"),
-            (Self.raycast, Self.optionSpace, "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。"),
-            (Self.alfred, Self.optionSpace, "Alfred uses ⌥␣. Change it in Alfred, or pick another.", "Alfred 占用了 ⌥␣。请在 Alfred 里改掉，或换一个。"),
+            (Self.raycast, Self.optionSpace, "Raycast uses ⌥␣. Change it there, or pick another.", "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。"),
+            (Self.alfred, Self.optionSpace, "Alfred uses ⌥␣. Change it there, or pick another.", "Alfred 占用了 ⌥␣。请在该 App 里改掉，或换一个。"),
             (Self.system, Self.commandTab, "macOS uses ⌘⇥. Pick another.", "macOS 占用了 ⌘⇥。请换一个。"),
             (Self.unknown, Self.optionSpace, "Another app uses ⌥␣. Pick another.", "别的 App 占用了 ⌥␣。请换一个。"),
         ]
@@ -36,7 +36,7 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
 
     @Test func aChineseAppNameGetsNoSpacesInTheChangeItSentence() {
         let app = MagicChordTaker(kind: .app(bundleID: "x"), name: "聚焦")
-        #expect(app.reason(Self.optionSpace, language: "zh-Hans") == "聚焦占用了 ⌥␣。请在聚焦里改掉，或换一个。")
+        #expect(app.reason(Self.optionSpace, language: "zh-Hans") == "聚焦占用了 ⌥␣。请在该 App 里改掉，或换一个。")
     }
 
     @Test func theTakenCardTextsSayWhatStillWorksOrWhatToClick() {
@@ -87,15 +87,15 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
     @Test func theControlLetterReasonIsShorter() {
         let controlA = KeyShortcut(keyCode: 0x00, modifiers: .control, name: "⌃A")
         #expect(MagicChordProblem.editingKey.message(controlA, language: "en") == "⌃A edits text and controls terminals.")
-        #expect(MagicChordProblem.editingKey.message(controlA, language: "zh-Hans") == "⌃A 用于编辑文本和终端。")
+        #expect(MagicChordProblem.editingKey.message(controlA, language: "zh-Hans") == "⌃A 是文本编辑和终端的快捷键。")
     }
 
     @Test func theDecisionTextsOfGermanAndJapaneseComeFromTheCatalog() {
         Self.serve()
         #expect(Self.spotlightEnglish.reason(Self.commandSpace, language: "de") == "Spotlight nutzt ⌘␣. „Trotzdem verwenden“ schaltet das ab.")
         #expect(Self.spotlightEnglish.reason(Self.commandSpace, language: "ja") == "Spotlight が ⌘␣ を使用中。「このまま使う」でオフになります。")
-        #expect(Self.raycast.reason(Self.optionSpace, language: "ja") == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。")
-        #expect(Self.raycast.reason(Self.optionSpace, language: "de") == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.")
+        #expect(Self.raycast.reason(Self.optionSpace, language: "ja") == "⌥␣ は Raycast が使用中。その App で変えるか、別のキーに。")
+        #expect(Self.raycast.reason(Self.optionSpace, language: "de") == "Raycast nutzt ⌥␣. Ändere es dort oder wähle eine andere.")
     }
 
     @Test func theOtherLanguagesOfTheCardAndTurnOffTextsAreTheCatalogsWithTheValuesFilledIn() {

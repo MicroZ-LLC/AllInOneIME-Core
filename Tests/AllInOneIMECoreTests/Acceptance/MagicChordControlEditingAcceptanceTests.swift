@@ -43,9 +43,9 @@ struct MagicChordControlEditingAcceptanceTests {
 
     @Test func theEditingKeyMessageNamesTheChordAsUsedInTextFieldsAndTerminals() {
         let cases: [(KeyShortcut, String, String)] = [
-            (Self.control(0x04, "⌃A"), "⌃A edits text and controls terminals.", "⌃A 用于编辑文本和终端。"),
-            (Self.control(0x06, "⌃C"), "⌃C edits text and controls terminals.", "⌃C 用于编辑文本和终端。"),
-            (Self.control(0x1D, "⌃Z"), "⌃Z edits text and controls terminals.", "⌃Z 用于编辑文本和终端。"),
+            (Self.control(0x04, "⌃A"), "⌃A edits text and controls terminals.", "⌃A 是文本编辑和终端的快捷键。"),
+            (Self.control(0x06, "⌃C"), "⌃C edits text and controls terminals.", "⌃C 是文本编辑和终端的快捷键。"),
+            (Self.control(0x1D, "⌃Z"), "⌃Z edits text and controls terminals.", "⌃Z 是文本编辑和终端的快捷键。"),
         ]
         for (chord, english, chinese) in cases {
             let problem = MagicChord.problem(chord, actionKey: .enter)
