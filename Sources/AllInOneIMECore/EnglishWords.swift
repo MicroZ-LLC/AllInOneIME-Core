@@ -540,7 +540,7 @@ enum Pinyin {
         }
     }
 
-    private static func splits(_ s: [Character], _ reading: Reading, allowing: (String) -> Bool) -> Bool {
+    static func splits(_ s: [Character], _ reading: Reading, allowing: (String) -> Bool) -> Bool {
         guard !s.isEmpty else { return false }
         var reachable = [Bool](repeating: false, count: s.count + 1)
         reachable[0] = true

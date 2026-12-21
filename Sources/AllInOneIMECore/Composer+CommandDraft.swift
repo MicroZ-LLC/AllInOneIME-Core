@@ -11,6 +11,12 @@ extension Composer {
 
     public var pastesIntoCommand: Bool { isCommandDraft && takesPasteAnywhere }
 
+    var textBeforeTyping: String? {
+        guard isLevelTwo else { return String(beforeCursor) }
+        guard typesRefine else { return nil }
+        return String(refineText.prefix(refineEditor.selection?.lowerBound ?? refineEditor.caret))
+    }
+
     func returnForCommandDraft(_ event: KeyEvent) -> KeyEvent {
         let primary = Modifiers.kind(modifierRoles.primary)
         guard event.key == .enter || event.key == .keypadEnter, event.modifiers.subtracting(.capsLock) == primary,

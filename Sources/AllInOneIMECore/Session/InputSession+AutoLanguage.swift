@@ -217,7 +217,10 @@ extension InputSession {
 
     func followBefore() {
         guard let englishWords else { return }
-        if !composer.draft.isEmpty || composer.isLevelTwo { (englishWords.englishBefore, englishWords.spaceBefore) = (false, false) }
+        if !composer.draft.isEmpty || composer.isLevelTwo {
+            englishWords.englishBefore = false
+            englishWords.spaceBefore = AutoLanguage.spaceBefore(after: composer.textBeforeTyping)
+        }
         guard !composer.isComposing else { return }
         let before = knownBefore
         englishWords.englishBefore = AutoLanguage.endsInEnglishWord(before)
