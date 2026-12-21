@@ -315,8 +315,8 @@ struct DXEcho: Sendable {
             kind: "anthropic http 401 authentication_error"),
             Control(name: "hosted stream: a legitimate type", error: {
                 try await DXWire.error(.hosted, DXKeyPath.line(#"data: {"error":{"type":"ThrottlingException","message":"\#(every)"}}"#), key: key)
-            }, texts: Control.shown("AllInOneIME Cloud ThrottlingException: ***", en: "AllInOneIME Cloud (sign in) ThrottlingException: ***",
-                                    zh: "AllInOneIME 云（登录即用） ThrottlingException：***"),
+            }, texts: Control.shown("AllInOneIME Cloud ThrottlingException: ***", en: "AllInOneIME Cloud ThrottlingException: ***",
+                                    zh: "AllInOneIME Cloud ThrottlingException：***"),
             kind: "hosted stream ThrottlingException"),
             Control(name: "openai whole answer: a legitimate code", error: {
                 try await DXShownWire.wholeAnswer(DXKeyPath.body(401, #"{"error":{"code":"invalid_api_key","message":"Incorrect API key provided: \#(every)"}}"#), key: key)
@@ -339,8 +339,8 @@ struct DXEcho: Sendable {
             Control(name: "hosted me: a legitimate type", error: {
                 await DXShownWire.hostedMe(DXKeyPath.body(500, #"{"error":{"type":"internal_error","message":"session \#(session) refused"}}"#))
             }, texts: Control.shown("AllInOneIME Cloud internal_error: session *** refused",
-                                    en: "AllInOneIME Cloud (sign in) internal_error: session *** refused",
-                                    zh: "AllInOneIME 云（登录即用） internal_error：session *** refused"),
+                                    en: "AllInOneIME Cloud internal_error: session *** refused",
+                                    zh: "AllInOneIME Cloud internal_error：session *** refused"),
             kind: "hosted http 500 internal_error"),
             Control(name: "notion: a legitimate code, the token escaped in the message", error: {
                 await DXWire.notionError(DXKeyPath.body(400, #"{"object":"error","status":400,"code":"validation_error","message":"\#(everyNotion)"}"#), token: notion)
