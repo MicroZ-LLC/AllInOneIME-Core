@@ -29,36 +29,21 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
             (Self.unknown, Self.optionSpace, "Another app uses ⌥␣. Pick another.", "别的 App 占用了 ⌥␣。请换一个。"),
         ]
         for (taker, chord, english, chinese) in cases {
-            #expect(taker.reason(chord, modifier: nil, language: "en") == english, "en \(taker.name)")
-            #expect(taker.reason(chord, modifier: nil, language: "zh-Hans") == chinese, "zh \(taker.name)")
+            #expect(taker.reason(chord, language: "en") == english, "en \(taker.name)")
+            #expect(taker.reason(chord, language: "zh-Hans") == chinese, "zh \(taker.name)")
         }
     }
 
     @Test func aChineseAppNameGetsNoSpacesInTheChangeItSentence() {
         let app = MagicChordTaker(kind: .app(bundleID: "x"), name: "聚焦")
-        #expect(app.reason(Self.optionSpace, modifier: nil, language: "zh-Hans") == "聚焦占用了 ⌥␣。请在聚焦里改掉，或换一个。")
-    }
-
-    @Test func nothingArrivedNamesTheModifier() {
-        #expect(Self.unknown.reason(nil, modifier: .option, language: "en") == "Nothing arrived: another app took that ⌥ combination first.")
-        #expect(Self.unknown.reason(nil, modifier: .option, language: "zh-Hans") == "什么也没收到：别的 App 先拿走了这个 ⌥ 组合。")
-        #expect(Self.unknown.reason(nil, modifier: .command, language: "en") == "Nothing arrived: another app took that ⌘ combination first.")
-    }
-
-    @Test func turnOffFailedIsShort() {
-        let english = MagicKeyText.turnOffFailed(chord: Self.commandSpace, names: "Spotlight", language: "en")
-        #expect(english == "Saved, but Spotlight still uses ⌘␣.", "\(english)")
-        let chinese = MagicKeyText.turnOffFailed(chord: Self.commandSpace, names: "聚焦", language: "zh-Hans")
-        #expect(chinese == "已保存，但聚焦仍占用 ⌘␣。", "\(chinese)")
-        let latin = MagicKeyText.turnOffFailed(chord: Self.commandSpace, names: "Spotlight", language: "zh-Hans")
-        #expect(latin == "已保存，但 Spotlight 仍占用 ⌘␣。", "\(latin)")
+        #expect(app.reason(Self.optionSpace, language: "zh-Hans") == "聚焦占用了 ⌥␣。请在聚焦里改掉，或换一个。")
     }
 
     @Test func theTakenCardTextsSayWhatStillWorksOrWhatToClick() {
         #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "en") == "Raycast uses ⌥␣.")
         #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "行首打 ~ 仍可用。")
-        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "行首打 # 仍可用。")
+        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "仍可在行首输入 ~。")
+        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "仍可在行首输入 #。")
         let off = MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "en")
         #expect(off == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.", "\(off)")
         let offZh = MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hans")
@@ -84,7 +69,7 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         #expect(MagicKeyText.sentences([taken, next], language: "en") == "Raycast uses ⌥␣. At line start, ~ still works.")
         let takenZh = MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hans")
         let nextZh = MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans")
-        #expect(MagicKeyText.sentences([takenZh, nextZh], language: "zh-Hans") == "Raycast 占用了 ⌥␣。行首打 ~ 仍可用。")
+        #expect(MagicKeyText.sentences([takenZh, nextZh], language: "zh-Hans") == "Raycast 占用了 ⌥␣。仍可在行首输入 ~。")
     }
 
     @Test func theRefusedCharactersUseChineseQuotesAndTheOrList() {
@@ -103,18 +88,14 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         let controlA = KeyShortcut(keyCode: 0x00, modifiers: .control, name: "⌃A")
         #expect(MagicChordProblem.editingKey.message(controlA, language: "en") == "⌃A edits text and controls terminals.")
         #expect(MagicChordProblem.editingKey.message(controlA, language: "zh-Hans") == "⌃A 用于编辑文本和终端。")
-        #expect(MagicChordProblem.editingKey.message(controlA, language: "en", suggesting: MagicChord.recommended)
-                == "⌃A edits text and controls terminals. Try ⌥␣.")
     }
 
     @Test func theDecisionTextsOfGermanAndJapaneseComeFromTheCatalog() {
         Self.serve()
-        #expect(Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "de") == "Spotlight nutzt ⌘␣. „Trotzdem verwenden“ schaltet das ab.")
-        #expect(Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "ja") == "Spotlight が ⌘␣ を使用中。「このまま使う」でオフになります。")
-        #expect(Self.raycast.reason(Self.optionSpace, modifier: nil, language: "ja") == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。")
-        #expect(Self.raycast.reason(Self.optionSpace, modifier: nil, language: "de") == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.")
-        #expect(Self.unknown.reason(nil, modifier: .option, language: "de") == "Nichts kam an: Eine andere App fängt diese ⌥-Kombination ab.")
-        #expect(Self.unknown.reason(nil, modifier: .option, language: "fr") == "Rien n’est arrivé\u{00A0}: une autre app a pris cette combinaison ⌥.")
+        #expect(Self.spotlightEnglish.reason(Self.commandSpace, language: "de") == "Spotlight nutzt ⌘␣. „Trotzdem verwenden“ schaltet das ab.")
+        #expect(Self.spotlightEnglish.reason(Self.commandSpace, language: "ja") == "Spotlight が ⌘␣ を使用中。「このまま使う」でオフになります。")
+        #expect(Self.raycast.reason(Self.optionSpace, language: "ja") == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。")
+        #expect(Self.raycast.reason(Self.optionSpace, language: "de") == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.")
     }
 
     @Test func theOtherLanguagesOfTheCardAndTurnOffTextsAreTheCatalogsWithTheValuesFilledIn() {
@@ -126,8 +107,6 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         #expect(MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "ja")
                 == "Raycast が ⌥␣ を使用中のため使えません。「変更」で直せます。")
         #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "de") == "Am Zeilenanfang geht ~ weiterhin.")
-        #expect(MagicKeyText.turnOffFailed(chord: Self.commandSpace, names: "Spotlight", language: "de") == "Gespeichert, aber Spotlight nutzt ⌘␣ weiterhin.")
-        #expect(MagicKeyText.turnOffFailed(chord: Self.commandSpace, names: "Spotlight", language: "ja") == "保存しましたが、Spotlight がまだ ⌘␣ を使用中です。")
     }
 
     static let languages = ["en", "zh-Hans", "zh-Hant", "de", "es", "fr", "ja", "ko", "pt-BR"]
@@ -143,14 +122,12 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         ]
         var texts: [String] = []
         for chord in chords {
-            texts += takers.map { $0.reason(chord, modifier: nil, language: language) }
+            texts += takers.map { $0.reason(chord, language: language) }
             texts += [MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language), MagicKeyText.cardTaken(chord: chord, takers: takers, language: language),
                       MagicKeyText.turnOffFailed(chord: chord, names: "Spotlight", language: language)]
         }
-        for modifier in [Key.ModifierKind.option, .control, .command] { texts.append(unknown.reason(nil, modifier: modifier, language: language)) }
         for (problem, chord) in problems {
             texts.append(problem.message(chord, language: language))
-            texts.append(problem.message(chord, language: language, suggesting: MagicChord.recommended))
         }
         texts.append(MagicKeyText.cardTakenNext(trigger: "~", language: language))
         let triggers: [Config.CommandTriggerProblem] = [.notASymbol, .typingSymbol("-"), .notOffered("|")]

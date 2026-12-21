@@ -5,8 +5,8 @@ import Testing
 struct MagicKeyRoundEightCatalogAcceptanceTests {
     static let rows = MagicKeyRoundEightCatalogData.rows
 
-    @Test func thereAreFifteenRowsEachWithSevenLanguages() {
-        #expect(Self.rows.count == 15, "\(Self.rows.count)")
+    @Test func thereAreThirteenRowsEachWithSevenLanguages() {
+        #expect(Self.rows.count == 13, "\(Self.rows.count)")
         for row in Self.rows {
             #expect(Set(row.translations.keys) == Set(Cleanup079FalseTextAcceptanceTests.others), "\(row.key)")
         }
@@ -26,7 +26,7 @@ struct MagicKeyRoundEightCatalogAcceptanceTests {
         #expect(entry["comment"] as? String == row.chinese, "zh-Hans of \"\(key)\": \"\(entry["comment"] as? String ?? "none")\"")
     }
 
-    @Test func theTextsThisRoundReplacedAreNoLongerLive() throws {
+    @Test func theTextsRoundEightReplacedAreNoLongerLive() throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()
         for english in MagicKeyRoundEightCatalogData.replacedKeys {
             #expect(Cleanup079FalseTextAcceptanceTests.entry(english, in: strings) == nil, "\"\(english)\" is still live")

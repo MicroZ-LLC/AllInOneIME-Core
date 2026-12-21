@@ -156,21 +156,16 @@ struct MagicChordRulesAcceptanceTests {
     }
 
     @Test func takerReasonsInEnglishAndChinese() {
-        let spotlight = Self.spotlight.reason(Self.commandSpace, modifier: nil, language: "en")
+        let spotlight = Self.spotlight.reason(Self.commandSpace, language: "en")
         #expect(spotlight == "Spotlight uses ⌘␣. “Use anyway” turns that shortcut off.", "\(spotlight)")
-        let raycast = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "en")
+        let raycast = Self.raycast.reason(Self.optionSpace, language: "en")
         #expect(raycast == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(raycast)")
-        let raycastZh = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "zh-Hans")
+        let raycastZh = Self.raycast.reason(Self.optionSpace, language: "zh-Hans")
         #expect(raycastZh == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。", "\(raycastZh)")
-        let system = MagicChordTaker(kind: .system, name: "").reason(Self.optionSpace, modifier: nil, language: "en")
+        let system = MagicChordTaker(kind: .system, name: "").reason(Self.optionSpace, language: "en")
         #expect(system == "macOS uses ⌥␣. Pick another.", "\(system)")
         let unknown = MagicChordTaker(kind: .unknownApp, name: "")
-        let known = unknown.reason(Self.optionSpace, modifier: nil, language: "en")
+        let known = unknown.reason(Self.optionSpace, language: "en")
         #expect(known == "Another app uses ⌥␣. Pick another.", "\(known)")
-        let nothing = unknown.reason(nil, modifier: .option, language: "en")
-        #expect(nothing == "Nothing arrived: another app took that ⌥ combination first.",
-                "\(nothing)")
-        let nothingZh = unknown.reason(nil, modifier: .option, language: "zh-Hans")
-        #expect(nothingZh == "什么也没收到：别的 App 先拿走了这个 ⌥ 组合。", "\(nothingZh)")
     }
 }

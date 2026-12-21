@@ -79,25 +79,11 @@ struct MagicKeyTextAcceptanceTests {
         let system = [MagicChordTaker(kind: .system, name: "")]
         #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: system, language: "en") == "macOS uses ⌥␣.")
         #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "行首打 ~ 仍可用。")
+        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "仍可在行首输入 ~。")
         #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: [Self.raycast], language: "en")
                 == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.")
         #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: [Self.raycast], language: "zh-Hans")
                 == "Raycast 占用了 ⌥␣，魔法键现在不能用。请点「更换」。")
-    }
-
-    @Test func savedGuidanceNamesWhereToChangeIt() {
-        let app = MagicKeyText.savedGuidance(chord: Self.chord, taker: Self.raycast, language: "en")
-        #expect(app == "Saved. ⌥␣ works once Raycast lets go of it: in Raycast, Settings → General → Raycast Hotkey.", "\(app)")
-        let unknown = MagicKeyText.savedGuidance(chord: Self.chord, taker: MagicChordTaker(kind: .unknownApp, name: ""), language: "en")
-        #expect(unknown == "Saved. ⌥␣ works once the app that takes it lets go of it.", "\(unknown)")
-        let system = MagicKeyText.savedGuidance(chord: Self.chord, taker: MagicChordTaker(kind: .system, name: ""), language: "en")
-        #expect(system == "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and ⌥␣ works.", "\(system)")
-        let failed = MagicKeyText.turnOffFailed(chord: Self.chord, names: "Spotlight", language: "en")
-        #expect(failed == "Saved, but Spotlight still uses ⌥␣.",
-                "\(failed)")
-        let failedZh = MagicKeyText.turnOffFailed(chord: Self.chord, names: "聚焦", language: "zh-Hans")
-        #expect(failedZh == "已保存，但聚焦仍占用 ⌥␣。", "\(failedZh)")
     }
 
     @Test func thePanelFooterShowsTheChord() async {
@@ -126,9 +112,8 @@ struct MagicKeyTextAcceptanceTests {
         "Space picks · %@ for commands",
         "Once saved, press %@ in any text field and type its name, like improve.",
         "A regular input method: %@. For everything else, press %@ and say what you want.",
-        "Saved. %@ works once %@ lets go of it: in %@, %@.",
-        "Saved. %@ works once the app that takes it lets go of it.",
-        "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and %@ works.",
+        "That key combination didn't arrive. Another app may be using it.",
+        "Saved. Turn off %@'s %@ in System Settings.",
     ]
 
     static let removedTexts = [
@@ -149,9 +134,12 @@ struct MagicKeyTextAcceptanceTests {
         "%@ switches apps in macOS: it never reaches an input method.",
         "%@ is your action key (Settings → More Settings → Input and keys).",
         "⌥ with a letter, digit or symbol types characters (for example accents).",
+        "Saved. %@ works once %@ lets go of it: in %@, %@.",
+        "Saved. %@ works once the app that takes it lets go of it.",
+        "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and %@ works.",
     ]
 
-    @Test func theTextsThisRoundReplacedAreNoLongerLive() throws {
+    @Test func theTextsOfTheTextsRoundReplacedAreNoLongerLive() throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()
         for english in Self.removedTexts {
             #expect(Cleanup079FalseTextAcceptanceTests.entry(english, in: strings) == nil, "\"\(english)\" is still live")

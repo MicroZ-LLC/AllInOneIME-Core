@@ -35,26 +35,26 @@ struct MagicKeyTakenReasonAcceptanceTests {
     }
 
     @Test func theTakenReasonOfAMixedListIsTheLineOfTheTakerWeCannotTurnOff() {
-        let spotlightRaycast = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], modifier: nil, language: "en")
+        let spotlightRaycast = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "en")
         #expect(spotlightRaycast == "Raycast uses ⌘␣. Change it in Raycast, or pick another.", "\(spotlightRaycast)")
-        let spotlightRaycastZh = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], modifier: nil, language: "zh-Hans")
+        let spotlightRaycastZh = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "zh-Hans")
         #expect(spotlightRaycastZh == "Raycast 占用了 ⌘␣。请在 Raycast 里改掉，或换一个。", "\(spotlightRaycastZh)")
-        let twoApps = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], modifier: nil, language: "en")
+        let twoApps = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "en")
         #expect(twoApps == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(twoApps)")
-        let twoAppsZh = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], modifier: nil, language: "zh-Hans")
+        let twoAppsZh = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "zh-Hans")
         #expect(twoAppsZh == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。", "\(twoAppsZh)")
     }
 
     @Test func theTakenReasonOfOneTakerOrNoneIsTheTakersOwnReason() {
-        let alone = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight], modifier: nil, language: "en")
+        let alone = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight], language: "en")
         #expect(alone == "Spotlight uses ⌘␣. “Use anyway” turns that shortcut off.", "\(alone)")
-        let aloneZh = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight], modifier: nil, language: "zh-Hans")
+        let aloneZh = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight], language: "zh-Hans")
         #expect(aloneZh == "Spotlight 占用了 ⌘␣。选「仍然使用」会关闭该快捷键。", "\(aloneZh)")
-        #expect(MagicKeyText.takenReason(chord: Self.commandSpace, takers: [], modifier: nil, language: "en") == "")
-        #expect(MagicKeyText.takenReason(chord: Self.commandSpace, takers: [], modifier: nil, language: "zh-Hans") == "")
+        #expect(MagicKeyText.takenReason(chord: Self.commandSpace, takers: [], language: "en") == "")
+        #expect(MagicKeyText.takenReason(chord: Self.commandSpace, takers: [], language: "zh-Hans") == "")
         for taker in [Self.raycast, Self.system, Self.unknown] {
-            let one = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [taker], modifier: nil, language: "en")
-            #expect(one == taker.reason(Self.optionSpace, modifier: nil, language: "en"), "\(taker.name)")
+            let one = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [taker], language: "en")
+            #expect(one == taker.reason(Self.optionSpace, language: "en"), "\(taker.name)")
         }
     }
 
@@ -68,11 +68,11 @@ struct MagicKeyTakenReasonAcceptanceTests {
         Self.serve()
         let words = try #require(Self.useAnyway[language])
         for (chord, takers) in Self.mixed {
-            let text = MagicKeyText.takenReason(chord: chord, takers: takers, modifier: nil, language: language)
+            let text = MagicKeyText.takenReason(chord: chord, takers: takers, language: language)
             #expect(!text.isEmpty, "\(language) \(takers)")
             #expect(!text.contains(words), "\(language) \(takers.map(\.name)): \(text)")
             let primary = try #require(MagicChordTaker.primary(takers))
-            #expect(text == primary.reason(chord, modifier: nil, language: language), "\(language): \(text)")
+            #expect(text == primary.reason(chord, language: language), "\(language): \(text)")
         }
     }
 

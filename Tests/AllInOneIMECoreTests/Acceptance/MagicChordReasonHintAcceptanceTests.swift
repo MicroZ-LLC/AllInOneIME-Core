@@ -42,62 +42,29 @@ struct MagicChordReasonHintAcceptanceTests {
         for entry in Self.cases {
             #expect(entry.problem.message(entry.chord, language: "en") == entry.en, "\(entry.problem) \(entry.chord.name) en")
             #expect(entry.problem.message(entry.chord, language: "zh-Hans") == entry.zh, "\(entry.problem) \(entry.chord.name) zh")
-            #expect(entry.problem.message(entry.chord, language: "en", suggesting: nil) == entry.en, "\(entry.problem) nil hint en")
-            #expect(entry.problem.message(entry.chord, language: "zh-Hans", suggesting: nil) == entry.zh, "\(entry.problem) nil hint zh")
         }
     }
 
-    @Test func theHintComesAfterTheReasonWithTheSentenceRule() {
-        for entry in Self.cases {
-            let english = entry.problem.message(entry.chord, language: "en", suggesting: MagicChord.recommended)
-            let chinese = entry.problem.message(entry.chord, language: "zh-Hans", suggesting: MagicChord.recommended)
-            #expect(english == entry.en + " Try ⌥␣.", "\(entry.problem) \(entry.chord.name): \(english)")
-            #expect(chinese == entry.zh + "试试 ⌥␣。", "\(entry.problem) \(entry.chord.name): \(chinese)")
-        }
-    }
-
-    @Test func theHintNamesTheSuggestedChordWhateverItIs() {
-        let other = Self.shortcut(0x60, .option, "⌥F5")
-        let chord = Self.shortcut(0x26, .command, "⌘J")
-        #expect(MagicChordProblem.menuShortcut.message(chord, language: "en", suggesting: other) == "⌘J is a menu shortcut. Try ⌥F5.")
-        #expect(MagicChordProblem.menuShortcut.message(chord, language: "zh-Hans", suggesting: other) == "⌘J 是菜单快捷键。试试 ⌥F5。")
-    }
-
-    @Test func theSpecExamplesReadAsWritten() {
-        let optionE = Self.shortcut(0x0E, .option, "⌥E")
-        let commandJ = Self.shortcut(0x26, .command, "⌘J")
-        let controlA = Self.shortcut(0x00, .control, "⌃A")
-        let hint = MagicChord.recommended
-        #expect(MagicChordProblem.optionTypes.message(optionE, language: "zh-Hans", suggesting: hint) == "⌥E 会打出字符。试试 ⌥␣。")
-        #expect(MagicChordProblem.menuShortcut.message(commandJ, language: "zh-Hans", suggesting: hint) == "⌘J 是菜单快捷键。试试 ⌥␣。")
-        #expect(MagicChordProblem.editingKey.message(controlA, language: "zh-Hans", suggesting: hint) == "⌃A 用于编辑文本和终端。试试 ⌥␣。")
-        #expect(MagicChordProblem.optionTypes.message(optionE, language: "en", suggesting: hint) == "⌥E types a character. Try ⌥␣.")
-        #expect(MagicChordProblem.menuShortcut.message(commandJ, language: "en") == "⌘J is a menu shortcut.")
-        #expect(MagicChordProblem.noModifier.message(Self.shortcut(0x26, [], "J"), language: "zh-Hans", suggesting: hint)
-                == "单个键不能用，要加修饰键。试试 ⌥␣。")
-    }
-
-    @Test func theReasonsOfOtherLanguagesAreTheCatalogsAndTheHintFollowsThem() {
+    @Test func theReasonsOfOtherLanguagesAreTheCatalogsAlone() {
         CatalogLookupForTests.serve(MagicKeyRoundEightCatalogData.servedKeys.union(["Space"]), in: Set(Cleanup079FalseTextAcceptanceTests.others))
         let optionE = Self.shortcut(0x0E, .option, "⌥E")
-        let hint = MagicChord.recommended
         let expected: [String: String] = [
-            "de": "⌥E tippt ein Zeichen. Probier ⌥␣.",
-            "ja": "⌥E は文字を入力します。⌥␣ を試してください。",
-            "zh-Hant": "⌥E 會打出字元。試試 ⌥␣。",
-            "fr": "⌥E tape un caractère. Essayez ⌥␣.",
-            "es": "⌥E escribe un carácter. Prueba ⌥␣.",
-            "ko": "⌥E 키는 문자를 입력합니다. ⌥␣ 키를 써 보세요.",
-            "pt-BR": "⌥E digita um caractere. Experimente ⌥␣.",
+            "de": "⌥E tippt ein Zeichen.",
+            "ja": "⌥E は文字を入力します。",
+            "zh-Hant": "⌥E 會打出字元。",
+            "fr": "⌥E tape un caractère.",
+            "es": "⌥E escribe un carácter.",
+            "ko": "⌥E 키는 문자를 입력합니다.",
+            "pt-BR": "⌥E digita um caractere.",
         ]
         for (language, text) in expected.sorted(by: { $0.key < $1.key }) {
-            #expect(MagicChordProblem.optionTypes.message(optionE, language: language, suggesting: hint) == text, "\(language)")
+            #expect(MagicChordProblem.optionTypes.message(optionE, language: language) == text, "\(language)")
         }
     }
 
-    @Test func theFrenchColonKeepsItsNoBreakSpaceInAComposedReason() {
+    @Test func theFrenchColonKeepsItsNoBreakSpaceInAReason() {
         CatalogLookupForTests.serve(MagicKeyRoundEightCatalogData.servedKeys, in: ["fr"])
-        let text = MagicChordProblem.noModifier.message(Self.shortcut(0x26, [], "J"), language: "fr", suggesting: MagicChord.recommended)
-        #expect(text == "Une touche seule ne suffit pas\u{00A0}: ajoutez un modificateur. Essayez ⌥␣.", "\(text)")
+        let text = MagicChordProblem.noModifier.message(Self.shortcut(0x26, [], "J"), language: "fr")
+        #expect(text == "Une touche seule ne suffit pas\u{00A0}: ajoutez un modificateur.", "\(text)")
     }
 }

@@ -62,50 +62,43 @@ struct MagicKeyTakenTextsAcceptanceTests {
     }
 
     @Test func theReasonOfASystemHotkeySaysUseAnywayTurnsItOff() {
-        let english = Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "en")
+        let english = Self.spotlightEnglish.reason(Self.commandSpace, language: "en")
         #expect(english == "Spotlight uses ⌘␣. “Use anyway” turns that shortcut off.", "\(english)")
-        let chinese = Self.spotlightChinese.reason(Self.commandSpace, modifier: nil, language: "zh-Hans")
+        let chinese = Self.spotlightChinese.reason(Self.commandSpace, language: "zh-Hans")
         #expect(chinese == "聚焦占用了 ⌘␣。选「仍然使用」会关闭该快捷键。", "\(chinese)")
-        let latin = Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "zh-Hans")
+        let latin = Self.spotlightEnglish.reason(Self.commandSpace, language: "zh-Hans")
         #expect(latin == "Spotlight 占用了 ⌘␣。选「仍然使用」会关闭该快捷键。", "\(latin)")
-        let mixed = Self.voiceOver.reason(Self.commandF5, modifier: nil, language: "zh-Hans")
+        let mixed = Self.voiceOver.reason(Self.commandF5, language: "zh-Hans")
         #expect(mixed == "打开或关闭 VoiceOver 占用了 ⌘F5。选「仍然使用」会关闭该快捷键。", "\(mixed)")
     }
 
     @Test func theReasonOfAnAppSaysWhereToChangeIt() {
-        let english = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "en")
+        let english = Self.raycast.reason(Self.optionSpace, language: "en")
         #expect(english == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(english)")
-        let chinese = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "zh-Hans")
+        let chinese = Self.raycast.reason(Self.optionSpace, language: "zh-Hans")
         #expect(chinese == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。", "\(chinese)")
     }
 
     @Test func theReasonOfTheSystemOrAnUnknownAppSaysPickAnother() {
-        #expect(Self.system.reason(Self.commandSpace, modifier: nil, language: "en") == "macOS uses ⌘␣. Pick another.")
-        #expect(Self.system.reason(Self.commandSpace, modifier: nil, language: "zh-Hans") == "macOS 占用了 ⌘␣。请换一个。")
-        #expect(Self.unknown.reason(Self.optionSpace, modifier: nil, language: "en") == "Another app uses ⌥␣. Pick another.")
-        #expect(Self.unknown.reason(Self.optionSpace, modifier: nil, language: "zh-Hans") == "别的 App 占用了 ⌥␣。请换一个。")
-    }
-
-    @Test func theReasonWithNoChordIsTheShortNothingArrivedText() {
-        let english = Self.unknown.reason(nil, modifier: .option, language: "en")
-        #expect(english == "Nothing arrived: another app took that ⌥ combination first.", "\(english)")
-        let chinese = Self.unknown.reason(nil, modifier: .control, language: "zh-Hans")
-        #expect(chinese == "什么也没收到：别的 App 先拿走了这个 ⌃ 组合。", "\(chinese)")
+        #expect(Self.system.reason(Self.commandSpace, language: "en") == "macOS uses ⌘␣. Pick another.")
+        #expect(Self.system.reason(Self.commandSpace, language: "zh-Hans") == "macOS 占用了 ⌘␣。请换一个。")
+        #expect(Self.unknown.reason(Self.optionSpace, language: "en") == "Another app uses ⌥␣. Pick another.")
+        #expect(Self.unknown.reason(Self.optionSpace, language: "zh-Hans") == "别的 App 占用了 ⌥␣。请换一个。")
     }
 
     @Test func theComposedReasonsOfOtherLanguagesComeFromTheCatalog() {
         Self.serveCatalog()
-        let german = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "de")
+        let german = Self.raycast.reason(Self.optionSpace, language: "de")
         #expect(german == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.", "\(german)")
-        let japanese = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "ja")
+        let japanese = Self.raycast.reason(Self.optionSpace, language: "ja")
         #expect(japanese == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。", "\(japanese)")
-        let traditional = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "zh-Hant")
+        let traditional = Self.raycast.reason(Self.optionSpace, language: "zh-Hant")
         #expect(traditional == "Raycast 佔用了 ⌥␣。請在 Raycast 裡改掉，或換一個。", "\(traditional)")
-        let french = Self.unknown.reason(Self.optionSpace, modifier: nil, language: "fr")
+        let french = Self.unknown.reason(Self.optionSpace, language: "fr")
         #expect(french == "Une autre app utilise ⌥␣. Choisissez-en une autre.", "\(french)")
-        let hotkey = Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "de")
+        let hotkey = Self.spotlightEnglish.reason(Self.commandSpace, language: "de")
         #expect(hotkey == "Spotlight nutzt ⌘␣. „Trotzdem verwenden“ schaltet das ab.", "\(hotkey)")
-        let korean = Self.system.reason(Self.optionSpace, modifier: nil, language: "ko")
+        let korean = Self.system.reason(Self.optionSpace, language: "ko")
         #expect(korean == "macOS에서 ⌥␣ 키를 사용합니다. 다른 키를 고르세요.", "\(korean)")
     }
 
@@ -136,8 +129,8 @@ struct MagicKeyTakenTextsAcceptanceTests {
     @Test func theAlsoCharacterTextNamesTheCharacter() {
         #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "en") == "~ at line start works too")
         #expect(MagicKeyText.cardAlsoCharacter(trigger: "#", language: "en") == "# at line start works too")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "zh-Hans") == "行首打 ~ 也行")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "#", language: "zh-Hans") == "行首打 # 也行")
+        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "zh-Hans") == "也可在行首输入 ~")
+        #expect(MagicKeyText.cardAlsoCharacter(trigger: "#", language: "zh-Hans") == "也可在行首输入 #")
     }
 
     @Test func theTakenCardSaysWhoTakesItInOnePrimaryTextAndThenWhatToDo() {
@@ -147,7 +140,7 @@ struct MagicKeyTakenTextsAcceptanceTests {
         #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.unknown], language: "en") == "Another app uses ⌥␣.")
         #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.system], language: "zh-Hans") == "macOS 占用了 ⌥␣。")
         #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "行首打 # 仍可用。")
+        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "仍可在行首输入 #。")
     }
 
     @Test func severalTakersNameOnlyThePrimaryOne() {
@@ -178,14 +171,13 @@ struct MagicKeyTakenTextsAcceptanceTests {
         for chord in chords {
             texts += [MagicKeyText.cardLine(chord: chord, trigger: "~", language: language)]
             texts += [MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)]
-            texts += takers.map { $0.reason(chord, modifier: nil, language: language) }
+            texts += takers.map { $0.reason(chord, language: language) }
             texts += takers.map { MagicKeyText.takenBy($0, chord: chord, language: language) }
             texts += [MagicKeyText.cardTakenOff(chord: chord, takers: [raycast], language: language)]
             texts += [MagicKeyText.weekHint(chord: chord, language: language),
                       MagicKeyText.customCommandsFooter(chord: chord, language: language),
                       MagicKeyText.commandsSummary(languages: "A, B", chord: chord, language: language),
                       MagicKeyText.turnOffFailed(chord: chord, names: "Spotlight", language: language)]
-            texts += takers.map { MagicKeyText.savedGuidance(chord: chord, taker: $0, language: language) }
         }
         return texts
     }
@@ -202,7 +194,6 @@ struct MagicKeyTakenTextsAcceptanceTests {
         var texts = Self.chordTexts(language: language)
         for (problem, chord) in problems {
             texts.append(problem.message(chord, language: language))
-            texts.append(problem.message(chord, language: language, suggesting: MagicChord.recommended))
         }
         for text in texts {
             #expect(text.contains("␣") || !text.contains("Space"), "\(language): \(text)")

@@ -11,8 +11,8 @@ struct MagicKeyRoundSevenCatalogAcceptanceTests {
         }
     }
 
-    @Test func thereAreFifteenRowsEachWithSevenLanguages() {
-        #expect(Self.rows.count == 15, "\(Self.rows.count)")
+    @Test func thereAreFourteenRowsEachWithSevenLanguages() {
+        #expect(Self.rows.count == 14, "\(Self.rows.count)")
         for row in Self.rows {
             #expect(Set(row.translations.keys) == Set(Cleanup079FalseTextAcceptanceTests.others), "\(row.key)")
         }
@@ -79,7 +79,7 @@ struct MagicKeyRoundSevenCatalogAcceptanceTests {
         "%@ is a macOS keyboard shortcut: it never reaches an input method.",
     ]
 
-    @Test func theTextsThisRoundReplacedAreNoLongerLive() throws {
+    @Test func theTextsRoundSevenReplacedAreNoLongerLive() throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()
         for english in Self.replacedTexts {
             #expect(Cleanup079FalseTextAcceptanceTests.entry(english, in: strings) == nil, "\"\(english)\" is still live")
