@@ -88,11 +88,15 @@ public struct ChatTranscript: Equatable, Sendable {
     public struct Message: Equatable, Sendable {
         public var speaker: Speaker
         public var text: String
+        public var time: String?
 
-        public init(speaker: Speaker, text: String) {
+        public init(speaker: Speaker, text: String, time: String? = nil) {
             self.speaker = speaker
             self.text = text
+            self.time = time
         }
+
+        var withTime: String { time.map { "[\($0)] " + text } ?? text }
     }
 
     public var messages: [Message]
@@ -105,7 +109,7 @@ public struct ChatTranscript: Equatable, Sendable {
 
     public var text: String { render(messages) }
 
-    public var plainText: String { messages.map(\.text).joined(separator: "\n") }
+    public var plainText: String { messages.map(\.withTime).joined(separator: "\n") }
 
     public func last(_ count: Int, of speaker: Speaker = .them) -> [String] {
         Array(messages.filter { !labelled || $0.speaker == speaker }.suffix(count).map(\.text))
@@ -129,28 +133,37 @@ public struct ChatTranscript: Equatable, Sendable {
 
     private func render(_ messages: [Message]) -> String {
         messages.map { message in
-            labelled && message.speaker != .unknown ? message.speaker.rawValue + ": " + message.text : message.text
+            labelled && message.speaker != .unknown ? message.speaker.rawValue + ": " + message.withTime : message.withTime
         }.joined(separator: "\n")
     }
 
     public static func make(lines: [RecognizedLine]) -> ChatTranscript {
         let sorted = lines.sorted { $0.box.minY != $1.box.minY ? $0.box.minY < $1.box.minY : $0.box.minX < $1.box.minX }
-        var messages: [(speaker: Speaker, text: String, bottom: CGFloat, height: CGFloat)] = []
+        var messages: [(message: Message, bottom: CGFloat, height: CGFloat)] = []
+        var times: [String] = []
         for line in sorted {
             let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let speaker = side(of: line.box)
-            if speaker == .unknown, isTime(text) { continue }
-            if let last = messages.last, last.speaker == speaker, speaker != .unknown,
+            if speaker == .unknown, isTime(text) {
+                times.append(text)
+                continue
+            }
+            if times.isEmpty, let last = messages.last, last.message.speaker == speaker, speaker != .unknown,
                line.box.minY - last.bottom < 1.2 * (last.height + line.box.height) / 2 {
-                messages[messages.count - 1].text = join(last.text, text)
+                messages[messages.count - 1].message.text = join(last.message.text, text)
                 messages[messages.count - 1].bottom = max(last.bottom, line.box.maxY)
                 continue
             }
-            messages.append((speaker, text, line.box.maxY, line.box.height))
+            let time = times.isEmpty ? nil : times.joined(separator: " ")
+            messages.append((Message(speaker: speaker, text: text, time: time), line.box.maxY, line.box.height))
+            times = []
         }
-        let them = messages.contains { $0.speaker == .them }, me = messages.contains { $0.speaker == .me }
-        return ChatTranscript(messages: messages.map { Message(speaker: $0.speaker, text: $0.text) }, labelled: them && me)
+        if !times.isEmpty, !messages.isEmpty, messages[messages.count - 1].message.time == nil {
+            messages[messages.count - 1].message.time = times.joined(separator: " ")
+        }
+        let them = messages.contains { $0.message.speaker == .them }, me = messages.contains { $0.message.speaker == .me }
+        return ChatTranscript(messages: messages.map(\.message), labelled: them && me)
     }
 
     static func side(of box: CGRect) -> Speaker {

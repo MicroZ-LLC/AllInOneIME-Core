@@ -120,7 +120,11 @@ public enum ChatHandoff {
                                 front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
                                 hiding hide: (String) -> String = { $0 }) -> String {
         let (selected, shot) = (quoted("Selected text", selection.map(hide)), quoted("Screenshot text", screenshot.map(hide)))
-        let window = front.flatMap { quoted("Context (\($0.app): \($0.kind))", hide($0.text(limit: limit))) }.map { $0 + "\n\n" + dataNote }
+        let window = front.flatMap { front -> String? in
+            let text = front.text(limit: limit)
+            let note = front.isConversation && MessageDates.areUnread(text) ? dataNote + " " + Prompt.undatedMessages : dataNote
+            return quoted("Context (\(front.app): \(front.kind))", hide(text)).map { $0 + "\n\n" + note }
+        }
         let blocks = [selected, shot, window].compactMap { $0 }
         return (blocks + rounds.flatMap { round -> [String] in
             let answer = round.answer.trimmingCharacters(in: .whitespacesAndNewlines)

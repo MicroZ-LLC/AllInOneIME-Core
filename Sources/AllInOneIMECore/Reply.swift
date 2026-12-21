@@ -32,6 +32,7 @@ public struct ReplyContext: Equatable, Sendable {
     public var language: String?
     public var yourName = ""
     public var followUp = false
+    public var windowIsConversation = false
 
     public init(intent: String = "", selection: String? = nil, message: String? = nil, screenshot: String? = nil,
                 window: String? = nil, field: FieldText? = nil, language: String? = nil) {
@@ -228,6 +229,8 @@ extension Prompt {
             out += names.text
         }
         if context.window != nil, context.followUp { appendSeparator(); out += replyFollowUp }
+        let undatedWindow = context.windowIsConversation && context.window.map(MessageDates.areUnread) == true
+        if undatedWindow || context.screenshot.map(MessageDates.areUnread) == true { appendSeparator(); out += undatedMessages }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
                             ("screenshot", context.screenshot), ("window", context.window),
                             ("field_before_caret", context.field?.before),

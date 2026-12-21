@@ -115,6 +115,11 @@ public struct FrontContext: Equatable, Sendable {
         return t.tr("\(count) 个文件的内容也会发送", "The text of \(count) files goes too")
     }
 
+    var isConversation: Bool {
+        if case .conversation = source { return true }
+        return false
+    }
+
     var kind: String {
         switch source {
         case .conversation: return "conversation"
@@ -242,6 +247,8 @@ extension Prompt {
             layers += names.escapedLayers.map { NSRange(location: start + $0.location, length: $0.length) }
             out += names.text + "\n"
         }
+        let text = front.text(limit: limit)
+        if front.isConversation, MessageDates.areUnread(text) { out += undatedMessages + "\n" }
         out += "<front_window app=\""
         let appStart = (out as NSString).length
         let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")
@@ -250,7 +257,7 @@ extension Prompt {
         if appLen > 0 { layers.append(NSRange(location: appStart, length: appLen)) }
         out += "\" kind=\"\(front.kind)\">\n"
         let bodyStart = (out as NSString).length
-        let body = escaped(front.text(limit: limit))
+        let body = escaped(text)
         out += body
         let bodyLen = (body as NSString).length
         if bodyLen > 0 { layers.append(NSRange(location: bodyStart, length: bodyLen)) }
