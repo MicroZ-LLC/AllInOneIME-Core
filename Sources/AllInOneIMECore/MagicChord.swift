@@ -45,8 +45,8 @@ public enum MagicChord {
         return chord.usage == recommended.usage && chord.modifiers.intersection(KeyShortcut.kinds) == .option
     }
 
-    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?) -> KeyShortcut? {
-        guard !isRecommended(current) else { return nil }
+    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?, shown: KeyShortcut?) -> KeyShortcut? {
+        guard !isRecommended(current), !isRecommended(shown) else { return nil }
         return check(recommended, actionKey: actionKey, takers: takers) == .free ? recommended : nil
     }
 

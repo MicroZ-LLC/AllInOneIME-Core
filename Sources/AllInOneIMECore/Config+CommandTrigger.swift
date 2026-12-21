@@ -30,16 +30,18 @@ extension Config {
         public var errorDescription: String? { message(language: UIText.language) }
 
         public func message(typed: String, language: String) -> String {
-            let t = InterfaceWords(language: language), examples = Config.commandTriggers.prefix(3).joined(separator: " ")
+            let t = InterfaceWords(language: language)
+            let first = Config.commandTriggers.prefix(3).map { String($0) }
+            let examples = t.tr("\(first[0])、\(first[1]) 或 \(first[2])", "\(first[0]), \(first[1]) or \(first[2])")
             switch self {
             case .notASymbol:
-                return t.tr("“\(typed)” 不能用。请输入一个符号，例如 \(examples)。",
+                return t.tr("「\(typed)」不能用。请输入符号，如 \(examples)。",
                             "“\(typed)” can't be used. Type a symbol, for example \(examples).")
             case .typingSymbol:
-                return t.tr("“\(typed)” 打字时要用。请输入别的符号，例如 \(examples)。",
+                return t.tr("「\(typed)」打字时要用。请输入别的符号，如 \(examples)。",
                             "“\(typed)” is needed for typing. Type another symbol, for example \(examples).")
             case .notOffered:
-                return t.tr("“\(typed)” 不能再用了。请输入别的符号，例如 \(examples)。",
+                return t.tr("「\(typed)」不能再用了。请输入别的符号，如 \(examples)。",
                             "“\(typed)” can't be used any more. Type another symbol, for example \(examples).")
             }
         }

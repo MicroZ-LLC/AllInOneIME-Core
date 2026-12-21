@@ -20,10 +20,17 @@ public enum MagicKeyText {
         sentences(takers.map { takenBy($0, chord: chord, language: language) }, language: language)
     }
 
-    public static func cardTakenNext(trigger: String?, language: String) -> String {
+    public static func cardTakenNext(trigger: String, language: String) -> String {
+        InterfaceWords(language: language).tr("行首打 \(trigger) 仍可用。", "At line start, \(trigger) still works.")
+    }
+
+    public static func cardTakenOff(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
         let t = InterfaceWords(language: language)
-        guard let trigger else { return t.tr("请点「更换」。", "Click Change.") }
-        return t.tr("行首打 \(trigger) 仍可用。", "\(trigger) still works at line start.")
+        let taker = takers.first ?? MagicChordTaker(kind: .unknownApp, name: "")
+        let name = takerName(taker, language: language)
+        let shown = MagicChord.name(chord, language: language)
+        return t.tr("\(chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)，魔法键现在不能用。请点「更换」。",
+                    "\(name) uses \(shown), so the magic key doesn't work. Click Change.")
     }
 
     public static func takenBy(_ taker: MagicChordTaker, chord: KeyShortcut, language: String) -> String {
@@ -89,8 +96,8 @@ public enum MagicKeyText {
 
     public static func turnOffFailed(chord: KeyShortcut, names: String, language: String) -> String {
         let shown = MagicChord.name(chord, language: language)
-        return InterfaceWords(language: language).tr("已保存，但没能关闭「\(names)」的 \(shown)：请在「系统设置 → 键盘 → 键盘快捷键」里关闭。",
-                                                     "Saved, but \(names)'s \(shown) couldn't be turned off: turn it off in System Settings → Keyboard → Keyboard Shortcuts.")
+        return InterfaceWords(language: language).tr("已保存，但\(chineseSpaced(names, leading: true, trailing: true))仍占用 \(shown)。",
+                                                     "Saved, but \(names) still uses \(shown).")
     }
 
     private static let hotkeyPaths = [

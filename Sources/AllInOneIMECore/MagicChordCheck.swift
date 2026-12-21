@@ -25,8 +25,13 @@ public struct MagicChordTaker: Equatable, Sendable {
         let t = InterfaceWords(language: language)
         guard let chord else {
             let symbol = modifier.map { MagicChord.symbols(Modifiers.kind($0)) } ?? ""
-            return t.tr("AllInOneIME 什么也没收到：如果你按了 \(symbol) 加一个键，就是别的 App 先拿走了这个组合。",
-                        "Nothing reached AllInOneIME: if you pressed a key with \(symbol), another app takes that combination first.")
+            return t.tr("什么也没收到：别的 App 先拿走了这个 \(symbol) 组合。",
+                        "Nothing arrived: another app took that \(symbol) combination first.")
+        }
+        if case .app = kind {
+            let shown = MagicChord.name(chord, language: language)
+            return t.tr("\(MagicKeyText.chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)。请在\(MagicKeyText.chineseSpaced(name, leading: true, trailing: true))里改掉，或换一个。",
+                        "\(name) uses \(shown). Change it in \(name), or pick another.")
         }
         return MagicKeyText.sentences([MagicKeyText.takenBy(self, chord: chord, language: language), next(language: language)], language: language)
     }
@@ -35,11 +40,8 @@ public struct MagicChordTaker: Equatable, Sendable {
         let t = InterfaceWords(language: language)
         switch kind {
         case .systemHotkey:
-            return t.tr("选「仍然使用」会关掉\(MagicKeyText.chineseSpaced(name, leading: true, trailing: true))的这个快捷键。",
-                        "Use anyway turns that \(name) shortcut off.")
-        case .app:
-            return t.tr("请在 \(name) 里改掉它，或换一个。", "Change it in \(name), or pick another.")
-        case .system, .unknownApp:
+            return t.tr("选「仍然使用」会关闭该快捷键。", "“Use anyway” turns that shortcut off.")
+        case .app, .system, .unknownApp:
             return t.tr("请换一个。", "Pick another.")
         }
     }
