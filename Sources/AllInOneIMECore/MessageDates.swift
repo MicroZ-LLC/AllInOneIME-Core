@@ -1,6 +1,39 @@
 import Foundation
 
 enum MessageDates {
+    private static let month = #"(?:1[0-2]|0?[1-9])"#
+    private static let day = #"(?:3[01]|[12]\d|0?[1-9])"#
+    private static let hour = #"(?:2[0-4]|[01]?\d)"#
+    private static let sixtieth = #"[0-5]?\d"#
+    private static let monthAndDay = #"(?:\#(month)[/.\-]\#(day)|\#(day)[/.\-]\#(month))"#
+    private static let slashed = #"(?:\#(month)/\#(day)|\#(day)/\#(month))"#
+    private static let noNumberBefore = #"(?<![\d.:/\-])"#
+    private static let noNumberAfter = #"(?!\d|[.:/\-]\d)"#
+
+    private static let clock = #"(?<![\d.:：])\#(hour)[:：][0-5]\d(?:[:：][0-5]\d)?(?!\d|[.:：]\d)"#
+
+    private static let fullDates: [String] = [
+        #"\#(noNumberBefore)\d{4}([/.\-])\#(month)\1\#(day)\#(noNumberAfter)"#,
+        #"\#(noNumberBefore)\#(monthAndDay)[/.\-]\d{4}\#(noNumberAfter)"#,
+        #"\#(noNumberBefore)\#(slashed)/\d{2}\#(noNumberAfter)"#,
+        #"(?<!\d)\d{4}年"#,
+        #"(?<!\d)\#(month)月(?:\#(day)(?!\d)[日号]?)?"#,
+        #"(?<!\d)\#(day)[日号]"#,
+        #"(?<!\d)\#(hour)[时点](?:\#(sixtieth)(?!\d))?"#,
+        #"(?<!\d)\#(sixtieth)[分秒]"#,
+    ]
+
+    private static let slashDate = #"\#(noNumberBefore)\#(slashed)\#(noNumberAfter)"#
+    private static let shortDate = #"\#(noNumberBefore)\#(month)[.\-]\#(day)\#(noNumberAfter)"#
+    private static let wordedNumber = #"(?<!\d|\d[.:/\-])(?:(?:19|20)\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#
+
+    private static let ownTimeWords: Set<String> = [
+        "tomorrow", "tonight", "at", "by", "from", "until", "before", "after", "around", "since", "meet", "meeting",
+        "lunch", "dinner", "call", "let's", "see", "明天", "后天", "今晚", "明早", "明晚", "下周", "开会",
+    ]
+
+    private static let longestTime = 8
+
     static func areUnread(_ text: String) -> Bool {
         !text.split(whereSeparator: \.isNewline).contains { isDated(String($0)) }
     }
@@ -9,13 +42,50 @@ enum MessageDates {
         let line = line.trimmingCharacters(in: .whitespaces)
         if isTime(line) { return true }
         let (head, rest) = split(line)
-        return holdsTime(head) || opensWithTime(line) || endsWithTime(line) || opensWithTime(rest)
+        return holdsTime(head) || opensWithTime(line) || endsWithTime(line) || opensWithTime(rest) || isMessageRow(line)
+    }
+
+    static func hasOnlyDateNumbers(_ text: String) -> Bool {
+        var patterns = fullDates + [clock, slashDate]
+        if text.range(of: clock, options: .regularExpression) != nil { patterns.append(shortDate) }
+        if holdsTimeWord(text) { patterns.append(wordedNumber) }
+        let rest = patterns.reduce(text) { $0.replacingOccurrences(of: $1, with: " ", options: .regularExpression) }
+        return !rest.contains { $0.isASCII && $0.isNumber }
+    }
+
+    private static func holdsTimeWord(_ text: String) -> Bool {
+        text.lowercased().split { !($0.isASCII && $0.isLetter || $0 == ".") }
+            .contains { AutoLanguage.timeWords.contains($0.replacingOccurrences(of: ".", with: "")) }
+    }
+
+    private static func isMessageRow(_ line: String) -> Bool {
+        let words = line.split(whereSeparator: \.isWhitespace).map(String.init)
+        for count in 1...4 where count < words.count {
+            guard isSenderWord(words[count - 1]) else { return false }
+            if opensWithClockTime(words[count...].prefix(longestTime)) { return true }
+        }
+        return false
+    }
+
+    private static func isSenderWord(_ word: String) -> Bool {
+        guard !word.hasSuffix(":"), !word.hasSuffix("："), let first = word.first else { return false }
+        let bare = word.trimmingCharacters(in: .punctuationCharacters).lowercased()
+        return first.isLetter && (first.isUppercase || !first.isCased)
+            && !ownTimeWords.contains(bare) && !AutoLanguage.timeWords.contains(bare) && !isTime(bare)
+    }
+
+    private static func opensWithClockTime(_ words: ArraySlice<String>) -> Bool {
+        words.indices.contains { end in
+            let run = words[...end].joined(separator: " ")
+            return run.range(of: clock, options: .regularExpression) != nil && isTime(run)
+        }
     }
 
     private static func isTime(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespaces)
         let bare = text.allSatisfy { $0.isNumber || $0.isWhitespace }
         return !text.isEmpty && !bare && (ChatTranscript.isTime(text) || AutoLanguage.isTimeOrDate(text))
+            && hasOnlyDateNumbers(text)
     }
 
     private static func split(_ line: String) -> (head: String, rest: String) {
