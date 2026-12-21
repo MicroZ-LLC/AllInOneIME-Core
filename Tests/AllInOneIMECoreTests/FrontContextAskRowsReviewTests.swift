@@ -157,7 +157,7 @@ extension FrontContextAskRowsTests {
         #expect(plain.handoffShown == choices && plain.handOff(digit: 1).contains { if case .continueClaudeSession = $0 { true } else { false } })
     }
 
-    @Test func s2_aKeyHeldForTheReadGoesWithTheFocusThoughTheDraftIsKept() {
+    @Test func s2_aKeyHeldForTheReadGoesWithTheFocusThoughTheDraftIsKept() async {
         let reads = Locked(initialState: 0)
         let first = DispatchSemaphore(value: 0)
         defer { first.signal() }
@@ -166,7 +166,7 @@ extension FrontContextAskRowsTests {
             return Self.window
         }
         host.type("@summarize this page")
-        #expect(host.settle { reads.withLock { $0 } == 1 }, "not read")
+        #expect(await host.settled { reads.withLock { $0 } == 1 }, "not read")
         #expect(host.composer.oneAtRows.first == withFront && secondRow(host)?.comment == "Reading…")
         host.press(FakeHost.enter)
         host.send(.blur)
@@ -175,7 +175,10 @@ extension FrontContextAskRowsTests {
         #expect(!host.session.keepsDraft && host.composer.draft == "@summarize this page")
         host.send(.passwordField(false, focus: host.session.fieldSession))
         first.signal()
-        _ = host.settle(timeout: 1) { host.composer.attachment != nil || host.composer.isLevelTwo }
+        #expect(await Timing.eventually {
+            host.waitForAnswer(timeout: 0) { if case .task(_, .front) = $0 { true } else { false } }
+        }, "the held read never answered")
+        host.settle(timeout: 0) { true }
         #expect(host.composer.attachment == nil && !host.composer.isLevelTwo, "sent after the focus came back")
     }
 

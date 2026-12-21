@@ -204,6 +204,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var hasher = SHA256()
     private var received: Int64 = 0
     private var failure: LanguagePackError?
+    private var completed = false
     private var continuation: CheckedContinuation<String, Error>?
     private var lastReported = -1.0
 
@@ -225,24 +226,36 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         let download = Download(file: file, expectedSize: expectedSize, allowsLocalHTTP: allowsLocalHTTP,
                                 allowsRedirect: allowsRedirect, progress: progress)
         let session = URLSession(configuration: configuration, delegate: download, delegateQueue: nil)
+        #if canImport(Darwin)
         defer { session.invalidateAndCancel() }
+        #else
+        defer { session.finishTasksAndInvalidate() }
+        #endif
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let task = session.dataTask(with: request)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 download.lock.withLock { download.continuation = continuation }
-                if Task.isCancelled { download.fail(.cancelled, task) } else { task.resume() }
+                if Task.isCancelled { download.fail(.cancelled, task, of: session) } else { task.resume() }
             }
         } onCancel: {
-            DispatchQueue.global().async { download.fail(.cancelled, task) }
+            DispatchQueue.global().async { download.fail(.cancelled, task, of: session) }
         }
     }
 
-    private func fail(_ error: LanguagePackError, _ task: URLSessionTask) {
+    private func fail(_ error: LanguagePackError, _ task: URLSessionTask, of session: URLSession) {
         lock.withLock { if failure == nil { failure = error } }
-        task.cancel()
+        stop(task, of: session)
         finish(nil)
+    }
+
+    private func stop(_ task: URLSessionTask, of session: URLSession) {
+        #if canImport(Darwin)
+        task.cancel()
+        #else
+        task.cancel(on: session.delegateQueue) { [self] in lock.withLock { completed } }
+        #endif
     }
 
     private func finish(_ error: Error?) {
@@ -262,7 +275,12 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             lock.withLock { if failure == nil { failure = .http(status: status, file: dataTask.originalRequest?.url?.lastPathComponent ?? "") } }
+            #if canImport(Darwin)
             completionHandler(.cancel)
+            #else
+            stop(dataTask, of: session)
+            completionHandler(.allow)
+            #endif
             return
         }
         completionHandler(.allow)
@@ -283,7 +301,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             lastReported = share
             return share
         }
-        if let share { progress(share) } else if lock.withLock({ failure != nil }) { dataTask.cancel() }
+        if let share { progress(share) } else if lock.withLock({ failure != nil }) { stop(dataTask, of: session) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -296,6 +314,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        lock.withLock { completed = true }
         finish(error.map { _ in LanguagePackError.unreachable(task.originalRequest?.url?.host ?? "the download server") })
     }
 }

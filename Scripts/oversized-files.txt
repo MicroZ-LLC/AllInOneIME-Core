@@ -2,7 +2,7 @@
 # and comments), each with the size it may not grow past: "SIZE PATH". Lowered by Scripts/check-ratchet.sh --update
 # when a file shrinks; never raised (CI fails a PR that raises a number or adds a file). Make them smaller.
 553 Sources/AllInOneIMECore/AIConfigPreview.swift
-592 Sources/AllInOneIMECore/AWSCredentialResolver.swift
+588 Sources/AllInOneIMECore/AWSCredentialResolver.swift
 924 Sources/AllInOneIMECore/Autocomplete.swift
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 975 Sources/AllInOneIMECore/ClaudeSessionManager.swift

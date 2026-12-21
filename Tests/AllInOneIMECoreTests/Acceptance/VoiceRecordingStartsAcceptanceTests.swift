@@ -54,7 +54,7 @@ struct VoiceRecordingStartsAcceptanceTests {
 
     @Test(arguments: VoiceStart.allCases, [0, 1])
     func withTheOneAtListUpARecordingPicksTheHighlightedCommandAndReturnRunsItOnceRecognized(_ start: VoiceStart,
-                                                                                            _ down: Int) throws {
+                                                                                            _ down: Int) async throws {
         let rig = VoiceRig()
         rig.host.press(FakeHost.at)
         #expect(rig.host.composer.oneAt != nil, "no one-@ list: \(rig.host.composer.draft)")
@@ -84,10 +84,11 @@ struct VoiceRecordingStartsAcceptanceTests {
                 "\(start): \(rig.model.requests.count) asked, opened \(rig.host.opened), field \(rig.host.document)")
         rig.host.send(.voice(.finished("hello world", id: id)))
         let asks = command == .improve
-        rig.host.settle(timeout: 15) { rig.host.composer.activeCommand != nil && (!asks || !rig.model.requests.isEmpty) }
+        #expect(await rig.host.settled { rig.host.composer.activeCommand != nil && (!asks || !rig.model.requests.isEmpty) })
         #expect(rig.host.composer.activeCommand?.name == command.name,
                 "\(start): ran \(String(describing: rig.host.composer.activeCommand)), not @\(command.name)")
-        rig.host.settle(timeout: 0.3) { rig.model.requests.count > 1 }
+        if asks { #expect(await rig.host.settled { rig.host.composer.phase == .choosing }, "no final answer") }
+        await rig.host.settled(within: 0.3) { rig.model.requests.count > 1 }
         let asked = rig.model.requests.map(PasswordFieldRig.requestText)
         #expect(asked.count == (asks ? 1 : asked.count) && asked.count <= 1 && asked.allSatisfy { $0.contains("hello world") },
                 "\(start), @\(command.name): \(asked)")

@@ -265,6 +265,16 @@ public final class FakeHost: @unchecked Sendable {
     }
 
     @discardableResult
+    public func settled(within timeout: TimeInterval = 60, until condition: () -> Bool) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            if settle(timeout: 0, until: condition) { return true }
+            if Date() >= deadline || Task.isCancelled { return false }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    @discardableResult
     public func waitForAnswer(timeout: TimeInterval = 10, where matches: (SessionEvent) -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !inbox.withLock({ $0.contains(where: matches) }) {

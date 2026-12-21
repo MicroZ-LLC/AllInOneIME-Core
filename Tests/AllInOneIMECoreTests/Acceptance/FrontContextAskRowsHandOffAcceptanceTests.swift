@@ -47,7 +47,7 @@ struct FrontContextAskRowsHandOffAcceptanceTests {
 
     static func answered(_ field: Field, rounds: Int) -> Bool {
         let composer = field.host.composer
-        return composer.isQuestionChat && composer.chatRounds.count == rounds
+        return composer.isQuestionChat && composer.phase == .choosing && composer.chatRounds.count == rounds
             && composer.chatRounds.allSatisfy { $0.answer.contains(answer) }
     }
 

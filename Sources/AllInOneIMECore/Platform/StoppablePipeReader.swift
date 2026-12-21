@@ -7,8 +7,11 @@ final class StoppablePipeReader: @unchecked Sendable {
         let source = DispatchSource.makeReadSource(fileDescriptor: handle.fileDescriptor,
                                                    queue: DispatchQueue(label: "com.allinoneime.pipe-reader"))
         source.setEventHandler {
-            let chunk = handle.availableData
-            if chunk.isEmpty { source.cancel() } else { read(chunk) }
+            repeat {
+                let chunk = handle.availableData
+                if chunk.isEmpty { return source.cancel() }
+                read(chunk)
+            } while !source.isCancelled && handle.hasMoreToRead
         }
         source.setCancelHandler {
             try? handle.close()

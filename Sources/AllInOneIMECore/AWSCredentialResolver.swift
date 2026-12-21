@@ -48,15 +48,10 @@ public struct AWSCredentialContext: Sendable {
             return environment
         },
         send: { request in
-            let (data, response) = try await liveSession.data(for: request, delegate: NoRedirects())
+            let (data, response) = try await HTTPStream.data(for: request, session: liveSession, redirect: { _ in nil })
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             return (data, http)
         })
-
-    private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest) async -> URLRequest? { nil }
-    }
 
     private static let liveSession: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
