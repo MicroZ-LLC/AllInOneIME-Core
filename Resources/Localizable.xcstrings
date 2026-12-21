@@ -6978,6 +6978,7 @@
     },
     "%@ moves or edits text: pick a letter, digit, symbol, Space or F-key." : {
       "comment" : "%@ 用来移动光标或编辑文字：请换成字母、数字、符号、空格或 F 键。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7019,6 +7020,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 用來移動游標或編輯文字：請改用字母、數字、符號、空白鍵或 F 鍵。"
+          }
+        }
+      }
+    },
+    "%@ moves or edits text: use ⌃ with a letter, or ⌥Space." : {
+      "comment" : "%@ 用来移动光标或编辑文字：请用 ⌃ 加字母，或 ⌥空格。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bewegt den Cursor oder bearbeitet Text: Nimm ⌃ mit einem Buchstaben oder ⌥Leertaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mueve el cursor o edita el texto: usa ⌃ con una letra o ⌥Espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ déplace le curseur ou modifie le texte : utilisez ⌃ avec une lettre ou ⌥Espace."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はカーソル移動やテキスト編集に使います。⌃ と文字のキー、または ⌥スペースにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키는 커서 이동이나 텍스트 편집에 쓰입니다. ⌃와 글자 키, 또는 ⌥Space로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ move o cursor ou edita o texto: use ⌃ com uma letra ou ⌥Espaço."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 用來移動游標或編輯文字：請改用 ⌃ 加字母，或 ⌥空白鍵。"
           }
         }
       }
@@ -9898,6 +9946,7 @@
     },
     "⌥ with a letter types characters (for example accents)." : {
       "comment" : "⌥ 加字母会打出字符（例如重音符号）。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9939,6 +9988,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌥ 加字母會打出字元（例如重音符號）。"
+          }
+        }
+      }
+    },
+    "⌥ with a letter, digit or symbol types characters (for example accents)." : {
+      "comment" : "⌥ 加字母、数字或符号会打出字符（例如重音符号）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ mit einem Buchstaben, einer Ziffer oder einem Symbol tippt Zeichen (zum Beispiel Akzente)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ con una letra, un dígito o un símbolo escribe caracteres (por ejemplo, acentos)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ avec une lettre, un chiffre ou un symbole tape des caractères (par exemple des accents)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ と文字、数字、記号のキーで文字が入力されます（たとえばアクセント記号）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥와 글자, 숫자 또는 기호 키를 함께 누르면 문자가 입력됩니다(예: 악센트 부호)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ com uma letra, um dígito ou um símbolo digita caracteres (por exemplo, acentos)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ 加字母、數字或符號會打出字元（例如重音符號）。"
           }
         }
       }
@@ -11400,6 +11496,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "少數密碼欄位認不出來：續寫可能把你在裡面打的字傳送給 AI 服務，建議也可能出現在裡面"
+          }
+        }
+      }
+    },
+    "A key alone is needed for typing: use ⌃ with a letter, or ⌥Space." : {
+      "comment" : "单按一个键是用来打字的：请用 ⌃ 加字母，或 ⌥空格。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine einzelne Taste wird zum Tippen gebraucht: Nimm ⌃ mit einem Buchstaben oder ⌥Leertaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tecla sola se necesita para escribir: usa ⌃ con una letra o ⌥Espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une touche seule sert à saisir du texte : utilisez ⌃ avec une lettre ou ⌥Espace."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キー単独は文字入力に使います。⌃ と文字のキー、または ⌥スペースにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 하나만 누르는 것은 입력에 쓰입니다. ⌃와 글자 키, 또는 ⌥Space를 쓰세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma tecla sozinha é necessária para digitar: use ⌃ com uma letra ou ⌥Espaço."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單按一個鍵是用來打字的：請改用 ⌃ 加字母，或 ⌥空白鍵。"
           }
         }
       }
@@ -29847,6 +29990,7 @@
     },
     "Hold one of ⌘ ⌥ ⌃ ⇧ with %@: a key alone is needed for typing." : {
       "comment" : "请按住 ⌘ ⌥ ⌃ ⇧ 中的一个再按 %@：单按一个键是用来打字的。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
