@@ -111,7 +111,7 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         Self.serve()
         #expect(Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "de") == "Spotlight nutzt ⌘␣. „Trotzdem verwenden“ schaltet das ab.")
         #expect(Self.spotlightEnglish.reason(Self.commandSpace, modifier: nil, language: "ja") == "Spotlight が ⌘␣ を使用中。「このまま使う」でオフになります。")
-        #expect(Self.raycast.reason(Self.optionSpace, modifier: nil, language: "ja") == "⌥␣ は Raycast が使用中。別のキーを選んでください。")
+        #expect(Self.raycast.reason(Self.optionSpace, modifier: nil, language: "ja") == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。")
         #expect(Self.raycast.reason(Self.optionSpace, modifier: nil, language: "de") == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.")
         #expect(Self.unknown.reason(nil, modifier: .option, language: "de") == "Nichts kam an: Eine andere App fängt diese ⌥-Kombination ab.")
         #expect(Self.unknown.reason(nil, modifier: .option, language: "fr") == "Rien n’est arrivé\u{00A0}: une autre app a pris cette combinaison ⌥.")

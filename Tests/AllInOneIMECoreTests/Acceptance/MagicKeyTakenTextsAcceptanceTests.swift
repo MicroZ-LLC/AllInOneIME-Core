@@ -98,7 +98,7 @@ struct MagicKeyTakenTextsAcceptanceTests {
         let german = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "de")
         #expect(german == "Raycast nutzt ⌥␣. Ändere das in Raycast oder wähle eine andere.", "\(german)")
         let japanese = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "ja")
-        #expect(japanese == "⌥␣ は Raycast が使用中。別のキーを選んでください。", "\(japanese)")
+        #expect(japanese == "⌥␣ は Raycast が使用中。Raycast で変えるか、別のキーにしてください。", "\(japanese)")
         let traditional = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "zh-Hant")
         #expect(traditional == "Raycast 佔用了 ⌥␣。請在 Raycast 裡改掉，或換一個。", "\(traditional)")
         let french = Self.unknown.reason(Self.optionSpace, modifier: nil, language: "fr")
