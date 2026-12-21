@@ -382,10 +382,11 @@ struct FrontContextAskRowsTests {
                 let id = try pause(after: write(pinyin: letters, c), c)
                 let rows = c.oneAtRows
                 _ = c.frontContextRead(answer, id: id)
+                let shown = answer == nil ? "Can't read this app" : "Nothing in this window"
                 #expect(c.oneAtRows == rows && c.oneAtRows.contains(withFront) && c.aheadUnreadable, "\(c.oneAtRows)")
                 let model = panel(c)
-                #expect(row("Ask AI · with what's in front", in: model)?.comment == "Can't read this app", "\(model.rows)")
-                #expect((model.statusText?.contains(line) ?? false) == pointed, "\(String(describing: model.statusText))")
+                #expect(row("Ask AI · with what's in front", in: model)?.comment == shown, "\(model.rows)")
+                #expect((model.statusText?.contains(answer == nil ? line : shown) ?? false) == pointed, "\(String(describing: model.statusText))")
                 #expect(pauses(type("a", c)).isEmpty && c.oneAtRows.contains(withFront))
             }
         }
