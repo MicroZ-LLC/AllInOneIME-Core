@@ -33,7 +33,13 @@ extension PanelPresenter {
         }
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))) }
         model.hints = model.withEscape(model.hints)
-        if composer.aheadSaysUnreadable { model.status = .hint(FrontContext.cantRead(t, terms: terms)) }
+        if let hint = frontHint(composer) { model.status = .hint(hint) }
+    }
+
+    func frontHint(_ composer: Composer) -> String? {
+        guard composer.aheadSaysUnreadable else { return nil }
+        let empty = OneAt.Unavailable.frontEmpty
+        return composer.oneAtUnavailable(.askFront) == empty ? empty.reason(t) : FrontContext.cantRead(t, terms: terms)
     }
 
     private func oneAtRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {

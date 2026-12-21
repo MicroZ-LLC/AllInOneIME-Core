@@ -18,10 +18,10 @@ extension PanelPresenter {
             model.hints = [PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))]
         }
         let repeatsRows = !asks.isEmpty && (composer.actionKey != .space || composer.spaceActs)
-        model.status = composer.aheadSaysUnreadable ? .hint(FrontContext.cantRead(t, terms: terms))
-            : composer.sentText.isEmpty
+        model.status = composer.sentText.isEmpty
             ? .hint(t.tr("最近问过的：选一个看当时的答案，或者写新问题", "Recently asked: pick one to see its answer again, or write a new question"))
             : repeatsRows ? .none : .hint(SessionText.draftHint(composer, config: config.applying(app: app), language: language, terms: terms))
+        if let hint = frontHint(composer) { model.status = .hint(hint) }
         defer { model.hints = model.withEscape(model.hints) }
         if found.isEmpty {
             model.footer = t.tr("\(paste) 粘贴 · \(terms.backspace) 删字 · Esc 清除", "\(paste) paste · \(terms.backspace) delete · Esc clear")
@@ -40,9 +40,9 @@ extension PanelPresenter {
             let comment = composer.offersAhead ? t.tr("只发送你打的字", "Only what you typed") + " · " + name : name
             return PanelModel.Row(label: "", text: t.tr("问 AI", "Ask AI"), comment: comment, kind: .candidate, icon: icon, action: doIt)
         }
-        if composer.aheadUnreadable {
+        if let unavailable = composer.oneAtUnavailable(.askFront) {
             return PanelModel.Row(label: "", text: t.tr("问 AI · 带上眼前的内容", "Ask AI · with what's in front"),
-                                  comment: OneAt.Unavailable.frontUnreadable.reason(t), kind: .original, icon: icon,
+                                  comment: unavailable.reason(t), kind: .original, icon: icon,
                                   pickable: false, saysWhy: true)
         }
         let comment = composer.aheadContext.map { front in
