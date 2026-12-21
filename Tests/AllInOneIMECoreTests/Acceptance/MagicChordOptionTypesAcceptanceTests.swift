@@ -3,8 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 
 struct MagicChordOptionTypesAcceptanceTests {
-    static let english = "⌥ with a letter types characters (for example accents)."
-    static let chinese = "⌥ 加字母会打出字符（例如重音符号）。"
+    static let english = "⌥ with a letter, digit or symbol types characters (for example accents)."
+    static let chinese = "⌥ 加字母、数字或符号会打出字符（例如重音符号）。"
 
     static func shortcut(_ keyCode: UInt16, _ modifiers: Modifiers, _ name: String) -> KeyShortcut {
         KeyShortcut(keyCode: keyCode, modifiers: modifiers, name: name)
@@ -75,15 +75,45 @@ struct MagicChordOptionTypesAcceptanceTests {
         }
     }
 
-    @Test func digitsStayPanelKeys() {
-        let digits: [KeyShortcut] = [
-            Self.shortcut(0x12, .option, "⌥1"), Self.shortcut(0x1D, .option, "⌥0"), Self.shortcut(0x19, .option, "⌥9"),
-            Self.shortcut(0x53, .option, "⌥1"),
-        ]
-        for chord in digits {
-            let problem = MagicChord.problem(chord, actionKey: .enter)
-            #expect(problem == .panelKey, "\(chord.name) (\(chord.keyCode)): \(String(describing: problem))")
+    static let digits: [KeyShortcut] = [
+        shortcut(0x12, .option, "⌥1"), shortcut(0x1D, .option, "⌥0"), shortcut(0x19, .option, "⌥9"),
+        shortcut(0x53, .option, "⌥1"), shortcut(0x52, .option, "⌥0"),
+    ]
+
+    @Test func optionWithADigitIsRefusedWithTheOptionReason() {
+        for roles in [ModifierRoles.mac, .windows] {
+            for chord in Self.digits {
+                let problem = MagicChord.problem(chord, actionKey: .enter, roles: roles)
+                #expect(problem == .optionTypes, "\(chord.name) (\(chord.keyCode)) \(roles): \(String(describing: problem))")
+                guard let problem else { continue }
+                #expect(problem.message(chord, language: "en") == Self.english, "\(chord.name) \(roles)")
+                #expect(problem.message(chord, language: "zh-Hans") == Self.chinese, "\(chord.name) \(roles)")
+            }
         }
+    }
+
+    @Test func everyTypingKeyIsRefusedWithTheNewTextUnderEveryRole() {
+        for roles in [ModifierRoles.mac, .windows] {
+            for chord in Self.typingKeys {
+                let problem = MagicChord.problem(chord, actionKey: .enter, roles: roles)
+                #expect(problem?.message(chord, language: "en") == Self.english, "\(chord.name) \(roles)")
+                #expect(problem?.message(chord, language: "zh-Hans") == Self.chinese, "\(chord.name) \(roles)")
+            }
+        }
+    }
+
+    @Test func theCheckRefusesOptionWithADigitEvenWhenTakersAreGiven() {
+        let chord = Self.shortcut(0x12, .option, "⌥1")
+        let taker = MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast")
+        for takers in [[], [taker]] {
+            #expect(MagicChord.check(chord, actionKey: .enter, takers: takers) == .refused(.optionTypes), "\(takers.count) takers")
+        }
+    }
+
+    @Test func thePanelKeyIsTheMainModifierWithR() {
+        #expect(MagicChord.problem(Self.shortcut(0x0F, .command, "⌘R"), actionKey: .enter) == .panelKey)
+        #expect(MagicChord.problem(Self.shortcut(0x0F, .control, "⌃R"), actionKey: .enter, roles: .windows) == .panelKey)
+        #expect(MagicChord.problem(Self.shortcut(0x12, .command, "⌘1"), actionKey: .enter) == .menuShortcut)
     }
 
     @Test func spaceAndFunctionKeysStayAllowed() {
@@ -114,13 +144,13 @@ struct MagicChordOptionTypesAcceptanceTests {
     }
 
     static let translations: [String: String] = [
-        "de": "⌥ mit einem Buchstaben tippt Zeichen (zum Beispiel Akzente).",
-        "es": "⌥ con una letra escribe caracteres (por ejemplo, acentos).",
-        "fr": "⌥ avec une lettre tape des caractères (par exemple des accents).",
-        "ja": "⌥ と文字のキーで文字が入力されます（たとえばアクセント記号）。",
-        "ko": "⌥와 글자 키를 함께 누르면 문자가 입력됩니다(예: 악센트 부호).",
-        "pt-BR": "⌥ com uma letra digita caracteres (por exemplo, acentos).",
-        "zh-Hant": "⌥ 加字母會打出字元（例如重音符號）。",
+        "de": "⌥ mit einem Buchstaben, einer Ziffer oder einem Symbol tippt Zeichen (zum Beispiel Akzente).",
+        "es": "⌥ con una letra, un dígito o un símbolo escribe caracteres (por ejemplo, acentos).",
+        "fr": "⌥ avec une lettre, un chiffre ou un symbole tape des caractères (par exemple des accents).",
+        "ja": "⌥ と文字、数字、記号のキーで文字が入力されます（たとえばアクセント記号）。",
+        "ko": "⌥와 글자, 숫자 또는 기호 키를 함께 누르면 문자가 입력됩니다(예: 악센트 부호).",
+        "pt-BR": "⌥ com uma letra, um dígito ou um símbolo digita caracteres (por exemplo, acentos).",
+        "zh-Hant": "⌥ 加字母、數字或符號會打出字元（例如重音符號）。",
     ]
 
     @Test func theCatalogHoldsTheMessageInEveryLanguage() throws {

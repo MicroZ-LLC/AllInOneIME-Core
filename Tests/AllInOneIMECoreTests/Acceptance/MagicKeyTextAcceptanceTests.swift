@@ -147,9 +147,9 @@ struct MagicKeyTextAcceptanceTests {
         "Saved, but %@'s %@ couldn't be turned off: turn it off in System Settings → Keyboard → Keyboard Shortcuts.",
         "Hold one modifier and press one key, like ⌥Space.",
         "Esc gives the keys back in every panel, so it can't open the commands.",
-        "Hold one of ⌘ ⌥ ⌃ ⇧ with %@: a key alone is needed for typing.",
+        "A key alone is needed for typing: use ⌃ with a letter, or ⌥Space.",
         "Use one modifier with one key, like ⌥Space; %@ has more.",
-        "%@ moves or edits text: pick a letter, digit, symbol, Space or F-key.",
+        "%@ moves or edits text: use ⌃ with a letter, or ⌥Space.",
         "%@ types text (capitals, symbols): it would stop you typing it.",
         "%@ opens clipboard history (paste anywhere).",
         "%@ is a key of AllInOneIME's panels.",
@@ -157,7 +157,7 @@ struct MagicKeyTextAcceptanceTests {
         "Apps use ⌘ with letters for their menu shortcuts, so %@ can't open the commands.",
         "%@ switches apps in macOS: it never reaches an input method.",
         "%@ is your action key (Settings → More Settings → Input and keys).",
-        "⌥ with a letter types characters (for example accents).",
+        "⌥ with a letter, digit or symbol types characters (for example accents).",
     ]
 
     @Test func theCatalogHoldsTheNewTextsInEveryLanguage() throws {
