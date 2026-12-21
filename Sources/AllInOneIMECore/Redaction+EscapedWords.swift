@@ -174,7 +174,7 @@ extension Redaction {
     }
 
     static func canonicalValue(_ item: Found, ns: NSString, customWords: [String], escapedLayers: [NSRange] = []) -> String {
-        let matched = ns.substring(with: item.range)
+        let matched = withoutTimes(ns.substring(with: item.range))
         guard item.kind == .item, matched.contains("&"), isInEscapedLayer(item.range, escapedLayers: escapedLayers) else {
             return matched
         }
@@ -182,6 +182,12 @@ extension Redaction {
         guard unescaped != matched else { return matched }
         let key = wordKey(unescaped)
         return customWords.contains { wordKey($0) == key } ? unescaped : matched
+    }
+
+    private static func withoutTimes(_ text: String) -> String {
+        let out = NSMutableString(string: text)
+        for time in ChatTranscript.times(in: text).reversed() { out.deleteCharacters(in: time) }
+        return out as String
     }
 
     static func wordKey(_ text: String) -> String {

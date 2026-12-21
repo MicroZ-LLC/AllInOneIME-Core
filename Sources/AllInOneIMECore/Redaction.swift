@@ -113,10 +113,21 @@ public struct Redaction: Sendable {
             let ns = input.text as NSString
             let placeholders = found.map { placeholder(for: Self.canonicalValue($0, ns: ns, customWords: settings.customWords, escapedLayers: input.escapedLayers), kind: $0.kind) }
             let out = NSMutableString(string: input.text)
-            for (item, placeholder) in zip(found, placeholders).reversed() { out.replaceCharacters(in: item.range, with: placeholder) }
+            for (item, placeholder) in zip(found, placeholders).reversed() { replace(item, in: out, with: placeholder) }
             self.texts.append((input.text, out as String))
             return out as String
         }
+    }
+
+    private func replace(_ item: Found, in text: NSMutableString, with placeholder: String) {
+        let matched = text.substring(with: item.range) as NSString
+        let kept = ChatTranscript.times(in: matched as String).reduce(into: placeholder) { out, time in
+            guard Self.find(matched.substring(with: ChatTranscript.timeContent(time)), settings: settings).isEmpty else { return }
+            let spaced = time.location > 0 && UnicodeScalar(matched.character(at: time.location - 1))?.properties.isWhitespace == true
+            let before = spaced ? 1 : 0
+            out += matched.substring(with: NSRange(location: time.location - before, length: time.length + before))
+        }
+        text.replaceCharacters(in: item.range, with: kept)
     }
 
     private mutating func reserve(_ text: String) {
@@ -162,7 +173,7 @@ public struct Redaction: Sendable {
         let replaced = NSMutableString(string: out)
         for item in Self.find(out, settings: settings).reversed() {
             let value = Self.canonicalValue(item, ns: ns, customWords: settings.customWords)
-            if let entry = hidden.first(where: { $0.value == value }) { replaced.replaceCharacters(in: item.range, with: entry.placeholder) }
+            if let entry = hidden.first(where: { $0.value == value }) { replace(item, in: replaced, with: entry.placeholder) }
         }
         out = replaced as String
         for entry in hidden.sorted(by: { $0.value.count > $1.value.count }) where entry.kind != .item {
@@ -302,6 +313,26 @@ public struct Redaction: Sendable {
     }
 
     public static func find(_ text: String, settings: RedactionSettings) -> [Found] {
+        let times = ChatTranscript.times(in: text)
+        return times.isEmpty ? search(text, settings: settings) : search(text, around: times, settings: settings)
+    }
+
+    private static func search(_ text: String, around times: [NSRange], settings: RedactionSettings) -> [Found] {
+        let ns = text as NSString
+        var untimed = "", origins: [Int] = [], next = 0
+        for time in times + [NSRange(location: ns.length, length: 0)] {
+            untimed += ns.substring(with: NSRange(location: next, length: time.location - next))
+            origins += next..<time.location
+            next = NSMaxRange(time)
+        }
+        let spanning = search(untimed, settings: settings).map { item in
+            let start = origins[item.range.location]
+            return Found(kind: item.kind, range: NSRange(location: start, length: origins[NSMaxRange(item.range) - 1] + 1 - start))
+        }
+        return merged((search(text, settings: settings) + spanning).sorted { $0.range.location < $1.range.location })
+    }
+
+    private static func search(_ text: String, settings: RedactionSettings) -> [Found] {
         let folded = Folded(text)
         let ns = folded.text as NSString
         let all = NSRange(location: 0, length: ns.length)

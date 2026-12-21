@@ -96,7 +96,7 @@ public struct ChatTranscript: Equatable, Sendable {
             self.time = time
         }
 
-        var withTime: String { time.map { "[\($0)] " + text } ?? text }
+        var withTime: String { time.map { ChatTranscript.prefix($0) + text } ?? text }
     }
 
     public var messages: [Message]
@@ -137,6 +137,21 @@ public struct ChatTranscript: Equatable, Sendable {
         }.joined(separator: "\n")
     }
 
+    static func prefix(_ time: String) -> String { "[" + time + "] " }
+
+    static func timeContent(_ prefix: NSRange) -> NSRange { NSRange(location: prefix.location + 1, length: prefix.length - 3) }
+
+    private static let bracketedPrefix = try! NSRegularExpression(pattern: #"\[[^\[\]\r\n]+\] "#)
+
+    static func times(in text: String) -> [NSRange] {
+        guard text.utf8.contains(UInt8(ascii: "[")) else { return [] }
+        let ns = text as NSString
+        return bracketedPrefix.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range).filter {
+            let content = ns.substring(with: timeContent($0))
+            return isTimeShaped(content) && MessageDates.hasOnlyDateNumbers(content)
+        }
+    }
+
     public static func make(lines: [RecognizedLine]) -> ChatTranscript {
         let sorted = lines.sorted { $0.box.minY != $1.box.minY ? $0.box.minY < $1.box.minY : $0.box.minX < $1.box.minX }
         var messages: [(message: Message, bottom: CGFloat, height: CGFloat)] = []
@@ -145,7 +160,7 @@ public struct ChatTranscript: Equatable, Sendable {
             let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let speaker = side(of: line.box)
-            if speaker == .unknown, isTime(text) {
+            if speaker == .unknown, isTime(text), MessageDates.hasOnlyDateNumbers(text) {
                 times.append(text)
                 continue
             }
@@ -177,8 +192,9 @@ public struct ChatTranscript: Equatable, Sendable {
         return Composer.joinsLines(last) && Composer.joinsLines(next) ? first + second : first + " " + second
     }
 
-    static func isTime(_ text: String) -> Bool {
-        guard text.count <= 24 else { return false }
+    static func isTime(_ text: String) -> Bool { text.count <= 24 && isTimeShaped(text) }
+
+    private static func isTimeShaped(_ text: String) -> Bool {
         var rest = text.lowercased()
         let hasClock = rest.range(of: #"\d{1,2}[:：]\d{2}"#, options: .regularExpression) != nil
         let hasDate = rest.range(of: #"\d{1,4}[/.\-年月]\d{1,2}"#, options: .regularExpression) != nil
