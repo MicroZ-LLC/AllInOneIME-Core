@@ -6,7 +6,7 @@ public enum MagicChord {
     public static func recorded(keyCode: UInt16, usage: UInt16, modifiers: Modifiers, characters: String) -> KeyShortcut {
         let kinds = modifiers.intersection(KeyShortcut.kinds)
         let key = MacKeyCodes.key(MacKeyCodes.code(usage: usage) ?? keyCode)
-        let label = namedLabel(key, language: "en") ?? printable(characters)?.uppercased() ?? usLabel(usage) ?? ""
+        let label = namedLabel(key, language: "en", spoken: true) ?? printable(characters)?.uppercased() ?? usLabel(usage) ?? ""
         return KeyShortcut(keyCode: keyCode, usage: usage, modifiers: kinds, name: symbols(kinds) + label)
     }
 
@@ -45,8 +45,9 @@ public enum MagicChord {
         return chord.usage == recommended.usage && chord.modifiers.intersection(KeyShortcut.kinds) == .option
     }
 
-    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker]) -> KeyShortcut? {
-        check(recommended, actionKey: actionKey, takers: takers) == .free ? recommended : nil
+    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?) -> KeyShortcut? {
+        guard !isRecommended(current) else { return nil }
+        return check(recommended, actionKey: actionKey, takers: takers) == .free ? recommended : nil
     }
 
     public static func check(_ chord: KeyShortcut, actionKey: ActionKey?, takers: [MagicChordTaker]) -> MagicChordCheck {
@@ -98,7 +99,7 @@ public enum MagicChord {
         }
     }
 
-    private static func namedLabel(_ key: Key, language: String, spoken: Bool = true) -> String? {
+    private static func namedLabel(_ key: Key, language: String, spoken: Bool) -> String? {
         switch key {
         case .space: return spoken ? InterfaceWords(language: language).tr("空格", "Space") : "␣"
         case let .f(number): return "F\(number)"
