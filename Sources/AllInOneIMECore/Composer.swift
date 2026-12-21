@@ -1359,8 +1359,7 @@ public final class Composer {
 
     public func restoreDraft(_ command: Command, text: String) -> [Effect]? {
         guard phase == .idle, draft.isEmpty, voice == .off, !(engine?.snapshot().isComposing ?? false) else { return nil }
-        draftOpenedByChord = !commandTriggerOn
-        draft = "\(commandTrigger)\(command.name) " + text
+        (draftOpenedByChord, draft) = (!commandTriggerOn, "\(commandTrigger)\(command.name) " + text)
         draftHasOutsideText = true
         setLevelOnePhase()
         return [.updateMarkedText, .showPanel]
