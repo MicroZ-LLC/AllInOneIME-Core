@@ -360,7 +360,7 @@ struct AntigravitySessionTests {
         #expect(await collect(next).answers == ["Teal."] && !second.terminated)
     }
 
-    @Test func signedOutFailsSoTheProviderAnswers() async throws {
+    @Test(TaskLanguage("en")) func signedOutFailsSoTheProviderAnswers() async throws {
         let fake = FakeClaude()
         let session = manager(fake)
         let stream = session.ask("hi", in: nil)

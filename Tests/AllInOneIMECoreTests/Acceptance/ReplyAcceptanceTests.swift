@@ -516,7 +516,7 @@ struct ReplyAcceptanceTests {
         #expect(!ReplyAcc.startsAnything(failed), "\(failed)")
     }
 
-    @Test func s6_leftIsThemRightIsMeTimesDroppedOneSidedUnlabelled() async throws {
+    @Test func s6_leftIsThemRightIsMeTimesKeptOneSidedUnlabelled() async throws {
         let lines = [
             ReplyAcc.them("那周日呢？", y: 0.45),
             ReplyAcc.centred("14:32", y: 0.10),
@@ -531,7 +531,7 @@ struct ReplyAcceptanceTests {
         let second = try #require(input.range(of: "我看看"))
         let third = try #require(input.range(of: "那周日呢？"))
         #expect(first.lowerBound < second.lowerBound && second.lowerBound < third.lowerBound, "\(input)")
-        #expect(!input.contains("14:32"), "\(input)")
+        #expect(ReplyAcc.contentLines(input).contains("them: [14:32] 明天能来加班吗？"), "\(input)")
 
         let oneSided = try await ReplyAccRig().replyInput([
             ReplyAcc.them("今天下午开会吗？", y: 0.20),

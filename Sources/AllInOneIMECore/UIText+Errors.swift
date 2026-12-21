@@ -40,24 +40,24 @@ extension UIText {
         }
         if let error = error as? ProviderError {
             switch error {
-            case let .missingKey(p): return tr("\(name(p)) 还没有 API key：在设置里添上", "No API key for the \(name(p)): add one in the settings")
-            case let .missingModel(p): return tr("\(name(p)) 还没有设置模型", "No model set for the \(name(p))")
+            case let .missingKey(p): return tr("\(nameInErrors(p)) 还没有 API key：在设置里添上", "No API key for the \(nameInErrors(p)): add one in the settings")
+            case let .missingModel(p): return tr("\(nameInErrors(p)) 还没有设置模型", "No model set for the \(nameInErrors(p))")
             case let .invalidBaseURL(url): return tr("Base URL 无效：\(url)", "Invalid base URL: \(url)")
             case let .insecureBaseURL(url):
                 return tr("不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
                           "Not sent over http:// to the internet (only to this Mac or the local network): \(url)")
             case let .keyForAnotherHost(p, saved):
-                return tr("\(name(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
-                          "The \(name(p)) API key was saved for \(saved), not this base URL: save the key again for it")
+                return tr("\(nameInErrors(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
+                          "The \(nameInErrors(p)) API key was saved for \(saved), not this base URL: save the key again for it")
             case let .shellKeyForAnotherHost(p, variable):
                 return tr("$\(variable) 只发给 \(p.ownHost)，不会发给现在的 Base URL：请在设置里为这个服务保存 key",
                           "$\(variable) is sent only to \(p.ownHost), not this base URL: save a key for this service in the settings")
-            case let .http(p, status, type, message): return "\(name(p)) \(type ?? "HTTP \(status)")" + tr("：", ": ") + message
-            case let .stream(p, type, message): return "\(name(p)) \(type)" + tr("：", ": ") + message
+            case let .http(p, status, type, message): return "\(nameInErrors(p)) \(type ?? "HTTP \(status)")" + tr("：", ": ") + message
+            case let .stream(p, type, message): return "\(nameInErrors(p)) \(type)" + tr("：", ": ") + message
             case .refused(.apple): return tr("Apple Intelligence 拒绝了这个请求", "Apple Intelligence declined this request")
             case .refused(.hosted): return tr("AI 拒绝了这个请求", "The AI declined this request")
-            case let .refused(p): return tr("\(name(p)) 拒绝了这个请求", "The \(name(p)) declined this request")
-            case let .invalidResponse(p, detail): return tr("\(name(p)) 的响应无法解析：\(detail)", "Couldn't read the \(name(p)) response: \(detail)")
+            case let .refused(p): return tr("\(nameInErrors(p)) 拒绝了这个请求", "The \(nameInErrors(p)) declined this request")
+            case let .invalidResponse(p, detail): return tr("\(nameInErrors(p)) 的响应无法解析：\(detail)", "Couldn't read the \(nameInErrors(p)) response: \(detail)")
             case .signedOut:
                 return AppleModel.system.availability == .available
                     ? tr("请先在设置里登录 AllInOneIME 云，或者在设置 → AI 里改用 Apple 智能",
@@ -96,6 +96,10 @@ extension UIText {
         default:
             return (error as? LocalizedError)?.errorDescription ?? "\(error)"
         }
+    }
+
+    private static func nameInErrors(_ provider: Provider) -> String {
+        provider == .hosted ? provider.displayName : name(provider)
     }
 
     private static func describeInChinese(_ error: PluginLibraryError) -> String {

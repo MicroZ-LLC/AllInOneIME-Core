@@ -227,7 +227,7 @@ struct ReplyTests {
         #expect(d.attachment == nil)
     }
 
-    @Test func timesBetweenMessagesAreDropped() {
+    @Test func timesBetweenMessagesAreRecognized() {
         for time in ["14:32", "下午 3:20", "昨天 09:10", "Yesterday", "Yesterday 9:10 PM", "星期一", "10月17日 14:32", "2026/10/17"] {
             #expect(ChatTranscript.isTime(time), "\(time)")
         }
