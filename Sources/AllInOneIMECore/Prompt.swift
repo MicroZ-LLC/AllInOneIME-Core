@@ -261,6 +261,9 @@ public enum Prompt {
         + "give: put a placeholder such as [date] there instead. When the user asks a question, answer it as above and "
         + "add no block."
 
+    package static let sessionDraftsRule = "When a message has an <instructions> block, follow that block and ignore "
+        + "the rule in the rest of this paragraph; otherwise the rule applies. " + draftsRule
+
     public static func commandRequest(_ command: Command, input: String, config: Config, guide: String? = nil) -> ConverseRequest {
         ConverseRequest(
             system: [.init(commandSystem(command) + (guide.map { "\n\n" + userGuide($0) } ?? ""))],
