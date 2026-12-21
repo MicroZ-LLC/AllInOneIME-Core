@@ -15,7 +15,7 @@ struct MessageDatesTests {
     }
 
     func outsideTheData(_ prompt: String) -> String {
-        let tags = try! NSRegularExpression(pattern: #"<(front_window|window|screenshot)[ >][\s\S]*?</\1>"#)
+        let tags = try! NSRegularExpression(pattern: #"<(front_window|window|screenshot)(?: [^>\n]*)?>\n[\s\S]*?</\1>"#)
         let range = NSRange(prompt.startIndex..., in: prompt)
         let bare = tags.stringByReplacingMatches(in: prompt, range: range, withTemplate: "")
         return bare.components(separatedBy: "\n").filter { !$0.hasPrefix(">") }.joined(separator: "\n")

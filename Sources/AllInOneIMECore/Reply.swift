@@ -159,11 +159,19 @@ public enum ReplyParser {
     }
 }
 
+extension ChatTranscript {
+    var latestIsYours: Bool { labelled && messages.last?.speaker == .me }
+}
+
 extension Prompt {
     public static let replyVersion = 3
 
-    public static let replyFollowUp = "The latest message in <window> is the user's own: write 3 follow-ups to it, what "
-        + "the user would send next after it, not replies to the messages before it."
+    public static let replyFollowUp = replyFollowUp(in: "window")
+
+    static func replyFollowUp(in tag: String) -> String {
+        "The latest message in <\(tag)> is the user's own: write 3 follow-ups to it, what "
+            + "the user would send next after it, not replies to the messages before it."
+    }
 
     public static func replySystem(tone: AppTone, appClass: AppClass) -> String {
         let shape: String
@@ -228,7 +236,8 @@ extension Prompt {
             layers += names.escapedLayers.map { NSRange(location: start + $0.location, length: $0.length) }
             out += names.text
         }
-        if context.window != nil, context.followUp { appendSeparator(); out += replyFollowUp }
+        let conversationTag = context.window != nil ? "window" : context.screenshot != nil ? "screenshot" : nil
+        if let conversationTag, context.followUp { appendSeparator(); out += replyFollowUp(in: conversationTag) }
         let undatedWindow = context.windowIsConversation && context.window.map(MessageDates.areUnread) == true
         if undatedWindow || context.screenshot.map(MessageDates.areUnread) == true { appendSeparator(); out += undatedMessages }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),

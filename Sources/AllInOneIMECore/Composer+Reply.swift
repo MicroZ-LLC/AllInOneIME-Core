@@ -169,6 +169,7 @@ extension Composer {
             (context.yourName, context.followUp) = (read.yourName, read.latestIsYours)
             context.windowIsConversation = read.isConversation
         }
+        if let screen { context.followUp = screen.transcript.latestIsYours }
         if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let built = Prompt.replyMessageWithLayers(context)

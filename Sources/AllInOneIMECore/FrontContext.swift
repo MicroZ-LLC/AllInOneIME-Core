@@ -59,7 +59,7 @@ public struct FrontContext: Equatable, Sendable {
     public func text(limit: Int) -> String {
         switch source {
         case let .conversation(_, messages, _):
-            return ReplyContext.lastLines(Self.lines(messages).joined(separator: "\n"), limit: limit)
+            return ConversationSpan.latest(Self.lines(messages), limit: limit)
         case let .page(page):
             let head = [page.title, page.url, page.selection].compactMap { Self.nonEmpty($0) }.joined(separator: "\n")
             if let thread = page.thread, Self.nonEmpty(thread) != nil {

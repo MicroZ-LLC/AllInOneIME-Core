@@ -116,19 +116,7 @@ public struct ChatTranscript: Equatable, Sendable {
     }
 
     public func text(limit: Int) -> String {
-        var kept: [Message] = []
-        var total = 0
-        for message in messages.reversed() {
-            let line = render([message])
-            let added = line.count + (kept.isEmpty ? 0 : 1)
-            if total + added > limit {
-                if kept.isEmpty { return String(line.suffix(limit)) }
-                break
-            }
-            kept.insert(message, at: 0)
-            total += added
-        }
-        return render(kept)
+        ConversationSpan.latest(messages.map { render([$0]) }, limit: limit)
     }
 
     private func render(_ messages: [Message]) -> String {

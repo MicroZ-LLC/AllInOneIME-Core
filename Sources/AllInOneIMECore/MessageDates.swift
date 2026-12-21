@@ -5,14 +5,16 @@ enum MessageDates {
         !text.split(whereSeparator: \.isNewline).contains { isDated(String($0)) }
     }
 
-    static func isDated(_ line: String) -> Bool {
+    static func isDated(_ line: String) -> Bool { time(of: line) != nil }
+
+    static func time(of line: String) -> String? {
         let line = line.trimmingCharacters(in: .whitespaces)
-        if isTime(line) { return true }
+        if isTime(line) { return line }
         let (head, rest) = split(line)
-        return holdsTime(head) || opensWithTime(line) || endsWithTime(line) || opensWithTime(rest)
+        return openingTime(line) ?? longestTime(in: head) ?? openingTime(rest) ?? closingTime(line)
     }
 
-    private static func isTime(_ text: String) -> Bool {
+    static func isTime(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespaces)
         let bare = text.allSatisfy { $0.isNumber || $0.isWhitespace }
         return !text.isEmpty && !bare && (ChatTranscript.isTime(text) || AutoLanguage.isTimeOrDate(text))
@@ -27,27 +29,32 @@ enum MessageDates {
         return ("", line)
     }
 
-    private static func holdsTime(_ head: String) -> Bool {
-        guard head.count <= 80 else { return false }
+    private static func longestTime(in head: String) -> String? {
+        guard head.count <= 80 else { return nil }
         let words = head.split(whereSeparator: \.isWhitespace).map(String.init)
-        for start in words.indices {
-            for end in start..<words.count {
-                let run = words[start...end].joined(separator: " ")
-                if run.contains(where: \.isNumber), isTime(run) { return true }
+        for length in stride(from: words.count, to: 0, by: -1) {
+            for start in 0...(words.count - length) {
+                let run = words[start..<(start + length)].joined(separator: " ")
+                if run.contains(where: \.isNumber), isTime(run) { return run }
             }
         }
-        return false
+        return nil
     }
 
-    private static func opensWithTime(_ text: String) -> Bool {
+    private static func openingTime(_ text: String) -> String? {
         let text = text.trimmingCharacters(in: .whitespaces)
-        guard text.hasPrefix("["), let close = text.firstIndex(of: "]") else { return false }
-        return isTime(String(text[text.index(after: text.startIndex)..<close]))
+        guard text.hasPrefix("["), let close = text.firstIndex(of: "]") else { return nil }
+        return timeText(text[text.index(after: text.startIndex)..<close])
     }
 
-    private static func endsWithTime(_ text: String) -> Bool {
-        guard text.hasSuffix("]"), let open = text.lastIndex(of: "[") else { return false }
-        return isTime(String(text[text.index(after: open)..<text.index(before: text.endIndex)]))
+    private static func closingTime(_ text: String) -> String? {
+        guard text.hasSuffix("]"), let open = text.lastIndex(of: "[") else { return nil }
+        return timeText(text[text.index(after: open)..<text.index(before: text.endIndex)])
+    }
+
+    private static func timeText(_ text: Substring) -> String? {
+        let text = String(text)
+        return isTime(text) ? text : nil
     }
 }
 

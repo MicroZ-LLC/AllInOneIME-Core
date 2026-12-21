@@ -612,6 +612,13 @@ struct QuestionScreenshotAcceptanceTests {
         try rig.screenshot(text, image: qsSecondImage)
         #expect(QShot.isReady(rig.c.followUpAttachment))
 
+        let cleared = rig.key(escKey)
+        #expect(commits(cleared).isEmpty, "\(cleared)")
+        #expect(!QShot.startsAnything(cleared), "\(cleared)")
+        #expect(rig.c.isQuestionChat && rig.c.phase == .choosing, "\(rig.c.phase)")
+        #expect(rig.c.refineLine == nil && rig.c.refineText.isEmpty)
+        #expect(QShot.isReady(rig.c.followUpAttachment))
+
         let out = rig.key(escKey)
         #expect(commits(out).isEmpty, "\(out)")
         #expect(!out.contains { if case .replaceSelection = $0 { return true } else { return false } }, "\(out)")
