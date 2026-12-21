@@ -8,17 +8,19 @@ struct InputSessionTests {
     @Test func handingOffDoesNotWaitOnTheKeyThread() async {
         let entered = Locked(initialState: false)
         let released = Locked(initialState: false)
+        let finished = Locked(initialState: false)
         let host = host {
             $0.continueClaudeSession = { _ in
                 entered.withLock { $0 = true }
-                _ = await Timing.eventually(within: 3) { released.withLock { $0 } }
+                _ = await Timing.eventually { released.withLock { $0 } }
+                finished.withLock { $0 = true }
             }
         }
-        let started = Date()
         host.session.perform([.continueClaudeSession(followUp: "next")])
-        #expect(Date().timeIntervalSince(started) < 0.1)
-        #expect(await Timing.eventually(within: 2) { entered.withLock { $0 } })
+        #expect(!finished.withLock { $0 })
+        #expect(await Timing.eventually { entered.withLock { $0 } })
         released.withLock { $0 = true }
+        #expect(await Timing.eventually { finished.withLock { $0 } })
     }
 
     @Test func theQuestionPrewarmReadsNoSettingsOffTheKeyThread() async throws {
