@@ -25,17 +25,14 @@ public struct MagicChordTaker: Equatable, Sendable {
         takers.first { !$0.canTurnOff } ?? takers.first
     }
 
-    public func reason(_ chord: KeyShortcut?, modifier: Key.ModifierKind?, language: String) -> String {
+    public func reason(_ chord: KeyShortcut, language: String) -> String {
         let t = InterfaceWords(language: language)
-        guard let chord else {
-            let symbol = modifier.map { MagicChord.symbols(Modifiers.kind($0)) } ?? ""
-            return t.tr("什么也没收到：别的 App 先拿走了这个 \(symbol) 组合。",
-                        "Nothing arrived: another app took that \(symbol) combination first.")
-        }
         if case .app = kind {
             let shown = MagicChord.name(chord, language: language)
-            return t.tr("\(MagicKeyText.chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)。请在\(MagicKeyText.chineseSpaced(name, leading: true, trailing: true))里改掉，或换一个。",
-                        "\(name) uses \(shown). Change it in \(name), or pick another.")
+            let before = MagicKeyText.chineseSpaced(name, leading: false, trailing: true)
+            let after = MagicKeyText.chineseSpaced(name, leading: true, trailing: true)
+            return t.tr("\(before)占用了 \(shown)。请在\(after)里改掉，或换一个。",
+                        "\(t.chinese ? before : name) uses \(shown). Change it in \(t.chinese ? after : name), or pick another.")
         }
         return MagicKeyText.sentences([MagicKeyText.takenBy(self, chord: chord, language: language), next(language: language)], language: language)
     }

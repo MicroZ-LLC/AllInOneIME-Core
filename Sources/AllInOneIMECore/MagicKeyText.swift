@@ -13,19 +13,24 @@ public enum MagicKeyText {
     }
 
     public static func cardAlsoCharacter(trigger: String, language: String) -> String {
-        InterfaceWords(language: language).tr("行首打 \(trigger) 也行", "\(trigger) at line start works too")
+        InterfaceWords(language: language).tr("也可在行首输入 \(trigger)", "\(trigger) at line start works too")
+    }
+
+    public static func nothingArrived(language: String) -> String {
+        InterfaceWords(language: language).tr("没有收到这个组合键。可能被别的 App 占用了。",
+                                              "That key combination didn't arrive. Another app may be using it.")
     }
 
     public static func cardTaken(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
         MagicChordTaker.primary(takers).map { takenBy($0, chord: chord, language: language) } ?? ""
     }
 
-    public static func takenReason(chord: KeyShortcut, takers: [MagicChordTaker], modifier: Key.ModifierKind?, language: String) -> String {
-        MagicChordTaker.primary(takers)?.reason(chord, modifier: modifier, language: language) ?? ""
+    public static func takenReason(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
+        MagicChordTaker.primary(takers)?.reason(chord, language: language) ?? ""
     }
 
     public static func cardTakenNext(trigger: String, language: String) -> String {
-        InterfaceWords(language: language).tr("行首打 \(trigger) 仍可用。", "At line start, \(trigger) still works.")
+        InterfaceWords(language: language).tr("仍可在行首输入 \(trigger)。", "At line start, \(trigger) still works.")
     }
 
     public static func cardTakenOff(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
@@ -33,15 +38,17 @@ public enum MagicKeyText {
         let taker = MagicChordTaker.primary(takers) ?? MagicChordTaker(kind: .unknownApp, name: "")
         let name = takerName(taker, language: language)
         let shown = MagicChord.name(chord, language: language)
-        return t.tr("\(chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)，魔法键现在不能用。请点「更换」。",
-                    "\(name) uses \(shown), so the magic key doesn't work. Click Change.")
+        let spaced = chineseSpaced(name, leading: false, trailing: true)
+        return t.tr("\(spaced)占用了 \(shown)，魔法键现在不能用。请点「更换」。",
+                    "\(t.chinese ? spaced : name) uses \(shown), so the magic key doesn't work. Click Change.")
     }
 
     public static func takenBy(_ taker: MagicChordTaker, chord: KeyShortcut, language: String) -> String {
         let t = InterfaceWords(language: language)
         let name = takerName(taker, language: language)
         let shown = MagicChord.name(chord, language: language)
-        return t.tr("\(chineseSpaced(name, leading: false, trailing: true))占用了 \(shown)。", "\(name) uses \(shown).")
+        let spaced = chineseSpaced(name, leading: false, trailing: true)
+        return t.tr("\(spaced)占用了 \(shown)。", "\(t.chinese ? spaced : name) uses \(shown).")
     }
 
     public static func sentences(_ parts: [String], language: String) -> String {
@@ -81,33 +88,13 @@ public enum MagicKeyText {
                                                      "A regular input method: \(languages). For everything else, press \(shown) and say what you want.")
     }
 
-    public static func savedGuidance(chord: KeyShortcut, taker: MagicChordTaker, language: String) -> String {
+    public static func turnOffFailed(chord: KeyShortcut, names: String, language: String) -> String {
         let t = InterfaceWords(language: language)
         let shown = MagicChord.name(chord, language: language)
-        switch taker.kind {
-        case let .app(bundleID):
-            guard let path = hotkeyPaths[bundleID] else { break }
-            return t.tr("已保存。\(taker.name) 放开后 \(shown) 就能用：在 \(taker.name) 里，\(path)。",
-                        "Saved. \(shown) works once \(taker.name) lets go of it: in \(taker.name), \(path).")
-        case .unknownApp:
-            break
-        case .system, .systemHotkey:
-            return t.tr("已保存。在「系统设置 → 键盘 → 键盘快捷键」里关掉它，\(shown) 就能用。",
-                        "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and \(shown) works.")
-        }
-        return t.tr("已保存。占用它的 App 放开后，\(shown) 就能用。", "Saved. \(shown) works once the app that takes it lets go of it.")
+        let spaced = chineseSpaced(names, leading: true, trailing: true)
+        return t.tr("已保存。请在系统设置里关掉\(spaced)的 \(shown)。",
+                    "Saved. Turn off \(t.chinese ? spaced : names)'s \(shown) in System Settings.")
     }
-
-    public static func turnOffFailed(chord: KeyShortcut, names: String, language: String) -> String {
-        let shown = MagicChord.name(chord, language: language)
-        return InterfaceWords(language: language).tr("已保存，但\(chineseSpaced(names, leading: true, trailing: true))仍占用 \(shown)。",
-                                                     "Saved, but \(names) still uses \(shown).")
-    }
-
-    private static let hotkeyPaths = [
-        "com.raycast.macos": "Settings → General → Raycast Hotkey",
-        "com.runningwithcrayons.Alfred": "Alfred Preferences → General → Alfred Hotkey",
-    ]
 
     static func takerName(_ taker: MagicChordTaker, language: String) -> String {
         let t = InterfaceWords(language: language)

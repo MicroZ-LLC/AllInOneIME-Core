@@ -4,14 +4,7 @@ public enum MagicChordProblem: Equatable, Sendable {
     case notAKey, escape, noModifier, twoModifiers, editingKey, shiftTypes, pasteAnywhere, panelKey, menuShortcut, optionTypes, switchesApps, actionKey
 
     public func message(_ chord: KeyShortcut, language: String) -> String {
-        message(chord, language: language, suggesting: nil)
-    }
-
-    public func message(_ chord: KeyShortcut, language: String, suggesting: KeyShortcut?) -> String {
-        guard let suggesting else { return reason(chord, language: language) }
-        let t = InterfaceWords(language: language)
-        let hint = MagicChord.name(suggesting, language: language)
-        return MagicKeyText.sentences([reason(chord, language: language), t.tr("试试 \(hint)。", "Try \(hint).")], language: language)
+        reason(chord, language: language)
     }
 
     private func reason(_ chord: KeyShortcut, language: String) -> String {
