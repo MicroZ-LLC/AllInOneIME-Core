@@ -13,7 +13,8 @@ public enum MagicChord {
     public static func problem(_ chord: KeyShortcut, actionKey: ActionKey?, roles: ModifierRoles = .mac) -> MagicChordProblem? {
         let kinds = chord.modifiers.intersection(KeyShortcut.kinds)
         let key = key(of: chord)
-        if chord.usage == 0 || [.capsLock, .function, .other].contains(key) || key.modifierKind != nil { return .notAKey }
+        let missing = chord.usage == 0 || !hasKey(chord.usage)
+        if missing || [.capsLock, .function, .other].contains(key) || key.modifierKind != nil { return .notAKey }
         if key == .escape { return .escape }
         if kinds.isEmpty { return .noModifier }
         if kinds.rawValue.nonzeroBitCount > 1 { return .twoModifiers }
@@ -75,6 +76,10 @@ public enum MagicChord {
 
     private static func key(of chord: KeyShortcut) -> Key {
         MacKeyCodes.key(MacKeyCodes.code(usage: chord.usage) ?? chord.keyCode)
+    }
+
+    private static func hasKey(_ usage: UInt16) -> Bool {
+        MacKeyCodes.code(usage: usage) != nil || WindowsKeyCodes.usageByScanCode.values.contains(usage)
     }
 
     private static func edits(_ key: Key) -> Bool {

@@ -4,7 +4,7 @@ extension Config {
     static func decodeMagicKey(_ c: KeyedDecodingContainer<CodingKeys>) -> (commandTrigger: String, magicChord: KeyShortcut?, commandTriggerOn: Bool) {
         let trigger = (try? c.decodeIfPresent(String.self, forKey: .commandTrigger)).flatMap { $0 } ?? "@"
         let chord = (try? c.decodeIfPresent(KeyShortcut.self, forKey: .magicChord)).flatMap { $0 }
-        let kept = chord.flatMap(keptChord)
+        let kept = chord.map(withUsage).flatMap(keptChord)
         let on = kept == nil || ((try? c.decodeIfPresent(Bool.self, forKey: .commandTriggerOn)).flatMap { $0 } ?? true)
         return (validCommandTrigger(trigger) ? trigger : "@", kept, on)
     }
@@ -14,6 +14,13 @@ extension Config {
     public mutating func chooseCommandTrigger(_ symbol: String) {
         commandTrigger = symbol
         commandTriggerOn = true
+    }
+
+    private static func withUsage(_ chord: KeyShortcut) -> KeyShortcut {
+        guard chord.usage == 0 else { return chord }
+        var completed = chord
+        completed.usage = MacKeyCodes.usage(chord.keyCode)
+        return completed
     }
 
     private static func keptChord(_ chord: KeyShortcut) -> KeyShortcut? {
