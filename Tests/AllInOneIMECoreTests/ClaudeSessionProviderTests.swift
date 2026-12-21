@@ -89,7 +89,7 @@ struct ClaudeSessionProviderTests {
     @Test func theFlagsWithSettings() {
         let id = "8d6a1f6e-0d2c-4c4e-9a43-0c1a2b3c4d5e"
         let file = URL(fileURLWithPath: "/s/provider-settings.json")
-        let args = ClaudeSession.arguments(sessionID: id, resume: true, settings: file)
+        let args = ClaudeSessionTests.withoutAppendedPrompt(ClaudeSession.arguments(sessionID: id, resume: true, settings: file))
         #expect(Array(args.suffix(5)) == ["--setting-sources", "project", "--settings", "/s/provider-settings.json", "--strict-mcp-config"])
         #expect(ClaudeSession.authStatusArguments(settings: file)
                 == ["--setting-sources", "project", "--settings", "/s/provider-settings.json", "auth", "status", "--json"])
@@ -354,23 +354,23 @@ struct ClaudeSessionProviderTests {
         _ = try await final(four)
     }
 
-    @Test func theDraftsRuleGoesWithEachQuestionNeverInTheInstructions() async throws {
+    @Test func theDraftsRuleStaysOutOfEachQuestionAndTheEditableFiles() async throws {
         let backends: [any SessionBackend] = [ClaudeCodeBackend(), CodexBackend(), ACPBackend.kiro, AntigravityBackend()]
         for backend in backends {
-            #expect(backend.files.allSatisfy { !$0.content.contains(Prompt.draftsRule) && !$0.content.contains("drafts") }, "\(backend.agent)")
+            #expect(backend.files.filter { !$0.enforced }.allSatisfy { !$0.content.contains(Prompt.draftsRule) && !$0.content.contains("drafts") }, "\(backend.agent)")
         }
         let fake = FakeClaude()
         let (converter, _) = converter(manager(fake))
         let one = converter.generate(.question, input: "reply to Ann: yes")
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })
         let process = try #require(fake.last)
-        #expect(process.messages[0] == "reply to Ann: yes\n\n(" + Prompt.draftsRule + ")")
+        #expect(process.messages[0] == "reply to Ann: yes")
         answer(process, "Done.\n```drafts\nYes, Ann.\n---\nSure, Ann.\n```")
         let text = try await final(one)?.result.versions.first?.text ?? ""
         #expect(QuestionChat.Drafts.parse(text) == ("Done.", ["Yes, Ann.", "Sure, Ann."]))
         let two = converter.generate(.question, input: "reply to Ann: yes", turns: [turn(text, "shorter")])
         #expect(await Timing.eventually { process.messages.count == 2 })
-        #expect(process.messages[1] == "shorter\n\n(" + Prompt.draftsRule + ")")
+        #expect(process.messages[1] == "shorter")
         answer(process, "Yes.")
         _ = try await final(two)
     }
