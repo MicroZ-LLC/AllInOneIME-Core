@@ -324,6 +324,7 @@ extension InputSession {
                 log.notice("clipboard history: a kept image pasted (\(image.bytes) bytes)")
                 countClipboardPaste()
                 emit(.platform(.pasteImage(id: image.id)))
+                if services.clipboardHistory.canPassPasteKey() { lastTyped.pasted(at: ProcessInfo.processInfo.systemUptime) }
             case .image? where command:
                 log.notice("clipboard history: the image, as ⌃V in a command")
                 countClipboardPaste()
@@ -385,87 +386,5 @@ extension InputSession {
         var text = Substring(text)
         while text.last?.isNewline == true { text.removeLast() }
         return String(text)
-    }
-
-    func clipboardPanel() -> PanelModel? {
-        let filtered = !clipboard.filter.isEmpty
-        guard clipboard.shown, !clipboard.rows.isEmpty || filtered else { return nil }
-        let t = InterfaceWords(language: UIText.language)
-        let all = clipboard.rows.count, paged = ListPage.turns(all)
-        let window = ListPage.window(first: ListPage.first(top: clipboard.top, chosen: clipboard.chosen, count: all), count: all)
-        let selection = all == 0 ? [] : clipboardSelection()
-        let texts = selection.filter { !clipboard.rows[$0].isImage && clipboard.rows[$0] != .permission }
-        let selected = selection.count > 1 ? Set(texts) : []
-        let now = services.clipboardHistory.now()
-        let passes = clipboard.command || clipboard.passesPasteKey
-        let rows = window.map { index in
-            let row = clipboard.rows[index]
-            let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, in: t)
-            return PanelModel.Row(label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
-                                  icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index, fullText: row.fullText)
-        }
-        let footer = clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t)
-        var detail = t.tr("剪贴板", "Clipboard")
-        if !selected.isEmpty { detail += t.tr(" · 已选 \(selected.count) 条", " · \(selected.count) selected") }
-        if filtered, clipboard.found == clipboard.filter {
-            detail += all == 0 ? t.tr(" · 没有匹配", " · no match")
-                : all == 1 ? t.tr(" · 1 条匹配", " · 1 match") : t.tr(" · \(all) 条匹配", " · \(all) matches")
-        }
-        if let position = ListPage.position(window, count: all) { detail += " · " + position }
-        let highlighted = window.contains(clipboard.chosen) ? clipboard.chosen - window.lowerBound : nil
-        let input = filtered ? PanelModel.Input(prompt: t.tr("筛选 › ", "filter › "), text: clipboard.filter, caret: clipboard.filter.count) : nil
-        return keyHinted(PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail))
-    }
-
-    static func byteSize(_ bytes: Int, language: String = UIText.language) -> String {
-        let megabyte = 1024.0 * 1024.0
-        if Double(bytes) >= megabyte {
-            let size = String(format: "%.1f", Double(bytes) / megabyte)
-            let comma = ["de", "fr", "es", "pt"].contains { language.hasPrefix($0) }
-            return (comma ? size.replacingOccurrences(of: ".", with: ",") : size) + " MB"
-        }
-        return "\(max(1, Int((Double(bytes) / 1024).rounded()))) KB"
-    }
-
-    static func clipboardRowIcon(_ row: ClipboardHistoryField.Row) -> IconToken? {
-        switch row {
-        case let .keptImage(image, _):
-            return IconToken(image.thumbnail.map { .image(path: $0, fallback: .image) } ?? .builtin(.image), color: .gray)
-        case .image:
-            return IconToken(.image, color: .gray)
-        case .text, .permission:
-            return nil
-        }
-    }
-
-    static let clipboardRowLength = 80
-
-    static func clipboardRowText(_ row: ClipboardHistoryField.Row, now: Date, passesPasteKey: Bool,
-                                 in t: InterfaceWords) -> (text: String, comment: String) {
-        let terms = Platform.current.terms
-        switch row {
-        case let .keptImage(image, copiedAt):
-            let when = RelativeTime.ago(copiedAt, now: now, language: t.language, style: .short)
-            let comment = byteSize(image.bytes, language: t.language) + " · " + when
-            return (t.tr("图片 \(image.width) × \(image.height)", "Image \(image.width) × \(image.height)"),
-                    passesPasteKey ? comment : comment + t.tr(" · \(terms.enter) 放到剪贴板", " · \(terms.enter) puts it on the clipboard"))
-        case .image:
-            return (t.tr("剪贴板里的图片", "Image on the clipboard"),
-                    passesPasteKey ? "" : t.tr("已在剪贴板上", "on the clipboard already"))
-        case .permission:
-            return (t.tr("要记下历史，请允许「从其他App粘贴」", "To keep a history, allow Paste from Other Apps"),
-                    t.tr("\(terms.enter) 打开「隐私与安全性」", "\(terms.enter) opens Privacy & Security"))
-        case let .text(text, copiedAt):
-            let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            let first = String(lines.first ?? "").map { $0.isWhitespace || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } ? " " : String($0) }
-                .joined().trimmingCharacters(in: .whitespaces)
-            let shown = first.count > clipboardRowLength ? String(first.prefix(clipboardRowLength)) + "…" : first
-            let more = lines.count - 1
-            let size = more == 1 ? t.tr("+1 行", "+1 line") : more > 1 ? t.tr("+\(more) 行", "+\(more) lines")
-                : text.count == 1 ? t.tr("1 字", "1 char") : t.tr("\(text.count) 字", "\(text.count) chars")
-            let when = copiedAt.map { RelativeTime.ago($0, now: now, language: t.language, style: .short) }
-                ?? t.tr("剪贴板里的", "on the clipboard")
-            return (shown, size + " · " + when)
-        }
     }
 }

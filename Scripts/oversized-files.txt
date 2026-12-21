@@ -7,7 +7,7 @@
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 975 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Sources/AllInOneIMECore/Command.swift
-2464 Sources/AllInOneIMECore/Composer.swift
+2453 Sources/AllInOneIMECore/Composer.swift
 586 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift
@@ -19,7 +19,6 @@
 461 Sources/AllInOneIMECore/Redaction.swift
 1107 Sources/AllInOneIMECore/Reminder.swift
 464 Sources/AllInOneIMECore/ScriptCommand.swift
-436 Sources/AllInOneIMECore/Session/InputSession+ClipboardHistory.swift
 785 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
 1202 Sources/AllInOneIMECore/Session/InputSession.swift
 434 Sources/AllInOneIMECore/Session/PanelPresenter.swift
