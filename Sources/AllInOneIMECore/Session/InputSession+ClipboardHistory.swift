@@ -324,6 +324,7 @@ extension InputSession {
                 log.notice("clipboard history: a kept image pasted (\(image.bytes) bytes)")
                 countClipboardPaste()
                 emit(.platform(.pasteImage(id: image.id)))
+                if services.clipboardHistory.canPassPasteKey() { lastTyped.pasted(at: ProcessInfo.processInfo.systemUptime) }
             case .image? where command:
                 log.notice("clipboard history: the image, as ⌃V in a command")
                 countClipboardPaste()
