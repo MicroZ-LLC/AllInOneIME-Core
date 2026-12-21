@@ -141,10 +141,10 @@ public struct ChatTranscript: Equatable, Sendable {
 
     static func timeContent(_ prefix: NSRange) -> NSRange { NSRange(location: prefix.location + 1, length: prefix.length - 3) }
 
-    private static let bracketedPrefix = try! NSRegularExpression(pattern: #"\[[^\[\]\r\n]+\] "#)
+    private static let bracketedPrefix = try? NSRegularExpression(pattern: #"\[[^\[\]\r\n]+\] "#)
 
     static func times(in text: String) -> [NSRange] {
-        guard text.utf8.contains(UInt8(ascii: "[")) else { return [] }
+        guard text.utf8.contains(UInt8(ascii: "[")), let bracketedPrefix else { return [] }
         let ns = text as NSString
         return bracketedPrefix.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range).filter {
             let content = ns.substring(with: timeContent($0))

@@ -184,12 +184,6 @@ extension Redaction {
         return customWords.contains { wordKey($0) == key } ? unescaped : matched
     }
 
-    private static func withoutTimes(_ text: String) -> String {
-        let out = NSMutableString(string: text)
-        for time in ChatTranscript.times(in: text).reversed() { out.deleteCharacters(in: time) }
-        return out as String
-    }
-
     static func wordKey(_ text: String) -> String {
         text.precomposedStringWithCompatibilityMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
