@@ -295,7 +295,7 @@ public final class Composer {
     }
 
     func commandAtStart(of text: String) -> (command: Command, content: String.Index)? {
-        guard text.hasPrefix(commandTrigger), let space = text.firstIndex(of: " ") else { return nil }
+        guard commandTriggerOn || draftOpenedByChord, text.hasPrefix(commandTrigger), let space = text.firstIndex(of: " ") else { return nil }
         guard let command = commandsByName[text[text.index(after: text.startIndex)..<space].lowercased()] else { return nil }
         return (command, text.index(after: space))
     }
@@ -1359,6 +1359,7 @@ public final class Composer {
 
     public func restoreDraft(_ command: Command, text: String) -> [Effect]? {
         guard phase == .idle, draft.isEmpty, voice == .off, !(engine?.snapshot().isComposing ?? false) else { return nil }
+        draftOpenedByChord = !commandTriggerOn
         draft = "\(commandTrigger)\(command.name) " + text
         draftHasOutsideText = true
         setLevelOnePhase()
