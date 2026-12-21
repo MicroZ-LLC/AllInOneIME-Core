@@ -125,7 +125,6 @@ struct MagicKeyTextAcceptanceTests {
         "Once saved, press %@ in any text field and type its name, like improve.",
         "A regular input method: %@. For everything else, press %@ and say what you want.",
         "Nothing reached AllInOneIME: if you pressed a key with %@, another app takes that combination first.",
-        "%@ didn't reach AllInOneIME: another app takes it first.",
         "Saved. %@ works once %@ lets go of it: in %@, %@.",
         "Saved. %@ works once the app that takes it lets go of it.",
         "Saved. Turn it off in System Settings → Keyboard → Keyboard Shortcuts, and %@ works.",
@@ -133,6 +132,7 @@ struct MagicKeyTextAcceptanceTests {
     ]
 
     static let removedTexts = [
+        "%@ didn't reach AllInOneIME: another app takes it first.",
         "Typed at the start of a line, it opens the commands.",
         "Pressed anywhere, it opens the commands.",
         "Right now %@ doesn't reach AllInOneIME (%@). %@ still opens the commands at the start of a line.",

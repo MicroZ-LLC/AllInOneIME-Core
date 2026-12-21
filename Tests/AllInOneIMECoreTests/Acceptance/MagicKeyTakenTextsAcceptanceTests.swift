@@ -211,7 +211,7 @@ struct MagicKeyTakenTextsAcceptanceTests {
         for text in texts {
             #expect(text.contains("␣") || !text.contains("Space"), "\(language): \(text)")
             for word in Self.bannedWords { #expect(!text.contains(word), "\(language) says \"\(word)\": \(text)") }
-            #expect(!text.contains("„ ") && !text.contains(" “"), "\(language): \(text)")
+            if language == "de" { #expect(!text.contains("„ ") && !text.contains(" “"), "\(language): \(text)") }
         }
     }
 
