@@ -287,6 +287,35 @@ struct ReturnWhileSelectionIsReadTests {
         }
     }
 
+    @Test func aParkedKeyThatNeedsNoSelectionIsDoneBeforeALetter() async {
+        await withInterfaceLanguage("en") {
+            let plain = OneAtKeyAloneTests().field("@")
+            plain.host.document = "hello there"
+            plain.host.appTypesKeys = true
+            plain.host.type("@hello")
+            #expect(!plain.composer.selectionPending)
+            plain.host.press(FakeHost.escape)
+            plain.host.press(k("x"))
+            let cases: [(String, [KeyEvent], String)] = [
+                ("Esc", [FakeHost.escape], plain.host.document),
+                ("Return, Esc", [FakeHost.enter, FakeHost.escape], plain.host.document),
+                ("Shift-Return", [shiftEnterKey], "hello there@hellox"),
+            ]
+            for (way, keys, expected) in cases {
+                let field = pending(selected: false, typing: "hello")
+                field.host.appTypesKeys = true
+                for key in keys { field.host.press(key) }
+                field.host.press(k("x"))
+                quiet(field)
+                #expect(field.host.document == expected, "\(way): \(field.host.document)")
+                #expect(!field.composer.isComposing && !field.composer.selectionPending, "\(way): \(field.composer.draft)")
+                field.host.answerFieldReads()
+                quiet(field)
+                #expect(field.host.document == expected && field.model.requests.isEmpty, "\(way): \(field.host.document)")
+            }
+        }
+    }
+
     @Test func leavingTheFieldWithAReturnOnAnAIRowSendsNothing() async {
         await withInterfaceLanguage("en") {
             for (selected, typed) in [(false, "hello"), (true, "hello"), (true, "")] {

@@ -296,11 +296,11 @@ struct OneAtKeyAloneTests {
 
                 let plain = reading(trigger, english: english)
                 plain.host.press(FakeHost.down)
-                plain.host.press(FakeHost.space)
+                let plainTaken = plain.host.press(FakeHost.space)
                 let typedOn = reading(trigger, english: english)
                 typedOn.host.press(FakeHost.down)
                 typedOn.host.press(FakeHost.enter)
-                #expect(typedOn.host.press(FakeHost.space), "\(place): Space goes on in the text")
+                #expect(typedOn.host.press(FakeHost.space) == plainTaken, "\(place): Space goes on in the text")
                 #expect(typedOn.composer.draftCommand == nil && !typedOn.composer.isLevelTwo && typedOn.model.requests.isEmpty, "\(place)")
                 #expect(typedOn.composer.draft == plain.composer.draft && typedOn.host.document == plain.host.document,
                         "\(place): \(typedOn.composer.draft) | \(typedOn.host.document)")
