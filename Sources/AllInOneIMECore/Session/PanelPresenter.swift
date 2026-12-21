@@ -301,7 +301,7 @@ public struct PanelPresenter {
                 model.footer = t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
             } else {
                 model.footer = SessionText.translateModeFooter(composer, language: language, terms: terms)
-                    ?? t.tr("空格 选词 · 开头打 @ 用命令", "Space picks · type @ first for commands")
+                    ?? composer.magicChord.map { MagicKeyText.pinyinFooter(chord: $0, language: language) } ?? t.tr("空格 选词 · 开头打 @ 用命令", "Space picks · type @ first for commands")
                         .replacingOccurrences(of: "@", with: composer.commandTrigger)
             }
             if state.pageNumber > 0 || !state.isLastPage {

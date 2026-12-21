@@ -52,6 +52,15 @@ goes by the same answer). The Mac reads so: the selection with Accessibility, wh
 "@" may use it; a password field where secure input isn't on with Accessibility (`AXSecureTextField`), only when asked,
 and with each read autocomplete's pause makes.
 
+The magic key opens the commands at the start of a line (`Composer.opensList(after:)`: the start of the text, a line
+break, or a zero-width filler); after a space or any other text it is typed as it is. With a key combination set it can
+be none (`Config.commandTriggerOn` false, `Composer.commandTriggerOn`): the character then never opens the commands,
+`magicKeyWants` asks nothing for it, and it is typed as any other symbol; removing the key combination turns it back on.
+A key combination, `Config.magicChord` (`Composer.magicChord`, matched in `handleOtherKeyDown` by `KeyShortcut.matches`), opens
+the same panel anywhere: with nothing of the input method open it puts in what is being composed, then opens, never
+reading the character before the caret (`magicKeyWants`) and never putting the trigger character into the field; with a
+panel open it is consumed. In a password field it goes to the app, as the character does.
+
 What is before a run of characters typed straight in (`LastTyped.beforeRun`: what the magic key and `.` `,` `:` go by
 should ⌫ take the whole run out again) is never read with a key. Where the run's first key didn't tell it, the session
 asks for it once that key is answered (`readBeforeRun`, as `readPasswordField` is asked): the shell reads the two

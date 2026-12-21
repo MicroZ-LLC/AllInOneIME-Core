@@ -78,7 +78,9 @@ extension InputSession {
         lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
                            told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
-        askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
+        if composer.magicChord?.matches(key, roles: composer.modifierRoles) != true {
+            askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
+        }
         if !response.handled, inserted == nil, key.printableText == nil { askCaretOffset() }
     }
 
@@ -143,9 +145,9 @@ extension InputSession {
         case .nothing: return nil
         case let .text(before):
             let believed = believed(before.last, unknown: nil)
-            if let last = before.last, believed == last, !last.isNewline,
+            if let last = before.last, believed == last, !Composer.opensList(after: last),
                !putInBySession(last), !pasteJustSeen, emptyByAccessibility() { return nil }
-            if let believed, believed != before.last, !believed.isNewline, !pasteJustSeen, beforeRunDecides(believed),
+            if let believed, believed != before.last, !Composer.opensList(after: believed), !pasteJustSeen, beforeRunDecides(believed),
                emptyByAccessibility() { return nil }
             logClickedBack(told: before.last, believed: believed)
             return believed

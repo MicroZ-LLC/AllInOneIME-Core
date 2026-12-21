@@ -55,15 +55,34 @@ struct AIConfigMagicKeyTests {
         var config = Config.default
         config.commandTrigger = "%"
         let full = AIConfigPrompt.settings(.init(config: config), compact: false).filter { $0.hasPrefix("commandTrigger:") }
-        #expect(full == [##"commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "%""##])
+        let line = "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
+            + "; a key combination (magicChord, such as ⌥Space) is set in Settings only"
+        #expect(full == [line + ##" — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "%""##], "\(full)")
         let compact = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
-        #expect(compact == [#"commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list — now "%""#])
+        #expect(compact == [line + #" — now "%""#], "\(compact)")
         let schema = AIConfigPrompt.schema(.init(config: config), scope: .init(parts: [.magicKey]))
         let expected = GuidedSchema.object(name: "MagicKey", properties: [
             .init(name: "key", schema: .strings(name: "MagicKeyKey", ["commandTrigger"])),
             .init(name: "value", schema: .strings(name: "MagicKeySymbol", Config.commandTriggers)),
         ])
         #expect(String(describing: schema).contains(String(describing: expected)), "\(schema)")
+    }
+
+    @Test func theLineSaysWhenOnlyTheKeyCombinationOpensTheCommands() {
+        var config = Config.default
+        config.commandTrigger = "~"
+        config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        config.commandTriggerOn = false
+        let line = "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
+            + "; a key combination (magicChord, such as ⌥Space) is set in Settings only"
+        let off = " (off: only the key combination opens the commands)"
+        let full = AIConfigPrompt.settings(.init(config: config), compact: false).filter { $0.hasPrefix("commandTrigger:") }
+        #expect(full == [line + ##" — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "~""## + off], "\(full)")
+        let compact = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
+        #expect(compact == [line + #" — now "~""# + off], "\(compact)")
+        config.commandTriggerOn = true
+        let on = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
+        #expect(on == [line + #" — now "~""#], "\(on)")
     }
 
     @Test func itsLabels() {
@@ -109,5 +128,36 @@ struct AIConfigMagicKeyTests {
         let left = try #require(try AIConfig.undoing(again, at: url, now: now))
         #expect(left.undone == 0 && left.skipped == [.commandTrigger("@")])
         #expect(try Config.load(from: url).commandTrigger == "!", "Settings' pick kept")
+    }
+
+    @Test func undoTurnsAnOffCharacterOffAgain() {
+        var config = Config.default
+        config.commandTrigger = "~"
+        config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        config.commandTriggerOn = false
+        let before = config
+        for symbol in ["#", "~"] {
+            var changed = before
+            let undo = AIConfig.apply([.commandTrigger(symbol)], to: &changed)
+            #expect(changed.commandTrigger == symbol && changed.commandTriggerOn)
+            AIConfig.apply(undo, to: &changed)
+            #expect(changed == before, "\(symbol): \(changed.commandTrigger) on: \(changed.commandTriggerOn)")
+        }
+    }
+
+    @Test func aCharacterTurnedOffSinceTheChangeIsLeftAsItIs() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("aio-magic-undo-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var config = Config.default
+        config.commandTrigger = "~"
+        config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        try JSONEncoder().encode(config).write(to: url)
+        let applied = try AIConfig.applying([.commandTrigger("#")], at: url)
+        var since = try Config.load(from: url)
+        since.commandTriggerOn = false
+        try JSONEncoder().encode(since).write(to: url)
+        let left = try #require(try AIConfig.undoing(applied, at: url))
+        let now = try Config.load(from: url)
+        #expect(left.undone == 0 && now.commandTrigger == "#" && !now.commandTriggerOn, "\(left)")
     }
 }
