@@ -128,7 +128,7 @@ struct MagicChordRulesAcceptanceTests {
         (shortcut(0x0F, .command, "⌘R"), .panelKey, "⌘R is a key in AllInOneIME panels.", "⌘R 是 AllInOneIME 面板里的键。"),
         (shortcut(0x12, .option, "⌥1"), .optionTypes, "⌥1 types a character.", "⌥1 会打出字符。"),
         (shortcut(0x26, .command, "⌘J"), .menuShortcut, "⌘J is a menu shortcut.", "⌘J 是菜单快捷键。"),
-        (shortcut(0x00, .control, "⌃A"), .editingKey, "⌃A is used in text fields and terminals.", "⌃A 在文本框和终端里有用。"),
+        (shortcut(0x00, .control, "⌃A"), .editingKey, "⌃A edits text and controls terminals.", "⌃A 用于编辑文本和终端。"),
         (shortcut(0x30, .command, "⌘⇥"), .switchesApps, "⌘⇥ switches apps.", "⌘⇥ 用来切换 App。"),
         (shortcut(0x31, .option, "⌥Space"), .actionKey, "⌥␣ is your action key.", "⌥␣ 是你的执行键。"),
     ]
@@ -157,20 +157,20 @@ struct MagicChordRulesAcceptanceTests {
 
     @Test func takerReasonsInEnglishAndChinese() {
         let spotlight = Self.spotlight.reason(Self.commandSpace, modifier: nil, language: "en")
-        #expect(spotlight == "Spotlight uses ⌘␣. Use anyway turns that Spotlight shortcut off.", "\(spotlight)")
+        #expect(spotlight == "Spotlight uses ⌘␣. “Use anyway” turns that shortcut off.", "\(spotlight)")
         let raycast = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "en")
         #expect(raycast == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(raycast)")
         let raycastZh = Self.raycast.reason(Self.optionSpace, modifier: nil, language: "zh-Hans")
-        #expect(raycastZh == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉它，或换一个。", "\(raycastZh)")
+        #expect(raycastZh == "Raycast 占用了 ⌥␣。请在 Raycast 里改掉，或换一个。", "\(raycastZh)")
         let system = MagicChordTaker(kind: .system, name: "").reason(Self.optionSpace, modifier: nil, language: "en")
         #expect(system == "macOS uses ⌥␣. Pick another.", "\(system)")
         let unknown = MagicChordTaker(kind: .unknownApp, name: "")
         let known = unknown.reason(Self.optionSpace, modifier: nil, language: "en")
         #expect(known == "Another app uses ⌥␣. Pick another.", "\(known)")
         let nothing = unknown.reason(nil, modifier: .option, language: "en")
-        #expect(nothing == "Nothing reached AllInOneIME: if you pressed a key with ⌥, another app takes that combination first.",
+        #expect(nothing == "Nothing arrived: another app took that ⌥ combination first.",
                 "\(nothing)")
         let nothingZh = unknown.reason(nil, modifier: .option, language: "zh-Hans")
-        #expect(nothingZh == "AllInOneIME 什么也没收到：如果你按了 ⌥ 加一个键，就是别的 App 先拿走了这个组合。", "\(nothingZh)")
+        #expect(nothingZh == "什么也没收到：别的 App 先拿走了这个 ⌥ 组合。", "\(nothingZh)")
     }
 }

@@ -154,8 +154,10 @@ struct MagicCharacterNoneAcceptanceTests {
     }
 
     @Test func theTakenTextsWhenTheCharacterIsNoneAreForTheCard() {
-        let none = MagicKeyText.cardTakenNext(trigger: nil, language: "en")
+        let raycast = MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast")
+        let chord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
+        let off = MagicKeyText.cardTakenOff(chord: chord, takers: [raycast], language: "en")
         let on = MagicKeyText.cardTakenNext(trigger: "~", language: "en")
-        #expect(none == "Click Change." && on == "~ still works at line start.", "\(none) / \(on)")
+        #expect(off == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change." && on == "At line start, ~ still works.", "\(off) / \(on)")
     }
 }

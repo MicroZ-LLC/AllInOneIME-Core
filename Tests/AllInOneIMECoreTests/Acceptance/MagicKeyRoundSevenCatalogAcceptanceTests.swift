@@ -11,8 +11,8 @@ struct MagicKeyRoundSevenCatalogAcceptanceTests {
         }
     }
 
-    @Test func thereAreTwentySevenRowsEachWithSevenLanguages() {
-        #expect(Self.rows.count == 27, "\(Self.rows.count)")
+    @Test func thereAreFifteenRowsEachWithSevenLanguages() {
+        #expect(Self.rows.count == 15, "\(Self.rows.count)")
         for row in Self.rows {
             #expect(Set(row.translations.keys) == Set(Cleanup079FalseTextAcceptanceTests.others), "\(row.key)")
         }

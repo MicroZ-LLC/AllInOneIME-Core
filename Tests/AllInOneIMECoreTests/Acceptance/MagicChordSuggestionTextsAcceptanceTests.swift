@@ -7,8 +7,8 @@ struct MagicChordSuggestionTextsAcceptanceTests {
     static let noModifierChinese = "单个键不能用，要加修饰键。"
     static let editingEnglish = "%@ is an editing key in text fields."
     static let editingChinese = "%@ 是文本框的编辑键。"
-    static let terminalEnglish = "%@ is used in text fields and terminals."
-    static let terminalChinese = "%@ 在文本框和终端里有用。"
+    static let terminalEnglish = "%@ edits text and controls terminals."
+    static let terminalChinese = "%@ 用于编辑文本和终端。"
 
     static func shortcut(_ keyCode: UInt16, _ modifiers: Modifiers, _ name: String) -> KeyShortcut {
         KeyShortcut(keyCode: keyCode, modifiers: modifiers, name: name)

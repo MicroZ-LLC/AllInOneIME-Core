@@ -3,19 +3,21 @@ import Testing
 @testable import AllInOneIMECore
 
 struct CommandTriggerProblemMessageAcceptanceTests {
-    static let examples = "~ ! @"
+    static let examples = "~, ! or @"
 
     static let cases: [(problem: Config.CommandTriggerProblem, typed: String, en: String, zh: String)] = [
-        (.notASymbol, "a", "“a” can't be used. Type a symbol, for example ~ ! @.", "“a” 不能用。请输入一个符号，例如 ~ ! @。"),
-        (.notASymbol, "7", "“7” can't be used. Type a symbol, for example ~ ! @.", "“7” 不能用。请输入一个符号，例如 ~ ! @。"),
-        (.typingSymbol("-"), "-", "“-” is needed for typing. Type another symbol, for example ~ ! @.",
-         "“-” 打字时要用。请输入别的符号，例如 ~ ! @。"),
-        (.notOffered("|"), "|", "“|” can't be used any more. Type another symbol, for example ~ ! @.",
-         "“|” 不能再用了。请输入别的符号，例如 ~ ! @。"),
+        (.notASymbol, "a", "“a” can't be used. Type a symbol, for example ~, ! or @.", "「a」不能用。请输入符号，如 ~、! 或 @。"),
+        (.notASymbol, "7", "“7” can't be used. Type a symbol, for example ~, ! or @.", "「7」不能用。请输入符号，如 ~、! 或 @。"),
+        (.typingSymbol("-"), "-", "“-” is needed for typing. Type another symbol, for example ~, ! or @.",
+         "「-」打字时要用。请输入别的符号，如 ~、! 或 @。"),
+        (.notOffered("|"), "|", "“|” can't be used any more. Type another symbol, for example ~, ! or @.",
+         "「|」不能再用了。请输入别的符号，如 ~、! 或 @。"),
     ]
 
     @Test func theExamplesAreTheFirstThreeOfferedCharacters() {
-        #expect(Config.commandTriggers.prefix(3).joined(separator: " ") == Self.examples)
+        let first = Array(Config.commandTriggers.prefix(3))
+        #expect(first == ["~", "!", "@"], "\(first)")
+        #expect("\(first[0]), \(first[1]) or \(first[2])" == Self.examples)
     }
 
     @Test func eachProblemNamesTheTypedCharacterInEnglishAndChinese() {
@@ -53,17 +55,18 @@ struct CommandTriggerProblemMessageAcceptanceTests {
 
     @Test(arguments: Cleanup079FalseTextAcceptanceTests.others)
     func theOtherLanguagesAreTheCatalogsWithTheCharacterAndTheExamplesFilledIn(_ language: String) throws {
-        let keys = Set(MagicKeyRoundSevenCatalogData.rows.map(\.key))
-        CatalogLookupForTests.serve(keys, in: [language])
+        CatalogLookupForTests.serve(MagicKeyRoundEightCatalogData.servedKeys, in: [language])
         let english = ["“%@” can't be used. Type a symbol, for example %@.",
                        "“%@” is needed for typing. Type another symbol, for example %@.",
                        "“%@” can't be used any more. Type another symbol, for example %@."]
         let problems: [Config.CommandTriggerProblem] = [.notASymbol, .typingSymbol("-"), .notOffered("|")]
         let typed = ["a", "-", "|"]
         for (index, problem) in problems.enumerated() {
-            let row = try #require(MagicKeyRoundSevenCatalogData.rows.first { $0.key == english[index] })
+            let row = try #require(MagicKeyRoundEightCatalogData.rows.first { $0.key == english[index] })
             let format = try #require(row.translations[language])
-            let expected = try #require(InterfaceText.fill(format, [typed[index], Self.examples]))
+            let list = try #require(MagicKeyRoundEightCatalogData.rows.first { $0.key == "%@, %@ or %@" }?.translations[language])
+            let examples = try #require(InterfaceText.fill(list, ["~", "!", "@"]))
+            let expected = try #require(InterfaceText.fill(format, [typed[index], examples]))
             #expect(problem.message(typed: typed[index], language: language) == expected, "\(language) \(problem)")
         }
     }
