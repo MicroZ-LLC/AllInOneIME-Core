@@ -329,11 +329,13 @@ extension Composer {
         var rounds = sentRounds
         let selected = selectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
         let screenshot = askedWithFront ? nil : screenshotText(for: .question).flatMap { text in
-            rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text)) == true ? text : nil
+            rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text, undatedChat: attachedUndatedChat)) == true
+                ? text : nil
         }
         if selected != nil || screenshot != nil || askedWithFront, let shown = chatRounds.first, !rounds.isEmpty {
             rounds[0].question = shown.question
         }
+        let undatedChat = screenshot != nil && attachedUndatedChat
         let followUp = refineText
         var front: FrontContext?
         if case let .front(.ready(read))? = attachment { front = read }
@@ -341,7 +343,8 @@ extension Composer {
         var (hidden, shownPrompt) = (Egress.Verdict.asIs, "")
         func handoffPrompt(guide: String? = nil) -> String {
             let conversation = { ChatHandoff.prompt(rounds, followUp: followUp, selection: selected, screenshot: screenshot,
-                                                    front: front, limit: limit, guide: guide, hiding: $0) }
+                                                    front: front, limit: limit, guide: guide, hiding: $0,
+                                                    undatedChat: undatedChat) }
             shownPrompt = conversation { $0 }
             guard destination != .copy else { return shownPrompt }
             hidden = sending(to: .handOff, composing: conversation)
@@ -351,7 +354,8 @@ extension Composer {
         if case .unreadable = hidden { return [.notice(refusal(hidden, secure: chatMessages.secureInput)), .showPanel] }
         guard let action = ChatHandoff.action(destination, prompt: handedOn,
                                               copied: ChatHandoff.copied(rounds, followUp: followUp, selection: selected,
-                                                                         screenshot: screenshot, front: front, limit: limit),
+                                                                         screenshot: screenshot, front: front, limit: limit,
+                                                                         undatedChat: undatedChat),
                                               atAgent: pickedAgent, shown: shownPrompt) else { return [] }
         func guided(_ sent: String) -> String {
             let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")

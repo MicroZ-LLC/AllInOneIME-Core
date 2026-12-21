@@ -118,8 +118,9 @@ public enum ChatHandoff {
 
     public static func markdown(_ rounds: [QuestionChat.Round], selection: String? = nil, screenshot: String? = nil,
                                 front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
-                                hiding hide: (String) -> String = { $0 }) -> String {
-        let (selected, shot) = (quoted("Selected text", selection.map(hide)), quoted("Screenshot text", screenshot.map(hide)))
+                                hiding hide: (String) -> String = { $0 }, undatedChat: Bool = false) -> String {
+        let selected = quoted("Selected text", selection.map(hide))
+        let shot = quoted("Screenshot text", screenshot.map(hide)).map { undatedChat ? $0 + "\n\n" + Prompt.undatedMessages : $0 }
         let window = front.flatMap { front -> String? in
             let text = front.text(limit: limit)
             let note = front.isConversation && MessageDates.areUnread(text) ? dataNote + " " + Prompt.undatedMessages : dataNote
@@ -147,9 +148,11 @@ public enum ChatHandoff {
 
     public static func prompt(_ rounds: [QuestionChat.Round], followUp: String = "", selection: String? = nil,
                               screenshot: String? = nil, front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
-                              guide: String? = nil, hiding hide: (String) -> String = { $0 }) -> String {
+                              guide: String? = nil, hiding hide: (String) -> String = { $0 },
+                              undatedChat: Bool = false) -> String {
         let next = followUp.trimmingCharacters(in: .whitespacesAndNewlines)
-        return markdown(rounds, selection: selection, screenshot: screenshot, front: front, limit: limit, hiding: hide)
+        return markdown(rounds, selection: selection, screenshot: screenshot, front: front, limit: limit, hiding: hide,
+                        undatedChat: undatedChat)
             + (guide.map { "\n\n" + guideNote($0) } ?? "")
             + "\n\n" + continuation + (next.isEmpty ? "" : "\n\n" + next)
     }
@@ -159,10 +162,11 @@ public enum ChatHandoff {
     }
 
     public static func copied(_ rounds: [QuestionChat.Round], followUp: String = "", selection: String? = nil,
-                              screenshot: String? = nil, front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message) -> String {
+                              screenshot: String? = nil, front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
+                              undatedChat: Bool = false) -> String {
         let next = followUp.trimmingCharacters(in: .whitespacesAndNewlines)
         return markdown(rounds + (next.isEmpty ? [] : [QuestionChat.Round(question: next, answer: "")]), selection: selection,
-                        screenshot: screenshot, front: front, limit: limit)
+                        screenshot: screenshot, front: front, limit: limit, undatedChat: undatedChat)
     }
 
     public static let maxURLLength = 6000

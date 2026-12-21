@@ -47,10 +47,12 @@ extension QuestionConversation {
     public struct Attachment: Hashable, Sendable {
         public var text: String
         public var image: PromptImage?
+        public var undatedChat: Bool
 
-        public init(text: String, image: PromptImage?) {
+        public init(text: String, image: PromptImage?, undatedChat: Bool = false) {
             self.text = text
             self.image = image
+            self.undatedChat = undatedChat
         }
     }
 
@@ -83,6 +85,8 @@ extension Config {
 }
 
 extension ScreenText {
+    var isUndatedChat: Bool { transcript.labelled && MessageDates.areUnread(transcript.text) }
+
     static func recognizeWithImage(_ image: Data, with recognizer: any TextRecognizer, languages: [String],
                                    timeout: TimeInterval = ScreenText.timeout) async throws -> (ScreenText?, PromptImage?) {
         try await firstOf(seconds: timeout) {
