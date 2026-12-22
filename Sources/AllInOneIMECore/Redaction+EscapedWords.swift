@@ -28,7 +28,7 @@ extension Redaction {
         guard !folded.isEmpty else { return nil }
         func latin(_ c: Character?) -> Bool { c.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
         let body = folded.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
-            .joined(separator: #"\s+"#)
+            .joined(separator: wordGap)
         let pattern = (latin(folded.first) ? "(?<![A-Za-z0-9_])" : "") + body + (latin(folded.last) ? "(?![A-Za-z0-9_])" : "")
         return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     }
@@ -175,8 +175,8 @@ extension Redaction {
 
     static func canonicalValue(_ item: Found, ns: NSString, customWords: [String], escapedLayers: [NSRange] = []) -> String {
         let found = ns.substring(with: item.range)
-        let isWord = customWords.contains { $0.caseInsensitiveCompare(found) == .orderedSame }
-        let matched = isWord ? found : withoutMarks(found)
+        let word = item.kind == .item ? wordMatch(whole: found, words: customWords) : nil
+        let matched = without(word?.marks ?? marks(in: found), in: found)
         guard item.kind == .item, matched.contains("&"), isInEscapedLayer(item.range, escapedLayers: escapedLayers) else {
             return matched
         }

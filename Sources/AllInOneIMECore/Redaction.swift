@@ -311,7 +311,7 @@ public struct Redaction: Sendable {
                 found.append(Found(kind: kind, range: match.range))
             }
         }
-        for regex in wordRegexes(settings.customWords) { add(.item, regex) }
+        found += wordMatches(in: folded.text, words: settings.customWords).map { Found(kind: .item, range: $0.range) }
         found += wordsInAddresses(folded.text, words: settings.customWords)
         if settings.keys {
             add(.key, keyPrefixes)
