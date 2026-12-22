@@ -11,6 +11,7 @@ struct ReplyMarksControlBlockAcceptanceTests {
     static let blocks = [
         ("<thinking>", "</thinking>"), ("<think>", "</think>"), ("<reasoning>", "</reasoning>"), ("<Thinking>", "</THINKING>"),
         ("<thinking type=\"long\">", "</thinking>"), ("<thinking>", "</thinking>"),
+        ("<ai:thinking>", "</ai:thinking>"), ("<x:ai:think>", "</x:ai:think>"), ("<AI:Thinking >", "< / ai:THINKING >"),
     ].map { "\($0.0)\nLet me see.\n\(drafts)\n\($0.1)" }
 
     static func expect(_ answer: String, gives rows: [String], requests: Int, sourceLocation: SourceLocation = #_sourceLocation) async {
@@ -41,7 +42,7 @@ struct ReplyMarksControlBlockAcceptanceTests {
         await Self.expect(block + "\n<reply>A</reply>\n<reply>B</reply>", gives: ["A", "B"], requests: 2)
     }
 
-    @Test(arguments: ["<thinking>", "<think>", "<reasoning>", "<THINKING>", "< Think >"])
+    @Test(arguments: ["<thinking>", "<think>", "<reasoning>", "<THINKING>", "< Think >", "<ai:thinking>", "<X:AI:Think >"])
     func aControlBlockNeverClosedHoldsEverythingAfterIt(_ open: String) async {
         await Self.expect(open + "\n" + Self.drafts, gives: [], requests: 2)
         await Self.expect("<reply>A</reply>\n" + open + "\n" + Self.drafts, gives: ["A"], requests: 2)
@@ -49,7 +50,8 @@ struct ReplyMarksControlBlockAcceptanceTests {
         await Self.expect(open + " is a tag</reply>\n" + Self.drafts, gives: [], requests: 2)
     }
 
-    @Test(arguments: ["<thinking/>", "<thinking />", "<think/>", "</thinking>", "<thinkingcap>", "<think-aloud>"])
+    @Test(arguments: ["<thinking/>", "<thinking />", "<think/>", "</thinking>", "<thinkingcap>", "<think-aloud>", "<ai:thinking/>", "</ai:thinking>",
+                      "<ai:thinkingcap>", "<thinking:cap>"])
     func aTagThatOpensNoControlBlockHidesNothing(_ tag: String) async {
         await Self.expect(tag + "\n" + Self.real, gives: ["A", "B", "C"], requests: 1)
         await Self.expect("<reply>A</reply>\n" + tag + "\n<reply>B</reply>" + tag + "<reply>C</reply>\n" + tag, gives: ["A", "B", "C"], requests: 1)
@@ -76,6 +78,8 @@ struct ReplyMarksControlBlockAcceptanceTests {
     @Test(arguments: [
         ("<thinking>", "</thinking>"), ("<think>", "</think>"), ("\n  <reasoning>", "</reasoning>\n "), ("<THINKING>", "</Thinking>"),
         ("<thinking >", "</thinking >"), ("< Thinking >", "< / THINKING >"), ("<thinking type=\"long\">", "</thinking>"),
+        ("<ai:thinking>", "</ai:thinking>"), ("<x:ai:think>", "</x:ai:think>"), ("<AI:Thinking >", "</ai:THINKING>"),
+        ("< x:AI:think type=\"long\">", "< / X:ai:Think >"),
     ])
     func aControlBlockThatOpensAReplyHidesTheMarksItHolds(_ open: String, _ close: String) async {
         for inside in [Self.draft, "\nLet me see.\n\(Self.drafts)\n", "<reply>Draft", "Draft</reply>", "<Reply >Draft</ REPLY>"] {
@@ -89,9 +93,21 @@ struct ReplyMarksControlBlockAcceptanceTests {
         "<thinking>\(draft)<think>\(draft)</think>\(draft)</thinking>", "<think>\(draft)<thinking>\(draft)</thinking>\(draft)</think>",
         "<Reasoning ><reasoning_effort>10</reasoning_effort>\(draft)</REASONING >",
         "<thinking><reflection>\(draft)</reflection>\(draft)</thinking>",
+        "<ai:thinking>\(draft)<thinking>\(draft)</thinking>\(draft)</ai:thinking>", "<thinking>\(draft)<ai:thinking>\(draft)</ai:thinking>\(draft)</thinking>",
+        "<ai:think>\(draft)</ai:think>\n<x:ai:think>\(draft)</x:ai:think>",
     ])
     func twoControlBlocksThatOpenAReplyHideTheMarksTheyHold(_ blocks: String) async {
         await Self.expectNoRow(fromAReplyOf: blocks)
+    }
+
+    @Test(arguments: [("ai:thinking", "thinking"), ("thinking", "ai:thinking"), ("ai:thinking", "x:ai:thinking"), ("x:ai:think", "ai:think"), ("AI:Think", "x:think")])
+    func aClosingTagWithAnotherPrefixClosesNoControlBlock(_ name: String, _ other: String) async {
+        let open = "<\(name)>\(Self.draft)</\(other)>"
+        await Self.expect(open + "\n" + Self.real, gives: [], requests: 2)
+        await Self.expect(open + Self.draft + "</\(name)>\n" + Self.real, gives: ["A", "B", "C"], requests: 1)
+        await Self.expectNoRow(fromAReplyOf: open + Self.draft + "</\(name)>")
+        await Self.expectOnlyItsReply("<reply><\(name)>Let me see.</\(other)></reply>")
+        await Self.expectOnlyItsReply("<reply>\(open)</reply>")
     }
 
     @Test func aControlBlockInOneOfTheSameNameHidesTheMarksOfBoth() async {
@@ -111,7 +127,7 @@ struct ReplyMarksControlBlockAcceptanceTests {
         }
     }
 
-    @Test(arguments: ["<think>", "<THINKING>", "<Reasoning >", "< Thinking >", "<thinking type=\"long\">"])
+    @Test(arguments: ["<think>", "<THINKING>", "<Reasoning >", "< Thinking >", "<thinking type=\"long\">", "<ai:thinking>", "<X:AI:Think >"])
     func aControlTagNeverClosedThatOpensAReplyTakesOnlyThatReply(_ open: String) async {
         for inside in ["", " is a tag", "\nLet me see.\n", "<reply>Draft", "\nLet me see.\n<REPLY >Draft"] {
             await Self.expectOnlyItsReply("<reply>\(open)\(inside)</reply>")
@@ -133,6 +149,7 @@ struct ReplyMarksControlBlockAcceptanceTests {
 
     static let overlapping = [
         ("thinking", "think"), ("thoughts", "thought"), ("reasoning_effort", "reasoning"), ("thinking_budget", "thinking"), ("thinking_budget", "think"),
+        ("ai:thinking", "thinking"), ("x:ai:think", "ai:think"), ("x:ai:think", "think"), ("ai:thinking", "ai:think"), ("ai:thinking", "x:thinking"),
     ].flatMap { [$0, ($0.1, $0.0)] }
 
     static func requests(naming tag: String) -> [String] {

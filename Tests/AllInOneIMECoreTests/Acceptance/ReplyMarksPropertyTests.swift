@@ -39,14 +39,16 @@ struct RandomReplyAnswer {
     ]
     private static let neverClosed = ["inner_monologue", "max_thinking_length", "thinking_budget", "thought", "thoughts"]
     private static let afterNeverClosed = ["", " is a tag", "hm", "Let me see.\n2 < 3", "<reply>Draft half", "\n<Reply >Draft half", "<rep", "```"]
+    private static let prefixes = ["", "ai:", "x:ai:"]
     private static let names = overlapping.keys.sorted() + ["reflection"]
+    private static let prefixed = prefixes.flatMap { prefix in names.map { prefix + $0 } }
     private static let namings = ["wrap it in <%@>", "wrap it in <%@ > please", "start with <%@/>, then yes", "say what <%@", "SEND <%@>why</%@>"]
 
     init(seed: UInt64) {
         random = .init(state: seed)
         if chance(4) { newline = "\r\n" }
         if chance(3) {
-            let tag = pick(Self.overlapping.keys.sorted())
+            let tag = pick(Self.prefixes) + pick(Self.overlapping.keys.sorted())
             named = tag
             request = [pick(Self.namings).replacingOccurrences(of: "%@", with: chance(4) ? tag.uppercased() : tag)]
         }
@@ -74,20 +76,21 @@ struct RandomReplyAnswer {
             if chance(3) { line(block()) } else { line(pick(Self.outside)) }
         }
         guard chance(20) else { return }
-        line(pick(["<scratchpad>", "<SCRATCHPAD>", "< Scratchpad >"]))
+        line(pick(["<scratchpad>", "<SCRATCHPAD>", "< Scratchpad >", "<ai:scratchpad>"]))
         isSwallowed = true
     }
 
     private mutating func blockName(in outer: String?) -> String {
-        let near = (outer ?? named).flatMap { Self.overlapping[$0] } ?? []
-        let from = !near.isEmpty && chance(2) ? near : Self.names
-        return pick((from + ["reflection"]).filter { $0 != named && $0 != outer && !unclosed.contains($0) })
+        func bare(_ name: String) -> String { name.split(separator: ":").last.map(String.init) ?? name }
+        let base = (outer ?? named).map(bare), near = base.map { [$0] + (Self.overlapping[$0] ?? []) } ?? []
+        let from = base != nil && chance(2) ? Self.prefixed.filter { near.contains(bare($0)) } : pick([Self.names, Self.prefixed])
+        return pick((from + Self.prefixes.map { $0 + "reflection" }).filter { $0 != named && $0 != outer && !unclosed.contains($0) })
     }
 
     private static let openings = ["<%@>", "<%@>", "<%@ >", "< %@ >", "<%@ type=\"long\">"]
 
     private mutating func neverClosedTag() -> String {
-        let name = pick(Self.neverClosed.filter { $0 != named }), before = chance(3) ? block() + newline : ""
+        let prefix = pick(Self.prefixes), name = pick(Self.neverClosed.map { prefix + $0 }.filter { $0 != named }), before = chance(3) ? block() + newline : ""
         unclosed.insert(name)
         rowsWhileItArrives = rowsWhileItArrives ?? rows.count
         return before + pick(Self.openings).replacingOccurrences(of: "%@", with: chance(3) ? name.uppercased() : name) + pick(Self.afterNeverClosed)
