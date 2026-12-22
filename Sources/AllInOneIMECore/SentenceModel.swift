@@ -40,7 +40,11 @@ extension LanguagePack {
         id: "zh-sentences", language: .chinese, requiredFiles: ["pack.json", SentenceModel.fileName],
         name: LocalizedText(en: "Sentence model", zh: "长句模型"))
 
-    public static let downloadable = catalog + [chineseSentences]
+    public static var downloadable: [LanguagePack] { Features.sentenceModel ? catalog + [chineseSentences] : catalog }
+
+    public static func installable(arguments: [String]) -> [LanguagePack] {
+        arguments.contains("--library") ? catalog + [chineseSentences] : downloadable
+    }
 
     var sizeCheckedFile: String? { self == .chineseSentences ? SentenceModel.fileName : nil }
 

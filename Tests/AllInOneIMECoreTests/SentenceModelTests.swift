@@ -32,3 +32,10 @@ import Testing
         #expect(SentenceModel.isHeldBack(userDirectory: user))
     }
 }
+
+@Suite struct SentenceModelInstallTests {
+    @Test func aLibraryOfOnesOwnOffersTheModelBeforeItShips() {
+        #expect(LanguagePack.installable(arguments: ["zh-sentences"]) == LanguagePack.catalog)
+        #expect(LanguagePack.installable(arguments: ["zh-sentences", "--library", "x"]).last == .chineseSentences)
+    }
+}
