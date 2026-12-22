@@ -42,7 +42,8 @@ extension Composer {
         input.language = key.language
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
-            rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
+            let all = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }
+            rows = OneAt.openingSystemSettings(all.map(OneAt.Action.command), language: key.language)
         }
         let before = oneAtCache?.key
         if before?.text != key.text || before?.letters != key.letters || before?.selection != key.selection {
