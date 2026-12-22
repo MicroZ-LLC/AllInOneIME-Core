@@ -26825,6 +26825,53 @@
         }
       }
     },
+    "Downloaded and checked in the background, then installed while you aren't typing. When off, an update is only installed when you click Update." : {
+      "comment" : "在后台下载、检查，等你不打字的时候再装；关掉以后，只有你点「更新」才会安装。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird im Hintergrund geladen und geprüft und dann installiert, während du nicht tippst. Ist dies aus, wird ein Update erst installiert, wenn du auf „Aktualisieren“ klickst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se descarga y se comprueba en segundo plano, y se instala cuando no estás escribiendo. Si está desactivado, una actualización solo se instala cuando haces clic en “Actualizar”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargée et vérifiée en arrière-plan, puis installée pendant que vous ne tapez pas. Si l’option est désactivée, une mise à jour n’est installée que lorsque vous cliquez sur Mettre à jour."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドでダウンロードして確認し、入力していないときにインストールします。オフの場合は、「アップデート」をクリックしたときにのみインストールします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백그라운드에서 다운로드해 확인한 다음, 입력하지 않을 때 설치합니다. 끄면 업데이트를 클릭해야만 설치됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixada e verificada em segundo plano e instalada enquanto você não está digitando. Quando desativado, uma atualização só é instalada quando você clica em Atualizar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在背景下載、檢查，等你沒在打字時再安裝；關掉之後，只有你按「更新」才會安裝。"
+          }
+        }
+      }
+    },
     "Downloaded from the internet: not loaded from a folder Spotlight found (add the folder to use it)" : {
       "comment" : "是从网上下载的：聚焦找到的文件夹里不载入这样的脚本（要用就添加这个文件夹）",
       "localizations" : {
@@ -32934,6 +32981,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安裝"
+          }
+        }
+      }
+    },
+    "Install updates automatically" : {
+      "comment" : "自动安装更新",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates automatisch installieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar actualizaciones automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer automatiquement les mises à jour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートを自動的にインストール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 업데이트 설치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar atualizações automaticamente"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動安裝更新"
           }
         }
       }
@@ -42680,6 +42774,7 @@
     },
     "Once a day, in the background; a new version is mentioned here and in the menu bar panel, and only installed when you click Update." : {
       "comment" : "每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句；只有你点「更新」才会安装。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42721,6 +42816,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每天在背景檢查一次；有新版本時會在這裡和選單列面板中提示，只有你按「更新」才會安裝。"
+          }
+        }
+      }
+    },
+    "Once a day, in the background; a new version is mentioned here and in the menu bar panel." : {
+      "comment" : "每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal täglich im Hintergrund; eine neue Version wird hier und im Menüleistenfenster erwähnt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez al día, en segundo plano; si hay una versión nueva, se indica aquí y en el panel de la barra de menús."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois par jour, en arrière-plan ; une nouvelle version est signalée ici et dans le panneau de la barre des menus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1日1回バックグラウンドで確認します。新しいバージョンがあればこことメニューバーパネルでお知らせします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하루에 한 번 백그라운드에서 확인합니다. 새 버전이 있으면 여기와 메뉴 막대 패널에 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma vez por dia, em segundo plano; uma nova versão é indicada aqui e no painel da barra de menus."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天在背景檢查一次；有新版本時會在這裡和選單列面板中提示。"
           }
         }
       }
@@ -42868,6 +43010,7 @@
     },
     "One notification per new version, with Update and Don't Show Again; never a window." : {
       "comment" : "每个新版本只发一次系统通知，带「更新」和「不再提示」；不会弹出窗口。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50235,6 +50378,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提醒：%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Reminders of a new version that isn't installed automatically, with Update and Don't Show Again; never a window." : {
+      "comment" : "没有自动安装的新版本，用系统通知提醒你，带「更新」和「不再提示」；不会弹出窗口。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnerungen an eine neue Version, die nicht automatisch installiert wird, mit „Aktualisieren“ und „Nicht mehr anzeigen“; nie ein Fenster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios de una versión nueva que no se instala automáticamente, con “Actualizar” y “No volver a mostrar”; nunca una ventana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des rappels pour une nouvelle version qui n’est pas installée automatiquement, avec « Mettre à jour » et « Ne plus afficher » ; jamais de fenêtre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動的にインストールされない新しいバージョンがあるとき、「アップデート」と「今後表示しない」の付いた通知でお知らせします。ウインドウは開きません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 설치되지 않는 새 버전을 알림으로 알려 주며, 업데이트와 다시 보지 않기 버튼이 있습니다. 창은 열리지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lembretes de uma versão nova que não é instalada automaticamente, com “Atualizar” e “Não mostrar novamente”; nunca uma janela."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有自動安裝的新版本，會用系統通知提醒你，附「更新」和「不再提示」；不會彈出視窗。"
           }
         }
       }

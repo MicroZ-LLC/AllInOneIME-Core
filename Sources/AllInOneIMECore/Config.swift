@@ -90,6 +90,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var switchKey: SwitchKey
     public var checkForUpdates: Bool
     public var notifiesUpdates: Bool
+    public var installsUpdates: Bool = true
     public var sendsInstallID: Bool
     public var useSelection: Bool
     public var appProfiles: [String: AppProfile]
@@ -222,7 +223,7 @@ public struct Config: Codable, Equatable, Sendable {
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey, magicChord, commandTriggerOn
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
-        case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
+        case checkForUpdates, notifiesUpdates, installsUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
         case redaction
         case autocomplete
@@ -309,8 +310,7 @@ public struct Config: Codable, Equatable, Sendable {
         typeOutMistakes = try c.decodeIfPresent(Bool.self, forKey: .typeOutMistakes) ?? d.typeOutMistakes
         (candidateLayout, keyHints, textReplacements) = try Self.decodePanel(c, default: d)
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
-        checkForUpdates = try c.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? d.checkForUpdates
-        notifiesUpdates = try c.decodeIfPresent(Bool.self, forKey: .notifiesUpdates) ?? d.notifiesUpdates
+        (checkForUpdates, notifiesUpdates, installsUpdates) = try Self.decodeUpdates(c, default: d)
         sendsInstallID = try c.decodeIfPresent(Bool.self, forKey: .sendsInstallID) ?? d.sendsInstallID
         useSelection = try c.decodeIfPresent(Bool.self, forKey: .useSelection) ?? d.useSelection
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
@@ -469,9 +469,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(typeOutMistakes, forKey: .typeOutMistakes)
         try encodePanel(into: &c)
         if switchKey != .shift { try c.encode(switchKey, forKey: .switchKey) }
-        try c.encode(checkForUpdates, forKey: .checkForUpdates)
-        if !notifiesUpdates { try c.encode(notifiesUpdates, forKey: .notifiesUpdates) }
-        if !sendsInstallID { try c.encode(sendsInstallID, forKey: .sendsInstallID) }
+        try encodeUpdates(into: &c)
         try c.encode(useSelection, forKey: .useSelection)
         let profiles = appProfiles.filter { !$0.value.isEmpty }
         if !profiles.isEmpty { try c.encode(profiles, forKey: .appProfiles) }
