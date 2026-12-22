@@ -10,14 +10,14 @@ extension PasteCleaning {
         parameter.hasPrefix("utm_") || trackedNames.contains(String(parameter))
     }
 
-    static func address(in bytes: [UInt8], colon: Int) -> Range<Int>? {
-        guard colon + 2 < bytes.count, bytes[colon + 1] == 0x2F, bytes[colon + 2] == 0x2F else { return nil }
+    static func address(in bytes: [UInt8], colon: Int, limit: Int) -> Range<Int>? {
+        guard colon + 2 < limit, bytes[colon + 1] == 0x2F, bytes[colon + 2] == 0x2F else { return nil }
         var start = colon
         while start > 0, isASCIIWord(bytes[start - 1]) || "+-.".utf8.contains(bytes[start - 1]) { start -= 1 }
         while start < colon, !isASCIILetter(bytes[start]) { start += 1 }
         guard start < colon else { return nil }
         var end = colon + 3
-        while end < bytes.count, !endsAddress(bytes, at: end) { end += 1 }
+        while end < limit, !endsAddress(bytes, at: end) { end += 1 }
         return start..<trimmed(bytes, start: start, end: end, least: colon + 3)
     }
 
@@ -65,6 +65,11 @@ extension PasteCleaning {
         return end
     }
 
+    private static func isPlain(_ parameter: ArraySlice<UInt8>) -> Bool {
+        parameter.split(separator: 0x3D, maxSplits: 1, omittingEmptySubsequences: false)
+            .allSatisfy { $0.allSatisfy { isASCIIWord($0) || "-._~%+".utf8.contains($0) } }
+    }
+
     static func withoutTrackedParameters(_ address: ArraySlice<UInt8>) -> [UInt8] {
         let whole = Array(address)
         guard address.starts(with: "http://".utf8) || address.starts(with: "https://".utf8) else { return whole }
@@ -78,7 +83,7 @@ extension PasteCleaning {
                 kept.append(part)
                 continue
             }
-            if part.contains(where: { $0 >= 0x80 }) { return whole }
+            if !isPlain(part) { return whole }
             dropped = true
         }
         guard dropped else { return whole }

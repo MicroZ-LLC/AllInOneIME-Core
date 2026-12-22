@@ -21,6 +21,7 @@ extension PasteCleaning {
         private var removed: [Range<Int>] = []
         private var unclosedTicks: Set<Int> = []
         private var link: (end: Int, resume: Int, tail: [UInt8])?
+        private var brackets: [Int: Int]?
 
         init(_ bytes: [UInt8], marks: Bool, tracking: Bool) {
             self.bytes = bytes
@@ -69,19 +70,24 @@ extension PasteCleaning {
 
         private mutating func ticks(_ at: Int) -> Int {
             let count = length(of: 0x60, at: at)
-            var close = at + count
+            if let close = closingTicks(after: at + count, count: count) { return code(at + count..<close, ticks: count) }
+            output += bytes[at..<at + count]
+            return at + count
+        }
+
+        private mutating func closingTicks(after start: Int, count: Int) -> Int? {
+            var close = start
             while !unclosedTicks.contains(count), close < bytes.count {
                 guard bytes[close] == 0x60 else {
                     close += 1
                     continue
                 }
                 let found = length(of: 0x60, at: close)
-                if found == count { return code(at + count..<close, ticks: count) }
+                if found == count { return close }
                 close += found
             }
             unclosedTicks.insert(count)
-            output += bytes[at..<at + count]
-            return at + count
+            return nil
         }
 
         private mutating func code(_ content: Range<Int>, ticks: Int) -> Int {
@@ -100,7 +106,7 @@ extension PasteCleaning {
         }
 
         private mutating func address(_ at: Int) -> Int {
-            guard let found = PasteCleaning.address(in: bytes, colon: at) else {
+            guard let found = PasteCleaning.address(in: bytes, colon: at, limit: link?.end ?? bytes.count) else {
                 output.append(bytes[at])
                 return at + 1
             }
@@ -161,15 +167,15 @@ extension PasteCleaning {
         private mutating func linked(_ at: Int) -> Int {
             let image = bytes[at] == 0x21
             let open = image ? at + 1 : at
-            guard link == nil, open < bytes.count, bytes[open] == 0x5B, let close = closingBracket(open),
-                  let target = destination(close + 1) else {
+            guard link == nil, open < bytes.count, bytes[open] == 0x5B, image || !followsWord(at),
+                  let close = closingBracket(open), let target = destination(close + 1), !isCrossed(open + 1..<close) else {
                 output.append(bytes[at])
                 return at + 1
             }
             let address = cleanedAddress(target.address)
             let label = bytes[open + 1..<close]
             marked = true
-            if label.isEmpty || label.elementsEqual(target.address) {
+            if label.isEmpty || Self.isSame(label, target.address) {
                 output += address
                 return target.end
             }
@@ -177,16 +183,45 @@ extension PasteCleaning {
             return open + 1
         }
 
-        private func closingBracket(_ open: Int) -> Int? {
-            var depth = 0
-            for at in open..<min(bytes.count, open + Self.linkReach) {
-                if bytes[at] == 0x5B { depth += 1 }
-                if bytes[at] == 0x5D {
-                    depth -= 1
-                    if depth == 0 { return at }
+        private func followsWord(_ at: Int) -> Bool {
+            at > 0 && (PasteCleaning.isASCIIWord(bytes[at - 1]) || bytes[at - 1] == 0x5F)
+        }
+
+        private static func isSame(_ label: ArraySlice<UInt8>, _ address: ArraySlice<UInt8>) -> Bool {
+            func bare(_ text: ArraySlice<UInt8>) -> ArraySlice<UInt8> { text.last == 0x2F ? text.dropLast() : text }
+            return bare(label).elementsEqual(bare(address))
+        }
+
+        private mutating func isCrossed(_ label: Range<Int>) -> Bool {
+            var at = label.lowerBound
+            while at < label.upperBound {
+                switch bytes[at] {
+                case 0x5C: at += 2
+                case 0x60:
+                    let count = length(of: 0x60, at: at)
+                    let close = closingTicks(after: at + count, count: count)
+                    at = close.map { $0 + count } ?? at + count
+                default: at += 1
                 }
             }
-            return nil
+            return at > label.upperBound
+        }
+
+        private mutating func closingBracket(_ open: Int) -> Int? {
+            let pairs = brackets ?? Self.pairs(in: bytes)
+            brackets = pairs
+            guard let close = pairs[open], close - open < Self.linkReach else { return nil }
+            return close
+        }
+
+        private static func pairs(in bytes: [UInt8]) -> [Int: Int] {
+            var opened: [Int] = []
+            var pairs: [Int: Int] = [:]
+            for (at, byte) in bytes.enumerated() {
+                if byte == 0x5B { opened.append(at) }
+                if byte == 0x5D, let open = opened.popLast() { pairs[open] = at }
+            }
+            return pairs
         }
 
         private func destination(_ open: Int) -> (address: ArraySlice<UInt8>, end: Int)? {
