@@ -15,6 +15,7 @@ public struct UpdateManifest: Decodable, Equatable, Sendable {
     public var size: Int64
     public var notesURL: String?
     public var summary: [String: String]?
+    public var share: Int?
 
     public func summary(chinese: Bool) -> String? {
         let text = summary?[chinese ? "zh" : "en"] ?? summary?["en"]

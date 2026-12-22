@@ -45,7 +45,7 @@ struct SettingsServiceTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let general = try #require(mac.document().sections.first { $0.id == "general" }).fields.map(\.id)
         let checking = try #require(general.firstIndex(of: "checkForUpdates"))
-        #expect(general.firstIndex(of: "notifiesUpdates") == checking + 1)
+        #expect(general.firstIndex(of: "notifiesUpdates") == checking + 2)
         #expect(mac.document().field("notifiesUpdates")?.value == .bool(true))
         #expect((try? mac.set("notifiesUpdates", to: .bool(false)).get()) != nil)
         #expect(try !Config.load(from: url).notifiesUpdates && mac.document().field("notifiesUpdates")?.value == .bool(false))
