@@ -98,34 +98,61 @@ struct SyncRemovalLifetimeAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: old + 20, "\(list.key) expiry")
     }
 
-    @Test(arguments: [SyncedListKey.hiddenWords, .commands])
-    func atMost500RemovalRecordsAreKeptAndTheyAreTheNewest(_ list: SyncedListKey) throws {
+    private static func many(_ count: Int) -> [String] {
         let letters: [Character] = Array("abcdefghijklmnopqrstuvwxyz")
-        let extra: [String] = (0..<620).map { (index: Int) -> String in String(["Z", "q", letters[index / 26], letters[index % 26]]) }
+        return (0..<count).map { (index: Int) -> String in
+            String(["Z", "q", letters[index / 676], letters[index / 26 % 26], letters[index % 26]])
+        }
+    }
+
+    @Test func atMost5000RemovalRecordsAreKeptAndTheyAreTheNewest() throws {
+        let list = SyncedListKey.hiddenWords, extra = Self.many(5100)
         let w = ProbeWorld()
         let drive = w.drive("life-cap")
         let a = ProbeMac("cap-A", in: w, drive: drive) { config in
             list.prepare(&config)
-            if list.key == ICloudSync.commandsKey { config.customCommands = (list.start + extra).map(probeCommand) }
-            else { config.redaction.customWords = list.start + extra }
+            config.redaction.customWords = list.start + extra
         }
         a.sync(at: pt(1))
-        try #require(list.items(a.config).count == 623, "setup: \(list.items(a.config).count) items")
-        for batch in 0..<3 {
-            let gone = Set(extra[(batch * 200)..<(batch * 200 + 200)])
-            a.edit(at: pt(Double(10 + batch))) { config in
-                if list.key == ICloudSync.commandsKey { config.customCommands.removeAll { gone.contains($0.name) } }
-                else { config.redaction.customWords.removeAll { gone.contains($0) } }
-            }
+        try #require(list.items(a.config).count == 5103, "setup: \(list.items(a.config).count) items")
+        for (batch, range) in [0..<4900, 4900..<5100].enumerated() {
+            let gone = Set(extra[range])
+            a.edit(at: pt(Double(10 + batch))) { $0.redaction.customWords.removeAll(where: gone.contains) }
             a.sync(at: pt(Double(10 + batch) + 0.5))
             let count = SyncDriveText.removals(list.key, in: drive)?.count
-            expectProbe(count == min((batch + 1) * 200, 500), "\(list.key): after \((batch + 1) * 200) removals, \(count ?? -1) records")
+            expectProbe(count == min(range.upperBound, 5000), "after \(range.upperBound) removals, \(count ?? -1) records")
         }
         let dates = SyncDriveText.removalDates(list.key, in: drive)
-        let perBatch = (0..<3).map { batch in dates.filter { abs($0.timeIntervalSince(pt(Double(10 + batch)))) < 1 }.count }
-        expectProbe(perBatch == [100, 200, 200], "\(list.key): the newest 500 are kept (\(perBatch))")
+        let perBatch = (0..<2).map { batch in dates.filter { abs($0.timeIntervalSince(pt(Double(10 + batch)))) < 1 }.count }
+        expectProbe(perBatch == [4800, 200], "the newest 5000 are kept (\(perBatch))")
         let quiet = a.sync(at: pt(20))
-        expectProbe(quiet.uploaded.isEmpty, "\(list.key): quiet (\(quiet.uploaded))")
+        expectProbe(quiet.uploaded.isEmpty, "quiet (\(quiet.uploaded))")
+    }
+
+    @Test(arguments: [SyncedListKey.removedCandidates, .hiddenWords], [false, true])
+    func removing700ItemsAtOnceBringsNoneOfThemBack(_ list: SyncedListKey, _ otherWasAwayAndAdds: Bool) throws {
+        let p = SyncedPair(list, "life-700"), extra = Self.many(700), gone = Set(extra)
+        try #require(p.ready, "setup: \(p.report)")
+        p.a.edit(at: pt(7)) { config in
+            if list.key == ICloudSync.hiddenWordsKey { config.redaction.customWords += extra } else { config.removedCandidates += extra }
+        }
+        SyncDriveText.rounds([p.a, p.b], from: 8, count: 1)
+        try #require(p.items(p.b).count == list.start.count + 700, "setup: \(p.items(p.b).count) on B")
+        p.a.edit(at: pt(11)) { config in
+            if list.key == ICloudSync.hiddenWordsKey { config.redaction.customWords.removeAll(where: gone.contains) }
+            else { config.removedCandidates.removeAll(where: gone.contains) }
+        }
+        if otherWasAwayAndAdds { p.b.edit(at: pt(10)) { list.add(&$0, list.y) } }
+        p.a.sync(at: pt(12))
+        p.b.sync(at: pt(13))
+        p.a.sync(at: pt(14))
+        let want = Set(list.start + (otherWasAwayAndAdds ? [list.y] : []))
+        for mac in [p.a, p.b] {
+            let held = Set(p.items(mac))
+            expectProbe(held == want, "\(list.key), \(mac.name): \(held.intersection(gone).count) of 700 back, the rest \(held.subtracting(gone).sorted())")
+        }
+        p.b.sync(at: pt(15))
+        SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: 20, "\(list.key), 700 removed")
     }
 
     @Test(arguments: SyncedListKey.all)
