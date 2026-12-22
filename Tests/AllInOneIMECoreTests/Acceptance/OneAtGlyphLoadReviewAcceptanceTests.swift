@@ -31,11 +31,24 @@ struct OneAtGlyphLoadReviewAcceptanceTests {
 
     private static func texts(_ host: FakeHost) -> [String] { host.panel?.rows.map(\.text) ?? [] }
 
+    private static func glyph(_ row: PanelModel.Row) -> String? {
+        if case let .emoji(glyph, _)? = row.icon?.glyph { return glyph }
+        return nil
+    }
+
+    private static func drawsParty(_ host: FakeHost) -> Bool {
+        host.panel?.rows.contains { glyph($0) == "🎉" || $0.text == "party popper" || $0.text == "🎉" } == true
+    }
+
+    private static func firstIsParty(_ host: FakeHost) -> Bool {
+        host.panel?.rows.first.map { glyph($0) == "🎉" && $0.text == "party popper" } == true
+    }
+
     private static func typedBeforeTheTable(_ text: String) throws -> FakeHost {
         try #require(NamedGlyphs.loaded == nil, "a fresh process has no table")
         let host = host()
         host.type(text)
-        try #require(!texts(host).isEmpty && !texts(host).contains("🎉"), "\(texts(host))")
+        try #require(!texts(host).isEmpty && !drawsParty(host), "\(texts(host))")
         return host
     }
 
@@ -83,7 +96,7 @@ struct OneAtGlyphLoadReviewAcceptanceTests {
                 let h = try Self.typedBeforeTheTable("@part")
                 NamedGlyphs.load()
                 h.type("y")
-                #expect(Self.texts(h).first == "🎉", "\(Self.texts(h))")
+                #expect(Self.firstIsParty(h), "\(String(describing: h.panel?.rows.first))")
                 h.press(FakeHost.enter)
                 #expect(h.document == "🎉", "\(h.document)")
             }
@@ -97,7 +110,7 @@ struct OneAtGlyphLoadReviewAcceptanceTests {
                 NamedGlyphs.load()
                 h.press(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
                 h.type("y")
-                #expect(Self.texts(h).first == "🎉", "\(Self.texts(h))")
+                #expect(Self.firstIsParty(h), "\(String(describing: h.panel?.rows.first))")
             }
         }
     }

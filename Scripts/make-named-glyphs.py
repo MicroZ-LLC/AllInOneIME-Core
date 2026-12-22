@@ -98,5 +98,5 @@ def main(data, output):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: make-named-glyphs.py <folder with en.xml, zh.xml, zh_Hant.xml and emoji-test.txt>")
+        sys.exit(f"usage: make-named-glyphs.py <folder with {', '.join(l + '.xml' for l in LOCALES)} and emoji-test.txt>")
     main(Path(sys.argv[1]), Path(__file__).resolve().parent.parent / "Sources/AllInOneIMECore/Resources/NamedGlyphs.txt")

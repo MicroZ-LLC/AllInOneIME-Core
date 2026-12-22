@@ -42,7 +42,7 @@ extension InputSession {
 
     private func keep(_ summary: KeptResult.Summary, _ state: Composer.ResultState, ticket: FieldTicket) {
         let store = services.keptResults
-        let said = KeptResult.Said(elapsed: lastElapsed, fromCache: lastFromCache, hidden: lastHidden,
+        let said = KeptResult.Said(hidden: lastHidden,
                                    shortened: lastShortened, note: lastNote, answer: lastAnswer)
         let result = KeptResult(summary: summary, state: state, said: said)
         if let before = composer.replyState.kept.shown, before.clears != store.clears, before.result.state == state { return }

@@ -34,8 +34,6 @@ public struct KeptResult: Equatable, Sendable {
     var said = Said()
 
     struct Said: Equatable, Sendable {
-        var elapsed: TimeInterval?
-        var fromCache = false
         var hidden = 0
         var shortened = false
         var note: String?

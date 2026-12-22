@@ -16,20 +16,26 @@ public struct NamedGlyphs: Sendable {
     }
 
     private static let widest = 8
+    private static let withoutWordGaps: Set<String> = ["zh", "zh_Hant"]
 
     private var entries: [String: Entry] = [:]
     private var ours: [String: [String]] = [:]
     private var names: [String: [Int: String]] = [:]
+    private var languages: [(name: String, letters: Set<Character>)] = [("", [])]
 
     public init(table: String, own: String) {
         var section = 0
         for line in table.split(whereSeparator: \.isNewline) {
             let parts = line.split(separator: "\t", maxSplits: 1)
             guard parts.count == 2 else {
-                if line.hasPrefix("#") { section += 1 }
+                if line.hasPrefix("#") {
+                    section += 1
+                    languages.append((String(line.dropFirst()), []))
+                }
                 continue
             }
             let term = String(parts[0])
+            languages[section].letters.formUnion(term)
             var entry = entries[term] ?? Entry(section: section)
             for word in parts[1].split(separator: " ") {
                 guard word.hasPrefix("="), word.count > 1 else {
@@ -66,7 +72,7 @@ public struct NamedGlyphs: Sendable {
         let term = Self.key(term)
         let entry = entries[term]
         let own = ours[term] ?? []
-        let section = entry?.section ?? (term.containsHan ? 2 : 1)
+        let section = entry?.section ?? languages.firstIndex { language in term.allSatisfy(language.letters.contains) } ?? 0
         func found(_ glyph: String, strong: Bool) -> Found {
             let known = names[glyph]
             let name = known?[section] ?? known?.min { $0.key < $1.key }?.value ?? term
@@ -75,16 +81,17 @@ public struct NamedGlyphs: Sendable {
         var rows = own.map { found($0, strong: true) }
         guard let entry else { return rows }
         var seen = Set(own)
-        let begun = term.containsHan ? [] : entry.also.filter { names[$0]?[section].map { Self.hasWord($0, startingWith: term) } == true }
+        let begun = Self.withoutWordGaps.contains(languages[section].name) ? [] : Self.begun(by: term, among: entry.also) { names[$0]?[section]?.lowercased() }
         rows += (entry.named + begun).filter { seen.insert($0).inserted }.map { found($0, strong: true) }
         guard own.count == 1 || Set(entry.named + entry.also).count <= Self.widest else { return rows }
         rows += entry.also.filter { seen.insert($0).inserted }.map { found($0, strong: false) }
         return rows
     }
 
-    private static func hasWord(_ name: String, startingWith term: String) -> Bool {
-        let name = name.lowercased()
-        return name.hasPrefix(term) || name.contains(" " + term)
+    private static func begun(by term: String, among glyphs: [String], name: (String) -> String?) -> [String] {
+        let names = glyphs.map { " " + (name($0) ?? "") + " " }
+        guard names.contains(where: { $0.contains(" " + term + " ") }) else { return [] }
+        return zip(glyphs, names).filter { $0.1.contains(" " + term) }.map(\.0)
     }
 
     private static let shared = Locked<NamedGlyphs?>(initialState: nil)

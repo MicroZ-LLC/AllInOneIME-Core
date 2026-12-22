@@ -1,27 +1,20 @@
 import Foundation
 
 public enum DateText {
-    private static let words = [
-        "今天": 0, "今日": 0, "明天": 1, "明日": 1, "后天": 2, "後天": 2, "大后天": 3, "大後天": 3, "昨天": -1, "昨日": -1, "前天": -2,
-        "today": 0, "tomorrow": 1, "yesterday": -1,
-    ]
     private static let years = 1900...2100
-    private static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
-                                 "October", "November", "December"]
-    private static let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    private static let chineseWeekdays = ["日", "一", "二", "三", "四", "五", "六"]
 
     static func word(_ text: String) -> String { AmountText.halfWidth(text.trimmingCharacters(in: .whitespaces)).lowercased() }
 
-    static func isChinese(_ text: String) -> Bool? {
+    static func language(of text: String) -> DateLanguage? {
         let word = word(text)
-        if words[word] != nil { return word.containsHan }
-        return word.containsHan ? true : nil
+        return DateLanguage.all.first { $0.days[word] != nil || $0.isWritten(word) }
     }
 
     public static func day(_ text: String, now: Date, calendar: Calendar) -> Date? {
         let word = word(text)
-        if let offset = words[word] { return calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) }
+        if let offset = DateLanguage.all.lazy.compactMap({ $0.days[word] }).first {
+            return calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))
+        }
         guard let parts = parts(word, thisYear: calendar.component(.year, from: now)), years.contains(parts.year),
               let day = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day)) else { return nil }
         let read = calendar.dateComponents([.year, .month, .day], from: day)
@@ -38,11 +31,8 @@ public enum DateText {
             guard let year else { return (thisYear, month, day) }
             return number(year, 4...4).map { ($0, month, day) }
         }
-        if text.hasSuffix("日"), let month = text.firstIndex(of: "月") {
-            let day = text[text.index(after: month)..<text.index(before: text.endIndex)]
-            guard let year = text.firstIndex(of: "年") else { return made(nil, text[..<month], day) }
-            guard year < month else { return nil }
-            return made(text[..<year], text[text.index(after: year)..<month], day)
+        for language in DateLanguage.all {
+            if let read = language.parts(text) { return made(read.year, read.month, read.day) }
         }
         if text.count == 8, number(text[...], 8...8) != nil {
             return made(text.prefix(4), text.dropFirst(4).prefix(2), text.suffix(2))
@@ -55,17 +45,14 @@ public enum DateText {
     }
 
     public static func forms(_ day: Date, chinese: Bool, calendar: Calendar) -> [String] {
+        forms(day, in: chinese ? .chinese : .english, calendar: calendar)
+    }
+
+    static func forms(_ day: Date, in language: DateLanguage, calendar: Calendar) -> [String] {
         let read = calendar.dateComponents([.year, .month, .day, .weekday], from: day)
         guard let year = read.year, let month = read.month, let date = read.day, let weekday = read.weekday,
-              months.indices.contains(month - 1), weekdays.indices.contains(weekday - 1) else { return [] }
-        func two(_ value: Int) -> String { (value < 10 ? "0" : "") + String(value) }
-        let numbers = "\(year)-\(two(month))-\(two(date))"
-        if chinese {
-            return [numbers, "\(year)年\(month)月\(date)日", "\(month)月\(date)日星期\(chineseWeekdays[weekday - 1])",
-                    "\(year)/\(two(month))/\(two(date))"]
-        }
-        let name = months[month - 1]
-        return [numbers, "\(name) \(date), \(year)", "\(weekdays[weekday - 1]), \(name) \(date), \(year)",
-                "\(name.prefix(3)) \(date), \(year)"]
+              (1...12).contains(month), (1...7).contains(weekday) else { return [] }
+        let written = DateLanguage.Day(year: year, month: month, day: date, weekday: weekday)
+        return ["\(year)-\(written.month2)-\(written.day2)"] + language.forms(written)
     }
 }

@@ -50,8 +50,8 @@ public enum OneAtInserts {
 
     private static func dates(_ typed: String, _ query: Query) -> [OneAtInsert] {
         guard let day = DateText.day(typed, now: query.now, calendar: query.calendar) else { return [] }
-        let chinese = DateText.isChinese(typed) ?? query.chineseFirst
-        return DateText.forms(day, chinese: chinese, calendar: query.calendar).enumerated().map { index, form in
+        let language = DateText.language(of: typed) ?? (query.chineseFirst ? .chinese : .english)
+        return DateText.forms(day, in: language, calendar: query.calendar).enumerated().map { index, form in
             OneAtInsert(text: form, kind: .date, strong: true, usageName: "insert:date.\(index)")
         }
     }

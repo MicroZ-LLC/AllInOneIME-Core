@@ -17,6 +17,13 @@ struct KeptResultAcceptanceTests {
         rig.openList(ticket)
     }
 
+    func withoutRequestTime(_ detail: String?) throws -> String? {
+        var parts = try #require(detail, "the premise: a first result shows its time").components(separatedBy: " · ")
+        let time = parts.removeLast()
+        try #require(time.range(of: "^[0-9]+\\.[0-9]s$", options: .regularExpression) != nil, "the premise: the time comes last: \(time)")
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     @Test func theLastResultIsTheSecondRowOfTheList() async throws {
         try await inEnglish { _, rig in
             try rig.ask()
@@ -108,8 +115,9 @@ struct KeptResultAcceptanceTests {
             }
             _ = rig.host.settle(timeout: 0.3) { false }
             let after = try #require(rig.host.panel)
+            let kept = try withoutRequestTime(before.detail)
             #expect(after.rows == before.rows, "\(rig.texts)")
-            #expect(after.chat?.title == before.chat?.title && after.detail == before.detail)
+            #expect(after.chat?.title == before.chat?.title && after.detail == kept, "\(String(describing: after.detail))")
             #expect(after.status == .none, "\(after.status)")
             #expect(rig.host.composer.showsReopenedResult && rig.host.composer.phase == .choosing)
             #expect(rig.requests == sent && world.usageSaves == saves && world.usage == usage)
@@ -614,7 +622,9 @@ struct KeptResultAcceptanceTests {
             rig.openList()
             try rig.reopen()
             let after = try #require(rig.host.panel)
-            #expect(after.rows == before.rows && after.detail == before.detail)
+            let kept = try withoutRequestTime(before.detail)
+            try #require(kept?.contains("2 items hidden from the AI") == true, "\(String(describing: before.detail))")
+            #expect(after.rows == before.rows && after.detail == kept, "\(String(describing: after.detail))")
             #expect(marked(after) && String(describing: after).contains("2 items hidden from the AI"), "\(after)")
         }
     }
