@@ -164,4 +164,44 @@ struct SyncOlderVersionUnreadUploadAcceptanceTests {
             try rig.expectQuiet(from: 30)
         }
     }
+
+    @Test(arguments: EditableItem.all, [LatestEntry.join, .change, .merge, .removal])
+    private func anEditAndARemovalAmong20UploadsStandWhen078ThenUploadsAnUnrelatedAddition(
+        _ item: EditableItem, _ latest: LatestEntry
+    ) throws {
+        for reading in Reading.all {
+            for (editAt, removeAt) in [(3, 12), (19, 0)] {
+                let who = reading.bReadsBefore ? "A and B upload in turn" : "only A uploads"
+                let rig = try MixedRig(item.list, latest, "20 uploads, \(who), the edit \(editAt), the removal \(removeAt), "
+                    + "\(reading.bFirst ? "B" : "A") syncs first after them")
+                let added = rig.unheld, words = item.list.key != ICloudSync.commandsKey
+                let want = Set(rig.held[0]).subtracting([item.list.gone]).union([added])
+                var last = ""
+                for index in 0..<20 {
+                    let uploader = reading.bReadsBefore && index % 2 == 1 ? rig.p.b : rig.p.a, minute = Double(20 + index)
+                    uploader.edit(at: pt(minute)) { config in
+                        if index == editAt {
+                            item.set(&config, item.name, item.theirs)
+                        } else if index == removeAt {
+                            item.list.remove(&config, item.list.gone)
+                        } else {
+                            last = !words ? "version \(index)" : last == item.another.uppercased() ? item.another.lowercased() : item.another.uppercased()
+                            item.set(&config, item.another, last)
+                        }
+                    }
+                    let report = uploader.sync(at: pt(minute + 0.2))
+                    try #require(report.uploaded.contains(item.list.key), "setup \(rig.what): upload \(index) (\(report.uploaded))")
+                    if reading.bReadsBefore { (index % 2 == 1 ? rig.p.a : rig.p.b).sync(at: pt(minute + 0.4)) }
+                }
+                try rig.olderEdits(at: 50) { item.list.add(&$0, added) }
+                try rig.rounds(from: 51, bFirst: reading.bFirst)
+                expectVersion(rig, item, item.theirs, "after 0.7.8's addition")
+                let others = rig.configs.map { item.read($0, item.another) }
+                expectProbe(others.allSatisfy { $0 == last }, "\(rig.what): the last edit of \(item.another) too (\(others))")
+                expectProbe(rig.held.allSatisfy { Set($0.map { $0.lowercased() }) == Set(want.map { $0.lowercased() }) },
+                            "\(rig.what): every Mac holds \(want.sorted()) (\(rig.held))")
+                try rig.expectQuiet(from: 70)
+            }
+        }
+    }
 }
