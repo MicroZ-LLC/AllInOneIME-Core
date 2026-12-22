@@ -1,16 +1,66 @@
 import Foundation
 
 public struct PinyinSelection: Equatable, Sendable {
-    public static let maxLetters = 0
-    public static let commonPinyin: Set<String> = []
+    public static let maxLetters = 60
+    public static let commonPinyin: Set<String> = Set((
+        "anguiding baba boke buchu buda bugan buran bushi chandi chufa conger dada dade dailing dali daren daying dele "
+        + "duole faming faner fanying fuze ganga ganggang geming guanche guding guige hainan haole haoma helide heping jiner "
+        + "jiti jixie kande kending lipin manxing mima mimi nandu nide niming pubian raner reqing sheding shide shimei "
+        + "shita sida tabu tade teding tupian tuxing wode yali yiding yiner youer yulan zanting zeling"
+    ).split(separator: " ").map(String.init))
     public let typed: String
     public let syllables: ClosedRange<Int>
 
-    public init?(_ text: String, isEnglish: (String) -> Bool) { nil }
+    public init?(_ text: String, isEnglish: (String) -> Bool) {
+        var letters = Array(text.trimmingCharacters(in: .whitespaces))
+        guard let first = letters.first else { return nil }
+        if first.isASCII, first.isUppercase { letters[0] = Character(first.lowercased()) }
+        let words = letters.split(separator: " ", omittingEmptySubsequences: false)
+        let pieces = words.flatMap { $0.split(separator: "'", omittingEmptySubsequences: false) }.map { String($0) }
+        guard pieces.reduce(0, { $0 + $1.count }) <= Self.maxLetters else { return nil }
+        var fewest = 0, most = 0
+        for piece in pieces {
+            guard let count = Self.syllableCount(piece) else { return nil }
+            fewest += count.lowerBound
+            most += count.upperBound
+        }
+        guard fewest >= 2, !words.allSatisfy({ isEnglish(String($0.filter { $0 != "'" })) }) else { return nil }
+        typed = pieces.joined(separator: "'")
+        syllables = fewest...most
+    }
 
-    public func accepts(_ candidate: String) -> Bool { false }
+    public func accepts(_ candidate: String) -> Bool {
+        syllables.contains(candidate.count) && candidate.unicodeScalars.count == candidate.count
+            && candidate.unicodeScalars.allSatisfy(\.properties.isIdeographic)
+    }
 
-    public static func isEnglish(_ word: String, dictionary: EnglishDictionary?, known: Set<String> = []) -> Bool { false }
+    public static func isEnglish(_ word: String, dictionary: EnglishDictionary?, known: Set<String> = []) -> Bool {
+        if known.contains(word) || Autocomplete.shortWords.contains(word) || dictionary?.contains(word) == true { return true }
+        return RedactionWords.isEnglish(word) && !commonPinyin.contains(word)
+    }
 
-    public static func keepingBlanks(of selected: String, around chinese: String) -> String { "" }
+    public static func keepingBlanks(of selected: String, around chinese: String) -> String {
+        let blank: (Character) -> Bool = { $0.unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) }
+        let before = selected.prefix(while: blank)
+        let after = selected.dropFirst(before.count).reversed().prefix(while: blank).reversed()
+        return before + chinese + String(after)
+    }
+
+    private static let longestSyllable = 6
+
+    private static func syllableCount(_ piece: String) -> ClosedRange<Int>? {
+        let letters = Array(piece)
+        guard !letters.isEmpty, letters.allSatisfy({ ("a"..."z").contains($0) }) else { return nil }
+        var counts: [ClosedRange<Int>?] = [0...0]
+        for end in 1...letters.count {
+            var found: ClosedRange<Int>?
+            for start in max(0, end - longestSyllable)..<end {
+                guard let before = counts[start], Pinyin.syllables.contains(String(letters[start..<end])) else { continue }
+                let lower = before.lowerBound + 1, upper = before.upperBound + 1
+                found = found.map { min($0.lowerBound, lower)...max($0.upperBound, upper) } ?? lower...upper
+            }
+            counts.append(found)
+        }
+        return counts[letters.count]
+    }
 }
