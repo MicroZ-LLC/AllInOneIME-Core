@@ -36,7 +36,7 @@ struct Quality079CoreSync3BoundAcceptanceTests {
         try r.aAdds("itema", edit: 10, sync: 11)
         r.p.b.sync(at: pt(12))
         var sizes: [Int] = [], extra: [[String]] = [], idle: [[String]] = []
-        for i in 1...12 {
+        for i in 1...24 {
             let m = 12 + Double(4 * i)
             let old = item(i - 1), new = item(i)
             r.p.a.edit(at: pt(m)) { c in
@@ -50,13 +50,13 @@ struct Quality079CoreSync3BoundAcceptanceTests {
             sizes.append(stateSize(r.p.a)); extra.append(r.hashKeys(r.p.a))
         }
         expectProbe(idle.allSatisfy(\.isEmpty), "a run with no change uploads nothing (\(idle.filter { !$0.isEmpty }))")
-        expectProbe(sizes[11] <= sizes[5] + 6 * 80 + 64,
-                    "A's state.json: \(sizes[5]) bytes after upload 6, \(sizes[11]) after upload 12 (six removal records, slack 64)")
+        expectProbe(sizes[23] <= sizes[17] + 6 * 80 + 64,
+                    "A's state.json: \(sizes[17]) bytes after upload 18, \(sizes[23]) after upload 24 (six removal records, slack 64)")
         expectProbe(extra.allSatisfy(\.isEmpty), "A's state has no # key (\(extra))")
-        r.abab(from: 80)
-        expectProbe(r.p.a.commands == r.p.b.commands && r.p.b.commands.contains(item(12)) && !r.p.b.commands.contains(item(11)),
+        r.abab(from: 130)
+        expectProbe(r.p.a.commands == r.p.b.commands && r.p.b.commands.contains(item(24)) && !r.p.b.commands.contains(item(23)),
                     "B holds A's last list (\(r.p.report))")
         expectProbe(["alpha", "beta", "gamma"].allSatisfy(r.p.both), "the start items kept (\(r.p.report))")
-        r.expectQuiet(from: 85)
+        r.expectQuiet(from: 135)
     }
 }
