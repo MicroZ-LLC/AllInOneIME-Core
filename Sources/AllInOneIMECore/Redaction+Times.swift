@@ -62,8 +62,14 @@ extension Redaction {
     }
 
     static func wordMatch(whole text: String, words: [String]) -> WordMatch? {
-        let all = NSRange(location: 0, length: (text as NSString).length)
-        return wordRegexes(words).flatMap { wordMatches(of: $0, in: text) }.filter { $0.range == all }.min { $0.marks.count < $1.marks.count }
+        let folded = Folded(text), ns = text as NSString, foldedText = folded.text as NSString
+        let all = NSRange(location: 0, length: foldedText.length)
+        func written(_ marks: [NSRange]) -> [NSRange] {
+            marks.filter { ns.substring(with: folded.original($0)) == foldedText.substring(with: $0) }.map(folded.original)
+        }
+        return wordRegexes(words).flatMap { wordMatches(of: $0, in: folded.text) }.filter { $0.range == all }
+            .min { $0.marks.count < $1.marks.count }
+            .map { WordMatch(range: folded.original($0.range), labels: written($0.labels), times: written($0.times)) }
     }
 
     static func marks(in text: String) -> [NSRange] {
