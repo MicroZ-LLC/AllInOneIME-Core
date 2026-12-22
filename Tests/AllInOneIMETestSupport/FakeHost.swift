@@ -228,8 +228,11 @@ public final class FakeHost: @unchecked Sendable {
         }
     }
 
-    public func modifiers(_ change: ModifierChange) {
-        apply(inInterface { session.handle(.modifiers(change, context)).outputs })
+    @discardableResult
+    public func modifiers(_ change: ModifierChange) -> Bool {
+        let response = inInterface { session.handle(.modifiers(change, context)) }
+        apply(response.outputs)
+        return response.handled
     }
 
     public func showNotice(_ text: String) {
