@@ -32,7 +32,7 @@ import Testing
             let manifest = try Self.manifest(name)
             #expect(manifest.name == name && manifest.problem(appVersion: "0.7.9") == nil, "\(name)")
             #expect(manifest.hosts.isEmpty && manifest.minAppVersion == "0.7.9" && manifest.version == "1.0.0", "\(name)")
-            #expect(manifest.random == (["uuid", "password"].contains(name) ? true : nil), "\(name)")
+            #expect(manifest.random == (name == "uuid" ? true : nil), "\(name)")
             #expect(IconToken.Color.named(manifest.color) != nil, "\(name)")
             #expect(try Self.source(name).utf8.count <= PluginManifest.maxScriptBytes)
             #expect(try !Self.source(name).contains("Math.random"), "\(name)")
