@@ -34,21 +34,74 @@ public enum IssueDraft {
     }
 
     public static func parse(_ answer: String) -> (title: String, body: String) {
-        var lines = answer.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        while let first = lines.first, first.trimmingCharacters(in: .whitespaces).isEmpty { lines.removeFirst() }
-        guard let first = lines.first else { return ("", "") }
-        let marks = CharacterSet(charactersIn: "#*_` \t\"")
-        let plain = first.trimmingCharacters(in: marks)
+        var lines = answer.replacingOccurrences(of: "\r\n", with: "\n")
+            .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let fenced = removingOpening(&lines)
         var title = ""
-        if plain.lowercased().hasPrefix("title:") {
-            title = String(plain.dropFirst("title:".count)).trimmingCharacters(in: marks)
-            lines.removeFirst()
-        } else if !first.hasPrefix("#") {
-            title = plain
-            lines.removeFirst()
+        if let first = lines.first {
+            if let written = titled(first) {
+                lines.removeFirst()
+                title = written.isEmpty ? takingTitle(&lines) : written
+            } else if !first.hasPrefix("#") {
+                title = first.trimmingCharacters(in: marks)
+                lines.removeFirst()
+            }
         }
-        let body = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return (title, body)
+        if fenced { removeClosing(&lines) }
+        return (title, lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private static let marks = CharacterSet(charactersIn: "#*_` \t\"")
+
+    private static func titled(_ line: String) -> String? {
+        let plain = line.trimmingCharacters(in: marks)
+        guard plain.lowercased().hasPrefix("title") else { return nil }
+        let rest = plain.dropFirst("title".count).drop { $0 == " " || $0 == "*" }
+        guard let colon = rest.first, colon == ":" || colon == "：" else { return nil }
+        return String(rest.dropFirst()).trimmingCharacters(in: marks)
+    }
+
+    private static func removingOpening(_ lines: inout [String]) -> Bool {
+        dropBlank(&lines)
+        var lead = 0, fenced = false, words = 0
+        for (index, line) in lines.enumerated() {
+            if titled(line) != nil {
+                lead = index
+                break
+            }
+            if isFence(line) {
+                fenced = true
+            } else if !AnswerLines.isBlank(line) {
+                words += 1
+                if words > 1 || line.hasPrefix("#") { break }
+            }
+        }
+        if lead == 0, let first = lines.first, isFence(first) { (lead, fenced) = (1, true) }
+        fenced = fenced && lines.prefix(lead).contains(where: isFence)
+        lines.removeFirst(lead)
+        dropBlank(&lines)
+        return fenced
+    }
+
+    private static func takingTitle(_ lines: inout [String]) -> String {
+        dropBlank(&lines)
+        guard let next = lines.first, !next.hasPrefix("#") else { return "" }
+        lines.removeFirst()
+        return next.trimmingCharacters(in: marks)
+    }
+
+    private static func dropBlank(_ lines: inout [String]) {
+        lines.removeFirst(lines.prefix(while: AnswerLines.isBlank).count)
+    }
+
+    private static func isFence(_ line: String) -> Bool {
+        QuestionChat.Drafts.fence(line) != nil
+    }
+
+    private static func removeClosing(_ lines: inout [String]) {
+        guard lines.filter(isFence).count % 2 == 1,
+              let closing = lines.lastIndex(where: { QuestionChat.Drafts.fence($0)?.info.isEmpty == true }) else { return }
+        lines.remove(at: closing)
     }
 
     public static func isEnglish(_ sentence: String) -> Bool {
