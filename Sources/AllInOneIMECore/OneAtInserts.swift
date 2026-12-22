@@ -23,5 +23,55 @@ public enum OneAtInserts {
 
     public static let limit = 4
 
-    public static func rows(_ query: Query, glyphs: NamedGlyphs?) -> [OneAtInsert] { [] }
+    public static func rows(_ query: Query, glyphs: NamedGlyphs?) -> [OneAtInsert] {
+        let typed = query.text.trimmingCharacters(in: .whitespaces)
+        var rows = amounts(typed, query) + dates(typed, query)
+        rows += named(typed, query, glyphs: glyphs)
+        var seen = Set<String>()
+        let ranked = rows.filter { $0.text != typed && seen.insert($0.text).inserted }.enumerated().map { offset, row in
+            (row: row, here: query.usage.score(row.usageName, in: query.app, now: query.now),
+             all: query.usage.score(row.usageName, now: query.now), offset: offset)
+        }
+        return ranked.sorted { a, b in
+            if a.row.strong != b.row.strong { return a.row.strong }
+            if a.here != b.here { return a.here > b.here }
+            if a.all != b.all { return a.all > b.all }
+            return a.offset < b.offset
+        }.prefix(limit).map(\.row)
+    }
+
+    private static func amounts(_ typed: String, _ query: Query) -> [OneAtInsert] {
+        guard let cents = AmountText.cents(typed) else { return [] }
+        let capitals = OneAtInsert(text: AmountText.capitals(cents, traditional: query.traditional), kind: .capitals,
+                                   strong: true, usageName: "insert:capitals")
+        let grouped = OneAtInsert(text: AmountText.grouped(cents), kind: .grouped, strong: true, usageName: "insert:grouped")
+        return query.chineseFirst ? [capitals, grouped] : [grouped, capitals]
+    }
+
+    private static func dates(_ typed: String, _ query: Query) -> [OneAtInsert] {
+        guard let day = DateText.day(typed, now: query.now, calendar: query.calendar) else { return [] }
+        let chinese = DateText.isChinese(typed) ?? query.chineseFirst
+        return DateText.forms(day, chinese: chinese, calendar: query.calendar).enumerated().map { index, form in
+            OneAtInsert(text: form, kind: .date, strong: true, usageName: "insert:date.\(index)")
+        }
+    }
+
+    private static func named(_ typed: String, _ query: Query, glyphs: NamedGlyphs?) -> [OneAtInsert] {
+        guard let glyphs else { return [] }
+        var found = glyphs.find(typed)
+        if query.composing, let letters = query.letters, !isWholeSyllables(letters.lowercased()) { found += glyphs.find(letters) }
+        return found.map { OneAtInsert(text: $0.glyph, kind: .glyph(name: $0.name), strong: $0.strong, usageName: "insert:" + $0.glyph) }
+    }
+
+    private static func isWholeSyllables(_ letters: String) -> Bool {
+        let letters = Array(letters.utf8)
+        var reached = [true] + Array(repeating: false, count: letters.count)
+        for start in letters.indices where reached[start] {
+            for end in start + 1...min(start + 6, letters.count)
+            where PinyinLine.syllables.contains(String(decoding: letters[start..<end], as: UTF8.self)) {
+                reached[end] = true
+            }
+        }
+        return reached[letters.count]
+    }
 }

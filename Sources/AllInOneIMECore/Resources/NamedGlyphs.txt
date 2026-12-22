@@ -1,0 +1,14767 @@
+#en
+!!	‼️
+!?	⁉️
++1	👍
+-1	👎
+...	😒
+10:00	🕙
+10:30	🕥
+11:00	🕚
+11:30	🕦
+12:00	🕛
+12:30	🕧
+1:00	🕐
+1:30	🕜
+1st	🥇
+1st place medal	=🥇
+2:00	🕑
+2:30	🕝
+2nd	🥈
+2nd place medal	=🥈
+3:00	🕒
+3:30	🕞
+3rd	🥉
+3rd place medal	=🥉
+4:00	🕓
+4:30	🕟
+5:00	🕔
+5:30	🕠
+5–0	🚓
+6:00	🕕
+6:30	🕡
+7:00	🕖
+7:30	🕢
+8:00	🕗
+8:30	🕣
+8ball	🎱
+9:00	🕘
+9:30	🕤
+<3	🫰 🫶
+a button (blood type)	=🅰️
+a+	💯
+ab	🆎
+ab button (blood type)	=🆎
+abacus	=🧮
+abc	🔤
+abcd	🔠 🔡
+above	⪍ ⪺
+absentminded	😶‍🌫️
+absolutely	👊
+absorbing	🧽
+ac	∧
+accent	` ´ ^
+acceptable	🉑
+access	♿
+accident	🫗
+accordion	=🪗
+accounting	🧾
+act	🤹
+action	🎬
+active	🤸
+actor	🧑‍🎤 🎭
+actress	🎭
+acute	´ ∠
+acute accent	=´
+add	+
+addition-like	⊞
+address	📢
+adhesive	🩹
+adhesive bandage	=🩹
+admiration	🥹
+admission	🎟️ 🎫
+admission tickets	=🎟️
+adorable	🩷
+adorbs	😘 💘 💞 🐶
+adore	🥰
+adult	🧑 👨 👩 🧓 👴 👵
+aerial	🚡
+aerial tramway	=🚡
+aeroplane	✈️ 🛩️ 🛫 🛬
+aesculapius	⚕️
+af	🔥
+afraid	😨
+africa	🌍
+afro	🦱 🪮
+again	🤦 🔄
+age	🔞
+agree	💯 👊
+agreement	🤝
+aid	🦻 ⛑️ 🩼
+air	🪟
+airplane	=✈️ 🛩️ 🛫 🛬
+airplane arrival	=🛬
+airplane departure	=🛫
+alarm	🚨 ⏰
+alarm clock	=⏰
+alces	🫎
+alcohol	🍷 🍸 🍹 🍺 🍻
+ale	🍺
+alembic	=⚗️
+alert	🚨
+alien	=👽 👾
+alien monster	=👾
+aliens	🛸 📡
+alinea	¶
+all	∀ ≌ ◕
+all equal	=≌
+almond	🌰
+almost	≈ ⪺
+almost equal	=≈
+alpaca	🦙
+alpha	🦁
+alphabet	🔤
+alternation	〽️
+amazed	😳
+amazement	🫢
+amble	🚶
+ambulance	=🚑
+american	🏈
+american football	=🏈
+americas	🌎
+amoeba	🦠
+amount	🤏 🈷️
+ampersand	=&
+ampersat	@
+amphora	=🏺
+amulet	🧿 🪬
+amusement	🛝 🎡 🎢
+an	∉
+anatomical	🫀
+anatomical heart	=🫀
+anchor	=⚓ 🔱
+and	& ⇅ ∧
+angel	😇 👼
+angelic	😇 🪽
+angels	😇
+anger	😤 😡 😠 💢 🗯️
+anger symbol	=💢
+angle	=∠
+angry	😤 😡 😠 👿 👺 💢 🗯️
+angry face	=😠
+angry face with horns	=👿
+anguished	😧
+anguished face	=😧
+animals	🐕 🐈 🐂 🐄 🐁
+ankle	🦶
+annelid	🪱
+anniversary	💝 💞 💕 💏 💑 💐
+annoyed	😖 🙍
+answer	🟰
+ant	=🐜
+antarctica	🐧
+antenna	📡 📶
+antenna bars	=📶
+anticlockwise	↶ ↺ 🔄
+anticlockwise open circle arrow	=↺
+anticlockwise top semicircle arrow	=↶
+antlers	🫎
+anxious	😟 😨 😰 😥 🫦
+anxious face with sweat	=😰
+any	∀
+ape	🦧
+apocalypse	🧟
+apology	🙇
+apostrophe	' ‘ ’ ‚
+applause	👏
+apple	🍎 🍏 🥧
+application	🈸
+appreciate	🙏
+apprehend	👮
+approval	👏
+approximate	≈
+approximately	≅ ≒
+approximately equal	=≅
+approximately equal the image	=≒
+approximation	≈
+aquarium	🪼
+aquarius	=♒ 🏺
+ara	₳
+arabic	، ؛ ؟
+arabic comma	=،
+arabic question mark	=؟
+arabic semicolon	=؛
+arc	◜ ◝ ◞ ◟
+archer	🏹 ♐
+archery	🏹
+architect	🧑‍💼
+arctic	🐻‍❄️
+arepa	🫓
+aries	=♈ 🐏
+arm	💪 🦾
+army	🪖
+arobase	@
+arrest	👮
+arrival	🛬
+arrivals	🛬
+arrived	🚆 🚈 🛄
+arriving	🛬
+arroba	@
+arrows	⇅ ⇆ ⇇ ⇈ ⇉ ⇊ 🔃 🔄
+art	🎭 🖼️ 🎨
+articulated	🚛
+articulated lorry	=🚛
+artist	=🧑‍🎨 🎨
+artist palette	=🎨
+arts	🥋 🎭
+artsy	🎨
+arty	🎨
+as	∋ ⋭
+ascend	🪽
+ashes	⚱️
+asia	🌏
+asia-australia	🌏
+ask	🙏 🙇
+ass	🫏
+assassin	🥷
+assembly	🧑‍🏭
+assistance	🐕‍🦺
+asterisk	=* ∗ ⊛ ✳️
+asterisk operator	=∗
+asterism	=⁂
+astonished	😲
+astonished face	=😲
+astronaut	=🧑‍🚀
+astronomy	⭐
+asymptote	≃
+asymptotically	≃
+asymptotically equal	=≃
+at	@ 🫵 🌆 🌉
+at-sign	=@
+atheist	⚛️
+athletic	⛹️ 👟
+athletics	🤾 🎽
+atm	🏧
+atm sign	=🏧
+atom	⚛️
+atom symbol	=⚛️
+atque	∧
+attraction	🧲
+aubergine	🍆
+austral	=₳
+australia	🐨 🌏
+auto	🛺
+auto rickshaw	=🛺
+automated	🏧
+automobile	=🚗 🚘 🛻
+autumn	🍂 🥮
+aviation	🪽
+avocado	=🥑
+award	🎖️ 🏅
+away	💨
+awe	🫢
+awesome	😃 😛 😎 👌 👏 🎉
+awful	😔 😢 😞
+awk	😬
+awkward	😐 😑 😶 😬 😳
+aww	🥹
+ax	🪓
+axe	=🪓
+b button (blood type)	=🅱️
+baa	🐑
+babe	💏 💑
+babies	👶 🍼
+babooshka	🪆
+baboushka	🪆
+babushka	🪆
+baby	=👶
+baby angel	=👼
+baby bottle	=🍼
+baby chick	=🐤
+baby symbol	=🚼
+back	🥹 🤚 🚪 🔙
+back arrow	=🔙
+backhand	🤚 👈 👉 👆 👇
+backhand index pointing down	=👇
+backhand index pointing left	=👈
+backhand index pointing right	=👉
+backhand index pointing up	=👆
+backpack	=🎒
+backpacking	🎒 🥾
+backslash	=\
+bacon	=🥓 🐷 🐖
+bacteria	🦠 🧫
+bactrian	🐫
+bad	👎 🦹
+badge	📛
+badger	=🦡
+badminton	=🏸
+bag	🧳 👜 👝 🛍️ 🎒 💰
+bagel	=🥯
+baggage	🛄 🛅
+baggage claim	=🛄
+bags	🛍️ 🛄
+baguette	🥖
+baguette bread	=🥖
+bait	🪤
+bakery	🥯 🧁
+balance	🤹 ⚖️ ♎
+balance scale	=⚖️
+balancing	🤹
+bald	=🦲 👴
+ballet	🥿 🩰
+ballet shoes	=🩰
+balloon	=🎈 💬 👁️‍🗨️ 🗨️ 🗯️ 💭
+ballot	🗳️ ☑️
+ballot box with ballot	=🗳️
+ballpoint	🖊️
+bamboo	🐼 🎍
+banana	=🍌 🐵 🐒
+band	🪈
+bandage	🤕 🩹
+bandana	🧕
+bang	! ¡ ❣️ ❕ ❗
+bangbang	‼️
+banjo	=🪕
+bank	=🏦
+banknote	💴 💵 💶 💷 💸
+banner	🎋
+bar chart	=📊
+barb	↼ ↽ ↾ ↿ ⇀ ⇁ ⇂ ⇃
+barbell	🏋️
+barber	💇 💈
+barber pole	=💈
+barefoot	👣
+barf	🤮
+bargain	🉐
+barrel	🍯
+barrier	🚧
+bars	↹ 📶
+base	↨
+baseball	=⚾ 🧢
+basket	=🧺
+basketball	=🏀 ⛹️
+bat	=🦇 🏏 🏓
+bath	🛀 🛁
+bathing	🩱 🩲 🩳 👙 🧼
+bathroom	🚽 🪥 🚹 🚺 🚻 🚾
+bathtub	=🛁 🛀
+battery	=🔋 🪫
+bawling	😭
+bday	🥳 🎂
+beach with umbrella	=🏖️
+beacon	🚨
+bead	🧿
+beads	📿
+beak	🐦‍⬛
+beaming	😁
+beaming face with smiling eyes	=😁
+beans	=🫘 🫛
+beanstalk	🫛
+bear	=🐻 🐻‍❄️ 🐨 🍯 🧸
+beard	🧔
+bearded	🧔
+bearer	🐍 ♒ ⛎
+beast	💪
+beat	🫀 🪘
+beating	💓
+beating heart	=💓
+beauty	👄 💇 🪷 🌹
+beaver	=🦫
+because	=∵
+beckon	🫴
+bed	=🛏️ 😴 🛌
+bedtime	😴 🥱 🛌
+bee	🐝
+beer	🫚 🍺 🍻
+beer mug	=🍺
+beetle	=🪲 🐞
+befuddled	😕
+beg	🙏 🙇
+begging	🥺
+beginner	🔰
+behind	⛅ 🌤️ 🌥️ 🌦️
+believe	😮
+bell	=🔔 🫑 🛎️ 🎐 🔕
+bell pepper	=🫑
+bell with slash	=🔕
+bellhop	🛎️
+bellhop bell	=🛎️
+belly	🫃 🫄
+bemolle	♭
+bench	💪
+bent	🦵 🧢
+bento	🍱
+bento box	=🍱
+berries	🍒 🫐
+berry	🍓 🫐
+bestest	💜
+bestie	👯 🧑‍🤝‍🧑 👭 👫 👬
+bet	👌 💰
+between	=≬
+beverage	☕ 🍵 🍶 🍷 🧃
+beverage box	=🧃
+bewilder	🤦
+bff	👯 🧑‍🤝‍🧑 👭 👫 👬 👥
+biceps	💪
+bicycle	=🚲 🚴 🚵 🚳
+bicycles	🚳
+bicyclist	🚴 🚵
+big	😃 🥺 🐯 🐅 🐆
+bike	🚴 🚵 🚲 🔐 🚳
+biking	🚴 🚵
+bikini	=👙
+bilberry	🫐
+bill	💴 💵 💶 💷 💸
+billed	🧢
+billed cap	=🧢
+billiard	🎱
+billion	💰 💷 💸 💲
+billionaire	🚤
+bin	🚮
+binary	⋈
+biohazard	=☣️
+biologist	🧑‍🔬 🧫 🧬
+biology	🧫
+bird	=🐦
+birdie	🏌️ 🏸
+birth	🍼
+birthday	🥳 💐 🎂 🎈 🎉 🎁
+birthday cake	=🎂
+bisexual	🏳️‍🌈
+bison	=🦬
+bisque	🦞
+bit	🤏
+bitcoin	=₿
+bite	🫦 🦟
+biting	🫦
+biting lip	=🫦
+black bird	=🐦‍⬛
+black cat	=🐈‍⬛
+black circle	=⚫
+black flag	=🏴
+black heart	=🖤
+black large square	=⬛
+black medium square	=◼️
+black medium-small square	=◾
+black nib	=✒️
+black small square	=▪️
+black square button	=🔲
+blades	🛼
+blame	😨 😞 😠
+blank	😐 😶
+bleed	🩸
+bless	⛪
+blessed	😇 🙏
+blind	🧑‍🦯 🦮 🦯
+bloated	🫃 🫄
+block	🫷 🫸
+blond	👱
+blond-haired	👱
+blood	🧛 🩸 🅰️ 🆎 🅱️ 🅾️
+bloom	🪻
+blossom	=🌼 🌸 🌷
+blouse	👚
+blow	😮‍💨 🍃 🌬️
+blowfish	=🐡
+blowing	😘 😮‍💨
+blown	🤯
+blu-ray	💿 📀
+blue book	=📘
+blue circle	=🔵
+blue heart	=💙
+blue square	=🟦
+blue-faced	🥶
+blueberries	=🫐
+blueberry	🫐
+bluebonnet	🪻
+blush	😊 😚
+boar	=🐗
+board	🛹 🎬
+boat	🚣 ⛵ 🛶 🚤 ⛴️ 🛥️ 🚢
+boba	🧋
+body	💀 👂 👃 👀 👁️ 👅 👄
+bodybuilder	💪 🏋️
+bok	🥬
+bollywood	🎥
+bolt	🔩
+bomb	=💣 💥
+bone	=🦴 ☠️ 🍖 🍗
+bones	🦴 🩻
+boo	👻
+book	📔 📕 📖 📗 📘 📙 📚
+bookbag	🎒
+bookkeeping	🧾
+bookmark	=🔖 📑
+bookmark tabs	=📑
+books	=📚
+boom	💥 👊 🎆 🎇 💣
+boomerang	=🪃
+boot	🥾 👢
+booze	🍷 🍸 🍹 🍺 🍻
+bored	😒 😔 🥱 💅
+born	🍼
+boss	😏
+bottle	🍼 🍶 🍾 🧴
+bottle with popping cork	=🍾
+bottoms	🍻
+boulder	🪨
+bouncing	⛹️
+bouquet	=💐
+bow	🙏 🙇 🎁 🏹
+bow and arrow	=🏹
+bowing	🙇
+bowl	🥣 🍜 🏈
+bowl with spoon	=🥣
+bowling	=🎳
+bowtie	⋈
+boxing	🥊
+boxing glove	=🥊
+boy	=👦
+boys	👬
+brace	{ }
+brachiosaurus	🦕
+brackets	« » 〈 〉
+brain	=🧠
+brainy	🤓
+branch	🪹 🪺
+brb	🔜 ₢
+bread	=🍞 🥐 🥖 🫓 🥯 🥪
+break	💔 🔔
+breaky	🍴
+breast	🤱
+breast-feeding	=🤱
+breath	🫁
+breathe	🫁
+brew	🫖
+brick	=🧱
+bricks	🧱
+bridge	🌉
+bridge at night	=🌉
+briefcase	=💼
+briefs	=🩲
+bright	😎 ☀️ 🌝 🌞 🔆
+bright button	=🔆
+bright-eyed	🧒 👦 👧
+brightness	🔅 🔆
+bro	😎 👊 💪 👨
+broadband	🛜
+broccoli	=🥦
+broken	💔
+broken heart	=💔
+brontosaurus	🦕
+bronze	🥉
+broom	=🧹
+brothers	👬
+brown	🤎 👞 🥾 🟤 🟫
+brown circle	=🟤
+brown heart	=🤎
+brown square	=🟫
+brr	🧥
+bruh	👊
+brush	🪥
+bs	💩
+btc	₿
+bubble	💬 👁️‍🗨️ 🗨️ 🗯️ 💭 🧋 🫧
+bubble tea	=🧋
+bubbles	=🫧
+bucket	=🪣
+buckingham	💂
+buddhism	🪷
+buddhist	☸️
+buffalo	🦬 🐃
+bug	=🐛 🪲 🦗
+build	👷 📲
+building construction	=🏗️
+bulb	💡
+bull	🐂 🎯 ♉
+bullet	=• ∙ ◘ ◦ 🚅
+bullet operator	=∙
+bullet train	=🚅
+bullseye	=🎯
+bumblebee	🐝
+bump	👊
+bundle	🧣 🧥
+bunny	👯 🐰 🐇
+buoy	🛟
+burger	🍔
+burgers	🥬
+burn	❤️‍🔥 🪼 🔥
+burp	🫧
+burrito	=🌯
+burro	🫏
+bus	=🚌 🚋 🚍 🚎 🚐 🚏
+bus stop	=🚏
+business	🧑‍💼 🕴️ 🈺
+busstop	🚏
+bust	👤 👥
+bust in silhouette	=👤
+busts	👥
+busts in silhouette	=👥
+but	◕
+butter	=🧈
+buttercup	🌼
+butterflies	😟
+butterfly	=🦋
+bye	👋
+cab	🚕 🚖
+cabbage	🥬 🥦
+cabbie	🚕 🚖
+cabinet	🗄️
+cable	🚠 🚡
+cableway	🚠
+caboose	🚂
+cactus	=🌵
+caddy	🏌️
+cafe	☕
+caffeine	☕
+cake	🍥 🥮 🎂 🍰
+calculation	🧮
+calculator	🧮
+calculus	∫ ∬
+calendar	=📅 📆 🗓️
+call	😥 🤙 📲
+call me hand	=🤙
+calm	😌 🪷
+camcorder	📹
+camel	=🐪 🐫
+camera	=📷 🤳 🎥 📸 📹 🎦
+camera with flash	=📸
+camping	=🏕️ ⛺ 🥾
+can	🥫 🗑️
+cancel	✖️ ❌
+cancer	=♋ 🦀
+candelabrum	🕎
+candle	=🕯️
+candlestick	🕎
+candy	=🍬 🍫 🍭 🪅
+cane	🧑‍🦯 🦯 🩼
+canned	🥫
+canned food	=🥫
+canoe	=🛶 🚣
+cantaloupe	🍈
+cap	👲 🎓 🧢
+capricorn	=♑ 🐐
+capsicum	🫑
+captivated	🫣
+carbs	🍞
+card file box	=🗃️
+card index	=📇
+card index dividers	=🗂️
+cardiac	💛
+cardinal	⬆️ ➡️ ⬇️ ⬅️
+cardio	💓
+cardiology	🫀
+cards	🎴
+care	💅
+caret	=‸ ^
+carets	« »
+carousel	🎠
+carousel horse	=🎠
+carp	🎏
+carp streamer	=🎏
+carpenter	🪚
+carpentry	🪚
+carpentry saw	=🪚
+carrot	=🥕
+cars	🚍 🚖 🚘
+cart	🛒
+cartoon	💭
+cartwheel	🤸
+cartwheeling	🤸
+case	🛄 🛅
+cash	💰 💷 💸 💳 🏧 💲
+casino	🎰
+cask	🪣
+casserole	🥘
+castle	=🏰 🏯
+casual	👕 👖
+cat	=🐈
+cat face	=🐱
+cat with tears of joy	=😹
+cat with wry smile	=😼
+catch	🫴 🤾 🪝
+cats	🐈
+caught	😦
+caution	⚠️
+cavities	🍬
+caw	🐦‍⬛
+cd	💿 📀
+celebrate	🥳 🥂 🎈 🎉 🎊 🪅
+cell	📱 📲 📵 📶 📳 📴
+cemetery	🪦
+censor	🤬
+cent	=¢ %
+cereal	🥣
+ceremony	🎑
+cha	🪇
+chai	☕
+chain	⛓️
+chains	=⛓️
+chair	=🪑 💺
+champion	🏆
+championship	⛹️
+champs	🏆
+change	🪸
+changing	🚼
+chapel	💒 ⛪
+charge	💳 💲 🈂️ 🈶 🈚
+charm	🧿
+chart	💹 📈 📉 📊
+chart decreasing	=📉
+chart increasing	=📈
+chart increasing with yen	=💹
+check	✅ ☑️ ✔️
+check box with check	=☑️
+check mark	=✔️
+check mark button	=✅
+check-in	🛫
+checked	🛄 ✅ ☑️ ✔️
+checkered	🏁
+checkmark	✅ ✔️
+cheerful	😀
+cheering	📣
+cheers	🍻
+cheery	😀
+cheese	🧀 🍕 🫕 🪤
+cheese wedge	=🧀
+chef	🧑‍🍳 🔪
+chemist	🧑‍🔬 🧪
+chemistry	⚗️ 🧪
+chemotherapy	🦲
+chequered	🏁
+chequered flag	=🏁
+cherries	=🍒
+cherry	🌸 🍒
+cherry blossom	=🌸
+chess	♟️
+chess pawn	=♟️
+chest	🧰
+chestnut	=🌰
+chevron	« » 〈 〉 ^ 🔰
+chick	🐣 🐤 🐥
+chicken	=🐔 🍗
+chickpea	🧆
+child	=🧒 👦 👧 👪 🚸
+children	👶 🚸
+children crossing	=🚸
+chilling	😎
+chime	🎐
+chin	🤔
+chinese	👲
+chip	🍪
+chipmunk	=🐿️
+chocolate	🫕 🍪 🍫
+chocolate bar	=🍫
+choo	🚆
+chop	💇 🥩 🪓
+chopsticks	=🥢 🍜 🥡
+choy	🥬
+christ	✝️
+christian	⛪ ✝️ ☦️
+christmas	🎅 🤶 🧑‍🎄 🌲 🎄 🎁
+christmas tree	=🎄
+chuck	🤾
+church	=⛪ 👼 🔔
+cicles	◉
+cigarette	=🚬
+cinco	🪅
+cinema	=🎦 🎥 🎞️ 📽️
+circle all but upper left quadrant filled	=◕
+circle left half filled	=◐
+circle lower half filled	=◒
+circle right half filled	=◑
+circle upper half filled	=◓
+circle upper right quadrant filled	=◔
+circle with vertical fill	=◍
+circled asterisk operator	=⊛
+circled division slash	=⊘
+circled dot operator	=⊙
+circled m	=Ⓜ️
+circled minus	=⊖
+circled plus	=⊕
+circled ring operator	=⊚
+circled times	=⊗
+circles	◎
+circular	◜ ◝ ◞ ◟
+circumflex	^
+circumflex accent	=^
+circus	🎪
+circus tent	=🎪
+citation	👮
+citrus	🍊 🍋
+city	🏢 🏙️ 🌆
+cityscape	=🏙️ 🌆
+cityscape at dusk	=🌆
+cl	🆑
+cl button	=🆑
+clack	🪭
+claim	🛄
+clamp	=🗜️
+clap	👏 🪭
+clapper	🎬
+clapper board	=🎬
+clapping hands	=👏
+class	🚲
+classical	🏛️
+classical building	=🏛️
+classy	🧐
+claus	🎅 🤶 🧑‍🎄
+claws	🦞
+clay	🧱
+clean	🧼 🫧 🪥
+cleaning	🧹 🧼 🧽
+clearly	💯
+clenched	✊ 👊
+clever	🤓
+climate	🪸
+climb	🧗 🪜
+climber	🧗
+climbing	🧗
+clink	🍻 🥂
+clinking	🍻 🥂
+clinking beer mugs	=🍻
+clinking glasses	=🥂
+clipboard	=📋
+clockwise	↷ ↻ 🔃 🔁 🔂
+clockwise open circle arrow	=↻
+clockwise top semicircle arrow	=↷
+clockwise vertical arrows	=🔃
+close angle bracket	=〉
+close black lens bracket	=】
+close corner bracket	=」
+close curly bracket	=}
+close double angle bracket	=》
+close hollow corner bracket	=』
+close hollow lens bracket	=〗
+close parenthesis	=)
+close square bracket	=]
+close tortoise shell bracket	=〕
+closed book	=📕
+closed mailbox with lowered flag	=📪
+closed mailbox with raised flag	=📫
+closed umbrella	=🌂
+closet	🚪 🚾
+cloud	=☁️
+cloud with lightning	=🌩️
+cloud with lightning and rain	=⛈️
+cloud with rain	=🌧️
+cloud with snow	=🌨️
+clouds	😶‍🌫️
+cloudy	⛅
+clover	🍀
+clown	🤡
+clown face	=🤡
+club	🍷 🍸 🍹 ♣️
+club suit	=♣️
+clubs	♣️
+clue	🧩 🗝️
+clutch	👝
+clutch bag	=👝
+cmon	🙏
+cny	¥
+coaster	🎢
+coat	=🧥 🥼
+cockroach	=🪳
+cocktail	🍸 🍹
+cocktail glass	=🍸
+coconut	=🥥
+coder	🧑‍💻
+coffee	☕
+coffin	=⚰️
+cog	⚙️
+cogwheel	⚙️
+coin	=🪙 👛
+colada	🍍 🥥
+cold face	=🥶
+collage	📌
+collar	👕 👚
+collection	∪
+collide	💥
+collision	=💥
+colon	=:
+colorful	🦚 🎨
+comb	🪮
+combat	🤼
+come	🫴
+comet	=☄️
+comfort	🫂
+comfortable	👘
+comfy	🥿
+comma	=, ، 、
+commercial	@
+compass	=🧭
+complete	✅
+completed	✅
+complicated	😥
+composition	∘
+compress	🗜️
+computer disk	=💽
+computer mouse	=🖱️
+concentrate	😣
+concentration	😣
+concentric	◉ ◎
+concentric circles	=◎
+concertina	🪗
+conch	🐚
+condiment	🧂 🫙
+confetti	🎊
+confetti ball	=🎊
+confounded	😖
+confounded face	=😖
+confused	😵‍💫 😕 🫤 😖
+confused face	=😕
+confusing	😕
+confusion	🫤
+conga	🪘
+congee	🥣
+congrats	👏
+congratulations	👏 ㊗️
+congruence	≅
+conjugate	⊹
+connectivity	🛜
+consider	🤔
+construction	=🚧 👷 🏗️ 🚩
+construction worker	=👷
+contact	🔎 🔭 📡
+contain	⋭
+container	🫙
+containing	▣ ◈ ◉ ◙
+contains	∈ ∋
+contains as member	=∋
+contour	∮
+contour integral	=∮
+control	^ 🎛️ 🛂
+control knobs	=🎛️
+controller	🎮
+convenience	🏪
+convenience store	=🏪
+convoluted	🥨
+cook	=🧑‍🍳
+cooked	🍚
+cooked rice	=🍚
+cookie	=🍪 🥠
+cooking	=🍳 🍽️ 🍴 🔪 🏺
+cool	😛 😎 🪭 🆒
+cool button	=🆒
+cooling	🪭
+cop	👮
+cops	🚓
+copter	🚁
+copyright	=© ℗
+coral	=🪸
+cord	🪢
+cork	🍾
+corn	🌽 🍿
+corner	「 」 『 』 ↴ ↵
+corners	▢
+correct	👊
+corvid	🐦‍⬛
+cosmetics	💅 💄
+cosmetology	💇
+cost	😲 😫 💰
+couch	🛋️
+couch and lamp	=🛋️
+counterclockwise	🔄
+counterclockwise arrows button	=🔄
+counterpart	👯
+country	🏠 🏡
+couple	🧑‍🤝‍🧑 👭 👫 👬 💏 💑
+couple with heart	=💑
+cover	📔
+cow	=🐄 🐮
+cow face	=🐮
+cowboy	🤠
+cowboy hat face	=🤠
+cowgirl	🤠
+crab	=🦀 ♋
+cracked	🔓
+cracker	🍘
+crane	🏗️
+crayon	=🖍️
+crazy	😜 🤪 🫨 😳
+cream	🍦 🍨
+creative	🎨
+creature	👹 👺 👻 👽 👾 🧜 🐙
+credentials	🪪
+credit	💳
+credit card	=💳
+crescent	🥐 🌒 🌘 🌙 ☪️
+crescent moon	=🌙
+cricket	=🦗 🏏
+cricket game	=🏏
+criminal	🦹
+cringe	😖
+crochet	🧶
+crocodile	=🐊
+croissant	=🥐
+crook	🪝
+crops	🌽
+cross mark	=❌
+cross mark button	=❎
+crossbones	☠️
+crossed	🤞 🫰 ⚔️ 🔀 🎌
+crossed fingers	=🤞
+crossed flags	=🎌
+crossed swords	=⚔️
+crossed-out	😵
+crosshatch	▦ ▩
+crossing	🚸
+crotchet	[ ]
+crow	🐦‍⬛
+crown	=👑 🫅 🤴 👸
+cruise	🚣
+crush	🥰
+crushed	💔
+crutch	=🩼
+cruzeiro	=₢
+cry	🥹 😢 😭 😿
+crying	🤣 😂 😪 😢 😭 😩 😿
+crying cat	=😿
+crying face	=😢
+crystal	🔮
+crystal ball	=🔮
+crêpe	🥞
+cube	🧊
+cubed	³
+cubical	🏢
+cucumber	=🥒
+culture	🧫
+cup	🍵 🍶 🥤 🪠
+cup with straw	=🥤
+cupcake	=🧁
+cupid	💘
+cupped	🤲
+curious	🦝
+curl	📃 ➰ ➿
+curling	🥌
+curling stone	=🥌
+curls	💪
+curly	{ } 🦱 ➰ ➿
+curly hair	=🦱
+curly loop	=➰
+currency exchange	=💱
+curry	🍛
+curry rice	=🍛
+cursing	🤬
+curve	🪝
+curving	↩ ↪ ⤴️ ⤵️
+cussing	🤬
+custard	=🍮
+customs	=🛃
+cut	💇 🥩 💈 ✂️ 🪚
+cut of meat	=🥩
+cute	🩷 🩵
+cutlery	🍴
+cutting	✂️
+cya	👋
+cyan	🩵
+cycle	🚴 🚵 🚲
+cycling	🚲
+cyclist	🚴 🚵 🚲
+cyclone	=🌀
+cygnet	🦢
+dad	🧢
+dagger	=🗡️ † ‡
+dagger sign	=†
+dairy	🧈
+dam	🦫
+dance	💃 🕺 🪩 🪭 🩰 🪇
+dancer	💃 🕺 👯
+dancing	💃 🕺
+dandelion	🌼
+danger	⚡
+dangerous	💣
+dango	=🍡
+dapper	😏
+dark	🌑 🕶️
+dart	🎯
+dashed	⇠ ⇡ ⇢ ⇣
+dashing	💨
+dashing away	=💨
+data	📈 📉 📊
+daughter	👧
+david	✡️
+day	🧖 🌞
+daydream	💭
+daze	🫨
+dazed	😳
+de	🪅
+dead	😑 😵 😳 💀 ☠️ 🧟 ⚰️ 🪦
+deadlift	🏋️
+deadpan	😐
+deaf	🧏
+deaf person	=🧏
+deal	🤝
+death	💀 ☠️ ⚰️ ⚱️
+deciduous	🌳
+deciduous tree	=🌳
+decisions	💭
+decor	🪴
+decorated	📔
+decoration	💟 🎍
+decorative	📔
+decreasing	📉
+deer	=🦌
+definitely	💯
+deg	🪯
+degree	=°
+deja	🔄
+dejected	😅 😔 😞
+delicious	😋 🍴
+delivering	📨
+delivery	🥡 🚚 📦
+delivery truck	=🚚
+demon	😈 👿
+demonstration	🪧
+denim	👖
+dental	🪥
+dentist	😬 😷 🦷
+department	🏬
+department store	=🏬
+departure	🛫
+departures	🛫
+depressed	🫥
+derelict	🏚️
+derelict house	=🏚️
+dermatologist	😷
+desert	=🏜️ 🐪 🐫 🌵 🏝️
+desert island	=🏝️
+desktop	🖥️
+desktop computer	=🖥️
+detective	=🕵️
+developer	🧑‍💻
+devil	😈 👿 👹
+dharma	☸️
+diaeresis	=¨
+diagonal	⋰ ⋱ ▩ 🫤
+dialog	💬 🗨️
+diamond suit	=♦️
+diamond with a dot	=💠
+diaper	🧷
+dice	🎲
+die	🎲
+died	😔
+diesel	⛽
+diesis	♯
+diet	🍎
+difference	⊖
+differential	∂
+difficult	☯️
+dim	🔅
+dim button	=🔅
+dinkus	⁂
+dinner	🐟 🍽️ 🍴
+dinosaur	🦕 🦖
+dionysus	🍇
+diplodocus	🦕
+direct	🎯
+disability	🩼
+disappear	🫠 🫥
+disappointed	😔 🫤 😥 😞 🙍 🙎
+disappointed face	=😞
+disapproval	🤨
+disbelief	🫢 🤨 😳 🤦
+disc	🥏
+disco	🪩
+discount	🈹
+disease	🦟 🪰
+disgruntled	🙍
+disguise	🥸
+disguised face	=🥸
+dish	🧫 📡
+disjunction	⋁
+disk	💽 💾 💿 📀
+dislike	👎
+dismiss	🫳
+dissolve	🫠
+distraught	😖
+distrust	🤨
+disturbed	🙍
+dive	🥽
+divide	=➗ ÷
+dividers	🗂️
+divides	=∣
+diving	🦪 🤿
+diving mask	=🤿
+division	÷ ∕ ⊘ ➗
+division sign	=÷
+division slash	=∕
+division-like	⊘
+divisor	∣
+diya	🪔
+diya lamp	=🪔
+dizzy	=💫 🥴 😵 😵‍💫 🌀
+dièse	♯
+djinn	🧞
+dna	=🧬
+do	📋 ⛔
+doctor	😷 🧑‍⚕️ 🏥 🥼 💉 💊 🩺 🩻
+document	📃 📄 🪪
+dodo	=🦤
+does	⊁ ⊮ ⋭
+does not contain as normal subgroup equal	=⋭
+does not force	=⊮
+does not succeed	=⊁
+dog	=🐕 🦴 🐶 🦮 🐕‍🦺 🐩 🌭
+dog face	=🐶
+dogs	🐕
+doll	🎎 🪆
+dollar	=$ 🪙 💰 💵 💸 💲
+dollar banknote	=💵
+dolls	🎎 🪆
+dolphin	=🐬
+donation	🩸
+done	💅 ⌛ ⏳ ✅ ☑️ ✔️
+donkey	=🫏
+donut	🍩
+doo	💩
+door	=🚪
+dope	👌
+dot	・ . · • ⊙ ⋅ ◉ 💠
+dot operator	=⋅
+dots	・ …
+dotted	◌ 🫥 🔯
+dotted circle	=◌
+dotted line face	=🫥
+dotted six-pointed star	=🔯
+double curly loop	=➿
+double dagger sign	=‡
+double exclamation mark	=‼️
+double integral	=∬
+double intersection	=⋒
+double prime	=″
+double-line	⪚
+double-line equal greater-than	=⪚
+doubt	🫤 🤷
+doubtful	🫤
+doughnut	=🍩
+dove	=🕊️
+down arrow	=⬇️
+down right diagonal ellipsis	=⋱
+down-left	↙
+down-left arrow	=↙
+down-pointing	↓ ⇅ ▼ ▽ ▾ ▿
+down-pointing arrow	=↓
+down-right	↘
+down-right arrow	=↘
+downcast	😓
+downcast face with sweat	=😓
+downtrodden	🙎
+downward	📉
+downwards arrow corner leftwards	=↵
+downwards arrow double stroke	=⇟
+downwards arrow from bar	=↧
+downwards arrow leftwards upwards arrow	=⇵
+downwards arrow tip leftwards	=↲
+downwards arrow tip rightwards	=↳
+downwards button	=🔽
+downwards dashed arrow	=⇣
+downwards double arrow	=⇓
+downwards harpoon barb leftwards	=⇃
+downwards harpoon barb rightwards	=⇂
+downwards hollow arrow	=⇩
+downwards paired arrows	=⇊
+downwards two headed arrow	=↡
+downwards zigzag arrow	=↯
+dr	😷 🥼
+dracula	🧛
+dragon	=🐉 🐲 🀄
+dragon face	=🐲
+drained	🪫
+dream	💭
+dreams	🌒 🌜
+dress	=👗 🥻 👚 👛 👜 👝 👠 👢
+dressage	🐴
+dressed	👕 👖 👗 👚
+dribble	⛹️
+drinking	🍷 🍸 🍹 🍺 🍻 🚰
+drinks	🍷 🍸 🍹 🍺 🍻
+drip	💦
+drive	🚐 🚕 🚙 🚚 🚛
+driving	🏌️ 🚗
+dromedary	🐪
+drooling	🤤
+drooling face	=🤤
+drop	🫳 ☔ 💧 🩸
+drop of blood	=🩸
+droplet	=💧 💦
+droplets	💦
+dropped	🫳
+drops	💦 ☔
+drought	🌵
+drove	🚖 🚘 🚦
+drugs	💊
+drum	=🥁 🛢️ 🪘
+drumstick	🍗
+drumsticks	🥁
+drunk	🥴 🍹
+dry	🚱
+dua	🤲
+duck	=🦆 🪿
+duckling	🦢
+duel	🤼
+dumpling	=🥟
+dung	💩
+dunno	😕 🤷
+dupe	♟️
+dusk	🌆 🌇
+dvd	=📀 💿
+dying	🥵 🥀
+dynamite	🧨
+e-mail	=📧 ✉️ 📨 📩
+eagle	=🦅
+ear	=👂 🦻 🧏 👯 🌾 🌽
+ear of corn	=🌽
+ear with hearing aid	=🦻
+earbud	🎧
+ears	🙉 👂
+earth	🌍 🌎 🌏 🌐
+earthquake	🫨
+earthworm	🪱
+east	⇗ ⇘ ➡️
+easy	🍳
+eat	😋 🍔 🍽️ 🍴 🥄
+edamame	🫛
+edge	📏
+eek	😰
+eet	⊥
+egg	=🥚 🐣 🪺 🍳
+eggplant	=🍆
+eggs	🪺
+egp	£
+eight	🕗 🕣 🎱 8️⃣
+eight o’clock	=🕗
+eight-pointed	✴️
+eight-pointed star	=✴️
+eight-spoked	✳️
+eight-spoked asterisk	=✳️
+eight-thirty	=🕣
+eighteen	🔞
+eighth	♪
+eighth note	=♪
+eject	⏏️
+eject button	=⏏️
+elderly	🧓 👴 👵
+electric	🚃 ⚡ 🔌 💡 🔦
+electric plug	=🔌
+electrician	🧑‍🔧
+electricity	⚡ 🔌
+electronic	🪫
+elegant	💃 🕺 🌹
+element	∈ ∉ ∋
+element of	=∈
+elephant	=🐘
+elevator	=🛗
+eleven	🕚 🕦
+eleven o’clock	=🕚
+eleven-thirty	=🕦
+elf	=🧝
+elk	🫎
+ellipsis	=… ⋮ ⋯ ⋰ ⋱
+elves	🧝
+em	—
+em dash	=—
+email	✉️ 📧 📨 📩 📤 📥
+embarrass	🫢 🫣
+embarrassed	🫠 😳 🥹 🙈
+emblem	🔱
+embrace	🫂
+embroidery	🪡
+emergency	🚑 🚨 🦺
+emoji	🤨
+empanada	🥟
+employed	👔
+empty	∅ 🪹 🫗 🫙
+empty nest	=🪹
+empty set	=∅
+en	–
+en dash	=–
+enchantment	🧝
+end	∎ 🔚
+end arrow	=🔚
+end proof	=∎
+energy	🪫
+engaged	💍
+engagement	💍 💎
+engine	🚂 🚒
+engineer	🧑‍🔬
+enraged	😡
+enraged face	=😡
+ensnare	🪝
+entertainer	🧑‍🎤
+entry	⛔ 🚫
+envelope	=✉️ 🧧 📨 📩
+envelope with arrow	=📩
+epic	😜 😯 😱
+equal	==
+equality	≅ ≌ ≖ ≣ ⊇ 🟰
+equals	= ≤ ≥ 🟰
+equestrian	🐎
+equine	🐴
+equivalent	≣ ≳
+erosion	⊖
+eruption	🌋
+escargot	🐌
+et	&
+eur	€
+euro	=€ 🪙 💶
+euro banknote	=💶
+europe	🌍
+europe-africa	🌍
+european	🏤 🏰
+evening	🌆
+evergreen	🌲
+evergreen tree	=🌲
+everyone	👥
+evidence	🧾
+evil	😈 👿 🙈 🙉 🙊 🖤 🦹
+evil-eye	🧿
+evolution	🧬
+ew	🤮
+ewe	=🐑
+exact	≡
+exasperation	🤦
+exchange	💱
+exclamation	! ¡ ❣️ ‼️ ⁉️ ❕ ❗
+exclamation mark	=!
+exclamation question mark	=⁉️
+exercise	🙆
+exhalation	🫁
+exhale	😮‍💨
+exhaling	😮‍💨
+exhausted	😮‍💨
+exists	∃
+expendable	♟️
+expensive	🫰
+experiment	🥼 🧪 🔬
+expert	🤓
+explode	🤯 💥
+exploding	🤯
+exploding head	=🤯
+explosion	💣
+explosive	🧨
+expressionless	😐 😑 😶
+expressionless face	=😑
+extinction	🦣 🦤
+extinguish	🧯
+extinguisher	🧯
+extra	🛸
+extraterrestrial	👽 👾 🔭
+eye	=👁️
+eye in speech bubble	=👁️‍🗨️
+eyebrow	🤨 🥸
+eyeglasses	👓
+eyeroll	🙄
+eyes	=👀
+eyewear	👓 🕶️
+face blowing a kiss	=😘
+face exhaling	=😮‍💨
+face holding back tears	=🥹
+face in clouds	=😶‍🌫️
+face savoring food	=😋
+face screaming in fear	=😱
+face vomiting	=🤮
+face with crossed-out eyes	=😵
+face with diagonal mouth	=🫤
+face with hand over mouth	=🤭
+face with head-bandage	=🤕
+face with medical mask	=😷
+face with monocle	=🧐
+face with open eyes and hand over mouth	=🫢
+face with open mouth	=😮
+face with peeking eye	=🫣
+face with raised eyebrow	=🤨
+face with rolling eyes	=🙄
+face with spiral eyes	=😵‍💫
+face with steam from nose	=😤
+face with symbols on mouth	=🤬
+face with tears of joy	=😂
+face with thermometer	=🤒
+face with tongue	=😛
+face without mouth	=😶
+facepalm	🤦
+facing	📄
+factory	=🏭 🧑‍🏭
+factory worker	=🧑‍🏭
+fail	😞 😩 ⛔
+fairy	=🧚
+faithful	💯
+falafel	=🧆 🥙
+fall	🍂
+fallen	🍂
+fallen leaf	=🍂
+falling	🍁 🍂 🌠
+falsum	⊥
+family	=👪 👑
+fan	🪭
+fancy	🧐 👗 👛 🎩
+fangs	🧛
+farewell	🫂
+farmer	=🧑‍🌾
+farming	🧺
+fart	💨
+fashion	👠
+fast down button	=⏬
+fast reverse button	=⏪
+fast up button	=⏫
+fast-forward	⏩
+fast-forward button	=⏩
+fateh	🪯
+father	🎅
+fatima	🪬
+favor	🙇
+fax	📠
+fax machine	=📠
+fear	😨 😱 🫦
+fearful	😨 😱
+fearful face	=😨
+feather	=🪶
+feed	🧑‍🍼 🍴
+feeding	🤱 🧑‍🍼
+feelings	🥹
+feet	🦶 🐾 👞
+feline	🐈‍⬛
+female	🐑 ♀️
+female sign	=♀️
+fencer	🤺
+fencing	🤺
+ferris	🎡
+ferris wheel	=🎡
+ferry	=⛴️
+festival	🥮 🎎
+festive	💃 🕺 🪅
+fetch	💁
+fever	🤧 🦟
+feverish	🥵
+field	🏑
+field hockey	=🏑
+fife	🪈
+fight	🥷
+fighter	🥷
+file	📁 📂 🗃️ 🗄️
+file cabinet	=🗄️
+file folder	=📁
+filing	🗄️
+fill	▤ ▥ ▦ ▧ ▨ ▩ ◍
+filled circle	=●
+filled diamond	=◆
+filled down-pointing small triangle	=▾
+filled down-pointing triangle	=▼
+filled left-pointing pointer	=◄
+filled left-pointing small triangle	=◂
+filled lower left triangle	=◣
+filled lower right triangle	=◢
+filled parallelogram	=▰
+filled rectangle	=▬
+filled right-pointing pointer	=►
+filled right-pointing small triangle	=▸
+filled square	=■
+filled square containing hollow circle	=◙
+filled up-pointing small triangle	=▴
+filled up-pointing triangle	=▲
+filled upper left triangle	=◤
+filled upper right triangle	=◥
+filled vertical rectangle	=▮
+filling	🥧
+film	🎥 🎞️ 📽️ 🎦
+film frames	=🎞️
+film projector	=📽️
+fine	😐 😑 😒
+fingers	🖐️ 🤌 🤏 🤞 🤟
+finish	🏁
+fire	=🔥 ❤️‍🔥 🧑‍🚒 🚒 🧨 🧯
+fire engine	=🚒
+fire extinguisher	=🧯
+firecracker	=🧨
+firefighter	=🧑‍🚒
+firetruck	🧑‍🚒
+fireworks	=🎆 🎇 🧨
+first	🌓 🌛 🥇
+first quarter moon	=🌓
+first quarter moon face	=🌛
+fish	=🐟 🐠 🐡 🦈 🍥 🎣 ♓
+fish cake with swirl	=🍥
+fishes	🐟 🐠
+fisheye	◉
+fishing	🚣 🦦 🐟 🎣
+fishing pole	=🎣
+fist	✊ 👊 🤛 🤜
+five	✋ 🫷 🫸 🙏 🕔 🕠 5️⃣
+five o’clock	=🕔
+five-thirty	=🕠
+fix	👷
+fixed	✅
+flag in hole	=⛳
+flags	🏁 🎌
+flair	💃 🕺
+flamboyant	🦩
+flame	🔥
+flamenco	💃 🕺
+flamingo	=🦩
+flash	📸
+flashlight	=🔦
+flat	=♭ 🥿
+flat shoe	=🥿
+flatbed	🛻
+flatbread	=🫓 🥙
+flathead	🪛
+flats	🥿
+flautist	🪈
+flavor	🧂
+flavoring	🧄 🧅
+fleek	💯 👌
+fleur-de-lis	=⚜️
+flex	💪
+flexed biceps	=💪
+flick	💁
+flight	🪶
+flip	💁 🤸 🩴
+flipper	🐬
+flirting	🫦
+float	🛟
+floating	🫧
+flock	🪿
+floor	🤣
+flop	🩴
+floppy	💾
+floppy disk	=💾
+flower playing cards	=🎴
+flowing	⏳
+flu	🤧 💉
+fluctuate	🪀
+fluffy	🐩 🐑
+flushed	😳
+flushed face	=😳
+flute	=🪈
+flutter	🍃 🪭
+fluttering	🍃
+fly	=🪰 🕊️ 🪽 ✈️ 🪁 💸
+flying	🪽 ✈️ 🛸 🥏
+flying disc	=🥏
+flying saucer	=🛸
+fml	💩
+focus	😣
+fog	=🌫️ 😶‍🌫️ 🌁
+foggy	=🌁
+folded	🙏
+folded hands	=🙏
+folder	📁 📂
+folding	🪭
+folding hand fan	=🪭
+folklore	🧜 🧝
+fondue	=🫕
+foot	=🦶 🦵 👞
+football	⚽ 🏈 🏉
+footprint	👣
+footprints	=👣
+for	∀
+for all	=∀
+force	⊮ 🪠
+forest	🌲 🌳
+forever	♾️
+forgive	🙇
+forgot	😮 😧 🙈
+fork	🍽️ 🍴
+fork and knife	=🍴
+fork and knife with plate	=🍽️
+formal	🤵 🎩
+fortune	🥠 🔮 🪬 🔯
+fortune cookie	=🥠
+forward	⏩
+fosho	👌
+fountain	=⛲ 🖋️
+fountain pen	=🖋️
+four	🍀 🕓 🕟 4️⃣
+four leaf clover	=🍀
+four o’clock	=🕓
+four-leaf	🍀
+four-thirty	=🕟
+fowl	🪿
+fox	=🦊
+fraction	⁄
+fraction slash	=⁄
+frame	🖼️ 🪟
+framed	🖼️
+framed picture	=🖼️
+frames	🎞️
+franc	₣
+frankfurter	🌭
+free	🆓 🈶 🈚
+free button	=🆓
+freestyle	🏊
+freezing	🥶
+french	🥐 🥖 🍟 ₣
+french franc	=₣
+french fries	=🍟
+fresh	💈 🪟
+fried	🍤
+fried shrimp	=🍤
+friend	👥
+friends	🧑‍🤝‍🧑 👭 👫 👬 👥
+friendship	🫂
+fries	🍟
+frog	=🐸
+from	↤ ↥ ↦ ↧ ⇪
+front	🚪
+front-facing	🐥
+front-facing baby chick	=🐥
+frostbite	🥶
+frown	😕 🙁 ☹️ 😦 🙍 🙎
+frowning	🙁 ☹️ 😦 🙍
+frowning face	=☹️
+frowning face with open mouth	=😦
+frustrated	🫤 😖 😠 🙍
+frustration	🫤
+fry	🍳
+frying	🍳
+fuel	⛽
+fuel pump	=⛽
+fuelpump	⛽
+fuji	🗻
+full	. 。 😋 💯 🫃 🫄 🌕 🌝
+full moon	=🌕
+full moon face	=🌝
+fume	😤
+fuming	😤
+funeral	⚱️
+funeral urn	=⚱️
+fungus	🍄
+funny	🤣 😂 😜
+furious	😤
+fury	😤
+futbol	⚽
+future	🔮
+g2g	👋
+gaggle	🪿
+gains	💪
+gait	🚶
+gamble	🎰
+gambling	🎰
+game die	=🎲
+gamer	👾
+games	👾
+gander	🪿
+gang	🚲
+garbage	🗑️
+garden	🐌 🐛 🐜 🐞 🏡 👒
+gardener	🧑‍🌾
+garlic	=🧄
+gas	⛽
+gasoline	⛽
+gasp	🫢 😮‍💨
+gay	🌈 🏳️‍🌈
+gbp	£
+gear	=⚙️
+geek	🤓
+geese	🪿
+geez	😳
+gem	💎
+gem stone	=💎
+gemini	=♊
+genderqueer	🌈 🏳️‍🌈
+gene	🧬
+genetics	🧬
+genie	=🧞
+german	₰
+german penny	=₰
+germs	😷
+gesturing	🙆
+gesundheit	🤧
+getting	💆
+ghost	=👻
+gibbous	🌔 🌖
+gift	🧧 🎁
+gifted	🤓
+giggle	🤭
+giggling	🤭
+ginger	🦰 🫚
+ginger root	=🫚
+giraffe	=🦒
+girl	=👧
+girls	👭
+given	∀
+glad	😊 🥲
+glass	🥛 🍷 🍸 🥂 🥃 🫗 🔍 🔎
+glass of milk	=🥛
+glasses	=👓 🥸 🤓 🥂 🕶️
+glbt	🌈 🏳️‍🌈
+glbtq	🌈 🏳️‍🌈
+glitter	🪩
+glittery	🌟
+globe	🌍 🌎 🌏 🌐
+globe showing americas	=🌎
+globe showing asia-australia	=🌏
+globe showing europe-africa	=🌍
+globe with meridians	=🌐
+glove	🥎 🥊
+gloves	=🧤
+glow	🌟
+glowing	🌟
+glowing star	=🌟
+go	💨
+goal	🥍 🥅
+goal net	=🥅
+goat	=🐐 ♑
+gobble	🦃
+goblin	=👺
+goggles	=🥽
+gold	🏅 🥇 🪙 💰
+golf	🏌️ ⛳ 🚩
+golfing	🏌️
+gondola	🚠 🚡
+gone	💨
+goo	👶
+goodbye	🫂
+goodnight	😴 🥱 💤 🛌
+goofy	🤪
+googly	👀
+goose	=🪿
+gordita	🫓
+gorilla	=🦍
+gossip	💁
+got	👌
+gotcha	👌
+gotta	💨
+grade	🈴
+graduate	🧑‍🎓
+graduation	🎓
+graduation cap	=🎓
+grain	🌾 🍞
+grains	🌾
+gramps	👴
+grandchild	🧒
+granddaughter	👧
+grandfather	👴
+grandma	👵
+grandmother	👵
+grandpa	👴
+grandparent	🧓
+grandson	👦
+granny	👵
+grape	🍇
+grapes	=🍇
+graph	💹 📈 📉 📊
+grapple	🤼
+grasshopper	🦗
+grateful	🥲 🥹
+gratitude	🥹
+grave	` 🪦
+grave accent	=`
+graveyard	🪦
+gray	🩶 🦳
+great	👏
+greater	>
+greater-than	=> ≯ ≥ ≧ ≫ ≳ ⋙ ⪚
+greater-than equivalent	=≳
+greater-than or equal	=≥
+greater-than over equal	=≧
+green apple	=🍏
+green book	=📗
+green circle	=🟢
+green heart	=💚
+green salad	=🥗
+green square	=🟩
+greetings	👋
+grey	🩶
+grey heart	=🩶
+grimace	😬 🙎
+grimacing	😬
+grimacing face	=😬
+grin	😀 😃 😄 😁 😸
+grinning cat	=😺
+grinning cat with smiling eyes	=😸
+grinning face	=😀
+grinning face with big eyes	=😃
+grinning face with smiling eyes	=😄
+grinning face with sweat	=😅
+grinning squinting face	=😆
+grizzly	🐻
+groan	😮‍💨
+groom	💇 🪮
+groove	💃 🕺
+gross	😝 🤢 🤮
+ground	⛱️
+group	⋭
+grow	🪴
+growing	💗
+growing heart	=💗
+growl	🐻
+growth	🌷 💹 📈
+gtg	👋
+gua	👲
+guanaco	🦙
+guapi	👲
+guard	=💂 😦
+guess	🤷
+guide	🦮 🪬
+guide dog	=🦮
+guillemet	« »
+guitar	=🎸
+gullwing	{ }
+gun	🔫
+gym	💪
+gymnastics	🤸
+gyro	🥙
+gyōza	🥟
+habitat	🌳
+haha	😆 🤣 😂 🫠
+hahaha	😆
+hail	🚖
+hair	💇 🦰 🦱 🦳 🦲 🪮
+hair pick	=🪮
+haircut	💇 💈
+hairless	🦲
+hajj	🕋
+half	◐ ◑ ◒ ◓ ◖ ◗ ◠ ◡
+halloween	👻 🧛 🧟 🐈‍⬛ 🍫 🍬 🎃
+halmos	∎
+halo	😇
+halt	🫷 🫸
+hamburger	=🍔
+hammer	=🔨 ⛏️ ⚒️ 🛠️
+hammer and pick	=⚒️
+hammer and wrench	=🛠️
+hamsa	=🪬
+hamster	=🐹
+hand with fingers splayed	=🖐️
+hand with index finger and thumb crossed	=🫰
+handbag	=👜 👛 👝
+handball	🤾
+handgun	🔫
+handicap	♿
+handle	🤹 🍵
+hands	🤗 🖖 🙌 🫶 👐 🤲
+handshake	=🤝 🫱 🫲
+handy	🪛
+hang	🤙
+hang-glide	🪂
+hanukkah	🕎
+hard	🦻
+hardhat	👷
+hash	#
+hash sign	=#
+hashi	🥢
+hashtag	#
+hatchet	🪓
+hatching	🐣
+hatching chick	=🐣
+hats	👒
+haunting	👻
+head	😶‍🌫️ 🤯 🧕 🗣️
+head-bandage	🤕
+headache	😣 😓 💆
+headed	↞ ↟ ↠ ↡
+headphone	=🎧
+headscarf	🧕
+headstone	=🪦
+healing	☮️
+health	🧑‍⚕️ 🍎 🫚
+health worker	=🧑‍⚕️
+healthcare	🧑‍⚕️
+healthier	❤️‍🩹
+hear	🙉 👂 🧏
+hear-no-evil monkey	=🙉
+hearing	👂 🦻
+heart	🥰 😘 😻 💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 💋 🫰 🫶 🫀 💏 💑 🏠 🏡 ♥️ 🩺
+heart decoration	=💟
+heart exclamation	=❣️
+heart hands	=🫶
+heart on fire	=❤️‍🔥
+heart suit	=♥️
+heart with arrow	=💘
+heart with ribbon	=💝
+heart-eyes	😍 😻
+heartbeat	💓 🫀
+heartbreaker	😉
+heartbroken	💔
+hearth	💟
+heartpulse	💗
+hearts	🥰 😍 💞 💕 ♥️
+heat	🫠 🥵 😳 🌞
+heavenly	🪽
+heavy	❣️ 🪨 ➖ ➗ 🟰 💲 ⭕ ✔️
+heavy dollar sign	=💲
+heavy equals sign	=🟰
+hedgehog	=🦔
+heel	👠
+heels	👠
+hehe	🤣 😂 🙃
+helicopter	=🚁
+hello	👋 🫂
+helmet	💂 🪖 ⛑️
+help	🩼 🆘
+herb	=🌿 🫚
+herd	🦬
+here	🙋 🈁
+hermitian	⊹
+hermitian conjugate matrix	=⊹
+hero	🦸
+hey	👋
+hi	👋
+hibiscus	=🌺
+hidden	🫥 🥷
+hide	🫣 🫥 🙈
+hiding	🫣
+high	✋ 🫷 🫸 🙏 ⚡ 🔊
+high voltage	=⚡
+high-heeled	👠
+high-heeled shoe	=👠
+high-speed	🚄 🚅
+high-speed train	=🚄
+highway	🛣️
+hijab	🧕
+hike	🚶
+hiking	🥾
+hiking boot	=🥾
+hilarious	🤣 😂
+hindu	🛕 🕉️
+hindu temple	=🛕
+hinduism	🪷
+hinny	🫏
+hippo	🦛
+hippopotamus	=🦛
+hit	🎯
+hitched	💒
+hm	😕
+hmm	🤔 🤨
+hocho	🔪
+hockey	🏑 🏒
+hoist	🛗
+holding	🥹
+hole	=🕳️ ⛳
+holiday	🎅 🤶 🧑‍🎄
+hollow bullet	=◦
+hollow circle	=○
+hollow circle containing filled circle	=◉
+hollow circle with upper right quadrant	=◷
+hollow diamond	=◇
+hollow diamond containing filled diamond	=◈
+hollow down-pointing small triangle	=▿
+hollow down-pointing triangle	=▽
+hollow left-pointing pointer	=◅
+hollow left-pointing small triangle	=◃
+hollow left-pointing triangle	=◁
+hollow rectangle	=▭
+hollow red circle	=⭕
+hollow right-pointing pointer	=▻
+hollow right-pointing small triangle	=▹
+hollow right-pointing triangle	=▷
+hollow square	=□
+hollow square containing filled square	=▣
+hollow square upper right quadrant	=◳
+hollow square with rounded corners	=▢
+hollow up-pointing small triangle	=▵
+hollow up-pointing triangle	=△
+hollywood	🎥
+home	🪹 🛖 🏚️ 🏠 🏡 🔨 🔧 🔩
+homie	😏 👏 🔝
+honey	🐻 🦡 🐝 🍯
+honey pot	=🍯
+honeybee	=🐝
+honeypot	🍯
+honk	🪿
+hook	=🪝
+hoop	🏀
+hooray	🥳 🙌 🎉
+horizontal	― ⋯ ▤ 🚥
+horizontal bar	=―
+horizontal traffic light	=🚥
+horn	🥳 📯
+horns	😈 👿 🤘 🐏
+horrible	😝
+horror	🧟
+horse	=🐎 🏇 🐴 🎠
+horse face	=🐴
+horse racing	=🏇
+horses	🐴
+horseshoe	🧲
+hospital	=🏥
+hot beverage	=☕
+hot dog	=🌭
+hot face	=🥵
+hot pepper	=🌶️
+hot springs	=♨️
+hotcake	🥞
+hotdog	🌭
+hotel	=🏨 🛌 🏩 🛎️ 🛍️ 🛏️ 🛋️
+hotspot	🛜
+hotsprings	♨️
+hour	°
+hourglass	⌛ ⏳
+hourglass done	=⌛
+hourglass not done	=⏳
+hours	🏪 ⏳ ⏰
+house	=🏠 🪴 🛖 🏘️ 🏚️ 🏡
+house with garden	=🏡
+houses	=🏘️
+hrs	⏰
+hug	🤗 👐 🫂
+hugging	🤗 🫂
+huh	🤌
+human	👱
+hump	🐪 🐫
+hundred	💯
+hundred points	=💯
+hungry	😋 😩 🍗 🍔 🍕 🍴
+hurl	🤾
+hurricane	🌀
+hurry	🏃
+hurt	🤕 🩼
+hushed	😯
+hushed face	=😯
+hut	=🛖
+hyacinth	=🪻
+hygiene	🪥
+hyphen	=‐ - ‧
+hyphen-minus	=-
+hyphenation	‧
+hyphenation point	=‧
+hypnotized	😵‍💫
+hóngbāo	🧧
+ice	=🧊 🍦 🍧 🍨 🏒 ⛸️
+ice cream	=🍨
+ice hockey	=🏒
+ice skate	=⛸️
+iceberg	🧊
+icecream	🍦
+icicles	🥶
+id	🪪 🆔
+id button	=🆔
+idea	💭 💡
+identical	≡ 👯
+identical to	=≡
+identification	🪪
+identification card	=🪪
+identity	🆔
+ideographic	、 。
+ideographic comma	=、
+ideographic period	=。
+idk	🤷
+ignorance	🤷
+ill	🤒
+image	≒
+imp	👿
+impressed	😳
+improvement	🔨 🔧 🔩
+improving	❤️‍🩹
+in	≖
+inbox	📥
+inbox tray	=📥
+incognito	🥸
+incoming	📨
+incoming envelope	=📨
+increasing	💹 📈
+increment	=∆
+indecisive	🧇
+index pointing at the viewer	=🫵
+index pointing up	=☝️
+indian	₹
+indian rupee	=₹
+indifference	🤷
+indigo	🪻
+industrial	🧑‍🏭
+inequation	≠
+inexpressive	😑
+infant	👶 🍼
+infinity	=♾️ ∞
+infinity sign	=∞
+information	=ℹ️
+inhalation	🫁
+injured	🩼
+injury	🤕 🩸
+ink	🔏
+innocent	😇
+input	🔠 🔡 🔢 🔣 🔤
+input latin letters	=🔤
+input latin lowercase	=🔡
+input latin uppercase	=🔠
+input numbers	=🔢
+input symbols	=🔣
+instructor	🧑‍🏫
+integral	=∫ ∬ ∮
+intelligent	🤓 🧠
+interabang	‽
+intercardinal	↗ ↘ ↙ ↖
+interior	⨼
+interior product	=⨼
+interlocking	🧩
+internet	🌐 🛜
+interpunct	・ ·
+interrobang	=‽ ⁉️
+interrogation	🤌
+intersection	=∩ ⋂ ⋒ 🚥 🚦
+intoxicated	🥴
+introvert	🫥
+invent	💭
+invention	💭
+inventor	🧑‍💻
+inverse	◘ ◙
+inverse bullet	=◘
+invertebrate	🪼
+inverted	¡ ¿ ∾
+inverted exclamation mark	=¡
+inverted lazy s	=∾
+inverted question mark	=¿
+invisible	🫥
+invoice	🧾
+irish	☘️ 🍀
+iron	🧇
+ironic	😼
+irritated	🙍
+islam	🕌 🕋 ☪️
+island	🏝️
+isomorphism	≅
+i’m	💀
+jack	🎃
+jack-o-lantern	=🎃
+jacked	💪
+jacket	🥼 🧥
+japan	🗾
+japanese castle	=🏯
+japanese dolls	=🎎
+japanese post office	=🏣
+japanese symbol for beginner	=🔰
+japanese “acceptable” button	=🉑
+japanese “application” button	=🈸
+japanese “bargain” button	=🉐
+japanese “congratulations” button	=㊗️
+japanese “discount” button	=🈹
+japanese “free of charge” button	=🈚
+japanese “here” button	=🈁
+japanese “monthly amount” button	=🈷️
+japanese “no vacancy” button	=🈵
+japanese “not free of charge” button	=🈶
+japanese “open for business” button	=🈺
+japanese “passing grade” button	=🈴
+japanese “prohibited” button	=🈲
+japanese “reserved” button	=🈯
+japanese “secret” button	=㊙️
+japanese “service charge” button	=🈂️
+japanese “vacancy” button	=🈳
+jar	=🫙 🍯
+jazz	👐
+jealous	😐 😑 😒
+jeans	=👖
+jeez	😳
+jel	😒
+jelly	😒 🪼
+jellyfish	=🪼
+jeotgarak	🥢
+jet	✈️
+jew	🕍 ✡️
+jewel	💎
+jewish	🕍 ✡️ 🕎 🔯
+jiaozi	🥟
+jigsaw	🧩
+jinn	🧞
+job	👏 🏢
+jockey	🏇
+joey	🦘
+join	⋈
+joke	😜
+joker	=🃏
+jolly	🏴‍☠️
+journey	🛄
+joy	🤣 😂 🥲 🥹 😹
+joystick	=🕹️
+jpy	¥
+judaism	🕍 ✡️ 🕎 🔯
+judge	=🧑‍⚖️
+judo	🥋
+jug	🏺
+juggle	🤹
+juggling	🤹
+juice	🥤 🧃
+jump	🦘
+justice	🧑‍⚖️ ⚖️ ♎
+kaaba	=🕋
+kale	🥬
+kangaroo	=🦘
+karaoke	🎤
+karate	🥋
+katakana	・ 🈁 🈂️
+katakana middle dot	=・
+kebab	🥙 🍢
+keep	🤐 💯
+kerchief	🧕
+key	=🔑 🔐 🗝️
+keyboard	=⌨️ 🎹
+keycap: 0	=0️⃣
+keycap: 1	=1️⃣
+keycap: 2	=2️⃣
+keycap: 3	=3️⃣
+keycap: 4	=4️⃣
+keycap: 5	=5️⃣
+keycap: 6	=6️⃣
+keycap: 7	=7️⃣
+keycap: 8	=8️⃣
+keycap: 9	=9️⃣
+keys	🔑
+khalsa	🪯
+khanda	=🪯
+kick	🦵 🦶 🛴 👞 👟
+kick scooter	=🛴
+kid	🧒 👦 👧
+kidding	😏
+kidney	🫘
+kimono	=👘
+king	🤴 👑
+kiss	=💏
+kiss mark	=💋
+kisses	😍 😚 😙 💝 💖 💗 💕
+kissing	😚 😙 😽 💋 👄
+kissing cat	=😽
+kissing face	=😗
+kissing face with closed eyes	=😚
+kissing face with smiling eyes	=😙
+kitchen	🔪
+kitchen knife	=🔪
+kite	=🪁
+kitten	🐱 🐈
+kitty	🐱
+kiwi	🥝
+kiwi fruit	=🥝
+knee	🦵
+kneel	🧎
+kneeling	🧎
+knees	🧎
+knife	🍽️ 🍴 🔪 🗡️
+knights	🐉 ⚜️
+knit	🧶
+knobs	🎛️
+knocked	😵
+knot	=🪢
+know	🫴 🙋
+knowledge	📖 📚
+knows	🤷
+knuckle	👊
+koala	=🐨
+kpw	₩
+krw	₩
+kuaizi	🥢
+lab	🥼 🔍 🔎 🧪 🧫 🔬
+lab coat	=🥼
+label	=🏷️
+lacrosse	=🥍
+ladder	=🪜
+lady	👩 👵 🐞 👚 👜
+lady beetle	=🐞
+ladybird	🐞
+ladybug	🐞
+lai	🧧
+lake	🚣 🚤
+lamb	🐑
+lambchop	🥩
+lamp	🧞 🪔 🛋️
+landing	🛬
+landscape	🌆
+lantern	🎃 🏮
+laptop	=💻
+large blue diamond	=🔷
+large hollow circle	=◯
+large orange diamond	=🔶
+last	🌗 🌜 ⏮️
+last quarter moon	=🌗
+last quarter moon face	=🌜
+last track button	=⏮️
+late	⏰
+later	👋
+lather	🧼
+latin	✝️ 🔠 🔡 🔤
+latin cross	=✝️
+laugh	😀 😄 😆 🤣 😂 😹
+laughing	😹
+launch	🚀
+laundry	🧺
+lavash	🫓
+lavatory	🚹 🚺 🚻 🚾
+lavender	🪻
+law	🧑‍⚖️ 👮
+lazy	∾ 🦥
+lb	#
+leaf	🌿 🍀 🍁 🍂 🍃 🔰
+leaf fluttering in wind	=🍃
+leafy	🥬
+leafy green	=🥬
+lecturer	🧑‍🏫
+ledger	=📒
+leer	😏
+left apostrophe	=‘
+left arrow	=⬅️
+left arrow curving right	=↪
+left guillemet	=«
+left half filled circle	=◖
+left luggage	=🛅
+left quotation mark	=“
+left right arrow stroke	=↮
+left right double arrow	=⇔
+left right double arrow stroke	=⇎
+left right wave arrow	=↭
+left speech bubble	=🗨️
+left-facing	🤛
+left-facing fist	=🤛
+left-pointing	← ⇆ ◁ ◂ ◃ ◄ ◅ 🔍
+left-pointing arrow	=←
+left-pointing over right-pointing arrows	=⇆
+left-right	↔
+left-right arrow	=↔
+leftward	🫲 🫷
+leftwards arrow bar	=⇤
+leftwards arrow from bar	=↤
+leftwards arrow loop	=↫
+leftwards arrow stroke	=↚
+leftwards arrow tail	=↢
+leftwards dashed arrow	=⇠
+leftwards double arrow	=⇐
+leftwards double arrow stroke	=⇍
+leftwards hand	=🫲
+leftwards harpoon barb downwards	=↽
+leftwards harpoon barb upwards	=↼
+leftwards harpoon over rightwards harpoon	=⇋
+leftwards hollow arrow	=⇦
+leftwards over rightwards arrow bars	=↹
+leftwards paired arrows	=⇇
+leftwards pushing hand	=🫷
+leftwards squiggle arrow	=⇜
+leftwards triple arrow	=⇚
+leftwards two headed arrow	=↞
+leftwards wave arrow	=↜
+leg	=🦵 🦿 🍗
+legged	🧘
+legit	👌
+legs	🧘
+legume	🫘 🫛
+lemon	=🍋
+lens	【 】 〖 〗
+lenticular	【 】 〖 〗
+leo	=♌ 🦁
+leopard	=🐆
+lesbian	🌈 🏳️‍🌈
+less	<
+less-than	=< ≮ ≤ ≦ ≪ ⋘ ⩽ ⪍
+less-than above similar equal	=⪍
+less-than or equal	=≤
+less-than over equal	=≦
+less-than slanted equal	=⩽
+letter	💌 ✉️ 📧 📨 📩 📤 📥
+letters	🔠 🔡 🔤
+lettuce	🥬
+let’s	💃 🕺
+level	🎚️
+level slider	=🎚️
+levitating	🕴️
+lgbt	🌈 🏳️‍🌈
+lgbtq	🌈 🏳️‍🌈
+lgbtqia	🌈 🏳️‍🌈
+liar	🤥
+liberty	🗽
+libra	=♎ ⚖️
+library	📖 📗 📘 📙 📚
+license	🪪
+lick	👅
+lie	🤥
+life	🪼 🛟 🧬
+lifesaver	🛟
+lift	🫴 🚠 🛗
+lifter	🏋️
+lifting	🏋️
+light blue heart	=🩵
+light bulb	=💡
+light rail	=🚈
+lightning	⛈️ 🌩️ ⚡
+like	🩷 🩵 👍
+lilac	🪻
+limb	🦵
+line	_ ― | 🫥
+link	=🔗 🖇️
+linked	🖇️
+linked paperclips	=🖇️
+links	🔗
+lion	=🦁 🦭 ♌
+lip	🫦
+lips	💋 👄
+lipstick	=💄 👄 🫦
+liquid	🫠 🫗
+liquor	🥃
+lira	=₤
+list	📋
+listen	🙉 👂
+listening	👂
+lit	🔥
+litaf	🔥
+litter	🚮 🚯
+litter in bin sign	=🚮
+litterbin	🚮
+littering	🚯
+little	🤏
+lives	☯️
+livre	₶
+livre tournois	=₶
+lizard	=🦎
+llama	=🦙
+lmao	🤣 😂 💀
+loaf	🍞
+lob	🤾
+lobster	=🦞
+location	📍
+lock	🔒 🔓 🔏 🔐 🔑 🗝️
+locked	=🔒 🔏 🔐
+locked with key	=🔐
+locked with pen	=🔏
+locker	🛅
+locomotive	=🚂
+log	🪵
+logic	∏ ∴ ∵ ⋁
+logical	∧ ⋁ ⩣
+logical and	=∧
+logical or double underbar	=⩣
+lol	😄 😆 🤣 😂 🫠 😹
+lollipop	=🍭
+london	💂
+lonely	💔
+long	↸ 🪘
+long drum	=🪘
+look	👀
+looking	👀
+loop	↫ ↬ ➰ ➿
+loopy	😜
+loose	🤙
+lorry	🚛
+losing	😔 😞
+lost	😔
+lotion	🧴
+lotion bottle	=🧴
+lotus	=🪷 🧘
+loud	🔊 📢
+loudly	😭
+loudly crying face	=😭
+loudspeaker	=📢
+love hotel	=🏩
+love letter	=💌
+love-you	🤟
+love-you gesture	=🤟
+lover	😘
+loving	💕
+low	_ ‚ „ 🔈 🪫 🔅
+low battery	=🪫
+low line	=_
+low right apostrophe	=‚
+low right quotation mark	=„
+lower half circle	=◡
+lower left quadrant circular arc	=◟
+lower right quadrant circular arc	=◞
+lower right triangle	=◿
+lowercase	🔡
+lowered	📪 📭
+lozenge	=◊
+luck	🫡 🤞 🧧
+lucky	🍀
+luge	🛷
+luggage	=🧳 🛅
+lumber	🪵 🪚
+lunch	🍴
+lung	🫁
+lungs	=🫁
+lupine	🪻
+lure	🪤
+lust	❤️‍🔥
+luxurious	🧖
+luxury	🚤
+lying	🤥
+lying face	=🤥
+machine	🎰 📠
+maddening	😡 😠
+mage	=🧙
+maggot	🪰
+magic	🧙 🧝 ✨ 🔮 🪄 🎩
+magic wand	=🪄
+magical	🧝
+magician	🪄
+magnet	=🧲
+magnetic	🧭 🧲
+magnifying	🔍 🔎
+magnifying glass tilted left	=🔍
+magnifying glass tilted right	=🔎
+mahjong	🀄
+mahjong red dragon	=🀄
+mai	🍹
+mailbox	📫 📪 📬 📭 📮
+maize	🌽
+major	🔑
+makeup	💅 💄 🪞
+malaria	🦟
+male	🐏 ♂️
+male sign	=♂️
+malt	🥤
+mammal	🫎 🫏
+mammoth	=🦣
+man	=👨
+man dancing	=🕺
+manage	🤹
+manager	🧑‍💼
+mane	🦁
+mango	=🥭
+manicure	💅
+mantelpiece	🕰️
+mantelpiece clock	=🕰️
+mantilla	🧕
+manual	🧑‍🦽 🦽
+manual wheelchair	=🦽
+man’s	👞
+man’s shoe	=👞
+mao	👲
+map	🗺️ 🗾 📍
+map of japan	=🗾
+maple	🍁
+maple leaf	=🍁
+maracas	=🪇
+marathon	🏃
+marching	🪈
+marine	🪼
+marker	📑
+market	💹
+married	💍
+marsupial	🐨 🦘
+martial	🥋
+martial arts uniform	=🥋
+martini	🍸
+mary	🪬
+masjid	🕌
+mask	😷 👹 👺 🤿 🎭
+massage	💆
+mate	=🧉
+math	📏 📐 ➖ ➗ 🟰
+mathematician	🧑‍🔬
+matrix	⊹
+matryoshka	🪆
+maybe	🤷
+mayo	🪅
+maze	🌽
+ma’am	🫡
+me	🫴 🤙 🙋
+mean	👺
+measure	µ
+meat	🍖 🥩 🥓 🥧
+meat on bone	=🍖
+meatball	🧆
+meatballs	🍝
+mechanic	=🧑‍🔧 🧰
+mechanical	🦾 🦿
+mechanical arm	=🦾
+mechanical leg	=🦿
+medal	🎖️ 🏅 🥇 🥈 🥉
+media	📝
+medical	😷 🩻 ⚕️
+medical symbol	=⚕️
+medicated	💊
+medicine	😷 🏥 💉 🩸 💊 🩺 ⚕️
+medieval	👑
+meditate	🙇
+meditation	🙇 🧘
+medium	⭐ 🔉 ◼️ ◻️
+medium-small	◾ ◽
+meeting	🤝
+megaphone	=📣
+meh	😐 😑 🫥 😕 🫤
+melon	=🍈
+melt	🫠
+melted	🫕
+melting	🫠
+melting face	=🫠
+member	∋
+membership	∈
+memo	=📝
+memorial	🪦
+men	👬 🍸
+men holding hands	=👬
+mending	❤️‍🩹
+mending heart	=❤️‍🩹
+menorah	=🕎
+menstruation	🩸
+men’s	🚹
+men’s room	=🚹
+meow	🐈‍⬛
+mercy	🥺
+meridians	🌐
+merperson	=🧜
+merry	🎅 🤶 🧑‍🎄
+message	💬
+metal	🪙
+metro	=🚇
+mexican	🌮 🌯 🫔
+mic	🎙️ 🎤
+micro	µ
+micro sign	=µ
+microbe	=🦠
+microphone	=🎤 🎙️
+microscope	=🔬
+middle	・ · 🖕
+middle dot	=·
+middle finger	=🖕
+middot	・ ·
+midline	⋯
+midline horizontal ellipsis	=⋯
+mil	‰ ₥
+mild	🤨
+military	🎖️ 🪖
+military helmet	=🪖
+military medal	=🎖️
+milk	🐮 🐄 🐐 🍼 🥛 🧋
+milky	🌌
+milky way	=🌌
+mill	=₥
+mille	‰
+million	💰 💸 💲
+millionaire	🚤
+mind	🤯
+mindblown	🤯
+minibus	=🚐
+minidisk	💽
+mining	⛏️
+minus	=➖ - − ⁻ ⊖ ⊟
+minus sign	=−
+minus-or-plus	=∓
+miriam	🪬
+mirror	=🪞 🪩
+mirror ball	=🪩
+mischievous	👿
+miss	😘 😢
+moai	=🗿
+mobile	📱 📲 📵 📶 📳 📴
+mobile phone	=📱
+mobile phone off	=📴
+mobile phone with arrow	=📲
+mobility	🩼
+mode	📳
+moisturizer	🧴
+mollusk	🦑
+mom	🤱
+monarch	🫅
+money bag	=💰
+money with wings	=💸
+money-mouth	🤑
+money-mouth face	=🤑
+moneybag	💰
+monitor	🖥️
+monkey	=🐒 🙈 🙉 🙊 🐵 🦧
+monkey face	=🐵
+monocle	🧐
+monorail	=🚝 🚈
+monthly	🈷️
+moo	🐮 🐄
+moon cake	=🥮
+moon viewing ceremony	=🎑
+moose	=🫎
+morning	💖 ☕ 🌄 🌅
+mortar	🧱
+mosque	=🕌
+mosquito	=🦟
+mother	🤱 🤶
+motor	🛵 🛥️
+motor boat	=🛥️
+motor scooter	=🛵
+motorboat	🛥️
+motorcycle	=🏍️
+motorized	🧑‍🦼 🦼
+motorized wheelchair	=🦼
+motorway	=🛣️
+mount	🗻
+mount fuji	=🗻
+mountain	=⛰️ 🧗 🚵 🏔️ 🌋 🗻 🚞 🚠
+mountain cableway	=🚠
+mountain railway	=🚞
+mountains	🌄
+mouse	=🐁 🐭 🖱️ 🪤
+mouse face	=🐭
+mouse trap	=🪤
+mousetrap	🪤
+moustache	🥸
+mouth	=👄
+mouthless	😶
+move	🏃 🚛
+movie	🍿 🎥 🎞️ 📽️ 🎬 🎦
+movie camera	=🎥
+moyai	🗿
+mrs	🤶
+mrs. claus	=🤶
+muah	😘 💗
+much	≪ ≫ ⋘ ⋙
+much greater-than	=≫
+much less-than	=≪
+mug	🍺
+mugs	🍻
+mule	🫏
+multiplication	× ✖️ ❌ ❎
+multiplication sign	=×
+multiply	=✖️ × ❌ ❎
+multitask	🤹
+munch	😱
+muscle	💪
+museum	🖼️ 🎨
+mushroom	=🍄
+musical	🎼 🎵 🎶 🎹
+musical keyboard	=🎹
+musical note	=🎵
+musical notes	=🎶
+musical score	=🎼
+muslim	🕌 🕋 ☪️
+mustache	🥸
+mute	😶 🔇 🔕
+muted	🔇
+muted speaker	=🔇
+mwah	💏
+mx	🧑‍🎄
+mx claus	=🧑‍🎄
+mysterious	👤
+myth	🧚 🧝 🧞
+mythology	🪽
+n-ary	∏ ∑ ⋁ ⋂ ⋃
+n-ary intersection	=⋂
+n-ary logical or	=⋁
+n-ary product	=∏
+n-ary summation	=∑
+n-ary union	=⋃
+naan	🫓
+nabla	=∇
+nail	💅
+nail polish	=💅
+name	📛
+name badge	=📛
+nanny	🧑‍🍼
+nap	😴 😫 🥱 🛌
+nasty	🤢
+national	🏞️
+national park	=🏞️
+natural	⋈ 🫚
+natural join	=⋈
+nauseated	🤢
+nauseated face	=🤢
+navigation	🧭
+nazar	🧿
+nazar amulet	=🧿
+neck	🧣
+necklace	📿
+necktie	=👔
+nectarine	🍊
+needle	🧵 🪡 💉
+negation	=¬
+negative	📉 🧲
+nerd	🤓
+nerd face	=🤓
+nerves	😟
+nervous	😅 😟 😰 😓 💗 🫦
+nest	🪹 🪺
+nest with eggs	=🪺
+nesting	🪹 🪺 🪆
+nesting dolls	=🪆
+net	⛹️ 🥅
+network	🛜
+neutral	😐
+neutral face	=😐
+new	🗽 🌑 🌚 🆕
+new button	=🆕
+new moon	=🌑
+new moon face	=🌚
+newborn	👶 🧑‍🍼 🐥 🍼
+news	📰 🗞️
+newspaper	=📰 🗞️
+next	⏭️
+next track button	=⏭️
+ng	🆖
+ng button	=🆖
+nib	✒️ 🔏
+nice	😀 😁 😛 👏
+night with stars	=🌃
+nine	🕘 🕤 9️⃣
+nine o’clock	=🕘
+nine-thirty	=🕤
+ninja	=🥷
+no bicycles	=🚳
+no entry	=⛔
+no littering	=🚯
+no mobile phones	=📵
+no one under eighteen	=🔞
+no pedestrians	=🚷
+no smoking	=🚭
+noble	🫅
+non-drinking	🚱
+non-potable	🚱
+non-potable water	=🚱
+noodle	🍜
+nooo	😩
+nope	👎
+normal	⋭
+north	↸ ⇖ ⇗ ⬆️
+north east double arrow	=⇗
+north west arrow long bar	=↸
+north west double arrow	=⇖
+northeast	↗
+northwest	↖
+nose	=👃 🥸 😤 🐽 🚅
+noses	👃
+nosey	👃
+not an element	=∉
+not equal	=≠
+not greater-than	=≯
+not less-than	=≮
+notebook	=📓 📔 📒
+notebook with decorative cover	=📔
+notepad	🗒️
+notes	🎶 📝 📋
+nothing	🫙
+notice	🪧
+novels	📖 📚
+number	#
+numbers	🔢
+nuptials	💒
+nurse	🧑‍⚕️
+nursing	🤱 🧑‍🍼
+nurturing	🪴
+nut	🥜 🔩
+nut and bolt	=🔩
+nutty	😜
+ny	🗽
+nyc	🗽
+o button (blood type)	=🅾️
+oar	🚣
+oatmeal	🥣
+obelisk	† ‡
+obelus	† ‡ ÷
+oblique	/
+octagonal	🛑
+octoberfest	🍺
+octopus	=🐙
+oden	=🍢
+odor	👃
+of	∈ ⊂
+off	📴 ☑️
+offer	🫴
+office	🧑‍💼 🏢 🏣 🏤 💻 💼
+office building	=🏢
+office worker	=🧑‍💼
+officer	👮
+ogre	=👹
+oh	😐 😑 🙀 🤦
+oil	🛢️ 🪔
+oil drum	=🛢️
+ok	🫡 👌 🙆 🆗
+ok button	=🆗
+ok hand	=👌
+okay	👌 🆗
+oktoberfest	🍺
+old	🧓 👴 👵 🦳 📼 📇 🗝️
+old key	=🗝️
+old man	=👴
+old woman	=👵
+older person	=🧓
+olive	=🫒
+om	=🕉️
+omission	…
+omw	👣 🔜
+on!	🔛
+on! arrow	=🔛
+once	🔂
+oncoming	👊 🚍 🚔 🚖 🚘
+oncoming automobile	=🚘
+oncoming bus	=🚍
+oncoming fist	=👊
+oncoming police car	=🚔
+oncoming taxi	=🚖
+one	👁️ 🐪 🕐 🕜 🔞 1️⃣ ¹
+one o’clock	=🕐
+one-piece	🩱 🩲
+one-piece swimsuit	=🩱
+one-thirty	=🕜
+onion	=🧅
+oolong	🍵
+oops	🤭 🙊 🫗
+open angle bracket	=〈
+open black lens bracket	=【
+open book	=📖
+open corner bracket	=「
+open curly bracket	={
+open double angle bracket	=《
+open file folder	=📂
+open hands	=👐
+open hollow corner bracket	=『
+open hollow lens bracket	=〖
+open mailbox with lowered flag	=📭
+open mailbox with raised flag	=📬
+open square bracket	=[
+open tortoise shell bracket	=〔
+opening	🪟
+ophiuchus	=⛎ 🐍
+optical	💽 💿 📀
+optical disk	=💿
+or	≤ ≥ ⋁ ⩣
+orange	🧡 🍊 📙 🟠 🟧 🔶 🔸
+orange book	=📙
+orange circle	=🟠
+orange heart	=🧡
+orange square	=🟧
+orangutan	=🦧
+orchestra	🪈
+order	🦁
+organ	🫀 🫁
+orienteering	🧭
+original	=⊶
+orthodox	☦️
+orthodox cross	=☦️
+orthogonal	▦
+orthoptera	🦗
+ostentatious	🦚
+otter	=🦦
+ouch	🤕 🪼
+out	😵
+outbox	📤
+outbox tray	=📤
+outdoors	🌻 🥾
+outgoing	📩
+outlined	☺️ ❔ ❕ 🔳
+outtie	👋
+overeat	🫃 🫄
+overline	=‾
+overstrike	‾
+owl	=🦉
+ox	=🐂 ♉
+oyster	=🦪 🥡
+p button	=🅿️
+pace	🚶
+package	=📦
+packing	🧳 🛃 🛄
+pad	🗒️ 🗓️
+paddle	🚣 🏓
+paella	🥘
+page	📃 📄
+page facing up	=📄
+page with curl	=📃
+pager	=📟
+paid	🤑 💰
+pail	🥡 🪣
+pain	🥲
+paintbrush	=🖌️
+painter	🎨
+painting	🖼️ 🎨 🖌️
+pair	👯
+paired	⇇ ⇈ ⇉ ⇊
+palace	💂
+palette	🧑‍🎨 🎨
+palm	🫳 🫴 🌴 🥥 🪬
+palm down hand	=🫳
+palm tree	=🌴
+palm up hand	=🫴
+palms	🤲
+palms up together	=🤲
+pamonha	🫔
+pamper	🧖
+pan	🍳 🥘
+pancake	🥞
+pancakes	=🥞
+panda	=🐼
+panic	🫨
+panting	🥵
+pants	👖 🩳
+paperclip	=📎 🖇️
+paperclips	🖇️
+parachute	=🪂
+paragraph	§ ¶
+paragraph mark	=¶
+parallel	=∥
+parallelogram	▰
+paraph	¶
+parasail	🪂
+parasite	🪱
+parcel	📦
+paren	)
+parens	)
+parent	🧑‍🍼
+parenthesis	)
+park	🏞️ 🛝 🎡 🎢
+parking	🅿️
+parlor	💇
+parrot	=🦜
+part	§ 〽️
+part alternation mark	=〽️
+partial	∂
+partial differential	=∂
+party	😛 😜 🥳 👯 🍹 🎉 🎊 🪅 🪩 👒 🪇
+party popper	=🎉
+partying	🥳 👯
+partying face	=🥳
+pass	⛔
+passenger	🛳️ ⛴️ 🚢
+passenger ship	=🛳️
+passing	🈴
+passport	🛂
+passport control	=🛂
+password	🔑
+pasta	🍝
+pastry	🍥 🎂 🍰 🥧
+patience	🤌
+patrol	🚓
+pause	🫷 🫸 ⏯️ ⏸️
+pause button	=⏸️
+paw	🐾
+paw prints	=🐾
+pawn	♟️
+paws	🐾
+pay	💸 💳 💲
+paying	💰
+pc	💻
+pea	🫛
+pea pod	=🫛
+peace	😌 ✌️ 🧘 🕊️ 🪷 ☮️
+peace symbol	=☮️
+peaceful	😇 ☮️
+peach	=🍑
+peacock	=🦚
+peahen	🦚
+peanut	🥜
+peanuts	=🥜
+pear	=🍐
+pearl	🦪 🧋 🫧
+pearly	🦷
+pedestrian	🚶 🚸 🚷
+pedestrians	🚷
+peek	🫣
+peeking	🫣
+peep	🫣 👀
+pen	=🖊️ ✒️ 🖋️ 🔏
+penalty	🟥 🟨
+pencil	=✏️ 📝
+penguin	=🐧
+penny	₰
+pensive	😔
+pensive face	=😔
+people	👯 🤼 🧑‍🤝‍🧑 👥 🫂
+people holding hands	=🧑‍🤝‍🧑
+people hugging	=🫂
+people with bunny ears	=👯
+people wrestling	=🤼
+pepper	🌶️ 🫑
+pepperoni	🍕
+per	% ‰
+per mille	=‰
+per-cent	%
+percent	=%
+percussion	🪇
+perfect	💯
+performing	🎭
+performing arts	=🎭
+period	=. 。
+permil	‰
+permille	‰
+persevere	😣
+persevering	😣
+persevering face	=😣
+person	=🧑
+person biking	=🚴
+person bouncing ball	=⛹️
+person bowing	=🙇
+person cartwheeling	=🤸
+person climbing	=🧗
+person facepalming	=🤦
+person feeding baby	=🧑‍🍼
+person fencing	=🤺
+person frowning	=🙍
+person gesturing no	=🙅
+person gesturing ok	=🙆
+person getting haircut	=💇
+person getting massage	=💆
+person golfing	=🏌️
+person in bed	=🛌
+person in lotus position	=🧘
+person in manual wheelchair	=🧑‍🦽
+person in motorized wheelchair	=🧑‍🦼
+person in steamy room	=🧖
+person in suit levitating	=🕴️
+person in tuxedo	=🤵
+person juggling	=🤹
+person kneeling	=🧎
+person lifting weights	=🏋️
+person mountain biking	=🚵
+person playing handball	=🤾
+person playing water polo	=🤽
+person pouting	=🙎
+person raising hand	=🙋
+person rowing boat	=🚣
+person running	=🏃
+person shrugging	=🤷
+person standing	=🧍
+person surfing	=🏄
+person swimming	=🏊
+person taking bath	=🛀
+person tipping hand	=💁
+person walking	=🚶
+person wearing turban	=👳
+person with crown	=🫅
+person with skullcap	=👲
+person with veil	=👰
+person with white cane	=🧑‍🦯
+person: beard	=🧔
+person: blond hair	=👱
+personal	💻
+peso	=₱ $
+pest	🪳 🦟 🪰
+pester	🦡
+pet	🐶 🐕 🐱 🐈 🐹 🐰 🐇
+petri	🧫
+petri dish	=🧫
+pfennig	₰
+pga	🏌️
+pho	🍜
+phones	📵
+photo	📷
+physicist	🧑‍🔬
+pi	👲
+piano	🎹
+piccolo	🪈
+pick	=⛏️ 🫳 🙋 🪮 ⚒️
+pick-up	🛻
+picket	🪧
+pickle	🥒
+pickup	🛻
+pickup truck	=🛻
+picnic	🧺
+picture	🖼️
+pie	=🥧
+piece	🧩
+pierogi	🥟
+pig	=🐖 🐷 🐗 🐽
+pig face	=🐷
+pig nose	=🐽
+pike	|
+pilcrow	¶
+pile	💩
+pile of poo	=💩
+pill	=💊
+pills	💊
+pilot	=🧑‍✈️
+pin	📌 📍 🧷
+pina	🍍
+pinada	🪅
+pinata	🪅
+pinch	👌
+pinched	🤌
+pinched fingers	=🤌
+pinching	🤏
+pinching hand	=🤏
+pine	🌲 🎍
+pine decoration	=🎍
+pineapple	=🍍
+ping	🏓
+ping pong	=🏓
+pingpong	🏓
+pink	🩷 🏳️‍⚧️
+pink heart	=🩷
+pinocchio	🤥
+pint	🍺
+pipe	| 🪈
+pirate	🦜 🏴‍☠️
+pirate flag	=🏴‍☠️
+pisces	=♓ 🐟
+pissed	😒 🤬
+pistol	🔫
+pita	🫓
+pitch	🤾
+pity	🙇
+pixelated	👾
+pixie	🧚
+pizza	=🍕
+piña	🥥
+piñata	=🪅
+placard	=🪧
+place	🥇 🥈 🥉 🛐
+place of worship	=🛐
+plane	🧑‍✈️ ✈️ 🛩️ 🛫 🛬 🛄
+planet	🪐
+plankton	🪼
+plaque	🪧
+plate	🍽️
+play	🧙 🛝 ▶️ ⏯️
+play button	=▶️
+play or pause button	=⏯️
+player	⛹️
+playful	🦦
+playground	🛝
+playground slide	=🛝
+playing	🤽 🤾 🛝 🎴
+plaything	🧸
+pleading	🥺
+pleading face	=🥺
+please	🥺 🥹 🙏
+plug	🔌
+plumage	🪶
+plumber	🧑‍🔧 🪠
+plunder	🏴‍☠️
+plunger	=🪠
+plus	=➕ + ⊕ ⊞ ⨧
+plus sign	=+
+plus subscript two	=⨧
+plus-minus	=± ∓
+plush	🧸
+pod	🫛
+pointed	🔺 🔻
+pointer	^ ► ▻ ◄ ◅
+pointing	👈 👉 👆 👇 ☝️ 🫵
+pointy	〈 〉
+poke	🫵
+polar	🐻‍❄️
+polar bear	=🐻‍❄️
+pole	💈 🎣
+police	👮 🚓 🚔 🚨
+police car	=🚓
+police car light	=🚨
+police officer	=👮
+polish	💅
+polo	🤽
+ponder	🤔
+pondering	🤔
+pong	🏓
+poo	💩
+poodle	=🐩
+pool	🎱 👙
+pool 8 ball	=🎱
+poop	💩 🪠
+pop	🍿 🧨
+popcorn	=🍿
+popper	🎉
+popping	🍾 🧨
+pork	🐷 🐖
+porkchop	🥩
+porous	🧽
+porridge	🥣
+poseidon	🔱
+position	🧘
+positive	🧲
+post	🏣 🏤 📯 🚩
+post office	=🏤
+postal	📯
+postal horn	=📯
+postbox	=📮 📫 📪 📬 📭
+pot	🪴 🍲 🫕 🍯 🫖 💰
+pot of food	=🍲
+potable	🚰
+potable water	=🚰
+potassium	🍌
+potato	=🥔 🍠
+potsticker	🥟
+potted	🪴
+potted plant	=🪴
+pouch	👝
+poultry	🍗
+poultry leg	=🍗
+pound	=£ # 👊 💷
+pound banknote	=💷
+pounds	💷
+pour	🫗
+pouring	🫗
+pouring liquid	=🫗
+pouting	😡 😾 🙎
+pouting cat	=😾
+power	^ 🪫
+powerlifting	🏋️
+praise	🙌
+prawn	🍤
+pray	🤲 🙏 🛐
+prayed	👏
+prayer	🤲 📿
+prayer beads	=📿
+precedes	=≺ ⊰
+precedes under relation	=⊰
+predator	🐯 🐅 🐆
+pregnant	👶 🤰 🫃 🫄
+pregnant man	=🫃
+pregnant person	=🫄
+pregnant woman	=🤰
+present	🎁
+preserver	🛟
+press	💪
+pretty	🥺 🦚 🦋
+pretzel	=🥨
+previous	⏮️
+pride	🌈 🏳️‍🌈
+prime	=′ ″ ‴
+prince	=🤴
+princess	=👸
+print	👣 🐾
+printer	=🖨️
+prints	🐾
+privacy	🔏
+private	🔒
+prize	🏆
+probing	🧑‍🦯 🦯
+product	∏ ⊗ ⨯ ⨼
+professor	🧑‍🏫
+prohibit	🙅
+prohibited	=🚫
+projector	📽️
+proof	° ∎ 🧾
+prophecy	🥠
+proportion	=∷
+proportional	=∝
+proportionality	∝ ∷
+prosthetic	🦾 🦿
+protect	🪬
+protection	🥽 🪬
+protest	🪧
+proud	🥲 🥹 🦚
+public	📢
+puck	🏒
+pudding	🍮
+puke	🤮
+pulled	👮
+pulsating	💓
+pulse	💗 💓 🫀
+pump	⛽
+pumpkin	🥧 🎃
+punch	✊ 👊
+punctuation	❣️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️
+punk	🧷
+puppies	🐶
+puppy	🥺 🐶
+purity	🪷
+purple	😈 👿 💟 💜 🪻 🟣 🟪
+purple circle	=🟣
+purple heart	=💜
+purple square	=🟪
+purse	=👛 👜 👝
+push	🫷 🫸
+pushing	🫷 🫸
+pushpin	=📌 📍
+putt	🏌️
+puzzle	🧩
+puzzle piece	=🧩
+q.e.d.	∎
+qed	∎
+quadrant	◔ ◕ ◜ ◝ ◞ ◟ ◳ ◷
+quarter	🌓 🌗 🌛 🌜
+queen	👸 👑
+queer	🌈 🏳️‍🌈
+quench	🧯
+question	? ¿ ؟ 🙋 ⁉️ ❓ ❔
+question mark	=?
+quick	🏃
+quiet	🫢 🤫 🤐 😶 🙊 🔇 🔕
+quotation	“ ” „
+rabbit	=🐇 🐰
+rabbit face	=🐰
+raccoon	=🦝
+race	🏃 🏁
+racehorse	🏇 🐎
+racing	🏃 🏇 🐎 🏎️ 🏍️ 🏁
+racing car	=🏎️
+racquet	🎾 🏸
+rad	😎 👌
+radical	√
+radio	=📻 🔘
+radio button	=🔘
+radioactive	=☢️
+radix	√
+raft	🚣
+rage	😡 😠
+rail	🚈
+railway car	=🚃
+railway track	=🛤️
+rain	⛈️ 🌦️ 🌧️ 🌈 🌂 ☂️ ☔ ⛱️
+rainbow	=🌈 🏳️‍🌈
+rainbow flag	=🏳️‍🌈
+raise	🙋
+raised	🤨 🤚 🖐️ ✋ ✊ 🙌 📫 📬
+raised back of hand	=🤚
+raised fist	=✊
+raised hand	=✋
+raising	🙌 🙋
+raising hands	=🙌
+ram	=🐏 ♈
+ramadan	🌙 ☪️
+ramen	🍜
+ranch	🏠 🏡
+rancher	🧑‍🌾
+range	🏌️
+rat	=🐀
+ratio	=∶
+rattle	🪇
+raven	🐦‍⬛
+rawr	🦁
+rays	☀️
+razor	=🪒
+reach	🫱 🫲
+reading	📖 📗 📘 📙 📚
+ready	🛄
+real	🫀
+realization	🤭
+realize	💭
+rebound	🪃
+rebuild	👷
+receipt	=🧾
+receive	📲 📨 📥
+receiver	📞
+record	🎥 ⏺️
+record button	=⏺️
+recorder	🪈
+recording	℗
+recovering	❤️‍🩹
+recreational	🚙
+rectangle	▬ ▭ ▮
+recuperating	❤️‍🩹
+recycle	♻️
+recycling	♻️
+recycling symbol	=♻️
+red apple	=🍎
+red circle	=🔴
+red envelope	=🧧
+red exclamation mark	=❗
+red hair	=🦰
+red heart	=❤️
+red paper lantern	=🏮
+red question mark	=❓
+red square	=🟥
+red triangle pointed down	=🔻
+red triangle pointed up	=🔺
+red-faced	🥵
+redhead	🦰
+reef	🪸
+reference	※
+reference mark	=※
+reflection	🪞
+reflector	🪞
+refresh	🔃 🔄
+refuse	🫷 🫸
+regal	🫅
+registered	=®
+regret	🙇
+relation	⊰ ⊱
+relationship	💑
+relax	🤌 💆 🧖 🧘
+relaxed	☺️ 😎
+relaxing	💆
+relief	😮‍💨 😌
+relieved	🥲 😌 😥
+relieved face	=😌
+reload	🔃
+reminder	🎗️
+reminder ribbon	=🎗️
+remodel	👷
+repair	👷
+repairs	🔨
+repeat	🔁 🔂
+repeat button	=🔁
+repeat single button	=🔂
+repercussion	🪃
+reptile	🦎
+rescue	🛟 ⛑️
+rescue worker’s helmet	=⛑️
+reserved	🈯
+resist	🥹
+resort	⛵
+respect	🫡
+respiration	🫁
+restriction	🔞
+restroom	=🚻 🚹 🚺 🚾
+reverse	\ ◀️ ⏪
+reverse button	=◀️
+reversed	∽
+reversed tilde	=∽
+revolver	🔫
+revolving	💞 🚨
+revolving hearts	=💞
+rewind	⏪
+rewindershins	🔄
+rex	🦖
+rhinoceros	=🦏
+rhombus	◊
+rhythm	🪘
+rial	=﷼
+ribbon	=🎀 💝 🎗️
+rice	🌾 🍘 🍙 🍚 🍛
+rice ball	=🍙
+rice cracker	=🍘
+rich	🧐 🪙 💰 💶
+rickshaw	🛺
+ride	🚲
+riding	🏇 🚴 🚵
+right anger bubble	=🗯️
+right angle	=∟
+right apostrophe	=’
+right arrow	=➡️
+right arrow curving down	=⤵️
+right arrow curving left	=↩
+right arrow curving up	=⤴️
+right guillemet	=»
+right half filled circle	=◗
+right quotation mark	=”
+right triangle	=⊿
+right-angled	⊿
+right-facing	🤜
+right-facing fist	=🤜
+right-pointing	→ ⇆ ▷ ▸ ▹ ► ▻ 🔎
+right-pointing arrow	=→
+rightward	🫱 🫸
+rightwards arrow bar	=⇥
+rightwards arrow corner downwards	=↴
+rightwards arrow from bar	=↦
+rightwards arrow loop	=↬
+rightwards arrow over leftwards arrow	=⇄
+rightwards arrow stroke	=↛
+rightwards arrow tail	=↣
+rightwards dashed arrow	=⇢
+rightwards double arrow	=⇒
+rightwards double arrow stroke	=⇏
+rightwards hand	=🫱
+rightwards harpoon barb downwards	=⇁
+rightwards harpoon barb upwards	=⇀
+rightwards harpoon over leftwards harpoon	=⇌
+rightwards hollow arrow	=⇨
+rightwards paired arrows	=⇉
+rightwards pushing hand	=🫸
+rightwards squiggle arrow	=⇝
+rightwards triple arrow	=⇛
+rightwards two headed arrow	=↠
+rightwards wave arrow	=↝
+ring	=💍 ∘ ≖ ⊚ ○ ◯ 🤼 🛟
+ring buoy	=🛟
+ring in equal	=≖
+ring operator	=∘
+ringed	🪐
+ringed planet	=🪐
+ringlets	🦱
+rip	🪦
+ripe	🍎
+ripped	💪
+rise	💹
+river	🚣
+roach	🪳
+road	🛣️
+roar	🦁
+roasted	🍠
+roasted sweet potato	=🍠
+robot	=🤖
+rock	=🪨 👊 🧑‍🎤 🧗 🥌 🧷
+rock-on	🤘
+rocket	=🚀 🧑‍🚀
+rockets	🚀
+rockstar	🧑‍🎤
+rofl	😆 🤣 😂
+roflcopter	🚁
+roflmao	🤣 😂
+roger	🏴‍☠️
+roll	🥐 🧻
+roll of paper	=🧻
+rolled	🗞️
+rolled-up	🗞️
+rolled-up newspaper	=🗞️
+roller	🎢 🛼 🧳
+roller coaster	=🎢
+roller skate	=🛼
+rolling	🤣 🙄
+rolling on the floor laughing	=🤣
+rolodex	📇
+romantic	😍 😘 💚
+rook	🐦‍⬛
+room	🧖 🚹 🚺
+rooster	=🐓
+root	√ 🫚
+rope	🪢
+ropeway	🚡
+rose	=🌹
+rosette	=🏵️
+rotting	🪰
+round	) 📍
+round pushpin	=📍
+rounded	▢
+roundhouse	🛖
+router	🛜
+row	🚣
+rowboat	🚣
+rowing	🚣
+royal	🫅 🤴 👸 👑
+royalty	🫅 🤴 👸 👑
+rub	🧞
+ruble	=₽
+rucksack	🎒
+rugby	🏉
+rugby football	=🏉
+rule	📐
+ruler	📏 📐
+run	🏃
+rung	🪜
+running	💨 🎽 👟
+running shirt	=🎽
+running shoe	=👟
+rupee	=₨ ₹
+rush	🏃
+rushed	😰
+russia	🪆
+sacred	❤️‍🔥
+sad but relieved face	=😥
+safari	🦁
+safety	🛟 🦺 🧷
+safety pin	=🧷
+safety vest	=🦺
+sagittarius	=♐ 🏹
+sailboat	=⛵
+sailing	⛵
+sake	=🍶
+salad	🥬 🥗
+salon	💆
+salsa	💃 🕺
+salt	=🧂
+salty	🧂
+salute	🫡 🖖
+saluting	🫡
+saluting face	=🫡
+sand	⌛ ⏳
+sandal	🩴 👡
+sandals	🩴
+sandwich	=🥪
+santa	🎅 🤶 🧑‍🎄
+santa claus	=🎅
+sapling	🌱
+sarcasm	🫠 💁
+sarcastic	🫠 🤌 💁
+sari	=🥻
+sash	🎽
+sassy	💁
+satchel	🎒
+satellite	=🛰️ 📡
+satellite antenna	=📡
+satisfied	😊
+saturn	🪐
+saturnine	🪐
+sauce	🫙
+saucer	🛸
+sauna	🧖
+sauropod	=🦕
+sausage	🌭
+save	🛟
+saver	🛟
+savor	😋
+saw	🪚
+sax	🎷
+saxophone	=🎷
+scale	🧗 ⚖️
+scales	🧑‍⚖️ ⚖️ ♎
+scarf	=🧣
+scary	😦 😧 👹 👻 🧛 🧟
+scene	⏭️ ⏮️
+schmear	🥯
+scholar	🎓
+school	=🏫 🚌 🎒 📼 📔 📚 📇
+science	🦠 🔍 🔎 🧪 🔬 🔭 📡
+scientist	=🧑‍🔬 🥼
+scissors	=✂️
+scooter	🛵 🛴
+score	💯 🎼
+scorpio	=♏ 🦂
+scorpion	=🦂 ♏
+scorpius	🦂 ♏
+scotch	🥃
+scowl	🙎
+scream	😱
+screamer	😱
+screaming	😱
+screw	🪛
+screwdriver	=🪛
+scroll	=📜
+scuba	🤿 🥽
+sea	🧜 🦭 🐚 🪸 🪼 ⛵
+seafood	🦞 🍢
+seal	=🦭
+search	🔍 🔎
+seat	=💺 🪑
+second	🥈
+secret	🤭 🤐 😶 🙈 🙉 🙊 🥷 ㊙️
+section	=§
+secure	🔐
+security	🪪
+see	👀 🧧
+see-no-evil monkey	=🙈
+seedling	=🌱
+seeing	👀
+self-adjoint	⊹
+selfie	=🤳 📷
+selling	🪝
+semi	🚛
+semi-colon	; ؛
+semicircle	↶ ↷
+semicolon	=; ؛
+send	📩
+sent	📨 📩 📤
+serenity	🧘 🪷
+serious	👔
+seriously	💁
+serpent	🐍 ⛎
+serve	🍦
+service	🐕‍🦺 🈂️
+service dog	=🐕‍🦺
+settle	🏠 🏡
+seven	🕖 🕢 7️⃣
+seven o’clock	=🕖
+seven-thirty	=🕢
+sew	🪡
+sewing	🧵 🪡
+sewing needle	=🪡
+sexy	😉 💋 🫦
+shade	😐 😏 🙄 😡 😠 😈 👿
+shades	😎
+shadow	👤
+shaka	🤙
+shake	🫱 🫲 🤝 🪇
+shaker	🧂 🪇
+shaking	🫨
+shaking face	=🫨
+shallow	🥘
+shallow pan of food	=🥘
+shampoo	🧴
+shamrock	=☘️
+shape	🧲
+shark	=🦈
+sharp	=♯ 🪒
+shave	💈 🪒
+shaved	🍧
+shaved ice	=🍧
+shaven	🦲
+sheaf	🌾
+sheaf of rice	=🌾
+shears	💇
+shedding	🌳
+sheep	🐏 🐑
+sheffer	|
+shell	〔 〕 🐚
+shellfish	🦐
+shelter	🛖
+shh	🤫 🙉
+shield	=🛡️
+shine	🌞
+shining	💫 🌟
+shinkansen	🚄 🚅
+shinto	⛩️
+shinto shrine	=⛩️
+shiny	💍
+ship	=🚢 ⚓ 🛳️ 🔱
+shipping	📦
+shirt	🎽 👔 👕 👚
+shock	🤭 🫢 🫨 🤦
+shocked	🤯 😮 😲 😱
+shoe	🩴 👞 👟 🥾 🥿 👠 👡 👢
+shoes	👞 👟 👠 🩰 👢
+shoo	🫳
+shooting	💫 🌠
+shooting star	=🌠
+shopping bags	=🛍️
+shopping cart	=🛒
+shortcake	=🍰
+shorts	=🩳
+shot	🥃 💉
+shower	=🚿
+showing	🌍 🌎 🌏
+shrimp	=🦐 🍤
+shrine	⛩️
+shrub	🪻
+shrug	🤷
+shrugging	🤷
+shuffle	🔀
+shuffle tracks button	=🔀
+shush	🤫
+shushing	🤫
+shushing face	=🤫
+shut	🤐
+shuttlecock	🏸
+shy	🫣 🪭
+sick	😷 🤒 🤢 🤮 🤧 😵 💉 💊
+side	🍳
+sigh	😮‍💨
+sign of the horns	=🤘
+signal	🚥 🚦 📶
+sikh	🪯
+sikhism	🪯
+silcrow	§
+silence	😶
+silent	😶 🔇 🔕
+silhouette	🗣️ 👤 👥
+silly	👻 🪿
+silver	🩶 🥈 🪙
+similar	⪍
+simple	🏠 🏡
+sing	🎤
+singer	=🧑‍🎤
+single	' ‘ ’ 🔂
+sir	🫡
+siren	🧜 🚨
+sisters	👭
+sit	🪑
+six	🕕 🕡 6️⃣
+six o’clock	=🕕
+six-pointed	🔯
+six-thirty	=🕡
+skate	🛹 🛼 ⛸️
+skateboard	=🛹
+skater	🛹
+skates	🛼
+skating	⛸️
+skeleton	🦴 🩻
+skeptic	🤨
+skeptical	🤨 🫤
+skepticism	🤨
+skewer	🍢 🍡
+ski	⛷️ 🏂 🫕 🚠 🎿
+skier	=⛷️
+skill	🤹
+skills	🥷
+skis	=🎿
+skull	=💀 ☠️ 🩻
+skull and crossbones	=☠️
+skullcap	👲
+skunk	=🦨
+sky	🩵
+skydive	🪂
+slanted	⩽
+slap	🫷 🫸
+slash	=/ ∕ ⁄ ⊘ 🔕
+slate	🩶
+slay	😎 🏆
+sled	=🛷
+sledge	🛷
+sleep	😪 😴 🥱 💤 🛌 🛏️
+sleeping	😪 😴 💤
+sleeping face	=😴
+sleepy	😪 😩 🥱 💤
+sleepy face	=😪
+sleigh	🛷
+sleuth	🕵️
+slice	🍕 🍰 🥧
+slick	😏
+slide	😉 🛝 📐
+slider	🎚️
+sliding	🛝
+slightly	🙂 🙁
+slightly frowning face	=🙁
+slightly smiling face	=🙂
+slip-on	🥿
+slipper	🥿
+slot	🎰
+slot machine	=🎰
+sloth	=🦥
+slots	🎰
+slow	🦥
+slug	🐌
+slurp	👅
+sly	😏 🥷 🦝
+small airplane	=🛩️
+small blue diamond	=🔹
+small orange diamond	=🔸
+smart	‘ ’ “ ” „ 🤓 🧠
+smartphone	🛜
+smell	👃 🐽
+smells	👃
+smelly	💩
+smh	😒 💩 🙈 🤦
+smiley	🥲 😮‍💨 😵‍💫
+smiling cat with heart-eyes	=😻
+smiling face	=☺️
+smiling face with halo	=😇
+smiling face with heart-eyes	=😍
+smiling face with hearts	=🥰
+smiling face with horns	=😈
+smiling face with open hands	=🤗
+smiling face with smiling eyes	=😊
+smiling face with sunglasses	=😎
+smiling face with tear	=🥲
+smirk	😏
+smirking face	=😏
+smoke	😮‍💨 💨 🚫 🚭
+smoking	🚬 🚭
+smooch	😘 😗
+smooches	😗 😚
+sms	💬
+smug	😏
+snail	=🐌
+snake	=🐍 ⛎
+snap	🫰 📷
+snapdragon	🪻
+snare	🪤
+sneaker	👟
+sneeze	🤧 😫
+sneezing	🤧
+sneezing face	=🤧
+snicker	😏
+snorkeling	🤿
+snout	🐽
+snow-capped	🏔️
+snow-capped mountain	=🏔️
+snowboard	🏂
+snowboarder	=🏂
+snowflake	=❄️
+snowman	=☃️ ⛄
+snowman without snow	=⛄
+soak	🧽
+soap	=🧼 🫧
+soapdish	🧼
+soar	🪽 🪁
+sob	😭
+soccer	⚽
+soccer ball	=⚽
+socks	=🧦
+soda	🥤
+soft	🍦 🥤 🔈
+soft ice cream	=🍦
+softball	=🥎
+software	🧑‍💻
+soldier	🥷 🪖
+solid	🪨
+solidarity	✊
+solidus	/ \
+somersault	🤸
+son	👦
+soon	🔜
+soon arrow	=🔜
+soothe	💆
+sorcerer	🧙
+sorceress	🧙
+sorcery	🧙
+sorry	😕 🙇
+sort	🤏
+sos	🆘
+sos button	=🆘
+soulmate	👯
+sound recording copyright	=℗
+soup	🍲 🍜
+sour	🍋
+south	⇘ ⇙ ⬇️
+south east double arrow	=⇘
+south west double arrow	=⇙
+southeast	↘
+southwest	↙
+sow	🐖
+soybean	🫛
+spa	💆 🧖
+spade	♠️
+spade suit	=♠️
+spaghetti	=🍝
+spanner	🛠️ 🔧
+spark	🧨
+sparkle	=❇️ 💖 🌟 🎇 ✨
+sparkler	=🎇
+sparkles	=✨
+sparkling	💖 💍
+sparkling heart	=💖
+speak	🙊 🗣️
+speak-no-evil monkey	=🙊
+speaker	🔇 🔈 🔉 🔊
+speaker high volume	=🔊
+speaker low volume	=🔈
+speaker medium volume	=🔉
+speaking	🗣️
+speaking head	=🗣️
+special	🩷 🩵 🩶
+speculum	🪞
+speech	💬 👁️‍🗨️ 🗨️
+speech balloon	=💬
+speechless	😶
+speed	🏃 🚄 🚅
+speedboat	=🚤
+spell	🧙
+spesmilo	=₷
+spew	🤮
+spice	🫚
+spider	=🕷️ 🕸️
+spider web	=🕸️
+spill	🫗
+spin	🚲
+spinning	🚲
+spiny	🦔
+spiral	😵‍💫 🐚 🗒️ 🗓️
+spiral calendar	=🗓️
+spiral notepad	=🗒️
+spiral shell	=🐚
+spirit	😇
+splashing	💦
+splayed	🖐️
+split	🪓
+sponge	=🧽
+spool	🧵
+spoon	=🥄 🥣
+sport utility vehicle	=🚙
+sports	🏅 🥎 🥍
+sports medal	=🏅
+sportutility	🚙
+spots	🦒
+spouting	🐳
+spouting whale	=🐳
+spring	🐝 🌸 🪻
+springs	♨️
+springtime	🌸
+sprinkles	🧁
+sprout	🌱
+spy	🥸 🕵️
+square diagonal crosshatch fill	=▩
+square orthogonal crosshatch fill	=▦
+square root	=√
+square upper left lower right fill	=▧
+square upper right lower left fill	=▨
+square with horizontal fill	=▤
+square with vertical fill	=▥
+squared	⊞ ⊟ ²
+squared minus	=⊟
+squared plus	=⊞
+squeeze	🪗
+squeezebox	🪗
+squid	=🦑
+squiggle	⇜ ⇝
+squinting	😆 😝
+squinting face with tongue	=😝
+squirrel	🐿️
+squirt	💦
+stadium	=🏟️
+staff	⚕️
+stand	🧍
+standing	🧍
+star	=⭐
+star and crescent	=☪️
+star of david	=✡️
+star operator	=⋆
+star-struck	=🤩
+stare	🫣
+starry-eyed	🤩
+stars	⁂ 💫 🌃 ⭐
+station	=🚉 ⛽
+statue	🗽 🗿
+statue of liberty	=🗽
+steak	🥩
+stealth	🙊 🥷
+steam	😤 🧖 🚂
+steambath	🧖
+steaming	🍜 ☕ ♨️
+steaming bowl	=🍜
+stein	🍺
+step	🪜
+stethoscope	=🩺
+stew	🍲
+stick	| 🍢 🍡 🏑 🏒 🥍 🩼
+stiletto	👠
+sting	🪼
+stinger	🪼
+stink	💩 🦨
+stinks	💩
+stinky	💩
+stitches	🪡
+stocking	🧦
+stomp	🦶
+stone	🪨 🥌 💎
+stoneface	🗿
+stop button	=⏹️
+stop sign	=🛑
+stoplight	🚥 🚦
+stopwatch	=⏱️
+store	🫙 🏪 🏬
+straight	😐 😑 📏
+straight ruler	=📏
+straightedge	📏
+strat	🎸
+straw	🥤 🧃
+strawberry	=🍓
+streamer	🎏
+stress	😅 😟
+stressed	😅 😟 😧
+strictly	≣
+strictly equivalent	=≣
+stride	🚶
+strike	🎳
+string	🧵
+stringed	🪕
+stripe	🦓
+stroll	🚶
+strong	💪 🦁
+strudel	@
+stub	🎫
+stubborn	🫏
+stuck-out	😛 😜 😝
+student	=🧑‍🎓
+studio	🎙️
+studio microphone	=🎙️
+study	📚
+stuffed	🫄 🥙 🧸
+stuffed flatbread	=🥙
+stuffy	🧐
+stunned	😯
+style	😎 💇
+suave	😏
+subgroup	⋭
+subscript	⨧
+subset	⊂ ⊆
+subset equal	=⊆
+subset of	=⊂
+subtract	−
+subtraction-like	⊟
+suburban	🏠 🏡
+suburbia	🏠 🏡
+subway	🚇
+subzero	🥶
+succeed	⊁
+succeeds	=≻ ⊱ ⪺
+succeeds above not almost equal	=⪺
+succeeds under relation	=⊱
+sucks	😔
+suction	🪠
+sudden	🤭
+sugar	🧁
+suitcase	🧳
+sulk	🙎
+summation	∑
+summer	🍺 🚤
+summon	🧙
+sun	=☀️
+sun behind cloud	=⛅
+sun behind large cloud	=🌥️
+sun behind rain cloud	=🌦️
+sun behind small cloud	=🌤️
+sun with face	=🌞
+sunflower	=🌻
+sunglasses	=🕶️ 😎
+sunny	🍳 ☀️ 🌞
+sunrise	=🌅 🌄
+sunrise over mountains	=🌄
+sunscreen	🧴
+sunset	=🌇 🌆
+sunshine	🌞
+super	🏈
+superhero	=🦸
+supernatural	🧛
+superpower	🦸 🦹
+superscript	⁻ ¹ ² ³
+superscript minus	=⁻
+superscript one	=¹
+superscript three	=³
+superscript two	=²
+superset	=⊃ ⊇
+superset equal	=⊇
+supervillain	=🦹
+surd	√
+sure	😕 👌
+surf	🏄 🌊
+surfer	🏄 🌊
+surfing	🏄 🌊
+surprise	🤭 🫢 🤨 🫨 😦 😧 🎁
+surprised	😟 😮 😯 😱 🙀
+sushi	=🍣
+suspension	🚟
+suspension railway	=🚟
+suspicious	😏
+sutures	🪡
+swag	😏 😎
+swan	=🦢
+swearing	🤬
+sweat	😅 😰 😥 😓 💦 💧
+sweat droplets	=💦
+sweating	🥵
+sweeping	🧹
+swell	🏄
+swerve	👐
+swim	🏊 🛟 👙
+swimmer	🏊
+swimming	🏊 🤽 🥽
+swimsuit	🩱 🩲 🩳
+swirl	🍥
+sword	🤺
+swords	⚔️
+symbols	🤬 🔣
+symmetric	⊖
+sympathy	😮
+synagogue	=🕍
+syringe	=💉
+t-rex	=🦖
+t-shirt	=👕
+table	🏓
+tableware	🥄
+tabs	📑
+tache	🥸
+tack	⊥
+taco	=🌮
+tada	🎉
+taekwondo	🥋
+tag	< > 🏷️
+tai	🍹
+tail	↢ ↣
+tailoring	🪡
+takeout	🥡
+takeout box	=🥡
+taking	🛀
+talisman	🧿
+talk	💬 🦜
+tamale	=🫔
+tanabata	🎋
+tanabata tree	=🎋
+tangerine	=🍊
+tangled	🪢
+tango	💃 🕺
+tao	☯️
+taoist	☯️
+tape	📼
+target	◎ 🎯
+tash	🥸
+taste	😝 🧂
+tasty	😋
+taurus	=♉ 🐂
+taxi	=🚕 🚖
+tbt	📻 📷 📹
+tea	☕ 🫖 🍵 🧋
+teacher	=🧑‍🏫
+teacup	🍵
+teacup without handle	=🍵
+teal	🩵
+teapot	=🫖
+tear	🤣 😂 🥲 😢 😭 😹 😿 💧
+tear-off	📆
+tear-off calendar	=📆
+tears	🥹 😭 😹
+tease	😉
+technologist	=🧑‍💻
+teddy	🧸
+teddy bear	=🧸
+tee	🏌️
+teeth	😀 😃 😁 🥶 🦷 🧛 🦫 🪥
+tegh	🪯
+telephone	=☎️ 📱 📲 📞 📵 📶 📳 📴
+telephone receiver	=📞
+telescope	=🔭
+television	=📺
+tell	🫴
+teller	🏧
+temple	🛕 🕍
+tempura	🍤
+ten	🕙 🕥
+ten o’clock	=🕙
+ten-thirty	=🕥
+tennis	=🎾 🏓 👟
+tension	💆
+tensor	⊗
+tent	=⛺ 🎪
+tentacles	🪼
+terrapin	🐢
+terrestrial	🛸
+test	🧪
+test tube	=🧪
+text	💬
+than	< >
+thanks	🙏 🫂
+thanksgiving	🦃
+the	≒
+theater	🎭
+theatre	🎭
+theme	🛝 🎡 🎢
+theory	⋭
+therapist	🧑‍⚕️
+therapy	💆
+there	∃
+there exists	=∃
+therefore	=∴
+thermometer	=🌡️ 🤒
+thespian	🎭
+think	💭
+thinking	🤔
+thinking face	=🤔
+third	🥉
+this	☝️
+thong	🩴
+thong sandal	=🩴
+thongs	🩴
+thought balloon	=💭
+thoughts	💭
+thread	=🧵 🪡
+three	👌 🤟 🕒 🕞 3️⃣ ³
+three o’clock	=🕒
+three-thirty	=🕞
+throw	🤮 ⛹️ 🤾
+thumb	🫰 👍 👎
+thumbs	👎
+thumbs down	=👎
+thumbs up	=👍
+thunder	⛈️ ⚡
+thunderbolt	⚡
+thunderstorm	⛈️
+thx	🙏
+tichel	🧕
+tick	✅ ☑️ ✔️
+ticket	=🎫 🎟️
+tickets	🎟️
+tie	🪢 👔
+tiger	=🐅 🐯
+tiger face	=🐯
+tilde	=~ ∼ ∽
+tilde operator	=∼
+tilted	🔍 🔎
+timber	🪵
+timer	⌛ ⏳ ⏲️
+timer clock	=⏲️
+times	× ⊗
+tip	↰ ↱ ↲ ↳
+tipping	💁
+tipsy	🥴
+tire	🛞
+tired	😪 😴 😵 😩 😫 🥱 💤 🛌
+tired face	=😫
+tm	™
+tmi	🙉
+to	≡
+toadstool	🍄
+toast	🍞
+toboggan	🛷
+together	🤲 💏 💑
+toilet	=🚽 🪠 🧻 🚹 🚺 🚻 🚾
+toiletry	🪥
+tokyo	🗼
+tokyo tower	=🗼
+tomato	=🍅
+tomb	🪦
+tombstone	∎ 🪦
+tone	` ´
+tongue	=👅 😛 😜 😝 🥵
+toolbox	=🧰
+tooth	=🦷 🍫 🍬
+toothbrush	=🪥
+top	↶ ↷ 🎩 🔝
+top arrow	=🔝
+top hat	=🎩
+tophat	🎩
+torch	🔦
+tornado	=🌪️
+tortoise	〔 〕 🐢
+toss	🤾
+total	☯️
+totally	😲
+touched	🥲
+tough	🪨
+tournament	🤼
+tournois	₶
+towels	🧻
+tower	🗼
+toy	🪀 🧸
+track	🛤️ ⏭️ ⏮️
+trackball	=🖲️
+tracks	🔀
+tractor	=🚜
+trade	™
+trade mark	=™
+trademark	™
+tradesperson	🧑‍🔧
+traffic	🚥 🚦 🚸 ⛔
+train	=🚆 🚂 🚃 🚄 🚅 🚉 🛤️
+trains	🚂
+tram	=🚊 🚃 🚋 🚎
+tram car	=🚋
+tramway	🚡
+trans	🌈 🏳️‍🌈
+transgender	🌈 ⚧️ 🏳️‍🌈 🏳️‍⚧️
+transgender flag	=🏳️‍⚧️
+transgender symbol	=⚧️
+transparent	🪟
+transportation	🛻
+trap	🪤
+trash	🗑️
+tray	📤 📥
+treasure	🪙 🏴‍☠️
+treat	🧁
+treatment	💆
+tree	🌲 🌳 🌴 🎄 🎋
+trend	💹 📈 📉
+triangular	📐 🚩
+triangular flag	=🚩
+triangular ruler	=📐
+triathlon	🏊
+trident	🧜 🔱
+trident emblem	=🔱
+trim	🪚
+trip	🚞 📷 🛄
+triple	‴ ⇚ ⇛ ≡
+triple prime	=‴
+triste	😢
+triumph	😤
+troll	=🧌
+trolley	🚋 🚎 🛒
+trolleybus	=🚎 🚃 🚊 🚋
+trolling	🧌
+troops	🫡
+trophy	=🏆
+tropical	🦩 🐠 🌴 🍍 🥭 🍹
+tropical drink	=🍹
+tropical fish	=🐠
+tropics	🍹
+trouble	😵‍💫
+trousers	👖
+truck	🚒 🛻 🚚 🚛
+true	💯
+trumpet	=🎺
+truth	💯
+tréma	¨
+tshirt	👕
+ttfn	👋
+ttyl	👋 👊
+tub	🛀
+tube	🧪
+tuk	🛺
+tulip	=🌷
+tumbler	🥃
+tumbler glass	=🥃
+tuple	〈 〉
+turban	👳
+turd	💩
+turkey	=🦃 🍗
+turn	🛞
+turtle	=🐢
+tusk	🦣
+tuxedo	🤵
+tv	📺
+twelve	🕛 🕧
+twelve o’clock	=🕛
+twelve-thirty	=🕧
+twin	👯
+twine	🪢
+twins	🧑‍🤝‍🧑 👭 👫 👬 ♊
+twinsies	👯
+twist	🪢
+twisted	🥨
+twister	🌀
+two hearts	=💕
+two o’clock	=🕑
+two-hump	🐫
+two-hump camel	=🐫
+two-thirty	=🕝
+type	🅰️ 🆎 🅱️ 🅾️
+typewriter	'
+typewriter apostrophe	='
+typhoon	🌀
+typing	💬
+tyrannosaurus	🦖
+ufo	👽 👾 🛸
+ugh	😒 🙄 🤌
+ugly	🦢
+uh	😑
+uhh	😒
+ultimate	🥏
+um	😋
+umbrella	=☂️ 🏖️ 🌂 ☔ ⛱️
+umbrella on ground	=⛱️
+umbrella with rain drops	=☔
+umlaut	¨
+umrah	🕋
+unamused	😐 😒
+unamused face	=😒
+unbelievable	😮
+unbounded	♾️
+uncomfortable	🫦
+undead	🧛 🧟
+under	⊰ ⊱ 🐨
+underage	🔞
+underarm	🥎
+underbar	⩣
+undercover	👮
+underdash	_
+underline	_
+underwater	🫧
+underwear	🩲 🩳
+uneven	🥴
+unicorn	=🦄
+uniform	🥋
+unimpressed	😐 😑
+union	=∪ ⋃
+universal	∀ ♾️
+unlock	🔓 🔑
+unlocked	=🔓
+unlucky	🐈‍⬛
+unreal	😮
+unsure	🫤
+unwind	🧖
+up arrow	=⬆️
+up down arrow with base	=↨
+up right diagonal ellipsis	=⋰
+up tack	=⊥
+up!	🆙
+up! button	=🆙
+up-down	↕
+up-down arrow	=↕
+up-left	↖
+up-left arrow	=↖
+up-pointing	↑ ⇅ ▲ △ ▴ ▵
+up-pointing and down-pointing arrows	=⇅
+up-pointing arrow	=↑
+up-right	↗
+up-right arrow	=↗
+upper half circle	=◠
+upper left quadrant circular arc	=◜
+upper right quadrant circular arc	=◝
+uppercase	🔠
+upset	😡 😠 💢 🙍 🙎 🧂
+upside-down	🙃
+upside-down face	=🙃
+upward	💹 📈
+upwards arrow double stroke	=⇞
+upwards arrow from bar	=↥
+upwards arrow tip leftwards	=↰
+upwards arrow tip rightwards	=↱
+upwards button	=🔼
+upwards dashed arrow	=⇡
+upwards double arrow	=⇑
+upwards harpoon barb leftwards	=↿
+upwards harpoon barb rightwards	=↾
+upwards hollow arrow	=⇧
+upwards hollow arrow from bar	=⇪
+upwards paired arrows	=⇈
+upwards two headed arrow	=↟
+urn	⚱️
+usd	$
+utility	🚙
+vacancy	🈳 🈵
+vaccination	💉
+valentine	💌 💘 💝 🌹
+vampire	=🧛 🦇 ⚰️
+van	🚐
+vat	🪣
+vbar	|
+vcr	📼
+vector	⨯
+vector cross product	=⨯
+vegetable	🍅 🍆 🥔 🥕 🫑 🥒 🥜 🫛
+veggie	🫛
+veil	👰
+versus	🆚
+vertical	| ⋮ ▥ ▮ ◍ 🚦 🔃 ⏸️
+vertical ellipsis	=⋮
+vertical line	=|
+vertical traffic light	=🚦
+very	⋘ ⋙
+very much greater-than	=⋙
+very much less-than	=⋘
+vest	🦺
+vhs	📼
+vibrate	🫨
+vibration	📳
+vibration mode	=📳
+vice	🗜️
+victory	✌️ 🏆
+victory hand	=✌️
+vicuña	🦙
+video camera	=📹
+video game	=🎮
+videocassette	=📼
+videogame	🕹️
+view	🪟
+viewer	🫵
+viewing	🎑
+villain	🦹
+vinculum	‾
+violet	🪻
+violin	=🎻
+virgo	=♍ 👧
+virgule	/ ∕ ⁄
+virus	🦟 🦠
+vitamin	🍊 💊
+voip	📞
+volcano	=🌋
+volleyball	=🏐
+voltage	⚡
+volume	🔈 🔉 🔊
+vomit	🤢 🤮
+vomiting	🤮
+vs	🆚
+vs button	=🆚
+vu	🔄
+vulcan	🖖
+vulcan salute	=🖖
+wacky	😜
+waffle	=🧇
+wait	🫷 🫸
+waiting	⏳ ⏰
+walk	🚶 👣
+walking	🧟 🚶
+wall	🧱
+wand	🪄
+waning	🌖 🌘
+waning crescent moon	=🌘
+waning gibbous moon	=🌖
+war	🥷 🪖
+ward	◉
+warning	=⚠️
+warrior	🪖
+waste	🗑️
+wastebasket	=🗑️
+watch	=⌚ 🙈
+water buffalo	=🐃
+water closet	=🚾
+water pistol	=🔫
+water wave	=🌊
+watermelon	=🍉
+waterpolo	🤽
+wave	↜ ↝ ↭ 👋 🌊
+waves	🏄
+waving	🏴 🏳️
+waving hand	=👋
+wavy	🥴 〰️
+wavy dash	=〰️
+waxing	🌒 🌔
+waxing crescent moon	=🌒
+waxing gibbous moon	=🌔
+way	🤯 😲 🌌
+wc	🚹 🚺 🚻 🚾
+wealthy	🧐
+weapon	🔪 🏺 🔫 🗡️ ⚔️ 🪃 🏹 🛡️
+wearing	👳
+weary	😩 🙀
+weary cat	=🙀
+weary face	=😩
+web	🕸️ 🌐
+wedding	=💒 🤵 👰 💍 💎
+wedge	^ ∧ 🧀
+weekend	👕 👖
+weight	🏋️ ⚖️
+weightlift	💪
+weightlifter	🏋️
+weights	🏋️
+weird	😒
+weirdo	😜
+welding	🥽
+well	❤️‍🩹 👏
+west	↸ ⇖ ⇙ ⬅️
+wet	💦
+whack	/ \
+whale	=🐋 🐳
+what	🤨 😳 😦 😧 🤌
+wheat	🍞
+wheel	=🛞 🎡 ☸️
+wheel of dharma	=☸️
+wheelchair	🧑‍🦼 🧑‍🦽 🦽 🦼 ♿
+wheelchair symbol	=♿
+wheels	🛹
+where	🏠 🏡
+whew	😥
+whine	🙎
+whirlwind	🌪️
+whiskers	🧔
+whiskey	🥃
+whisky	🥃
+whisper	😮‍💨
+whistle	😮‍💨
+white cane	=🦯
+white circle	=⚪
+white exclamation mark	=❕
+white flag	=🏳️
+white flower	=💮
+white hair	=🦳
+white heart	=🤍
+white large square	=⬜
+white medium square	=◻️
+white medium-small square	=◽
+white question mark	=❔
+white small square	=▫️
+white square button	=🔳
+white-collar	🧑‍💼
+who	🤷
+whoa	🫨 😵‍💫 😮 😯
+whoops	🤭
+why	🥺
+wi-fi	🛜
+wicked	🖤
+wifi	🛜
+wild	🥦
+wildcard	* 🃏
+wilted	🥀
+wilted flower	=🥀
+win	😎 🌟 🏆 👑 💰 🏁
+wind	🍃 🌬️ 🎐
+wind chime	=🎐
+wind face	=🌬️
+window	=🪟
+wine	🍷
+wine glass	=🍷
+wing	=🪽
+wings	🧚 💸
+wink	😉 😜
+winking	😉 😜
+winking face	=😉
+winking face with tongue	=😜
+winks	😉
+winner	🏅
+winning	🏆
+wireless	=🛜
+wise	🧓 👴 👵 🦉
+wisent	🦬
+wish	🤲
+wishbone	🦴
+wishes	🧞
+witch	🧙 🪄 🧹
+with	↨ ▢ ▤ ▥ ◍ ◷
+witness	👁️‍🗨️
+wizard	🧙 🪄
+wlan	🛜
+woah	😵‍💫 😯 😱
+wolf	=🐺
+woman	=👩
+woman and man holding hands	=👫
+woman dancing	=💃
+woman with headscarf	=🧕
+woman’s	👚 👡 👢 👒
+woman’s boot	=👢
+woman’s clothes	=👚
+woman’s hat	=👒
+woman’s sandal	=👡
+women	👭
+women holding hands	=👭
+women’s	🚺
+women’s room	=🚺
+won	=₩ 😤
+wonder	💭
+wondering	🤔
+wood	=🪵 🪓
+woodwind	🪈
+woohoo	🎉 🎊
+wool	🐑 🦙
+wooly	🦣
+woozy	🥴 😵‍💫
+woozy face	=🥴
+work	💦 👷
+worker	🧑‍⚕️ 🧑‍🏭 🧑‍💼 👷
+worker’s	⛑️
+workout	💦 🏋️
+world	🌍 🌎 🌏 🌐 🗺️
+world map	=🗺️
+worldwide	🌐
+worm	=🪱
+worried	😟 😨 🫦
+worried face	=😟
+worry	😟 🫦
+worship	🛐
+wow	🤩 🫨 😮 😳 😦 😧
+wrap	🌯
+wrapped	🫔 🎁
+wrapped gift	=🎁
+wrapper	🍬
+wrench	=🔧 🛠️
+wrestle	🤼
+wrestling	🤼
+write	✍️
+writing	✍️ 📔
+writing hand	=✍️
+wry	😼
+wtv	🫥 🫤
+x-ray	=🩻
+xmas	🎅 🤶 🧑‍🎄
+xnor	⊙
+xor	^
+xray	🩻
+yacht	⛵
+yang	☯️
+yarn	=🧶
+yawn	😴 🥱
+yawning	🥱
+yawning face	=🥱
+yay	😃 👏
+yellow	💛 🚕 🚖 🔰 🟡 🟨
+yellow circle	=🟡
+yellow heart	=💛
+yellow square	=🟨
+yen	=¥ 💴 💹
+yen banknote	=💴
+yes	🫡 👍
+yikes	😰 😓
+yin	☯️
+yin yang	=☯️
+yinyang	☯️
+yo	👋
+yo-yo	=🪀
+yoga	🧘
+yogi	🧘
+yolo	😜 😝 💀 ⏳ 🎆
+york	🗽
+young	👶 🧒 👦 👧 🌱
+younger	🧒 👦 👧
+yuan	¥
+yum	😋 🍴
+yummy	😋 🍴
+yup	💯
+yurt	🛖
+yuèbǐng	🥮
+zany	🤪
+zany face	=🤪
+zap	⚡
+zebra	=🦓
+zen	😌 🧘
+zero	📥 0️⃣
+zigzag	↯
+zip	🤐 🤌
+zipper	🤐
+zipper-mouth	🤐
+zipper-mouth face	=🤐
+zombie	=🧟
+zoo	🐅 🐆 🐃 🐏 🐊
+zoom	🏎️
+zzz	=💤 😴 🥱 🛌
+zōri	🩴
+×	✖️ ❌ ❎
+÷	➗
+−	➖
+♪	🔣
+✓	✅ ☑️ ✔️
+〒	🔣
+#zh
+!!	‼️
+!?	⁉️
+10:00	🕙
+10:30	🕥
+11:00	🕚
+11:30	🕦
+12:00	🕛
+12:30	🕧
+18禁	=🔞
+1:00	🕐
+1:30	🕜
+24 小时	🏪
+2:00	🕑
+2:30	🕝
+3.5英寸	💾
+3:00	🕒
+3:30	🕞
+4:00	🕓
+4:30	🕟
+5:00	🕔
+5:30	🕠
+6:00	🕕
+6:30	🕡
+7:00	🕖
+7:30	🕢
+8 球制桌球	🎱
+8:00	🕗
+8:30	🕣
+8号球	🎱
+9:00	🕘
+9:30	🕤
+@ 符号	=@
+ab	🆎
+abc	🔤
+abcd	🔠 🔡
+ab型血	=🆎
+atm	🏧
+a型血	=🅰️
+bb 机	📟
+btc	₿
+b型血	=🅱️
+cd	💿
+cl	🆑
+cl按钮	=🆑
+cool	🆒
+cool按钮	=🆒
+dna	=🧬
+dvd	=📀
+free	🆓
+id	🪪 🆔
+id按钮	=🆔
+koko	🈁
+k歌	🎤
+lgbt	🌈
+lol	😆 😂
+lolol	🤣
+md	💽
+minidisk	💽
+mini光盘	💽
+new按钮	=🆕
+ng	🆖
+ng按钮	=🆖
+n元乘积	=∏
+n元交集	=⋂
+n元并集	=⋃
+n元求和	=∑
+n元逻辑或	=⋁
+o 型血	=🅾️
+ok	=👌 🙆 🆗
+ok 手势	👌
+ok手势	=🙆
+ok按钮	=🆗
+ok绷	🩹
+on	🔛
+on! 箭头	=🔛
+o型血	🅾️
+o形	⭕
+pc	💻 🖥️
+pga	🏌️
+sa	🈂️
+soon 箭头	=🔜
+sos	🆘
+sos按钮	=🆘
+suv	🚙
+t恤	=👕
+u 型	🧲
+ufo	👽 👾 🛸
+up按钮	=🆙
+v 型臂章	🔰
+vhs	📼
+vs	🆚
+vs按钮	=🆚
+v形图案	🔰
+wc	😻 🚽 🚻
+wi-fi	🛜
+wlan	🛜
+x 射线	🩻
+x射线	=🩻
+一	1️⃣
+一心多用	🤹
+一条面包	🍞
+一杯奶	=🥛
+一杯威士忌	🥃
+一点	=🕐 🤏
+一点半	=🕜
+一点点	🤏
+一片式	🩱 🩲
+一片比萨	🍕
+一片派	🥧
+一片蛋糕	🍰
+一男一女	👫
+一百分	=💯
+一箭穿心	💘
+一脚蹬	🥿
+一言为定	🤝
+一锅食物	=🍲
+一面老一面嫩的煎蛋	🍳
+七	7️⃣
+七夕	🎋
+七夕树	=🎋
+七点	=🕖
+七点半	=🕢
+万圣节	👻 🧛 🧟 🐈‍⬛ 🍫 🍬 🎃
+万字夹	📎 🖇️
+万龙属	🦕
+三	3️⃣
+三冠	🏇
+三叉戟	🧜 🔱
+三叉戟徽章	=🔱
+三叶草	=☘️
+三撇	=‴
+三日月	🌒
+三明治	=🥪
+三点	=🕒
+三点半	=🕞
+三点式	👙
+三种	🤟
+三线	≡
+三脚鸡	🛺
+三角尺	=📐
+三角形	🔺 🔻
+三角旗	=🚩
+三角裤	=🩲
+三蹦子	🛺
+三轮摩托车	=🛺
+三颗爱心的笑脸	🥰
+上	↑ ⇅ ▲ ⬆️ 🔼 ⏫
+上一个	⏮️
+上一个音轨按钮	=⏮️
+上一曲	⏮️
+上一首	⏮️
+上丁字	=⊥
+上下	↕
+上下箭头	=↕
+上下起落	🪀
+上划线	=‾
+上升	📈
+上半圆圈	=◠
+上半实心的圆圈	=◓
+上学	🎒
+上左下右两个箭头	=⇆
+上弦月	=🌓 🌛
+上扬	💹
+上标	⁻ ¹ ² ³
+上标1	=¹
+上标2	=²
+上标3	=³
+上标减号	=⁻
+上涨	💹 📈
+上涨图表	📈
+上涨趋势线	📈
+上班	💼
+上衣	🎽
+上锁	🔒
+上面是向右箭头,下面是向左箭头	=⇄
+上面是向右鱼叉,下面是向左鱼叉	=⇌
+上面是向左鱼叉,下面是向右鱼叉	=⇋
+上面是头带杠的向左箭头,下面是头带杠的向右箭头	=↹
+下	↓ ⇅ ▼ 🔽 ⏬ 🔻
+下一个	⏭️
+下一个音轨按钮	=⏭️
+下一曲	⏭️
+下一首	⏭️
+下划线	_
+下半圆圈	=◡
+下半实心的圆圈	=◒
+下弦月	=🌗 🌜
+下投	🫳
+下拐的向右箭头	=↴
+下横线	_
+下次吧	😥
+下跌	📉
+下跌图表	📉
+下跌趋势线	📉
+下跪	🧎
+下跪者	=🧎
+下降	📉
+下雨	=🌧️ 🌦️ 🌂 ☔ ⛱️
+下雪	=🌨️ ⛄ 🛷
+不信任	🤨
+不允许	🙅
+不关心	🤷
+不准	🚫
+不可以	😲
+不可能	🤯 🙅
+不可说	🤭
+不吉利	🐈‍⬛
+不后于	=⊁
+不大于	=≯
+不好意思	🙇
+不安	😨
+不小于	=≮
+不尽根	√
+不屑	😒
+不属于	=∉
+不属于正规子群或等于	=⋭
+不开心	🙁 🙍 🙎
+不强制	=⊮
+不懂	😕
+不收费	🆓
+不敢置信	🤨
+不敢苟同	🙄
+不明飞行物	🛸
+不服	😒
+不死族	🧛 🧟
+不满	=☹️ 🙍
+不爽	☹️ 😤 😠 🤬 🙍
+不爽的脸	😒
+不相信	🫤
+不相等	≠
+不知道	🫴 🤷
+不确定	😕 🫤
+不等	≠ ≥
+不等于	=≠
+不等式	≤
+不舒服	🤮 🫦
+不行	🙅
+不许	🚫
+不许看	🙈
+不许说	🙊
+不说	=🤭
+不赞同	🤨
+不赞成	👎
+不通过	🙅
+不高兴	=😒 😟 🙁 ☹️ 😞 😠 🙎
+不高兴的脸	🙁
+与号	=&
+丑小鸭	🦢
+专家	🤓
+专注	😣
+专辑	💿
+世界	🌍 🌎 🌏 🌐 🗺️
+世界地图	=🗺️
+丘比特	💘
+东	➡️
+东京	🗼
+东京塔	=🗼
+东北	↗
+东北双箭头	=⇗
+东南	↘
+东南双箭头	=⇘
+东正教	☦️
+东正教十字架	=☦️
+丝带	🎀 🎗️
+两个	‼️
+两个人手牵手	🧑‍🤝‍🧑
+两个向上箭头	=⇈
+两个向下箭头	=⇊
+两个向右箭头	=⇉
+两个向左箭头	=⇇
+两个女人	👭
+两个男人	👬
+两点	=🕑
+两点半	=🕝
+两眼不平	🥴
+两颗心	=💕
+严格等价于	=≣
+严禁	🚫 🚳 🚭 🚯 🚷 📵 🈲
+丧礼	⚱️
+个人电脑	💻 🖥️
+中东蔬菜球	🧆
+中国	🐉 ¥
+中小	◾
+中小 正方形	◽
+中式外卖	🥡
+中心	🫀 💠
+中性	🧒 🧑 🧓
+中指	🖕
+中暑	🥵
+中止	🫷 🫸
+中点	·
+中秋	🎑
+中秋节	🥮
+中空荚状方括号	〖 〗
+中空角括号	『 』
+中空透镜状方括号	〖 〗
+中等	🔉 ◼️ ◻️
+中等音量	🔉
+中等音量的扬声器	=🔉
+中线水平省略号	=⋯
+中间	·
+中音量	🔉
+中音量扬声器	🔉
+中餐	🍴
+串	🍢 🍡
+为什么	🤌 ❓ ❔
+主厨	🔪
+主意	💡
+主题符号	#
+主食	🍚
+举双手	=🙌
+举手	=🙋 ✋ 🙌
+举手的人	🙋
+举拳	✊
+举白旗	🏳️
+举起	🤚
+举起张开的手掌	🖐️
+举起手	=✋
+举起手背	🤚
+举起拳头	=✊
+举起的手	✋
+举重	=🏋️
+举重的人	🏋️
+举重运动员	🏋️
+举铁	🏋️
+举黑旗	🏴
+义肢	🦾 🦿
+乌云蔽日	⛅
+乌贼	=🦑
+乌鸦	🐦‍⬛
+乌龙茶	🍵
+乌龟	🐢
+乐翻了	🤣
+乐谱	=🎼 🎵 🎶
+乐队	🪈
+乒乓	🏓
+乒乓球	=🏓
+乘	=✖️ ❌ ❎
+乘以	×
+乘号	=× ✖️ ❎
+乘法	×
+乘积	×
+乘雪橇	🛷
+九	9️⃣
+九点	=🕘
+九点半	=🕤
+乡村家园	🏠 🏡
+书	=📚 📔 📕 📖 📗 📘 📙
+书包	=🎒
+书呆子	🤓
+书呆子脸	=🤓
+书本	📕 📖 📗 📘 📙 📚
+书本合起	📕
+书签	=🔖 📑
+书签页标签	📑
+书籍	📚
+乳制品	🧈
+乳房	🤱
+乳液	🧴
+乳液瓶	=🧴
+乳牛	🐮 🐄
+二	2️⃣
+二头肌	💪
+二重积分	=∬
+亏凸月	=🌖
+亏眉月	🌘
+云	=☁️
+云彩	☁️
+云朵	☁️
+互联网	🛜
+五	5️⃣
+五彩纸屑	🎊
+五彩纸屑球	=🎊
+五指	✋
+五月节	🪅
+五点	=🕔
+五点半	=🕠
+五线谱	🎼 🎵 🎶
+五角星	⭐
+井号	=#
+井盖	🕳️
+亚军	🥈
+亚洲	🌏
+亚澳	🌏
+交叉	🤞 ⚔️ 🔀 ❌
+交叉口	🚦
+交叉放置的剑	=⚔️
+交叉旗	=🎌
+交叉的手指	=🤞
+交叉股骨	☠️
+交警	👮
+交通	🚸 ⛔ 🚳
+交通工具	🛻
+交通灯	🚥 🚦
+交集	=∩
+产品	™
+享受按摩的人	💆
+亮	🔆
+亮度	🔅 🔆
+亲亲	=😗 😘 😚 😙 😽 💗
+亲亲猫	=😽
+亲吻	=💏 😗 💋
+亲子	👪
+人偶	🎎
+人像	=👤
+人字形图记	🔰
+人字形标记	〈 〉 ^
+人字拖	🩴
+人民币	¥
+人的拥抱	=🫂
+人马座	🏹 ♐
+人鱼	=🧜
+亿万富翁	🚤
+介于	=≬
+介绍	💁
+仓鼠	=🐹
+仓鼠头	🐹
+仔细听	👂
+付钱	💰
+仙人掌	=🌵
+仙女	🧚
+仙子	🧚
+企鹅	=🐧
+伊斯兰	🕌 🕋 ☪️
+休旅车	🚙
+休闲	👖
+休闲服装	👕
+休闲车	🚙
+优步	🚖
+优雅	💃 🌹
+会堂	🕍
+会计	🧾
+会面	🤝
+伞	=☂️ 🏖️ 🌂 ☔ ⛱️
+传动	⚙️
+传呼机	📟
+传唤	👮
+传播	📰
+传真	📠
+传真号	📠
+传真机	=📠
+伤口	🩹
+伤心	😟 😢 💔
+伦敦	💂
+伪装	🥸
+伪装的脸	=🥸
+伸出手指	🫵
+伸手	🫱 🫲
+伸手给小费	💁
+位子	💺
+位置	📍
+低	🔅
+低亮度	🔅
+低亮度按钮	=🔅
+低右双引号	=„
+低右撇号	=‚
+低吼	🐻
+低引号	‚ „
+低线	=_
+低能量	🪫
+低落	🙎
+低音量扬扬声	🔈
+低音量的扬声器	=🔈
+住嘴	🤐
+住宅	🏘️
+住家	🏠 🏡
+佐料	🧄 🧅
+佐料瓶	🧂
+体操	🤸
+体温计	🤒
+体育	🤺 ⛹️ 🤸 🤼 🤽 🤾
+体育竞技	🚵
+体育馆	=🏟️
+佛	☸️
+佛寺	🛕
+佛拉门戈	💃 🕺
+佛教	🪷 🛕
+你	🫵
+你到底在说什么	🤌
+你好	👋
+佳节	🎑
+侠客	🥷
+侦探	=🕵️
+侧手翻	=🤸
+便便	🪠
+便利店	=🏪
+便当	🍱
+便当盒	🍱
+便携	💾
+便条	📝
+便条簿	📝
+便笺	📝
+便鞋	🥿
+俄罗斯	₽
+俄罗斯卢布	₽
+俄罗斯套娃	🪆
+俄罗斯娃娃	🪆
+保姆	🧑‍🍼
+保密	㊙️
+保护	🪬
+保湿乳液	🧴
+保留	🈯
+保龄球	=🎳
+信	💌 📮
+信仰	🪯
+信件	✉️ 📧 📨 📩 📤 📥
+信号	📶
+信号强度条	=📶
+信号接收	📡
+信号灯	🚥 🚦
+信封	=✉️ 🧾 📧 📨 📩
+信息	=ℹ️ 💁 ✉️
+信息中心	ℹ️
+信用	💳
+信用卡	=💳
+信箱	📫 📪 📬 📭 📮
+信箱关闭红旗放下	📪
+信箱打开	📭
+信箱打开红旗升起	📬
+信箱打开红旗放下	📭
+修剪	✂️ 🪚
+修复受伤的心灵	=❤️‍🩹
+修指甲	💅
+修理	🔨
+修补	❤️‍🩹
+俱乐部	🍷 🍸 🍹
+倍数	×
+倒三角	∇ 🔻
+倒出	🫗
+倒回	⏪
+倒垃圾	=🚮
+倒置	¡ ¿
+倒置的感叹号	=¡
+倒置的问号	=¿
+倒置躺倒s	=∾
+倒脸	=🙃
+倒转	🔄 ◀️
+倒退按钮	=◀️
+倒钩在上的向右鱼叉	=⇀
+倒钩在上的向左鱼叉	=↼
+倒钩在下的向右鱼叉	=⇁
+倒钩在下的向左鱼叉	=↽
+倒钩在右的向上鱼叉	=↾
+倒钩在右的向下鱼叉	=⇂
+倒钩在左的向上鱼叉	=↿
+倒钩在左的向下鱼叉	=⇃
+倔强	🫏
+借记卡	💳
+倦容	😫
+值机	🛫
+倾倒	🫗
+倾倒液体	=🫗
+倾斜	/
+假笑	😏
+偏微分	=∂
+做好	☑️
+做成心形的双手	=🫶
+做菜	🍳 🍽️
+做饭	🧑‍🍳
+停	✋
+停止	🫷 🫸 🛑 ⏸️ ⏹️
+停止按钮	=⏹️
+停止标志	=🛑
+停车	🅿️
+停车按钮	=🅿️
+健康	🍎 🫚
+健美者	🏋️
+健行	🥾
+健身房	💪
+偷看	=🫣
+偷窥	🫣
+储物柜	🛅
+傲慢	=😤
+傻	🪿
+傻瓜	🪿
+傻笑	🤭
+僵尸	=🧟
+儿童	=🧒 👦 👧 👼
+儿童不宜	🔞
+儿童过街	=🚸
+元	¥
+元符号	=¥
+元素	∈
+元组	〈 〉
+元音变音	¨
+兄弟	👨
+充满	🫃 🫄
+先于	=≺
+光	🕯️ 🔦 🏮
+光亮	🧨
+光头	🦲
+光明节	🕎
+光环	😇
+光盘	=💿 💽 📀
+光碟	📀
+光线	☀️
+光荣花	🏵️
+克尔白	=🕋
+克鲁赛罗	=₢
+免费	🆓 🈚
+免费按钮	=🆓
+免费电话	➿
+免钱	🈚
+兑换	💱
+兔	🐰 🐇
+兔子	=🐇
+兔子头	=🐰
+兔子服	👯
+兔宝宝	🐰
+兔耳朵	👯
+入场券	=🎟️ 🎫
+入定	😣
+入睡	🛌
+全倒	🎳
+全球	🌎 🌏 🌐
+全称量词	=∀
+全等	=≌
+全网无阻	⛹️
+全麦面包	🍞
+八	8️⃣
+八分音符	=♪ 🎵 🎶
+八卦	💁
+八字结	🪢
+八戒	🐷
+八点	=🕗
+八点半	=🕣
+八爪	🐙
+八芒星	✳️
+八角形	🛑
+八角星	=✴️
+八轮辐星号	=✳️
+八边形	🛑
+公主	=👸
+公事包	💼
+公交	🚌 🚍
+公交站	🚏
+公交车	=🚌
+公交车站	=🚏
+公共广播	📢
+公共汽车	🚌 🚍 🚎 🚐
+公共汽车站	🚏
+公园	🏞️
+公墓	🪦
+公安	👮
+公平	⚖️
+公文包	=💼
+公正	⚖️
+公牛	=🐂 ♉
+公羊	=🐏 ♈
+公路	🛣️
+公鸡	=🐓
+六	6️⃣
+六点	=🕕
+六点半	=🕡
+六芒星	=✡️ 🔯
+六芒星加圆点	🔯
+六角形风琴	🪗
+六角括号	〔 〕
+六角星	✡️ 🔯
+关东煮	=🍢
+关机	📴
+关系上先于	=⊰
+关系上后于	=⊱
+关闭	📴
+关闭手机	📴
+兴奋	🤩 🤸 🎉
+兴建	🏗️
+兵	=♟️
+内向	🫥
+内心活动气泡	=💭
+内积	=⨼
+内裤	🩲 🩳
+内部	💠
+再利用	♻️
+再次	🔄
+再生	♻️
+再见	👋 🫂
+冒冷汗	😓
+冒号	=:
+冒汗	🥵 😓
+写	✍️
+写作	📔
+写字	=✍️ ✒️ 🖋️
+写字夹板	📋
+写字板	📋
+写字楼	🏢
+军事	🪖
+军功章	=🎖️
+军用	🪖
+军用头盔	=🪖
+军警	🔰
+军队	🫡 🎖️ 🪖
+农作	🧺
+农作物	🌽
+农民	=🧑‍🌾
+冠军	🏆
+冥想	🙇 🧘
+冰	🍧 🍨 🧊
+冰上溜石	🥌
+冰冷	🧊
+冰刀	⛸️
+冰块	=🧊
+冰壶	=🥌
+冰山	🧊
+冰柱	🥶
+冰沙	🍧
+冰淇淋	=🍨 🍦
+冰激凌	🍨
+冰球	=🏒
+冰球杆	🏒
+冲泡	🫖
+冲浪	=🏄
+冲浪的人	🏄
+冲浪者	🏄
+冷	🥶 😓 🧊 🏔️ ❄️ 💧 🧣 🧥
+冷冰冰	🥶
+冷却	🧊
+冷汗	=😰 😅
+冷漠	=😐
+冷笑	🫠 😏
+冷脸	=🥶
+冷饮	🧊
+冻	🥶
+冻僵	🥶
+净化	⚗️
+凉	🪭
+凉快	🪭
+凉鞋	🩴 👡
+凋谢	🥀
+减	=➖ −
+减去	−
+减号	=− ⁻ ➖
+减或加	=∓
+凝视	🫣
+几何	🔴 ◼️ ◽ ▪️ 🔲
+几何图形	▪️ 🔲
+凭据	🧾
+凭证	🪪
+出入口	🚪
+出冷汗	😥
+出境	🛫
+出拳	=👊
+出汗	😅 🥵
+出租车	=🚕 🚖
+击剑	🤺
+击剑选手	=🤺
+击掌	🖐️ ✋ 🫷 🫸 🙌
+刀	🍽️ 🍴 🔪 🪒
+刀叉	=🍴
+刀叉与盘	🍽️
+分号	=; ؛
+分数斜线	=⁄
+分隔	🗂️
+分隔卡	🗂️
+分音符	¨
+分音符号	=¨
+切	🪓
+划掉	/
+划桨	🚣
+划船运动	🚣
+划艇	=🚣
+创可贴	=🩹
+创意	🎨
+刨冰	=🍧
+利事	🧧
+利是	🧧
+利牙	🧛
+别墅	=🏡
+别看	🙈
+别针	🧷
+刮	🪒
+刮刀	🪒
+到站	🚆 🚈
+到达	🛬
+制作	⏺️
+制服	🥋
+刷	🖌️ 🪥
+刷卡	💳
+刷子	🪥
+刷新	🔃 🔄
+刺客	🥷
+刺毛	🪼
+刺猬	=🦔
+剃刀	🪒
+剃须刀	=🪒
+前台	=💁
+前门	🚪
+剑	† ‡ 🤺 🗡️ ⚔️
+剑号	=† ‡
+剧院	🎭 🎦
+剪	✂️
+剪刀	=✂️
+剪头	💇
+剪子	✂️
+剪影	🗣️ 👤 👥
+剪裁	✂️
+剪贴板	=📋
+剪贴簿	📋
+割	🈹
+剽窃	🦜
+劈	🪓
+力量举重	🏋️
+办公	📁 📂
+办公室	💼
+办公楼	=🏢
+加	=➕ +
+加号	=+ ➕
+加框的照片	🖼️
+加油	⛽
+加油站	⛽
+动物园	🐅
+动车	🚄 🚅
+助听器	🦻
+勋章	🎖️
+勤劳	🐝
+勺	🥄
+勺子	🥄
+勾	✅
+勾号	=✔️ ✅ ☑️
+勾号按钮	=✅
+勾选	☑️
+勾选框	=☑️
+包	👝 🛍️ 🎒 💼
+包包	👜
+包含	∈
+包含为成员	=∋
+包含实心圆圈的空心圆圈	=◉
+包含实心方形的空心方形	=▣
+包含实心菱形的空心菱形	=◈
+包含空心圆圈的实心方形	=◙
+包工头	👷
+包礼物	🎁
+包紧	🧣
+包装	🧳 🎁
+包裹	=📦
+包谷	🌽
+匆忙	🏃
+匕首	=🗡️
+化妆	💄 🪞
+化妆包	👝
+化妆品	💄
+化学	⚗️ 🧪
+化学家	🧑‍🔬 🧪
+化疗	🦲
+北	⬆️
+北极	🐻‍❄️
+北极熊	=🐻‍❄️
+匙	=🥄
+匙子	🥄
+匮乏	🤌
+匹诺曹	🤥
+医学	💉 ⚕️
+医生	😷 🧑‍⚕️ 🏥 🥼 💉 💊 🩺 🩻
+医疗	🩸 🩺 🩻 ⚕️
+医疗标志	=⚕️
+医药	🏥
+医院	=🏥
+十	👐
+十一点	=🕚
+十一点半	=🕦
+十二点	=🕛
+十二点半	=🕧
+十亿	💰
+十字	⛑️ ⚔️ ➕
+十字架	=✝️ † ☦️
+十点	=🕙
+十点半	=🕥
+千分号	=‰
+千分比	‰
+升号	=♯
+升天	🪽
+升旗	🚩
+升降机	🛗
+升音符	♯
+午餐	🍴
+半死不活	🧟
+半身	👤 👥
+半身像	👤 👥
+华丽	🦩
+华夫饼	=🧇
+协议	🤝
+单价记号	@
+单峰	🐪
+单峰驼	🐪
+单引号	' ‘ ’
+单曲循环	🔂
+单板	🏂
+单板滑雪	🏂
+单独	🔘
+单环	➰
+单眼	👁️
+单眼镜	🧐
+单车	🚴 🚵 🚲
+单轨	=🚝
+单轨电车	🚈 🚝
+单选按钮	=🔘
+单选钮	🔘
+卖弄	🦚
+卖点	🪝
+南	⬇️
+南极	🐧
+南极洲	🐧
+南瓜	🎃
+南瓜派	🥧
+南瓜灯	=🎃
+博物馆	🖼️ 🎨
+卡	💳
+卡博	🍢
+卡士达	🍮
+卡尔萨	🪯
+卡拉ok	🎤
+卡片	📇 🗃️
+卡片盒	=🗃️
+卡片相机	📷
+卡片索引	=📇
+卡牌	🎴
+卡牌索引	📇
+卡车	🛻 🚚 🚛
+卢布	₽
+卢布符号	=₽
+卢比	=₨ ₹
+卧底	👮
+卫兵	=💂
+卫士	💂
+卫星	=🛰️ 📡
+卫星天线	=📡
+卫星接收天线	📡
+卫星碟形天线	📡
+卫生	🪥
+卫生工作者	=🧑‍⚕️
+卫生纸	🧻
+卫生间	=🚻 🚽 🚹 🚺 🚾
+印刷机	🖨️
+印度	🥻 🕉️
+印度卢比	₹
+印度卢比符号	=₹
+印度寺庙	=🛕
+印度教	🪷 🕉️
+印度油灯	=🪔
+印象深刻	🤯
+危险	⚡
+卷发	=🦱
+卷心菜	🥬
+卷曲	📃
+卷曲环	=➰
+卷毛狗	🐩
+卷烟	🚬
+卷盘	🧵
+卷纸	=🧻 📜
+卷起	🗞️
+卷起的报纸	🗞️
+卷轴	=📜
+卷边	📃
+卷饼	🌮 🌯
+厄米共轭矩阵	=⊹
+压制	🧯
+压缩	🗜️
+压马路	🚶
+厕所	=🚾 🚽 🚹 🚺 🚻
+原	=⊶
+原子	⚛️
+原子笔	🖊️
+原子符号	=⚛️
+原木	🪵
+原驼	🦙
+厨师	=🧑‍🍳
+参考标记	=※
+叉	🍽️ 🍴 ❎
+叉号	=❌
+叉号按钮	=❎
+叉骨	🦴
+及格	🈴
+友谊	🫂
+双	‡
+双s	§
+双交集	=⋒
+双人像	=👥
+双人舞	👯
+双剑	⚔️
+双剑号	=‡
+双卷曲环	=➿
+双叹号	‼️
+双子	♊
+双子座	=♊ 👬
+双尖括号	《 》
+双峰	🐫
+双峰骆驼	=🐫
+双引号	“ ” „
+双性	🏳️‍🌈
+双性恋	🌈
+双感叹号	=‼️
+双手	🙌 👐
+双手合十	=🙏
+双掌	🤲
+双掌向上	🤲
+双条形	⏸️
+双环	➿
+双眼	=👀
+双箭头	⏩ ⏪ ⏫ ⏬
+双线等于或大于	=⪚
+双耳瓶	=🏺
+双胞胎	👯
+双鱼	♓
+双鱼座	=♓ 🐟
+反向斜线	\
+反对	👎 🙅
+反射	🪞
+反射镜	🪞
+反弹	🪃
+反手	👈 👉 👆 🖕 👇
+反手食指向上指	=👆
+反手食指向下指	=👇
+反手食指向右指	=👉
+反手食指向左指	=👈
+反斜杠	=\
+反白项目符号	=◘
+反转波浪号	=∽
+发件箱	=📤
+发传真	📠
+发信	📩 📤
+发光	🪼 🌟
+发出	📩
+发型	💇
+发夹	=🪮
+发射	🚀
+发明	🧑‍💻
+发火	😡
+发烧	=🤒 🥵 🦟
+发热	🥵 🦟
+发票	🧾
+发芽	🌱
+发言	💬
+发誓	🤬
+发财	=🤑
+发送	📨 📩 📤
+发邮件	📩 📤
+发飙	😡
+取款机	=🏧
+取消	✖️ ❌ ❎
+取消锁定	🔓
+受伤	=🤕 🩹 🩼
+受骗者	♟️
+变形虫	🦠
+变现	💰
+口	👄
+口水	😋 🤤
+口红	👄 🫦 💄
+口罩	😷
+古典	🏛️
+古典建筑	=🏛️
+古建筑	🏛️
+古板	🧐
+古灵精怪	😜
+古老的钥匙	🗝️
+句号	。
+句点	=.
+只煎一面老	🍳
+叫车	🚖
+召唤	🫴 🧙
+叮当	🔔
+可	🉑
+可以	👌
+可以喝的	🚰
+可怕	😝
+可怜兮兮的眼神	🥺
+可接受	🉑
+可爱	🩷 🩵
+可达性	🛗
+台式	🖥️
+台式电脑	=🖥️
+台球	=🎱
+台球台	🎱
+台钟	🕰️
+台阶	🪜
+台风	=🌀
+右	» → ⇆ 🫱 ➡️ ▶️
+右上	↗
+右上对角线省略号	=⋰
+右上弯	⤴️
+右上弯箭头	=⤴️
+右上箭头	=↗
+右上象限圆弧	=◝
+右上象限实心的圆圈	=◔
+右上象限空心圆圈	=◷
+右上象限空心方形	=◳
+右下	↘
+右下三角	=◿
+右下对角线省略号	=⋱
+右下弯	⤵️
+右下弯箭头	=⤵️
+右下箭头	=↘
+右下象限圆弧	=◞
+右中空角括号	=』
+右中空透镜状方括号	=〗
+右倾愤怒对话框	🗯️
+右六角括号	=〕
+右半实心圆圈	=◗
+右半实心的圆圈	=◑
+右双尖括号	=》
+右双引号	=”
+右尖括号	=〉
+右手	🫱
+右括号	=)
+右撇号	=’
+右斜的放大镜	=🔎
+右方括号	=]
+右燕尾号	=»
+右花括号	=}
+右角括号	=」
+右转弯	↩
+右转弯箭头	=↩
+右黑色透镜状方括号	=】
+叶	🍂
+叶子	🍃
+叶状	🔰
+号	📯
+号角	🥳 📯
+叹号	❣️ ‼️ ⁉️ ❕ ❗
+叹号加问号	⁉️
+叹息	😮‍💨
+叹气	😮‍💨
+吃	🍔 🍴
+吃吃傻笑	🤭
+吃惊	=😮 😯 ‼️ ⁉️ ❕ ❗
+吃撑	🫃 🫄
+吃早餐	🍴
+吃药	💊
+吃角子老虎	🎰
+吃饭	🍴
+合	🈴
+合上	📕
+合上的书本	=📕
+合上的锁	=🔒
+合掌	🙏
+吉他	=🎸
+吊牌	🏷️
+同好	👯
+同心圆	=◎
+同志	🌈
+同性	🏳️‍🌈
+同情	😮
+同意	👌 👍 🙆 🆗
+名片索引	📇
+名牌	📛
+后于	=≻
+后于或不约等于	=⪺
+后退	◀️
+后门	🚪
+吐	🤢 🤮
+吐舌	=😛 😜 😝 🥵
+吐舌头的脸	😛
+向上	📈 🔝 🔼 ⏫ 🆙 🔺
+向上三角	⏏️
+向上三角形按钮	=🔼
+向上双头箭头	=↟
+向上双箭头	=⇑
+向上弯曲的右箭头	⤴️
+向上指	👆 ☝️
+向上按钮	🔼
+向上爬的人	🧗
+向上的箭头	=↑
+向上空心箭头	=⇧
+向上箭头	=⬆️
+向上虚线箭头	=⇡
+向下	📉 ⬇️ 🔽 ⏬ 🔻
+向下三角形按钮	=🔽
+向下双头箭头	=↡
+向下双箭头	=⇓
+向下弯曲的右箭头	⤵️
+向下指	👇
+向下按钮	🔽
+向下的箭头	=↓
+向下空心箭头	=⇩
+向下箭头	=⬇️
+向下虚线箭头	=⇣
+向下锯齿形箭头	=↯
+向前	⏩
+向前冲	🏃
+向右	🫱 🫸 ▶️ ⏯️
+向右三箭头	=⇛
+向右双头箭头	=↠
+向右双箭头	=⇒
+向右弯曲的左箭头	↪
+向右指	👉
+向右推	=🫸
+向右曲线箭头	=⇝
+向右波浪箭头	=↝
+向右的手	=🫱
+向右的箭头	=→
+向右空心箭头	=⇨
+向右箭头	=➡️
+向右虚线箭头	=⇢
+向左	🫲 🫷 ◀️
+向左三箭头	=⇚
+向左双头箭头	=↞
+向左双箭头	=⇐
+向左弯曲的右箭头	↩
+向左指	👈
+向左推	=🫷
+向左曲线箭头	=⇜
+向左波浪箭头	=↜
+向左的手	=🫲
+向左的箭头	=←
+向左空心箭头	=⇦
+向左箭头	=⬅️
+向左虚线箭头	=⇠
+向日葵	=🌻
+向量叉乘	=⨯
+向量微分	=∇
+吓人	👹 🧟
+吓到了	🤯
+吓死	😱
+吓死了	=😱
+君主	🫅
+君威	🫅
+君子协定	🤝
+否	¬
+否决	👎
+含泪的笑脸	=🥲
+听	👂
+听力	🧏
+听力障碍	🦻 🧏
+听筒	📞
+听诊器	=🩺
+听障	🦻 🧏
+吸力	🪠
+吸引	🧲
+吸引力	🧲
+吸收	🧽
+吸气	🫁
+吸水	🧽
+吸烟	🚬 🚭
+吸管	🧃
+吸血鬼	=🧛 🦇
+吹奏	🎷 🎺
+吹气	😮‍💨
+告别	🫂
+告示	🪧
+告诉我	🫴
+呕	🤢
+呕吐	=🤮
+呕吐的脸	🤮
+呜呜	🚆
+周年纪念	💐
+周末	👖
+呱呱叫	🎉
+味道	🧂
+呵呵	=🙂 ☺️ 😸
+呵欠	🥱
+呼吸	🫁
+呼吸作用	🫁
+呼喊	📣
+呼噜	😴 💤
+呼机	📟
+呼气	=😮‍💨 🫁
+呼气的脸	😮‍💨
+命中	🎯
+命运	🔮 🔯
+和	&
+和平	✌️ 🕊️ ☮️
+和平符号	=☮️
+和平象征	🕊️
+和服	=👘
+和果子	🍡
+咒骂	🤬
+咖啡	☕
+咖喱	🍛
+咖喱饭	=🍛
+咧嘴笑	😆 🤩
+咩	🐑
+咬住嘴唇	=🫦
+咬嘴唇	🫦
+咬牙切齿	😬
+咬着体温计的脸	🤒
+咸	🧂
+哀伤	😢
+哇	🫨 😵‍💫
+哇塞	🫢
+哈哈	=😃 😄 😆 🤣 🫠 😺
+哈喇子	😋
+哈密瓜	🍈
+哈欠	🥱
+响指	🫰
+响铃	🔔
+响铃关闭	🔕
+哎呀	🤭 😵‍💫
+哎哟	🪼
+哑口无言	🫢
+哦	😯
+哭	=😢 😪 😭 😿
+哭泣	🥹
+哭泣的猫	=😿
+哭泣的猫脸	😿
+哭脸	😢
+哺乳	🤱 🧑‍🍼
+哺乳动物	🫎 🫏
+哺乳的人	=🧑‍🍼
+哺育	🧑‍🍼
+唇	💋 👄
+唇印	=💋
+唇膏	=💄 👄
+唉	😮‍💨
+唱k	🎤
+唱歌	🎤
+唵	🕉️
+商人	🧑‍💼
+商务	🕴️
+商场	=🏬
+商店	🏪
+商数	÷
+商标	=™
+啊	=😦 😮
+啤酒	=🍺 🫚 🍻
+啤酒节	🍺
+啧啧地喝	👅
+啪嗒声	🪭
+啮齿	🐹
+喂养	🧑‍🍼
+喂奶	🤱
+善业与佩剑得胜	🪯
+喇叭	=📢 🔈 📣 📯 🎺
+喇叭筒	📣
+喙	🐦‍⬛
+喜庆	🏮
+喜悦	🥲
+喜极而泣	😂 🥲 🥹 😹
+喜欢	😻 🩷 🩵
+喜笑颜开	=🥰
+喝	🥛 🥂
+喝彩	🥳
+喝水	🚰
+喝酒	🍶 🍾 🍷 🍸 🍹 🍺 🍻
+喝醉	🥴
+喵	🐈‍⬛
+喵星人	🐈‍⬛
+喷发	🌋
+喷嚏	🤧
+喷墨打印	🖨️
+喷头	🚿
+喷气机	✈️
+喷水	🐳 🚿
+喷水的鲸	=🐳
+喷泉	=⛲
+喷溅	💦
+嗅	👃
+嗜甜食	🍬
+嗨	👋 🙋
+嘎嘎叫声	🪿
+嘘	🤫 🙉
+嘘声手势的脸	🤫
+嘟嘟车	🛺
+嘲讽笑容	😼
+嘴	=👄 🤐 😶
+嘴上有符号的脸	=🤬
+嘴唇	🫦
+嘴唇颤抖	🥴
+嘻嘻	=😁
+嘿嘿	=😀
+噘嘴	🙎
+器官	🫀 🫁
+四	4️⃣
+四分音符	[ ]
+四叶草	=🍀
+四方帽	🎓
+四点	=🕓
+四点半	=🕟
+四角裤	🩳
+四轮滑冰鞋	=🛼
+回弹	🪃
+回形针	=📎 🖇️
+回收	♻️
+回收标志	=♻️
+回旋镖	=🪃
+回答	🟰
+回纹针	📎 🖇️
+回退	🔙
+因为	=∵
+团子	=🍡
+团结	✊
+园丁	🧑‍🌾
+困	=😪 🥱
+困了	💤
+困倦	🥱
+困惑	=😖 😕 🫤 😳
+困惑的脸	😖
+困扰	=😕
+围巾	=🧣
+围脖	🧣
+固体	🪨
+固定	📌 📍
+固定电话	☎️ 📞
+固执的	🫏
+固话	☎️ 📞
+国家公园	=🏞️
+国王	🫅 👑
+国际象棋	♟️
+图书	📚
+图书馆	📖 📗 📘 📙 📚
+图形	📊
+图片	🧩
+图表	📈 📉 📊
+图钉	=📌 📍
+圆图钉	=📍
+圆圈	🛞 ⭕ 🟠 🟢 🟣 🟤
+圆圈包围的m	=Ⓜ️
+圆屋	🛖
+圆形花饰	=🏵️
+圆心	🔘
+圆括号	)
+圆木	🪵
+圆点	・ . •
+圆珠笔	🖊️
+圆白菜	🥬
+圆盘	🥏
+圆盘状烤饼	🫓
+圆筒冰淇淋	🍦
+圆筒冰激凌	=🍦
+圆蓬	🪮
+土星	🪐
+土著	🪃
+土豆	=🥔
+圣诞	🎅 🤶 🧑‍🎄 🎄 🎁
+圣诞人	=🧑‍🎄
+圣诞奶奶	=🤶
+圣诞帽	🧑‍🎄
+圣诞快乐	🧑‍🎄
+圣诞树	=🎄 🌲
+圣诞老人	=🎅 🧑‍🎄
+圣诞老公公	🧑‍🎄
+圣诞节	🎅 🤶
+在吗	👋
+在桑拿间的人	🧖
+在路上	👣 🔜
+地上的阳伞	⛱️
+地图	🗺️ 🗾
+地板	🤣
+地点	🛐
+地球	🌍 🌎 🌏 🌐
+地球上的亚洲	🌏
+地球上的亚洲澳洲	=🌏
+地球上的欧洲非洲	=🌍
+地球上的美洲	=🌎
+地瓜	🍠
+地铁	=🚇 🚉
+地震	🫨
+场所	🎦
+场记	🎬
+场记板	=🎬
+坎达	=🪯
+坎达长剑	🪯
+坏蛋	🦹
+坐	🪑
+坐下	🪑
+坐手动轮椅的人	=🧑‍🦽
+坐电动轮椅的人	=🧑‍🦼
+坑	🕳️
+坚不可摧	🪨
+坚果	🥜
+坟墓	🪦
+垂涎	🤤
+垂涎三尺	🤤
+垂直省略号	=⋮
+垂直顺时针箭头	🔃
+垃圾	🗑️ 🚯
+垃圾丢弃处	🚮
+垃圾入篓	🚮
+垃圾桶	=🗑️ 🚮
+垃圾篓	🗑️
+垒球	=🥎
+埋葬	⚰️
+城堡	🏯 🏰
+城市	🏙️ 🌆
+城市风光	=🏙️
+城市黄昏	=🌆
+培养	🧫
+培养皿	=🧫
+培根	=🥓 🐖
+培育	🪴
+基因	🧬
+基本	⬇️
+基督	⛪ ✝️ ☦️
+基督教	⛪
+堵上耳朵	🙉
+堵耳	🙉
+塑像	🗽
+塔	🗼
+填充	▲ ▼ 🧸
+墓园	🪦
+墓地	🪦
+墓碑	=🪦
+墙	🧱
+增量	=∆
+墨水笔和锁	=🔏
+墨西哥	🌮 🌯 🫔 🪅
+墨西哥卷饼	=🌮 🌯
+墨西哥玉米卷	🌮
+墨西哥玉米煎饼	=🌯
+墨西哥粽子	=🫔
+墨西哥饼	🫔
+墨镜	=🕶️ 😎
+墨镜笑脸	=😎
+墨鱼	🦑
+壁炉钟	🕰️
+士兵	🥷 🪖
+声音	🔇
+壶	🫖 🏺
+处女座	=♍
+备忘录	=📝
+复印	🖨️
+复活岛	🗿
+复活节岛	🗿
+复活节岛石像	🗿
+复选框	☑️
+夕阳	🌇
+外卖	🥡
+外卖包装	🥡
+外卖桶	🥡
+外卖盒	=🥡
+外卖餐盒	🥡
+外太空	👽
+外套	=🧥
+外星	👽 👾
+外星人	=👽 👾 🛸 🔭 📡
+外星怪物	=👾
+外星球	🛸
+外汇	💱
+外衣	🥼
+多个圆点	…
+多个音符	=🎶
+多云	=🌥️ ⛅
+多刺	🦔
+多孔	🧽
+多种色彩	🎨
+多色	🏳️‍🌈
+夜幕	🌉
+夜幕下的桥	=🌉
+夜晚	=🌃 🌆 🌠
+夜里	🥱 🛌
+大	⭕ ⬛ ⬜ 🔶 🔷
+大于	=> ≥
+大于或等于	=≧
+大于或等价于	=≳
+大于等于	=≥
+大便	=💩
+大写字母	🔠
+大写字母键	🔠
+大卫之星	✡️
+大卫星	✡️
+大厨	🧑‍🍳
+大反派	🦹
+大哭	😭
+大圆圈	⭕
+大型	🦣
+大声	🔊 📢 📣
+大小王	=🃏
+大小眼	🤪
+大巴	🚌 🚍
+大括号	{ }
+大板牙	🦫
+大桶	🪣
+大概	≈
+大猩猩	=🦍
+大王	🃏
+大眼	🤪
+大眼女孩	👧
+大眼睛	🥺
+大空心圆	=◯
+大笑	=😄 😂
+大笑的猫	=😺
+大笑的猫脸	😺
+大箱子	🧰
+大罗	⚽
+大胡子	🧔
+大脑	🧠
+大自然	🌋 🗻 🌅
+大蒜	🧄
+大豆	🫛
+大象	=🐘
+大野牛	=🦬
+大门	🚪
+大音量	🔊
+大风	=🌬️
+大饼	🥙
+天主教	✝️
+天体	🔭
+天使	😇 👼 🪽
+天使的	🪽
+天呀	😳
+天啊	🫨
+天堂的	🪽
+天妇罗	=🍤
+天宫图	♑
+天平	=⚖️
+天房	🕋
+天才	🤓
+天文	🔭
+天文学	🔭
+天晓得	🤷
+天然	🫚
+天真	😇
+天秤	⚖️
+天秤座	=♎ ⚖️
+天线	📡 📶
+天蓝	🩵
+天蝎	♏
+天蝎宫	🦂
+天蝎座	=♏ 🦂
+天鹅	=🦢
+太好了	😛
+太扯了	🤣
+太极	☯️
+太棒了	😃
+太空	👽 👾 🛰️ 🚀 🌠 🌌 ☄️
+太阳	=☀️
+太阳花	🌻
+太阳镜	😎 🕶️
+失望	=😞 🫤 😥 🙍 🙎
+失望但如释重负	=😥
+失望但解脱	😥
+失望的脸	😞
+失聪	🦻
+失聪者	=🧏
+失落	😔
+头	🗣️ 🐺 🦊 🦄 🐹 🐻 🐼 🐸
+头发	🦳 🪮
+头巾	👳 🧕 🧣
+头带杠的向右箭头	=⇥
+头带杠的向左箭头	=⇤
+头戴式耳机	🎧
+头昏眼花	=🥴
+头晕	=💫 😵 😵‍💫
+头晕目眩	🥴 💫
+头晕眼花	🥴 😵
+头朝右的向上箭头	=↱
+头朝右的向下箭头	=↳
+头朝左的向上箭头	=↰
+头朝左的向下箭头	=↲
+头痛	😣 💆
+头盔	👷 🪖 ⛑️
+头纱	👰
+头绑绷带	🤕
+头脑	🧠
+头骨	=💀 ☠️
+夹克	🧥
+夹具	🗜️
+夹子	🪮 📋
+夹心	🥙
+夹心饼	=🥙
+夹趾凉鞋	=🩴
+夹钳	=🗜️
+奇幻	🧞
+奇异果	🥝
+奇葩	🤓
+奔跑	🏃
+奖励	🏆
+奖品	🏆
+奖杯	=🏆
+奖牌	=🏅 🥇 🥈 🥉
+奖章	🎖️
+奖赏	🏆
+套娃	=🪆
+奢华	🧐
+奥姆	=🕉️
+奥斯特拉尔	=₳
+女	👧 👩 👚 👠 👡 👢 👒
+女人	=👩 🤰 💃
+女人鱼	🧜
+女儿	👧
+女厕	=🚺
+女士	🚺
+女子用手势表示好	🙆
+女孩	=👧
+女巫	🧙 🪄 🧹
+女帽	=👒
+女式	👒
+女式凉鞋	=👡
+女式靴子	👢
+女性符号	=♀️
+女演员	🎭
+女生衣服	👚
+女舞者	💃
+女英雄	🦸
+女衬衫	👚
+女装	=👚
+女超人	🦸
+女靴	=👢
+女魔术师	🧙
+奶	🍼 🥛
+奶油	🍨 🍰
+奶油酥饼	🍰
+奶牛	=🐄 🐮
+奶牛头	=🐮
+奶瓶	=🍼
+奶茶	🧋
+奶酪	🧀 🫕 🪤
+奶酪火锅	=🫕
+奶酪酱	🥯
+奶酪锅	🫕
+奶黄	=🍮
+奸笑	😼
+奸笑的猫	=😼
+奸笑的猫脸	😼
+好	🫡 👍
+好人	🦸
+好吃	=😋 🍴
+好奇	🦝
+好崇拜哦	=🤩
+好朋友	👭
+好玩	🙃 🦦
+好的	🫡 👌 🙆
+好笑	🙃
+好臭	💩
+好运	🧧 🪬
+如释重负	😌 😥
+妖怪	=🧞 💀 ☠️ 👹 👺 👻
+姓名牌	=📛
+委屈	🙁 ☹️
+姜	=🫚
+姜黄色	🦰
+姿势	🙇
+威士忌	🥃
+娃娃	🎎 🪆
+娥眉月	🌒 🌙
+娱乐	🎨 📻
+婚礼	=💒 👰 💎
+婴儿	🤱 🧑‍🍼 🍼 🚼
+媚眼	😉
+子午线	🌐
+子弹列车	🚅
+子弹头	🚅
+子弹头高速列车	=🚅
+子集	⊂
+子集或等于	=⊆
+孔雀	=🦚
+孕妇	=🤰
+字母	🔠 🔤 Ⓜ️
+字母a	🅰️
+字母ab	🆎
+字母o	🅾️
+字符	🔣
+存储	💾 💿
+存在量词	=∃
+存档	🗃️ 🗄️
+季军	🥉
+学习	📚
+学位	🎓
+学校	=🏫 📔 📚
+学生	=🧑‍🎓
+学者	🎓
+孩子	👶 👦 👧 👼
+孪生子	♊
+宅男	🤓
+宇宙	♾️
+宇航员	=🧑‍🚀
+守卫	💂
+守财奴	💰
+守车	🚂
+安全	🛟 🦺 🔐 🪪 🚸
+安全别针	=🧷
+安全帽	👷 ⛑️
+安息	🪦
+安慰	🫂
+安检	🛂
+安静	🤫 😶 🔇 🔕
+安静的脸	=🤫
+完全同意	👊
+完成	✅
+宗教场所	=🛐
+定向	🧭
+定时器	=⏲️
+宝宝	=🚼 👶 🧑‍🍼
+宝石	=💎
+宝贝	💏
+实习	🔰
+实心	▲ ▼
+实心右上三角	=◥
+实心右下三角	=◢
+实心向上三角	=▲
+实心向上小型三角	=▴
+实心向上箭头	▲
+实心向下三角	=▼
+实心向下小型三角	=▾
+实心向下箭头	▼
+实心向右小型三角	=▸
+实心向右指针	=►
+实心向左小型三角	=◂
+实心向左指针	=◄
+实心圆	=●
+实心垂直矩形	=▮
+实心左上三角	=◤
+实心左下三角	=◣
+实心平行四边形	=▰
+实心方形	=■
+实心矩形	=▬
+实心菱形	=◆
+实验	🥼 ⚗️ 🧪 🔬
+实验人员	🥼
+实验室	🧪 🧫 🔬
+实验室白大褂	🥼
+实验服	🥼
+宠物	🐶 🐕 🐱 🐈 🐹 🐰
+审讯	🤌
+客船	🛳️
+客轮	=🛳️
+室女座	♍
+害怕	=😨 🫢 🫣 😱 🫦
+害羞	😊 🫣 😳 🪭
+害虫	🪳 🪰
+家	🪹 🛖 🏠 🏡 🛋️
+家居修缮	🔨 🔧
+家庭	=👪
+家禽	🪿 🍗
+家禽的腿	=🍗
+容器	🫙
+宽带	🛜
+宾馆	🛌 🛏️
+寄信	📮
+寄存	🛅
+寄存行李	=🛅
+寄生虫	🪱
+密尔	=₥
+密码	🔑
+密钥	🔑
+富士山	=🗻
+富有	🧐 🪙 💰
+对	🆚
+对不起	🙇
+对决	🤼 🆚
+对勾	✔️
+对叉	🎌
+对虾	🍤
+对话框	💬 👁️‍🗨️ 🗨️ 🗯️ 💭
+寺庙	🛕
+寺院	🛕
+寻呼机	=📟
+导盲犬	=🦮
+导航	🧭
+寿司	=🍣
+封口	🤐
+封面	📔
+射手	🏹 ♐
+射手座	=♐ 🏹
+射箭	🏹
+小	🤏 ▪️ ▫️ 🔸 🔹
+小丑	🤡 🃏
+小丑脸	=🤡
+小于	=< ≤
+小于或倾斜等于	=⩽
+小于或相似	=⪍
+小于或等于	=≦
+小于等于	=≤
+小写字母	🔡
+小写字母键	🔡
+小刷子	🪮
+小区	🏘️
+小号	=🎺
+小型摩托车	=🛵
+小型飞机	=🛩️
+小声	🔈
+小天使	=👼
+小天鹅	🦢
+小妖精	=👺
+小委屈	🙁
+小孩	🧒 👦 👧
+小宝贝	=👶
+小屋	=🛖
+小巴	=🚐
+小强	🪳
+小心	⚠️
+小提琴	=🎻
+小教堂	⛪
+小时	⏰
+小毛头	👶
+小水滴	💦
+小水珠	💦
+小熊维尼	🍯
+小狗	🐶 🐕
+小狗的脸	🥺
+小猫	🐈
+小王	🃏
+小白菜	🥬
+小眼	🤪
+小睡	😴
+小精灵	=🧝
+小羊驼	🦙
+小袋鼠	🦘
+小装饰品	🧿
+小说	📖 📚
+小音量	🔈
+小飞机	🛩️
+小鸟球	🏌️
+小鸡	=🐤 🐣 🐥
+小鸡破壳	=🐣
+小麦	🍞
+小黄	🚕 🚖
+少	🤏
+少云	🌤️
+少量	🤏
+尖叫	😱
+尖括号	〈 〉
+尖角括号	〈 〉
+尖锐	´
+尝	😝
+尴尬	🫠 🫢 🫣 😬 🥹 😓 🙈 🤦
+尺	📏 📐
+尺子	📏
+尾巴	« »
+尾气	=💨
+尾部带杠的向上空心箭头	=⇪
+尾部带杠的向上箭头	=↥
+尾部带杠的向下箭头	=↧
+尾部带杠的向右箭头	=↦
+尾部带杠的向左箭头	=↤
+尾部带环的向右箭头	=↬
+尾部带环的向左箭头	=↫
+居酒屋	🏮
+屋门	🚪
+屎	💩
+山	=⛰️ 🚵 🏔️ 🌋 🗻 🌄
+山区	🚞
+山区铁路	=🚞
+山地自行车	🚵
+山地车	🚵
+山地铁路	🚞
+山地骑行的人	🚵
+山羊	=🐐 ♑
+山顶日出	=🌄
+岛	🏝️
+岩石	=🪨
+峰	⛰️
+崇拜	🛐
+巡逻	🚓
+工业	🧑‍🏭
+工人	=🧑‍🏭 👷
+工作	👔
+工作犬	🐕‍🦺
+工具箱	=🧰
+工厂	=🏭 🧑‍🏭
+工程学家	🧑‍🔬
+工程师	👷
+左	« ← ⇆ 🫲 ⬅️ ◀️
+左上	↖
+左上右下两个箭头	=⇅
+左上箭头	=↖
+左上象限圆弧	=◜
+左下	↙
+左下箭头	=↙
+左下象限圆弧	=◟
+左中空角括号	=『
+左中空透镜状方括号	=〖
+左六角括号	=〔
+左半实心圆圈	=◖
+左半实心的圆圈	=◐
+左双尖括号	=《
+左双引号	=“
+左右	↔
+左右双箭头	=⇔
+左右波浪箭头	=↭
+左右箭头	=↔
+左尖括号	=〈
+左手	🫲
+左拐的向下箭头	=↵
+左撇号	=‘
+左斜的放大镜	=🔍
+左方括号	=[
+左燕尾号	=«
+左花括号	={
+左角括号	=「
+左转弯	↪
+左转弯箭头	=↪
+左轮	🔫
+左边是向下箭头,右边是向上箭头	=⇵
+左黑色透镜状方括号	=【
+巧克力	=🍫 🫕
+巧克力棒	🍫
+巧克力片	🍪
+巨石	🪨
+巨蟹	♋
+巨蟹座	=♋ 🦀
+巫婆	🧹
+巫师	🧙 🪄
+已静音的扬声器	=🔇
+巴西粽	🫔
+布	🖐️
+布告	🪧
+帆伞	🪂
+帆船	=⛵
+希望	🤲
+希贾布	🧕
+帐篷	=⛺ 🏕️ 🎪
+带下标二的加号	=⨧
+带中间点的六芒星	=🔯
+带删除线的向右双箭头	=⇏
+带删除线的向右箭头	=↛
+带删除线的向左双箭头	=⇍
+带删除线的向左箭头	=↚
+带删除线的左右双箭头	=⇎
+带删除线的左右箭头	=↮
+带勾方格	☑️
+带单片眼镜的脸	=🧐
+带卷边的页面	=📃
+带双删除线的向上箭头	=⇞
+带双删除线的向下箭头	=⇟
+带双底线的逻辑或	=⩣
+带右上到左下填充符的方形	=▨
+带吸管杯	=🥤
+带吸管的杯子	🥤
+带圆圈乘号	=⊗
+带圆圈减号	=⊖
+带圆圈加号	=⊕
+带圆圈星号运算符	=⊛
+带圆圈点运算符	=⊙
+带圆圈环运算符	=⊚
+带圆圈除号斜线	=⊘
+带圆点的菱形	=💠
+带圆角的空心方形	=▢
+带垂直填充符的圆圈	=◍
+带垂直填充符的方形	=▥
+带头饰的女人	=🧕
+带对角线交叉填充符的方形	=▩
+带尾的向右箭头	=↣
+带尾的向左箭头	=↢
+带左上到右下填充符的方形	=▧
+带底边的上下箭头	=↨
+带方框减号	=⊟
+带方框加号	=⊞
+带有箭头的手机	=📲
+带框的画	=🖼️
+带水平填充符的方形	=▤
+带直角交叉填充符的方形	=▦
+带经纬线的地球	=🌐
+带角的怒容	👿
+带闪光灯的相机	📸
+带骨的肉	🍖
+帧	🎞️
+帮助	💁
+常青树	🌲
+帽	🤠
+帽子	^ 🥳 👲 👒 🎩 🧢
+幂	^
+干得好	👏
+干旱	🌵
+干杯	=🍻 🥂
+平底无脚杯	🥃
+平底杯	=🥃
+平底芭蕾舞鞋	🥿
+平底锅	🍳 🥘
+平底雪橇	🛷
+平底鞋	=🥿
+平方	²
+平方根	=√
+平等	🟰
+平行	=∥
+平衡	🤹 ♎
+平衡艺术	🤹
+年老	🦳
+年轻人	🧒
+并集	=∪
+幸福	🥲
+幸运	🤞 🍀
+幸运饼干	=🥠
+幻想	😇 😈 👿 👹 👺 👻 👽 🧌
+幼苗	=🌱
+幽灵	👻
+幽静	🪷
+广播	📢 📻
+广播电台	📻
+庆典	🎆 🎗️
+庆贺	㊗️
+床	=🛏️
+床垫	🛏️
+床铺	🛏️
+庙宇	🛕
+废墟	=🏚️
+废屋	🏚️
+废纸篓	🗑️
+度	=°
+度数	°
+度量	µ
+座位	=💺 🪑 🈵
+座机	☎️ 📞
+座钟	=🕰️
+庭院	🏡
+庭院居家	🏡
+庵点	=〽️
+康加鼓	🪘
+康茄鼓	🪘
+建筑工人	=👷
+建筑师	🧑‍💼
+建筑施工	=🏗️
+建造	👷
+开卷	📖
+开发人员	🧑‍💻
+开口冒冷汗的脸	😅
+开口笑	😃
+开口笑脸	😃
+开口而笑的脸	😄
+开始	🔛
+开始歌唱	〽️
+开平方	√
+开心	😄 😆 🙂 ☺️ 🙋
+开根	√
+开玩笑	😜
+开窗	🪟
+开花	=🌼 🌷
+开车	🚐 🚕 🚖 🚗 🚘 🚙 🚚
+开锁	🔓 🔑
+开门	🈺
+开闪光灯的相机	=📸
+开香槟	=🍾
+弓	🏹
+弓和箭	=🏹
+弓箭	🏹
+弓箭手	♐
+引号	' ‘ ’ ‚ “ ” „
+引用	“ ” „ « »
+张嘴冒冷汗的脸	😰
+张开双手	=👐
+弦乐器	🪕
+弯曲	🥨
+弯月	=🌙 🌒 🌘
+弯腿	🦵
+弯钩	🪝
+弹出	⏏️
+弹奏	🎸 🎹 🪕
+强壮	💪
+强度	📶
+强调	🤌
+归档	🗄️
+当心感染	☣️
+当然	👌
+录像	🎥 📹 ⏺️
+录像带	=📼
+录像机	📹
+录制	⏺️
+录制按钮	=⏺️
+录影	📹
+录影带	📼
+录音	℗ ⏺️
+录音室	🎙️
+录音室麦克风	=🎙️
+录音版权	=℗
+彗星	=☄️
+彩带	🎉
+彩罐	=🪅
+彩色纸屑	🎊
+彩虹	=🌈 🏳️‍🌈
+彩虹旗	=🏳️‍🌈
+影片	💿 📀 📽️ 🎦
+影片帧	=🎞️
+往上	🔼
+往下	🔽
+往右	🫸
+往后	⏭️
+往左	🫷
+待办事项	📋
+待办表	📋
+徒步	🚶 🥾
+得	🉐
+得分	🥍
+得意	=😏
+得意的笑	😏
+循环	🔁 🔂 ♻️
+循环播放	🔁
+微微不满	=🙁
+微笑	=☺️
+微笑亲亲	=😙
+微笑天使	=😇
+微笑的	🥲
+微笑的上弦月	=🌛
+微笑的下弦月	=🌜
+微笑的太阳	=🌞
+微笑的月亮	=🌝
+微笑的朔月	=🌚
+微笑的猫	=😸
+微笑的猫脸	😸
+微符号	=µ
+微醉	🥴
+微醺	🥴
+德国便士	=₰
+徽章	📛
+心中箭了	=💘
+心之所在	🏠 🏡
+心事重重	😔
+心动	💓 ❣️
+心叹号	=❣️
+心型装饰	=💟
+心形	🤎 🤍
+心情不好	🙁
+心烦意乱	🙍
+心狂跳	🥵
+心率	🫀
+心碎	=💔
+心脏	🫀 🩺
+心脏器官	=🫀
+心脏病学	🫀
+心跳	=💓 🫀 🩺
+忍住泪水	=🥹
+忍者	=🥷
+忍耐	😣
+忘记	😮
+忙完了	💅
+忧心的脸	😟
+忧虑	😔
+快乐	😹 🤸
+快艇	=🚤
+快跑	🏃
+快进	⏩
+快进按钮	=⏩
+快退	⏪
+快退按钮	=⏪
+快递	📦
+快速	⏩
+快速上升按钮	=⏫
+快速下降按钮	=⏬
+快速倒带	⏪
+快速向上	⏫
+快速向下	⏬
+快餐	🍟
+念珠	=📿
+怀孕	🤰 🫃 🫄
+怀孕的人	=🫄
+怀孕的女人	🤰
+怀孕的男人	=🫃
+怀疑	🫢 🤨 🫤 🤷
+怒	=💢 😡 😠
+怒火中烧	=😡
+怒视	🙎
+怕	😨
+怜悯	🥺
+思想	💭
+思想活动	💭
+思考	🤔
+急救	🚑
+性别不明	🧒 🧓
+性别中性	🧓
+性别中立	🧒 🧑
+性感	💋 🫦
+性格不明	🧑
+怪兽	💀 🧌
+怪物	☠️ 💩 👺 👻 👾 🤖 🧌
+恋爱	💑
+恐怖	😨 😱 🧛
+恐惧	😨
+恐龙	🦕 🦖
+恢复	❤️‍🩹
+恤衫	👕
+恩潘纳达	🥟
+恬静	🪷
+恭喜	👏
+恰恰	🪇
+恳求的脸	=🥺
+恶心	=🤢
+恶心作呕的脸	🤢
+恶魔	👿 🦹
+恶魔之眼	🧿
+恶魔微笑	=😈
+恼怒	🤦
+恼火	🙍
+悠悠球	=🪀
+您好	🫂
+您要什么	🤌
+悬挂	🚟
+悬挂式单轨	🚟
+悬挂滑翔	🪂
+悲伤	🥹
+情书	=💌
+情人旅馆	🏩
+情人酒店	=🏩
+情侣	=💑 🧑‍🤝‍🧑 👭 👫 👬 💏
+情侣酒店	🏩
+情绪	🥹
+情节	🪥
+惊	😲
+惊叹号	! ¡
+惊吓	🤯
+惊吓大叫的脸	😱
+惊喜	🫨 🎁
+惊奇	🫢
+惊心动魄	!
+惊愕	🫢
+惊慌	🫨
+惊讶	🫢 😲 😦 😰 🙀 ❗
+惊讶的脸	😲
+惭愧	🙇
+想	🤔
+想一想	=🤔
+想事情	🤔
+想你	😘
+想法	💭 💡
+想睡	😪 😴 💤
+意外	🤭 😟 😦
+意大利面	🍝
+意粉	=🍝
+意面	🍝
+感冒	=😷
+感动	🥲
+感动的	🥲
+感叹	! ¡ ❗
+感叹号	=! ¡ ❗
+感叹疑问号	=⁉️
+感恩	🙏
+感恩的	🥲
+感恩节	🦃
+感情	🩷 🩵 🩶
+感激	🥲 🥹
+感谢	🥹 🙇 🫂
+愤怒	😤 😠 🗯️
+愤怒话语气泡	=🗯️
+愿望	🧞
+慢	🦥
+懊悔	🙇
+懒	🦥
+戏剧	🎭
+成人	=🧑 👨 🧓
+成功	✌️
+成员	∈
+成比例	=∝
+成长	📈
+我不信	😮
+我参加	🙋
+我可以帮忙	🙋
+我哪知	🤷
+我猜的	🤷
+我的天	😮 😯
+我的天哪	🤦
+我知道	🙋
+戒指	=💍
+战争	🪖
+战士	🪖
+战斗	🥷
+战死	⚔️
+戳	🫵
+戴兔耳朵的人	=👯
+戴助听器的耳朵	=🦻
+戴单眼镜的脸	🧐
+戴口罩	😷
+戴口罩的脸	😷
+戴头巾的人	=👳
+戴头巾的女人	🧕
+戴头纱的人	=👰
+戴头纱的新娘	👰
+戴王冠的人	=🫅
+戴瓜皮帽的人	=👲
+户外	🥾
+房	🏘️
+房子	=🏠 🪴 🏘️ 🏡
+房屋	🏠
+房屋建筑	=🏘️
+房车	🚙
+房门	🚪
+房间	🚪
+所以	=∴
+扁面包	=🫓
+扇	🪭
+扇动	🪭
+扇子	🪭
+手动轮椅	=🦽
+手势	🤌 🙆
+手套	=🧤 🥎 🥊
+手拉手	👭 👫 👬
+手拉手的一男一女	=👫
+手拉手的两个人	=🧑‍🤝‍🧑
+手拉手的两个女人	=👭
+手拉手的两个男人	=👬
+手拿	👝
+手拿包	👝
+手指	🤌 🤏 🤞 🫵
+手掌	=🖐️ 🪬
+手推车	🛒
+手提包	=👜 💼
+手提电脑	💻
+手提电话	📱
+手提箱	🧳
+手撕日历	=📆
+手机	=📱 🤳 📲 📵 📶 📳 📴 🆑
+手机关机	=📴
+手杖	🩼
+手枪	🔫
+手柄	🎮
+手牵手的人	🧑‍🤝‍🧑
+手球	=🤾
+手电	🔦
+手电筒	=🔦
+手纸	🧻
+手背	🤚
+手臂	🦾
+手表	=⌚
+手袋	=👝
+手风琴	=🪗
+扑克	◊ ♠️ ♥️ ♦️ ♣️ 🃏
+扑克小丑	🃏
+打	👊
+打乱	🔀
+打击乐器	🪇
+打勾	✅ ☑️ ✔️
+打印	🖨️
+打印机	=🖨️
+打呵欠	=🥱
+打呼	😴 💤
+打哈欠	🥱
+打哈欠的脸	🥱
+打喷嚏	=🤧
+打喷嚏的脸	🤧
+打嗝	🫧
+打字	⌨️ 🔠 🔡 🔢 🔣 🔤
+打字机撇号	='
+打开	📖 📬 📂 🔓
+打开文件夹	📂
+打开的书本	=📖
+打开的文件夹	=📂
+打开的锁	=🔓
+打扫	🧹
+打扰	🦡
+打折	🈹
+打斗	🥷
+打板	🎬
+打架	🤼
+打滚	🤣
+打球	⛹️ 🏀
+打电话给我	🤙
+打结	🪢
+打绷带	🤕
+打针	💉
+打雷	=🌩️
+打高尔夫的人	=🏌️
+扔掉	🫳
+扣针	🧷
+执照	🪪
+扩音器	=📣 📢
+扫地	🧹
+扫帚	=🧹
+扫描	🖨️
+扬声器	🔇 🔈 🔉 🔊
+扬声器关闭	🔇
+扬尘而去	💨
+扭曲食品	🥨
+扳手	=🔧 🛠️
+扶额	🤦
+技工	=🧑‍🔧
+抑扬音	^
+抑扬音符号	=^
+抑音符	=`
+抓	🪝
+投	🤾
+投影仪	📽️
+投球	🤾
+投票	🗳️
+投票箱	=🗳️
+抗拒	🥹
+折扇	=🪭
+折扣	🈹
+抛	🤾
+抛接	🤹
+抛接杂耍	=🤹
+抛接球	🤹
+护士	🧑‍⚕️
+护手	💅
+护照	🛂
+护照检查	=🛂
+护目	🥽
+护目镜	=🥽
+护眼	🥽
+护肤霜	🧴
+护身符	🧿 🪬
+报到	🛫
+报纸	=📰 🗞️
+报纸卷	=🗞️
+报道	📰
+披肩	🥻
+披萨	=🍕
+抱	🤗
+抱抱	=🤗 🫂
+抽烟	🚬 🚭
+拄盲杖的人	=🧑‍🦯
+担心	=😟 😓 🫦
+担忧	😟
+拇指	👍
+拇指向上	=👍
+拇指向下	=👎
+拉丁字母	🔤
+拉丁字母键	🔤
+拉丁文	🔠 🔡 🔤
+拉手	🧑‍🤝‍🧑
+拉炮	🎉
+拉炮彩带	=🎉
+拉面	🍜
+拍手	👏 🪭
+拍摄	📹
+拍照	📷 📸
+拍电影	🎬
+拐杖	=🩼 🦯
+拒绝	🫷 🫸
+拖拉机	=🚜
+拖车	🚛
+招摇	🦚
+拜托	🥹 🙏
+拜金	🤑
+拥抱	🤗 🫂
+拨弄头发	💁
+拨浪鼓	🪇
+括弧	)
+拳	👊
+拳击	🥊
+拳击手套	=🥊
+拳头	✊ 🤛 🤜
+拼图	=🧩
+拼贴	📌
+拿着	🫴
+拿起	🫳
+持票人	🐍
+挂钩	=🪝
+指	🫵 🈯
+指上	👆 ☝️
+指下	👇
+指南针	=🧭
+指右	👉
+指向	🫵 📦
+指向观察者的食指	=🫵
+指向长杠的西北箭头	=↸
+指左	👈
+指引	🦮
+指甲油	💅
+指示牌	🚸
+指针	^
+按位异或符号	^
+按摩	=💆
+按钉	📌
+按键: 0	=0️⃣
+按键: 1	=1️⃣
+按键: 2	=2️⃣
+按键: 3	=3️⃣
+按键: 4	=4️⃣
+按键: 5	=5️⃣
+按键: 6	=6️⃣
+按键: 7	=7️⃣
+按键: 8	=8️⃣
+按键: 9	=9️⃣
+挎包	👜
+挑眉	=🤨
+挖苦	🤌
+挤眉弄眼	😜
+挥手	=👋
+挥拳过来	👊
+振动	📳
+振动模式	=📳
+捂上嘴巴	🙊
+捂嘴	🙊
+捂嘴而笑	🤭
+捂脸	=🤦
+捏合的手势	=🤏
+捏手指	=🤌
+捏着	🤏
+捕鱼	🦦
+捕鼠器	=🪤
+捡起	🫳
+换尿片	🚼
+换汇	💱
+捷运	🚇 🚉 🚊
+掌心向上托起	=🤲
+掌心向上的手	=🫴
+掌心向下的手	=🫳
+排灯节	🪔
+排球	=🏐
+排骨	=🍖 🥩
+掠夺	🏴‍☠️
+探戈	💃
+接住	🫴
+接吻	💋 🫦 💏
+接收	📲 📨 📥
+接水	🚰
+接球	🤾
+接种	💉
+接触	🔭 📡
+控制	^ 🎛️
+控制旋钮	=🎛️
+推	🫷 🫸
+推出按钮	=⏏️
+推杆进球	🏌️
+掷骰子	🎲
+提供	🫴
+提取	🛄
+提取行李	=🛄
+提款机	🏧
+提琴	🎻
+提示丝带	=🎗️
+插头	🔌
+握手	=🤝 🫱 🫲 🧑‍🤝‍🧑
+握拳	✊
+搋子	🪠
+搏动	💗
+搏动的心	=💗
+搏斗	🤼
+搜索	🔍 🔎
+搞定	☑️
+搞怪	😜
+搬砖	👷
+搬运	🚛
+摄像机	=📹 🎥
+摄录机	🎥
+摄影	🎥 📷
+摄影机	🎥 📹 🎦
+摆姿势	🙆
+摇	🪇
+摇动	🪇
+摇滚	=🤘
+摇滚歌手	🧑‍🎤
+摇滚精神	🤘
+摇白旗	🏳️
+摇黑棋	🏴
+摊手	👐
+摔跤	🤼
+摔跤比赛	🤼
+摔跤选手	=🤼
+摩埃	=🗿
+摩天轮	=🎡
+摩托	🏍️
+摩托艇	=🛥️
+摩托车	=🏍️ 🛵
+摩羯	♑
+摩羯座	=♑ 🐐
+摩艾	🗿
+摩艾石像	🗿
+撅嘴	=🙎
+撅嘴的人	🙎
+撇号	' ‘ ’ ‚
+撞	💥
+撩拨	😉
+播放	▶️ ⏯️
+播放或暂停	⏯️
+播放或暂停按钮	=⏯️
+播放按钮	=▶️
+擂台争霸	🤼
+操控杆	🕹️
+操纵	🤹
+擦拭神灯	🧞
+攀岩	🧗
+攀岩者	🧗
+攀爬的人	=🧗
+收件箱	=📥 📤
+收信	📨 📥
+收到	🫡
+收到来信	📨
+收到邮件	📨 📥
+收据	=🧾
+收条	🧾
+收纳	🗄️
+收费	🈂️
+收起的伞	=🌂
+收邮件	=📩
+收钱	💳
+收音机	=📻
+改造	👷
+放下	📪
+放声大哭	=😭
+放声大哭的脸	😭
+放大	🔍 🔎
+放大镜	🔍 🔎
+放射性	☢️
+放屁	💨
+放映机	📽️
+放松	☺️ 💆 🧖 🧘
+放松点	🤌
+救命	🆘
+救护车	=🚑
+救援	🛟
+救援人员头盔	⛑️
+救火车	🚒
+救生	🛟
+救生圈	=🛟
+救生用具	🛟
+救生衣	=🦺
+教堂	=⛪ 💒
+教学楼	🏫
+教师	🧑‍🏫
+教授	🧑‍🏫
+教育	📔 📗 📘 📙 📚
+敞蓬小型载货卡车	=🛻
+散步	🚶
+敬畏	🫢
+敬礼	🫡 🖖
+敬神	🛐
+数字	🔢
+数学	📏 📐 ➕ ➖ ➗ 🟰
+敲	🪘
+整点	🕛
+整除	=∣
+文书	📃 📄
+文件	=📄 📃 💼 📁 📂 🗃️
+文件夹	=📁 📂 🗂️
+文件柜	=🗄️
+文具	📁 📂 🗒️ 📏 📐
+文档	📃 📄
+斋戒月	☪️
+斑点	🦒
+斑马	=🦓
+斜杠	=/
+斜眼笑	=😆
+斜线符号	/
+斧头	=🪓
+斯佩斯米洛	=₷
+斯波克	🖖
+新	🆕
+新娘	👰
+新干线	🚄 🚅
+新手	🔰
+新月	🌑 🌚
+新月形	🌙
+新月形面包	🥐
+新生儿	🧑‍🍼 🍼
+新的	🆕
+新郎	🤵
+新闻	📰 🗞️
+新鲜空气	🪟
+方位	⬆️ ↗ ↘ ⬇️
+方块内有点	💠
+方城之战	🀄
+方格	🏁
+方片	=♦️ 🔶 🔷 🔸 🔹
+施工	=🚧 🏗️
+旅客	🛳️ ⛴️ 🚢
+旅馆	🏨 🏩
+旋转	💞 💈
+旋转木马	=🎠
+旋钮	🎛️
+旋风	🌪️ 🌀
+旗	🚩 🎌 🏳️‍🌈
+旗帜	🎌 🏳️‍🌈 🏳️‍⚧️
+旗杆上的三角旗	🚩
+旗杆上的旗帜	🚩
+旗标	📫 📪 📬 📭
+无	🈚
+无人荒岛	=🏝️
+无声	🔇 🔕
+无奈	😮‍💨
+无尽	♾️
+无峰驼	🦙
+无待收信件	=📪 📭
+无感	😐
+无所谓	🫥 🫤 🤷
+无新信件	=📭 📪
+无柄茶杯	🍵
+无神论	⚛️
+无穷大	=♾️ ∞
+无穷大符号	=∞
+无线	=🛜
+无线电	📻
+无聊	🫤 🥱
+无脊椎动物	🪼
+无视	🤷
+无语	=😑 🙄 😰 🤦
+无轨电车	=🚎
+日元	=💴 💹 ¥
+日元升值	💹
+日元汇率	💹
+日出	=🌅 🌄
+日历	=📅 📆 🗓️
+日币	💴 💹
+日式饭团	🍙
+日文sa	🈂️
+日文的“免费”按钮	=🈚
+日文的“可接受”按钮	=🉑
+日文的“合格”按钮	=🈴
+日文的“开始营业”按钮	=🈺
+日文的“打折”按钮	=🈹
+日文的“收费”按钮	=🈶
+日文的“月总量”按钮	=🈷️
+日文的“有空位”按钮	=🈳
+日文的“服务费”按钮	=🈂️
+日文的“没有空位”按钮	=🈵
+日文的“申请”按钮	=🈸
+日文的“祝贺”按钮	=㊗️
+日文的“禁止”按钮	=🈲
+日文的“秘密”按钮	=㊙️
+日文的“议价”按钮	=🉐
+日文的“这里”按钮	=🈁
+日文的“预留”按钮	=🈯
+日期	📅 📆 🗓️
+日本人偶	🎎
+日本人形	=🎎
+日本免费电话标志	➿
+日本单环标志	➰
+日本地图	=🗾
+日本城堡	=🏯
+日本新手驾驶标志	=🔰
+日本邮局	=🏣
+日落	=🌇 🌆
+日记本	📓
+日语	🈁 🈂️ 🈸 🈳
+旧钥匙	🗝️
+早晨	☕ 🌄 🌅
+早餐	🥯 🍳 🥣 🍴
+旱冰	🛼
+时装	👠
+时角	°
+旺	💥
+昂贵	🫰
+昂首阔步	🚶
+明亮	🔆
+明星	🧑‍🎤
+昏昏欲睡	🥱
+昏暗	🔅
+星	✴️
+星号	=* ✳️
+星号运算符	=∗
+星巴克	☕
+星形	*
+星星	=⭐ 💫 🌟 ✨
+星月	=☪️
+星空	🌃 🌠 🌌
+星群	=⁂
+星运算符	=⋆
+星际	👽 👾
+星际迷航	🖖
+春天	🪻
+是	🫡
+是...的元素	=∈
+是...的子集	=⊂
+是特拉迪瓦尔	🎻
+显微镜	=🔬
+显示器	🖥️
+显示屏	🖥️
+晕	=😵‍💫 🌀
+晕头	😵
+晕头的脸	😵
+晕头转向	=😵 🫨
+晚上	🌃 🌉
+晚安	😴 🥱 💤 🛌
+晚餐	🍽️ 🍴
+景色	🪟
+晴	☀️ 🌤️
+晴偶有云	=🌤️
+晴天	☀️
+晴时多云偶阵雨	🌦️
+晴转雨	=🌦️
+智力游戏	🧩
+智慧	🧠
+智者	🧙
+智能	🧠
+智能手机	📱 📲 🛜
+暂停	🫷 🫸 ⏯️ ⏸️
+暂停按钮	=⏸️
+暗	🔅
+暗灰	🩶
+暗示	🎗️
+暴风雨	⛈️
+暴龙	🦖
+暴龙君主	🦖
+曲别针	📎 🖇️
+曲奇	🍪
+曲奇饼	🍪
+曲棍球	=🏑
+曲线	🪝
+曲线积分	=∮
+曲谱	🎼
+月	🈷️
+月度	🈷️
+月经	🩸
+月饼	=🥮
+有	🈶
+有书签的页面	📑
+有伞的海滩	🏖️
+有刺动物	🪼
+有待收信件	=📫 📬
+有料	🈶
+有新信件	=📬 📫
+有环行星	=🪐
+有电	⚡
+有空位	🈳
+有箭头的信封	📩
+有线鼠标	🖱️ 🖲️
+有绒毛的	🦣
+有胡子的人	=🧔
+有蛋的巢	=🪺
+有袋目动物	🦘
+有袋类动物	🐨 🦘
+有轨电车	=🚋
+有钱	💰
+有雾	=🌁
+朋友	👭 👬 👥
+服务	🐕‍🦺 🈂️
+服务犬	=🐕‍🦺
+服务费	🈂️
+服务铃	=🛎️
+服饰	👓
+朔月	=🌑 🌚
+望月	🌕 🌝
+望远镜	=🔭
+朝右	🤜
+朝右的拳头	=🤜
+朝左	🤛
+朝左的拳头	=🤛
+朝左的话语气泡	=🗨️
+朝鲜元	₩
+木匠	🪚
+木塞	🍾
+木头	=🪵 🪓
+木工锯	=🪚
+木材	🪵 🪚
+木桩	🪵
+木桶	🪣
+木槿	🌺
+木筏	🚣
+木管乐器	🪈
+木马	🎠
+未成年人不宜	🔞
+本子	📓
+机修	🧰
+机器人	=🤖
+机械	⚙️ 🗜️
+机械手臂	=🦾
+机械腿	=🦿
+杀菌	🧼
+杂技	🤸 🤹
+杂耍	🤹
+权力的游戏	🐉 👑
+杆	|
+杏仁	🌰
+杠铃	🏋️
+条	📶
+条幅	🎋
+条形	―
+条形图	=📊
+条纹	🦓
+来信	=📨 ✉️
+来电	📲
+杯	🥛 🍵 🍸 🍺 🥂 🥃
+杰尼	🧞
+松一口气	😮‍💨
+松了口气	=😌
+松口气	😌
+松树	=🌲 🎍
+松饼	🧇
+松鼠	=🐿️
+板	🛹
+板球	=🏏
+极大	♾️
+极大于	=⋙
+极客	🤓
+极小于	=⋘
+极度痛苦	=😧
+极限	🥏
+极限运动	🥏
+果冻	🪼
+果子	🍭
+果岭	⛳
+果岭旗	⛳
+果汁	🥤 🧃
+果汁盒	🧃
+枪	🔫
+枫叶	=🍁
+枯燥	🪴
+枯萎	🥀
+枯萎的花	=🥀
+某种程度上	🤏
+柑桔	🍊
+柑橘	🍊 🍋
+柔道	🥋
+柜	🗄️
+柜员机	🏧
+柠檬	=🍋
+查找	🔍 🔎
+查询	ℹ️
+柱	💈
+柱形图	📊
+柴油	⛽
+标准酒精度	°
+标志	🛑 🪧 ➰ ➿ ™
+标点	❓
+标点符号	❣️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️
+标牌	🪧
+标的	🎯
+标签	=🏷️ 📑 🔖 🗃️
+标签页	=📑
+标记	< > 🏷️
+标语	🪧
+标语牌	=🪧
+树	🌲 🌳 🌴 🎄 🎋
+树叶	🍁 🍃
+树懒	=🦥
+树枝	🪹 🪺
+树袋熊	🐨
+栗子	=🌰
+根	🫚
+根号	√
+根汁啤酒	🫚
+根茎	🫚
+格子旗	🏁
+格子饼	🧇
+桃	=🍑
+框	🖼️
+桌球	🏓
+桑拿	🧖
+桑拿浴	🧖
+桔子	🍊
+档案	🗃️ 🗄️
+桥	🌉
+桶	=🪣 🍯 🛢️
+梁龙	🦕
+梅花	=♣️
+梅花形	💠
+梅花花色	♣️
+梅西	⚽
+梦	💭
+梦幻	🔮
+梨	=🍐
+梯子	=🪜
+梯级	🪜
+梳子	🪮
+梳理	🪮
+检查	🛂
+棒棒糖	=🍭
+棒球	=⚾
+棒球帽	🧢
+棕	🤎 🟤 🟫
+棕心	=🤎
+棕榈	🌴 🥥
+棕榈树	=🌴
+棕色	🤎 👞 🟫
+棕色圆	=🟤
+棕色方块	=🟫
+棕色爱心	🤎
+森林之王	🐯
+棺材	=⚰️
+椅子	=🪑 💺
+椅背	🪑
+植物	🏵️ 🌺 🪻 🪴 🌵
+椒盐卷饼	=🥨
+椰子	=🥥
+楔子	^
+模仿	🦜
+横向的红绿灯	=🚥
+横条	=―
+横档	🪜
+横笛	🪈
+横线	_ - ‐ – — ― ➖
+樱桃	=🍒
+樱花	=🌸
+橄榄	=🫒
+橄榄球	🏈 🏉
+橘子	=🍊
+橘心	🧡
+橘皮书	📙
+橘色	🧡 📙
+橘色方块	🔶 🔸
+橘色的心	🧡
+橘黄色	🔶 🔸
+橙	🧡 🟠 🟧
+橙心	=🧡
+橙色	📙 🟧
+橙色书本	=📙
+橙色圆	=🟠
+橙色大菱形	=🔶
+橙色小菱形	=🔸
+橙色方块	=🟧 🔶
+橡皮	✏️
+橡皮擦	✏️
+檀岛警騎	🚓
+欧元	=💶 🪙 €
+欧元区	€
+欧元符号	=€
+欧洲	🌍 🏤 🏰 €
+欧洲城堡	=🏰
+欧洲邮局	🏤
+欧洲野牛	🦬
+歌手	=🧑‍🎤
+歌记号	〽️
+正三角	🔺
+正中靶心的飞镖	=🎯
+正义	⚖️ ♎
+正南	⬇️
+正式	🤵 👔 🎩
+正教会十字	☦️
+正极	🔋
+正确	✔️
+正装	🕴️
+正负	=± 🧲
+正面朝向的小鸡	=🐥
+此处	🈁
+武器	🔪 🔫 🗡️ ⚔️ 🪃 🛡️
+武术	🥋
+武警	👮
+死亡	💀 ☠️ ⚰️ 🪦 ⚱️
+残月	=🌘 🌙 🌜
+残疾	🩼 ♿
+残障	♿
+段落	§ ¶
+段落标记	=¶
+段落符号	¶
+母	🐞
+母乳喂养	=🤱
+母婴室	🚼
+母牛	🐮
+母畜	🦫
+母羊	=🐑
+毒牙	🧛
+毒蕈	🍄
+比例	=∷
+比基尼	=👙
+比心	🫰 🫶
+比特币	=₿
+比率	=∶
+比索	=₱ $
+比萨	🍕
+比萨饼	🍕
+比赛	🐎 🏓 🥌
+毕业	🧑‍🎓 🎓
+毕业帽	=🎓
+毕业生	🧑‍🎓
+毛	🪒
+毛埃	🗿
+毛毛虫	=🐛
+毛笔	🖌️
+毛线	=🧶
+毛线球	🧶
+毛绒玩具	🧸
+毛茸茸	🐩 🐑
+毛虫	🐛
+毛豆	🫛
+民间传说	🧜
+气候变化	🪸
+气味	👃
+气旋	🌀
+气泡	=🫧 💬 💭
+气泡对话框	💬
+气温	🌡️
+气炸了	😤
+气球	=🎈 💬
+氧起眉毛的脸	🤨
+水上足球	🤽
+水上运动	🤽
+水下	🫧
+水族馆	🪼
+水晶	🔮
+水晶球	=🔮
+水果派	🥧
+水果蛋糕	=🍰
+水枪	=🔫
+水桶	🪣
+水母	=🪼
+水滴	=💧
+水牛	=🐃 🦬
+水獭	=🦦
+水球	=🤽
+水瓶	🏺
+水瓶座	=♒
+水疗	💆
+水管工	🧑‍🔧 🪠
+水肺	🥽
+水饺	🥟
+水龙头	🚰
+永远的好朋友	👯
+求救	🆘
+求救钮	🆘
+汇率	💱
+汉堡	=🍔
+汉堡包	🍔
+汗	=😓 😅 😰 💦
+汗滴	=💦
+污染	☣️
+汤匙	🥄
+汪星人	🐶 🐕
+汽水	🥤
+汽车	=🚗
+沉思	=😔 🧘
+沉重	`
+沉默	=😶
+沐浴	🛁
+沙	⏳
+沙冰	🍧
+沙发	🛋️
+沙发和灯	=🛋️
+沙拉	🥗
+沙拉三明治	🥙
+沙槌	🪇
+沙正往下流的沙漏	=⏳
+沙滩	🏖️ 🩴
+沙滩伞	=🏖️
+沙滩凉鞋	🩴
+沙滩孤岛	🏝️
+沙漏	=⌛ ⏳
+沙漠	=🏜️ 🐪 🐫 🌵 🏝️
+沙球	=🪇
+沙铃	🪇
+没可能	😲
+没嘴	😶
+没有反应	😑
+没有把手的茶杯	🍵
+没问题	👌
+沮丧	🫥 🫤 🙍
+河	🚣
+河粉	🍜
+河豚	=🐡
+河马	=🦛
+油	🪔
+油桃	🍊
+油桶	🛢️
+油泵	=⛽
+油炸	🍟 🍤
+油炸鹰嘴豆饼	🧆
+油画棒	🖍️
+油笔	🖊️
+油酥点心	🥧
+治疗	💆 💉 💊
+治疗师	🧑‍⚕️
+泄气	😅
+泉	♨️
+泊车	🅿️
+法国法郎	=₣
+法官	=🧑‍⚖️
+法师	=🧙
+法式	🥐 🥖
+法式长条面包	🥖
+法式长棍面包	=🥖
+法律	🧑‍⚖️ ⚖️
+法术	🧙
+法蒂玛	🪬
+法蒂玛之手	=🪬
+法警	👮
+法轮	=☸️
+泛舟湖上	🚣
+泠	🏔️ 🌥️ ☃️ ⛄
+泡沫	🧼
+泡沫浴	🛁
+泡泡	🧋 🫧
+泡泡对话框	💭
+泡澡	🛁
+泡菜	🥒
+波兰饺子	🥟
+波塞冬	🔱
+波浪	🏄 🌊
+波浪号	=~
+波浪号运算符	=∼
+波浪嘴形	🥴
+波浪型破折号	=〰️
+波浪线	〰️
+注册	=®
+注册标记	®
+注射器	=💉
+泪	😢 😭 😿 💧
+泰迪熊	=🧸
+泳衣	🩱 🩲 🩳
+泳装	🩱 🩲 🩳 👙
+泳裤	🩳
+泼贱	💦
+洋葱	=🧅
+洒出	🫗
+洗剂瓶	🧴
+洗发水	🧴
+洗发露	🧴
+洗手	🧼
+洗手间	🚽 🚹 🚺 🚻 🚾
+洗漱	🪥
+洗澡	🛀 🛁 🧼
+洗澡 花洒	🚿
+洗澡的人	=🛀
+洗衣	🧺
+洞	=🕳️
+津津有味	😋
+活动助行类辅具	🩼
+活塞	=🪠
+活泼	🤸
+派	=🥧
+派对	🥳 👯 🎉 🪩 🪇
+派对礼宾花	🎉
+流出	🫗
+流口水	=🤤 😋
+流口水的脸	🤤
+流星	=🌠 💫
+流血	🩸
+流通	💱
+浅底	🥘
+浅笑的脸	🙂
+浅蓝	🩵
+浅蓝色	🏳️‍⚧️
+浅蓝色的心	=🩵
+浆果	🍓 🫐
+测量	📏 📐
+浓汤	🦞
+浣熊	=🦝
+浪	🌊
+浪漫	💘 💋 💏 💑 💒
+浪花	=🌊 〰️
+浮游生物	🪼
+浮潜	🤿
+浴室	🪥
+浴盆	🛀 🛁
+浴缸	=🛁 🛀
+海上	🏴‍☠️
+海上运动	🏄
+海关	=🛃
+海妖	🧜
+海底	🧜
+海报	🪧
+海洋	🏄 🦭 🪸 🪼 🌊
+海洋生物	🧜 🪼
+海滩	🏄 🏖️
+海狮	🦭
+海狸	=🦫
+海盗	☠️
+海盗旗	=🏴‍☠️
+海绵	=🧽
+海蜇	🪼
+海螺	=🐚
+海豚	=🐬
+海豹	=🦭
+海鲜	🦞 🦪 🍢
+海龟	🐢
+浸泡	🧽
+涂指甲油	=💅
+消失	🫠 🫥
+消防员	=🧑‍🚒
+消防车	=🚒 🧑‍🚒
+涌动	💞
+涌浪	🏄
+液体	🫠
+淀粉	🍞
+淋浴	=🚿
+淑女	👩
+淘气	🦝
+深潜	🤿
+清晨	🌄 🌅
+清洁	🧹 🧼 🫧 🪥 🧽
+清理	🆑
+清真寺	=🕌
+清酒	=🍶
+清酒杯	🍶
+清酒瓶	🍶
+清除	🆑
+渐近相等	=≃
+渗透	🧽
+渡渡鸟	=🦤
+渡船	⛴️
+渡轮	=⛴️
+渡鸦	🐦‍⬛
+温度	🌡️
+温度计	=🌡️ 🤒
+温暖阳光	🌞
+温泉	=♨️
+渴望	❤️‍🔥
+游乐园	🎠 🛝 🎡 🎢
+游乐场	🛝
+游乐场滑梯	=🛝
+游戏	⛹️ 🥌 🎱 🎮 🕹️ 🎰 🎴
+游戏手柄	=🎮
+游戏控制器	🎮
+游戏操控杆	=🕹️
+游泳	=🏊 🤽 🛟 🥽 🩱 👙
+游泳的人	🏊
+游泳者	🏊
+游艇	⛵
+湖	🚣
+溅	💦
+溜冰	🛼 ⛸️
+溜冰鞋	🛼
+溜溜球	🪀
+溶解	🫠
+滑冰	=⛸️ 🛼
+滑块	🎚️
+滑板	=🛹
+滑板车	=🛴
+滑梯	🛝
+滑稽	=🤪
+滑稽的脸	🤪
+滑翔	🪂
+滑翔伞	🪂
+滑雪	=🎿 ⛷️ 🏂
+滑雪板	=🏂
+滑雪的人	=⛷️
+滚轮提箱	🧳
+满	🈵
+满分	💯
+满地打滚的笑	🤣
+满天星	🤩
+满意	😊
+满月	=🌕 🌝
+满眼星	🤩
+满脸睡容	😪
+满面寒霜	🥶
+漂亮	🦋
+漂浮	🛟 🫧
+演化	🧬
+演员	🧑‍🎤 🎭
+演奏	🎷 🎸 🎹 🎻
+漫画	💬
+潜水	🤿 🥽
+潜水面罩	=🤿
+澡盆	🛀 🛁
+澳大利亚	🐨
+澳洲	🦘 🌏
+激光打印	🖨️
+激光鼠标	🖱️
+激动	💖 💗
+灌木	🪻
+火	🔥
+火上之心	=❤️‍🔥
+火大	💢 🧂
+火山	=🌋
+火灾	🚒 🧯
+火烈鸟	=🦩
+火焰	=🔥
+火箭	=🚀 🧑‍🚀
+火花	=❇️ 🎇 🧨 ✨
+火车	=🚆
+火车头	🚂
+火锅	🫕
+火鸡	=🦃 🍗
+灭火	🧯
+灭火器	=🧯
+灭绝	🦣 🦤
+灯	🚨 🎃 🪔 🛋️
+灯台	🕎
+灯泡	=💡
+灯神	🧞
+灯笼	🎃 🏮
+灯笼椒	=🫑
+灰	🩶
+灰心	=🩶
+灰熊	🐻
+灰色	🩶 🦳
+灵柩	⚰️
+灵魂伴侣	👯
+炖菜	🥘 🍲
+炖锅	🥘
+炮竹	🎆
+炸	💥
+炸弹	=💣
+炸药	🧨
+炸虾	🍤
+炸豆丸子	=🧆 🥙
+点	· ‧
+点击	🖱️
+点子	💡
+点心	🧇
+点按	🖱️
+点运算符	=⋅
+点钟	🕛
+烘烤食品	🥯
+烘焙食品	🧁
+烙饼	=🥞
+烛光	🕯️
+烛台	=🕎
+烛火	🕯️
+烟	💨 🚬
+烟火	🎇 🧨 ❇️
+烟肉	🥓
+烟花	=🎇 🎆 🧨
+烟草	🚬
+烤	🧇
+烤地瓜	🍠
+烤红薯	=🍠
+烤肉串	🥙
+烤面包	🍞
+烧	🔥
+热	🫠 🥵 🪭
+热带	🦩 🐠 🌴 🍍 🥭
+热带水果饮料	=🍹
+热带饮料	🍹
+热带鱼	=🐠
+热气腾腾	🍜 ☕ ♨️
+热气腾腾面碗	🍜
+热点	🛜
+热狗	=🌭
+热茶	=🍵
+热饮	=☕ 🍵
+烹调	🍴
+烹饪	🍽️ 🔪
+焊接	🥽
+焦头烂额	😖
+焦虑	😟 😰 🫦
+焰火	=🎆 🎇
+煎	🍳
+煎蛋	=🍳
+煎锅	🥘
+煎饺	🥟
+煎饼	🥞
+照明	🕯️ 🔦
+照片	🖼️ 📷
+照相机	📷
+煮	🫕
+煲汤	🫕
+熄灭	🧯
+熊	=🐻 🐻‍❄️ 🧸
+熊头	🐻
+熊猫	=🐼
+熊猫脸	🐼
+熊脸	🐻
+熏	🦨
+熏肉	🥓
+熟	🍎
+熟龄	🧓
+燃料	⛽
+燃油	⛽
+燃烧	❤️‍🔥 🔥 🕯️
+燕子	« »
+燕尾服	🤵
+燕麦	🥣
+燕麦粥	🥣
+燥起来	🤘
+爆	💥
+爆发	🌋
+爆炸	=💥 🧨 💣
+爆炸头	=🤯 🪮
+爆竹	=🧨 🎆
+爆米花	=🍿
+爪	🐾
+爪印	=🐾
+爪子	🐾
+爬	🪜
+爬山	🧗
+爬树	🦥
+爬梯	🪜
+爬行动物	🦎
+爱你	🤟 🫶
+爱你的手势	=🤟
+爱吃甜食	🍬
+爱尔兰	☘️
+爱尔兰的	🍀
+爱开玩笑	🦦
+爱心	🤎 🤍 🫰 🫶
+爱情	💘 💕
+爱慕	🥰
+爱的礼物	💝
+父母和儿子	👪
+片假名	・ 🈁 🈂️
+片假名间隔号	=・
+版权	=© ℗
+牌	♠️ ♥️ ♦️ ♣️ 🃏
+牌局	♦️ 🀄
+牙刷	=🪥
+牙医	😬 🦷
+牙科	🪥
+牙科医生	🦷
+牙齿	=🦷 🪥
+牛	🦬 🐂 🐄
+牛仔	🤠
+牛仔帽脸	=🤠
+牛仔裤	=👖
+牛头	🐮
+牛奶	🧈 🥛 🧋
+牛排	🥩
+牛油果	🥑
+牛角面包	🥐
+牡羊座	♈
+牡蛎	=🦪
+牡蛎桶	🥡
+牦牛	🦬
+物理学家	🧑‍🔬
+物质	⚛️
+牵手	🧑‍🤝‍🧑
+特工	🕵️
+特殊	🩷 🩵 🩶
+牺牲品	♟️
+犀牛	=🦏
+犄角	😈 👿
+犟	🫏
+犬	🐕‍🦺
+犯规投球	🤾
+犹太	🕍 ✡️ 🕎 🔯
+犹太教	🕍 ✡️ 🕎 🔯
+犹太教堂	=🕍
+犹豫不决	🪀
+狂欢的脸	🥳
+狂风	🌬️
+狐狸	=🦊
+狐狸的脸	🦊
+狗	=🐕 🦴 🐶 🐕‍🦺 🐩
+狗脸	=🐶
+狡猾	🥷 🦝
+狡猾的人	🐍
+独木舟	=🛶 🚣
+独角兽	=🦄
+独角兽头	🦄
+狮子	=🦁
+狮子头	🦁
+狮子座	=♌ 🦁
+狼	=🐺
+狼头	🐺
+猎豹	🐆
+猕猴桃	=🥝
+猛撞	¡
+猛然发现	🤭
+猛犸	=🦣
+猛犸象	🦣
+猩猩	🦧
+猪	=🐖 🐷 🐗 🐽
+猪头	=🐷
+猪排	🥩
+猪肉	🐖
+猪鼻子	=🐽
+猫	=🐈 😻 🐱 🐈‍⬛
+猫咪	🐱
+猫头鹰	=🦉
+猫熊	🐼
+猫熊脸	🐼
+猫科	🐈‍⬛
+猫脸	=🐱
+猫脸亲亲	😽
+献血	🩸
+猴	🐵 🐒 🦧
+猴头	=🐵
+猴子	=🐒 🙉 🐵 🦧
+猿	🦧
+獭	🦦
+獾	=🦡
+玉米	=🌽
+玉米卷饼	🌮
+玉米煎饼	🌯
+玉米饼	🫓
+王冠	🫅 👑
+王后	🫅 👑
+王子	=🤴
+王室	🫅
+玛丽	🪬
+玩	⛹️ 🛝
+玩偶	🧸
+玩具	🪀 🧸
+玩物	🧸
+玩球	=⛹️
+玩耍	🛝
+玫瑰	=🌹
+环形	○ ◯
+环等于	=≖
+环节动物	🪱
+环运算符	=∘
+现金	💰 💴 💵 💶 💷 💳 💲
+现金卡	💳
+玻璃杯	🍸 🥃 🫗
+珊瑚	=🪸
+珊瑚礁	🪸
+珍珠	🦪 🧋
+珍珠奶茶	=🧋
+珍珠状	🫧
+珍珠色	🦷
+珠子	📿 🧿
+珠宝	💎
+班卓琴	=🪕
+球座	🏌️
+球拍	🎾 🏏 🏓 🏸
+球棍	🏑 🏒 🥍
+球洞	⛳
+球穴区	🏌️
+球童	🏌️
+球网	🥅
+球赛	⚽ 🏐 🏑
+球门	=🥅 🥍
+理发	=💇 💈
+理发师	💇 💈
+理发店	=💈
+理发店旋转彩柱	💈
+理发的人	💇
+瑜伽	🧘
+瑞士	🫕
+瓜皮帽	👲
+瓢虫	=🐞
+瓦肯	🖖
+瓦肯举手礼	=🖖
+瓮	⚱️
+瓶	🍶
+瓶子	🍾 🫙
+甘蓝	🥬 🥦
+甜味	🧃
+甜品	🍫
+甜瓜	=🍈
+甜甜圈	=🍩
+甜蜜	🩷
+生命	🧬
+生日	🥳 💐 🎂 🎈 🎉
+生日快乐	🎂
+生日礼物	🎁
+生日蛋糕	=🎂
+生气	=😠 🥹 😡 🤬 😾 💢
+生气的恶魔	=👿
+生气的猫	=😾
+生气的猫脸	😾
+生物	🔬
+生物危害	=☣️
+生物学	🧫
+生物学家	🧑‍🔬 🧫 🧬
+生病	😷 🤒 🤮 🤧 💊
+生菜	🥬
+生蚝	🦪
+生长	🪴
+生闷气	🙎
+用手势表示不的人	🙅
+用药	💊
+甲壳	🦐
+甲虫	=🪲
+申	🈸
+申请	🈸
+申请书	🈸
+申请表	🈸
+电	🔋 💡
+电动三轮车	🛺
+电动轮椅	=🦼
+电台	📻
+电吉他	🎸
+电子	🪫
+电子游戏	🎮 🕹️
+电子邮件	=📧 ✉️ 📨 📤 📥
+电工	🧑‍🔧
+电平	🎚️
+电平滑块	=🎚️
+电影	🎥 🎞️ 📽️ 🎦
+电影摄影机	=🎥
+电影放映机	=📽️
+电影票	🎫
+电影胶卷	🎞️
+电影胶片	🎞️
+电影院	=🎦
+电插头	🔌
+电极	🔋
+电梯	=🛗
+电池	=🔋 🪫
+电池电量不足	=🪫
+电池电量低	🪫
+电源	🔋 🔌
+电源插头	=🔌
+电灯泡	💡
+电筒	🔦
+电线	🔌
+电脑光盘	=💽
+电脑鼠标	=🖱️
+电视	📺
+电视机	=📺
+电话	=☎️ 🤙 📱 📲 📞 📵
+电话听筒	=📞
+电车	🚃 🚊 🚎
+电邮	✉️ 📧 📨 📤 📥
+电量不足	🪫
+男	👦 👨 🧔 🕵️ 🕴️
+男人	=👨 🤵 🕺
+男人鱼	🧜
+男厕	=🚹
+男士	🚹
+男子	🫃
+男孩	=👦
+男孩节	🎏
+男巫	🧙
+男性符号	=♂️
+男舞者	🕺
+男鞋	=👞
+男魔术师	🧙
+画	🖼️
+画刷	🖌️
+画卷	📜
+画家	🧑‍🎨 🎨
+画框	🖼️
+画棒	🖍️
+画画	🎨 ✏️
+画笔	=🖌️ ✏️
+畜群	🦬
+番茄	🍅
+疑惑	😕 🫤
+疑问	¿ ؟ ❓
+疑问惊叹号	=‽ ⁉️
+疟疾	🦟
+疫苗	💉
+疯狂	🫨
+疯狂的脸	🤪
+疯眼	🤪
+疯脸	🤪
+疲倦	😩 😫 🥱 🙀 💤
+疲倦的猫	=🙀
+疲倦的猫脸	🙀
+疲劳	😩 😫 🙀
+疲惫	😮‍💨 😪 😩 😫 🙀
+疾病	🦟 🪰
+疾驰	🏎️
+疾驰而去	💨
+病	🦟
+病容	🤮
+病恹恹	🤮
+病毒	🦟 🦠
+病菌	😷
+痊愈	❤️‍🩹
+痛	😧
+痛哭	😭
+痛啊	😧
+痛苦	=😣 😧
+登山	🧗 🥾
+登山者	🧗
+登山鞋	=🥾
+登机	🛫
+白	🤍 ⚪
+白十字头盔	=⛑️
+白发	=🦳
+白圈	⚪
+白大褂	=🥼
+白心	=🤍
+白旗	=🏳️
+白日梦	💭
+白炽灯	💡
+白眼	🙄
+白线大方框	=⬜
+白线方形按钮	🔳
+白线正方形按钮	🔳
+白羊座	=♈ 🐏
+白色中小方块	=◽
+白色中方块	=◻️
+白色叹号	❕
+白色圆	=⚪
+白色小方块	=▫️
+白色感叹号	=❕
+白色方块	⬜
+白色方形按钮	=🔳
+白色旗子	🏳️
+白色旗帜	🏳️
+白色星星	⭐
+白色正方形按钮	🔳
+白色爱心	🤍
+白色问号	=❔
+白花	=💮
+白衣	🥼
+白边线方形按钮	🔳
+白边线正方形按钮	🔳
+白金汉宫	💂
+白领	=🧑‍💼
+百万	💰
+百分号	=%
+百分比	%
+百分百	💯
+百合花饰	=⚜️
+百搭牌	🃏
+百货公司	🏬
+百货商城	🏬
+百货商店	🏬
+皂	=🧼
+的士	🚕 🚖
+皇冠	=👑 👸
+皇室	🫅
+皇家	🤴 👑
+皮卡	🛻
+皮塔饼	🫓
+皮纳塔	🪅
+皮鞋	👞
+皱眉	=🙍 ☹️ 🙎
+皱眉的人	🙍
+皱眉的脸	☹️
+盆景	🪴
+盆栽	🪴 🎍
+盆栽植物	=🪴
+盆浴	🛀
+盈凸月	=🌔
+盈月	🌒
+盐	=🧂
+盒子	🎁 📦 🗳️
+盒装	🧃
+盒饭	=🍱 🥡
+盘	🍽️
+盘绕	🥨
+盘腿的人	=🧘
+盘腿而坐	🧘
+盛装舞步	🐴
+盥洗室	🚾
+目录	📇
+目擊	👁️‍🗨️
+目瞪口呆	😦
+盲	🧑‍🦯 🦮 🦯
+盲人	🦮 🦯
+盲杖	=🦯
+直升机	=🚁
+直升飞机	🚁
+直尺	=📏
+直接命中	🎯
+直方图	📊
+直的红绿灯	🚦
+直角	=∟
+直角三角形	=⊿
+相乘	✖️ ❌
+相加	+ ➕
+相同	≡
+相恋	👫
+相扣	🧩
+相机	=📷 🤳 📸
+相爱	🥰
+相等	= ≤ ≥ 🟰
+相除	➗
+盾	🛡️
+盾牌	=🛡️
+省略	…
+省略号	=…
+眉月	🌒
+眉毛	🥸
+眉毛上挑的脸	🤨
+看	👀 👁️
+看报	📰
+看电影	🍿
+看电视	📺
+看病	🏥
+看这里	🙋
+真心	🫀
+真棒	👍
+真菌	🍄
+眨眼	=😉 😘 😜
+眨眼吐舌	=😜
+眨眼的脸	😉
+眩晕的脸	🥴
+眯眼	😆 😝
+眯眼吐舌	=😝
+眯眼大笑	😆
+眼	👁️
+眼泪	😂 🥲 😹 😿 💧
+眼睛	=👁️ 😝 👁️‍🗨️ 👀 👓
+眼睛对话框	=👁️‍🗨️
+眼花	🥴
+眼镜	=👓 🥸 😎 🤓
+眼镜笑脸	🤓
+着陆	🛬
+睁眼捂嘴	=🫢
+睡	🛏️
+睡容	😴
+睡眠	🛏️
+睡着	=💤
+睡着了	=😴
+睡觉	😪 😴 🛏️
+睿智	🦉
+瞌睡	😪
+矢车菊	🪻
+知识	📖 📚
+短刀	🗡️
+短划线	–
+短剑	🗡️
+短斜线	/
+短笛	🪈
+短袜	🧦
+短裤	=🩳 🩲
+石壶	🥌
+石头	🪨
+石油	🛢️
+石油桶	=🛢️
+码农	🧑‍💻
+码表	⏱️
+砂浆	🧱
+砍	🪓
+砖	=🧱
+砰	🍾
+砰木塞的瓶子	🍾
+破壳	🐣
+破折号	=— ‧
+破解	🔓
+硬币	=🪙
+硬拉	🏋️
+硬笔	✒️ 🖋️
+硬纸夹	📁
+硬面包圈	🥯
+确定	👌
+碎碎唸的脸	🤬
+碗	🍜
+碗中汤匙	🥣
+碗勺	=🥣
+碗和汤匙	🥣
+碰倒	🫗
+碰杯	=🥂 🍻
+磁带	📼
+磁性	🧭 🧲
+磁盘	💾
+磁铁	=🧲
+礁	🪸
+示威	🪧
+礼品	🎁
+礼帽	=🎩
+礼拜	🛐
+礼物	=🎁 🧧
+祈求	🥺 🙏
+祈求宽恕	🙇
+祈求的脸	🥺
+祈祷	🤲 🙏 📿 🛐
+祈福	🙏
+祖母	👵
+祖父	👴
+祝	㊗️
+祝好运	🤞
+祝福	🙏 ㊗️
+祝贺	㊗️
+神灵	🧞
+神社	=⛩️
+神秘	🧝 🧞
+神话	🧞 🪽 🐲
+神话故事	😈 💀 👹 👺 👻 🧌
+神道教	⛩️
+票	=🎫 🎟️
+票根	🎫
+票箱	🗳️
+祭月	🎑
+祷告	🤲
+禁	🈲
+禁丢垃圾	🚯
+禁入	🚫
+禁止	=🚫
+禁止乱扔垃圾	=🚯
+禁止使用手机	=📵
+禁止入内	⛔
+禁止吸烟	=🚭
+禁止响铃	=🔕
+禁止手势	=🙅
+禁止用水	🚱
+禁止自行车	=🚳
+禁止行人通行	=🚷
+禁止通行	=⛔
+禁烟	🚭
+禁行	⛔ 🚫
+禁行自行车	🚳
+禅	🧘
+离境	🛫
+私密	🔒
+秃头	👴
+秃顶	=🦲
+秃鼻乌鸦	🐦‍⬛
+秋	🍂 🥮
+秋叶	🍁
+秋天	🥮
+种植	🧺
+科学	🦠 🧪 🔬 🔭
+科学家	=🧑‍🔬 🥼
+秒表	=⏱️
+秘	㊙️
+秘密	🤭 🤐 😶 🙊 🥷 ㊙️
+积分	=∫
+移动	📱
+移动房车	🚐
+移动电话	📱 📲
+移动通信	📱
+稀饭	🥣
+程序员	=🧑‍💻
+稻	🌾
+稻子	=🌾
+穆斯林	🕌 🕋 ☪️
+穴居巨怪	=🧌
+空	🫗 🫙 🈳
+空中	🚠 🚡
+空中轨道列车	🚟
+空位	🈳
+空巢	=🪹
+空心	❔ ❕
+空心叹号	❕
+空心向上三角	=△
+空心向上小型三角	=▵
+空心向下三角	=▽
+空心向下小型三角	=▿
+空心向右三角	=▷
+空心向右小型三角	=▹
+空心向右指针	=▻
+空心向左三角	=◁
+空心向左小型三角	=◃
+空心向左指针	=◅
+空心圆	=○
+空心方形	=□
+空心矩形	=▭
+空心菱形	=◇
+空心问号	❔
+空心项目符号	=◦
+空手道	🥋
+空瓶	🫙
+空轨	=🚟
+空闲	🈳
+空集	=∅
+穿燕尾服的人	=🤵
+穿燕尾服的男人	🤵
+窗口	🪟
+窗户	=🪟
+窗框	🪟
+窝夫饼	🧇
+窥视	👀
+窥镜	🪞
+立刻回来	🔜
+立方	³
+立起	🤚
+立起的手背	=🤚
+竖中指	=🖕
+竖条	|
+竖笛	🪈
+竖线	=|
+站着	🧍
+站着的人	🧍
+站立	🧍
+站立者	=🧍
+竞技场	🏟️
+竞赛	🏁
+竞走	🚶
+章节	§
+章节符号	=§
+章鱼	=🐙
+童话	👸 🧚 🧜 🐲 🔮
+竹	🎍
+笑中带泪	🥲
+笑出眼泪	😹
+笑出眼泪的猫	=😹
+笑出眼泪的猫脸	😹
+笑哭	😂
+笑哭了	=😂
+笑得流泪	🤣
+笑得满地打滚	=🤣
+笑脸	😀 😃 😁 🥰 🥲 😮‍💨 😵‍💫
+笑脸相迎	😊
+笑颜	😁
+笑颜亲吻	😙
+笑颜逐开	😸
+笔	=🖊️ ✍️ ✏️ ✒️ 🖋️ 🔏
+笔刷	🖌️
+笔尖	✒️ 🔏
+笔记	📓
+笔记本	=📓 📔 📒 🗒️
+笔记本电脑	=💻
+符咒	🧿
+第一	🥇
+第一名奖牌	🥇
+第三	🥉
+第三名奖牌	🥉
+第二	🥈
+第二名奖牌	🥈
+等	&
+等一下	👋
+等于	= ≡ ≤ ≥ 🟰
+等号	== 🟰
+等同	≡
+等同于	=≡
+等待	⏳
+等等	👋 🫷 🫸
+筐	=🧺
+筑巢	🪹 🪺
+答案	🟰
+筷子	=🥢 🍜 🥡
+签餅	🥠
+算命	🥠
+算盘	=🧮
+管乐器	🪈
+管线	|
+箭	💘 🏹
+箭尾	🔰
+箱	🗃️
+箱子	📦 🧰
+箸	🥢
+篮	📘
+篮子	🧺
+篮球	=🏀 ⛹️
+篮球运动员	⛹️
+篮筐	🏀
+簿记	🧾
+米	🌾 🍘 🍙 🍚 Ⓜ️
+米果	🍘
+米里亚姆	🪬
+米饭	=🍚
+米饼	=🍘
+粉红	🩷
+粉红色	🏳️‍⚧️
+粉红色的心	=🩷
+粑粑	💩
+粗等号	=🟰
+粗美元符号	=💲
+粥	🥣
+粮食	🌾
+粽子	🫔
+精灵	=🧚 🧝 🧞
+精装笔记本	=📔
+糕点	🎂 🍰 🥧
+糖	=🍬 🍭
+糖果	🍫 🍬 🍭 🪅
+糖果纸	🍬
+糖葫芦	🍡
+糗	🙈
+系有缎带的心	=💝
+素食者	🫛
+索引	🗂️ 📇 🗃️
+索引分隔文件夹	=🗂️
+索道	=🚡 🚠
+紧固	🗜️
+紧张	😅 😟 😰 💗 🫦 💆
+紧急	🚨 🦺
+紫	💜 🟣 🟪
+紫丁香	🪻
+紫心	=💜
+紫罗兰	🪻
+紫色	🪻 🟣 🟪
+紫色圆	=🟣
+紫色圆圈	🟣
+紫色方块	=🟪
+累	=😫 😴 😩 🥱 🙀
+累了	😴
+累死了	=😩
+纠察队标语牌	🪧
+纠结	😖
+纠缠	🦡
+红	🍎 ⭕ 🔴 🟥
+红中	=🀄
+红信封	🧧
+红包	=🧧
+红发	=🦰
+红圈	🔴
+红心	=❤️ 😍 💘 💖 💗 🫀 💑 ♥️
+红桃	=♥️
+红桃花色	♥️
+红毛猩猩	=🦧
+红灯笼	=🏮
+红玫瑰	🌹
+红盒子	🧰
+红绿灯	🚥 🚦
+红肉	🥩
+红色	🔴 🟥 🔺 🔻
+红色倒三角	=🔻
+红色圆	=🔴
+红色感叹号	=❗
+红色方块	=🟥
+红色旗帜	🚩
+红色正三角	=🔺
+红色空心圆圈	=⭕
+红色问号	=❓
+红苹果	=🍎
+红薯	🍠
+红辣椒	=🌶️
+红鹳	🦩
+红龙虾	🦞
+约会	💏 💑 💄
+约等于	=≈
+约等于或近似于	=≒
+纪念	🪦
+纯洁	🪷
+纱丽	=🥻
+纳扎尔	🧿
+纳扎尔护身符	=🧿
+纵向的红绿灯	=🚦
+纸	📜 📰 🗞️
+纸卷	📜 🧻
+纸夹	📎 🖇️
+纸巾	🧻
+纸币	💴 💵 💶 💷 💸
+纸张	📃 📋
+纸杯蛋糕	=🧁
+纽约	🗽
+线	=🧵 | 🪡
+线圈	🗒️ 🗓️
+线圈日历	=🗓️
+线圈本	=🗒️
+线条	_ ― |
+线球	🧶
+线索	🧩 🗝️
+线轴	🧵
+练武服	=🥋
+细胞	🔬
+细菌	=🦠 🧫
+终极	🥏
+终止	⏹️
+终点	🔚 🏁
+终点旗	🏁
+经理	🧑‍💼
+经纬	🌐
+经线	🌐
+经血	🩸
+绑丝带的心	💝
+结	=🪢
+结婚	👰 💒 💍
+结束	🔚
+结束标记	>
+结束箭头	=🔚
+绘画	🎨 ✏️
+给我打电话	=🤙
+给我打电话的手势	🤙
+络腮胡	🧔
+绝不	😲
+绝对	💯
+绝对正确	👊
+统计	🈷️
+绣花针	🪡
+绳子	🧵 🪢
+绳扣	🪢
+绳结	🪢
+维他命	💊
+维他命 c	🍊
+绵羊	🐑
+绷带	🩹
+绷着脸	😑
+绿	💚 📗 🟢 🟩
+绿叶蔬菜	=🥬
+绿心	=💚
+绿皮书	📗
+绿色	📗 🟩
+绿色书本	=📗
+绿色圆	=🟢
+绿色打勾	✅
+绿色方块	=🟩
+绿色沙拉	=🥗
+绿色蔬菜	🥗
+缄默	=😯
+缆车	=🚠 🚡
+缎带	🎀
+缓解	💆
+编号	#
+编织	🧶
+缝合	🪡
+缝合针	=🪡
+缝纫	🧵 🪡
+缝线	🪡
+缝衣针	🪡
+缠结	🪢
+缠绕	🥨
+缸	🪣 ⚱️
+罐	=🫙 🏺
+罐头	🥫
+罐头食品	=🥫
+网上冲浪	🏄
+网址	🔗
+网球	=🎾
+网球拍	🎾
+网络	🛜
+罗曼史	💐
+罗盘	🧭
+罗纳尔多	⚽
+罚球	⛹️
+罪犯	🦹
+置顶	=🔝
+羊	🐏 🐑
+羊排	🥩
+羊毛	🐑 🦙
+羊皮纸	📜
+羊角面包	=🥐
+羊驼	🦙
+美丽	🦋
+美人鱼	🧜
+美元	=💵 🪙 💰 💲 $
+美元符号	=$ 💲
+美刀	💵 💲
+美分	=¢
+美发	💇
+美味	😋
+美容	💆 💇
+美容沙龙	💆 💇
+美容院	💇
+美式橄榄球	=🏈
+美洲	🌎
+美洲鸵	=🦙
+美甲	💅
+美钞	💵
+羞涩	😊 😚 😳 🪭
+羞涩亲亲	=😚
+羞涩微笑	=😊
+羽扇豆	🪻
+羽毛	=🪶
+羽毛球	=🏸
+羽球	🏸
+羽衣甘蓝	🥬
+翅膀	=🪽 🧚 💸
+翱翔	🪽 🪁
+翻白眼	=🙄
+翻筋斗	🤸
+老人	🧓 👴 👵
+老太	👵
+老头	👴
+老奶奶	=👵
+老师	=🧑‍🏫
+老年人	=🧓
+老式钥匙	=🗝️
+老爷爷	=👴
+老男人	🧓
+老虎	=🐅 🐯
+老虎头	=🐯
+老虎机	=🎰
+老鸦	🐦‍⬛
+老鹰	🦅
+老鼠	=🐁
+老鼠头	=🐭
+老鼠夹	🪤
+老龄	🧓
+考拉	=🐨
+考试	💯
+耗子	=🐀 🐁
+耳	👂
+耳塞	🎧
+耳朵	=👂 🧏
+耳机	=🎧
+耳聋	🦻 🧏
+耶	😎
+耸肩	=🤷
+聋	🦻 🧏
+职业高尔夫协会	🏌️
+联锁	🧩
+聚会	🥳 👯 🪅 🪩
+聚会笑脸	=🥳
+聪明	🤓 🧠
+肉	🍖 🥩 🥓
+肉丸	🧆 🍝
+肉块	=🥩
+肉夹馍	🥙
+肉排	🥩 🥧
+肌肉	=💪
+肢体	🦵
+肥皂	🧼 🫧
+肥皂泡	🧼 🫧
+肥皂盒	🧼
+肥皂盘	🧼
+肺	=🫁
+肺部	🫁
+肾	🫘
+背包	🥾
+背心	🦺
+背肯	🥓
+胖罗	⚽
+胖达	🐼
+胜利	😤 ✌️ 🏆
+胜利手势	=✌️
+胡子	🥸 🧔 🪒
+胡萝卜	=🥕
+胡须	🧔
+胶卷	🎞️
+胶布	🩹
+胶片	🎞️
+胸牌	📛
+脏衣篮	🧺
+脑	=🧠
+脚	=🦶 🦵
+脚印	=👣
+脚踏车	🚴 🚲
+脚踏车锁	🔐
+脱字符	=‸
+脸发烧	=🥵
+脸红	=😳 😊 🥵
+脸绿了	🤢
+脸色发青	🥶
+腋下	🥎
+腌菜	🥒
+腐烂	🪰
+腕龙	🦕
+腮帮子	🧔
+腹部	🫃 🫄
+腼腆	🪭
+腿	=🦵 🦿
+臃肿	🫃 🫄
+自信时髦	💁
+自动人力车	🛺
+自拍	=🤳 📷
+自然	🐌 🏞️
+自然连接	=⋈
+自由	🗽 🆓
+自由女神像	=🗽
+自由泳	🏊
+自行车	=🚲 🚴 🚵 🚳
+自行车赛	🚴
+自行车骑士	🚴 🚲
+自豪	🥲 🥹
+自负	😤
+臭	💩 🦨
+臭鼬	=🦨
+致敬	=🫡
+舌	👅
+舌头	=👅 😛
+舔	👅
+舞会	🎊 🪩
+舞动的心	=💞
+舞厅	🪩
+舞者	💃 🕺 👯
+舞蹈	🪩 🪭 🩰 🪇
+舞鞋	🩰
+航班	🛫 🛬
+航班起飞	=🛫
+航班降落	=🛬
+舵	☸️
+船	=🚢
+色子	🎲
+色彩缤纷	🦚
+色拉	🥬
+艳丽	🦩
+艺人	🧑‍🎤
+艺术	🎭 🖼️ 🎨
+艺术家	=🧑‍🎨
+节奏	🪘
+节日	🎅 🤶 🧑‍🎄 🥮 🎈 🎎 🪅 🏮
+节日快乐	🥳
+节目	📺
+节约用水	🚱
+芒果	=🥭
+芙蓉	=🌺
+芝士	=🧀
+芭蕾舞鞋	=🩰 🥿
+花园	🐌 🐜 🏡
+花园派对	👒
+花圈	🏵️
+花引号	‘ ’ ” „
+花引用	“
+花括号	{ }
+花斗	🎴
+花札	=🎴
+花朵	🪷 🪻
+花束	=💐
+花栗鼠	🐿️
+花洒	🚿
+花牌	🎴
+花生	=🥜
+花痴	=😍 😻
+花痴的猫	=😻
+花痴的猫脸	😻
+花盆	🪴
+花絮	🆖
+花钱	💸
+芽	🌱
+苍蝇	=🪰
+苏打	🥤
+苏打饮料	🥤
+苗	🌱
+苜蓿	☘️
+苞米	🌽
+苦中作乐	🥲
+苦相	🙎
+苦笑	=😅
+英式橄榄球	=🏉
+英式足球	⚽
+英镑	=💷 £
+英镑符号	=£
+英雄	🦸
+苹果	🍎 🍏
+苹果派	🥧
+茄子	=🍆
+茅屋	🛖
+茫然	😑 😳
+茶	☕ 🫖 🍵 🧋 🧉
+茶壶	=🫖
+茶杯	🍵
+茶饮	🧋
+草屡	🩴
+草花	♣️
+草药	🌿 🫚
+草莓	=🍓
+荒宅	🏚️
+荒岛	🏝️
+荒废	🏚️
+荒漠	🏜️
+荚	🫛
+荚状方括号	【 】
+药	💉 💊
+药丸	=💊
+药物	💊
+药草	=🌿
+莎丽	🥻
+莎士比亚	🎭
+莲花	=🪷
+莲花坐的人	🧘
+莴苣	🥬
+获胜	🏆 🏅
+菜刀	=🔪
+菠萝	=🍍
+菠萝椰子兰姆酒	🥥
+菱形	=◊ 🔶 🔷 🔸 🔹 💠
+菱形括号	〈 〉
+菲菲笛	🪈
+营	🈺
+营业	🈺
+营业中	🈺
+萨克斯管	=🎷
+萨克斯风	🎷
+萨尔萨舞	💃
+落叶	=🍂 🌳 🍁
+落叶树	=🌳
+落叶植物	🌳
+葡萄	=🍇
+葡萄酒	=🍷
+葬礼	⚰️ ⚱️
+葵扇	♠️
+蒙住眼睛	🙈
+蒙古包	🛖
+蒙眼	🙈
+蒜	=🧄
+蒜头	🧄
+蒲公英	🌼
+蒸房	🧖
+蒸房里的人	=🧖
+蒸气漫溢	🧖
+蒸汽	♨️ 🚂
+蒸汽浴	🧖
+蒸汽火车	=🚂
+蒸汽车头	🚂
+蒸馏	⚗️
+蒸馏器	=⚗️
+蓄电池	🔋
+蓝	💙 🔵 🟦
+蓝光	💿 📀
+蓝圈	🔵
+蓝帽花	🪻
+蓝心	=💙
+蓝皮书	📘
+蓝绿	🩵
+蓝绿色	🩵
+蓝色	🥶 👖 📘 🧿 🟦 🔷 🔹
+蓝色书本	=📘
+蓝色圆	=🔵
+蓝色大菱形	=🔷
+蓝色小菱形	=🔹
+蓝色方块	=🟦 🔹
+蓝莓	=🫐
+蓬松发	🦱
+薄煎饼	🥞
+薄脆饼	🫓
+薄饼	🥞
+薯条	=🍟
+薰衣草	🪻
+蘑菇	=🍄
+虎	🐅
+虚线圆圈	=◌
+虚线脸	=🫥
+虫子	🪲 🪳 🪰
+虾	=🦐 🍤
+蚂蚁	=🐜
+蚊子	=🦟
+蚯蚓	🪱
+蚱蜢	🦗
+蛀牙	🍬
+蛆	🪰
+蛇	=🐍 ⛎
+蛇夫	⛎
+蛇夫座	=⛎ 🐍
+蛇杖	⚕️
+蛋	=🥚 🪺 🍳
+蛋奶冻	🍮
+蛋奶沙司	🍮
+蛋糕	🎂 🍰
+蛐蛐	🦗
+蛛网	🕸️
+蛾眉月	=🌒 🌙 🌛
+蜂蜜	=🍯 🐝
+蜗牛	=🐌
+蜘蛛	=🕷️ 🕸️
+蜘蛛网	=🕸️
+蜜獾	🦡
+蜜瓜	🍈
+蜜罐	🍯
+蜜蜂	=🐝
+蜡烛	=🕯️
+蜡笔	=🖍️
+蜥蜴	=🦎
+蜥蜴类	=🦕
+蝉	😌
+蝎子	=🦂 ♏
+蝙蝠	=🦇
+蝙蝠侠	🦸
+蝴蝶	=🦋
+蝴蝶结	=🎀
+螃蟹	🦀 ♋
+融化	=🫠 🫕
+螺	🐚
+螺丝	🪛 🔩
+螺丝刀	=🪛
+螺丝扳手	🔧
+螺帽	🔩
+螺旋	🐚
+螺栓	🔩
+螺母	🔩
+螺母与螺栓	=🔩
+螺钉	🔩
+蟋蟀	=🦗
+蟑螂	=🪳
+蟹	=🦀
+蠕虫	=🪱
+血型	🅰️ 🆎 🅱️ 🅾️
+血拼	👛 👜
+血液	🅰️ 🆎 🅱️ 🅾️
+血滴	=🩸
+行人	=🚶 🚸 🚷
+行尸走肉	🧟
+行星	🪐
+行李	🧳 🛄 🛅
+行李员	🛎️
+行李打包	🛃
+行李牌	🏷️
+行李箱	=🧳
+行走的人	🚶
+衣服	🥼 👗 👘 🥻 👚
+补字符	^
+表	⌚
+表情空洞	😐
+表意文字的句号	=。
+表演	🤹 🎭
+表演艺术	=🎭
+衬衫领带	👔
+衰落	🌖
+袋	🛍️
+袋棍球	=🥍
+袋鼠	=🦘
+袜	🧦
+袜子	=🧦
+裁剪	🪡
+装扮服装	🧛
+装有食物的浅底锅	=🥘
+装货	📦
+装配	🧑‍🏭
+装饰	💟 🎄
+裙子	👗
+裤子	👖 🩳
+西	⬅️
+西兰花	=🥦
+西北	↖
+西北双箭头	=⇖
+西南	↙
+西南双箭头	=⇙
+西班牙海鲜饭	🥘
+西瓜	=🍉
+西红柿	=🍅
+西装革履	🕴️
+西装革履的人	=🕴️
+西餐	🍽️ 🍴
+要害	🎯
+要收费	🈶
+见钱眼开	🤑
+观星	🔭
+视频	📽️ 📺 📹
+角	=∠ « » 🤘 📐
+角分符号	=′
+角子机	🎰
+角度	📐
+角括号	「 」
+角秒符号	=″
+解剖	🫀
+解散	🫳
+解锁	🔓 🔑
+触手	🪼
+警告	=⚠️ ☣️
+警官	👮
+警察	=👮 🚓 🚔
+警戒哨	🪧
+警报	🚨
+警方	👮
+警灯	🚨
+警示	🚨
+警车	=🚓 🚔
+警车灯	=🚨
+计时	⌛ ⏱️ ⏲️
+计时器	⌛ ⏳ ⏱️ ⏲️
+计程车	🚕
+计算	🧮
+计算器	🧮
+计算机	🖥️ 🛜
+订婚	💍 💎
+讨人喜欢	🩷
+讨价还价	🉐
+训练	🏋️
+记事本	📓 📒 🗒️ 🗓️
+记录	📓
+记账	📒 🧾
+讲话	🗣️
+许可	🉑
+讽刺	😼
+证件	🪪
+证据	🧾
+证明	🧾
+证明完毕	=∎
+证章	📛
+诅咒	🤬
+识别	🆔
+诊断	🩺
+试管	=🧪
+话语	🗨️
+话语气泡	=💬
+诡异地笑	😏
+该走了	👋
+语调	` ´
+诱饵	🪤
+说话	=🗣️ 🦜
+说话头	🗣️
+说谎	=🤥
+请勿入内	⛔
+请勿驶入	⛔
+请客	🧁
+请您离开	💁
+请求	🥺
+读书	📖 🔖
+读报	📰
+调味	🧄 🧅
+调味品	🧂 🫙
+调味料	🧂
+调情	🫦 🪭
+调皮	😛
+调羹	🥄
+调色板	🎨
+调色盘	=🎨
+调节	🎚️ 🎛️
+调节滑块	🎚️
+谢谢	🙏
+谢费尔竖线	|
+谷物	🌾 🥣
+谷类	🍞
+豆	=🫘 🫛
+豆子	🫘
+豆类	🫘 🫛
+豆茎	🫛
+豆荚	🫛
+豌豆	🫛
+豌豆荚	=🫛
+象	🐘
+象声号	〰️
+豪华游艇	🚤
+豹	🐆
+豹子	=🐆
+贝果	🥯
+贝类水产	🦐
+贝类浓汤	🦞
+负号	-
+负极	🔋
+财宝	🏴‍☠️
+财富	🔮 🪙
+责备	👎
+账单	🧾
+账本	=📒
+账簿	📒
+货币兑换	=💱
+货币升值图表	💹
+货车	=🚚 🚛
+购物	🛍️ 🛒
+购物袋	=🛍️
+购物车	=🛒
+贮藏	🫙
+贵宾犬	=🐩
+贵族	🫅
+贷记卡	💳
+费用	🈶
+资料	📊 ℹ️
+赌博	🎰
+赌场	🎰
+赌钱	💰
+赏月	=🎑
+赛跑	🏃
+赛车	=🏎️ 🏍️
+赛马	=🏇 🐎
+赛马骑师	🏇
+赞	👍
+赞成	👍 👏
+赢	😤
+赢钱	💰
+赤脚	👣
+走势	💹
+走路	🚶
+起司	🧀 🍕
+起始标记	<
+起飞	🛫
+超人	🦸
+超冷	🧥
+超扯	🤣
+超级大坏蛋	=🦹
+超级恶棍	🦹
+超级英雄	=🦸
+超能力	🦸 🦹
+超自然	🧛
+超集	=⊃
+超集或等于	=⊇
+越桔	🫐
+趋势向上且带有日元符号的图表	=💹
+趋势向上的图表	=📈
+趋势向下的图表	=📉
+趋势线	📈 📉
+足尖鞋	🩰
+足球	=⚽
+足踝	🦶
+足迹	👣 🐾
+趾高气昂	😤
+跃动	💞
+跆拳道	🥋
+跑	👟
+跑步	🏃 🎽
+跑步者	=🏃
+跑路	🏃
+跑车	🏎️
+跑鞋	=👟
+跛行	🦵
+跨性别	🌈 ⚧️ 🏳️‍🌈 🏳️‍⚧️
+跨性别旗	=🏳️‍⚧️
+跨性别符号	=⚧️
+跪下	🧎
+跪坐	🧎
+路障	🚧
+路面电车	=🚊
+跳	🦘
+跳伞	🪂
+跳舞	💃 🕺 👯 🪭 🩰
+跳舞的女人	=💃
+跳舞的男人	=🕺
+跳跃	🦘
+踏	🦶
+踏板车	🛵
+踝	🦶
+踢	🦵 🦶
+踩	🦶
+踩滑板	🛹
+踱	🦶
+蹦迪	🪩
+身份	🆔
+身份证	=🪪
+身体	💀 🫀 🫁 👀 👁️ 👅
+躺在床上的人	=🛌
+车	🛻
+车票	🎫
+车站	=🚉
+车轮	=🛞
+车辆	🚑 🚙 🛞
+轨迹球	=🖲️
+轨道	🚋
+轨道车	=🚃
+转动	🛞
+轮式	🛼
+轮椅	🧑‍🦼 🧑‍🦽 🦽 🦼 ♿
+轮椅标识	=♿
+轮椅符号	♿
+轮盘	☸️
+轮胎	🛞
+轮船	⛴️
+软件	🧑‍💻
+软体动物	🦑
+软盘	=💾
+软饮料	🥤
+轻	🪶
+轻声	🔈
+轻轨	=🚈
+载货	🛻
+轿车	🚗 🚘 🚙
+辅助	🐕‍🦺 🩼
+辐射	=☢️
+输入	⌨️
+输入大写拉丁字母	=🔠
+输入字母	🔤
+输入小写字母	🔡
+输入小写拉丁字母	=🔡
+输入拉丁字母	=🔤
+输入数字	=🔢
+输入法	🔠 🔡
+输入符号	=🔣
+输血	🩸
+辣	🌶️
+辣味香肠	🍕
+辣椒	🌶️ 🫑
+达摩	☸️
+过关	🈴
+过山车	=🎢
+过来	🫴
+迎面而来	🚘
+迎面驶来	🚍
+迎面驶来的公交车	=🚍
+迎面驶来的出租车	=🚖
+迎面驶来的汽车	=🚘
+迎面驶来的警车	=🚔
+运动会奖牌	🏅
+运动员	🏅
+运动型多用途车	=🚙
+运动服	🎽
+运动背心	=🎽
+运动鞋	👟
+运气	🧧
+运球	⛹️
+运送	📦
+近似值	≈
+近似相等	=≅
+返回	🔙
+返回箭头	=🔙
+这里	🈁
+进化	🧬
+远大于	=≫
+远小于	=≪
+远足	🚶
+远足野营	🥾
+连体泳衣	=🩱
+连字符	=‐ - ‧
+连字符-负号	=-
+连字符点	=‧
+连接	🖇️ 🛜
+连接号	=–
+连接的回形针	🖇️
+连衣裙	=👗 🥻
+连起来的两个回形针	=🖇️
+连身泳衣	🩱
+连鬓胡子	🧔
+迟缓	🦥
+迪亚	🪔
+迪斯科	🪩
+迷住	🫣
+迷你光盘	💽
+迷你光碟	💽
+迷你唱片	💽
+迷恋	🥰
+迷惘	🫤
+迷糊	😵‍💫
+迷茫	=😶‍🌫️ 😳
+追星族	🤩
+追踪球	🖲️
+送你一颗心	💝
+送出	🫴
+送货	🚚
+送餐	🥡
+送餐服务	🥡
+逃生	🦺
+逆时针	🔄
+逆时针上半圆箭头	=↶
+逆时针开口圆箭头	=↺
+逆时针箭头	🔄
+逆时针箭头按钮	=🔄
+选中	🔘
+选举	🗳️
+选我	🙋
+选票	🗳️ ☑️
+透明	🪟
+透镜状方括号	【 】
+逗号	=, ،
+通信	📱 📲 📞 📟
+通厕所	🪠
+通知	📢 📣
+通行证	🛂
+通过	🈴
+通配符	*
+逛街	🛍️
+速度	🚄
+速食	🍔
+造型师	💇
+逮捕	👮
+逻辑与	=∧
+道	☯️
+道教	☯️
+道歉	🙇
+遗传学	🧬
+邪恶	🖤 🦹
+邪眼	🧿
+邪魔	😈
+邮件	💌 ✉️ 📧 📨 📩 📤 📥 📭
+邮便	🏣
+邮号	=📯
+邮局	=🏤 🏣
+邮政	📯
+邮筒	=📮
+邮箱	📫 📮
+邮箱关闭红旗升起	📫
+邮递	📭
+郁金香	=🌷
+郁闷	=🫤 😒
+郊区	🏠 🏡
+部件	🧩
+部分	§
+部队	🪖
+都好	😝
+都市	🏙️ 🌆
+都市景观	🏙️
+鄙视	😒
+酒	🍶 🍷 🍸 🍹 🍺 🍻 🥃
+酒吧	🍶 🍷 🍸 🍹 🍺 🍻
+酒店	=🏨 🛌 🛎️
+酒杯	🍶 🍷
+酒馆	🏮
+酢浆草	☘️
+酪梨	🥑
+酱	🫙
+酷	😎 🆒
+酸	🍋
+醉醺醺	🥴
+采矿	⛏️
+采购	🛒
+释怀的	🥲
+释然	😮‍💨
+里亚尔	=﷼
+里弗尔	=₶
+里拉	=₤
+重复一次按钮	=🔂
+重复按钮	=🔁
+重新载入	🔃
+重音	^
+重音符号	=´ `
+野牛	🦬
+野猪	=🐗
+野生卷心菜	🥦
+野餐	🧺
+量	📏
+量体温	🤒
+金	🪙
+金发	👱 👩
+金属	🪙
+金属礼	🤘
+金币	🪙
+金牌	=🥇 🏅
+金牛	♉
+金牛座	=♉ 🐂
+金色头发的人	=👱
+金花鼠	🐿️
+金钱	🫰 💲 $
+金钱至上	🤑
+金鱼草	🪻
+针	🧵 🪡
+针头	💉
+针筒	💉
+针线	🧵
+钓竿	🎣
+钓鱼	🚣
+钓鱼竿	=🎣
+钞票	🫰 💴 💶 💷
+钟	⏰ 🕛 🕜 🕝 🕞 🕟 🕗 🔔
+钟声	🔔
+钢琴	🎹
+钢笔	=🖋️ ✒️ 🔏
+钢笔尖	=✒️
+钥匙	=🔑 🔐 🗝️
+钥匙和锁	=🔐
+钩子	🪝
+钩状物	🪝
+钩针编织	🧶
+钱包	=👛 💰
+钱袋	=💰
+钳	🦞
+钻戒	💍
+钻石	◊ 💎 🔶 🔷 🔹
+钾	🍌
+铁人三项	🏊
+铁路	🚂 🚃 🚆 🚉 🚞 🛤️
+铁轨	=🛤️
+铁链	⛓️
+铁锤	🛠️
+铁镐	=⛏️ ⚒️
+铃	🛎️ 🔕
+铃声	🔔
+铃铛	=🔔 🎐
+铅笔	=✏️ 📝
+铜板	👛
+铜牌	=🥉
+铰接式卡车	🚛
+铰接式货车	=🚛
+银	🩶 🪙
+银河	=🌌
+银牌	=🥈
+银色	🩶
+银行	=🏦
+银行卡	💳
+链	⛓️
+链接	=🔗
+链条	=⛓️ 🔗
+锁	🔒 🔓 🔏 🔐 🔑
+锁上	🔐
+锁住	🔒
+锁头	🔒
+锁定	🔒
+锁链	🔗 ⛓️
+锅	🍲 🫕
+锋利	🪒
+错综复杂	🥨
+锚	=⚓ 🔱
+锡克	🪯
+锡克教	🪯
+锡克教徒	🪯
+锤子	=🔨 ⚒️ 🛠️
+锤子与扳手	=🛠️
+锤子与镐	=⚒️
+锦标赛	⛹️
+键盘	=⌨️
+锯	🪚
+锯子	🪚
+锻炼	🙆
+镇尼	🧞
+镑	£
+镜子	=🪞
+镜球	=🪩
+长划线	—
+长度	📏
+长旗	🎏
+长曲棍球	🥍
+长条图	📊
+长毛绒	🧸
+长毛象	🦣
+长牙	🦣
+长笛	=🪈
+长笛手	🪈
+长翅膀的钱	=💸
+长袜	🧦
+长颈鹿	=🦒
+长鼓	=🪘
+长鼻子	🤥
+长鼻子脸	🤥
+门	=🚪
+门松	=🎍
+门票	🎟️ 🎫
+闪	💍
+闪亮	=✨ 💖 🌟
+闪亮的心	=💖
+闪亮的星星	=🌟
+闪人	🏃
+闪光	🌟 ✨ ❇️
+闪光灯	📸
+闪光灯打开	📸
+闪电	🌩️ ⚡
+闪耀	✨ 🪩 ❇️
+闭嘴	=🤐
+闭眼	😚
+闭眼亲亲的猫脸	😽
+闭眼亲吻	😚
+问号	=? ¿ ؟ ⁉️ ❓ ❔
+问题	❔
+闲逛	🚶
+间谍	🥸 🕵️
+间隔号	=· ・
+闷	💅
+闹钟	=⏰
+闺蜜	👯
+闻	👃 🐽
+阅读	📖 📗 📘 📙 📚 🔖 🛋️
+防嗮霜	🧴
+防御	🛡️
+防晒霜	🧴
+阳	☯️
+阳伞	=⛱️ 🏖️
+阳光	🫡
+阳光明媚	☀️ 🌞
+阳光普照	☀️
+阴	=⛅ ☁️ 🌤️ 🌥️ ☯️
+阴阳	=☯️
+阵雨	⛈️
+阶梯	🪜
+阻挡	🫷 🫸
+阻止	🚫
+阿拉伯	، ؛ ؟
+阿拉伯文分号	=؛
+阿拉伯文逗号	=،
+阿拉伯文问号	=؟
+阿斯克勒庇俄斯	⚕️
+阿斯克勒庇俄斯蛇杖	⚕️
+阿米巴	🦠
+陆龟	🐢
+降号	♭
+降温	🪭
+降落	🛬
+降落伞	=🪂
+降音符	=♭
+除	=➗
+除以	÷
+除号	=÷ ➗
+除号斜线	=∕
+除商	÷
+除左上象限外均实心的圆圈	=◕
+除法	÷
+陨落之星	🌠
+陵墓	⚰️
+陷入爱河	🥰
+陷进	🪤
+陷阱	🕳️ 🪤
+随便	😝
+随便啦	😒 🙄 💅 💁
+随机	🔀
+随机播放	🔀
+随机播放音轨按钮	=🔀
+随行杯	🥃
+随风飘舞	🍃
+隐形	🫥
+隐瞒身份	🥸
+隐私	🔏
+隐藏	🫥 🥷
+隐身	🥷
+隔板	🗂️
+难以置信	😳 🤦
+难受	😧 😣
+难过	😞 😿
+雄性	🐏 ♂️
+雄狮	♌
+雄鹅	🪿
+集	∩ ∪
+集合	∈ ∩ ∪ ⊂
+雌孔雀	🦚
+雌性	🐑 ♀️
+雕塑	🗽
+雨	⛈️ 🌦️ 🌧️ 🌂 ☂️
+雨伞	=☔ 🌂 ☂️
+雨滴	☔
+雪	⛷️ 🏂 🏔️ 🌨️ ❄️ ☃️ 🎿
+雪与雪人	=☃️
+雪人	=⛄ ☃️
+雪封山头	🏔️
+雪山	=🏔️
+雪橇	=🛷
+雪糕	🍨
+雪花	=❄️
+雪顶	🏔️
+零	⭕ 0️⃣
+零下	🥶
+零件	⚙️
+雷	⛈️ 🌩️
+雷暴	⛈️
+雷阵雨	=⛈️
+雷龙	🦕
+雾	=🌫️ 🌁
+震动	🫨 📳
+震惊	=😲 🫢 🫨 🤯 🤦
+霜淇淋	🍦
+露营	=🏕️ ⛺ 🥾
+露齿	😬
+露齿笑	🤩
+露齿而笑	😄 😁 😬
+霸王龙	=🦖
+霹雳八球	🎱
+霾	🌁 🌫️
+青	🍏
+青椒	🫑
+青筋	💢
+青色	🩵
+青苹果	=🍏
+青蛙	=🐸
+青蛙头	🐸
+静而无语	😯
+静音	🔇 🔕
+靛蓝	🪻
+非	=¬
+非机动车	🚳
+非洲	🌍
+非洲头	🪮
+非洲手鼓	🪘
+非直饮水	🚱
+非礼勿听	=🙉
+非礼勿视	=🙈
+非礼勿言	=🙊
+非饮用水	=🚱
+面具	👹 🎭
+面包	=🍞 🥐 🥖 🫓 🥯 🥪
+面包圈	=🥯
+面包店	🧁
+面无表情	😐 😑
+面条	=🍜
+面部	💆
+面饼	🫓
+靴子	🥾 👢
+靶心	🎯
+鞋	🩴 👞 👟 🥾 👠
+鞠躬	=🙇
+鞠躬的人	🙇
+鞭炮	🧨
+韩元	=₩
+音乐键盘	=🎹
+音符	=🎵 ♪ ♭ ♯ 🎼 🎶
+音量	🔈 🔊 🎚️
+音频	℗
+页面	📃
+页面向上	📄
+顶	🔝
+顶一下	👍
+顶罩光环的笑脸	😇
+项目符号	=•
+项目符号运算符	=∙
+项链	📿
+顺时针	🔃 🔁 🔂
+顺时针上半圆箭头	=↷
+顺时针垂直箭头	=🔃
+顺时针开口圆箭头	=↻
+顺时针箭头	🔃
+顽童	👿
+顿号	=、
+预定	🈯
+预言	🥠
+预订	🈯
+领带	=👔
+颠倒	🙃
+颠倒的脸	🙃
+颤抖	=🫨
+风	🎐
+风信子	=🪻
+风吹	🌬️
+风吹叶落	=🍃
+风景	🏞️
+风琴	🪗
+风筝	=🪁
+风铃	=🎐
+飓风	🌀
+飘带	🎗️
+飞	🪶 💸
+飞吻	=😘
+飞奔而去	💨
+飞机	=✈️ 🧑‍✈️ 🛩️ 🛫 🛬
+飞盘	=🥏
+飞碟	=🛸 👽 👾
+飞翔	🕊️ 🪽 🪁
+飞行	🪽 ✈️
+飞行员	=🧑‍✈️
+飞镖	🎯 🪃
+飞驰	🚲
+食人魔	=👹
+食堂	🍳
+食指	👈 👉 👆 👇 ☝️
+食指与拇指交叉的手	=🫰
+食指向上指	=☝️
+食用蜗牛	🐌
+餐具	=🍽️ 🍴 🥄
+餐厅	🍞 🍝
+餐馆	🍢 🍧 🍬 🏮
+饭	🍚 🍛
+饭团	=🍙
+饮料	☕ 🍵 🍶 🍷 🍹 🫗 🧋 🧉
+饮料盒	=🧃
+饮用水	=🚰
+饰带	🎽
+饺子	=🥟
+饼干	=🍪
+饿	🍗 🍔 🍕
+饿了	🍴
+馅	🥧
+香料	🫚
+香槟	🍾
+香烟	=🚬
+香瓜	🍈
+香肠	🌭
+香草	🌿
+香蕉	=🍌
+马	=🐎 🏇 🐴
+马丁尼	🍸
+马上	🔜
+马可波罗游戏	🤽
+马头	=🐴
+马戏团	🎪
+马戏团帐篷	=🎪
+马拉松	🏃
+马桶	=🚽 🪠
+马蹄铁	🧲
+马铃薯	🥔
+马黛茶	=🧉
+驱赶	🫳
+驴	=🫏
+驴子	🫏
+驼峰	🐪
+驼鹿	=🫎
+驾帆船	⛵
+驾雪橇	🛷
+驾驶	🚙
+骄傲	🦚
+骄傲的	🥲
+骆马	🦙
+骆驼	=🐪 🐫
+骑单车	🚴
+骑山地车	=🚵
+骑山地车的人	🚵
+骑师	🏇
+骑脚踏车者	🚴
+骑自行车	=🚴 🚵
+骑自行车的人	🚴
+骑自行车者	🚴 🚵
+骑车	🚲
+骑车疾驰	🚲
+骑马	🏇 🐎
+骡	🫏
+骡子	🫏
+骨	🍖 🍗
+骨头	=🦴 ☠️
+骨架	🩻
+骨灰	⚱️
+骨灰缸	=⚱️
+骨灰罐	⚱️
+骨骼	🦴 🩻
+骰子	=🎲
+骰子游戏	🎲
+骷髅	=☠️ 💀 🏴‍☠️
+高亮度	🔆
+高亮度按钮	=🔆
+高兴	😀 😃 😄 😆
+高压	=⚡
+高尔夫	🏌️ ⛳ 🚩
+高尔夫球洞	=⛳
+高帽	🎩
+高楼大厦	🏙️
+高球	🤾 ⛳
+高跟	👠
+高跟鞋	=👠
+高速	🚅
+高速公路	=🛣️
+高速列车	=🚄
+高铁	🚄 🚅
+高音量	🔊
+高音量的扬声器	=🔊
+鬈发	🦱
+鬼	=👻 👹 👺
+鬼屋	🏚️
+鬼牌	🃏
+鬼脸	😬 👻
+魔咒	🧙
+魔幻	🧝
+魔术	🪄
+魔术师	🧙 🪄
+魔杖	🪄
+魔棒	=🪄
+魔法	🧝 🔮 🪄
+魔鬼	👹
+鱼	=🐟 🐠 🐡 🦈 🐙 🍥 ♓
+鱼杆	🎣
+鱼板	=🍥
+鱼钩	🪝
+鱼饼	🍥
+鱿鱼	🦑
+鲜花	💐
+鲤鱼旗	=🎏
+鲨	🦈
+鲨鱼	=🦈
+鲸	🐳
+鲸鱼	=🐋
+鳄梨	=🥑
+鳄鱼	=🐊
+鳌	🦞
+鸟	=🐦
+鸟巢	🪹 🪺
+鸟类学	🐦
+鸟蛋	🪺
+鸡	=🐔 🐓 🐤
+鸡尾酒	=🍸 🍹
+鸡尾酒杯	🍸
+鸡肉	🍗
+鸡腿	🍗
+鸢尾花	⚜️
+鸣叫	🪿
+鸥翼	{ }
+鸦叫声	🐦‍⬛
+鸦科	🐦‍⬛
+鸭	🦆
+鸭子	=🦆 🪿
+鸭群	🪿
+鸭脚板	🐬
+鸭舌帽	=🧢
+鸽	=🕊️
+鸽子	🕊️
+鹅	=🪿
+鹅群	🪿
+鹤嘴锄	⛏️
+鹦鹉	=🦜
+鹰	=🦅
+鹰嘴豆	🧆
+鹿	=🦌
+鹿角	🫎
+麋鹿	🫎
+麦	🎙️ 🎤
+麦乳精饮料	🥤
+麦克	🎙️ 🎤
+麦克风	=🎤 🎙️
+麻将	🀄
+麻将红中	🀄
+麻线	🪢
+黄	💛 🟡 🟨
+黄包车	🛺
+黄心	=💛
+黄昏	🌆
+黄油	=🧈
+黄油果	🥑
+黄瓜	=🥒
+黄色	🟡 🟨
+黄色圆	=🟡
+黄色圆圈	🟡
+黄色方块	=🟨
+黄豆	🫛
+黏土	🧱
+黑	🖤 ⚫
+黑心	=🖤
+黑旗	=🏴
+黑桃	=♠️
+黑桃花色	♠️
+黑猫	=🐈‍⬛
+黑白方格	🏁
+黑白方格旗	=🏁
+黑线大方框	=⬛
+黑线方形按钮	🔲
+黑线正方形按钮	🔲
+黑色	🖤 🐈‍⬛ 🐦‍⬛ ⬛ ◼️ ◾ ▪️
+黑色中小方块	=◾
+黑色中方块	=◼️
+黑色圆	=⚫
+黑色大方形	⬛
+黑色小方块	=▪️
+黑色方形按钮	=🔲
+黑色旗	🏴
+黑色旗子	🏴
+黑色旗帜	🏴
+黑色正方形按钮	🔲
+黑色的心	🖤
+黑色的鸟	=🐦‍⬛
+黑色笔尖	✒️
+黑边线方形按钮	🔲
+黑边线正方形按钮	🔲
+鼓	=🥁 🪘
+鼓声	🥁
+鼓掌	=👏
+鼓槌	🥁
+鼠	🐭 🐁 🐀
+鼠标	🖱️ 🖲️
+鼬	🦦 🦨
+鼻	👃 🐽
+鼻子	=👃 🥸 🐽
+鼻涕	🤧
+鼻涕虫	🐌
+齿轮	=⚙️
+龇牙咧嘴	=😬
+龙	=🐉 🐲
+龙卷风	=🌪️ 🌀
+龙头	=🐲
+龙虾	=🦞
+龟	=🐢
+龟壳形括号	〔 〕
+#zh_Hant
+# 標籤	#
+& 符號	=&
++1	🙋
+100分	💯
+18 禁	🔞
+24 小時便利店	🏪
+<3	🫰 🫶
+abc	🔤
+abcd	🔠 🔡
+ab型	=🆎
+a型	=🅰️
+bb call	📟
+b型	=🅱️
+cd	💿
+cl	=🆑
+dna	=🧬
+dvd	=📀
+email	📧
+et	👽
+fax	📠
+id	🪪 🆔
+koko	🈁
+k歌	🎤
+lgbt	👭 👬 🏳️‍🌈
+lol	🤣
+n 元交集	=⋂
+n 元求和	=∑
+n 元求積	=∏
+n 元聯集	=⋃
+n 元邏輯或	=⋁
+ng	=🆖 🙅
+ok	👌 👍 🙆 🆗 🉑
+ok 手勢	=👌
+ok 繃	=🩹
+omw	🔜
+on	=🔛
+on my way!	🔜
+o型	=🅾️
+rip	🪦
+rock	=🤘
+sa	🈂️
+t卹	👕
+t恤	=👕
+u 型	🧲
+ufo	🛸
+up	=🆙
+v 型臂章	🔰
+vhs	📼
+vs	🆚
+x 光	=🩻
+xbox	🎮
+zz	💤
+×	✖️
+÷	➗
+−	➖
+一	1️⃣
+一件式	🩲
+一件式泳裝	=🩱
+一個頭兩個大	=🤯
+一字起子	🪛
+一對	💑
+一杯牛奶	=🥛
+一桶	🪣
+一桶金	💰
+一槓	-
+一橫	-
+一次	🔂
+一片派	🥧
+一男一女	=👫
+一男一女手拉手	👫
+一百歐元	💶
+一眼偷看的臉	=🫣
+一見鐘情	🥰
+一頭霧水	😶‍🌫️
+一點	=🕐
+一點半	=🕜
+一點點	🤏
+七	7️⃣
+七夕	=🎋
+七夕樹	🎋
+七點	=🕖
+七點半	=🕢
+三	3️⃣
+三上標	=‴
+三個愛心的笑臉	=🥰
+三叉戟	=🔱 🧜
+三指	🤟
+三明治	=🥪
+三葉草	=☘️
+三角尺	=📐
+三角形	∆ ▲ ▼ 🔺 🔻
+三角旗	=🚩
+三顆心的笑臉	🥰
+三點	=🕒
+三點半	=🕞
+三點式	👙
+上	=👆
+上一首	=⏮️
+上下並列箭頭	=⇅
+上下箭頭	=↕
+上升	🪁 📈 🛗
+上半圓	=◠
+上引號	=「
+上弦月	=🌓 🌛
+上揚	💹
+上標	⁻ ¹ ² ³
+上標數字 1	=¹
+上標數字 2	=²
+上標數字 3	=³
+上標負數	=⁻
+上漲	📈
+上班族	=🧑‍💼
+上衣	🥼 👕
+上鎖	=🔒
+下	=👇
+下一幕	⏭️
+下一首	=⏭️
+下半圓	=◡
+下引號	=」
+下弦月	=🌗 🌜
+下課	🔔
+下跌	📉
+下跪	🙇
+下降	📉
+下雨	☂️ ☔
+下雪	=🌨️ ❄️
+不包含為正規子群或等於	=⋭
+不可以	👎
+不可置信	😳
+不可能	😮
+不大於	=≯
+不好意思	🙇
+不小於	=≮
+不屑	🙄
+不屬於	=∉
+不幸	🐈‍⬛
+不強制	=⊮
+不後接於	=⊁
+不得生飲	🚱
+不懂	😵‍💫
+不敢相信	🫢 🤦
+不正確	🙅
+不滿意	=☹️
+不爽	=😠 ☹️ 🤬 🙍 🙎
+不相信	🤨
+不看	🙈
+不知道	🫴 🤷
+不確定	😕 🫤
+不等	≠
+不等於	≠ ≤ ≥
+不等號	=≠
+不聽	🙉
+不能講	🤐
+不舒服	🫦
+不行	=🙅
+不許聽	🙉
+不贊同	🤨
+不開心	=🙁 😒
+不關心	🤷
+不高興	=😒 🙍 🙎
+丑	🤡
+且	&
+世界	🗺️
+世界地圖	=🗺️
+丘比特	=💘
+丟球	🤾
+中國龍	🐉
+中市外賣盒	🥡
+中指	=🖕
+中暑	🥵
+中秋	🥮
+中秋節	🥮
+中線水平省略號	=⋯
+中音	🔉
+中點	・ ·
+丸	⭕
+丸子串	🍡
+丹寧褲	👖
+主題樂園	🛝
+之間	=≬
+乒乒	🏓
+乒乓	🏓
+乒乓球	🏓
+乘	=✖️ × ❌ ❎
+乘法	× ✖️
+乘法號	✖️
+乘號	=× ✖️
+九	9️⃣
+九點	=🕘
+九點半	=🕤
+乳房	🤱
+乳液	🧴
+乳液瓶	=🧴
+乳牛	=🐄
+乳製品	🧈
+乳酪	🧀 🫕
+乾旱	🌵
+乾杯	=🥂 🍻
+乾杯吧	=🍻
+乾淨	🪥
+亂了套	🙃
+了解	👌
+二	2️⃣
+二頭肌	💪
+五	5️⃣
+五彩紙屑	=🎊
+五月節	🪅
+五金	🧲
+五點	=🕔
+五點半	=🕠
+井字號	=#
+井號	#
+亞洲	🌏
+亞洲及澳洲	=🌏
+亞澳	🌏
+亞軍	🥈
+交叉	🔀
+交叉骷髏頭	=☠️
+交織	🪢
+交通工具	🛻
+交通號誌	🚥 🚦
+交集	=∩
+享有的放大鏡	🔎
+人字拖	=🩴
+人猿	🦧
+人魚	=🧜
+什麼	🤌
+仔	🤠
+仙人掌	=🌵
+仙女	=🧚
+仙子	🧚
+仙貝	🍘
+代辦事項	📋
+以筆上鎖	🔏
+仰慕	🥹
+企鵝	=🐧
+伊斯蘭建築	🕌 🕋
+伊斯蘭教	☪️
+伊斯蘭教星月	=☪️
+休旅車	=🚙
+休閒	👖
+伸手	🫱 🫲
+佈告	🪧
+低亮度	=🔅
+低手	🥎
+低雙引號	„
+低電力	🪫
+低電量	🪫
+低音量	=🔉 🔈
+住嘴	🤐
+佐料	🧂
+佛教	🪷
+佛朗明哥舞	🕺
+佛羅明哥	💃
+作業員	🧑‍🏭
+你	🫵
+你好	=🖖 🙋
+來	🫴
+侷促不安	😖
+便便	💩
+便利商店	=🏪
+便帽	🧢
+便當	=🍱
+俄羅斯	🪆
+俄羅斯娃娃	=🪆
+俏皮	💁
+俗	🉐
+保命工具	🛟
+保姆	🧑‍🍼
+保濕	🧴
+保濕乳液	🧴
+保護	🪬
+保護眼睛	🥽
+保重	🤧
+保齡球	=🎳
+信	✉️
+信件	📨 📩
+信封	✉️ 📨 📩
+信用卡	=💳
+信箱	=📮 📫 📪 📬 📭
+信號	📶
+修指甲	💅
+修理	🧑‍🔧
+修面	💈
+倉鼠	=🐹
+個人電腦	💻
+倒	🫗
+倒 t	=⊥
+倒三角形	∇
+倒出液體	=🫗
+倒問號	=¿
+倒帶	🔄
+倒抽一口氣	😮‍💨
+倒抽氣	🫢
+倒空	🫗
+倒立	🤸
+倒置	¡ ¿
+倒轉	=◀️
+倒鉤在上的向右魚叉	=⇀
+倒鉤在上的向左魚叉	=↼
+倒鉤在下的向右魚叉	=⇁
+倒鉤在下的向左魚叉	=↽
+倒鉤在右的向上魚叉	=↾
+倒鉤在右的向下魚叉	=⇂
+倒鉤在左的向上魚叉	=↿
+倒鉤在左的向下魚叉	=⇃
+倒驚嘆號	=¡
+倖免於難	😥
+假扮	🥸
+假扮的臉	=🥸
+假笑	😏
+假鼻子	🥸
+偏導數符號	=∂
+做得好	👏
+做臉	💆
+做蒸氣浴的人	=🧖
+停	🫷 🫸
+停止	=🖐️ 🛑 ⏹️
+停止播放	=⏹️
+停止標誌	=🛑
+停車	🅿️
+健康	❤️‍🩹
+健行	🥾
+健身	🏋️
+側翻	=🤸
+偵探	=🕵️
+偷看	🫣
+偷瞄	🫣
+偽裝	🥸
+傑尼	🧞
+傘	🌂 ☂️ ☔ ⛱️
+備忘錄	=📝
+備註	📝
+催眠	😵‍💫
+傲慢	=😤
+傳真機	=📠
+傳說	🧜
+傷心	😉 🥹
+傻子	🫏
+傻瓜	🪿
+傻笑	🤭
+傾聽	👂
+優步	🚖
+元	$
+元音變化符	¨
+兄弟	👨
+先行於	=≺
+光亮	🕯️
+光暈	😇
+光碟	=💿 💽 📀
+光頭	🦲
+克魯塞羅	=₢
+免費	=🆓 🈚
+免費電話	➿
+兒童	🧒 👼
+兔	🐰 🐇
+兔女郎	=👯
+兔子	=🐇
+兔子臉	🐰
+兔子頭	=🐰
+兔耳	👯
+入出境關卡	🛂
+入場券	=🎟️ 🎫
+內向	🫥
+內積	=⨼
+內衣	🩲 🩳
+全倒	🎳
+全形句號	。
+全稱量詞符號	=∀
+全穀物	🍞
+全等	=≡
+全等於	=≌
+全體	♾️
+兩個向上箭頭	=⇈
+兩個向下箭頭	=⇊
+兩個向右箭頭	=⇉
+兩個向左箭頭	=⇇
+兩個女人	=👭
+兩個女人手拉手	👭
+兩個男人	=👬
+兩個男人手拉手	👬
+兩隻大眼睛	👀
+兩點	=🕑
+兩點半	=🕝
+八	🎱 8️⃣
+八分音符	=♪
+八爪魚	🐙
+八芒星	=✳️
+八號球	🎱
+八角形	🛑
+八角星	=✴️
+八點	=🕗
+八點半	=🕣
+公主	=👸
+公事包	=💼
+公共汽車	=🚍 🚌
+公告	🪧
+公園	🏞️
+公牛	=🐂
+公羊	=🐏
+公路	🛣️
+公車	=🚌 🚍 🚎
+公車站	=🚏
+公車站牌	🚏
+公雞	=🐓
+六	6️⃣
+六芒星	=✡️
+六芒星加圓點	=🔯
+六角手風琴	🪗
+六角括弧	〔 〕
+六角括號	〔 〕
+六角星	✡️ 🔯
+六點	=🕕
+六點半	=🕡
+再一次	🔄
+再見	👋 🫂
+冒冷汗	😅
+冒冷汗的臉	😓
+冒汗	=😰 🥵
+冒號	=: ؛
+冠軍	🏆 🥇
+冥想	🧘
+冰	🧊
+冰上曲棍球	=🏒
+冰上溜石	🥌
+冰凍	🥶
+冰品	🍦 🍧 🍨
+冰塊	=🧊
+冰壺	🥌
+冰山	🧊
+冰淇淋	=🍨 🍦
+冰石壺	=🥌
+冷	🥶 🧊 🧥
+冷嘲	😼
+冷汗	=😓
+冷笑	=😏
+冷臉	=🥶
+冷面	🥶
+凋零	🥀
+凍傷	🥶
+凍瘡	🥶
+凝視	🫣
+出境	🛫
+出拳	=👊
+出汗	=💦
+出示	🫴
+刀	🔪 🗡️
+刀叉	=🍴
+刀叉餐盤	🍽️
+分	=¢
+分割	🪓
+分數斜線	=⁄
+分節符號	=§
+分號	=;
+分隔文件夹	🗂️
+分隔號	|
+分音符	=¨
+分頁標籤	📑
+分髮	💁
+切	🪚
+划船	🚣
+划艇	=🚣
+列表機	🖨️
+初生兒	👶
+別墅	=🏡
+刨	🍧
+刨冰	=🍧
+利事	🧧
+刮風	=🌬️
+刮鬍	💈
+到站	🚆
+刷卡	💳
+刷子	🪥
+刷新	🔃
+刺客	🥷
+刺繡	🪡
+刺蝟	=🦔
+剃	🪒
+剃刀	=🪒
+剃頭	🦲
+前一幕	⏮️
+前門	🚪
+剪	✂️
+剪刀	=✂️
+剪切	✂️
+剪影	🗣️ 👤 👥
+剪頭	🔄
+剪頭髮	💇
+割	=🈹
+劍	=⚔️
+劍標	=† ‡
+加	=➕ +
+加油	🤞 ⛽
+加油幫浦	⛽
+加油站	=⛽
+加法	+
+加減	±
+加號	=+ ➕
+加號下標 2	=⨧
+助行	🩼
+勒苟拉斯	🧝
+動搖	🫨
+動搖的表情	=🫨
+動物腳印	=🐾
+勝利	=✌️ 🏆
+勝利手勢	✌️
+勳章	🎖️
+勾	🪝
+勾號	✅ ☑️ ✔️
+勾選	=☑️
+包包	👜 👝
+包含	=∋ ∈
+包得緊緊	🧣 🧥
+包繃帶	=🤕
+包裹	=📦
+包頭巾的女子	=🧕
+匕首	=🗡️
+化妝	💄 🪞
+化妝品	💄
+化妝鏡	🪞
+化學	⚗️ 🧪
+化學家	🧑‍🔬 🧪
+化療	🦲
+北方	⬆️
+北極熊	=🐻‍❄️
+十一點	=🕚
+十一點半	=🕦
+十二點	=🕛
+十二點半	=🕧
+十字架	⛪ ✝️ ☦️
+十字路口	🚦
+十字鎬	=⛏️ ⚒️
+十點	=🕙
+十點半	=🕥
+千分比	‰
+千分率	=‰
+升記號	=♯
+午夜	🕛
+午餐	🍴
+半形逗號	=‚
+半程	🎌
+卒	=♟️
+南方	⬇️
+南極	🐧
+南瓜	🎃
+南瓜派	🥧
+南瓜燈	=🎃
+占卜	🔮
+卡士達	=🍮
+卡帶	📼
+卡拉ok	🎤
+卡片	🗃️
+卡片目錄盒	=🗃️
+卡車	=🚛 🛻 🚚
+印度	🪷 🛕
+印度南餅	🫓
+印度廟	=🛕
+印度教	🪷 🕉️
+印度盧比	=₹
+印度直劍,印度劍,法器,錫克教,錫克,善業與佩劍得勝,信仰,宗教	🪯
+印表機	=🖨️
+危害生物	=☣️
+危險	💣
+卷髮	=🦱
+原住民的	🪃
+原子	=⚛️
+原子筆	🖊️
+原諒	🙇
+原點	=⊶
+去跳舞	🕺
+參照	※
+參照標記	=※
+參照符號	※
+又哭又笑	😹
+叉	=❌ ✖️ ❎
+叉叉	=❎
+及	&
+友情	🫂
+反	\
+反向波浪號	=∽
+反射	🪞
+反射鏡	🪞
+反手	🤚 👈
+反斜線	=\
+反映	🪞
+反白項目符號	=◘
+取消	✖️
+受傷	🤕 🩸 🩼
+受挫	🫤
+口	🤤
+口水	=😋
+口紅	=💄 👄
+口罩	=😷
+古典建築	=🏛️
+古板臉	🧐
+古蹟	🏛️
+句號	=。
+句點	=. 。
+句點運算子	=⋅
+召喚	🫴
+可	=🉑
+可以	=🙆 🆗
+可回收資源	♻️
+可怕	=😨
+可愛	🩷
+可頌	=🥐
+可飲	🚰
+台灣	🧋
+右	=👉 » ⇆ 🫱 🤛 ▶️
+右上對角省略號	=⋰
+右上旋轉箭頭	=⤴️
+右上箭頭	=↗
+右上象限圓弧	=◝
+右下三角形	=◿
+右下對角省略號	=⋱
+右下旋轉箭頭	=⤵️
+右下箭頭	=↘
+右下象限圓弧	=◞
+右低雙引號	=„
+右六角括號	=〕
+右單引號	=’
+右單書名號	=〉
+右大括號	=}
+右手	🫱
+右括號	=)
+右方括號	=]
+右方頭括號	=】
+右書名號	=»
+右空心方頭括號	=〗
+右轉箭頭	↩
+右雙引號	=”
+右雙書名號	=》
+司法	⚖️
+吃	🍴 🥄
+吃太飽	🫄
+吃太飽的男人	🫃
+吃角子老虎	=🎰
+吃飯	🍴
+合	=🈴
+合掌向上	🤲
+合起來的書本	=📕
+吉他	=🎸
+吉利	🧧
+吊牌	=🏷️
+同心圓	=◎
+同志	🏳️‍🌈
+同性	🌈
+同餘	≡
+名片索引	📇
+名牌	=📛
+后冠	👸 👑
+吐	🤢 🤮
+吐司	=🍞
+吐臉	🤮
+吐舌	🥵
+吐舌頭	=😜 😛 😝
+向上	=🔼 🆙
+向上空心箭頭	=⇧
+向上箭頭	=⬆️ ⏫
+向上紅色三角	=🔺
+向上虛線箭頭	=⇡
+向上雙箭頭	=⇑
+向上雙頭箭頭	=↟
+向下	=🔽
+向下空心箭頭	=⇩
+向下箭頭	=⬇️ ⏬
+向下箭頭在左,向上箭頭在右	=⇵
+向下紅色三角	=🔻
+向下虛線箭頭	=⇣
+向下鋸齒形箭頭	=↯
+向下雙箭頭	=⇓
+向下雙頭箭頭	=↡
+向前快轉	=⏩
+向右	🫱 🫸
+向右三箭頭	=⇛
+向右彎的左箭頭	=↪
+向右曲線箭頭	=⇝
+向右波浪箭頭	=↝
+向右的手	=🫱
+向右空心箭頭	=⇨
+向右箭頭	=➡️
+向右箭頭在上,向左箭頭在下	=⇄
+向右虛線箭頭	=⇢
+向右雙箭頭	=⇒
+向右雙頭箭頭	=↠
+向右魚叉在上,向左魚叉在下	=⇌
+向左	🫲 🫷
+向左三箭頭	=⇚
+向左彎的右箭頭	=↩
+向左曲線箭頭	=⇜
+向左波浪箭頭	=↜
+向左的手	=🫲
+向左的放大鏡	=🔍
+向左空心箭頭	=⇦
+向左箭頭	=⬅️
+向左虛線箭頭	=⇠
+向左雙箭頭	=⇐
+向左雙頭箭頭	=↞
+向左魚叉在上,向右魚叉在下	=⇋
+向後快轉	=⏪
+向日葵	=🌻
+向量外積	=⨯
+君主	🫅
+否定	¬
+含溫度計	=🤒
+吸吮	👅
+吸引	🧲
+吸把	=🪠
+吸收	🧽
+吸水	🧽
+吸煙	=🚬
+吸管	🧃
+吸管杯	🥤
+吸血	🦇
+吸血鬼	=🧛
+吹	😮‍💨
+吹氣	😮‍💨
+吹風	🌬️
+呃	😵‍💫 🤌
+呆呆笑	=🙂
+呆子	🪿
+告示	🪧
+告示牌	=🪧
+告訴我	🫴
+味道	👃
+呵呵	=😄 😃 😆 😂 😺
+呵欠	=🥱
+呻吟	😮‍💨
+呼叫器	=📟
+呼吸	🫁
+命中	=🎯
+和	&
+和平	=☮️
+和平鴿	🕊️
+和服	=👘
+咖哩飯	=🍛
+咖啡	☕
+咖啡色	🤎 👞 🟤 🟫
+咖啡色方形	🟤 🟫
+咧嘴大笑	😃
+咬唇	=🫦
+咬牙	=😬
+咬牙切齒	😬
+咯咯	🤭
+哇	😵‍💫
+哈哈	=😺 😃 😄 😆 😂 🫠
+哈密瓜	🍈
+哎呀	🫗
+哎喲	🤭
+員外	👲
+哦	=😯
+哦不	=🤦
+哭	=😭 😿
+哭泣	🥹
+哭的貓臉	=😿
+哭笑不得	🤣 😂
+哭臉	😢 😭 😿
+哺乳	=🤱 🧑‍🍼
+哺乳動物	🫎 🫏
+唇印	=💋
+唉!	=😩
+唱歌	🎤
+唵	=🕉️
+商務	🧑‍💼
+商標	=™
+啊	=😦 😮
+問號	=? ¿ ؟ ❓ ❔
+啤酒	=🍺 🫚
+啤酒節	🍺
+喇叭	=🔈 🔉 🔊 📢 📣
+喔不	🤦
+喜極而泣	😂 🥹 😹
+喜歡	🥰 🩷
+喝多了	🥴
+喝清酒	🍶
+喝醉	🥴
+喝采	🥳
+單峰駱駝	=🐪
+單引號	' ‘ ’
+單挑	🤼
+單排輪	🛼
+單書名號	〈 〉
+單片眼鏡	=🧐
+單環	➰
+單眼	👁️
+單車	🚴 🚵
+單軌	=🚝
+喵	🐈‍⬛
+嗨	=🙋
+嘆氣	😮‍💨 😫
+嘔吐	🤮
+嘟嘟車	=🛺
+嘟嘴	😗
+嘲笑的貓臉	😼
+嘲諷	😼 💁
+嘴上拉鍊	🤐
+嘴上有符號的表情	=🤬
+嘴唇	👄 🫦
+嘴巴	=👄
+嘴巴波浪	🥴
+嘻嘻	=😁
+嘿嘿	=😛 😜 😝
+噁心	🤢 🤮 🪳
+噓	=🤫
+噘嘴	🙎
+噘嘴的女人	🙎
+噘嘴的貓臉	😾
+噢不	🤦
+器具	🧰
+器官	🫀 🫁
+噴	🤧
+噴射機	✈️
+噴水	🐳
+噴水池	⛲
+噴泉	=⛲
+嚇人	🧟
+嚇到	🫢
+嚇死了	=😱
+嚏	🤧
+四	🍀 4️⃣
+四肢	🦵
+四葉草	🍀
+四點	=🕓
+四點半	=🕟
+回味	😋
+回收	=♻️
+回紋針	🖇️
+回飛棒	🪃
+因為	=∵
+困惑	=😖 😵 😵‍💫 🫤
+困惑面容	😕
+困擾	=😕
+國家公園	=🏞️
+國王	🫅
+圍巾	=🧣
+圍脖	🧣
+園丁	🧑‍🌾
+圓	○ ● ◯ ⏺️ ⭕
+圓圈	=⭕ 🛞
+圓圖釘	=📍
+圓形上半填滿	=◓
+圓形下半填滿	=◒
+圓形內填滿垂直線	=◍
+圓形右上象限填滿	=◔
+圓形右半填滿	=◑
+圓形左上象限未填滿	=◕
+圓形左半填滿	=◐
+圓括弧	)
+圓括號	)
+圓蓬	🦱
+圓鈕	🔘
+圓頂帳篷	🛖
+圓頭大頭針	📍
+圓麵餅	🫓
+圖書館	📗
+圖爾里弗爾	=₶
+圖表	=📊 💹 📈 📉
+圖釘	=📌 📍
+團結	✊
+土星	🪐
+土星環	🪐
+土耳其浴	🧖
+在路上	👣 🔜
+地圖	🗺️
+地球	🌍 🌎 🌏 🌐
+地瓜	🍠
+地鐵	=🚇
+地雷	💣
+地震	🫨
+坐	🪑
+坐輪椅的人	=🧑‍🦽
+坐電動輪椅的人	=🧑‍🦼
+坑洞	🕳️
+垂涎	🤤
+垂直	|
+垂直省略號	=⋮
+垃圾桶	=🚮
+城堡	🏯 🏰
+城市	🏙️
+執法	👮
+執照	🪪
+培根	=🥓 🐖
+培養	🧫
+培養皿	=🧫
+基因	🧫 🧬
+基數	√
+基督教	⛪ ✝️
+堅忍	😣
+堅果	🥜
+堪達	=🪯
+報紙	=📰 🗞️
+場記板	=🎬
+塞壬	🧜
+填充	🧸
+填充玩具	🧸
+墓	🪦
+墓園	🪦
+墓石	=🪦
+墓碑	🪦
+墨西哥	🫔 🪅
+墨西哥夾餅	🌮
+墨西哥捲餅	🌯
+墨西哥粽	🫔
+墨鏡	=😎 🕶️
+墳墓	🪦
+壓歲錢	🧧
+壓縮	🗜️
+壓縮機	=🗜️
+壘球	=🥎
+壞	🦹
+壞心情	🙁
+士兵	🥷 🪖
+壺	🫖
+壽司	=🍣
+夕陽	=🌇
+外卡	🃏
+外太空人	🛸
+外套	=🧥
+外帶餐盒	=🥡
+外星人	=👽 🛸 📡
+外星怪物	👾
+外賣	🥡
+多刺	🦔
+多孔	🧽
+多層	🪆
+多才多藝	🤹
+多肉植物	🌵
+多雲到晴	🌥️
+夜晚	🌃
+夜景	🌉
+夜橋	=🌉
+夜裏	😴
+夜裡	🛌
+夠味	😋
+大人	=🧑
+大便	=💩 🪠
+大哭	😭
+大嘴帽	🧢
+大寫	🔠
+大寫字母鍵	=🔠
+大小眼	🤪 🥴
+大括孤	{ }
+大括號	{ }
+大搖大擺	🚶
+大於	=>
+大於在等於上	=≧
+大於或等於	=≥
+大於等於	=≳
+大橘色鑽石	🔶
+大橙色菱形	=🔶
+大猩猩	=🦍
+大眼睛	🥺
+大空心圓	=◯
+大笑	=😃 😂 🫠
+大約等於	=≒
+大紅色圓形	=🔴
+大聲公	=📢
+大腦	🧠
+大蒜	=🧄
+大藍色圓形	=🔵
+大藍色菱形	=🔷
+大藍色鑽石	🔷
+大衛之星	✡️
+大象	=🐘
+大頭釘	📌
+大頭針	📍
+大鬍男	🧔
+天使	=👼 🪽
+天使笑臉	=😇
+天啊	🫢 😵‍💫 🤦
+天婦羅	=🍤
+天平	=⚖️
+天房	=🕋
+天枰座	⚖️
+天狗	=👺
+天真無邪	😇
+天秤座	=♎
+天線	📡
+天蠍座	=♏ 🦂
+天際線	🏙️
+天鵝	=🦢
+太扯了	😳
+太棒了	🎉
+太空	🛰️
+太空人	=🧑‍🚀
+太陽	=☀️ 🌞
+太陽眼鏡	=🕶️ 😎
+失望	=😞 🫥 🫤
+失望卻解脫	😥
+夾克	🧥
+夾具	🗜️
+夾注號	【 】
+夾餅	=🌮
+奇異果	=🥝
+奉獻	❤️‍🔥
+奢華	🧐
+奧斯特拉爾	=₳
+女	=♀️ 👩
+女人	=👩
+女兒	👭
+女兒節	=🎎
+女孩	=👧
+女廁	=🚺
+女性	👩
+女朋友	😘 👭 💏
+女舞者	💃
+女裝	=👚
+女襯衫	👚
+女靴	👢
+女鞋	👠
+奶油	=🧈
+奶瓶	=🍼
+好	👌 🤞
+好兆頭	🧧
+好冷	🧣 🧥
+好吃	😋 🍴
+好奇	🦝
+好朋友	👭
+好棒	👍
+好熱	🥵
+好爛	👎
+好玩	🦦
+好痛	🪼
+好的	=🆗
+好笑	😆 😂
+好耶	👍
+好運	🧧
+好險	😥
+如願骨	🦴
+妖怪	👹 👺
+始料未及	😦
+姐妹	👭
+姐妹淘	👭
+姿勢	🙇
+姿態	🙇
+威士忌	🥃
+威士忌杯	=🥃
+娃娃	🧸 🪆
+婚禮	=💒 💎
+媒體	📝
+媽媽	🧑‍🍼 🤶
+嫉妒	😒
+嬰兒	🤱 🧑‍🍼 🚼
+子午線	=🌐
+子彈列車	🚅
+子集	=⊂
+子集等於	=⊆
+孔雀	=🦚
+孔雀開屏	🦚
+孕婦	=🤰
+字母	🔠 🔡
+字紙簍	🗑️
+存在量詞符號	=∃
+季軍	🥉
+孩子	🧒 👼
+孵化	🐣
+學士帽	🎓
+學校	=🏫
+學生	=🧑‍🎓
+宅	🤓
+安全	🛟 🦺 🪪
+安全別針	=🧷
+安全帽	👷 🪖 ⛑️
+安息	🪦
+安慰	🫂
+安靜	🤫 😶
+完全相等	=≣
+完成	✅
+定向	🧭
+客船	=🛳️ ⛴️
+客輪	🛳️
+室內植物	🪴
+害怕	🫣 😨 🫦
+害羞	🫣 😳 🪭
+家	🪹 🛖 🏠 🏡
+家庭	=👪
+家禽	🪿
+容器	🫙 🏺
+寄件匣	=📤
+寄出郵件	=📩
+寄包裹	📦
+寄存行李	=🛅
+寄物	🛅
+寄物櫃	🛅
+寄生蟲	🪱
+密爾	=₥
+密碼	🔑
+富士山	=🗻
+實心	▲ ▼
+實心倒三角形	=▼
+實心右上三角形	=◥
+實心右下三角形	=◢
+實心右半圓	=◗
+實心右指小三角形	=▸
+實心右指指標	=►
+實心圓	=●
+實心垂直矩形	=▮
+實心左上三角形	=◤
+實心左下三角形	=◣
+實心左半圓	=◖
+實心左指小三角形	=◂
+實心左指指標	=◄
+實心平行四邊形	=▰
+實心方塊	=■
+實心方塊內有空心圓	=◙
+實心方頭括號	【 】
+實心正三角形	=▲
+實心矩形	=▬
+實心菱形	=◆
+實驗	🥼 🧪 🧫 🔬
+實驗室	🧪 🧫 🔬
+實驗服	🥼
+實驗袍	=🥼
+寧靜	🪷
+寫	=✍️
+寫字夾板	=📋
+寵物	🐶
+寵物鼠	🐹
+寶寶	=🚼
+寶石	💎
+寶萊塢	🎥
+寶藏	🪙 🏴‍☠️
+寶貝	💏
+射手	🏹
+射手座	=♐ 🏹
+射箭	🏹
+專心	😣
+尊重	🫡
+對不起	🙇
+對外張開五指	🖐️
+對戰	=🆚
+對準	🫵
+對生物有害	☣️
+對話框	=💬 👁️‍🗨️ 🗨️ 🗯️ 💭
+導盲	🦮
+導盲手杖	=🦯
+導盲犬	=🦮
+導航	🧭
+小	🤡 🤏 🫘
+小丑	=🤡 🃏
+小北鼻	🧑‍🍼
+小型巴士	=🚐
+小型飛機	🛩️
+小天使	👼
+小天鵝	🦢
+小妖怪	👺
+小嬰兒	👶
+小孩	=🧒
+小實心倒三角形	=▾
+小實心正三角形	=▴
+小寫	🔡
+小寫字母鍵	=🔡
+小寶寶	=👶
+小寶貝	🧑‍🍼
+小屋	=🛖
+小巴	🚐
+小強	🪳
+小心兒童	=🚸
+小提琴	=🎻
+小於	=<
+小於在相似等上方	=⪍
+小於在等於上	=≦
+小於或等於	=≤
+小於斜等號	=⩽
+小木偶	🤥
+小橘色鑽石	🔸
+小橙色菱形	=🔸
+小歇	😴
+小狗	🐶
+小白球	🏌️
+小白菜	🥬
+小睡	🥱
+小空心倒三角形	=▿
+小空心正三角形	=▵
+小精靈	=🧝
+小羊駝	🦙
+小老鼠	=🐁 @
+小老鼠符號	=@
+小船	🚣
+小藍色菱形	=🔹
+小號	=🎺
+小袋鼠	🦘
+小說	📖
+小貓	🐈
+小雞	=🐥 🐤
+小雞的臉	=🐤
+小雞破蛋	=🐣
+小飛機	=🛩️
+小黃	=🚖 🚕
+小黃瓜	=🥒
+小鼓	🪘
+少量	🤏
+尖叫	😱
+尖牙	🧛
+尖音符	=´
+尷尬	🫠 🫢
+尺	📏 📐
+尾部帶槓的向上空心箭頭	=⇪
+尾部帶槓的向上箭頭	=↥
+尾部帶槓的向下箭頭	=↧
+尾部帶槓的向右箭頭	=↦
+尾部帶槓的向左箭頭	=↤
+尾部帶環的向右箭頭	=↬
+尾部帶環的向左箭頭	=↫
+尿布	🧷
+居酒屋	🏮
+屋舍	🏘️
+屬於	=∈
+山	=⛰️
+山區鐵路	=🚞
+山峰	⛰️ 🗻
+山怪	🧌
+山羊	=🐐
+岩石	🪨
+巡邏	👮
+工人	🧑‍🔧
+工作	👔
+工具箱	=🧰
+工地	👷 🚧
+工廠	=🏭 🧑‍🏭
+工廠作業員	=🧑‍🏭
+工業	🧑‍🏭
+工程安全帽	=⛑️
+工程師	=🧑‍💻 🧑‍🔬
+左	=👈 « ⇆ 🫲 🤜 ◀️
+左上箭頭	=↖
+左上象限圓弧	=◜
+左下箭頭	=↙
+左下象限圓弧	=◟
+左六角括號	=〔 〕
+左右波浪箭頭	=↭
+左右相疊箭頭	=⇆
+左右箭頭	=↔
+左右雙箭頭	=⇔
+左單引號	=‘
+左單書名號	=〈
+左大括號	={
+左手	🫲
+左方括號	=[
+左方頭括號	=【
+左書名號	=«
+左空心方頭括號	=〖
+左轉箭頭	↪
+左雙引號	=“
+左雙書名號	=《
+巧克力	=🍫 🫕
+巧克力棒	🍫
+巧克力磚	🍫
+巧克力餅乾	🍪
+巧虎	🐯
+巨人	=🧌
+巨大	🦣
+巨石	🪨
+巨礫	🪨
+巨蟹座	=♋ 🦀
+巨鳥	🦤
+巫婆	🪄 🧹
+巫師	🧙 🪄
+市區	🏢
+市場走向	💹
+市話	☎️
+布丁	🍮
+帆船	=⛵
+師傅	🧑‍🔧
+師爺	👲
+帳本	=📒
+帳篷	=⛺ 🎪
+帳篷露營	🏕️
+帳簿	📒
+帶圓圈的乘號	=⊗
+帶圓圈的加號	=⊕
+帶圓圈的句點運算子	=⊙
+帶圓圈的星號運算子	=⊛
+帶圓圈的減號	=⊖
+帶圓圈的環運算子	=⊚
+帶圓圈的除號	=⊘
+帶方框加號	=⊞
+帶方框減號	=⊟
+帶有刪除線的向右箭頭	=↛
+帶有刪除線的向右雙箭頭	=⇏
+帶有刪除線的向左箭頭	=↚
+帶有刪除線的向左雙箭頭	=⇍
+帶有刪除線的左右箭頭	=↮
+帶有刪除線的左右雙箭頭	=⇎
+帶有尾巴的向右箭頭	=↣
+帶有尾巴的向左箭頭	=↢
+帶有雙刪除線的向上箭頭	=⇞
+帶有雙刪除線的向下箭頭	=⇟
+帶行星環的行星	=🪐
+帶閃光燈的相機	📸
+帶骨肉	🍖 🍗
+常青樹	=🌲
+帽子	=👒 🥳
+平和	🪷
+平底鍋	🥘
+平底雪橇	🛷
+平底鞋	=🥿
+平方	²
+平方根	=√
+平行	=∥
+平衡	🤹
+平衡感	🤹
+平靜	🪷
+幸運	🪬
+幸運草	=🍀
+幸運餅乾	=🥠
+幻想	🧌
+幼苗	🌱
+幽浮	👽 👾 🛸
+幽靈	👻
+幾乎落淚的臉	😨
+幾何	🔘
+床	=🛏️
+底橫線	_
+底線	=_
+度	=°
+度數	°
+度時	°
+座位	=💺
+座椅	💺 🪑
+座鐘	=🕰️
+庭園派對	👒
+康加舞	🪘
+康加鼓	🪘
+廁所	=🚾 🚽 🪠 🚻
+廚師	=🧑‍🍳
+廟	🛕
+廠房	🏭
+廢墟	=🏚️
+廢紙簍	=🗑️
+廣口瓶	=🫙
+建築工人	=👷
+建築物	🌆 🌇
+弓箭	=🏹
+引爆	💥
+引號	' ‘ ’ “ ” „ 「 」
+弦樂器	🪕
+張嘴皺眉	😦
+張眼摀嘴的臉	=🫢
+強壯	💪
+強忍淚水的臉	=🥹
+彈響指	🫰
+彎曲	🥨 🪝
+彎月	=🌙 🌒
+彎月臉朝右	=🌜
+彎月臉朝左	=🌛
+彎簷帽	🧢
+彩帶	🎀
+彩球	🎊
+彩色封面的筆記本	=📔
+彩虹	=🌈
+彩虹旗	=🏳️‍🌈
+影片	🎞️ 📽️
+往右,推,擊掌,阻擋,暫停,停,停止,等等,手,拒絕	🫸
+往左,推,擊掌,阻擋,暫停,停,停止,等等,手,拒絕	🫷
+很冷	🥶
+很少	🤏
+很糟	😞
+後悔	🙇
+後接於	=≻
+後接於在幾乎不等於上	=⪺
+後門	🚪
+得	=🉐
+得分	🥍
+復活島石像	🗿
+復活節島	=🗿
+微亮	🔅
+微慍	🙁
+微生物	=🦠
+微笑	=😊
+微笑帶淚	=🥲
+微笑的太陽	=🌞
+微笑的滿月	=🌝
+微笑的貓臉	=😸
+微笑貓臉	=😼
+微米符號	=µ
+微醺	🥴
+德國便士	=₰
+心之舞	=💞
+心動	=💗
+心嘆號	=❣️
+心在框框裏	💟
+心在框框裡	=💟
+心型驚嘆號	❣️
+心心相印	=💕
+心撲通跳	💗
+心眼的貓臉	😻
+心碎	=💔
+心聲對話框	=💭
+心臟	=🫀
+心花怒放	😍 😻
+心跳	=💓 🫀 🩺
+忍痛中	😣
+忍者	=🥷
+忍耐	😣
+快樂	🙂 ☺️
+快艇	=🚤
+快跑	🏃
+快速向上	=⏫
+快速向下	=⏬
+怎麼可能	😲 😳
+怎麼會	🤦
+怒	=💢 😡 😾
+怒氣惡臉	👿
+怒氣沖沖	😤
+思考	=🤔 😔
+急救	🚨
+性感	💋 🫦
+怪人	🤓
+怪物	=👾 💀 👺 🧌
+怪獸	🧌
+恆等	≡
+恐怖	😱
+恐龍	🦕 🦖
+恢復	❤️‍🩹
+恭賀	👏
+您	🫵
+悲傷	🥹
+悲哀	☹️
+情人節	💌 💝
+情侶	🧑‍🤝‍🧑
+情書	=💌
+惡棍	🦹
+惡鬼	👹
+惡魔	=👿
+惡魔的笑	=😈
+想	🤢
+想吐	=🤢
+想念	😢
+想睡	😴 🥱 💤
+想睡的臉	🥱
+意外	🤨 😯 🙀 🫗
+愚蠢	🪿
+愛你	🤟 🫶
+愛你手勢	=🤟
+愛心	=❤️ 🤎 🤍 🫰 🫶
+愛心跳動	💓
+愛情	💏
+愛慕	=😳 🥰
+愛爾蘭	☘️ 🍀
+愛的禮物	=💝
+愛的箴言	💌
+愛神的箭	💘
+感冒	🤧
+感動	=😂 🥲
+感動的貓臉	=😹
+感受	🥹
+感恩	=🙏 🥲
+感恩節	🦃
+感激	🥲 🥹 🙏
+感謝	🥹
+慢	🦥
+慧星	=☄️
+慶典	🎆
+慶祝的表情	=🥳
+慾望	❤️‍🔥
+憂心	😨
+憂心忡忡	😟
+憂慮	🫦
+憑證	🪪
+憲兵	💂
+懇求	🥺
+懶	🦥
+懶人鞋	🥿
+懶散	🦥
+懷孕	👶 🤰 🫃 🫄
+懷孕的人	=🫄
+懷孕的男人	=🫃
+懷疑	🤨 🫤 🤷
+懸掛式單軌鐵路	🚟
+懸掛式滑翔	🪂
+懸掛鐵路	🚟
+懸索鐵路	=🚟
+戀愛	💘
+戀愛中	😍
+戀愛了	🥰
+成交	🤝
+成人	🧑
+我不信	😮
+我喜歡	👍
+我愛	👍
+我猜	🤷
+我的天	😲 🙈 🙆
+我的媽	😝
+戒指	=💍
+戰爭	🥷 🪖
+戰略	♟️
+戰鬥	🪖
+戲劇	=🎭
+戲院	🎦
+戳	🫵 🧌
+戴助聽器的耳朵	=🦻
+戴口罩的臉	😷
+戴瓜皮帽的人	=👲
+戴皇冠的人	=🫅
+戴著墨鏡的笑臉	😎
+戴頭巾的人	=👳
+戶外	🥾
+房子	=🏠
+房屋	🛖
+房屋建築	=🏘️
+所以	=∴
+扁麵包	🫓
+扇子	🪭
+扇子,降溫,調情,跳舞,害羞,拍手,搧,熱	🪭
+手勢	👋 🤌
+手向右推	=🫸
+手向左推	=🫷
+手套	=🧤 🥎 🥊
+手寫	✍️
+手拉手	👭 👫 👬
+手拿包	=👝
+手指	👌 🤏 🤘 👆 👇 🫵
+手指向上	👆
+手指向左	👈
+手掌	🤚
+手掌向上	=🫴
+手掌向下	=🫳
+手提包	=👜 👛 👝
+手提箱	🧳
+手搖	🧋
+手斧	🪓
+手杖	🩼
+手槍	🔫
+手機	=📱 📲
+手機關機	=📴
+手球	=🤾
+手蓋住嘴巴	=🤭
+手錶	=⌚
+手電筒	=🔦
+手風琴	=🪗
+打	🤧 🤙
+打勾	=✔️ ✅ ☑️
+打包	🧳 🛃
+打叉	✖️
+打呼	😴 💤
+打嗝	🫧
+打噴嚏	=🤧
+打坐	🧘
+打扮	💄
+打招呼	🙋
+打擊	🪘
+打擊樂	🥁
+打球	=⛹️ ⚾
+打發	🫳
+打瞌睡	😪 😴 🛌
+打結	🪢
+打給我	=🤙
+打開來的書本	=📖
+打開檔案	📂
+打開資料夾	=📂
+打電話	🤙
+打高爾夫	=🏌️
+打鬥	🥷
+扔	🤾
+扳手	=🔧 🛠️
+技工	=🧑‍🔧
+技巧	🥷
+技藝	🤹
+抑音符	`
+投擲	🤾
+投票箱	=🗳️
+抖動	🫨
+抗拒	🥹
+披索	₱
+披肩頭紗	🧕
+披著頭紗的人	=👰
+披薩	=🍕
+抱抱	=🤗 🫂
+抱歉	🙇
+抵達	🚈
+抽煙	🚬
+拇指	👍
+拇指向下	👎
+拉丁十字架	=✝️
+拉丁字母鍵	=🔤
+拉炮	=🎉
+拉霸機	🎰
+拍	🤳
+拍手	👏
+拍照	📸
+拐杖	=🩼
+拒絕	🫷 🫸
+拖弋機	=🚜
+拖拉機	🚜
+拖曳傘	🪂
+拖鞋	🩴 🥿 👡
+招手	✋
+拜拜	👋
+拜託	🥺 🥹
+括弧	) [ ]
+括號	« » ) [ ] 〖 〗
+拳	🤛 🤜
+拳擊	🥊
+拳擊手套	=🥊
+拳頭	=✊ 👊
+拼	🧩
+拼了	🤼
+拼圖	=🧩
+拿	🫴
+拿導盲手杖的人	=🧑‍🦯
+指	=🈯 👈 👉 👆 👇 🫵
+指南針	=🧭
+指向	🫵
+指向右方	👉
+指向長槓的西北箭頭	=↸
+指引	🪬
+指甲油	=💅
+指頭向下	👇
+按摩	=💆
+按鈕	=🔘
+按鍵:0	=0️⃣
+按鍵:1	=1️⃣
+按鍵:2	=2️⃣
+按鍵:3	=3️⃣
+按鍵:4	=4️⃣
+按鍵:5	=5️⃣
+按鍵:6	=6️⃣
+按鍵:7	=7️⃣
+按鍵:8	=8️⃣
+按鍵:9	=9️⃣
+挑眉驚訝	=🤨
+挫折	🫤
+捂臉	🤦
+捏	=🤏 🤌
+捏手指	=🤌
+捐血	🩸
+捕鼠	🪤
+捕鼠器	=🪤
+捕鼠夾	🪤
+捧腹	🤣
+捲好的報紙	=🗞️
+捲毛狗	🐩
+捲筒衛生紙	=🧻
+捲起	🗞️
+捲起的頁面	📃
+捲軸	=📜
+捲餅	=🌯 🫔
+捲髮	🦱
+捷運	🚇 🚈 🚉 🚊
+掃	🧹
+掃地	🧹
+掃帚	=🧹
+掃把	🧹
+授權	🪪
+掉了	🫳
+掉淚	😪
+掉落	🫳
+掌	🤚
+排球	=🏐
+排骨	=🍖
+掠奪	🏴‍☠️
+掠食動物	🐅
+探戈	💃 🕺
+接	🤾
+接住	🫴
+接吻	💏
+接收	📨
+接電話	=📲
+控制旋鈕	=🎛️
+推	🫷 🫸
+推車	🛒
+掩嘴笑	🤭
+掰掰	🫂
+提取行李	=🛄
+提桶	🪣
+提款機	=🏧
+提眉	🤨
+提示	☝️
+提醒	☝️
+插入符	^
+插入號	^
+插頭	=🔌
+揚塵而去	=💨
+揚眉	🤨
+揚眉吐氣	😤
+揚聲器	🔊
+換匯	💱
+握	🫱 🫲 🤛 🤜 🤝
+握右拳	=🤛
+握左拳	=🤜
+握手	=🤝 🫱 🫲 🧑‍🤝‍🧑
+握手的人	=🧑‍🤝‍🧑
+握拳	✊ 🤜
+揮手	=👋
+揮桿	🏌️
+揮黑旗	🏴
+搏鬥	🤼
+搖動	🫨 🪇
+搖擺不定	🪀
+搖桿	=🕹️
+搖滾	🧑‍🎤
+搖滾手勢	🤘
+搖滾精神	🤘
+搖白旗	🏳️
+搜尋	🔍 🔎
+搞定	✅
+搞怪	=🤓
+摀嘴	🙊
+摔角	🤼
+摔角手	=🤼
+摩天輪	=🎡
+摩托車	=🛵 🏍️
+摩羯座	=♑ 🐐
+摺扇	=🪭
+撇號	=' ‘ ’ ‚
+撕日曆	📆
+撞球	=🎱
+播放	=▶️
+播放或暫停	=⏯️
+撲克牌	♠️
+撲克臉	😑
+撲滅	🧯
+撿起	🫳
+撿起來	🫳
+擁抱	🤗 🫂
+擁抱的人	=🫂
+擁抱親吻	😘 😗
+擊劍	🤺
+擊拳同意	👊
+擊掌	✋ 🫷 🫸
+操控桿	🕹️
+擔心	=😟
+擔憂	🫦
+擲骰子	🎲
+擴音器	=📣
+擺動	🪭
+攀岩	🧗
+攀岩的人	=🧗
+攀岩者	🧗
+攀爬	🧗
+攝影機	=📹 🎥 🎦
+攝錄影機	📹
+攤手	🤷
+攤開手	=👐
+收件匣	=📥
+收信匣	📥
+收到郵件	=📨
+收合的傘	=🌂
+收執聯	🧾
+收據	=🧾
+收音機	=📻
+放下	🫳
+放下心	😌
+放大	🔎
+放大鏡	=🔎 🔍
+放射性	=☢️
+放屁	💨
+放映機	📽️
+放閃	💖
+放風箏	🪁
+放鬆	😌 💆 🧘
+放鬆一笑	☺️
+救命	=🆘
+救援	🛟
+救生	🛟
+救生圈	=🛟
+救生用具	🛟
+救生衣	=🦺
+救護車	=🚑
+教堂	=⛪ 🕍
+教堂婚禮	💒
+教師	🧑‍🏫
+教授	🧑‍🏫
+敞篷小貨車	🛻
+敬畏	🫢
+敬禮	🫡
+敬禮的臉	=🫡
+敲擊	🪇
+整除	=∣
+數字	🔢
+數字鍵	=🔢
+數學	➕ ➖ ➗ 🟰
+文件	=📄 📃
+文件夾	📁
+文件檔	=📃
+文書	📃 📜 📄
+文檔	📄
+斑馬	=🦓
+斑鳩琴	=🪕
+料理	🥘
+斜線	/ \
+斧頭	=🪓
+斯貝斯米羅	=₷
+新	=🆕
+新娘	👰
+新幹線	🚄
+新手	🔰
+新月	=🌑 🌙
+新月臉	🌚
+新生兒	🧑‍🍼
+新聞	📰 🗞️
+新郎	🤵
+方便	🛗
+方型括弧	[ ]
+方塊	=♦️ ⏹️ ◽
+方塊內填滿交叉線	=▦
+方塊內填滿右上左下斜線	=▨
+方塊內填滿垂直線	=▥
+方塊內填滿對角交叉線	=▩
+方塊內填滿左上右下斜線	=▧
+方塊內填滿水平線	=▤
+方形按鈕	🔲
+方頭括號	【 】 〖 〗
+施工	=🚧 🏗️
+施工中	=🏗️ 🚧
+旅館	=🏨 🛌
+旋轉木馬	=🎠
+旋鈕	🎛️
+旋風	🌪️
+旗	🎌
+旗子	🏳️‍⚧️
+旗桿	⛳
+日出	=🌄
+日圓	¥
+日幣	=💴 ¥
+日幣符號	=¥
+日式城堡	=🏯
+日文koko	=🈁
+日文服務區	=🈂️
+日曆	=📆 🗓️
+日期	📅
+日本	=🗾
+日本免費電話標誌	=➿
+日本列島	🗾
+日本初學者	🔰
+日本初學者符號	=🔰
+日本單環標誌	=➰
+日本娃娃	🎎
+日本郵局	=🏣
+日落	🌇
+日語	🈁 🈂️
+早餐	🥯 🧇 🥣 🍴
+早餐穀物	🥣
+旭日	=🌅
+昂貴	🫰
+昆蟲	🦋 🪲 🐞 🪳 🪰
+明亮	☀️ 🔆
+明星	🧑‍🎤
+星夜	🌃
+星巴克	☕
+星星	=⭐ * 🤩 💫 🌟 🌠
+星月	☪️
+星空	=🌃 🌠 🌌
+星群符號	=⁂
+星號	=* ✳️
+星號運算子	=∗
+星運算子	=⋆
+春天	🐝
+是	🫡
+是你嗎	👋
+是的	🫡
+時鐘	⏰ ⏱️ ⏲️ 🕰️ 🕜
+時間	🕜
+晚上	🥱
+晚安	😴 💖 🛌
+晚餐	🍴
+晴偶有雲	=🌤️
+晴天	☀️
+晴時多雲	=🌥️
+晴時有雨	=🌦️
+晴朗	☀️
+智慧	🦉
+智慧引號	‘ ’ “ ” „
+暈	😵‍💫 🌀
+暈眩	😵‍💫
+暈頭轉向	=💫
+暗灰色	🩶
+暗色	🕶️
+暫停	=⏸️ ⏯️
+暫停鈕	⏸️
+暮色	🌆
+暴風雨	⛈️
+暴龍	=🦖
+曲棍球	=🏑
+曲棍球桿	🏑
+曲腿	🦵
+書	📚
+書包	=🎒
+書名號	〈 〉 《 》
+書寫	✍️
+書本	=📚 📕 📖 📗 📘 📙
+書籍	📚
+書籤	=🔖
+最後一首	⏮️
+會計	🧾
+月	=🈷️
+月亮公公	=🌚
+月牙	🌙
+月金额	🈷️
+月餅	=🥮
+有	=🈶
+有庭院的家	🏡
+有待收郵件	=📫
+有新郵件	=📬
+有智慧	👴 🦉
+有環的等號	=≖
+有蛋的巢	=🪺
+有袋動物	🦘
+有袋目	🦘
+有軌電車	=🚃
+有錢人	🧐
+有雲	☁️
+有雲有雪	🌨️
+有雲有雷電	🌩️
+有霧	=🌫️
+朋友	👥
+服務	🐕‍🦺
+服務台人員	=💁
+服務員	💁
+服務犬	=🐕‍🦺
+服務費	🈂️
+服務鈴	=🛎️
+朔月	🌑 🌚
+望月	🌕
+望遠鏡	=🔭
+朝上	↑ ⇅ ▲
+朝上箭頭	=↑
+朝下	↓ ⇅ ▼
+朝下箭頭	=↓
+朝右	→
+朝右箭頭	=→
+朝左	←
+朝左箭頭	=←
+朝覲	🕋
+朝陽	🌅
+木塊	🪵
+木工	🪚
+木工鋸	=🪚
+木料	🪵
+木材	🪵 🪚
+木管樂器	🪈
+木頭	=🪵 🪓
+未成年人不宜	=🔞
+杏仁	🌰
+杯	🥛
+杯子和吸管	=🥤
+杯子蛋糕	=🧁
+杯蛋糕	🧁
+東	➡️
+東京鐵塔	=🗼
+東北	↗
+東北雙箭頭	=⇗
+東南	↘
+東南雙箭頭	=⇘
+東正教十字架	=☦️
+松樹	🌲
+松鼠	=🐿️
+板球	=🏏
+果凍	🪼
+果汁	🍹 🥤 🧃
+果醬	🪼 🫙
+枯萎	🥀
+枯萎花朵	=🥀
+枯葉	🍂
+柔道	🥋
+栗子	=🌰
+校舍	🏫
+根	🫚
+根莖類	🥔 🥕
+根號	√
+格子旗	🏁
+格子鬆餅	=🧇
+桃子	=🍑
+框	🪟
+桌上型電腦	🖥️
+桌機	🖥️
+桌球	=🏓
+桑拿	🧖
+桶	🪣
+桶子	🪣
+梁龍	🦕
+梅花	=♣️
+條紋	🦓
+梨子	=🍐
+梯凳	🪜
+梯子	=🪜
+梳子	=🪮
+梳子,梳,頭髮,打扮,蓬髮	🪮
+梳理	🪮
+梵文	🕉️
+棋子	♟️
+棒	👍
+棒棒糖	=🍭
+棒球	=⚾
+棒球帽	🧢
+棕櫚	🥥
+棕櫚樹	=🌴
+棺木	=⚰️
+棺材	⚰️
+椅子	=🪑
+植物	🪴 🌿
+椒鹽卷餅	🥨
+椒鹽捲餅	🥨
+椰子	=🥥
+楓糖	🧇
+楓葉	=🍁
+極地	🐻‍❄️
+極度滑稽	😂
+極限	🥏
+榔頭	🔨
+榔頭和扳手	🛠️
+槍	🔫
+槓片	🏋️
+槓鈴	🏋️
+樂符	=🎶
+樂譜	=🎼
+標示	🪧
+標籤	< > 📑 🏷️
+標記	¶
+標誌	🛑 ☢️
+標語	🪧
+標語牌	🪧
+模里西斯	🦤
+樹	🌲 🌳 🌴 🎋
+樹懶	=🦥
+樹枝	🪹 🪺
+橄欖	=🫒
+橄欖球	=🏉
+橋	🌉
+橘子	=🍊
+橘心	=🧡
+橘色	🧡 🟠 🟧
+橘色圓形	=🟠
+橘色心	🧡
+橘色方形	=🟧
+橘色的書本	=📙
+機器人	=🤖
+機械工	🧰
+機械手臂	=🦾
+機械腳	=🦿
+機車	=🏍️ 🛵
+機長	=🧑‍✈️
+橫木	🪜
+橫條圖	📊
+橫槓	―
+橫笛	🪈
+橫線	=― _
+檔案	📁 📂
+檔案櫃	=🗄️
+檸檬	=🍋
+櫃子	🚪
+櫻桃	=🍒
+櫻花	=🌸
+權力遊戲	🐉
+欣喜	😀
+歌唱	=〽️
+歌手	=🧑‍🎤
+歌記號	〽️
+歐元	=💶 🪙 €
+歐元符號	=€
+歐式城堡	=🏰
+歐洲	🌍 €
+歐洲及非洲	=🌍
+歐洲郵局	=🏤
+歐非	🌍
+歡呼	=🙌 🥳
+正中紅心	🎯
+正午	🕛
+正在哺乳的人	=🧑‍🍼
+正式	🤵 👔
+正教會十字	☦️
+正斜線	=/
+正比	=∝
+正派	🦸
+正確	🙆
+正義	🧑‍⚖️
+正負	🧲
+正負號	=±
+正面小雞	🐥
+正點	👍
+步伐	🚶
+武器	🔫 🪃
+武者	🥷
+武術	🥋
+歪嘴的臉	=🫤
+歸檔	🗄️
+死	🪦
+死亡	☠️ 🪦
+死去	🥵
+死黨	👯
+残月	🌙
+殘月	🌘
+殭屍	=🧟
+段落	§ ¶
+段落標記	=¶
+段落符號	¶
+母集	=⊃
+母集等於	=⊇
+每個人	👥
+毒牙	🧛
+比	🆚
+比中指	🖕
+比例	=∷
+比基尼	=👙
+比特幣	=₿
+比率	=∶
+比索	=₱ $
+比賽	⛹️ 🤼
+毛	🦙
+毛毛蟲	=🐛
+毛線	🧶
+毛線球	=🧶
+毛茸茸	🐑 🧸
+毛蟲	🐛
+毛豆	🫛
+毛象	=🦣
+氣候變遷	🪸
+氣味	👃
+氣旋	🌀
+氣球	=🎈
+氣瘋了	😤
+水上	🤽
+水上運動	🏄
+水中	🫧
+水壩	🦫
+水晶球	=🔮
+水桶	=🪣
+水槍	=🔫
+水母	=🪼
+水母,海洋,觸鬚,蜉蝣生物,水族館,海,海洋,海洋生物,螫,動物	🪼
+水滴	=💧
+水牛	=🐃 🦬
+水獺	=🦦
+水珠	💦
+水球	🤽
+水球運動	=🤽
+水瓶座	=♒
+水稻	=🌾
+水肺	🤿
+水肺潛水	🤿
+水餃	=🥟
+永遠	♾️
+求救	🆘
+求求你	🥺
+汗	=😅 💦 💧
+汽水	🥤
+汽艇	=🛥️
+汽車	=🚗 🚘 🛻
+汽車旅館	🏩
+沈思	🤔
+沉思	=😔
+沉默	=😶
+沒事了	💅
+沒問題	👌 🆗
+沒有新郵件	=📭
+沒有東西	🫙
+沒錢了	💸
+沒雪的雪人	⛄
+沒頭髮	🦲
+沙拉	🥬 🥗
+沙漏	=⌛ ⏳
+沙漠	=🏜️ 🌵 🏝️
+沙灘小島	🏝️
+沙灘涼鞋	🩴
+沙球,跳舞,趴踢,宴會,搖,恰恰,音樂,樂器,敲擊樂器,打擊樂	🪇
+沙發	🛋️
+沙發和立燈	=🛋️
+沙鈴	=🪇
+沙龍	💆 💇
+沮喪	🫥 😥 😞
+河豚	=🐡
+河馬	=🦛
+油	🪔
+油桶	=🛢️
+油炸鷹嘴豆餅	=🧆
+油燈	🪔
+治療	🧑‍⚕️
+法國法郎	=₣
+法國砂鍋	🥘
+法國麵包	=🥖
+法官	=🧑‍⚖️
+法式	🥐 🥖
+法律	👮
+法蒂瑪	🪬
+法蒂瑪之手	=🪬
+法輪	=☸️
+泡沫	🧼
+泡泡	=🫧
+泡泡框	💬
+泡湯	♨️
+泡茶	🫖
+波浪	=🌊
+波浪嘴	🥴
+波浪形	〰️
+波浪線	=〰️
+波浪號	=∼ ~
+波狀	~
+波狀符號	=~
+泥土	🧱
+注射器	💉
+注意	=☝️
+注視	🫣
+泰迪熊	=🧸
+泳者	🏊
+泳衣	🩱
+泳裝	🩱 🩲 🩳
+泳褲	=🩲 🩳
+洋蔥	=🧅
+洋裝	=👗 🥻
+洋酒	=🍾
+洗手間	=🚻
+洗澡	🛀 🧼
+洗衣	🧺
+洗髮精	🧴
+洞	=🕳️
+活潑	🤸
+派	=🥧
+派對	🥳 🪅 🪩
+流	🤤
+流出	🫗
+流動的沙漏	=⏳
+流口水	=🤤
+流星	=🌠 💫
+流汗	=😥 🥵
+流淚	🥲 😢
+流空	🫗
+流血	🩸
+浣熊	=🦝
+浪漫	💐
+浮具	🛟
+浮標	🛟
+浮潛	🤿
+浴室	🪥
+浴盆	🛁
+浴缸	🛁
+海	🏄 🪸
+海中	🧜
+海底	🧜
+海洋	🦭 🪸
+海浪	🌊
+海灘	🏄 🏖️ 👙
+海灘陽傘	=🏖️
+海灘鞋	🩴
+海狸	=🦫
+海獅	🦭
+海生	🪼
+海盜	☠️ 🦜 🏴‍☠️
+海盜旗	=🏴‍☠️
+海綿	=🧽
+海螺	=🐚
+海豚	=🐬
+海豹	=🦭
+海關	=🛃
+海鮮	🦞
+海鮮串	🍢
+海鮮濃湯	🦞
+浸泡	🧽
+消防員	=🧑‍🚒
+消防車	=🚒 🧑‍🚒
+涮製菜餚	=🫕
+液態的臉	🫠
+涼快	🪭
+涼鞋	=👡 🩴
+淋浴	=🚿
+淑女帽	👒
+淘氣	🦝
+淚	=😢 🥲 😭 😿 💧
+淚流滿面	😭
+深思	😔
+淺口便鞋	🥿
+淺藍	🩵
+淺藍,天蘭,喜歡,心情,心,可愛,愛,特殊,藍綠	🩵
+淺藍心	=🩵
+淺鍋	🥘
+淺鍋料理	=🥘
+清潔	🧹 🧼 🫧 🪥 🧽
+清理	🧹
+清真寺	=🕌
+清酒	=🍶
+減	=➖ −
+減法	−
+減號	=− - ➖
+渡渡鳥	=🦤
+渡輪	=⛴️
+渡鴉	🐦‍⬛
+測量	µ
+游泳	=🏊 🤽 🛟 🥽 👙
+游泳池	👙
+游泳選手	🏊
+湯匙	=🥄
+湯匙與碗	🥣
+湯麵	=🍜
+溜冰	🛼 ⛸️
+溜冰鞋	=⛸️ 🛼
+溜溜球	=🪀
+溜滑梯	=🛝
+溫度計	=🌡️ 🤒
+溫泉	=♨️
+溶解的臉	🫠
+滅火	🧯
+滅火器	=🧯
+滑冰	⛸️
+滑板	=🛹
+滑板車	=🛴
+滑桿	🎚️
+滑稽	😂 💤
+滑翔翼	🪂
+滑行	🛴
+滑輪	🛼
+滑輪行李箱	🧳
+滑雪	=🎿 ⛷️ 🏂 🫕
+滑雪板	=🏂
+滑雪橇	🛷
+滑雪者	=⛷️
+滑鼠	=🖱️
+滾動	🪀
+滿	=🈵
+滿分	=💯
+滿月	=🌕
+滿眼星光	🤩
+滿臉倦容	😫
+滿臉困惑	😖
+漂浮	🫧
+漆刷	🖌️
+演化	🧬
+演員	🧑‍🎤 🎭
+演算	🧮
+漢堡	=🍔
+漢堡包	🍔
+漲	=📈
+漲紅了臉	😡
+漸盈月	🌖
+漸近相等	=≃
+漿果	🫐
+潛水	🦪 🤿 🥽
+潛水面罩	=🤿
+澡盆	=🛁
+澳洲	🦘 🌏 🪃
+濃湯	🦞
+濾過性病毒	🦠
+灑出	🫗
+火	=🔥
+火大	😠 💢 🧂
+火山	=🌋
+火山爆發	🌋
+火焰	🔥
+火熱的心	=❤️‍🔥
+火箭	=🚀 🧑‍🚀
+火紅	🎇
+火花	=❇️ 🧨
+火苗	🔥
+火藥	🧨
+火車	=🚆 🚂 🚄 🚅 🚈 🚝 🚞
+火鍋	=🍲
+火雞	=🦃
+灰	🩶
+灰泥	🧱
+灰漿	🧱
+灰色	🦳
+灰色,特殊,心情,愛心,愛,銀色	🩶
+灰色愛心	=🩶
+灼痛感	🪼
+炎熱	🫠
+炸彈	=💣 💥
+炸薯條	🍟
+炸藥	🧨
+炸蝦	🍤
+炸豆丸子	🥙
+烈酒	🥃
+烏鴉	🐦‍⬛
+烏鴉,喙,渡鴉,黑色,鴉叫聲,呱呱,鳥,動物	🐦‍⬛
+烏龜	=🐢
+烘焙	🧁
+烤地瓜	=🍠
+烤肉串	🍢
+烤鍋	🥘
+烤鍋料理	🥘
+烹飪	🧑‍🍳
+焊工	🥽
+焊接	🧑‍🏭
+無	=🈚
+無反應	😐
+無嘴的臉	😶
+無尾熊	=🐨
+無帶便鞋	🥿
+無待收郵件	=📪
+無所謂	🫥 🫤
+無柄茶杯	🍵
+無法決定	🧇
+無神論者	⚛️
+無線	=🛜
+無線網路,wifi,路由器,連線,熱點,寬頻,網路,智慧型手機,電腦	🛜
+無聊	🥱 💅
+無聲	🔕
+無脊椎動物	🪼
+無言	🤦
+無語	=😐 😑 😶
+無軌電車	=🚎
+無辜臉	🥺
+無限	∞ ♾️
+無限大	=♾️
+無限符號	=∞
+無障礙空間	=♿
+焦慮	🫦
+焦頭爛額	😖
+焰火	🎆 🎇
+煎蛋	=🍳
+煎餅	🥞
+煙火	🧨
+煙花	=🎇 🎆
+煩惱	😵‍💫
+煮熟的米飯	🍚
+熊	=🐻 🐻‍❄️
+熊貓	=🐼
+熊面	🐻
+熱	🫠 🥵 🪭
+熱帶	🦩 🌴 🥭
+熱帶小島	=🏝️
+熱帶水果	🍍
+熱帶水果果汁	🍹
+熱帶水果飲料	=🍹
+熱帶魚	=🐠
+熱氣	♨️
+熱狗	=🌭
+熱狗堡	🌭
+熱臉	=🥵
+熱茶	=🍵
+熱飲	=☕
+熱麵碗	🍜
+燈	🪔
+燈泡	=💡
+燈籠	=🏮
+燉菜	🍲
+燕尾服	🤵
+燕麥	🥣
+營	=🈺
+營業中	🈺
+爆炸	💥 🧨 💣
+爆炸對話框	=🗯️
+爆炸頭	🤯
+爆竹	=🎆 🧨
+爆米花	=🍿
+爆裂物	🧨
+爆青筋	💢
+爪	🦞
+爬	🪜
+爬山	🧗
+爬行動物	🦎
+爸爸	🧑‍🍼 🎅
+爸爸帽	🧢
+牆	🧱
+牆壁	🧱
+片	🧩
+片假名	・ 🈁 🈂️
+片假名中點	=・
+版權	=©
+牌局	♦️
+牙	🦫
+牙刷	=🪥
+牙醫	😷 🦷
+牙齒	=🦷 🧛 🪥
+牛	🤠 🐮 🐂 🐃 🐄
+牛仔	=🤠
+牛仔褲	=👖
+牛奶	🍼 🥛
+牛扒	🥩
+牛排	🥩
+牛角麵包	🥐
+牛頭	=🐮
+牡羊座	=♈
+牡蠣	=🦪
+牧群	🦬
+物理學家	🧑‍🔬
+特技	🤹
+牽手	🧑‍🤝‍🧑
+牽手的人	🧑‍🤝‍🧑
+牽牽	🧑‍🤝‍🧑
+犀牛	=🦏
+犯罪	🦹
+狂吐中	=🤮
+狂笑	=😆
+狐狸	=🦊
+狗	=🐕 🦴 🐶 🐕‍🦺
+狗臉	🐶
+狗頭	=🐶
+狡猾	🦝
+狼	=🐺
+狼面	🐺
+猛瑪象	🦣
+猩猩	=🦧 🦍
+猴	🐵 🐒
+猴子	=🐒 🦧
+猴子頭	=🐵
+猶太教	🕍 ✡️ 🔯
+猶太教堂	=🕍
+猶太燭台	=🕎
+猶豫不決	🧇
+獅	🦁
+獅子	=🦁
+獅子座	=♌ 🦁
+獎座	🏆
+獎牌	=🏅
+獎盃	=🏆
+獨木舟	=🛶
+獨角獸	=🦄
+獲勝	🏆 🏅
+獾	=🦡
+玉米	=🌽
+玉米粉蒸肉	=🫔
+玉米麵包	🫓
+王	🤴
+王冠	🫅
+王子	=🤴
+王室	🫅
+玩具	🪀 🧸
+玩具熊	🧸
+玩樂	🛝
+玩物	🧸
+玫瑰	=🌹
+玫瑰花圖案	🏵️
+玻璃杯	🥃 🫗
+珊瑚	=🪸
+珊瑚礁	🪸
+珍奶	🧋
+珍珠	🦪 🧋 🫧
+珍珠奶茶	=🧋
+珍珠色	🦷
+珠子	🧿
+球場	🏟️
+球拍	🎾 🏓
+球桿	🥍
+球棍	🥍
+球網	🥅
+球賽	🏐
+球門	=🥅
+球鞋	👟
+球類	🤾
+理髮	=💇 💈
+理髮店	=💈
+瑜珈	🧘
+瑞士	🫕
+瑪麗	🪬
+瑪黛茶	=🧉
+環	○ ◯
+環節動物	🪱
+環運算子	=∘
+瓜	=🍈
+瓜皮帽	👲
+瓢蟲	=🐞
+瓦肯式敬禮	🖖
+甘藍菜	🥬
+甜品	🍨
+甜椒	=🫑
+甜瓜	🍈
+甜甜圈	=🍩
+甜點	🍩 🍪 🍰 🧁 🍮 🍯
+生命	🧬
+生日	🥳 🎂 🎈
+生日快樂	🎂
+生日禮物	🎁
+生日蛋糕	=🎂
+生氣	=😡 🥹 😤 😠 😾 🙎
+生氣的人	=🙎
+生氣的貓臉	=😾
+生物	🧫 🧬
+生物學家	🧑‍🔬 🧫 🧬
+生理期	🩸
+生生不息,繁榮昌盛	🖖
+生病	😷 🤒 💊
+生菜	🥗
+生菜沙拉	=🥗
+生長	🪴
+甲殼	🦐
+甲蟲	=🪲
+申	=🈸
+申請	🈸
+男	=♂️ 👨 🕺
+男人	=👨 👷
+男人跳著舞	=🕺
+男女	💑
+男子走路	🚶
+男孩	=👦
+男巫	🧙
+男廁	=🚹
+男性	👨
+男朋友	😘 👨 💏
+男舞者	🕺
+畢業	🧑‍🎓 🎓
+畢業帽	=🎓
+番茄	=🍅
+畫	🖼️
+畫框	🖼️
+畫畫	🎨
+畫筆	=🖌️
+異形	🛸
+當心兒童	🚸
+當然	👌 👍
+當阿宅	🤓
+疑問	? ¿ ؟ 🤌
+疑問驚歎號	=‽
+疑惑	🫤
+疲勞	😩 😫 🥱 🙀
+疲憊	😩 😫 🙀
+疾病	🦟
+病厭厭	🧐
+病懨懨	🤮
+病毒	🦟 🦠
+病菌	😷
+痛	=😧
+痛苦	=😣 🥲 😧
+瘋狂的臉	🤪
+瘋臉	🤪
+瘧疾	🦟
+療傷	❤️‍🩹
+療心	=❤️‍🩹
+療程	💆
+登山車	🚵
+登山靴	=🥾
+登機	🛫
+發信匣	📤
+發光	🪩
+發冷	😰
+發怒	😤 🤬
+發明家	🧑‍💻
+發火	😡 😾
+發熱	🥵
+發燒	🥵 🦟
+發瘋	=🤪
+發票	🧾
+發芽	🌱
+發誓	🤬
+發財	=🤑
+發送	📩
+發飆	😡 😾
+白	🤍
+白丸	⚪
+白嘴鴉	🐦‍⬛
+白心	=🤍
+白旗	=🏳️
+白癡	🫏
+白羊座	🐏
+白色中型星	⭐
+白色中小型方塊	=◽
+白色中方塊	=◻️
+白色勾勾	=✅
+白色問號	=❔
+白色圓形	=⚪
+白色大方塊	=⬜
+白色小方塊	=▫️ ◽
+白色按鈕	🔳
+白色方塊	◻️
+白色方按鈕	=🔳
+白色驚嘆號	=❕
+白花	=💮
+白金漢宮	💂
+白領	🧑‍💼
+白髮	=🦳
+百分	%
+百分比	%
+百分率	=%
+百合花	⚜️
+百貨公司	=🏬
+皇冠	=👑 👸
+皇后	🫅 👸
+皇室	🫅 🤴
+皇家	🫅 🤴 👑
+皇族	👑
+皇牌	🃏
+皮卡	🛻
+皮卡車	=🛻
+皮納塔	=🪅
+皮膚科	😷
+皮鞋	=👞
+皺眉	=🙍 🙁 ☹️ 🙎
+盆景	=🪴
+盆栽	=🎍 🪴
+盆浴	=🛀
+盈凸月	=🌔
+益智遊戲	🧩
+盛裝馬術	🐴
+盟友	🎌
+盤坐	=🧘
+盤繞	🥨
+盤腿	🧘
+盥洗室	🚾
+盧布	=₽
+盧比	=₨ ₹
+目眩頭暈	=😵‍💫
+目瞪口呆	😦
+目錄盒	🗃️
+盲人	🧑‍🦯 🦯
+直升機	=🚁
+直尺	=📏
+直式紅綠燈	=🚦
+直排輪	🛹 🛼
+直方圖	📊
+直笛	🪈
+直翅目	🦗
+直角	=∟
+直角三角形	=⊿
+相愛	=💑 💕
+相戀	👫
+相扣	🧩
+相機	=📷 🤳
+相等	= 🟰
+相等於	🟰
+相連	🖇️
+相連的回紋針	=🖇️
+盾牌	=🛡️
+省略號	=…
+眉形新月	=🌒
+眉形殘月	=🌘
+眉月	🌛
+眉毛	🥸
+眉頭深鎖	🙍
+看	👀
+看電影	🍿
+眨眼	=😉
+眨眼吐舌	😜
+眨眼吐舌頭	=😝
+眩暈	😵‍💫
+眼冒星星	=🤩
+眼淚	💧
+眼睛	=👁️ 🤩
+眼睛也在笑	😊
+眼睛對話框	=👁️‍🗨️
+眼睛明亮	👧
+眼睛發光	👧
+眼鏡	=👓 🥸 😎
+睏	=😪
+睡了	💤
+睡眠時	🛌
+睡臉	😴
+睡著	=💤
+睡著了	=😴
+睡覺	=🛌 🛏️
+瞇眼親親	=😚
+瞌睡連連	🥱
+矢車菊	🪻
+知識	📖
+短劍號	† ‡
+短斧	🪓
+短泳褲	=🩳
+短褲	🩲 🩳
+石塊	🥌
+石材	🪨
+石板色	🩶
+石油	🛢️
+石頭	=🪨 🥌
+砍	🪓
+破折號	=— ‐ ―
+破碎的心	💔
+硬	🪨
+硬幣	=🪙
+硬碟	💿
+硬麵包圈	🥯
+碗和湯匙	=🥣
+碧潭	🚣
+碰撞	=💥
+碰杯	🍻 🥂
+碼錶	=⏱️
+磁力	🧲
+磁吸	🧲
+磁碟片	=💾
+磁鐵	=🧲 🧭
+磚	🧱
+磚塊	=🧱
+礁	🪸
+礁石	🪸
+祈禱	=🛐 🤲 📿
+祖母	👵
+祖父	👴
+祝	=㊗️ 🤞
+祝好運	=🤞 🫡
+祝禱	🛐
+神奈川	🌊
+神社	=⛩️
+神秘	👤
+神話	🪽
+神話故事	🐲
+票券	🎟️ 🎫
+票根	🎫
+票箱	🗳️
+禁	=🈲
+禁止亂丟垃圾	=🚯
+禁止吸煙	=🚭
+禁止行人通行	=🚷
+禁止通行	=🚫 ⛔ 🚳 🚷
+禁止進入	=⛔ 🚫
+禁煙	🚭
+禁用手機	=📵
+禁行	⛔
+禁行自行車	=🚳
+禁言	🙊
+禮帽	=🎩
+禮物	=🎁 🧧
+禮盒	🎁
+禮金	🧧
+禱告	🤲
+禿頭	=🦲
+私人的	🔒
+私人飛機	🛩️
+秋天	🥮
+秋葉	🍂
+科學	🧪
+科學家	=🧑‍🔬 🥼
+秘	=㊙️
+秘密	🙉 ㊙️
+移動	🏃
+程式設計師	🧑‍💻
+種植	🧺
+稻子	🌾
+穀物	🌾
+積分	=∫
+空	🈳
+空中纜車	=🚡
+空巢	=🪹
+空心倒三角形	=▽
+空心右指三角形	=▷
+空心右指小三角形	=▹
+空心右指指標	=▻
+空心圓	=○
+空心圓內有實心圓	=◉
+空心圓右上象限	=◷
+空心圓角方塊	=▢
+空心左指三角形	=◁
+空心左指小三角形	=◃
+空心左指指標	=◅
+空心方塊	=□
+空心方塊內有實心方塊	=▣
+空心方塊右上象限	=◳
+空心方頭括號	〖 〗
+空心正三角形	=△
+空心矩形	=▭
+空心菱形	=◇
+空心菱形內有實心菱形	=◈
+空心項目符號	=◦
+空手道	🥋
+空瓶	🫙
+空的	=🈳 🫙
+空鐵	🚟
+空集	=∅
+穿燕尾服的人	=🤵
+穿著正式	🕴️
+穿西裝的人	=🕴️
+窗	🪟
+窗戶	=🪟
+窩心	🥹
+窺視	🫣 👀
+立方	³
+立燈	🛋️
+站立	🧍
+站著	🧍
+站著的人	=🧍
+章節	§
+章魚	=🐙
+童話	👸 🤶 🧜 🧌
+競技	🥊 🥋
+競技場	=🏟️
+競賽	🤼 🏆
+笑到眼淚出來	🤣
+笑口大開	😆 😺
+笑口常開	😺
+笑容	😀
+笑翻了	=🤣
+笑臉	=😀
+笑臉冒冷汗	😅
+笑臉親親	=😙
+笑著親臉	😙
+笑顏逐開	😁
+符咒	🧿
+符號	♭ ♯ ✖️ ➕ ➖ ➗
+符號鍵	=🔣
+笨蛋	🫏
+第一名	🥇
+第三名	🥉
+第二名	🥈
+筆	=🖊️
+筆尖	✒️
+筆記	📋
+筆記型電腦	💻
+筆記本	=📓 📔 📒 🗒️
+筆電	=💻
+等一下	🫷 🫸 🤌
+等式	🟰
+等待	⏳
+等於	= ≈ ≤ ≥ 🟰
+等號	==
+筋斗	🤸
+答對	🙆
+答案	🟰
+答錯	🙅
+筷子	=🥢 🍜 🥡
+算命	🔮
+算盤	=🧮
+管樂器	🪈
+箭頭	← → ↑ ↓ ⇅ ⇆ ▲ ▼
+箭頭向上	🔝
+箱子	🧰
+節奏	🪘
+節慶	🪅
+節日	🧑‍🎄
+篇名號	〈 〉
+築巢	🪹 🪺
+簡訊	💬
+簽餅	🥠
+簿記	🧾
+籃子	=🧺
+籃球	=🏀 ⛹️
+米	🌾
+米利暗	🪬
+米果	=🍘
+米食	🍘
+米飯	=🍚
+粉紅	🩷
+粉紅,愛,可愛,甜蜜,可愛的,特殊,心情,心,喜歡	🩷
+粉紅心	=🩷
+粗體等號	=🟰
+粥	🥣
+精靈	=🧞
+糊塗	🪿
+糕餅	🫓
+糕點	🧁 🥧
+糖	=🍬
+糖果	🍬 🍭 🪅
+糖果紙	🍬
+糟透了	😢
+糥米丸串	🍡
+糥米丸子	=🍡
+糾結	🥨
+糾纏	🦡
+紀念	🪦
+紀念日	=🎌
+約會	💋 👫 💏
+約略	≈
+約略等於	=≈
+約等於	=≅
+紅	🔼 🔽
+紅中	=🀄
+紅丸	🔴
+紅包	=🧧
+紅包袋	🧧
+紅心	=♥️
+紅燈籠	🏮
+紅玫瑰	🌹
+紅盒子	🧰
+紅綠燈	=🚥 🚦
+紅肉	🥩
+紅色	🫀 🟥
+紅色問號	=❓
+紅色方形	=🟥
+紅色驚嘆號	=❗
+紅葉	🍁
+紅蘋果	=🍎
+紅蘿蔔	🥕
+紅蟳	🦀
+紅酒	🍷
+紅髮	=🦰
+紅鶴	=🦩
+紅龍蝦	🦞
+紐約	🗽
+純潔	🪷
+純真笑臉	😇
+紙喇叭	🥳
+紙巾	🧻
+紙張	📜
+紙捲	🧻
+紙本	🧾
+紙牌	♠️ ♥️ ♦️ ♣️
+紙箱	📦
+紙袋	=🛍️
+索引卡	=📇 🗂️
+索引板	🗂️
+索引隔板	=🗂️
+紫心	=💜 💟
+紫色	🟣 🟪
+紫色圓形	=🟣
+紫色方形	=🟪
+累	=😫 😮‍💨 😩 🙀
+累了	😴
+累癱了	💤
+累的貓臉	=🙀
+細繩	🪢
+細菌	🦠 🧫
+細高跟鞋	👠
+紳士帽	🎩
+終點旗	=🏁
+結	🪢
+結婚	👰 💍
+結束	=🔚
+結束標籤	>
+結霜	🥶
+絕對	💯
+絕對贊成	👊
+絕種	🦣 🦤
+給予	🫴
+給小費	💁
+絲帶	🎀 🎗️
+絲襪	🧦
+經理	🧑‍💼
+綠心	=💚
+綠色	🟢 🟩
+綠色圓形	=🟢
+綠色方形	=🟩
+綠色的書本	=📗
+綠色葉菜	🥬
+綠花椰菜	🥦
+綠葉蔬菜	=🥬
+維他命	💊
+維修	👷
+網狀	🕸️
+網球	=🎾
+網路	🛜
+網路白目	🧌
+網際網路	🛜
+綿羊	=🐑
+緊張	😅 😰 💗 🫦
+緊急狀況	🦺
+線	=🧵 _ 🪡
+線卷	🧵
+線圈日曆	=🗓️
+線圈筆記本	=🗒️
+線索	🧩
+線軸	🧵
+編織	🧶
+縫	🪡
+縫紉	🧵 🪡
+縫衣針	🪡
+繃帶	🩹
+織	🧶
+繩結	=🪢
+繼續搖滾	🤘
+纏頭巾	👳
+纜車	=🚠 🚡
+罐子	🫙
+罐頭	🥫
+罐頭食品	=🥫
+罐頭食物	🥫
+罪犯	🦹
+置頂	=🔝
+罰單	👮
+罰球	⛹️
+羅盤	🧭
+羅賴把	🪛
+羊	🐏 🐑 🐐
+羊排	🥩
+羊毛	🐑 🦙
+羊駝	=🦙
+羊駝毛	🦙
+美	🦋
+美人魚	🧜
+美元	=$
+美味	🍴
+美容	💇
+美式足球	=🏈 🏉
+美洲	=🌎
+美甲	💅
+美野生羊駝	🦙
+美金	=💵
+美髮師	💇
+義大利辣肉腸	🍕
+義大利麵	=🍝
+義肢	🦾 🦿
+羽扇豆	🪻
+羽毛	=🪶
+羽毛球	=🏸
+羽球	🏸
+羽衣甘藍	🥬
+翅膀	=🪽 🧚
+翻	🤣
+翻白眼	=🙄
+翼,翅膀,天使,升天,天堂,飛,神話,飛行	🪽
+老	🧓 🦳
+老人	🧓
+老古板	🧐
+老太太	👵
+老奶奶	=👵
+老師	=🧑‍🏫
+老爺爺	=👴
+老男人	🧓
+老虎	=🐅
+老虎頭	=🐯
+老鑰匙	=🗝️
+老頭	👴
+老鷹	=🦅
+老鼠	=🐀
+老鼠頭	=🐭
+耐心	🤌
+耗子	🐭 🐁 🐀
+耗盡	🪫
+耳朵	=👂 🧏
+耳機	=🎧
+耳聾	🦻 🧏
+耶	✌️
+耶誕快樂	🧑‍🎄
+耶誕節	🧑‍🎄
+耶誕老人	🧑‍🎄
+聖誕	🎅 🧑‍🎄
+聖誕快樂	🧑‍🎄
+聖誕樹	=🎄 🌲
+聖誕節	🤶 🎄
+聖誕老人	=🎅 🧑‍🎄
+聖誕老公公	🎅
+聖誕老奶奶	=🤶
+聞到	👃
+聯集	=∪
+聰明	🧠
+聰明,頭腦好,有智慧,專家,有天份,阿宅,傻,眼鏡,宅男,宅女,臉	🤓
+聲音	🔊 🎧
+聳	🤷
+聳肩	=🤷
+聽	👂
+聽不見	🧏
+聽力	🧏
+聽筒	=📞
+聽診器	=🩺
+聽障	🦻
+聽障人士	=🧏
+肉丸	🧆
+肉派	🥧
+肉片	=🥩
+肉醬麵	🍝
+肉類	🥩 🥓
+肌肉	=💪
+肖像剪影	=👤
+肚子	🫃 🫄
+肥皂	=🧼 🫧
+肥皂盒	🧼
+肥皂盤	🧼
+肩	🤷
+肩揹書包	🎒
+育嬰	🤱
+肺	=🫁
+背包	🎒 🥾
+背心	🦺
+胡蘿蔔	=🥕
+胸牌	📛
+脈搏	🫀
+脖子	🧣
+脫字元	^
+脫字符	^
+脫字符號	^
+脫字號	=^
+脱字符	=‸
+腐爛	🪰
+腦	=🧠
+腦袋	🧠
+腰子	🫘
+腳	=🦶 🦵
+腳印	=👣
+腳踏車	🚴 🚵 🚲
+腳踏車鎖	🔐
+腳踝	🦶
+腿	=🦵
+膝蓋	🦵
+膠卷	🎞️
+膨脹	🫃 🫄
+臃腫	🫃 🫄
+臉上下顛倒	🙃
+臉紅	🥵 😳
+臉色發青	🥶 😰
+臨檢	👮
+自	🤳
+自吹自擂	😎
+自拍	=🤳
+自然合併	=⋈
+自由女神	=🗽
+自由女神像	🗽
+自由式	🏊
+自由車	🚴
+自行車	=🚲 🚴 🚵
+自行車騎士	🚴 🚵
+臭	🦨
+臭臭	💩
+臭鼬	=🦨
+興奮	🥳 🤸
+舉手	=✋ 🙋
+舉手的人	🙋
+舉手的女人	🙋
+舉拳	✊
+舉杯	🥂
+舉起	🫴
+舉重	=🏋️
+舉雙手	🙌
+舌蠅	🪰
+舌頭	=👅
+舒服	👘 🥿
+舒爽	💆
+舔	👅
+舞	🕺 🩰
+舞動的心	💞
+舞者	=💃
+舞蹈	🪭
+船	=🚢
+船槳	🚣
+船錨	⚓
+芒果	=🥭
+芙蓉	=🌺
+芭蕾	🩰
+芭蕾舞鞋	=🩰 🥿
+花括弧	{ }
+花括號	{ }
+花朵	=🏵️
+花束	=💐
+花栗鼠	🐿️
+花椰菜	=🥦
+花牌	=🎴
+花生	=🥜
+花痴	=😍
+花痴的貓臉	=😻
+花色	♠️
+花豹	=🐆
+花鬥	🎴
+苗	=🌱
+苦笑	😅
+英國	£
+英鎊	=💷 £
+英鎊符號	=£
+英雄	🦸
+茄子	=🍆
+茅屋	🛖
+茫然	😳
+茫茫然	=😶‍🌫️
+茶	☕ 🫖 🍵 🧋
+茶壺	=🫖
+茶杯	🍵
+草	☘️
+草莓	=🍓
+草藥	=🌿
+草鞋	🩴
+荒宅	🏚️
+荷包	👛
+荷包蛋	🍳
+莎莎舞	🕺
+莎麗服	=🥻
+莓	🫐
+莓果	🫐
+菜刀	=🔪
+菱形	=◊ 🔶 🔷 🔸 🔹
+菱形加圓點	=💠
+萬用字元	*
+萬聖節	👻 🧟 🐈‍⬛ 🍬 🎃
+萵苣	🥬
+落葉	=🍂 🍁
+落葉樹	=🌳
+葉子	🌿
+著作權	℗
+著迷	🫣
+著魔	🧙
+葡萄	=🍇
+葡萄酒	=🍷
+蒲公英	🌼
+蒸汽浴	🧖
+蒸汽火車	=🚂
+蒸餾	⚗️
+蒸餾器	=⚗️
+蒼蠅	=🪰
+蓄鬍的人	=🧔
+蓮花	=🪷
+蓮花座	🧘
+蓮蓬頭	🚿
+蔬果	🍅
+蕈類	🍄
+薄捲餅	=🥙
+薄餅	🥞
+薄麵包	🫓
+薑	=🫚
+薑,根,香料,香草,大自然,健康,啤酒	🫚
+薑黃	🦰
+薩克斯風	=🎷
+薯條	=🍟
+薰衣草	🪻
+藍丸	🔵
+藍光	💿 📀
+藍心	=💙
+藍眼	🧿
+藍綠	🩵
+藍色	🥶 🧿 🟦
+藍色方形	=🟦
+藍色的書本	=📘
+藍色的臉	🥶
+藍莓	=🫐
+藍鯨	=🐋
+藝人	🧑‍🎤
+藝術家	=🧑‍🎨
+藥	🩸 💊 🩺
+藥丸	=💊
+蘋果	🍎 🍏
+蘋果派	🥧
+蘑菇	=🍄
+虎	🐯 🐅
+虎面	🐯
+處女座	=♍
+處於基線的上下箭頭	=↨
+虛線的臉	=🫥
+號角	📯
+虧凸月	=🌖
+蚊子	=🦟
+蚯蚓	🪱
+蚱蜢	🦗
+蛇	=🐍
+蛇夫宮	⛎
+蛇夫座	=⛎ 🐍
+蛋	=🥚 🪺
+蛋糕	=🍰 🎂
+蛙	🐸
+蛙鏡	=🥽
+蛛網	🕸️
+蛤	🤌
+蜂	🐝
+蜂蜜	=🍯
+蜂蜜罐	🍯
+蜇人	🪼
+蜘蛛	=🕷️ 🕸️
+蜘蛛網	=🕸️
+蜜獾	🦡
+蜜瓜	🍈
+蜜蜂	=🐝
+蜥腳類恐龍	=🦕
+蜥蜴	=🦎
+蝙蝠	=🦇
+蝦	🦐 🍤
+蝦子	=🦐
+蝴蝶	=🦋
+蝴蝶結	=🎀
+蝴蝶餅	=🥨
+蝸牛	=🐌
+螃蟹	=🦀
+融化	🫠 🫕
+融化中	🫠
+融化的臉	=🫠
+螞蟻	=🐜
+螺旋貝殼	🐚
+螺栓	🔩
+螺絲	=🔩 🪛
+螺絲與螺帽	🔩
+螺絲起子	=🪛
+蟋蟀	=🦗
+蟑螂	=🪳
+蟲	🪲 🦟 🪱
+蟲咬	🦟
+蟲子	🦗 🦟
+蟹	🦀
+蟻	🐜
+蠍	🦂
+蠍子	=🦂
+蠕蟲	=🪱
+蠟燭	=🕯️
+蠟筆	=🖍️
+血型	🅰️ 🆎 🅱️ 🅾️
+血拼	👗 👚 👜 👞 👠
+血滴	=🩸
+行事曆	=📅 📆
+行人	=🚶
+行人優先	🚸
+行動不便者	♿
+行動電話	📱
+行屍走肉	🧟
+行李	=🧳 🛄
+衛兵	=💂
+衛星	=🛰️
+衛星天線	=📡
+衛浴用品	🪥
+衛生紙	🧻
+衝	🏃
+衝浪	=🏄 🌊
+衝浪板	🏄
+衝浪者	🏄
+衣服	🥼 👕 🥻 👚
+表情符號	🥲 😮‍💨
+表意	、
+表演	🤹
+袋棍球	=🥍
+袋鼠	=🦘
+裁縫	🧵
+裁縫針	=🪡
+裙子	👗
+裝飾	🪴
+裱框畫	=🖼️
+裸足	👣
+褐	🤎
+褐心	=🤎
+褐色	🤎 🟤 🟫
+褐色圓形	=🟤
+褐色方形	=🟫
+褲子	👖
+褲裝	🩳
+襪子	=🧦
+襯衫	👕
+西北	↖
+西北雙箭頭	=⇖
+西南	↙
+西南雙箭頭	=⇙
+西方	⬅️
+西洋劍	=🤺
+西瓜	=🍉
+西蘭花	🥦
+西裝	🕴️
+西點	🥧
+要睡著了	🛌
+見錢眼開	🤑
+視障	🦮
+親	=💏
+親吻	👄
+親嘴	😗
+親子	👪
+親臉	😗
+親親	=😗 😘 😚 😙 😽 💋
+親親的貓臉	=😽
+親親飛吻	=😘
+觀景	🪟
+觀測	🔭
+觀賞	🪴
+角分符號	=′ ″ ‴
+角力	🤼
+角形	« »
+角朝下的向右箭頭	=↴
+角朝左的向下箭頭	=↵
+角秒符號	=″
+解脫	😌
+解鎖	🔑
+訂婚	💍 💎
+計時器	=⏲️
+計程車	=🚕 🚖
+計算	🧮
+計算機	🧮
+訊號強弱	=📶
+訊號格數	📶
+訓練	💦
+記帳	🧾
+記錄	✍️
+設計師	💇
+註冊	=®
+詛咒	🤬
+詢問處	ℹ️
+試管	=🧪
+該走了	👋
+誘捕	🪤
+語言	🥠
+說不出話	🫢
+說不出話來	😯
+說不定	🤷
+說話	🗣️ 🦜
+說話的人影	=🗣️
+說謊	🤥
+調味	🧄 🧅
+調味品	🫚 🧂 🫙
+調味料	🧄 🧅
+調味瓶	🧂
+調情	😉 👫
+調整桿	=🎚️
+調查	👮
+調色板	=🎨
+調色盤	🧑‍🎨 🎨
+請勿亂丟垃圾	🚯
+請求的臉	=🥺
+請求臉孔	🥺
+諷刺	🫠
+謎題	🧩
+講定	🤝
+講話	🦜
+謝謝	🙏 🫂
+謝費爾	|
+證件	🪪
+證據	🧾
+證明	🧾
+證明完畢	=∎
+證照	🪪
+識別證	=🪪
+警告	=⚠️
+警官	👮
+警察	=👮 🚨
+警察車	=🚔
+警方	👮
+警車	=🚓 🚔
+警車燈	=🚨
+護士	🧑‍⚕️
+護照	🛂
+護照查驗	=🛂
+護目鏡	🥽
+護膚	💆
+護身符	🧿 🪬
+讀書	📖
+變	🤥
+變性	⚧️ 🏳️‍⚧️
+變性符號	=⚧️
+變魔術	🎩
+讚	=👍
+讚嘆	🤩
+豆	🫘
+豆子	=🫘 🫛
+豆子,豆莢,毛豆,蔬菜,豆莖,菜,黃豆,豆類,豆	🫛
+豆莢	🫛
+豆類	🫘 🫛
+豌豆	🫛
+豌豆莢	=🫛
+豎	| 🤚
+豎白旗	🏳️
+豎笛	🪈
+豎線	=|
+豎起手掌	=🤚
+象	🐘
+象牙	🦣
+豬	=🐖 🐷 🐗
+豬排	🥩
+豬肉	🐖
+豬頭	=🐷
+豬鼻子	=🐽
+豹	🐆
+豹子	🐆
+貓	=🐈 😼 🐱 🐈‍⬛
+貓咪	🐈‍⬛
+貓熊	🐼
+貓頭	=🐱
+貓頭應	🦉
+貓頭鷹	=🦉
+貝果	=🥯
+貝殼	🐚
+負	➖
+負數	⁻
+負正號	=∓
+貨卡	🛻
+貨幣兌換	=💱
+貨幣升值	=💹
+貨幣符號	=💲
+貨梯	🛗
+貨車	=🚚 🚛
+責備	😨
+責怪	😠
+貯存品	🫙
+貴族	🫅
+貴的	🫰
+貴賓犬	=🐩
+貴賓狗	🐩
+資料夾	=📁 📂
+資訊	=ℹ️
+賓館	=🏩
+賞月	=🎑
+賣弄	🦚
+賭博	🎰
+賭場	🎰
+購物	🛒
+購物商場	🏬
+購物袋	🛍️
+購物車	=🛒
+賽車	=🏎️ 🏁
+賽馬	=🏇 🐎
+贊同	👏
+贊成	🙋
+贏了	🏆
+赤腳	👣
+赫密特共軛矩陣	=⊹
+走趴	👯
+走路	🚶
+起司	🫕 🪤
+起司火鍋	🫕
+起士	=🧀
+起士披薩	🍕
+起飛	🛫
+超人	🦸
+超級反派	=🦹
+超級惡棍	🦹
+超級盃	🏈
+超級英雄	=🦸
+超能力	🦸 🦹
+越南	🪷
+趕走	🫳
+足球	=⚽
+足跡	👣 🐾
+跆拳道	🥋
+跌	=📉
+跌勢	📉
+跑步	🏃
+跑者	=🏃
+跑過來	🏃
+跑鞋	👟
+跑馬拉松	🏃
+跟斗	🤸
+跨性別	🌈 🏳️‍🌈
+跨性別旗	=🏳️‍⚧️
+跨性別聖誕老人	=🧑‍🎄
+跪	🧎
+跪下	🧎
+跪著的人	=🧎
+路人	🚶
+路徑積分	=∮
+路面電車	=🚊
+跳	🕺 🦘
+跳傘	🪂
+跳舞	💃 🕺 👯 🪩
+跳舞去	💃
+跺腳	🦶
+踏步	🚶
+踢	🦵 🦶 👟
+踩	🦶 🪜
+身份	🆔
+身分	=🆔
+身分證	🪪
+身分證明	🪪
+身障人士	♿
+身體部位	👂 👃 👀 👁️ 👅 👄
+躲藏	🫣
+躲起來	🫣 🫥
+車	🛞
+車站	=🚉
+車輛	🛞
+軌跡球	=🖲️
+軌道電車	🚃 🚊
+軍事獎章	=🎖️
+軍人	🪖
+軍隊	🪖
+軟體	🧑‍💻
+軟體動物	🦑
+輔助	🐕‍🦺 🩼
+輕	🪶
+輕軌	=🚈
+輕鬆笑臉	=☺️
+輪子	=🛞
+輪式溜冰鞋	=🛼
+輪椅	=🦽 🧑‍🦼 🧑‍🦽 ♿
+輪胎	🛞
+輸了	😞
+輸入	💬 🔠 🔡 🔢 🔣
+輸入氣球	💬
+輸入符號	🔣
+輻射	☢️
+轉動	🛞
+轎車	=🚘 🚗
+辛辣	🫚
+辣椒	=🌶️ 🫑
+辦公大樓	=🏢
+辦公室	💼
+辮子	👧
+農人	🧑‍🌾
+農作	🧺
+農夫	🧑‍🌾
+農民	=🧑‍🌾
+返回	=🔙
+迪斯可	🪩
+迴力鏢	=🪃
+迴旋	🪃
+迴旋鏢	🪃
+迴紋針	=📎
+迷你光碟	=💽
+迷戀	🥰
+追星	🤩
+退出	=⏏️
+送你一顆心	💝
+送便當	🥡
+送信	📨
+送餐	🥡
+逆向橫躺式 s	=∾
+逆時針	=🔄
+逆時針上半圓箭頭	=↶
+逆時針開口循環箭頭	=↺
+透明	🪟
+透明人	🫥
+透氣	🧽
+逗號	, ، ‚
+逗點	=,
+這裡	🙋 🈁
+通水器	🪠
+通知	📯
+通電話	🤙
+通馬桶	🪠
+速度	🏃
+速食	🍟
+造型	💇
+連字暨減號	=-
+連字符	=‐
+連字號	- ‐ ‧
+連字點	=‧
+連接	🔗
+連接號	=–
+連結	=🔗
+逮捕	👮
+週年	💐
+週年紀念	💞
+週末打扮	👖
+進洞	🏌️
+遊戲	🥌
+遊樂區	🎡
+遊樂場	🛝
+遊玩	🛝
+遊艇	⛵
+運	🤞
+運動員	⛹️ 🤸 🤼 🤾
+運動場	🏟️
+運動服	=🎽
+運動衫	🎽
+運動鞋	=👟
+運球	⛹️
+過	🈴
+過來	🫴
+過關	🈴
+道別	🫂
+道服	=🥋
+道歉	🙇
+道路	🛣️
+遙控器	🎮
+遜	=👎
+遞增	=∆
+遞減	=∇
+遠大於	=≫
+遠小於	=≪
+遠遠大於	=⋙
+遠遠小於	=⋘
+遮眼	🙈
+遮耳	🙉
+遮陽傘	=⛱️
+遵命	🫡
+選我	🙋
+選手	⛹️
+避邪	🧿
+避邪物	🪬
+邏輯且	=∧
+邏輯或雙下横線	=⩣
+邪惡	👿 🖤 🦹
+邪惡的笑	😈
+邪眼	=🧿
+郊區	🏠 🏡
+部分	§
+部隊	🫡
+郵件	=✉️ 📧 📨 📩 📮
+郵件通知	=📯
+郵局	🏣 🏤
+郵箱	📫 📪 📬 📭 📮
+都好	🥱
+都市	🏢
+都市風景	=🏙️
+鄙視	🙄
+酒	🍶 🍾 🍷 🍸 🍺 🍻
+酒杯	🍷 🍸 🥃
+酒精度	°
+酪梨	=🥑
+酷	=🆒 😎
+醜小鴨	🦢
+醣類	🍞
+醫學	🩻 ⚕️
+醫生	😷 🧑‍⚕️ 🏥 🥼 🩺 🩻
+醫療	🏥 ⚕️
+醫療符號	=⚕️
+醫藥	🏥 ⚕️
+醫護	🧑‍⚕️
+醫護人員	=🧑‍⚕️
+醫院	=🏥
+醬	🥯
+里亞爾	=﷼
+里拉	=₤
+重來	🆖
+重新載入	🔃
+重複	🔁
+重複播放	=🔁
+重複目前單曲	=🔂
+重訓	🏋️
+重量訓練	🏋️
+重音符	=`
+野牛	=🦬
+野豬	=🐗
+野餐	🧺
+金	🪙
+金屬	🪙
+金幣	🪙
+金牌	=🥇 🏅
+金牛座	=♉ 🐂
+金髮	👱
+金髮人	=👱
+金魚藻	🪻
+金龜子	🪲
+釘孤枝	🤼
+針	🧵 🪡
+針刺	🪼
+針筒	=💉
+針線	🧵 🪡
+針織	🧶
+釣竿	🎣
+釣魚	=🎣 🦦
+釣魚竿	🎣
+鈔票	💴 💵 💶 💷
+鈴鐺	=🔔
+鉀	🍌
+鉗	🦞
+鉗子	🗜️
+鉛筆	=✏️ 📝
+鉤	🪝
+鉤子	=🪝
+鉤形	🪝
+鉤針	🧶
+鉤針編織	🧶
+銀	🩶 🪙
+銀河	=🌌
+銀牌	=🥈
+銀行	=🏦
+銅牌	=🥉
+銳角	=∠
+銳音符	´
+鋁箔包	=🧃
+鋒利	🪒
+鋸子	🪚
+鋼琴	=🎹
+鋼筆	=🖋️ ✒️ 🔏
+鋼筆和鎖	=🔏
+鋼筆頭	=✒️
+錄影	📹
+錄影帶	=📼
+錄製	=⏺️
+錄音	℗
+錄音室	🎙️
+錄音室麥克風	=🎙️
+錄音著作權	=℗
+錢包	=👛
+錢幣	🪙
+錢袋	=💰
+錢跑了	💸
+錢飛了	=💸
+錨	=⚓ 🔱
+錫克教	🪯
+錯誤	🙅
+錶	⌚
+鍊子	⛓️
+鍊條	=⛓️
+鍋	🫕
+鍵盤	=⌨️
+鍵盤樂器	🎹
+鎖	🔒 🔏 🔐 🔑
+鎖起來	🔐
+鎚子	=🔨 ⚒️ 🛠️
+鎚子和十字鎬	=⚒️
+鎚子和扳手	=🛠️
+鏈結	🔗
+鏡子	=🪞 🪩
+鏡面球	=🪩
+鐘聲	🔔
+鐵	🧇
+鐵人三項	🏊
+鐵塔	🗼
+鐵路	🚉
+鐵軌	=🛤️
+鐵道	🚆 🚈 🛤️
+鐵馬	🚴 🚵
+鑰匙	=🔑 🔐 🗝️
+鑰匙和鎖	=🔐
+鑽戒	💍
+鑽石	=💎 ◊ ♦️ 💍 💠
+鑿	⛏️
+長	🤥
+長捲髮	🦱
+長曲棍球	🥍
+長毛絨	🧸
+長毛象	🦣
+長笛	=🪈
+長笛,木管樂,長笛手,樂隊,樂儀隊,短笛,管弦樂團,管樂器,豎笛,音樂,橫笛,樂器	🪈
+長者	=🧓
+長靴	👢
+長頸巨龍	🦕
+長頸鹿	=🦒
+長鼓	=🪘
+門	=🚪
+門票	=🎫
+閃亮	💖 ✨ 💍 ❇️
+閃人	👋
+閃爍	=✨
+閃爍的星星	=🌟
+閃耀	✨
+閃電	=🌩️ ⚡
+閉嘴	=🤐 🤌
+閉眼親吻	😚
+閉眼親親的貓臉	😽
+開始標籤	<
+開心	=💖 🥲 🤸
+開發人員	🧑‍💻
+開花	=🌼
+開運竹	🎍
+開鎖	=🔓
+開閃光燈	=📸
+開麥拉	🎬
+間諜	🥸 🕵️
+間隔號	=· ・ ‧
+閨蜜	👯
+閱讀	📖
+關係下先行於	=⊰
+關係下後接於	=⊱
+關掉喇叭	=🔇
+關掉聲音	🔇
+關東煮	=🍢
+關閉	📴
+防曬	🧴
+防曬乳	🧴
+阿彌陀佛	🙏
+阿拉伯	، ؛ ؟
+阿拉伯冒號	=؛
+阿拉伯問號	=؟
+阿拉伯逗號	=،
+阿米巴	🦠
+降落	🛬
+降落傘	=🪂
+降記號	=♭
+除	=➗ ÷
+除法	÷ ➗
+除法斜線	=∕
+除法符號	=÷
+除號	÷ ➗
+陰天	=⛅ ☁️
+陰影	👤
+陰暗地笑	😈
+陰陽	=☯️
+陶碗	🪔
+陶碗油燈	=🪔
+陶罐	=🏺
+陷阱	🪤
+陸軍	🪖
+陽光	🫡 ☀️
+階梯	🪜
+隨便	🫥 🙄 🫤 🤷
+隨機播放	=🔀
+隨風飄落的葉子	=🍃
+隱形	🫥
+隱私	🔏
+隱身	🥷
+集	∩ ∪ ⊂
+雌孔雀	🦚
+雙	‡
+雙上引號	=『
+雙下引號	=』
+雙交集	=⋒
+雙人肖像剪影	=👥
+雙劍標	=‡
+雙子座	=♊
+雙峰駱駝	=🐫
+雙引號	“ ” „ 『 』
+雙性	🌈 🏳️‍🌈
+雙手	👐
+雙手合一	🙏
+雙手心形	=🫶
+雙手掌朝上	=🤲
+雙書名號	《 》
+雙眼	=👀
+雙眼不平	🥴
+雙線等號大於	=⪚
+雙胞胎	👯 👬
+雙蜂駱駝	🐫
+雙重積分	=∬
+雙驚嘆號	=‼️
+雙魚座	=♓ 🐟
+雛祭	🎎
+雜湊	#
+雜湊標記	#
+雜耍	=🤹
+雞	=🐔 🐓
+雞尾酒	=🍸
+雞腿	=🍗
+雞蛋	🥚
+難以置信	🤦
+難受	🤮 😧
+難為情	🫣 🥹
+難過	🥹
+雨中的傘	=☔
+雨傘	=☂️ 🌂
+雨天	=🌧️
+雪中的雪人	=☃️
+雪人	=⛄ ☃️
+雪山	=🏔️
+雪峰	🏔️
+雪橇	=🛷
+雪花	=❄️
+雪蓮子	🧆
+雲	=☁️ 🌫️
+雲霄飛車	=🎢
+雷克斯暴龍	🦖
+雷區	💣
+雷雨	=⛈️
+雷電	⚡
+雷龍	🦕
+電	⚡ 🪫
+電力	🔌
+電動	🎮
+電動巴士	🚎
+電動式人力車	🛺
+電動輪椅	=🦼
+電吉他	🎸
+電子琴	🎹
+電子郵件	=📧 📩
+電影	🎥 📽️ 🎦
+電影攝影機	=🎥
+電影放映機	=📽️
+電影膠卷	=🎞️
+電影院	=🎦
+電梯	=🛗
+電池	=🔋 🪫
+電玩	=🎮 👾 🕹️
+電纜車	=🚋
+電腦	=🖥️ ⌨️ 🖱️ 🛜
+電腦滑鼠	🖱️
+電視	=📺
+電話	=☎️ 🤙 📱 📲 📞
+電車	🚋
+電量不足	=🪫
+需付費	🈶
+震動	🫨 📳
+震動模式	=📳
+震驚	=😲 🤦
+霜淇淋	=🍦
+霧	=🌁 🌫️
+露營	=🏕️ ⛺ 🥾
+露營帳篷	🏕️
+露齒笑	🤩
+露齒而笑	😀 😁 😬
+霸王龍	🦖
+青椒	🫑
+青綠	🩵
+青花菜	🥦
+青蘋果	=🍏
+青蛇	🐍
+青蛙	=🐸
+静音	🔇
+靜坐	🧘
+靜音	=🔕
+非	=¬
+非免費	🈶
+非洲	🌍
+非洲式髮型	🪮
+非禮勿聽	=🙉
+非禮勿視	=🙈
+非禮勿言	=🙊
+非飲用水	=🚱
+面具	👹 👺 🎭
+面有菜色	😰
+面有難色	😕
+面無表情	=😑 😐
+面無表親	😶
+面紗	🧕
+面臉倦容	😪
+靴子	=👢 🥾
+鞋	🩴 👞
+鞋子	🥾
+鞠躬	=🙇
+鞭炮	=🧨
+韓元	=₩
+韓圓	₩
+音符	=🎵 ` ´ ♪ 🎼
+響聲	🪇
+頁籤	=📑
+頂線	=‾
+項目符號運算子	=∙
+項目號	=•
+項鍊	=📿
+順時針	🔃 🔁
+順時針上半圓箭頭	=↷
+順時針方向	=🔃 🔂
+順時針開口循環箭頭	=↻
+預約保留	🈯
+頑固	🫏
+頑皮	😜
+頓號	=、
+領巾	🧣
+領帶	=👔
+頭巾	🧕
+頭巾女	🧕
+頭昏	🥴 😵
+頭昏眼花	=🥴
+頭暈	🥴 😵‍💫
+頭暈目眩	=😵 💫
+頭朝右的向上箭頭	=↱
+頭朝右的向下箭頭	=↳
+頭朝左的向上箭頭	=↰
+頭朝左的向下箭頭	=↲
+頭殼	☠️
+頭痛	😣 💆
+頭盔	=🪖 👷
+頭紗	👰
+頭綁繃帶的臉	🤕
+頭部帶槓的向右箭頭	=⇥
+頭部帶槓的向左箭頭	=⇤
+頭部帶槓的向左箭頭在上,頭部帶槓的向右箭頭在下	=↹
+頭骨	💀
+頭髮	🦳 🪮
+頸子	🧣
+頸巾	🧣
+顛倒臉	=🙃
+顯微鏡	=🔬
+顯示器	🖥️
+風信子	=🪻
+風信子,紫色,花苞,春天,紫羅蘭,靛藍,紫丁香,薰衣草,植物,花,羽扇豆	🪻
+風吹葉落	🍃
+風暴	⛈️
+風箏	=🪁
+風鈴	=🎐
+颱風	=🌀
+飄	🪶
+飛	🪶 🪁
+飛吻	😘
+飛機	=✈️ 🧑‍✈️ 🛫
+飛機著陸	=🛬
+飛機起飛	=🛫
+飛盤	=🥏
+飛碟	=🛸
+飛禽	🪿
+飛翔	🪽
+飛行	🪽
+飛鳥	=🕊️
+食人巨妖	👹
+食指	👆 ☝️
+食指向上	👆
+食指向下	👇
+食指和拇指交叉的手	=🫰
+食指朝向觀眾	=🫵
+飯	🍚 🍛
+飯店	🏨
+飯盒	🥡
+飯糰	=🍙
+飲品	🫖
+飲料	🥛 ☕ 🥤 🧋 🧃 🧉
+飲用水	=🚰
+飾帶	🎽
+餃子	🥟
+餅	🫓
+餅乾	=🍪
+餌	🪤
+餐具	=🍽️ 🥣 🥄
+餐廳	🍴
+餐盒	🍱
+餐盤	🍽️
+餓了	🍔
+餡	🥧
+餵奶	🧑‍🍼
+餵母奶	🤱
+首飾	📿
+香料	🫚
+香瓜	🍈
+香腸	🌭
+香草	🌿
+香菇	🍄
+香菸	🚬
+香蕉	=🍌 🐒
+馬	=🐎 🏇 🐴
+馬上	=🔜
+馬戲團	=🎪
+馬戲團帳篷	🎪
+馬提尼	🍸
+馬桶	=🚽
+馬殺雞	💆
+馬蠅	🪰
+馬術	🐴 🐎
+馬蹄	🧲
+馬鈴薯	=🥔
+馬頭	=🐴
+駝鹿	🫎
+駱駝	🐪 🐫
+騎登山車	=🚵 🚴
+騎自行車	=🚴 🚵
+騎車	🚴 🚵
+騎馬	🏇
+騾	🫏
+驕傲	🥲 🥹 🦚
+驚	😲
+驚叫	😱
+驚喜	🤭
+驚嘆	!
+驚嘆符號	=!
+驚嘆號	¡ ❕ ❗
+驚嘆號加問號	=⁉️
+驚嚇	🫢 🤯
+驚嚇,天啊,驚慌,暈頭轉向,震動,地震,搖晃,哇,瘋狂,驚喜,驚訝	🫨
+驚奇	🫢
+驚訝	=😮 ! ¡ 🫢 😯
+驢	=🫏
+驢子	🫏
+驢子,動物,騾子,驢子,固執,哺乳類	🫏
+骨架	🦴
+骨灰甕	⚱️
+骨灰罈	=⚱️
+骨頭	=🦴 🩻
+骨骼	🩻
+骰子	=🎲
+骷髏	💀 🩻
+骷髏旗	🏴‍☠️
+骷髏頭	=💀 ☠️
+體操	🤸
+體育場	🏟️
+體育館	🏟️
+高亮度	=🔆
+高壓電	=⚡
+高樓大廈	🏢
+高爾夫	=⛳ 🏌️
+高爾夫練習場	🏌️
+高興	🥲
+高衩	👯
+高跟鞋	=👠
+高速公路	=🛣️
+高鐡車頭	=🚅
+高鐵	=🚄 🚅
+高音量	=🔊
+高麗菜	🥬
+髮型	💇
+髮夾	💁
+髮廊	💇
+鬆一口氣	=😮‍💨 🥲
+鬆了口氣	=😌 😥
+鬆餅	=🥞 🧇
+鬍子	🥸 🧔
+鬍鬚	🧔
+鬥智	♟️
+鬧鐘	=⏰
+鬧鬼	👻
+鬱金香	=🌷
+鬼	=👻
+鬼牌	=🃏
+鬼臉	😬 👻
+魔咒	🧙
+魔戒風	🧝
+魔杖	=🪄
+魔法	🪄
+魔術	✨ 🪄 🎩
+魔術師	=🧙 🪄
+魔鬼	=👹
+魚	=🐟 🐠 🐡 🦈
+魚板	=🍥
+魯冰花	🪻
+魷魚	=🦑
+鮮花	💐
+鮮豔	🦩
+鯉魚旗	=🎏
+鯊魚	=🦈
+鯨	🐋
+鯨魚	=🐳
+鯨魚噴水	🐳
+鱷	🐊
+鱷魚	=🐊
+鳥	=🐦
+鳥居	⛩️
+鳥巢	🪹 🪺
+鳥類學	🐦
+鳳梨	=🍍
+鳳梨椰汁蘭姆酒	🥥
+鳶尾花	=⚜️
+鴨	🦆
+鴨子	=🦆
+鴨舌帽	=🧢
+鴿子	🕊️
+鵝	=🪿
+鵝,傻,鴨,雄鵝,鵝群,鴨群,家禽,鳥,動物	🪿
+鵝叫聲	🪿
+鷹嘴豆	🧆
+鸚鵡	=🦜
+鹽	=🧂
+鹿	=🦌
+麋	🫎
+麋鹿	=🫎
+麋鹿,動物,角,駝鹿,麋,哺乳類	🫎
+麥克風	=🎤 🎙️
+麥芽飲料	🥤
+麵	🍜 🍝
+麵包	🍞 🥐 🥖 🫓 🥯 🥪
+麵餅	=🫓
+麻將	🀄
+黃心	=💛
+黃昏	=🌆
+黃瓜	🥒
+黃絲帶	=🎗️
+黃色	🟡 🟨
+黃色圓形	=🟡
+黃色方形	=🟨
+黎明	🌄
+黑	🖤 🐈‍⬛ 🐦‍⬛
+黑丸	⚫
+黑心	=🖤
+黑方塊	◾
+黑旗	=🏴
+黑桃	=♠️
+黑色	🐈‍⬛
+黑色中小型方塊	=◾
+黑色中方塊	=◼️
+黑色圓形	=⚫
+黑色大方塊	=⬛
+黑色對話框	=🗨️
+黑色小方塊	=▪️
+黑色方塊	▪️
+黑色方按鈕	=🔲
+黑貓	=🐈‍⬛
+黑鳥	=🐦‍⬛
+點	. · •
+點煙	🚬
+點線圓形	=◌
+點點點	…
+鼓	=🥁 🪘
+鼓掌	=👏
+鼓棒	🥁
+鼓槌	🥁
+鼠	🐭 🐁 🐀
+鼻	🤥
+鼻子	=👃
+鼻子變長了	=🤥
+齋戒月	☪️
+齒輪	=⚙️
+龍	=🐉 🐲
+龍宮	🧜
+龍捲風	=🌪️
+龍蝦	=🦞
+龍頭	=🐲
+龐克搖滾	🧷
+龜	🐢

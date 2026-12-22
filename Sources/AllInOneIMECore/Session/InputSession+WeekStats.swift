@@ -27,7 +27,7 @@ extension Composer.Effect {
 
 extension InputSession {
     func countRun(_ name: String, in effects: [Composer.Effect]) {
-        guard name != Command.stats.name, !nothingLeavesDevice() else { return }
+        guard name != Command.stats.name, !name.hasPrefix("insert:"), !nothingLeavesDevice() else { return }
         let command = composer.commands.first { $0.name == name } ?? ([Command.edit] + Command.builtins).first { $0.name == name }
         let run = WeekStatsRuns.Run(id: name, source: command.map(WeekStats.CommandSource.init) ?? .own, app: app,
                                     ai: command.map { $0.kind == .convert || $0.kind == .generate } ?? false,

@@ -27,10 +27,12 @@ extension Composer {
         let fileQuery = oneAtFileQuery
         if fileQuery != nil, oneAtFiles.query != fileQuery { showOneAtFiles() }
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
-        let key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
+        let calendar = Calendar(identifier: .gregorian), now = Platform.current.clock.now, glyphs = NamedGlyphs.loaded
+        var key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
                            language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
                            pointed: front && aheadPointed)
+        (key.day, key.glyphsLoaded) = (calendar.startOfDay(for: now), glyphs != nil)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
         var input = OneAt.Input(text: text, letters: letters, selection: selection.flatMap { selectionFits ? $0.text : nil },
@@ -40,6 +42,7 @@ extension Composer {
                                 words: commandWords())
         (input.front, input.pointed) = (key.front, key.pointed)
         input.language = key.language
+        input.inserts = oneAtInserts(text, letters: letters, now: now, calendar: calendar, glyphs: glyphs)
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
             rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
@@ -73,6 +76,8 @@ extension Composer {
         var screenshot = false
         var front = false
         var pointed = false
+        var day: Date?
+        var glyphsLoaded = false
     }
 
     private func commandWords() -> (Command) -> [String] {
@@ -278,8 +283,8 @@ extension Composer {
             return editOneAt()
         case .askFront:
             return pickAhead()
-        case .insert:
-            return []
+        case let .insert(insert):
+            return putOneAt(insert)
         }
     }
 

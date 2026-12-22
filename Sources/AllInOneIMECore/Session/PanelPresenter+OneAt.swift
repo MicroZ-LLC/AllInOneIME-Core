@@ -87,11 +87,20 @@ extension PanelPresenter {
         case let .write(command):
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
-        case .insert:
-            return Row(label: "", text: "", comment: "", kind: .candidate)
+        case let .insert(insert):
+            return Row(label: "", text: insert.text, comment: oneAtComment(insert), kind: .candidate, action: t.tr("上屏", "insert"))
         case .edit:
             return Row(label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
                        kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
+        }
+    }
+
+    private func oneAtComment(_ insert: OneAtInsert) -> String {
+        switch insert.kind {
+        case let .glyph(name): return name
+        case .capitals: return t.tr("大写金额", "Chinese capitals")
+        case .grouped: return t.tr("千分位", "thousands separators")
+        case .date: return t.tr("日期", "date")
         }
     }
 
