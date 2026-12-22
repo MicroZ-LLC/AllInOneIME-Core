@@ -93,7 +93,8 @@ struct RandomReplyAnswer {
         let prefix = pick(Self.prefixes), name = pick(Self.neverClosed.map { prefix + $0 }.filter { $0 != named }), before = chance(3) ? block() + newline : ""
         unclosed.insert(name)
         rowsWhileItArrives = rowsWhileItArrives ?? rows.count
-        return before + pick(Self.openings).replacingOccurrences(of: "%@", with: chance(3) ? name.uppercased() : name) + pick(Self.afterNeverClosed)
+        return selfClosingTags() + before + pick(Self.openings).replacingOccurrences(of: "%@", with: chance(3) ? name.uppercased() : name) + pick(Self.afterNeverClosed)
+            + (chance(4) ? " </\(name) here" : "")
     }
 
     private mutating func block(in outer: String? = nil) -> String {
@@ -102,15 +103,22 @@ struct RandomReplyAnswer {
         func tag(_ form: String, _ name: String) -> String { form.replacingOccurrences(of: "%@", with: name) }
         var inside = ""
         for _ in 0..<Int.random(in: 0...4, using: &random) {
-            inside += (outer == nil && chance(4) ? block(in: name) : pick(Self.inBlock)) + newline
+            inside += (outer == nil && chance(4) ? block(in: name) : pick(Self.inBlock + ["Use </\(name) here", "< / \(name.uppercased())"])) + newline
         }
         return tag(open, chance(4) ? name.capitalized : name) + inside + tag(close, chance(4) ? name.uppercased() : name)
+    }
+
+    private mutating func selfClosingTags() -> String {
+        guard chance(3) else { return "" }
+        return (0..<Int.random(in: 1...3, using: &random)).map { _ in
+            pick(["<%@/>", "<%@ />", "< %@/>"]).replacingOccurrences(of: "%@", with: blockName(in: nil)) + pick(["", " ", newline])
+        }.joined()
     }
 
     private mutating func void() -> String {
         if !isSwallowed, chance(3) { return neverClosedTag() }
         guard chance(2) else { return pick(Self.voids.filter { void in named.map { !void.contains("<\($0)>") } ?? true }) }
-        return (0..<Int.random(in: 1...2, using: &random)).map { _ in block() }.joined(separator: pick(["", " ", newline]))
+        return selfClosingTags() + (0..<Int.random(in: 1...2, using: &random)).map { _ in block() }.joined(separator: pick(["", " ", newline]))
     }
 
     private mutating func writeReply() {

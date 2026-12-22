@@ -110,6 +110,30 @@ struct ReplyMarksControlBlockAcceptanceTests {
         await Self.expectOnlyItsReply("<reply>\(open)</reply>")
     }
 
+    @Test(arguments: [
+        "<think/>", "<thinking/>", "<think/><thinking />\n<reasoning_effort/>", "< THINK />", "<ai:thinking/>", "<x:ai:think />\n< AI:Thinking/>", "<think type=\"long\"/>",
+    ])
+    func selfClosingControlTagsBeforeTheBlockThatOpensAReplyChangeNothing(_ tags: String) async {
+        for (open, close) in [("<thinking>", "</thinking>"), ("\n<AI:Think >", "< / ai:think >")] {
+            await Self.expectNoRow(fromAReplyOf: tags + open + Self.draft + close)
+            await Self.expectNoRow(fromAReplyOf: tags + open + Self.draft + close + tags + open + Self.draft + close)
+            await Self.expectOnlyItsReply("<reply>\(tags)\(open)Let me see.\n<reply>Draft</reply>")
+        }
+        await Self.expect("<reply>\(tags)</reply>\n" + Self.real, gives: ["A", "B", "C"], requests: 2)
+    }
+
+    @Test(arguments: [
+        ("thinking", "</thinking here "), ("thinking", "</thinking "), ("think", "</think</THINK "), ("think", "< / think\n"), ("ai:think", "</AI:Think here\n"),
+    ])
+    func aClosingTagWithoutItsBracketClosesNoControlBlock(_ name: String, _ broken: String) async {
+        let block = "<\(name)>Use \(broken)\(Self.draft)</\(name)>"
+        await Self.expect(block + "\n" + Self.real, gives: ["A", "B", "C"], requests: 1)
+        await Self.expectNoRow(fromAReplyOf: block)
+        await Self.expectNoRow(fromAReplyOf: "<\(name)>\(Self.draft)\(broken)\(Self.drafts)\(broken)</\(name)>")
+        await Self.expectOnlyItsReply("<reply><\(name)>Use \(broken)<reply>Draft</reply>")
+        #expect(AnswerTags.isTagsOnly(block, request: ["what is rust"]), "\(block)")
+    }
+
     @Test func aControlBlockInOneOfTheSameNameHidesTheMarksOfBoth() async {
         await Self.expectNoRow(fromAReplyOf: "<thinking><thinking>\(Self.draft)</thinking>\(Self.draft)</thinking>")
     }
