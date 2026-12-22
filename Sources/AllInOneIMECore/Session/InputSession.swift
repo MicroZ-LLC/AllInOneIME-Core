@@ -166,7 +166,7 @@ public final class InputSession {
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
-            case .openSettings: break
+            case .openSettings: perform(composer.openSettings())
             case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
             case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
