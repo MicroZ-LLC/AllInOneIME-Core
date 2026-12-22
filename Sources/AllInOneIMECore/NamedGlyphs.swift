@@ -75,10 +75,16 @@ public struct NamedGlyphs: Sendable {
         var rows = own.map { found($0, strong: true) }
         guard let entry else { return rows }
         var seen = Set(own)
-        rows += entry.named.filter { seen.insert($0).inserted }.map { found($0, strong: true) }
+        let begun = term.containsHan ? [] : entry.also.filter { names[$0]?[section].map { Self.hasWord($0, startingWith: term) } == true }
+        rows += (entry.named + begun).filter { seen.insert($0).inserted }.map { found($0, strong: true) }
         guard own.count == 1 || Set(entry.named + entry.also).count <= Self.widest else { return rows }
         rows += entry.also.filter { seen.insert($0).inserted }.map { found($0, strong: false) }
         return rows
+    }
+
+    private static func hasWord(_ name: String, startingWith term: String) -> Bool {
+        let name = name.lowercased()
+        return name.hasPrefix(term) || name.contains(" " + term)
     }
 
     private static let shared = Locked<NamedGlyphs?>(initialState: nil)

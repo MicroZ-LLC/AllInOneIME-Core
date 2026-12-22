@@ -88,7 +88,7 @@ extension PanelPresenter {
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
         case let .insert(insert):
-            return Row(label: "", text: insert.text, comment: oneAtComment(insert), kind: .candidate, action: t.tr("上屏", "insert"))
+            return insertRow(insert)
         case let .lastResult(kept):
             return lastResultRow(kept, trigger)
         case .edit:
@@ -97,13 +97,17 @@ extension PanelPresenter {
         }
     }
 
-    private func oneAtComment(_ insert: OneAtInsert) -> String {
+    private func insertRow(_ insert: OneAtInsert) -> PanelModel.Row {
+        var (text, comment) = (insert.text, "")
+        let glyph: IconToken.Glyph
         switch insert.kind {
-        case let .glyph(name): return name
-        case .capitals: return t.tr("大写金额", "Chinese capitals")
-        case .grouped: return t.tr("千分位", "thousands separators")
-        case .date: return t.tr("日期", "date")
+        case let .glyph(name): (text, glyph) = (name, .emoji(insert.text, fallback: .command))
+        case .capitals: (comment, glyph) = (t.tr("大写金额", "Chinese capitals"), .symbol("yensign", fallback: .command))
+        case .grouped: (comment, glyph) = (t.tr("千分位", "with commas"), .symbol("yensign", fallback: .command))
+        case .date: glyph = .symbol("calendar", fallback: .command)
         }
+        return PanelModel.Row(label: "", text: text, comment: comment, kind: .candidate,
+                              icon: IconToken(glyph, color: .gray), action: t.tr("上屏", "insert"))
     }
 
     private func lastResultRow(_ kept: KeptResult.Summary, _ trigger: String) -> PanelModel.Row {

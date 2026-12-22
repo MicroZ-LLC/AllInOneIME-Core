@@ -30,7 +30,9 @@ public final class PanelAccessibility {
         case let .question(badge, _, _)?, let .answer(badge, _)?: who = badge
         case .version?, nil: who = ""
         }
-        return [row.label, row.roundName ?? "", who, row.said, row.comment, row.marks?.spoken ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        var glyph = ""
+        if case let .emoji(drawn, fallback: .command)? = row.icon?.glyph { glyph = drawn }
+        return [row.label, row.roundName ?? "", who, glyph, row.said, row.comment, row.marks?.spoken ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     public func changed(from old: PanelModel, to model: PanelModel, say: @escaping (String) -> Void) {

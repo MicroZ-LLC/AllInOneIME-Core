@@ -60,6 +60,7 @@ public enum OneAtInserts {
         guard let glyphs else { return [] }
         var found = glyphs.find(typed)
         if query.composing, let letters = query.letters, !isWholeSyllables(letters.lowercased()) { found += glyphs.find(letters) }
+        if found.contains(where: \.strong) { found.removeAll { !$0.strong } }
         return found.map { OneAtInsert(text: $0.glyph, kind: .glyph(name: $0.name), strong: $0.strong, usageName: "insert:" + $0.glyph) }
     }
 
