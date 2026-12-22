@@ -73,7 +73,7 @@ extension Composer {
         default: break
         }
         switch parkedOnRow {
-        case .command?, .write?, .edit?, .askFront?: return true
+        case .command?, .write?, .edit?, .askFront?, .lastResult?: return true
         case .value?, .open?, .reminder?, .insert?, nil: return false
         }
     }

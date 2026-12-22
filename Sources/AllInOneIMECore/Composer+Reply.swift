@@ -214,7 +214,7 @@ extension Composer {
     }
 
     func commitReply(_ choice: Choice) -> [Effect]? {
-        guard activeCommand == .reply, choice.kind == .answer, let selected = selection else { return nil }
+        guard activeCommand == .reply, choice.kind == .answer, let selected = selection, !showsReopenedResult else { return nil }
         return finish(committing: selected.text + "\n" + choice.text, selection: .replaced)
     }
 
@@ -327,8 +327,11 @@ struct ReplyState {
     var frontHeldSaid = false
     var ahead = Composer.FrontAhead()
     var escapedPrompt: PromptText?
+    var kept = KeptLinks()
+    var rewriteChecks: [[String]: RewriteCheck.Result] = [:]
 
     mutating func draftEnded() {
+        (kept.reopened, rewriteChecks) = (nil, [:])
         attachment = nil
         frontID = nil
         frontDone = false

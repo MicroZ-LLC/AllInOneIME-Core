@@ -27,13 +27,14 @@ extension Composer {
         let fileQuery = oneAtFileQuery
         if fileQuery != nil, oneAtFiles.query != fileQuery { showOneAtFiles() }
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
+        let kept = text.isEmpty && !noAI ? lastResult() : nil
         let calendar = Calendar(identifier: .gregorian), now = Platform.current.clock.now, before = oneAtCache?.key
         let sameText = before?.text == text && before?.letters == letters && before?.selection == selection?.text
         let glyphs = sameText && before?.glyphsLoaded == false ? nil : NamedGlyphs.loaded
         var key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
                            language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
-                           pointed: front && aheadPointed)
+                           pointed: front && aheadPointed, kept: kept)
         (key.day, key.glyphsLoaded) = (calendar.startOfDay(for: now), glyphs != nil)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
@@ -49,6 +50,7 @@ extension Composer {
         if rows.isEmpty, selection != nil, text.isEmpty {
             rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
         }
+        if let kept, !rows.isEmpty { rows.insert(.lastResult(kept), at: 1) }
         if !sameText {
             oneAtReset()
         } else if oneAtHighlightMoved, let id = oneAtHighlightedID,
@@ -79,6 +81,7 @@ extension Composer {
         var pointed = false
         var day: Date?
         var glyphsLoaded = false
+        var kept: KeptResult.Summary?
     }
 
     private func commandWords() -> (Command) -> [String] {
@@ -286,6 +289,8 @@ extension Composer {
             return pickAhead()
         case let .insert(insert):
             return putOneAt(insert)
+        case .lastResult:
+            return reopenLastResult()
         }
     }
 
@@ -294,7 +299,7 @@ extension Composer {
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)
-        guard let selected = selectionInUse, !text.isEmpty else { return effects }
+        guard let selected = selectionFits ? selection?.text : nil, !text.isEmpty else { return effects }
         if let refusal = aiRefusal() { return effects + [.updateMarkedText, .notice(refusal)] }
         (draft, cursorTail) = ("\(commandTrigger)\(Command.edit.name) " + text, "")
         setLevelOnePhase()

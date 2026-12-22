@@ -147,7 +147,7 @@ public enum SessionText {
     }
 
     public static func selectionHeader(_ composer: Composer, language: String) -> String? {
-        guard let selection = composer.selection?.text else { return nil }
+        guard let selection = composer.selection?.text, !composer.showsReopenedResult else { return nil }
         let t = InterfaceWords(language: language)
         let count = selection.count
         if composer.selectionTooLong {

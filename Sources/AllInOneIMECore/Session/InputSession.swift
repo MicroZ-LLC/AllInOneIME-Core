@@ -10,12 +10,12 @@ public final class InputSession {
     public private(set) var field = FieldInfo()
     public var notice: String?
     var preeditShown: PanelModel.Input?
-    public private(set) var lastElapsed: TimeInterval?
-    public private(set) var lastFromCache = false
-    public private(set) var lastHidden = 0
-    public private(set) var lastShortened = false
-    public private(set) var lastNote: String?
-    public private(set) var lastAnswer: PanelPresenter.Answer?
+    public internal(set) var lastElapsed: TimeInterval?
+    public internal(set) var lastFromCache = false
+    public internal(set) var lastHidden = 0
+    public internal(set) var lastShortened = false
+    public internal(set) var lastNote: String?
+    public internal(set) var lastAnswer: PanelPresenter.Answer?
     var questionSessionWarmed = false
     public private(set) var agent = AgentKind.claude
     public private(set) var agentCommand: [String] = []
@@ -93,7 +93,7 @@ public final class InputSession {
     var modelWarmedFor: String?
     private var agentMessages: (language: String, terms: PlatformTerms, openedTerminal: String, secureInputTerminal: String)?
     var chatMessages: (language: String, messages: Composer.ChatMessages)?
-    private var outputs: [SessionOutput] = []
+    private(set) var outputs: [SessionOutput] = []
     private var depth = 0
     private var turn = 0
     private var aiAllowedRead: (turn: Int, app: String?, allowed: Bool)?
