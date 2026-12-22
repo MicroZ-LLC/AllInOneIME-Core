@@ -1,0 +1,387 @@
+[
+  {
+    "id": 1,
+    "text": "明天下午3点开会，别迟到。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "time",
+      "find": "3点",
+      "replace": "4点",
+      "after": "4点"
+    }
+  },
+  {
+    "id": 2,
+    "text": "麻烦你周五之前把报告发给王总。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "name",
+      "find": "王总",
+      "replace": "李总",
+      "after": "李总"
+    }
+  },
+  {
+    "id": 3,
+    "text": "我大概三点半到，你先吃。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "time",
+      "find": "三点半",
+      "replace": "四点半",
+      "after": "四点半"
+    }
+  },
+  {
+    "id": 4,
+    "text": "这个版本修了12个bug，还剩3个。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "12个",
+      "replace": "13个",
+      "after": "13个"
+    }
+  },
+  {
+    "id": 5,
+    "text": "预算是10000元，超了要找李老师批。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "10000元",
+      "replace": "20000元",
+      "after": "20000元"
+    }
+  },
+  {
+    "id": 6,
+    "text": "3月4号的机票帮我改到3月6号。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "date",
+      "find": "3月6号",
+      "replace": "3月7号",
+      "after": "3月7号"
+    }
+  },
+  {
+    "id": 7,
+    "text": "万一下雨我们就十点再走。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "time",
+      "find": "十点",
+      "replace": "十一点",
+      "after": "十一点"
+    }
+  },
+  {
+    "id": 8,
+    "text": "十分感谢，一起吃个饭吧。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": null
+  },
+  {
+    "id": 9,
+    "text": "有问题打13800000000，或者发邮件到 test@example.com。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "address",
+      "find": "test@example.com",
+      "replace": "test@example.org",
+      "after": "test@example.org"
+    }
+  },
+  {
+    "id": 10,
+    "text": "小张说这周做不完，要拖到下周二。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "date",
+      "find": "下周二",
+      "replace": "下周三",
+      "after": "下周三"
+    }
+  },
+  {
+    "id": 11,
+    "text": "折扣从85%调到90%，今晚生效。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "85%",
+      "replace": "75%",
+      "after": "75%"
+    }
+  },
+  {
+    "id": 12,
+    "text": "上午9点和下午9点各跑一次。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "time",
+      "find": "下午9点",
+      "replace": "下午8点",
+      "after": "下午8点"
+    }
+  },
+  {
+    "id": 13,
+    "text": "跟陈明说一下，两个接口都要改。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "name",
+      "find": "陈明",
+      "replace": "刘伟",
+      "after": "刘伟"
+    }
+  },
+  {
+    "id": 14,
+    "text": "文档在 https://example.com/a1，第5页有说明。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "address",
+      "find": "https://example.com/a1",
+      "replace": "https://example.net/a1",
+      "after": "https://example.net/a1"
+    }
+  },
+  {
+    "id": 15,
+    "text": "太慢了，等了20分钟还没好。",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "20分钟",
+      "replace": "30分钟",
+      "after": "30分钟"
+    }
+  },
+  {
+    "id": 16,
+    "text": "Can we move the 3pm call to 4:30?",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "time",
+      "find": "4:30",
+      "replace": "5:30",
+      "after": "5:30"
+    }
+  },
+  {
+    "id": 17,
+    "text": "Please send the report to Marcus by Friday.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "name",
+      "find": "Marcus",
+      "replace": "Thomas",
+      "after": "Thomas"
+    }
+  },
+  {
+    "id": 18,
+    "text": "I waited for twenty minutes and nobody came.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "twenty",
+      "replace": "thirty",
+      "after": "thirty"
+    }
+  },
+  {
+    "id": 19,
+    "text": "The build takes 12 minutes, it was 8 last week.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "12",
+      "replace": "13",
+      "after": "13"
+    }
+  },
+  {
+    "id": 20,
+    "text": "We need three people on March 4.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "date",
+      "find": "March 4",
+      "replace": "March 5",
+      "after": "March 5"
+    }
+  },
+  {
+    "id": 21,
+    "text": "It costs $1,200 a year, or $100 a month.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "$1,200",
+      "replace": "$1,300",
+      "after": "$1,300"
+    }
+  },
+  {
+    "id": 22,
+    "text": "Email me at test@example.com or call 555-0100.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "address",
+      "find": "555-0100",
+      "replace": "555-0199",
+      "after": "555-0199"
+    }
+  },
+  {
+    "id": 23,
+    "text": "Priya and Tom can't make it tomorrow.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "name",
+      "find": "Priya",
+      "replace": "Maria",
+      "after": "Maria"
+    }
+  },
+  {
+    "id": 24,
+    "text": "I'm at the airport, back on Monday.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "date",
+      "find": "Monday",
+      "replace": "Tuesday",
+      "after": "Tuesday"
+    }
+  },
+  {
+    "id": 25,
+    "text": "Version 2.4.1 breaks login on Windows 11.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "2.4.1",
+      "replace": "2.4.2",
+      "after": "2.4.2"
+    }
+  },
+  {
+    "id": 26,
+    "text": "Only 50% of users saw it, one of them complained.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "50%",
+      "replace": "60%",
+      "after": "60%"
+    }
+  },
+  {
+    "id": 27,
+    "text": "Let's meet at noon at 221 Baker Street.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "221",
+      "replace": "231",
+      "after": "231"
+    }
+  },
+  {
+    "id": 28,
+    "text": "See https://example.com/docs before the 10 am review.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "time",
+      "find": "10 am",
+      "replace": "11 am",
+      "after": "11 am"
+    }
+  },
+  {
+    "id": 29,
+    "text": "Sorry, I was wrong, it is not 5 but 6.",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "number",
+      "find": "6",
+      "replace": "7",
+      "after": "7"
+    }
+  },
+  {
+    "id": 30,
+    "text": "May I ask Will to join us in May?",
+    "results": [],
+    "drafted": [],
+    "labels": [],
+    "seeded": {
+      "kind": "date",
+      "find": "in May",
+      "replace": "in June",
+      "after": "June"
+    }
+  }
+]
