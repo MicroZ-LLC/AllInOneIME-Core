@@ -304,7 +304,6 @@ public struct PanelPresenter {
             if state.pageNumber > 0 || !state.isLastPage {
                 model.detail = t.tr("第 \(state.pageNumber + 1) 页", "page \(state.pageNumber + 1)")
             }
-            offerCandidateRows(composer, into: &model)
             expandedCandidates(composer, into: &model)
         } else if composer.paletteQuery != nil {
             let first = composer.paletteFirstVisible, total = composer.paletteMatches.count

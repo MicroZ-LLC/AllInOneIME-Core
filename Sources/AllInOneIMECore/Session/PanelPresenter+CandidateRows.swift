@@ -5,12 +5,13 @@ extension PanelPresenter {
         PanelModel.Row(label: candidate.label, text: candidate.text, comment: candidate.comment, kind: .candidate)
     }
 
-    func offerCandidateRows(_ composer: Composer, into model: inout PanelModel) {
+    private func offerCandidateRows(_ composer: Composer, into model: inout PanelModel) {
         guard config.keyHints, composer.opensCandidateRows else { return }
         model.detail = "↓ " + t.tr("更多", "more")
     }
 
     func expandedCandidates(_ composer: Composer, into model: inout PanelModel) {
+        offerCandidateRows(composer, into: &model)
         guard let rows = composer.candidateRows else { return }
         var cells: [PanelModel.Row] = []
         for (line, page) in rows.pages.enumerated() {
