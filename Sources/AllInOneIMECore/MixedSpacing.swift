@@ -62,6 +62,8 @@ public struct MixedSpacingHabit: Codable, Equatable, Sendable {
 
     public init() { (on, typed, refusals) = (false, 0, 0) }
 
+    var underWay: Bool { on || typed > 0 }
+
     public mutating func edge(spacedByUser: Bool) -> Change? {
         guard !on else { return nil }
         typed = spacedByUser ? typed + 1 : 0

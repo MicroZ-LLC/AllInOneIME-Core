@@ -20,6 +20,7 @@ struct AutoLanguageField {
     var before: String?
     var carried = false
     var mixed = MixedSpacingTracker()
+    var writes = FieldWrites()
 }
 
 extension InputSession {
@@ -150,7 +151,7 @@ extension InputSession {
             } else {
                 autoLanguage.mixed.moved()
             }
-            if key.key == .backspace, let known = knownBefore {
+            if key.key == .backspace, Self.movesInField(key), let known = knownBefore {
                 setBefore(String(known.dropLast()))
             } else {
                 setBefore(nil)
@@ -162,6 +163,7 @@ extension InputSession {
     }
 
     func autoLanguagePut(_ inserted: String) {
+        autoLanguage.writes.followed(inserted)
         followMixedSpacing(inserted)
         autoLanguage.typed = true
         autoLanguage.typedCount += 1
@@ -183,10 +185,15 @@ extension InputSession {
         autoLanguageAfterKey(key, handled: handled, inserted: inserted)
     }
 
-    func autoLanguageClicked() {
+    func forgetKnownText() {
+        _ = englishWords?.mixed.takeCommit()
         autoLanguage.mixed.moved()
         setBefore(nil)
         followBefore()
+    }
+
+    func autoLanguageClicked() {
+        forgetKnownText()
         rereadConversation(after: Self.conversationRereadDelay)
     }
 

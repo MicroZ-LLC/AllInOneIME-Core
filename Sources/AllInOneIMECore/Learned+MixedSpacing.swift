@@ -2,6 +2,7 @@ import Foundation
 
 extension LearnedStore {
     public var spacesMixedText: Bool { contents.withLock { $0.mixedSpacing.on } }
+    var mixedSpacingUnderWay: Bool { contents.withLock { $0.mixedSpacing.underWay } }
 
     @discardableResult
     public func mixedSpacing(_ seen: MixedSpacingTracker.Seen) -> MixedSpacingHabit.Change? {
