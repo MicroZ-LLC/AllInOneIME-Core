@@ -44884,7 +44884,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Téléchargement facultatif, environ 366 Mo. Le pinyin long est plus souvent bien converti ; tout se passe sur ce Mac."
+            "value" : "Téléchargement facultatif, environ 366 Mo. Le pinyin long est plus souvent bien converti ; tout se passe sur ce Mac."
           }
         },
         "ja" : {
@@ -75379,7 +75379,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre propre rime_ice.custom.yaml n'a pas été modifié : le modèle n'est donc pas utilisé"
+            "value" : "Votre propre rime_ice.custom.yaml n'a pas été modifié : le modèle n'est donc pas utilisé"
           }
         },
         "ja" : {
