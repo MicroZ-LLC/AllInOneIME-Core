@@ -122,37 +122,35 @@ public enum ReplyParser {
     public static func parse(_ text: String, isFinal: Bool, appClass: AppClass = .chat) -> [CandidateLine] {
         var lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
-        if !isFinal, let last = lines.last, separatorMark(last) != nil { lines.removeLast() }
-        var parts: [[String]] = [[]]
-        for line in lines {
-            if isSeparator(line) { parts.append([]) } else { parts[parts.count - 1].append(line) }
-        }
-        if isFinal, parts.count == 1, appClass == .chat {
-            let blocks = blankLineBlocks(lines)
-            if blocks.count == maxReplies { parts = blocks }
-        }
+        if !isFinal, let last = lines.last, AnswerLines.separatorMark(last) != nil { lines.removeLast() }
+        var parts = lines.split(omittingEmptySubsequences: false, whereSeparator: AnswerLines.isSeparator).map(Array.init)
+        if isFinal, parts.count == 1, appClass == .chat { parts = blankLineBlocks(lines) ?? parts }
+        return replies(parts, isFinal: isFinal)
+    }
+
+    private static func replies(_ parts: [[String]], isFinal: Bool) -> [CandidateLine] {
         let open = isFinal ? nil : parts.indices.last
-        var out: [CandidateLine] = []
-        for (index, part) in parts.enumerated() where out.count < maxReplies {
+        var out = parts.enumerated().compactMap { index, part -> CandidateLine? in
             let reply = clean(part.joined(separator: "\n"))
-            if !reply.isEmpty { out.append(CandidateLine(reply, isComplete: index != open)) }
+            return reply.isEmpty ? nil : CandidateLine(reply, isComplete: index != open)
         }
-        return out
+        if let first = out.first, AnswerLines.isOpeningLine(first.text) {
+            let written = parts.filter { !Converter.lines($0.joined(separator: "\n")).isEmpty }
+            if written.count > maxReplies {
+                out.removeFirst()
+            } else if !isFinal {
+                out = out.map { CandidateLine($0.text, isComplete: false) }
+            }
+        }
+        return Array(out.prefix(maxReplies))
     }
 
-    private static func blankLineBlocks(_ lines: [String]) -> [[String]] {
-        lines.split { $0.allSatisfy(\.isWhitespace) }.map(Array.init)
-    }
-
-    static func isSeparator(_ line: String) -> Bool {
-        guard let mark = separatorMark(line) else { return false }
-        return mark.count >= 3
-    }
-
-    private static func separatorMark(_ line: String) -> String? {
-        let marks = line.filter { !$0.isWhitespace }
-        guard let first = marks.first, "-*_—–".contains(first), marks.allSatisfy({ $0 == first }) else { return nil }
-        return marks
+    private static func blankLineBlocks(_ lines: [String]) -> [[String]]? {
+        let blocks = lines.split(whereSeparator: AnswerLines.isBlank).map(Array.init)
+            .filter { !clean($0.joined(separator: "\n")).isEmpty }
+        if blocks.count == maxReplies { return blocks }
+        let opened = blocks.count == maxReplies + 1 && AnswerLines.isOpeningLine(blocks[0].joined(separator: "\n"))
+        return opened ? blocks : nil
     }
 
     static func clean(_ text: String) -> String {
