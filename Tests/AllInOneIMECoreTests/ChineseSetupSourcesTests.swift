@@ -29,8 +29,18 @@ struct ChineseSetupSourcesTests {
         #expect(propose([doubao], "en-US") == .chosen(full))
     }
 
-    @Test func zhuyinEtenIsZhuyin() {
-        #expect(propose([mode("TCIM.ZhuyinEten", "zh-Hant")], "en-US")
+    @Test(arguments: ["en-US", "zh-Hant-TW"])
+    func zhuyinEtenAsks(_ system: String) throws {
+        let setup = propose([mode("TCIM.ZhuyinEten", "zh-Hant")], system)
+        guard case let .ask(choices) = setup else {
+            Issue.record("Eten is not our layout: \(setup)")
+            return
+        }
+        #expect(choices.map(\.way) == TypingWay.allCases)
+    }
+
+    @Test func plainZhuyinIsStillChosen() {
+        #expect(propose([mode("TCIM.Zhuyin", "zh-Hant")], "en-US")
             == .chosen(ChineseTyping(scheme: .zhuyin, characters: .taiwan)))
     }
 
