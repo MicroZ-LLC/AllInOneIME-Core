@@ -161,6 +161,7 @@ public struct PanelModel: Equatable, Sendable {
     public var transcript: Bool
     public var chat: Chat?
     public var chip: Chip?
+    public var showsSettings = false
 
     public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
                 handoff: Handoff? = nil, header: [String] = [], candidates: String? = nil, footer: String = "", detail: String? = nil,
