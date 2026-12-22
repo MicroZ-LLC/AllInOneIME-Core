@@ -283,7 +283,13 @@ struct SelectionTests {
         let c = composer()
         _ = c.handleKeyDown(at)
         _ = type("sett", c)
-        let settings = c.handleKeyDown(tab).effects
+        let system = c.handleKeyDown(tab).effects
+        #expect(system.contains(.open(path: OneAt.systemSettingsPath)) && !system.contains(.openSettings) && leavesTheField(system))
+        let ours = composer()
+        _ = ours.handleKeyDown(at)
+        _ = type("sett", ours)
+        _ = ours.handleKeyDown(KeyEvent(keyCode: VirtualKey.down, characters: "\u{F701}"))
+        let settings = ours.handleKeyDown(tab).effects
         #expect(settings.contains(.openSettings) && leavesTheField(settings))
         let d = composer()
         pick("o", d)

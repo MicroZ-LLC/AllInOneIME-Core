@@ -226,13 +226,20 @@ struct SettingsFromPanelAcceptanceTests {
         }
     }
 
-    @Test func theStartOfTheWordStillRunsOurSettingsCommand() async {
+    @Test func theStartOfTheWordOpensSystemSettingsAndOursIsSecond() async {
         await withInterfaceLanguage("en") {
-            let host = host()
-            host.type("@sett")
-            #expect(host.composer.oneAtRows.first == .command(.settings), "\(host.composer.oneAtRows.map(\.id))")
-            host.press(FakeHost.enter)
-            #expect(host.settingsOpened == [nil] && host.opened.isEmpty && host.document == "")
+            let first = host()
+            first.type("@sett")
+            expectOrder(first, "sett")
+            first.press(FakeHost.enter)
+            #expect(first.opened.count == 1 && first.opened.first?.hasSuffix("/System Settings.app") == true, "\(first.opened)")
+            #expect(first.settingsOpened.isEmpty && first.document == "")
+
+            let second = host()
+            second.type("@sett")
+            second.press(FakeHost.down)
+            second.press(FakeHost.enter)
+            #expect(second.settingsOpened == [nil] && second.opened.isEmpty && second.document == "")
         }
     }
 
