@@ -10850,6 +10850,53 @@
         }
       }
     },
+    "↑↓ rows · ← → move · Esc one row" : {
+      "comment" : "↑↓ 换行 · ← → 移动 · Esc 收起",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ Zeilen · ← → bewegen · Esc eine Zeile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ filas · ← → mover · Esc una fila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ lignes · ← → déplacer · Esc une ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ 行 · ← → 移動 · Esc 1行に戻す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ 줄 · ← → 이동 · Esc 한 줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ linhas · ← → mover · Esc uma linha"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↑↓ 換行 · ← → 移動 · Esc 收起"
+          }
+        }
+      }
+    },
     "+%@ lines" : {
       "comment" : "+%@ 行",
       "localizations" : {
@@ -20470,6 +20517,7 @@
     },
     "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↑↓ or - = turn the page." : {
       "comment" : "候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↑↓ 或 - = 翻页。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20511,6 +20559,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "候選字並排，和系統內建的輸入法一樣：← → 選字（拼音裡先把游標移到末尾），↑↓ 或 - = 翻頁。"
+          }
+        }
+      }
+    },
+    "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↓ opens five rows, - = turn the page." : {
+      "comment" : "候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↓ 展开五行，- = 翻页。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kandidaten nebeneinander wie beim System: ← → wählen (in Pinyin, sobald der Cursor am Ende steht), ↓ öffnet fünf Zeilen, - = blättern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos uno al lado del otro, como los del sistema: ← → eligen (en pinyin, cuando el cursor está al final), ↓ abre cinco filas, - = cambian de página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidats côte à côte, comme ceux du système : ← → choisissent (en pinyin, une fois le curseur à la fin), ↓ ouvre cinq lignes, - = tournent la page."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補をシステム標準のように横に並べます：← → で選択（ピンインではカーソルが末尾のとき）、↓ で5行に展開、- = でページ送り。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 입력기처럼 후보를 가로로 나열합니다: ← → 선택(병음에서는 커서가 끝에 있을 때), ↓ 다섯 줄 펼치기, - = 페이지 넘기기."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Candidatos lado a lado, como os do sistema: ← → escolhem (em pinyin, com o cursor no fim), ↓ abre cinco linhas, - = viram a página."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候選並排，像系統內建的輸入法：← → 選詞（拼音裡先把游標移到末尾），↓ 展開五行，- = 翻頁。"
           }
         }
       }

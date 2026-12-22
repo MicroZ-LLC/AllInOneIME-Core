@@ -308,7 +308,7 @@ public final class Composer {
     var recalled: (entry: QuestionHistory.Entry, draftBefore: String)?
     public var claudeInBackground = false
     public var typesResults = false
-    public var horizontalCandidates = false
+    var rowsState = CandidateRowsState()
     public var pinyinScheme: PinyinScheme = .full
     var typesZhuyin: Bool { pinyinScheme == .zhuyin && engine?.language == .chinese && !engineState.isAsciiMode }
     public internal(set) var pendingReminder: ReminderDraft?
@@ -416,7 +416,7 @@ public final class Composer {
     private var listActsWhenAnswered: String?
     static let recentListLimit = 16
     var draftHasOutsideText = false
-    public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin() } }
+    public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin(); followCandidateRows() } }
     var wholePinyinSeen: (raw: String, preedit: String)?
     public internal(set) var result = ConversionResult.empty
     public internal(set) var voice = Voice.off { didSet { if voice == .off { voiceKeys.handsFree = false } } }
@@ -1180,12 +1180,12 @@ public final class Composer {
     public func choose(index: Int) -> [Effect] { forField(chooseRow(index)) }
 
     public func pickClicked(_ choice: Int) -> [Effect] {
-        guard refineIsComposing else { return choose(index: choice) }
+        guard refineIsComposing else { return choose(index: standOnRow(of: choice)) }
         return forField(isQuestionChat ? commitChatPick(choice) : commitChoice(at: choice))
     }
 
     public func deleteClicked(_ choice: Int) -> [Effect] {
-        refineIsComposing ? [] : deleteCandidate(index: choice)
+        refineIsComposing ? [] : deleteCandidate(index: standOnRow(of: choice))
     }
 
     public func deleteCandidate(index: Int) -> [Effect] {

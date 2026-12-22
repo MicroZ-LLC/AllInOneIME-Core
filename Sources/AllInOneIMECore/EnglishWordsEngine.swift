@@ -61,7 +61,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         return selected
     }
 
-    private func layout(_ snap: EngineSnapshot, raw: String) -> [Entry] {
+    func layout(_ snap: EngineSnapshot, raw: String) -> [Entry] {
         englishFirst(withWords(snap, raw: raw), snap, raw: raw)
     }
 
@@ -143,7 +143,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    private static func isLibrimes(_ entries: [Entry], of snap: EngineSnapshot) -> Bool {
+    static func isLibrimes(_ entries: [Entry], of snap: EngineSnapshot) -> Bool {
         entries.count == snap.candidates.count && !entries.contains(where: isWord)
     }
 
@@ -159,14 +159,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         let (shown, entries) = current()
         var snap = shown
         guard !Self.isLibrimes(entries, of: snap) else { return snap }
-        let rime = snap.candidates
-        snap.candidates = entries.enumerated().map { place, entry in
-            let label = String((place + 1) % 10)
-            switch entry {
-            case let .base(i): return EngineCandidate(label: label, text: rime[i].text, comment: rime[i].comment)
-            case let .word(word): return EngineCandidate(label: label, text: word)
-            }
-        }
+        snap.candidates = numbered(entries, of: snap)
         if let cursor {
             snap.highlighted = cursor
             snap.preedit = base.rawInput
