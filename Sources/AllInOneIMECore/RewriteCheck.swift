@@ -75,7 +75,8 @@ public enum RewriteCheck {
 
     private static func partner(of new: RewriteValue, in missing: [RewriteValue], lengths: (Int, Int)) -> Int? {
         let candidates = missing.indices.filter {
-            missing[$0].kind == new.kind && !(new.isGuess && missing[$0].isGuess) && new.countsAs(missing[$0])
+            let old = missing[$0], vague = new.isGuess && old.isGuess && !(new.isShortRange && old.isShortRange)
+            return old.kind == new.kind && !vague && new.countsAs(old)
         }
         func distance(_ index: Int) -> Double {
             let old = Double(missing[index].range.lowerBound) / Double(max(lengths.0, 1))

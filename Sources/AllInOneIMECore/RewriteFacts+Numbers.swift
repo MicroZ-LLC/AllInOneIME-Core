@@ -7,6 +7,8 @@ enum RewriteNumbers {
     private static let enumerator = rewritePattern("[(（][0-9]{1,2}[)）]|(?<=[：:；;。，,]) ?[0-9]{1,2}[)）]"
         + "|(?<![A-Za-z0-9])(?:24/7|1:1|1-on-1)(?![A-Za-z0-9])")
     private static let multiplier = "万|亿|千(?![米克])|百万|[wW](?![A-Za-z])|k(?![A-Za-z])|K(?![A-Za-z])|million\\b|billion\\b|thousand\\b"
+    private static let mixed = rewritePattern("(?<![0-9.A-Za-z])([0-9]{1,4}(?:(?:[百千万亿]{1,2}[0-9]{1,4}(?![0-9.:年月号號点點天周週次分秒小]))+[百千万亿]{0,2}"
+        + "|[百千万亿]{2}))(?:\\s?(\(RewriteUnits.pattern)))?")
     private static let digits = rewritePattern("(US\\$|HK\\$|\\$|¥|￥|€|£)?\\s?(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+(?![0-9])(?:\\.[0-9]+)?"
         + "|[0-9]+(?:\\.[0-9]+)*)\(several)(?:\\s?(\(multiplier))|((?<=[$£€¥￥][0-9]{1,12})[MB](?![A-Za-z])))?(?:\\s?(\(RewriteUnits.pattern)))?")
     private static let code = rewritePattern("(?<![A-Za-z0-9])(?![Vv][0-9])[A-Z]{1,2}[0-9]{1,3}(?![A-Za-z0-9]|\\.[0-9])")
@@ -23,6 +25,7 @@ enum RewriteNumbers {
         let rules: [(NSRegularExpression?, (RewriteText.Match, RewriteText) -> RewriteValue?)] = [
             (chinesePercent, percentValue), (RewriteHalves.counted, RewriteHalves.countedValue),
             (RewriteHalves.trailing, RewriteHalves.trailingValue), (RewriteHalves.alone, RewriteHalves.aloneValue),
+            (RewriteShortRanges.pattern, RewriteShortRanges.value), (mixed, mixedValue),
             (code, codeValue), (digits, digitValue), (chinese, chineseCount),
             (RewriteEnglishNumbers.pattern, RewriteEnglishNumbers.value),
             (RewriteEnglishNumbers.ordinals, RewriteEnglishNumbers.ordinalValue), (pair, pairValue),
@@ -38,6 +41,12 @@ enum RewriteNumbers {
     private static func percentValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
         match.groups[1].flatMap { Double($0) ?? chineseValue($0) }.map {
             value($0, RewriteUnits.Unit(percent: true), range: match.range, text: text)
+        }
+    }
+
+    private static func mixedValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
+        match.groups[1].flatMap(chineseValue).map {
+            value($0, RewriteUnits.unit(match.groups[2]), range: match.range, text: text)
         }
     }
 
@@ -69,7 +78,7 @@ enum RewriteNumbers {
     private static func chineseCount(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
         guard let written = match.groups[2], let first = written.first, !"百千万亿".contains(first) else { return nil }
         let ordinal = match.groups[1] != nil, next = match.groups[3]
-        let bare = next == nil && written.count > 1 && written.contains { "万亿".contains($0) }
+        let bare = next == nil && written.count > 1 && written.contains { "百千万亿".contains($0) }
         let after = text.masked[match.range.upperBound...].prefix(3)
         let ranged = next == nil && rangeTail.map { isFound($0, in: String(after)) } == true
         guard ordinal || next != nil || bare || ranged, !isApproximate(written), let number = chineseValue(written) else { return nil }
@@ -96,7 +105,8 @@ enum RewriteNumbers {
     }
 
     private static func isApproximate(_ written: String) -> Bool {
-        written.count == 2 && written.allSatisfy { "一二两兩三四五六七八九".contains($0) }
+        let digits = "一二两兩三四五六七八九"
+        return zip(written, written.dropFirst()).contains { digits.contains($0) && digits.contains($1) }
     }
 
     static func value(_ number: Double, _ unit: RewriteUnits.Unit, range: Range<Int>, text: RewriteText) -> RewriteValue {
@@ -140,23 +150,30 @@ enum RewriteNumbers {
                                            "七": 7, "八": 8, "九": 9]
         let units: [Character: Double] = ["十": 10, "百": 100, "千": 1_000]
         let places: [Character: Double] = ["百": 100, "千": 1_000, "万": 10_000, "亿": 100_000_000]
-        var total = 0.0, section = 0.0, digit: Double?, spelled = ""
+        var high = 0.0, total = 0.0, section = 0.0, digit: Double?, spelled = "", arabic = false
         for character in written {
-            if let value = digits[character] {
+            if character.isASCII, let value = character.wholeNumberValue {
+                digit = (arabic ? (digit ?? 0) * 10 : 0) + Double(value)
+                spelled += String(value)
+            } else if let value = digits[character] {
                 digit = value
                 spelled += String(Int(value))
             } else if let unit = units[character] {
                 section += (digit ?? 1) * unit
                 digit = nil
-            } else if character == "万" || character == "亿" {
-                total = (total + section + (digit ?? 0)) * (character == "万" ? 1e4 : 1e8)
+            } else if character == "万" {
+                total = (total + section + (digit ?? 0)) * 1e4
                 (section, digit) = (0, nil)
+            } else if character == "亿" {
+                high = (high + total + section + (digit ?? 0)) * 1e8
+                (total, section, digit) = (0, 0, nil)
             } else {
                 return nil
             }
+            arabic = character.isASCII
         }
         if spelled.count == written.count { return Double(spelled) }
-        if let last = digit, let place = written.dropLast().last.flatMap({ places[$0] }) { return total + section + last * place / 10 }
-        return total + section + (digit ?? 0)
+        if let last = digit, let place = written.dropLast().last.flatMap({ places[$0] }) { return high + total + section + last * place / 10 }
+        return high + total + section + (digit ?? 0)
     }
 }

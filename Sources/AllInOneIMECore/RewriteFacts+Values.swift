@@ -72,7 +72,9 @@ enum RewriteTimes {
             } else if hour == 0 || hour > 12 {
                 half = hour >= 12
             }
-            return value(hour, clock.minute, half, range, text)
+            var found = value(hour, clock.minute, half, range, text)
+            found.isGuess = RewriteOneOClock.isUnclear(range, text)
+            return found
         }
         let named = (namedHours.map { text.matches($0) } ?? []).map { match in
             let midnight = match.groups[0]?.lowercased() == "midnight"

@@ -22,6 +22,11 @@ struct RewriteValue {
         return false
     }
 
+    var isShortRange: Bool {
+        if case let .number(value, _, _, _) = meaning { return value.contains("-") }
+        return false
+    }
+
     var isLatinName: Bool {
         if case .name(_, true) = meaning { return true }
         return false
@@ -83,6 +88,7 @@ struct RewriteValue {
 
     private static func sameAmount(_ first: (String, RewriteUnits.Measure?), _ second: (String, RewriteUnits.Measure?)) -> Bool {
         guard let unit = first.1, let other = second.1 else { return first.0 == second.0 }
+        if first.0 == second.0, unit == other { return true }
         guard unit.name == other.name, let value = Double(first.0), let otherValue = Double(second.0) else { return false }
         return value * unit.factor == otherValue * other.factor
     }

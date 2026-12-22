@@ -38,6 +38,7 @@ enum RewriteDates {
             (RewriteRelativeDays.english, { $0.groups[0].map(RewriteRelativeDays.meaning(english:)) }, 0),
             (chineseWeekday, { weekday($0.groups[2], week: $0.groups[1]) }, 0),
             (englishWeekday, { weekday($0.groups[2], week: $0.groups[1]) }, 0),
+            (RewriteDayTypos.pattern, { $0.groups[0].flatMap(RewriteDayTypos.meaning) }, 0),
         ]
         for (regex, read, group) in rules {
             for match in regex.map({ reading.matches($0) }) ?? [] {
@@ -45,7 +46,9 @@ enum RewriteDates {
                 var range = match.range
                 if group == 1, let name = match.groups[1] { range = range.upperBound - name.count..<range.upperBound }
                 while range.count > 1, reading.masked[range.upperBound - 1] == "." { range = range.dropLast() }
-                out.append(RewriteValue(kind: .date, meaning: meaning, written: reading.written(range), range: range))
+                var found = RewriteValue(kind: .date, meaning: meaning, written: reading.written(range), range: range)
+                found.isGuess = regex === RewriteDayTypos.pattern
+                out.append(found)
                 reading.mask(range)
             }
         }
