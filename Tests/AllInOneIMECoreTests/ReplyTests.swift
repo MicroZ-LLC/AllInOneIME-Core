@@ -286,21 +286,17 @@ struct ReplyTests {
         #expect(Prompt.replyMessage(ReplyContext()) == "<intent></intent>")
     }
 
-    @Test func theParserDropsNumbersBeforeReplies() {
-        #expect(ReplyParser.parse("1. Sure\n---\n2) OK\n---\n3、好的", isFinal: true).map(\.text) == ["Sure", "OK", "好的"])
-        #expect(ReplyParser.parse("3:30 works\n---\nB", isFinal: true).first?.text == "3:30 works")
-        #expect(ReplyParser.parse("A\n--", isFinal: false).map(\.text) == ["A"])
+    @Test func theParserDropsNumbersAndLabelsBeforeTheTags() {
+        #expect(ReplyParser.parse("1. <reply>Sure</reply>\n2) <reply>OK</reply>\n3、<reply>好的</reply>", isFinal: true).map(\.text)
+                == ["Sure", "OK", "好的"])
+        #expect(ReplyParser.parse("Option 1: <reply>Sure</reply>\n**Option 2:** <reply>OK</reply>\n回复3：\n<reply>Fine</reply>",
+                                  isFinal: true).map(\.text) == ["Sure", "OK", "Fine"])
     }
 
-    @Test func theParserTakesOtherRulesAndDropsLabels() {
-        #expect(ReplyParser.parse("A\n***\nB\n— — —\nC", isFinal: true).map(\.text) == ["A", "B", "C"])
-        #expect(ReplyParser.parse("A\n___\nB", isFinal: true).map(\.text) == ["A", "B"])
-        #expect(ReplyParser.parse("Option 1: Sure\n---\n**Option 2:** OK\n---\n**Reply 3**: Fine", isFinal: true).map(\.text)
-                == ["Sure", "OK", "Fine"])
-        #expect(ReplyParser.parse("**Option 1:**\nSure thing\n---\n回复2：好的", isFinal: true).map(\.text) == ["Sure thing", "好的"])
-        #expect(ReplyParser.parse("Options are open\n---\n**Bold** move\n---\n—", isFinal: true).map(\.text)
-                == ["Options are open", "**Bold** move", "—"])
-        #expect(ReplyParser.parse("A\n**", isFinal: false).map(\.text) == ["A"])
+    @Test func theParserKeepsRepliesThatOnlyLookLabelled() {
+        let replies = ["3:30 works", "Options are open", "**Bold** move"]
+        #expect(ReplyParser.parse(replies.map { "<reply>\($0)</reply>" }.joined(separator: "\n"), isFinal: true).map(\.text) == replies)
+        #expect(ReplyParser.parse("<reply>—</reply>", isFinal: true).map(\.text) == ["—"])
     }
 
     @Test func otherBuiltInNamesAreFreedToo() {

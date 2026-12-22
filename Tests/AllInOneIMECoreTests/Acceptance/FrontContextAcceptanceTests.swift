@@ -88,8 +88,10 @@ struct FrontContextAcceptanceTests {
 
         func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
             asked.withLock { $0.append(request) }
+            let marked = "<reply>OK</reply>\n<reply>Fine</reply>\n<reply>Sure</reply>"
+            let answer = request.instructions.contains("<reply>") ? marked : "OK"
             return AsyncThrowingStream { continuation in
-                continuation.yield(AppleModelSnapshot(text: "OK"))
+                continuation.yield(AppleModelSnapshot(text: answer))
                 continuation.finish()
             }
         }
