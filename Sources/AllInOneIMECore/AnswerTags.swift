@@ -12,7 +12,7 @@ enum AnswerTags {
                     for again in [false, true] {
                         var tagsOnly = false
                         for try await update in attempt(again) {
-                            let reading = read(text(of: update))
+                            let reading = read(text(of: update), final: update.isFinal)
                             if !update.isFinal {
                                 if !isControl(reading, request: request, final: false) { continuation.yield(update) }
                                 continue
@@ -95,8 +95,9 @@ enum AnswerTags {
         let asked = request.joined(separator: "\n").lowercased()
         let markup = markupWords.contains { asked.contains($0) }
         return !elements.isEmpty && elements.allSatisfy { element in
+            if !final, element.content == nil, !element.closed { return true }
             let name = element.name.lowercased(), bare = String(name.split(separator: ":").last ?? Substring(name))
-            if asked.contains("<" + name) { return false }
+            if names(name, in: asked) { return false }
             if markupNames.contains(bare), markup || (final && elements.count == 1) { return false }
             if controlNames.contains(bare) { return true }
             if answerNames.contains(bare) { return false }
@@ -105,24 +106,58 @@ enum AnswerTags {
         }
     }
 
+    static func names(_ tag: String, in asked: String) -> Bool {
+        var from = asked.startIndex
+        while let found = asked.range(of: "<" + tag, range: from..<asked.endIndex) {
+            guard let next = asked[found.upperBound...].first, next.isLetter || next.isNumber || "_-:.".contains(next) else { return true }
+            from = found.upperBound
+        }
+        return false
+    }
+
+    static func isEmptyControl(_ text: String, request: [String]) -> Bool {
+        if text.allSatisfy(\.isWhitespace) { return true }
+        guard case let .tags(elements) = read(text), elements.allSatisfy({ $0.content == nil }) else { return false }
+        return isControl(.tags(elements), request: request, final: true)
+    }
+
     static func isValue(_ content: String?) -> Bool {
         guard let content = content?.trimmingCharacters(in: .whitespacesAndNewlines), !content.isEmpty else { return true }
         return content.count <= 16 && content.allSatisfy { $0.isASCII && ($0.isNumber || ".,-+%:/_".contains($0)) }
     }
 
-    static func read(_ text: String) -> Reading {
+    static func closing(_ name: String, in content: String, final: Bool) -> Range<String.Index>? {
+        let escaped = NSRegularExpression.escapedPattern(for: name)
+        guard let tag = try? NSRegularExpression(pattern: #"<\s*(/?)\s*\#(escaped)(?![\w:.-])(?:[^<>]*?(/?)>)?"#, options: .caseInsensitive) else { return nil }
+        var depth = 1, first: Range<String.Index>?
+        for match in tag.matches(in: content, range: NSRange(content.startIndex..., in: content)) {
+            guard let range = Range(match.range, in: content) else { continue }
+            if match.range(at: 1).length > 0 {
+                let isWhole = content[range].last == ">" || content[range.upperBound...].allSatisfy(\.isWhitespace)
+                guard isWhole else { continue }
+                first = first ?? range
+                depth -= 1
+                if depth == 0 { return range }
+            } else if match.range(at: 2).location != NSNotFound, match.range(at: 2).length == 0 {
+                depth += 1
+            }
+        }
+        return final ? first : nil
+    }
+
+    static func read(_ text: String, final: Bool = true) -> Reading {
         var rest = Substring(text), elements: [Element] = []
         while true {
             rest = rest.drop(while: \.isWhitespace)
             guard !rest.isEmpty else { return elements.isEmpty ? .words : .tags(elements) }
             guard rest.first == "<" else { return .words }
-            let afterBracket = rest.dropFirst()
+            let afterBracket = rest.dropFirst().drop(while: \.isWhitespace)
             let name = String(afterBracket.prefix { $0.isLetter || $0.isNumber || "_-:.".contains($0) })
             guard let first = name.first else { return afterBracket.isEmpty ? .unended(elements) : .words }
             guard first.isLetter else { return .words }
             let afterName = afterBracket.dropFirst(name.count)
             guard let close = afterName.firstIndex(of: ">") else {
-                return afterName.contains("<") ? .words : .unended(elements + [Element(name: name, content: "", closed: false)])
+                return afterName.contains("<") ? .words : .unended(elements + [Element(name: name, content: nil, closed: false)])
             }
             if afterName[..<close].contains("<") { return .words }
             if close > afterName.startIndex, afterName[afterName.index(before: close)] == "/" {
@@ -131,10 +166,19 @@ enum AnswerTags {
                 continue
             }
             let content = afterName[afterName.index(after: close)...]
-            guard let end = content.range(of: "</" + name, options: .caseInsensitive) else {
+            guard let end = closing(name, in: String(content), final: final).map({ range in
+                let whole = String(content)
+                return content.index(content.startIndex, offsetBy: whole.distance(from: whole.startIndex, to: range.lowerBound))
+                    ..< content.index(content.startIndex, offsetBy: whole.distance(from: whole.startIndex, to: range.upperBound))
+            }) else {
                 return .unended(elements + [Element(name: name, content: String(content), closed: false)])
             }
             let inside = String(content[..<end.lowerBound])
+            if content[end].last == ">" {
+                elements.append(Element(name: name, content: inside, closed: true))
+                rest = content[end.upperBound...]
+                continue
+            }
             let tail = content[end.upperBound...].drop(while: \.isWhitespace)
             guard let bracket = tail.first else { return .unended(elements + [Element(name: name, content: inside, closed: false)]) }
             guard bracket == ">" else { return .words }

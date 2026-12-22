@@ -212,7 +212,7 @@ struct AuditAIPrivacyTests {
         #expect(!stub.requests.isEmpty)
         #expect(stub.requests.allSatisfy { !$0.prompt.contains("AT&amp;T") && !$0.prompt.contains("AT&T") })
 
-        let replyStub = StubAppleModel(answer: ["Sure, calling [ITEM_1] now.\n---\nWill reach [ITEM_1].\n---\nOn it with [ITEM_1]."])
+        let replyStub = StubAppleModel(answer: ["<reply>Sure, calling [ITEM_1] now.</reply>\n<reply>Will reach [ITEM_1].</reply>\n<reply>On it with [ITEM_1].</reply>"])
         let replyConverter = Converter(loadConfig: { config }, appleModel: replyStub)
         let replyPrompt = Prompt.replyMessageWithLayers(ReplyContext(intent: "confirm", message: "Call AT&T"))
         var replyFinal: ConversionResult = .empty

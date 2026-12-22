@@ -16,11 +16,6 @@ enum AnswerLines {
         line.allSatisfy(\.isWhitespace)
     }
 
-    static func isOpeningLine(_ text: String) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !text.contains(where: \.isNewline) && (text.hasSuffix(":") || text.hasSuffix("："))
-    }
-
     static func labelValue(_ line: String) -> String? {
         guard line.contains(where: { $0 == ":" || $0 == "：" }) else { return nil }
         var rest = withoutListMarker(line.drop(while: \.isWhitespace))

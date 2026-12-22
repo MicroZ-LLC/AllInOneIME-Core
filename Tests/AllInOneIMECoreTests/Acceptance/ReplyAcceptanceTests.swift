@@ -577,10 +577,10 @@ struct ReplyAcceptanceTests {
         let mailFormal = Prompt.replySystem(tone: .formal, appClass: .mail)
         #expect(chatCasual != chatFormal && chatFormal != mailFormal)
         #expect(mailFormal.lowercased().contains("email"), "\(mailFormal)")
-        #expect(chatCasual.contains("---"), "\(chatCasual)")
+        #expect(chatCasual.contains("<reply>") && !chatCasual.contains("---"), "\(chatCasual)")
 
         let input = "<intent>ok</intent>"
-        let answer = "A\n---\nB\n---\nC"
+        let answer = "<reply>A</reply>\n<reply>B</reply>\n<reply>C</reply>"
         let inWeChat = await ReplyAcc.generate(config, input: input, app: ReplyAcc.wechat, answer: answer)
         let sentWeChat = try #require(inWeChat.bodies.first)
         #expect(ReplyAcc.system(of: sentWeChat).contains(chatCasual), "\(ReplyAcc.system(of: sentWeChat))")
@@ -595,31 +595,31 @@ struct ReplyAcceptanceTests {
     }
 
     @Test func s9_replyParser() async throws {
-        let three = ReplyParser.parse("A\n---\nB\n---\nC", isFinal: true)
+        let three = ReplyParser.parse("<reply>A</reply>\n<reply>B</reply>\n<reply>C</reply>", isFinal: true)
         #expect(three == [CandidateLine("A"), CandidateLine("B"), CandidateLine("C")], "\(three)")
 
-        let streaming = ReplyParser.parse("A\n---\nB", isFinal: false)
+        let streaming = ReplyParser.parse("<reply>A</reply>\n<reply>B", isFinal: false)
         #expect(streaming.map(\.text) == ["A", "B"], "\(streaming)")
         #expect(streaming.map(\.isComplete) == [true, false], "\(streaming)")
-        let one = ReplyParser.parse("A", isFinal: false)
+        let one = ReplyParser.parse("<reply>A", isFinal: false)
         #expect(one.map(\.text) == ["A"] && one.first?.isComplete == false, "\(one)")
-        let afterSeparator = ReplyParser.parse("A\n---\n", isFinal: false)
-        #expect(afterSeparator.filter { !$0.text.isEmpty }.map(\.text) == ["A"], "\(afterSeparator)")
-        #expect(afterSeparator.first?.isComplete == true, "\(afterSeparator)")
+        let afterClosing = ReplyParser.parse("<reply>A</reply>\n", isFinal: false)
+        #expect(afterClosing.filter { !$0.text.isEmpty }.map(\.text) == ["A"], "\(afterClosing)")
+        #expect(afterClosing.first?.isComplete == true, "\(afterClosing)")
 
-        let two = ReplyParser.parse("A\n---\nB", isFinal: true)
+        let two = ReplyParser.parse("<reply>A</reply>\n<reply>B</reply>", isFinal: true)
         #expect(two == [CandidateLine("A"), CandidateLine("B")], "\(two)")
-        #expect(ReplyParser.parse("Only one", isFinal: true) == [CandidateLine("Only one")])
+        #expect(ReplyParser.parse("<reply>Only one</reply>", isFinal: true) == [CandidateLine("Only one")])
 
         let email = "Dear Li,\n\nThanks for the invitation.\n\nBest,\nWei"
-        let multi = ReplyParser.parse(email + "\n---\nB\n---\nC\n", isFinal: true)
+        let multi = ReplyParser.parse("<reply>\(email)</reply>\n<reply>B</reply>\n<reply>C</reply>\n", isFinal: true)
         #expect(multi.map(\.text) == [email, "B", "C"], "\(multi)")
 
-        let four = ReplyParser.parse("A\n---\nB\n---\nC\n---\nD", isFinal: true)
+        let answer = "<reply>A</reply>\n<reply>B</reply>\n<reply>C</reply>"
+        let four = ReplyParser.parse(answer + "\n<reply>D</reply>", isFinal: true)
         #expect(four.map(\.text) == ["A", "B", "C"], "\(four)")
 
-        let sent = await ReplyAcc.generate(.default, input: "<intent>ok</intent>", app: ReplyAcc.wechat,
-                                           answer: "A\n---\nB\n---\nC\n---\nD")
+        let sent = await ReplyAcc.generate(.default, input: "<intent>ok</intent>", app: ReplyAcc.wechat, answer: answer)
         #expect(sent.error == nil, "\(String(describing: sent.error))")
         let final = try #require(sent.final)
         #expect(final.versions.map(\.text) == ["A", "B", "C"], "\(final)")
@@ -684,7 +684,7 @@ struct ReplyAcceptanceTests {
         var config = Config.default
         config.redaction = RedactionSettings(enabled: true)
         let sent = await ReplyAcc.generate(config, input: input, app: ReplyAcc.wechat,
-                                           answer: "好的，马上发到 [EMAIL_1]\n---\n收到，这就发\n---\n好，稍等")
+                                           answer: "<reply>好的，马上发到 [EMAIL_1]</reply>\n<reply>收到，这就发</reply>\n<reply>好，稍等</reply>")
         #expect(sent.error == nil, "\(String(describing: sent.error))")
         let body = try #require(sent.bodies.first)
         #expect(!ReplyAcc.text(of: body).contains(email), "\(ReplyAcc.text(of: body))")
@@ -711,7 +711,7 @@ struct ReplyAcceptanceTests {
         #expect(sent.error != nil)
         #expect(sent.bodies.isEmpty)
 
-        let replies = ReplyParser.parse("Dear Li,\nThanks.\n---\nB\n---\nC", isFinal: true)
+        let replies = ReplyParser.parse("<reply>Dear Li,\nThanks.</reply>\n<reply>B</reply>\n<reply>C</reply>", isFinal: true)
         let flat = CommandRunner.oneLine(ConversionResult(versions: replies))
         #expect(flat.versions.count == 3)
         #expect(flat.versions.allSatisfy { !$0.text.contains(where: \.isNewline) }, "\(flat)")
