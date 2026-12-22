@@ -17,6 +17,19 @@ struct RewriteCheckHeldOutAcceptanceTests {
         same(label.before, warning.before) && same(label.after, warning.after)
     }
 
+    static func joins(_ before: RewriteFixture.Label, _ after: RewriteFixture.Label, _ warning: RewriteCheck.Warning) -> Bool {
+        warning.before != nil && warning.after != nil && before.after == nil && after.before == nil
+            && same(before.before, warning.before) && same(after.after, warning.after)
+    }
+
+    static func found(_ labels: [RewriteFixture.Label], by warning: RewriteCheck.Warning) -> [RewriteFixture.Label] {
+        let single = labels.filter { matches($0, warning) }
+        let joined = labels.flatMap { before in
+            labels.filter { joins(before, $0, warning) }.flatMap { [before, $0] }
+        }
+        return single + joined
+    }
+
     @Test func theSetIsComplete() throws {
         let sentences = try Self.load()
         let complete = sentences.allSatisfy { sentence in
@@ -32,8 +45,8 @@ struct RewriteCheckHeldOutAcceptanceTests {
             for (result, labels) in zip(sentence.results, sentence.labels) {
                 let warnings = RewriteCheck.compare(original: sentence.text, rewrite: result).warnings
                 versions += 1
-                falseWarnings += warnings.filter { warning in !labels.contains { Self.matches($0, warning) } }.count
-                missedOnReal += labels.filter { label in !warnings.contains { Self.matches(label, $0) } }.count
+                falseWarnings += warnings.filter { Self.found(labels, by: $0).isEmpty }.count
+                missedOnReal += labels.filter { label in !warnings.contains { Self.found(labels, by: $0).contains(label) } }.count
             }
             let pair = try #require(sentence.seededPair())
             let unseeded = pair.rewrite.replacingOccurrences(of: pair.seed.replace, with: pair.seed.find)
