@@ -42,11 +42,11 @@ public enum ReplyParser {
                 ?? replyEnd.map { NSRange($0, in: after).location } ?? (after as NSString).length
             return NSRange(location: open.range.location, length: open.range.length + length)
         }
-        let control = controlBlock(in: text, request: request)
+        let controls = controlTags(in: text, request: request)
         var end = 0
         for match in tag.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             while end < match.range.location,
-                  let block = control?.firstMatch(in: text, range: NSRange(location: end, length: ns.length - end)).map(blockRange),
+                  let block = controls.first(where: { $0.range.location >= end }).map(blockRange),
                   block.location < match.range.location, start == nil || isBlank(end, block.location) {
                 end = NSMaxRange(block)
             }
@@ -67,12 +67,15 @@ public enum ReplyParser {
         }
     }
 
-    private static func controlBlock(in text: String, request: [String]) -> NSRegularExpression? {
-        let asked = request.joined(separator: "\n").lowercased()
-        let names = AnswerTags.controlNames.filter { !AnswerTags.names($0, in: asked) }.sorted().joined(separator: "|")
-        let pattern = #"<\s*(\#(names))(?![\w-])[^>]*(?<!/)>"#
-        guard !names.isEmpty, AnswerTags.controlNames.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) else { return nil }
-        return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
+    private static let controlTag = try? NSRegularExpression(
+        pattern: #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])[^>]*(?<!/)>"#,
+        options: .caseInsensitive)
+
+    private static func controlTags(in text: String, request: [String]) -> [NSTextCheckingResult] {
+        let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
+        return controlTag?.matches(in: text, range: NSRange(location: 0, length: ns.length)).filter {
+            !AnswerTags.names(ns.substring(with: $0.range(at: 1)).lowercased(), in: asked)
+        } ?? []
     }
 
     private static func withoutHalfTag(_ text: String) -> String {
