@@ -130,21 +130,19 @@ public struct ICloudSyncEngine: @unchecked Sendable {
         theirs?[q] = nil
         var known = state.entries
         known[q] = nil
-        var waited = state.pending
-        Self.settleUploads(&known, &waited, remote: theirs, modes: modes, records: state.entries, mac: state.macID)
-        let uploaded = known
         let (jargon, jargonFile) = Self.localJargon(at: jargonURL, in: categories, waiting: &waiting, theirs: &theirs, known: &known)
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
         let dates = (config: configChangeDate(state), jargon: Self.modificationDate(jargonURL))
         var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
                                    now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
-                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp), waited: waited)
+                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
         Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
                                 changedAt: dates.config)
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
-        let merged = Self.mergedCollections(plan, local: local, theirs: theirs, replaced: &report.replacedCommands)
+        report.replacedCommands = plan.replaced
+        let merged = plan.listMerged.mapValues(\.value)
 
         let incoming = plan.incoming.filter { $0.key != ICloudSync.jargonKey }
         var refused: [String: ICloudSync.State.Rejection] = [:], dropping: [String: ICloudSync.Entry?] = [:]
@@ -154,11 +152,6 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             let result = ICloudSync.applying(values, to: config, environment: environment)
             for (key, problem) in result.rejected {
                 plan.entries[key] = plan.kept[key] ?? state.entries[key]
-                if plan.listMerged[key] != nil, let mine = plan.kept[key], let theirs = plan.merges[key], mine.stamp > theirs.stamp,
-                   ICloudSync.problem(key, theirs.value, environment: environment, in: config) == nil {
-                    plan.outgoing[key] = mine
-                    continue
-                }
                 guard let stamp = (incoming[key] ?? plan.merges[key])?.stamp else { continue }
                 refused[key] = .init(stamp: stamp, problem: problem)
                 if state.rejected[key]?.stamp != stamp { report.rejected[key] = problem }
@@ -178,10 +171,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {
                 let file = try? Config.load(from: configURL)
                 let current = file.map { ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys)) }
                 for key in result.applied where keys.contains(Self.topKey(key)) {
+                    let saved = current.map { $0[key] == after[key] } ?? written.contains(Self.topKey(key))
                     let record = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
-                                             after: after, read: config, in: categories, local: local, state: state)
-                    if current.map({ $0[key] == after[key] }) ?? written.contains(Self.topKey(key)) {
-                        dropping[key] = record
+                                             written: written.contains(Self.topKey(key)), state: state)
+                    if saved {
+                        if !ICloudSync.itemTimedKeys.contains(key) { dropping[key] = record }
                         continue
                     }
                     skipped.insert(key)
@@ -237,19 +231,18 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             }
         }
 
-        if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, settled: uploaded, now: now, state: &state) }), !plan.outgoing.isEmpty {
+        if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, now: now, state: &state) }), !plan.outgoing.isEmpty {
             do {
                 if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
                 report.uploaded = plan.outgoing.keys.sorted()
-                ICloudSync.noteUploads(&plan, known: uploaded)
             } catch {
                 return fail(error)
             }
         }
 
-        let switchedOff = notedPending(config, in: state.synced.subtracting(categories), state: state, now: now)
-        (state.entries, state.pending) = (plan.entries, plan.pending.merging(switchedOff) { planned, _ in planned })
+        let switchedOff = changedLists(config, in: state.synced.subtracting(categories), state: state, now: now)
+        state.entries = plan.entries.merging(switchedOff) { _, changed in changed }
         if let entry = plan.outgoing[q] ?? questionsEntry { state.entries[q] = entry }
         state.rejected = remote == nil ? state.rejected : refused
         report.refused = state.rejected.mapValues(\.problem)
@@ -272,18 +265,16 @@ public struct ICloudSyncEngine: @unchecked Sendable {
         return report
     }
 
-    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], settled: [String: ICloudSync.Entry], now: Date,
+    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], now: Date,
                      state: inout ICloudSync.State) -> ICloudSync.RemoteSettings {
         guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
               let current = try? ICloudSync.RemoteSettings.parse(data), current != read else { return read }
         var dropped: [ICloudSync.Entry] = []
         for key in plan.outgoing.keys where key != ICloudSync.questionsKey && current.entries[key] != read.entries[key] {
-            if key != ICloudSync.jargonKey, let entry = plan.outgoing[key] {
-                dropped.append(entry)
-                if ICloudSync.itemTimedKeys.contains(key) { plan.pending[key] = entry }
-            }
-            plan.outgoing[key] = nil
-            plan.entries[key] = records[key] ?? settled[key]
+            let entry = plan.outgoing.removeValue(forKey: key)
+            if ICloudSync.itemTimedKeys.contains(key) { continue }
+            if key != ICloudSync.jargonKey, let entry { dropped.append(entry) }
+            plan.entries[key] = records[key] ?? state.entries[key]
         }
         dateDropped(dropped, now: now, state: &state)
         return current

@@ -6,8 +6,9 @@ extension ICloudSync {
         public var stamp: Stamp
         public var base: Stamp?
         public var itemTimes: [String: Date]?
-        public var seen: [String: Date]?
-        public var removed: [String: Date]?
+        public var removals: [String: Date]?
+        public var orderModified: Date?
+        public var untimedModified: Date?
 
         public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil, itemTimes: [String: Date]? = nil) {
             self.value = value
@@ -18,11 +19,17 @@ extension ICloudSync {
 
         public var isTombstone: Bool { value == nil }
 
+        func provisional(on mac: String) -> Entry {
+            Entry(value: value, stamp: .joining(mac), base: stamp)
+        }
+
         public static func == (a: Entry, b: Entry) -> Bool { a.value == b.value && a.stamp == b.stamp }
 
+        var latestTime: Date { stamp.isJoining ? base?.modified ?? stamp.modified : stamp.modified }
+
         public func time(of id: String) -> Date {
-            let cap = stamp.isJoining ? base?.modified ?? stamp.modified : stamp.modified
-            return min(itemTimes?[id] ?? cap, cap)
+            let cap = latestTime
+            return min(itemTimes?[id] ?? untimedModified ?? cap, cap)
         }
 
         func with(value: AIConfig.JSONValue?) -> Entry {
@@ -35,15 +42,20 @@ extension ICloudSync {
             var fields: [String: AIConfig.JSONValue] = ["modified": .string(ICloudSync.dateText(stamp.modified)), "by": .string(stamp.by)]
             if let value { fields["value"] = value } else { fields["deleted"] = .bool(true) }
             if let base { fields["base"] = .object(["modified": .string(ICloudSync.dateText(base.modified)), "by": .string(base.by)]) }
-            if let seen { fields["seen"] = .object(seen.mapValues { .string(ICloudSync.dateText($0)) }) }
-            if let itemTimes { fields["itemsModified"] = .object(itemTimes.mapValues { .string(ICloudSync.dateText($0)) }) }
+            if let itemTimes { fields["itemsModified"] = Self.dates(itemTimes) }
+            if let removals { fields["removals"] = Self.dates(removals) }
+            if let orderModified { fields["orderModified"] = .string(ICloudSync.dateText(orderModified)) }
+            if let untimedModified { fields["untimedModified"] = .string(ICloudSync.dateText(untimedModified)) }
             return .object(fields)
         }
 
-        var stateJSON: AIConfig.JSONValue {
-            guard case var .object(fields) = json, let removed, !removed.isEmpty else { return json }
-            fields["removedModified"] = .object(removed.mapValues { .string(ICloudSync.dateText($0)) })
-            return .object(fields)
+        private static func dates(_ times: [String: Date]) -> AIConfig.JSONValue {
+            .object(times.mapValues { .string(ICloudSync.dateText($0)) })
+        }
+
+        private static func dates(in value: AIConfig.JSONValue?) -> [String: Date]? {
+            guard case let .object(times)? = value else { return nil }
+            return times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
         }
 
         public init?(json: AIConfig.JSONValue) {
@@ -56,20 +68,10 @@ extension ICloudSync {
             case (nil, true): self.init(value: nil, stamp: stamp, base: base)
             default: return nil
             }
-            if case let .object(lines)? = fields["seen"] {
-                seen = lines.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
-            }
-            if case let .object(times)? = fields["itemsModified"] {
-                itemTimes = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
-            }
-            if case let .object(times)? = fields["removedModified"] {
-                removed = times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
-            }
-        }
-
-        static func all(in json: AIConfig.JSONValue?) -> [String: Entry] {
-            guard case let .object(fields)? = json else { return [:] }
-            return fields.compactMapValues(Entry.init(json:))
+            itemTimes = Self.dates(in: fields["itemsModified"])
+            removals = Self.dates(in: fields["removals"])
+            if case let .string(text)? = fields["orderModified"] { orderModified = ICloudSync.date(text) }
+            if case let .string(text)? = fields["untimedModified"] { untimedModified = ICloudSync.date(text) }
         }
 
         private static func stamp(_ fields: [String: AIConfig.JSONValue]) -> Stamp? {
