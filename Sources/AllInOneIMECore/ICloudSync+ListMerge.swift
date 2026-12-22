@@ -30,6 +30,8 @@ extension ICloudSync {
             for id in now.ids { removals[removalHash(key, id)] = nil }
         }
         entry.removals = removals
+        entry.arrivals = record?.arrivals
+        entry.parents = record?.line
         let reordered = was.ids.filter { now.items[$0] != nil } != now.ids.filter { was.items[$0] != nil }
         entry.orderModified = reordered ? stamp.modified : record?.orderModified
         return entry
@@ -49,14 +51,25 @@ extension ICloudSync {
         var out = theirs
         if theirs.removals == nil { out.orderModified = theirs.stamp.modified }
         let recorded = ListSide(key, record?.value).items
+        let sawAll = theirs.base == record?.stamp || theirs.stamp.by == record?.stamp.by
+        let known = theirs.base.flatMap { base in record?.parents?.contains(base) == true ? base : nil }
+        func inherited(_ id: String) -> Bool {
+            guard theirs.removals == nil, !sawAll, let record, let base = known, base != record.base else { return false }
+            guard recorded[id] == nil else { return arrival(of: id, at: knownTime(of: id, in: record), in: record) > base.modified }
+            let hash = removalHash(key, id)
+            return record.removals?[hash].map { arrival(of: hash, at: $0, in: record) > base.modified } ?? false
+        }
         out.itemTimes = ListSide(key, theirs.value).times { id, item in
-            theirs.itemTimes?[id] ?? (recorded[id] == item ? nil : theirs.time(of: id))
+            theirs.itemTimes?[id] ?? (recorded[id] == item || inherited(id) ? nil : theirs.time(of: id))
         }
         if theirs.removals == nil, let record {
-            let sawAll = theirs.base == record.stamp || theirs.stamp.by == record.stamp.by
-            let sawUntil = theirs.base.flatMap { $0 == record.base ? $0.modified : nil } ?? .distantPast
+            out.arrivals = record.arrivals
+            out.parents = sawAll ? record.line : theirs.base.map { [$0] }
+            let sawUntil = known?.modified ?? .distantPast
             let left = Set(ListSide(key, theirs.value).ids)
-            let removed = recorded.keys.filter { !left.contains($0) && (sawAll || knownTime(of: $0, in: record) <= sawUntil) }
+            let removed = recorded.keys.filter {
+                !left.contains($0) && (sawAll || arrival(of: $0, at: knownTime(of: $0, in: record), in: record) <= sawUntil)
+            }
             out.removals = removed.isEmpty ? nil : Dictionary(removed.map { (removalHash(key, $0), theirs.stamp.modified) }, uniquingKeysWith: max)
         }
         return out
@@ -64,6 +77,26 @@ extension ICloudSync {
 
     static func knownTime(of id: String, in entry: Entry) -> Date {
         entry.itemTimes?[id] == nil ? unknownTime : entry.time(of: id)
+    }
+
+    private static func arrival(of id: String, at time: Date, in entry: Entry) -> Date {
+        max(entry.arrivals?[id] ?? time, time)
+    }
+
+    static func arriving(_ entry: Entry, _ key: String, over cloud: Entry?) -> Entry {
+        let now = ListSide(key, entry.value), was = ListSide(key, cloud?.value), at = entry.stamp.modified
+        var out = entry, arrivals: [String: Date] = [:]
+        for (id, item) in now.items {
+            let time = knownTime(of: id, in: entry)
+            let known = cloud.map { was.items[id] == item && knownTime(of: id, in: $0) == time } ?? false
+            arrivals[id] = known ? cloud?.arrivals?[id] : time == at ? nil : at
+        }
+        for (hash, time) in entry.removals ?? [:] {
+            arrivals[hash] = cloud?.removals?[hash] == time ? cloud?.arrivals?[hash] : time == at ? nil : at
+        }
+        out.arrivals = arrivals.isEmpty ? nil : arrivals
+        out.parents = cloud?.line
+        return out
     }
 
     static func uploadable(_ entry: Entry, now: Date) -> Entry {
@@ -82,7 +115,7 @@ extension ICloudSync {
     }
 
     static func mergedList(_ key: String, mine: Entry, theirs: Entry, added: Set<String>, mac: String, now: Date) -> Entry {
-        var merge = ListMerge(key, mine: mine, theirs: theirs)
+        var merge = ListMerge(key, mine: mine, theirs: theirs, now: now)
         merge.trim(to: fullCount(key), keeping: key == englishWordsKey ? added : [])
         let stamp = Stamp(modified: max(now, max(mine.stamp, theirs.stamp).modified.addingTimeInterval(0.001)), by: mac)
         let fits = { problem(key, $0, environment: .init()) == nil }
@@ -165,12 +198,12 @@ private struct ListMerge {
 
     var value: AIConfig.JSONValue { .array(order.compactMap { items[$0] }) }
 
-    init(_ key: String, mine: ICloudSync.Entry, theirs: ICloudSync.Entry) {
+    init(_ key: String, mine: ICloudSync.Entry, theirs: ICloudSync.Entry, now: Date) {
         self.key = key
         let here = ListSide(key, mine.value), there = ListSide(key, theirs.value)
         removals = [mine, theirs].reduce(into: [:]) { all, entry in
             all.merge((entry.removals ?? [:]).mapValues { min($0, entry.latestTime) }, uniquingKeysWith: max)
-        }
+        }.filter { now.timeIntervalSince($0.value) <= ICloudSync.removalLifetime }
         for (position, id) in here.ids.enumerated() { places[id] = (0, position) }
         for (position, id) in there.ids.enumerated() { places[id] = (1, position) }
         untimedBound = [(mine, here), (theirs, there)].compactMap { entry, side in

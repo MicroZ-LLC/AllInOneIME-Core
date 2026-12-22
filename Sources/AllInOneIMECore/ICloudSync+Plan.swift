@@ -88,7 +88,7 @@ extension ICloudSync {
 
     private static func putList(_ mine: Entry, _ input: ListInput, into plan: inout Plan) {
         let real = input.mode == .joining ? mine : realEntry(mine, unset: input.unset, mac: input.mac, now: input.now)
-        let entry = uploadable(real, now: input.now)
+        let entry = arriving(uploadable(real, now: input.now), input.key, over: input.theirs)
         if entry != input.theirs { plan.outgoing[input.key] = entry }
         plan.entries[input.key] = entry
         if entry.stamp.isJoining, mergedOnJoin.contains(input.key) { plan.entries[input.key]?.base = entry.stamp }
@@ -121,6 +121,7 @@ extension ICloudSync {
         } else {
             merged.base = listBase(key, input.record)
         }
+        merged = arriving(merged, key, over: other)
         if merged.value == input.value {
             (plan.entries[key], plan.outgoing[key]) = (merged, merged)
         } else {
