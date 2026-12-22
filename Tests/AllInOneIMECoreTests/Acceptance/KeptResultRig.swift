@@ -9,13 +9,16 @@ final class KRWorld: @unchecked Sendable {
     var usage = CommandUsage()
     var usageSaves = 0
     var remembered = 0
-    var scheduled: [@Sendable () -> Void] = []
+    var scheduled: [(due: TimeInterval, work: @Sendable () -> Void)] = []
     var opened: [String] = []
     var reminders = 0
     var programs = 0
     var config: Config
     let server = "kept-result-\(UUID().uuidString.lowercased()).test"
-    lazy var store = KeptResultStore(schedule: { [weak self] _, work in self?.scheduled.append(work) })
+    lazy var store = KeptResultStore(schedule: { [weak self] delay, work in
+        guard let self else { return }
+        scheduled.append((now + delay, work))
+    })
 
     init(language: String) {
         config = .default
@@ -27,10 +30,11 @@ final class KRWorld: @unchecked Sendable {
     }
 
     func runScheduled() {
-        for _ in 0..<5 where !scheduled.isEmpty {
-            let work = scheduled
-            scheduled = []
-            work.forEach { $0() }
+        for _ in 0..<5 {
+            let due = scheduled.filter { $0.due <= now }
+            guard !due.isEmpty else { return }
+            scheduled.removeAll { $0.due <= now }
+            due.forEach { $0.work() }
         }
     }
 }
