@@ -244,6 +244,10 @@ public final class FakeHost: @unchecked Sendable {
         apply(inInterface { session.userAway() })
     }
 
+    public func fieldTold(_ ticket: FieldTicket?) {
+        apply(inInterface { session.fieldTold(ticket) })
+    }
+
     public func send(_ event: SessionEvent) {
         if case .key = event { answerBeforeKey() }
         apply(inInterface { session.handle(event).outputs })
