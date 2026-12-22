@@ -23,9 +23,9 @@ extension ICloudSync {
             entry.untimedModified = record.untimedModified ?? record.latestTime
         }
         var removals = record?.removals ?? [:]
-        if now.ids.count < fullCount(key) {
-            for id in was.ids where now.items[id] == nil { removals[removalHash(key, id)] = stamp.modified }
-        }
+        let pushedOut = now.ids.count < fullCount(key) ? 0
+            : min(was.ids.prefix { now.items[$0] == nil }.count, now.ids.count { was.items[$0] == nil })
+        for id in was.ids.dropFirst(pushedOut) where now.items[id] == nil { removals[removalHash(key, id)] = stamp.modified }
         if !removals.isEmpty {
             for id in now.ids { removals[removalHash(key, id)] = nil }
         }
@@ -54,7 +54,7 @@ extension ICloudSync {
         let sawAll = theirs.base == record?.stamp || theirs.stamp.by == record?.stamp.by
         let known = theirs.base.flatMap { base in record?.parents?.contains(base) == true ? base : nil }
         func inherited(_ id: String) -> Bool {
-            guard theirs.removals == nil, !sawAll, let record, let base = known, base != record.base else { return false }
+            guard theirs.removals == nil, !sawAll, let record, let base = theirs.base, base != record.base else { return false }
             guard recorded[id] == nil else { return arrival(of: id, at: knownTime(of: id, in: record), in: record) > base.modified }
             let hash = removalHash(key, id)
             return record.removals?[hash].map { arrival(of: hash, at: $0, in: record) > base.modified } ?? false
