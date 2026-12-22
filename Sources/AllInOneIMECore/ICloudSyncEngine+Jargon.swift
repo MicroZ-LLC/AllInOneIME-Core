@@ -80,11 +80,10 @@ extension ICloudSyncEngine {
         let apart = ICloudSync.plan(local: local.filter { $0.key == key }, known: known.filter { $0.key == key },
                                     remote: remote.map { $0.filter { $0.key == key } }, categories: [.jargon],
                                     modes: [.jargon: state.paused.contains(.jargon) ? .rejoining : .normal], mac: state.macID, now: now, changedAt: { _ in changedAt },
-                                    refused: state.rejected.mapValues(\.stamp).filter { $0.key == key }, waited: state.pending.filter { $0.key == key })
+                                    refused: state.rejected.mapValues(\.stamp).filter { $0.key == key })
         (plan.incoming[key], plan.outgoing[key], plan.entries[key]) = (apart.incoming[key], apart.outgoing[key], apart.entries[key])
-        plan.pending[key] = apart.pending[key]
         (plan.kept[key], plan.merges[key], plan.listMerged[key]) = (apart.kept[key], apart.merges[key], apart.listMerged[key])
-        if apart.provisional.contains(key) { plan.provisional.insert(key) } else { plan.provisional.remove(key) }
+        plan.replaced = apart.replaced
     }
 
     static func keepJargonRecord(_ leftOut: Bool, in plan: inout ICloudSync.Plan, as recorded: ICloudSync.Entry?) {
