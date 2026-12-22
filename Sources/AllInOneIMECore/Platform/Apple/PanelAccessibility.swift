@@ -41,7 +41,8 @@ public final class PanelAccessibility {
         pending?.cancel()
         let work = DispatchWorkItem { [weak self] in
             let text = [self?.unsaid, Self.spoken(model)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
-            (self?.pending, self?.unsaid) = (nil, nil)
+            self?.pending = nil
+            self?.unsaid = nil
             if !text.isEmpty { say(text) }
         }
         pending = work
