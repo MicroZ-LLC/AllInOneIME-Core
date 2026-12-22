@@ -147,6 +147,7 @@ struct WeekStatsPrivacyTests {
             password.send(.passwordField(true, focus: password.session.fieldSession))
             #expect(password.session.nothingLeavesDevice())
             password.type("@sett")
+            password.press(FakeHost.down)
             password.press(FakeHost.enter)
             #expect(password.settingsOpened.count == 1, "the command still runs")
             #expect(stats.snapshot(for: .current).commandCount == 0)
@@ -154,11 +155,13 @@ struct WeekStatsPrivacyTests {
 
             let secure = field(stats, secure: true)
             secure.type("@sett")
+            secure.press(FakeHost.down)
             secure.press(FakeHost.enter)
             #expect(stats.snapshot(for: .current).commandCount == 0)
 
             let plain = field(stats)
             plain.type("@sett")
+            plain.press(FakeHost.down)
             plain.press(FakeHost.enter)
             #expect(stats.snapshot(for: .current).commandCount == 1)
             #expect(stats.snapshot(for: .current).distinctAppCount == 1)

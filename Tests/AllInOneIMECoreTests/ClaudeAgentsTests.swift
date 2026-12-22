@@ -118,6 +118,8 @@ struct ClaudeAgentsTests {
         _ = c.handleKeyDown(at)
         for ch in "set" { _ = c.handleKeyDown(k(String(ch))) }
         #expect(c.paletteMatches.map(\.name) == ["settings"])
+        #expect(c.oneAtRows.first?.isSystemSettings == true)
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.down, characters: "\u{F701}"))
         let effects = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t")).effects
         #expect(effects.contains(.openSettings) && effects.contains(.commandUsed("settings")))
         #expect(c.draft.isEmpty && c.phase == .idle && commits(effects).allSatisfy(\.isEmpty))
