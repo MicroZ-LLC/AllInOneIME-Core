@@ -361,11 +361,13 @@ struct TagOnlyAnswerAcceptanceTests {
         }
     }
 
+    static let markedReplies = "<reply>Yes, see you at noon.</reply>\n<reply>Yes, still on.</reply>\n<reply>Can we make it one?</reply>"
+
     @Test(arguments: Backend.allCases)
     func reply_tagOnlyThenAReply_asksAgainOnce(backend: Backend) async throws {
         try await withInterfaceLanguage("en") {
             let rig = Rig(backend)
-            rig.script(Self.ownersTags, "Yes, see you at noon.")
+            rig.script(Self.ownersTags, Self.markedReplies)
             try #require(rig.reply(to: "Are we still on for lunch tomorrow?"), "the premise: the message attached: \(rig.panelText)")
             let shown = rig.shows("Yes, see you at noon.")
             #expect(rig.requests == 2, "requests: \(rig.requests) (one ask, then once again)")
@@ -395,7 +397,7 @@ struct TagOnlyAnswerAcceptanceTests {
     func reply_realText_oneRequest(backend: Backend) async throws {
         try await withInterfaceLanguage("en") {
             let rig = Rig(backend)
-            rig.script("Yes, see you at noon.")
+            rig.script(Self.markedReplies)
             try #require(rig.reply(to: "Are we still on for lunch tomorrow?"), "the premise: the message attached: \(rig.panelText)")
             #expect(rig.shows("Yes, see you at noon."), "not shown: \(rig.panelText)")
             #expect(rig.requests == 1, "requests: \(rig.requests)")

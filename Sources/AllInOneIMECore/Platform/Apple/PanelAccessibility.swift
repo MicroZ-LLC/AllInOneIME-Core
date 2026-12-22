@@ -21,6 +21,8 @@ public final class PanelAccessibility {
 
     public static var listLabel: String { tr("候选", "Candidates") }
 
+    public static var settingsLabel: String { tr("AllInOneIME 设置", "AllInOneIME Settings") }
+
     public static func label(_ row: PanelModel.Row) -> String {
         let who: String
         switch row.chatLine {
@@ -67,11 +69,11 @@ public final class PanelAccessibility {
     }
 
     public func children(_ model: PanelModel, rowFrame: (Int) -> NSRect?, headerFrame: NSRect? = nil, statusFrame: NSRect?,
-                         footerFrame: NSRect?) -> [Any] {
+                         footerFrame: NSRect?, settings: (frame: NSRect, press: @MainActor @Sendable () -> Void)? = nil) -> [Any] {
         guard let view else { return [] }
         let button = (view as? PanelAccessibilityButton)?.accessibilityButton
         let rows = model.rows.indices.compactMap { index in rowFrame(index).map { (index, $0) } }
-        let key = rows.map(\.1) + [headerFrame ?? .zero, statusFrame ?? .zero, footerFrame ?? .zero, view.bounds, button?.frame ?? .zero]
+        let key = rows.map(\.1) + [headerFrame ?? .zero, statusFrame ?? .zero, footerFrame ?? .zero, view.bounds, button?.frame ?? .zero, settings?.frame ?? .zero]
         if let elements, key == madeFor { return elements }
         var made: [NSAccessibilityElement] = []
         if let button, let shown = model.chat?.continueButton {
@@ -88,6 +90,11 @@ public final class PanelAccessibility {
         if let status = model.statusText { made.append(element(.staticText, status, frame: statusFrame ?? .zero, in: view)) }
         let footer = model.spokenFooter
         if !footer.isEmpty { made.append(element(.staticText, footer, frame: footerFrame ?? .zero, in: view)) }
+        if let settings {
+            let pressed = PressElement()
+            pressed.press = settings.press
+            made.append(element(.button, Self.settingsLabel, frame: settings.frame, in: view, made: pressed))
+        }
         (elements, madeFor) = (made, key)
         return made
     }

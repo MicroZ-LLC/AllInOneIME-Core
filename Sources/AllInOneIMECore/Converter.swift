@@ -93,7 +93,13 @@ public final class Converter: Sendable {
                          turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
                          mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
                          plugins: [String] = [], yourName: String = "") -> AsyncThrowingStream<ConversionUpdate, Error> {
-        AnswerTags.askingAgainOnce(request: AnswerTags.request(command, input: input, turns: turns)) { again in
+        guard command != .reply else {
+            return taskStream { continuation in
+                try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh, turns: turns,
+                                        continuation: continuation)
+            }
+        }
+        return AnswerTags.askingAgainOnce(request: AnswerTags.request(command, input: input, turns: turns)) { again in
             self.attempt(command, input: input, app: app, fresh: fresh, again: again, turns: turns, conversation: conversation,
                          mode: mode, escapedLayers: escapedLayers, plugins: plugins, yourName: yourName)
         }
@@ -103,17 +109,12 @@ public final class Converter: Sendable {
                          conversation: QuestionConversation?, mode: WritingMode?, escapedLayers: [NSRange],
                          plugins: [String], yourName: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         taskStream { continuation in
-            if command == .reply {
-                try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh || again,
-                                        turns: turns, continuation: continuation)
-            } else {
-                let prepared = Self.withScreenshotsAndLayers(turns, conversation)
-                try await self.runCommand(command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
-                                          again: again,
-                                          conversation: conversation, mode: mode, escapedLayers: escapedLayers,
-                                          turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
-                                          continuation: continuation)
-            }
+            let prepared = Self.withScreenshotsAndLayers(turns, conversation)
+            try await self.runCommand(command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
+                                      again: again,
+                                      conversation: conversation, mode: mode, escapedLayers: escapedLayers,
+                                      turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
+                                      continuation: continuation)
         }
     }
 

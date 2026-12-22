@@ -12,8 +12,10 @@ fileprivate final class PMContextModel: AppleModelBackend, @unchecked Sendable {
 
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         sent.withLock { $0.append(request) }
+        let marked = "<reply>OK</reply>\n<reply>Fine</reply>\n<reply>Sure</reply>"
+        let answer = request.instructions.contains("<reply>") ? marked : "OK"
         return AsyncThrowingStream { continuation in
-            continuation.yield(AppleModelSnapshot(text: "OK"))
+            continuation.yield(AppleModelSnapshot(text: answer))
             continuation.finish()
         }
     }
@@ -156,12 +158,21 @@ fileprivate enum PMContext {
 
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
+    static func withoutTheNoteDestination(_ panel: PanelModel?) -> PanelModel? {
+        let words = "Save a note to "
+        var panel = panel
+        for index in panel?.rows.indices ?? 0..<0 where panel?.rows[index].text == "note" && panel?.rows[index].comment.hasPrefix(words) == true {
+            panel?.rows[index].comment = words
+        }
+        return panel
+    }
+
     static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
         let model = PMContextModel()
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: host.panel, notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: withoutTheNoteDestination(host.panel), notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)
