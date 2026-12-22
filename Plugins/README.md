@@ -17,6 +17,28 @@ A `link` plugin runs no code: the text after the command is put into the address
 your default browser, where you post it yourself (signed in as usual). Nothing is inserted or sent by the
 input method. See [docs/plugins.md](https://github.com/MicroZ-LLC/AllInOneIME/blob/mainline/docs/plugins.md) in the app's repository.
 
+## Category and samples
+
+`plugin.json`, and a plugin's entry in the library's `index.json`, may also have:
+
+```json
+"category": "calculate",
+"sample": {
+  "en": [["100 USD CNY", "100 USD = 670.69 CNY"]],
+  "zh": [["100 美元 人民币", "100 USD = 670.69 CNY"]]
+}
+```
+
+- `category`: `calculate`, `lookup`, `text`, `developer` or `post`. Anything else is the same as none.
+- `sample`: what the library's page plays before the plugin is installed, 1 to 3 `[typed, result]` pairs for each
+  language; a `link` plugin's are `[typed]`. The typed text is without `@name`. A malformed pair, or one with a part
+  over 100 characters, is dropped, as are pairs after the third; neither field ever keeps a plugin or the index from
+  loading. Chinese falls back to `en`. With no sample the page shows the summary.
+- Older apps ignore both.
+
+The library shows a plugin by the start of its summary, up to the first `：` or `:` (else the first `，`, `(` or `（`);
+a summary with none of these shows the plugin's name.
+
 ## @xe
 
 Currency conversion, one line with the date of the rate. Rates by
