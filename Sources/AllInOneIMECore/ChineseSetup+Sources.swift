@@ -18,6 +18,7 @@ enum ChineseSourceFamily: Equatable {
         ("com.apple.inputmethod.scim.shuangpin", .shuangpin),
         ("com.apple.inputmethod.tcim.shuangpin", .traditionalShuangpin),
         ("com.apple.inputmethod.scim.wbx", .wubi),
+        ("com.apple.inputmethod.tcim.zhuyineten", .userPicks),
         ("com.apple.inputmethod.tcim.zhuyin", .zhuyin),
         ("com.apple.inputmethod.tcim.jianyi", .sucheng),
         ("com.bytedance.inputmethod.doubaoime.pinyin", .thirdPartyPinyin),
