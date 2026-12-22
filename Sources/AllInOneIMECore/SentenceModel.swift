@@ -1,18 +1,46 @@
 import Foundation
 
 public enum SentenceModel {
-    public static let language = ""
-    public static let fileName = ""
-    public static let patchLines = ""
+    public static let language = "wanxiang-lts-zh-hans"
+    public static let fileName = language + ".gram"
+    public static let patchLines = [
+        ("grammar/language", language),
+        ("grammar/collocation_max_length", "6"),
+        ("grammar/collocation_min_length", "3"),
+        ("grammar/collocation_penalty", "-18"),
+        ("grammar/non_collocation_penalty", "-6"),
+        ("grammar/weak_collocation_penalty", "-100"),
+        ("grammar/rear_penalty", "-21"),
+        ("translator/contextual_suggestions", "false"),
+        ("translator/max_homophones", "12"),
+    ].map { "  \($0.0): \($0.1)\n" }.joined()
 
-    public static func isPresent(in sharedData: URL) -> Bool { false }
+    public static func isPresent(in sharedData: URL) -> Bool {
+        FileManager.default.fileExists(atPath: sharedData.appendingPathComponent(fileName).path)
+    }
 
-    public static func added(to patch: String?, sharedData: URL) -> String? { patch }
+    public static func added(to patch: String?, sharedData: URL) -> String? {
+        guard isPresent(in: sharedData) else { return patch }
+        return (patch ?? FuzzyPinyin.marker + "\npatch:\n") + patchLines
+    }
+
+    public static func showsRow(typing scheme: PinyinScheme, installed: Bool) -> Bool {
+        installed || Features.sentenceModel && scheme.isPinyin
+    }
+
+    public static func isHeldBack(userDirectory: URL) -> Bool {
+        let patch = userDirectory.appendingPathComponent(FuzzyPinyin.fileName)
+        guard FileManager.default.fileExists(atPath: patch.path) else { return false }
+        return (try? Data(contentsOf: patch))?.starts(with: Data("# Written by AllInOneIME:".utf8)) != true
+    }
 }
 
 extension LanguagePack {
-    public static let chineseSentences = LanguagePack(id: "", language: .chinese, requiredFiles: [],
-                                                      name: LocalizedText(en: "", zh: ""))
-    public static let downloadable: [LanguagePack] = []
-    public var addOns: [LanguagePack] { [] }
+    public static let chineseSentences = LanguagePack(
+        id: "zh-sentences", language: .chinese, requiredFiles: ["pack.json", SentenceModel.fileName],
+        name: LocalizedText(en: "Sentence model", zh: "长句模型"))
+
+    public static let downloadable = catalog + [chineseSentences]
+
+    public var addOns: [LanguagePack] { self == .chinesePinyin ? [.chineseSentences] : [] }
 }
