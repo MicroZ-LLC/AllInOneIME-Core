@@ -1,0 +1,15 @@
+{
+  "name": "json",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "Format JSON: indent it or make it one line", "zh": "JSON 排版：缩进或压成一行"},
+  "script": "main.js",
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "curlybraces",
+  "color": "orange",
+  "category": "developer",
+  "sample": {"en": [["{\"a\":1}", "{\n  \"a\": 1\n}"], ["min [1, 2, 3]", "[1,2,3]"]], "zh": [["{\"a\":1}", "{\n  \"a\": 1\n}"], ["压缩 [1, 2, 3]", "[1,2,3]"]]}
+}

@@ -1,0 +1,16 @@
+{
+  "name": "password",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "Password: a strong random one, made on this device", "zh": "随机密码：在本机生成高强度密码"},
+  "script": "main.js",
+  "random": true,
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "key",
+  "color": "red",
+  "category": "developer",
+  "sample": {"en": [["16", "q7R#mT2v!xK9pL+e"], ["simple 12", "h7KpW3nRxT9b"]], "zh": [["16", "q7R#mT2v!xK9pL+e"], ["简单 12", "h7KpW3nRxT9b"]]}
+}

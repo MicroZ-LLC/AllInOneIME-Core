@@ -17,6 +17,13 @@ public enum PluginHost {
     }
 
     public static let preferencesFlag = "--with-preferences"
+    public static let randomByteCount = 512
+
+    static func randomBytes(for manifest: PluginManifest) -> [UInt8]? {
+        guard manifest.random == true else { return nil }
+        var generator = SystemRandomNumberGenerator()
+        return (0..<randomByteCount).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+    }
 
     public struct RunInput: Codable, Equatable, Sendable {
         public var input: String
@@ -58,7 +65,8 @@ public enum PluginHost {
         input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let text = try PluginScript.evaluate(source: String(decoding: source, as: UTF8.self), input: input,
-                                                 language: language, preferences: values, fetcher: URLSessionFetcher(hosts: manifest.hosts))
+                                                 fetcher: URLSessionFetcher(hosts: manifest.hosts), language: language,
+                                                 random: randomBytes(for: manifest), preferences: values)
             FileHandle.standardOutput.write(Data(text.utf8))
             return 0
         } catch {

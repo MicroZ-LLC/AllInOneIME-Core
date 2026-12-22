@@ -70,10 +70,12 @@ struct LinkTests {
             "weibo": "https://service.weibo.com/share/share.php?title={input}",
             "x": "https://x.com/intent/post?text={input}",
         ]
-        let (all, skipped) = PluginStore.load(from: root, appVersion: "0.6.7")
+        let tools = ["base64", "case", "json", "lorem", "password", "timestamp", "uuid", "zone"]
+        let (all, skipped) = PluginStore.load(from: root, appVersion: "0.7.9")
         #expect(skipped.isEmpty, "\(skipped)")
-        #expect(all.filter { $0.manifest.type == .script }.map(\.name) == ["github", "xe"])
-        #expect(PluginStore.load(from: root, appVersion: "0.5.0").skipped.map(\.folder) == ["github"])
+        #expect(all.filter { $0.manifest.type == .script }.map(\.name) == (tools + ["github", "xe"]).sorted())
+        #expect(PluginStore.load(from: root, appVersion: "0.6.7").skipped.map(\.folder) == tools)
+        #expect(PluginStore.load(from: root, appVersion: "0.5.0").skipped.map(\.folder) == (tools + ["github"]).sorted())
         let plugins = all.filter { $0.manifest.type == .link }
         #expect(Dictionary(uniqueKeysWithValues: plugins.map { ($0.name, $0.manifest.url ?? "") }) == expected)
         for plugin in all {

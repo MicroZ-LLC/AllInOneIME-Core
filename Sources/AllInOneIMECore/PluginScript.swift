@@ -85,8 +85,14 @@ public enum PluginScript {
         return context
     }
 
-    public static func evaluate(source: String, input: String, language: Language? = nil, preferences: [String: String]? = nil,
+    public static func evaluate(source: String, input: String, language: Language?, preferences: [String: String]? = nil,
                                 fetcher: PluginFetcher, engine: any ScriptEngine = Platform.current.scripts) throws -> String {
+        try evaluate(source: source, input: input, fetcher: fetcher, language: language, preferences: preferences, engine: engine)
+    }
+
+    public static func evaluate(source: String, input: String, fetcher: PluginFetcher, language: Language? = nil,
+                                random: [UInt8]? = nil, preferences: [String: String]? = nil,
+                                engine: any ScriptEngine = Platform.current.scripts) throws -> String {
         guard let context = makeContext(engine, fetcher: fetcher) else { throw PluginScriptError.failed("JavaScript is not available") }
         var thrown: String? { context.exception.map { $0.toString() ?? "error" } }
         context.evaluate(source)
@@ -94,7 +100,9 @@ public enum PluginScript {
         guard let run = context.global("run"), run.isObject, !run.isUndefined else {
             throw PluginScriptError.noRunFunction
         }
-        let value = run.call([input, Self.context(language: language, preferences: preferences)])
+        var runContext = Self.context(language: language, preferences: preferences)
+        if let random { runContext["random"] = random.map(Int.init) }
+        let value = run.call([input, runContext])
         if let thrown { throw PluginScriptError.failed(Self.clean(thrown)) }
         guard let value, value.isString, let text = value.toString() else {
             throw PluginScriptError.failed("run(input) must return text")

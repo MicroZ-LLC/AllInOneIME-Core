@@ -1,0 +1,15 @@
+{
+  "name": "base64",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "Base64: encode and decode text", "zh": "Base64 编码：文字编码与解码"},
+  "script": "main.js",
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "arrow.left.arrow.right.square",
+  "color": "indigo",
+  "category": "developer",
+  "sample": {"en": [["hello", "aGVsbG8="], ["decode aGVsbG8=", "hello"]], "zh": [["你好", "5L2g5aW9"], ["解码 5L2g5aW9", "你好"]]}
+}

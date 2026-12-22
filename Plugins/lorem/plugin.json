@@ -1,0 +1,15 @@
+{
+  "name": "lorem",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "Lorem Ipsum: placeholder paragraphs, sentences or words", "zh": "占位文字：占位段落、句子或词"},
+  "script": "main.js",
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "text.alignleft",
+  "color": "gray",
+  "category": "text",
+  "sample": {"en": [["5 words", "Lorem ipsum dolor sit amet."]], "zh": [["5词", "Lorem ipsum dolor sit amet."]]}
+}

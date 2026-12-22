@@ -242,7 +242,8 @@ public struct PluginLibrary: Sendable {
     }
 
     public static func isValidName(_ name: String) -> Bool {
-        (1...24).contains(name.unicodeScalars.count) && name.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
+        guard let first = name.unicodeScalars.first, ("a"..."z").contains(first), name.unicodeScalars.count <= 24 else { return false }
+        return name.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) }
     }
 
     public static func isValidFileName(_ name: String) -> Bool {
