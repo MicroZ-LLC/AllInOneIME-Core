@@ -2,12 +2,14 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-private final class SentenceModelWorld {
+final class SentenceModelWorld {
     static let language = "wanxiang-lts-zh-hans"
     static let modelFile = "wanxiang-lts-zh-hans.gram"
     static let grammarLine = "  grammar/language: wanxiang-lts-zh-hans"
+    static let modelBytes = Data(repeating: 7, count: 4096)
 
     let root: URL
+    let store: LanguagePackStore
     let shared: URL
     let user: URL
     let sources: URL
@@ -40,7 +42,8 @@ private final class SentenceModelWorld {
     init() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("sentence-model-acceptance-\(UUID().uuidString)", isDirectory: true)
-        shared = root.appendingPathComponent("shared", isDirectory: true)
+        store = LanguagePackStore(directory: root.appendingPathComponent("packs", isDirectory: true))
+        shared = store.folder(.chinesePinyin)
         user = root.appendingPathComponent("Rime", isDirectory: true)
         sources = root.appendingPathComponent("sources", isDirectory: true)
         schema = shared.appendingPathComponent("rime_ice.schema.yaml")
@@ -48,7 +51,7 @@ private final class SentenceModelWorld {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
         try write(Self.schemaText, "rime_ice.schema.yaml")
-        for scheme in ["double_pinyin_flypy", "bopomofo", "wubi86", "quick5"] {
+        for scheme in PinyinScheme.shuangpin.map(\.schema) + ["bopomofo", "wubi86", "quick5"] {
             try write(Self.schemaText.replacingOccurrences(of: "schema_id: rime_ice", with: "schema_id: \(scheme)"),
                       "\(scheme).schema.yaml")
         }
@@ -69,9 +72,49 @@ private final class SentenceModelWorld {
         try "return {}\n".write(to: lua.appendingPathComponent("\(RemovedCandidates.luaFilter).lua"), atomically: true, encoding: .utf8)
     }
 
-    func addModel() throws { try Data("model".utf8).write(to: model) }
+    var packFolder: URL { store.folder(.chineseSentences) }
 
-    func removeModel() throws { try FileManager.default.removeItem(at: model) }
+    var ownModel: URL { packFolder.appendingPathComponent(Self.modelFile) }
+
+    var installRecord: URL { packFolder.appendingPathComponent("install.json") }
+
+    var linkTarget: String? { try? FileManager.default.destinationOfSymbolicLink(atPath: model.path) }
+
+    @discardableResult
+    func install() throws -> LanguagePackRecord {
+        let made = store.directory.appendingPathComponent(".zh-sentences.tmp-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+        try Self.modelBytes.write(to: made.appendingPathComponent(Self.modelFile))
+        try Data("{\"id\":\"zh-sentences\",\"version\":\"1.0.0\"}".utf8).write(to: made.appendingPathComponent("pack.json"))
+        try store.finish(.chineseSentences, temporary: made,
+                         record: LanguagePackRecord(id: "zh-sentences", version: "1.0.0", source: .library))
+        return try #require(store.installed(.chineseSentences))
+    }
+
+    func link() throws {
+        let from = store.installed(.chineseSentences).map { _ in packFolder }
+        try store.linkData(.chinesePinyin, from: from, names: [Self.modelFile])
+    }
+
+    func addModel() throws {
+        try install()
+        try link()
+    }
+
+    func removeModel() throws {
+        try store.remove(.chineseSentences)
+        try link()
+    }
+
+    func expectLeftOut() throws {
+        #expect(!SentenceModel.isPresent(in: shared))
+        #expect(SentenceModel.added(to: nil, sharedData: shared) == nil)
+        #expect(SentenceModel.added(to: "x", sharedData: shared) == "x")
+        #expect(store.installed(.chineseSentences) == nil)
+        try link()
+        #expect(linkTarget == nil)
+        #expect(!FileManager.default.fileExists(atPath: model.path))
+    }
 
     var patch: URL { user.appendingPathComponent(FuzzyPinyin.fileName) }
 
@@ -147,15 +190,85 @@ private final class SentenceModelWorld {
 
     @Test func aLinkToTheModelCountsAndADeadLinkDoesNot() throws {
         let world = try World()
-        let real = world.sources.appendingPathComponent(World.modelFile)
-        try Data("model".utf8).write(to: real)
-        try FileManager.default.createSymbolicLink(at: world.model, withDestinationURL: real)
+        try world.addModel()
+        #expect(world.linkTarget == world.ownModel.path)
         #expect(SentenceModel.isPresent(in: world.shared))
         #expect(SentenceModel.added(to: nil, sharedData: world.shared) != nil)
-        try FileManager.default.removeItem(at: real)
+        try FileManager.default.removeItem(at: world.ownModel)
+        #expect(world.linkTarget != nil)
         #expect(!SentenceModel.isPresent(in: world.shared))
         #expect(SentenceModel.added(to: nil, sharedData: world.shared) == nil)
         #expect(SentenceModel.added(to: "x", sharedData: world.shared) == "x")
+    }
+
+    @Test(arguments: [0, 1, 2048, 4095, 4097, 8192])
+    func aModelOfAnotherSizeThanInstalledIsLeftOut(size: Int) throws {
+        let world = try World()
+        try world.addModel()
+        #expect(try world.apply(["z-zh"]) == .written)
+        World.expectGrammar(try world.text(world.patch))
+        try Data(repeating: 7, count: size).write(to: world.ownModel)
+        #expect(world.linkTarget != nil)
+        try world.expectLeftOut()
+        #expect(try world.apply(["z-zh"]) == .written)
+        #expect(try world.text(world.patch) == FuzzyPinyin.patch(["z-zh"], schema: World.schemaText))
+        #expect(try world.apply() == .removed)
+        #expect(!FileManager.default.fileExists(atPath: world.patch.path))
+    }
+
+    @Test(arguments: [0, 2048, 8192])
+    func aModelDamagedBeforeItIsLinkedIsNotLinked(size: Int) throws {
+        let world = try World()
+        try world.install()
+        try Data(repeating: 7, count: size).write(to: world.ownModel)
+        try world.link()
+        #expect(world.linkTarget == nil)
+        try world.expectLeftOut()
+        #expect(try world.apply() == .unchanged)
+        #expect(!FileManager.default.fileExists(atPath: world.patch.path))
+    }
+
+    @Test func aModelOfTheInstalledSizeStillCounts() throws {
+        let world = try World()
+        try world.addModel()
+        try Data(repeating: 9, count: World.modelBytes.count).write(to: world.ownModel)
+        #expect(SentenceModel.isPresent(in: world.shared))
+        #expect(world.store.installed(.chineseSentences) != nil)
+    }
+
+    @Test func withoutItsInstallRecordTheModelIsLeftOut() throws {
+        let world = try World()
+        try world.addModel()
+        try FileManager.default.removeItem(at: world.installRecord)
+        try world.expectLeftOut()
+    }
+
+    @Test func aRecordWithoutTheSizeIsAMissingRecord() throws {
+        let world = try World()
+        try FileManager.default.createDirectory(at: world.packFolder, withIntermediateDirectories: true)
+        try World.modelBytes.write(to: world.ownModel)
+        try Data("{\"id\":\"zh-sentences\",\"version\":\"1\"}".utf8).write(to: world.packFolder.appendingPathComponent("pack.json"))
+        try Data("{\"id\":\"zh-sentences\",\"version\":\"1\",\"source\":\"library\"}".utf8).write(to: world.installRecord)
+        try FileManager.default.createSymbolicLink(at: world.model, withDestinationURL: world.ownModel)
+        try world.expectLeftOut()
+    }
+
+    @Test func aFileCopiedInByHandIsNotTheModel() throws {
+        let world = try World()
+        try World.modelBytes.write(to: world.model)
+        #expect(!SentenceModel.isPresent(in: world.shared))
+        #expect(SentenceModel.added(to: nil, sharedData: world.shared) == nil)
+    }
+
+    @Test func aDamagedModelIsOfferedAgainAndInstallsAgain() throws {
+        let world = try World()
+        try world.addModel()
+        try Data().write(to: world.ownModel)
+        #expect(world.store.installed(.chineseSentences) == nil)
+        try world.addModel()
+        #expect(world.store.installed(.chineseSentences) != nil)
+        #expect(try Data(contentsOf: world.ownModel) == World.modelBytes)
+        #expect(SentenceModel.isPresent(in: world.shared))
     }
 
     @Test func thePatchIsWrittenKeptAndRemovedWithTheModel() throws {
@@ -261,8 +374,10 @@ private final class SentenceModelWorld {
         #expect(pack.language == .chinese)
         #expect(Set(pack.requiredFiles) == ["pack.json", World.modelFile])
         #expect(pack.name.en == "Sentence model" && pack.name.zh == "长句模型")
-        #expect(LanguagePack.downloadable.filter { $0.id == "zh-sentences" } == [pack])
-        #expect(LanguagePack.downloadable == LanguagePack.catalog + [pack])
+        Features.$sentenceModelInTests.withValue(true) {
+            #expect(LanguagePack.downloadable.filter { $0.id == "zh-sentences" } == [pack])
+            #expect(LanguagePack.downloadable == LanguagePack.catalog + [pack])
+        }
         #expect(LanguagePack.chinesePinyin.addOns == [pack])
         #expect(LanguagePack.koreanHangul.addOns.isEmpty)
         #expect(LanguagePack.hindiPhonetic.addOns.isEmpty)
@@ -270,28 +385,34 @@ private final class SentenceModelWorld {
         #expect(LanguagePack.chinesePinyin.requiredFiles == ["pack.json", "default.yaml", "rime_ice.schema.yaml", "build/rime_ice.table.bin"])
     }
 
+    @Test func whileTheModelIsNotShippedThePublicLibrarysIdsAreTodays() {
+        #expect(!Features.sentenceModel)
+        #expect(LanguagePack.downloadable.map(\.id) == ["zh-pinyin", "ko-hangul", "hi-phonetic"])
+        Features.$sentenceModelInTests.withValue(true) {
+            #expect(LanguagePack.downloadable.map(\.id) == ["zh-pinyin", "ko-hangul", "hi-phonetic", "zh-sentences"])
+        }
+    }
+
     @Test func installedLinkedIntoTheChinesePackAndNotCountedInItsSize() throws {
         let world = try World()
-        let store = LanguagePackStore(directory: world.root.appendingPathComponent("packs", isDirectory: true))
-        let folder = store.directory.appendingPathComponent("zh-sentences", isDirectory: true)
-        let chinese = store.folder(.chinesePinyin)
-        for made in [folder, chinese] {
-            try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
-        }
-        try Data("{\"id\":\"zh-sentences\",\"version\":\"1\",\"source\":\"library\"}".utf8)
-            .write(to: folder.appendingPathComponent("install.json"))
-        try Data("{\"id\":\"zh-sentences\",\"version\":\"1\"}".utf8).write(to: folder.appendingPathComponent("pack.json"))
+        let store = world.store
+        let chinese = world.shared
         #expect(store.installed(.chineseSentences) == nil)
-        let own = folder.appendingPathComponent(World.modelFile)
-        try Data(repeating: 7, count: 4096).write(to: own)
-        #expect(store.installed(.chineseSentences) == LanguagePackRecord(id: "zh-sentences", version: "1", source: .library))
+        let record = try world.install()
+        #expect(record.id == "zh-sentences" && record.version == "1.0.0" && record.source == .library)
+        #expect(store.installed(.chineseSentences) == record)
+        let own = world.ownModel
+        try FileManager.default.removeItem(at: own)
+        #expect(store.installed(.chineseSentences) == nil)
+        try World.modelBytes.write(to: own)
+        #expect(store.installed(.chineseSentences) == record)
 
         let before = store.size(.chinesePinyin)
-        try store.linkData(.chinesePinyin, from: folder, names: [World.modelFile])
+        try store.linkData(.chinesePinyin, from: world.packFolder, names: [World.modelFile])
         #expect(SentenceModel.isPresent(in: chinese))
         #expect(store.size(.chinesePinyin) == before)
         try store.linkData(.chinesePinyin, from: nil, names: [World.modelFile])
-        #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: chinese.appendingPathComponent(World.modelFile).path)) == nil)
+        #expect(world.linkTarget == nil)
         #expect(!SentenceModel.isPresent(in: chinese))
         #expect(FileManager.default.fileExists(atPath: own.path))
     }
