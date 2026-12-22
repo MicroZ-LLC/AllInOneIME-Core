@@ -21,6 +21,11 @@ enum ChineseSourceFamily: Equatable {
         ("com.apple.inputmethod.tcim.zhuyin", .zhuyin),
         ("com.apple.inputmethod.tcim.jianyi", .sucheng),
         ("com.bytedance.inputmethod.doubaoime.pinyin", .thirdPartyPinyin),
+        ("com.sogou.inputmethod.sogou.pinyin", .thirdPartyPinyin),
+        ("com.tencent.inputmethod.wetype.pinyin", .thirdPartyPinyin),
+        ("com.baidu.inputmethod.baiduim.pinyin", .thirdPartyPinyin),
+        ("com.iflytek.inputmethod.iflytekime.pinyin", .thirdPartyPinyin),
+        ("com.sogou.inputmethod.sogouwb.wubi", .wubi),
     ]
 
     init?(_ source: EnabledInputSource) {
