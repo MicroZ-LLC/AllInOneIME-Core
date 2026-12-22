@@ -88,7 +88,7 @@ traps	written for this test, not from a public post	用|~C++|写的	用C++写的
 traps	written for this test, not from a public post	选项|~A|和选项|~B	选项A和选项B
 traps	written for this test, not from a public post	~@|小王|Bedrock	@小王Bedrock
 traps	written for this test, not from a public post	~https://a.com/|文档|API	https://a.com/文档API
-traps	written for this test, not from a public post	~/usr/local/|目录|API	/usr/local/目录API
+traps	written for this test, not from a public post	/usr/local/|目录|API	/usr/local/目录API
 traps	written for this test, not from a public post	你好|，|Bedrock	你好，Bedrock
 traps	written for this test, not from a public post	（|Bedrock|）	（Bedrock）
 traps	written for this test, not from a public post	他说|“|Bedrock|”	他说“Bedrock”
