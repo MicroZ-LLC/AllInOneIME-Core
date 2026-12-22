@@ -37,10 +37,11 @@ public enum ReplyParser {
         }
         func blockRange(_ open: NSTextCheckingResult) -> NSRange {
             let after = ns.substring(from: NSMaxRange(open.range))
-            let end = AnswerTags.closing(ns.substring(with: open.range(at: 1)), in: after, final: isFinal)
-            let replyEnd = isFinal && start != nil ? after.range(of: #"<\s*/\s*reply\s*>"#, options: [.regularExpression, .caseInsensitive]) : nil
-            let length = end.map { NSMaxRange(NSRange($0, in: after)) }
-                ?? replyEnd.map { NSRange($0, in: after).location } ?? (after as NSString).length
+            let name = ns.substring(with: open.range(at: 1))
+            let ends = isFinal && start != nil ? replyEnds(in: after) : (own: nil, first: nil)
+            let first = AnswerTags.closing(name, in: after, final: isFinal).map { NSMaxRange(NSRange($0, in: after)) }
+            let balanced = ends.own == nil ? first : AnswerTags.closing(name, in: after, final: false).map { NSMaxRange(NSRange($0, in: after)) }
+            let length = balanced ?? [first, ends.own].compactMap { $0 }.min() ?? ends.first ?? (after as NSString).length
             return NSRange(location: open.range.location, length: open.range.length + length)
         }
         let controls = controlTags(in: text, request: request)
@@ -64,8 +65,23 @@ public enum ReplyParser {
         }
         return out.map { line in
             let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
-            return isControl ? CandidateLine("", isComplete: line.isComplete) : line
+            return isControl || holdsATag(line.text) ? CandidateLine("", isComplete: line.isComplete) : line
         }
+    }
+
+    private static func holdsATag(_ text: String) -> Bool {
+        tag?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    private static func replyEnds(in text: String) -> (own: Int?, first: Int?) {
+        var depth = 1, first: Int?
+        for match in tag?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? [] {
+            let closes = match.range(at: 1).length > 0
+            depth += closes ? -1 : 1
+            if closes { first = first ?? match.range.location }
+            if depth == 0 { return (match.range.location, first) }
+        }
+        return (nil, first)
     }
 
     private static let controlTag = try? NSRegularExpression(
