@@ -125,7 +125,7 @@ public enum OneAt {
 
         guard !text.isEmpty || input.letters?.isEmpty == false else {
             let all = input.named.isEmpty ? Command.palette("", in: input.commands, usage: input.usage, app: input.app, limit: .max) : input.named
-            return all.filter { ai || !$0.usesAI }.map(Action.command)
+            return openingSystemSettings(all.filter { ai || !$0.usesAI }.map(Action.command), language: input.language)
         }
 
         input.named.forEach { add(.command($0)) }
