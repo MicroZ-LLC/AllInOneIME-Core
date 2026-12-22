@@ -16,10 +16,12 @@ public struct NamedGlyphs: Sendable {
     }
 
     private static let widest = 8
+    private static let weakMark = "~"
     private static let withoutWordGaps: Set<String> = ["zh", "zh_Hant"]
 
     private var entries: [String: Entry] = [:]
     private var ours: [String: [String]] = [:]
+    private var oursWeak: [String: [String]] = [:]
     private var names: [String: [Int: String]] = [:]
     private var languages: [(name: String, letters: Set<Character>)] = [("", [])]
 
@@ -56,7 +58,12 @@ public struct NamedGlyphs: Sendable {
             let tab = line.firstIndex(of: "\t")
             guard let cut = tab ?? line.firstIndex(of: " ") else { continue }
             let glyphs = line[line.index(after: cut)...].split(separator: " ").map(String.init)
-            ours[Self.key(String(line[..<cut]))] = glyphs
+            let term = Self.key(String(line[..<cut]))
+            if term.hasPrefix(Self.weakMark) {
+                oursWeak[String(term.dropFirst())] = glyphs
+            } else {
+                ours[term] = glyphs
+            }
         }
     }
 
@@ -78,6 +85,7 @@ public struct NamedGlyphs: Sendable {
             let name = known?[section] ?? known?.min { $0.key < $1.key }?.value ?? term
             return Found(glyph: glyph, name: name, strong: strong)
         }
+        if let weak = oursWeak[term] { return weak.map { found($0, strong: false) } }
         var rows = own.map { found($0, strong: true) }
         guard let entry else { return rows }
         var seen = Set(own)

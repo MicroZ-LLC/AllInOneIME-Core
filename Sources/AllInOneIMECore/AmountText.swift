@@ -11,9 +11,19 @@ public enum AmountText {
         }))
     }
 
-    public static func cents(_ text: String) -> Int64? {
+    static func centsAskedInCapitals(_ text: String) -> Int64? {
+        for word in ["大写", "大寫"] {
+            if text.hasPrefix(word) { return cents(String(text.dropFirst(word.count)), marked: true) }
+            if text.hasSuffix(word) { return cents(String(text.dropLast(word.count)), marked: true) }
+        }
+        return nil
+    }
+
+    public static func cents(_ text: String) -> Int64? { cents(text, marked: false) }
+
+    private static func cents(_ text: String, marked asked: Bool) -> Int64? {
         var number = Substring(halfWidth(text.trimmingCharacters(in: .whitespaces)))
-        var marked = false
+        var marked = asked
         if number.first == "¥" || number.first == "￥" || number.first == "\u{FFE5}" {
             number = number.dropFirst()
             marked = true

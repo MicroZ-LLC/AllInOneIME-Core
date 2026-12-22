@@ -30,14 +30,38 @@ extension InputSession {
         return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 
-    func selectionWants(for key: KeyEvent) -> FieldContext.Parts {
-        guard composer.input == .language(.chinese), !composer.isComposing, key.printableText != nil,
-              let last = knownBefore?.last, last.isLetter || last.isNumber || last == " ",
-              services.learned.mixedSpacingUnderWay else { return [] }
+    func caretTextWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
+        guard composer.input == .language(.chinese), !composer.isComposing, let typed = key.printableText,
+              services.learned.mixedSpacingUnderWay, mixedSpacingApplies else { return [] }
+        if Self.startsWord(typed) {
+            return mayRead && !(context.field ?? field).textStaysHere ? [.selectedRange, .text] : .selectedRange
+        }
+        guard let last = knownBefore?.last, last.isLetter || last.isNumber || last == " " else { return [] }
         return .selectedRange
     }
 
-    func forgetIfTypingOverSelection(_ context: FieldContext) {
-        if !composer.isComposing, context.selectedRange?.isEmpty == false { forgetKnownText() }
+    private static func startsWord(_ typed: String) -> Bool { typed.first.map { $0.isASCII && $0.isLetter } ?? false }
+
+    func readsTextOnlyForSpacing(_ key: KeyEvent, _ context: FieldContext) -> Bool {
+        caretTextWants(for: key, given: context, mayRead: true).contains(.text)
+    }
+
+    func followFieldBeforeKey(_ context: FieldContext) {
+        guard !composer.isComposing else { return }
+        if context.selectedRange?.isEmpty == false { forgetKnownText() }
+        autoLanguage.caretText.wordEnded()
+        guard mixedSpacingApplies, !context.secure else { return }
+        let readable = context.read.contains(.text) && !currentField.textStaysHere && !fieldMayNotBeRead()
+        let caret = context.read.contains(.selectedRange) ? context.selectedRange?.lowerBound : nil
+        if !autoLanguage.caretText.saw(text: readable ? context.text?.before : nil, caret: caret) { autoLanguage.mixed.moved() }
+    }
+
+    func followOurInsert() {
+        forgetKnownText()
+        autoLanguage.caretText.ourInsertCame()
+    }
+
+    func dropCaretTextAfterWord() {
+        if !composer.isComposing { autoLanguage.caretText.wordEnded() }
     }
 }
