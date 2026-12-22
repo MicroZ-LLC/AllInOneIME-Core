@@ -35,6 +35,11 @@ struct AtRecognisesSessionAcceptanceTests {
         return host.panel?.highlighted == index
     }
 
+    private static func glyph(_ row: PanelModel.Row) -> String? {
+        if case let .emoji(glyph, _)? = row.icon?.glyph { return glyph }
+        return nil
+    }
+
     private static func longDate() -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -72,7 +77,7 @@ struct AtRecognisesSessionAcceptanceTests {
             #expect(amount.panel?.rows.prefix(2).map(\.comment) == ["大写金额", "千分位"])
             #expect(amount.panel?.rows.first?.action == "上屏")
             let day = typed("today", in: host())
-            #expect(day.panel?.rows.first?.comment == "日期")
+            #expect(day.panel?.rows.first?.comment == "")
         }
         await withInterfaceLanguage("en") {
             let amount = typed("100", in: host())
@@ -85,7 +90,7 @@ struct AtRecognisesSessionAcceptanceTests {
         NamedGlyphs.load()
         await withInterfaceLanguage("en") {
             let h = typed("party", in: host())
-            #expect(h.panel?.rows.first?.text == "🎉" && h.panel?.rows.first?.comment.isEmpty == false,
+            #expect(h.panel?.rows.first?.text == "party popper" && h.panel?.rows.first.flatMap(Self.glyph) == "🎉",
                     "\(h.panel?.rows.map(\.text) ?? [])")
             h.press(FakeHost.enter)
             #expect(h.document == "🎉", "\(h.document)")
@@ -106,8 +111,9 @@ struct AtRecognisesSessionAcceptanceTests {
         await withInterfaceLanguage("en") {
             let stats = WeekStats(salt: Data(repeating: 7, count: 32))
             let h = typed("party", in: host(stats: stats))
-            let other = h.panel?.rows.map(\.text).first { $0.count == 1 && $0 != "🎉" } ?? "-"
-            #expect(choose(other, in: h), "a second glyph: \(h.panel?.rows.map(\.text) ?? [])")
+            let second = h.panel?.rows.first { Self.glyph($0).map { $0 != "🎉" } == true }
+            let other = second.flatMap(Self.glyph) ?? "-"
+            #expect(choose(second?.text ?? "-", in: h), "a second glyph: \(h.panel?.rows.map(\.text) ?? [])")
             h.press(FakeHost.enter)
             #expect(h.document == other)
             #expect(h.composer.commandUsage.score("insert:" + other) > 0)

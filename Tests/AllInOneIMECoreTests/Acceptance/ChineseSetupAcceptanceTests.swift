@@ -251,8 +251,9 @@ struct ChineseSetupAcceptanceTests {
         ChineseStartLine.make(setup, pack: pack, language: language)
     }
 
-    @Test(arguments: [("zh-Hans", "中文打法：全拼 · 正在下载 42%", "中文打法：全拼 ✓", "中文还没下载好，先用英文"),
-                      ("en", "Chinese: Full pinyin · Downloading 42%", "Chinese: Full pinyin ✓", "Chinese didn't download; English works")])
+    @Test(arguments: [("zh-Hans", "中文打法：全拼 · 正在下载 42%", "中文打法：全拼 ✓", "中文打法：全拼 · 下载失败，先用英文"),
+                      ("en", "Chinese: Full pinyin · Downloading 42%", "Chinese: Full pinyin ✓",
+                       "Chinese: Full pinyin · Download failed, English still works")])
     func theStartLineSaysHowThePackStands(_ language: String, _ downloading: String, _ ready: String, _ failed: String) {
         let setup = ChineseSetup.chosen(typing(.full, .simplified))
         let loading = line(setup, .downloading(0.42), language)

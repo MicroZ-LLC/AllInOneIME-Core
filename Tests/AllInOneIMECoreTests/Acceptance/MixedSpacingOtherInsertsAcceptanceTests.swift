@@ -3,7 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-private let stopped = "No more spaces between Chinese and English"
+private let stopped = "Stopped adding spaces between Chinese and English"
 private let magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
 
 private final class Desk {

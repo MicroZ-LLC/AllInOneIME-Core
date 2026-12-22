@@ -402,11 +402,44 @@ struct CandidateRowsAcceptanceTests {
         #expect(model.lines == [0..<5, 5..<10, 10..<15, 15..<20, 20..<25] && model.line == 1)
         #expect(model.highlighted == 7)
         #expect(model.rows.map(\.label) == (0..<25).map { (5..<10).contains($0) ? String($0 - 4) : "" })
-        #expect(model.detail == "page 2" && model.footer == "↑↓ rows · ← → move · Esc one row")
-        #expect(t.model("zh-Hans").footer == "↑↓ 换行 · ← → 移动 · Esc 收起")
+        #expect(model.detail == "page 2" && model.footer == "← → move · Esc less")
+        #expect(t.model("zh-Hans").footer == "← → 移动 · Esc 收起")
         t.press(escKey)
         #expect(t.model.lines.isEmpty && t.model.line == nil && t.model.rows.count == 5)
-        #expect(t.model.footer != "↑↓ rows · ← → move · Esc one row")
+        #expect(t.model.footer != "← → move · Esc less")
+    }
+
+    @Test func theFirstPageOfAClosedRowSaysDownOpensMore() {
+        let t = Typing()
+        #expect(t.model.detail == "↓ more" && t.model("zh-Hans").detail == "↓ 更多")
+        t.press(KeyEvent(keyCode: 0x18, characters: "="))
+        #expect(!t.expanded && t.model.detail == "page 2", "a later page says which it is")
+    }
+
+    @Test func whereDownOpensNothingThePageIsSaidAsBefore() {
+        #expect(Typing(horizontal: false).model.detail == "page 1", "a vertical list")
+        #expect(Typing(pages: 1).model.detail == nil, "one page only")
+        let english = Typing(typed: "")
+        english.engine.language = .english
+        english.type("shi")
+        #expect(english.model.detail == "page 1", "\(english.model.detail ?? "-")")
+    }
+
+    @Test(arguments: [true, false])
+    func downMoreIsSaidOnlyWhileKeyHintsAreOn(_ hints: Bool) async {
+        await withInterfaceLanguage("en") {
+            var config = Config.default
+            config.candidateLayout = .horizontal
+            config.keyHints = hints
+            let fixed = config
+            var services = SessionServices(loadSettings: { fixed })
+            services.levelOne = { .engine(RowsEngine()) }
+            let host = FakeHost(services: services, composer: Composer())
+            host.focus()
+            host.type("shi")
+            #expect(host.panel?.horizontal == true)
+            #expect(host.panel?.detail == (hints ? "↓ more" : "page 1"), "\(host.panel?.detail ?? "-")")
+        }
     }
 
     private func turned(_ engine: PinyinEngine, to page: Int) -> EngineSnapshot {

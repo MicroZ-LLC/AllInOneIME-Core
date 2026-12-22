@@ -57,17 +57,17 @@ import AllInOneIMETestSupport
 
     @Test func atMostFourStrongFirst() {
         let rows = rows(AtRecognises.query("party"))
-        #expect(rows.count == OneAtInserts.limit && OneAtInserts.limit == 4)
-        #expect(rows.first?.text == "🎉" && rows.map(\.strong) == [true, false, false, false], "\(rows.map(\.text))")
+        #expect(rows.count == 1 && OneAtInserts.limit == 4)
+        #expect(rows.first?.text == "🎉" && rows.map(\.strong) == [true], "\(rows.map(\.text))")
         #expect(rows.first?.kind == .glyph(name: "party popper") && rows.first?.usageName == "insert:🎉")
     }
 
     @Test func usedOnesFirstWithinTheirStrength() {
         var usage = CommandUsage()
-        usage.record("insert:🎂", now: AtRecognises.now)
-        let used = rows(AtRecognises.query("party", usage: usage))
-        #expect(used.prefix(2).map(\.text) == ["🎉", "🎂"], "used weak stays behind strong: \(used.map(\.text))")
-        #expect(used.map(\.strong) == [true, false, false, false])
+        usage.record("insert:🌅", now: AtRecognises.now)
+        let used = rows(AtRecognises.query("sky", usage: usage))
+        #expect(used.first?.text == "🌅" && used.count == 4, "\(used.map(\.text))")
+        #expect(used.map(\.strong) == [false, false, false, false])
 
         var arrows = CommandUsage()
         arrows.record("insert:↓", now: AtRecognises.now)

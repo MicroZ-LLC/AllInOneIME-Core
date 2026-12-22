@@ -3,8 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-private let started = ["中英文之间以后自动加空格", "Spaces go between Chinese and English from now on"]
-private let stopped = ["中英文之间不再自动加空格", "No more spaces between Chinese and English"]
+private let started = ["中英文之间以后自动加空格", "Now adding spaces between Chinese and English"]
+private let stopped = ["中英文之间不再自动加空格", "Stopped adding spaces between Chinese and English"]
 
 private final class Desk {
     let file = TestScratch.temporary("mixed-spacing-session-\(UUID().uuidString).json")
