@@ -75923,53 +75923,6 @@
         }
       }
     },
-    "Chinese didn't download; English works" : {
-      "comment" : "中文还没下载好，先用英文",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chinesisch wurde nicht geladen; Englisch funktioniert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El chino no se descargó; el inglés funciona"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le chinois n’a pas été téléchargé ; l’anglais fonctionne"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中国語をダウンロードできませんでした。英語は使えます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "중국어를 다운로드하지 못했습니다. 영어는 사용할 수 있습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O chinês não foi baixado; o inglês funciona"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中文還沒下載好，先用英文"
-          }
-        }
-      }
-    },
     "Chinese: %@" : {
       "comment" : "中文打法：%@",
       "localizations" : {
@@ -76013,6 +75966,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中文打法：%@"
+          }
+        }
+      }
+    },
+    "Chinese: %@ · Download failed, English still works" : {
+      "comment" : "中文打法：%@ · 下载失败，先用英文",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinesisch: %@ · Download fehlgeschlagen, Englisch funktioniert weiter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chino: %@ · Error de descarga, el inglés sigue funcionando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinois : %@ · Échec du téléchargement, l’anglais fonctionne toujours"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語入力：%@ · ダウンロード失敗、英語は使えます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어 입력: %@ · 다운로드 실패, 영어는 계속 사용 가능"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinês: %@ · Falha no download, o inglês continua funcionando"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中文打法：%@ · 下載失敗，先用英文"
           }
         }
       }

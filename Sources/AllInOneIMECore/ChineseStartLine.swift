@@ -9,6 +9,7 @@ public struct ChineseStartLine: Equatable, Sendable {
     public var choices: [ChineseTyping]
     public var help: String?
     public var actionTitle: String?
+    public var changeTitle: String?
     public var choiceTitles: [String] = []
     public var spoken: String
     public var chooseTitle: String
@@ -54,10 +55,11 @@ public struct ChineseStartLine: Equatable, Sendable {
             line.text = "\(plain) ✓"
             line.spoken = words.tr("中文打法：\(name)，已选好", "Chinese: \(name), ready")
         case let .failed(reason):
-            line.text = words.tr("中文还没下载好，先用英文", "Chinese didn't download; English works")
+            line.text = words.tr("中文打法：\(name) · 下载失败，先用英文", "Chinese: \(name) · Download failed, English still works")
             line.spoken = line.text
             line.action = .retry
             line.help = reason
+            line.changeTitle = words.tr("更改", "Change")
         }
         line.actionTitle = line.action == .retry ? words.tr("重试", "Try Again") : words.tr("更改", "Change")
         return line
