@@ -7,8 +7,7 @@ extension PanelPresenter {
 
     func offerCandidateRows(_ composer: Composer, into model: inout PanelModel) {
         guard config.keyHints, composer.opensCandidateRows else { return }
-        model.detail = nil
-        model.more = PanelModel.Hint("↓", t.tr("更多", "more"))
+        model.detail = "↓ " + t.tr("更多", "more")
     }
 
     func expandedCandidates(_ composer: Composer, into model: inout PanelModel) {

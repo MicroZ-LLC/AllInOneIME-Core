@@ -169,7 +169,7 @@ public struct PanelModel: Equatable, Sendable {
     public var showsSettings = false
     public var lines: [Range<Int>] = []
     public var line: Int?
-    public var more: PanelModel.Hint? = nil
+    public var detailHint: Hint? { detail?.hasPrefix("↓ ") == true ? detail.map { Hint("↓", String($0.dropFirst(2))) } : nil }
     public var keepsWidth = false
 
     public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
