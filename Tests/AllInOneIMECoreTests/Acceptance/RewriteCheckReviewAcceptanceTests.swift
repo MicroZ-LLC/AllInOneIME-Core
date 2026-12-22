@@ -216,6 +216,23 @@ struct RewriteCheckReviewAcceptanceTests {
     @Test(arguments: changedMixedDigitsAndUnits)
     func aChangedMixedAmountOrShortRangeWarns(_ row: Changed) { Self.warns(row) }
 
+    static let changedRoundRanges: [Changed] = [
+        Changed("来了三四百人", "来了五六百人", "三四百", "五六百"), Changed("花了两三千元", "花了五六千元", "两三千", "五六千"),
+        Changed("大概二三十个", "大概四五十个", "二三十", "四五十"), Changed("预算七八万", "预算三四万", "七八万", "三四万"),
+        Changed("来了三四百人", "来了三四千人", "三四百", "三四千"),
+    ]
+
+    @Test(arguments: changedRoundRanges)
+    func aChangedRangeOfRoundNumbersWarns(_ row: Changed) { Self.warns(row) }
+
+    static let sameRoundRanges: [Pair] = [
+        Pair("来了三四百人", "大约来了三四百人"), Pair("花了两三千元", "花了两三千块"), Pair("大概二三十个", "二三十个左右"),
+        Pair("预算七八万", "预算大约七八万元"),
+    ]
+
+    @Test(arguments: sameRoundRanges)
+    func aRangeOfRoundNumbersKeptNeverWarns(_ pair: Pair) { Self.quiet(pair) }
+
     static let aBit: [Pair] = [
         Pair("你盯着点", "你盯紧一点"), Pair("进度盯着点", "进度请盯紧一点"), Pair("早一点来", "早点来"),
         Pair("明天早一点到", "明天早点到"), Pair("快一点走", "快点走"), Pair("快一点走", "赶快走"),
