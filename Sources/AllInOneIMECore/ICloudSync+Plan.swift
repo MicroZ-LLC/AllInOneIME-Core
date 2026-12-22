@@ -108,6 +108,7 @@ extension ICloudSync {
             if mine.stamp > theirs.stamp, !unseen { return putList(mine, input, into: &plan) }
             return plan.take(key, theirs, keeping: mine, over: input.value)
         }
+        if isBehind(theirs, input.record) { return putList(mine, input, into: &plan) }
         let other = timingOlderChanges(theirs, on: input.record, key: key)
         var merged = mergedList(key, mine: mine, theirs: other, joins: input.record == nil && mine.stamp.isJoining, added: input.added, mac: input.mac, now: input.now)
         let same = sameList(key, merged, other, now: input.now)
@@ -115,7 +116,7 @@ extension ICloudSync {
             plan.replaced = replacedNames(input.value, by: same ? theirs.value : merged.value)
         }
         if same { return plan.take(key, other, keeping: mine, over: input.value) }
-        if theirs.removals == nil, merged.value == theirs.value {
+        if theirs.removals == nil, merged.value == theirs.value, merged.latestEvent <= theirs.stamp.modified {
             (merged.stamp, merged.base) = (theirs.stamp, theirs.base)
             if merged.removals?.isEmpty == true { merged.removals = nil }
             return plan.take(key, merged, keeping: mine, over: input.value)

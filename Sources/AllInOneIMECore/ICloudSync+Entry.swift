@@ -11,6 +11,7 @@ extension ICloudSync {
         public var untimedModified: Date?
         public var arrivals: [String: Date]?
         public var parents: [Stamp]?
+        public var olderUploads: [String: Date]?
 
         public init(value: AIConfig.JSONValue?, stamp: Stamp, base: Stamp? = nil, itemTimes: [String: Date]? = nil) {
             self.value = value
@@ -38,6 +39,18 @@ extension ICloudSync {
 
         private static let keptParents = 16
 
+        var latestEvent: Date {
+            (Array((itemTimes ?? [:]).values) + Array((removals ?? [:]).values) + [orderModified].compactMap { $0 }).max() ?? .distantPast
+        }
+
+        var untimedUntil: Date { untimedModified ?? latestTime }
+
+        var replacedUploads: [String: Date] {
+            guard removals == nil else { return olderUploads ?? [:] }
+            let own = [stamp, base].compactMap { $0 }.filter { !$0.isJoining }
+            return own.reduce(into: olderUploads ?? [:]) { $0.merge([$1.by: $1.modified], uniquingKeysWith: max) }
+        }
+
         func with(value: AIConfig.JSONValue?) -> Entry {
             var entry = self
             entry.value = value
@@ -52,6 +65,7 @@ extension ICloudSync {
             if let itemTimes { fields["itemsModified"] = Self.dates(itemTimes) }
             if let removals { fields["removals"] = Self.dates(removals) }
             if let arrivals, !arrivals.isEmpty { fields["arrivals"] = Self.dates(arrivals) }
+            if let olderUploads, !olderUploads.isEmpty { fields["olderUploads"] = Self.dates(olderUploads) }
             if let orderModified { fields["orderModified"] = .string(ICloudSync.dateText(orderModified)) }
             if let untimedModified { fields["untimedModified"] = .string(ICloudSync.dateText(untimedModified)) }
             return .object(fields)
@@ -62,12 +76,22 @@ extension ICloudSync {
         }
 
         private static func dates(_ times: [String: Date]) -> AIConfig.JSONValue {
-            .object(times.mapValues { .string(ICloudSync.dateText($0)) })
+            var texts: [Date: String] = [:]
+            return .object(times.mapValues { time in
+                let text = texts[time] ?? ICloudSync.dateText(time)
+                texts[time] = text
+                return .string(text)
+            })
         }
 
         private static func dates(in value: AIConfig.JSONValue?) -> [String: Date]? {
             guard case let .object(times)? = value else { return nil }
-            return times.compactMapValues { if case let .string(text) = $0 { ICloudSync.date(text) } else { nil } }
+            var dates: [String: Date] = [:]
+            return times.compactMapValues { value in
+                guard case let .string(text) = value, let date = dates[text] ?? ICloudSync.date(text) else { return nil }
+                dates[text] = date
+                return date
+            }
         }
 
         public init?(json: AIConfig.JSONValue) {
@@ -83,6 +107,7 @@ extension ICloudSync {
             itemTimes = Self.dates(in: fields["itemsModified"])
             removals = Self.dates(in: fields["removals"])
             arrivals = Self.dates(in: fields["arrivals"])
+            olderUploads = Self.dates(in: fields["olderUploads"])
             if case let .array(stamps)? = fields["parents"] {
                 parents = stamps.compactMap { if case let .object(fields) = $0 { Self.stamp(fields) } else { nil } }
             }
