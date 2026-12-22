@@ -9,6 +9,7 @@ public enum OneAt {
         case write(Command)
         case edit
         case askFront
+        case insert(OneAtInsert)
 
         public var id: String {
             switch self {
@@ -19,13 +20,14 @@ public enum OneAt {
             case let .write(command): return "write:" + command.name
             case .edit: return "edit"
             case .askFront: return "askFront"
+            case let .insert(insert): return "insert:" + insert.text
             }
         }
 
         public var command: Command? {
             switch self {
             case let .command(command), let .write(command): return command
-            case .value: return nil
+            case .value, .insert: return nil
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
@@ -68,6 +70,7 @@ public enum OneAt {
         public var front = false
         public var pointed = false
         public var language = "en"
+        public var inserts: [OneAtInsert] = []
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,

@@ -74,7 +74,7 @@ extension Composer {
         }
         switch parkedOnRow {
         case .command?, .write?, .edit?, .askFront?: return true
-        case .value?, .open?, .reminder?, nil: return false
+        case .value?, .open?, .reminder?, .insert?, nil: return false
         }
     }
 

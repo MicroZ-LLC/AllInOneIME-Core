@@ -87,6 +87,8 @@ extension PanelPresenter {
         case let .write(command):
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
+        case .insert:
+            return Row(label: "", text: "", comment: "", kind: .candidate)
         case .edit:
             return Row(label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
                        kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))

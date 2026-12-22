@@ -278,6 +278,8 @@ extension Composer {
             return editOneAt()
         case .askFront:
             return pickAhead()
+        case .insert:
+            return []
         }
     }
 
