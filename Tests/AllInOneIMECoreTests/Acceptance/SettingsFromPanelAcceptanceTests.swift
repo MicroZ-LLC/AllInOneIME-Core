@@ -2,6 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
+@testable import AllInOneIMEText
 
 struct SettingsFromPanelAcceptanceTests {
     static let editor = "com.example.editor"
@@ -20,11 +21,15 @@ struct SettingsFromPanelAcceptanceTests {
         return result
     }
 
-    func host(instant: [SearchResult] = [], history: OpenHistory = OpenHistory(), chinese: Bool = false) -> FakeHost {
+    func host(instant: [SearchResult] = [], history: OpenHistory = OpenHistory(), chinese: Bool = false,
+              interface: String? = nil) -> FakeHost {
         let engine = FakeEngine()
         engine.dictionary["shezhi"] = ["设置"]
         engine.dictionary["xitongshezhi"] = ["系统设置"]
-        var services = SessionServices(loadSettings: { .default })
+        var config = Config.default
+        config.uiLanguage = interface
+        let settings = config
+        var services = SessionServices(loadSettings: { settings })
         services.levelOne = { .engine(engine) }
         services.programInstalled = { _ in true }
         services.instantResults = { _, _ in instant }
@@ -66,16 +71,67 @@ struct SettingsFromPanelAcceptanceTests {
         }
     }
 
-    @Test(arguments: [("de", "Einstellungen"), ("de", "einstellungen"), ("de", "Systemeinstellungen"),
-                      ("de", "SYSTEMEINSTELLUNGEN"), ("fr", "Réglages"), ("fr", "réglages"), ("fr", "Réglages Système"),
-                      ("ja", "設定"), ("ja", "システム設定"), ("zh-Hant", "設定"), ("zh-Hant", "系統設定"),
-                      ("de", "settings"), ("de", "system settings"), ("de", "Einstellungen ")])
-    func theInterfaceLanguagesNamesListSystemSettingsFirst(_ language: String, _ word: String) async {
-        await withInterfaceLanguage(language) {
-            let host = host()
-            host.type("@" + word)
-            expectOrder(host, "\(language) \(word)")
+    static let interfaceNames: [(String, String)] = [
+        ("de", "Einstellungen"), ("de", "einstellungen"), ("de", "Systemeinstellungen"),
+        ("de", "SYSTEMEINSTELLUNGEN"), ("fr", "Réglages"), ("fr", "réglages"), ("fr", "Réglages Système"),
+        ("ja", "設定"), ("ja", "システム設定"), ("zh-Hant", "設定"), ("zh-Hant", "系統設定"),
+        ("de", "settings"), ("de", "system settings"), ("de", "Einstellungen "),
+        ("ko", "설정"), ("ko", "시스템 설정"), ("es", "Ajustes"), ("es", "Ajustes del Sistema"),
+        ("pt-BR", "Ajustes do Sistema"),
+    ]
+
+    static func catalogTables() throws -> [String: [String: String]] {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let data = try Data(contentsOf: root.appendingPathComponent("Resources/Localizable.xcstrings"))
+        let catalog = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let strings = catalog?["strings"] as? [String: Any] ?? [:]
+        var tables: [String: [String: String]] = [:]
+        for (key, entry) in strings {
+            let localizations = (entry as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
+            for (language, localization) in localizations {
+                let unit = (localization as? [String: Any])?["stringUnit"] as? [String: Any]
+                if let value = unit?["value"] as? String { tables[language, default: [:]][key] = value }
+            }
         }
+        return tables
+    }
+
+    static func checkInterfaceNames() throws {
+        let tables = try catalogTables()
+        UIText.useCatalog(tables, preferred: ["en"])
+        var checked = 0
+        for (language, word) in interfaceNames {
+            UIText.choice = language
+            let host = SettingsFromPanelAcceptanceTests().host(interface: language)
+            host.type("@" + word)
+            let rows = host.composer.oneAtRows
+            let texts = host.panel?.rows.map(\.text) ?? []
+            let system = tables[language]?["System Settings"]
+            let ours = tables[language]?["AllInOneIME Settings"]
+            var wrong: [String] = []
+            if UIText.language != language { wrong.append("interface is \(UIText.language)") }
+            if !SettingsFromPanelAcceptanceTests().isSystemSettings(rows.first) { wrong.append("first row") }
+            if rows.count < 2 || rows[1] != .command(.settings) { wrong.append("second row") }
+            if SettingsFromPanelAcceptanceTests().systemRows(rows) != 1 { wrong.append("System Settings rows") }
+            if host.composer.oneAtHighlighted != 0 || host.panel?.highlighted != 0 { wrong.append("highlight") }
+            if system == nil || texts.first?.contains(system ?? "") != true { wrong.append("first text") }
+            if ours == nil || texts.dropFirst().first != ours { wrong.append("second text") }
+            if !wrong.isEmpty { print("FAIL \(language) \(word): \(wrong) \(rows.map(\.id)) \(texts)") }
+            checked += 1
+        }
+        print("CHECKED \(checked)")
+        fflush(stdout)
+    }
+
+    @Test func theInterfaceLanguagesNamesListSystemSettingsFirst() async throws {
+        let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
+            try SettingsFromPanelAcceptanceTests.checkInterfaceNames()
+        }
+        let output = String(decoding: try #require(result).standardOutputContent, as: UTF8.self)
+        let failures = output.split(separator: "\n").filter { $0.hasPrefix("FAIL") }
+        #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
+        #expect(output.contains("CHECKED \(Self.interfaceNames.count)"), "\(output)")
     }
 
     @Test(arguments: [("shezhi", "设置"), ("xitongshezhi", "系统设置")])
@@ -110,12 +166,12 @@ struct SettingsFromPanelAcceptanceTests {
     @Test func returnOpensSystemSettingsAndWritesNothing() async {
         await withInterfaceLanguage("en") {
             let host = host()
-            host.document = "hello "
+            host.document = "hello\n"
             host.type("@settings")
             host.press(FakeHost.enter)
             #expect(host.opened.count == 1 && host.opened.first?.hasSuffix("/System Settings.app") == true, "\(host.opened)")
             #expect(host.settingsOpened.isEmpty)
-            #expect(host.document == "hello " && host.marked == "" && host.panel == nil && !host.composer.isComposing)
+            #expect(host.document == "hello\n" && host.marked == "" && host.panel == nil && !host.composer.isComposing)
         }
     }
 

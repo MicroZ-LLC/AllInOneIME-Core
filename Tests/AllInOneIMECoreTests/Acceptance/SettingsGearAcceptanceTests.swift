@@ -42,10 +42,10 @@ struct SettingsGearAcceptanceTests {
         await withInterfaceLanguage("en") {
             for typed in ["", "tr", "settings", "zzzz"] {
                 let host = host()
-                host.document = "hello "
+                host.document = "hello\n"
                 host.type("@" + typed)
                 host.send(.openSettings)
-                expectOurSettingsOpened(host, document: "hello ", typed)
+                expectOurSettingsOpened(host, document: "hello\n", typed)
             }
         }
     }
