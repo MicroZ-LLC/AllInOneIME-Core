@@ -95,7 +95,7 @@ public final class DoctorService: Sendable {
             return Answer(explanation: explanation.trimmingCharacters(in: .whitespacesAndNewlines),
                           fixes: fixes.filter { seen.insert($0).inserted }, onDevice: false)
         }
-        let plain = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let plain = AIConfig.withoutFence(text)
         return Answer(explanation: plain.count > 600 ? String(plain.prefix(600)) + "…" : plain, fixes: [], onDevice: false)
     }
 }
