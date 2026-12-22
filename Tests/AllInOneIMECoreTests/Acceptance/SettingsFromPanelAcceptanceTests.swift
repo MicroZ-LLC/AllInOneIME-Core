@@ -121,7 +121,7 @@ struct SettingsFromPanelAcceptanceTests {
             checked += 1
         }
         print("CHECKED \(checked)")
-        fflush(stdout)
+        fflush(nil)
     }
 
     @Test func theInterfaceLanguagesNamesListSystemSettingsFirst() async throws {
