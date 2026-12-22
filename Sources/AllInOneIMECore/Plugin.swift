@@ -46,6 +46,7 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
     public var color: String?
     public var url: String?
     public var random: Bool?
+    public var exact: Bool?
     public var completions: [CompletionSource] = []
     public var refusedCompletions: [CompletionRefusal] = []
     public var preferences: [PluginPreference] = []
@@ -94,6 +95,7 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
         color = try c.decodeIfPresent(String.self, forKey: .color)
         url = try c.decodeIfPresent(String.self, forKey: .url)
         random = try c.decodeIfPresent(Bool.self, forKey: .random)
+        exact = try c.decodeIfPresent(Bool.self, forKey: .exact)
         (completions, refusedCompletions) = CompletionDeclaration.read(try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .completions),
                                                                        type: type, timeoutSeconds: timeoutSeconds)
         switch PluginPreference.read(try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .preferences)) {
@@ -104,7 +106,7 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case name, version, api, minAppVersion, type, summary, script, prompt, hosts, timeoutSeconds, ascii, author, homepage
-        case icon, color, url, random, completions, preferences
+        case icon, color, url, random, exact, completions, preferences
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -126,12 +128,15 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
         try c.encodeIfPresent(color, forKey: .color)
         try c.encodeIfPresent(url, forKey: .url)
         try c.encodeIfPresent(random, forKey: .random)
+        try c.encodeIfPresent(exact, forKey: .exact)
         if !completions.isEmpty { try c.encode(completions.map(CompletionDeclaration.json), forKey: .completions) }
         if !preferences.isEmpty { try c.encode(preferences.map(\.json), forKey: .preferences) }
     }
 
     public var timeout: Double { min(max(timeoutSeconds ?? 10, 1), Self.maxTimeout) }
     public var typesLatin: Bool { ascii ?? (type == .script) }
+
+    var narrowsInput: Bool { typesLatin && exact != true }
 
     public func problem(appVersion: String) -> String? {
         guard PluginLibrary.isValidName(name) else { return "the name must be lowercase letters and digits, a letter first" }

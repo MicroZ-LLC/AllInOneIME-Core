@@ -6,6 +6,7 @@
   "type": "script",
   "summary": {"en": "Base64: encode and decode text", "zh": "Base64 编码：文字编码与解码"},
   "script": "main.js",
+  "exact": true,
   "author": "MicroZ LLC",
   "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
   "icon": "arrow.left.arrow.right.square",

@@ -70,7 +70,7 @@ struct LinkTests {
             "weibo": "https://service.weibo.com/share/share.php?title={input}",
             "x": "https://x.com/intent/post?text={input}",
         ]
-        let tools = ["base64", "case", "json", "lorem", "password", "timestamp", "uuid", "zone"]
+        let tools = ["base64", "json", "timestamp", "uuid", "zone"]
         let (all, skipped) = PluginStore.load(from: root, appVersion: "0.7.9")
         #expect(skipped.isEmpty, "\(skipped)")
         #expect(all.filter { $0.manifest.type == .script }.map(\.name) == (tools + ["github", "xe"]).sorted())

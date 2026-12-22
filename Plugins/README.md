@@ -11,14 +11,11 @@ They're under the MIT license there and here, like the rest of [AllInOneIME-plug
 | `@bsky` | link | Opens Bluesky's composer: `https://bsky.app/intent/compose?text=…` |
 | `@weibo` | link | Opens Weibo's share page: `https://service.weibo.com/share/share.php?title=…` |
 | `@xe` | script | Converts currencies: `@xe 100 USD CNY` → `100 USD = 670.69 CNY (1 USD = 6.7069 CNY · 2026-10-11)` |
-| `@case` | script | Changes case: `@case hello world` → `Hello World`; upper, camel, snake and more |
 | `@json` | script | Indents JSON, or makes it one line with `min` |
 | `@base64` | script | Encodes text as Base64; `decode` turns it back |
 | `@uuid` | script | Random (version 4) or time-ordered (version 7) UUIDs |
-| `@password` | script | A strong random password |
 | `@timestamp` | script | Unix time to date and time, and back |
 | `@zone` | script | The time in another city, with summer time |
-| `@lorem` | script | Placeholder paragraphs, sentences or words, Latin or Chinese |
 | `@github` | script | GitHub issues as you type (`#12` → `#1234 Fix login`, Tab inserts; only numbers are looked up), and `@github <words>` searches their titles in your repositories |
 
 A `link` plugin runs no code: the text after the command is put into the address and the page opens in
@@ -64,13 +61,6 @@ a command's result is put on one line. What's typed reaches a script with full-w
 half-width (`，` → `,`, `“` → `"`), as for every plugin that starts in Latin. A plugin's name is lowercase letters and
 digits, a letter first, at most 24.
 
-## @case
-
-`@case hello world` → `Hello World`. A first word chooses another form: `upper` 大写, `lower` 小写, `title` 标题,
-`sentence` 句首, `camel` 驼峰, `pascal` 帕斯卡, `snake` 蛇形, `kebab` 短横线, `constant` 常量:
-`@case snake helloWorld fooBar` → `hello_world_foo_bar`. Words are split at spaces, `_`, `-` and changes of case;
-acronyms stay whole (`HTTPServer` → `http_server`). `upper` and `lower` change letters only.
-
 ## @json
 
 `@json {"a":1}` indents by 2; `@json min …` (压缩) makes one line. The text is re-spaced, never parsed into numbers:
@@ -87,11 +77,6 @@ alphabet, missing padding and line breaks are accepted.
 `@uuid` gives one version 4 UUID; a number from 1 to 20 gives that many, one a line; `v7` gives version 7; `upper`
 (大写) gives capitals.
 
-## @password
-
-`@password` gives 20 characters with upper and lower case letters, digits and symbols, each at least once. A number
-from 8 to 64 sets the length; `simple` (简单) keeps to letters and digits, without `0 O 1 l I`.
-
 ## @timestamp
 
 `@timestamp` is now, in seconds (`ms`, 毫秒: milliseconds). Digits give the local date and time with the UTC offset
@@ -107,10 +92,10 @@ Summer time follows the US, EU, Australian, New Zealand and Chilean rules for th
 Edmonton stop changing their clocks from March 2026. The rules are today's: dates before 2008 (Chile: 2023) may be an
 hour off.
 
-## @lorem
+## Input as it is (`exact`)
 
-`@lorem` gives one paragraph starting `Lorem ipsum dolor sit amet`; `@lorem 3` three; `@lorem 3 sentences` (`5句`),
-`@lorem 20 words` (`30词`, `字`) as asked. `zh` (中文) gives Chinese filler; its `词` counts characters.
+What is typed after a script plugin's command has its full-width punctuation made half-width (`，` becomes `,`). With
+`"exact": true` in its `plugin.json` the script gets the text as it is; typing still starts in Latin.
 
 ## Random bytes (`random`)
 

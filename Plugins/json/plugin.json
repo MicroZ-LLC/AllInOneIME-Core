@@ -6,6 +6,7 @@
   "type": "script",
   "summary": {"en": "Format JSON: indent it or make it one line", "zh": "JSON 排版：缩进或压成一行"},
   "script": "main.js",
+  "exact": true,
   "author": "MicroZ LLC",
   "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
   "icon": "curlybraces",

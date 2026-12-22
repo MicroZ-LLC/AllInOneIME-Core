@@ -5,7 +5,7 @@ import Testing
 @Suite(.enabled(if: Available.javaScript)) struct ToolPluginsTests {
     static let plugins = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("Plugins")
-    static let names = ["case", "json", "base64", "uuid", "password", "timestamp", "zone", "lorem"]
+    static let names = ["json", "base64", "uuid", "timestamp", "zone"]
 
     static func source(_ name: String) throws -> String {
         try String(contentsOf: plugins.appendingPathComponent("\(name)/main.js"), encoding: .utf8)
@@ -50,27 +50,24 @@ import Testing
         for name in Self.names { #expect(catalog.contains { $0.name == name && $0.plugin != nil }, "\(name)") }
     }
 
+    @Test func exactPluginsGetWhatWasTyped() throws {
+        for name in Self.names {
+            let plugin = InstalledPlugin(manifest: try Self.manifest(name), directory: Self.plugins.appendingPathComponent(name), isLocal: true)
+            let command = PluginHost.command(for: plugin, executable: "/bin/true", language: .chinese)
+            let exact = ["json", "base64"].contains(name)
+            #expect(command.substituted("你好，“好”") == (exact ? "你好，“好”" : CustomCommand.halfWidth("你好，“好”")), "\(name)")
+            #expect(plugin.manifest.typesLatin, "\(name)")
+        }
+    }
+
     @Test func randomBytesOnlyWhenAsked() throws {
-        #expect(PluginHost.randomBytes(for: try Self.manifest("case")) == nil)
+        #expect(PluginHost.randomBytes(for: try Self.manifest("json")) == nil)
         let first = try #require(PluginHost.randomBytes(for: try Self.manifest("uuid")))
         let second = try #require(PluginHost.randomBytes(for: try Self.manifest("uuid")))
         #expect(first.count == PluginHost.randomByteCount && first != second)
         let source = "function run(t, c) { return c.random ? c.random.length + ':' + c.random.join(',') : 'none' }"
         #expect(try PluginScript.evaluate(source: source, input: "", fetcher: StubFetcher(), random: [0, 7, 255]) == "3:0,7,255")
         #expect(try PluginScript.evaluate(source: source, input: "", fetcher: StubFetcher()) == "none")
-    }
-
-    @Test func changesCase() throws {
-        let cases = [("hello world", "Hello World"), ("snake helloWorld fooBar", "hello_world_foo_bar"), ("snake HTTPServer", "http_server"),
-                     ("camel user_name-id", "userNameId"), ("pascal hello world", "HelloWorld"), ("kebab Hello World", "hello-world"),
-                     ("constant maxRetryCount", "MAX_RETRY_COUNT"), ("upper hello_world", "HELLO_WORLD"), ("LOWER ABC", "abc"),
-                     ("sentence HELLO WORLD. BYE NOW", "Hello world. Bye now"), ("title the NASA report", "The NASA Report"),
-                     ("snake URLs list", "urls_list"), ("驼峰 user name", "userName"), ("大写 abc 中文", "ABC 中文"),
-                     ("title 中文内容", "中文内容"), ("snake 你好 helloWorld", "你好_hello_world"), ("title don't stop", "Don't Stop"),
-                     ("title a b\nc d", "A B\nC D")]
-        for (input, expected) in cases { #expect(try run("case", input) == expected, "\(input)") }
-        #expect(throws: PluginScriptError.self) { try run("case", "") }
-        #expect(throws: PluginScriptError.self) { try run("case", "snake") }
     }
 
     @Test func formatsJSON() throws {
@@ -121,25 +118,6 @@ import Testing
         for bad in ["0", "21", "x"] { #expect(throws: PluginScriptError.self) { try run("uuid", bad, random: seeded(3)) } }
         #expect(throws: PluginScriptError.failed("No secure random bytes")) { try run("uuid", "") }
         #expect(throws: PluginScriptError.failed("No secure random bytes")) { try run("uuid", "2", random: [UInt8](repeating: 1, count: 16)) }
-    }
-
-    @Test func makesPasswords() throws {
-        var seen = Set<String>()
-        for seed in 0..<2000 {
-            let length = [8, 20, 64][seed % 3], simple = seed % 2 == 0
-            let password = try run("password", "\(length) \(simple ? "simple" : "")", random: seeded(UInt64(seed)))
-            #expect(password.count == length)
-            #expect(password.contains(where: \.isUppercase) && password.contains(where: \.isLowercase) && password.contains(where: \.isNumber))
-            #expect(password.contains { !$0.isLetter && !$0.isNumber } == !simple, "\(password)")
-            if simple { #expect(!password.contains(where: "0O1lI".contains), "\(password)") }
-            seen.insert(password)
-        }
-        #expect(seen.count == 2000)
-        #expect(try run("password", "", random: PluginHost.randomBytes(for: try Self.manifest("password"))).count == 20)
-        for bad in ["7", "65", "words", "单词", "abc"] { #expect(throws: PluginScriptError.self) { try run("password", bad, random: seeded(1)) } }
-        #expect(throws: PluginScriptError.self) { try run("password", "") }
-        #expect(throws: PluginScriptError.self) { try run("password", "", random: [1, 2, 3]) }
-        #expect(throws: PluginScriptError.self) { try run("password", "", random: [UInt8](repeating: 255, count: 512)) }
     }
 
     @Test func readsTimestamps() throws {
@@ -212,22 +190,9 @@ import Testing
         #expect(wrong.isEmpty, "\(wrong.prefix(10))")
     }
 
-    @Test func writesPlaceholders() throws {
-        #expect(try run("lorem", "").hasPrefix("Lorem ipsum dolor sit amet, consectetur"))
-        #expect(try run("lorem", "3").components(separatedBy: "\n\n").count == 3)
-        #expect(try run("lorem", "3 sentences").split(separator: ".").count == 3)
-        #expect(try run("lorem", "20 words").split(separator: " ").count == 20)
-        #expect(try run("lorem", "5 words") == "Lorem ipsum dolor sit amet.")
-        #expect(try run("lorem", "5句", .chinese).split(separator: ".").count == 5)
-        #expect(try run("lorem", "zh 5句").split(separator: "。").count == 5)
-        #expect(try run("lorem", "中文 30词").filter { !"，。、".contains($0) }.count == 30)
-        #expect(try !run("lorem", "zh").contains("Lorem"))
-        for bad in ["0", "11", "x", "3 pages"] { #expect(throws: PluginScriptError.self, "\(bad)") { try run("lorem", bad) } }
-    }
-
     @Test func samplesAreTrue() throws {
         struct Samples: Decodable { var sample: [String: [[String]]] }
-        for name in ["case", "json", "base64", "timestamp", "lorem", "zone"] {
+        for name in ["json", "base64", "timestamp", "zone"] {
             let data = try Data(contentsOf: Self.plugins.appendingPathComponent("\(name)/plugin.json"))
             for (language, pairs) in try JSONDecoder().decode(Samples.self, from: data).sample {
                 for pair in pairs {
@@ -239,8 +204,8 @@ import Testing
     }
 
     @Test func severalLinesKeepTheirBreaks() throws {
-        for (name, input) in [("json", #"{"a":[1,2]}"#), ("lorem", "2"), ("case", "title a\nb")] {
-            let text = try run(name, input)
+        for (name, input) in [("json", #"{"a":[1,2]}"#), ("uuid", "2")] {
+            let text = try run(name, input, random: seeded(1))
             #expect(text.contains("\n") && CommandRunner.cleanOutput(Data(text.utf8)) == text, "\(name)")
         }
     }
@@ -248,7 +213,7 @@ import Testing
     @Test func tenThousandCharactersAreQuick() throws {
         let words = String(repeating: "helloWorld ", count: 910)
         let json = "[" + Array(repeating: #"{"a":"b","n":12.5}"#, count: 526).joined(separator: ",") + "]"
-        for (name, input) in [("case", "snake " + words), ("json", json), ("json", "\"" + String(repeating: "a", count: 10_000) + "\""),
+        for (name, input) in [("json", json), ("json", "\"" + String(repeating: "a", count: 10_000) + "\""),
                               ("base64", words), ("base64", "d " + Data(words.utf8).base64EncodedString())] {
             var best = Duration.seconds(10)
             for _ in 0..<5 {
