@@ -47,7 +47,7 @@ struct AutomaticUpdateAcceptanceTests {
         #expect(try server.decoded(server.manifest()).share == nil)
         var fields = server.manifest()
         fields["share"] = NSNull()
-        #expect(try server.decoded(fields).share == nil)
+        #expect(try server.decoded(fields).share == 0)
         for share in [1, 25, 100] {
             fields["share"] = share
             #expect(try server.decoded(fields).share == share)
@@ -58,7 +58,7 @@ struct AutomaticUpdateAcceptanceTests {
 
     @Test func aMalformedShareReadsAsZeroAndKeepsTheManifest() throws {
         let server = TestUpdateServer()
-        let values: [Any] = ["25", "", 12.5, true, [String: Int](), ["percent": 25], [25]]
+        let values: [Any] = [NSNull(), "25", "", 12.5, true, [String: Int](), ["percent": 25], [25]]
         for value in values {
             var fields = server.manifest()
             fields["share"] = value
