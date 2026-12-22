@@ -64,7 +64,8 @@ enum Tool079 {
                     sourceLocation: sourceLocation)
             #expect(!["TypeError", "ReferenceError", "SyntaxError", "RangeError", "InternalError"].contains { text.contains($0) },
                     "\(text)", sourceLocation: sourceLocation)
-            #expect(hasHan(text) == (language == .chinese), "@\(name) \(input.debugDescription) in \(language): \(text)",
+            let own = input.split(separator: " ").reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
+            #expect(hasHan(own) == (language == .chinese), "@\(name) \(input.debugDescription) in \(language): \(text)",
                     sourceLocation: sourceLocation)
             return text
         } catch {
