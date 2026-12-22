@@ -1,53 +1,19 @@
 import Foundation
 
 extension ICloudSyncEngine {
-    static func mergedCollections(_ plan: ICloudSync.Plan, local: [String: AIConfig.JSONValue], theirs: [String: ICloudSync.Entry]?,
-                                  replaced: inout [String]) -> [String: AIConfig.JSONValue] {
-        var merged: [String: AIConfig.JSONValue] = [:]
-        for (key, entry) in plan.merges where key != ICloudSync.jargonKey {
-            guard let mine = local[key], let icloud = entry.value else { continue }
-            if let result = plan.listMerged[key]?.value {
-                merged[key] = result
-            } else if key == ICloudSync.commandsKey {
-                let result = ICloudSync.mergedCommands(icloud, mine)
-                merged[key] = result.value
-                replaced = result.replaced
-            } else if key == ICloudSync.englishWordsKey {
-                let addedKey = ICloudSync.addedEnglishWordsKey
-                let added = (local[addedKey]?.strings ?? []) + (theirs?[addedKey]?.value?.strings ?? [])
-                merged[key] = ICloudSync.mergedEnglishWords(icloud, mine, added: added)
-            } else if key == ICloudSync.removedCandidatesKey {
-                merged[key] = ICloudSync.mergedWords(icloud, mine, key: { $0 })
-            } else {
-                merged[key] = key == ICloudSync.addedEnglishWordsKey
-                    ? ICloudSync.mergedWords(icloud, mine, key: EnglishWords.key) : ICloudSync.mergedWords(icloud, mine)
-            }
-        }
-        return merged
-    }
-
     static func recordApplied(_ applied: [String], plan: inout ICloudSync.Plan, after: [String: AIConfig.JSONValue],
                               incoming: [String: ICloudSync.Entry], local: [String: AIConfig.JSONValue], now: Date, mac: String) {
         for key in applied {
-            if let entry = plan.merges[key] {
-                if after[key] == entry.value, plan.listMerged[key] == nil {
-                    plan.entries[key] = entry
-                } else {
-                    let mine = plan.listMerged[key].map { $0.with(value: after[key]) }
-                        ?? ICloudSync.joinMerge(key, after[key], stamp: .init(modified: now, by: mac), with: entry)
-                    plan.outgoing[key] = mine
-                    plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: mac) : mine
-                }
-            } else if let entry = incoming[key] {
-                plan.entries[key] = entry.with(value: after[key])
+            guard let planned = plan.listMerged[key] ?? incoming[key] ?? plan.entries[key] else { continue }
+            var entry = planned.with(value: after[key])
+            let added = key == ICloudSync.englishWordsKey
+                && ICloudSync.addsWords(after[key], to: plan.listMerged[key]?.value ?? incoming[key]?.value ?? local[key])
+            if added {
+                let stamp = ICloudSync.Stamp(modified: max(now, planned.stamp.modified.addingTimeInterval(0.001)), by: mac)
+                entry = ICloudSync.change(key, after[key], stamp: stamp, on: planned)
             }
-            if key == ICloudSync.englishWordsKey, plan.merges[key] == nil,
-               ICloudSync.addsWords(after[key], to: incoming[key]?.value ?? local[key]) {
-                let mine = ICloudSync.change(key, after[key], stamp: .init(modified: now, by: mac),
-                                             on: incoming[key] ?? plan.entries[key])
-                plan.outgoing[key] = mine
-                plan.entries[key] = mine
-            }
+            if added || plan.listMerged[key] != nil { plan.outgoing[key] = entry }
+            plan.entries[key] = entry
         }
     }
 
@@ -58,39 +24,25 @@ extension ICloudSyncEngine {
 
     func off(_ config: Config, now: Date) -> Report {
         var state = ICloudSync.State.load(from: stateURL)
-        let pending = notedPending(config, in: state.synced, state: state, now: now)
-        if !state.synced.isEmpty, state.paused != state.synced || pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
+        let changed = changedLists(config, in: state.synced, state: state, now: now)
+        if !state.synced.isEmpty, state.paused != state.synced || !changed.isEmpty {
             state.paused = state.synced
-            state.pending = pending
+            state.entries.merge(changed) { _, new in new }
             try? state.write(to: stateURL)
         }
         return Report(outcome: .off)
     }
 
-    func notedPending(_ config: Config, in categories: Set<ICloudSync.Category>, state: ICloudSync.State, now: Date) -> [String: ICloudSync.Entry] {
-        ICloudSync.pending(local: ICloudSync.values(of: config, in: categories), known: state.entries, waited: state.pending,
-                           mac: state.macID, now: now, changedAt: configChangeDate(state))
-    }
-
-    static func syncsNormally(_ key: String, modes: [ICloudSync.Category: ICloudSync.Mode], records: [String: ICloudSync.Entry]) -> Bool {
-        let mode = ICloudSync.category(of: key).flatMap { modes[$0] }
-        return mode == .normal || mode == .rejoining && records[key] != nil
-    }
-
-    static func settleUploads(_ known: inout [String: ICloudSync.Entry], _ waited: inout [String: ICloudSync.Entry],
-                              remote: [String: ICloudSync.Entry]?, modes: [ICloudSync.Category: ICloudSync.Mode],
-                              records: [String: ICloudSync.Entry], mac: String) {
-        ICloudSync.settleUploads(known: &known, waited: &waited, remote: remote,
-                                 normal: { syncsNormally($0, modes: modes, records: records) },
-                                 synced: { ICloudSync.category(of: $0).map { modes[$0] != nil } ?? false }, mac: mac)
+    func changedLists(_ config: Config, in categories: Set<ICloudSync.Category>, state: ICloudSync.State, now: Date) -> [String: ICloudSync.Entry] {
+        ICloudSync.changedLists(ICloudSync.values(of: config, in: categories), known: state.entries, mac: state.macID, now: now,
+                                changedAt: configChangeDate(state))
     }
 
     func unavailable(_ config: Config, now: Date) -> Report {
         var state = ICloudSync.State.load(from: stateURL)
-        let pending = ICloudSync.pending(local: ICloudSync.values(of: config, in: config.iCloudSync.categories), known: state.entries,
-                                         waited: state.pending, mac: state.macID, now: now, changedAt: configChangeDate(state))
-        if pending.mapValues(\.stateJSON) != state.pending.mapValues(\.stateJSON) {
-            state.pending = pending
+        let changed = changedLists(config, in: config.iCloudSync.categories, state: state, now: now)
+        if !changed.isEmpty {
+            state.entries.merge(changed) { _, new in new }
             try? state.write(to: stateURL)
         }
         return Report(outcome: .unavailable)
@@ -111,25 +63,9 @@ extension ICloudSyncEngine {
         state.ownConfigWrite = nil
     }
 
-    func savedRecord(_ key: String, mode: ICloudSync.Mode, plan: ICloudSync.Plan, after: [String: AIConfig.JSONValue],
-                     read config: Config, in categories: Set<ICloudSync.Category>, local: [String: AIConfig.JSONValue],
+    func savedRecord(_ key: String, mode: ICloudSync.Mode, plan: ICloudSync.Plan, written: Bool,
                      state: ICloudSync.State) -> ICloudSync.Entry? {
-        if ICloudSync.listItemKey(key) != nil, let taken = snapshot(key, plan: plan, after: after, read: config, in: categories) {
-            return taken
-        }
-        if ICloudSync.listItemKey(key) != nil, let record = state.entries[key] { return record }
-        if mode != .normal, ICloudSync.mergedOnJoin.contains(key), let value = local[key] {
-            return ICloudSync.Entry(value: value, stamp: .joining(state.macID))
-        }
+        if ICloudSync.itemTimedKeys.contains(key) { return written ? plan.entries[key] : plan.kept[key] ?? state.entries[key] }
         return mode == .joining ? plan.kept[key] : state.entries[key]
-    }
-
-    func snapshot(_ key: String, plan: ICloudSync.Plan, after: [String: AIConfig.JSONValue], read config: Config,
-                  in categories: Set<ICloudSync.Category>) -> ICloudSync.Entry? {
-        if let theirs = plan.incoming[key] { return theirs.with(value: after[key]) }
-        guard let theirs = plan.merges[key] else { return nil }
-        let taken = ICloudSync.applying([key: theirs.value], to: config, environment: environment)
-        guard taken.applied.contains(key) else { return theirs }
-        return theirs.with(value: ICloudSync.values(of: taken.config, in: categories)[key])
     }
 }

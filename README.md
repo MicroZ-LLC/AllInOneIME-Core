@@ -49,9 +49,10 @@ needs to: [docs/input-session.md](docs/input-session.md).
 
 The core's iCloud sync (`ICloudSync`, `ICloudSyncEngine`) puts data in the user's own iCloud Drive (`AllInOneIME/`) and
 nowhere else; there is no server of ours. `settings.json` holds each synced setting with when it changed and a random id
-per Mac; a synced list also notes, for each Mac id, the latest change of that Mac its writer had seen. The lists that sync item by item
-also carry when each item last changed: each custom command by its name, each English word (with the learned words), and
-each hidden word, only while the sync of the hidden words is on. The jargon list and the recent questions are files
+per Mac. A synced list also carries when each of its items last changed (each custom command by its name, each word by its
+text, the hidden words only while their sync is on), when its order last changed, and its removals: a hash of each removed
+item (never its text) with the time, for 180 days and at most the newest 500 of a list. A hash hides the word from a
+reader, but whoever can read the file could test a guess against it. The jargon list and the recent questions are files
 beside it. The app's README (its Privacy section) is the description users read.
 
 ## Building and testing
