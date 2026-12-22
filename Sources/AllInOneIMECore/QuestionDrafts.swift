@@ -12,7 +12,7 @@ extension QuestionChat {
 
         public static func parse(_ text: String, complete: Bool, limit: Int = limit) -> (answer: String, versions: [String]) {
             let lines = settled(Self.lines(text), complete: complete)
-            return split(lines, scan(lines, limit: limit).blocks, unclosed: complete ? .shown : .hidden)
+            return split(lines, scan(lines, limit: limit, complete: complete).blocks, unclosed: complete ? .shown : .hidden)
         }
 
         enum Unclosed { case shown, hidden, closed }
@@ -38,7 +38,7 @@ extension QuestionChat {
         }
 
         public static func writing(_ text: String, complete: Bool) -> String? {
-            let all = Self.lines(text), lines = settled(all, complete: complete), (blocks, place) = scan(lines)
+            let all = Self.lines(text), lines = settled(all, complete: complete), (blocks, place) = scan(lines, complete: complete)
             let (answer, versions) = split(lines, blocks, unclosed: .closed)
             if let first = versions.first { return first }
             let mayOpen = lines.count < all.count && place == .answer
