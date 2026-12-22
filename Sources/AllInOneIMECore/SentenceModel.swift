@@ -19,6 +19,13 @@ public enum SentenceModel {
         RecordedSize.matches(sharedData.appendingPathComponent(fileName))
     }
 
+    public static let readAhead = FileReadAhead()
+
+    public static func followForReadAhead(sharedData: URL?) {
+        let present = sharedData.flatMap { isPresent(in: $0) ? $0 : nil }
+        readAhead.follow(present?.appendingPathComponent(fileName))
+    }
+
     public static func added(to patch: String?, sharedData: URL) -> String? {
         guard isPresent(in: sharedData) else { return patch }
         return (patch ?? FuzzyPinyin.marker + "\npatch:\n") + patchLines
