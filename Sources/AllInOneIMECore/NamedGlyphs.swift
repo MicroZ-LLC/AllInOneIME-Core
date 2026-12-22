@@ -81,17 +81,14 @@ public struct NamedGlyphs: Sendable {
         var rows = own.map { found($0, strong: true) }
         guard let entry else { return rows }
         var seen = Set(own)
-        let begun = Self.withoutWordGaps.contains(languages[section].name) ? [] : Self.begun(by: term, among: entry.also) { names[$0]?[section]?.lowercased() }
-        rows += (entry.named + begun).filter { seen.insert($0).inserted }.map { found($0, strong: true) }
-        guard own.count == 1 || Set(entry.named + entry.also).count <= Self.widest else { return rows }
+        let begun = Self.withoutWordGaps.contains(languages[section].name) ? [] : entry.also.compactMap { glyph in
+            names[glyph]?[section].map { (glyph: glyph, name: " " + $0.lowercased() + " ") }
+        }.filter { $0.name.contains(" " + term) }
+        let isNamed = !own.isEmpty || !entry.named.isEmpty || begun.contains { $0.name.contains(" " + term + " ") }
+        rows += (entry.named + begun.map(\.glyph)).filter { seen.insert($0).inserted }.map { found($0, strong: isNamed) }
+        guard begun.isEmpty, own.count == 1 || Set(entry.named + entry.also).count <= Self.widest else { return rows }
         rows += entry.also.filter { seen.insert($0).inserted }.map { found($0, strong: false) }
         return rows
-    }
-
-    private static func begun(by term: String, among glyphs: [String], name: (String) -> String?) -> [String] {
-        let names = glyphs.map { " " + (name($0) ?? "") + " " }
-        guard names.contains(where: { $0.contains(" " + term + " ") }) else { return [] }
-        return zip(glyphs, names).filter { $0.1.contains(" " + term) }.map(\.0)
     }
 
     private static let shared = Locked<NamedGlyphs?>(initialState: nil)
