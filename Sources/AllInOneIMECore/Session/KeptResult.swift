@@ -72,6 +72,8 @@ public final class KeptResultStore: @unchecked Sendable {
 
     public var isEmpty: Bool { locked { entry == nil } }
 
+    public var element: Int? { locked { entry?.ticket.element } }
+
     var clears: Int { locked { cleared } }
 
     public func clear() {
