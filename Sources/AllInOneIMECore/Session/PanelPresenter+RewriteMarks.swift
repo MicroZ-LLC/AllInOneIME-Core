@@ -20,14 +20,15 @@ extension PanelPresenter {
     static let rewriteNotesShown = 2
 
     func markingRewrites(_ model: PanelModel, _ composer: Composer) -> PanelModel {
-        guard composer.activeCommand?.preset == .improve, composer.isLevelTwo, !composer.showsSavedAnswer else { return model }
+        guard composer.activeCommand?.preset == .improve || composer.activeCommand == .edit, composer.isLevelTwo, !composer.showsSavedAnswer else { return model }
         let chat = composer.isQuestionChat
         let choices = chat ? composer.chatPicks : composer.choices
+        let typed = composer.activeCommand == .edit
         var model = model
         for (place, row) in model.rows.enumerated() {
             let index = chat ? row.choice : place
             guard !chat || row.chatLine == .version && !row.compact, let index, choices.indices.contains(index),
-                  choices[index].isComplete, choices[index].kind.isMarked else { continue }
+                  choices[index].isComplete, choices[index].kind.isMarked || typed && choices[index].kind != .original else { continue }
             model.rows[place].marks = marks(of: choices[index].text, shown: row.text, composer)
         }
         return model

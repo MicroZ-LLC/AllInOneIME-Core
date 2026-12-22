@@ -291,7 +291,7 @@ extension Composer {
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)
-        guard let selected = selectionInUse, !text.isEmpty else { return effects }
+        guard let selected = selectionFits ? selection?.text : nil, !text.isEmpty else { return effects }
         if let refusal = aiRefusal() { return effects + [.updateMarkedText, .notice(refusal)] }
         (draft, cursorTail) = ("\(commandTrigger)\(Command.edit.name) " + text, "")
         setLevelOnePhase()
