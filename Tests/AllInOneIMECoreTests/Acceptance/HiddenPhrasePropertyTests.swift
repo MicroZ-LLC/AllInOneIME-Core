@@ -193,15 +193,14 @@ struct HiddenPhrasePropertyTests {
         #expect(failures.isEmpty, "\(failures.count) of \(Self.cases.count): \(failures.prefix(failuresShown).joined(separator: "\n"))")
     }
 
-    private func count(_ piece: String, in text: String) -> Int { text.components(separatedBy: piece).count - 1 }
+    func count(_ piece: String, in text: String) -> Int { text.components(separatedBy: piece).count - 1 }
 
-    private func withoutLabelsTimesAndSpacing(_ text: String) -> String {
+    func withoutLabelsTimesAndSpacing(_ text: String) -> String {
         text.replacingOccurrences(of: speakerLabel, with: "").replacingOccurrences(of: transcriptTime, with: " ")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
-    @Test
-    func noCharacterOfALiteralOccurrenceGoesOut() throws {
+    @Test func noCharacterOfALiteralOccurrenceGoesOut() throws {
         try check { _, _, sent in
             let rest = sent.replacing(/\[ITEM_[0-9]+\]/, with: " ").replacingOccurrences(of: transcriptTime, with: " ")
                 .split(whereSeparator: \.isWhitespace)
@@ -210,8 +209,7 @@ struct HiddenPhrasePropertyTests {
         }
     }
 
-    @Test
-    func restoreGivesTheOriginalBack() throws {
+    @Test func restoreGivesTheOriginalBack() throws {
         try check { made, redaction, sent in
             let back = redaction.restore(sent)
             if made.splitOverTwoLines || made.timeMayStandInsideAMatch {
@@ -223,8 +221,7 @@ struct HiddenPhrasePropertyTests {
         }
     }
 
-    @Test
-    func hidingTwiceGivesTheSame() throws {
+    @Test func hidingTwiceGivesTheSame() throws {
         try check { made, redaction, sent in
             let again = redaction.hide(made.text)
             guard again == sent else { return "a second hide gave \(again.debugDescription)" }
@@ -234,10 +231,169 @@ struct HiddenPhrasePropertyTests {
         }
     }
 
-    @Test
-    func everyTranscriptTimeStaysInWhatGoesOut() throws {
+    @Test func everyTranscriptTimeStaysInWhatGoesOut() throws {
         try check { made, _, sent in
             count(transcriptTime, in: sent) == count(transcriptTime, in: made.text) ? nil : "a transcript time was lost or doubled"
         }
+    }
+}
+
+private struct Value {
+    var forms, heads, tails, insides: [String]
+}
+
+private let values: [[Value]] = [
+    [Value(forms: ["bob.smith@example.com"], heads: ["bob", "bob.smith", "bob.smith@example"],
+           tails: ["com", "example.com", "smith@example.com"], insides: ["smith", "smith@example"])],
+    [Value(forms: ["202-555-0147"], heads: ["202", "202-555"], tails: ["0147", "555-0147"], insides: ["555"]),
+     Value(forms: ["+1 202 555 0147"], heads: ["+1", "+1 202"], tails: ["0147", "555 0147"], insides: ["202 555"])],
+    [Value(forms: ["4111 1111 1111 1111"], heads: ["4111", "4111 1111"], tails: ["1111", "1111 1111"], insides: ["1111 1111"])],
+    [Value(forms: ["fake-zq7Rx-9vKp2-Lm4Tn-8bWc3"], heads: ["fake", "fake-zq7Rx"], tails: ["8bWc3", "Lm4Tn-8bWc3"],
+           insides: ["9vKp2"])],
+    [Value(forms: ["192.0.2.44"], heads: ["192", "192.0.2"], tails: ["44", "2.44"], insides: ["0.2"])],
+]
+private let neighbours = ["Project", "Falcon", "North", "Delta", "[May]", "[10:30]", "[2026-12-21]"]
+private let allDetectorKinds: Set<Redaction.Kind> = [.email, .phone, .card, .key, .ip]
+
+private struct OverlapCase {
+    var name: String
+    var words: [String] = []
+    var text = ""
+    var timeMayStandInsideAMatch = false
+    var sent = "", back = "", again = "", twice = ""
+    var settings: RedactionSettings { RedactionSettings(enabled: true, customWords: words) }
+}
+
+private struct OverlapBuilder {
+    var random: SeededGenerator
+    var fillers = 0
+
+    mutating func filler() -> String {
+        fillers += 1
+        return "q" + String(fillers).map { String(UnicodeScalar(UInt8(97 + ($0.wholeNumberValue ?? 0)))) }.joined()
+    }
+
+    func written(_ text: String, wide: Bool) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
+            let plain = wide && scalar.isASCII && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar))
+            return plain ? Unicode.Scalar(scalar.value + 0xFEE0) ?? scalar : scalar
+        }))
+    }
+
+    mutating func chunk(_ value: Value, _ made: inout OverlapCase) -> String {
+        let form = random.pick(value.forms), wide = random.oneIn(4)
+        let first = random.pick(neighbours), second = random.pick(neighbours)
+        var before: [String] = [], after: [String] = [], glued = ""
+        switch random.below(9) {
+        case 0: (made.words, before) = (made.words + ["\(first) \(random.pick(value.heads))"], [first])
+        case 1: (made.words, after) = (made.words + ["\(random.pick(value.tails)) \(first)"], [first])
+        case 2: made.words.append(random.pick(value.insides))
+        case 3: (made.words, before, after) = (made.words + ["\(first) \(form) \(second)"], [first], [second])
+        case 4: (made.words, glued) = (made.words + ["\(first):"], "\(first):")
+        case 5: (made.words, before) = (made.words + [first], [first])
+        case 6: (made.words, before) = (made.words + ["\(first) \(second)", "\(second) \(random.pick(value.heads))"], [first, second])
+        case 7: (made.words, after) = (made.words + ["\(random.pick(value.tails)) \(first)", "\(first) \(second)"], [first, second])
+        default: (before, after, made.words) = ([first], [second],
+            made.words + ["\(first) \(random.pick(value.heads))", "\(random.pick(value.tails)) \(second)"])
+        }
+        var parts = before.map { written($0, wide: wide) }
+        if !before.isEmpty, random.oneIn(4) {
+            parts.append(transcriptTime)
+            made.timeMayStandInsideAMatch = true
+        }
+        parts.append(written(glued + form, wide: wide))
+        return (parts + after.map { written($0, wide: wide) }).joined(separator: " ")
+    }
+
+    mutating func make(seed: UInt64, number: Int) -> OverlapCase {
+        fillers = 0
+        var made = OverlapCase(name: "seed \(seed) case \(number)")
+        var left = values.map { random.pick($0) }
+        var parts = [filler()]
+        while !left.isEmpty {
+            if random.oneIn(6) { parts += [transcriptTime, filler()] }
+            let value = left.remove(at: random.below(left.count))
+            parts += [chunk(value, &made), filler()]
+        }
+        made.text = parts.joined(separator: " ")
+        return made
+    }
+}
+
+@Suite
+struct HiddenPhraseOverValuePropertyTests {
+    private static let cases: [OverlapCase] = [7, 1_147, 48_151].flatMap { (seed: UInt64) in
+        var builder = OverlapBuilder(random: SeededGenerator(state: seed))
+        return (0..<200).map { builder.make(seed: seed, number: $0) }
+    }
+
+    private static let runs: [OverlapCase] = cases.compactMap { made in
+        guard var redaction = Redaction(made.settings), var fresh = Redaction(made.settings) else { return nil }
+        var run = made
+        run.sent = redaction.hide(made.text)
+        (run.back, run.again, run.twice) = (redaction.restore(run.sent), redaction.hide(made.text), fresh.hide(run.sent))
+        return run
+    }
+
+    private func check(_ problem: (OverlapCase) -> String?) {
+        let failures = Self.runs.compactMap { run in
+            problem(run).map { "\($0): \(run.name), \(run.words), \(run.text.debugDescription), sent \(run.sent.debugDescription)" }
+        }
+        #expect(Self.runs.count == Self.cases.count)
+        #expect(failures.isEmpty, "\(failures.count) of \(Self.runs.count): \(failures.prefix(failuresShown).joined(separator: "\n"))")
+    }
+
+    @Test func theGeneratedPhrasesReallyOverlapValuesOfEveryKind() {
+        var overlapping = 0
+        var overlapped: Set<Redaction.Kind> = []
+        for made in Self.cases {
+            let found = Redaction.find(made.text, settings: RedactionSettings(enabled: true))
+            #expect(Set(found.map(\.kind)) == allDetectorKinds, "a value is not detected: \(made.text.debugDescription)")
+            let phrases = Redaction.find(made.text, settings: GeneratedCase(seed: 0, number: 0, phrases: made.words.map { [$0] }).settings).map(\.range)
+            let partly = found.filter { value in
+                phrases.contains {
+                    NSIntersectionRange($0, value.range).length > 0 && NSUnionRange($0, value.range).length > max($0.length, value.range.length)
+                }
+            }
+            overlapped.formUnion(partly.map(\.kind))
+            if !partly.isEmpty { overlapping += 1 }
+        }
+        #expect(overlapping >= 300, "only \(overlapping) cases hold a phrase that overlaps a value in part")
+        #expect(overlapped == allDetectorKinds, "no phrase overlaps some kind: \(overlapped)")
+    }
+
+    @Test func noCharacterOfAPhraseOrAValueGoesOut() {
+        check { run in
+            let rest = run.sent.replacing(/\[(EMAIL|PHONE|CARD|KEY|IP|ITEM)_[0-9]+\]/, with: " ")
+                .replacingOccurrences(of: transcriptTime, with: " ").split(whereSeparator: \.isWhitespace)
+            let leaked = rest.filter { $0.wholeMatch(of: /q[a-j]+/) == nil }
+            return leaked.isEmpty ? nil : "went out: \(leaked)"
+        }
+    }
+
+    @Test func restoreGivesTheOriginalBack() {
+        let other = HiddenPhrasePropertyTests()
+        check { run in
+            let same = run.timeMayStandInsideAMatch
+                ? other.withoutLabelsTimesAndSpacing(run.back) == other.withoutLabelsTimesAndSpacing(run.text)
+                    && other.count(transcriptTime, in: run.back) == other.count(transcriptTime, in: run.text)
+                : Array(run.back.utf16) == Array(run.text.utf16)
+            return same ? nil : "restored \(run.back.debugDescription)" }
+    }
+
+    @Test func hidingTwiceGivesTheSame() {
+        check { run in
+            guard run.again == run.sent else { return "a second hide gave \(run.again.debugDescription)" }
+            return run.twice == run.sent ? nil : "hiding what goes out gave \(run.twice.debugDescription)"
+        }
+    }
+
+    @Test(arguments: ["Falcon bob", "North Delta Falcon bob"]) func aPhraseThatOverlapsAnAddressInPartLetsNeitherGoOut(phrase: String) throws {
+        let text = "Ask \(phrase)@example.com today"
+        var redaction = try #require(Redaction(RedactionSettings(enabled: true, customWords: [phrase])))
+        let sent = redaction.hide(text)
+        let pieces = phrase.split(separator: " ").map(String.init) + ["@", "example", "com"]
+        #expect(pieces.allSatisfy { !sent.contains($0) }, "went out: \(sent)")
+        #expect(redaction.restore(sent) == text)
     }
 }
