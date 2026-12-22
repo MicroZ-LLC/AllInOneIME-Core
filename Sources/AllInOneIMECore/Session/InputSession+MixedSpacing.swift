@@ -14,7 +14,7 @@ struct MixedSpacingMessages {
 }
 
 extension InputSession {
-    private var mixedSpacingApplies: Bool {
+    var mixedSpacingApplies: Bool {
         !secureInputActive() && passwordField != .yes && !field.secure && !field.terminal
             && !EnglishWords.isRemote(field.app) && !PasswordManagers.contains(field.app) && !CodeEditors.contains(field.app)
             && !composer.coding && composer.input == .language(.chinese) && composer.pinyinScheme.isPinyin
@@ -23,8 +23,8 @@ extension InputSession {
     func wantsMixedSpace(_ picked: String) -> Bool {
         guard mixedSpacingApplies, services.learned.spacesMixedText, !autoLanguage.mixed.refusedHere else { return false }
         guard !composer.draft.isEmpty || composer.isLevelTwo else {
-            return MixedSpacing.isEdge(before: knownBefore, afterEnglishPick: autoLanguage.mixed.afterEnglishPick,
-                                       picked: picked)
+            guard let before = autoLanguage.caretText.before else { return false }
+            return MixedSpacing.isEdge(before: before, afterEnglishPick: autoLanguage.mixed.afterEnglishPick, picked: picked)
         }
         let before = composer.textBeforeTyping
         let last = englishWords?.mixed.lastPick
@@ -35,9 +35,10 @@ extension InputSession {
     func followMixedSpacing(_ inserted: String) {
         let commit = englishWords?.mixed.takeCommit()
         guard mixedSpacingApplies else { return autoLanguage.mixed.moved() }
+        let before = autoLanguage.caretText.before
         let seen = autoLanguage.mixed.put(inserted, picked: commit?.picked ?? false, spaceAdded: commit?.spaced ?? false,
-                                          before: knownBefore)
-        guard let seen, let change = services.learned.mixedSpacing(seen) else { return }
+                                          before: before)
+        guard before != nil, let seen, let change = services.learned.mixedSpacing(seen) else { return }
         perform([.notice(MixedSpacingMessages(language: UIText.language).told(change))])
     }
 }

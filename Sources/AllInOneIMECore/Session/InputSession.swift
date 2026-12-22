@@ -226,7 +226,7 @@ public final class InputSession {
         body()
         depth -= 1
         guard depth == 0 else { return [] }
-        if autoLanguage.writes.takeLost() { forgetKnownText() }
+        if autoLanguage.writes.takeLost() { followOurInsert() }
         followPreedit()
         defer { outputs = [] }
         return outputs
@@ -587,7 +587,7 @@ public final class InputSession {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
         wants.formUnion(digitPunctuationWants(for: key, context: context))
-        wants.formUnion(selectionWants(for: key))
+        wants.formUnion(caretTextWants(for: key, given: context, mayRead: mayRead))
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
     }
@@ -602,9 +602,9 @@ public final class InputSession {
     private func key(_ event: KeyEvent, _ context: FieldContext) -> Bool {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
-        prepareKeyField(context)
+        prepareKeyField(context, keepsText: !readsTextOnlyForSpacing(event, context))
         lastTypedBeforeKey(context)
-        forgetIfTypingOverSelection(context)
+        followFieldBeforeKey(context)
         if context.secure || field.secure {
             secureKey = true
             defer { secureKey = false }

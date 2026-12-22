@@ -20,6 +20,7 @@ struct AutoLanguageField {
     var before: String?
     var carried = false
     var mixed = MixedSpacingTracker()
+    var caretText = CaretText()
     var writes = FieldWrites()
 }
 
@@ -85,6 +86,7 @@ extension InputSession {
         takeConversation(key, titleKey: titleKey, read: read)
         if let before {
             setBefore(before)
+            autoLanguage.caretText.started(after: before)
             followBefore()
         }
         guard !autoLanguage.userSwitched, !composer.isComposing else { return }
@@ -148,23 +150,31 @@ extension InputSession {
         if inserted.isEmpty, !handled, key.printableText == nil {
             if key.key == .backspace, Self.movesInField(key) {
                 autoLanguage.mixed.backspace()
+                autoLanguage.caretText.deletedBack()
             } else {
                 autoLanguage.mixed.moved()
+                autoLanguage.caretText.lost()
             }
             if key.key == .backspace, Self.movesInField(key), let known = knownBefore {
                 setBefore(String(known.dropLast()))
             } else {
                 setBefore(nil)
             }
-            if key.key == .enter || key.key == .keypadEnter { autoLanguage.typed = false }
+            if key.key == .enter || key.key == .keypadEnter {
+                autoLanguage.typed = false
+                autoLanguage.caretText.lineStarted()
+            }
             if !Self.movesInField(key) { rereadConversation(after: Self.conversationRereadDelay) }
         }
+        dropCaretTextAfterWord()
         followBefore()
     }
 
     func autoLanguagePut(_ inserted: String) {
         autoLanguage.writes.followed(inserted)
         followMixedSpacing(inserted)
+        autoLanguage.caretText.put(inserted)
+        dropCaretTextAfterWord()
         autoLanguage.typed = true
         autoLanguage.typedCount += 1
         setBefore((knownBefore ?? "") + inserted)
@@ -188,12 +198,14 @@ extension InputSession {
     func forgetKnownText() {
         _ = englishWords?.mixed.takeCommit()
         autoLanguage.mixed.moved()
+        autoLanguage.caretText.lost()
         setBefore(nil)
         followBefore()
     }
 
     func autoLanguageClicked() {
         forgetKnownText()
+        autoLanguage.caretText.wasClicked()
         rereadConversation(after: Self.conversationRereadDelay)
     }
 
