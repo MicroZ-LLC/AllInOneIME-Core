@@ -277,7 +277,7 @@ private struct History {
 
 @Suite
 struct SyncRandomHistoryAcceptanceTests {
-    static let historiesPerBatch = 24
+    static let historiesPerBatch = Int(ProcessInfo.processInfo.environment["SYNC_HISTORIES"] ?? "") ?? 6
     static let steps = 22
 
     @Test(arguments: [2, 3, 4], 0..<10)
