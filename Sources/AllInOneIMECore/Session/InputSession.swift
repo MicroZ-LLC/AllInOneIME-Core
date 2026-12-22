@@ -57,7 +57,7 @@ public final class InputSession {
     lazy var shiftHold = TranslateMode.ShiftHold(now: { [weak self] in self?.services.uptime() ?? 0 },
                                                  pointer: { [weak self] in self?.services.suggestions.pointer() ?? .zero },
                                                  stickyKeys: { [weak self] in self?.services.suggestions.stickyKeys() ?? false })
-    private var secureNoticeShown = false
+    var secureNoticeShown = false
     private var secureKey = false
     private var passwordFieldRefusal: String?
     var keyContext: FieldContext?
