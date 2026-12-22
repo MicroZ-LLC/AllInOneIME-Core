@@ -11,6 +11,11 @@ They're under the MIT license there and here, like the rest of [AllInOneIME-plug
 | `@bsky` | link | Opens Bluesky's composer: `https://bsky.app/intent/compose?text=…` |
 | `@weibo` | link | Opens Weibo's share page: `https://service.weibo.com/share/share.php?title=…` |
 | `@xe` | script | Converts currencies: `@xe 100 USD CNY` → `100 USD = 670.69 CNY (1 USD = 6.7069 CNY · 2026-10-11)` |
+| `@json` | script | Indents JSON, or makes it one line with `min` |
+| `@base64` | script | Encodes text as Base64; `decode` turns it back |
+| `@uuid` | script | Random (version 4) or time-ordered (version 7) UUIDs |
+| `@timestamp` | script | Unix time to date and time, and back |
+| `@zone` | script | The time in another city, with summer time |
 | `@github` | script | GitHub issues as you type (`#12` → `#1234 Fix login`, Tab inserts; only numbers are looked up), and `@github <words>` searches their titles in your repositories |
 
 A `link` plugin runs no code: the text after the command is put into the address and the page opens in
@@ -69,6 +74,57 @@ about 30 currencies). One request a run (two when the first fails).
   end it early: quote them, `@xe「1000 日元 人民币」`.
 - What's typed after `@xe` starts in Latin (like every script plugin); Chinese names work when typed in Chinese or
   inside 「…」.
+
+## The offline tools
+
+`case`, `json`, `base64`, `uuid`, `password`, `timestamp`, `zone` and `lorem` list no `hosts`: nothing leaves the
+computer. They need AllInOneIME 0.7.9. Results with several lines keep their line breaks, except in a terminal, where
+a command's result is put on one line. What's typed reaches a script with full-width punctuation turned into
+half-width (`，` → `,`, `“` → `"`), as for every plugin that starts in Latin. A plugin's name is lowercase letters and
+digits, a letter first, at most 24.
+
+## @json
+
+`@json {"a":1}` indents by 2; `@json min …` (压缩) makes one line. The text is re-spaced, never parsed into numbers:
+key order, big numbers and spellings such as `1.0` or `1e5` stay as typed. Invalid JSON gives the line, the column and
+what was expected. At most 200 levels of nesting.
+
+## @base64
+
+`@base64 hello` → `aGVsbG8=` (of the text's UTF-8). `@base64 decode aGVsbG8=` (`d`, 解码) → `hello`; the URL-safe
+alphabet, missing padding and line breaks are accepted.
+
+## @uuid
+
+`@uuid` gives one version 4 UUID; a number from 1 to 20 gives that many, one a line; `v7` gives version 7; `upper`
+(大写) gives capitals.
+
+## @timestamp
+
+`@timestamp` is now, in seconds (`ms`, 毫秒: milliseconds). Digits give the local date and time with the UTC offset
+(up to 11 digits are seconds, 12 to 14 milliseconds, 15 and 16 microseconds). A date (`2026-12-22 15:00`, or ISO with
+`Z` or an offset) gives seconds.
+
+## @zone
+
+`@zone 3pm beijing la` → `15:00 Beijing = 23:00 Los Angeles (-1 day)`; with one place, from the local time to it;
+without a time, now. A date (`2026-07-01`, `7月1日`, `tomorrow`) may be added. About 90 cities in Chinese and English,
+the usual abbreviations and `UTC+8`. `CST` is China's in Chinese and US Central in English, and the result says so.
+Summer time follows the US, EU, Australian, New Zealand and Chilean rules for the date asked; Vancouver, Calgary and
+Edmonton stop changing their clocks from March 2026. The rules are today's: dates before 2008 (Chile: 2023) may be an
+hour off.
+
+## Input as it is (`exact`)
+
+What is typed after a script plugin's command has its full-width punctuation made half-width (`，` becomes `,`). With
+`"exact": true` in its `plugin.json` the script gets the text as it is; typing still starts in Latin.
+
+## Random bytes (`random`)
+
+A script plugin with `"random": true` in its `plugin.json` gets `context.random`: 512 integers from 0 to 255 from the
+system's secure generator, made new in the plugin's own process for each run. They are never passed on a command line,
+logged, cached or saved. Other plugins have no `context.random`. A script must throw when it runs out, never fall back
+to `Math.random`.
 
 ## Installing one by hand
 
