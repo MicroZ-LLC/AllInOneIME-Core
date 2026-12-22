@@ -357,6 +357,15 @@ struct ClipboardCleanPasteAcceptanceTests {
         }
     }
 
+    @Test(arguments: ["zh-Hant", "de", "es", "fr", "ja", "ko", "pt-BR"])
+    func theHintIsTranslated(_ language: String) throws {
+        let tables = try SettingsFromPanelAcceptanceTests.catalogTables()
+        for key in ["%@ remove formatting", "%@ show original"] {
+            let text = try #require(tables[language]?[key])
+            #expect(text.hasPrefix("%@ ") && text != key, "\(text)")
+        }
+    }
+
     @Test(arguments: ["zh-Hans", "en", "zh-Hant", "de", "es", "fr", "ja", "ko", "pt-BR"])
     func theHintIsThereInEveryInterfaceLanguage(_ language: String) async {
         await withInterfaceLanguage(language) {
@@ -365,7 +374,6 @@ struct ClipboardCleanPasteAcceptanceTests {
             let hint = parts.count > 1 ? parts[1] : ""
             #expect(hint.hasPrefix("⌥ "), "\(parts)")
             if language == "zh-Hans" { #expect(hint == "⌥ 去掉格式") }
-            if language != "en" { #expect(hint != "⌥ remove formatting") }
             tap(h)
             let back = h.panel?.footer.components(separatedBy: " · ") ?? []
             let shown = back.count > 1 ? back[1] : ""
