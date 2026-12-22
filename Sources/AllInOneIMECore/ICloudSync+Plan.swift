@@ -111,10 +111,15 @@ extension ICloudSync {
             plan.replaced = replacedNames(input.value, by: same ? theirs.value : merged.value)
         }
         if same { return plan.take(key, other, keeping: mine, over: input.value) }
+        if theirs.removals == nil, merged.value == theirs.value {
+            (merged.stamp, merged.base) = (theirs.stamp, theirs.base)
+            if merged.removals?.isEmpty == true { merged.removals = nil }
+            return plan.take(key, merged, keeping: mine, over: input.value)
+        }
         if mine.stamp > theirs.stamp, sameList(key, merged, mine, now: input.now) {
             (merged.stamp, merged.base) = (mine.stamp, mine.base)
         } else {
-            merged.base = changeBase(key, input.record)
+            merged.base = listBase(key, input.record)
         }
         if merged.value == input.value {
             (plan.entries[key], plan.outgoing[key]) = (merged, merged)

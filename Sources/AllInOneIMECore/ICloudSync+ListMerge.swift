@@ -12,7 +12,7 @@ extension ICloudSync {
     static let keptRemovals = 500
 
     static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?) -> Entry {
-        var entry = Entry(value: value, stamp: stamp, base: changeBase(key, record))
+        var entry = Entry(value: value, stamp: stamp, base: listBase(key, record))
         guard itemTimedKeys.contains(key) else { return entry }
         let was = ListSide(key, record?.value), now = ListSide(key, value)
         entry.itemTimes = now.times { id, item in
@@ -35,6 +35,10 @@ extension ICloudSync {
         return entry
     }
 
+    static func listBase(_ key: String, _ record: Entry?) -> Stamp? {
+        itemTimedKeys.contains(key) && record?.stamp.isJoining != true && record?.removals != nil ? nil : changeBase(key, record)
+    }
+
     static func joiningList(_ key: String, _ value: AIConfig.JSONValue, mac: String) -> Entry {
         var entry = Entry(value: value, stamp: .joining(mac), itemTimes: ListSide(key, value).times { _, _ in unknownTime })
         entry.removals = [:]
@@ -47,6 +51,13 @@ extension ICloudSync {
         let recorded = ListSide(key, record?.value).items
         out.itemTimes = ListSide(key, theirs.value).times { id, item in
             theirs.itemTimes?[id] ?? (recorded[id] == item ? nil : theirs.time(of: id))
+        }
+        if theirs.removals == nil, let record {
+            let sawAll = theirs.base == record.stamp || theirs.stamp.by == record.stamp.by
+            let sawUntil = theirs.base.flatMap { $0 == record.base ? $0.modified : nil } ?? .distantPast
+            let left = Set(ListSide(key, theirs.value).ids)
+            let removed = recorded.keys.filter { !left.contains($0) && (sawAll || knownTime(of: $0, in: record) <= sawUntil) }
+            out.removals = removed.isEmpty ? nil : Dictionary(removed.map { (removalHash(key, $0), theirs.stamp.modified) }, uniquingKeysWith: max)
         }
         return out
     }
@@ -93,7 +104,7 @@ extension ICloudSync {
 
     static func removalHash(_ key: String, _ id: String) -> String {
         let digits = Array("0123456789abcdef".utf8)
-        let hash = SHA256.hash(data: Data(("AllInOneIME sync removal " + key + "\n" + id).utf8)).prefix(16)
+        let hash = SHA256.hash(data: Data(("AllInOneIME sync removal " + key + "\n" + id.precomposedStringWithCanonicalMapping).utf8)).prefix(16)
         return String(decoding: hash.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] }, as: UTF8.self)
     }
 

@@ -51,7 +51,8 @@ The core's iCloud sync (`ICloudSync`, `ICloudSyncEngine`) puts data in the user'
 nowhere else; there is no server of ours. `settings.json` holds each synced setting with when it changed and a random id
 per Mac. A synced list also carries when each of its items last changed (each custom command by its name, each word by its
 text, the hidden words only while their sync is on), when its order last changed, and its removals: a hash of each removed
-item (never its text) with the time, for 180 days and at most the newest 500 of a list. A hash hides the word from a
+item (never its text) with the time, at most the newest 500 of a list; one older than 180
+days is ignored, and leaves the file when that list next changes. A hash hides the word from a
 reader, but whoever can read the file could test a guess against it. The jargon list and the recent questions are files
 beside it. The app's README (its Privacy section) is the description users read.
 
