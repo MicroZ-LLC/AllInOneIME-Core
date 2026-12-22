@@ -41,11 +41,12 @@ struct ReplyMarksControlBlockAcceptanceTests {
         await Self.expect(block + "\n<reply>A</reply>\n<reply>B</reply>", gives: ["A", "B"], requests: 2)
     }
 
-    @Test(arguments: ["<thinking>", "<think>", "<reasoning>"])
+    @Test(arguments: ["<thinking>", "<think>", "<reasoning>", "<THINKING>", "< Think >"])
     func aControlBlockNeverClosedHoldsEverythingAfterIt(_ open: String) async {
         await Self.expect(open + "\n" + Self.drafts, gives: [], requests: 2)
         await Self.expect("<reply>A</reply>\n" + open + "\n" + Self.drafts, gives: ["A"], requests: 2)
         await Self.expect(Self.real + "\n" + open + "\n" + Self.drafts, gives: ["A", "B", "C"], requests: 1)
+        await Self.expect(open + " is a tag</reply>\n" + Self.drafts, gives: [], requests: 2)
     }
 
     @Test(arguments: ["<thinking/>", "<thinking />", "<think/>", "</thinking>", "<thinkingcap>", "<think-aloud>"])
@@ -59,6 +60,134 @@ struct ReplyMarksControlBlockAcceptanceTests {
         await Self.expect(Marks.marked([reply, "B", "C"]), gives: [reply, "B", "C"], requests: 1)
         for block in Self.blocks.prefix(2) {
             await Self.expect("<reply>\(reply)</reply>\n\(block)\n<reply>B</reply>\n<reply>C</reply>", gives: [reply, "B", "C"], requests: 1)
+        }
+    }
+
+    static let draft = "<reply>Draft</reply>"
+
+    static func expectNoRow(fromAReplyOf contents: String, sourceLocation: SourceLocation = #_sourceLocation) async {
+        let reply = "<reply>\(contents)</reply>"
+        for (answer, rows) in [(reply, []), (reply + "\n" + real, ["A", "B", "C"]), ("<reply>" + contents + real, ["A", "B", "C"]),
+                               ("<reply>A</reply>\n" + reply + "\n<reply>B</reply>\n<reply>C</reply>", ["A", "B", "C"])] {
+            await expect(answer, gives: rows, requests: 2, sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test(arguments: [
+        ("<thinking>", "</thinking>"), ("<think>", "</think>"), ("\n  <reasoning>", "</reasoning>\n "), ("<THINKING>", "</Thinking>"),
+        ("<thinking >", "</thinking >"), ("< Thinking >", "< / THINKING >"), ("<thinking type=\"long\">", "</thinking>"),
+    ])
+    func aControlBlockThatOpensAReplyHidesTheMarksItHolds(_ open: String, _ close: String) async {
+        for inside in [Self.draft, "\nLet me see.\n\(Self.drafts)\n", "<reply>Draft", "Draft</reply>", "<Reply >Draft</ REPLY>"] {
+            await Self.expectNoRow(fromAReplyOf: open + inside + close)
+        }
+    }
+
+    @Test(arguments: [
+        "<thinking>\(draft)</thinking><think>\(draft)</think>", "<thinking>\(draft)</thinking>\n<thinking>\(draft)</thinking>",
+        "<reasoning_effort>10</reasoning_effort>\n<thinking>\(draft)</thinking>",
+        "<thinking>\(draft)<think>\(draft)</think>\(draft)</thinking>", "<think>\(draft)<thinking>\(draft)</thinking>\(draft)</think>",
+        "<Reasoning ><reasoning_effort>10</reasoning_effort>\(draft)</REASONING >",
+        "<thinking><reflection>\(draft)</reflection>\(draft)</thinking>",
+    ])
+    func twoControlBlocksThatOpenAReplyHideTheMarksTheyHold(_ blocks: String) async {
+        await Self.expectNoRow(fromAReplyOf: blocks)
+    }
+
+    @Test func aControlBlockInOneOfTheSameNameHidesTheMarksOfBoth() async {
+        await Self.expectNoRow(fromAReplyOf: "<thinking><thinking>\(Self.draft)</thinking>\(Self.draft)</thinking>")
+    }
+
+    @Test func aControlBlockWhoseWordsNameItsOwnTagEndsWhereItCloses() async {
+        await Self.expect("<thinking>I use <thinking> here.</thinking>\n" + Self.real, gives: ["A", "B", "C"], requests: 1)
+        #expect(!AnswerTags.isTagsOnly("<thinking>I use <thinking> here.</thinking> It is 4.", request: ["what is 2 + 2"]))
+    }
+
+    static func expectOnlyItsReply(_ reply: String, sourceLocation: SourceLocation = #_sourceLocation) async {
+        for (before, after) in [([], ["B", "C"]), (["A"], ["B", "C"]), (["A"], ["B"]), (["A", "B"], []), ([], [])] {
+            let answer = [Marks.marked(before), reply, Marks.marked(after)].joined(separator: "\n")
+            await expect(answer, gives: before + after, requests: 2, sourceLocation: sourceLocation)
+            expectEveryPrefix(of: answer, showsOnly: before, sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test(arguments: ["<think>", "<THINKING>", "<Reasoning >", "< Thinking >", "<thinking type=\"long\">"])
+    func aControlTagNeverClosedThatOpensAReplyTakesOnlyThatReply(_ open: String) async {
+        for inside in ["", " is a tag", "\nLet me see.\n", "<reply>Draft", "\nLet me see.\n<REPLY >Draft"] {
+            await Self.expectOnlyItsReply("<reply>\(open)\(inside)</reply>")
+            await Self.expectOnlyItsReply("<Reply >\n\(open)\(inside)</ REPLY>")
+        }
+        await Self.expectOnlyItsReply("<reply>\(open) is a tag</reply>\n<reply>\(open) is one too</reply>")
+        await Self.expectOnlyItsReply("<reply><reflection>\(Self.draft)</reflection>\n\(open) is a tag</reply>")
+        await Self.expect("<reply>\(open)\(Self.draft)<reply>B</reply>", gives: ["B"], requests: 2)
+        await Self.expect(Marks.marked(["A", "B"]) + "\n<reply>\(open) is a tag", gives: ["A", "B"], requests: 2)
+    }
+
+    @Test func aControlTagNeverClosedThatTheRequestNamesIsText() {
+        let answer = Marks.marked(["<think> is a tag", "B", "C"])
+        let named = ReplyParser.parse(answer, isFinal: true, request: ["what is <think>"]).map(\.text)
+        #expect(named == ["<think> is a tag", "B", "C"], "\(named)")
+        let other = ReplyParser.parse(answer, isFinal: true, request: ["what is <thinking>"]).map(\.text)
+        #expect(other == ["B", "C"], "\(other)")
+    }
+
+    static let overlapping = [
+        ("thinking", "think"), ("thoughts", "thought"), ("reasoning_effort", "reasoning"), ("thinking_budget", "thinking"), ("thinking_budget", "think"),
+    ].flatMap { [$0, ($0.1, $0.0)] }
+
+    static func requests(naming tag: String) -> [String] {
+        ["wrap it in <\(tag)>", "wrap it in <\(tag)> please", "use <\(tag) > here", "start with <\(tag)/> now", "what is <\(tag)", "<\(tag.uppercased())>why</\(tag)>"]
+    }
+
+    @Test(arguments: overlapping)
+    func aRequestThatNamesATagAllowsNoOtherThatOverlapsIt(_ named: String, _ other: String) {
+        for request in Self.requests(naming: named) {
+            func rows(_ text: String, final: Bool = true) -> [String] { ReplyParser.parse(text, isFinal: final, request: [request]).map(\.text) }
+            for block in ["<\(other)>\(Self.draft)</\(other)>", "<reply><\(other)>x</\(other)></reply>", "<reply><\(other)>\(Self.draft)</\(other)></reply>"] {
+                for length in 0...block.count {
+                    let cut = String(block.prefix(length)), shown = rows(cut, final: false)
+                    #expect(shown.isEmpty, "\(request): \(cut) shows \(shown)")
+                }
+                #expect(rows(block).isEmpty, "\(request): \(block) gives \(rows(block))")
+                #expect(rows(block + Self.real) == ["A", "B", "C"], "\(request): \(block) before three gives \(rows(block + Self.real))")
+            }
+            let half = rows("<reply><\(other)>\(Self.draft)</\(other)><th", final: false)
+            #expect(half.isEmpty, "\(request): a tag half arrived after <\(other)> shows \(half)")
+            let asked = "<\(named)>x</\(named)>"
+            #expect(rows("<reply>\(asked)</reply>") == [asked], "\(request): \(rows("<reply>\(asked)</reply>"))")
+            #expect(rows("<\(named)>\(Self.draft)</\(named)>") == ["Draft"], "\(request): \(rows("<\(named)>\(Self.draft)</\(named)>"))")
+        }
+        let both = ["compare <\(named)> and <\(other)>"]
+        for tag in [named, other] {
+            let text = "<\(tag)>x</\(tag)>"
+            #expect(ReplyParser.parse("<reply>\(text)</reply>", isFinal: true, request: both).map(\.text) == [text])
+            #expect(!AnswerTags.isTagsOnly(text, request: both))
+        }
+    }
+
+    @Test(arguments: overlapping)
+    func inEveryCommandARequestThatNamesATagAllowsNoOtherThatOverlapsIt(_ named: String, _ other: String) {
+        for request in Self.requests(naming: named) {
+            for text in ["<\(other)>Let me see.</\(other)>", "<\(other)/>", "<\(other)>Let me see."] {
+                #expect(AnswerTags.isTagsOnly(text, request: [request]), "\(request): \(text)")
+            }
+            for text in ["<\(named)>Let me see.</\(named)>", "<\(named)/>", "<\(named)>Let me see."] {
+                #expect(!AnswerTags.isTagsOnly(text, request: [request]), "\(request): \(text)")
+            }
+        }
+    }
+
+    @Test(arguments: overlapping)
+    func aControlBlockThatHoldsATagThatOverlapsItsNameIsOnlyTags(_ outer: String, _ inner: String) {
+        let text = "<\(outer)>Let me see. <\(inner)>Hm.</\(inner)> OK.</\(outer)>"
+        #expect(AnswerTags.isTagsOnly(text, request: ["what is rust"]), "\(text)")
+    }
+
+    @Test func aTagThatOverlapsTheOneInTheIntentMakesNoReply() async {
+        for (named, other) in Self.overlapping {
+            let answer = Marks.marked(["<\(other)>why</\(other)>", "B", "C"]), model = ReplyMarksModel([.answer(answer), .answer(answer)])
+            let outcome = await Marks.ask(Marks.converter(model), Prompt.replyMessage(ReplyContext(intent: "wrap it in <\(named)>", message: "Lunch?")))
+            #expect(Marks.rows(outcome) == ["B", "C"] && model.requests.count == 2, "\(named), \(other): \(outcome)")
         }
     }
 

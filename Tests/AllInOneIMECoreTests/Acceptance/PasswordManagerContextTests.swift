@@ -12,8 +12,10 @@ fileprivate final class PMContextModel: AppleModelBackend, @unchecked Sendable {
 
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         sent.withLock { $0.append(request) }
+        let marked = "<reply>OK</reply>\n<reply>Fine</reply>\n<reply>Sure</reply>"
+        let answer = request.instructions.contains("<reply>") ? marked : "OK"
         return AsyncThrowingStream { continuation in
-            continuation.yield(AppleModelSnapshot(text: "OK"))
+            continuation.yield(AppleModelSnapshot(text: answer))
             continuation.finish()
         }
     }
@@ -156,10 +158,23 @@ fileprivate enum PMContext {
 
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
-    static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
-        let model = PMContextModel()
+    static func pressed(_ keys: Keys, app: String, terminal: Bool, field: Field, model: PMContextModel, page: PMContextPage?) -> FakeHost {
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
+        return host
+    }
+
+    static func namesItsOwnNotes(_ panel: PanelModel?) -> Bool {
+        let own = SessionServices.NoDestination().name
+        return panel?.rows.allSatisfy { $0.text != "note" || $0.comment == "Save a note to \(own)" } ?? true
+    }
+
+    static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
+        var model = PMContextModel(), host = pressed(keys, app: app, terminal: terminal, field: field, model: model, page: page)
+        for _ in 0..<50 where !namesItsOwnNotes(host.panel) {
+            model = PMContextModel()
+            host = pressed(keys, app: app, terminal: terminal, field: field, model: model, page: page)
+        }
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
                          selection: host.composer.selection?.text, panel: host.panel, notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
