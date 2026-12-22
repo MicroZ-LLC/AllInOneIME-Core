@@ -9,7 +9,11 @@ public struct FieldTicket: Equatable, Sendable {
         self.caret = caret
     }
 
-    public func isSameField(as asked: FieldTicket, sameSession: Bool) -> Bool { false }
+    public func isSameField(as asked: FieldTicket, sameSession: Bool) -> Bool {
+        if element != nil || asked.element != nil { return element == asked.element }
+        guard sameSession, let caret, let before = asked.caret else { return false }
+        return caret == before
+    }
 }
 
 public struct KeptResult: Equatable, Sendable {
@@ -25,17 +29,106 @@ public struct KeptResult: Equatable, Sendable {
         }
     }
 
-    public let summary: Summary
+    public var summary: Summary
+    var state: Composer.ResultState
+    var said = Said()
+
+    struct Said: Equatable, Sendable {
+        var elapsed: TimeInterval?
+        var fromCache = false
+        var hidden = 0
+        var shortened = false
+        var note: String?
+        var answer: PanelPresenter.Answer?
+    }
 }
 
 public final class KeptResultStore: @unchecked Sendable {
     public static let life: TimeInterval = 600
 
-    public init(schedule: @escaping (TimeInterval, @escaping @Sendable () -> Void) -> Void = KeptResultStore.onMain) {}
+    private struct Entry {
+        var result: KeptResult
+        var ticket: FieldTicket
+        var app: String?
+        var session: ObjectIdentifier
+        var leftAt: TimeInterval?
+        var stillShown: () -> Bool
+    }
 
-    public static func onMain(_ delay: TimeInterval, _ work: @escaping @Sendable () -> Void) {}
+    private let lock = NSRecursiveLock()
+    private let schedule: (TimeInterval, @escaping @Sendable () -> Void) -> Void
+    private var entry: Entry?
+    private var armed: Int?
+    private var timers = 0
+    private var cleared = 0
 
-    public var isEmpty: Bool { true }
+    public init(schedule: @escaping (TimeInterval, @escaping @Sendable () -> Void) -> Void = KeptResultStore.onMain) {
+        self.schedule = schedule
+    }
 
-    public func clear() {}
+    public static func onMain(_ delay: TimeInterval, _ work: @escaping @Sendable () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    public var isEmpty: Bool { locked { entry == nil } }
+
+    var clears: Int { locked { cleared } }
+
+    public func clear() {
+        locked {
+            entry = nil
+            armed = nil
+            cleared += 1
+        }
+    }
+
+    func keep(_ result: KeptResult, ticket: FieldTicket, app: String?, session: ObjectIdentifier,
+              stillShown: @escaping () -> Bool) {
+        locked {
+            entry = Entry(result: result, ticket: ticket, app: app, session: session, leftAt: nil, stillShown: stillShown)
+            if armed == nil { arm() }
+        }
+    }
+
+    func left(session: ObjectIdentifier, at time: TimeInterval, inserted: Int?) {
+        locked {
+            guard var left = entry, left.session == session, left.leftAt == nil else { return }
+            left.leftAt = time
+            left.stillShown = { false }
+            if left.ticket.element == nil, let inserted, let caret = left.ticket.caret {
+                left.ticket.caret = caret.lowerBound + inserted ..< caret.lowerBound + inserted
+            }
+            entry = left
+            arm()
+        }
+    }
+
+    func result(in ticket: FieldTicket, app: String?, session: ObjectIdentifier, at time: TimeInterval) -> KeptResult? {
+        locked {
+            guard let entry, entry.app == app, time - (entry.leftAt ?? time) < Self.life,
+                  ticket.isSameField(as: entry.ticket, sameSession: entry.session == session) else { return nil }
+            return entry.result
+        }
+    }
+
+    private func arm() {
+        timers += 1
+        let timer = timers
+        armed = timer
+        schedule(Self.life) { [weak self] in self?.fired(timer) }
+    }
+
+    private func fired(_ timer: Int) {
+        locked {
+            guard armed == timer else { return }
+            armed = nil
+            if entry?.stillShown() == true { arm() } else { entry = nil }
+        }
+    }
+
+    private func locked<Value>(_ body: () -> Value) -> Value {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
+    }
 }

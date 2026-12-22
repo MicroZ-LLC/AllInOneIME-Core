@@ -16,6 +16,7 @@ extension InputSession {
     }
 
     func followPreedit() {
+        followResult(outputs)
         guard keptDraft == nil, SessionText.panelInput(composer) != preeditShown else { return }
         showPanel()
     }

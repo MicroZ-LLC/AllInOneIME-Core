@@ -87,10 +87,24 @@ extension PanelPresenter {
         case let .write(command):
             return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
+        case let .lastResult(kept):
+            return lastResultRow(kept, trigger)
         case .edit:
             return Row(label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
                        kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
         }
+    }
+
+    private func lastResultRow(_ kept: KeptResult.Summary, _ trigger: String) -> PanelModel.Row {
+        let name = trigger + kept.command.name, count = kept.count
+        let what: String
+        if kept.isAnswer {
+            what = count == 1 ? t.tr("1 个回答", "1 answer") : t.tr("\(count) 个回答", "\(count) answers")
+        } else {
+            what = count == 1 ? t.tr("1 个版本", "1 version") : t.tr("\(count) 个版本", "\(count) versions")
+        }
+        return PanelModel.Row(label: "", text: t.tr("刚才的 \(name) · \(what)", "Last \(name) · \(what)"), comment: "",
+                              kind: .candidate, icon: IconToken.command(kept.command), action: t.tr("打开", "open"))
     }
 
     private func oneAtWriting(_ command: Command, _ composer: Composer) -> String {

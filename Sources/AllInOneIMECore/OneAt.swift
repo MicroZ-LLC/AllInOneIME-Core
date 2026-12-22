@@ -9,6 +9,7 @@ public enum OneAt {
         case write(Command)
         case edit
         case askFront
+        case lastResult(KeptResult.Summary)
 
         public var id: String {
             switch self {
@@ -19,13 +20,14 @@ public enum OneAt {
             case let .write(command): return "write:" + command.name
             case .edit: return "edit"
             case .askFront: return "askFront"
+            case .lastResult: return "lastResult"
             }
         }
 
         public var command: Command? {
             switch self {
             case let .command(command), let .write(command): return command
-            case .value: return nil
+            case .value, .lastResult: return nil
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
