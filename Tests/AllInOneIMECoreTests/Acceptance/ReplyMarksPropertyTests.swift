@@ -17,7 +17,7 @@ struct RandomReplyAnswer {
     private var written = 0
     private var empty = 0
     private var named: String?
-    private var unclosed: Set<String> = []
+    private var strays = true
 
     private static let ends = [
         "See you at noon.", "I <3 you", "2 < 3, so yes", "Use <think> here", "<b>Yes</b> please", "a <rep b", "好的，明天见", "👍",
@@ -33,6 +33,7 @@ struct RandomReplyAnswer {
         "hm", "<reply>Draft one</reply>", "<Reply>Draft two</Reply>", "<reply>Draft half", "</reply>", "<rep", "```", "---",
         "<inner_monologue>so", "<reply></reply>", "2 < 3", "",
     ]
+    private static let balanced = ["hm", "<reply>Draft one</reply>", "<Reply>Draft two</Reply>", "<reply></reply>", "<rep", "```", "2 < 3", ""]
     private static let overlapping = [
         "think": ["thinking", "thinking_budget"], "thinking": ["think", "thinking_budget"], "thinking_budget": ["think", "thinking"],
         "thought": ["thoughts"], "thoughts": ["thought"], "reasoning": ["reasoning_effort"], "reasoning_effort": ["reasoning"],
@@ -73,27 +74,30 @@ struct RandomReplyAnswer {
 
     private mutating func writeOutside() {
         for _ in 0..<Int.random(in: 0...2, using: &random) {
-            if chance(3) { line(block()) } else { line(pick(Self.outside)) }
+            if chance(3) { line(block()) } else { line(pick(withoutStrays(Self.outside))) }
         }
         guard chance(20) else { return }
         line(pick(["<scratchpad>", "<SCRATCHPAD>", "< Scratchpad >", "<ai:scratchpad>"]))
         isSwallowed = true
     }
 
+    private func withoutStrays(_ pieces: [String]) -> [String] { strays ? pieces : pieces.filter { $0 != "</reply>" } }
+
     private mutating func blockName(in outer: String?) -> String {
         func bare(_ name: String) -> String { name.split(separator: ":").last.map(String.init) ?? name }
         let base = (outer ?? named).map(bare), near = base.map { [$0] + (Self.overlapping[$0] ?? []) } ?? []
         let from = base != nil && chance(2) ? Self.prefixed.filter { near.contains(bare($0)) } : pick([Self.names, Self.prefixed])
-        return pick((from + Self.prefixes.map { $0 + "reflection" }).filter { $0 != named && $0 != outer && !unclosed.contains($0) })
+        return pick((from + Self.prefixes.map { $0 + "reflection" }).filter { $0 != named && $0 != outer })
     }
 
     private static let openings = ["<%@>", "<%@>", "<%@ >", "< %@ >", "<%@ type=\"long\">"]
 
     private mutating func neverClosedTag() -> String {
         let prefix = pick(Self.prefixes), name = pick(Self.neverClosed.map { prefix + $0 }.filter { $0 != named }), before = chance(3) ? block() + newline : ""
-        unclosed.insert(name)
+        let after = pick(Self.afterNeverClosed)
         rowsWhileItArrives = rowsWhileItArrives ?? rows.count
-        return selfClosingTags() + before + pick(Self.openings).replacingOccurrences(of: "%@", with: chance(3) ? name.uppercased() : name) + pick(Self.afterNeverClosed)
+        strays = strays && !after.lowercased().contains("<reply")
+        return selfClosingTags() + before + pick(Self.openings).replacingOccurrences(of: "%@", with: chance(3) ? name.uppercased() : name) + after
             + (chance(4) ? " </\(name) here" : "")
     }
 
@@ -102,8 +106,13 @@ struct RandomReplyAnswer {
         let open = pick(Self.openings), close = pick(["</%@>", "</%@>", "</%@ >", "< / %@ >"])
         func tag(_ form: String, _ name: String) -> String { form.replacingOccurrences(of: "%@", with: name) }
         var inside = ""
+        let mentionsItself = outer == nil && name != "think" && chance(6)
+        if mentionsItself {
+            rowsWhileItArrives = rowsWhileItArrives ?? rows.count
+            inside = "I use \(tag(open, name)) here." + newline
+        }
         for _ in 0..<Int.random(in: 0...4, using: &random) {
-            inside += (outer == nil && chance(4) ? block(in: name) : pick(Self.inBlock + ["Use </\(name) here", "< / \(name.uppercased())"])) + newline
+            inside += mentionsItself ? pick(Self.balanced) + newline : (outer == nil && chance(4) ? block(in: name) : pick(withoutStrays(Self.inBlock) + ["Use </\(name) here", "< / \(name.uppercased())"])) + newline
         }
         return tag(open, chance(4) ? name.capitalized : name) + inside + tag(close, chance(4) ? name.uppercased() : name)
     }
@@ -187,6 +196,32 @@ struct ReplyMarksPropertyTests {
             if let problem = cuts.lazy.compactMap({ Self.problem(answer, upTo: $0) }).first { problems.append("seed \(seed): \(problem)") }
         }
         Self.expectNone(problems, of: seeds.count)
+    }
+
+    static let pieces = [
+        "<reply>", "<reply>", "<Reply >", "</reply>", "</reply>", "< / REPLY >", "<think>", "<think>", "</think>", "</think>", "<ai:Think >", "</ai:think>",
+        "<reasoning>", "</reasoning>", "<thinking/>", "</think ", "Hi", "I use <think> here.", "\n", "```\n", "<rep", "2 < 3",
+    ]
+
+    static func rowWithATag(_ text: String, isFinal: Bool, request: [String]) -> String? {
+        ReplyParser.parse(text, isFinal: isFinal, request: request).map(\.text).first {
+            $0.range(of: #"<\s*/?\s*reply\s*>"#, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+    }
+
+    @Test func whateverAnAnswerHoldsNoRowHasAReplyTag() {
+        var random = DraftsParserPropertyTests.Seeded(state: 20_261_223), problems: [String] = []
+        for index in 0..<2000 {
+            let text = (0..<Int.random(in: 1...(index < 150 ? 8 : 14), using: &random)).map { _ in Self.pieces.randomElement(using: &random) ?? "" }.joined()
+            let request = index % 4 == 3 ? ["wrap it in <think>"] : []
+            if let row = Self.rowWithATag(text, isFinal: true, request: request) {
+                problems.append("finished: \(row.debugDescription) for \(text.debugDescription), asked \(request)")
+            }
+            guard index < 150 else { continue }
+            let row = (0...text.count).lazy.compactMap { Self.rowWithATag(String(text.prefix($0)), isFinal: false, request: request) }.first
+            if let row { problems.append("arriving: \(row.debugDescription) for \(text.debugDescription), asked \(request)") }
+        }
+        Self.expectNone(problems, of: 2000)
     }
 
     @Test func onlyAnAnswerThatIsNotWellFormedIsAskedForAgain() async {
