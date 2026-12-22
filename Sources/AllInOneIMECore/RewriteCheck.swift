@@ -52,10 +52,8 @@ public enum RewriteCheck {
     private static func warnings(original: String, rewrite: String, instructions: [String]) -> [Warning] {
         let before = extracted(original), after = extracted(rewrite)
         let asked = instructions.flatMap { extracted($0) }
-        var missing = before.filter { old in !after.contains { old.isKept(by: $0) } && !(old.kind == .name && old.isWritten(in: rewrite)) }
-        let added = after.filter { new in
-            !before.contains { $0.isKept(by: new) } && !(new.kind == .name && new.isWritten(in: original))
-        }
+        var missing = unkept(before, by: after).filter { !($0.kind == .name && $0.isWritten(in: rewrite)) }
+        let added = unkept(after, by: before).filter { !($0.kind == .name && $0.isWritten(in: original)) }
         var out: [Warning] = [], unpaired: [RewriteValue] = []
         for new in added {
             let wanted = asked.contains { $0.isKept(by: new) }
