@@ -31,12 +31,23 @@ public enum ReplyParser {
             out.append(CandidateLine(written(isComplete ? inside : withoutHalfTag(unfenced(inside))), isComplete: isComplete))
             start = nil
         }
+        func isBlank(_ from: Int, _ to: Int) -> Bool {
+            ns.substring(with: NSRange(location: from, length: to - from)).allSatisfy(\.isWhitespace)
+        }
+        func blockRange(_ open: NSTextCheckingResult) -> NSRange {
+            let after = ns.substring(from: NSMaxRange(open.range))
+            let end = AnswerTags.closing(ns.substring(with: open.range(at: 1)), in: after, final: isFinal)
+            let replyEnd = isFinal && start != nil ? after.range(of: #"<\s*/\s*reply\s*>"#, options: [.regularExpression, .caseInsensitive]) : nil
+            let length = end.map { NSMaxRange(NSRange($0, in: after)) }
+                ?? replyEnd.map { NSRange($0, in: after).location } ?? (after as NSString).length
+            return NSRange(location: open.range.location, length: open.range.length + length)
+        }
         let control = controlBlock(in: text, request: request)
         var end = 0
         for match in tag.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            while start == nil, end < match.range.location,
-                  let block = control?.firstMatch(in: text, range: NSRange(location: end, length: ns.length - end))?.range,
-                  block.location < match.range.location {
+            while end < match.range.location,
+                  let block = control?.firstMatch(in: text, range: NSRange(location: end, length: ns.length - end)).map(blockRange),
+                  block.location < match.range.location, start == nil || isBlank(end, block.location) {
                 end = NSMaxRange(block)
             }
             guard match.range.location >= end else { continue }
@@ -51,15 +62,15 @@ public enum ReplyParser {
             close(at: ns.length, isComplete: false)
         }
         return out.map { line in
-            let isControl = AnswerTags.isControl(AnswerTags.read(line.text), request: request, final: line.isComplete)
+            let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
             return isControl ? CandidateLine("", isComplete: line.isComplete) : line
         }
     }
 
     private static func controlBlock(in text: String, request: [String]) -> NSRegularExpression? {
         let asked = request.joined(separator: "\n").lowercased()
-        let names = AnswerTags.controlNames.filter { !asked.contains("<" + $0) }.sorted().joined(separator: "|")
-        let pattern = #"<\s*(\#(names))(?![\w-])[^>]*(?<!/)>.*?(?:<\s*/\s*\1\s*>|$)"#
+        let names = AnswerTags.controlNames.filter { !AnswerTags.names($0, in: asked) }.sorted().joined(separator: "|")
+        let pattern = #"<\s*(\#(names))(?![\w-])[^>]*(?<!/)>"#
         guard !names.isEmpty, AnswerTags.controlNames.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) else { return nil }
         return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
     }
