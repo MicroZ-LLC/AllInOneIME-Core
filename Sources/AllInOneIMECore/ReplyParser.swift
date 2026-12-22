@@ -78,6 +78,12 @@ public enum ReplyParser {
             guard let end = AnswerTags.closing(ns.substring(with: open.range(at: 1)), in: after, final: line.isComplete) else { break }
             rest = after[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        let asked = request.joined(separator: "\n").lowercased()
+        while let tag = emptyControlTag?.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)) {
+            let ns = rest as NSString
+            guard !AnswerTags.names(ns.substring(with: tag.range(at: 1)).lowercased(), in: asked) else { break }
+            rest = ns.substring(from: NSMaxRange(tag.range))
+        }
         return rest.isEmpty ? line : CandidateLine(rest, isComplete: line.isComplete)
     }
 
@@ -96,9 +102,9 @@ public enum ReplyParser {
         return (nil, first)
     }
 
-    private static let controlTag = try? NSRegularExpression(
-        pattern: #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])[^>]*(?<!/)>"#,
-        options: .caseInsensitive)
+    private static let controlName = #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])"#
+    private static let controlTag = try? NSRegularExpression(pattern: controlName + "[^>]*(?<!/)>", options: .caseInsensitive)
+    private static let emptyControlTag = try? NSRegularExpression(pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
 
     private static func controlTags(in text: String, request: [String]) -> [NSTextCheckingResult] {
         let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
