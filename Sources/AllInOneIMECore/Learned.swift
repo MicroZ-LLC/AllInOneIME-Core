@@ -139,6 +139,7 @@ public final class LearnedStore: @unchecked Sendable {
         for app in stopped.sorted(by: byName) { items.append(LearnedItem(kind: .autocompleteStopped(app: app))) }
         for app in typos.map(\.app).sorted(by: byName) { items.append(LearnedItem(kind: .typosOff(app: app))) }
         if picked > 0 { items.append(LearnedItem(kind: .pickedRows(count: picked))) }
+        if spacesMixedText { items.append(LearnedItem(kind: .spacesMixedText)) }
         for model in temperature.models {
             guard let colon = model.firstIndex(of: ":"), let provider = Provider(rawValue: String(model[..<colon])) else { continue }
             items.append(LearnedItem(kind: .noTemperature(provider: provider, model: String(model[model.index(after: colon)...]))))
@@ -161,6 +162,8 @@ public final class LearnedStore: @unchecked Sendable {
             autocomplete.learn { $0.forget(app) }
         case let .typosOff(app):
             contents.withLock { _ = $0.typosOff.removeValue(forKey: app.lowercased()) }
+        case .spacesMixedText:
+            contents.withLock { $0.mixedSpacing = MixedSpacingHabit() }
         case .pickedRows:
             contents.withLock { $0.picks = [] }
         case let .noTemperature(provider, model):
@@ -236,11 +239,12 @@ public final class LearnedStore: @unchecked Sendable {
         var picks: [SuggestionPick] = []
         var selectionOff: [String: SelectionOff] = [:]
         var conversations: [String: ConversationLanguage] = [:]
+        var mixedSpacing = MixedSpacingHabit()
 
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case startingInputs, streaks, typosOff, picks, selectionOff, conversations
+            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, mixedSpacing
         }
 
         init(from decoder: Decoder) throws {
@@ -254,6 +258,7 @@ public final class LearnedStore: @unchecked Sendable {
             typosOff = entries(.typosOff)
             selectionOff = entries(.selectionOff)
             conversations = entries(.conversations)
+            mixedSpacing = (try? c.decodeIfPresent(MixedSpacingHabit.self, forKey: .mixedSpacing)).flatMap { $0 } ?? .init()
             picks = ((try? c.decodeIfPresent([Lenient<SuggestionPick>].self, forKey: .picks)).flatMap { $0 } ?? []).compactMap(\.value)
         }
     }
@@ -360,6 +365,8 @@ extension LearnedItem.Kind {
             return tr("续写在「\(name(app))」里停下了", "Autocomplete stopped in \(name(app))")
         case let .typosOff(app):
             return tr("「\(name(app))」里不打错字", "Typos off in \(name(app))")
+        case .spacesMixedText:
+            return tr("中英文之间自动加空格", "Spaces between Chinese and English")
         case let .pickedRows(count):
             return tr("选过的建议行：\(count)", "Suggestion rows you picked: \(count)")
         case let .noTemperature(_, model):

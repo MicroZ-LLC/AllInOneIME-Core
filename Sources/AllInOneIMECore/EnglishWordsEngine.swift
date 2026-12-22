@@ -27,9 +27,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public var englishBefore = false
     public var spaceBefore = false
     var picksShown = false
-    public static let maxPerPage = 3
-    public static let maxSkipped = 5
-    public static let maxReturned = 10
+    var mixed = MixedSpacingHook()
 
     var index: [(key: String, word: String)] { made.index }
     private var removed: Set<String>

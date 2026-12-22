@@ -113,7 +113,12 @@ extension InputSession {
         let told = toldBeforeCaretNow()
         performKeepingMemory(effects)
         let put = effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }
-        if put.isEmpty { return lastTyped.forget() }
+        if put.isEmpty {
+            _ = englishWords?.mixed.takeCommit()
+            return lastTyped.forget()
+        }
+        autoLanguagePut(put.joined())
+        followBefore()
         lastTyped.putIn(put.joined(), at: ProcessInfo.processInfo.systemUptime, told: told)
         lastTyped.clicked()
     }
