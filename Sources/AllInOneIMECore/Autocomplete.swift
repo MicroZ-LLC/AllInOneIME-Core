@@ -141,8 +141,7 @@ public enum Autocomplete {
     }
 
     public static func trimmed(_ raw: String, before: String, after: String = "") -> String? {
-        var text = raw.replacingOccurrences(of: "\r\n", with: "\n")
-        for tag in tags { text = text.replacingOccurrences(of: tag, with: "") }
+        var text = unwrapped(raw)
         if let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
             .map(\.count).max() {
             text.removeLast(cut)
@@ -175,7 +174,7 @@ public enum Autocomplete {
     static let tags = ["<continuation>", "</continuation>", "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
 
     public static func isEnough(_ raw: String) -> Bool {
-        let body = raw.drop { $0.isWhitespace || $0.isNewline }
+        let body = unwrapped(raw).drop { $0.isWhitespace || $0.isNewline }
         if body.contains(where: \.isNewline) { return true }
         let text = String(body)
         if sentenceEnd(in: text) != nil { return true }

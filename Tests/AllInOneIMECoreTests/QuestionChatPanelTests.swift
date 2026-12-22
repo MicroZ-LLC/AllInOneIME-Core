@@ -203,7 +203,9 @@ struct QuestionChatPanelTests {
     #endif
 
     @Test func theSessionOffersVersionsAndHasNoLimit() {
-        #expect(ClaudeSession.message("q", guide: nil).hasSuffix(Prompt.draftsRule + ")"))
+        #expect(ClaudeSession.message("q", guide: nil) == "q")
+        #expect(ClaudeCodeBackend().arguments(sessionID: "x", resume: false, settings: nil, web: .open)
+            .contains { $0.contains(Prompt.draftsRule) })
         #expect(!ClaudeSession.instructions.contains("drafts") && ClaudeSession.earlierInstructions.allSatisfy { !$0.contains("drafts") })
         let c = asked(Self.written(["Friday works.", "Sure, Friday."]), session: true)
         #expect(c.choices.map(\.text) == ["Friday works.", "Sure, Friday."])

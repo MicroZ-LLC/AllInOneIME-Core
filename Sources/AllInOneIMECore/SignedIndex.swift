@@ -68,7 +68,7 @@ struct SignedIndex<Index: Decodable>: Sendable {
         defer { session.finishTasksAndInvalidate() }
         let data: Data, response: URLResponse
         do {
-            (data, response) = try await session.data(from: url)
+            (data, response) = try await HTTPStream.data(for: URLRequest(url: url), session: session)
         } catch {
             throw LanguagePackError.unreachable(url.host ?? url.absoluteString)
         }

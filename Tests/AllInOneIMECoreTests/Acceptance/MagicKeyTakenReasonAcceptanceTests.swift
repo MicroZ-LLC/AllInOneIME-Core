@@ -22,7 +22,7 @@ struct MagicKeyTakenReasonAcceptanceTests {
         CatalogLookupForTests.serve(MagicKeyRoundEightCatalogData.servedKeys.union(["Space"]), in: Set(Cleanup079FalseTextAcceptanceTests.others))
     }
 
-    @Test func thePrimaryTakerIsTheFirstOneThatCannotBeTurnedOffElseTheFirst() {
+    @Test func thePrimaryTakerIsTheSystemElseTheFirstAppElseTheFirst() {
         #expect(MagicChordTaker.primary([]) == nil)
         #expect(MagicChordTaker.primary([Self.spotlight]) == Self.spotlight)
         #expect(MagicChordTaker.primary([Self.spotlight, Self.raycast]) == Self.raycast)
@@ -34,15 +34,15 @@ struct MagicKeyTakenReasonAcceptanceTests {
         #expect(MagicChordTaker.primary([Self.spotlight, Self.unknown, Self.raycast]) == Self.unknown)
     }
 
-    @Test func theTakenReasonOfAMixedListIsTheLineOfTheTakerWeCannotTurnOff() {
+    @Test func theTakenReasonOfAMixedListIsTheLineOfThePrimaryTaker() {
         let spotlightRaycast = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "en")
-        #expect(spotlightRaycast == "Raycast uses ⌘␣. Change it there, or pick another.", "\(spotlightRaycast)")
+        #expect(spotlightRaycast == "Raycast may use ⌘␣.", "\(spotlightRaycast)")
         let spotlightRaycastZh = MagicKeyText.takenReason(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "zh-Hans")
-        #expect(spotlightRaycastZh == "Raycast 占用了 ⌘␣。请在该 App 里改掉，或换一个。", "\(spotlightRaycastZh)")
+        #expect(spotlightRaycastZh == "Raycast 可能占用了 ⌘␣。", "\(spotlightRaycastZh)")
         let twoApps = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "en")
-        #expect(twoApps == "Raycast uses ⌥␣. Change it there, or pick another.", "\(twoApps)")
+        #expect(twoApps == "Raycast may use ⌥␣.", "\(twoApps)")
         let twoAppsZh = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "zh-Hans")
-        #expect(twoAppsZh == "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。", "\(twoAppsZh)")
+        #expect(twoAppsZh == "Raycast 可能占用了 ⌥␣。", "\(twoAppsZh)")
     }
 
     @Test func theTakenReasonOfOneTakerOrNoneIsTheTakersOwnReason() {
@@ -64,7 +64,7 @@ struct MagicKeyTakenReasonAcceptanceTests {
     ]
 
     @Test(arguments: ["en", "zh-Hans", "zh-Hant", "de", "es", "fr", "ja", "ko", "pt-BR"])
-    func aMixedListNeverNamesAButtonThatIsNotThere(_ language: String) throws {
+    func theTakenReasonOfAMixedListDoesNotNameUseAnyway(_ language: String) throws {
         Self.serve()
         let words = try #require(Self.useAnyway[language])
         for (chord, takers) in Self.mixed {

@@ -85,7 +85,7 @@ extension InputSession {
         switch outcome {
         case var .read(context):
             context?.yourName = services.loadSettings().yourName
-            if context != nil { tasks.frontPause(id, after: Composer.aheadFor) }
+            if context?.isEmpty == false { tasks.frontPause(id, after: Composer.aheadFor) }
             return composer.frontContextRead(context, id: id)
         case let .refused(refusal):
             if refusal == .passwordField { passwordFieldTold(true, focus: focus) }

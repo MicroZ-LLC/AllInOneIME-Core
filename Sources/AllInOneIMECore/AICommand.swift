@@ -127,21 +127,20 @@ public enum AICommand {
 
     public static func labelled(_ version: String) -> Version {
         let lines = QuestionChat.Drafts.lines(version)
-        guard lines.count > 1, let first = lines.first?.trimmingCharacters(in: .whitespaces),
-              first.lowercased().hasPrefix("label:") else { return Version(label: "", text: version) }
-        let label = String(first.dropFirst(6)).trimmingCharacters(in: .whitespaces)
-        let text = lines.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return label.count > 40 || text.isEmpty ? Version(label: "", text: version) : Version(label: label, text: text)
+        guard let label = lines.first.flatMap(AnswerLines.labelValue) else { return Version(label: "", text: version) }
+        let text = QuestionChat.Drafts.trimmed(lines.dropFirst())
+        if text.isEmpty {
+            let plain = lines.count > 1 || label.isEmpty || version.lowercased().hasPrefix("label:")
+            return Version(label: "", text: plain ? version : label)
+        }
+        guard label.count <= 40 else { return Version(label: "", text: label + "\n" + text) }
+        return Version(label: label, text: text)
     }
 
     static func whole(_ text: String, cutOff: Bool) -> String {
-        let lines = QuestionChat.Drafts.lines(text), blocks = QuestionChat.Drafts.scan(lines, limit: limit).blocks
-        guard let last = blocks.last else {
-            guard cutOff else { return text }
-            let unfenced = QuestionChat.Drafts.unfenced(lines, limit: limit)
-            guard unfenced.finished > 0, let separator = unfenced.lastSeparator else { return text }
-            return lines[..<(separator - 1)].joined(separator: "\n")
-        }
+        let lines = asBlock(QuestionChat.Drafts.lines(text))
+        let blocks = QuestionChat.Drafts.scan(lines, limit: limit, complete: true).blocks
+        guard let last = blocks.last else { return cutOff ? finishedUnfenced(lines) ?? text : text }
         guard last.end == nil else { return text }
         var kept = lines
         if cutOff, last.finished > 0, let separator = last.lastSeparator {
@@ -153,17 +152,31 @@ public enum AICommand {
         return (kept + closing).joined(separator: "\n")
     }
 
+    private static func finishedUnfenced(_ lines: [String]) -> String? {
+        let start = openingWords(lines, complete: true)
+        let unfenced = QuestionChat.Drafts.unfenced(Array(lines[start...]), limit: limit, complete: true)
+        guard unfenced.finished > 0, let separator = unfenced.lastSeparator else { return nil }
+        return lines[..<(start + separator - 1)].joined(separator: "\n")
+    }
+
     public static func round(question: String, written text: String, complete: Bool) -> QuestionChat.Round {
-        let lines = QuestionChat.Drafts.settled(QuestionChat.Drafts.lines(text), complete: complete, unfenced: true)
-        let blocks = QuestionChat.Drafts.scan(lines, limit: limit).blocks
+        let all = asBlock(QuestionChat.Drafts.lines(text))
+        let lines = QuestionChat.Drafts.settled(all, complete: complete, unfenced: true)
+        let blocks = QuestionChat.Drafts.scan(lines, limit: limit, complete: complete).blocks
         guard blocks.isEmpty else {
             let (answer, versions) = QuestionChat.Drafts.split(lines, blocks, unclosed: .closed)
             return QuestionChat.Round(question: question, answer: answer, versions: versions)
         }
-        let trimmed = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return unfencedRound(question: question, lines: lines, complete: complete)
+    }
+
+    private static func unfencedRound(question: String, lines: [String], complete: Bool) -> QuestionChat.Round {
+        let lines = complete ? lines : withoutUnsettledLine(lines)
+        let start = openingWords(lines, complete: complete), body = Array(lines[start...])
+        let trimmed = QuestionChat.Drafts.trimmed(body[...])
         guard !trimmed.isEmpty else { return QuestionChat.Round(question: question, answer: "", versions: []) }
-        let unfenced = QuestionChat.Drafts.unfenced(lines, limit: limit)
+        let unfenced = QuestionChat.Drafts.unfenced(body, limit: limit, complete: complete)
         let versions = !unfenced.versions.isEmpty ? unfenced.versions : unfenced.lastSeparator == nil ? [] : [trimmed]
-        return QuestionChat.Round(question: question, answer: "", versions: versions)
+        return QuestionChat.Round(question: question, answer: QuestionChat.Drafts.trimmed(lines[..<start]), versions: versions)
     }
 }

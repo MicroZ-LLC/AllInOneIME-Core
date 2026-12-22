@@ -7,9 +7,10 @@
 #     line), when more than $RETRY_LIMIT tests failed (default 5:
 #     load's timeouts fail one or two; more is a real break, and a change that breaks tests only in parallel shouldn't pass), when the failed
 #     tests the run printed ("✘ Test a() failed after …") aren't, by name, those its results hold (so a test with a
-#     display name, @Test("…"), which the log names by it, is never run again), when a failed test's name is also that
-#     of a test of another suite that didn't fail (the log names a test without its suite, so it can't say which one
-#     failed), when the run's own count of its issues, less its warnings and known issues, isn't the number of
+#     display name, @Test("…"), which the log names by it, is never run again), when a failed test has no
+#     classname, or its classname and name are also those of a test that didn't fail (the results can't say which
+#     one failed; the log names a test without its suite, so the suite is taken from the results), when the run's own
+#     count of its issues, less its warnings and known issues, isn't the number of
 #     failures and errors its results hold (an issue of a suite, or one recorded before its test started, is in no
 #     test's entry, and no retry runs it; python3 reads it: below), or when a failed test's name can't be found again
 #     in `swift test list`. The first run's status is then the result.
@@ -161,8 +162,8 @@ PY
 # python3's reader checks, in the same words: shared (xml_program's read_xml) well-formedness, no DOCTYPE or entity,
 # a <testcase> only in a <testsuite> child of the root <testsuites>; first (the python reader of the first report)
 # the suites' tests, skipped, failures and errors totals against their own children, the log's one run line
-# against the report's <failure> and <error> elements, a failed test's name against the other suites' passing
-# tests; retry the asked tests, each exactly once, finished, with no <failure>, <error> or <skipped> child, no other
+# against the report's <failure> and <error> elements, a failed test's classname and name against the passing
+# tests'; retry the asked tests, each exactly once, finished, with no <failure>, <error> or <skipped> child, no other
 # test, and no suite total above 0 or tests total other than its own <testcase> children.
 shell_reader() {
     reader_mode=$1
@@ -467,7 +468,7 @@ function f_end(name,    k, kind) {
     }
     sp--
 }
-function f_final(    k, m, ended, kinds, count, rest, tail, head, others) {
+function f_final(    k, m, ended, kinds, count, rest, tail, head) {
     # The run's own count of its issues, on the line that ends a failed run: the one "✘ Test run with … failed after … with
     # 4 issues (including 1 warning and 1 known issue)." line (see the python3 reader).
     if (nlog != 1) {
@@ -490,17 +491,14 @@ function f_final(    k, m, ended, kinds, count, rest, tail, head, others) {
     if (count - kinds != issues) {
         stop(sprintf("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's, or before its test started) is run again by no retry", count - kinds, ended, issues))
     }
-    # The log names a failed test by its name alone, not its suite: a failed test whose name a <testcase> of another suite
-    # has without failing leaves it unknown which of them the log says failed.
+    # The results name the failed test's suite (classname): only it is run again. Not told apart where it has none, or
+    # where one classname and name both failed and didn't.
     for (k = 1; k <= nfailed; k++) {
-        others = ""
+        if (fcls[k] == "") stop(fnm[k] " failed, and its classname is missing or empty: the results don't say its suite")
         for (m = 1; m <= ncase; m++) {
-            if (!cfail[m] && cnm[m] == fnm[k] && ccls[m] != fcls[k]) {
-                others = others (others == "" ? "" : ", ") ccls[m]
+            if (!cfail[m] && cnm[m] == fnm[k] && ccls[m] == fcls[k]) {
+                stop(fcls[k] " " fnm[k] " failed, and a test of the same classname and name didn't: the results can't say which one failed")
             }
-        }
-        if (others != "") {
-            stop(fcls[k] " " fnm[k] " failed, and a test of the same name in " others " didn't: the log names a failed test without its suite")
         }
     }
     for (k = 1; k <= nfailed; k++) printf "%s\t%s\n", fcls[k], fnm[k]
@@ -623,7 +621,8 @@ if command -v python3 > /dev/null 2>&1; then
     # or <error> children of those (one it counts that no test holds would be cleared by no retry), one whose
     # <failure> and <error> elements aren't the issues the log's run counts (less its warnings and known issues), a
     # failed test whose classname or name holds a tab or a line break (it couldn't be one line of the list), or a
-    # failed test whose name a <testcase> of another suite has without failing, says nothing: nothing is run again.
+    # failed test with no classname or whose classname and name a <testcase> has without failing, says nothing:
+    # nothing is run again.
     xml_reader "$results" "$work/first.log" > "$work/failed.tsv" <<'PY' || give_up "the first run's results couldn't be read as XML, or don't say which tests failed"
 import re
 
@@ -702,19 +701,20 @@ if count - sum(kinds) != issues:
     say("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's,"
         " or before its test started) is run again by no retry" % (count - sum(kinds), ends[0], issues))
     sys.exit(1)
-# The log names a failed test by its name alone, not its suite: a failed test whose name a <testcase> of another suite
-# has without failing (passing, or skipped) leaves it unknown which of them the log says failed, and that one passing
-# alone would clear the other's failure. Names are compared exactly. Tests of one name that all failed are all run
-# again (the log names each).
+# The results name the failed test's suite (classname): only it is run again, also where a test of that name in another
+# suite passed. Not told apart where it has no classname, or where one classname and name both failed and didn't
+# (passing, or skipped): that one passing alone would clear the failure. Compared exactly.
 not_failed = set(test for test, failing in cases if not failing)
 for suite, test in failed:
     if any(c in suite + test for c in "\t\r\n"):
         say("a failed test's classname or name holds a tab or a line break: %r %r" % (suite, test))
         sys.exit(1)
-    same = sorted(other for other, name in not_failed if name == test and other != suite)
-    if same:
-        say("%s %s failed, and a test of the same name in %s didn't: the log names a failed test without its suite"
-            % (suite, test, ", ".join(same)))
+    if suite == "":
+        say("%s failed, and its classname is missing or empty: the results don't say its suite" % test)
+        sys.exit(1)
+    if (suite, test) in not_failed:
+        say("%s %s failed, and a test of the same classname and name didn't: the results can't say which one failed"
+            % (suite, test))
         sys.exit(1)
     sys.stdout.buffer.write((suite + "\t" + test + "\n").encode("utf-8"))
 PY

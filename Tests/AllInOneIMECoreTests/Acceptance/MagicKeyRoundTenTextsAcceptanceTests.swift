@@ -26,12 +26,11 @@ struct MagicKeyRoundTenTextsAcceptanceTests {
     }
 
     static func expectedAppTaken(_ name: String, language: String) -> String {
-        let row = MagicKeyRoundTenCatalogData.appTaken
         switch language {
-        case "en": return "\(name) uses ⌥␣. Change it there, or pick another."
-        case "zh-Hans": return "\(spaced(name))占用了 ⌥␣。请在该 App 里改掉，或换一个。"
-        case "zh-Hant": return MagicKeyRoundTenCatalogData.filled(row.translations[language] ?? "", spaced(name), "⌥␣")
-        default: return MagicKeyRoundTenCatalogData.filled(row.translations[language] ?? "", name, "⌥␣")
+        case "en": return "\(name) may use ⌥␣."
+        case "zh-Hans": return "\(spaced(name))可能占用了 ⌥␣。"
+        case "zh-Hant": return MagicKeyRoundEightCatalogData.hint(spaced(name), language: language)
+        default: return MagicKeyRoundEightCatalogData.hint(name, language: language)
         }
     }
 
@@ -47,15 +46,15 @@ struct MagicKeyRoundTenTextsAcceptanceTests {
 
     @Test func theAppTakerReasonNamesTheAppOnceInEnglishAndChinese() {
         let raycast = Self.app("Raycast")
-        #expect(raycast.reason(Self.optionSpace, language: "en") == "Raycast uses ⌥␣. Change it there, or pick another.")
-        #expect(raycast.reason(Self.optionSpace, language: "zh-Hans") == "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。")
+        #expect(raycast.reason(Self.optionSpace, language: "en") == "Raycast may use ⌥␣.")
+        #expect(raycast.reason(Self.optionSpace, language: "zh-Hans") == "Raycast 可能占用了 ⌥␣。")
         let chinese = Self.app("企业微信")
-        #expect(chinese.reason(Self.optionSpace, language: "zh-Hans") == "企业微信占用了 ⌥␣。请在该 App 里改掉，或换一个。")
-        #expect(chinese.reason(Self.optionSpace, language: "en") == "企业微信 uses ⌥␣. Change it there, or pick another.")
+        #expect(chinese.reason(Self.optionSpace, language: "zh-Hans") == "企业微信可能占用了 ⌥␣。")
+        #expect(chinese.reason(Self.optionSpace, language: "en") == "企业微信 may use ⌥␣.")
         let outlook = Self.app("Microsoft Outlook")
-        #expect(outlook.reason(Self.optionSpace, language: "zh-Hans") == "Microsoft Outlook 占用了 ⌥␣。请在该 App 里改掉，或换一个。")
+        #expect(outlook.reason(Self.optionSpace, language: "zh-Hans") == "Microsoft Outlook 可能占用了 ⌥␣。")
         let takenReason = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [raycast], language: "en")
-        #expect(takenReason == "Raycast uses ⌥␣. Change it there, or pick another.", "\(takenReason)")
+        #expect(takenReason == "Raycast may use ⌥␣.", "\(takenReason)")
     }
 
     @Test(arguments: MagicKeyRoundTenTextsAcceptanceTests.languages)

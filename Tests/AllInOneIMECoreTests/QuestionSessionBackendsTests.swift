@@ -35,6 +35,11 @@ struct QuestionSessionBackendsTests {
         process.say(error.map { ["id": id, "error": $0] } ?? ["id": id, "result": result])
     }
 
+    func carriesTheRule(_ params: [String: Any], after instructions: String) -> Bool {
+        let sent = params["developerInstructions"] as? String ?? ""
+        return sent.hasPrefix(instructions) && sent.contains(Prompt.draftsRule)
+    }
+
     func initialize(_ process: FakeClaude.Process, mcpServers: [String: Any] = [:]) throws {
         try respond(process, "initialize", result: ["userAgent": "test", "codexHome": "/x", "platformFamily": "unix", "platformOs": "macos"])
         try respond(process, "config/read", result: ["config": ["model": "gpt", "mcp_servers": mcpServers], "origins": [:]])
@@ -83,7 +88,7 @@ struct QuestionSessionBackendsTests {
         let start = params(process, "thread/start")
         #expect(start["cwd"] as? String == folder.appendingPathComponent("codex-session").path)
         #expect(start["sandbox"] as? String == "read-only" && start["approvalPolicy"] as? String == "never")
-        #expect(start["developerInstructions"] as? String == ClaudeSession.instructions && start["config"] == nil)
+        #expect(carriesTheRule(start, after: ClaudeSession.instructions) && start["config"] == nil)
         #expect(params(process, "thread/name/set")["name"] as? String == "AllInOneIME")
         #expect(params(process, "thread/name/set")["threadId"] as? String == "019a-thread")
         #expect(turns(process) == ["what is rust"] && params(process, "turn/start")["threadId"] as? String == "019a-thread")
@@ -114,7 +119,7 @@ struct QuestionSessionBackendsTests {
         try initialize(process)
         #expect(params(process, "thread/resume")["threadId"] as? String == "019a-kept")
         #expect(params(process, "thread/resume")["sandbox"] as? String == "read-only")
-        #expect(params(process, "thread/resume")["developerInstructions"] as? String == ClaudeSession.instructions)
+        #expect(carriesTheRule(params(process, "thread/resume"), after: ClaudeSession.instructions))
         try respond(process, "thread/resume", result: ["thread": ["id": "019a-kept", "name": "AllInOneIME", "turns": []]])
         #expect(requests(process, "thread/start").isEmpty && requests(process, "thread/name/set").isEmpty)
         try respond(process, "turn/start", result: ["turn": ["id": "turn_1", "items": [], "status": "inProgress"]])
@@ -253,7 +258,7 @@ struct QuestionSessionBackendsTests {
                       "enabled": true, "required": true],
         ])
         let start = params(process, "thread/start")
-        #expect(start["developerInstructions"] as? String == edited)
+        #expect(carriesTheRule(start, after: edited))
         let servers = try #require((start["config"] as? [String: Any])?["mcp_servers"] as? [String: Any])
         #expect(servers.count == 2)
         #expect(servers["docs"] as? NSDictionary == ["url": "https://mcp.example.com/mcp", "enabled": false] as NSDictionary)
@@ -268,7 +273,7 @@ struct QuestionSessionBackendsTests {
         let restarted = try #require(fake.last)
         try initialize(restarted, mcpServers: ["docs": ["url": "https://mcp.example.com/mcp", "enabled": true]])
         let resume = params(restarted, "thread/resume")
-        #expect(resume["threadId"] as? String == "019a-thread" && resume["developerInstructions"] as? String == edited)
+        #expect(resume["threadId"] as? String == "019a-thread" && carriesTheRule(resume, after: edited))
         #expect(((resume["config"] as? [String: Any])?["mcp_servers"] as? [String: Any])?.keys.sorted() == ["docs"])
         try respond(restarted, "thread/resume", result: ["thread": ["id": "019a-thread", "name": "AllInOneIME", "turns": []]])
         try respond(restarted, "turn/start", result: ["turn": ["id": "turn_2", "items": [], "status": "inProgress"]])

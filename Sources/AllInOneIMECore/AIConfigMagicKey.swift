@@ -9,7 +9,8 @@ extension AIConfig {
         guard case let .string(symbol) = value else { return refused(.notASymbol) }
         if let problem = Config.offeredCommandTriggerProblem(symbol) { return refused(problem) }
         guard symbol != config.commandTrigger || !config.commandTriggerOn else { return nil }
-        return Row(key: path, label: label, old: config.commandTrigger, new: symbol, status: .change, edit: .commandTrigger(symbol))
+        let old = config.commandTriggerOn ? config.commandTrigger : text.onOff(false)
+        return Row(key: path, label: label, old: old, new: symbol, status: .change, edit: .commandTrigger(symbol))
     }
 }
 

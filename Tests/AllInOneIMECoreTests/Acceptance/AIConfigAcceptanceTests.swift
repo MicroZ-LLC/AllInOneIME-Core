@@ -827,10 +827,10 @@ struct AIConfigAcceptanceTests {
         #expect(try AIConfig.parse("```json\n\(plain)\n```") == ok)
         #expect(try AIConfig.parse("```\n\(plain)\n```") == ok)
         #expect(try AIConfig.parse("  \n```json\n\(plain)\n```\n ") == ok)
+        #expect(try AIConfig.parse("Sure! Here you go: \(plain)") == ok)
+        #expect(try AIConfig.parse("\(plain)\nHope that helps.") == ok)
+        #expect(try AIConfig.parse("```json\n```json\n\(plain)\n```\n```") == ok)
         let unreadable = [
-            "Sure! Here you go: \(plain)",
-            "\(plain)\nHope that helps.",
-            "```json\n```json\n\(plain)\n```\n```",
             "\(plain)\(plain)",
             #"{"changes": [{"key": "typeOut", "value": true}], "extra": 1}"#,
             #"{"changes": [{"key": "typeOut", "value": true, "why": "asked"}]}"#,

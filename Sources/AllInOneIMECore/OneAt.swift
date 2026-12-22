@@ -38,12 +38,14 @@ public enum OneAt {
         case noAI
         case passwordField
         case frontUnreadable
+        case frontEmpty
 
         public func reason(_ t: InterfaceWords) -> String {
             switch self {
             case .noAI: return t.tr("这个 App 里不用 AI", "No AI in this app")
             case .passwordField: return t.tr("密码框里不用 AI", "No AI in a password field")
             case .frontUnreadable: return t.tr("读不到当前应用", "Can't read this app")
+            case .frontEmpty: return t.tr("这个窗口里没有内容", "Nothing in this window")
             }
         }
     }

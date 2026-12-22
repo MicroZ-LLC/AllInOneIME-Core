@@ -21,29 +21,27 @@ public struct MagicChordTaker: Equatable, Sendable {
         return false
     }
 
+    public var isApp: Bool {
+        switch kind {
+        case .app, .unknownApp: return true
+        case .systemHotkey, .system: return false
+        }
+    }
+
     public static func primary(_ takers: [MagicChordTaker]) -> MagicChordTaker? {
-        takers.first { !$0.canTurnOff } ?? takers.first
+        takers.first { $0.kind == .system } ?? takers.first(where: \.isApp) ?? takers.first
     }
 
     public func reason(_ chord: KeyShortcut, language: String) -> String {
         let t = InterfaceWords(language: language)
-        if case .app = kind {
+        if isApp {
             let shown = MagicChord.name(chord, language: language)
-            let before = MagicKeyText.chineseSpaced(name, leading: false, trailing: true)
-            return t.tr("\(before)占用了 \(shown)。请在该 App 里改掉，或换一个。",
-                        "\(t.chinese ? before : name) uses \(shown). Change it there, or pick another.")
+            let name = MagicKeyText.takerName(self, language: language)
+            let spaced = MagicKeyText.chineseSpaced(name, leading: false, trailing: true)
+            return t.tr("\(spaced)可能占用了 \(shown)。", "\(t.chinese ? spaced : name) may use \(shown).")
         }
-        return MagicKeyText.sentences([MagicKeyText.takenBy(self, chord: chord, language: language), next(language: language)], language: language)
-    }
-
-    private func next(language: String) -> String {
-        let t = InterfaceWords(language: language)
-        switch kind {
-        case .systemHotkey:
-            return t.tr("选「仍然使用」会关闭该快捷键。", "“Use anyway” turns that shortcut off.")
-        case .app, .system, .unknownApp:
-            return t.tr("请换一个。", "Pick another.")
-        }
+        let next = canTurnOff ? t.tr("选「仍然使用」会关闭该快捷键。", "“Use anyway” turns that shortcut off.") : t.tr("请换一个。", "Pick another.")
+        return MagicKeyText.sentences([MagicKeyText.takenBy(self, chord: chord, language: language), next], language: language)
     }
 }
 

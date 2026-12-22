@@ -203,6 +203,10 @@ public enum AIConfig {
     }
 
     static func unfenced(_ text: String) -> String {
+        onlyObject(in: text) ?? withoutFence(text)
+    }
+
+    static func withoutFence(_ text: String) -> String {
         var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if body.hasPrefix("```"), body.hasSuffix("```"), body.count >= 6 {
             body = String(body.dropFirst(3).dropLast(3))

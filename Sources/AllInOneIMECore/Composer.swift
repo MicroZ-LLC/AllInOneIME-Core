@@ -556,7 +556,7 @@ public final class Composer {
         return draft.hasPrefix(header) ? header.count : 0
     }
 
-    private var beforeCursor: Substring { draft.dropLast(tail.count) }
+    var beforeCursor: Substring { draft.dropLast(tail.count) }
 
     var cursorTailCount: Int { tail.count }
 
@@ -955,26 +955,16 @@ public final class Composer {
             parkForSelection(.key(event))
             return .consumed()
         case .settles?:
+            takeBackParkedKey()
             settled = selectionRead(nil)
-        case .edits?, nil:
+        case .edits?:
+            takeBackParkedKey()
+        case nil:
             break
         }
         var response = typedKeyDown(event)
         response.effects = settled + response.effects
         return response
-    }
-
-    func parkForSelection(_ parked: ParkedForSelection) {
-        parkedForSelection = parked
-        if case let .row(row) = parked {
-            parkedOnRow = row
-        } else {
-            let rows = oneAtRows
-            parkedOnRow = rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted] : nil
-        }
-        shiftPressedAt = nil
-        optionPressed = nil
-        voiceKeys.keyPressed()
     }
 
     private func typedKeyDown(_ event: KeyEvent) -> Response {
@@ -1142,22 +1132,20 @@ public final class Composer {
 
     private func flagsChanged(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval) -> [Effect] {
         var settled: [Effect] = []
-        if parkedForSelection != nil, let kind = key.modifierKind, modifiers.contains(Modifiers.kind(kind)) {
-            settled = selectionRead(nil)
-        }
         let tapped = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp).map { !pointerUsedWithin($0) } == true
         if tapped, actionKey == .optionTap {
-            if oneAt != nil, selectionPending, parkedForSelection == nil {
+            if oneAt != nil, selectionPending {
                 parkForSelection(.actionKeyTap)
-                return settled
+                return []
             }
-            settled += selectionRead(nil)
+            settled = selectionRead(nil)
             if let effects = actionKeyPressed() {
                 voiceKeys.keyPressed()
                 shiftPressedAt = nil
                 return settled + effects
             }
         }
+        if parkedForSelection != nil { return [] }
         if tapped, let typed = shapeCodeTap(key) { return settled + typed }
         return settled + modifierChanged(key: key, modifiers: modifiers, timestamp: timestamp)
     }
@@ -1411,7 +1399,7 @@ public final class Composer {
     }
 
     public func commitAll(convertingComposition: Bool = true, because reason: VoiceEnd = .focusLost) -> [Effect] {
-        var effects = parkedForSelection != nil ? selectionRead(nil) : []
+        var effects = selectionReadOnLeaving()
         if leavesNothing { return effects + dropCommandDraft(because: reason) }
         typePendingAccent()
         var spoken = ""

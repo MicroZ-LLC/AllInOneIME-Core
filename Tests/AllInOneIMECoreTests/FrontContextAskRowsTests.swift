@@ -382,10 +382,11 @@ struct FrontContextAskRowsTests {
                 let id = try pause(after: write(pinyin: letters, c), c)
                 let rows = c.oneAtRows
                 _ = c.frontContextRead(answer, id: id)
+                let shown = answer == nil ? "Can't read this app" : "Nothing in this window"
                 #expect(c.oneAtRows == rows && c.oneAtRows.contains(withFront) && c.aheadUnreadable, "\(c.oneAtRows)")
                 let model = panel(c)
-                #expect(row("Ask AI · with what's in front", in: model)?.comment == "Can't read this app", "\(model.rows)")
-                #expect((model.statusText?.contains(line) ?? false) == pointed, "\(String(describing: model.statusText))")
+                #expect(row("Ask AI · with what's in front", in: model)?.comment == shown, "\(model.rows)")
+                #expect((model.statusText?.contains(answer == nil ? line : shown) ?? false) == pointed, "\(String(describing: model.statusText))")
                 #expect(pauses(type("a", c)).isEmpty && c.oneAtRows.contains(withFront))
             }
         }
@@ -568,7 +569,7 @@ struct FrontContextAskRowsTests {
         #expect(!(host.panel?.rows.contains { $0.text == "Ask AI · with what's in front" } ?? true))
     }
 
-    @Test func theSessionReadsOnceARequestWithinTenSeconds() throws {
+    @Test func theSessionReadsOnceARequestWithinTenSeconds() async throws {
         let asked = Locked(initialState: 0)
         var services = SessionServices(loadSettings: { Config.default })
         let read = slack
@@ -580,19 +581,23 @@ struct FrontContextAskRowsTests {
         }
         services.frontPause = 0.05
         let host = FakeHost(services: services)
+        _ = clocked(host.composer)
         host.focus()
         host.composer.setInputMode(.english)
         host.type("@summarize it")
-        #expect(host.settle { host.composer.aheadContext != nil })
+        #expect(await host.settled { host.composer.aheadContext != nil })
+        host.composer.replyState.ahead.read?.id = -1
         for word in [" the", " thread", " briefly"] {
             host.type(word)
-            _ = host.settle(timeout: 0.3) { false }
+            #expect(await host.settled {
+                host.composer.replyState.ahead.paused == host.composer.askText && host.composer.replyState.ahead.reading == nil
+            }, "the pause after \(word) wasn't handled")
         }
         #expect(asked.withLock { $0 } == 1, "read once: \(asked.withLock { $0 })")
         let index = try #require(host.composer.oneAtRows.firstIndex(of: withFront))
         while host.composer.oneAtHighlighted < index { host.press(FakeHost.down) }
         host.press(FakeHost.enter)
-        #expect(host.settle { host.composer.isLevelTwo })
+        #expect(await host.settled { host.composer.isLevelTwo })
         #expect(asked.withLock { $0 } == 1)
     }
 }

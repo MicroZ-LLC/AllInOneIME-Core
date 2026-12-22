@@ -387,6 +387,7 @@ struct QuestionChatTests {
         followUp(c, "who made it", reply: "Graydon Hoare.")
         followUp(c, "when", reply: "In 2006.")
         type("where", c)
+        _ = c.handleKeyDown(escKey)
         let effects = c.handleKeyDown(escKey).effects
         #expect(effects.contains(.hidePanel) && !effects.contains { if case .commit = $0 { return true } else { return false } })
         #expect(!c.isLevelTwo && c.draft.isEmpty && c.refineText.isEmpty)
@@ -540,6 +541,7 @@ struct QuestionChatTests {
         type("more", c)
         _ = c.handleKeyDown(enterKey)
         #expect(c.showsHandoff && c.refineText == "more")
+        _ = c.handleKeyDown(escKey)
         _ = c.handleKeyDown(escKey)
         #expect(!c.isLevelTwo && !c.showsHandoff && c.refineText.isEmpty && c.draft.isEmpty)
         let d = asked()

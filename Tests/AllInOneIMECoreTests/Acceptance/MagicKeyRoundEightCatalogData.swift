@@ -17,6 +17,14 @@ enum MagicKeyRoundEightCatalogData {
     ]
 
     static let servedKeys: Set<String> = Set(rows.map(\.key)).union(MagicKeyRoundSevenCatalogData.rows.map(\.key)).union(MagicKeyRoundTenCatalogData.rows.map(\.key))
+        .union([hintKey])
+
+    static let hintKey = "%@ may use %@."
+
+    static func hint(_ name: String, language: String, shown: String = "⌥␣") -> String {
+        let template = CatalogLookupForTests.tables[language]?[hintKey] ?? ""
+        return MagicKeyRoundTenCatalogData.filled(template, name, shown)
+    }
 
     static let replacedKeys = [
         "%@ is used in text fields and terminals.",

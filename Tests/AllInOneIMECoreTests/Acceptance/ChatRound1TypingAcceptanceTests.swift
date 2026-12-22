@@ -192,6 +192,7 @@ extension OneAtAcceptanceTests {
             if typed != .nothing { chat.host.type("nihao") }
             if typed == .picked { chat.host.press(FakeHost.space) }
 
+            if typed != .nothing { chat.host.press(FakeHost.escape) }
             chat.host.press(FakeHost.escape)
             #expect(chat.host.panel == nil, "the panel is still up: \(chat.host.panel?.rows.map(\.text) ?? [])")
             #expect(!chat.composer.isQuestionChat && chat.composer.phase == .idle, "phase \(chat.composer.phase), draft \(chat.composer.draft)")

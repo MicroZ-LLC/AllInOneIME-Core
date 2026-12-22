@@ -60,24 +60,16 @@ public enum CandidateParser {
         let lines = raw.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
+        let (tagged, untagged) = read(lines, isFinal: isFinal, output: output, translations: languages)
         var versions: [CandidateLine] = []
         var rewrites: [Rewrite] = []
         var translations: [Translation] = []
-        var sawTag = false
-        var untagged: [String] = []
 
-        for (index, rawLine) in lines.enumerated() {
-            let isComplete = isFinal || index < lines.count - 1
-            let line = stripListMarker(rawLine.trimmingCharacters(in: .whitespaces))
-            guard !line.isEmpty else { continue }
-            guard let (tag, body) = splitTag(line, output: output, translations: languages) else {
-                if isComplete { untagged.append(line) }
-                continue
-            }
-            sawTag = true
-            let text = clean(body)
+        for (index, entry) in tagged.enumerated() {
+            let isComplete = isFinal || index < tagged.count - 1
+            let text = joined(entry.lines)
             guard !text.isEmpty || !isComplete else { continue }
-            switch tag {
+            switch entry.tag {
             case .version:
                 versions.append(CandidateLine(text, isComplete: isComplete))
             case let .translation(language):
@@ -93,7 +85,7 @@ public enum CandidateParser {
             }
         }
 
-        if isFinal, !sawTag {
+        if isFinal, tagged.isEmpty {
             versions = untagged.map { CandidateLine(clean($0)) }.filter { !$0.text.isEmpty }
         }
 
@@ -104,6 +96,33 @@ public enum CandidateParser {
         }
         translations.sort { (languages.firstIndex(of: $0.language) ?? .max) < (languages.firstIndex(of: $1.language) ?? .max) }
         return ConversionResult(versions: Array(versions.prefix(maxVersions)), translations: translations, rewrites: rewrites)
+    }
+
+    private static func read(_ lines: [String], isFinal: Bool, output: OutputLanguage?, translations: [OutputLanguage])
+        -> (tagged: [(tag: Tag, lines: [String])], untagged: [String]) {
+        var tagged: [(tag: Tag, lines: [String])] = [], untagged: [String] = []
+        for (index, raw) in lines.enumerated() {
+            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            let line = stripListMarker(trimmed)
+            guard !line.isEmpty, !line.hasPrefix("```"), !AnswerLines.isSeparator(trimmed) else { continue }
+            if let (tag, body) = splitTag(line, output: output, translations: translations) {
+                tagged.append((tag, [body]))
+            } else if (isFinal || index < lines.count - 1) && !(isUnknownTag(line) && holdsOneText(tagged.last?.lines)) {
+                if tagged.isEmpty { untagged.append(line) } else { tagged[tagged.count - 1].lines.append(trimmed) }
+            }
+        }
+        return (tagged, untagged)
+    }
+
+    private static func holdsOneText(_ lines: [String]?) -> Bool {
+        guard let lines, lines.count == 1 else { return false }
+        return !lines[0].trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private static func isUnknownTag(_ line: String) -> Bool {
+        let name = line.prefix { $0.isASCII && ($0.isUppercase || $0 == "_") }
+        let next = line.dropFirst(name.count).first
+        return name.count >= 4 && (next == ":" || next == "：")
     }
 
     static let chineseTags: Set<String> = ["ZH", "CN", "中文", "CHINESE", "ZHHANT", "ZHTW", "ZHHK", "ZHHANTTW", "ZHHANTHK"]
@@ -171,7 +190,16 @@ public enum CandidateParser {
     }
 
     static func clean(_ text: String) -> String {
-        var s = stripControls(text).trimmingCharacters(in: .whitespaces)
+        unquoted(stripControls(text).trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func joined(_ lines: [String]) -> String {
+        let kept = lines.map { stripControls($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return unquoted(kept.joined(separator: "\n"))
+    }
+
+    private static func unquoted(_ text: String) -> String {
+        var s = text
         for _ in 0..<2 {
             for (open, close) in [("\"", "\""), ("“", "”"), ("'", "'"), ("‘", "’"), ("「", "」"), ("**", "**"), ("`", "`")]
             where s.count >= open.count + close.count && s.hasPrefix(open) && s.hasSuffix(close) {

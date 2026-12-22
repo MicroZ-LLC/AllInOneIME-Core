@@ -3,18 +3,6 @@ import Foundation
 enum MagicKeyRoundTenCatalogData {
     static let rows: [MagicKeyCatalogRow] = [
         MagicKeyCatalogRow(
-            key: "%@ uses %@. Change it there, or pick another.",
-            chinese: "%@占用了 %@。请在该 App 里改掉，或换一个。",
-            translations: [
-                "zh-Hant": "%1$@佔用了 %2$@。請在該 App 裡改掉，或換一個。",
-                "de": "%1$@ nutzt %2$@. Ändere es dort oder wähle eine andere.",
-                "es": "%1$@ usa %2$@. Cámbiala allí o elige otra.",
-                "fr": "%1$@ utilise %2$@. Changez-la là-bas ou prenez une autre.",
-                "ja": "%2$@ は %1$@ が使用中。その App で変えるか、別のキーに。",
-                "ko": "%1$@에서 %2$@ 키를 씁니다. 거기서 바꾸거나 다른 키를 고르세요.",
-                "pt-BR": "%1$@ usa %2$@. Altere-a lá ou escolha outra.",
-            ]),
-        MagicKeyCatalogRow(
             key: "Saved. %@ still uses %@; turn it off in System Settings.",
             chinese: "已保存。%@仍在用 %@，请在系统设置里关掉它。",
             translations: [
@@ -40,14 +28,14 @@ enum MagicKeyRoundTenCatalogData {
             ]),
     ]
 
-    static let appTaken = rows[0]
-    static let turnOffFailed = rows[1]
-    static let nothingArrived = rows[2]
+    static let turnOffFailed = rows[0]
+    static let nothingArrived = rows[1]
 
     static let deletedKeys = [
         "%@ uses %@. Change it in %@, or pick another.",
         "Saved. Turn off %@'s %@ in System Settings.",
         "That key combination didn't arrive. Another app may be using it.",
+        "%@ uses %@. Change it there, or pick another.",
     ]
 
     static let controlReasonKey = "%@ edits text and controls terminals."

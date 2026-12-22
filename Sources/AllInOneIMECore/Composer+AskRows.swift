@@ -6,6 +6,7 @@ extension Composer {
         var reading: (id: Int, text: String, app: String?)?
         var read: AheadRead?
         var unreadable = false
+        var empty = false
         var done = false
         var keyOnDimmed = false
         var paused: String?
@@ -103,6 +104,11 @@ extension Composer {
 
     public var aheadUnreadable: Bool { replyState.ahead.unreadable && offersAhead }
 
+    var aheadUnavailable: OneAt.Unavailable? {
+        guard aheadUnreadable else { return nil }
+        return replyState.ahead.empty ? .frontEmpty : .frontUnreadable
+    }
+
     public var aheadSaysUnreadable: Bool { aheadUnreadable && (replyState.ahead.keyOnDimmed || aheadPointed) }
 
     var aheadPointed: Bool {
@@ -161,6 +167,7 @@ extension Composer {
         (replyState.ahead.reading, replyState.ahead.picked) = (nil, nil)
         guard let context, !context.isEmpty else {
             (replyState.ahead.unreadable, replyState.ahead.read, replyState.ahead.pause) = (true, nil, nil)
+            replyState.ahead.empty = context != nil
             if picked != nil { replyState.ahead.keyOnDimmed = true }
             return forField([.showPanel])
         }

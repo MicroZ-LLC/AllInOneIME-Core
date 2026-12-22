@@ -33,6 +33,11 @@ extension QuestionChat.Drafts {
 
         private(set) var place = Place.answer
 
+        var inCode: Bool {
+            if case .nested = place { return true }
+            return false
+        }
+
         static func reading(_ lines: some Sequence<String>) -> Scanner {
             var scanner = Scanner()
             for line in lines { _ = scanner.read(line) }
@@ -94,14 +99,26 @@ extension QuestionChat.Drafts {
         var versions: [String] = []
         var lastSeparator: Int?
         var finished = 0
+        var body: [Line] = []
+
+        mutating func divide(limit: Int) {
+            guard lastSeparator == nil, let division = QuestionChat.Drafts.division(of: body, limit: limit) else { return }
+            (versions, lastSeparator, finished) = (division.versions, division.lastSeparator, division.finished)
+        }
     }
 
-    static func scan(_ lines: [String], limit: Int = limit) -> (blocks: [Block], end: Scanner.Place) {
+    static func scan(_ lines: [String], limit: Int = limit, complete: Bool = false) -> (blocks: [Block], end: Scanner.Place) {
         var scanner = Scanner(), blocks: [Block] = [], block: Block?, current: [String] = []
         func endVersion() {
             let version = trimmed(current[...])
             if !version.isEmpty { block?.versions.append(version) }
             current = []
+        }
+        func endBlock(divided: Bool) {
+            endVersion()
+            if divided { block?.divide(limit: limit) }
+            if let block { blocks.append(block) }
+            block = nil
         }
         for (index, line) in lines.enumerated() {
             switch scanner.read(line) {
@@ -111,26 +128,24 @@ extension QuestionChat.Drafts {
                 block = Block(start: index)
             case .version:
                 current.append(line)
+                block?.body.append(Line(index: index, text: line, inCode: scanner.inCode))
             case .separator:
                 endVersion()
                 let finished = block?.versions.count ?? 0
                 block?.lastSeparator = index
                 block?.finished = finished
             case .closing:
-                endVersion()
                 block?.end = index
-                if let block { blocks.append(block) }
-                block = nil
+                endBlock(divided: true)
             }
         }
-        endVersion()
-        if let block { blocks.append(block) }
+        endBlock(divided: complete)
         for index in blocks.indices { blocks[index].versions = Array(blocks[index].versions.prefix(limit)) }
         return (blocks, scanner.place)
     }
 
-    static func unfenced(_ lines: [String], limit: Int = limit) -> Block {
-        scan([opening(around: lines)] + lines, limit: limit).blocks.first ?? Block(start: 0)
+    static func unfenced(_ lines: [String], limit: Int = limit, complete: Bool) -> Block {
+        scan([opening(around: lines)] + lines, limit: limit, complete: complete).blocks.first ?? Block(start: 0)
     }
 
     static func opening(around lines: [String]) -> String {
@@ -163,7 +178,8 @@ extension QuestionChat.Drafts {
 
     static func written(_ version: String) -> String {
         let lines = Self.lines(version)
-        let plain = lines.allSatisfy { fence($0) == nil && $0.trimmingCharacters(in: .whitespacesAndNewlines) != separator }
+        let plain = lines.allSatisfy { fence($0) == nil && !AnswerLines.isSeparator($0) }
+            && lines.filter { AnswerLines.labelValue($0) != nil }.count < 2
         guard !plain else { return version }
         let fence = String(repeating: "`", count: fenceLength(around: lines))
         return "\(fence)text\n\(version)\n\(fence)"

@@ -579,6 +579,7 @@ struct QuestionChatAcceptanceTests {
                     #expect(rig.c.showsHandoff)
                 }
                 await rig.type(line)
+                if !line.isEmpty { await rig.key(escKey) }
                 let out = await rig.key(escKey)
                 let label = "round \(round), line \"\(line)\", choices \(handoff)"
                 #expect(!QCRig.asks(out) && rig.requestCount == round, "\(label): asked")
