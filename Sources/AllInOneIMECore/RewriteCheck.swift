@@ -52,8 +52,10 @@ public enum RewriteCheck {
     private static func warnings(original: String, rewrite: String, instructions: [String]) -> [Warning] {
         let before = extracted(original), after = extracted(rewrite)
         let asked = instructions.flatMap { extracted($0) }
-        var missing = before.filter { old in !after.contains { old.isKept(by: $0) } && !old.isWritten(in: rewrite) }
-        let added = after.filter { new in !before.contains { $0.isKept(by: new) } && !new.isWritten(in: original) }
+        var missing = before.filter { old in !after.contains { old.isKept(by: $0) } && !(old.kind == .name && old.isWritten(in: rewrite)) }
+        let added = after.filter { new in
+            !before.contains { $0.isKept(by: new) } && !(new.kind == .name && new.isWritten(in: original))
+        }
         var out: [Warning] = [], unpaired: [RewriteValue] = []
         for new in added {
             let wanted = asked.contains { $0.isKept(by: new) }
@@ -64,9 +66,9 @@ public enum RewriteCheck {
                 unpaired.append(new)
             }
         }
-        out += unpaired.filter { $0.kind != .name && !$0.isGuess }
+        out += unpaired.filter { $0.kind != .name && !$0.isGuess && !$0.isWritten(in: original) }
             .map { Warning(kind: $0.kind, before: nil, after: $0.written, range: $0.range) }
-        out += missing.filter { !$0.isGuess && ($0.kind != .name || $0.isLatinName) }
+        out += missing.filter { !$0.isGuess && ($0.kind == .name ? $0.isLatinName : !$0.isWritten(in: rewrite)) }
             .map { Warning(kind: $0.kind, before: $0.written, after: nil, range: nil) }
         return out.sorted { ($0.range?.lowerBound ?? Int.max) < ($1.range?.lowerBound ?? Int.max) }
     }

@@ -15,7 +15,7 @@ enum RewriteDates {
     private static let chineseMonth = rewritePattern("(?<![0-9])(\(chineseCount))\\s*月(?![0-9一二三四五六七八九十])")
     private static let chineseDay = rewritePattern("(?<![0-9第])([0-9]{1,2}|[二三四五六七八九十]{1,3})\\s*[号號日](?![线線楼樓房码碼院门門桌机機厅版车車馆子])")
     private static let chineseWeekday = rewritePattern("(?!(?<=[每一两兩])(?:周|星期|礼拜|週|禮拜)[一二三四五六日天][次天节節课課个個回遍场場])"
-        + "(下下|下|上上|上|这|這|本)?个?(?:周|星期|礼拜|週|禮拜)([一二三四五六日天])(?!次)")
+        + "(下下|下|上上|上|这|這|本)?个?(?:周|星期|礼拜|週|禮拜)([一二三四五六日天]|[1-6](?![0-9:：.]|\\s?\(RewriteUnits.han)))(?!次)")
     private static let englishWeekday = rewritePattern("\\b(?:((?i:next|last|this))\\s+)?((?i:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
         + "|(?:Mon|Tues|Tue|Wed|Thurs|Thur|Thu|Fri)\\b\\.?)(?![A-Za-z])")
 
@@ -67,7 +67,8 @@ enum RewriteDates {
     }
 
     private static func weekday(_ name: String?, week: String?) -> RewriteValue.Meaning? {
-        guard let name, let day = ReminderParser.weekdayIndex(Substring(name)) else { return nil }
+        let digits = ["1": "一", "2": "二", "3": "三", "4": "四", "5": "五", "6": "六"]
+        guard let name, let day = ReminderParser.weekdayIndex(Substring(digits[name] ?? name)) else { return nil }
         let weeks = ["next": "下", "last": "上"]
         let other = week.map { weeks[$0.lowercased()] ?? $0 }.flatMap { ["本", "这", "這", "this"].contains($0.lowercased()) ? nil : $0 }
         return .weekday(day, week: other)

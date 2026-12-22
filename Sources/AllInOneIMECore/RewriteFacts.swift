@@ -43,8 +43,8 @@ struct RewriteValue {
                 && Self.sameAmount((value, unit), (otherValue, otherUnit))
         case let (.date(nil, nil, day?), .number(value, false, nil, nil)):
             return value == String(day)
-        case let (.time(hour, minute, _), .number(value, false, nil, nil)):
-            return minute == 0 && value == String(hour % 24)
+        case let (.time(hour, minute, half), .number(value, false, nil, nil)):
+            return minute == 0 && (value == String(hour % 24) || half == true && value == String(hour % 12))
         case (.number, .time), (.number, .date):
             return other.isKept(by: self)
         case let (.address(value), .address(otherValue)):
@@ -56,8 +56,16 @@ struct RewriteValue {
         }
     }
 
+    private func isSpelled(in text: String) -> Bool {
+        guard case let .number(value, false, nil, unit) = meaning, let number = Int(value), (1...10).contains(number) else { return false }
+        let english = number == 1 && text.range(of: "(?i)\\bone\\b", options: .regularExpression) != nil
+        let numeral = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"][number - 1]
+        let alone = "(?<![零〇一二两兩三四五六七八九十百千万亿第])" + numeral + "(?![零〇一二两兩三四五六七八九十百千万亿个個些下起样定直般边次点])"
+        return english || unit == nil && text.range(of: alone, options: .regularExpression) != nil
+    }
+
     func isWritten(in text: String) -> Bool {
-        guard case let .name(name, latin) = meaning else { return false }
+        guard case let .name(name, latin) = meaning else { return isSpelled(in: text) }
         guard latin else { return text.contains(name) }
         let pattern = "(?<![A-Za-z])" + NSRegularExpression.escapedPattern(for: name) + "(?![A-Za-z])"
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil

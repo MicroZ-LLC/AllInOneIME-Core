@@ -1,12 +1,12 @@
 import Foundation
 
 enum RewriteNumbers {
-    private static let numeral = "零〇一二两兩三四五六七八九十百千万亿"
+    private static let numeral = "零〇一二两兩俩三四五六七八九十百千万亿"
     private static let several = "(?:\\s?[个個]?多(?![个個]?[少久么麼]))?"
     private static let rangeTail = rewritePattern("^\\s?(?:到|至|-|~|～|—)\\s?[0-9\(numeral)]")
     private static let enumerator = rewritePattern("[(（][0-9]{1,2}[)）]|(?<=[：:；;。，,]) ?[0-9]{1,2}[)）]"
         + "|(?<![A-Za-z0-9])(?:24/7|1:1|1-on-1)(?![A-Za-z0-9])")
-    private static let multiplier = "万|亿|千(?![米克])|百万|k(?![A-Za-z])|K(?![A-Za-z])|million\\b|billion\\b|thousand\\b"
+    private static let multiplier = "万|亿|千(?![米克])|百万|[wW](?![A-Za-z])|k(?![A-Za-z])|K(?![A-Za-z])|million\\b|billion\\b|thousand\\b"
     private static let digits = rewritePattern("(US\\$|HK\\$|\\$|¥|￥|€|£)?\\s?(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+(?![0-9])(?:\\.[0-9]+)?"
         + "|[0-9]+(?:\\.[0-9]+)*)\(several)(?:\\s?(\(multiplier))|((?<=[$£€¥￥][0-9]{1,12})[MB](?![A-Za-z])))?(?:\\s?(\(RewriteUnits.pattern)))?")
     private static let code = rewritePattern("(?<![A-Za-z0-9])(?![Vv][0-9])[A-Z]{1,2}[0-9]{1,3}(?![A-Za-z0-9]|\\.[0-9])")
@@ -77,7 +77,9 @@ enum RewriteNumbers {
         let unit = RewriteUnits.unit(next)
         var found = value(number, unit, range: match.range, text: text)
         let listed = ordinal && next == nil && after.first.map { "，,、：:".contains($0) } == true
-        found.isGuess = listed || written == "一" && !unit.percent && (unit.currency == nil || next == "块" || next == "塊")
+        let vague = "两兩".contains(written) && match.range.lowerBound > 0
+            && "过過前这這那头頭".contains(text.masked[match.range.lowerBound - 1])
+        found.isGuess = vague || listed || written == "一" && !unit.percent && (unit.currency == nil || next == "块" || next == "塊")
         return found
     }
 
@@ -117,7 +119,7 @@ enum RewriteNumbers {
 
     private static func scale(_ word: String?) -> Double {
         switch word?.lowercased() {
-        case "万": return 1e4
+        case "万", "w": return 1e4
         case "亿": return 1e8
         case "百万", "million", "m": return 1e6
         case "billion", "b": return 1e9
@@ -134,7 +136,7 @@ enum RewriteNumbers {
     }
 
     private static func chineseWhole(_ written: String) -> Double? {
-        let digits: [Character: Double] = ["零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6,
+        let digits: [Character: Double] = ["零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "兩": 2, "俩": 2, "三": 3, "四": 4, "五": 5, "六": 6,
                                            "七": 7, "八": 8, "九": 9]
         let units: [Character: Double] = ["十": 10, "百": 100, "千": 1_000]
         let places: [Character: Double] = ["百": 100, "千": 1_000, "万": 10_000, "亿": 100_000_000]
