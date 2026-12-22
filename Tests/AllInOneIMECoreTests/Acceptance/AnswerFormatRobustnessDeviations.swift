@@ -3,6 +3,7 @@
 enum AnswerDeviation: String, CaseIterable, Sendable {
     case separatorMissing, otherSeparator, spacesAround, extraBlankLines, crlf, fullWidthColon, markedLabel
     case fencedAll, fenceMissing, fenceUnclosed, sentenceBefore, sentenceAfter, tagAlone, multiline
+    case tagCapitals, lastTagMissing
 
     static func combinations(of deviations: [AnswerDeviation]) -> [Set<AnswerDeviation>] {
         var out: [Set<AnswerDeviation>] = [[]]
@@ -16,6 +17,7 @@ enum AnswerDeviation: String, CaseIterable, Sendable {
     private static func contradict(_ first: AnswerDeviation, _ second: AnswerDeviation) -> Bool {
         let pair: Set = [first, second]
         return pair == [.fenceMissing, .fenceUnclosed] || pair == [.fenceMissing, .fencedAll]
+            || pair == [.lastTagMissing, .sentenceAfter]
     }
 }
 
@@ -38,9 +40,9 @@ struct AnswerShape: Sendable {
     var otherFences = ["```", "```text"]
     var before = "Here are the results:"
     var after = "Let me know which you prefer."
-    var sentenceIsAPart = false
     var secondReplaces = false
     var wrapper: String?
+    var pairedTag: String?
 
     static let otherSeparators = ["***", "___", "———", "–––", "- - -", "* * *", "-----"]
 
@@ -50,21 +52,24 @@ struct AnswerShape: Sendable {
         for (index, piece) in pieces.enumerated() {
             body += (index == 0 ? "" : joiner) + written(piece, index, deviations, &random)
         }
-        var out = surrounded(fenced(body, deviations, &random), joiner, deviations)
+        var out = surrounded(fenced(body, deviations, &random), deviations)
         if deviations.contains(.extraBlankLines) { out = "\n\n" + out + "\n\n" }
         if deviations.contains(.crlf) { out = out.split(separator: "\n", omittingEmptySubsequences: false).joined(separator: "\r\n") }
         return out
     }
 
-    private func surrounded(_ answer: String, _ joiner: String, _ deviations: Set<AnswerDeviation>) -> String {
+    private func surrounded(_ answer: String, _ deviations: Set<AnswerDeviation>) -> String {
         var out = lead.map { $0 + "\n\n" + answer } ?? answer
-        if deviations.contains(.sentenceBefore) { out = before + (sentenceIsAPart ? joiner : "\n") + out }
+        if deviations.contains(.sentenceBefore) { out = before + "\n" + out }
         if deviations.contains(.sentenceAfter) { out += "\n" + after }
         return out
     }
 
     private func joiner(_ deviations: Set<AnswerDeviation>, _ random: inout DraftsParserPropertyTests.Seeded) -> String {
         let extra = deviations.contains(.extraBlankLines) ? "\n\n" : ""
+        if pairedTag != nil, deviations.contains(.otherSeparator) {
+            return "\n" + extra + (["---"] + Self.otherSeparators).randomElement(using: &random)! + "\n" + extra
+        }
         guard separated else { return gap + extra }
         if deviations.contains(.separatorMissing) {
             let labelled = pieces.contains { $0.label != nil }
@@ -102,8 +107,21 @@ struct AnswerShape: Sendable {
             let head = tag == "Title" ? forms[0] : forms.randomElement(using: &random) ?? forms[0]
             return head + between + text
         }
+        if let pairedTag { return prefix(index, deviations, &random) + paired(text, pairedTag, index, deviations, &random) }
         if let wrapper, deviations.contains(.tagAlone) { return "<\(wrapper)>\n\(text)\n</\(wrapper)>" }
         return prefix(index, deviations, &random) + text
+    }
+
+    private func paired(_ text: String, _ tag: String, _ index: Int, _ deviations: Set<AnswerDeviation>,
+                        _ random: inout DraftsParserPropertyTests.Seeded) -> String {
+        let names = deviations.contains(.tagCapitals) ? [tag.capitalized, tag.uppercased()] : [tag]
+        let name = names.randomElement(using: &random) ?? tag
+        let spaced = deviations.contains(.spacesAround)
+        let opening = (spaced ? ["< \(name) >", "<\(name) >", "< \(name)>"] : ["<\(name)>"]).randomElement(using: &random)!
+        let closing = (spaced ? ["< /\(name) >", "</ \(name)>", "</\(name) >"] : ["</\(name)>"]).randomElement(using: &random)!
+        let edge = deviations.contains(.tagAlone) ? "\n" : ""
+        let left = deviations.contains(.lastTagMissing) && index == pieces.count - 1
+        return opening + edge + text + (left ? "" : edge + closing)
     }
 
     private func labelLine(_ label: String, _ index: Int, _ colon: String, _ deviations: Set<AnswerDeviation>,

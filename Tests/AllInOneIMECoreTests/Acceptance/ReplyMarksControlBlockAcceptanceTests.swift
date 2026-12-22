@@ -166,7 +166,7 @@ struct ReplyMarksControlBlockAcceptanceTests {
     @Test func aLaterBlockInAReplyClosesNoTagOfAnEarlierReply() {
         let answer = "<reply>A</reply><reply><think>unfinished</reply><reply>B</reply><reply><think>x</think>D</reply><reply>C</reply>"
         let rows = ReplyParser.parse(answer, isFinal: true).map(\.text)
-        #expect(rows == ["A", "B", "<think>x</think>D"], "\(rows)")
+        #expect(rows == ["A", "B", "D"], "\(rows)")
         Self.expectEveryPrefix(of: answer, showsOnly: ["A"])
     }
 
@@ -182,7 +182,7 @@ struct ReplyMarksControlBlockAcceptanceTests {
             ([], [unfinished, b, later, c], ["B", "C"]), ([], [unfinished, later, b, later, c, later], ["B", "C"]),
             (["A"], [a, unfinished, b, later, later, c], ["A", "B", "C"]), ([], [unfinished, b, unfinished, later, c], ["B", "C"]),
             ([], [unfinished, b, drafts, c], ["B", "C"]), ([], [unfinished, b, "<reply>\(drafts)</reply>", c], ["B", "C"]),
-            (["A"], [a, unfinished, b, "<reply>\(open)x\(close)Hi</reply>"], ["A", "B", "\(open)x\(close)Hi"]),
+            (["A"], [a, unfinished, b, "<reply>\(open)x\(close)Hi</reply>"], ["A", "B", "Hi"]),
         ] {
             for separator in ["", "\n"] {
                 let answer = rest.joined(separator: separator)
@@ -192,10 +192,24 @@ struct ReplyMarksControlBlockAcceptanceTests {
         }
     }
 
+    @Test(arguments: [("<thoughts>", "<thoughts type=\"long\">", "< / thoughts >"), ("<AI:Thought >", "<ai:thought>", "</ai:thought>")])
+    func aControlTagNeverClosedInAReplyNeverClosedShowsNoDraftWhenALaterBlockHasItsName(_ unclosed: String, _ open: String, _ close: String) async {
+        let replies = "<reply></reply>\n<reply>\(unclosed)\n<Reply >Draft half </Reply>\n<reply>See you at noon.</Reply>"
+        let answer = "\(replies)\(open)<ai:reflection>\(Self.draft)\n</ai:reflection>\nhm\n\(close)\n"
+        for text in [answer, "```\n" + answer + "```\n```\n"] {
+            let model = ReplyMarksModel([.answer(text), .answer(text)])
+            let outcome = await Marks.ask(Marks.converter(model))
+            #expect(model.requests.count == 2, "\(text.debugDescription): \(model.requests.count) requests")
+            let arriving = (0...text.count).flatMap { ReplyParser.parse(String(text.prefix($0)), isFinal: false) }
+            let rows = (Marks.updates(outcome).flatMap(\.result.versions) + arriving).map(\.text)
+            #expect(!rows.contains { $0.contains("Draft") || $0.lowercased().contains("reply") }, "\(text.debugDescription): \(rows)")
+        }
+    }
+
     @Test(arguments: pairs)
     func aControlBlockThatMentionsItsOwnTagInAReplyEndsWhereItCloses(_ open: String, _ close: String) async {
         let block = "\(open)I use \(open) here.\(close)"
-        await Self.expect("<reply>\(block)Hi</reply>\n<reply>B</reply>\n<reply>C</reply>", gives: ["\(block)Hi", "B", "C"], requests: 1)
+        await Self.expect("<reply>\(block)Hi</reply>\n<reply>B</reply>\n<reply>C</reply>", gives: ["Hi", "B", "C"], requests: 1)
         for drafts in [Self.draft, Self.draft + Self.draft, "\n\(Self.draft)\n\(Self.draft)\n"] {
             for inside in [drafts, "I use \(open) here. " + drafts, drafts + " I use \(open) here."] {
                 await Self.expectNoRow(fromAReplyOf: open + inside + close)

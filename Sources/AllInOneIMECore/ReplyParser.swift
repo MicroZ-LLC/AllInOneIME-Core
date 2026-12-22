@@ -63,10 +63,28 @@ public enum ReplyParser {
         } else {
             close(at: ns.length, isComplete: false)
         }
-        return out.map { line in
+        return out.map { withoutOpeningBlocks($0, request: request) }.map { line in
             let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
             return isControl || holdsATag(line.text) ? CandidateLine("", isComplete: line.isComplete) : line
         }
+    }
+
+    private static func withoutOpeningBlocks(_ line: CandidateLine, request: [String]) -> CandidateLine {
+        var rest = line.text
+        while let open = controlTags(in: rest, request: request).first {
+            let ns = rest as NSString
+            guard AnswerTags.isEmptyControl(ns.substring(to: open.range.location), request: request) else { break }
+            let after = ns.substring(from: NSMaxRange(open.range))
+            guard let end = AnswerTags.closing(ns.substring(with: open.range(at: 1)), in: after, final: line.isComplete) else { break }
+            rest = after[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let asked = request.joined(separator: "\n").lowercased()
+        while let tag = emptyControlTag?.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)) {
+            let ns = rest as NSString
+            guard !AnswerTags.names(ns.substring(with: tag.range(at: 1)).lowercased(), in: asked) else { break }
+            rest = ns.substring(from: NSMaxRange(tag.range))
+        }
+        return rest.isEmpty ? line : CandidateLine(rest, isComplete: line.isComplete)
     }
 
     private static func holdsATag(_ text: String) -> Bool {
@@ -84,9 +102,9 @@ public enum ReplyParser {
         return (nil, first)
     }
 
-    private static let controlTag = try? NSRegularExpression(
-        pattern: #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])[^>]*(?<!/)>"#,
-        options: .caseInsensitive)
+    private static let controlName = #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])"#
+    private static let controlTag = try? NSRegularExpression(pattern: controlName + "[^>]*(?<!/)>", options: .caseInsensitive)
+    private static let emptyControlTag = try? NSRegularExpression(pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
 
     private static func controlTags(in text: String, request: [String]) -> [NSTextCheckingResult] {
         let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
