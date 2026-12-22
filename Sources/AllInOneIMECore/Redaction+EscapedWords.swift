@@ -23,12 +23,12 @@ public struct PromptText: Equatable, Sendable {
 }
 
 extension Redaction {
-    static func wordRegex(_ word: String) -> NSRegularExpression? {
+    static func wordRegex(_ word: String, gap: String = #"\s+"#) -> NSRegularExpression? {
         let folded = word.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !folded.isEmpty else { return nil }
         func latin(_ c: Character?) -> Bool { c.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
         let body = folded.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
-            .joined(separator: wordGap)
+            .joined(separator: gap)
         let pattern = (latin(folded.first) ? "(?<![A-Za-z0-9_])" : "") + body + (latin(folded.last) ? "(?![A-Za-z0-9_])" : "")
         return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     }
@@ -167,7 +167,7 @@ extension Redaction {
             let attr = xmlAttributeEscaped(word)
             if !forms.contains(attr) { forms.append(attr) }
             for form in forms {
-                if let regex = wordRegex(form) { out.append(regex) }
+                out += [wordRegex(form), wordRegex(form, gap: wordGap)].compactMap { $0 }
             }
         }
         return out
@@ -175,8 +175,7 @@ extension Redaction {
 
     static func canonicalValue(_ item: Found, ns: NSString, customWords: [String], escapedLayers: [NSRange] = []) -> String {
         let found = ns.substring(with: item.range)
-        let word = item.kind == .item ? wordMatch(whole: found, words: customWords) : nil
-        let matched = without(word?.marks ?? marks(in: found), in: found)
+        let matched = without(marks(in: found, kind: item.kind, words: customWords).all, in: found)
         guard item.kind == .item, matched.contains("&"), isInEscapedLayer(item.range, escapedLayers: escapedLayers) else {
             return matched
         }
