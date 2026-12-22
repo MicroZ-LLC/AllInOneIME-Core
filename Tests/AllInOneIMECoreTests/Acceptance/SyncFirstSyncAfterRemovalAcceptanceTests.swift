@@ -67,35 +67,33 @@ struct SyncFirstSyncAfterRemovalAcceptanceTests {
     private static let lists = SyncedListKey.all.filter(\.mergedOnJoin)
     private static let orders = OverlapOrder.all.filter { !$0.overwriting }
 
-    @Test(arguments: lists, orders)
-    func aFirstSyncKeepsAnItemThatAnotherMacRemovedBefore(_ list: SyncedListKey, _ order: OverlapOrder) throws {
-        for age in [1, 60 * 1440] as [Double] {
-            for behind in [0, 60] as [Double] {
-                let rig = try JoinRig(list, age: age, behind: behind, "keep")
-                rig.sync(2, at: 0)
-                expectProbe(list.items(rig.c.config).contains(list.gone), "\(rig.what): C holds it after its first sync (\(rig.p.report(rig.macs)))")
-                rig.rounds(order.macs, from: 1)
-                rig.expectKept(order.macs, "two rounds")
-                rig.rounds(order.macs, from: 10)
-                rig.expectKept(order.macs, "four rounds")
-                rig.expectQuiet(at: 20)
-            }
-        }
+    @Test(arguments: SyncCases.some(lists, orders, [1, 60 * 1440], [0, 60], 10))
+    func aFirstSyncKeepsAnItemThatAnotherMacRemovedBefore(
+        _ given: (list: SyncedListKey, order: OverlapOrder, age: Double, behind: Double)
+    ) throws {
+        let (list, order, age, behind) = given
+        let rig = try JoinRig(list, age: age, behind: behind, "keep")
+        rig.sync(2, at: 0)
+        expectProbe(list.items(rig.c.config).contains(list.gone), "\(rig.what): C holds it after its first sync (\(rig.p.report(rig.macs)))")
+        rig.rounds(order.macs, from: 1)
+        rig.expectKept(order.macs, "two rounds")
+        rig.rounds(order.macs, from: 10)
+        rig.expectKept(order.macs, "four rounds")
+        rig.expectQuiet(at: 20)
     }
 
-    @Test(arguments: lists, orders)
-    func aRemovalMadeAfterTheFirstSyncHoldsOnTheJoinedMacToo(_ list: SyncedListKey, _ order: OverlapOrder) throws {
-        for behind in [0, 60] as [Double] {
-            let rig = try JoinRig(list, age: 1, behind: behind, "removed later")
-            rig.sync(2, at: 0)
-            rig.rounds([0, 1], from: 1, count: 1)
-            try #require(list.items(rig.p.a.config).contains(list.gone), "setup \(rig.what): \(rig.p.report(rig.macs))")
-            rig.p.a.edit(at: pt(rig.joinsAt + 5)) { list.remove(&$0, list.gone) }
-            rig.sync(0, at: 5.2)
-            rig.rounds(order.macs, from: 6)
-            expectProbe(rig.p.none(rig.macs, have: list.gone), "\(rig.what), order \(order.macs): gone everywhere (\(rig.p.report(rig.macs)))")
-            rig.expectQuiet(at: 20)
-        }
+    @Test(arguments: SyncCases.some(lists, orders, [0, 60]))
+    func aRemovalMadeAfterTheFirstSyncHoldsOnTheJoinedMacToo(_ given: (list: SyncedListKey, order: OverlapOrder, behind: Double)) throws {
+        let (list, order, behind) = given
+        let rig = try JoinRig(list, age: 1, behind: behind, "removed later")
+        rig.sync(2, at: 0)
+        rig.rounds([0, 1], from: 1, count: 1)
+        try #require(list.items(rig.p.a.config).contains(list.gone), "setup \(rig.what): \(rig.p.report(rig.macs))")
+        rig.p.a.edit(at: pt(rig.joinsAt + 5)) { list.remove(&$0, list.gone) }
+        rig.sync(0, at: 5.2)
+        rig.rounds(order.macs, from: 6)
+        expectProbe(rig.p.none(rig.macs, have: list.gone), "\(rig.what), order \(order.macs): gone everywhere (\(rig.p.report(rig.macs)))")
+        rig.expectQuiet(at: 20)
     }
 
     @Test(arguments: EditableItem.all)
@@ -117,7 +115,7 @@ struct SyncFirstSyncAfterRemovalAcceptanceTests {
         rig.expectQuiet(at: 20)
     }
 
-    @Test(arguments: SyncedListKey.all, [false, true])
+    @Test(arguments: SyncCases.some(SyncedListKey.all, [false, true]))
     func aMacThatSyncedBeforeAndWasOffHonoursARemovalMadeMeanwhile(_ list: SyncedListKey, _ alsoAdds: Bool) throws {
         let p = SyncedPair(list, "first-off")
         let c = p.third("first-off-C")
@@ -135,7 +133,7 @@ struct SyncFirstSyncAfterRemovalAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, macs, at: 40, "\(list.key), back after being off")
     }
 
-    @Test(arguments: lists, [false, true])
+    @Test(arguments: SyncCases.some(lists, [false, true]))
     func aRemovalHoldsBetweenTwoMacsThatJoinedWithTheSameItems(_ list: SyncedListKey, _ secondRemoves: Bool) throws {
         let w = ProbeWorld()
         let drive = w.drive("first-same")
@@ -156,7 +154,7 @@ struct SyncFirstSyncAfterRemovalAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, macs, at: 30, "\(list.key), joined with the same items")
     }
 
-    @Test(arguments: lists)
+    @Test(arguments: SyncCases.some(lists, 2))
     func aFirstSyncThatHadToWaitForICloudKeepsTheItemToo(_ list: SyncedListKey) throws {
         let rig = try JoinRig(list, age: 1, behind: 0, "no iCloud at first")
         rig.c.use(drive: rig.p.world.root.appendingPathComponent("nowhere/drive"))

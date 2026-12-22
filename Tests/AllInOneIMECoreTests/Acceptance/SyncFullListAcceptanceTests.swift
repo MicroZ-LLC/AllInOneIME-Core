@@ -116,7 +116,7 @@ private struct FullRig {
 
 @Suite
 struct SyncFullListAcceptanceTests {
-    @Test(arguments: Refill.all)
+    @Test(arguments: SyncCases.some(Refill.all, usually: [Refill.all[2], Refill.all[3], Refill.all[5]]))
     private func anItemRemovedFromAFullListThatIsFilledUpAgainStaysAwayAndPushesNothingOut(_ refill: Refill) throws {
         let kind = refill.kind, count = kind.full.count
         let gone = kind.full[refill.position == .oldest ? 0 : refill.position == .middle ? count / 2 : count - 1]
@@ -131,7 +131,7 @@ struct SyncFullListAcceptanceTests {
         rig.expect(Array((left + new).suffix(count)))
     }
 
-    @Test(arguments: [(1, Meeting.inTurn), (3, .uploadOverwritten)])
+    @Test(arguments: SyncCases.some([(1, Meeting.inTurn), (3, .uploadOverwritten)], usually: [(3, .uploadOverwritten)]))
     private func anEntryPushedOutOfAFullListByAnAdditionGetsNoRemovalRecord(_ additions: Int, _ meeting: Meeting) throws {
         let kind = FullList.candidates
         let rig = try FullRig(kind, timed: additions == 1, "\(kind.list.key), \(additions) added, \(meeting.rawValue)")
@@ -143,33 +143,31 @@ struct SyncFullListAcceptanceTests {
         expectProbe(rig.records == 0, "\(rig.what): none after the merges (\(rig.records ?? -1))")
     }
 
-    @Test(arguments: [1, 3], [1, 3])
-    private func aLearnedWordPushedOutBehindTheAddedOnesGetsNoRemovalRecord(_ added: Int, _ learned: Int) throws {
+    @Test(arguments: SyncCases.some([1, 3], [1, 3], [Meeting.inTurn, .uploadOverwritten], 1))
+    private func aLearnedWordPushedOutBehindTheAddedOnesGetsNoRemovalRecord(_ given: (added: Int, learned: Int, meeting: Meeting)) throws {
+        let (added, learned, meeting) = given
         let kind = FullList.words(adding: added)
-        for meeting in [Meeting.inTurn, .uploadOverwritten] {
-            let rig = try FullRig(kind, timed: meeting == .inTurn, "\(added) added words first, \(learned) learned, \(meeting.rawValue)")
-            let new = Array(kind.new.prefix(learned))
-            try rig.upload(removing: nil, adding: new)
-            expectProbe(rig.records == 0, "\(rig.what): no removal record (\(rig.records ?? -1))")
-            rig.meet(meeting, alsoGone: "")
-            rig.expect(kind.added + kind.full.dropFirst(added + learned) + new)
-            expectProbe(rig.records == 0, "\(rig.what): none after the merges (\(rig.records ?? -1))")
-        }
+        let rig = try FullRig(kind, timed: meeting == .inTurn, "\(added) added words first, \(learned) learned, \(meeting.rawValue)")
+        let new = Array(kind.new.prefix(learned))
+        try rig.upload(removing: nil, adding: new)
+        expectProbe(rig.records == 0, "\(rig.what): no removal record (\(rig.records ?? -1))")
+        rig.meet(meeting, alsoGone: "")
+        rig.expect(kind.added + kind.full.dropFirst(added + learned) + new)
+        expectProbe(rig.records == 0, "\(rig.what): none after the merges (\(rig.records ?? -1))")
     }
 
-    @Test(arguments: [(1, 0), (1, 1), (3, 1)], [false, true])
+    @Test(arguments: SyncCases.some([(1, 0), (1, 1), (3, 1)], [false, true], [Meeting.inTurn, .uploadOverwritten], 2))
     private func anAddedWordTheUserRemovesFromAFullListIsRecordedAndStaysAway(
-        _ words: (added: Int, learned: Int), _ ranWithoutICloud: Bool
+        _ given: (words: (added: Int, learned: Int), ranWithoutICloud: Bool, meeting: Meeting)
     ) throws {
+        let (words, ranWithoutICloud, meeting) = given
         let kind = FullList.words(adding: words.added), gone = kind.full[0]
-        for meeting in [Meeting.inTurn, .uploadOverwritten] {
-            let rig = try FullRig(kind, timed: meeting == .inTurn, "the first of \(words.added) added words removed, \(words.learned) learned, "
-                + "\(meeting.rawValue)\(ranWithoutICloud ? ", after a run without iCloud" : "")")
-            let new = Array(kind.new.prefix(words.learned))
-            try rig.upload(removing: gone, adding: new, afterARunWithoutICloud: ranWithoutICloud)
-            expectProbe(rig.records == 1, "\(rig.what): the removal is recorded (\(rig.records ?? -1))")
-            rig.meet(meeting, alsoGone: "")
-            rig.expect(kind.full.dropFirst() + new)
-        }
+        let rig = try FullRig(kind, timed: meeting == .inTurn, "the first of \(words.added) added words removed, \(words.learned) learned, "
+            + "\(meeting.rawValue)\(ranWithoutICloud ? ", after a run without iCloud" : "")")
+        let new = Array(kind.new.prefix(words.learned))
+        try rig.upload(removing: gone, adding: new, afterARunWithoutICloud: ranWithoutICloud)
+        expectProbe(rig.records == 1, "\(rig.what): the removal is recorded (\(rig.records ?? -1))")
+        rig.meet(meeting, alsoGone: "")
+        rig.expect(kind.full.dropFirst() + new)
     }
 }

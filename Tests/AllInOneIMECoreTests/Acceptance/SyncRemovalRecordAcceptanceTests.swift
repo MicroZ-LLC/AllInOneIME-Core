@@ -121,8 +121,8 @@ struct SyncRemovalRecordAcceptanceTests {
         expectProbe(records?.count == 1, "the removal is recorded (\(String(describing: records)))")
     }
 
-    @Test(arguments: [SyncedListKey.commands, .hiddenWords, .englishWords, .removedCandidates, .fuzzyPinyin, .outputLanguages],
-          OverlapOrder.all)
+    @Test(arguments: SyncCases.some(
+        [SyncedListKey.commands, .hiddenWords, .englishWords, .removedCandidates, .fuzzyPinyin, .outputLanguages], OverlapOrder.all))
     func threeChangesEndTheSameWhateverOrderTheMacsSyncIn(_ list: SyncedListKey, _ order: OverlapOrder) throws {
         let p = SyncedPair(list, "rec-orders")
         try #require(p.ready, "setup: \(p.report)")
@@ -151,7 +151,7 @@ struct SyncRemovalRecordAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, macs, at: 60, "\(list.key), \(order.testDescription)")
     }
 
-    @Test(arguments: OverlapOrder.all.filter { $0.macs.last == 2 }, [true, false])
+    @Test(arguments: SyncCases.some(OverlapOrder.all.filter { $0.macs.last == 2 }, [true, false]))
     func anEditAndARemovalOfOneCommandGoByTheLaterOne(_ order: OverlapOrder, _ editIsLater: Bool) throws {
         let p = SyncedPair(.commands, "rec-edit-remove")
         try #require(p.ready, "setup: \(p.report)")
@@ -193,7 +193,7 @@ struct SyncRemovalRecordAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: 30, what)
     }
 
-    @Test(arguments: SyncedListKey.all)
+    @Test(arguments: SyncCases.some(SyncedListKey.all, 3))
     func aDeletedListEntryInICloudDoesNotStopANewerChange(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "rec-deleted")
         try #require(p.ready, "setup: \(p.report)")
@@ -225,7 +225,7 @@ struct SyncRemovalRecordAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(.commands, [p.a, p.b], at: 30, "after the refused list")
     }
 
-    @Test(arguments: SyncedListKey.all.filter(\.mergedOnJoin))
+    @Test(arguments: SyncCases.some(SyncedListKey.all.filter(\.mergedOnJoin), 3))
     func aJoiningMacsOwnItemsComeAfterICloudsOnes(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "rec-join-order")
         try #require(p.ready, "setup: \(p.report)")
@@ -241,7 +241,7 @@ struct SyncRemovalRecordAcceptanceTests {
         expectProbe(p.items(p.a) == icloud + [list.own, list.x], "\(list.key): the same order on A (\(p.items(p.a)))")
     }
 
-    @Test(arguments: SyncedListKey.all)
+    @Test(arguments: SyncCases.some(SyncedListKey.all, 3))
     func aRemovalTimeLaterThanItsEntryCountsAsTheEntrysTime(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "rec-future")
         try #require(p.ready, "setup: \(p.report)")

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-private struct HistoryRandom {
+struct HistoryRandom {
     var state: UInt64
     mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
@@ -21,7 +21,7 @@ private struct HistoryRandom {
     }
 }
 
-private protocol HistoryMac {
+protocol HistoryMac {
     var config: Config { get }
     func use(drive: URL)
     func edit(at: Date, _ change: (inout Config) -> Void)
@@ -29,14 +29,14 @@ private protocol HistoryMac {
 }
 
 extension ProbeMac: HistoryMac {
-    fileprivate func run(at date: Date) throws -> (uploaded: Bool, changed: Bool) {
+    func run(at date: Date) throws -> (uploaded: Bool, changed: Bool) {
         let report = sync(at: date)
         return (!report.uploaded.isEmpty, !report.applied.isEmpty)
     }
 }
 
 extension OlderMac: HistoryMac {
-    fileprivate func run(at date: Date) throws -> (uploaded: Bool, changed: Bool) {
+    func run(at date: Date) throws -> (uploaded: Bool, changed: Bool) {
         guard FileManager.default.fileExists(atPath: settingsURL.path) else { return (false, false) }
         let before = SyncedListKey.all.map { $0.items(config) }
         let uploaded = try sync(at: date)
@@ -44,7 +44,7 @@ extension OlderMac: HistoryMac {
     }
 }
 
-private struct HistoryList {
+struct HistoryList {
     let list: SyncedListKey
     let finitePool: [String]?
     let neverRemoved: Set<String>
@@ -83,21 +83,21 @@ private struct HistoryList {
     }
 }
 
-private struct Expected {
+struct HistoryItem {
     var present: Bool
     var prompt: String
     var everRemoved = false
     var reachedANewerMac = true
 }
 
-private struct HistoryResult {
+struct HistoryResult {
     var lost: [String] = [], back: [String] = [], version: [String] = []
     var differ = false, uploading = false
     var story = ""
     var failed: Bool { !lost.isEmpty || !back.isEmpty || !version.isEmpty || differ || uploading }
 }
 
-private struct History {
+struct History {
     let seed: Int
     let kind: HistoryList
     let world = ProbeWorld()
@@ -106,7 +106,7 @@ private struct History {
     let olderIndex: Int?
     var random: HistoryRandom
     var offline: Set<Int> = []
-    var expected: [String: Expected] = [:]
+    var expected: [String: HistoryItem] = [:]
     var minute = 10.0
     var counter = 0
     var snapshots = 0
@@ -134,7 +134,7 @@ private struct History {
         for round in 0..<2 {
             for (index, mac) in macs.enumerated() { _ = try mac.run(at: pt(Double(1 + round * 4) + Double(index) * 0.5)) }
         }
-        for item in list.start { expected[item] = Expected(present: true, prompt: "do " + item) }
+        for item in list.start { expected[item] = HistoryItem(present: true, prompt: "do " + item) }
     }
 
     static func name(_ index: Int) -> String { String(UnicodeScalar(UInt8(65 + index))) }
@@ -179,7 +179,7 @@ private struct History {
         let prompt = "version \(counter) of " + item
         let list = list, isCommands = kind.isCommands
         log.append("@\(Int(minute) + 1) \(Self.name(index))+\(item)")
-        expected[item] = Expected(present: true, prompt: prompt, everRemoved: expected[item]?.everRemoved ?? false,
+        expected[item] = HistoryItem(present: true, prompt: prompt, everRemoved: expected[item]?.everRemoved ?? false,
                                   reachedANewerMac: index != olderIndex)
         try change(index, runsAway: runsAway) { config in
             list.add(&config, item)
@@ -318,8 +318,8 @@ private struct History {
 
 @Suite
 struct SyncRandomHistoryAcceptanceTests {
-    static let historiesPerBatch = Int(ProcessInfo.processInfo.environment["SYNC_HISTORIES"] ?? "") ?? 6
-    static let steps = 22
+    private static let batches = SyncCases.batches(8)
+    static let steps = SyncCases.isLongRun ? 22 : 20
 
     private static func play(_ seed: Int, _ macCount: Int, withOlderMac: Bool = false, steps: Int = Self.steps) throws -> HistoryResult {
         var history = try History(seed: seed, macCount: macCount, withOlderMac: withOlderMac)
@@ -329,11 +329,10 @@ struct SyncRandomHistoryAcceptanceTests {
         return try history.result()
     }
 
-    @Test(arguments: [1, 2, 3], 0..<10)
-    func withOneMacOn078NoItemThatNobodyRemovedIsLostAndTheMacsAgree(_ newerCount: Int, _ batch: Int) throws {
-        let first = batch * Self.historiesPerBatch + 1
+    @Test(arguments: [1, 2, 3], batches)
+    func withOneMacOn078NoItemThatNobodyRemovedIsLostAndTheMacsAgree(_ newerCount: Int, _ seeds: ClosedRange<Int>) throws {
         var failures: [Int] = [], shortest: (steps: Int, story: String)?
-        for seed in first..<(first + Self.historiesPerBatch) where try Self.play(seed, newerCount, withOlderMac: true).failed {
+        for seed in seeds where try Self.play(seed, newerCount, withOlderMac: true).failed {
             failures.append(seed)
             for steps in 0...Self.steps where steps < shortest?.steps ?? .max {
                 let result = try Self.play(seed, newerCount, withOlderMac: true, steps: steps)
@@ -344,10 +343,8 @@ struct SyncRandomHistoryAcceptanceTests {
             + "the shortest after \(shortest?.steps ?? 0) steps: \(shortest?.story ?? "")"))
     }
 
-    @Test(arguments: [2, 3, 4], 0..<10)
-    func randomHistoriesEndWithTheLatestEventOfEveryItemOnEveryMac(_ macCount: Int, _ batch: Int) throws {
-        let first = batch * Self.historiesPerBatch + 1
-        let seeds = first..<(first + Self.historiesPerBatch)
+    @Test(arguments: [2, 3, 4], batches)
+    func randomHistoriesEndWithTheLatestEventOfEveryItemOnEveryMac(_ macCount: Int, _ seeds: ClosedRange<Int>) throws {
         var results: [HistoryResult] = []
         for seed in seeds {
             results.append(try Self.play(seed, macCount))
@@ -361,7 +358,7 @@ struct SyncRandomHistoryAcceptanceTests {
               + "version=\(version) differ=\(differ) uploading=\(uploading)")
         let firstFailure = results.first(where: \.failed)?.story ?? ""
         #expect(firstFailure.isEmpty, Comment(rawValue:
-            "\(macCount) Macs, seeds \(seeds.lowerBound)-\(seeds.upperBound - 1): lost in \(lost), removed back in \(back), "
+            "\(macCount) Macs, seeds \(seeds.lowerBound)-\(seeds.upperBound): lost in \(lost), removed back in \(back), "
             + "versions wrong in \(version), lists differ in \(differ), still uploading in \(uploading)\n\(firstFailure)"))
     }
 }

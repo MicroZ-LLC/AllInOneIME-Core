@@ -203,17 +203,17 @@ struct SyncThreeMacOverwriteAcceptanceTests {
         r.expectSettled(kept: list.start + [list.x, list.y, key.third])
     }
 
-    @Test(arguments: ThreeMacKey.fullMatrix, OverwriteOrder.full)
+    @Test(arguments: SyncCases.some(ThreeMacKey.fullMatrix, OverwriteOrder.full, 12))
     func nothingIsLostInAnyOrderAfterBOverwritesAsUpload(_ key: ThreeMacKey, _ order: OverwriteOrder) throws {
         try overwriteScenario(key, order)
     }
 
-    @Test(arguments: ThreeMacKey.reducedMatrix, OverwriteOrder.reduced)
+    @Test(arguments: SyncCases.some(ThreeMacKey.reducedMatrix, OverwriteOrder.reduced))
     func nothingIsLostInOtherListsAfterBOverwritesAsUpload(_ key: ThreeMacKey, _ order: OverwriteOrder) throws {
         try overwriteScenario(key, order)
     }
 
-    @Test(arguments: ThreeMacKey.all, DoubleOverwriteOrder.all)
+    @Test(arguments: SyncCases.some(ThreeMacKey.all, DoubleOverwriteOrder.all, 4))
     func nothingIsLostWhenBOverwritesBothAsAndCsUploads(_ key: ThreeMacKey, _ order: DoubleOverwriteOrder) throws {
         let r = try ThreeMacRig(key.list, "double-overwrite", order.testDescription)
         let list = r.list
@@ -226,7 +226,7 @@ struct SyncThreeMacOverwriteAcceptanceTests {
         r.expectSettled(kept: list.start + [list.x, list.y, key.third])
     }
 
-    @Test(arguments: EditableItem.all, EditedItemOrder.all)
+    @Test(arguments: SyncCases.some(EditableItem.all, EditedItemOrder.all))
     func asEditOfAnItemIsOnAllThreeAfterBOverwritesIt(_ item: EditableItem, _ order: EditedItemOrder) throws {
         let key = try #require(ThreeMacKey.all.first(where: { $0.list.key == item.list.key }), "setup: a third item for \(item.list.key)")
         let r = try ThreeMacRig(item.list, "edited-item", order.testDescription)
@@ -243,7 +243,7 @@ struct SyncThreeMacOverwriteAcceptanceTests {
         r.expectSettled(kept: list.start.filter { $0 != item.name } + [list.y, key.third])
     }
 
-    @Test(arguments: ThreeMacKey.all)
+    @Test(arguments: SyncCases.some(ThreeMacKey.all, 4))
     func anItemBRemovedOnTheOldViewStaysRemovedWhenCAddsOne(_ key: ThreeMacKey) throws {
         let r = try ThreeMacRig(key.list, "b-removes-old-item", "control")
         let list = r.list
@@ -256,7 +256,7 @@ struct SyncThreeMacOverwriteAcceptanceTests {
         r.expectSettled(kept: list.start.filter { $0 != list.gone } + [list.x, list.y, key.third], removed: [list.gone])
     }
 
-    @Test(arguments: ThreeMacKey.all)
+    @Test(arguments: SyncCases.some(ThreeMacKey.all, 4))
     func asUploadThatBSawAndRemovedStaysRemovedWhenCAddsOne(_ key: ThreeMacKey) throws {
         let r = try ThreeMacRig(key.list, "b-removes-upload", "control")
         let list = r.list
@@ -269,7 +269,7 @@ struct SyncThreeMacOverwriteAcceptanceTests {
         r.expectSettled(kept: list.start + [key.third], removed: [list.x])
     }
 
-    @Test(arguments: ThreeMacKey.all)
+    @Test(arguments: SyncCases.some(ThreeMacKey.all, 4))
     func csOwnRemovalOfAnOldItemStaysRemovedAfterTheOverwrite(_ key: ThreeMacKey) throws {
         let r = try ThreeMacRig(key.list, "c-removes-old-item", "control")
         let list = r.list
@@ -282,7 +282,7 @@ struct SyncThreeMacOverwriteAcceptanceTests {
         r.expectSettled(kept: list.start.filter { $0 != list.gone } + [list.x, list.y, key.third], removed: [list.gone])
     }
 
-    @Test(arguments: ThreeMacKey.all)
+    @Test(arguments: SyncCases.some(ThreeMacKey.all, 4))
     func csOwnRemovalOfAsUploadStaysRemovedAfterTheOverwrite(_ key: ThreeMacKey) throws {
         let r = try ThreeMacRig(key.list, "c-removes-upload", "control")
         let list = r.list

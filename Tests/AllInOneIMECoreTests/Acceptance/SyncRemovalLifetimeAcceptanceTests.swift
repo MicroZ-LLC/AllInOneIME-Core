@@ -13,7 +13,7 @@ struct SyncRemovalLifetimeAcceptanceTests {
         return last
     }
 
-    @Test(arguments: SyncedListKey.all, [false, true])
+    @Test(arguments: SyncCases.some(SyncedListKey.all, [false, true]))
     func anOlderVersionsEntryOverANewerOneLosesNothingAndTheUploadsStop(_ list: SyncedListKey, _ olderAlsoAdds: Bool) throws {
         let p = SyncedPair(list, "life-older")
         try #require(p.ready, "setup: \(p.report)")
@@ -70,7 +70,7 @@ struct SyncRemovalLifetimeAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(.commands, [p.a, p.b], at: 40, "after the upgrade")
     }
 
-    @Test(arguments: SyncedListKey.all)
+    @Test(arguments: SyncCases.some(SyncedListKey.all, 3))
     func aRecordOlderThan180DaysIsDroppedAtTheNextChangeAndCausesNoUploadByItself(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "life-expiry")
         try #require(p.ready, "setup: \(p.report)")
@@ -129,7 +129,7 @@ struct SyncRemovalLifetimeAcceptanceTests {
         expectProbe(quiet.uploaded.isEmpty, "quiet (\(quiet.uploaded))")
     }
 
-    @Test(arguments: [SyncedListKey.removedCandidates, .hiddenWords], [false, true])
+    @Test(arguments: SyncCases.some([SyncedListKey.removedCandidates, .hiddenWords], [false, true]))
     func removing700ItemsAtOnceBringsNoneOfThemBack(_ list: SyncedListKey, _ otherWasAwayAndAdds: Bool) throws {
         let p = SyncedPair(list, "life-700"), extra = Self.many(700), gone = Set(extra)
         try #require(p.ready, "setup: \(p.report)")
@@ -155,7 +155,7 @@ struct SyncRemovalLifetimeAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: 20, "\(list.key), 700 removed")
     }
 
-    @Test(arguments: SyncedListKey.all)
+    @Test(arguments: SyncCases.some(SyncedListKey.all, 3))
     func aMacAwayLongerThan180DaysBringsItsRemovedItemBack(_ list: SyncedListKey) throws {
         let p = SyncedPair(list, "life-away")
         try #require(p.ready, "setup: \(p.report)")
@@ -171,24 +171,25 @@ struct SyncRemovalLifetimeAcceptanceTests {
         SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: back + 20, "\(list.key) long away")
     }
 
-    @Test(arguments: SyncedListKey.all, [179.0, 181])
-    func aRemovalCountsFor180DaysAlsoWhenNobodyChangedTheListSince(_ list: SyncedListKey, _ daysAway: Double) throws {
-        for (bFirst, bAdds) in [(false, false), (false, true), (true, false), (true, true)] {
-            let p = SyncedPair(list, "life-unchanged")
-            try #require(p.ready, "setup: \(p.report)")
-            let others = Set(p.items(p.b)).subtracting([list.gone]).union(bAdds ? [list.y] : [])
-            p.a.edit(at: pt(10)) { list.remove(&$0, list.gone) }
-            p.a.sync(at: pt(10.5))
-            let back = 10 + daysAway * minutesPerDay
-            if bAdds { p.b.edit(at: pt(back - 1)) { list.add(&$0, list.y) } }
-            SyncDriveText.rounds(bFirst ? [p.b, p.a] : [p.a, p.b], from: back)
-            let want = daysAway > 180 ? others.union([list.gone]) : others
-            let what = "\(list.key), B back after \(Int(daysAway)) days\(bAdds ? " with an addition" : ""), \(bFirst ? "B" : "A") syncs first"
-            for mac in [p.a, p.b] {
-                expectProbe(Set(p.items(mac)) == want, "\(what): \(mac.name) holds \(want.sorted()) (\(p.report))")
-            }
-            SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: back + 20, what)
+    @Test(arguments: SyncCases.some(SyncedListKey.all, [179.0, 181], [(false, false), (false, true), (true, false), (true, true)]))
+    func aRemovalCountsFor180DaysAlsoWhenNobodyChangedTheListSince(
+        _ given: (SyncedListKey, daysAway: Double, (bFirst: Bool, bAdds: Bool))
+    ) throws {
+        let (list, daysAway, (bFirst, bAdds)) = given
+        let p = SyncedPair(list, "life-unchanged")
+        try #require(p.ready, "setup: \(p.report)")
+        let others = Set(p.items(p.b)).subtracting([list.gone]).union(bAdds ? [list.y] : [])
+        p.a.edit(at: pt(10)) { list.remove(&$0, list.gone) }
+        p.a.sync(at: pt(10.5))
+        let back = 10 + daysAway * minutesPerDay
+        if bAdds { p.b.edit(at: pt(back - 1)) { list.add(&$0, list.y) } }
+        SyncDriveText.rounds(bFirst ? [p.b, p.a] : [p.a, p.b], from: back)
+        let want = daysAway > 180 ? others.union([list.gone]) : others
+        let what = "\(list.key), B back after \(Int(daysAway)) days\(bAdds ? " with an addition" : ""), \(bFirst ? "B" : "A") syncs first"
+        for mac in [p.a, p.b] {
+            expectProbe(Set(p.items(mac)) == want, "\(what): \(mac.name) holds \(want.sorted()) (\(p.report))")
         }
+        SyncDriveText.expectQuietAndEqual(list, [p.a, p.b], at: back + 20, what)
     }
 
     @Test func removingHiddenWordsFromICloudLeavesNoRemovalRecordOfThem() throws {
@@ -216,7 +217,7 @@ struct SyncRemovalLifetimeAcceptanceTests {
         expectProbe(!text.contains("acme") && !text.contains("bolt"), "no hidden word's text")
     }
 
-    @Test(arguments: [SyncedListKey.commands, .hiddenWords, .removedCandidates, .outputLanguages, .inputLanguages], [false, true])
+    @Test(arguments: SyncCases.some([SyncedListKey.commands, .hiddenWords, .removedCandidates, .outputLanguages, .inputLanguages], [false, true]))
     func aReorderArrivesEvenWhenAStaleViewOverwroteItsUpload(_ list: SyncedListKey, _ otherAlsoAdds: Bool) throws {
         let p = SyncedPair(list, "life-reorder")
         try #require(p.ready, "setup: \(p.report)")
