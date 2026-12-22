@@ -41,8 +41,14 @@ enum RewriteEnglishNumbers {
         let number = (article ? 1 : total(of: written)) + (half ? 0.5 : 0)
         var found = RewriteNumbers.value(number, unit, range: range, text: text)
         let loose = ["hundred", "thousand", "million"].contains(written) && match.groups[5] == nil
-        found.isGuess = loose || !half && (article || written == "one" && !unit.percent && unit.currency == nil)
+        let both = written == "two" && match.groups[5] == nil && isPointed(match.range.lowerBound, text)
+        found.isGuess = both || loose || !half && (article || written == "one" && !unit.percent && unit.currency == nil)
         return found
+    }
+
+    private static func isPointed(_ index: Int, _ text: RewriteText) -> Bool {
+        let before = String(text.masked[max(0, index - 6)..<index]).lowercased()
+        return ["the ", "these ", "those "].contains { before.hasSuffix($0) }
     }
 
     private static func total(of written: String) -> Double {

@@ -30,8 +30,10 @@ enum RewriteNames {
         var out = [titled, familiar, given].compactMap { $0 }.flatMap { text.matches($0) }.map { value($0.range, latin: false, text) }
         out += (latin.map { text.matches($0) } ?? []).compactMap { match in
             guard let word = match.groups[0]?.lowercased(), !calendar.contains(word), !casual.contains(word) else { return nil }
-            if firstNames.contains(word) || !RedactionWords.isEnglish(word) { return value(match.range, latin: true, text) }
-            guard !startsSentence(match.range.lowerBound, in: text.masked) else { return nil }
+            let known = firstNames.contains(word), unknown = !RedactionWords.isEnglish(word)
+            let starts = startsSentence(match.range.lowerBound, in: text.masked)
+            if known || unknown && !starts { return value(match.range, latin: true, text) }
+            guard unknown || !starts else { return nil }
             var guess = value(match.range, latin: true, text)
             guess.isGuess = true
             return guess

@@ -5,7 +5,7 @@ enum RewriteRelativeDays {
         + "|(?<![然之以最今事此随隨])[后後]天(?![气氣性天])|昨[天日晚早]"
         + "|(?<![如当當至现現])今[天日儿兒晚早晨]|(?<![明说說证證表分聪聰发發文声聲照光透鲜鮮简簡清])明[天日儿兒晚早晨]")
     static let english = rewritePattern("\\b(?:(?:the\\s+)?day\\s+after\\s+tomorrow|(?:the\\s+)?day\\s+before\\s+yesterday"
-        + "|(?:tomorrow|yesterday)(?:\\s+(?:morning|afternoon|evening|night))?|tmrw|tmr|2morrow|2moro|2nite|2day|tonight|today|last\\s+night"
+        + "|(?:tomorrow|yesterday)(?:\\s+(?:morning|afternoon|evening|night))?|tom+or+ow|tmrw|tmr|2morrow|2moro|2nite|2day|tonight|today|last\\s+night"
         + "|this\\s+(?:morning|afternoon|evening))\\b", ignoringCase: true)
 
     static func meaning(chinese written: String) -> RewriteValue.Meaning {

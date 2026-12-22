@@ -57,6 +57,9 @@ struct RewriteValue {
     }
 
     private func isSpelled(in text: String) -> Bool {
+        if case .date(nil, _, nil) = meaning, written.allSatisfy(\.isASCII) {
+            return text.range(of: "\\b" + NSRegularExpression.escapedPattern(for: written) + "\\b", options: .regularExpression) != nil
+        }
         guard case let .number(value, false, nil, unit) = meaning, let number = Int(value), (1...10).contains(number) else { return false }
         let english = number == 1 && text.range(of: "(?i)\\bone\\b", options: .regularExpression) != nil
         let numeral = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"][number - 1]
