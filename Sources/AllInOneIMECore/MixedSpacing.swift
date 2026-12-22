@@ -46,7 +46,7 @@ public enum MixedSpacing {
         let line = before.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).last ?? ""
         if AutoLanguage.looksLikeCode(String(line.suffix(AutoLanguage.scanned))) { return true }
         let run = line.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).last ?? ""
-        return run.hasPrefix("@") || AutoLanguage.isAddressOrPath(run)
+        return run.hasPrefix("@") || run.contains("/") || AutoLanguage.isAddressOrPath(run)
     }
 }
 
