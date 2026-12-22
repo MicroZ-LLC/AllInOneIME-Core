@@ -92,9 +92,9 @@ struct CandidateParserTests {
         #expect(CandidateParser.parse("EN: I'm feel", isFinal: false)
             == ConversionResult(versions: [CandidateLine("I'm feel", isComplete: false)]))
         let partialTag = CandidateParser.parse("EN: Hi.\nPOL", isFinal: false)
-        #expect(partialTag == ConversionResult(versions: [CandidateLine("Hi.")]))
+        #expect(partialTag == ConversionResult(versions: [CandidateLine("Hi.", isComplete: false)]))
         let lineDone = CandidateParser.parse("EN: Hi.\n", isFinal: false)
-        #expect(lineDone.versions == [CandidateLine("Hi.")])
+        #expect(lineDone.versions == [CandidateLine("Hi.", isComplete: false)])
     }
 
     @Test func toleratesFormattingVariations() {
