@@ -126,39 +126,32 @@ struct MagicKeyTakenTextsAcceptanceTests {
         }
     }
 
-    @Test func theAlsoCharacterTextNamesTheCharacter() {
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "en") == "~ at line start works too")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "#", language: "en") == "# at line start works too")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "zh-Hans") == "也可在行首输入 ~")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "#", language: "zh-Hans") == "也可在行首输入 #")
+    static func taken(_ takers: [MagicChordTaker], _ chord: KeyShortcut, _ language: String) -> String {
+        MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)
     }
 
-    @Test func theTakenCardSaysWhoTakesItInOnePrimaryTextAndThenWhatToDo() {
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "en") == "Raycast uses ⌥␣.")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hans") == "Raycast 占用了 ⌥␣。")
-        #expect(MagicKeyText.cardTaken(chord: Self.commandSpace, takers: [Self.spotlightChinese], language: "zh-Hans") == "聚焦占用了 ⌘␣。")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.unknown], language: "en") == "Another app uses ⌥␣.")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.system], language: "zh-Hans") == "macOS 占用了 ⌥␣。")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "仍可在行首输入 #。")
+    @Test func theTakenCardSaysWhoTakesItAndThenWhatToDo() {
+        #expect(Self.taken([Self.raycast], Self.optionSpace, "en") == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.")
+        #expect(Self.taken([Self.raycast], Self.optionSpace, "zh-Hans") == "Raycast 占用了 ⌥␣，魔法键现在不能用。请点「更换」。")
+        #expect(Self.taken([Self.spotlightChinese], Self.commandSpace, "zh-Hans") == "聚焦占用了 ⌘␣，魔法键现在不能用。请点「更换」。")
+        #expect(Self.taken([Self.unknown], Self.optionSpace, "en") == "Another app uses ⌥␣, so the magic key doesn't work. Click Change.")
+        #expect(Self.taken([Self.system], Self.optionSpace, "zh-Hans") == "macOS 占用了 ⌥␣，魔法键现在不能用。请点「更换」。")
     }
 
     @Test func severalTakersNameOnlyThePrimaryOne() {
         let takers = [Self.spotlightEnglish, Self.raycast]
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "en") == "Raycast uses ⌥␣.")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "zh-Hans") == "Raycast 占用了 ⌥␣。")
+        #expect(Self.taken(takers, Self.optionSpace, "en") == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.")
+        #expect(Self.taken(takers, Self.optionSpace, "zh-Hans") == "Raycast 占用了 ⌥␣，魔法键现在不能用。请点「更换」。")
         Self.serveCatalog()
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "ja") == "Raycast が ⌥␣ を使用中。")
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: takers, language: "de") == "Raycast nutzt ⌥␣.")
+        #expect(Self.taken(takers, Self.optionSpace, "ja") == "Raycast が ⌥␣ を使用中のため使えません。「変更」で直せます。")
+        #expect(Self.taken(takers, Self.optionSpace, "de") == "Raycast nutzt ⌥␣, so geht die Taste nicht. Klicke „Ändern“.")
     }
 
-    @Test func theTakenCardInOtherLanguagesComesFromTheCatalog() {
+    @Test func theCardLineInOtherLanguagesComesFromTheCatalog() {
         Self.serveCatalog()
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "de") == "Am Zeilenanfang geht ~ weiterhin.")
         #expect(MagicKeyText.cardLine(chord: nil, trigger: "~", language: "ja") == "行頭で ~ を入力すると、コマンドパネルが開きます。")
         #expect(MagicKeyText.cardLine(chord: Self.optionSpace, trigger: "~", language: "fr")
                 == "Appuyez sur ⌥␣ n’importe où pour ouvrir le panneau des commandes.")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "ko") == "줄 시작의 ~ 키도 됩니다")
     }
 
     static let bannedWords = ["⌥Space", "⌘Space", "空格", "Leertaste", "スペース", "空白鍵", "Espace", "聚焦（Spotlight）"]
@@ -170,7 +163,7 @@ struct MagicKeyTakenTextsAcceptanceTests {
         var texts: [String] = []
         for chord in chords {
             texts += [MagicKeyText.cardLine(chord: chord, trigger: "~", language: language)]
-            texts += [MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)]
+            texts += [MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)]
             texts += takers.map { $0.reason(chord, language: language) }
             texts += takers.map { MagicKeyText.takenBy($0, chord: chord, language: language) }
             texts += [MagicKeyText.cardTakenOff(chord: chord, takers: [raycast], language: language)]

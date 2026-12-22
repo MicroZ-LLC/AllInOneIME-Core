@@ -41,7 +41,7 @@ extension Config {
 
     public func aiCommandProblem(_ command: CustomCommand, editing original: String?, plugins: [String] = []) -> CustomCommand.Problem? {
         if let problem = command.problem(among: CustomCommand.others(than: original, in: customCommands), plugins: plugins,
-                                         unread: unreadCustomCommandNames, trigger: commandTrigger) {
+                                         unread: unreadCustomCommandNames, trigger: triggerWhileOn) {
             return problem
         }
         let presets = PresetCommand.allCases.map { presetName($0, plugins: plugins) }

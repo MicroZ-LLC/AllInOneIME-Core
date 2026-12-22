@@ -179,10 +179,11 @@ struct MagicChordAcceptanceTests {
         }
     }
 
-    @Test func theCharacterStillLeavesItsTriggerInTheFieldOnEsc() async {
+    @Test func theCharacterLeavesItsTriggerInTheFieldOnEsc() async {
         await Self.inEnglish {
-            let host = Self.host()
+            let host = Self.host(chord: nil)
             host.press(Self.tilde())
+            #expect(host.document.isEmpty && host.composer.draft == "~", "the premise: the character opened the list")
             host.type("tr")
             host.press(FakeHost.escape)
             #expect(host.document == "~tr" && Self.idle(host), "document \(host.document.debugDescription)")

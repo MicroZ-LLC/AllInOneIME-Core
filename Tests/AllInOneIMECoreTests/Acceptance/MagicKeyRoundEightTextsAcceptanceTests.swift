@@ -39,11 +39,7 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         #expect(app.reason(Self.optionSpace, language: "zh-Hans") == "聚焦可能占用了 ⌥␣。")
     }
 
-    @Test func theTakenCardTextsSayWhatStillWorksOrWhatToClick() {
-        #expect(MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "en") == "Raycast uses ⌥␣.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "仍可在行首输入 ~。")
-        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "仍可在行首输入 #。")
+    @Test func theTakenCardTextSaysWhatToClick() {
         let off = MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "en")
         #expect(off == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.", "\(off)")
         let offZh = MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hans")
@@ -61,15 +57,6 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         #expect(noneZh == "别的 App 占用了 ⌥␣，魔法键现在不能用。请点「更换」。", "\(noneZh)")
         let system = MagicKeyText.cardTakenOff(chord: Self.commandTab, takers: [Self.system], language: "en")
         #expect(system == "macOS uses ⌘⇥, so the magic key doesn't work. Click Change.", "\(system)")
-    }
-
-    @Test func theCardTakenTextOnIsTheTakenTextThenTheNextTextBySentenceRule() {
-        let taken = MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "en")
-        let next = MagicKeyText.cardTakenNext(trigger: "~", language: "en")
-        #expect(MagicKeyText.sentences([taken, next], language: "en") == "Raycast uses ⌥␣. At line start, ~ still works.")
-        let takenZh = MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hans")
-        let nextZh = MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans")
-        #expect(MagicKeyText.sentences([takenZh, nextZh], language: "zh-Hans") == "Raycast 占用了 ⌥␣。仍可在行首输入 ~。")
     }
 
     @Test func theRefusedCharactersUseChineseQuotesAndTheOrList() {
@@ -106,7 +93,6 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
                 == "Raycast nutzt ⌥␣, so geht die Taste nicht. Klicke „Ändern“.")
         #expect(MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "ja")
                 == "Raycast が ⌥␣ を使用中のため使えません。「変更」で直せます。")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "de") == "Am Zeilenanfang geht ~ weiterhin.")
     }
 
     static let languages = ["en", "zh-Hans", "zh-Hant", "de", "es", "fr", "ja", "ko", "pt-BR"]
@@ -123,13 +109,12 @@ struct MagicKeyRoundEightTextsAcceptanceTests {
         var texts: [String] = []
         for chord in chords {
             texts += takers.map { $0.reason(chord, language: language) }
-            texts += [MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language), MagicKeyText.cardTaken(chord: chord, takers: takers, language: language),
+            texts += [MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language),
                       MagicKeyText.turnOffFailed(chord: chord, names: "Spotlight", language: language)]
         }
         for (problem, chord) in problems {
             texts.append(problem.message(chord, language: language))
         }
-        texts.append(MagicKeyText.cardTakenNext(trigger: "~", language: language))
         let triggers: [Config.CommandTriggerProblem] = [.notASymbol, .typingSymbol("-"), .notOffered("|")]
         texts += triggers.map { $0.message(typed: "a", language: language) }
         return texts

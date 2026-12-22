@@ -76,22 +76,13 @@ struct MagicKeyTakenReasonAcceptanceTests {
         }
     }
 
-    @Test func theCardNamesOnlyThePrimaryTakerOfAMixedList() {
-        let en = MagicKeyText.cardTaken(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "en")
-        #expect(en == "Raycast uses ⌘␣.", "\(en)")
-        let zh = MagicKeyText.cardTaken(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "zh-Hans")
-        #expect(zh == "Raycast 占用了 ⌘␣。", "\(zh)")
-        let apps = MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "en")
-        #expect(apps == "Raycast uses ⌥␣.", "\(apps)")
-        let alone = MagicKeyText.cardTaken(chord: Self.commandSpace, takers: [Self.spotlight], language: "en")
-        #expect(alone == "Spotlight uses ⌘␣.", "\(alone)")
-    }
-
     @Test func theOffTextNamesThePrimaryTakerOfAMixedList() {
         let en = MagicKeyText.cardTakenOff(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "en")
         #expect(en == "Raycast uses ⌘␣, so the magic key doesn't work. Click Change.", "\(en)")
         let zh = MagicKeyText.cardTakenOff(chord: Self.commandSpace, takers: [Self.spotlight, Self.raycast], language: "zh-Hans")
         #expect(zh == "Raycast 占用了 ⌘␣，魔法键现在不能用。请点「更换」。", "\(zh)")
+        let apps = MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast, Self.alfred], language: "en")
+        #expect(apps == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.", "\(apps)")
         let alone = MagicKeyText.cardTakenOff(chord: Self.commandSpace, takers: [Self.spotlight], language: "en")
         #expect(alone == "Spotlight uses ⌘␣, so the magic key doesn't work. Click Change.", "\(alone)")
     }

@@ -71,15 +71,14 @@ struct MagicKeyTextAcceptanceTests {
     }
 
     @Test func theTakenTextNamesTheTakerAndTheNextStep() {
-        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: [Self.raycast], language: "en") == "Raycast uses ⌥␣.")
-        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: [Self.raycast], language: "zh-Hans") == "Raycast 占用了 ⌥␣。")
         let unknown = [MagicChordTaker(kind: .unknownApp, name: "")]
-        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: unknown, language: "en") == "Another app uses ⌥␣.")
-        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: unknown, language: "zh-Hans") == "别的 App 占用了 ⌥␣。")
+        #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: unknown, language: "en")
+                == "Another app uses ⌥␣, so the magic key doesn't work. Click Change.")
+        #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: unknown, language: "zh-Hans")
+                == "别的 App 占用了 ⌥␣，魔法键现在不能用。请点「更换」。")
         let system = [MagicChordTaker(kind: .system, name: "")]
-        #expect(MagicKeyText.cardTaken(chord: Self.chord, takers: system, language: "en") == "macOS uses ⌥␣.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "仍可在行首输入 ~。")
+        #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: system, language: "en")
+                == "macOS uses ⌥␣, so the magic key doesn't work. Click Change.")
         #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: [Self.raycast], language: "en")
                 == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.")
         #expect(MagicKeyText.cardTakenOff(chord: Self.chord, takers: [Self.raycast], language: "zh-Hans")
