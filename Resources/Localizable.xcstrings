@@ -21948,7 +21948,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le chinois n’a pas été téléchargé ; l’anglais fonctionne"
+            "value" : "Le chinois n’a pas été téléchargé ; l’anglais fonctionne"
           }
         },
         "ja" : {
@@ -21995,7 +21995,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chinois : %@"
+            "value" : "Chinois : %@"
           }
         },
         "ja" : {
@@ -22042,7 +22042,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chinois : %@ · Téléchargement"
+            "value" : "Chinois : %@ · Téléchargement"
           }
         },
         "ja" : {
@@ -22089,7 +22089,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chinois : %1$@ · Téléchargement %2$@ %%"
+            "value" : "Chinois : %1$@ · Téléchargement %2$@ %%"
           }
         },
         "ja" : {
@@ -22136,7 +22136,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chinois : %@, prêt"
+            "value" : "Chinois : %@, prêt"
           }
         },
         "ja" : {
@@ -32243,7 +32243,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comment tapez-vous le chinois ?"
+            "value" : "Comment tapez-vous le chinois ?"
           }
         },
         "ja" : {
