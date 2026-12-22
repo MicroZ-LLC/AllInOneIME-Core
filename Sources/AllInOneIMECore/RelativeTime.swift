@@ -10,7 +10,7 @@ public enum RelativeTime {
         let t = InterfaceWords(language: language)
         let seconds = now.timeIntervalSince(date)
         guard seconds >= 60 else { return t.tr("刚刚", "just now") }
-        let (minutes, hours, days) = (Int(seconds / 60), Int(seconds / 3600), Int(seconds / 86400))
+        let (minutes, hours, days) = (Int(clamping: seconds / 60, rounding: .down), Int(clamping: seconds / 3600, rounding: .down), Int(clamping: seconds / 86400, rounding: .down))
         if hours < 1 { return t.tr("\(minutes) 分钟前", "\(minutes) min ago") }
         if days < 1 { return t.tr("\(hours) 小时前", "\(hours) hr ago") }
         guard style == .short else {

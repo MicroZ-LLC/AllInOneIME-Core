@@ -54,7 +54,7 @@ public struct HangulComposer: Equatable, Sendable {
             return String(vowel)
         }
         let t = finalJamo(final).flatMap { finals.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
-        return String(UnicodeScalar(0xAC00 + (l * 21 + v) * 28 + t)!)
+        return UnicodeScalar(0xAC00 + (l * 21 + v) * 28 + t).map { String($0) } ?? String(vowel)
     }
 
     public mutating func feed(_ jamo: Character) -> String {
