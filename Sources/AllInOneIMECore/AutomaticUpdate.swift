@@ -3,8 +3,8 @@ import Foundation
 
 public enum UpdateShare {
     public static func includes(_ share: Int?, version: String, number: String) -> Bool {
-        guard let share, share < 100 else { return true }
-        guard share > 0 else { return false }
+        guard let share, share != 100 else { return true }
+        guard (1..<100).contains(share) else { return false }
         let hash = SHA256.hash(data: Data("\(number) \(version)".utf8)).prefix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
         return hash % 100 < UInt64(share)
     }
