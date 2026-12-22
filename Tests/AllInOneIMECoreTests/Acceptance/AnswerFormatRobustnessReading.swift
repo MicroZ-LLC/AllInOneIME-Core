@@ -18,11 +18,9 @@ struct AnswerReading: Sendable {
 }
 
 enum AnswerReaders {
-    static func replies(_ appClass: AppClass) -> @Sendable (String, Bool) -> AnswerReading {
-        { text, final in
-            let lines = ReplyParser.parse(text, isFinal: final, appClass: appClass)
-            return .numbered(lines.map(\.text), finished: { lines[$0].isComplete })
-        }
+    static func replies(_ text: String, final: Bool) -> AnswerReading {
+        let lines = ReplyParser.parse(text, isFinal: final)
+        return .numbered(lines.map(\.text), finished: { lines[$0].isComplete })
     }
 
     static func aiVersions(_ text: String, final: Bool) -> AnswerReading {

@@ -164,12 +164,14 @@ private func block(_ body: String) -> String { "```drafts\n" + body + "\n```" }
         #expect(QuestionChat.Drafts.parse(block(six)).versions == [six])
     }
 
-    @Test(arguments: [AppClass.chat, .mail, .other])
-    func everyMarkDividesReplies(_ appClass: AppClass) {
-        for mark in Self.others {
-            let replies = ReplyParser.parse("A\n\(mark)\nB\n\(mark)\nC", isFinal: true, appClass: appClass)
-            #expect(replies.map(\.text) == ["A", "B", "C"], "\(mark)")
+    @Test(arguments: ["---"] + others)
+    func noMarkDividesReplies(_ mark: String) {
+        let (between, inside) = ("\n\(mark)\n", "A\n\(mark.trimmingCharacters(in: .whitespaces))\nstill A")
+        for final in [true, false] {
+            #expect(ReplyParser.parse(["A", "B", "C"].joined(separator: between), isFinal: final).isEmpty)
         }
+        let tagged = [inside, "B", "C"].map { "<reply>\($0)</reply>" }.joined(separator: between)
+        #expect(ReplyParser.parse(tagged, isFinal: true).map(\.text) == [inside, "B", "C"])
     }
 
     @Test(arguments: [

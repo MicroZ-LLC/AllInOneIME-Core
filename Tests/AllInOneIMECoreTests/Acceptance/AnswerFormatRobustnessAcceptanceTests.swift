@@ -39,7 +39,9 @@ import Testing
         var shownWhole = false
         if case .whole = expected { shownWhole = true }
         if case let .readOrWhole(count) = expected { shownWhole = texts.count != count }
-        if !shownWhole, let marked = texts.first(where: { marker(in: $0, braces: format.braces) }) {
+        if let exactly = format.texts?(found) {
+            guard texts == exactly else { return "read as \(texts)" }
+        } else if !shownWhole, let marked = texts.first(where: { marker(in: $0, braces: format.braces) }) {
             return "a marker in \(marked.debugDescription)"
         }
         if let lost = lostWord(format, found, texts + [final.aside]) { return "lost \(lost) in \(texts)" }

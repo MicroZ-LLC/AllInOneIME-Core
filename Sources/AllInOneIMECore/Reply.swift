@@ -116,61 +116,12 @@ public struct ReplyContext: Equatable, Sendable {
     }
 }
 
-public enum ReplyParser {
-    public static let maxReplies = 3
-
-    public static func parse(_ text: String, isFinal: Bool, appClass: AppClass = .chat) -> [CandidateLine] {
-        var lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-            .components(separatedBy: "\n")
-        if !isFinal, let last = lines.last, AnswerLines.separatorMark(last) != nil { lines.removeLast() }
-        var parts = lines.split(omittingEmptySubsequences: false, whereSeparator: AnswerLines.isSeparator).map(Array.init)
-        if isFinal, parts.count == 1, appClass == .chat { parts = blankLineBlocks(lines) ?? parts }
-        return replies(parts, isFinal: isFinal)
-    }
-
-    private static func replies(_ parts: [[String]], isFinal: Bool) -> [CandidateLine] {
-        let open = isFinal ? nil : parts.indices.last
-        var out = parts.enumerated().compactMap { index, part -> CandidateLine? in
-            let reply = clean(part.joined(separator: "\n"))
-            return reply.isEmpty ? nil : CandidateLine(reply, isComplete: index != open)
-        }
-        if let first = out.first, AnswerLines.isOpeningLine(first.text) {
-            let written = parts.filter { !Converter.lines($0.joined(separator: "\n")).isEmpty }
-            if written.count > maxReplies {
-                out.removeFirst()
-            } else if !isFinal {
-                out = out.map { CandidateLine($0.text, isComplete: false) }
-            }
-        }
-        return Array(out.prefix(maxReplies))
-    }
-
-    private static func blankLineBlocks(_ lines: [String]) -> [[String]]? {
-        let blocks = lines.split(whereSeparator: AnswerLines.isBlank).map(Array.init)
-            .filter { !clean($0.joined(separator: "\n")).isEmpty }
-        if blocks.count == maxReplies { return blocks }
-        let opened = blocks.count == maxReplies + 1 && AnswerLines.isOpeningLine(blocks[0].joined(separator: "\n"))
-        return opened ? blocks : nil
-    }
-
-    static func clean(_ text: String) -> String {
-        var reply = Converter.lines(text).trimmingCharacters(in: .whitespacesAndNewlines)
-        let label = #"^\*{0,2}(?:option|reply|version|选项|回复|方案)\s*[1-3]\s*(?:[:：.)]\s*\*{0,2}|\*{0,2}\s*[:：])\s*"#
-        for pattern in [label, #"^[1-3](?:[.)]\s+|、\s*)"#] {
-            if let range = reply.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
-                reply.removeSubrange(range)
-            }
-        }
-        return reply.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
 extension ChatTranscript {
     var latestIsYours: Bool { labelled && messages.last?.speaker == .me }
 }
 
 extension Prompt {
-    public static let replyVersion = 3
+    public static let replyVersion = 4
 
     public static let replyFollowUp = replyFollowUp(in: "window")
 
@@ -194,8 +145,12 @@ extension Prompt {
             <window> the text of the window they are typing in (the conversation or the page, read by the input method), \
             <field_before_caret> and <field_after_caret> the text around their cursor, <page> the web page they are on.
 
-            Write 3 different replies the user could send, separated by a line containing only ---. Nothing else: no \
-            numbering, labels, quotes, preamble, explanations or Markdown.
+            Write 3 different replies the user could send, each between <reply> and </reply>:
+            <reply>first reply</reply>
+            <reply>second reply</reply>
+            <reply>third reply</reply>
+            Always write all 3 pairs of tags, and nothing outside them. Inside, only the text to send: no numbering, \
+            labels, quotes, explanations or Markdown.
 
             Rules:
             - \(shape)
@@ -298,7 +253,7 @@ extension Prompt {
     static let replyRefineRules = """
         Follow-up instructions: after your replies the user may send an instruction for them inside <refine></refine>, \
         such as "Write three different replies.", "shorter" or "more formal". Apply it and answer with 3 replies again, \
-        in exactly the same format, separated by a line containing only ---. Instructions sent earlier still hold \
+        in exactly the same format, each between <reply> and </reply>. Instructions sent earlier still hold \
         unless the new one changes them.
         """
 
@@ -308,60 +263,12 @@ extension Prompt {
         if !turns.isEmpty { system += "\n\n" + replyRefineRules }
         var messages = [ConverseRequest.Message(role: "user", text: input)]
         for turn in turns {
-            messages.append(.init(role: "assistant", text: turn.answer.versions.map(\.text).joined(separator: "\n---\n")))
+            messages.append(.init(role: "assistant", text: ReplyParser.marked(turn.answer.versions.map(\.text))))
             messages.append(.init(role: "user", text: refineMessage(turn.instruction)))
         }
         let room = appClass == .mail ? 2048 : 1024
         let maxTokens = config.maxTokens == Config.default.maxTokens ? max(config.maxTokens, room) : config.maxTokens
         return ConverseRequest(system: [.init(system)], messages: messages,
                                inferenceConfig: .init(maxTokens: maxTokens, temperature: config.temperature))
-    }
-}
-
-extension Converter {
-    func runReply(input: String, escapedLayers: [NSRange] = [], app: String?, fresh: Bool, turns: [Refinement.Turn],
-                  continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
-        let started = ContinuousClock.now
-        func elapsed() -> TimeInterval { Self.seconds(since: started) }
-        let route = try fastSettings(app: app)
-        let config = route.config
-        let tone = TranslateMode.tone(app: app, config: config)
-        let appClass = AppClass(app: app)
-        let (redaction, (_, lastMessage)) = redacting(route) { redaction -> (String, String) in
-            let sent = redaction?.hide(input, escapedLayers: escapedLayers) ?? input
-            return (sent, Self.hideTurns(turns, with: &redaction) ?? sent)
-        }
-        let hidden = redaction?.count ?? 0
-        let key = "@reply|\(route.model)|\(Prompt.replyVersion)|\(tone.rawValue)|\(appClass)|\(input)"
-            + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns)) + Self.layersKey([escapedLayers])
-        if !fresh, let hit = cache.withLock({ $0.get(key) }) {
-            continuation.yield(ConversionUpdate(result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
-                                                firstTokenLatency: nil, fromCache: true, hidden: hidden))
-            return
-        }
-        let request = Prompt.replyRequest(input: input, tone: tone, appClass: appClass, config: config, turns: turns)
-        let stream = self.stream(redaction?.protect(request, sent: lastMessage) ?? request, route)
-        func replies(_ text: String, final: Bool) -> ConversionResult {
-            let parsed = ReplyParser.parse(text, isFinal: final, appClass: appClass)
-            return ConversionResult(versions: parsed.map { line in
-                CandidateLine(redaction?.restore(line.text, complete: line.isComplete) ?? line.text, isComplete: line.isComplete)
-            })
-        }
-        var last = ConversionResult.empty
-        let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started) { text, firstToken in
-            let result = replies(text, final: false)
-            guard result != last else { return }
-            last = result
-            continuation.yield(ConversionUpdate(result: result, rawText: text, isFinal: false, elapsed: elapsed(),
-                                                firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
-        }
-        try Task.checkCancellation()
-        var final = replies(text, final: stopReason != "max_tokens")
-        if stopReason == "max_tokens" { final.versions = final.versions.filter(\.isComplete) }
-        if !final.isEmpty, stopReason != "max_tokens", !AnswerTags.isTagsOnly(text, request: [input]) {
-            cache.withLock { $0.set(key, final) }
-        }
-        continuation.yield(ConversionUpdate(result: final, rawText: text, isFinal: true, elapsed: elapsed(),
-                                            firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
     }
 }

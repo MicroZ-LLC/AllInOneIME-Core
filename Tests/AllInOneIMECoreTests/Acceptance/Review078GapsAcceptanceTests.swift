@@ -55,7 +55,7 @@ struct Review078GapsAcceptanceTests {
             var config = Suite.config()
             config.redaction = RedactionSettings(enabled: true, customWords: ["AT&T"])
             let settings = config
-            let model = StubAppleModel(answer: ["Sure, calling [ITEM_1] now.\n---\nWill reach [ITEM_1].\n---\nOn it with [ITEM_1]."])
+            let model = StubAppleModel(answer: ["<reply>Sure, calling [ITEM_1] now.</reply>\n<reply>Will reach [ITEM_1].</reply>\n<reply>On it with [ITEM_1].</reply>"])
             var services = SessionServices(converter: Converter(loadConfig: { settings }, loadJargon: { _ in [] }, appleModel: model),
                                            loadSettings: { settings })
             services.levelOne = { .engine(FakeEngine()) }

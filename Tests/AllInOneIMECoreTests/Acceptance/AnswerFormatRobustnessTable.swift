@@ -23,32 +23,28 @@ struct AnswerFormat: Sendable, CustomTestStringConvertible {
     var expected: @Sendable (Set<AnswerDeviation>) -> AnswerExpectation
     var exact: [String: String] = [:]
     var words: [String]?
+    var texts: (@Sendable (Set<AnswerDeviation>) -> [String])?
     var braces = false
 
     var testDescription: String { name }
 
-    static let all: [AnswerFormat] = [chat, mail, other, aiVersions, questions, tags, translateMode, settings, doctor, issue,
+    static let all: [AnswerFormat] = [replies, aiVersions, questions, tags, translateMode, settings, doctor, issue,
                                       autocomplete, plain]
 
-    private static let replyDeviations: [AnswerDeviation] = [
-        .separatorMissing, .otherSeparator, .spacesAround, .extraBlankLines, .crlf, .fullWidthColon, .markedLabel, .fencedAll,
-        .fenceUnclosed, .sentenceBefore, .sentenceAfter, .multiline,
+    private static let replyPieces = [
+        AnswerPiece(text: "Sounds great, see you at noon.", second: "\n---\nTalk soon."),
+        AnswerPiece(text: "Noon works for me, thanks.", second: "\nBring the slides."),
+        AnswerPiece(text: "Sure, I will book a table.", second: "Cheers."),
     ]
-    private static let replyShape = AnswerShape(
-        pieces: [AnswerPiece(text: "Sounds great, see you at noon.", second: "Talk soon."),
-                 AnswerPiece(text: "Noon works for me, thanks.", second: "Bring the slides."),
-                 AnswerPiece(text: "Sure, I will book a table.", second: "Cheers.")],
-        separated: true, numbering: .replyPrefixes, before: "Here are three options:", sentenceIsAPart: true)
 
-    private static func replies(_ appClass: AppClass, _ name: String) -> AnswerFormat {
-        AnswerFormat(name: name, prompts: ["Prompt.replySystem", "Prompt.replyRequest"], shape: replyShape,
-                     values: replyShape.pieces.map(\.text), deviations: replyDeviations, read: AnswerReaders.replies(appClass),
-                     expected: { appClass != .chat && $0.contains(.separatorMissing) ? .whole : .choices(3) })
-    }
-
-    static let chat = replies(.chat, "replies-chat")
-    static let mail = replies(.mail, "replies-mail")
-    static let other = replies(.other, "replies-other")
+    static let replies = AnswerFormat(
+        name: "replies", prompts: ["Prompt.replySystem", "Prompt.replyRequest"],
+        shape: AnswerShape(pieces: replyPieces, numbering: .replyPrefixes, before: "Here are three options:", pairedTag: "reply"),
+        values: replyPieces.map(\.text),
+        deviations: [.otherSeparator, .spacesAround, .extraBlankLines, .crlf, .fullWidthColon, .markedLabel, .fencedAll,
+                     .fenceUnclosed, .sentenceBefore, .sentenceAfter, .tagAlone, .multiline, .tagCapitals, .lastTagMissing],
+        read: AnswerReaders.replies, expected: { _ in .choices(3) },
+        texts: { found in replyPieces.map { found.contains(.multiline) ? $0.text + "\n" + $0.second : $0.text } })
 
     private static let versionPieces = [
         AnswerPiece(text: "Dear Ann, the meeting moved to Friday.", second: "Kind regards.", label: "Formal"),
@@ -59,7 +55,7 @@ struct AnswerFormat: Sendable, CustomTestStringConvertible {
     static let aiVersions = AnswerFormat(
         name: "ai-command-versions", prompts: ["AICommand.system", "AICommand.request"],
         shape: AnswerShape(pieces: versionPieces, separated: true, fence: "```drafts", before: "Here are three versions:"),
-        values: versionPieces.map(\.text), deviations: AnswerDeviation.allCases, read: AnswerReaders.aiVersions,
+        values: versionPieces.map(\.text), deviations: AnswerDeviation.allCases.filter { ![.tagCapitals, .lastTagMissing].contains($0) }, read: AnswerReaders.aiVersions,
         expected: { found in
             let unclear = !found.isDisjoint(with: [.sentenceBefore, .sentenceAfter, .fenceUnclosed])
             return found.contains(.fencedAll) && unclear ? .readOrWhole(3) : .choices(3)
