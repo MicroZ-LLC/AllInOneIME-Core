@@ -169,4 +169,99 @@ struct RewriteCheckReviewAcceptanceTests {
 
     @Test(arguments: harmlessTwins)
     func theSameFactRewrittenStaysQuiet(_ pair: Pair) { Self.quiet(pair) }
+
+    static let colloquialAmounts: [Pair] = [
+        Pair("人均一百五左右", "人均150左右"), Pair("人均一百五左右", "人均一百五十左右"), Pair("一共一百五块", "一共150块"),
+        Pair("一共一百五块", "一共150元"), Pair("押金三千五", "押金3500"), Pair("押金三千五", "押金三千五百"),
+        Pair("月薪两万三", "月薪23000"), Pair("月薪两万三", "月薪2.3万"), Pair("月薪两万三", "月薪两万三千"),
+        Pair("尾款两千三百五", "尾款2350"), Pair("尾款2350", "尾款两千三百五十"), Pair("报名费两百五", "报名费250"),
+        Pair("走了八百五十米", "走了850米"), Pair("走了八百五米", "走了850米"), Pair("预算一万二", "预算12000"),
+        Pair("预算一万五", "预算1.5万"), Pair("首付五万八", "首付58000"), Pair("卖了九千九", "卖了9900"),
+        Pair("融资一亿二", "融资1.2亿"), Pair("融资一亿二", "融资一亿两千万"), Pair("来了三百二", "来了320"),
+        Pair("房间号是一百零五", "房间号是105"), Pair("一共三千零五元", "一共3005元"), Pair("一共两万零三百", "一共20300"),
+        Pair("一共一百五十二个", "一共152个"),
+    ]
+
+    @Test(arguments: colloquialAmounts)
+    func anAmountWithoutItsLastUnitIsTheSameAmount(_ pair: Pair) { Self.quiet(pair) }
+
+    static let changedColloquialAmounts: [Changed] = [
+        Changed("人均一百五", "人均160", "一百五", "150", "160"), Changed("人均一百五", "人均一百八", "一百五", "一百八"),
+        Changed("人均150", "人均一百六", "150", "一百六"), Changed("人均一百五", "人均105", "一百五", "105"),
+        Changed("编号一百零五", "编号150", "一百零五", "150"), Changed("押金三千五", "押金3050", "三千五", "3050"),
+        Changed("押金三千五", "押金三千六", "三千五", "三千六"), Changed("月薪两万三", "月薪2300", "两万三", "2300"),
+        Changed("月薪两万三", "月薪20300", "两万三", "20300"), Changed("尾款两千三百五", "尾款2305", "两千三百五", "2305"),
+        Changed("尾款两千三百五", "尾款2530", "两千三百五", "2530"), Changed("预算一万二", "预算1.02万", "一万二", "1.02万"),
+    ]
+
+    @Test(arguments: changedColloquialAmounts)
+    func aChangedColloquialAmountWarns(_ row: Changed) { Self.warns(row) }
+
+    static let mixedDigitsAndUnits: [Pair] = [
+        Pair("预算2万5千元", "预算25000元"), Pair("预算2万5千元", "预算2.5万元"), Pair("预算2万5千", "预算两万五千"),
+        Pair("大约2万5", "大约25000"), Pair("收了3千5百元", "收了3500元"), Pair("收了3千5", "收了3500"),
+        Pair("估值1亿2千万", "估值1.2亿"), Pair("1-2天能好", "一两天能好"), Pair("1到2天能好", "一两天能好"),
+        Pair("2-3个人就够", "两三个人就够"), Pair("3-4次", "三四次"), Pair("买5-6个", "买五六个"),
+    ]
+
+    @Test(arguments: mixedDigitsAndUnits)
+    func digitsWithChineseUnitsAndShortRangesNeverWarn(_ pair: Pair) { Self.quiet(pair) }
+
+    static let changedMixedDigitsAndUnits: [Changed] = [
+        Changed("预算2万5千元", "预算52000元", "2万5千", "52000"), Changed("预算2万5千元", "预算25500元", "2万5千", "25500"),
+        Changed("收了3千5", "收了5300", "3千5", "5300"), Changed("一两天能好", "3-4天能好", "一两天", "3", "4"),
+        Changed("1-2天能好", "两三天能好", "1", "2天", "两三"), Changed("两三个人就够", "4-5个人就够", "两三", "4", "5"),
+    ]
+
+    @Test(arguments: changedMixedDigitsAndUnits)
+    func aChangedMixedAmountOrShortRangeWarns(_ row: Changed) { Self.warns(row) }
+
+    static let aBit: [Pair] = [
+        Pair("你盯着点", "你盯紧一点"), Pair("进度盯着点", "进度请盯紧一点"), Pair("早一点来", "早点来"),
+        Pair("明天早一点到", "明天早点到"), Pair("快一点走", "快点走"), Pair("快一点走", "赶快走"),
+        Pair("晚一点再说", "稍后再说"), Pair("我有一点累", "我有点累"), Pair("我有一点累", "我稍微有些累"),
+        Pair("一点都不难", "完全不难"), Pair("一点也不贵", "一点都不贵"), Pair("声音小一点", "请把声音调小些"),
+        Pair("差一点迟到", "差点迟到"), Pair("便宜一点吧", "能否便宜些"), Pair("好一点了吗", "好些了吗"),
+        Pair("路上小心一点", "路上小心"), Pair("注意点安全", "请注意一点安全"), Pair("懂一点日语", "略懂日语"),
+        Pair("多穿一点", "多穿点"), Pair("这一点很重要", "这点很重要"), Pair("下午早一点出发", "下午早点出发"),
+        Pair("3点开会，早一点到", "3点开会，请提前到"),
+    ]
+
+    @Test(arguments: aBit)
+    func aLittleBitIsNoTime(_ pair: Pair) { Self.quiet(pair) }
+
+    static let oneOClock: [Pair] = [
+        Pair("下午一点开会", "下午1点开会"), Pair("下午一点开会", "13:00开会"), Pair("一点开会", "1点开会"),
+        Pair("一点半出发", "1:30出发"), Pair("明天一点见", "明天1点见"), Pair("一点半出发", "1点30分出发"),
+    ]
+
+    @Test(arguments: oneOClock)
+    func oneOClockWrittenAnotherWayNeverWarns(_ pair: Pair) { Self.quiet(pair) }
+
+    static let changedOneOClock: [Changed] = [
+        Changed("下午一点出发", "下午两点出发", "一点", "两点"), Changed("一点开会", "两点开会", "一点", "两点"),
+        Changed("一点半到", "两点半到", "一点半", "两点半"), Changed("明天一点见", "明天两点见", "一点", "两点"),
+        Changed("一点半到", "一点到", "一点半", "一点"), Changed("中午一点吃饭", "中午12点吃饭", "一点", "12点"),
+        Changed("凌晨一点上线", "凌晨两点上线", "一点", "两点"), Changed("一点钟集合", "两点钟集合", "一点", "两点"),
+        Changed("周五一点面试", "周五三点面试", "一点", "三点"), Changed("请在一点前交", "请在两点前交", "一点", "两点"),
+        Changed("早一点来，下午一点开会", "早点来，下午两点开会", "一点", "两点"),
+    ]
+
+    @Test(arguments: changedOneOClock)
+    func aChangedOneOClockStillWarns(_ row: Changed) { Self.warns(row) }
+
+    static let fixedDayTypos: [Pair] = [
+        Pair("See you on Wensday.", "See you on Wednesday."), Pair("Due Thrusday.", "Due Thursday."),
+        Pair("Call me tommorow.", "Call me tomorrow."), Pair("Ship it on Wensday, please.", "Please ship it on Wednesday."),
+    ]
+
+    @Test(arguments: fixedDayTypos)
+    func aFixedDayTypoNeverWarns(_ pair: Pair) {
+        let warnings = RewriteCheck.compare(original: pair.first, rewrite: pair.second).warnings
+        #expect(warnings.isEmpty, "\(pair): \(warnings)")
+    }
+
+    @Test func aMisspeltDayMovedToAnotherDayWarns() {
+        Self.warns(Changed("See you on Wensday.", "See you on Thursday.", "Wensday", "Thursday"))
+    }
 }
