@@ -9,7 +9,7 @@ extension UpdateManifest {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let share: Int?
         do {
-            share = try c.decodeIfPresent(Int.self, forKey: .share)
+            share = c.contains(.share) ? try c.decode(Int.self, forKey: .share) : nil
         } catch {
             share = 0
         }
