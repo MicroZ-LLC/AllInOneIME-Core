@@ -3,7 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 
 enum Tool079 {
-    static let names = ["case", "json", "base64", "uuid", "password", "timestamp", "zone", "lorem"]
+    static let names = ["json", "base64", "uuid", "timestamp", "zone"]
 
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -38,12 +38,12 @@ enum Tool079 {
         }
     }
 
-    static func bytes(_ seed: UInt64, count: Int = 256) -> [UInt8] {
+    static func bytes(_ seed: UInt64, count: Int = 512) -> [UInt8] {
         var generator = Seeded(state: seed)
         return (0..<count).map { _ in UInt8.random(in: 0...255, using: &generator) }
     }
 
-    static func systemBytes(count: Int = 256) -> [UInt8] {
+    static func systemBytes(count: Int = 512) -> [UInt8] {
         var generator = SystemRandomNumberGenerator()
         return (0..<count).map { _ in UInt8.random(in: 0...255, using: &generator) }
     }

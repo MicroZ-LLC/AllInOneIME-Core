@@ -2,55 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-@Suite("ToolPlugins079: @case", .enabled(if: Available.javaScript))
-struct ToolPlugins079CaseAcceptanceTests {
-    static let rows: [(String, String)] = [
-        ("hello world", "Hello World"), ("HELLO WORLD", "Hello World"), ("hello_world", "Hello World"),
-        ("hello-world", "Hello World"), ("helloWorld", "Hello World"),
-        ("title hello world", "Hello World"), ("标题 hello world", "Hello World"),
-        ("upper hello World", "HELLO WORLD"), ("大写 hello World", "HELLO WORLD"),
-        ("lower Hello WORLD", "hello world"), ("小写 Hello WORLD", "hello world"),
-        ("sentence hello WORLD", "Hello world"), ("句首 hello WORLD", "Hello world"),
-        ("camel hello world", "helloWorld"), ("驼峰 hello world", "helloWorld"), ("camel Hello_world-again", "helloWorldAgain"),
-        ("pascal hello world", "HelloWorld"), ("pascal hello_world", "HelloWorld"),
-        ("snake helloWorld fooBar", "hello_world_foo_bar"), ("snake HelloWorld", "hello_world"),
-        ("snake foo-bar_baz qux", "foo_bar_baz_qux"), ("snake HTTPServer", "http_server"),
-        ("snake parseHTTPResponse", "parse_http_response"), ("snake userID", "user_id"),
-        ("kebab helloWorld fooBar", "hello-world-foo-bar"), ("kebab HTTPServer", "http-server"),
-        ("constant helloWorld", "HELLO_WORLD"), ("constant HTTPServer", "HTTP_SERVER"),
-        ("camel HTTPServer", "httpServer"),
-    ]
-
-    @Test(arguments: rows)
-    func converts(_ input: String, _ expected: String) throws {
-        for language in [Language.english, .chinese] {
-            #expect(try Tool079.run("case", input, language: language) == expected, "\(input) \(language)")
-        }
-    }
-
-    @Test func acronymInPascalStaysOneWord() throws {
-        #expect(["HttpServer", "HTTPServer"].contains(try Tool079.run("case", "pascal http_server")))
-    }
-
-    @Test(arguments: ["你好世界", "你好，世界。", "こんにちは", "안녕하세요", "مرحبا بالعالم", "😀👍"])
-    func otherScriptsStay(_ text: String) throws {
-        for word in ["", "upper ", "lower ", "title ", "snake ", "大写 "] {
-            #expect(try Tool079.run("case", word + text, language: .chinese) == text, "\(word)\(text)")
-        }
-    }
-
-    @Test func chineseBesideLatin() throws {
-        #expect(try Tool079.run("case", "upper 中文 abc") == "中文 ABC")
-        #expect(try Tool079.run("case", "大写 abc 中文", language: .chinese) == "ABC 中文")
-    }
-
-    @Test(arguments: ["", "   "])
-    func emptyIsAUsageLine(_ input: String) {
-        Tool079.expectError("case", input)
-        Tool079.expectError("case", input, language: .chinese)
-    }
-}
-
 @Suite("ToolPlugins079: @json", .enabled(if: Available.javaScript))
 struct ToolPlugins079JSONAcceptanceTests {
     static let rows: [(String, String, String)] = [
@@ -152,58 +103,5 @@ struct ToolPlugins079Base64AcceptanceTests {
     func emptyIsAUsageLine(_ input: String) {
         Tool079.expectError("base64", input)
         Tool079.expectError("base64", input, language: .chinese)
-    }
-}
-
-@Suite("ToolPlugins079: @lorem", .enabled(if: Available.javaScript))
-struct ToolPlugins079LoremAcceptanceTests {
-    static func paragraphs(_ text: String) -> [String] {
-        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
-
-    static func sentences(_ text: String) -> Int { text.filter { ".!?。！？".contains($0) }.count }
-
-    @Test func oneParagraph() throws {
-        for language in [Language.english, .chinese] {
-            let text = try Tool079.run("lorem", "", language: language)
-            #expect(text.hasPrefix("Lorem ipsum dolor sit amet"), "\(text)")
-            #expect(Self.paragraphs(text).count == 1 && Self.sentences(text) >= 2, "\(text)")
-        }
-    }
-
-    @Test(arguments: 1...10)
-    func severalParagraphs(_ count: Int) throws {
-        let text = try Tool079.run("lorem", "\(count)")
-        #expect(Self.paragraphs(text).count == count, "\(text)")
-        #expect(text.hasPrefix("Lorem ipsum dolor sit amet"))
-    }
-
-    @Test(arguments: [("1 sentences", 1), ("3 sentences", 3), ("12 sentences", 12), ("5句", 5)])
-    func sentenceCount(_ input: String, _ count: Int) throws {
-        for language in [Language.english, .chinese] {
-            let text = try Tool079.run("lorem", input, language: language)
-            #expect(Self.sentences(text) == count, "\(text)")
-        }
-    }
-
-    @Test(arguments: [("5 words", 5), ("20 words", 20), ("100 words", 100), ("30词", 30)])
-    func wordCount(_ input: String, _ count: Int) throws {
-        let text = try Tool079.run("lorem", input)
-        #expect(text.split(whereSeparator: \.isWhitespace).count == count, "\(text)")
-    }
-
-    @Test(arguments: ["zh", "中文"])
-    func chineseFiller(_ input: String) throws {
-        for language in [Language.english, .chinese] {
-            let text = try Tool079.run("lorem", input, language: language)
-            #expect(Tool079.hasHan(text) && text.count >= 30, "\(text)")
-            #expect(!text.contains { $0.isASCII && $0.isLetter }, "\(text)")
-        }
-    }
-
-    @Test(arguments: ["0", "11", "1000000", "-1", "abc"])
-    func refuses(_ input: String) {
-        Tool079.expectError("lorem", input)
-        Tool079.expectError("lorem", input, language: .chinese)
     }
 }

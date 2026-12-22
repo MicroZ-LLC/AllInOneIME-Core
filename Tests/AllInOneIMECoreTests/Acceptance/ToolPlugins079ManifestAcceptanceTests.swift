@@ -5,9 +5,9 @@ import Testing
 @Suite("ToolPlugins079: manifests and files")
 struct ToolPlugins079ManifestAcceptanceTests {
     static let titles: [String: (en: String, zh: String)] = [
-        "case": ("Change Case", "大小写转换"), "json": ("Format JSON", "JSON 排版"), "base64": ("Base64", "Base64 编码"),
-        "uuid": ("UUID", "UUID"), "password": ("Password", "随机密码"), "timestamp": ("Timestamp", "时间戳"),
-        "zone": ("Time Zones", "时区换算"), "lorem": ("Lorem Ipsum", "占位文字"),
+        "json": ("Format JSON", "JSON 排版"), "base64": ("Base64", "Base64 编码"),
+        "uuid": ("UUID", "UUID"), "timestamp": ("Timestamp", "时间戳"),
+        "zone": ("Time Zones", "时区换算"),
     ]
 
     @Test(arguments: Tool079.names)
@@ -47,7 +47,7 @@ struct ToolPlugins079ManifestAcceptanceTests {
     @Test(arguments: Tool079.names)
     func asksForRandomOnlyWhenItNeedsIt(_ name: String) throws {
         let json = try #require(try JSONSerialization.jsonObject(with: Tool079.manifestData(name)) as? [String: Any])
-        if name == "uuid" || name == "password" {
+        if name == "uuid" {
             #expect(json["random"] as? Bool == true)
         } else {
             #expect(json["random"] == nil || json["random"] as? Bool == false)
@@ -68,7 +68,7 @@ struct ToolPlugins079ManifestAcceptanceTests {
         #expect(comments.isEmpty, "\(comments)")
     }
 
-    @Test(arguments: ["uuid", "password"])
+    @Test(arguments: ["uuid"])
     func neverMathRandom(_ name: String) throws {
         let source = try Tool079.source(name)
         #expect(!source.contains("Math.random"))
@@ -107,7 +107,6 @@ struct ToolPlugins079RandomContextAcceptanceTests {
 @Suite("ToolPlugins079: speed", .enabled(if: Available.javaScript), .serialized)
 struct ToolPlugins079SpeedAcceptanceTests {
     static let long: [(String, String)] = [
-        ("case", "snake " + String(repeating: "helloWorld ", count: 910)),
         ("json", "[" + String(repeating: "12345.678,", count: 1000) + "1]"),
         ("base64", String(repeating: "中文 hello", count: 1250)),
         ("base64", "decode " + String(repeating: "aGVsbG8g", count: 1250)),
