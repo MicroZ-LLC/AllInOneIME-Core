@@ -8,7 +8,7 @@ extension UIText {
            "Optional download, about 366 MB. Long pinyin comes out right more often; it runs on this Mac only.")
     }
 
-    public static var sentenceModelHeldBack: String {
-        tr("你自己的 rime_ice.custom.yaml 没有改动，模型没有启用", "Your own rime_ice.custom.yaml was left as is, so this isn't in use")
+    public static func sentenceModelHeldBack(_ file: String) -> String {
+        tr("你自己的 \(file) 没有改动，模型没有启用", "Your own \(file) was left as is, so this isn't in use")
     }
 }

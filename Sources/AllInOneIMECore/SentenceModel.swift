@@ -28,8 +28,12 @@ public enum SentenceModel {
         installed || Features.sentenceModel && scheme.isPinyin
     }
 
-    public static func isHeldBack(userDirectory: URL) -> Bool {
-        let patch = userDirectory.appendingPathComponent(FuzzyPinyin.fileName)
+    public static func heldBackFile(userDirectory: URL, scheme: PinyinScheme) -> String? {
+        let schemeFile = scheme.isShuangpin ? ["\(scheme.schema).custom.yaml"] : []
+        return ([FuzzyPinyin.fileName] + schemeFile).first { isUsersOwn(userDirectory.appendingPathComponent($0)) }
+    }
+
+    private static func isUsersOwn(_ patch: URL) -> Bool {
         guard FileManager.default.fileExists(atPath: patch.path) else { return false }
         return (try? Data(contentsOf: patch))?.starts(with: Data("# Written by AllInOneIME:".utf8)) != true
     }

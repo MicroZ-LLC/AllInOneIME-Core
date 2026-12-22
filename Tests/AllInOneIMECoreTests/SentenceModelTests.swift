@@ -25,11 +25,11 @@ import Testing
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: user) }
         let patch = user.appendingPathComponent(FuzzyPinyin.fileName)
-        #expect(!SentenceModel.isHeldBack(userDirectory: user))
+        #expect(SentenceModel.heldBackFile(userDirectory: user, scheme: .full) == nil)
         try (FuzzyPinyin.marker + "\npatch:\n").write(to: patch, atomically: true, encoding: .utf8)
-        #expect(!SentenceModel.isHeldBack(userDirectory: user))
+        #expect(SentenceModel.heldBackFile(userDirectory: user, scheme: .full) == nil)
         try "patch:\n  menu/page_size: 9\n".write(to: patch, atomically: true, encoding: .utf8)
-        #expect(SentenceModel.isHeldBack(userDirectory: user))
+        #expect(SentenceModel.heldBackFile(userDirectory: user, scheme: .full) == FuzzyPinyin.fileName)
     }
 }
 

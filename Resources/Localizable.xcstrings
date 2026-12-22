@@ -75361,49 +75361,49 @@
         }
       }
     },
-    "Your own rime_ice.custom.yaml was left as is, so this isn't in use" : {
-      "comment" : "你自己的 rime_ice.custom.yaml 没有改动，模型没有启用",
+    "Your own %@ was left as is, so this isn't in use" : {
+      "comment" : "你自己的 %@ 没有改动，模型没有启用",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine eigene rime_ice.custom.yaml wurde nicht geändert, daher ist das Modell nicht in Gebrauch"
+            "value" : "Deine eigene %@ wurde nicht geändert, daher ist das Modell nicht in Gebrauch"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu propio rime_ice.custom.yaml no se ha modificado, así que el modelo no se usa"
+            "value" : "Tu propio %@ no se ha modificado, así que el modelo no se usa"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre propre rime_ice.custom.yaml n'a pas été modifié : le modèle n'est donc pas utilisé"
+            "value" : "Votre propre %@ n'a pas été modifié : le modèle n'est donc pas utilisé"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ご自身の rime_ice.custom.yaml は変更していないため、モデルは使われていません"
+            "value" : "ご自身の %@ は変更していないため、モデルは使われていません"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "직접 만든 rime_ice.custom.yaml은 그대로 두었으므로 모델은 사용되지 않습니다"
+            "value" : "직접 만든 %@은 그대로 두었으므로 모델은 사용되지 않습니다"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seu próprio rime_ice.custom.yaml não foi alterado, então o modelo não está em uso"
+            "value" : "Seu próprio %@ não foi alterado, então o modelo não está em uso"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你自己的 rime_ice.custom.yaml 沒有改動，模型沒有啟用"
+            "value" : "你自己的 %@ 沒有改動，模型沒有啟用"
           }
         }
       }
