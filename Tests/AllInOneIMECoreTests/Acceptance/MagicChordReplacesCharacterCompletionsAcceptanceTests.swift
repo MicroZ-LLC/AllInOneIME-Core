@@ -4,7 +4,7 @@ import Testing
 import AllInOneIMETestSupport
 
 @Suite(.serialized, SuggestionsOneAtATime())
-struct MagicCharacterNoneCompletionsAcceptanceTests {
+struct MagicChordReplacesCharacterCompletionsAcceptanceTests {
     typealias Suite = CommandSuggestionsSessionTests
 
     static let hashTickets = #"""
@@ -18,20 +18,19 @@ struct MagicCharacterNoneCompletionsAcceptanceTests {
         return try #require(try command.suggestionSource?.get())
     }
 
-    static func config(trigger: String, on: Bool) -> Config {
+    static func config(trigger: String, chord: KeyShortcut?) -> Config {
         var config = Config.default
         config.commandTrigger = trigger
-        config.magicChord = MagicChordAcceptanceTests.chord
-        config.commandTriggerOn = on
+        config.magicChord = chord
         return config
     }
 
-    @Test func aSourceStartingWithTheCharacterIsInactiveOnlyWhileTheCharacterIsOn() throws {
+    @Test func aSourceStartingWithTheCharacterIsInactiveOnlyWithoutACombination() throws {
         let source = try Self.source("#J")
-        #expect(source.inactiveReason(Self.config(trigger: "#", on: true)) != nil)
-        #expect(source.inactiveReason(Self.config(trigger: "#", on: false)) == nil)
-        #expect(source.inactiveReason(Self.config(trigger: "@", on: false)) == nil)
-        #expect(source.inactiveReason(Self.config(trigger: "@", on: true)) == nil)
+        #expect(source.inactiveReason(Self.config(trigger: "#", chord: nil)) != nil)
+        #expect(source.inactiveReason(Self.config(trigger: "#", chord: MagicChordAcceptanceTests.chord)) == nil)
+        #expect(source.inactiveReason(Self.config(trigger: "@", chord: MagicChordAcceptanceTests.chord)) == nil)
+        #expect(source.inactiveReason(Self.config(trigger: "@", chord: nil)) == nil)
     }
 
     @Test func aSourceWithoutAChordStaysInactiveUnderTheCharacter() throws {
@@ -41,13 +40,12 @@ struct MagicCharacterNoneCompletionsAcceptanceTests {
         #expect(source.inactiveReason(config) != nil)
     }
 
-    @Test func withTheCharacterNoneTheCompletionsOfThatSourceAreOffered() async throws {
+    @Test func withACombinationTheCompletionsOfThatSourceAreOffered() async throws {
         try await withInterfaceLanguage("en") {
             let program = try Suite.Program(Self.hashTickets)
             let world = SuggestionsWorld()
             world.config.commandTrigger = "#"
             world.config.magicChord = MagicChordAcceptanceTests.chord
-            world.config.commandTriggerOn = false
             defer { UIText.commandTrigger = "@" }
             let command = Suite.jira(program) { $0.prefix = "#J" }
             world.switches.commands = [command]
@@ -59,12 +57,13 @@ struct MagicCharacterNoneCompletionsAcceptanceTests {
         }
     }
 
-    @Test func withTheCharacterOnTheSourceStillLosesToIt() async throws {
+    @Test func afterChoosingTheCharacterTheSourceLosesToIt() async throws {
         try await withInterfaceLanguage("en") {
             let program = try Suite.Program(Self.hashTickets)
             let world = SuggestionsWorld()
             world.config.commandTrigger = "#"
             world.config.magicChord = MagicChordAcceptanceTests.chord
+            world.config.chooseCommandTrigger("#")
             defer { UIText.commandTrigger = "@" }
             let command = Suite.jira(program) { $0.prefix = "#J" }
             world.switches.commands = [command]

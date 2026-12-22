@@ -5,8 +5,8 @@ import Testing
 struct MagicKeyRoundEightCatalogAcceptanceTests {
     static let rows = MagicKeyRoundEightCatalogData.rows
 
-    @Test func thereAreTwelveRowsEachWithSevenLanguages() {
-        #expect(Self.rows.count == 12, "\(Self.rows.count)")
+    @Test func thereAreElevenRowsEachWithSevenLanguages() {
+        #expect(Self.rows.count == 11, "\(Self.rows.count)")
         for row in Self.rows {
             #expect(Set(row.translations.keys) == Set(Cleanup079FalseTextAcceptanceTests.others), "\(row.key)")
         }
