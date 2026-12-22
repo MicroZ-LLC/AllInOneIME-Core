@@ -34,5 +34,6 @@ struct ClipboardHistoryField {
     var passesPasteKey = false
     var clean = false
     var cleanSaid: String?
+    var widthSetBy: (rows: [Row], clean: Bool)?
     var cleaned: [String: PasteCleaning.Cleaned?] = [:]
 }
