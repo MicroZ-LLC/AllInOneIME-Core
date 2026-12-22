@@ -91,7 +91,8 @@ extension ICloudSync {
     }
 
     static func isBehind(_ theirs: Entry, _ record: Entry?) -> Bool {
-        guard theirs.removals == nil, let record, theirs.stamp != record.stamp else { return false }
+        guard theirs.removals == nil, let record, theirs.stamp < record.stamp else { return false }
+        if theirs.stamp.by == record.stamp.by || theirs.stamp == record.base || record.parents?.contains(theirs.stamp) == true { return true }
         return record.replacedUploads[theirs.stamp.by].map { theirs.stamp.modified <= $0 } ?? false
     }
 
