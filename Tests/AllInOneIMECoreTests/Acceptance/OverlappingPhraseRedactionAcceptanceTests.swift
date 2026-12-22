@@ -14,11 +14,20 @@ struct OverlappingPhraseRedactionAcceptanceTests {
     static let after = ["Project [May] Falcon", "Project Falcon North"]
     static let before = ["Project [May] Falcon", "North Project Falcon"]
 
+    static let tail = ["Project [May] Falcon", "Falcon North"]
+
+    static let repeatedLastWord: [OverlappingPhrases] = [
+        OverlappingPhrases(words: ["Project [internal]"], written: "Project [internal] [internal]"),
+        OverlappingPhrases(words: ["Project [May]"], written: "Project [May] [May]"),
+    ]
+
     static let overlapping: [OverlappingPhrases] = [
         OverlappingPhrases(words: after, written: "Project [May] Falcon North"),
         OverlappingPhrases(words: after, written: "Ｐroject [May] Ｆalcon Ｎorth"),
         OverlappingPhrases(words: before, written: "North Project [May] Falcon"),
         OverlappingPhrases(words: before, written: "Ｎorth Ｐroject [May] Ｆalcon"),
+        OverlappingPhrases(words: tail, written: "Project [May] Falcon North"),
+        OverlappingPhrases(words: tail, written: "Ｐroject [May] Ｆalcon Ｎorth"),
     ].flatMap { [$0, $0.reversed] }
 
     func redaction(_ words: [String]) throws -> Redaction {
@@ -55,5 +64,24 @@ struct OverlappingPhraseRedactionAcceptanceTests {
         expectNothingOfThePhrases(in: sent)
         #expect(sent.hasPrefix("before [ITEM_1] [14:32]") && sent.hasSuffix("after"), "\(sent)")
         #expect(redaction.restore("[ITEM_1]") == "Project Falcon North", "\(redaction.restore("[ITEM_1]"))")
+    }
+
+    @Test(arguments: repeatedLastWord)
+    func aPhraseWhoseBracketIsWrittenOnceMoreAfterItIsHidden(phrases: OverlappingPhrases) throws {
+        var redaction = try redaction(phrases.words)
+        let text = "before \(phrases.written) after"
+        let sent = redaction.hide(text)
+        #expect(!sent.contains("roject") && sent.hasPrefix("before [ITEM_1]") && sent.hasSuffix("after"), "\(sent)")
+        #expect(sent.components(separatedBy: "[").count <= 3, "the phrase's own bracket went out: \(sent)")
+        #expect(Array(redaction.restore(sent).utf16) == Array(text.utf16), "\(redaction.restore(sent))")
+    }
+
+    @Test(arguments: ["Project [internal]", "Project [May]"])
+    func aTranscriptTimeRightAfterSuchAPhraseStaysOutside(phrase: String) throws {
+        var redaction = try redaction([phrase])
+        let text = "before \(phrase) [09:47] after"
+        let sent = redaction.hide(text)
+        #expect(sent == "before [ITEM_1] [09:47] after", "\(sent)")
+        #expect(redaction.restore(sent) == text, "\(redaction.restore(sent))")
     }
 }
