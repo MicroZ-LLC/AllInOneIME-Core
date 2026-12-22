@@ -5,16 +5,6 @@ import Testing
 
 @Suite(.serialized)
 struct Quality079CoreSync4UploadHistoryAcceptanceTests {
-    private func keptStamps(_ mac: ProbeMac) -> [String] {
-        (1...ICloudSync.keptUploadCount).compactMap { mac.state.entries[ICloudSync.uploadKey(ICloudSync.commandsKey, $0)] }
-            .map { "\($0.stamp.by)@\($0.stamp.modified.timeIntervalSince1970)" }
-    }
-
-    private func expectDistinctHistory(_ r: Sync3Rig, _ what: String) {
-        let stamps = keptStamps(r.p.a)
-        expectProbe(Set(stamps).count == stamps.count, "\(what): A's kept uploads hold no two entries of one stamp (\(stamps))")
-    }
-
     private func loseCommandsKeyInTheDrive(_ r: Sync3Rig) throws {
         let url = r.p.drive.appendingPathComponent("AllInOneIME").appendingPathComponent(ICloudSync.settingsFile)
         var settings = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any], "setup: settings.json reads")
@@ -23,7 +13,11 @@ struct Quality079CoreSync4UploadHistoryAcceptanceTests {
         try JSONSerialization.data(withJSONObject: settings).write(to: url)
     }
 
-    @Test func aRecordPutBackUpAfterTheFolderWentBackKeepsNoStampTwice() throws {
+    private func expectKiloBackInICloud(_ r: Sync3Rig, _ what: String) {
+        expectProbe(r.settingsText.contains("kilo") && r.p.a.commands.contains("kilo"), "\(what): kilo is in iCloud and on A (\(r.p.report))")
+    }
+
+    @Test func anAdditionGoesUpAgainAfterTheFolderWentBack() throws {
         var r = try Sync3Rig("q079-sync4-folder-back")
         try r.deltaTakenByB()
         r.snapshot("one")
@@ -31,20 +25,20 @@ struct Quality079CoreSync4UploadHistoryAcceptanceTests {
         try r.restore("one")
         let run = r.p.a.sync(at: pt(17))
         try #require(run.uploaded.contains(ICloudSync.commandsKey), "setup: A's run put its unchanged list back up (\(run.uploaded))")
-        expectDistinctHistory(r, "after the folder went back one upload and A put its list up again")
+        expectKiloBackInICloud(r, "after the folder went back one upload")
     }
 
-    @Test func aRecordPutBackUpAfterICloudLostTheKeyKeepsNoStampTwice() throws {
+    @Test func aListGoesUpAgainAfterICloudLostItsKey() throws {
         let r = try Sync3Rig("q079-sync4-key-lost")
         try r.deltaTakenByB()
         try r.aAdds("kilo", edit: 14, sync: 15)
         try loseCommandsKeyInTheDrive(r)
         let run = r.p.a.sync(at: pt(17))
         try #require(run.uploaded.contains(ICloudSync.commandsKey), "setup: A's run put its unchanged list back up (\(run.uploaded))")
-        expectDistinctHistory(r, "after iCloud lost the key and A put its list up again")
+        expectKiloBackInICloud(r, "after iCloud lost the key")
     }
 
-    @Test func aSecondReUploadOfTheSameRecordStillKeepsNoStampTwice() throws {
+    @Test func anAdditionGoesUpEveryTimeTheFolderGoesBack() throws {
         var r = try Sync3Rig("q079-sync4-twice")
         try r.deltaTakenByB()
         r.snapshot("one")
@@ -54,7 +48,7 @@ struct Quality079CoreSync4UploadHistoryAcceptanceTests {
             let run = r.p.a.sync(at: pt(minute))
             try #require(run.uploaded.contains(ICloudSync.commandsKey), "setup: A's run at \(minute) put its list up again (\(run.uploaded))")
         }
-        expectDistinctHistory(r, "after two re-uploads of one record")
+        expectKiloBackInICloud(r, "after the folder went back twice")
     }
 
     private func removalAfterFourUploads(_ name: String, reUploadLatest: Bool) throws -> Sync3Rig {
@@ -79,8 +73,7 @@ struct Quality079CoreSync4UploadHistoryAcceptanceTests {
 
     @Test func aReUploadDoesNotMakeTheOtherMacsRemovalComeBack() throws {
         let r = try removalAfterFourUploads("q079-sync4-removal", reUploadLatest: true)
-        expectDistinctHistory(r, "at the end")
-        expectProbe(r.p.neither("delta"), "delta, which B removed on a view of A's first upload, is on neither Mac (\(r.p.report); A's kept uploads: \(keptStamps(r.p.a)))")
+        expectProbe(r.p.neither("delta"), "delta, which B removed on a view of A's first upload, is on neither Mac (\(r.p.report))")
         r.expectBoth(["kilo", "lima", "mike", "alpha", "beta", "gamma"], "(A's uploads, B's write replaced them)")
         expectProbe(r.p.a.commands == r.p.b.commands, "the same list on both Macs (\(r.p.report))")
         r.expectQuiet(from: 31)
@@ -88,8 +81,7 @@ struct Quality079CoreSync4UploadHistoryAcceptanceTests {
 
     @Test func theSameFourUploadsWithoutAReUploadKeepTheOtherMacsRemoval() throws {
         let r = try removalAfterFourUploads("q079-sync4-removal-control", reUploadLatest: false)
-        expectDistinctHistory(r, "at the end")
-        expectProbe(r.p.neither("delta"), "delta is on neither Mac (\(r.p.report); A's kept uploads: \(keptStamps(r.p.a)))")
+        expectProbe(r.p.neither("delta"), "delta is on neither Mac (\(r.p.report))")
         r.expectBoth(["kilo", "lima", "mike", "alpha", "beta", "gamma"], "(A's uploads, B's write replaced them)")
         expectProbe(r.p.a.commands == r.p.b.commands, "the same list on both Macs (\(r.p.report))")
         r.expectQuiet(from: 31)

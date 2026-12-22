@@ -50,8 +50,8 @@ struct Sync3Rig {
         try #require(run.uploaded.contains(ICloudSync.commandsKey), "setup: B's run put its removal up (\(run.uploaded))")
     }
 
-    func bookkeeping(_ mac: ProbeMac) -> [String] {
-        mac.state.entries.keys.filter { $0.hasPrefix(ICloudSync.commandsKey + "#") }.sorted()
+    func hashKeys(_ mac: ProbeMac) -> [String] {
+        mac.state.entries.keys.filter { $0.contains("#") }.sorted()
     }
 
     func expectQuiet(from minute: Double, _ what: String = "terminated") {

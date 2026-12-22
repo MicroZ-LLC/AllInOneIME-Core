@@ -69,17 +69,17 @@ struct ICloudSyncListMergeTests {
         #expect(ahead.time(of: "acme") == stamp.modified)
     }
 
-    @Test("a change keeps the times of the items it holds as they were, the others are as old as the change; lists of whole texts have none")
+    @Test("a change names the items it adds or changes with its own time and keeps the times of the others, for every list")
     func itemTimesOfAChange() {
         let stamp = ICloudSync.Stamp(modified: Date(timeIntervalSince1970: 1_800_000_000), by: "A")
         let earlier = Date(timeIntervalSince1970: 1_799_990_000)
-        let record = ICloudSync.Entry(value: Self.words(["Acme", "Bolt", "Dune"]), stamp: stamp, itemTimes: ["acme": earlier, "bolt": earlier])
+        let record = ICloudSync.Entry(value: Self.words(["Acme", "Bolt", "Dune"]), stamp: stamp, itemTimes: ["bolt": earlier])
         let later = ICloudSync.Stamp(modified: stamp.modified.addingTimeInterval(60), by: "B")
         let change = ICloudSync.change(ICloudSync.hiddenWordsKey, Self.words(["ACME", "Bolt", "Cobalt", "Dune"]), stamp: later, on: record)
-        #expect(change.itemTimes == ["bolt": earlier, "dune": stamp.modified])
-        #expect(change.time(of: "acme") == later.modified && change.time(of: "cobalt") == later.modified)
+        #expect(change.itemTimes == ["acme": later.modified, "bolt": earlier, "cobalt": later.modified])
         let removed = ICloudSync.Entry(value: Self.words(["你好"]), stamp: stamp)
-        #expect(ICloudSync.change(ICloudSync.removedCandidatesKey, Self.words(["你好", "再见"]), stamp: later, on: removed).itemTimes == nil)
+        let added = ICloudSync.change(ICloudSync.removedCandidatesKey, Self.words(["你好", "再见"]), stamp: later, on: removed)
+        #expect(added.itemTimes == ["再见": later.modified])
     }
 
     @Test("a save during a run that merged a list of iCloud's refused on its own never brings back what another Mac deleted since",
