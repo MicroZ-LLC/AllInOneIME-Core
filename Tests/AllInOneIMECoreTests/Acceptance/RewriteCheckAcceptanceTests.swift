@@ -47,6 +47,7 @@ struct RewriteCheckAcceptanceTests {
         Same(first: "只有50%的人看到", second: "只有百分之五十的人看到"),
         Same(first: "Only 50% of users saw it.", second: "Only 50 percent of users saw it."),
         Same(first: "It takes three days.", second: "It takes 3 days."),
+        Same(first: "等了一个小时", second: "等了1个小时", values: false),
     ]
 
     @Test(arguments: sameValue)
@@ -92,7 +93,6 @@ struct RewriteCheckAcceptanceTests {
     static let notNames: [Same] = [
         Same(first: "这个王国很大", second: "这个国家很大"),
         Same(first: "我们买点李子", second: "我们买些水果"),
-        Same(first: "等了一个小时", second: "等了1个小时"),
         Same(first: "你小心点", second: "你注意点"),
         Same(first: "他老是这样", second: "他总是这样"),
         Same(first: "周末去张家界玩", second: "周末去那边玩"),
