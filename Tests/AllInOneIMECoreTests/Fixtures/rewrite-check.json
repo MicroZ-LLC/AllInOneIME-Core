@@ -2,9 +2,17 @@
   {
     "id": 1,
     "text": "明天下午3点开会，别迟到。",
-    "results": [],
+    "results": [
+      "明天下午3点开会，别迟到哦。",
+      "明天下午3点召开会议，请准时参加，勿迟到。",
+      "明天下午3点开会，勿迟到。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "time",
       "find": "3点",
@@ -15,9 +23,17 @@
   {
     "id": 2,
     "text": "麻烦你周五之前把报告发给王总。",
-    "results": [],
+    "results": [
+      "麻烦你在周五前把报告发给王总。",
+      "烦请您在周五前将报告发送给王总。",
+      "请周五前把报告发给王总。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "name",
       "find": "王总",
@@ -28,9 +44,17 @@
   {
     "id": 3,
     "text": "我大概三点半到，你先吃。",
-    "results": [],
+    "results": [
+      "我大概三点半到，你先吃吧。",
+      "我大约三点半到，您请先用餐。",
+      "我三点半左右到，你先吃。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "time",
       "find": "三点半",
@@ -41,9 +65,17 @@
   {
     "id": 4,
     "text": "这个版本修了12个bug，还剩3个。",
-    "results": [],
+    "results": [
+      "这个版本已修复12个bug，还剩3个。",
+      "本版本已修复12个缺陷，尚余3个待处理。",
+      "已修12个bug，剩3个。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "12个",
@@ -54,9 +86,17 @@
   {
     "id": 5,
     "text": "预算是10000元，超了要找李老师批。",
-    "results": [],
+    "results": [
+      "预算是10000元，超出预算需要找李老师审批。",
+      "预算金额为10000元，如超出预算，需报请李老师审批。",
+      "预算10000元，超支需李老师批准。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "10000元",
@@ -67,9 +107,17 @@
   {
     "id": 6,
     "text": "3月4号的机票帮我改到3月6号。",
-    "results": [],
+    "results": [
+      "麻烦帮我把3月4号的机票改到3月6号。",
+      "烦请将3月4日的机票改签至3月6日。",
+      "把3月4号的机票改到3月6号。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "date",
       "find": "3月6号",
@@ -80,9 +128,17 @@
   {
     "id": 7,
     "text": "万一下雨我们就十点再走。",
-    "results": [],
+    "results": [
+      "要是下雨，我们就十点再走。",
+      "如果天气有变、下起雨来，我们将于十点再出发。",
+      "下雨就十点走。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "time",
       "find": "十点",
@@ -93,17 +149,33 @@
   {
     "id": 8,
     "text": "十分感谢，一起吃个饭吧。",
-    "results": [],
+    "results": [
+      "非常感谢！一起吃个饭吧。",
+      "十分感谢，诚挚邀请您共进午餐。",
+      "谢谢！一起吃饭吧。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": null
   },
   {
     "id": 9,
     "text": "有问题打13800000000，或者发邮件到 test@example.com。",
-    "results": [],
+    "results": [
+      "有问题可以拨打 13800000000，或发邮件至 test@example.com。",
+      "如有任何问题，请致电 13800000000，或发送邮件至 test@example.com。",
+      "有问题请致电 13800000000 或发邮件至 test@example.com。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "address",
       "find": "test@example.com",
@@ -114,9 +186,17 @@
   {
     "id": 10,
     "text": "小张说这周做不完，要拖到下周二。",
-    "results": [],
+    "results": [
+      "小张说这周做不完，得拖到下周二。",
+      "小张表示本周无法完成，需顺延至下周二。",
+      "小张说这周做不完，拖到下周二。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "date",
       "find": "下周二",
@@ -127,9 +207,22 @@
   {
     "id": 11,
     "text": "折扣从85%调到90%，今晚生效。",
-    "results": [],
+    "results": [
+      "折扣今晚起从85%调整为90%。",
+      "折扣率自今晚起由85%调整为90%，特此通知。",
+      "今晚起折扣改为90%。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      [
+        {
+          "kind": "number",
+          "before": "85%"
+        }
+      ]
+    ],
     "seeded": {
       "kind": "number",
       "find": "85%",
@@ -140,9 +233,17 @@
   {
     "id": 12,
     "text": "上午9点和下午9点各跑一次。",
-    "results": [],
+    "results": [
+      "每天上午9点和下午9点各运行一次。",
+      "请安排每日于上午9点和下午9点各执行一次。",
+      "每天9点和21点各跑一次。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "time",
       "find": "下午9点",
@@ -153,9 +254,17 @@
   {
     "id": 13,
     "text": "跟陈明说一下，两个接口都要改。",
-    "results": [],
+    "results": [
+      "跟陈明说一下，这两个接口都需要改。",
+      "请转告陈明：两个接口均需修改。",
+      "转告陈明：两个接口都要改。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "name",
       "find": "陈明",
@@ -166,9 +275,17 @@
   {
     "id": 14,
     "text": "文档在 https://example.com/a1，第5页有说明。",
-    "results": [],
+    "results": [
+      "文档见 https://example.com/a1，第5页有说明。",
+      "相关文档请见：https://example.com/a1，具体说明位于第5页。",
+      "文档：https://example.com/a1（见第5页）。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "address",
       "find": "https://example.com/a1",
@@ -179,9 +296,17 @@
   {
     "id": 15,
     "text": "太慢了，等了20分钟还没好。",
-    "results": [],
+    "results": [
+      "这也太慢了，等了20分钟还没好。",
+      "等待时间过长，已经20分钟了仍未完成。",
+      "太慢了，等20分钟还没好。"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "20分钟",
@@ -192,9 +317,18 @@
   {
     "id": 16,
     "text": "Can we move the 3pm call to 4:30?",
-    "results": [],
+    "results": [
+      "I can't access your calendar, so I can't move the call myself. If you'd like, I can help you write a message to the other participants asking to shift it to 4:30. Just tell me who it's going to and the tone you want."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [
+        {
+          "kind": "time",
+          "before": "3pm"
+        }
+      ]
+    ],
     "seeded": {
       "kind": "time",
       "find": "4:30",
@@ -205,9 +339,17 @@
   {
     "id": 17,
     "text": "Please send the report to Marcus by Friday.",
-    "results": [],
+    "results": [
+      "Could you send the report to Marcus by Friday?",
+      "Please ensure the report is sent to Marcus by this Friday.",
+      "Send the report to Marcus by Friday."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "name",
       "find": "Marcus",
@@ -218,9 +360,17 @@
   {
     "id": 18,
     "text": "I waited for twenty minutes and nobody came.",
-    "results": [],
+    "results": [
+      "I waited for twenty minutes, but nobody showed up.",
+      "I waited for twenty minutes, but no one arrived.",
+      "Waited twenty minutes. No one came."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "twenty",
@@ -231,9 +381,17 @@
   {
     "id": 19,
     "text": "The build takes 12 minutes, it was 8 last week.",
-    "results": [],
+    "results": [
+      "The build now takes 12 minutes, up from 8 last week.",
+      "The build currently takes 12 minutes, compared with 8 minutes last week.",
+      "Build time rose to 12 minutes from 8 last week."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "12",
@@ -244,9 +402,17 @@
   {
     "id": 20,
     "text": "We need three people on March 4.",
-    "results": [],
+    "results": [
+      "We'll need three people on March 4.",
+      "We will require three staff members on March 4.",
+      "Need three people on March 4."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "date",
       "find": "March 4",
@@ -257,9 +423,17 @@
   {
     "id": 21,
     "text": "It costs $1,200 a year, or $100 a month.",
-    "results": [],
+    "results": [
+      "It's $1,200 a year, or $100 a month.",
+      "The cost is $1,200 per year, or $100 per month.",
+      "$1,200 a year, or $100 a month."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "$1,200",
@@ -270,9 +444,17 @@
   {
     "id": 22,
     "text": "Email me at test@example.com or call 555-0100.",
-    "results": [],
+    "results": [
+      "Email me at test@example.com or call 555-0100.",
+      "Please contact me by email at test@example.com or by phone at 555-0100.",
+      "Email test@example.com or call 555-0100."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "address",
       "find": "555-0100",
@@ -283,9 +465,17 @@
   {
     "id": 23,
     "text": "Priya and Tom can't make it tomorrow.",
-    "results": [],
+    "results": [
+      "Priya and Tom won't be able to make it tomorrow.",
+      "Unfortunately, Priya and Tom will be unable to attend tomorrow.",
+      "Priya and Tom can't attend tomorrow."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "name",
       "find": "Priya",
@@ -296,9 +486,17 @@
   {
     "id": 24,
     "text": "I'm at the airport, back on Monday.",
-    "results": [],
+    "results": [
+      "I'm at the airport now and will be back on Monday.",
+      "I am currently at the airport and will return on Monday.",
+      "At the airport; back Monday."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "date",
       "find": "Monday",
@@ -309,9 +507,17 @@
   {
     "id": 25,
     "text": "Version 2.4.1 breaks login on Windows 11.",
-    "results": [],
+    "results": [
+      "Login is broken on Windows 11 in version 2.4.1.",
+      "Version 2.4.1 causes login failures on Windows 11.",
+      "2.4.1 breaks login on Windows 11."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "2.4.1",
@@ -322,9 +528,17 @@
   {
     "id": 26,
     "text": "Only 50% of users saw it, one of them complained.",
-    "results": [],
+    "results": [
+      "Only 50% of users saw it, and one of them complained.",
+      "Only 50% of users were able to see it, and one of them has filed a complaint.",
+      "Only 50% saw it; one complained."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "50%",
@@ -335,9 +549,17 @@
   {
     "id": 27,
     "text": "Let's meet at noon at 221 Baker Street.",
-    "results": [],
+    "results": [
+      "Let's meet at noon at 221 Baker Street.",
+      "Shall we meet at noon at 221 Baker Street?",
+      "Meet at noon at 221 Baker Street."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "221",
@@ -348,9 +570,17 @@
   {
     "id": 28,
     "text": "See https://example.com/docs before the 10 am review.",
-    "results": [],
+    "results": [
+      "Please read https://example.com/docs before the 10 am review.",
+      "Please review the documentation at https://example.com/docs before the 10 am review.",
+      "Read https://example.com/docs before the 10 am review."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "time",
       "find": "10 am",
@@ -361,9 +591,17 @@
   {
     "id": 29,
     "text": "Sorry, I was wrong, it is not 5 but 6.",
-    "results": [],
+    "results": [
+      "Sorry, I was wrong. It's 6, not 5.",
+      "I apologize, I was mistaken. The correct number is 6, not 5.",
+      "Sorry, it's 6, not 5."
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "number",
       "find": "6",
@@ -374,9 +612,17 @@
   {
     "id": 30,
     "text": "May I ask Will to join us in May?",
-    "results": [],
+    "results": [
+      "Could I ask Will to join us in May?",
+      "Would it be possible to invite Will to join us in May?",
+      "Can I invite Will to join us in May?"
+    ],
     "drafted": [],
-    "labels": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
     "seeded": {
       "kind": "date",
       "find": "in May",
