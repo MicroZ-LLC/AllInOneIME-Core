@@ -29,13 +29,14 @@ enum RewriteNumbers {
             (code, codeValue), (digits, digitValue), (chinese, chineseCount),
             (RewriteEnglishNumbers.pattern, RewriteEnglishNumbers.value),
             (RewriteEnglishNumbers.ordinals, RewriteEnglishNumbers.ordinalValue), (pair, pairValue),
+            (RewriteSigns.belowZero, RewriteSigns.belowZeroValue),
         ]
         for (regex, read) in rules {
             let values = (regex.map { reading.matches($0) } ?? []).compactMap { read($0, reading) }
             out += values
             values.forEach { reading.mask($0.range) }
         }
-        return out
+        return out.map { RewriteSigns.signed($0, in: text) }
     }
 
     private static func percentValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {

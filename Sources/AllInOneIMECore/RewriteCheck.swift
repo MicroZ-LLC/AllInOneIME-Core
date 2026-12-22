@@ -50,7 +50,8 @@ public enum RewriteCheck {
     }
 
     private static func warnings(original: String, rewrite: String, instructions: [String]) -> [Warning] {
-        let before = extracted(original), after = extracted(rewrite)
+        let found = (extracted(original), extracted(rewrite))
+        let before = RewriteShortRanges.spread(found.0, against: found.1), after = RewriteShortRanges.spread(found.1, against: found.0)
         let asked = instructions.flatMap { extracted($0) }
         var missing = unkept(before, by: after).filter { !($0.kind == .name && $0.isWritten(in: rewrite)) }
         let added = unkept(after, by: before).filter { !($0.kind == .name && $0.isWritten(in: original)) }

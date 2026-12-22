@@ -23,7 +23,7 @@ struct RewriteValue {
     }
 
     var isShortRange: Bool {
-        if case let .number(value, _, _, _) = meaning { return value.contains("-") }
+        if case let .number(value, _, _, _) = meaning { return value.dropFirst().contains("-") }
         return false
     }
 
