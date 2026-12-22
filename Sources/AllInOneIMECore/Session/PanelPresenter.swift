@@ -98,7 +98,7 @@ public struct PanelPresenter {
     public func model(for composer: Composer) -> PanelModel {
         var presenter = self
         presenter.terms.roles = composer.modifierRoles
-        return config.keyHints ? presenter.panel(for: composer) : presenter.panel(for: composer).withoutKeyHints
+        return presenter.markingRewrites(config.keyHints ? presenter.panel(for: composer) : presenter.panel(for: composer).withoutKeyHints, composer)
     }
 
     private func panel(for composer: Composer) -> PanelModel {

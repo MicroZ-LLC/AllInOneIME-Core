@@ -26,6 +26,7 @@ public struct PanelModel: Equatable, Sendable {
         public var chatLine: ChatLine?
         public var compact: Bool
         public var fullText: String?
+        public var marks: RowMarks?
 
         public struct Tag: Equatable, Sendable {
             public var text: String

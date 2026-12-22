@@ -328,9 +328,10 @@ struct ReplyState {
     var ahead = Composer.FrontAhead()
     var escapedPrompt: PromptText?
     var kept = KeptLinks()
+    var rewriteChecks: [[String]: RewriteCheck.Result] = [:]
 
     mutating func draftEnded() {
-        kept.reopened = nil
+        (kept.reopened, rewriteChecks) = (nil, [:])
         attachment = nil
         frontID = nil
         frontDone = false
