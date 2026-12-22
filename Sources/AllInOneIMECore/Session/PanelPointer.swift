@@ -28,7 +28,8 @@ public final class PanelPointer<ChipPart> {
                                    chip: ((ChipPart) -> Void)? = nil) -> Handlers {
             Handlers(select: rows ? { send(.pick($0)) } : nil, delete: rows ? { send(.delete($0)) } : nil,
                      scroll: { send(.scroll($0)) }, chip: chip, handoff: rows ? { send(.handoff($0)) } : nil,
-                     caret: rows ? { send(.placeCaret($0)) } : nil, text: rows ? { send(.selectText($0)) } : nil)
+                     caret: rows ? { send(.placeCaret($0)) } : nil, text: rows ? { send(.selectText($0)) } : nil,
+                     settings: rows ? { send(.openSettings) } : nil)
         }
     }
 

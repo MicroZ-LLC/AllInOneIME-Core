@@ -3,6 +3,7 @@ import Foundation
 extension PanelPresenter {
     func oneAtPanel(_ composer: Composer, into model: inout PanelModel) {
         let all = composer.oneAtRows, first = composer.oneAtFirstVisible
+        model.showsSettings = true
         model.rows = numbered(composer.oneAtVisible.map { oneAtRow($0, composer) })
         model.highlighted = all.isEmpty ? nil : composer.oneAtHighlighted - first
         if all.count > Composer.oneAtRowsShown { model.detail = "\(first + 1)–\(first + model.rows.count) / \(all.count)" }
@@ -63,7 +64,8 @@ extension PanelPresenter {
                            icon: IconToken.command(command), pickable: false, saysWhy: true)
             }
             let runs = command.script?.input == ScriptCommand.Input.none
-            return Row(label: "", text: command.name,
+            let ours = command == .settings && composer.oneAtRows.contains(where: \.isSystemSettings)
+            return Row(label: "", text: ours ? t.tr("AllInOneIME 设置", "AllInOneIME Settings") : command.name,
                        comment: Self.withTrigger(t.summary(command, status: command.script.flatMap(scriptStatus), terms: terms), trigger),
                        kind: .candidate, icon: IconToken.command(command), action: runs ? t.tr("运行", "run") : t.tr("选择", "choose"),
                        commentDescribes: Command.builtins.contains(command))

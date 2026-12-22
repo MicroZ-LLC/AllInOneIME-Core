@@ -67,6 +67,7 @@ public enum OneAt {
         public var words: (Command) -> [String]
         public var front = false
         public var pointed = false
+        public var language = "en"
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
@@ -112,14 +113,14 @@ public enum OneAt {
                 if ai { add(.edit) }
                 if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
                 if ai, let question = offered(.question) { add(.write(question)) }
-                return rows
+                return pinningSettings(rows, input)
             }
             if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
             let other = isOtherLanguage(selection, main: input.mainLanguage)
             if ai, let first = offered(other ? .translate : .improve) { add(.write(first)) }
             writingActions(input, other: other).forEach { add(.write($0)) }
             if ai, let question = offered(.question) { add(.write(question)) }
-            return rows
+            return pinningSettings(rows, input)
         }
 
         guard !text.isEmpty || input.letters?.isEmpty == false else {
@@ -162,7 +163,7 @@ public enum OneAt {
         writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
         let files = unlisted(input.files, after: Array(instant)).prefix(openLimit)
-        return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
+        return pinningSettings(withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed), input)
     }
 
     static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {
