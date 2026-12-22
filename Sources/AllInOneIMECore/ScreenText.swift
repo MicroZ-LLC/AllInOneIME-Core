@@ -134,10 +134,13 @@ public struct ChatTranscript: Equatable, Sendable {
     static func times(in text: String) -> [NSRange] {
         guard text.utf8.contains(UInt8(ascii: "[")), let bracketedPrefix else { return [] }
         let ns = text as NSString
-        return bracketedPrefix.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range).filter {
-            let content = ns.substring(with: timeContent($0))
-            return isTimeShaped(content) && MessageDates.hasOnlyDateNumbers(content)
-        }
+        return bracketedPrefix.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+            .filter { isTimePrefix(ns.substring(with: $0)) }
+    }
+
+    static func isTimePrefix(_ prefix: String) -> Bool {
+        let content = String(prefix.dropFirst().dropLast(2))
+        return isTimeShaped(content) && MessageDates.hasOnlyDateNumbers(content)
     }
 
     public static func make(lines: [RecognizedLine]) -> ChatTranscript {

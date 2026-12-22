@@ -2,12 +2,10 @@ import Foundation
 
 extension Redaction {
     public static func find(_ text: String, settings: RedactionSettings) -> [Found] {
-        let times = ChatTranscript.times(in: text), labels = repeatedLabels(in: text)
-        let starts = Set(labels.map(NSMaxRange)), leading = times.filter { starts.contains($0.location) }
-        let joins = Set([times + labels, labels, leading + labels].map { $0.sorted { $0.location < $1.location } }).filter { !$0.isEmpty }
-        guard !joins.isEmpty else { return search(text, settings: settings) }
-        let spanning = joins.flatMap { search(text, around: $0, settings: settings) }
-        return merged((search(text, settings: settings) + spanning).sorted { $0.range.location < $1.range.location })
+        let gaps = (ChatTranscript.times(in: text) + repeatedLabels(in: text)).sorted { $0.location < $1.location }
+        let direct = search(text, settings: settings)
+        guard !gaps.isEmpty else { return direct }
+        return merged((direct + search(text, around: gaps, settings: settings)).sorted { $0.range.location < $1.range.location })
     }
 
     private static let label = try? NSRegularExpression(pattern: "(?<=\\n|^)(?:them|me): ")
@@ -35,19 +33,55 @@ extension Redaction {
         }
     }
 
-    static func withoutMarks(_ text: String) -> String {
+    struct WordMatch {
+        var range: NSRange
+        var labels: [NSRange]
+        var times: [NSRange]
+        var marks: [NSRange] { labels + times }
+    }
+
+    static let wordGap = #"\s+((?<=\n)(?:them|me): )?(\[[^\[\]\r\n]+\] )?"#
+
+    private static func wordMatches(of regex: NSRegularExpression, in text: String) -> [WordMatch] {
+        let ns = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
+            guard match.range.length > 0 else { return nil }
+            var word = WordMatch(range: match.range, labels: [], times: [])
+            for group in 1..<max(match.numberOfRanges, 1) where match.range(at: group).location != NSNotFound {
+                if group % 2 == 1 { word.labels.append(match.range(at: group)) } else { word.times.append(match.range(at: group)) }
+            }
+            return word.times.allSatisfy { ChatTranscript.isTimePrefix(ns.substring(with: $0)) } ? word : nil
+        }
+    }
+
+    static func wordMatches(in text: String, words: [String]) -> [WordMatch] {
+        let found = wordRegexes(words).flatMap { wordMatches(of: $0, in: text) }
+        guard found.contains(where: { !$0.labels.isEmpty }) else { return found }
+        let repeated = Set(repeatedLabels(in: text))
+        return found.filter { repeated.isSuperset(of: $0.labels) }
+    }
+
+    static func wordMatch(whole text: String, words: [String]) -> WordMatch? {
+        let all = NSRange(location: 0, length: (text as NSString).length)
+        return wordRegexes(words).flatMap { wordMatches(of: $0, in: text) }.filter { $0.range == all }.min { $0.marks.count < $1.marks.count }
+    }
+
+    static func marks(in text: String) -> [NSRange] {
+        ChatTranscript.times(in: text) + labels(in: text).filter { $0.location > 0 }
+    }
+
+    static func without(_ marks: [NSRange], in text: String) -> String {
         let out = NSMutableString(string: text)
-        let marks = ChatTranscript.times(in: text) + labels(in: text).filter { $0.location > 0 }
         for mark in marks.sorted(by: { $0.location > $1.location }) { out.deleteCharacters(in: mark) }
         return out as String
     }
 
     func replace(_ item: Found, in text: NSMutableString, with placeholder: String) {
         let matched = text.substring(with: item.range) as NSString
-        let kept = ChatTranscript.times(in: matched as String).reduce(into: placeholder) { out, time in
-            let content = matched.substring(with: ChatTranscript.timeContent(time))
-            guard !settings.customWords.contains(where: { $0.localizedCaseInsensitiveContains("[" + content + "]") }),
-                  Self.find(content, settings: settings).isEmpty else { return }
+        let word = item.kind == .item ? Self.wordMatch(whole: matched as String, words: settings.customWords) : nil
+        let times = word?.times ?? ChatTranscript.times(in: matched as String)
+        let kept = times.reduce(into: placeholder) { out, time in
+            guard Self.find(matched.substring(with: ChatTranscript.timeContent(time)), settings: settings).isEmpty else { return }
             let spaced = time.location > 0 && UnicodeScalar(matched.character(at: time.location - 1))?.properties.isWhitespace == true
             let before = spaced ? 1 : 0
             out += matched.substring(with: NSRange(location: time.location - before, length: time.length + before))
