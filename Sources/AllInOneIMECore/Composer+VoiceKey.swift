@@ -107,6 +107,11 @@ extension Composer {
         (voiceKeys.armed, voiceKeys.handsFree) = (false, false)
         return stillHeld ? endFinishing() + startVoice() : []
     }
+
+    func releaseVoice(id: Int, text: String) -> [Effect] {
+        voice = .finishing(id: id, text: text)
+        return [.stopVoice(id: id), .showPanel]
+    }
 }
 
 extension Composer.Messages {

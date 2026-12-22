@@ -1944,6 +1944,7 @@ public final class Composer {
     }
 
     func startVoice() -> [Effect] {
+        if let row = oneAtSystemSettingsHighlighted { return doOneAt(row, run: true) }
         var effects = typeWaitingAccent() + finishHangul() + endCodeWord()
         if isLevelTwo { effects += backToDraft() }
         if paletteQuery != nil, !paletteMatches.isEmpty {
@@ -1960,11 +1961,6 @@ public final class Composer {
         setLevelOnePhase()
         let language = inputLanguage
         return effects + [.updateMarkedText, .showPanel, .startVoice(id: voiceCounter, language: language)]
-    }
-
-    func releaseVoice(id: Int, text: String) -> [Effect] {
-        voice = .finishing(id: id, text: text)
-        return [.stopVoice(id: id), .showPanel]
     }
 
     private func appendix(_ text: String) -> String {

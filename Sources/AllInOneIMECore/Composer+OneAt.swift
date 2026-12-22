@@ -206,6 +206,12 @@ extension Composer {
         return doHighlightedOneAt(run: true)
     }
 
+    var oneAtSystemSettingsHighlighted: OneAt.Action? {
+        guard oneAt != nil else { return nil }
+        let rows = oneAtRows
+        return rows.indices.contains(oneAtHighlighted) && rows[oneAtHighlighted].isSystemSettings ? rows[oneAtHighlighted] : nil
+    }
+
     var oneAtVoiceCommand: Command {
         let rows = oneAtRows
         if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
@@ -269,7 +275,8 @@ extension Composer {
         case let .value(value):
             return finish(committing: value)
         case let .open(result):
-            return finish(committing: "") + [opening(result.path), used(.open)]
+            let standsForSettings = action.isSystemSettings && oneAt?.text.isEmpty == true
+            return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]
         case let .reminder(reminder):
             let text = oneAt?.text.trimmingCharacters(in: .whitespaces) ?? ""
             return finish(committing: "") + [.addReminder(reminder, input: text), used(.reminder)]
