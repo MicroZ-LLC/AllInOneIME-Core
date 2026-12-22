@@ -12,5 +12,5 @@
   "icon": "number.square",
   "color": "purple",
   "category": "developer",
-  "sample": {"en": [["", "3f2b8c1e-9a47-4d0b-b6e2-5c81f0a7d934"]], "zh": [["", "3f2b8c1e-9a47-4d0b-b6e2-5c81f0a7d934"]]}
+  "sample": {"en": [["upper", "3F2B8C1E-9A47-4D0B-B6E2-5C81F0A7D934"]], "zh": [["大写", "3F2B8C1E-9A47-4D0B-B6E2-5C81F0A7D934"]]}
 }
