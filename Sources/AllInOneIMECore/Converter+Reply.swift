@@ -22,7 +22,7 @@ extension Converter {
             return
         }
         let request = Prompt.replyRequest(input: input, tone: tone, appClass: appClass, config: config, turns: turns)
-        let asked = [Self.withoutOurTags(input)] + turns.map(\.instruction)
+        let asked = [Self.intent(in: input)] + turns.map(\.instruction)
         let sent = redaction?.protect(request, sent: lastMessage) ?? request
         func update(_ result: ConversionResult, _ answer: ReplyAnswer, isFinal: Bool) -> ConversionUpdate {
             ConversionUpdate(result: result, rawText: result.isEmpty ? "" : answer.text, isFinal: isFinal, elapsed: elapsed(),
@@ -62,8 +62,11 @@ extension Converter {
 
     private static let replyLog = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
-    private static func withoutOurTags(_ input: String) -> String {
-        Redaction.xmlUnescaped(input.replacingOccurrences(of: "</?[a-z_]+>", with: "", options: .regularExpression))
+    private static func intent(in input: String) -> String {
+        guard let open = input.range(of: "<intent>"), let close = input.range(of: "</intent>", range: open.upperBound..<input.endIndex) else {
+            return ""
+        }
+        return Redaction.xmlUnescaped(String(input[open.upperBound..<close.lowerBound]))
     }
 
     private static func replies(_ text: String, isFinal: Bool, _ asked: [String], _ redaction: Redaction?) -> ConversionResult {
