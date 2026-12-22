@@ -533,6 +533,7 @@ struct KeptResultAcceptanceTests {
             }
             rig.leaveAndComeBack()
             rig.host.selection = nil
+            rig.host.document = ""
             rig.openList()
             #expect(rig.resultRow?.text.hasPrefix(expected) == true, "\(rig.texts)")
         }
@@ -591,6 +592,7 @@ struct KeptResultAcceptanceTests {
             use(kind, rig)
             rig.host.send(.cancel)
             rig.leaveAndComeBack()
+            rig.host.document = ""
             rig.openList()
             #expect(rig.resultRow?.text == "Last @improve · 3 versions", "\(rig.texts)")
         }
