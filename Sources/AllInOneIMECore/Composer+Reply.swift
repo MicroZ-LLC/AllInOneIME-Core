@@ -230,7 +230,7 @@ extension Composer {
             refreshEngineState()
         }
         refineText = Self.moreReplies
-        return .consumed(runRefine())
+        return .consumed(runRefine(fresh: true))
     }
 
     public struct ReplyMessages: Equatable, Sendable {

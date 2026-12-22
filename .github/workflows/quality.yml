@@ -105,7 +105,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"   # GitHub's machines have few cores (Scripts/test.sh)
+      # GitHub's machines have few cores (Scripts/test.sh). With 16 at once, 3 to 8 tests a run missed their time limits.
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
       # This machine misses the bounds of the tests that time what they do to a fraction of a second, even with one run
       # alone (spotlightIsAskedSoonAfterTheLastKey: under 100 ms, 120 to 200 ms here): Scripts/test.sh skips those
       # (Scripts/hosted-runner-skips.txt) and the macOS shell's mac-test runs them on the Mac mini, their bounds as
