@@ -3,8 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 
 struct MagicKeyRoundTenCatalogAcceptanceTests {
-    @Test func thereAreThreeNewRowsEachWithSevenLanguages() {
-        #expect(MagicKeyRoundTenCatalogData.rows.count == 3, "\(MagicKeyRoundTenCatalogData.rows.count)")
+    @Test func thereAreTwoNewRowsEachWithSevenLanguages() {
+        #expect(MagicKeyRoundTenCatalogData.rows.count == 2, "\(MagicKeyRoundTenCatalogData.rows.count)")
         for row in MagicKeyRoundTenCatalogData.rows {
             #expect(Set(row.translations.keys) == Set(Cleanup079FalseTextAcceptanceTests.others), "\(row.key)")
         }
