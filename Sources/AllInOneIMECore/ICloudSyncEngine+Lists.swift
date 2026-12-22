@@ -17,6 +17,11 @@ extension ICloudSyncEngine {
         }
     }
 
+    static func refusedRecord(_ key: String, plan: ICloudSync.Plan, state: ICloudSync.State) -> ICloudSync.Entry? {
+        let kept = plan.kept[key], record = state.entries[key]
+        return ICloudSync.itemTimedKeys.contains(key) && record == nil && kept?.stamp.isJoining == true ? nil : kept ?? record
+    }
+
     func configChangeDate(_ state: ICloudSync.State) -> Date? {
         guard let date = Self.modificationDate(configURL) else { return nil }
         return state.ownConfigWrite.map { abs(date.timeIntervalSince($0)) < 0.002 } == true ? nil : date

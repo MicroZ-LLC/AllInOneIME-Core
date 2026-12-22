@@ -151,7 +151,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             for (key, value) in merged { values[key] = value }
             let result = ICloudSync.applying(values, to: config, environment: environment)
             for (key, problem) in result.rejected {
-                plan.entries[key] = plan.kept[key] ?? state.entries[key]
+                plan.entries[key] = Self.refusedRecord(key, plan: plan, state: state)
                 guard let stamp = (incoming[key] ?? plan.merges[key])?.stamp else { continue }
                 refused[key] = .init(stamp: stamp, problem: problem)
                 if state.rejected[key]?.stamp != stamp { report.rejected[key] = problem }

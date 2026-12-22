@@ -31,7 +31,7 @@ extension ICloudSync {
             for id in now.ids { removals[removalHash(key, id)] = nil }
         }
         entry.removals = removals
-        entry.arrivals = record?.arrivals
+        entry.arrivals = record?.arrivals?.filter { now.items[$0.key] != nil || removals[$0.key] != nil }
         entry.parents = record?.line
         let reordered = was.ids.filter { now.items[$0] != nil } != now.ids.filter { was.items[$0] != nil }
         entry.orderModified = reordered ? stamp.modified : record?.orderModified
@@ -115,8 +115,8 @@ extension ICloudSync {
             && ListSide(key, merged.value).ids.allSatisfy { knownTime(of: $0, in: merged) == knownTime(of: $0, in: other) }
     }
 
-    static func mergedList(_ key: String, mine: Entry, theirs: Entry, added: Set<String>, mac: String, now: Date) -> Entry {
-        var merge = ListMerge(key, mine: mine, theirs: theirs, now: now)
+    static func mergedList(_ key: String, mine: Entry, theirs: Entry, joins: Bool, added: Set<String>, mac: String, now: Date) -> Entry {
+        var merge = ListMerge(key, mine: mine, theirs: theirs, joins: joins, now: now)
         merge.trim(to: fullCount(key), keeping: key == englishWordsKey ? added : [])
         let stamp = Stamp(modified: max(now, max(mine.stamp, theirs.stamp).modified.addingTimeInterval(0.001)), by: mac)
         let fits = { problem(key, $0, environment: .init()) == nil }
@@ -199,7 +199,7 @@ private struct ListMerge {
 
     var value: AIConfig.JSONValue { .array(order.compactMap { items[$0] }) }
 
-    init(_ key: String, mine: ICloudSync.Entry, theirs: ICloudSync.Entry, now: Date) {
+    init(_ key: String, mine: ICloudSync.Entry, theirs: ICloudSync.Entry, joins: Bool, now: Date) {
         self.key = key
         let here = ListSide(key, mine.value), there = ListSide(key, theirs.value)
         removals = [mine, theirs].reduce(into: [:]) { all, entry in
@@ -212,8 +212,13 @@ private struct ListMerge {
         }.max()
         for id in places.keys {
             guard let winner = Self.later(Self.version(id, mine, here), Self.version(id, theirs, there)) else { continue }
-            if !removals.isEmpty, let removed = removals[ICloudSync.removalHash(key, id)], removed > winner.time { continue }
             (items[id], times[id]) = (winner.item, winner.written)
+            guard !removals.isEmpty, let removed = removals[ICloudSync.removalHash(key, id)], removed > winner.time else { continue }
+            if joins, here.items[id] != nil {
+                times[id] = max(now, removed.addingTimeInterval(0.001))
+            } else {
+                (items[id], times[id]) = (nil, nil)
+            }
         }
         if !removals.isEmpty {
             for id in items.keys { removals[ICloudSync.removalHash(key, id)] = nil }

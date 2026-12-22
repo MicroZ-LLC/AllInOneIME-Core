@@ -109,7 +109,7 @@ extension ICloudSync {
             return plan.take(key, theirs, keeping: mine, over: input.value)
         }
         let other = timingOlderChanges(theirs, on: input.record, key: key)
-        var merged = mergedList(key, mine: mine, theirs: other, added: input.added, mac: input.mac, now: input.now)
+        var merged = mergedList(key, mine: mine, theirs: other, joins: input.record == nil && mine.stamp.isJoining, added: input.added, mac: input.mac, now: input.now)
         let same = sameList(key, merged, other, now: input.now)
         if key == commandsKey, mine.stamp.isJoining {
             plan.replaced = replacedNames(input.value, by: same ? theirs.value : merged.value)
