@@ -163,7 +163,7 @@ public struct PanelModel: Equatable, Sendable {
     public var chip: Chip?
     public var said: String? = nil
 
-    public func saidNow(after old: PanelModel) -> String? { nil }
+    public func saidNow(after old: PanelModel) -> String? { said == old.said ? nil : said }
     public var showsSettings = false
 
     public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,

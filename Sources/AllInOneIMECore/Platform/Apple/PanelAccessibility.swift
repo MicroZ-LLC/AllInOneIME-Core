@@ -14,6 +14,7 @@ public final class PanelAccessibility {
     private var elements: [NSAccessibilityElement]?
     private var madeFor: [NSRect] = []
     private var pending: DispatchWorkItem?
+    private var unsaid: String?
 
     public init(view: NSView) {
         self.view = view
@@ -34,11 +35,14 @@ public final class PanelAccessibility {
 
     public func changed(from old: PanelModel, to model: PanelModel, say: @escaping (String) -> Void) {
         elements = nil
-        guard Self.spoken(model) != Self.spoken(old) || model.highlighted != old.highlighted else { return }
+        let news = model.saidNow(after: old)
+        guard news != nil || Self.spoken(model) != Self.spoken(old) || model.highlighted != old.highlighted else { return }
+        unsaid = news ?? unsaid
         pending?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.pending = nil
-            if let text = Self.spoken(model), !text.isEmpty { say(text) }
+            let text = [self?.unsaid, Self.spoken(model)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+            (self?.pending, self?.unsaid) = (nil, nil)
+            if !text.isEmpty { say(text) }
         }
         pending = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.delay, execute: work)
@@ -46,7 +50,7 @@ public final class PanelAccessibility {
 
     public func cancel() {
         pending?.cancel()
-        pending = nil
+        (pending, unsaid) = (nil, nil)
     }
 
     static func spoken(_ model: PanelModel) -> String? {

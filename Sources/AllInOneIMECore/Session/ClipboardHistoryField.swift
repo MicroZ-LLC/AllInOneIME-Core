@@ -32,4 +32,7 @@ struct ClipboardHistoryField {
     var command = false
     var first = false
     var passesPasteKey = false
+    var clean = false
+    var cleanSaid: String?
+    var cleaned: [String: PasteCleaning.Cleaned?] = [:]
 }

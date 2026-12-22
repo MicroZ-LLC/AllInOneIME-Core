@@ -286,7 +286,7 @@ public final class InputSession {
         selectedSchema = nil
     }
 
-    private func ensureLevelOne() {
+    func ensureLevelOne() {
         if let engine, services.engineIsValid(engine) {
             if englishWords == nil, !composer.isComposing, composer.primaryEngine === engine, services.englishDictionary() != nil {
                 composer.engine = levelOneEngine(engine)
@@ -692,34 +692,6 @@ public final class InputSession {
         followKey(key, handled: response.handled, inserted: put, held: held, context: context)
         if let learned { say(learned, long: true) }
         return response.handled
-    }
-
-    private func modifiers(_ change: ModifierChange, _ context: FieldContext) -> Bool {
-        prepareKeyField(context)
-        guard !(context.secure || field.secure) else {
-            modifiersInSecureInput(change)
-            return false
-        }
-        ensureLevelOne()
-        let settings = services.loadSettings(), switchKey = settings.switchKey, shown = clipboard.shown
-        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (switchKey == .shift, shown ? nil : settings.typedShapeCode, shown)
-        suggestionsModifiers(change)
-        let late = change.late, pointerUsed = services.pointerUsedWithin
-        let keyPressed = services.keyPressedWithin, moved = services.pointerMovedWithin
-        composer.pointerUsedWithin = { pointerUsed($0 + late) }
-        composer.keyPressedWithin = { keyPressed($0 + late) }
-        composer.pointerMovedWithin = { moved($0 + late) }
-        composer.fnKeyAction = services.fnKeyAction
-        keyContext = context
-        let before = composer.input
-        perform(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
-        if switchKey == .capsLock, capsLockPressed(change) {
-            perform(composer.shiftTapped())
-            emit(.platform(.setCapsLock(false)))
-        }
-        keyContext = nil
-        learningSwitched(from: before)
-        return composer.tookModifierChange
     }
 
     func aiAllowedNow(in app: String?) -> Bool {

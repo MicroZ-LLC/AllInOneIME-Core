@@ -13,12 +13,12 @@ extension InputSession {
         let now = services.clipboardHistory.now()
         let passes = clipboard.command || clipboard.passesPasteKey
         let rows = window.map { index in
-            let row = clipboard.rows[index]
+            let row = clipboardShownRow(clipboard.rows[index])
             let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, in: t)
             return PanelModel.Row(label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
                                   icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index, fullText: row.fullText)
         }
-        let footer = clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t)
+        let footer = Self.footer(clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t), with: clipboardCleanHint(window, in: t))
         var detail = t.tr("剪贴板", "Clipboard")
         if !selected.isEmpty { detail += t.tr(" · 已选 \(selected.count) 条", " · \(selected.count) selected") }
         if filtered, clipboard.found == clipboard.filter {
@@ -28,7 +28,9 @@ extension InputSession {
         if let position = ListPage.position(window, count: all) { detail += " · " + position }
         let highlighted = window.contains(clipboard.chosen) ? clipboard.chosen - window.lowerBound : nil
         let input = filtered ? PanelModel.Input(prompt: t.tr("筛选 › ", "filter › "), text: clipboard.filter, caret: clipboard.filter.count) : nil
-        return keyHinted(PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail))
+        var model = PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail)
+        model.said = clipboard.cleanSaid
+        return keyHinted(model)
     }
 
     static func byteSize(_ bytes: Int, language: String = UIText.language) -> String {

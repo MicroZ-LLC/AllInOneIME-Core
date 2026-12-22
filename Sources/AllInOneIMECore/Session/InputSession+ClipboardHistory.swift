@@ -18,6 +18,7 @@ extension InputSession {
     }
 
     func clipboardBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
+        if clipboard.shown { composer.optionTapEnded(by: event) }
         if clipboard.putOnFound {
             if event.printableText != nil {
                 clipboardTookKey()
@@ -64,6 +65,7 @@ extension InputSession {
         clipboard = ClipboardHistoryField(reads: clipboard.reads, rows: rows, all: rows, shown: true, command: reading.command,
                                           first: services.clipboardHistory.firstShowing(),
                                           passesPasteKey: rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey())
+        composer.optionPressed = nil
         if clipboardFilters, !ClipboardFilter.filtersAtOnce(rows) {
             clipboard.index = ClipboardFilter.Index(rows, language: UIText.language)
         }
@@ -296,6 +298,7 @@ extension InputSession {
 
     func clipboardForget() {
         tasks.cancel(.clipboardFilter)
+        if clipboard.shown { composer.optionPressed = nil }
         clipboard.index?.stop()
         clipboard = ClipboardHistoryField(reads: clipboard.reads)
     }
@@ -306,8 +309,9 @@ extension InputSession {
 
     func clipboardPut(_ picked: [Int], key: KeyEvent?) {
         let (rows, command) = (clipboard.rows, clipboard.command)
-        let texts = picked.reversed().compactMap { index -> String? in
-            guard rows.indices.contains(index), case let .text(text, _) = rows[index] else { return nil }
+        let shown = picked.map { rows.indices.contains($0) ? clipboardShownRow(rows[$0]) : nil }
+        let texts = shown.reversed().compactMap { row -> String? in
+            guard case let .text(text, _)? = row else { return nil }
             return text
         }
         guard !texts.isEmpty else {
