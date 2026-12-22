@@ -8,7 +8,7 @@
 #     most 32 tests at a time: those queues have 64 threads in all on macOS, and a test that waits holds one, so with
 #     every test started at once the waiting ones held them all and the work they wait for (`FakeHost.settle`'s) had
 #     none: on a loaded Mac, tests waiting 10 s for what takes milliseconds failed (the Makefile's TEST_THREADS). A
-#     width the caller set stays (quality.yml's 16 on GitHub's machines, which have few cores).
+#     width the caller set stays (quality.yml's 8 on GitHub's machines, which have few cores).
 #   - Off macOS, the acceptance tests of what only Apple's Foundation does are skipped, by name: requests byte for byte
 #     as Apple's writes them (a Double with 17 digits, 0.69999999999999996, where Linux's writes 0.7; a header's name as
 #     set, x-api-key, where Linux's capitalizes it: the same requests otherwise), settings compared with NSDictionary
