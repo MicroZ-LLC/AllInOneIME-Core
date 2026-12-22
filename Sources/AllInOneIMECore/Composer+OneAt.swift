@@ -27,7 +27,9 @@ extension Composer {
         let fileQuery = oneAtFileQuery
         if fileQuery != nil, oneAtFiles.query != fileQuery { showOneAtFiles() }
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
-        let calendar = Calendar(identifier: .gregorian), now = Platform.current.clock.now, glyphs = NamedGlyphs.loaded
+        let calendar = Calendar(identifier: .gregorian), now = Platform.current.clock.now, before = oneAtCache?.key
+        let sameText = before?.text == text && before?.letters == letters && before?.selection == selection?.text
+        let glyphs = sameText && before?.glyphsLoaded == false ? nil : NamedGlyphs.loaded
         var key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
                            language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
@@ -47,8 +49,7 @@ extension Composer {
         if rows.isEmpty, selection != nil, text.isEmpty {
             rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
         }
-        let before = oneAtCache?.key
-        if before?.text != key.text || before?.letters != key.letters || before?.selection != key.selection {
+        if !sameText {
             oneAtReset()
         } else if oneAtHighlightMoved, let id = oneAtHighlightedID,
                   let index = rows.firstIndex(where: { $0.id == id })
