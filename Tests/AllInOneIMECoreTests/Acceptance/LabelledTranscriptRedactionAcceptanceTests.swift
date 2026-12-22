@@ -86,6 +86,20 @@ struct LabelledTranscriptRedactionAcceptanceTests {
         #expect(result.sent.hasPrefix("please ship ") && result.sent.hasSuffix(" after lunch"), "\(result.sent)")
     }
 
+    @Test(arguments: [("Project", "[May] Falcon"), ("Project [May]", "Falcon")], timeLines)
+    func aBracketedPhraseOneSpeakerSplitOverTwoMessagesIsHidden(parts: (String, String), times: [String]) throws {
+        let value = LabelledSplit(name: "bracketed phrase", first: parts.0, second: parts.1, pieces: ["Project", "May", "Falcon"])
+        let prompt = replyPrompt(chat(value, from: .them, then: .them, times: times))
+        let time = times.map { "[\($0)] " }.joined()
+        try #require(prompt.text.contains("them: \(value.first)\nthem: \(time)\(value.second)\n"), "\(prompt.text)")
+        let result = try hide(prompt, words: ["Project [May] Falcon"])
+        for piece in value.pieces { #expect(!result.sent.contains(piece), "\(piece) in: \(result.sent)") }
+        #expect(result.count > 0, "\(result.sent)")
+        #expect(result.sent.contains("me: hello there\n"), "\(result.sent)")
+        #expect(result.sent.contains("me: see you soon"), "\(result.sent)")
+        for time in times { #expect(result.sent.contains("[\(time)]"), "\(result.sent)") }
+    }
+
     @Test
     func aTimeTheTranscriptAddedBesideAValueIsStillSent() throws {
         let screen = ScreenText(lines: [message(.me, "your number?", y: 0.05), line("14:32", x: 0.4, y: 0.20, width: 0.2),
