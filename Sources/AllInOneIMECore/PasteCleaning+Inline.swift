@@ -184,7 +184,7 @@ extension PasteCleaning {
         }
 
         private func followsWord(_ at: Int) -> Bool {
-            at > 0 && (PasteCleaning.isASCIIWord(bytes[at - 1]) || bytes[at - 1] == 0x5F)
+            at > 0 && (PasteCleaning.isASCIIWord(bytes[at - 1]) || [0x5F, 0x5D].contains(bytes[at - 1]))
         }
 
         private static func isSame(_ label: ArraySlice<UInt8>, _ address: ArraySlice<UInt8>) -> Bool {

@@ -86,6 +86,7 @@ struct CleanPasteReviewAcceptanceTests {
         "x[1](2.5)",
         "call handlers[i](event.target) now",
         "table_[0](self.value)",
+        "m[i][0](a.b)",
     ])
     func aCallThroughAnIndexStaysAsItIs(_ text: String) {
         #expect(shown(text) == text)
