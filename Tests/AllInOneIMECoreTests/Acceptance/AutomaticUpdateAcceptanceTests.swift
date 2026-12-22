@@ -93,11 +93,21 @@ struct AutomaticUpdateAcceptanceTests {
 
     @Test func noShareOrAFullShareIsEverybodyAndZeroIsNobody() {
         let all = numbers(2000)
-        for share in [nil, 100, 101, 150] {
+        for share in [nil, 100] {
             #expect(chosen(share, "0.8.0", from: all).count == all.count, "share \(String(describing: share))")
         }
         for share in [0, -1, -100] {
             #expect(chosen(share, "0.8.0", from: all).isEmpty, "share \(share)")
+        }
+    }
+
+    @Test func aShareOutsideOneToAHundredIncludesNoInstallation() {
+        let all = numbers(2000)
+        for share in [101, 1000, -5, 0] {
+            #expect(chosen(share, "0.8.0", from: all).isEmpty, "share \(share)")
+        }
+        for share in [nil, 100] {
+            #expect(chosen(share, "0.8.0", from: all).count == all.count, "share \(String(describing: share))")
         }
     }
 
