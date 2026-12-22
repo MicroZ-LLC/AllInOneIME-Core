@@ -222,9 +222,9 @@ extension Composer {
 
     func chooseOneAt(_ index: Int) -> [Effect] {
         let row = oneAtFirstVisible + index, rows = oneAtRows
-        guard rows.indices.contains(row) else { return [] }
+        guard rows.indices.contains(row) || replyState.ahead.shown != nil && !selectionPending else { return [] }
         guard selectionPending else {
-            guard let action = clickedRow(rows[row], at: index) else { return [.showPanel] }
+            guard let action = clickedRow(rows.indices.contains(row) ? rows[row] : nil, at: index) else { return [.showPanel] }
             oneAtHighlight = rows.firstIndex(of: action) ?? row
             return doOneAt(action, run: true)
         }
