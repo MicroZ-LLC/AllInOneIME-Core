@@ -41,8 +41,8 @@ struct MagicKeyRoundNineTextsAcceptanceTests {
             (MagicKeyText.takenBy(Self.raycast, chord: Self.optionSpace, language: "zh-Hant"), "Raycast 佔用了 ⌥␣。"),
             (Self.chineseHotkey.reason(Self.commandSpace, language: "zh-Hant"), "聚焦佔用了 ⌘␣。選「仍然使用」會關閉該快速鍵。"),
             (Self.spotlight.reason(Self.commandSpace, language: "zh-Hant"), "Spotlight 佔用了 ⌘␣。選「仍然使用」會關閉該快速鍵。"),
-            (Self.raycast.reason(Self.optionSpace, language: "zh-Hant"), "Raycast 佔用了 ⌥␣。請在該 App 裡改掉，或換一個。"),
-            (Self.chineseApp.reason(Self.optionSpace, language: "zh-Hant"), "聚焦佔用了 ⌥␣。請在該 App 裡改掉，或換一個。"),
+            (Self.raycast.reason(Self.optionSpace, language: "zh-Hant"), MagicKeyRoundEightCatalogData.hint("Raycast ", language: "zh-Hant")),
+            (Self.chineseApp.reason(Self.optionSpace, language: "zh-Hant"), MagicKeyRoundEightCatalogData.hint("聚焦", language: "zh-Hant")),
             (MagicKeyText.cardTakenOff(chord: Self.commandSpace, takers: [Self.chineseHotkey], language: "zh-Hant"),
              "聚焦佔用了 ⌘␣，魔法鍵現在不能用。請點「更換」。"),
             (MagicKeyText.cardTakenOff(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hant"),
@@ -55,13 +55,13 @@ struct MagicKeyRoundNineTextsAcceptanceTests {
 
     @Test func simplifiedChineseSpacingIsUnchanged() {
         #expect(Self.chineseHotkey.reason(Self.commandSpace, language: "zh-Hans") == "聚焦占用了 ⌘␣。选「仍然使用」会关闭该快捷键。")
-        #expect(Self.raycast.reason(Self.optionSpace, language: "zh-Hans") == "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。")
-        #expect(Self.chineseApp.reason(Self.optionSpace, language: "zh-Hans") == "聚焦占用了 ⌥␣。请在该 App 里改掉，或换一个。")
+        #expect(Self.raycast.reason(Self.optionSpace, language: "zh-Hans") == "Raycast 可能占用了 ⌥␣。")
+        #expect(Self.chineseApp.reason(Self.optionSpace, language: "zh-Hans") == "聚焦可能占用了 ⌥␣。")
     }
 
     @Test func takenReasonNeedsNoModifier() {
         let text = MagicKeyText.takenReason(chord: Self.optionSpace, takers: [Self.raycast], language: "en")
-        #expect(text == "Raycast uses ⌥␣. Change it there, or pick another.", "\(text)")
+        #expect(text == "Raycast may use ⌥␣.", "\(text)")
         let reason = Self.raycast.reason(Self.optionSpace, language: "en")
         #expect(reason == text, "\(reason)")
     }

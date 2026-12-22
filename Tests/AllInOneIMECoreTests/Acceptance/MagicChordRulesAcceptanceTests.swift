@@ -159,13 +159,13 @@ struct MagicChordRulesAcceptanceTests {
         let spotlight = Self.spotlight.reason(Self.commandSpace, language: "en")
         #expect(spotlight == "Spotlight uses ⌘␣. “Use anyway” turns that shortcut off.", "\(spotlight)")
         let raycast = Self.raycast.reason(Self.optionSpace, language: "en")
-        #expect(raycast == "Raycast uses ⌥␣. Change it there, or pick another.", "\(raycast)")
+        #expect(raycast == "Raycast may use ⌥␣.", "\(raycast)")
         let raycastZh = Self.raycast.reason(Self.optionSpace, language: "zh-Hans")
-        #expect(raycastZh == "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。", "\(raycastZh)")
+        #expect(raycastZh == "Raycast 可能占用了 ⌥␣。", "\(raycastZh)")
         let system = MagicChordTaker(kind: .system, name: "").reason(Self.optionSpace, language: "en")
         #expect(system == "macOS uses ⌥␣. Pick another.", "\(system)")
         let unknown = MagicChordTaker(kind: .unknownApp, name: "")
         let known = unknown.reason(Self.optionSpace, language: "en")
-        #expect(known == "Another app uses ⌥␣. Pick another.", "\(known)")
+        #expect(known == "Another app may use ⌥␣.", "\(known)")
     }
 }
