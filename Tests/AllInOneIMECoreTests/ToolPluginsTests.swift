@@ -53,7 +53,7 @@ import Testing
     @Test func exactPluginsGetWhatWasTyped() throws {
         for name in Self.names {
             let plugin = InstalledPlugin(manifest: try Self.manifest(name), directory: Self.plugins.appendingPathComponent(name), isLocal: true)
-            let command = PluginHost.command(for: plugin, executable: "/bin/true", language: .chinese)
+            let command = PluginRunner.command(for: plugin, executable: "/bin/true", language: .chinese)
             let exact = ["json", "base64"].contains(name)
             #expect(command.substituted("你好，“好”") == (exact ? "你好，“好”" : CustomCommand.halfWidth("你好，“好”")), "\(name)")
             #expect(plugin.manifest.typesLatin, "\(name)")
