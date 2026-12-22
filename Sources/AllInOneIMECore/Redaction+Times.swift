@@ -44,14 +44,25 @@ extension Redaction {
 
     private static func wordMatches(of regex: NSRegularExpression, in text: String) -> [WordMatch] {
         let ns = text as NSString
-        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
-            guard match.range.length > 0 else { return nil }
+        return overlappingMatches(of: regex, in: text).compactMap { match in
             var word = WordMatch(range: match.range, labels: [], times: [])
             for group in 1..<max(match.numberOfRanges, 1) where match.range(at: group).location != NSNotFound {
                 if group % 2 == 1 { word.labels.append(match.range(at: group)) } else { word.times.append(match.range(at: group)) }
             }
             return word.times.allSatisfy { ChatTranscript.isTimePrefix(ns.substring(with: $0)) } ? word : nil
         }
+    }
+
+    private static func overlappingMatches(of regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
+        let length = (text as NSString).length
+        var out: [NSTextCheckingResult] = [], start = 0
+        while start < length,
+              let match = regex.firstMatch(in: text, options: [.withTransparentBounds, .withoutAnchoringBounds],
+                                           range: NSRange(location: start, length: length - start)), match.range.length > 0 {
+            out.append(match)
+            start = match.range.location + 1
+        }
+        return out
     }
 
     static func wordMatches(in text: String, words: [String]) -> [WordMatch] {
@@ -61,23 +72,33 @@ extension Redaction {
         return found.filter { repeated.isSuperset(of: $0.labels) }
     }
 
-    static func wordMatch(whole text: String, words: [String]) -> WordMatch? {
-        let folded = Folded(text), ns = text as NSString, foldedText = folded.text as NSString
-        let all = NSRange(location: 0, length: foldedText.length)
-        let found = wordRegexes(words).flatMap { wordMatches(of: $0, in: folded.text) }
-        func written(_ marks: [NSRange]) -> [NSRange] {
-            marks.filter { mark in
-                ns.substring(with: folded.original(mark)) == foldedText.substring(with: mark)
-                    && !found.contains { NSIntersectionRange($0.range, mark).length > 0 && !$0.marks.contains(mark) }
-            }.map(folded.original)
-        }
-        return found.filter { $0.range == all }
-            .min { $0.marks.count < $1.marks.count }
-            .map { WordMatch(range: folded.original($0.range), labels: written($0.labels), times: written($0.times)) }
+    static func wordItems(in text: String, words: [String]) -> [Found] {
+        merged(wordMatches(in: text, words: words).map { Found(kind: .item, range: $0.range) }.sorted { $0.range.location < $1.range.location })
     }
 
-    static func marks(in text: String) -> [NSRange] {
-        ChatTranscript.times(in: text) + labels(in: text).filter { $0.location > 0 }
+    struct Marks {
+        var labels: [NSRange], times: [NSRange]
+        var all: [NSRange] { labels + times }
+    }
+
+    static func marks(in text: String, kind: Kind, words: [String]) -> Marks {
+        let found = kind == .item ? originalMatches(in: text, words: words) : []
+        let all = NSRange(location: 0, length: (text as NSString).length)
+        let whole = found.filter { $0.range == all }.min { $0.marks.count < $1.marks.count }
+        func outside(_ marks: [NSRange]) -> [NSRange] {
+            marks.filter { mark in !found.contains { NSIntersectionRange($0.range, mark).length > 0 && !$0.marks.contains(mark) } }
+        }
+        return Marks(labels: outside(whole?.labels ?? labels(in: text).filter { $0.location > 0 }),
+                     times: outside(whole?.times ?? ChatTranscript.times(in: text)))
+    }
+
+    private static func originalMatches(in text: String, words: [String]) -> [WordMatch] {
+        let folded = Folded(text), ns = text as NSString, foldedText = folded.text as NSString
+        func written(_ marks: [NSRange]) -> [NSRange] {
+            marks.filter { ns.substring(with: folded.original($0)) == foldedText.substring(with: $0) }.map(folded.original)
+        }
+        return wordRegexes(words).flatMap { wordMatches(of: $0, in: folded.text) }
+            .map { WordMatch(range: folded.original($0.range), labels: written($0.labels), times: written($0.times)) }
     }
 
     static func without(_ marks: [NSRange], in text: String) -> String {
@@ -88,8 +109,7 @@ extension Redaction {
 
     func replace(_ item: Found, in text: NSMutableString, with placeholder: String) {
         let matched = text.substring(with: item.range) as NSString
-        let word = item.kind == .item ? Self.wordMatch(whole: matched as String, words: settings.customWords) : nil
-        let times = word?.times ?? ChatTranscript.times(in: matched as String)
+        let times = Self.marks(in: matched as String, kind: item.kind, words: settings.customWords).times
         let kept = times.reduce(into: placeholder) { out, time in
             guard Self.find(matched.substring(with: ChatTranscript.timeContent(time)), settings: settings).isEmpty else { return }
             let spaced = time.location > 0 && UnicodeScalar(matched.character(at: time.location - 1))?.properties.isWhitespace == true
