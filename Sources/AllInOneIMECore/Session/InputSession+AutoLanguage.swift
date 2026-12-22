@@ -19,6 +19,8 @@ struct AutoLanguageField {
     var token = 0
     var before: String?
     var carried = false
+    var mixed = MixedSpacingTracker()
+    var writes = FieldWrites()
 }
 
 extension InputSession {
@@ -139,12 +141,17 @@ extension InputSession {
 
     func autoLanguageAfterKey(_ key: KeyEvent, handled: Bool, inserted: String) {
         if !inserted.isEmpty {
-            autoLanguage.typed = true
-            autoLanguage.typedCount += 1
-            setBefore((knownBefore ?? "") + inserted)
-            rememberOrHold()
-        } else if !handled, key.printableText == nil {
-            if key.key == .backspace, let known = knownBefore {
+            autoLanguagePut(inserted)
+        } else {
+            followMixedSpacing("")
+        }
+        if inserted.isEmpty, !handled, key.printableText == nil {
+            if key.key == .backspace, Self.movesInField(key) {
+                autoLanguage.mixed.backspace()
+            } else {
+                autoLanguage.mixed.moved()
+            }
+            if key.key == .backspace, Self.movesInField(key), let known = knownBefore {
                 setBefore(String(known.dropLast()))
             } else {
                 setBefore(nil)
@@ -153,6 +160,15 @@ extension InputSession {
             if !Self.movesInField(key) { rereadConversation(after: Self.conversationRereadDelay) }
         }
         followBefore()
+    }
+
+    func autoLanguagePut(_ inserted: String) {
+        autoLanguage.writes.followed(inserted)
+        followMixedSpacing(inserted)
+        autoLanguage.typed = true
+        autoLanguage.typedCount += 1
+        setBefore((knownBefore ?? "") + inserted)
+        rememberOrHold()
     }
 
     static func movesInField(_ key: KeyEvent) -> Bool {
@@ -169,9 +185,15 @@ extension InputSession {
         autoLanguageAfterKey(key, handled: handled, inserted: inserted)
     }
 
-    func autoLanguageClicked() {
+    func forgetKnownText() {
+        _ = englishWords?.mixed.takeCommit()
+        autoLanguage.mixed.moved()
         setBefore(nil)
         followBefore()
+    }
+
+    func autoLanguageClicked() {
+        forgetKnownText()
         rereadConversation(after: Self.conversationRereadDelay)
     }
 
@@ -217,6 +239,7 @@ extension InputSession {
 
     func followBefore() {
         guard let englishWords else { return }
+        englishWords.mixed.wants = { [weak self] in self?.wantsMixedSpace($0) ?? false }
         if !composer.draft.isEmpty || composer.isLevelTwo {
             englishWords.englishBefore = false
             englishWords.spaceBefore = AutoLanguage.spaceBefore(after: composer.textBeforeTyping)

@@ -226,6 +226,7 @@ public final class InputSession {
         body()
         depth -= 1
         guard depth == 0 else { return [] }
+        if autoLanguage.writes.takeLost() { forgetKnownText() }
         followPreedit()
         defer { outputs = [] }
         return outputs
@@ -237,18 +238,13 @@ public final class InputSession {
             output = .panel(panelTold(withPreedit(model)))
         }
         outputs.append(output)
+        autoLanguage.writes.wrote(output)
         autocompleteFollow(output)
     }
 
     var app: String? { currentField.app }
     var terminal: Bool { currentField.terminal }
     var fieldTextStaysHere: Bool { currentField.textStaysHere }
-
-    func intoField(_ text: String) -> String {
-        guard terminal, Composer.actsInTerminal(text) else { return text }
-        guard services.pastesInTerminal() else { return Composer.oneLine(text) }
-        return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-    }
 
     public func secureInputActive() -> Bool { field.secure || secureKey || services.secureInputActive() }
 
@@ -591,6 +587,7 @@ public final class InputSession {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
         wants.formUnion(digitPunctuationWants(for: key, context: context))
+        wants.formUnion(selectionWants(for: key))
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
     }
@@ -607,6 +604,7 @@ public final class InputSession {
         defer { keyContext = nil; keyBeingHandled = nil }
         prepareKeyField(context)
         lastTypedBeforeKey(context)
+        forgetIfTypingOverSelection(context)
         if context.secure || field.secure {
             secureKey = true
             defer { secureKey = false }

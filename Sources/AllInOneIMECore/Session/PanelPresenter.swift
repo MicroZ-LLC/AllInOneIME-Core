@@ -289,10 +289,7 @@ public struct PanelPresenter {
             oneAtPanel(composer, into: &model)
         } else if composer.engineState.isComposing {
             let state = composer.engineState
-            model.rows = state.candidates.map {
-                Row(label: $0.label, text: $0.text, comment: $0.comment, kind: .candidate)
-            }
-            model.highlighted = state.highlighted
+            (model.rows, model.highlighted) = (state.candidates.map(Self.candidateRow), state.highlighted)
             model.horizontal = composer.horizontalCandidates
             let key = composer.actionKey
             if let command = composer.draftCommand {
@@ -307,6 +304,7 @@ public struct PanelPresenter {
             if state.pageNumber > 0 || !state.isLastPage {
                 model.detail = t.tr("第 \(state.pageNumber + 1) 页", "page \(state.pageNumber + 1)")
             }
+            expandedCandidates(composer, into: &model)
         } else if composer.paletteQuery != nil {
             let first = composer.paletteFirstVisible, total = composer.paletteMatches.count
             model.rows = composer.paletteVisible.enumerated().map {
