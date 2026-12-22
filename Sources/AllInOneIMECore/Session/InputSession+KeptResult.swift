@@ -23,7 +23,7 @@ extension InputSession {
     private func takeKept() -> Composer.ResultState? {
         guard let kept = keptHere() else { return nil }
         let said = kept.said
-        (lastElapsed, lastFromCache, lastHidden) = (said.elapsed, said.fromCache, said.hidden)
+        (lastElapsed, lastFromCache, lastHidden) = (nil, false, said.hidden)
         (lastShortened, lastNote, lastAnswer) = (said.shortened, said.note, said.answer)
         return kept.state
     }

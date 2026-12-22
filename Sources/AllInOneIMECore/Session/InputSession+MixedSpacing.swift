@@ -7,8 +7,8 @@ struct MixedSpacingMessages {
 
     func told(_ change: MixedSpacingHabit.Change) -> String {
         switch change {
-        case .started: words.tr("中英文之间以后自动加空格", "Spaces go between Chinese and English from now on")
-        case .stopped: words.tr("中英文之间不再自动加空格", "No more spaces between Chinese and English")
+        case .started: words.tr("中英文之间以后自动加空格", "Now adding spaces between Chinese and English")
+        case .stopped: words.tr("中英文之间不再自动加空格", "Stopped adding spaces between Chinese and English")
         }
     }
 }

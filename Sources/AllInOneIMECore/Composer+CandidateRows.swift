@@ -38,6 +38,10 @@ extension Composer {
         return open.pinyin == pinyinOfRows(engine)
     }
 
+    var opensCandidateRows: Bool {
+        !candidatesExpanded && rowsEngine != nil && engineState.pageNumber == 0 && !engineState.isLastPage
+    }
+
     private var rowsEngine: PinyinEngine? {
         guard horizontalCandidates, !isLevelTwo, oneAt == nil, voice == .off, engineState.isComposing,
               let engine, engine.language == .chinese else { return nil }

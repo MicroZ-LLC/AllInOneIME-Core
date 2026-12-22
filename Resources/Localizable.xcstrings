@@ -11131,6 +11131,53 @@
         }
       }
     },
+    "← → move · Esc less" : {
+      "comment" : "← → 移动 · Esc 收起",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → bewegen · Esc weniger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → mover · Esc menos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → déplacer · Esc réduire"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → 移動 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → 이동 · Esc 접기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → mover · Esc menos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → 移動 · Esc 收起"
+          }
+        }
+      }
+    },
     "← → page" : {
       "comment" : "← → 翻页",
       "localizations" : {
@@ -26682,53 +26729,6 @@
         }
       }
     },
-    "date" : {
-      "comment" : "日期",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datum"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "fecha"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "date"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日付"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "날짜"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "data"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日期"
-          }
-        }
-      }
-    },
     "default" : {
       "comment" : "默认",
       "localizations" : {
@@ -37348,6 +37348,53 @@
         }
       }
     },
+    "more" : {
+      "comment" : "更多",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もっと"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mais"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        }
+      }
+    },
     "More careful, slower" : {
       "comment" : "更用心，慢一些",
       "localizations" : {
@@ -42955,6 +43002,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notion 拒絕了這則筆記：請打開設定 → 外掛 → 筆記，按「測試」"
+          }
+        }
+      }
+    },
+    "Now adding spaces between Chinese and English" : {
+      "comment" : "中英文之间以后自动加空格",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab jetzt stehen Leerzeichen zwischen Chinesisch und Englisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora se ponen espacios entre chino e inglés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des espaces sont désormais ajoutés entre le chinois et l’anglais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語と英語の間にスペースを入れるようにしました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 중국어와 영어 사이에 공백을 넣습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora há espaços entre chinês e inglês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中英文之間以後自動加空格"
           }
         }
       }
@@ -60384,6 +60478,53 @@
         }
       }
     },
+    "Stopped adding spaces between Chinese and English" : {
+      "comment" : "中英文之间不再自动加空格",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Leerzeichen mehr zwischen Chinesisch und Englisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no se ponen espacios entre chino e inglés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’espaces ajoutés entre le chinois et l’anglais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語と英語の間にスペースを入れないようにしました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 이상 중국어와 영어 사이에 공백을 넣지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem mais espaços entre chinês e inglês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中英文之間不再自動加空格"
+          }
+        }
+      }
+    },
     "Stopped after %@ seconds" : {
       "comment" : "运行超过 %@ 秒，已停止",
       "localizations" : {
@@ -68832,53 +68973,6 @@
         }
       }
     },
-    "thousands separators" : {
-      "comment" : "千分位",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tausendertrennzeichen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "separadores de millares"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "séparateurs de milliers"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "桁区切り"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "천 단위 구분"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "separadores de milhar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "千分位"
-          }
-        }
-      }
-    },
     "three more" : {
       "comment" : "再写三条",
       "localizations" : {
@@ -73660,6 +73754,53 @@
         }
       }
     },
+    "with commas" : {
+      "comment" : "千分位",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mit Tausendertrennzeichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "con separadores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "avec séparateurs"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桁区切り"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "천 단위 구분"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "com separadores"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "千分位"
+          }
+        }
+      }
+    },
     "With its title" : {
       "comment" : "连同标题",
       "localizations" : {
@@ -75782,53 +75923,6 @@
         }
       }
     },
-    "↑↓ rows · ← → move · Esc one row" : {
-      "comment" : "↑↓ 换行 · ← → 移动 · Esc 收起",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ Zeilen · ← → bewegen · Esc eine Zeile"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ filas · ← → mover · Esc una fila"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ lignes · ← → déplacer · Esc une ligne"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 行 · ← → 移動 · Esc 1行に戻す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 줄 · ← → 이동 · Esc 한 줄"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ linhas · ← → mover · Esc uma linha"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 換行 · ← → 移動 · Esc 收起"
-          }
-        }
-      }
-    },
     "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↓ opens five rows, - = turn the page." : {
       "comment" : "候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↓ 展开五行，- = 翻页。",
       "localizations" : {
@@ -75923,53 +76017,6 @@
         }
       }
     },
-    "Chinese didn't download; English works" : {
-      "comment" : "中文还没下载好，先用英文",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chinesisch wurde nicht geladen; Englisch funktioniert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El chino no se descargó; el inglés funciona"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le chinois n’a pas été téléchargé ; l’anglais fonctionne"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中国語をダウンロードできませんでした。英語は使えます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "중국어를 다운로드하지 못했습니다. 영어는 사용할 수 있습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O chinês não foi baixado; o inglês funciona"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中文還沒下載好，先用英文"
-          }
-        }
-      }
-    },
     "Chinese: %@" : {
       "comment" : "中文打法：%@",
       "localizations" : {
@@ -76013,6 +76060,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中文打法：%@"
+          }
+        }
+      }
+    },
+    "Chinese: %@ · Download failed, English still works" : {
+      "comment" : "中文打法：%@ · 下载失败，先用英文",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinesisch: %@ · Download fehlgeschlagen, Englisch funktioniert weiter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chino: %@ · Error de descarga, el inglés sigue funcionando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinois : %@ · Échec du téléchargement, l’anglais fonctionne toujours"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語入力：%@ · ダウンロード失敗、英語は使えます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어 입력: %@ · 다운로드 실패, 영어는 계속 사용 가능"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinês: %@ · Falha no download, o inglês continua funcionando"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中文打法：%@ · 下載失敗，先用英文"
           }
         }
       }
@@ -76205,53 +76299,6 @@
         }
       }
     },
-    "No more spaces between Chinese and English" : {
-      "comment" : "中英文之间不再自动加空格",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Leerzeichen mehr zwischen Chinesisch und Englisch"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya no se ponen espacios entre chino e inglés"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus d’espaces ajoutés entre le chinois et l’anglais"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中国語と英語の間にスペースを入れないようにしました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "더 이상 중국어와 영어 사이에 공백을 넣지 않습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sem mais espaços entre chinês e inglês"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中英文之間不再自動加空格"
-          }
-        }
-      }
-    },
     "Spaces between Chinese and English" : {
       "comment" : "中英文之间自动加空格",
       "localizations" : {
@@ -76295,53 +76342,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中英文之間自動加空格"
-          }
-        }
-      }
-    },
-    "Spaces go between Chinese and English from now on" : {
-      "comment" : "中英文之间以后自动加空格",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ab jetzt stehen Leerzeichen zwischen Chinesisch und Englisch"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A partir de ahora se ponen espacios entre chino e inglés"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des espaces sont désormais ajoutés entre le chinois et l’anglais"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今後は中国語と英語の間にスペースを入れます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이제 중국어와 영어 사이에 공백을 넣습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De agora em diante há espaços entre chinês e inglês"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中英文之間以後自動加空格"
           }
         }
       }

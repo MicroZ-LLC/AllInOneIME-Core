@@ -27,6 +27,7 @@ public struct PanelModel: Equatable, Sendable {
         public var compact: Bool
         public var fullText: String?
         public var marks: RowMarks?
+        public var previewsOriginal = false
 
         public struct Tag: Equatable, Sendable {
             public var text: String
@@ -168,6 +169,8 @@ public struct PanelModel: Equatable, Sendable {
     public var showsSettings = false
     public var lines: [Range<Int>] = []
     public var line: Int?
+    public var more: PanelModel.Hint? = nil
+    public var keepsWidth = false
 
     public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
                 handoff: Handoff? = nil, header: [String] = [], candidates: String? = nil, footer: String = "", detail: String? = nil,

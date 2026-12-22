@@ -10,7 +10,7 @@ extension RewriteCheck {
     static func changes(original: String, rewrite: String) -> ([Range<Int>], Double) {
         let old = units(original), new = units(rewrite)
         guard !new.isEmpty, old.count <= unitLimit, new.count <= unitLimit else { return ([], 0) }
-        var changed = added(old.map(\.text), new.map(\.text))
+        var changed = rewritten(old.map(\.text), new.map(\.text))
         let share = Double(changed.filter { $0 }.count) / Double(new.count)
         for index in changed.indices.dropFirst().dropLast() where !changed[index] && new[index].isHan
             && changed[index - 1] && changed[index + 1] && new[index - 1].isHan && new[index + 1].isHan {
@@ -57,6 +57,32 @@ extension RewriteCheck {
         guard ".,:'’".contains(character), index + 1 < characters.count else { return false }
         let next = characters[index + 1]
         return (next.isLetter || next.isNumber) && !isUnspaced(next)
+    }
+
+    private static func rewritten(_ old: [String], _ new: [String]) -> [Bool] {
+        let old = old.map(spelled), new = new.map(spelled)
+        var changed = added(old, new)
+        var (i, j) = (0, 0)
+        while j < new.count {
+            guard changed[j] else {
+                while i < old.count, old[i] != new[j] { i += 1 }
+                (i, j) = (i + 1, j + 1)
+                continue
+            }
+            let end = changed[j...].firstIndex(of: false) ?? new.count
+            var stop = min(i, old.count)
+            while stop < old.count, end == new.count || old[stop] != new[end] { stop += 1 }
+            let after = new[j..<end].joined()
+            if old[min(i, stop)..<stop].joined() == after, !after.contains(where: \.isNumber) {
+                changed.replaceSubrange(j..<end, with: repeatElement(false, count: end - j))
+            }
+            (i, j) = (stop, end)
+        }
+        return changed
+    }
+
+    private static func spelled(_ word: String) -> String {
+        word.contains(where: \.isNumber) ? word : word.filter { $0.isLetter }
     }
 
     private static func added(_ old: [String], _ new: [String]) -> [Bool] {

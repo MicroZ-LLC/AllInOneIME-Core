@@ -15,8 +15,13 @@ extension InputSession {
         let rows = window.map { index in
             let row = clipboardShownRow(clipboard.rows[index])
             let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, in: t)
-            return PanelModel.Row(label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
-                                  icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index, fullText: row.fullText)
+            var shown = PanelModel.Row(label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
+                                       icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index,
+                                       fullText: row.fullText)
+            shown.previewsOriginal = clipboard.rows[index].fullText.map {
+                ClipboardTextPreview.goesBeyondRow($0, rowLength: Self.clipboardRowLength)
+            } ?? false
+            return shown
         }
         let footer = Self.footer(clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t), with: clipboardCleanHint(window, in: t))
         var detail = t.tr("剪贴板", "Clipboard")
@@ -30,7 +35,14 @@ extension InputSession {
         let input = filtered ? PanelModel.Input(prompt: t.tr("筛选 › ", "filter › "), text: clipboard.filter, caret: clipboard.filter.count) : nil
         var model = PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail)
         model.said = clipboard.cleanSaid
+        model.keepsWidth = clipboardKeepsWidth(window)
         return keyHinted(model)
+    }
+
+    private func clipboardKeepsWidth(_ window: Range<Int>) -> Bool {
+        let rows = Array(clipboard.rows[window])
+        if clipboard.widthSetBy?.rows != rows { clipboard.widthSetBy = (rows, clipboard.clean) }
+        return clipboard.widthSetBy?.clean != clipboard.clean
     }
 
     static func byteSize(_ bytes: Int, language: String = UIText.language) -> String {
