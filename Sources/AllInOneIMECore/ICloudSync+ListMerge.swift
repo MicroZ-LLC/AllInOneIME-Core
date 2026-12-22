@@ -9,9 +9,9 @@ extension ICloudSync {
 
     static let removalLifetime: TimeInterval = 180 * 86_400
 
-    static let keptRemovals = 500
+    static let keptRemovals = RemovedCandidates.maxCount
 
-    static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?) -> Entry {
+    static func change(_ key: String, _ value: AIConfig.JSONValue?, stamp: Stamp, on record: Entry?, added: Set<String> = []) -> Entry {
         var entry = Entry(value: value, stamp: stamp, base: listBase(key, record))
         guard itemTimedKeys.contains(key) else { return entry }
         let was = ListSide(key, record?.value), now = ListSide(key, value)
@@ -23,9 +23,10 @@ extension ICloudSync {
             entry.untimedModified = record.untimedModified ?? record.latestTime
         }
         var removals = record?.removals ?? [:]
-        let pushedOut = now.ids.count < fullCount(key) ? 0
-            : min(was.ids.prefix { now.items[$0] == nil }.count, now.ids.count { was.items[$0] == nil })
-        for id in was.ids.dropFirst(pushedOut) where now.items[id] == nil { removals[removalHash(key, id)] = stamp.modified }
+        let stays: (String) -> Bool = { key == englishWordsKey && added.contains($0) }
+        let pushedOut = now.ids.count < fullCount(key) ? []
+            : Set(was.ids.prefix { now.items[$0] == nil || stays($0) }.filter { !stays($0) }.prefix(now.ids.count { was.items[$0] == nil }))
+        for id in was.ids where now.items[id] == nil && !pushedOut.contains(id) { removals[removalHash(key, id)] = stamp.modified }
         if !removals.isEmpty {
             for id in now.ids { removals[removalHash(key, id)] = nil }
         }
