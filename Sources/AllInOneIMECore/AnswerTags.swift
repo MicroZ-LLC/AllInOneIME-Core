@@ -115,6 +115,12 @@ enum AnswerTags {
         return false
     }
 
+    static func isEmptyControl(_ text: String, request: [String]) -> Bool {
+        if text.allSatisfy(\.isWhitespace) { return true }
+        guard case let .tags(elements) = read(text), elements.allSatisfy({ $0.content == nil }) else { return false }
+        return isControl(.tags(elements), request: request, final: true)
+    }
+
     static func isValue(_ content: String?) -> Bool {
         guard let content = content?.trimmingCharacters(in: .whitespacesAndNewlines), !content.isEmpty else { return true }
         return content.count <= 16 && content.allSatisfy { $0.isASCII && ($0.isNumber || ".,-+%:/_".contains($0)) }
@@ -127,6 +133,8 @@ enum AnswerTags {
         for match in tag.matches(in: content, range: NSRange(content.startIndex..., in: content)) {
             guard let range = Range(match.range, in: content) else { continue }
             if match.range(at: 1).length > 0 {
+                let isWhole = content[range].last == ">" || content[range.upperBound...].allSatisfy(\.isWhitespace)
+                guard isWhole else { continue }
                 first = first ?? range
                 depth -= 1
                 if depth == 0 { return range }

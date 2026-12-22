@@ -32,7 +32,8 @@ public enum ReplyParser {
             start = nil
         }
         func isBlank(_ from: Int, _ to: Int) -> Bool {
-            ns.substring(with: NSRange(location: from, length: to - from)).allSatisfy(\.isWhitespace)
+            let between = ns.substring(with: NSRange(location: from, length: to - from))
+            return AnswerTags.isEmptyControl(between, request: request)
         }
         func blockRange(_ open: NSTextCheckingResult) -> NSRange {
             let after = ns.substring(from: NSMaxRange(open.range))
