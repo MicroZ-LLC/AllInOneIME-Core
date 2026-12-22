@@ -113,6 +113,7 @@ private enum OtherWay: String, CaseIterable, CustomTestStringConvertible, Sendab
             desk.backspace(1, self == .optionBackspace ? .option : self == .commandBackspace ? .command : .control)
             desk.host.document = ""
         case .selectionTypedOver:
+            desk.host.readsWhatIsWanted = true
             desk.host.selection = 0..<desk.document.utf16.count
         case .historyAddress, .historySentence:
             desk.openHistory(self == .historyAddress ? "https://a.com/" : "你好。")
