@@ -50,9 +50,7 @@ struct Quality079CoreSync3ThirdMacAcceptanceTests {
         c.sync(at: pt(14.5))
         r.p.a.sync(at: pt(15))
         rounds(r, c, from: 16)
-        withKnownIssue("a third Mac that took A's upload and edited the list reads B's older entry as a removal of it", isIntermittent: false) {
-            expectAll(r, c, ["delta", "echo", "foxtrot", "alpha", "beta", "gamma"])
-        }
+        expectAll(r, c, ["delta", "echo", "foxtrot", "alpha", "beta", "gamma"])
     }
 
     @Test func aThirdMacThatOnlyReadsKeepsTheUploadToo() throws {
