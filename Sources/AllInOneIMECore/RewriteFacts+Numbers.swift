@@ -1,37 +1,46 @@
 import Foundation
 
 enum RewriteNumbers {
-    private static let multiplier = "万|亿|千|百万|k\\b|K\\b|million\\b|billion\\b|thousand\\b"
-    private static let unit = "%|个月|個月|分钟|分鐘|小时|小時|秒钟|天|周|年|元|块|塊|圆|人民币|个|個|人|岁|歲|次|页|頁|台|件|张|張|位|名|条|條|本|份|倍"
-        + "|\\s?(?:percent|dollars?|USD|RMB|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|seconds?)\\b"
-    private static let digits = rewritePattern("(US\\$|\\$|¥|€|£)?\\s?(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+(?![0-9])(?:\\.[0-9]+)?"
-        + "|[0-9]+(?:\\.[0-9]+)*)(?:\\s?(\(multiplier)))?(\(unit))?")
-    private static let chinesePercent = rewritePattern("百分之([零〇一二两兩三四五六七八九十百点]+|[0-9]+(?:\\.[0-9]+)?)")
-    private static let chinese = rewritePattern("(?<![第零〇一二两兩三四五六七八九十百千万亿])([零〇一二两兩三四五六七八九十百千万亿]+)"
-        + "(?=(个月|個月|个|個|点|號|号|日|天|周|年|小时|小時|分钟|分鐘|万元|元|块|塊|人|岁|歲|%|次|页|頁|倍))")
-    private static let englishWord = "(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen"
-        + "|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)"
-    private static let english = rewritePattern("\\b\(englishWord)(?:(?:[- ]|\\s+and\\s+)(?:one|\(englishWord)))*\\b"
-        + "(?:\\s?(percent|minutes?|hours?|days?|weeks?|months?|years?|seconds?|dollars?)\\b)?", ignoringCase: true)
+    private static let numeral = "零〇一二两兩三四五六七八九十百千万亿"
+    private static let multiplier = "万|亿|千(?![米克])|百万|k(?![A-Za-z])|K(?![A-Za-z])|million\\b|billion\\b|thousand\\b"
+    private static let digits = rewritePattern("(US\\$|HK\\$|\\$|¥|￥|€|£)?\\s?(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+(?![0-9])(?:\\.[0-9]+)?"
+        + "|[0-9]+(?:\\.[0-9]+)*)(?:\\s?(\(multiplier))|((?<=[$£€¥￥][0-9]{1,12})[MB](?![A-Za-z])))?(?:\\s?(\(RewriteUnits.pattern)))?")
+    private static let code = rewritePattern("(?<![A-Za-z0-9])(?![Vv][0-9])[A-Z]{1,2}[0-9]{1,3}(?![A-Za-z0-9]|\\.[0-9])")
+    private static let chinesePercent = rewritePattern("百分之([\(numeral)点]+|[0-9]+(?:\\.[0-9]+)?)")
+    private static let chinese = rewritePattern("(?<![\(numeral)])(第)?([\(numeral)]+(?:点[零一二三四五六七八九]+(?=\\s?\(RewriteUnits.han)))?)(?:\\s?(\(RewriteUnits.han)(?![级級职職])))?")
     private static let listMarker = rewritePattern("(?<![^\\n])\\s*[0-9]{1,2}[.、)](?=\\s)")
 
     static func values(in text: RewriteText) -> [RewriteValue] {
         var reading = text
         for match in listMarker.map({ reading.matches($0) }) ?? [] { reading.mask(match.range) }
         var out: [RewriteValue] = []
-        func take(_ values: [RewriteValue]) {
+        let rules: [(NSRegularExpression?, (RewriteText.Match, RewriteText) -> RewriteValue?)] = [
+            (chinesePercent, percentValue), (RewriteHalves.counted, RewriteHalves.countedValue),
+            (RewriteHalves.trailing, RewriteHalves.trailingValue), (RewriteHalves.alone, RewriteHalves.aloneValue),
+            (code, codeValue), (digits, digitValue), (chinese, chineseCount),
+            (RewriteEnglishNumbers.pattern, RewriteEnglishNumbers.value),
+        ]
+        for (regex, read) in rules {
+            let values = (regex.map { reading.matches($0) } ?? []).compactMap { read($0, reading) }
             out += values
             values.forEach { reading.mask($0.range) }
         }
-        take((chinesePercent.map { reading.matches($0) } ?? []).compactMap { match in
-            match.groups[1].flatMap { Double($0) ?? chineseValue($0) }.map {
-                value($0, percent: true, currency: nil, unit: nil, range: match.range, text: reading)
-            }
-        })
-        take((digits.map { reading.matches($0) } ?? []).compactMap { digitValue($0, reading) })
-        take((chinese.map { reading.matches($0) } ?? []).compactMap { chineseCount($0, reading) })
-        take((english.map { reading.matches($0) } ?? []).compactMap { englishValue($0, reading) })
         return out
+    }
+
+    private static func percentValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
+        match.groups[1].flatMap { Double($0) ?? chineseValue($0) }.map {
+            value($0, RewriteUnits.Unit(percent: true), range: match.range, text: text)
+        }
+    }
+
+    private static func codeValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
+        match.groups[0].map { word($0, range: match.range, text: text) }
+    }
+
+    private static func word(_ key: String, range: Range<Int>, text: RewriteText) -> RewriteValue {
+        RewriteValue(kind: .number, meaning: .number(key, percent: false, currency: nil, unit: nil),
+                     written: text.written(range), range: range)
     }
 
     private static func digitValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
@@ -43,83 +52,42 @@ enum RewriteNumbers {
             if before.isASCII, before.isLetter, before != "v", before != "V" { return nil }
         }
         written.removeAll { $0 == "," }
-        let suffix = match.groups[4]?.trimmingCharacters(in: .whitespaces)
-        let meaning = unitMeaning(suffix)
-        let currency = currencyName(match.groups[1]) ?? meaning.currency
-        if written.filter({ $0 == "." }).count > 1 {
-            return RewriteValue(kind: .number, meaning: .number(written, percent: false, currency: nil, unit: nil),
-                                written: text.written(range), range: range)
-        }
+        if written.filter({ $0 == "." }).count > 1 { return word(written, range: range, text: text) }
         guard let number = Double(written) else { return nil }
-        return value(number * scale(match.groups[3]), percent: meaning.percent, currency: currency, unit: meaning.unit,
-                     range: range, text: text)
+        var unit = RewriteUnits.unit(match.groups[5])
+        unit.currency = currencyName(match.groups[1]) ?? unit.currency
+        return value(number * scale(match.groups[3] ?? match.groups[4]), unit, range: range, text: text)
     }
 
     private static func chineseCount(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
-        guard let written = match.groups[1], let next = match.groups[2] else { return nil }
-        if written == "一", "个個下些点起样定直般边次".contains(next) { return nil }
-        if ["万", "亿", "千", "百"].contains(written) || written == "万一" { return nil }
-        guard let number = chineseValue(written) else { return nil }
-        var meaning = unitMeaning(next)
-        if next == "万元" { meaning = (false, "CNY", nil) }
-        let range = match.range.lowerBound..<match.range.upperBound + next.count
-        return value(next == "万元" ? number * 10_000 : number, percent: meaning.percent, currency: meaning.currency,
-                     unit: meaning.unit, range: range, text: text)
+        guard let written = match.groups[2], let first = written.first, !"百千万亿".contains(first) else { return nil }
+        let ordinal = match.groups[1] != nil, next = match.groups[3]
+        let bare = next == nil && written.count > 1 && written.contains { "万亿".contains($0) }
+        guard ordinal || next != nil || bare, !isApproximate(written), let number = chineseValue(written) else { return nil }
+        let after = text.masked[match.range.upperBound...].prefix(2)
+        if ordinal && next == nil && after.first == "方" || bare && String(after) == "火急" { return nil }
+        let unit = RewriteUnits.unit(next)
+        var found = value(number, unit, range: match.range, text: text)
+        found.isGuess = written == "一" && !unit.percent && (unit.currency == nil || next == "块" || next == "塊")
+        return found
     }
 
-    private static func englishValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
-        guard let whole = match.groups[0]?.lowercased() else { return nil }
-        let words = whole.split { $0 == " " || $0 == "-" }.map(String.init)
-        var total = 0, current = 0
-        for word in words {
-            if let small = englishSmall.firstIndex(of: word) {
-                current += small
-            } else if let ten = englishTens.firstIndex(of: word) {
-                current += (ten + 2) * 10
-            } else if word == "hundred" {
-                current = max(current, 1) * 100
-            } else if word == "thousand" || word == "million" {
-                total += max(current, 1) * (word == "thousand" ? 1_000 : 1_000_000)
-                current = 0
-            }
-        }
-        let meaning = unitMeaning(match.groups[1]?.lowercased())
-        var range = match.range
-        if let unit = match.groups[1], meaning.percent == false, meaning.currency == nil {
-            range = range.lowerBound..<range.upperBound - unit.count
-            while range.count > 1, text.masked[range.upperBound - 1] == " " { range = range.dropLast() }
-        }
-        return value(Double(total + current), percent: meaning.percent, currency: meaning.currency, unit: meaning.unit,
-                     range: range, text: text)
+    private static func isApproximate(_ written: String) -> Bool {
+        written.count == 2 && written.allSatisfy { "一二两兩三四五六七八九".contains($0) }
     }
 
-    private static let englishSmall = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-                                       "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
-    private static let englishTens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
-
-    private static func value(_ number: Double, percent: Bool, currency: String?, unit: String?, range: Range<Int>,
-                              text: RewriteText) -> RewriteValue {
+    static func value(_ number: Double, _ unit: RewriteUnits.Unit, range: Range<Int>, text: RewriteText) -> RewriteValue {
         let key = number == number.rounded() && abs(number) < 1e15 ? String(Int(number)) : String(number)
-        return RewriteValue(kind: .number, meaning: .number(key, percent: percent, currency: currency, unit: unit),
+        return RewriteValue(kind: .number,
+                            meaning: .number(key, percent: unit.percent, currency: unit.currency, unit: unit.measure),
                             written: text.written(range), range: range)
-    }
-
-    private static func unitMeaning(_ unit: String?) -> (percent: Bool, currency: String?, unit: String?) {
-        guard let unit = unit?.lowercased() else { return (false, nil, nil) }
-        if unit == "%" || unit == "percent" { return (true, nil, nil) }
-        if ["元", "块", "塊", "圆", "人民币", "rmb"].contains(unit) { return (false, "CNY", nil) }
-        if unit.hasPrefix("dollar") || unit == "usd" { return (false, "USD", nil) }
-        let kinds: [(String, [String])] = [
-            ("month", ["个月", "個月", "month"]), ("minute", ["分钟", "分鐘", "min"]), ("hour", ["小时", "小時", "hour", "hr"]),
-            ("second", ["秒", "second"]), ("day", ["天", "day"]), ("week", ["周", "week"]), ("year", ["年", "year"]),
-        ]
-        return (false, nil, kinds.first { $0.1.contains { unit.hasPrefix($0) } }?.0)
     }
 
     private static func currencyName(_ symbol: String?) -> String? {
         switch symbol {
         case "$", "US$": return "USD"
-        case "¥": return "CNY"
+        case "HK$": return "HKD"
+        case "¥", "￥": return RewriteUnits.yenSign
         case "€": return "EUR"
         case "£": return "GBP"
         default: return nil
@@ -130,17 +98,25 @@ enum RewriteNumbers {
         switch word?.lowercased() {
         case "万": return 1e4
         case "亿": return 1e8
-        case "百万", "million": return 1e6
-        case "billion": return 1e9
+        case "百万", "million", "m": return 1e6
+        case "billion", "b": return 1e9
         case "千", "k", "thousand": return 1e3
         default: return 1
         }
     }
 
     static func chineseValue(_ written: String) -> Double? {
+        let parts = written.split(separator: "点", omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return chineseWhole(written) }
+        guard let whole = chineseWhole(String(parts[0])), let fraction = chineseWhole(String(parts[1])) else { return nil }
+        return Double("\(Int(whole)).\(String(repeating: "0", count: parts[1].prefix { "零〇".contains($0) }.count))\(Int(fraction))")
+    }
+
+    private static func chineseWhole(_ written: String) -> Double? {
         let digits: [Character: Double] = ["零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6,
                                            "七": 7, "八": 8, "九": 9]
         let units: [Character: Double] = ["十": 10, "百": 100, "千": 1_000]
+        let places: [Character: Double] = ["百": 100, "千": 1_000, "万": 10_000, "亿": 100_000_000]
         var total = 0.0, section = 0.0, digit: Double?, spelled = ""
         for character in written {
             if let value = digits[character] {
@@ -157,6 +133,7 @@ enum RewriteNumbers {
             }
         }
         if spelled.count == written.count { return Double(spelled) }
+        if let last = digit, let place = written.dropLast().last.flatMap({ places[$0] }) { return total + section + last * place / 10 }
         return total + section + (digit ?? 0)
     }
 }

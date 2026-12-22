@@ -31,11 +31,34 @@ enum RewriteAddresses {
 enum RewriteTimes {
     private static let namedHours = rewritePattern("\\b(noon|midday|midnight)\\b", ignoringCase: true)
 
+    private static let hourWords = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+    private static let spokenHours = rewritePattern("\\b(half\\s+past|quarter\\s+past|quarter\\s+to)\\s+"
+        + "(1[0-2]|[1-9]|\(hourWords.joined(separator: "|")))(?![A-Za-z0-9:])", ignoringCase: true)
+
+    private static let measuredAfter = ["公里", "千米", "米", "公斤", "千克", "斤", "吨", "毫升", "升", "元", "倍"]
+
+    private static func isDecimalMeasure(_ range: Range<Int>, _ text: RewriteText) -> Bool {
+        guard let last = text.masked[range].last, "零一二三四五六七八九0123456789".contains(last) else { return false }
+        let after = String(text.masked[range.upperBound...].prefix(2))
+        return measuredAfter.contains { after.hasPrefix($0) }
+    }
+
+    private static func spokenValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
+        guard let phrase = match.groups[1]?.lowercased(), let written = match.groups[2]?.lowercased(),
+              let hour = Int(written) ?? hourWords.firstIndex(of: written).map({ $0 + 1 }) else { return nil }
+        if phrase.hasSuffix("to") { return value((hour + 11) % 12, 45, nil, match.range, text) }
+        return value(hour, phrase.hasPrefix("half") ? 30 : 15, nil, match.range, text)
+    }
+
     static func values(in text: RewriteText) -> [RewriteValue] {
+        var text = text
+        let spoken = (spokenHours.map { text.matches($0) } ?? []).compactMap { spokenValue($0, text) }
+        spoken.forEach { text.mask($0.range) }
         let joined = String(text.masked)
         let places = text.offsets(in: joined)
         let clocks = ReminderParser.clocks(in: joined).compactMap { clock -> RewriteValue? in
             var range = places.characters(NSRange(clock.range, in: joined))
+            if isDecimalMeasure(range, text) { return nil }
             if String(text.masked[range]).lowercased().hasPrefix("at ") { range = range.dropFirst(3) }
             var hour = clock.hour
             var half: Bool?
@@ -55,7 +78,7 @@ enum RewriteTimes {
             let midnight = match.groups[0]?.lowercased() == "midnight"
             return value(midnight ? 0 : 12, 0, !midnight, match.range, text)
         }
-        return clocks + named
+        return spoken + clocks + named
     }
 
     private static func value(_ hour: Int, _ minute: Int, _ half: Bool?, _ range: Range<Int>, _ text: RewriteText) -> RewriteValue {

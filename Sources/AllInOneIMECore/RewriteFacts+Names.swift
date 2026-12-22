@@ -7,13 +7,17 @@ enum RewriteNames {
     private static let familiar = rewritePattern("(?<![大幼])[小老][\(surnames.filter { !"时方白石金高".contains($0) })](?![心时車车组組])")
     private static let given = rewritePattern("(?<=[给給找跟和叫让讓问問约約@])[\(surnames.filter { !"向任方高白金石马万".contains($0) })]"
         + "(?:(?![说說的了吧吗呢一下个也都要会去来在发打看听讲聊谈问答送带做把帮和跟给让叫找约是有没不就再还先后等们自他她我你这那来过对])[\\p{Han}]){1,2}")
-    private static let latin = rewritePattern("(?<![A-Za-z])[A-Z][a-z]{2,}(?![A-Za-z])")
+    private static let latin = rewritePattern("(?<![A-Za-z])[A-Z][a-z]{2,}(?![A-Za-z]|['’][Tt](?![A-Za-z]))")
 
     private static let firstNames: Set<String> = [
         "adam", "alex", "alice", "amy", "andrew", "anna", "ben", "bob", "brian", "carol", "charles", "chris", "daniel", "david", "emily",
         "emma", "eric", "george", "helen", "henry", "jack", "james", "jane", "jason", "jennifer", "jerry", "jim", "john", "kate", "kevin",
         "laura", "leo", "linda", "lisa", "lucy", "maria", "mary", "michael", "mike", "nancy", "nick", "paul", "peter", "robert", "ryan",
         "sam", "sara", "sarah", "simon", "steve", "susan", "thomas", "tim", "tom", "tony",
+    ]
+    private static let casual: Set<String> = [
+        "gonna", "wanna", "gotta", "lemme", "gimme", "dunno", "kinda", "sorta", "outta", "gotcha", "yeah", "yep", "nope", "cuz", "coz",
+        "thx", "pls", "plz", "tmr", "tmrw",
     ]
     private static let calendar: Set<String> = [
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may",
@@ -24,7 +28,7 @@ enum RewriteNames {
     static func values(in text: RewriteText) -> [RewriteValue] {
         var out = [titled, familiar, given].compactMap { $0 }.flatMap { text.matches($0) }.map { value($0.range, latin: false, text) }
         out += (latin.map { text.matches($0) } ?? []).compactMap { match in
-            guard let word = match.groups[0]?.lowercased(), !calendar.contains(word) else { return nil }
+            guard let word = match.groups[0]?.lowercased(), !calendar.contains(word), !casual.contains(word) else { return nil }
             if firstNames.contains(word) || !RedactionWords.isEnglish(word) { return value(match.range, latin: true, text) }
             guard !startsSentence(match.range.lowerBound, in: text.masked) else { return nil }
             var guess = value(match.range, latin: true, text)

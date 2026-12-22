@@ -5,7 +5,8 @@ struct RewriteValue {
         case time(hour: Int, minute: Int, half: Bool?)
         case date(year: Int?, month: Int?, day: Int?)
         case weekday(Int, week: String?)
-        case number(String, percent: Bool, currency: String?, unit: String?)
+        case relativeDay(Int, evening: Bool?)
+        case number(String, percent: Bool, currency: String?, unit: RewriteUnits.Measure?)
         case address(String)
         case name(String, latin: Bool)
     }
@@ -15,6 +16,11 @@ struct RewriteValue {
     var written: String
     var range: Range<Int>
     var isGuess = false
+
+    var isRelativeDay: Bool {
+        if case .relativeDay = meaning { return true }
+        return false
+    }
 
     var isLatinName: Bool {
         if case .name(_, true) = meaning { return true }
@@ -29,10 +35,13 @@ struct RewriteValue {
         case let (.date(year, month, day), .date(otherYear, otherMonth, otherDay)):
             return Self.agree(year, otherYear) && Self.agree(month, otherMonth) && day == otherDay
         case let (.weekday(day, week), .weekday(otherDay, otherWeek)):
-            return day == otherDay && Self.agree(week, otherWeek)
+            return day == otherDay && week == otherWeek
+        case let (.relativeDay(day, evening), .relativeDay(otherDay, otherEvening)):
+            return day == otherDay && Self.agree(evening, otherEvening)
         case let (.number(value, percent, currency, unit), .number(otherValue, otherPercent, otherCurrency, otherUnit)):
-            return value == otherValue && percent == otherPercent && Self.agree(currency, otherCurrency) && Self.agree(unit, otherUnit)
-        case let (.time(hour, minute, _), .number(value, false, nil, _)):
+            return percent == otherPercent && Self.sameCurrency(currency, otherCurrency)
+                && Self.sameAmount((value, unit), (otherValue, otherUnit))
+        case let (.time(hour, minute, _), .number(value, false, nil, nil)):
             return minute == 0 && value == String(hour % 24)
         case (.number, .time):
             return other.isKept(by: self)
@@ -52,6 +61,24 @@ struct RewriteValue {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    private static func sameCurrency(_ first: String?, _ second: String?) -> Bool {
+        let yen: Set<String?> = [RewriteUnits.yenSign, "CNY", "JPY"]
+        if first == RewriteUnits.yenSign { return second == nil || yen.contains(second) }
+        if second == RewriteUnits.yenSign { return first == nil || yen.contains(first) }
+        return agree(first, second)
+    }
+
+    private static func sameAmount(_ first: (String, RewriteUnits.Measure?), _ second: (String, RewriteUnits.Measure?)) -> Bool {
+        guard let unit = first.1, let other = second.1 else { return first.0 == second.0 }
+        guard unit.name == other.name, let value = Double(first.0), let otherValue = Double(second.0) else { return false }
+        return value * unit.factor == otherValue * other.factor
+    }
+
+    func countsAs(_ other: RewriteValue) -> Bool {
+        guard case let .number(_, _, _, unit) = meaning, case let .number(_, _, _, otherUnit) = other.meaning else { return true }
+        return !isGuess && !other.isGuess || unit?.name == otherUnit?.name
+    }
+
     private static func agree<Value: Equatable>(_ first: Value?, _ second: Value?) -> Bool {
         first == nil || second == nil || first == second
     }
@@ -59,7 +86,7 @@ struct RewriteValue {
 
 extension RewriteCheck {
     public static func facts(in text: String) -> [Fact] {
-        extracted(text).filter { !$0.isGuess }.map { Fact(kind: $0.kind, written: $0.written, range: $0.range) }
+        extracted(text).filter { !$0.isGuess && !$0.isRelativeDay }.map { Fact(kind: $0.kind, written: $0.written, range: $0.range) }
     }
 
     static func extracted(_ text: String, only: Set<Kind> = Set(Kind.allCases)) -> [RewriteValue] {
