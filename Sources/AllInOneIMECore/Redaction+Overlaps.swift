@@ -1,5 +1,12 @@
 import Foundation
 
+extension Redaction.Found {
+    func hides(_ other: Self) -> Bool {
+        let shared = NSIntersectionRange(range, other.range).length
+        return kind == .item || other.kind == .item ? shared == other.range.length : shared > 0
+    }
+}
+
 extension Redaction {
     static func merged(_ found: [Found]) -> [Found] {
         var out: [Found] = []

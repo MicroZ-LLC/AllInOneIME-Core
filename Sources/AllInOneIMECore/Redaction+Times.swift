@@ -81,8 +81,8 @@ extension Redaction {
         var all: [NSRange] { labels + times }
     }
 
-    static func marks(in text: String, kind: Kind, words: [String]) -> Marks {
-        let found = kind == .item ? originalMatches(in: text, words: words) : []
+    static func marks(in text: String, words: [String]) -> Marks {
+        let found = originalMatches(in: text, words: words)
         let all = NSRange(location: 0, length: (text as NSString).length)
         let whole = found.filter { $0.range == all }.min { $0.marks.count < $1.marks.count }
         func outside(_ marks: [NSRange]) -> [NSRange] {
@@ -109,7 +109,7 @@ extension Redaction {
 
     func replace(_ item: Found, in text: NSMutableString, with placeholder: String) {
         let matched = text.substring(with: item.range) as NSString
-        let times = Self.marks(in: matched as String, kind: item.kind, words: settings.customWords).times
+        let times = Self.marks(in: matched as String, words: settings.customWords).times
         let kept = times.reduce(into: placeholder) { out, time in
             guard Self.find(matched.substring(with: ChatTranscript.timeContent(time)), settings: settings).isEmpty else { return }
             let spaced = time.location > 0 && UnicodeScalar(matched.character(at: time.location - 1))?.properties.isWhitespace == true

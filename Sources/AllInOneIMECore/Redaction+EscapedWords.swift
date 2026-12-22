@@ -175,7 +175,7 @@ extension Redaction {
 
     static func canonicalValue(_ item: Found, ns: NSString, customWords: [String], escapedLayers: [NSRange] = []) -> String {
         let found = ns.substring(with: item.range)
-        let matched = without(marks(in: found, kind: item.kind, words: customWords).all, in: found)
+        let matched = without(marks(in: found, words: customWords).all, in: found)
         guard item.kind == .item, matched.contains("&"), isInEscapedLayer(item.range, escapedLayers: escapedLayers) else {
             return matched
         }

@@ -338,7 +338,7 @@ public struct Redaction: Sendable {
         let ordered = found.enumerated().sorted {
             $0.element.range.length != $1.element.range.length ? $0.element.range.length > $1.element.range.length : $0.offset < $1.offset
         }
-        for (_, item) in ordered where !kept.contains(where: { NSIntersectionRange($0.range, item.range).length > 0 }) {
+        for (_, item) in ordered where !kept.contains(where: { $0.hides(item) }) {
             kept.append(item)
         }
         return merged(kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) })
