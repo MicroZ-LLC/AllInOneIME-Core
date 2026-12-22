@@ -43006,6 +43006,53 @@
         }
       }
     },
+    "Now adding spaces between Chinese and English" : {
+      "comment" : "中英文之间以后自动加空格",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab jetzt stehen Leerzeichen zwischen Chinesisch und Englisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora se ponen espacios entre chino e inglés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des espaces sont désormais ajoutés entre le chinois et l’anglais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語と英語の間にスペースを入れるようにしました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 중국어와 영어 사이에 공백을 넣습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora há espaços entre chinês e inglês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中英文之間以後自動加空格"
+          }
+        }
+      }
+    },
     "Now and then a neighboring key or a doubled letter, fixed at once and never in a terminal: the text ends up exactly the result." : {
       "comment" : "偶尔按到旁边的键或多打一个字母，马上改回来，终端里不打错；打完的文字一字不差。",
       "localizations" : {
@@ -60431,6 +60478,53 @@
         }
       }
     },
+    "Stopped adding spaces between Chinese and English" : {
+      "comment" : "中英文之间不再自动加空格",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Leerzeichen mehr zwischen Chinesisch und Englisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no se ponen espacios entre chino e inglés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’espaces ajoutés entre le chinois et l’anglais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語と英語の間にスペースを入れないようにしました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 이상 중국어와 영어 사이에 공백을 넣지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem mais espaços entre chinês e inglês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中英文之間不再自動加空格"
+          }
+        }
+      }
+    },
     "Stopped after %@ seconds" : {
       "comment" : "运行超过 %@ 秒，已停止",
       "localizations" : {
@@ -76205,53 +76299,6 @@
         }
       }
     },
-    "No more spaces between Chinese and English" : {
-      "comment" : "中英文之间不再自动加空格",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Leerzeichen mehr zwischen Chinesisch und Englisch"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya no se ponen espacios entre chino e inglés"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus d’espaces ajoutés entre le chinois et l’anglais"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中国語と英語の間にスペースを入れないようにしました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "더 이상 중국어와 영어 사이에 공백을 넣지 않습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sem mais espaços entre chinês e inglês"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中英文之間不再自動加空格"
-          }
-        }
-      }
-    },
     "Spaces between Chinese and English" : {
       "comment" : "中英文之间自动加空格",
       "localizations" : {
@@ -76295,53 +76342,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中英文之間自動加空格"
-          }
-        }
-      }
-    },
-    "Spaces go between Chinese and English from now on" : {
-      "comment" : "中英文之间以后自动加空格",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ab jetzt stehen Leerzeichen zwischen Chinesisch und Englisch"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A partir de ahora se ponen espacios entre chino e inglés"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des espaces sont désormais ajoutés entre le chinois et l’anglais"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今後は中国語と英語の間にスペースを入れます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이제 중국어와 영어 사이에 공백을 넣습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De agora em diante há espaços entre chinês e inglês"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中英文之間以後自動加空格"
           }
         }
       }
