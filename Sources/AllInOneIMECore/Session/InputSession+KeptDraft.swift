@@ -80,6 +80,7 @@ extension InputSession {
         dropKeptDraft(unlessIn: info)
         if info.secure || services.secureInputActive() { dropKeptDraft() }
         focus()
+        if !info.secure { secureNoticeLeft() }
         autoLanguageFocused()
         showKeptDraft()
     }
