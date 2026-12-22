@@ -63,10 +63,22 @@ public enum ReplyParser {
         } else {
             close(at: ns.length, isComplete: false)
         }
-        return out.map { line in
+        return out.map { withoutOpeningBlocks($0, request: request) }.map { line in
             let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
             return isControl || holdsATag(line.text) ? CandidateLine("", isComplete: line.isComplete) : line
         }
+    }
+
+    private static func withoutOpeningBlocks(_ line: CandidateLine, request: [String]) -> CandidateLine {
+        var rest = line.text
+        while let open = controlTags(in: rest, request: request).first {
+            let ns = rest as NSString
+            guard AnswerTags.isEmptyControl(ns.substring(to: open.range.location), request: request) else { break }
+            let after = ns.substring(from: NSMaxRange(open.range))
+            guard let end = AnswerTags.closing(ns.substring(with: open.range(at: 1)), in: after, final: line.isComplete) else { break }
+            rest = after[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return rest.isEmpty ? line : CandidateLine(rest, isComplete: line.isComplete)
     }
 
     private static func holdsATag(_ text: String) -> Bool {
