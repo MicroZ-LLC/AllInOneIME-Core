@@ -9,6 +9,7 @@ public struct MixedSpacingTracker: Equatable, Sendable {
     private var englishBeforeSpace = false
     private var sinceOurSpace: Int?
     private var unconfirmed = false
+    private var ourSpaceAfterEnglish = false
 
     public init() {}
 
@@ -18,14 +19,17 @@ public struct MixedSpacingTracker: Equatable, Sendable {
         var seen: Seen?
         if refusedHere {
             (refusedHere, sinceOurSpace) = (false, nil)
-            if text.first != " " { seen = .refused }
+            if picked, text.first != " ",
+               MixedSpacing.isEdge(before: before, afterEnglishPick: ourSpaceAfterEnglish, picked: text) {
+                seen = .refused
+            }
         } else if picked, !spaceAdded {
             seen = edge(text, before: before)
         }
         if unconfirmed, seen != .refused { seen = .kept }
         typedSpace = false
         if spaceAdded {
-            sinceOurSpace = text.count - 1
+            (sinceOurSpace, ourSpaceAfterEnglish) = (text.count - 1, afterEnglishPick)
         } else if let since = sinceOurSpace {
             sinceOurSpace = since + text.count
         }
