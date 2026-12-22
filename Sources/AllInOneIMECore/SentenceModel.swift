@@ -16,7 +16,7 @@ public enum SentenceModel {
     ].map { "  \($0.0): \($0.1)\n" }.joined()
 
     public static func isPresent(in sharedData: URL) -> Bool {
-        FileManager.default.fileExists(atPath: sharedData.appendingPathComponent(fileName).path)
+        RecordedSize.matches(sharedData.appendingPathComponent(fileName))
     }
 
     public static func added(to patch: String?, sharedData: URL) -> String? {
@@ -41,6 +41,8 @@ extension LanguagePack {
         name: LocalizedText(en: "Sentence model", zh: "长句模型"))
 
     public static let downloadable = catalog + [chineseSentences]
+
+    var sizeCheckedFile: String? { self == .chineseSentences ? SentenceModel.fileName : nil }
 
     public var addOns: [LanguagePack] { self == .chinesePinyin ? [.chineseSentences] : [] }
 }
