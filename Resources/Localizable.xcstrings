@@ -11131,6 +11131,53 @@
         }
       }
     },
+    "← → move · Esc less" : {
+      "comment" : "← → 移动 · Esc 收起",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → bewegen · Esc weniger"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → mover · Esc menos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → déplacer · Esc réduire"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → 移動 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → 이동 · Esc 접기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → mover · Esc menos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← → 移動 · Esc 收起"
+          }
+        }
+      }
+    },
     "← → page" : {
       "comment" : "← → 翻页",
       "localizations" : {
@@ -37344,6 +37391,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "墨奇碼"
+          }
+        }
+      }
+    },
+    "more" : {
+      "comment" : "更多",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もっと"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mais"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
           }
         }
       }
@@ -75778,53 +75872,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "注音 – 標準/大千"
-          }
-        }
-      }
-    },
-    "↑↓ rows · ← → move · Esc one row" : {
-      "comment" : "↑↓ 换行 · ← → 移动 · Esc 收起",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ Zeilen · ← → bewegen · Esc eine Zeile"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ filas · ← → mover · Esc una fila"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ lignes · ← → déplacer · Esc une ligne"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 行 · ← → 移動 · Esc 1行に戻す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 줄 · ← → 이동 · Esc 한 줄"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ linhas · ← → mover · Esc uma linha"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑↓ 換行 · ← → 移動 · Esc 收起"
           }
         }
       }

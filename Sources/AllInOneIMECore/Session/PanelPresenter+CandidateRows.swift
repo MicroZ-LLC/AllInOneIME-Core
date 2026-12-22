@@ -5,6 +5,12 @@ extension PanelPresenter {
         PanelModel.Row(label: candidate.label, text: candidate.text, comment: candidate.comment, kind: .candidate)
     }
 
+    func offerCandidateRows(_ composer: Composer, into model: inout PanelModel) {
+        guard config.keyHints, composer.opensCandidateRows else { return }
+        model.detail = nil
+        model.more = PanelModel.Hint("↓", t.tr("更多", "more"))
+    }
+
     func expandedCandidates(_ composer: Composer, into model: inout PanelModel) {
         guard let rows = composer.candidateRows else { return }
         var cells: [PanelModel.Row] = []
@@ -20,6 +26,6 @@ extension PanelPresenter {
         }
         model.rows = cells
         model.line = rows.current
-        model.footer = InterfaceWords(language: language).tr("↑↓ 换行 · ← → 移动 · Esc 收起", "↑↓ rows · ← → move · Esc one row")
+        model.footer = InterfaceWords(language: language).tr("← → 移动 · Esc 收起", "← → move · Esc less")
     }
 }
