@@ -84,6 +84,12 @@ public final class KeptResultStore: @unchecked Sendable {
         }
     }
 
+    func clickedElsewhere() {
+        locked {
+            if let entry, entry.ticket.element == nil { clear() }
+        }
+    }
+
     func keep(_ result: KeptResult, ticket: FieldTicket, app: String?, session: ObjectIdentifier,
               stillShown: @escaping () -> Bool) {
         locked {
