@@ -7,9 +7,11 @@ public final class PanelPointer<ChipPart> {
         public var handoff: ((Int) -> Void)?
         public var caret: ((Int) -> Void)?
         public var text: ((ChatTextSelection?) -> Void)?
+        public var settings: (() -> Void)?
 
         public init(select: ((Int) -> Void)?, delete: ((Int) -> Void)?, scroll: ((Int) -> Void)?, chip: ((ChipPart) -> Void)?,
-                    handoff: ((Int) -> Void)?, caret: ((Int) -> Void)? = nil, text: ((ChatTextSelection?) -> Void)? = nil) {
+                    handoff: ((Int) -> Void)?, caret: ((Int) -> Void)? = nil, text: ((ChatTextSelection?) -> Void)? = nil,
+                    settings: (() -> Void)? = nil) {
             self.select = select
             self.delete = delete
             self.scroll = scroll
@@ -17,6 +19,7 @@ public final class PanelPointer<ChipPart> {
             self.handoff = handoff
             self.caret = caret
             self.text = text
+            self.settings = settings
         }
 
         public static var none: Handlers { Handlers(select: nil, delete: nil, scroll: nil, chip: nil, handoff: nil, caret: nil) }
@@ -45,5 +48,6 @@ public final class PanelPointer<ChipPart> {
     public func chipClicked(_ part: ChipPart) { handlers.chip?(part) }
     public func handoffClicked(_ digit: Int) { handlers.handoff?(digit) }
     public func caretClicked(_ index: Int) { handlers.caret?(index) }
+    public func settingsClicked() { handlers.settings?() }
     public func textSelected(_ selection: ChatTextSelection?) { handlers.text?(selection) }
 }

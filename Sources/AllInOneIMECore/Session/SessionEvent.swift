@@ -12,6 +12,7 @@ public enum SessionEvent: Sendable {
     case scroll(Int)
     case delete(Int)
     case handoff(Int)
+    case openSettings
     case placeCaret(Int)
     case selectText(ChatTextSelection?)
     case clipboard(ClipboardContent, id: Int)
