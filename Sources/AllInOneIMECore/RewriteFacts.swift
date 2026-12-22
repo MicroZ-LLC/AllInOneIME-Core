@@ -41,9 +41,11 @@ struct RewriteValue {
         case let (.number(value, percent, currency, unit), .number(otherValue, otherPercent, otherCurrency, otherUnit)):
             return percent == otherPercent && Self.sameCurrency(currency, otherCurrency)
                 && Self.sameAmount((value, unit), (otherValue, otherUnit))
+        case let (.date(nil, nil, day?), .number(value, false, nil, nil)):
+            return value == String(day)
         case let (.time(hour, minute, _), .number(value, false, nil, nil)):
             return minute == 0 && value == String(hour % 24)
-        case (.number, .time):
+        case (.number, .time), (.number, .date):
             return other.isKept(by: self)
         case let (.address(value), .address(otherValue)):
             return value == otherValue

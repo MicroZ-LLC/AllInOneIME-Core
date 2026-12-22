@@ -17,7 +17,8 @@ enum RewriteNames {
     ]
     private static let casual: Set<String> = [
         "gonna", "wanna", "gotta", "lemme", "gimme", "dunno", "kinda", "sorta", "outta", "gotcha", "yeah", "yep", "nope", "cuz", "coz",
-        "thx", "pls", "plz", "tmr", "tmrw",
+        "thx", "pls", "plz", "tmr", "tmrw", "info", "docs", "mtg", "appt", "msg", "approx", "dept", "mgr", "fyi", "asap", "btw",
+        "repo", "config",
     ]
     private static let calendar: Set<String> = [
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may",

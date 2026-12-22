@@ -7,6 +7,20 @@ enum RewriteEnglishNumbers {
     private static let andHalf = "(\\s+and\\s+a\\s+half\\b)?"
     static let pattern = rewritePattern("\\b(?:(?i:(half)\\s+an?)\\s+(\(RewriteUnits.latin))"
         + "|((?i:\(count)))\(andHalf)(?:[- \\t]?(\(RewriteUnits.latin)))?\(andHalf))")
+    static let ordinals = rewritePattern("\\b(?:twice|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\\b",
+                                         ignoringCase: true)
+    private static let ranks = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+                                "eleventh", "twelfth"]
+
+    static func ordinalValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
+        guard let written = match.groups[0]?.lowercased() else { return nil }
+        let rank = ranks.firstIndex(of: written)
+        let unit = rank == nil ? RewriteUnits.Unit.of("times") : RewriteUnits.Unit()
+        var found = RewriteNumbers.value(Double(rank.map { $0 + 1 } ?? 2), unit, range: match.range, text: text)
+        found.isGuess = rank != nil
+        return found
+    }
+
     private static let small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
                                 "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
     private static let tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
@@ -26,7 +40,8 @@ enum RewriteEnglishNumbers {
         }
         let number = (article ? 1 : total(of: written)) + (half ? 0.5 : 0)
         var found = RewriteNumbers.value(number, unit, range: range, text: text)
-        found.isGuess = !half && (article || written == "one" && !unit.percent && unit.currency == nil)
+        let loose = ["hundred", "thousand", "million"].contains(written) && match.groups[5] == nil
+        found.isGuess = loose || !half && (article || written == "one" && !unit.percent && unit.currency == nil)
         return found
     }
 

@@ -2,23 +2,30 @@ import Foundation
 
 enum RewriteNumbers {
     private static let numeral = "零〇一二两兩三四五六七八九十百千万亿"
+    private static let several = "(?:\\s?[个個]?多(?![个個]?[少久么麼]))?"
+    private static let rangeTail = rewritePattern("^\\s?(?:到|至|-|~|～|—)\\s?[0-9\(numeral)]")
+    private static let enumerator = rewritePattern("[(（][0-9]{1,2}[)）]|(?<=[：:；;。，,]) ?[0-9]{1,2}[)）]"
+        + "|(?<![A-Za-z0-9])(?:24/7|1:1|1-on-1)(?![A-Za-z0-9])")
     private static let multiplier = "万|亿|千(?![米克])|百万|k(?![A-Za-z])|K(?![A-Za-z])|million\\b|billion\\b|thousand\\b"
     private static let digits = rewritePattern("(US\\$|HK\\$|\\$|¥|￥|€|£)?\\s?(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+(?![0-9])(?:\\.[0-9]+)?"
-        + "|[0-9]+(?:\\.[0-9]+)*)(?:\\s?(\(multiplier))|((?<=[$£€¥￥][0-9]{1,12})[MB](?![A-Za-z])))?(?:\\s?(\(RewriteUnits.pattern)))?")
+        + "|[0-9]+(?:\\.[0-9]+)*)\(several)(?:\\s?(\(multiplier))|((?<=[$£€¥￥][0-9]{1,12})[MB](?![A-Za-z])))?(?:\\s?(\(RewriteUnits.pattern)))?")
     private static let code = rewritePattern("(?<![A-Za-z0-9])(?![Vv][0-9])[A-Z]{1,2}[0-9]{1,3}(?![A-Za-z0-9]|\\.[0-9])")
     private static let chinesePercent = rewritePattern("百分之([\(numeral)点]+|[0-9]+(?:\\.[0-9]+)?)")
-    private static let chinese = rewritePattern("(?<![\(numeral)])(第)?([\(numeral)]+(?:点[零一二三四五六七八九]+(?=\\s?\(RewriteUnits.han)))?)(?:\\s?(\(RewriteUnits.han)(?![级級职職])))?")
+    private static let chinese = rewritePattern("(?<![\(numeral)])(第)?([\(numeral)]+(?:点[零一二三四五六七八九]+(?=\\s?\(RewriteUnits.han)))?)\(several)(?:\\s?(\(RewriteUnits.han)(?![级級职職])))?")
     private static let listMarker = rewritePattern("(?<![^\\n])\\s*[0-9]{1,2}[.、)](?=\\s)")
 
     static func values(in text: RewriteText) -> [RewriteValue] {
         var reading = text
-        for match in listMarker.map({ reading.matches($0) }) ?? [] { reading.mask(match.range) }
+        for marker in [listMarker, enumerator] {
+            for match in marker.map({ reading.matches($0) }) ?? [] { reading.mask(match.range) }
+        }
         var out: [RewriteValue] = []
         let rules: [(NSRegularExpression?, (RewriteText.Match, RewriteText) -> RewriteValue?)] = [
             (chinesePercent, percentValue), (RewriteHalves.counted, RewriteHalves.countedValue),
             (RewriteHalves.trailing, RewriteHalves.trailingValue), (RewriteHalves.alone, RewriteHalves.aloneValue),
             (code, codeValue), (digits, digitValue), (chinese, chineseCount),
             (RewriteEnglishNumbers.pattern, RewriteEnglishNumbers.value),
+            (RewriteEnglishNumbers.ordinals, RewriteEnglishNumbers.ordinalValue), (pair, pairValue),
         ]
         for (regex, read) in rules {
             let values = (regex.map { reading.matches($0) } ?? []).compactMap { read($0, reading) }
@@ -63,13 +70,27 @@ enum RewriteNumbers {
         guard let written = match.groups[2], let first = written.first, !"百千万亿".contains(first) else { return nil }
         let ordinal = match.groups[1] != nil, next = match.groups[3]
         let bare = next == nil && written.count > 1 && written.contains { "万亿".contains($0) }
-        guard ordinal || next != nil || bare, !isApproximate(written), let number = chineseValue(written) else { return nil }
-        let after = text.masked[match.range.upperBound...].prefix(2)
-        if ordinal && next == nil && after.first == "方" || bare && String(after) == "火急" { return nil }
+        let after = text.masked[match.range.upperBound...].prefix(3)
+        let ranged = next == nil && rangeTail.map { isFound($0, in: String(after)) } == true
+        guard ordinal || next != nil || bare || ranged, !isApproximate(written), let number = chineseValue(written) else { return nil }
+        if ordinal && next == nil && after.first == "方" || bare && after.starts(with: "火急") { return nil }
         let unit = RewriteUnits.unit(next)
         var found = value(number, unit, range: match.range, text: text)
-        found.isGuess = written == "一" && !unit.percent && (unit.currency == nil || next == "块" || next == "塊")
+        let listed = ordinal && next == nil && after.first.map { "，,、：:".contains($0) } == true
+        found.isGuess = listed || written == "一" && !unit.percent && (unit.currency == nil || next == "块" || next == "塊")
         return found
+    }
+
+    private static let pair = rewritePattern("[俩仨]")
+
+    private static func pairValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
+        var found = value(match.groups[0] == "仨" ? 3 : 2, RewriteUnits.unit("个"), range: match.range, text: text)
+        found.isGuess = true
+        return found
+    }
+
+    private static func isFound(_ pattern: NSRegularExpression, in text: String) -> Bool {
+        pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     private static func isApproximate(_ written: String) -> Bool {
