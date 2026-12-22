@@ -51658,7 +51658,7 @@
         }
       }
     },
-    "Reply: %@ their message or a screenshot" : {
+    "Reply: paste their message or a screenshot with %@" : {
       "comment" : "回复对方：%@ 粘贴消息或截图",
       "localizations" : {
         "de" : {

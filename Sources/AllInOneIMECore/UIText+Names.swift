@@ -61,7 +61,7 @@ extension InterfaceWords {
         }
         switch command {
         case .question: return tr("提问，答案可以直接上屏", "Ask a question; insert the answer")
-        case .reply: return tr("回复对方：\(paste) 粘贴消息或截图", "Reply: \(paste) their message or a screenshot")
+        case .reply: return tr("回复对方：\(paste) 粘贴消息或截图", "Reply: paste their message or a screenshot with \(paste)")
         case .agent: return tr("交给 \(agentName) 去做", "Hand it to \(agentName)")
         case .open: return tr("找文件、文件夹或 App 并打开", "Find a file, folder or app and open it")
         case .tasks: return tr("后台 Claude 任务的进度和回复", "Background Claude tasks: progress and replies")
