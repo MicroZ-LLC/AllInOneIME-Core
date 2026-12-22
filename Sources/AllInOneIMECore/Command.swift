@@ -332,7 +332,7 @@ public struct CustomCommand: Codable, Hashable, Sendable {
 
     public static func typesLatinByDefault(_ type: CommandType) -> Bool { type == .run || type == .terminal }
 
-    public var timeout: Double { max(timeoutSeconds ?? Self.defaultTimeout, 0.1) }
+    public var timeout: Double { (timeoutSeconds ?? Self.defaultTimeout).held(in: 0.1...TimeInterval.longestOutsideTime) }
 
     public func arguments(for input: String) -> [String] {
         let text = substituted(input)

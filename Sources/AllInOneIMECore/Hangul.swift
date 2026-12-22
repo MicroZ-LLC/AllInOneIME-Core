@@ -14,7 +14,11 @@ public struct HangulTables: Codable, Equatable, Sendable {
     public static let none = HangulTables(keys: [:], shiftKeys: [:], initials: "", medials: "", finals: "", compoundVowels: [:], compoundFinals: [:])
 
     public static func load(from folder: URL) throws -> HangulTables {
-        try JSONDecoder().decode(HangulTables.self, from: Data(contentsOf: folder.appendingPathComponent(fileName)))
+        let tables = try JSONDecoder().decode(HangulTables.self, from: Data(contentsOf: folder.appendingPathComponent(fileName)))
+        guard (tables.initials.count, tables.medials.count, tables.finals.count) == (19, 21, 27) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [CodingKeys.initials], debugDescription: "not 19 initials, 21 medials and 27 finals"))
+        }
+        return tables
     }
 
     public func jamo(keyCode: UInt16, shift: Bool) -> Character? {
@@ -50,7 +54,7 @@ public struct HangulComposer: Equatable, Sendable {
             return String(vowel)
         }
         let t = finalJamo(final).flatMap { finals.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
-        return String(UnicodeScalar(0xAC00 + (l * 21 + v) * 28 + t)!)
+        return UnicodeScalar(0xAC00 + (l * 21 + v) * 28 + t).map { String($0) } ?? String(vowel)
     }
 
     public mutating func feed(_ jamo: Character) -> String {
