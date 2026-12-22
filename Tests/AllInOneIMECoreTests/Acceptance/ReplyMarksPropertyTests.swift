@@ -18,6 +18,7 @@ struct RandomReplyAnswer {
     private var empty = 0
     private var named: String?
     private var strays = true
+    private var openToTheEnd: Set<String> = []
 
     private static let ends = [
         "See you at noon.", "I <3 you", "2 < 3, so yes", "Use <think> here", "<b>Yes</b> please", "a <rep b", "好的，明天见", "👍",
@@ -83,11 +84,11 @@ struct RandomReplyAnswer {
 
     private func withoutStrays(_ pieces: [String]) -> [String] { strays ? pieces : pieces.filter { $0 != "</reply>" } }
 
-    private mutating func blockName(in outer: String?) -> String {
+    private mutating func blockName(in outer: String?, except taken: Set<String> = []) -> String {
         func bare(_ name: String) -> String { name.split(separator: ":").last.map(String.init) ?? name }
         let base = (outer ?? named).map(bare), near = base.map { [$0] + (Self.overlapping[$0] ?? []) } ?? []
         let from = base != nil && chance(2) ? Self.prefixed.filter { near.contains(bare($0)) } : pick([Self.names, Self.prefixed])
-        return pick((from + Self.prefixes.map { $0 + "reflection" }).filter { $0 != named && $0 != outer })
+        return pick((from + Self.prefixes.map { $0 + "reflection" }).filter { $0 != named && $0 != outer && !taken.contains($0) })
     }
 
     private static let openings = ["<%@>", "<%@>", "<%@ >", "< %@ >", "<%@ type=\"long\">"]
@@ -96,13 +97,16 @@ struct RandomReplyAnswer {
         let prefix = pick(Self.prefixes), name = pick(Self.neverClosed.map { prefix + $0 }.filter { $0 != named }), before = chance(3) ? block() + newline : ""
         let after = pick(Self.afterNeverClosed)
         rowsWhileItArrives = rowsWhileItArrives ?? rows.count
-        strays = strays && !after.lowercased().contains("<reply")
+        if after.lowercased().contains("<reply") {
+            strays = false
+            openToTheEnd.insert(name)
+        }
         return selfClosingTags() + before + pick(Self.openings).replacingOccurrences(of: "%@", with: chance(3) ? name.uppercased() : name) + after
             + (chance(4) ? " </\(name) here" : "")
     }
 
     private mutating func block(in outer: String? = nil) -> String {
-        let name = blockName(in: outer)
+        let name = blockName(in: outer, except: openToTheEnd)
         let open = pick(Self.openings), close = pick(["</%@>", "</%@>", "</%@ >", "< / %@ >"])
         func tag(_ form: String, _ name: String) -> String { form.replacingOccurrences(of: "%@", with: name) }
         var inside = ""
@@ -127,7 +131,16 @@ struct RandomReplyAnswer {
     private mutating func void() -> String {
         if !isSwallowed, chance(3) { return neverClosedTag() }
         guard chance(2) else { return pick(Self.voids.filter { void in named.map { !void.contains("<\($0)>") } ?? true }) }
-        return selfClosingTags() + (0..<Int.random(in: 1...2, using: &random)).map { _ in block() }.joined(separator: pick(["", " ", newline]))
+        return selfClosingTags() + openingBlocks()
+    }
+
+    private mutating func openingBlocks() -> String {
+        (0..<Int.random(in: 1...2, using: &random)).map { _ in block() }.joined(separator: pick(["", " ", newline]))
+    }
+
+    private func withoutOpeningBlock(_ reply: String) -> String {
+        let block = "<thinking>hm</thinking> "
+        return named != "thinking" && reply.hasPrefix(block) ? String(reply.dropFirst(block.count)) : reply
     }
 
     private mutating func writeReply() {
@@ -140,10 +153,11 @@ struct RandomReplyAnswer {
         if lines.count > 1 { lines.append(pick(Self.ends)) }
         if let named, chance(4) { lines = ["<\(named)>\(pick(["hm", "10", "Let me look."]))</\(named)>"] }
         let edge = pick(["", "", " ", newline])
-        text += edge + (isEmpty ? void() : lines.joined(separator: newline)) + edge
+        let opening = !isEmpty && chance(6) ? openingBlocks() + pick(["", " ", newline]) : ""
+        text += edge + (isEmpty ? void() : opening + lines.joined(separator: newline)) + edge
         if !isSwallowed {
             written += 1
-            if isEmpty { empty += 1 } else { rows.append(lines.joined(separator: "\n")) }
+            if isEmpty { empty += 1 } else { rows.append(withoutOpeningBlock(lines.joined(separator: "\n"))) }
         }
         if !isEmpty, !isSwallowed, chance(8) {
             closedAt.append(.max)
