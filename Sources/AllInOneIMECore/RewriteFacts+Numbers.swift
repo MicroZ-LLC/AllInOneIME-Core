@@ -14,7 +14,7 @@ enum RewriteNumbers {
     private static let code = rewritePattern("(?<![A-Za-z0-9])(?![Vv][0-9])[A-Z]{1,2}[0-9]{1,3}(?![A-Za-z0-9]|\\.[0-9])")
     private static let chinesePercent = rewritePattern("百分之([\(numeral)点]+|[0-9]+(?:\\.[0-9]+)?)")
     private static let chinese = rewritePattern("(?<![\(numeral)])(第)?([\(numeral)]+(?:点[零一二三四五六七八九]+(?=\\s?\(RewriteUnits.han)))?)\(several)(?:\\s?(\(RewriteUnits.han)(?![级級职職])))?")
-    private static let listMarker = rewritePattern("(?<![^\\n])\\s*[0-9]{1,2}[.、)](?=\\s)")
+    private static let listMarker = rewritePattern("(?<![^\\n])[^\\S\\n]*[0-9]{1,2}[.、)](?=\\s)")
 
     static func values(in text: RewriteText) -> [RewriteValue] {
         var reading = text

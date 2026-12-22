@@ -1,7 +1,8 @@
 import Foundation
 
 enum RewriteHalves {
-    private static let count = "[0-9]+|[一二两兩三四五六七八九十]+"
+    private static let numerals = "[一二两兩三四五六七八九十]"
+    private static let count = "(?<![0-9])[0-9]+|(?<!\(numerals))\(numerals)+"
     private static let unit = "\(RewriteUnits.han)|月"
     static let counted = rewritePattern("(\(count))\\s?[个個]?半(\(unit))")
     static let trailing = rewritePattern("(\(count))\\s?(\(unit))半(?![价價夜数數途天年个個小载載])")

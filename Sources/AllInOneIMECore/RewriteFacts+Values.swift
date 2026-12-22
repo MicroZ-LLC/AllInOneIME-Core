@@ -1,7 +1,7 @@
 import Foundation
 
 enum RewriteAddresses {
-    private static let email = rewritePattern("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+")
+    private static let email = rewritePattern("(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+")
     private static let url = rewritePattern("(?:https?://|www\\.)[A-Za-z0-9\\-._~:/?#\\[\\]@!$&*+=%]+", ignoringCase: true)
     private static let domain = rewritePattern("(?<![A-Za-z0-9@._-])(?:[A-Za-z0-9-]+\\.)+(?:com|org|net|io|cn|dev)"
         + "(?![A-Za-z0-9])(?:/[A-Za-z0-9\\-._~/?#=&%]*)?", ignoringCase: true)
