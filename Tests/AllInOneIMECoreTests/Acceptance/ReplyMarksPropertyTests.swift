@@ -153,7 +153,7 @@ struct RandomReplyAnswer {
         if lines.count > 1 { lines.append(pick(Self.ends)) }
         if let named, chance(4) { lines = ["<\(named)>\(pick(["hm", "10", "Let me look."]))</\(named)>"] }
         let edge = pick(["", "", " ", newline])
-        let opening = !isEmpty && chance(6) ? openingBlocks() + pick(["", " ", newline]) : ""
+        let opening = !isEmpty && chance(6) ? (chance(3) ? "" : openingBlocks()) + selfClosingTags() + pick(["", " ", newline]) : ""
         text += edge + (isEmpty ? void() : opening + lines.joined(separator: newline)) + edge
         if !isSwallowed {
             written += 1

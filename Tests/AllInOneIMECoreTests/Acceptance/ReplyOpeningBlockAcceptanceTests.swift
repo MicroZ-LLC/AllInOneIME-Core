@@ -45,6 +45,43 @@ struct ReplyOpeningBlockAcceptanceTests {
         }
     }
 
+    static let selfClosing = [
+        "<think/>", "<thinking />", "< THINK />", "<ai:thinking/>", "<x:AI:think type=\"long\" />", "<reasoning_effort value=\"10\"/>",
+        "<think/><thinking/>", "<think/> \n<AI:Thinking />\n\n< reasoning_effort/>",
+    ]
+
+    @Test(arguments: selfClosing)
+    func selfClosingControlTagsBeforeAReplysWordsAreLeftOut(_ tags: String) async {
+        for start in ["", " \n", "<think>x</think>", "<think/><reasoning>x</reasoning>\n"] {
+            for gap in ["", " ", "\n\n"] {
+                let reply = start + tags + gap + "Hi"
+                #expect(Self.rows("<reply>\(reply)</reply>") == ["Hi"], "\(reply.debugDescription): \(Self.rows("<reply>\(reply)</reply>"))")
+                Blocks.expectEveryPrefix(of: "<reply>\(reply)</reply>", showsOnly: ["Hi"])
+            }
+            await Blocks.expect(Marks.marked(["Hi", "Hello", "Hey"].map { start + tags + $0 }), gives: ["Hi", "Hello", "Hey"], requests: 1)
+        }
+        await Blocks.expect(Marks.marked([tags, "B", "C"]), gives: ["B", "C"], requests: 2)
+    }
+
+    @Test func aSelfClosingTagTheRequestNamesOrAmongTheWordsOrOfAnotherNameStays() {
+        for (request, reply, row) in [
+            ("start with <think/>", "<think/>Hi", "<think/>Hi"), ("start with <THINK/> please", "<think />Hi", "<think />Hi"),
+            ("start with <think/>", "<reasoning/><think/>Hi", "<think/>Hi"), ("start with <think/>", "<think/><reasoning/>Hi", "<think/><reasoning/>Hi"),
+            ("start with <think/>", "<reasoning>x</reasoning><think/>Hi", "<think/>Hi"),
+            ("start with <thinking/>", "<think/>Hi", "Hi"), ("start with <think/>", "<ai:think/>Hi", "Hi"),
+            ("say yes", "Type <thinking/> once", "Type <thinking/> once"), ("say yes", "<think/>Type <thinking/> once", "Type <thinking/> once"),
+            ("say yes", "Hi <think/>", "Hi <think/>"), ("say yes", "<br/>Hi", "<br/>Hi"), ("say yes", "<think/><br/>Hi", "<br/>Hi"),
+            ("say yes", "<foo/>Hi", "<foo/>Hi"), ("say yes", "<think/><foo/>Hi", "<foo/>Hi"), ("say yes", "<thinkingcap/>Hi", "<thinkingcap/>Hi"),
+        ] {
+            let answer = Marks.marked([reply, "B", "C"]), shown = Self.rows(answer, request: [request])
+            #expect(shown == [row, "B", "C"], "\(request), \(reply): \(shown)")
+            for length in 0...answer.count {
+                let first = Self.rows(String(answer.prefix(length)), final: false, request: [request]).first ?? ""
+                #expect(row.hasPrefix(first), "\(request), \(answer.prefix(length)): \(first)")
+            }
+        }
+    }
+
     @Test func threeRepliesThatOpenWithControlBlocksAreWellFormedAndKept() async {
         let answer = Marks.marked(["<think>x</think>Hi", "<ai:thinking>\nx\n</ai:thinking>\nHello", "<Reasoning>x</Reasoning> <think>y</think> Hey"])
         let model = ReplyMarksModel([.answer(answer)]), converter = Marks.converter(model)
