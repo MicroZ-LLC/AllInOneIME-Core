@@ -25,6 +25,9 @@ public enum OneAtInserts {
 
     public static func rows(_ query: Query, glyphs: NamedGlyphs?) -> [OneAtInsert] {
         let typed = query.text.trimmingCharacters(in: .whitespaces)
+        if let cents = AmountText.centsAskedInCapitals(typed) {
+            return [capitals(cents, query), grouped(cents)].filter { $0.text != typed }
+        }
         var rows = amounts(typed, query) + dates(typed, query)
         rows += named(typed, query, glyphs: glyphs)
         var seen = Set<String>()
@@ -42,14 +45,22 @@ public enum OneAtInserts {
 
     private static func amounts(_ typed: String, _ query: Query) -> [OneAtInsert] {
         guard let cents = AmountText.cents(typed) else { return [] }
-        let capitals = OneAtInsert(text: AmountText.capitals(cents, traditional: query.traditional), kind: .capitals,
-                                   strong: true, usageName: "insert:capitals")
-        let grouped = OneAtInsert(text: AmountText.grouped(cents), kind: .grouped, strong: true, usageName: "insert:grouped")
-        return query.chineseFirst ? [capitals, grouped] : [grouped, capitals]
+        let rows = [capitals(cents, query), grouped(cents)]
+        return query.chineseFirst ? rows : rows.reversed()
+    }
+
+    private static func capitals(_ cents: Int64, _ query: Query) -> OneAtInsert {
+        OneAtInsert(text: AmountText.capitals(cents, traditional: query.traditional), kind: .capitals, strong: true,
+                    usageName: "insert:capitals")
+    }
+
+    private static func grouped(_ cents: Int64) -> OneAtInsert {
+        OneAtInsert(text: AmountText.grouped(cents), kind: .grouped, strong: true, usageName: "insert:grouped")
     }
 
     private static func dates(_ typed: String, _ query: Query) -> [OneAtInsert] {
-        guard let day = DateText.day(typed, now: query.now, calendar: query.calendar) else { return [] }
+        guard let day = DateText.day(typed, now: query.now, calendar: query.calendar)
+            ?? DateText.weekday(typed, now: query.now, calendar: query.calendar) else { return [] }
         let language = DateText.language(of: typed) ?? (query.chineseFirst ? .chinese : .english)
         return DateText.forms(day, in: language, calendar: query.calendar).enumerated().map { index, form in
             OneAtInsert(text: form, kind: .date, strong: true, usageName: "insert:date.\(index)")

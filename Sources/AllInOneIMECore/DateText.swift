@@ -7,7 +7,7 @@ public enum DateText {
 
     static func language(of text: String) -> DateLanguage? {
         let word = word(text)
-        return DateLanguage.all.first { $0.days[word] != nil || $0.isWritten(word) }
+        return DateLanguage.all.first { $0.days[word] != nil || $0.weekday(word) != nil || $0.isWritten(word) }
     }
 
     public static func day(_ text: String, now: Date, calendar: Calendar) -> Date? {
@@ -19,6 +19,15 @@ public enum DateText {
               let day = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day)) else { return nil }
         let read = calendar.dateComponents([.year, .month, .day], from: day)
         return read.year == parts.year && read.month == parts.month && read.day == parts.day ? day : nil
+    }
+
+    static func weekday(_ text: String, now: Date, calendar: Calendar) -> Date? {
+        let word = word(text)
+        guard let named = DateLanguage.all.lazy.compactMap({ $0.weekday(word) }).first else { return nil }
+        let today = calendar.startOfDay(for: now)
+        let sinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
+        let ahead = named.day - sinceMonday
+        return calendar.date(byAdding: .day, value: named.week.map { ahead + 7 * $0 } ?? (ahead + 7) % 7, to: today)
     }
 
     private static func parts(_ text: String, thisYear: Int) -> (year: Int, month: Int, day: Int)? {
