@@ -9,11 +9,40 @@ import Testing
         ReplyParser.parse(text, isFinal: isFinal, appClass: appClass).map(\.text)
     }
 
-    @Test(arguments: [AppClass.chat, .other])
-    func threeBlocksWithoutASeparatorAreThreeCompleteReplies(_ appClass: AppClass) {
-        let lines = ReplyParser.parse(Self.real, isFinal: true, appClass: appClass)
+    @Test func threeBlocksWithoutASeparatorAreThreeCompleteRepliesInAChatApp() {
+        let lines = ReplyParser.parse(Self.real, isFinal: true, appClass: .chat)
         #expect(lines.map(\.text) == Self.realReplies)
         #expect(lines.allSatisfy { $0.isComplete })
+    }
+
+    @Test(arguments: [AppClass.mail, .other])
+    func outsideAChatAppBlankLinesNeverSplit(_ appClass: AppClass) {
+        #expect(texts(Self.real, appClass) == [Self.real])
+    }
+
+    @Test(arguments: ["Here are three options:", "以下是三种回复："])
+    func anOpeningLineBeforeThreeBlocksIsNotAReply(_ opening: String) {
+        let text = opening + "\n\n" + Self.real
+        #expect(texts(text) == Self.realReplies)
+        #expect(texts(text, .mail) == [text])
+        #expect(texts(text, .other) == [text])
+    }
+
+    @Test(arguments: ["Here are three options.\n\nA\n\nB\n\nC", "Hi Ann,\nthree options:\n\nA\n\nB\n\nC"])
+    func fourBlocksStayWholeWhenTheFirstIsNotOneOpeningLine(_ text: String) {
+        #expect(texts(text) == [text])
+    }
+
+    @Test(arguments: [AppClass.chat, .mail, .other])
+    func anOpeningLineBeforeThreeSeparatedRepliesIsDropped(_ appClass: AppClass) {
+        #expect(texts("Here are three options:\n---\nA\n---\nB\n---\nC", appClass) == ["A", "B", "C"])
+        #expect(texts("以下是三种回复：\n***\nA\n***\nB\n***\nC", appClass) == ["A", "B", "C"])
+    }
+
+    @Test(arguments: [AppClass.chat, .mail, .other])
+    func threePartsWhoseFirstEndsInAColonStayAsTheyAre(_ appClass: AppClass) {
+        #expect(texts("Two things:\n---\nB\n---\nC", appClass) == ["Two things:", "B", "C"])
+        if appClass == .chat { #expect(texts("Two things:\n\nB\n\nC") == ["Two things:", "B", "C"]) }
     }
 
     @Test func theAppClassDefaultsToChat() {
