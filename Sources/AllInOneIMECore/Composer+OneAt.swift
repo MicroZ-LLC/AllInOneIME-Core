@@ -39,6 +39,7 @@ extension Composer {
                                 instant: instantResults, files: files, reminder: { [parseReminder] in parseReminder($0) },
                                 words: commandWords())
         (input.front, input.pointed) = (key.front, key.pointed)
+        input.language = key.language
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
             rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
@@ -109,6 +110,11 @@ extension Composer {
     public var oneAtVisible: ArraySlice<OneAt.Action> {
         let rows = oneAtRows, first = oneAtFirstVisible
         return rows[first..<min(first + Self.oneAtRowsShown, rows.count)]
+    }
+
+    func openSettings() -> [Effect] {
+        guard oneAt != nil else { return [] }
+        return doOneAt(.command(.settings), run: true)
     }
 
     func oneAtReset() {

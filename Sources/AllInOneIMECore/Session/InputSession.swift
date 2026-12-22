@@ -166,6 +166,7 @@ public final class InputSession {
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
+            case .openSettings: perform(composer.openSettings())
             case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
             case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
@@ -189,8 +190,7 @@ public final class InputSession {
             case let .task(id, update):
                 guard tasks.isCurrent(id) else { return }
                 received(update, from: id)
-            case let .timer(id):
-                timer(id)
+            case let .timer(id): timer(id)
             case let .voice(update):
                 voiceHeard(update)
             case .configChanged:
