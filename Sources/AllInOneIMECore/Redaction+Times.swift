@@ -2,8 +2,12 @@ import Foundation
 
 extension Redaction {
     public static func find(_ text: String, settings: RedactionSettings) -> [Found] {
-        let gaps = (ChatTranscript.times(in: text) + repeatedLabels(in: text)).sorted { $0.location < $1.location }
-        return gaps.isEmpty ? search(text, settings: settings) : search(text, around: gaps, settings: settings)
+        let times = ChatTranscript.times(in: text), labels = repeatedLabels(in: text)
+        let starts = Set(labels.map(NSMaxRange)), leading = times.filter { starts.contains($0.location) }
+        let joins = Set([times + labels, labels, leading + labels].map { $0.sorted { $0.location < $1.location } }).filter { !$0.isEmpty }
+        guard !joins.isEmpty else { return search(text, settings: settings) }
+        let spanning = joins.flatMap { search(text, around: $0, settings: settings) }
+        return merged((search(text, settings: settings) + spanning).sorted { $0.range.location < $1.range.location })
     }
 
     private static let label = try? NSRegularExpression(pattern: "(?<=\\n|^)(?:them|me): ")
@@ -25,11 +29,10 @@ extension Redaction {
             origins += next..<gap.location
             next = NSMaxRange(gap)
         }
-        let spanning = search(joined, settings: settings).map { item in
+        return search(joined, settings: settings).map { item in
             let start = origins[item.range.location]
             return Found(kind: item.kind, range: NSRange(location: start, length: origins[NSMaxRange(item.range) - 1] + 1 - start))
         }
-        return merged((search(text, settings: settings) + spanning).sorted { $0.range.location < $1.range.location })
     }
 
     static func withoutMarks(_ text: String) -> String {
@@ -41,10 +44,10 @@ extension Redaction {
 
     func replace(_ item: Found, in text: NSMutableString, with placeholder: String) {
         let matched = text.substring(with: item.range) as NSString
-        let words = Self.search(matched as String, settings: settings).filter { $0.kind == .item }.map(\.range)
         let kept = ChatTranscript.times(in: matched as String).reduce(into: placeholder) { out, time in
-            guard !words.contains(where: { NSIntersectionRange($0, time).length == time.length }),
-                  Self.find(matched.substring(with: ChatTranscript.timeContent(time)), settings: settings).isEmpty else { return }
+            let content = matched.substring(with: ChatTranscript.timeContent(time))
+            guard !settings.customWords.contains(where: { $0.localizedCaseInsensitiveContains("[" + content + "]") }),
+                  Self.find(content, settings: settings).isEmpty else { return }
             let spaced = time.location > 0 && UnicodeScalar(matched.character(at: time.location - 1))?.properties.isWhitespace == true
             let before = spaced ? 1 : 0
             out += matched.substring(with: NSRange(location: time.location - before, length: time.length + before))
