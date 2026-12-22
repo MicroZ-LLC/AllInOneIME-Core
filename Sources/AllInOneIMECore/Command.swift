@@ -379,7 +379,7 @@ extension CustomCommand {
     }
 
     public func problem(among others: [CustomCommand], plugins: [String] = [], unread: [String] = [],
-                        trigger: String = "@") -> Problem? {
+                        trigger: String? = "@") -> Problem? {
         let name = name.lowercased()
         if name.isEmpty { return .emptyName }
         if !name.allSatisfy({ $0.isASCII && $0.isLetter }) || name.count > 24 { return .nameNotLetters }

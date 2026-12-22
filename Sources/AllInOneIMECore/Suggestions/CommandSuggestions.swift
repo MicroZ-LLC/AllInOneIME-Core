@@ -22,9 +22,9 @@ extension CustomCommand {
         return .failure(read.refused.first ?? CompletionRefusal(name: name, reason: "not a suggestion source"))
     }
 
-    func suggestionProblem(trigger: String) -> Problem? {
+    func suggestionProblem(trigger: String?) -> Problem? {
         guard let prefix = prefix.flatMap(CompletionDeclaration.prefix) else { return .badPrefix }
-        if String(prefix.first!) == trigger { return .prefixIsMagicKey(trigger) }
+        if let trigger, String(prefix.first!) == trigger { return .prefixIsMagicKey(trigger) }
         if timeout > PluginManifest.maxTimeout { return .timeoutTooLong }
         if case .failure = CompletionDeclaration.insert(insert) { return .badTemplate }
         if case let .failure(refusal)? = suggestionSource { return .suggestions(refusal.reason) }

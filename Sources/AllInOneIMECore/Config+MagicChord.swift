@@ -7,7 +7,7 @@ extension Config {
         return (validCommandTrigger(trigger) ? trigger : "@", chord.map(withUsage).flatMap(keptChord))
     }
 
-    var triggerWhileOn: String? { commandTriggerOn ? commandTrigger : nil }
+    public var triggerWhileOn: String? { commandTriggerOn ? commandTrigger : nil }
 
     public mutating func chooseCommandTrigger(_ symbol: String) {
         commandTrigger = symbol
