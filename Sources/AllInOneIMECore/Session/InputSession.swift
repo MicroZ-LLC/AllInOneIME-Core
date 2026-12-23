@@ -602,9 +602,7 @@ public final class InputSession {
     private func key(_ event: KeyEvent, _ context: FieldContext) -> Bool {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
-        prepareKeyField(context, keepsText: !readsTextOnlyForSpacing(event, context))
-        lastTypedBeforeKey(context)
-        followFieldBeforeKey(context)
+        fieldBeforeKey(event, context)
         if context.secure || field.secure {
             secureKey = true
             defer { secureKey = false }

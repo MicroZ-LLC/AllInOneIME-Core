@@ -77,7 +77,7 @@ about 30 currencies). One request a run (two when the first fails).
 
 ## The offline tools
 
-`case`, `json`, `base64`, `uuid`, `password`, `timestamp`, `zone` and `lorem` list no `hosts`: nothing leaves the
+`json`, `base64`, `uuid`, `timestamp` and `zone` list no `hosts`: nothing leaves the
 computer. They need AllInOneIME 0.7.9. Results with several lines keep their line breaks, except in a terminal, where
 a command's result is put on one line. What's typed reaches a script with full-width punctuation turned into
 half-width (`，` → `,`, `“` → `"`), as for every plugin that starts in Latin. A plugin's name is lowercase letters and
