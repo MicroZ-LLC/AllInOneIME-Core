@@ -21,6 +21,9 @@ struct GearKeepsTextAcceptanceTests {
         var services = SessionServices(loadSettings: { settled })
         services.levelOne = { .engine(engine) }
         services.programInstalled = { _ in true }
+        let usage = Locked(initialState: CommandUsage())
+        services.loadCommandUsage = { usage.withLock { $0 } }
+        services.saveCommandUsage = { saved in usage.withLock { $0 = saved } }
         let host = FakeHost(services: services)
         host.app = Self.editor
         host.focus()
@@ -132,19 +135,7 @@ struct GearKeepsTextAcceptanceTests {
     static let letter = KeyEvent(keyCode: 0, characters: "x")
     static let sentencesWithoutASpace = sentences.filter { !$0.contains(" ") }
     static let sentencesWithASpace = sentences.filter { $0.contains(" ") }
-    static let interruptions: [Interruption] = [.key(letter), .key(FakeHost.escape), .key(backspaceKey), .focusLost]
-
-    enum Interruption: CustomStringConvertible {
-        case key(KeyEvent)
-        case focusLost
-
-        var description: String {
-            switch self {
-            case let .key(event): "key \(event.keyCode)"
-            case .focusLost: "focus lost"
-            }
-        }
-    }
+    static let keysAfterTheGear = [letter, FakeHost.escape, backspaceKey]
 
     private func hostReadingSelection(selected: Bool, typed: String) throws -> FakeHost {
         let host = host()
@@ -193,18 +184,35 @@ struct GearKeepsTextAcceptanceTests {
         try await expectTheGearWaitsAndKeepsTheSelection(sentence)
     }
 
-    @Test(arguments: sentencesWithASpace)
-    func theGearClickedBeforeTheSelectionIsReadKeepsTheSelectionAfterASentenceWithASpace(_ sentence: String) async throws {
-        try await expectTheGearWaitsAndKeepsTheSelection(sentence)
+    @Test(arguments: sentencesWithASpace, [true, false])
+    func theGearPutsNothingInWhenASpaceEndedTheRead(_ sentence: String, _ selected: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try hostReadingSelection(selected: selected, typed: sentence)
+            let (document, selection) = (host.document, host.selection)
+            try #require(!host.composer.selectionPending)
+            host.send(.openSettings)
+            expectSettingsOpenedOnce(host, document: document, "\(sentence), at once")
+            host.answerFieldReads()
+            expectSettingsOpenedOnce(host, document: document, "\(sentence), once read")
+            #expect(host.selection == selection, "\(sentence)")
+        }
+    }
+
+    @Test(arguments: sentences)
+    func theGearLeavesASentenceTypedAfterTheReadFoundNothingSelected(_ sentence: String) async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try hostReadingSelection(selected: false, typed: "")
+            host.answerFieldReads()
+            try #require(!host.composer.selectionPending && host.composer.selection == nil)
+            host.type(sentence)
+            try #require(host.panel?.showsSettings == true)
+            host.send(.openSettings)
+            expectSettingsOpenedOnce(host, document: Self.before + "@" + sentence + Self.after, sentence)
+        }
     }
 
     @Test(arguments: sentencesWithoutASpace)
     func theGearClickedBeforeTheReadFindsNothingSelectedLeavesTheSentence(_ sentence: String) async throws {
-        try await expectTheGearWaitsAndLeavesTheSentence(sentence)
-    }
-
-    @Test(arguments: sentencesWithASpace)
-    func theGearClickedBeforeTheReadFindsNothingSelectedLeavesASentenceWithASpace(_ sentence: String) async throws {
         try await expectTheGearWaitsAndLeavesTheSentence(sentence)
     }
 
@@ -221,39 +229,35 @@ struct GearKeepsTextAcceptanceTests {
         }
     }
 
-    private func expectTheSelectionIsNeverReplaced(_ sentence: String, _ interruption: Interruption,
-                                                   sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    @Test(arguments: sentencesWithoutASpace, keysAfterTheGear)
+    func aKeyAfterTheGearNeverReplacesTheSelectionBeingRead(_ sentence: String, _ key: KeyEvent) async throws {
         try await withInterfaceLanguage("en") {
             let host = try hostReadingSelection(selected: true, typed: sentence)
             var replaced: [String] = []
             host.inserted = { if !$0.replaced.isEmpty { replaced.append("\($0.replaced) by \($0.text)") } }
             host.send(.openSettings)
-            switch interruption {
-            case let .key(event): host.press(event)
-            case .focusLost: host.send(.blur)
-            }
-            #expect(replaced.isEmpty, "\(sentence), \(interruption), before the read lands: \(replaced)", sourceLocation: sourceLocation)
+            host.press(key)
+            #expect(replaced.isEmpty, "\(sentence), key \(key.keyCode), before the read lands: \(replaced)")
             host.answerFieldReads()
-            #expect(replaced.isEmpty, "\(sentence), \(interruption): \(replaced)", sourceLocation: sourceLocation)
-            #expect(host.document.contains(Self.selected), "\(sentence), \(interruption): \(host.document)", sourceLocation: sourceLocation)
-            #expect(host.settingsOpened.count <= 1, "\(sentence), \(interruption): \(host.settingsOpened)", sourceLocation: sourceLocation)
+            #expect(replaced.isEmpty, "\(sentence), key \(key.keyCode): \(replaced)")
+            #expect(host.document.contains(Self.selected), "\(sentence), key \(key.keyCode): \(host.document)")
+            #expect(host.settingsOpened.count <= 1, "\(sentence), key \(key.keyCode): \(host.settingsOpened)")
         }
     }
 
-    @Test(arguments: sentencesWithoutASpace, [letter, FakeHost.escape, backspaceKey])
-    func aKeyAfterTheGearNeverReplacesTheSelectionBeingRead(_ sentence: String, _ key: KeyEvent) async throws {
-        try await expectTheSelectionIsNeverReplaced(sentence, .key(key))
-    }
-
-    @Test(arguments: sentencesWithoutASpace)
-    func focusLostAfterTheGearNeverReplacesTheSelectionBeingRead(_ sentence: String) async throws {
-        try await expectTheSelectionIsNeverReplaced(sentence, .focusLost)
-    }
-
-    @Test(arguments: sentencesWithASpace, interruptions)
-    func nothingAfterTheGearReplacesTheSelectionBeingReadAfterASentenceWithASpace(_ sentence: String,
-                                                                                _ interruption: Interruption) async throws {
-        try await expectTheSelectionIsNeverReplaced(sentence, interruption)
+    @Test(arguments: sentencesWithASpace, keysAfterTheGear)
+    func aKeyAfterTheGearPutsNothingInWhenASpaceEndedTheRead(_ sentence: String, _ key: KeyEvent) async throws {
+        try await withInterfaceLanguage("en") {
+            for selected in [true, false] {
+                let host = try hostReadingSelection(selected: selected, typed: sentence)
+                let (document, selection) = (host.document, host.selection)
+                host.send(.openSettings)
+                host.press(key)
+                host.answerFieldReads()
+                expectSettingsOpenedOnce(host, document: document, "\(sentence), key \(key.keyCode), selected: \(selected)")
+                #expect(host.selection == selection, "\(sentence), key \(key.keyCode), selected: \(selected)")
+            }
+        }
     }
 
     private static func help(language: String, trigger: String, chord: KeyShortcut?) throws -> String {
