@@ -12,6 +12,11 @@ public struct LocalizedText: Codable, Equatable, Hashable, Sendable {
 
     public func text(chinese: Bool) -> String { chinese ? (zh ?? en) : en }
 
+    public func text(in words: InterfaceWords) -> String {
+        guard words.chinese, let zh else { return en }
+        return words.chineseOnly(zh)
+    }
+
     public init(from decoder: Decoder) throws {
         if let single = try? decoder.singleValueContainer().decode(String.self) {
             self.init(en: single)

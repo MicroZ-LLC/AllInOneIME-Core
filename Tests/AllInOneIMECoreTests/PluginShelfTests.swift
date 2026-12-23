@@ -35,6 +35,14 @@ struct PluginShelfTests {
         #expect(try Self.manifest(#"{"name":"x","version":"1","type":"link","sample":[1]}"#).samples(chinese: false).isEmpty)
     }
 
+    @Test func traditionalChineseReadsTheLibraryInTraditional() {
+        func title(_ language: String) -> String? {
+            PluginShelf.build(installed: [], entries: [Self.entry("xe")], status: [:], chinese: language.hasPrefix("zh"), language: language,
+                              query: "", category: nil, installedOnly: false).available.first?.title
+        }
+        #expect(title("zh-Hant") == "匯率換算" && title("zh-Hans") == "汇率换算" && title("en") == "Money")
+    }
+
     @Test func titleIsTheStartOfTheSummary() {
         #expect(PluginTitle.of(name: "xe", summary: "汇率换算：@xe 100") == "汇率换算")
         #expect(PluginTitle.of(name: "x", summary: "Post to X (beta): now") == "Post to X (beta)")

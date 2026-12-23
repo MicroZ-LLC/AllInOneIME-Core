@@ -46,7 +46,7 @@ extension InterfaceWords {
 
     public func summary(_ command: Command, terms: PlatformTerms = Platform.current.terms) -> String {
         if let plugin = command.plugin {
-            return plugin.manifest.summary?.text(chinese: chinese) ?? tr("插件", "Plugin")
+            return plugin.manifest.summary?.text(in: self) ?? tr("插件", "Plugin")
         }
         if let row = command.snippetRowText {
             return command.bundle.map { row + " · " + tr("来自 \($0)", "From \($0)") } ?? row

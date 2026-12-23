@@ -35,7 +35,9 @@ public struct PluginShelf: Equatable, Sendable {
     public var builtins: [String]
 
     public static func build(installed: [InstalledPlugin], entries: [PluginIndex.Entry], status: [String: PluginLibrary.Status],
-                             chinese: Bool, query: String, category: PluginCategory?, installedOnly: Bool) -> PluginShelf {
+                             chinese: Bool, language: String? = nil, query: String, category: PluginCategory?,
+                             installedOnly: Bool) -> PluginShelf {
+        let words = InterfaceWords(language: language ?? InterfaceLanguage.code(chinese: chinese))
         let offered = newest(entries)
         let have = Set(installed.map(\.name))
         let terms = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
@@ -52,10 +54,10 @@ public struct PluginShelf: Equatable, Sendable {
             } else if case .update? = status[plugin.name], let entry = offered[plugin.name], supports(entry) {
                 state = .update(to: entry.version)
             }
-            return (item(plugin, state: state, chinese: chinese), plugin.manifest.summary)
+            return (item(plugin, state: state, words), plugin.manifest.summary)
         }
         let others = installedOnly ? [] : offered.values.filter { !have.contains($0.name) }.compactMap { entry in
-            item(entry, chinese: chinese).map { (item: $0, summaries: entry.summary) }
+            item(entry, words).map { (item: $0, summaries: entry.summary) }
         }
         return PluginShelf(installed: shown(mine), available: shown(others), builtins: BuiltinSearchWords.matching(query))
     }
@@ -77,20 +79,20 @@ public struct PluginShelf: Equatable, Sendable {
         return newest
     }
 
-    private static func item(_ plugin: InstalledPlugin, state: Item.State, chinese: Bool) -> Item {
+    private static func item(_ plugin: InstalledPlugin, state: Item.State, _ words: InterfaceWords) -> Item {
         let manifest = plugin.manifest
-        let summary = manifest.summary?.text(chinese: chinese)
+        let summary = manifest.summary?.text(in: words)
         return Item(id: manifest.name, title: PluginTitle.of(name: manifest.name, summary: summary), summary: summary ?? "",
                     category: manifest.category, state: state, type: manifest.type, hosts: manifest.destinationHosts,
-                    samples: manifest.samples(chinese: chinese), version: manifest.version, author: manifest.author)
+                    samples: manifest.samples(chinese: words.chinese), version: manifest.version, author: manifest.author)
     }
 
-    private static func item(_ entry: PluginIndex.Entry, chinese: Bool) -> Item? {
+    private static func item(_ entry: PluginIndex.Entry, _ words: InterfaceWords) -> Item? {
         guard let type = PluginManifest.PluginType(rawValue: entry.type) else { return nil }
-        let summary = entry.summary?.text(chinese: chinese)
+        let summary = entry.summary?.text(in: words)
         return Item(id: entry.name, title: PluginTitle.of(name: entry.name, summary: summary), summary: summary ?? "",
                     category: entry.category, state: supports(entry) ? .available : .unsupported, type: type,
-                    hosts: entry.destinationHosts, samples: entry.samples(chinese: chinese), version: entry.version, author: entry.author)
+                    hosts: entry.destinationHosts, samples: entry.samples(chinese: words.chinese), version: entry.version, author: entry.author)
     }
 
     private static let categoryWords: [PluginCategory: [String]] = [
