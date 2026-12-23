@@ -85,8 +85,14 @@ public struct ReplyContext: Equatable, Sendable {
     }
 
     public var isEmpty: Bool {
-        intent.isEmpty && selection == nil && message == nil && screenshot == nil && window == nil && field == nil
+        intent.isEmpty && hasNothingToReplyTo
     }
+
+    var hasNothingToReplyTo: Bool {
+        selection == nil && message == nil && screenshot == nil && window == nil && field == nil
+    }
+
+    var isIntentAlone: Bool { !intent.isEmpty && hasNothingToReplyTo }
 
     static func language(of text: String, chinese: ChineseCharacters = .simplified) -> String? {
         guard let found = Platform.current.languages.dominantLanguage(of: text, among: []),
@@ -121,7 +127,20 @@ extension ChatTranscript {
 }
 
 extension Prompt {
-    public static let replyVersion = 5
+    public static let replyVersion = 6
+
+    public static let replyWithoutContext = """
+        There is no conversation this time, only what the user wants to say: write 3 different ways of saying it, each ready \
+        to send, in the language it is written in unless it asks for another. Never ask the user for context, never say \
+        that any is missing, and never mention tags.
+        """
+
+    private static let replyContextTags = ["selected_text", "their_message", "screenshot", "window", "field_before_caret",
+                                           "field_after_caret", "page"]
+
+    static func holdsReplyContext(_ input: String) -> Bool {
+        replyContextTags.contains { input.contains("<\($0)>") }
+    }
 
     public static let replyFollowUp = replyFollowUp(in: "window")
 
@@ -262,6 +281,7 @@ extension Prompt {
     public static func replyRequest(input: String, tone: AppTone, appClass: AppClass, config: Config,
                                     turns: [Refinement.Turn] = []) -> ConverseRequest {
         var system = replySystem(tone: tone, appClass: appClass)
+        if !holdsReplyContext(input) { system += "\n\n" + replyWithoutContext }
         if !turns.isEmpty { system += "\n\n" + replyRefineRules }
         var messages = [ConverseRequest.Message(role: "user", text: input)]
         for turn in turns {
