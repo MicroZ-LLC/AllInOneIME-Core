@@ -117,8 +117,13 @@ extension Redaction {
     static func wrappedKeys(_ text: String) -> [Found] {
         guard let wrappedKey else { return [] }
         let ns = text as NSString
-        return wrappedKey.matches(in: text, range: NSRange(location: 0, length: ns.length))
-            .filter { isWrappedKey(ns.substring(with: $0.range)) }.map { Found(kind: .key, range: $0.range) }
+        var found: [Found] = [], start = 0
+        while let range = wrappedKey.firstMatch(in: text, options: .withTransparentBounds, range: NSRange(location: start, length: ns.length - start))?.range {
+            let isKey = isWrappedKey(ns.substring(with: range))
+            if isKey { found.append(Found(kind: .key, range: range)) }
+            start = isKey ? NSMaxRange(range) : ns.rangeOfCharacter(from: .whitespacesAndNewlines, range: range).location
+        }
+        return found
     }
 
     static func isWrappedKey(_ text: String) -> Bool {

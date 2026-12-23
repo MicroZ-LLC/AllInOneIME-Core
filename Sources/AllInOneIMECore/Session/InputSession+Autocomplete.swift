@@ -289,13 +289,13 @@ extension InputSession {
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : ($0, now, now) }
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
         let line = text ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
-        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
-        guard !readsForAnswer, autocompleteMayRun(),
-              let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
+        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
+        guard !readsForAnswer, autocompleteMayRun(),
+              let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }
         if let kept = autocompleteKept(for: request) {
             autocompleteShow(kept.rest, kept: kept.entry, fromCache: true)

@@ -16,6 +16,10 @@ extension Autocomplete {
 }
 
 extension Autocomplete {
+    static func checkStillOn(in app: String?, _ asked: Config, now: Config) throws {
+        if isOn(in: app, config: asked, stopped: false), !isOn(in: app, config: now, stopped: false) { throw CancellationError() }
+    }
+
     static func outgoing(_ context: Context, config: Config) -> (context: Context, redaction: Redaction?) {
         let messages = config.autocomplete && sendsMessages(config)
             ? told(context.messages, names: Prompt.names(config.yourName)) : []
