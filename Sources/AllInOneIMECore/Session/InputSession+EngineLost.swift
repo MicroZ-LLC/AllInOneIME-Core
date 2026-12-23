@@ -9,7 +9,9 @@ extension InputSession {
         let lost = inputOfLostEngine
         (inputOfLostEngine, appliedDefaultInput) = (nil, lost?.applied)
         settings(app: nil)
-        guard let lost, appliedDefaultInput == lost.applied, composer.inputs.contains(lost.input) else { return }
-        composer.enter(lost.input)
+        guard let lost, appliedDefaultInput == lost.applied else { return }
+        if composer.inputs.contains(lost.input) { return composer.enter(lost.input) }
+        appliedDefaultInput = nil
+        settings(app: nil)
     }
 }
