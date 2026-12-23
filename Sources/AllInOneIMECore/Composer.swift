@@ -282,7 +282,7 @@ public final class Composer {
         return UnicodeScalar(scalar + 0xFEE0).map(String.init) ?? commandTrigger
     }
     private var commandsByName = Composer.byName(Command.builtins)
-    var commandsGeneration = 0
+    var commandsGeneration = 0, secondNames = SecondNames()
     private var paletteCache: (generation: Int, usage: CommandUsage, app: String?,
                                matches: [String: (positions: [Int], commands: [Command])]) = (-1, CommandUsage(), nil, [:])
 
@@ -341,7 +341,7 @@ public final class Composer {
     public var selectionFollows: () -> Bool = { false }
     public var selectionRangeTold: () -> Bool? = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, selectionTold: Bool? = false, selectionEnded = false
+    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
@@ -546,7 +546,7 @@ public final class Composer {
 
     var cursorTail = "", wordCut: String?
 
-    private var tail: String {
+    var tail: String {
         guard !cursorTail.isEmpty, !isLevelTwo, draft.hasSuffix(cursorTail),
               draft.count - cursorTail.count >= textStart else { return "" }
         return cursorTail
@@ -618,7 +618,7 @@ public final class Composer {
         let chars = Array(draft)
         let names = commandsByName, palette = self.palette
         let paletteAt = palette.map { draft.distance(from: draft.startIndex, to: $0.at) }
-        let pickingCommand = palette.map { !$0.query.isEmpty && !paletteMatches.isEmpty } ?? false
+        let pickingCommand = palette?.query.isEmpty == false
         let inCommand = draftCommand != nil
         let startsByKey = draftStartsWithTrigger, namesInText = commandTriggerOn && !takesTextAsTyped
         var out = ""
@@ -766,50 +766,15 @@ public final class Composer {
         return letters ?? (text.isEmpty ? "" : nil)
     }
 
-    private var palette: (query: String, at: String.Index)? {
-        guard commandTriggerOn, !isLevelTwo, voice == .off, !engineState.isComposing, tail.isEmpty, let at = triggerBeforeName,
-              at != draft.startIndex else { return nil }
-        let query = draft[draft.index(after: at)...]
-        guard query.first?.isNumber != true else { return nil }
-        let before = draft[draft.index(before: at)]
-        guard draftCommand != nil, !takesTextAsTyped, WritingMode.mayStandBeforeAName(before) else { return nil }
-        return (String(query), at)
-    }
-
-    private var triggerBeforeName: String.Index? {
-        let trigger = triggerCharacter
-        var at = draft.endIndex
-        while at > draft.startIndex {
-            at = draft.index(before: at)
-            let c = draft[at]
-            if c == trigger { return at }
-            guard c.isASCII, c.isLetter || c.isNumber else { return nil }
-        }
-        return nil
-    }
-
-    private var takesTextAsTyped: Bool {
+    var takesTextAsTyped: Bool {
         guard let command = draftCommand else { return false }
         return command.kind == .note || command.kind == .reminder || command.kind == .search || command.kind == .terminal
             || command.kind == .report || command.kind == .snippet || command.runsCode
     }
 
-    private var paletteCommands: [Command] {
-        if innerCommands.generation != commandsGeneration {
-            innerCommands = (commandsGeneration, commands.filter(CommandPlan.canBeInner))
-        }
-        guard let draftCommand, draftCommand.kind == .convert else { return innerCommands.commands }
-        let written = draft[..<(palette?.at ?? draft.endIndex)]
-        let pairs = commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-            .filter { $0.kind == .convert && $0 != draftCommand && WritingMode.place(of: commandTrigger + $0.name, in: written) == nil }
-        return pairs + innerCommands.commands
-    }
-    private var innerCommands: (generation: Int, commands: [Command]) = (-1, [])
 
     public var paletteMatches: [Command] {
-        if let palette {
-            return Command.palette(palette.query, in: paletteCommands, usage: commandUsage, app: appInUse(), limit: .max)
-        }
+        if let secondName { return matches(for: secondName) }
         guard let query = paletteQuery else { return [] }
         return matches(for: query)
     }
@@ -959,7 +924,7 @@ public final class Composer {
         case .settles?:
             settled = giveUpSelectionRead()
         case .edits?:
-            settled = typesOnBehindParkedKey()
+            settled = typesOnBehindParkedKey(before: event)
         case nil:
             break
         }
@@ -976,7 +941,7 @@ public final class Composer {
     }
 
     private var typesHangul: Bool {
-        inputLanguage == .korean && !isLevelTwo && voice == .off && engine != nil && palette == nil
+        inputLanguage == .korean && !isLevelTwo && voice == .off && engine != nil && secondName == nil
             && draftCommand?.typesLatin != true && nestedLatinFrom == nil && !(draftStartsWithTrigger && draftCommand == nil)
     }
 
@@ -1135,11 +1100,11 @@ public final class Composer {
         var settled: [Effect] = []
         let tapped = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp).map { !pointerUsedWithin($0) } == true
         if tapped, actionKey == .optionTap {
-            if readsSelection, !typedTextIsEnough {
+            if readsSelection, palette == nil, !typedTextIsEnough {
                 parkForSelection(.actionKeyTap)
                 return []
             }
-            settled = selectionRead(nil)
+            if palette == nil { settled = selectionRead(nil) }
             if let effects = actionKeyPressed() {
                 voiceKeys.keyPressed()
                 shiftPressedAt = nil
@@ -1178,7 +1143,7 @@ public final class Composer {
     static let shiftTapWindow: TimeInterval = 0.5
     static let optionTapWindow: TimeInterval = 0.5
 
-    public func choose(index: Int) -> [Effect] { forField(oneAt == nil && !engineState.isComposing ? chooseEndingTheRead(index) : chooseRow(index)) }
+    public func choose(index: Int) -> [Effect] { forField(oneAt == nil && palette == nil && !engineState.isComposing ? chooseEndingTheRead(index) : chooseRow(index)) }
 
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: standOnRow(of: choice)) }
@@ -1332,7 +1297,11 @@ public final class Composer {
     }
 
     private func openFailureFix(_ place: SettingsPlace) -> [Effect] {
-        finish(committing: selection == nil ? sentWords : "", typed: sentWords) + [.openSettingsAt(place)]
+        finishWithTheWords() + [.openSettingsAt(place)]
+    }
+
+    private func finishWithTheWords() -> [Effect] {
+        finish(committing: selection == nil && !selectionInTheWay ? sentWords : "", typed: sentWords)
     }
 
     public func receiveReminder(_ reminder: ReminderDraft, id: Int) -> [Effect] {
@@ -1642,12 +1611,11 @@ public final class Composer {
         let plain = event.modifiers.subtracting([.capsLock, .shift]).isEmpty
         switch event.key {
         case .tab where plain:
-            return matches.isEmpty ? nil : .consumed(complete(matches))
+            return .consumed(complete(matches))
         case .space where plain:
-            return query.isEmpty || matches.isEmpty ? nil : .consumed(complete(matches))
+            return query.isEmpty ? nil : .consumed(complete(matches))
         case .enter, .keypadEnter:
-            if query.isEmpty || matches.isEmpty { return nil }
-            return .consumed(complete(matches, run: actionKey == .enter))
+            return query.isEmpty ? nil : .consumed(complete(matches, run: actionKey == .enter))
         case .escape:
             draft = String(draft[..<at])
             setLevelOnePhase()
@@ -1658,20 +1626,19 @@ public final class Composer {
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .showPanel])
         case .arrow(.up), .arrow(.down):
-            guard !matches.isEmpty else { return .consumed() }
             movePaletteHighlight(by: event.key == .arrow(.up) ? -1 : 1)
             return .consumed([.showPanel])
         default:
             break
         }
         if plain, let text = event.printableText, text.count == 1, let c = text.first, c.isASCII {
-            let next = query + text
-            if c.isLetter, !Command.palette(next, in: paletteCommands, usage: commandUsage).isEmpty {
+            let next = query + text, commands = commands(after: draft[..<at])
+            if c.isLetter, !Command.palette(next, in: commands, usage: commandUsage).isEmpty {
                 draft += text
                 paletteHighlight = 0
                 return .consumed([.updateMarkedText, .showPanel])
             }
-            if c.isNumber, !query.isEmpty, case let name = query.lowercased() + text, paletteCommands.contains(where: { $0.name.hasPrefix(name) }) {
+            if c.isNumber, !query.isEmpty, case let name = query.lowercased() + text, commands.contains(where: { $0.name.hasPrefix(name) }) {
                 draft += text
                 paletteHighlight = 0
                 return .consumed([.updateMarkedText, .showPanel])
@@ -1983,7 +1950,7 @@ public final class Composer {
                 if let place = failureFixedIn { return .consumed(openFailureFix(place)) }
                 if activeCommand?.kind == .message { return .consumed(startAction().effects) }
                 return .consumed(activeCommand?.kind == .reminder ? backToDraft()
-                                 : finish(committing: selection == nil ? sentWords : "", typed: sentWords))
+                                 : finishWithTheWords())
             }
             if event.modifiers.subtracting(.capsLock) == .shift, phase == .choosing,
                refineRequest != nil || activeCommand?.kind == .convert {
@@ -2498,7 +2465,7 @@ public final class Composer {
         guard let engine else { return nil }
         if isLevelTwo { return isQuestionChat ? continueChat() : acceptInLevelTwo() }
         if oneAt != nil { return oneAtActionKey() }
-        if paletteQuery != nil { return paletteMatches.isEmpty ? nil : complete(paletteMatches, run: true) }
+        if palette != nil { return complete(paletteMatches, run: true) }
         guard draftCommand != nil else { return nil }
         if voice != .off { return actAfterVoice() }
         if let index = questionHighlight { return showSavedAnswer(at: index) }

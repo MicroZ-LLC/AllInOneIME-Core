@@ -196,7 +196,7 @@ extension Composer {
     }
 
     var frontRequest: String {
-        let text = draftCommand == nil ? String(draft.dropFirst(commandTrigger.count)) : sentText
+        let text = draftCommand == nil ? String(draft.dropFirst(commandTrigger.count)) : sentWords
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -245,7 +245,7 @@ extension Composer {
         attachAheadIfChosen()
         followFrontUse(final: true)
         guard case .front(.ready)? = attachment else { return typed }
-        if draftCommand?.kind == .convert { return FrontPointer.remainder(typed) }
+        if draftCommand?.kind == .convert { return keepingTheSecondName(of: typed, FrontPointer.remainder) }
         return FrontPointer.isOnlyPointer(typed) ? "" : typed
     }
 
