@@ -66,7 +66,7 @@ struct MagicChordAcceptanceTests {
             let host = Self.host()
             let before = host.outputs.count
             #expect(host.press(Self.chordKey), "the chord is the input method's")
-            #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit == "~",
+            #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit.isEmpty,
                     "document \(host.document.debugDescription), draft \(host.composer.draft.debugDescription), preedit \(host.preedit)")
             #expect(host.panel?.rows.isEmpty == false, "the commands are listed")
             #expect(Self.commits(host.outputs[before...]).isEmpty, "nothing is put into the field: \(Array(host.outputs[before...]))")
