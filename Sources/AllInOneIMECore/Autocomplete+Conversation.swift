@@ -12,9 +12,3 @@ extension Autocomplete {
         config.agentPageContext && Features.frontContext && offersCloud(config.provider)
     }
 }
-
-extension Autocomplete.Words {
-    public func destinationLines(_ config: Config) -> [String] {
-        destination(config).map { [$0] } ?? []
-    }
-}

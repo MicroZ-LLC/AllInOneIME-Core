@@ -252,18 +252,6 @@ public final class SessionTasks {
         consume(place.terminal ? Self.oneLine(stream) : stream, id: id)
     }
 
-    public func autocomplete(_ context: Autocomplete.Context, app: String?, id: Int, converter: Converter) {
-        start(.autocomplete) { post in
-            do {
-                let answer = try await converter.autocomplete(context, app: app)
-                post(.suggested(.answered(.success(answer), request: id)))
-            } catch {
-                guard !Task.isCancelled, !(error is CancellationError) else { return }
-                post(.suggested(.answered(.failure(error), request: id)))
-            }
-        }
-    }
-
     public func consume(_ stream: AsyncThrowingStream<ConversionUpdate, Error>, id: Int) {
         start(.request) { post in
             do {
