@@ -283,7 +283,7 @@ public struct Redaction: Sendable {
             var text = "", starts: [Int] = [], ends: [Int] = [], at = 0
             for character in original {
                 let length = String(character).utf16.count
-                let folded = character.isASCII ? String(character) : String(character).precomposedStringWithCompatibilityMapping
+                let folded = character.isASCII ? String(character) : Self.visible(character)
                 for _ in folded.utf16 {
                     starts.append(at)
                     ends.append(at + length)
@@ -292,6 +292,11 @@ public struct Redaction: Sendable {
                 at += length
             }
             (self.text, self.starts, self.ends) = (text, starts, ends)
+        }
+
+        private static func visible(_ character: Character) -> String {
+            let scalars = character.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }
+            return String(String.UnicodeScalarView(scalars)).precomposedStringWithCompatibilityMapping
         }
 
         func original(_ range: NSRange) -> NSRange {
