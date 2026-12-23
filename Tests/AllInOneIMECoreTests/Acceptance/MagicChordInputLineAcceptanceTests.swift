@@ -205,15 +205,15 @@ struct MagicChordInputLineAcceptanceTests {
 
     @Test func theCaretCountsALineBreak() async {
         await Chord.inEnglish {
-            let host = Self.opened(typing: "question ")
+            let host = Self.opened(typing: "note ")
             host.clipboard = .text("one\nt")
             host.press(Self.paste)
-            #expect(host.composer.draft == "~question one\nt", "the premise: a line break is pasted: \(host.composer.draft.debugDescription)")
+            #expect(host.composer.draft == "~note one\nt", "the premise: a line break is pasted: \(host.composer.draft.debugDescription)")
             host.type("wo")
-            let shown = "question › one" + Composer.lineBreak + "two"
+            let shown = "note › one" + Composer.lineBreak + "two"
             Self.expectLine(shown, host, "after the line break")
             for _ in 0..<4 { host.press(Self.left) }
-            Self.expectLine(shown, caret: "question › one".count, host, "back over the line break")
+            Self.expectLine(shown, caret: "note › one".count, host, "back over the line break")
         }
     }
 
