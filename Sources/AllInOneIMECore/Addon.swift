@@ -47,19 +47,12 @@ extension Config {
         addonCommands = used
         return true
     }
+}
 
-    @discardableResult
-    public static func writeUsedAddons(_ usage: CommandUsage, at url: URL = defaultURL) throws -> Bool {
-        let exists = FileManager.default.fileExists(atPath: url.path)
-        var config = exists ? try load(from: url) : .default
-        guard config.keepUsedAddons(usage), let kept = config.addonCommands else { return false }
-        guard exists else {
-            try config.write(to: url)
-            return true
-        }
-        try AIConfig.patchingFile(at: url) { file in
-            if file["addonCommands"] == nil { file["addonCommands"] = .array(kept.map { .string($0) }) }
-        }
-        return true
+extension SettingsStore {
+    public func keepUsedAddons(_ usage: CommandUsage) -> Bool {
+        guard canSave else { return false }
+        if config.keepUsedAddons(usage) { save() }
+        return saveError == nil
     }
 }

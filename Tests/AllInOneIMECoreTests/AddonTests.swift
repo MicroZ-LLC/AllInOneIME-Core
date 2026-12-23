@@ -55,14 +55,17 @@ struct AddonTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("config.json")
-        #expect(try !Config.writeUsedAddons(CommandUsage(), at: url) && !FileManager.default.fileExists(atPath: url.path))
+        #expect(SettingsStore(configURL: url).keepUsedAddons(CommandUsage()) && !FileManager.default.fileExists(atPath: url.path))
         try Data(#"{"mine": 1, "keyHints": false}"#.utf8).write(to: url)
-        #expect(try Config.writeUsedAddons(used("imessage"), at: url))
+        #expect(SettingsStore(configURL: url).keepUsedAddons(used("imessage")))
         let file = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
         #expect(file?["mine"] as? Int == 1 && file?["addonCommands"] as? [String] == ["imessage"] && file?.count == 3)
-        #expect(try !Config.writeUsedAddons(used("imessage"), at: url))
         let fresh = folder.appendingPathComponent("new.json")
-        #expect(try Config.writeUsedAddons(used("imessage"), at: fresh) && Config.load(from: fresh).hasAddon("imessage"))
+        #expect(SettingsStore(configURL: fresh).keepUsedAddons(used("imessage")))
+        #expect(try Config.load(from: fresh).hasAddon("imessage"))
+        try Data("not json".utf8).write(to: url)
+        #expect(!SettingsStore(configURL: url).keepUsedAddons(used("imessage")), "a file that can't be read is left, and tried again")
+        #expect(try String(contentsOf: url, encoding: .utf8) == "not json")
     }
 
     @Test func itsNameIsFreeUntilItIsInstalled() throws {
