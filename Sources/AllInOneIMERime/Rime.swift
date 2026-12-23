@@ -289,7 +289,7 @@ public final class RimeSession: PinyinEngine {
 
     private var unlearned = ""
     private var shiftTap = false
-    var typedDigit = false
+    var typedDigit = false, typesLetters = false
 
     func process(_ keycode: Int32, mask: Int32) -> Bool {
         guard enter() else { return false }
@@ -391,7 +391,7 @@ public final class RimeSession: PinyinEngine {
     }
 
     public func snapshot() -> EngineSnapshot {
-        var snap = EngineSnapshot()
+        var snap = EngineSnapshot(isAsciiMode: typesLetters)
         guard enter() else { return snap }
         defer { leave() }
         var status = RimeStatus()
@@ -399,6 +399,7 @@ public final class RimeSession: PinyinEngine {
         if api.pointee.get_status(id, &status) != 0 {
             snap.isComposing = status.is_composing != 0
             snap.isAsciiMode = status.is_ascii_mode != 0
+            typesLetters = snap.isAsciiMode
             _ = api.pointee.free_status(&status)
         }
         var context = RimeContext()
@@ -483,12 +484,6 @@ public final class RimeSession: PinyinEngine {
         guard enter() else { return }
         defer { leave() }
         api.pointee.clear_composition(id)
-    }
-
-    public func setAsciiMode(_ on: Bool) {
-        guard enter() else { return }
-        defer { leave() }
-        api.pointee.set_option(id, "ascii_mode", on ? 1 : 0)
     }
 
     static func characterOffset(utf8 offset: Int, in text: String) -> Int {
