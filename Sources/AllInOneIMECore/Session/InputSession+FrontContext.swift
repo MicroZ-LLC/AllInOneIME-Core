@@ -134,7 +134,7 @@ extension InputSession {
     }
 
     private func tellRepliesWithoutContext() {
-        guard composer.replyContext?.isIntentAlone == true else { return }
+        guard composer.replyContext?.isIntentAlone == true, notice != composer.messages.codeNotRun else { return }
         say(FrontContext.repliesWithoutContext(InterfaceWords(language: composer.messages.language)))
     }
 

@@ -188,7 +188,7 @@ extension Composer {
         }
         var response = requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
         if context.followUp { response.effects.append(.notice(FrontContext.followUp(InterfaceWords(language: messages.language)))) }
-        if isWithoutContext {
+        if isWithoutContext, !codeLeft {
             response.effects.append(.notice(FrontContext.repliesWithoutContext(InterfaceWords(language: messages.language))))
         }
         return response
