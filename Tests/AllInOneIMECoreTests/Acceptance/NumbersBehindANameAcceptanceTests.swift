@@ -19,8 +19,17 @@ struct NumbersBehindANameAcceptanceTests {
         ("张三（销售）/138 0013 8000", "张三（销售）/[PHONE_1]"), ("【张三】-138 0013 8000", "【张三】-[PHONE_1]"),
         ("“张三”/138 0013 8000", "“张三”/[PHONE_1]"),
     ]
+    static let behindAZero = [
+        ("二〇-13800138000", "二〇-[PHONE_1]"), ("三〇〇/138 0013 8000", "三〇〇/[PHONE_1]"), ("张三〇#13800138000", "张三〇#[PHONE_1]"),
+        ("〇.13800138000", "〇.[PHONE_1]"),
+    ]
+    static let behindARadical = [
+        ("李⻰/13800138000", "李⻰/[PHONE_1]"), ("张⻜-13800138000", "张⻜-[PHONE_1]"), ("小⻢#138 0013 8000", "小⻢#[PHONE_1]"),
+        ("⻩.13800138000", "⻩.[PHONE_1]"),
+    ]
     static let names = [
         "张三", "電話", "王芳女士", "テル", "サポートセンター", "でんわ", "田中さん", "佐々", "전화", "김민준", "José", "Иван", "สมชาย",
+        "张三〇", "〇",
     ]
     static let namesThatEndInACombiningMark = ["มานี", "प्रिया", "Jose\u{301}", "か\u{3099}"]
     static let closings = [
@@ -45,10 +54,13 @@ struct NumbersBehindANameAcceptanceTests {
         }
     }
 
-    @Test(arguments: named)
+    @Test(arguments: named + behindAZero)
     func theNumberIsHiddenToItsFirstDigit(_ text: String, _ wanted: String) throws {
         for (before, after) in [("", ""), ("Ann: ", " ok"), ("好的\n", "\nBob: ok")] { try Pairs.expectSent(before + text + after, before + wanted + after) }
     }
+
+    @Test(arguments: behindARadical)
+    func aNumberBehindANameCopiedFromAPDFIsHidden(_ text: String, _ wanted: String) throws { try Pairs.expectSent(text, wanted) }
 
     @Test(arguments: names + namesThatEndInACombiningMark, marks)
     func aNumberBehindANameAndAMarkIsHidden(_ name: String, _ mark: String) throws { try Self.expectHidden(behind: name + mark) }
