@@ -328,7 +328,7 @@ final class ESRig {
         } else {
             host.clipboard = .text(text)
             host.press(FakeHost.controlV)
-            host.settle(timeout: 2) { composer.draft.contains(text.prefix(4)) }
+            host.settle { composer.draft.contains(text.prefix(4)) }
         }
     }
 
@@ -338,7 +338,7 @@ final class ESRig {
         host.press(FakeHost.tab)
     }
 
-    func send(expecting count: Int = 1, timeout: TimeInterval = 5) {
+    func send(expecting count: Int = 1, timeout: TimeInterval = FakeHost.patience) {
         let before = providerRequests.count
         host.press(FakeHost.enter)
         host.settle(timeout: timeout) { !busy && providerRequests.count >= before + count }
@@ -354,7 +354,7 @@ final class ESRig {
     func pauseEnds() {
         clock.advance(3)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-        host.settle(timeout: 5) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+        host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
     }
 }
 

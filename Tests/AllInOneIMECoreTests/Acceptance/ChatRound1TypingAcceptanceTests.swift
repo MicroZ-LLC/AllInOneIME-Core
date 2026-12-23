@@ -74,14 +74,14 @@ extension OneAtAcceptanceTests {
         }
 
         func waitForFirstPart() -> Bool {
-            let started = host.settle(timeout: 10) { !model.requests.isEmpty && rounds.first?.answer == HeldModel.part(1) }
+            let started = host.settle { !model.requests.isEmpty && rounds.first?.answer == HeldModel.part(1) }
             questionLine = host.marked
             return started
         }
 
         func firstAnswerComesIn() -> Bool {
             model.finish(1)
-            return host.settle(timeout: 10) { composer.canRefine && rounds.first?.answer == HeldModel.whole(1) }
+            return host.settle { composer.canRefine && rounds.first?.answer == HeldModel.whole(1) }
         }
     }
 
@@ -140,11 +140,11 @@ extension OneAtAcceptanceTests {
             #expect(chat.model.requests.count == 1)
 
             chat.host.press(FakeHost.enter)
-            #expect(chat.host.settle(timeout: 10) { chat.model.requests.count == 2 }, "⏎ asked nothing: \(chat.model.requests.count) request(s)")
+            #expect(chat.host.settle { chat.model.requests.count == 2 }, "⏎ asked nothing: \(chat.model.requests.count) request(s)")
             #expect(chat.model.requests.count == 2)
             #expect(chat.model.requests.last?.prompt.contains("你好") == true, "asked: \(chat.model.requests.last?.prompt ?? "nil")")
             chat.model.finish(2)
-            #expect(chat.host.settle(timeout: 10) { chat.composer.canRefine && chat.rounds.count == 2 }, "rounds: \(chat.rounds)")
+            #expect(chat.host.settle { chat.composer.canRefine && chat.rounds.count == 2 }, "rounds: \(chat.rounds)")
             #expect(chat.rounds == [QuestionChat.Round(question: StreamingFirstAnswer.question, answer: HeldModel.whole(1)),
                                     QuestionChat.Round(question: "你好", answer: HeldModel.whole(2))])
             #expect(chat.nothingInsertedAndTheQuestionLineUnchanged, "in the field: \(chat.host.document), marked: \(chat.host.marked)")
@@ -172,9 +172,9 @@ extension OneAtAcceptanceTests {
             #expect(chat.nothingInsertedAndTheQuestionLineUnchanged, "in the field: \(chat.host.document), marked: \(chat.host.marked)")
 
             chat.host.press(FakeHost.enter)
-            #expect(chat.host.settle(timeout: 10) { chat.model.requests.count == 2 }, "⏎ asked nothing: \(chat.model.requests.count) request(s)")
+            #expect(chat.host.settle { chat.model.requests.count == 2 }, "⏎ asked nothing: \(chat.model.requests.count) request(s)")
             #expect(chat.model.requests.last?.prompt.contains("你好") == true, "asked: \(chat.model.requests.last?.prompt ?? "nil")")
-            #expect(chat.host.settle(timeout: 10) { chat.rounds.count == 2 }, "rounds: \(chat.rounds)")
+            #expect(chat.host.settle { chat.rounds.count == 2 }, "rounds: \(chat.rounds)")
             #expect(chat.rounds.map(\.question) == [StreamingFirstAnswer.question, "你好"])
             #expect(chat.nothingInsertedAndTheQuestionLineUnchanged, "in the field: \(chat.host.document), marked: \(chat.host.marked)")
         }

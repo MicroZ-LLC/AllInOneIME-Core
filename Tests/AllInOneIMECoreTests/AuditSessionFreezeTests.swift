@@ -171,7 +171,7 @@ struct AuditSessionFreezeTests {
         #expect(ended, "still answering 400 s after its last line about the turn (the idle time is \(ClaudeSessionManager.answerIdleTimeout))")
         let answer = got.withLock { $0 }
         #expect(answer?.answers == ["Half"] && answer?.error as? ClaudeSessionError == .noResponse, "\(String(describing: answer))")
-        #expect(process.terminated, "the stuck process wasn't ended")
+        #expect(await Timing.eventually { process.terminated }, "the stuck process wasn't ended")
     }
 
     #if os(macOS)
@@ -369,7 +369,7 @@ enum AuditChild {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name)
         try Data("#!/bin/sh\n\(body)\n".utf8).write(to: file)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        try RunnableFile.make(file)
         return file
     }
 

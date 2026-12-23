@@ -124,7 +124,7 @@ struct WarmingTests {
             let converter = converter(settings, succeededAt: ["https://api.anthropic.com:443"])
             let host = host(settings, session: http.session(), converter: converter)
             host.type("@hello")
-            #expect(host.settle(timeout: 5) { http.requests(host: server).count == 1 })
+            #expect(host.settle { http.requests(host: server).count == 1 })
             let head = try #require(http.requests(host: server).first)
             #expect(head.httpMethod == "HEAD" && head.url?.absoluteString == "https://\(server)/", "\(head.url?.absoluteString ?? "")")
             #expect(head.value(forHTTPHeaderField: "x-api-key") == nil && head.value(forHTTPHeaderField: "Authorization") == nil)
@@ -149,11 +149,11 @@ struct WarmingTests {
             let converter = converter(settings, succeededAt: origins)
             let host = host(settings, session: http.session(), converter: converter)
             host.type("@hello")
-            #expect(host.settle(timeout: 5) { http.requests(host: named).first?.httpMethod == "HEAD" })
+            #expect(host.settle { http.requests(host: named).first?.httpMethod == "HEAD" })
             settings.config.region = nil
             let unnamed = self.host(settings, session: http.session(), converter: converter)
             unnamed.type("@hello")
-            #expect(unnamed.settle(timeout: 5) { http.requests(host: last).first?.httpMethod == "HEAD" })
+            #expect(unnamed.settle { http.requests(host: last).first?.httpMethod == "HEAD" })
         }
     }
 
@@ -203,7 +203,7 @@ struct WarmingTests {
                             converter: converter(settings, succeededAt: ["https://\(server):443"]))
             host.appTypesKeys = true
             host.type("H")
-            #expect(host.settle(timeout: 5) { http.requests(host: server).count == 1 })
+            #expect(host.settle { http.requests(host: server).count == 1 })
             host.type("ello")
             answer(host)
             #expect(http.requests(host: server).count == 1)
@@ -227,7 +227,7 @@ struct WarmingTests {
             selected.document = "The report looks good"
             selected.selection = 0..<21
             selected.press(FakeHost.at)
-            #expect(selected.settle(timeout: 5) { http.requests(host: server).count == 1 }, "a selection's AI row")
+            #expect(selected.settle { http.requests(host: server).count == 1 }, "a selection's AI row")
         }
     }
 
@@ -302,7 +302,7 @@ struct WarmingTests {
             settings.config.anthropic.baseURL = nil
             let own = host(settings, session: http.session(), converter: converter)
             own.type("@hello")
-            #expect(own.settle(timeout: 5) { heads(anthropic) == 1 } && heads(openai) == 0)
+            #expect(own.settle { heads(anthropic) == 1 } && heads(openai) == 0)
         }
     }
 
@@ -327,11 +327,11 @@ struct WarmingTests {
                     $0.secureInputActive = { secure.withLock { $0 } }
                 }
                 host.type("@hello")
-                #expect(host.waitForAnswer(timeout: 5) { if case .task(_, .warmDue) = $0 { true } else { false } }, "\(change)")
+                #expect(host.waitForAnswer { if case .task(_, .warmDue) = $0 { true } else { false } }, "\(change)")
                 #expect(heads() == 0, "\(change): not before the session checked again")
                 make(settings, secure, host)
                 if change == "nothing" {
-                    #expect(host.settle(timeout: 5) { heads() == 1 }, "\(change)")
+                    #expect(host.settle { heads() == 1 }, "\(change)")
                 } else {
                     answer(host, for: 0.2)
                     #expect(heads() == 0, "\(change)")
@@ -364,7 +364,7 @@ struct WarmingTests {
                     answer(host, for: 0.3)
                     #expect(heads() == 0, "secure input came on before the start")
                 } else {
-                    #expect(host.settle(timeout: 5) { heads() == 1 }, "nothing changed")
+                    #expect(host.settle { heads() == 1 }, "nothing changed")
                 }
                 let ready = made.withLock { $0 }
                 #expect(ready.count == 1 && ready.first?.httpMethod == "HEAD" && ready.first?.url?.absoluteString == "https://\(server)/",

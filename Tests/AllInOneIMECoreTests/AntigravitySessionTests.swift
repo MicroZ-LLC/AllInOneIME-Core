@@ -34,7 +34,9 @@ struct AntigravitySessionTests {
         #expect(!driver.received(Data("{}".utf8)).events.contains(.failed(.notWebOnly, endsProcess: true)))
     }
 
-    func manager(_ fake: FakeClaude) -> ClaudeSessionManager { ClaudeSessionManager(backend: backend, launcher: fake) }
+    func manager(_ fake: FakeClaude) -> ClaudeSessionManager {
+        ClaudeSessionManager(backend: backend, launcher: fake, clock: ManualClock(), answerClock: ManualClock())
+    }
 
     @Test func filesChangedBetweenQuestionsEndTheProcessBeforeTheNextIsSent() async throws {
         let fake = FakeClaude()

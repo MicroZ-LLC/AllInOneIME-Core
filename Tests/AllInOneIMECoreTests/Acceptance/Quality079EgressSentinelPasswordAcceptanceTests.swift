@@ -85,7 +85,7 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
             rig.window.withLock { $0 = FrontContext(app: "Notes", source: .window(title: "Sign in", lines: ["Password", planted])) }
             rig.pick("question")
             rig.host.type("summarize this")
-            rig.host.settle(timeout: 3) { rig.host.panel?.rows.first?.comment.hasPrefix("Notes:") == true }
+            rig.host.settle { rig.host.panel?.rows.first?.comment.hasPrefix("Notes:") == true }
             rig.send()
         case .question, .agent, .note:
             rig.host.document = planted

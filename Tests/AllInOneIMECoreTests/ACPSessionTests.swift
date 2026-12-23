@@ -8,7 +8,7 @@ struct ACPSessionTests {
     var store: ClaudeSessionStore { ClaudeSessionStore(directory: folder, files: ACPBackend.kiro.files) }
 
     func manager(_ fake: FakeClaude) -> ClaudeSessionManager {
-        ClaudeSessionManager(backend: ACPBackend.kiro, launcher: fake, store: store)
+        ClaudeSessionManager(backend: ACPBackend.kiro, launcher: fake, store: store, clock: ManualClock(), answerClock: ManualClock())
     }
 
     func collect(_ stream: AsyncThrowingStream<String, Error>) async -> (answers: [String], error: Error?) {

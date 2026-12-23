@@ -34,14 +34,14 @@ struct Quality079SessionMCPLockAcceptanceTests {
             Thread.detachNewThread { session.stop() }
         }
         let warming = AuditCall { session.prewarm() }
-        try #require(await Timing.eventually(within: 10) { hold.entered }, "the start never made the MCP servers' files")
+        try #require(await Timing.eventually { hold.entered }, "the start never made the MCP servers' files")
         let settings = AuditCall { _ = session.availability }
         #expect(await settings.returned(within: 3), "reading availability waits while the start makes the MCP servers' files")
         let stop = AuditCall { session.stop() }
         #expect(await stop.returned(within: 3), "stop() waits while the start makes the MCP servers' files")
         hold.open()
         #expect(await warming.returned(within: 10), "the prewarm never returned")
-        #expect(await Timing.eventually(within: 10) { !session.isRunning && platform.allEnded },
+        #expect(await Timing.eventually { !session.isRunning && platform.allEnded },
                 "the process stopped while it started is left running")
     }
 
@@ -58,16 +58,16 @@ struct Quality079SessionMCPLockAcceptanceTests {
             Thread.detachNewThread { session.stop() }
         }
         let warming = AuditCall { session.prewarm() }
-        try #require(await Timing.eventually(within: 10) { hold.entered }, "the start never made the MCP servers' files")
+        try #require(await Timing.eventually { hold.entered }, "the start never made the MCP servers' files")
         holder.take()
-        try #require(await Timing.eventually(within: 10) { holder.taken != nil }, "the test's thread never tried the lock")
+        try #require(await Timing.eventually { holder.taken != nil }, "the test's thread never tried the lock")
         try #require(holder.taken == true, "the state lock is held while the start makes the MCP servers' files (3 s)")
         hold.open()
-        let written = await Timing.eventually(within: 10) { Self.holdsTheKey(mcpFile) }
+        let written = await Timing.eventually { Self.holdsTheKey(mcpFile) }
         #expect(written, "the MCP servers' file isn't written while the state lock is held elsewhere: its write waits for the lock")
         holder.release()
         #expect(await warming.returned(within: 10), "the prewarm never returned")
-        #expect(await Timing.eventually(within: 10) { session.isRunning }, "no process was started once the lock was let go")
+        #expect(await Timing.eventually { session.isRunning }, "no process was started once the lock was let go")
     }
 
     static func stateLock(of session: ClaudeSessionManager) -> NSLock? {
@@ -99,13 +99,13 @@ struct Quality079SessionMCPLockAcceptanceTests {
             Thread.detachNewThread { session.stop() }
         }
         let warming = AuditCall { session.prewarm() }
-        try #require(await Timing.eventually(within: 10) { before.entered }, "the prewarm's start never read the MCP servers")
+        try #require(await Timing.eventually { before.entered }, "the prewarm's start never read the MCP servers")
         let stop = AuditCall { session.stop() }
         try #require(await stop.returned(within: 5), "stop() waits for the prewarm's start")
         let asking = AuditCall { stream.withLock { $0 = session.ask("q", in: nil) } }
-        try #require(await Timing.eventually(within: 10) { after.entered }, "the question's start never read the MCP servers")
+        try #require(await Timing.eventually { after.entered }, "the question's start never read the MCP servers")
         after.open()
-        try #require(await Timing.eventually(within: 10) { fake.processes.contains { $0.messages == ["q"] } },
+        try #require(await Timing.eventually { fake.processes.contains { $0.messages == ["q"] } },
                      "no process was started for the question")
         before.open()
         #expect(await warming.returned(within: 10), "the prewarm never returned")

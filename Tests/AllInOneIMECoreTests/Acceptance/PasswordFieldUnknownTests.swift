@@ -103,7 +103,7 @@ fileprivate struct PWUnknownField {
 
     @discardableResult
     func requests(expected: Bool) -> [String] {
-        host.settle(timeout: expected ? 5 : 0.4) { expected && !model.requests.isEmpty }
+        host.settle(timeout: expected ? FakeHost.patience : 0.4) { expected && !model.requests.isEmpty }
         return model.texts
     }
 

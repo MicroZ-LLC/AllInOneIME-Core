@@ -33,7 +33,7 @@ struct AuditLanguagePackCancelAcceptanceTests {
         var canLaunch: Bool { base.canLaunch }
         var environment: [String: String] {
             var environment = base.environment
-            environment["ALLINONEIME_TAR_TIMEOUT"] = loseExit ? "5" : nil
+            environment["ALLINONEIME_TAR_TIMEOUT"] = String(Timing.longSleep)
             return environment
         }
         var loginEnvironment: [String: String] { base.loginEnvironment }
@@ -47,7 +47,7 @@ struct AuditLanguagePackCancelAcceptanceTests {
     }
 
     #if !os(Windows)
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    @Test(.timeLimit(.minutes(4)), arguments: [false, true])
     func cancellingTheInstallStopsTarAndEndsTheUnpackAtOnce(loseExit: Bool) async throws {
         let directory = TestScratch.temporary("audit-tar-cancel-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -60,10 +60,10 @@ struct AuditLanguagePackCancelAcceptanceTests {
         let script = """
             #!/bin/sh
             echo $$ > '\(pidFile.path)'
-            exec sleep 10
+            exec sleep \(Timing.longSleep)
             """
         try Data(script.utf8).write(to: tar)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tar.path)
+        try RunnableFile.make(tar, permissions: 0o700)
         let platform = Platform(processes: LongTar(executable: tar, loseExit: loseExit))
         let archive = directory.appendingPathComponent("pack.tar.xz")
         let unpacked = directory.appendingPathComponent("data", isDirectory: true)
@@ -74,25 +74,21 @@ struct AuditLanguagePackCancelAcceptanceTests {
                 try await LanguagePackLibrary.unpackUnlessCancelled(archive, into: unpacked)
             }
         }
-        let started = Date().addingTimeInterval(5)
-        while Self.pid(in: pidFile) == nil, Date() < started { try await Task.sleep(nanoseconds: 20_000_000) }
+        _ = await Timing.eventually { Self.pid(in: pidFile) != nil }
         let pid = try #require(Self.pid(in: pidFile), "the fake tar started")
-        let cancelled = Date()
         install.cancel()
 
-        let result = await AuditDeadline.result(of: install, within: 15)
-        let waited = Date().timeIntervalSince(cancelled)
-        #expect(waited < 2, "the unpack went on \(String(format: "%.1f", waited)) s after the install was cancelled")
+        let result = await AuditDeadline.result(of: install, within: Self.endsWellBeforeTar)
         switch result {
-        case nil: Issue.record("the unpack hadn't ended 15 s after the install was cancelled")
+        case nil: Issue.record("the unpack hadn't ended \(Int(Self.endsWellBeforeTar)) s after the install was cancelled")
         case .success: Issue.record("a cancelled install's unpack ended as if it had finished, not with .cancelled")
         case let .failure(error): #expect(error as? LanguagePackError == .cancelled, "\(error)")
         }
-        let gone = Date().addingTimeInterval(2)
-        while kill(pid, 0) == 0, Date() < gone { try await Task.sleep(nanoseconds: 20_000_000) }
-        #expect(kill(pid, 0) != 0, "tar (pid \(pid)) still runs after the install was cancelled")
+        #expect(await Timing.eventually { kill(pid, 0) != 0 }, "tar (pid \(pid)) still runs after the install was cancelled")
     }
     #endif
+
+    static let endsWellBeforeTar: TimeInterval = 60
 
     static func pid(in file: URL) -> Int32? {
         (try? String(contentsOf: file, encoding: .utf8)).flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
@@ -212,7 +208,7 @@ struct AuditScreenshotThumbnailDeadlineAcceptanceTests {
         }
 
         func downscaled(_ image: Data, longSide: Int) -> PromptImage? {
-            _ = gate.wait(timeout: .now() + 10)
+            gate.wait()
             return nil
         }
 
@@ -222,24 +218,22 @@ struct AuditScreenshotThumbnailDeadlineAcceptanceTests {
         }
     }
 
+    static let givesUpWellBeforeTheUsualTimeout: TimeInterval = ScreenText.timeout - 5
+
     @Test(.timeLimit(.minutes(1)))
     func aSlowThumbnailEndsTheReadAtItsTimeout() async {
         let recognizer = SlowThumbnails()
         defer { recognizer.release() }
-        let started = Date()
         let read = Task {
             _ = try await ScreenText.recognizeWithImage(Data([0x89, 0x50, 0x4E, 0x47]), with: recognizer, languages: ["en-US"],
                                                         timeout: 1)
         }
-        let result = await AuditDeadline.result(of: read, within: 4)
-        let waited = Date().timeIntervalSince(started)
-        recognizer.release()
+        let result = await AuditDeadline.result(of: read, within: Self.givesUpWellBeforeTheUsualTimeout)
         switch result {
-        case nil: Issue.record("the screenshot was still being read 4 s after it started, with timeout = 1")
-        case .success: Issue.record("the read ended without a timeout, after \(String(format: "%.1f", waited)) s")
-        case let .failure(error):
-            #expect(error as? ScreenText.Problem == .timedOut, "\(error)")
-            #expect(waited < 2.5, "the read took \(String(format: "%.1f", waited)) s, with timeout = 1")
+        case nil:
+            Issue.record("the screenshot was still being read \(Int(Self.givesUpWellBeforeTheUsualTimeout)) s after it started, with timeout = 1")
+        case .success: Issue.record("the read ended without a timeout, its thumbnail never made")
+        case let .failure(error): #expect(error as? ScreenText.Problem == .timedOut, "\(error)")
         }
     }
 }

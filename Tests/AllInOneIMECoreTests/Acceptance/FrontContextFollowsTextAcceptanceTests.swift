@@ -76,7 +76,8 @@ struct FrontContextFollowsTextAcceptanceTests {
         let field = Field(Shell(Suite.window), english: true)
         request.write(field)
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
-        await field.wait(1.0)
+        #expect(await field.settle { field.shell.reads > 0 }, "never read")
+        await field.wait(0.5)
         #expect(field.shell.reads == 1, "read \(field.shell.reads) times")
         #expect(!Rig.panels(field).contains { Rig.texts($0).first == Rig.second }, "the second row was first on the way")
         let sent = await field.returnSends()?.prompt

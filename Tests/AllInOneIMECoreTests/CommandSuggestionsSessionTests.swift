@@ -25,7 +25,7 @@ struct CommandSuggestionsSessionTests {
                 \(body)
                 """
             try Data(text.utf8).write(to: script)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+            try RunnableFile.make(script)
         }
 
         deinit { try? FileManager.default.removeItem(at: folder) }

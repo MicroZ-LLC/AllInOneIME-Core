@@ -78,7 +78,7 @@ struct Review078GapsTests {
             for try await update in stream { last = update }
             return last
         }
-        let asked = await Timing.eventually(within: 10) { fake.processes.contains { !$0.messages.isEmpty } }
+        let asked = await Timing.eventually { fake.processes.contains { !$0.messages.isEmpty } }
         let process = try #require(fake.last)
         if asked {
             process.started()

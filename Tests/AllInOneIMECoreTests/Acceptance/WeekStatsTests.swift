@@ -84,7 +84,7 @@ struct WeekStatsTests {
                 let field = host(stats, custom: [own], plugins: [plugin], scripts: [script])
                 field.type(command)
                 field.press(FakeHost.enter)
-                #expect(field.settle(timeout: 5) { stats.snapshot(for: .current).commandCount == index + 1 })
+                #expect(field.settle { stats.snapshot(for: .current).commandCount == index + 1 })
             }
             let week = stats.snapshot(for: .current)
             #expect(Dictionary(uniqueKeysWithValues: week.topCommands.map { ($0.id, $0.count) }) ==

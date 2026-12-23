@@ -64,7 +64,7 @@ struct EnglishWordsInRequestTests {
         startQuestion(host)
         host.type("what is rust")
         host.press(FakeHost.enter)
-        try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
+        try #require(host.settle { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
         try toChinese(host)
         return host
     }

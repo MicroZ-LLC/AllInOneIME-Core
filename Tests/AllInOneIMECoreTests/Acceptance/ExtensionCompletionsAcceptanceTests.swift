@@ -488,7 +488,7 @@ struct ExtensionCompletionsAcceptanceTests {
             field.type("TKT-1")
             #expect(field.settle(timeout: Self.wait) { world.events.contains("start tickets load") }, "\(world.events)")
             let started = Date()
-            #expect(field.settle(timeout: 22) { world.status(command)?.error?.isEmpty == false },
+            #expect(field.settle { world.status(command)?.error?.isEmpty == false },
                     "stopped, a failure: \(String(describing: world.status(command)))")
             #expect(Date().timeIntervalSince(started) < 21.5, "within 20 s (\(Date().timeIntervalSince(started)) s)")
             #expect(!world.events.contains("end tickets load"), "\(world.events)")

@@ -32,7 +32,7 @@ struct Issue71Tests {
             #expect(host.session.passwordField == .no)
             #expect(!aiRows(host).isEmpty, "normal field still offers an AI row")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 2) { !model.requests.isEmpty }, "normal field starts the selected AI row")
+            #expect(host.settle { !model.requests.isEmpty }, "normal field starts the selected AI row")
             #expect(model.requests.contains { PasswordFieldRig.requestText($0).contains("abc123") },
                     "normal field sends the text after @")
         }
@@ -64,7 +64,7 @@ struct Issue71Tests {
             #expect(host.composer.draft == "Qwerty" && host.document.isEmpty,
                     "normal field collects the text for translation")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 2) { !model.requests.isEmpty }, "normal field starts a translation request")
+            #expect(host.settle { !model.requests.isEmpty }, "normal field starts a translation request")
             #expect(model.requests.contains { PasswordFieldRig.requestText($0).contains("Qwerty") },
                     "normal translation sends the typed text")
         }
@@ -145,7 +145,7 @@ struct Issue71Tests {
             let host = lookupHost(password: false, file: file)
             typeLookup(in: host)
             #expect(host.session.passwordField == .no)
-            #expect(host.settle(timeout: 2) { (try? String(contentsOf: marker, encoding: .utf8)) == "abc123" },
+            #expect(host.settle { (try? String(contentsOf: marker, encoding: .utf8)) == "abc123" },
                     "a normal field passes its query to the suggestion script")
         }
     }

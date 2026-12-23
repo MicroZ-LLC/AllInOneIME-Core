@@ -41,7 +41,7 @@ struct ReturnWhileSelectionIsReadTests {
     }
 
     func expectImprovedOnce(_ field: Field, _ way: String) {
-        #expect(field.host.settle(timeout: 5) { !field.model.requests.isEmpty }, "\(way): runs on the selection")
+        #expect(field.host.settle { !field.model.requests.isEmpty }, "\(way): runs on the selection")
         quiet(field)
         #expect(field.composer.isLevelTwo && field.composer.activeCommand == .improve, "\(way): \(field.composer.draft)")
         #expect(field.model.requests.count == 1, "\(way): once: \(field.model.requests.count)")
@@ -156,7 +156,7 @@ struct ReturnWhileSelectionIsReadTests {
             field.host.press(FakeHost.enter)
             expectStillWaiting(field, draft: "@hello", "Return twice")
             field.host.selectionReadsGiveUp()
-            #expect(field.host.settle(timeout: 5) { !field.model.requests.isEmpty })
+            #expect(field.host.settle { !field.model.requests.isEmpty })
             quiet(field)
             #expect(field.composer.isLevelTwo && field.composer.activeCommand == .question)
             #expect(field.model.requests.count == 1, "\(field.model.requests.count)")

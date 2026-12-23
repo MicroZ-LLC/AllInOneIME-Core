@@ -30,15 +30,16 @@ struct FrontContextAskRowsAcceptanceTests {
     @Test func r10_1_readAfterATypingPauseNotPerKey() async throws {
         let field = Field(Shell(Suite.window), english: true)
         field.type("@what")
+        var typed = Date()
         for character in " about it" {
+            typed = Date()
             field.type(String(character))
             await field.wait(0.15)
             #expect(field.shell.asks == 0, "read while keys came 0.15 s apart: asked \(field.shell.asks)")
         }
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
-        let typed = Date()
         #expect(await field.settle { field.shell.reads == 1 }, "not read after the pause")
-        #expect(Date().timeIntervalSince(typed) >= 0.3, "read \(Date().timeIntervalSince(typed)) s after the last key")
+        #expect(Date().timeIntervalSince(typed) >= 0.45, "read \(Date().timeIntervalSince(typed)) s after the last key")
         await field.wait(Rig.quiet)
         #expect(field.shell.asks == 1 && field.shell.reads == 1, "asked \(field.shell.asks), read \(field.shell.reads)")
         #expect(field.model.requests.isEmpty, "sent: \(Rig.prompts(field))")
