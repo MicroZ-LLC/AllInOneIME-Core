@@ -127,7 +127,7 @@ extension ChatTranscript {
 }
 
 extension Prompt {
-    public static let replyVersion = 6
+    public static let replyVersion = 7
 
     public static let replyWithoutContext = """
         There is no conversation this time, only what the user wants to say: write 3 different ways of saying it, each ready \
@@ -145,7 +145,8 @@ extension Prompt {
 
     static func replyFollowUp(in tag: String) -> String {
         "The latest message in <\(tag)> is the user's own: write 3 follow-ups to it, what "
-            + "the user would send next after it, not replies to the messages before it."
+            + "the user would send next after it, not replies to the messages before it. The user wrote it and nobody has "
+            + "answered yet: go on from it as its writer, never thank for it, confirm it or answer it."
     }
 
     private static let replyParts: [(tag: String, meaning: String)] = [

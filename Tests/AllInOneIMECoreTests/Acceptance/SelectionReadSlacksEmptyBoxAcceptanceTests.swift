@@ -68,7 +68,7 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
         let telling: Telling
 
         init(_ place: Place = .slack, _ magicKey: MagicKey = .at, actionKey: ActionKey = .enter, telling: Telling = .afterTheKey,
-             toldWithTheKey: Range<Int>? = nil) {
+             toldWithTheKey: Range<Int>? = nil, noAI: Bool = false) {
             var config = Config.default
             config.uiLanguage = "en"
             config.provider = .apple
@@ -76,6 +76,7 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
             config.actionKey = actionKey
             config.outputLanguages = [.english]
             config.customCommands = [FailedCommandKeepsUnreadSelectionAcceptanceTests.program]
+            if noAI { config.changeProfile(for: BlankSelectionAcceptanceTests.slack) { $0.noAI = true } }
             if magicKey == .combination {
                 config.magicChord = GearKeepsTextAcceptanceTests.chord
             } else {

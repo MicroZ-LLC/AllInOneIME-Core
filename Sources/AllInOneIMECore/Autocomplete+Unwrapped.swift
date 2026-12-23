@@ -6,7 +6,7 @@ extension Autocomplete {
     static func unwrapped(_ raw: String) -> String {
         var text = told(raw).replacingOccurrences(of: "\r\n", with: "\n")
         if text.contains("```") {
-            text = text.split(separator: "\n", omittingEmptySubsequences: false).filter { !isFenceLine($0) }.joined(separator: "\n")
+            text = text.split(separator: "\n", omittingEmptySubsequences: false).map { isFenceLine($0) ? "" : $0 }.joined(separator: "\n")
         }
         for tag in tags { text = text.replacingOccurrences(of: tag, with: "") }
         return text
@@ -26,15 +26,23 @@ extension Autocomplete {
         (1..<mark.count).last { text.hasSuffix(mark.prefix($0)) } ?? 0
     }
 
-    static let joiningWords: Set<String> = ["and", "&", "or", "to", "/", "…", "...", "和", "与", "及", "到", "、"]
+    static let wordsToGive = "the words that come right after the caret"
+
+    private static let joiningWords: Set<String> = [
+        "", "and", "or", "to", "und", "et", "y", "e", "と", "和", "与", "與", "及", "到", wordsToGive,
+    ]
+
+    static func onlyJoins(_ text: String) -> Bool {
+        !text.allSatisfy(\.isWhitespace) && joiningWords.contains(text.trimmingCharacters(in: .alphanumerics.inverted).lowercased())
+    }
 
     static func pastTheNaming(_ raw: String) -> String? {
         guard let first = raw.range(of: opening, options: .literal)?.lowerBound,
               raw[..<first].contains(where: { $0.isLetter || $0.isNumber }) else { return raw }
         var rest = raw[first...]
-        while let start = rest.range(of: opening, options: .literal)?.upperBound {
-            guard let end = rest[start...].range(of: closing, options: .literal) else { return nil }
-            guard joiningWords.contains(rest[start..<end.lowerBound].trimmingCharacters(in: .whitespaces).lowercased()) else { return String(rest) }
+        while let end = rest.range(of: closing, options: .literal) {
+            if let start = rest[..<end.lowerBound].range(of: opening, options: [.literal, .backwards]),
+               !onlyJoins(String(rest[start.upperBound..<end.lowerBound])) { return String(rest[start.lowerBound...]) }
             rest = rest[end.upperBound...]
         }
         return nil
@@ -43,19 +51,38 @@ extension Autocomplete {
     public static func isEnough(_ answer: String, inForm: Bool = false, before: String = "") -> Bool {
         guard let raw = afterThoughts(answer).flatMap({ inForm ? pastTheNaming($0) : $0 }) else { return false }
         if raw.range(of: closing, options: .literal) != nil { return true }
-        if inForm, !opens(raw) { return false }
-        guard let told = Self.answer(in: raw) else { return false }
-        let body = told.drop { $0.isWhitespace || $0.isNewline }
-        if body.contains(where: \.isNewline) { return true }
-        guard let text = behindTheEcho(String(body), before: before) else { return false }
-        if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(text) { return true }
+        if inForm, !opens(raw) || holdsAThoughtsTag(raw) { return false }
+        guard let told = Self.answer(in: raw), let text = behindTheEcho(told, before: before) else { return false }
+        if text.contains(where: \.isNewline) { return true }
+        if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) { return true }
         return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
     }
 
-    private static func behindTheEcho(_ text: String, before: String) -> String? {
-        let there = before.suffix(200)
-        guard text.count >= 3, there.contains(text.prefix(8)) else { return text }
-        return there.contains(text) ? nil : String(droppingEcho(text, before: before).drop { $0 == " " })
+    private static func behindTheEcho(_ told: String, before: String) -> String? {
+        let text = String(told.drop(while: \.isWhitespace)), said = withoutOpeningQuote(text[...])
+        if !said.isEmpty, before.suffix(200).contains(said) { return nil }
+        let rest = droppingEcho(text, before: before)
+        return rest.count < text.count ? String(rest.drop { $0 == " " }) : text
+    }
+
+    static func droppingEcho(_ line: String, before: String) -> String {
+        let answer = line.drop { $0 == " " }, candidate = withoutOpeningQuote(answer), tail = before.suffix(200)
+        guard tail.contains(candidate.prefix(2)) else { return line }
+        var length = min(candidate.count, tail.count)
+        while length > 0 {
+            let prefix = candidate.prefix(length)
+            let enough = prefix.count >= 8 || prefix.filter(\.isWide).count >= 3 || prefix.count == 2 && prefix.last.map("。！？".contains) == true
+            if enough, tail.hasSuffix(prefix) {
+                return String(answer.count == candidate.count ? candidate.dropFirst(length) : withoutClosingQuote(candidate.dropFirst(length)))
+            }
+            length -= 1
+        }
+        return line
+    }
+
+    static func behindRepeatedLines(_ text: String, before: String) -> String {
+        let said = text.drop(while: \.isWhitespace), rest = said.contains(where: \.isNewline) ? droppingEcho(String(said), before: before) : text
+        return said.dropLast(rest.count).contains(where: \.isNewline) ? rest : text
     }
 
     private static func mayGoOn(_ text: String) -> Bool {
