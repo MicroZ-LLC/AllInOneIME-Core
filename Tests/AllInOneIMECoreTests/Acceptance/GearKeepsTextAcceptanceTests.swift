@@ -311,3 +311,314 @@ struct GearKeepsTextAcceptanceTests {
         }
     }
 }
+
+extension GearKeepsTextAcceptanceTests {
+    enum MagicKey: CaseIterable {
+        case character
+        case combination
+
+        var event: KeyEvent { self == .character ? FakeHost.at : MagicChordAcceptanceTests.chordKey }
+
+        func asTyped(_ sentence: String) -> String { self == .character ? "@" + sentence : sentence }
+    }
+
+    enum ToldRange {
+        case untold
+        case empty
+        case notEmpty
+    }
+
+    enum ReadEnd: CaseIterable {
+        case findsText
+        case findsTextWhereNoneWasTold
+        case findsNothing
+        case givesUpOnASelection
+
+        var selected: Bool { self != .findsNothing }
+        var told: ToldRange { self == .findsText || self == .givesUpOnASelection ? .notEmpty : .empty }
+
+        func land(_ host: FakeHost) {
+            if self == .givesUpOnASelection { host.selectionReadsGiveUp() } else { host.answerFieldReads() }
+        }
+    }
+
+    enum WaitingRow: CaseIterable {
+        case returnKey
+        case tab
+        case click
+
+        func start(_ host: FakeHost) {
+            switch self {
+            case .returnKey: host.press(FakeHost.enter)
+            case .tab: host.press(FakeHost.tab)
+            case .click: host.send(.pick(0))
+            }
+        }
+    }
+
+    enum SecureWay: CaseIterable {
+        case sameField
+        case anotherField
+    }
+
+    struct Scene {
+        let host: FakeHost
+        let model: OneAtKeyAloneTests.Model
+        let engine: FakeEngine
+        let told: FieldContext
+        let magicKey: MagicKey
+        let document: String
+        let selection: Range<Int>?
+
+        func type(_ text: String) {
+            var later = told
+            later.selectionFollows = false
+            for character in text {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                host.press(key, with: later)
+            }
+        }
+
+        func documentHolding(_ sentence: String) -> String {
+            GearKeepsTextAcceptanceTests.before + magicKey.asTyped(sentence) + GearKeepsTextAcceptanceTests.after
+        }
+    }
+
+    private func scene(_ magicKey: MagicKey, told range: ToldRange, selected: Bool, reads: Bool = false, terminal: Bool = false,
+                       chinese: Bool = false, adjust: (inout Config) -> Void = { _ in }) throws -> Scene {
+        var config = Config.default
+        config.uiLanguage = "en"
+        config.provider = .apple
+        config.magicChord = magicKey == .combination ? Self.chord : nil
+        adjust(&config)
+        let settled = config, engine = FakeEngine(), model = OneAtKeyAloneTests.Model()
+        var services = SessionServices(converter: Converter(loadConfig: { settled }, loadJargon: { _ in [] }, appleModel: model),
+                                       loadSettings: { settled })
+        services.levelOne = { .engine(engine) }
+        services.programInstalled = { _ in true }
+        let usage = Locked(initialState: CommandUsage())
+        services.loadCommandUsage = { usage.withLock { $0 } }
+        services.saveCommandUsage = { saved in usage.withLock { $0 = saved } }
+        let host = FakeHost(services: services)
+        host.app = Self.editor
+        host.terminal = terminal
+        host.focus()
+        host.composer.setInputMode(chinese ? .chinese : .english)
+        let start = (Self.before as NSString).length
+        host.document = Self.before + (selected ? Self.selected : "") + Self.after
+        host.caretOffset = start
+        host.selection = selected ? start..<start + (Self.selected as NSString).length : nil
+        host.selectionReadsWait = true
+        var told = host.context
+        told.selection = nil
+        told.selectionFollows = reads
+        switch range {
+        case .untold: told.selectedRange = nil
+        case .empty: told.selectedRange = start..<start
+        case .notEmpty: try #require(told.selectedRange?.isEmpty == false)
+        }
+        let scene = Scene(host: host, model: model, engine: engine, told: told, magicKey: magicKey,
+                          document: host.document, selection: host.selection)
+        host.press(magicKey.event, with: told)
+        try #require(host.composer.oneAt != nil && host.composer.selection == nil)
+        try #require(host.composer.selectionPending == reads && host.selectionReads.count == (reads ? 1 : 0))
+        return scene
+    }
+
+    private func clickGear(_ scene: Scene) throws {
+        try #require(scene.host.panel?.showsSettings == true)
+        scene.host.send(.openSettings)
+    }
+
+    private func expectNothingWentIn(_ scene: Scene, _ note: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        expectSettingsOpenedOnce(scene.host, document: scene.document, note, sourceLocation: sourceLocation)
+        #expect(scene.host.selection == scene.selection, "\(note)", sourceLocation: sourceLocation)
+    }
+
+    private func expectTheSentenceWentIn(_ scene: Scene, _ sentence: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        expectSettingsOpenedOnce(scene.host, document: scene.documentHolding(sentence), sentence, sourceLocation: sourceLocation)
+    }
+
+    private func expectNoRowRan(_ scene: Scene, _ note: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        scene.host.settle(timeout: 0.2) { false }
+        #expect(scene.model.requests.isEmpty, "\(note): \(scene.model.requests.count)", sourceLocation: sourceLocation)
+        #expect(!scene.host.composer.isLevelTwo && scene.host.composer.draftCommand == nil, "\(note)", sourceLocation: sourceLocation)
+        #expect(scene.host.platformActions.isEmpty && scene.host.openedAgents.isEmpty && scene.host.copied.isEmpty, "\(note)",
+                sourceLocation: sourceLocation)
+    }
+
+    @Test(arguments: sentences, MagicKey.allCases)
+    func theGearPutsNothingInWhenARangeIsToldWithoutItsText(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(magicKey, told: .notEmpty, selected: true)
+            scene.type(sentence)
+            try clickGear(scene)
+            expectNothingWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: sentences, MagicKey.allCases)
+    func theGearPutsNothingInWhenNoRangeIsTold(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            for selected in [true, false] {
+                let scene = try scene(magicKey, told: .untold, selected: selected)
+                scene.type(sentence)
+                try clickGear(scene)
+                expectNothingWentIn(scene, "\(sentence), selected: \(selected)")
+            }
+        }
+    }
+
+    @Test(arguments: sentences, MagicKey.allCases)
+    func theGearPutsNothingInWhenTheReadOfAToldRangeFoundNothing(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(magicKey, told: .notEmpty, selected: true, reads: true)
+            scene.host.selectionReadsGiveUp()
+            try #require(!scene.host.composer.selectionPending)
+            scene.type(sentence)
+            try clickGear(scene)
+            expectNothingWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: sentencesWithoutASpace, MagicKey.allCases)
+    func theWaitingGearPutsNothingInWhenTheReadOfAToldRangeFindsNothing(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(magicKey, told: .notEmpty, selected: true, reads: true)
+            scene.type(sentence)
+            try clickGear(scene)
+            #expect(scene.host.document == scene.document, "\(sentence): before the read lands")
+            scene.host.selectionReadsGiveUp()
+            expectNothingWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: sentences, MagicKey.allCases)
+    func theGearLeavesTheSentenceWhenAnEmptyRangeIsTold(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(magicKey, told: .empty, selected: false)
+            scene.type(sentence)
+            try clickGear(scene)
+            expectTheSentenceWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: sentences, MagicKey.allCases)
+    func withTheSelectedTextOffTheGearPutsNothingInWhenARangeIsTold(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(magicKey, told: .notEmpty, selected: true) { $0.useSelection = false }
+            scene.type(sentence)
+            try clickGear(scene)
+            expectNothingWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: sentences)
+    func withTheSelectedTextOffTheGearLeavesTheSentenceWhenAnEmptyRangeIsTold(_ sentence: String) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(.character, told: .empty, selected: false) { $0.useSelection = false }
+            scene.type(sentence)
+            try clickGear(scene)
+            expectTheSentenceWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: sentences, MagicKey.allCases)
+    func inATerminalThatTellsNoRangeTheGearLeavesTheSentence(_ sentence: String, _ magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            let scene = try scene(magicKey, told: .untold, selected: false, terminal: true)
+            scene.type(sentence)
+            try clickGear(scene)
+            expectTheSentenceWentIn(scene, sentence)
+        }
+    }
+
+    @Test(arguments: WaitingRow.allCases, ReadEnd.allCases)
+    func theGearTakesTheWaitingRowsPlace(_ row: WaitingRow, _ end: ReadEnd) async throws {
+        try await withInterfaceLanguage("en") {
+            for magicKey in MagicKey.allCases {
+                for sentence in Self.sentencesWithoutASpace {
+                    let note = "\(sentence), \(magicKey)"
+                    let scene = try scene(magicKey, told: end.told, selected: end.selected, reads: true)
+                    scene.type(sentence)
+                    row.start(scene.host)
+                    try #require(scene.host.composer.selectionPending && scene.host.composer.parkedForSelection != nil, "\(note)")
+                    try clickGear(scene)
+                    #expect(scene.host.document == scene.document, "\(note): before the read lands")
+                    #expect(end.told == .notEmpty || scene.host.settingsOpened.isEmpty, "\(note): the gear waits for the read")
+                    end.land(scene.host)
+                    expectNoRowRan(scene, note)
+                    if end == .findsNothing { expectTheSentenceWentIn(scene, sentence) } else { expectNothingWentIn(scene, note) }
+                }
+            }
+        }
+    }
+
+    @Test(arguments: WaitingRow.allCases, ReadEnd.allCases)
+    func theGearDropsTheWaitingRowOfAShortWord(_ row: WaitingRow, _ end: ReadEnd) async throws {
+        try await withInterfaceLanguage("en") {
+            for magicKey in MagicKey.allCases {
+                let scene = try scene(magicKey, told: end.told, selected: end.selected, reads: true)
+                scene.type("hello")
+                row.start(scene.host)
+                try #require(scene.host.composer.selectionPending && scene.host.composer.parkedForSelection != nil, "\(magicKey)")
+                try clickGear(scene)
+                end.land(scene.host)
+                expectNoRowRan(scene, "\(magicKey)")
+                expectNothingWentIn(scene, "\(magicKey)")
+            }
+        }
+    }
+
+    @Test(arguments: [("zhongguoren", ""), ("yu", "zhongguoren")], [true, false])
+    func theGearPutsNothingInWhenAShapeCodeTapEndedTheRead(_ typed: (before: String, after: String), _ selected: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            for magicKey in MagicKey.allCases {
+                let note = "\(typed), \(magicKey)"
+                let scene = try scene(magicKey, told: selected ? .notEmpty : .empty, selected: selected, reads: true, chinese: true) {
+                    $0.setOrder([Language.chinese, .english])
+                    $0.shapeCode = "moqi"
+                    $0.actionKey = .optionSpace
+                }
+                scene.type(typed.before)
+                try #require(scene.host.composer.selectionPending && scene.host.composer.engineState.isComposing, "\(note)")
+                scene.host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: 1))
+                scene.host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: 1.1))
+                try #require(scene.engine.keys.contains { $0.keycode == 0x60 }, "\(note): the tap typed no shape code")
+                try #require(!scene.host.composer.selectionPending, "\(note): the tap left the read open")
+                scene.type(typed.after)
+                try #require(scene.engine.rawInput.count > 8, "\(note): \(scene.engine.rawInput)")
+                try clickGear(scene)
+                expectNothingWentIn(scene, "\(note), at once")
+                scene.host.answerFieldReads()
+                expectNothingWentIn(scene, "\(note), once read")
+            }
+        }
+    }
+
+    @Test(arguments: SecureWay.allCases, [letter, FakeHost.space, FakeHost.enter])
+    func theWaitingGearPutsNothingInASecureField(_ way: SecureWay, _ key: KeyEvent) async throws {
+        try await withInterfaceLanguage("en") {
+            for magicKey in MagicKey.allCases {
+                for (range, selected) in [(ToldRange.empty, false), (.empty, true), (.notEmpty, true)] {
+                    for sentence in Self.sentencesWithoutASpace {
+                        let note = "\(sentence), \(magicKey), told: \(range), selected: \(selected)"
+                        let scene = try scene(magicKey, told: range, selected: selected, reads: true)
+                        scene.type(sentence)
+                        try clickGear(scene)
+                        try #require(range == .notEmpty || scene.host.composer.selectionPending, "\(note)")
+                        if way == .anotherField { scene.host.send(.focus(FieldInfo(app: Self.editor, secure: true))) }
+                        var secure = scene.told
+                        (secure.secure, secure.selectionFollows) = (true, false)
+                        #expect(!scene.host.press(key, with: secure), "\(note): the key is the secure field's")
+                        scene.host.answerFieldReads()
+                        #expect(scene.host.document == scene.document, "\(note): \(scene.host.document)")
+                        #expect(scene.host.selection == scene.selection, "\(note)")
+                        #expect(scene.host.settingsOpened.count <= 1, "\(note): \(scene.host.settingsOpened)")
+                        #expect(!scene.host.composer.isComposing && scene.host.composer.draft == "", "\(note)")
+                    }
+                }
+            }
+        }
+    }
+}
