@@ -36,6 +36,8 @@ public struct CommandUsage: Codable, Equatable, Sendable {
         return entry.score * pow(0.5, max(now.timeIntervalSince(entry.last), 0) / halfLife)
     }
 
+    func hasUsed(_ name: String) -> Bool { entries[name] != nil || apps.values.contains { $0[name] != nil } }
+
     public mutating func migrateRenamed(from old: String, to new: String) {
         if let entry = entries.removeValue(forKey: old), entries[new] == nil { entries[new] = entry }
         for app in Array(apps.keys) {

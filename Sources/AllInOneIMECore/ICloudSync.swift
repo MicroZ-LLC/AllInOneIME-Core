@@ -13,7 +13,7 @@ public enum ICloudSync {
     public static let settingsKeys: [String] = [
         "provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai",
         "maxTokens", "temperature", "timeoutSeconds",
-        "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
+        "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "addonCommands", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
         "claudeInBackground", "rememberQuestions", "questionContinueIn", "menuBarIcon",
         "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode", "keyboardLayouts", "candidateLayout", "keyHints",
         "switchKey", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
@@ -480,7 +480,7 @@ public enum ICloudSync {
         case "codingLanguage":
             guard case let .string(language) = value else { return .wrongType }
             return CodingLanguagePack.isLanguage(language) ? nil : .unknownValue
-        case "fuzzyPinyin":
+        case "fuzzyPinyin", "addonCommands":
             return strings() == nil ? .wrongType : nil
         case presetsKey: return Config.isPresetCommands(value) ? nil : .wrongType
         case "questionContinueIn":

@@ -111,7 +111,7 @@ extension Config {
     }
 
     public func presetName(_ preset: PresetCommand, plugins: [String] = []) -> String {
-        preset.name(in: presetCommands, custom: customCommands.map(\.name), plugins: plugins)
+        preset.name(in: presetCommands, custom: customCommands.map(\.name), plugins: plugins, absent: absentAddons)
     }
 
     public func offeredPresetName(_ preset: PresetCommand, plugins: [String] = []) -> String? {

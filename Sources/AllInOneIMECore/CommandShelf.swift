@@ -4,11 +4,12 @@ public struct CommandShelf: Equatable, Sendable {
     public enum Tab: String, CaseIterable, Sendable { case plugins, builtin, mine }
 
     public enum Tile: Hashable, Sendable, Identifiable {
-        case plugin(String), unloaded(String), builtin(String), add, own(String), refused(Int)
+        case plugin(String), addon(String), unloaded(String), builtin(String), add, own(String), refused(Int)
 
         public var id: String {
             switch self {
             case let .plugin(name): return "plugin:" + name
+            case let .addon(name): return "addon:" + name
             case let .unloaded(folder): return "unloaded:" + folder
             case let .builtin(name): return "builtin:" + name
             case .add: return "add"
@@ -17,9 +18,11 @@ public struct CommandShelf: Equatable, Sendable {
             }
         }
 
+        public static func of(_ command: Command) -> Tile { command.isAddon ? .addon(command.name) : .builtin(command.name) }
+
         public var tab: Tab {
             switch self {
-            case .plugin, .unloaded: return .plugins
+            case .plugin, .addon, .unloaded: return .plugins
             case .builtin: return .builtin
             case .add, .own, .refused: return .mine
             }
@@ -40,14 +43,27 @@ public struct CommandShelf: Equatable, Sendable {
         public init(_ tile: Tile, words: [String]) { (self.tile, self.words) = (tile, words) }
     }
 
+    public struct NamedAddon: Equatable, Sendable {
+        public var name: String
+        public var installed: Bool
+        public var category: PluginCategory
+        public var words: [String]
+
+        public init(name: String, installed: Bool, category: PluginCategory, words: [String]) {
+            (self.name, self.installed, self.category, self.words) = (name, installed, category, words)
+        }
+    }
+
     public var sections: [Section]
 
     public var tiles: [Tile] { sections.flatMap(\.tiles) }
 
-    public static func build(tab: Tab, query: String, plugins: PluginShelf, unloaded: [Named], builtins: [Named], own: [Named]) -> CommandShelf {
+    public static func build(tab: Tab, query: String, plugins: PluginShelf, unloaded: [Named], addons: [NamedAddon] = [],
+                             builtins: [Named], own: [Named]) -> CommandShelf {
         let terms = terms(query)
-        let installed = plugins.installed.map { Tile.plugin($0.id) }
-        let available = plugins.available.map { Tile.plugin($0.id) }
+        let shownAddons = addons.filter { matches($0.words, terms) }
+        let installed = byName(plugins.installed, shownAddons.filter(\.installed))
+        let available = byName(plugins.available, shownAddons.filter { !$0.installed })
         let all: [Section]
         if terms.isEmpty {
             switch tab {
@@ -61,6 +77,10 @@ public struct CommandShelf: Equatable, Sendable {
                    Section(heading: .builtin, tiles: found(builtins, terms)), Section(heading: .mine, tiles: found(own, terms))]
         }
         return CommandShelf(sections: all.filter { !$0.tiles.isEmpty })
+    }
+
+    private static func byName(_ plugins: [PluginShelf.Item], _ addons: [NamedAddon]) -> [Tile] {
+        (plugins.map { ($0.id, Tile.plugin($0.id)) } + addons.map { ($0.name, Tile.addon($0.name)) }).sorted { $0.0 < $1.0 }.map(\.1)
     }
 
     public static func matches(_ words: [String], query: String) -> Bool { matches(words, terms(query)) }

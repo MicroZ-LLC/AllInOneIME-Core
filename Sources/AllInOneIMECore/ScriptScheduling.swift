@@ -102,6 +102,7 @@ public struct CatalogCache: Sendable {
         var disabled: [String]
         var hidden: [String]
         var presets: [String: PresetOverride]
+        var absent: Set<String>
     }
 
     private var key: Key?
@@ -111,17 +112,18 @@ public struct CatalogCache: Sendable {
 
     public mutating func catalog(_ config: Config, plugins: [InstalledPlugin], index: ExtensionIndex) -> (commands: [Command], changed: Bool) {
         catalog(config.customCommands, plugins: plugins, index: index, disabled: config.disabledExtensions,
-                hidden: config.hiddenFromCommandList, presets: config.presetCommands)
+                hidden: config.hiddenFromCommandList, presets: config.presetCommands, absent: config.absentAddons)
     }
 
     public mutating func catalog(_ custom: [CustomCommand], plugins: [InstalledPlugin], index: ExtensionIndex,
                                  disabled: [String], hidden: [String] = [],
-                                 presets: [String: PresetOverride] = [:]) -> (commands: [Command], changed: Bool) {
-        let new = Key(custom: custom, plugins: plugins, generation: index.generation, disabled: disabled, hidden: hidden, presets: presets)
+                                 presets: [String: PresetOverride] = [:], absent: Set<String> = []) -> (commands: [Command], changed: Bool) {
+        let new = Key(custom: custom, plugins: plugins, generation: index.generation, disabled: disabled, hidden: hidden, presets: presets,
+                      absent: absent)
         guard new != key else { return (commands, false) }
         key = new
         commands = Command.catalog(custom, plugins: plugins, scripts: index.enabled(disabled), snippets: index.enabledSnippets(disabled),
-                                   hidden: hidden, presets: presets)
+                                   hidden: hidden, presets: presets, absent: absent)
         return (commands, true)
     }
 }

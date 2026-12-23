@@ -96,8 +96,9 @@ public struct Command: Hashable, Sendable {
 
     public static func catalog(_ custom: [CustomCommand], plugins: [InstalledPlugin] = [],
                                scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
-                               presets: [String: PresetOverride] = [:]) -> [Command] {
-        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name))
+                               presets: [String: PresetOverride] = [:], absent: Set<String> = []) -> [Command] {
+        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name), absent: absent)
+        let builtinNames = builtinNames.subtracting(absent)
         var taken = builtinNames.union(builtins.map(\.name))
         let fromPlugins = plugins.compactMap { plugin -> Command? in
             guard taken.insert(plugin.name).inserted else {
@@ -174,20 +175,20 @@ public struct Command: Hashable, Sendable {
     }
 
     public static func hiddenScripts(_ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin] = [],
-                                     snippets: [BundleSnippet] = []) -> [(script: ScriptCommand, owner: ScriptCommand.Owner)] {
-        hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets).scripts
+                                     snippets: [BundleSnippet] = [], absent: Set<String> = []) -> [(script: ScriptCommand, owner: ScriptCommand.Owner)] {
+        hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets, absent: absent).scripts
     }
 
     public static func hiddenSnippets(_ snippets: [BundleSnippet], scripts: [ScriptCommand], custom: [CustomCommand],
-                                      plugins: [InstalledPlugin] = []) -> [(snippet: BundleSnippet, owner: ScriptCommand.Owner)] {
-        hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets).snippets
+                                      plugins: [InstalledPlugin] = [], absent: Set<String> = []) -> [(snippet: BundleSnippet, owner: ScriptCommand.Owner)] {
+        hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets, absent: absent).snippets
     }
 
     private static func hiddenExtensions(_ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin],
-                                         snippets: [BundleSnippet])
+                                         snippets: [BundleSnippet], absent: Set<String>)
         -> (scripts: [(script: ScriptCommand, owner: ScriptCommand.Owner)], snippets: [(snippet: BundleSnippet, owner: ScriptCommand.Owner)]) {
         var owners: [String: ScriptCommand.Owner] = [:]
-        for command in builtins { owners[command.name] = .builtIn }
+        for command in builtins where !absent.contains(command.name) { owners[command.name] = .builtIn }
         for plugin in plugins where owners[plugin.name] == nil { owners[plugin.name] = .plugin }
         for definition in custom where definition.isValid && owners[definition.name.lowercased()] == nil {
             owners[definition.name.lowercased()] = .custom
@@ -231,30 +232,6 @@ public struct Command: Hashable, Sendable {
     public static func matching(_ prefix: String, in commands: [Command] = builtins) -> [Command] {
         let prefix = prefix.lowercased()
         return commands.filter { $0.name.hasPrefix(prefix) }
-    }
-}
-
-extension InstalledPlugin {
-    public var hasSuggestions: Bool { !manifest.completions.isEmpty }
-
-    public func hidesFromCommandList(_ hidden: [String]) -> Bool { hasSuggestions && hidden.contains(name) }
-}
-
-extension ScriptCommand {
-    public var hasSuggestions: Bool {
-        if case .success? = completion { return true }
-        return false
-    }
-
-    public func hidesFromCommandList(_ hidden: [String]) -> Bool { hasSuggestions && hidden.contains(id) }
-}
-
-extension Config {
-    public func showsInCommandList(_ id: String) -> Bool { !hiddenFromCommandList.contains(id) }
-
-    public mutating func setShownInCommandList(_ id: String, _ shown: Bool) {
-        hiddenFromCommandList.removeAll { $0 == id }
-        if !shown { hiddenFromCommandList.append(id) }
     }
 }
 
@@ -379,11 +356,11 @@ extension CustomCommand {
     }
 
     public func problem(among others: [CustomCommand], plugins: [String] = [], unread: [String] = [],
-                        trigger: String = "@") -> Problem? {
+                        trigger: String = "@", absent: Set<String> = []) -> Problem? {
         let name = name.lowercased()
         if name.isEmpty { return .emptyName }
         if !name.allSatisfy({ $0.isASCII && $0.isLetter }) || name.count > 24 { return .nameNotLetters }
-        if Command.builtins.contains(where: { $0.name == name }) || plugins.contains(name)
+        if Command.builtinNames.subtracting(absent).contains(name) || plugins.contains(name)
             || others.contains(where: { $0.name.lowercased() == name }) || unread.contains(where: { $0.lowercased() == name }) {
             return .nameTaken
         }
