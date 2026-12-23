@@ -78,7 +78,7 @@ extension Autocomplete {
         let text = String(told.drop(while: \.isWhitespace)), said = withoutOpeningQuote(text[...])
         if !said.isEmpty, before.suffix(200).contains(said) { return nil }
         let rest = droppingEcho(text, before: before)
-        return rest.count < text.count ? String(rest.drop { $0 == " " }) : text
+        return rest.count < text.count ? String(rest.drop(while: \.isWhitespace)) : text
     }
 
     static func droppingEcho(_ line: String, before: String) -> String {
