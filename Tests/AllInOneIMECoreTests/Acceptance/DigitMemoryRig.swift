@@ -222,7 +222,7 @@ final class DigitMemoryRig {
         host.focus()
     }
 
-    private func show(_ text: String) {
+    func show(_ text: String) {
         let parts = text.components(separatedBy: "|")
         host.document = parts.joined()
         host.caretOffset = parts[0].utf16.count
