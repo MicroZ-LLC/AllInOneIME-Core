@@ -87,6 +87,8 @@ extension InputSession {
         return context.read.contains(.selection) ? context.selectionFollows : readTellsField && context.selectedRange?.isEmpty == false
     }
 
+    func selectionUntoldWithKey() -> Bool { !currentField.terminal && keyContext?.selectedRange?.isEmpty != true }
+
     func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
         passwordField(for: context) == .unknown && readTellsField && currentField.chromiumBrowser
     }
