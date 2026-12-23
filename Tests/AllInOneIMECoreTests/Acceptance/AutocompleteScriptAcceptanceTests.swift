@@ -65,8 +65,17 @@ struct AutocompleteScriptAcceptanceTests {
         }
     }
 
+    @Test(arguments: vowelSignFirst, AutocompleteThoughtAcceptanceTests.thoughts)
+    func aVowelSignRightBehindAThoughtKeepsTheAnswer(_ said: Said, _ thought: String) async throws {
+        try await Self.expect(Said(said.before, thought + said.answer), said.answer)
+    }
+
     @Test(arguments: [korean[0]] + vowelSignFirst)
     func inAFieldItGoesInAsItShows(_ said: Said) async {
-        await withInterfaceLanguage("en") { Form.expectInAField(Form.marked(said.answer), said.answer, before: said.before) }
+        await withInterfaceLanguage("en") {
+            for answer in [Form.marked(said.answer), AutocompleteThoughtAcceptanceTests.thoughts[1] + said.answer] {
+                Form.expectInAField(answer, said.answer, before: said.before)
+            }
+        }
     }
 }
