@@ -303,7 +303,7 @@ extension Composer {
         case let .value(value):
             return finish(committing: value)
         case let .open(result):
-            let standsForSettings = action.isSystemSettings && oneAt?.text.isEmpty == true
+            let standsForSettings = action.isSystemSettings && (oneAt?.text.count ?? 3) < 3
             return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]
         case let .reminder(reminder):
             let text = oneAt?.text.trimmingCharacters(in: .whitespaces) ?? ""

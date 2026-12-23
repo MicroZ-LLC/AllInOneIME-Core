@@ -4,7 +4,7 @@ extension OneAt {
     static let systemSettingsID = "com.apple.systempreferences"
     static let systemSettingsPath = "/System/Applications/System Settings.app"
 
-    static func isSettingsWord(_ text: String, language: String, started: Bool = false) -> Bool {
+    static func isSettingsWord(_ text: String, language: String, started: Bool = false, letters: Int = 3) -> Bool {
         func plain(_ text: String) -> String {
             text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
                 .split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -13,17 +13,23 @@ extension OneAt {
         let words = ["setting", "settings", "system settings", "设置", "系统设置",
                      t.tr("设置", "Settings", key: "oneAt.settingsWord"), t.tr("系统设置", "System Settings")]
         let typed = plain(text)
-        return words.map(plain).contains { $0 == typed || (started && typed.count >= 3 && $0.hasPrefix(typed)) }
+        return words.map(plain).contains { $0 == typed || (started && typed.count >= letters && $0.hasPrefix(typed)) }
     }
 
     static func pinningSettings(_ rows: [Action], _ input: Input) -> [Action] {
         let builtins = input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
         let ours = builtin(.settings, in: builtins).map(Action.command)
         let started = ours != nil && rows.first == ours
-        guard Platform.current.terms.device == .mac,
-              [input.text, input.letters].compactMap({ $0 }).contains(where: { isSettingsWord($0, language: input.language, started: started) })
+        let typed = [input.text, input.letters].compactMap { $0 }
+        guard Platform.current.terms.device == .mac, typed.contains(where: { isSettingsWord($0, language: input.language, started: true, letters: 1) })
         else { return rows }
         let system = systemSettings(in: rows, language: input.language)
+        guard typed.contains(where: { isSettingsWord($0, language: input.language, started: started) }) else {
+            guard let ours, rows.contains(ours), let place = rows.firstIndex(where: { $0 == ours || $0.isSystemSettings }) else { return rows }
+            var single = rows.filter { $0 != ours && !$0.isSystemSettings }
+            single.insert(.open(system), at: place)
+            return single
+        }
         let others = rows.filter { action in
             guard case let .open(result) = action else { return action != ours }
             return !action.isSystemSettings && result.path != system.path && (ours == nil || result.bundleID != Updater.settingsBundleID)
