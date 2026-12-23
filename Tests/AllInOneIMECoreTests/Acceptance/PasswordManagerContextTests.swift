@@ -158,18 +158,12 @@ fileprivate enum PMContext {
 
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
-    static func withoutTheProcessWideNames(_ panel: PanelModel?) -> PanelModel? {
-        guard var panel else { return nil }
-        panel.rows = panel.rows.map(ProcessWideNames.leftOut)
-        return panel
-    }
-
     static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
         let model = PMContextModel()
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: withoutTheProcessWideNames(host.panel), notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: host.panel.map { ProcessWideNames.leftOut(of: $0) }, notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)

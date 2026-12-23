@@ -11,4 +11,10 @@ enum ProcessWideNames {
         row.comment = words
         return row
     }
+
+    static func leftOut(of panel: PanelModel) -> PanelModel {
+        var panel = panel
+        panel.rows = panel.rows.map { leftOut(of: $0) }
+        return panel
+    }
 }

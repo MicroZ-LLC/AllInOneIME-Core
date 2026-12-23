@@ -422,6 +422,10 @@ struct ComposerOrderHeldChordAcceptanceTests {
         return host
     }
 
+    private static func rows(_ host: FakeHost) -> [PanelModel.Row]? {
+        host.panel.map { ProcessWideNames.leftOut(of: $0).rows }
+    }
+
     private func seen(_ host: FakeHost, _ model: OneAtKeyAloneTests.Model, expectsRequest: Bool) -> Seen {
         if expectsRequest {
             #expect(host.settle { !model.requests.isEmpty && host.composer.phase == .choosing }, "\(host.composer.phase)")
@@ -441,10 +445,10 @@ struct ComposerOrderHeldChordAcceptanceTests {
             for typed in ["", "tr"] {
                 let model = OneAtKeyAloneTests.Model(), host = try reading(model, selected: selected)
                 host.type(typed)
-                let (draft, rows, outputs) = (host.composer.draft, host.panel?.rows, host.outputs.count)
+                let (draft, rows, outputs) = (host.composer.draft, Self.rows(host), host.outputs.count)
                 presses.press(host)
                 #expect(host.composer.selectionPending && host.composer.parkedForSelection == nil, "\(typed)")
-                #expect(host.composer.draft == draft && host.panel?.rows == rows && host.document == "hello there", "\(typed)")
+                #expect(host.composer.draft == draft && Self.rows(host) == rows && host.document == "hello there", "\(typed)")
                 #expect(host.selectionReads.count == 1 && host.outputs[outputs...].allSatisfy { $0 != .openSettings(nil) }, "\(typed)")
                 host.answerFieldReads()
                 #expect(!host.composer.selectionPending && host.composer.selection?.text == (selected ? "hello" : nil),

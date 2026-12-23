@@ -156,7 +156,7 @@ fileprivate struct PWUnknownField {
 
     func seen(requests expected: Bool) -> Seen {
         var seen = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, composing: host.composer.isComposing,
-                        panel: host.panel, notice: host.noticeAlone, document: host.document, requests: [])
+                        panel: host.panel.map { ProcessWideNames.leftOut(of: $0) }, notice: host.noticeAlone, document: host.document, requests: [])
         seen.requests = requests(expected: expected)
         return seen
     }

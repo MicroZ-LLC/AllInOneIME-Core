@@ -832,7 +832,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
                 var said: [String] = []
                 var offered = false
                 func look() {
-                    said += field.rows.map(ProcessWideNames.leftOut).map { $0.text + " " + $0.comment }
+                    said += field.rows.map { ProcessWideNames.leftOut(of: $0) }.map { $0.text + " " + $0.comment }
                     said += [field.footer, field.host.noticeAlone ?? ""]
                     offered = offered || field.host.session.composer.paletteMatches.contains { $0.name == "jira" }
                 }

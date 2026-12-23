@@ -13,7 +13,7 @@ struct FrontContextFollowsTextAcceptanceTests {
     static let windowLines = ["Eggs", "Bread \(Suite.marker)", "Coffee"]
 
     static func rows(_ field: Field) -> [String] {
-        field.host.panel?.rows.map { "\($0.label) \($0.text) | \($0.comment)" } ?? []
+        field.host.panel?.rows.map { ProcessWideNames.leftOut(of: $0) }.map { "\($0.label) \($0.text) | \($0.comment)" } ?? []
     }
 
     static func sentTheWindow(_ field: Field) -> Bool {
