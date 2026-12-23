@@ -96,7 +96,13 @@ struct KRRig {
     }
 
     func start(_ command: String, ticket: FieldTicket?) {
-        if command.hasPrefix("~") { host.press(Self.tilde) } else { host.type(String(command.prefix(1))) }
+        if world.config.magicChord != nil {
+            host.press(Self.chordKey)
+        } else if command.hasPrefix("~") {
+            host.press(Self.tilde)
+        } else {
+            host.type(String(command.prefix(1)))
+        }
         if let ticket { host.fieldTold(ticket) }
         host.type(String(command.dropFirst()))
         host.press(FakeHost.enter)
