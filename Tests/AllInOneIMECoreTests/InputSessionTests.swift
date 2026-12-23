@@ -225,6 +225,8 @@ struct InputSessionTests {
             host.send(.focus(FieldInfo(app: host.app, secure: true)))
             host.press(KeyEvent(keyCode: 0, characters: "a"))
             #expect(host.session.notice == notice, "said again in the next password field")
+            host.send(.blur)
+            #expect(host.session.notice == nil, "nothing has the focus")
         }
     }
 
