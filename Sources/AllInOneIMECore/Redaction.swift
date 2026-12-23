@@ -325,20 +325,12 @@ public struct Redaction: Sendable {
             }
         }
         if settings.emails { add(.email, email) }
-        if settings.cards { found += cardRanges(in: folded.text).map { Found(kind: .card, range: $0) } }
         if settings.ips {
             add(.ip, ipv4)
             add(.ip, ipv6, isIPv6)
         }
-        if settings.phones { found += phoneRanges(in: folded.text).map { Found(kind: .phone, range: $0) } }
-        var kept: [Found] = []
-        let ordered = found.enumerated().sorted {
-            $0.element.range.length != $1.element.range.length ? $0.element.range.length > $1.element.range.length : $0.offset < $1.offset
-        }
-        for (_, item) in ordered where !kept.contains(where: { $0.hides(item) }) {
-            kept.append(item)
-        }
-        return merged(kept.sorted { $0.range.location < $1.range.location }.map { Found(kind: $0.kind, range: folded.original($0.range)) })
+        let kept = shown(found + numbers(in: folded.text, settings: settings), in: ns)
+        return merged(kept.map { Found(kind: $0.kind, range: folded.original($0.range)) })
     }
 
     static let email = try! NSRegularExpression(pattern:
