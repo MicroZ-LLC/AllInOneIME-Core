@@ -153,6 +153,12 @@ public struct LastTyped: Equatable, Sendable {
 
     public var tookPutIn: Bool { taken.contains { !$0.typed } }
 
+    public func digitStandsBehind(_ told: Character?) -> Bool {
+        guard let told, told != fieldCharacter else { return true }
+        let beforeDigits = run.last { Self.asciiDigit(String($0.character)) == nil }?.character ?? beforeRun.flatMap { $0 }
+        return told == beforeDigits
+    }
+
     public func deletedJustNow(now: TimeInterval, moved: (TimeInterval) -> Bool) -> Bool {
         guard let deletedAt, away == nil else { return false }
         return !(now > deletedAt && moved(now - deletedAt))

@@ -189,14 +189,18 @@ extension InputSession {
 
     private func characterBeforeDigitPunctuation(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
-        if let digit = lastTyped.fieldCharacter, !clickedSinceTyped { return digit }
+        let told = toldBeforePunctuation(in: context)
+        if let digit = lastTyped.fieldCharacter, !clickedSinceTyped, lastTyped.digitStandsBehind(told.flatMap { $0 }) { return digit }
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
-        if !(context.field ?? field).textStaysHere, context.read.contains(.text), let text = context.text {
-            return believed(text.before.last, unknown: text.before.last)
-        }
-        if !(context.field ?? field).textStaysHere, case let .text(before) = context.beforeCaret,
-           context.read.contains(.beforeCaret) { return believed(before.last, unknown: before.last) }
+        if let told { return believed(told, unknown: told) }
         return remembered(lastTyped.beforeTakenOutRun ?? lastTyped.fieldCharacter)
+    }
+
+    private func toldBeforePunctuation(in context: FieldContext) -> Character?? {
+        guard !(context.field ?? field).textStaysHere else { return nil }
+        if context.read.contains(.text), let text = context.text { return .some(text.before.last) }
+        guard context.read.contains(.beforeCaret), case let .text(before) = context.beforeCaret else { return nil }
+        return .some(before.last)
     }
 
     private func believed(_ told: Character?, unknown: Character?) -> Character? {
