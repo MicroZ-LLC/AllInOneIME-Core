@@ -106,7 +106,7 @@ struct PromiseReminder079OfferAcceptanceTests {
     }
 
     @Test(arguments: [
-        "我明天把那份关于明年市场推广计划和预算安排的详细报告连同所有附件和参考资料一起整理好发给你和团队里的每一个人",
+        "我明天把上周讨论过的那份关于明年市场推广计划和预算安排的详细报告连同所有附件一起整理好发给你和团队里的每一个人",
         "I'll send you the complete revised budget proposal with all the appendices and supporting figures tomorrow",
     ])
     func theTitleIsAtMostFortyCharacters(_ text: String) throws {

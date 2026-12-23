@@ -9,9 +9,6 @@ This repository's own commands: `make lint` (the static checks, against their ba
 build for iOS and in release, then its tests, offline; on Linux `Scripts/test.sh`), `make check` (both: the gate CI's
 "Quality gate" runs on every PR) and `make strings` (the String Catalog in step with the code).
 
-A prompt that asks a model for a format gets a row in `AnswerFormat.all` (Tests/AllInOneIMECoreTests/Acceptance/
-AnswerFormatRobustnessTable.swift), which reads it with every deviation models make **(checked: `make test`)**.
-
 ## Comments
 
 Rule 21 of those rules, as this repository's `make lint` checks it:

@@ -20,6 +20,7 @@ struct PromiseLanguage: Sendable {
     var reports: [String]
     var past: [String]
     var pastEndings: [String] = []
+    var describes: Character?
     var conditions: [String]
     var closingParticles: [String]
     var emphasis: Emphasis?
@@ -35,8 +36,17 @@ struct PromiseLanguage: Sendable {
         let clause = sentence.clauses[index]
         let earlier = sentence.clauses[..<index].joined(separator: comma), onwards = sentence.clauses[index...].joined(separator: comma)
         return !sentence.isQuoted(at: index) && !contains(conditions, in: earlier + comma + onwards) && !contains(reports, in: earlier)
-            && !contains(questions, in: onwards) && !contains(past, in: clause)
+            && !contains(questions, in: onwards) && !saysPast(clause)
             && !contains(negations, in: withoutLeadIns(clause)) && !pastEndings.contains(where: withoutParticles(clause).hasSuffix)
+    }
+
+    private func saysPast(_ clause: String) -> Bool {
+        guard let describes else { return contains(past, in: clause) }
+        return past.contains { word in
+            clause.range(of: word, options: .backwards).map { found in
+                clause[found.upperBound...].dropLast().contains(describes) == false
+            } ?? false
+        }
     }
 
     func contains(_ words: [String], in text: String) -> Bool {
