@@ -70,12 +70,13 @@ extension Redaction {
     }
 
     private static func cutPhones(among numbers: [Number], by kept: [Found]) -> [Found] {
-        numbers.filter { number in
-            number.kind == .phone && number.standsAlone && kept.contains { found in
-                let common = NSIntersectionRange(found.range, number.range).length
-                return common > 0 && common < number.range.length
-            }
-        }.map { Found(kind: .phone, range: $0.range) }
+        let kept = kept.sorted { $0.range.location < $1.range.location }, phones = numbers.filter { $0.kind == .phone && $0.standsAlone }
+        var next = 0
+        return phones.map(\.range).sorted { $0.location < $1.location }.filter { phone in
+            while next < kept.count, NSMaxRange(kept[next].range) <= phone.location { next += 1 }
+            return kept[next...].prefix { $0.range.location < NSMaxRange(phone) }
+                .contains { NSIntersectionRange($0.range, phone).length < phone.length }
+        }.map { Found(kind: .phone, range: $0) }
     }
 
     private static func isBeforeADateOrClock(_ end: Int, in text: String) -> Bool {
