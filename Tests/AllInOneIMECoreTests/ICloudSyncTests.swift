@@ -681,9 +681,11 @@ struct ICloudSyncJoinTests {
         b.sync(at: t(31))
         a.sync(at: t(32))
         for mac in [a, b] {
-            #expect(try String(contentsOf: mac.jargonURL, encoding: .utf8) == "B's list\n", "the newer list lost")
+            let lines = try String(contentsOf: mac.jargonURL, encoding: .utf8).split(separator: "\n").sorted()
+            #expect(lines == ["A's list", "B's list"], "a Mac's line is lost")
             #expect(try mac.config().appProfiles["com.apple.mail"] == AppProfile(noAI: true))
         }
+        #expect(try Data(contentsOf: a.jargonURL) == Data(contentsOf: b.jargonURL), "the two files differ")
     }
 
     @Test func aKeyEveryMacHasThatTheRecordLacksJoins() {

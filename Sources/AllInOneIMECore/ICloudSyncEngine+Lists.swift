@@ -28,6 +28,7 @@ extension ICloudSyncEngine {
     }
 
     func off(_ config: Config, now: Date) -> Report {
+        removeJargonCopy()
         var state = ICloudSync.State.load(from: stateURL)
         let changed = changedLists(config, in: state.synced, state: state, now: now)
         if !state.synced.isEmpty, state.paused != state.synced || !changed.isEmpty {
