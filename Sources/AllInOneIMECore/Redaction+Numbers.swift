@@ -11,7 +11,8 @@ extension Redaction {
         #"(?:\([0-9]{3}\) ?|[0-9]{3}(?:[.]|"# + gap + #"))[0-9]{3}(?:[.]|"# + gap + #")[0-9]{4}"#,
         #"1[3-9][0-9](?:"# + gap + #"?[0-9]{4}){2}"#,
         #"0[0-9]{1,4}"# + gap + #"[0-9]{3,4}"# + gap + #"?[0-9]{3,4}"#,
-    ].map { try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.#/+\-])"# + $0 + #"(?![0-9]|[.\-][0-9])"#) }
+    ].compactMap { try? NSRegularExpression(pattern: beforeAPhone + $0 + #"(?![0-9]|[.\-][0-9])"#) }
+    private static let beforeAPhone = #"(?<![A-Za-z0-9+])(?<!(?<![.\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]|(?i:tel|phone|mobile|mob|cell|fax|hp))[_.#/\-])"#
 
     private static let moment = try? NSRegularExpression(pattern: {
         let year = "(?:19|20)[0-9]{2}", month = "(?:0?[1-9]|1[0-2])", day = "(?:0?[1-9]|[12][0-9]|3[01])"
