@@ -565,8 +565,7 @@ public final class SettingsService: @unchecked Sendable {
         }
         let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
         if let problem = command.problem(among: store.otherCommands(than: action.item), plugins: plugins,
-                                         unread: store.config.unreadCustomCommandNames, trigger: store.config.commandTrigger,
-                                         absent: store.config.absentAddons) {
+                                         unread: store.config.unreadCustomCommandNames, trigger: store.config.commandTrigger, absent: store.config.absentAddons) {
             return .failure(SettingsProblem(.badValue, field: action.field, message: UIText.describe(problem)))
         }
         for name in [action.item, command.name].compactMap({ $0 }) { forgetTest(action.field, name) }
