@@ -65,7 +65,7 @@ public enum ReplyParser {
         }
         return out.map { withoutOpeningBlocks($0, request: request) }.map { line in
             let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
-            return isControl || holdsATag(line.text) ? CandidateLine("", isComplete: line.isComplete) : line
+            return isControl || holdsATag(line.text) || namesContext(line.text, request: request) ? CandidateLine("", isComplete: line.isComplete) : line
         }
     }
 
@@ -91,6 +91,13 @@ public enum ReplyParser {
         tag?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    private static func namesContext(_ text: String, request: [String]) -> Bool {
+        let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
+        return contextTag?.matches(in: text, range: NSRange(location: 0, length: ns.length)).contains {
+            !AnswerTags.names(ns.substring(with: $0.range(at: 1)).lowercased(), in: asked)
+        } ?? false
+    }
+
     private static func replyEnds(in text: String) -> (own: Int?, first: Int?) {
         var depth = 1, first: Int?
         for match in tag?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? [] {
@@ -105,6 +112,9 @@ public enum ReplyParser {
     private static let controlName = #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])"#
     private static let controlTag = try? NSRegularExpression(pattern: controlName + "[^>]*(?<!/)>", options: .caseInsensitive)
     private static let emptyControlTag = try? NSRegularExpression(pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
+
+    private static let contextTag = try? NSRegularExpression(
+        pattern: #"</?(\#(AnswerTags.contextNames.sorted().joined(separator: "|")))(?![\w:.-])[^<>]*(?:>|$)"#, options: .caseInsensitive)
 
     private static func controlTags(in text: String, request: [String]) -> [NSTextCheckingResult] {
         let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
