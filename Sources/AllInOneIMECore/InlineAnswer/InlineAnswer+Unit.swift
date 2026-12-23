@@ -3,7 +3,7 @@ import Foundation
 extension InlineAnswer {
     static let unit = Finder(kind: .unit) { line, setting in
         units.compactMap { unit in
-            guard let typed = measured(unit, line), typed.value > 0 || unit.isTemperature else { return nil }
+            guard let typed = measured(unit, line), typed.value > 0 || unit.isTemperature, isWhole(typed, line) else { return nil }
             return Match(length: typed.length, mayBeUnfinished: typed.mayBeUnfinished) { wording in
                 guard !unit.isMetric || wording == .english && usCustomaryRegions.contains(setting.region.uppercased()) else { return nil }
                 let value = threeDigits(unit.converted(typed.value))
@@ -36,6 +36,22 @@ extension InlineAnswer {
             return Measured(value: value, length: line.length, mayBeUnfinished: false)
         }
         return nil
+    }
+
+    private static let signsInWords = ["零下", "负", "負", "minus", "negative", "below"]
+    private static let joinsMeasures = ["and", "又", "'", "′", "’"]
+    private static let smallerParts = units.flatMap { $0.names + $0.spacedNames + $0.symbols }.map { $0.lowercased() }
+
+    private static func isWhole(_ typed: Measured, _ line: InlineAnswerLine) -> Bool {
+        var before = InlineAnswerLine(line.characters.dropLast(typed.length).map(String.init).joined())
+        before.skipSpaces()
+        var signed = before
+        guard signed.take(longestOf: signsInWords) == nil else { return false }
+        if before.take(longestOf: joinsMeasures) != nil { before.skipSpaces() }
+        if before.takeNumber() != nil { return false }
+        guard before.take(longestOf: smallerParts) != nil else { return true }
+        before.skipSpaces()
+        return before.takeNumber() == nil
     }
 
     private static func takeAmount(_ line: inout InlineAnswerLine, _ unit: Unit) -> Double? {

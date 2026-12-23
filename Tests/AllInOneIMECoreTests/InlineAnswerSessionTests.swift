@@ -201,10 +201,25 @@ struct InlineAnswerSessionTests {
         await withInterfaceLanguage("en") {
             let r = rig()
             r.host.tellsNoText = true
+            r.host.appTypesKeys = true
             r.start()
             func press(_ text: String) { r.host.press(KeyEvent(keyCode: 0, characters: text), with: FieldContext(read: [.secure])) }
             for key in ["3", "+", "5", "="] { press(key) }
             #expect(r.host.ghost == "8" && r.model.requests.isEmpty)
+        }
+    }
+
+    @Test func aFieldThatTellsNoTextButHoldsSomeGetsNoAnswerUntilANewLine() async {
+        await withInterfaceLanguage("en") {
+            let r = rig()
+            (r.host.tellsNoText, r.host.appTypesKeys) = (true, true)
+            r.start("100+")
+            func press(_ event: KeyEvent) { r.host.press(event, with: FieldContext(read: [.secure])) }
+            for key in ["2", "*", "3", "="] { press(KeyEvent(keyCode: 0, characters: key)) }
+            #expect(r.host.ghost == nil)
+            press(FakeHost.enter)
+            for key in ["2", "*", "3", "="] { press(KeyEvent(keyCode: 0, characters: key)) }
+            #expect(r.host.ghost == "6")
         }
     }
 

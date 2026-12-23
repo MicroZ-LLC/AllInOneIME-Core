@@ -46,6 +46,15 @@ struct ReminderParserTests {
         parser(found).parse(text, now: time ?? now)
     }
 
+    @Test func aGlanceIsNotNextWeek() {
+        let parser = ReminderParser(calendar: PromiseReminder079.calendar) { _ in [] }
+        let this = parser.parse("周三开会", now: PromiseReminder079.now).due, next = parser.parse("下周三开会", now: PromiseReminder079.now).due
+        #expect(this != next)
+        #expect(parser.parse("看一下周三开会", now: PromiseReminder079.now).due == this)
+        #expect(parser.parse("看一下下周三开会", now: PromiseReminder079.now).due == next)
+        #expect(parser.parse("看一下下周开会", now: PromiseReminder079.now).due == parser.parse("下周开会", now: PromiseReminder079.now).due)
+    }
+
     @Test func aWordAfterTheHourIsNotItsMinutes() {
         for (text, title) in [("下午3点一定交报告", "一定交报告"), ("下午三点一起开会", "一起开会"), ("下午3點一直等", "一直等")] {
             let draft = ReminderParser(calendar: PromiseReminder079.calendar) { _ in [] }.parse(text, now: PromiseReminder079.now)

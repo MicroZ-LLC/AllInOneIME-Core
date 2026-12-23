@@ -32,7 +32,7 @@ struct AutocompleteField {
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
-    var typedFromLineStart = true
+    var typedFromLineStart = false
     var failureSaid = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
@@ -166,7 +166,7 @@ extension InputSession {
             autocomplete.typedAt = now
         } else if !handled {
             let plain = key.modifiers.subtracting(.capsLock).subtracting(.sides).isDisjoint(with: [.command, .control, .option])
-            if key.key == .backspace, plain { autocomplete.typed.backspace() } else if key.key.modifierKind == nil { autocompleteForgetTyped(by: key) }
+            if key.key == .backspace, plain { autocompleteBackspace() } else if key.key.modifierKind == nil { autocompleteForgetTyped(by: key) }
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
@@ -285,7 +285,8 @@ extension InputSession {
         let now = services.uptime()
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : ($0, now, now) }
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
-        if selection?.isEmpty != false, inlineAnswerRead(text, typed: typed) || promiseRead(text, typed: typed) { return }
+        let line = text ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
+        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
         guard !readsForAnswer, autocompleteMayRun(),
               let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }

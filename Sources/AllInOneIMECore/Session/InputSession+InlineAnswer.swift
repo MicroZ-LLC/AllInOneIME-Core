@@ -26,6 +26,17 @@ extension InputSession {
         autocomplete.typedFromLineStart = key?.key == .enter || key?.key == .keypadEnter
     }
 
+    func autocompleteBackspace() {
+        if autocomplete.typed.text.isEmpty { autocomplete.typedFromLineStart = false }
+        autocomplete.typed.backspace()
+    }
+
+    func autocompleteTypedLine(_ typed: String, caret: Int?) -> FieldText? {
+        let length = typed.utf16.count
+        let startsField = caret.map { (length - 1...length).contains($0) } ?? false
+        return !typed.isEmpty && (autocomplete.typedFromLineStart || startsField) ? FieldText(before: typed, after: "") : nil
+    }
+
     func inlineAnswerAfterKey(_ inserted: String) -> Bool {
         let mayShow = !inserted.isEmpty && autocompleteMayShow()
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
@@ -60,9 +71,8 @@ extension InputSession {
         return known.text
     }
 
-    func inlineAnswerRead(_ text: FieldText?, typed: String) -> Bool {
-        guard let text = text ?? (autocomplete.typedFromLineStart ? FieldText(before: typed, after: "") : nil),
-              let found = inlineAnswerFound(before: text.before, after: text.after) else { return false }
+    func inlineAnswerRead(_ text: FieldText) -> Bool {
+        guard let found = inlineAnswerFound(before: text.before, after: text.after) else { return false }
         return inlineAnswerShow(found, in: text)
     }
 

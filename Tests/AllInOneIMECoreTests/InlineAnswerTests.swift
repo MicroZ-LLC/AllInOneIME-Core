@@ -13,6 +13,24 @@ struct InlineAnswerTests {
         InlineAnswer.answer(before: before, after: after, in: setting)?.text
     }
 
+    @Test(arguments: ["en", "zh-Hans", "zh-Hant", "ja"])
+    func aLineInAnotherLanguageGetsOnlyWhatHasNoLanguage(_ interface: String) {
+        let setting = Self.setting(language: interface)
+        for line in ["身長は5 feet", "会議は下周三", "키는 5 feet", "締め切りは3天後", "회의 in 3 days"] {
+            #expect(Self.text(line, in: setting) == nil, "\(line)")
+        }
+        #expect(Self.text("合計は3+5=", in: setting) == "8" && Self.text("합계 3+5=", in: setting) == "8")
+    }
+
+    @Test(arguments: [
+        ("帮我看一下周三", nil), ("确认一下周五", nil), ("我们线下周一", nil), ("看一下下周三", "（12月30日）"), ("我们下周三", "（12月30日）"),
+        ("零下10华氏度", nil), ("零下华氏10度", nil), ("负10华氏度", nil), ("minus 10°F", nil), ("-10°F", " (-23.3°C)"),
+        ("I'm 5 feet 10 inches", nil), ("5 feet and 10 inches", nil), ("5英尺10英寸", nil), ("6 lbs 8 oz", nil), ("I'm 10 inches", " (25.4 cm)"),
+        ("QQ 1766462400", nil), ("订单1766462400", nil), ("订单号：1766462400", nil), ("tel:1555123456", nil), ("call 1555123456", nil),
+        ("at 1766462400", " (2025-12-23 12:00)"),
+    ] as [(String, String?)])
+    func wordsBeforeAnAmountAreReadWithIt(_ typed: String, _ answer: String?) { #expect(Self.text(typed) == answer) }
+
     @Test(arguments: [
         ("3+5=", "8"), ("23 * 17 =", " 391"), ("3+5＝", "8"), ("一共3+5=", "8"), ("total 3+5=", "8"), ("（1+2）×3=", "9"),
         ("50%=", "0.5"), ("2^10=", "1024"), ("- 3+5=", "8"), ("1. 3+5=", "8"), ("-3+5=", "2"), ("10÷4=", "2.5"), ("first\n3+5=", "8"),

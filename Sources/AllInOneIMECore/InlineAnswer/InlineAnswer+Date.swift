@@ -23,12 +23,18 @@ extension InlineAnswer {
         "这": 0, "這": 0, "这个": 0, "這個": 0, "本": 0, "下": 1, "下个": 1, "下個": 1, "下下": 2, "下下个": 2, "下下個": 2,
     ]
 
+    private static let endsAWordWithNext: Set<Character> = Set("一线線楼樓私当當")
+
     private static let chineseWeekday = DayPhrase { line, today, calendar in
         guard let named = line.take(longestOf: DateLanguage.chinese.weekdays.keys), let day = DateLanguage.chinese.weekdays[named]
         else { return nil }
         line.skipSpaces()
-        guard let week = line.take(longestOf: chineseWeeks.keys).flatMap({ chineseWeeks[$0] }), line.last != "下", line.last != "上"
+        guard let named = line.take(longestOf: chineseWeeks.keys), var week = chineseWeeks[named], line.last != "下", line.last != "上"
         else { return nil }
+        if named.hasPrefix("下"), let last = line.last, endsAWordWithNext.contains(last) {
+            guard week > 1 else { return nil }
+            week -= 1
+        }
         let sinceMonday = (calendar.component(.weekday, from: today) + 5) % 7
         return day - sinceMonday + 7 * week
     }

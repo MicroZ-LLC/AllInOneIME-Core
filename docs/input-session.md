@@ -131,6 +131,9 @@ text to insert. Tab adds the reminder (`SessionServices.addReminder`) and leaves
 the label down. Offers not taken 5 times in a row in an app stop there (`Autocomplete.Learning.promisesInARow`). What
 counts as a promise is told by word lists, one `PromiseLanguage` for each language.
 
+Rules made for a language act only on a line in it (`TextLanguage`): a line with kana or Hangul gets sums and Unix times,
+which have no language, and no date, zone, unit or reminder.
+
 ## Suggestions
 
 Suggestions (`InputSession+Suggestions.swift`, Suggestions/) are the session's too, around the composer: the token typed

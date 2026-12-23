@@ -24,7 +24,7 @@ public enum PromiseReminder {
     static func found(before: String, after: String, now: Date, calendar: Calendar, parse: (String) -> ReminderDraft) -> Found? {
         guard after.prefix(while: { !$0.isNewline }).allSatisfy(\.isWhitespace) else { return nil }
         let line = Autocomplete.caretLine(before)
-        guard let sentence = PromiseSentence(endOf: line, scanning: scanned) else { return nil }
+        guard TextLanguage.hasOwnRules(line), let sentence = PromiseSentence(endOf: line, scanning: scanned) else { return nil }
         for index in sentence.clauses.indices.reversed() {
             for language in PromiseLanguage.all where language.allows(sentence, promiseAt: index) {
                 guard let promise = promise(at: index, of: sentence, in: language, parse: parse),
