@@ -108,7 +108,8 @@ extension Autocomplete {
     static func suggestion(_ raw: String, for sent: Context, typed: String, onDevice: Bool = false, restore: (String) -> String) -> String? {
         func restored(_ line: String) -> String { String(restore(line).map { $0.isNewline ? " " : $0 }) }
         guard !sent.messages.isEmpty else { return trimmed(raw, before: sent.before, after: sent.after, onDevice: onDevice).map(restored) }
-        guard let line = trimmed(Redaction.xmlUnescaped(raw), before: sent.before, after: sent.after, onDevice: onDevice),
+        let said = conversationTags.reduce(Redaction.xmlUnescaped(raw)) { $0.replacingOccurrences(of: $1, with: "") }
+        guard let line = trimmed(said, before: sent.before, after: sent.after, onDevice: onDevice),
               !repeatsAMessage(line, in: sent), !bringsALink(line, before: sent.before) else { return nil }
         let shown = restored(line)
         return bringsALink(shown, before: typed) ? nil : shown
