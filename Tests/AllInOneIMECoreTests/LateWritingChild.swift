@@ -20,7 +20,7 @@ struct LateWritingChild: Sendable {
 
     func expectAllItWritesIsRead(sourceLocation: SourceLocation = #_sourceLocation) async {
         #expect(!wroteEverything, "the child wrote before it was told to, so the test proves nothing", sourceLocation: sourceLocation)
-        FileManager.default.createFile(atPath: go, contents: Data())
+        #expect(FileManager.default.createFile(atPath: go, contents: Data()), "the child was never told to write", sourceLocation: sourceLocation)
         #expect(await Timing.eventually(within: 30) { wroteEverything },
                 "nobody read what the background child wrote after its parent ended", sourceLocation: sourceLocation)
     }
