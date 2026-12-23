@@ -196,7 +196,7 @@ extension Composer {
 
     public func selectionRead(_ selected: Selection?) -> [Effect] {
         guard selectionPending else { return [] }
-        selectionPending = false
+        (selectionPending, selectionEnded) = (false, selectionEnded || selected == nil && selectionTold == true)
         let (parked, row, chosen) = (parkedForSelection, parkedOnRow, parkedRowChosen)
         parkedForSelection = nil
         parkedOnRow = nil
