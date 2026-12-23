@@ -130,6 +130,24 @@ struct TeamsWheelBehindADigitAcceptanceTests {
         }
     }
 
+    static let theWordIsNotToldYet = [
+        Line(typed: "3nihao ", told: "3"),
+        Line(there: "3", typed: "nihao ", told: "3"),
+        Line(there: "12", typed: "nihao ", told: "12"),
+    ]
+
+    @Test(arguments: theWordIsNotToldYet, [false, true])
+    func afterTheWheelAWordBehindADigitThatIsNotToldYetLeavesTheMarkChinese(_ line: Line, _ readsOnlyWhatIsWanted: Bool) {
+        for mark in Self.marks {
+            for turned in [false, true] {
+                let rig = Self.typed(line, readsOnlyWhatIsWanted)
+                if turned { rig.turnTheWheel() }
+                rig.type(mark.typed)
+                Self.expect(rig, line.told + mark.chinese, "\(line), the wheel turned: \(turned), \(mark.typed)")
+            }
+        }
+    }
+
     @Test(arguments: [false, true], [false, true])
     func afterAClickTheCharacterBeforeTheNewPlaceDecides(_ theAppTells: Bool, _ readsOnlyWhatIsWanted: Bool) {
         let line = Line(typed: "3nihao 3", takenOut: 1, told: "3你好3")
