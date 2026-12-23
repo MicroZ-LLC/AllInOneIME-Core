@@ -13,9 +13,15 @@ extension Autocomplete {
     }
 
     static func told(_ raw: String) -> String {
-        guard let start = raw.range(of: opening)?.upperBound else { return raw }
-        let end = raw.range(of: closing, range: start..<raw.endIndex)?.lowerBound ?? raw.endIndex
-        return String(raw[start..<end])
+        let start = raw.range(of: opening)?.upperBound
+        let text = raw[(start ?? raw.startIndex)...]
+        if let end = text.range(of: closing)?.lowerBound { return String(text[..<end]) }
+        guard start != nil else { return begun(opening, atTheEndOf: text) > 1 ? "" : raw }
+        return String(text.dropLast(begun(closing, atTheEndOf: text)))
+    }
+
+    private static func begun(_ mark: String, atTheEndOf text: Substring) -> Int {
+        (1..<mark.count).last { text.hasSuffix(mark.prefix($0)) } ?? 0
     }
 
     public static func isEnough(_ raw: String, inForm: Bool = false) -> Bool {
