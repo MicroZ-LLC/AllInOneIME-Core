@@ -111,8 +111,8 @@ public enum Autocomplete {
     }
 
     public static func trimmed(_ answer: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
-        guard let raw = afterThoughts(answer), var text = Self.answer(in: raw) else { return nil }
-        if let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
+        guard let raw = afterThoughts(answer), let form = onDevice ? raw : pastTheNaming(raw), var text = Self.answer(in: form) else { return nil }
+        if raw.range(of: closing, options: .literal) == nil, let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
             .map(\.count).max() {
             text.removeLast(cut)
         }
@@ -212,18 +212,11 @@ public enum Autocomplete {
                 while end < text.endIndex, "\"'”’」』）)]".contains(text[end]) { end = text.index(after: end) }
                 let ends = "。！？".contains(character) || end == text.endIndex || text[end] == " "
                 if ends, text[..<index].contains(where: { $0.isLetter || $0.isNumber }),
-                   !(character == "." && endsWithAbbreviation(text[..<index])) { return end }
+                   !(character == "." && (endsWithAbbreviation(text[..<index]) || endsWithInitial(text[..<index]))) { return end }
             }
             index = text.index(after: index)
         }
         return nil
-    }
-
-    static let abbreviations: Set<String> = ["mr", "mrs", "ms", "dr", "prof", "jr", "sr", "e.g", "i.e", "etc", "vs", "cf"]
-
-    static func endsWithAbbreviation(_ text: Substring) -> Bool {
-        let word = text.reversed().prefix { $0.isLetter || $0 == "." }
-        return abbreviations.contains(String(word.reversed()).lowercased())
     }
 
     static func words(in text: String) -> Int {
@@ -239,16 +232,6 @@ public enum Autocomplete {
             }
         }
         return count
-    }
-
-    static func stripQuotes(_ line: String) -> String {
-        let pairs: [(Character, Character)] = [("\"", "\""), ("“", "”"), ("'", "'"), ("「", "」"), ("`", "`")]
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        for (open, close) in pairs where trimmed.count >= 2 && trimmed.first == open && trimmed.last == close {
-            let inner = String(trimmed.dropFirst().dropLast())
-            return (line.first == " " ? " " : "") + inner
-        }
-        return line
     }
 
     static func droppingEcho(_ line: String, before: String) -> String {
@@ -810,7 +793,7 @@ extension Converter {
             case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
             case .messageStop: break
             }
-            if Autocomplete.isEnough(text, inForm: route != .onDevice) { break }
+            if Autocomplete.isEnough(text, inForm: route != .onDevice, before: sent.before) { break }
         }
         try Task.checkCancellation()
         let restored = Autocomplete.suggestion(text, for: sent, typed: context.before, onDevice: route == .onDevice) { redaction?.restore($0) ?? $0 }
