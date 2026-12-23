@@ -14,14 +14,20 @@ extension Autocomplete {
         }
         let rest = String(raw[end...])
         if let front, !begins, isBlank(rest) { return front }
+        if begins, isBlank(rest), let last = place(of: thoughtsBegin?.matches(in: raw, range: whole(raw)).last, in: raw)?.lowerBound,
+           !isBlank(String(raw[..<last])) { return afterThoughts(String(raw[..<last])) }
         return opens(rest) || !opens(front ?? raw) ? afterThoughts(rest) : raw
     }
 
     static func answer(in raw: String) -> String? {
         let text = unwrapped(raw)
-        guard let first = place(of: thoughtsBegin?.firstMatch(in: text, range: whole(text)), in: text)?.lowerBound,
-              isBlank(String(text[..<first])) else { return text }
-        return afterThoughts(text)
+        guard let first = place(of: thoughtsBegin?.firstMatch(in: text, range: whole(text)), in: text) else { return text }
+        let front = String(text[..<first.lowerBound])
+        if isBlank(front) { return afterThoughts(text) }
+        guard let last = place(of: thoughtsEnd?.matches(in: text, range: whole(text)).last, in: text), first.upperBound < last.lowerBound,
+              isBlank(String(text[last.upperBound...])) else { return text }
+        let thought = text[first.upperBound..<last.lowerBound].drop { $0 != ">" }.dropFirst().trimmingCharacters(in: .whitespaces)
+        return joiningWords.contains(thought.lowercased()) ? text : front
     }
 
     private static func whole(_ text: String) -> NSRange { NSRange(text.startIndex..., in: text) }
