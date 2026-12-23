@@ -55,6 +55,17 @@ extension OneAt {
 }
 
 extension Composer {
+    func settingsWaitForWords() -> [Effect] {
+        if let engine {
+            engine.clearComposition()
+            engineState = engine.snapshot()
+        }
+        draft = "\(commandTrigger)\(Command.settings.name) "
+        cursorTail = ""
+        setLevelOnePhase()
+        return [.updateMarkedText, .showPanel]
+    }
+
     func settingsMeant(by command: Command) -> Effect {
         if command == .stats { return .openSettingsAt(.weekStats) }
         return Platform.current.terms.device == .mac ? opening(OneAt.systemSettingsPath) : .openSettings

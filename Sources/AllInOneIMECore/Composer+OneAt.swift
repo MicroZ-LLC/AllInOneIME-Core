@@ -189,7 +189,7 @@ extension Composer {
             return commitPalette(then: event)
         case .space where composing && plain:
             guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else { return nil }
-            return .consumed(doOneAt(.command(command), run: false))
+            return .consumed(command == .settings ? settingsWaitForWords() : doOneAt(.command(command), run: false))
         default:
             break
         }
