@@ -50360,7 +50360,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Me rappeler : %1$@ · %2$@"
+            "value" : "Me rappeler : %1$@ · %2$@"
           }
         },
         "ja" : {
@@ -50407,7 +50407,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rappel ajouté : %@ (dans Rappels)"
+            "value" : "Rappel ajouté : %@ (dans Rappels)"
           }
         },
         "ja" : {
