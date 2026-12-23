@@ -132,6 +132,7 @@ public struct BedrockClient: Sendable {
         self.temperatureSupport = temperatureSupport
         self.warmth = warmth
         self.streaming = streaming
+        sessions.whenLeft { warmth.forget() }
     }
 
     public static func makeSession(delegate: URLSessionDelegate? = nil) -> URLSession {

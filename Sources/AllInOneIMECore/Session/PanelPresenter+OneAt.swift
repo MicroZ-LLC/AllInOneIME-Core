@@ -77,8 +77,7 @@ extension PanelPresenter {
                        lead: sum.isEmpty ? nil : sum)
         case let .open(result):
             let row = SessionText.openRow(result, language: language, terms: terms)
-            let opens = t.tr("打开 \(row.text)", "Open \(row.text)"), han = String(row.text.prefix(1)).containsHan
-            return Row(label: "", text: han ? opens.replacing("打开 ", with: "打开") : opens, comment: row.comment + " · " + named(.open),
+            return Row(label: "", text: Self.opening(row.text, t), comment: row.comment + " · " + named(.open),
                        kind: .candidate, icon: IconToken.item(result) ?? IconToken.command(.open), action: SessionText.openAction(result, t, terms: terms))
         case let .reminder(reminder):
             let when = t.when(reminder)
@@ -94,6 +93,12 @@ extension PanelPresenter {
             return Row(label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
                        kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
         }
+    }
+
+    private static func opening(_ name: String, _ t: InterfaceWords) -> String {
+        let text = t.tr("打开 \(name)", "Open \(name)"), verb = String(text.dropLast(name.count))
+        guard text.hasSuffix(name), verb.containsHan, String(name.prefix(1)).containsHan else { return text }
+        return verb.trimmingCharacters(in: .whitespaces) + name
     }
 
     private func oneAtWriting(_ command: Command, _ composer: Composer) -> String {
