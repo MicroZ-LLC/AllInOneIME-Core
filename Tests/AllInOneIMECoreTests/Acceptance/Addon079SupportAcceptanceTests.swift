@@ -4,7 +4,7 @@ import Testing
 
 enum Addon079 {
     static let name = "imessage"
-    static let configKey = "installedAddons"
+    static let configKey = "addonCommands"
 
     static func config(_ fields: [String: Any]) throws -> Config {
         var object: [String: Any] = ["uiLanguage": "en", "inputLanguages": ["english"], "defaultInput": "english"]
@@ -27,16 +27,20 @@ enum Addon079 {
     }
 
     static func install(_ config: inout Config) {
-        config.installedAddons = [name]
+        config.setAddon(name, installed: true)
     }
 
     static func upgrade(_ config: inout Config, usage: CommandUsage) {
-        config.installUsedAddons(usage)
+        _ = config.keepUsedAddons(usage)
     }
 
-    static func shelf(installed: Bool, entries: [PluginIndex.Entry] = [], chinese: Bool = false, query: String = "",
-                      category: PluginCategory? = nil, installedOnly: Bool = false) -> PluginShelf {
-        PluginShelf.build(installed: [], entries: entries, status: [:], chinese: chinese, query: query,
-                          category: category, installedOnly: installedOnly, installedAddons: installed ? [name] : [])
+    static func shelf(installed: Bool, query: String = "", tab: CommandShelf.Tab = .plugins) -> CommandShelf {
+        let nothing = PluginShelf(installed: [], available: [], builtins: [])
+        let addons = Addon.all.map { addon in
+            CommandShelf.NamedAddon(name: addon.id, installed: installed, category: addon.category,
+                                    words: CommandShelf.searchWords(ofBuiltin: addon.id))
+        }
+        let builtins = Command.included.map { CommandShelf.Named(.builtin($0.name), words: CommandShelf.searchWords(ofBuiltin: $0.name)) }
+        return CommandShelf.build(tab: tab, query: query, plugins: nothing, unloaded: [], addons: addons, builtins: builtins, own: [])
     }
 }

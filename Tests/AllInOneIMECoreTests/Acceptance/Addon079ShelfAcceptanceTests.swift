@@ -2,45 +2,44 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-private func item(_ shelf: PluginShelf) -> [PluginShelf.Item] {
-    (shelf.installed + shelf.available).filter { $0.id == "imessage" }
+private let tile = CommandShelf.Tile.addon("imessage")
+
+private func headings(_ shelf: CommandShelf) -> [CommandShelf.Heading] {
+    shelf.sections.filter { $0.tiles.contains(tile) }.map(\.heading)
 }
 
 @Suite("Addon079: @imessage in the Plugins tab")
 struct Addon079ShelfAcceptanceTests {
-    @Test("not installed, it is offered as available, offline, made by AllInOneIME, with no version")
+    @Test("not installed, it is offered as available, and says what it reads")
     func available() throws {
-        let shelf = Addon079.shelf(installed: false)
-        let found = try #require(shelf.available.first { $0.id == "imessage" })
-        #expect(found.state == .available)
-        #expect(found.author == "AllInOneIME")
-        #expect(found.version.isEmpty)
-        #expect(!found.title.isEmpty && !found.summary.isEmpty)
-        #expect(item(shelf).count == 1)
+        #expect(headings(Addon079.shelf(installed: false)) == [.available])
+        let addon = try #require(Addon.named("imessage"))
+        #expect(!addon.notice.isEmpty)
     }
 
-    @Test("installed, it is under Installed with no update")
-    func installed() throws {
-        let shelf = Addon079.shelf(installed: true)
-        let found = try #require(shelf.installed.first { $0.id == "imessage" })
-        #expect(found.state == .installed)
-        #expect(item(shelf).count == 1)
-        #expect(item(Addon079.shelf(installed: true, installedOnly: true)).count == 1)
-        #expect(item(Addon079.shelf(installed: false, installedOnly: true)).isEmpty)
+    @Test("installed, it is under Installed only")
+    func installed() {
+        #expect(headings(Addon079.shelf(installed: true)) == [.installed])
+    }
+
+    @Test("it is never a built-in tile", arguments: [true, false])
+    func notBuiltin(installed: Bool) {
+        let tiles = Addon079.shelf(installed: installed, tab: .builtin).tiles
+        #expect(!tiles.isEmpty && !tiles.contains(tile) && !tiles.contains(.builtin("imessage")))
     }
 
     @Test("search finds it among the plugins and not among the built-ins",
           arguments: ["imessage", "@imessage", "sms", "信息", "短信", "訊息", "簡訊"], [true, false])
     func search(query: String, installed: Bool) {
-        for chinese in [true, false] {
-            let shelf = Addon079.shelf(installed: installed, chinese: chinese, query: query)
-            #expect(item(shelf).count == 1, "\(query) chinese \(chinese)")
-            #expect(!shelf.builtins.contains("imessage"), "\(query): \(shelf.builtins)")
+        for tab in CommandShelf.Tab.allCases {
+            let shelf = Addon079.shelf(installed: installed, query: query, tab: tab)
+            #expect(headings(shelf) == [.plugins], "\(query) from \(tab)")
+            #expect(!shelf.tiles.contains(.builtin("imessage")), "\(query)")
         }
     }
 
     @Test("a search for something else leaves it out")
     func otherSearch() {
-        #expect(item(Addon079.shelf(installed: false, query: "currency")).isEmpty)
+        #expect(headings(Addon079.shelf(installed: false, query: "currency")).isEmpty)
     }
 }
