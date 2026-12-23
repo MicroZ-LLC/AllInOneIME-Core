@@ -115,7 +115,7 @@ extension Composer {
 
     func openSettings() -> [Effect] {
         guard oneAt != nil else { return [] }
-        guard selection == nil, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
+        guard selection == nil, !selectionUnread, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
         guard !selectionPending else {
             parkForSelection(.settings)
             return []

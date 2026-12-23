@@ -168,7 +168,7 @@ shell sends `.handoff` with its place (one-based), and the session goes on there
 (`Composer.handOff(digit:)`). A click on the gear: the shell sends `.openSettings`, and the session does what the settings
 command does; a sentence typed after the magic key (it has a space, or more than 8 characters) goes into the field as
 typed first, as Esc leaves it, unless text is selected
-(while the selection is still being read, the click waits for it).
+(while the selection is still being read, the click waits for it; when a key ended that read first, nothing goes in).
 
 An icon (`IconToken`) is a `color` and one `glyph`: `.builtin`, one of the core's own icons named for what it stands
 for (`IconToken.Builtin`: its names are the list a shell maps to its icon set; `appleSymbol` is each one's SF Symbol),

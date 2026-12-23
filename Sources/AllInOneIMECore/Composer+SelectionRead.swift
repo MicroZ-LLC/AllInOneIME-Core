@@ -64,6 +64,7 @@ extension Composer {
     public func settleSelectionRead(before event: KeyEvent) -> [Effect] {
         guard whileSelectionIsRead(event) == .settles else { return [] }
         takeBackParkedKey()
+        selectionUnread = selectionPending
         return selectionRead(nil)
     }
 
@@ -89,6 +90,7 @@ extension Composer {
     func selectionReadOnLeaving() -> [Effect] {
         guard parkedForSelection != nil else { return [] }
         takeBackParkedKey()
+        selectionUnread = selectionPending
         return selectionRead(nil)
     }
 

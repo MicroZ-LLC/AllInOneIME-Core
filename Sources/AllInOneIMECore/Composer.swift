@@ -340,7 +340,7 @@ public final class Composer {
     public internal(set) var selectionPending = false
     public var selectionFollows: () -> Bool = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?
+    var parkedOnRow: OneAt.Action?, selectionUnread = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
