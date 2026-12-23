@@ -24,6 +24,7 @@ struct EmptiedUnseenAnswersAcceptanceTests {
         case escape = "⎋"
 
         var testDescription: String { rawValue }
+        var asks: Int { self == .letterTakenOutAgain ? 0 : 1 }
 
         func happen(in typist: Box.Typist) {
             switch self {
@@ -58,8 +59,8 @@ struct EmptiedUnseenAnswersAcceptanceTests {
                 let typist = try Box.written(field, trigger: trigger, before: way)
                 let ask = try Box.asked(by: way, in: typist)
                 later.happen(in: typist)
-                try #require(typist.host.document == Box.sent && typist.rig.idle && typist.host.caretOffsetReads.count == 1,
-                             "the premise (the keys leave the text as it was and ask nothing): \(field), \(later.rawValue): \(typist.state)")
+                try #require(typist.host.document == Box.sent && typist.rig.idle && typist.host.caretOffsetReads.count == 1 + later.asks,
+                             "the premise (the text is as it was, asked \(later.asks) more): \(field), \(later.rawValue): \(typist.state)")
                 Box.answer(0, ask, in: typist)
                 typist.magicKey()
                 #expect(Box.typedItself(typist, trigger, after: Box.sent),
