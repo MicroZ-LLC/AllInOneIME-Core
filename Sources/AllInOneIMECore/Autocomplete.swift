@@ -581,9 +581,7 @@ public enum Autocomplete {
             guard let acceptance else { return nil }
             let t = InterfaceWords(language: language)
             let percent = Int((acceptance * 100).rounded())
-            var line = t.tr("已显示 \(shown) 次 · 接受 \(percent)%", "Shown \(shown) times · \(percent)% taken")
-            if let p90 { line += t.tr(" · 九成在 \(p90) ms 内", " · 90% within \(p90) ms") }
-            return line
+            return t.tr("已显示 \(shown) 次 · 接受 \(percent)%", "Shown \(shown) times · \(percent)% taken")
         }
     }
 }

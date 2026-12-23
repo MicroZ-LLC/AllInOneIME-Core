@@ -330,53 +330,6 @@
         }
       }
     },
-    " · 90%% within %@ ms" : {
-      "comment" : " · 九成在 %@ ms 内",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90 %% innerhalb von %@ ms"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · el 90 %% en menos de %@ ms"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90 %% en moins de %@ ms"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%% が %@ ms 以内"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%%가 %@ms 이내"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%% em até %@ ms"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 九成在 %@ ms 內"
-          }
-        }
-      }
-    },
     " · ends in %@" : {
       "comment" : " · 结尾 %@",
       "localizations" : {
