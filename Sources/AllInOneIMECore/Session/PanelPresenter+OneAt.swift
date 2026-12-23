@@ -8,14 +8,15 @@ extension PanelPresenter {
         model.highlighted = all.isEmpty ? nil : composer.oneAtHighlighted - first
         if all.count > Composer.oneAtRowsShown { model.detail = "\(first + 1)–\(first + model.rows.count) / \(all.count)" }
         let enter = terms.enter, lone = composer.draft == composer.commandTrigger && !composer.engineState.isComposing
-        if all.isEmpty, composer.selection == nil, lone || composer.draft != composer.commandTrigger {
+        let stays = composer.selectionStays
+        if all.isEmpty, !stays, lone || composer.draft != composer.commandTrigger {
             model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
                 : t.tr("\(enter) / Esc 原样输入", "\(enter) / Esc as typed")
         } else if composer.engineState.isComposing {
             model.footer = composer.engineState.candidates.isEmpty ? t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
                 : t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
             model.hints = [PanelModel.Hint("Esc", t.tr("交还给 App", "back to the app"))]
-        } else if composer.selection != nil {
+        } else if stays {
             model.footer = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 取消，选中的文字不变", "\(enter) do it · ↑↓ choose · Esc cancel, the selection stays")
         } else if lone {
             model.footer = t.tr("打命令名，或者想做的事 · \(enter) / Tab 选 · ↑↓ 选择 · Esc 取消",
@@ -23,7 +24,7 @@ extension PanelPresenter {
         } else {
             model.footer = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
         }
-        if !all.isEmpty || composer.selection != nil, !composer.engineState.isComposing {
+        if !all.isEmpty || stays, !composer.engineState.isComposing {
             model.hints = [PanelModel.Hint("→", t.tr("交还给 App", "back to the app"))]
         }
         if composer.oneAtStatsHighlighted {

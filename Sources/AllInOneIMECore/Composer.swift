@@ -958,7 +958,7 @@ public final class Composer {
         case .settles?:
             settled = giveUpSelectionRead()
         case .edits?:
-            takeBackParkedKey()
+            settled = typesOnBehindParkedKey()
         case nil:
             break
         }
@@ -1134,7 +1134,7 @@ public final class Composer {
         var settled: [Effect] = []
         let tapped = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp).map { !pointerUsedWithin($0) } == true
         if tapped, actionKey == .optionTap {
-            if readsSelection {
+            if readsSelection, !typedTextIsEnough {
                 parkForSelection(.actionKeyTap)
                 return []
             }
@@ -1177,7 +1177,7 @@ public final class Composer {
     static let shiftTapWindow: TimeInterval = 0.5
     static let optionTapWindow: TimeInterval = 0.5
 
-    public func choose(index: Int) -> [Effect] { forField((oneAt == nil && !engineState.isComposing ? giveUpSelectionRead() : []) + chooseRow(index)) }
+    public func choose(index: Int) -> [Effect] { forField(oneAt == nil && !engineState.isComposing ? chooseEndingTheRead(index) : chooseRow(index)) }
 
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: choice) }
@@ -1202,7 +1202,7 @@ public final class Composer {
         return afterEngineChange(engine, effects: [.candidateRemoved(shown[index].text)])
     }
 
-    private func chooseRow(_ index: Int) -> [Effect] {
+    func chooseRow(_ index: Int) -> [Effect] {
         if refineIsComposing, let engine {
             guard engine.selectCandidate(onPage: index) else { return [] }
             return afterEngineChange(engine, effects: [])

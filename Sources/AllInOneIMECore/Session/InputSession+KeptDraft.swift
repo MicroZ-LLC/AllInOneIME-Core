@@ -22,6 +22,12 @@ extension InputSession {
         }
     }
 
+    func selectionReadEnds(before event: KeyEvent, _ context: FieldContext) -> [Composer.Effect] {
+        if context.read.contains(.selectedRange) { composer.rangeToldAgain(context.selectedRange) }
+        var ahead = deadKeys
+        return composer.settleSelectionRead(before: ahead.compose(event, in: services.keyTranslator()))
+    }
+
     func blurred() {
         composer.dropAheadPending()
         autocompleteLeft(.ignored)

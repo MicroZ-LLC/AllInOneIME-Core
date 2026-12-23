@@ -42,7 +42,7 @@ public final class InputSession {
     var englishModeWords = EnglishModeWords()
     var appliedDefaultInput: Input?
     var startingCorrection = StartingCorrection()
-    private var deadKeys = DeadKeyComposer()
+    var deadKeys = DeadKeyComposer()
     var lastTyped = LastTyped()
     var autoLanguage = AutoLanguageField()
     var autocomplete = AutocompleteField()
@@ -583,7 +583,7 @@ public final class InputSession {
         var wants: FieldContext.Parts = [.secure]
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
-        if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
+        if composer.draftInPanel || composer.selectionInTheWay, selectionReported != nil { wants.insert(.selectedRange) }
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
@@ -629,7 +629,7 @@ public final class InputSession {
         }
         secureNoticeShown = false
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
-        performBeforeKey(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
+        performBeforeKey(selectionReadEnds(before: event, context) + composer.voiceEnded(before: event))
         if let taken = autocompleteBeforeKey(event) { return taken }
         if let taken = clipboardTakesKey(event, context) { return taken }
         if let taken = suggestionsBeforeKey(event, context) { return taken }
