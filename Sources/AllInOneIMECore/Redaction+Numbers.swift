@@ -25,6 +25,7 @@ extension Redaction {
 
     private static func cards(in text: String, _ units: [UInt16]) -> [Number] {
         let cards = overlappingMatches(of: card, in: text).flatMap { cardNumbers(from: $0.range, in: units) }
+            .filter { $0.breaks == 0 || !isBeforeADateOrClock($0.firstLineEnd, in: text) }
         let usual = cards.filter(\.hasUsualGroups), oneLine = usual.filter { $0.breaks == 0 }
         let known = oneLine + usual.filter { $0.breaks > 0 && !$0.overlaps(oneLine) }
         return known.map { $0.found(.card, sure: $0.breaks == 0) }
@@ -80,6 +81,7 @@ extension Redaction {
         var digits: [Int] = []
         var groups: [Int] = []
         var breaks = 0
+        var firstLineEnd = 0
         var kind = Kind.phone
         var isSure = false
 
@@ -102,7 +104,10 @@ extension Redaction {
         var number = Number(range: NSRange(location: run.location, length: 0)), out: [Number] = []
         func isDigit(_ index: Int) -> Bool { units.indices.contains(index) && (0x30...0x39).contains(units[index]) }
         for index in run.location..<NSMaxRange(run) {
-            if units[index] == 0x0A { number.breaks += 1 }
+            if units[index] == 0x0A {
+                if number.breaks == 0 { number.firstLineEnd = NSMaxRange(number.range) }
+                number.breaks += 1
+            }
             guard isDigit(index) else { continue }
             if index == run.location || !isDigit(index - 1) { number.groups.append(0) }
             number.digits.append(Int(units[index]) - 0x30)
