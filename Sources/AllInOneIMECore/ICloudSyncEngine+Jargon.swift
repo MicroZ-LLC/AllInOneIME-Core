@@ -29,6 +29,11 @@ extension ICloudSyncEngine {
         var waits = false
         var refused: ICloudSync.State.Rejection?
 
+        var taken: ICloudSync.JargonVersion? {
+            guard let cloud, let theirs = sides.theirs else { return nil }
+            return ICloudSync.JargonVersion(theirs, text: cloud)
+        }
+
         func merged(_ file: Data, with icloud: Data, of entry: ICloudSync.Entry) -> Data {
             guard let base = sides.versions.first(where: { entry.contains($0.upload) }) else { return ICloudSync.joinedJargon(icloud, file) }
             let list = ICloudSync.jargonMerged(file: file, old: base.text, new: icloud)
@@ -136,14 +141,14 @@ extension ICloudSyncEngine {
 
     private func leaveJargonOut(_ run: inout JargonRun, plan: inout ICloudSync.Plan) {
         run.waits = true
-        run.out = nil
+        (run.cloud, run.out) = (nil, nil)
         Self.keepJargonRecord(true, in: &plan, as: run.sides.record)
     }
 
     private func refuseJargon(_ entry: ICloudSync.Entry, run: inout JargonRun, plan: inout ICloudSync.Plan) {
         StoreFile.log.error("iCloud sync: the jargon lists of both Macs are too large together; each stays as it is")
         run.refused = .init(stamp: entry.stamp, problem: .outOfRange)
-        run.out = nil
+        (run.cloud, run.out) = (nil, nil)
         Self.keepJargonRecord(true, in: &plan, as: run.sides.record)
     }
 
@@ -158,9 +163,10 @@ extension ICloudSyncEngine {
         guard let record, let text = [run.out, run.read, run.cloud].compactMap({ $0 }).first(where: { ICloudSync.fileValue($0) == record.value })
         else { return }
         let version = ICloudSync.JargonVersion(record, text: text), known = run.sides.versions
-        guard known.first != version else { return }
+        let taken = run.taken.flatMap { $0 == version ? nil : $0 }
+        guard taken != nil || known.first != version else { return }
         do {
-            try writeJargonCopy(ICloudSync.JargonCopy(versions: [version] + known))
+            try writeJargonCopy(ICloudSync.JargonCopy(versions: [version] + [taken].compactMap { $0 } + known))
         } catch {
             StoreFile.log.error("iCloud sync: the copy of the agreed jargon list couldn't be written; the next merge joins both lists")
         }

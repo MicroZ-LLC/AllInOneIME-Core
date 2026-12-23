@@ -197,6 +197,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {
 
         do { report.jargonChanged = try syncJargon(&jargonRun, plan: &plan) } catch { return fail(error) }
         plan.markJargonUpload(jargonSides)
+        if jargonRun.cloud != nil { dropping[ICloudSync.jargonKey] = jargonSides.theirs }
         if jargonRun.waits { waiting.insert(.jargon) }
         if let rejection = jargonRun.refused {
             refused[ICloudSync.jargonKey] = rejection
