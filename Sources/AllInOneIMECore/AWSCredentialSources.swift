@@ -300,6 +300,9 @@ public enum AWSProcessError: Error, Equatable, Sendable {
 }
 
 public enum AWSProcessRunner {
+    private static let liveRunRegistry = RunRegistry()
+    static func liveRuns(argvContaining token: String) -> Int { liveRunRegistry.count(argvContaining: token) }
+
     static let maxOutput = 1 << 20
 
     public static func resolve(_ program: String, path: String?, directory: URL) -> URL? {
@@ -324,7 +327,7 @@ public enum AWSProcessRunner {
               let url = resolve(program, path: CommandRunner.searchPath(request.environment), directory: request.directory) else {
             throw AWSProcessError.notFound(request.arguments.first ?? "")
         }
-        let run = Run()
+        let run = Run(argv: request.arguments)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 run.start(url, request, continuation)
@@ -342,6 +345,14 @@ public enum AWSProcessRunner {
         private var timedOut = false, finished = false, started = false, cancelled = false
         private var continuation: CheckedContinuation<AWSProcessResult, Error>?
         private var timeout: TimeInterval = 60
+
+        init(argv: [String]) {
+            AWSProcessRunner.liveRunRegistry.add(self, argv: argv)
+        }
+
+        deinit {
+            AWSProcessRunner.liveRunRegistry.remove(self)
+        }
 
         func start(_ url: URL, _ request: AWSProcessRequest, _ continuation: CheckedContinuation<AWSProcessResult, Error>) {
             lock.lock()
