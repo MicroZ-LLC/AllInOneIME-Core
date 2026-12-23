@@ -119,9 +119,11 @@ public struct CommandShelfPlace: Equatable, Sendable {
 
     public mutating func searchEnded() { found = nil }
 
+    public func picked(searching: Bool) -> CommandShelf.Tile? { searching ? found : chosen[tab] }
+
     public func current(in shelf: CommandShelf, searching: Bool, preferring preferred: CommandShelf.Tile? = nil) -> CommandShelf.Tile? {
         let tiles = shelf.tiles
-        return [searching ? found : chosen[tab], preferred].compactMap { $0 }.first(where: tiles.contains)
+        return [picked(searching: searching), preferred].compactMap { $0 }.first(where: tiles.contains)
             ?? tiles.first { $0 != .add }
     }
 }
