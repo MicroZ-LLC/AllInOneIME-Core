@@ -619,7 +619,7 @@ public final class Composer {
         let paletteAt = palette.map { draft.distance(from: draft.startIndex, to: $0.at) }
         let pickingCommand = palette.map { !$0.query.isEmpty && !paletteMatches.isEmpty } ?? false
         let inCommand = draftCommand != nil
-        let asTyped = takesTextAsTyped
+        let startsByKey = draftStartsWithTrigger, namesInText = commandTriggerOn && !takesTextAsTyped
         var out = ""
         var i = 0
         while i < chars.count {
@@ -632,7 +632,7 @@ public final class Composer {
             while j < chars.count, chars[j].isASCII, chars[j].isLetter || j > i + 1 && chars[j].isNumber { j += 1 }
             let name = String(chars[(i + 1)..<j]).lowercased()
             let afterWord = i > 0 && chars[i - 1].isASCII && (chars[i - 1].isLetter || chars[i - 1].isNumber)
-            if !afterWord, i == 0 || !asTyped, names[name] != nil, j < chars.count, chars[j] == " " || "「“\"".contains(chars[j]) {
+            if !afterWord, i == 0 ? startsByKey : namesInText, names[name] != nil, j < chars.count, chars[j] == " " || "「“\"".contains(chars[j]) {
                 out += String(chars[(i + 1)..<j]) + " › "
                 i = chars[j] == " " ? j + 1 : j
             } else if i == paletteAt, pickingCommand {
@@ -766,7 +766,7 @@ public final class Composer {
     }
 
     private var palette: (query: String, at: String.Index)? {
-        guard !isLevelTwo, voice == .off, !engineState.isComposing, tail.isEmpty, let at = triggerBeforeName,
+        guard commandTriggerOn, !isLevelTwo, voice == .off, !engineState.isComposing, tail.isEmpty, let at = triggerBeforeName,
               at != draft.startIndex else { return nil }
         let query = draft[draft.index(after: at)...]
         guard query.first?.isNumber != true else { return nil }
@@ -2229,7 +2229,7 @@ public final class Composer {
 
     private func writing(_ command: Command, typed: String, selection: String, id: Int) -> Effect {
         let other = command.preset == .translate ? PresetCommand.improve : .translate
-        let (mode, rest) = WritingMode.parse(command, typed, trigger: commandTrigger, offered: Command.preset(other, in: commands)?.name)
+        let (mode, rest) = WritingMode.parse(command, typed, trigger: triggerWhileOn, offered: Command.preset(other, in: commands)?.name)
         if rest.isEmpty {
             return .startConversion(input: typed.isEmpty ? selection : typed + " " + selection, id: id)
         }
@@ -2451,8 +2451,8 @@ public final class Composer {
 
     func innerPlan(_ input: String) -> (plan: CommandPlan, snippets: [Command], codeLeft: Bool) {
         let usable = draftHasOutsideText ? commands.filter { !$0.runsCode } : commands
-        let filled = CommandPlan.make(input, commands: usable, trigger: triggerCharacter).fillingSnippets(snippetValues(typed: "", fields: []))
-        let codeLeft = draftHasOutsideText && CommandPlan.make(input, commands: commands, trigger: triggerCharacter).inner.contains { $0.command.runsCode }
+        let filled = CommandPlan.make(input, commands: usable, trigger: triggerWhileOn?.first).fillingSnippets(snippetValues(typed: "", fields: []))
+        let codeLeft = draftHasOutsideText && CommandPlan.make(input, commands: commands, trigger: triggerWhileOn?.first).inner.contains { $0.command.runsCode }
         return (filled.plan, filled.used, codeLeft)
     }
 

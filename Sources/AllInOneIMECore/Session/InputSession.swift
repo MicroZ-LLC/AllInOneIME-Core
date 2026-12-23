@@ -430,8 +430,7 @@ public final class InputSession {
         composer.messages = .make(language: UIText.language, terms: terms)
         (agentMessages, chatMessages) = (nil, nil)
         composer.messages.startedInBackground = config.triggered(composer.messages.startedInBackground)
-        composer.messages.codeNotRun = composer.messages.codeNotRun
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
+        composer.messages.codeNotRun = config.triggered(composer.messages.codeNotRun)
         composer.messages.actionKeyName = UIText.words.name(config.actionKey, terms: terms)
         let notes = services.noteDestination(config.notes)
         UIText.noteDestinationName = notes.name

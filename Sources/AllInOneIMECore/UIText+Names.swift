@@ -126,7 +126,7 @@ extension InterfaceWords {
         }
         if let preset = command.preset {
             let other = commands.map { Command.preset(preset.other, in: $0)?.name } ?? config.offeredPresetName(preset.other)
-            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.commandTrigger,
+            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.triggerWhileOn,
                                             offered: other).mode, input: input, config: config, text: text)
         }
         switch command {

@@ -694,7 +694,7 @@ public final class SettingsService: @unchecked Sendable {
         builder.extensions = ExtensionStore.load(ExtensionStore.folders(store.config, found: []), cache: extensionCache)
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
         (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (suggestionStatuses(), codingLibrary.store, codingEntries)
-        let sections = UIText.$scopedCommandTrigger.withValue(store.config.commandTrigger) { builder.sections() }
+        let sections = UIText.withMagicKey(of: store.config) { builder.sections() }
         var document = SettingsDocument(language: UIText.language, platform: platform, loadError: loadError,
                                         saveError: store.saveError, sections: sections, strings: UIText.settingsWindowStrings)
         for s in document.sections.indices {

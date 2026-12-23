@@ -110,6 +110,7 @@ public enum MagicKeyText {
 extension UIText {
     public static var magicChord: KeyShortcut? {
         get {
+            if let told = scopedMagicChord { return told.chord }
             if let scoped = scopedInterface { return scoped.magicChord as? KeyShortcut }
             return magicChordState.withLock { $0 }
         }
@@ -123,4 +124,16 @@ extension UIText {
     }
 
     private static let magicChordState = Locked<KeyShortcut?>(initialState: nil)
+
+    struct ScopedMagicChord: Sendable {
+        var chord: KeyShortcut?
+    }
+
+    @TaskLocal static var scopedMagicChord: ScopedMagicChord?
+
+    static func withMagicKey<Result>(of config: Config, _ body: () throws -> Result) rethrows -> Result {
+        try $scopedCommandTrigger.withValue(config.commandTrigger) {
+            try $scopedMagicChord.withValue(ScopedMagicChord(chord: config.magicChord), operation: body)
+        }
+    }
 }

@@ -90,7 +90,7 @@ public enum SessionText {
         if let selected = composer.selectionInUse {
             let other = (command.preset?.other).flatMap { Command.preset($0, in: composer.commands)?.name }
             if command.kind == .convert,
-               !WritingMode.parse(command, composer.sentText, trigger: composer.commandTrigger, offered: other).text.isEmpty {
+               !WritingMode.parse(command, composer.sentText, trigger: composer.triggerWhileOn, offered: other).text.isEmpty {
                 return "\(how) → " + t.tr("按你写的要求改选中的文字", "rewrite the selection as you asked")
             }
             let text = composer.sentText.isEmpty ? selected : composer.sentText

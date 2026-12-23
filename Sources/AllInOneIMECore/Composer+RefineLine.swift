@@ -24,7 +24,7 @@ extension Composer {
         if refineText.isEmpty {
             guard let text = event.printableText, text.count == 1, let c = text.first,
                   c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
-                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && c != triggerCharacter else { return nil }
+                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && String(c) != triggerWhileOn else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {

@@ -29,6 +29,8 @@ extension Composer {
 
     var commandPrefix: String { commandTriggerOn ? commandTrigger : "" }
 
+    var triggerWhileOn: String? { commandTriggerOn ? commandTrigger : nil }
+
     var draftStartsWithTrigger: Bool { draft.hasPrefix(commandTrigger) && (commandTriggerOn || draftOpenedByChord) }
 
     var showsOnlyTheCaret: Bool { draftOpenedByChord && draft == commandTrigger && !isLevelTwo }
