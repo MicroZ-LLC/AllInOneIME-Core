@@ -181,7 +181,7 @@ struct ContinueByMakerAcceptanceTests {
     static let makerCases = [
         MakerCase(name: "Claude API, its default model", setup: Setup(provider: .anthropic), maker: .anthropic),
         MakerCase(name: "Claude API, claude-opus-4-1", setup: Setup(provider: .anthropic, model: "claude-opus-4-1"), maker: .anthropic),
-        MakerCase(name: "AllInOneIME Cloud", setup: Setup(provider: .hosted), maker: .anthropic),
+        MakerCase(name: "AllInOneIME Cloud", setup: Setup(provider: .hosted), maker: nil),
         MakerCase(name: "Apple's on-device model", setup: Setup(provider: .apple), maker: nil),
         MakerCase(name: "Bedrock, the default Claude", setup: Setup(provider: .bedrock), maker: .anthropic),
         MakerCase(name: "Bedrock, anthropic.claude-3-5-sonnet",
@@ -277,8 +277,6 @@ struct ContinueByMakerAcceptanceTests {
         ButtonCase(name: "Claude API: Claude Code", setup: Setup(provider: .anthropic, programs: Self.everyCLI, agent: .gemini),
                    target: .claudeCode, says: "Claude Code", handed: "Claude Code"),
         ButtonCase(name: "Bedrock's Claude: Claude Code", setup: Setup(provider: .bedrock, programs: Self.everyCLI, agent: .gemini),
-                   target: .claudeCode, says: "Claude Code", handed: "Claude Code"),
-        ButtonCase(name: "AllInOneIME Cloud: Claude Code", setup: Setup(provider: .hosted, programs: Self.everyCLI, agent: .gemini),
                    target: .claudeCode, says: "Claude Code", handed: "Claude Code"),
         ButtonCase(name: "OpenAI's GPT: Codex", setup: Setup(provider: .openai, model: "gpt-5", programs: Self.everyCLI),
                    target: .codexCLI, says: "Codex", handed: "Codex"),
@@ -465,14 +463,16 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    @Test func unchanged_otherMakersGoWhereCommandReturnsFirstGoes() throws {
+    @Test func order_theCloudAndOtherMakersGoWhereTheUsersListStarts() throws {
+        let order: [Destination] = [.geminiCLI, .claudeWeb, .copy]
         let cases: [(String, Setup)] = [
-            ("DeepSeek", Setup(provider: .openai, model: "deepseek-chat", baseURL: "https://api.deepseek.com/v1",
-                               programs: Self.everyCLI, apps: Self.bothApps, agent: .gemini)),
-            ("Qwen", Setup(provider: .openai, model: "qwen-max", programs: Self.everyCLI, apps: Self.bothApps, agent: .gemini)),
-            ("Bedrock's Nova", Setup(provider: .bedrock, model: "amazon.nova-pro-v1:0", programs: Self.everyCLI, apps: Self.bothApps,
-                                     agent: .gemini)),
-            ("Apple's", Setup(provider: .apple, programs: Self.everyCLI, apps: Self.bothApps, agent: .gemini)),
+            ("AllInOneIME Cloud", Setup(provider: .hosted, continueIn: order, programs: Self.everyCLI, apps: Self.bothApps)),
+            ("DeepSeek", Setup(provider: .openai, model: "deepseek-chat", baseURL: "https://api.deepseek.com/v1", continueIn: order,
+                               programs: Self.everyCLI, apps: Self.bothApps)),
+            ("Qwen", Setup(provider: .openai, model: "qwen-max", continueIn: order, programs: Self.everyCLI, apps: Self.bothApps)),
+            ("Bedrock's Nova", Setup(provider: .bedrock, model: "amazon.nova-pro-v1:0", continueIn: order, programs: Self.everyCLI,
+                                     apps: Self.bothApps)),
+            ("Apple's", Setup(provider: .apple, continueIn: order, programs: Self.everyCLI, apps: Self.bothApps)),
         ]
         for (name, setup) in cases {
             let button = try Self.conversation(setup), list = try Self.conversation(setup)
