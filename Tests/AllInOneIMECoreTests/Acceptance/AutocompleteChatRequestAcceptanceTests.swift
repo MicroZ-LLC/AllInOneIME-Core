@@ -36,6 +36,19 @@ struct AutocompleteChatRequestAcceptanceTests {
         #expect(request.instructions == AutocompleteChatRecorded.onDeviceInstructions && request.prompt == "<before>\(Self.draft)</before>")
     }
 
+    @Test func r10_theAnswersLimitHasRoomForTheWordsAndForTheMarksAroundThem() async {
+        let words = 48, marks = 16
+        #expect(Autocomplete.maxTokens == words + marks)
+        for messages in [[], AutocompleteChatRig.friday] {
+            let context = Autocomplete.Context(before: Self.draft, messages: messages)
+            for (provider, room) in [(Provider.openai, 0), (.anthropic, HTTPProviders.thinkingHeadroom)] {
+                let sent = await AutocompleteChatSend.send(context, config: AutocompleteChatSend.config { $0.provider = provider })
+                let limit = AutocompleteChatSend.json(sent.body)["max_tokens"] as? Int
+                #expect(limit == words + marks + room, "\(provider), \(messages.count) messages: \(String(describing: limit))")
+            }
+        }
+    }
+
     @Test func p2_onlyTheConversationAndItsNoteAreNewInTheRequest() async throws {
         let sent = await Self.sent(AutocompleteChatRig.friday)
         var body = AutocompleteChatSend.json(sent.body)

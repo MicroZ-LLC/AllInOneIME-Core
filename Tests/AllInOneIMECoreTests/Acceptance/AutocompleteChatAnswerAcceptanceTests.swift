@@ -69,6 +69,20 @@ struct AutocompleteChatAnswerAcceptanceTests {
         #expect(await Self.shown(" tomorrow at noon\(tag)", draft: "See you", message: "When?") == " tomorrow at noon")
     }
 
+    @Test(arguments: [("<me>", "</me>"), ("<them>", "</them>"), ("<conversation>", "</conversation>")])
+    func r9_anAnswerWrittenAsAMessageOfTheConversationShowsItsWords(_ opening: String, _ closing: String) async {
+        let answer = "\(opening) tomorrow at noon\(closing)"
+        for said in [answer, "<continuation>\(answer)</continuation>"] {
+            #expect(await Self.shown(said, draft: "See you", message: "When?") == " tomorrow at noon", "\(said)")
+        }
+        #expect(await Self.shown(answer, draft: "See you", message: nil) == nil, "with no messages it is a tag of the model's own")
+    }
+
+    @Test(arguments: ["<reasoning>They asked when.</reasoning>", "<answer> tomorrow at noon</answer>", "<think>\nThey asked when.\n</think>\n"])
+    func r9_aTagOfTheModelsOwnOffersNothingWithMessagesToo(_ answer: String) async {
+        #expect(await Self.shown(answer, draft: "See you", message: "When?") == nil)
+    }
+
     enum Way: String, CaseIterable, Sendable { case messagesWent, nothingWasReadTheFirstTime }
 
     @Test(arguments: Way.allCases)
