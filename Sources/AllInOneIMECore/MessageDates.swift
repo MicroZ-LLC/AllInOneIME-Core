@@ -34,11 +34,21 @@ enum MessageDates {
 
     private static let longestTime = 8
 
-    static func areUnread(_ text: String) -> Bool {
-        !text.split(whereSeparator: \.isNewline).contains { isDated(String($0)) }
+    static func note(on messages: String) -> String? {
+        let times = messages.split(whereSeparator: \.isNewline).compactMap { time(of: String($0)) }
+        guard !times.isEmpty else { return Prompt.undatedMessages }
+        return times.contains { MessageTime.day(of: $0) != .unstated } ? nil : Prompt.messagesWithoutDays
     }
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
+
+    static func isDateLine(_ line: String) -> Bool {
+        guard isTime(line) else { return false }
+        switch MessageTime.day(of: line) {
+        case .date, .monthDay: return true
+        case .unstated, .relative, .weekday, .text: return false
+        }
+    }
 
     static func time(of line: String) -> String? {
         let line = line.trimmingCharacters(in: .whitespaces)
@@ -77,8 +87,10 @@ enum MessageDates {
     }
 
     private static func openingClockTime(_ words: ArraySlice<String>) -> String? {
-        words.indices.reversed().lazy.map { words[...$0].joined(separator: " ") }
-            .first { $0.range(of: clock, options: .regularExpression) != nil && isTime($0) }
+        words.indices.reversed().lazy.map { words[...$0].joined(separator: " ") }.first { text in
+            guard let clock = text.range(of: clock, options: .regularExpression), isTime(text) else { return false }
+            return MessageTime.day(of: String(text[clock.lowerBound...])) == .unstated
+        }
     }
 
     static func isTime(_ text: String) -> Bool {
@@ -128,5 +140,7 @@ enum MessageDates {
 
 extension Prompt {
     static let undatedMessages = "The dates of these messages are unknown: no date or time was read with them. "
+        + "Don't guess them or assume the messages are from today."
+    static let messagesWithoutDays = "The days of these messages are unknown: only clock times were read with them. "
         + "Don't guess them or assume the messages are from today."
 }

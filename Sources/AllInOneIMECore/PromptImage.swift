@@ -85,7 +85,7 @@ extension Config {
 }
 
 extension ScreenText {
-    var isUndatedChat: Bool { transcript.labelled && MessageDates.areUnread(transcript.text) }
+    var isUndatedChat: Bool { transcript.labelled && MessageDates.note(on: transcript.text) != nil }
 
     static func recognizeWithImage(_ image: Data, with recognizer: any TextRecognizer, languages: [String],
                                    timeout: TimeInterval = ScreenText.timeout) async throws -> (ScreenText?, PromptImage?) {

@@ -9,7 +9,20 @@ enum ConversationSpan {
         guard all.count > limit else { return all }
         let fitting = fittingSuffix(of: messages, limit: limit)
         guard !fitting.isEmpty else { return messages.last.map { ReplyContext.lastLines($0, limit: limit) } ?? "" }
-        return fitting[startAfterPause(in: fitting)...].joined(separator: "\n")
+        return underItsDate(from: startAfterPause(in: fitting), of: messages, limit: limit).joined(separator: "\n")
+    }
+
+    private static func underItsDate(from start: Int, of messages: [String], limit: Int) -> [String] {
+        let dated = messages.indices.filter { MessageDates.isDateLine(messages[$0]) }
+        var start = start
+        var length = messages[start...].reduce(-1) { $0 + $1.count + 1 }
+        while let date = dated.last(where: { $0 <= start }), date < start {
+            if messages[date].count + 1 + length <= limit { return [messages[date]] + messages[start...] }
+            guard start + 1 < messages.endIndex else { break }
+            length -= messages[start].count + 1
+            start += 1
+        }
+        return Array(messages[start...])
     }
 
     private static func fittingSuffix(of messages: [String], limit: Int) -> ArraySlice<String> {

@@ -201,8 +201,8 @@ extension Prompt {
         }
         let conversationTag = context.window != nil ? "window" : context.screenshot != nil ? "screenshot" : nil
         if let conversationTag, context.followUp { appendSeparator(); out += replyFollowUp(in: conversationTag) }
-        let undatedWindow = context.windowIsConversation && context.window.map(MessageDates.areUnread) == true
-        if undatedWindow || context.screenshot.map(MessageDates.areUnread) == true { appendSeparator(); out += undatedMessages }
+        let notes = [context.windowIsConversation ? context.window : nil, context.screenshot].compactMap { $0.flatMap(MessageDates.note) }
+        if let note = notes.contains(undatedMessages) ? undatedMessages : notes.first { appendSeparator(); out += note }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
                             ("screenshot", context.screenshot), ("window", context.window),
                             ("field_before_caret", context.field?.before),
@@ -237,7 +237,7 @@ extension Prompt {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         var out = typed.isEmpty ? "" : typed + "\n\n"
         out += screenshotRule + "\n"
-        if undatedChat { out += undatedMessages + "\n" }
+        if undatedChat { out += (MessageDates.note(on: text) ?? undatedMessages) + "\n" }
         out += "<screenshot_text>\n"
         let start = (out as NSString).length
         let body = escaped(text)
