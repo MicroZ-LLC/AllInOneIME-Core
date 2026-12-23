@@ -1,0 +1,26 @@
+import Foundation
+
+public struct FieldPlace: Equatable, Sendable {
+    public var window: String?
+    public var label: String?
+
+    static let chatAppsWhoseFieldNamesTheChat: Set<String> = ["com.tinyspeck.slackmacgap"]
+
+    static let appsThatMayHoldManyChats: Set<String> = Set([
+        "com.tencent.qq", "com.alibaba.dingtalkmac", "com.tencent.weworkmac", "us.zoom.xos", "com.skype.skype", "im.riot.app",
+        "mattermost.desktop", "org.zulip.zulip-electron", "chat.rocket", "com.apple.safari", "com.apple.safaritechnologypreview",
+        "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly",
+    ]).union(ChromiumBrowsers.ids.map { $0.lowercased() })
+
+    public init(window: String? = nil, label: String? = nil) {
+        self.window = window
+        self.label = label
+    }
+
+    public static func tellsConversationsApart(_ place: FieldPlace?, app: String?) -> Bool {
+        let id = app?.lowercased() ?? ""
+        guard AppClass(app: app) == .chat || appsThatMayHoldManyChats.contains(id) else { return true }
+        guard chatAppsWhoseFieldNamesTheChat.contains(id), let place else { return false }
+        return place.window?.isEmpty == false && place.label?.isEmpty == false
+    }
+}

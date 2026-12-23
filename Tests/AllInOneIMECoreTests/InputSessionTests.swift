@@ -62,6 +62,12 @@ struct InputSessionTests {
         }
     }
 
+    static var withAddons: Settings {
+        let settings = Settings()
+        settings.config.setAddon("imessage", installed: true)
+        return settings
+    }
+
     func host(_ settings: Settings = Settings(), composer: Composer = Composer(),
               _ adjust: (inout SessionServices) -> Void = { _ in }) -> FakeHost {
         let engine = FakeEngine()
@@ -201,6 +207,26 @@ struct InputSessionTests {
             host.fireTimers()
             #expect(host.session.notice == nil && host.panel != nil && host.panel?.detail != notice,
                     "its timer takes it down; the panel shows again without it (\(host.panel?.detail ?? "-"))")
+        }
+    }
+
+    @Test(arguments: [true, false]) func secureInputNoticeStaysInThePasswordField(toldByFocus: Bool) async {
+        await inEnglish {
+            let host = host()
+            let notice = Composer.Messages.english.secureInputPaused
+            if toldByFocus { host.send(.focus(FieldInfo(app: host.app, secure: true))) } else { host.secure = true }
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said in the password field")
+            host.secure = false
+            host.focus()
+            #expect(host.session.notice == nil, "the focus left the password field")
+            host.type("nihao")
+            #expect(host.panel != nil && host.panel?.detail != notice, "an ordinary field's panel (\(host.panel?.detail ?? "-"))")
+            host.send(.focus(FieldInfo(app: host.app, secure: true)))
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said again in the next password field")
+            host.send(.blur)
+            #expect(host.session.notice == nil, "nothing has the focus")
         }
     }
 
@@ -423,7 +449,7 @@ struct InputSessionTests {
     @Test func anAnswerOfWorkStoppedSinceIsDroppedEvenForTheSameText() async {
         await inEnglish {
             let (later, go) = (Locked(initialState: false), Locked(initialState: false))
-            let host = host {
+            let host = host(Self.withAddons) {
                 $0.loadContacts = {
                     guard later.withLock({ $0 }) else { return [Contact(name: "Ann Old", handles: ["+1 555 0100"])] }
                     while !go.withLock({ $0 }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
@@ -983,7 +1009,7 @@ struct InputSessionTests {
             }
             let sender = Sender()
             let recent = Locked<[String]>(initialState: [])
-            let host = host {
+            let host = host(Self.withAddons) {
                 $0.loadContacts = { [Contact(name: "Ann Lee", handles: ["+1 555 0100"])] }
                 $0.messageSender = sender
                 $0.saveRecentHandles = { handles in recent.withLock { $0 = handles } }

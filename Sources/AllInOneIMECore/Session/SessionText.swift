@@ -98,7 +98,7 @@ public enum SessionText {
                                           text: text, commands: composer.commands)
         }
         if command == .reply, composer.sentText.isEmpty, composer.attachment == nil {
-            return t.tr("回复对方：\(paste) 粘贴消息或截图", "Reply: \(paste) their message or a screenshot")
+            return t.tr("回复对方：\(paste) 粘贴消息或截图", "Reply: paste their message or a screenshot with \(paste)")
         }
         if composer.readingScreenshot { return composer.messages.reply.reading }
         if composer.sentText.isEmpty, composer.attachment == nil {
@@ -147,7 +147,7 @@ public enum SessionText {
     }
 
     public static func selectionHeader(_ composer: Composer, language: String) -> String? {
-        guard let selection = composer.selection?.text else { return nil }
+        guard let selection = composer.selection?.text, !composer.showsReopenedResult else { return nil }
         let t = InterfaceWords(language: language)
         let count = selection.count
         if composer.selectionTooLong {

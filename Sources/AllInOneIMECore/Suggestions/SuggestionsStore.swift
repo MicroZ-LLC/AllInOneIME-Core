@@ -20,7 +20,7 @@ public struct CompletionSourceKey: Hashable, Sendable, Codable {
         let parts = fileName.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[2] == "json", CompletionDeclaration.isName(String(parts[1])),
               parts[0] == Self.customCommands
-                || (1...24).contains(parts[0].count) && parts[0].allSatisfy({ $0.isASCII && $0.isLowercase && $0.isLetter })
+                || PluginLibrary.isValidName(String(parts[0]))
         else { return nil }
         self.init(plugin: String(parts[0]), source: String(parts[1]))
     }

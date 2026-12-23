@@ -151,7 +151,9 @@ struct OneAtTests {
     }
 
     func field(_ folder: ScriptFolder, contacts: [Contact]? = nil) -> FakeHost {
-        var services = SessionServices(loadSettings: { .default })
+        var config = Config.default
+        config.setAddon("imessage", installed: contacts != nil)
+        var services = SessionServices(loadSettings: { [config] in config })
         services.levelOne = { .engine(FakeEngine()) }
         services.programInstalled = { _ in true }
         let index = folder.load()
@@ -953,7 +955,7 @@ struct OneAtTests {
         switch row {
         case .write, .edit, .askFront: return true
         case let .command(command): return command.usesAI
-        case .value, .open, .reminder: return false
+        case .value, .open, .reminder, .insert, .lastResult: return false
         }
     }
 

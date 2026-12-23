@@ -51,17 +51,33 @@ public final class TextReplacementsEngine: PinyinEngine {
         func highlighted(_ chosen: Bool) -> Bool { chosen || place == 0 }
     }
 
-    private func shown() -> Shown? {
+    private func shown() -> Shown? { shown(on: base.snapshot()) }
+
+    private func shown(on snap: EngineSnapshot) -> Shown? {
         guard let phrase = list?.phrase(for: base.rawInput) else { return nil }
-        let snap = base.snapshot()
         guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !snap.caretInside, !snap.preedit.containsHan
         else { return nil }
         return Shown(phrase: phrase, place: snap.candidates.isEmpty ? 0 : 1, snap: snap,
                      keys: PickKeys(snap.candidates, zhuyin: base.scheme == .zhuyin))
     }
 
+    public func candidatePage(_ number: Int) -> EngineSnapshot? {
+        guard let page = base.candidatePage(number) else { return nil }
+        guard let shown = shown(on: page) else { return page }
+        var added = adding(shown)
+        added.highlighted = 0
+        return added
+    }
+
     public func snapshot() -> EngineSnapshot {
         guard let shown = shown() else { return base.snapshot() }
+        var snap = adding(shown)
+        let at = shown.snap.highlighted
+        snap.highlighted = shown.highlighted(chosen) ? shown.place : at < shown.place ? at : at + 1
+        return snap
+    }
+
+    private func adding(_ shown: Shown) -> EngineSnapshot {
         var snap = shown.snap
         snap.candidates.insert(EngineCandidate(label: "", text: SessionText.selectionPreview(shown.phrase)), at: shown.place)
         if shown.keys != .own {
@@ -69,8 +85,6 @@ public final class TextReplacementsEngine: PinyinEngine {
                 EngineCandidate(label: shown.keys.label(place), text: row.text, comment: row.comment)
             }
         }
-        let at = shown.snap.highlighted
-        snap.highlighted = shown.highlighted(chosen) ? shown.place : at < shown.place ? at : at + 1
         return snap
     }
 

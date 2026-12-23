@@ -3,7 +3,7 @@ import Foundation
 extension InputSession {
     var currentField: FieldInfo { keyContext?.field ?? keyField ?? field }
 
-    func prepareKeyField(_ context: FieldContext) {
+    func prepareKeyField(_ context: FieldContext, keepsText: Bool = true) {
         if let current = context.field, !current.isSameField(as: keyField ?? field) { anotherField(current) }
         let staysHere = (context.field ?? field).textStaysHere
         if staysHere { englishModeWords = EnglishModeWords() }
@@ -15,7 +15,7 @@ extension InputSession {
         lastTyped.caretOffsetRead.secureOff = !context.secure && !field.secure
         if staysHere || context.secure || field.secure || fieldMayNotBeRead() {
             fieldText = nil
-        } else if context.read.contains(.text) {
+        } else if keepsText, context.read.contains(.text) {
             fieldText = context.text
         }
     }
@@ -25,7 +25,15 @@ extension InputSession {
         fieldSession += 1
         (passwordField, fieldText) = (nil, nil)
         if !secureInputActive(), !current.textStaysHere { askPasswordField() }
+        if !current.secure { secureNoticeLeft() }
     }
+
+    func secureNoticeLeft() {
+        secureNoticeShown = false
+        endSecureNotice()
+    }
+
+    func endSecureNotice() { _ = endNotice(composer.messages.secureInputPaused) }
 
     func fieldLeft() {
         fieldSession += 1

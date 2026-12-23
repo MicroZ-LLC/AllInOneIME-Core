@@ -32,7 +32,7 @@ extension SettingsSchema {
             let id = "plugins.completion." + plugin.name + "." + source.name
             let approval = config.approval(of: source, in: plugin)
             let holds = approval?.holds(for: source, of: plugin) ?? false
-            var field = toggle(id, source.title.text(chinese: UIText.chinese), source.summary(hosts: plugin.manifest.hosts), holds)
+            var field = toggle(id, source.title.text(in: UIText.words), source.summary(hosts: plugin.manifest.hosts), holds)
             if let reason = source.inactiveReason(config) {
                 field.status = reason
             } else if approval != nil, !holds {
@@ -54,7 +54,7 @@ extension SettingsSchema {
         }
         for preference in plugin.manifest.preferences {
             let id = "plugins.preference." + plugin.name + "." + preference.name
-            let label = preference.title.text(chinese: UIText.chinese)
+            let label = preference.title.text(in: UIText.words)
             switch preference.kind {
             case .text:
                 let value = config.pluginPreferences[plugin.name]?[preference.name]

@@ -27,7 +27,7 @@ extension Composer.Effect {
 
 extension InputSession {
     func countRun(_ name: String, in effects: [Composer.Effect]) {
-        guard name != Command.stats.name, !nothingLeavesDevice() else { return }
+        guard name != Command.stats.name, !name.hasPrefix("insert:"), !nothingLeavesDevice() else { return }
         let command = composer.commands.first { $0.name == name } ?? ([Command.edit] + Command.builtins).first { $0.name == name }
         let run = WeekStatsRuns.Run(id: name, source: command.map(WeekStats.CommandSource.init) ?? .own, app: app,
                                     ai: command.map { $0.kind == .convert || $0.kind == .generate } ?? false,
@@ -58,7 +58,7 @@ extension InputSession {
             let index = services.loadExtensions(config, false)
             return Command.catalog(config.customCommands, plugins: services.plugins(false),
                                    scripts: index.enabled(config.disabledExtensions),
-                                   snippets: index.enabledSnippets(config.disabledExtensions))
+                                   snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons)
                 .contains { $0.name == run.id && WeekStats.CommandSource($0) == .plugin }
         }
     }

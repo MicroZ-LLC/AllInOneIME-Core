@@ -68,7 +68,8 @@ extension Composer {
 
     func candidateKey(_ key: Key, _ engine: PinyinEngine, inARow: Bool) -> CandidateKey? {
         let page: (Key) -> CandidateKey = { engine.language == .hindi ? .done([]) : .send($0) }
-        let movesCaret = inARow && hasPinyinCaret && !browsesCandidates
+        if inARow, let taken = candidateRowsKey(key, engine) { return taken }
+        let movesCaret = inARow && hasPinyinCaret && !browsesCandidates && !candidatesExpanded
         switch key {
         case .arrow(.left):
             if movesCaret { return .done(engineState.cursor > 0 ? moveCaret(back: true, engine) ?? [] : []) }

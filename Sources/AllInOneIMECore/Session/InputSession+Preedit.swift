@@ -3,7 +3,10 @@ import Foundation
 extension InputSession {
     func left(_ event: SessionEvent) {
         defer { followBefore() }
-        if case .pointerDown = event { autoLanguageClicked() }
+        if case .pointerDown = event {
+            autoLanguageClicked()
+            services.keptResults.clickedElsewhere()
+        }
         if keptDraft != nil {
             if case .pointerDown = event { return }
             return dropKeptDraft()
@@ -16,6 +19,7 @@ extension InputSession {
     }
 
     func followPreedit() {
+        followResult(outputs)
         guard keptDraft == nil, SessionText.panelInput(composer) != preeditShown else { return }
         showPanel()
     }
