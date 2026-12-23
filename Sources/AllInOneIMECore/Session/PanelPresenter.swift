@@ -6,7 +6,7 @@ public struct PanelPresenter {
         return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: trigger))
     }
 
-    private static let commandAt = try! NSRegularExpression(pattern: #"(?<![\w.])@(?=[A-Za-z])"#)
+    private static let commandAt = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.])@(?=[A-Za-z])"#)
 
     public var config: Config
     public var language: String

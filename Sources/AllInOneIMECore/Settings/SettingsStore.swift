@@ -480,7 +480,7 @@ public final class SettingsStore {
             try await library.install(entry)
             return nil
         } catch {
-            return tr("无法安装 @\(entry.name)：", "Couldn't install @\(entry.name): ") + UIText.describe(error)
+            return UIText.triggered(tr("无法安装 @\(entry.name)：", "Couldn't install @\(entry.name): ")) + UIText.describe(error)
         }
     }
 

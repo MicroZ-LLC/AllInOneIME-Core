@@ -429,8 +429,7 @@ public final class InputSession {
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
         (agentMessages, chatMessages) = (nil, nil)
-        composer.messages.startedInBackground = composer.messages.startedInBackground
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
+        composer.messages.startedInBackground = config.triggered(composer.messages.startedInBackground)
         composer.messages.codeNotRun = composer.messages.codeNotRun
             .replacingOccurrences(of: "@", with: config.commandTrigger)
         composer.messages.actionKeyName = UIText.words.name(config.actionKey, terms: terms)

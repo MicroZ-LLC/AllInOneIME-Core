@@ -171,7 +171,7 @@ struct SettingsSchema {
         if case .shortcut = config.actionKey {
             keys.append((Choice("shortcut", UIText.pickerName(config.actionKey, terms: terms)), [.mac]))
         }
-        add(choice("actionKey", tr("执行键", "Action key"), UIText.actionKeyNote(config.actionKey, terms: terms), value: .string(actionKey),
+        add(choice("actionKey", tr("执行键", "Action key"), UIText.actionKeyNote(config.actionKey, terms: terms, chord: config.magicChord), value: .string(actionKey),
                    choices: keys), to: &fields) { value in
             guard let key = value.string.flatMap(ActionKey.named) else { return }
             store.config.actionKey = key
