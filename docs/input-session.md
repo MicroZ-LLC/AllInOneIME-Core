@@ -59,8 +59,9 @@ never opens the commands, `magicKeyWants` asks nothing for it, and it is typed a
 removes the key combination.
 A key combination, `Config.magicChord` (`Composer.magicChord`, matched in `handleOtherKeyDown` by `KeyShortcut.matches`), opens
 the same panel anywhere: with nothing of the input method open it puts in what is being composed, then opens, never
-reading the character before the caret (`magicKeyWants`) and never putting the trigger character into the field; with a
-panel open it is consumed. In a password field it goes to the app, as the character does.
+reading the character before the caret (`magicKeyWants` asks only for the selection and where it is) and never putting
+the trigger character into the field; with a panel open it is consumed, and a selection still being read goes on being
+read, so holding the combination changes nothing. In a password field it goes to the app, as the character does.
 
 What is before a run of characters typed straight in (`LastTyped.beforeRun`: what the magic key and `.` `,` `:` go by
 should ⌫ take the whole run out again) is never read with a key. Where the run's first key didn't tell it, the session
