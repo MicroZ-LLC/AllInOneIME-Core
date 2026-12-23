@@ -43,6 +43,26 @@ struct LettersForNowOverAnEngineRestartAcceptanceTests {
         }
     }
 
+    @Test(arguments: [NotAKey.click, .commit, .cancel])
+    func aStartInputChangedMeanwhileCountsWhenTheCommandEndedToo(_ event: NotAKey) async {
+        await withInterfaceLanguage("en") {
+            for (start, chosen, newStart) in [(Language.chinese, Language.chinese, Language.english), (.english, .chinese, .korean), (.english, .hindi, .french)] {
+                for goes in [false, true] {
+                    let rig = Rig(start: start, languages: Rig.all)
+                    let field = rig.field()
+                    rig.choose(chosen, in: field)
+                    Rig.type("@open ", in: field)
+                    rig.restart(.awayForAWhile, in: field) {
+                        event.happen(in: field, rig)
+                        rig.world.config.defaultInput = newStart
+                        if goes { rig.world.config.inputLanguages.removeAll { $0 == chosen } }
+                    }
+                    Rig.expect(newStart, in: field, "the new start input, \(chosen) before\(goes ? " and no longer in the list" : "")")
+                }
+            }
+        }
+    }
+
     @Test(arguments: EngineRestart.allCases)
     func aCommandThatTakesLettersStillTakesThemInAListWithoutEnglish(_ restart: EngineRestart) async {
         await withInterfaceLanguage("en") {
