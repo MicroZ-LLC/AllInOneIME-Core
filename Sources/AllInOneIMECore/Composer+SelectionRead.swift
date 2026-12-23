@@ -5,6 +5,7 @@ extension Composer {
         case key(KeyEvent)
         case actionKeyTap
         case row(OneAt.Action)
+        case settings
     }
 
     enum SelectionReadKey {
@@ -69,6 +70,7 @@ extension Composer {
     private var parkedCanBeTakenBack: Bool {
         switch parkedForSelection {
         case nil: return false
+        case .settings?: return true
         case let .key(event)? where !parkedKeyDoesRow(event): return false
         default: break
         }
@@ -114,6 +116,8 @@ extension Composer {
                 oneAtHighlight = oneAtRows.firstIndex(of: action) ?? oneAtHighlighted
                 return forField(doOneAt(action, run: true))
             }
+        case .settings?:
+            return effects + forField(openSettings())
         case nil:
             return effects
         }
