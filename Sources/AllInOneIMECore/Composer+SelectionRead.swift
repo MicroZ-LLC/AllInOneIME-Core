@@ -48,6 +48,7 @@ extension Composer {
         case .arrow(.up), .arrow(.down): listsKey = modifiers.isEmpty
         default: listsKey = false
         }
+        if typedTextIsEnough, parkedKeyDoesRow(event) { return .settles }
         if isActionKey(event) { return .parks }
         switch event.key {
         case .backspace, .arrow(.up), .arrow(.down):
@@ -78,6 +79,11 @@ extension Composer {
     }
 
     var typedTextIsEnough: Bool {
+        if oneAt != nil {
+            let rows = oneAtRows
+            guard rows.indices.contains(oneAtHighlighted), case .value = rows[oneAtHighlighted] else { return false }
+            return true
+        }
         guard let kind = draftCommand?.kind, [.note, .link, .run].contains(kind) else { return false }
         return !sentText.isEmpty || engineState.isComposing
     }
