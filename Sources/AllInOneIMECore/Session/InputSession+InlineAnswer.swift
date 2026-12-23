@@ -1,0 +1,126 @@
+import Foundation
+
+struct InlineAnswerTaken: Equatable {
+    var kind: InlineAnswer.Kind
+    var notTakenBefore: Int
+}
+
+extension InputSession {
+    func inlineAnswerWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
+        guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
+              key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
+              typed == "=" || typed == "＝" || inlineAnswerFound(before: autocomplete.typed.text + typed) != nil,
+              autocompleteMayShow() else { return [] }
+        return [.selectedRange, .text]
+    }
+
+    func autocompleteTextTold() -> FieldText? {
+        guard let context = keyContext, context.read.contains(.text), !composer.isComposing, !currentField.textStaysHere,
+              !fieldMayNotBeRead() else { return nil }
+        return context.text
+    }
+
+    func autocompleteForgetTyped(by key: KeyEvent? = nil) {
+        autocomplete.typed.forget()
+        autocomplete.typedFromLineStart = key?.key == .enter || key?.key == .keypadEnter
+    }
+
+    func inlineAnswerAfterKey(_ inserted: String) -> Bool {
+        let mayShow = !inserted.isEmpty && autocompleteMayShow()
+        let text = mayShow ? inlineAnswerText(after: inserted) : nil
+        let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
+        inlineAnswerTakeDown(for: found, inserted: inserted)
+        if let text, let found { return inlineAnswerShow(found, in: text) }
+        guard mayShow, text == nil, autocomplete.suggestion == nil, inlineAnswerFound(before: autocomplete.typed.text) != nil
+        else { return false }
+        autocompleteSchedulePause()
+        (autocomplete.reading, autocomplete.readsForAnswer) = (autocomplete.pause, true)
+        emit(.readField(id: autocomplete.pause, focus: fieldSession))
+        return true
+    }
+
+    private func inlineAnswerTakeDown(for found: InlineAnswer.Found?, inserted: String) {
+        guard let suggestion = autocomplete.suggestion else { return }
+        if let kind = suggestion.answer {
+            let wordGoesOn = suggestion.mayBeUnfinished && inserted.first.map { $0.isASCII && $0.isLetter } == true
+            autocompleteEnded(found?.answer.kind == kind || wordGoesOn ? .unseen : .dismissed)
+        } else if found != nil {
+            autocompleteEnded(suggestion.text == inserted ? .typedThrough : suggestion.text.hasPrefix(inserted) ? .unseen : .dismissed)
+        }
+    }
+
+    private func inlineAnswerText(after inserted: String) -> FieldText? {
+        if let told = autocomplete.told {
+            let typed = autocomplete.typed.text.dropLast(inserted.count)
+            guard told.before.hasSuffix(typed) || typed.hasSuffix(told.before) else { return nil }
+            return FieldText(before: told.before + inserted, after: told.after)
+        }
+        guard let known = autocomplete.known, !caretMayHaveMoved(within: services.uptime() - known.readAt) else { return nil }
+        return known.text
+    }
+
+    func inlineAnswerRead(_ text: FieldText?, typed: String) -> Bool {
+        guard let text = text ?? (autocomplete.typedFromLineStart ? FieldText(before: typed, after: "") : nil),
+              let found = inlineAnswerFound(before: text.before, after: text.after) else { return false }
+        return inlineAnswerShow(found, in: text)
+    }
+
+    private func inlineAnswerFound(before: String, after: String = "") -> InlineAnswer.Found? {
+        let place = services.inlineAnswerPlace()
+        let setting = InlineAnswer.Setting(now: Platform.current.clock.now, timeZone: place.timeZone, region: place.region,
+                                           interfaceLanguage: UIText.language,
+                                           writesChinese: services.loadSettings().inputLanguages.contains(.chinese))
+        guard let found = InlineAnswer.found(before: before, after: after, in: setting),
+              !services.autocomplete.learning.answersStopped(found.answer.kind, in: app),
+              !services.autocomplete.isRejected(inlineAnswerEntry(found, FieldText(before: before, after: after))) else { return nil }
+        return found
+    }
+
+    private func inlineAnswerEntry(_ found: InlineAnswer.Found, _ text: FieldText) -> Autocomplete.Cache.Entry {
+        let context = Autocomplete.Context(before: String(text.before.suffix(Autocomplete.beforeLimit)), after: Autocomplete.following(text.after))
+        return Autocomplete.Cache.Entry(found.answer.text, for: context, in: app)
+    }
+
+    private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText) -> Bool {
+        autocomplete.suggestion = AutocompleteField.Suggestion(
+            text: found.answer.text, shownAt: services.uptime(), kept: inlineAnswerEntry(found, text), answer: found.answer.kind,
+            mayBeUnfinished: found.mayBeUnfinished)
+        log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
+        emit(.ghost(found.answer.text))
+        return true
+    }
+
+    func inlineAnswerTaken(_ suggestion: AutocompleteField.Suggestion) -> InlineAnswerTaken? {
+        guard let kind = suggestion.answer, let app else { return nil }
+        return InlineAnswerTaken(kind: kind, notTakenBefore: services.autocomplete.learning.answersNotTaken(kind, in: app))
+    }
+
+    func inlineAnswerEnded(_ kind: InlineAnswer.Kind, taken: Bool) {
+        guard let app else { return }
+        services.autocomplete.learn { $0.setAnswersNotTaken(taken ? 0 : $0.answersNotTaken(kind, in: app) + 1, kind, in: app) }
+        if services.autocomplete.learning.answersStopped(kind, in: app) {
+            log.notice("autocomplete: inline answers (\(kind.rawValue)) stopped in an app: none of the last \(Autocomplete.Learning.answersInARow) was taken")
+        }
+    }
+
+    func inlineAnswerTakenBack(_ answer: InlineAnswerTaken) {
+        log.notice("autocomplete: ⌘Z right after an inline answer went in: not taken after all")
+        guard let app else { return }
+        services.autocomplete.learn { $0.setAnswersNotTaken(answer.notTakenBefore + 1, answer.kind, in: app) }
+    }
+
+    func autocompleteHeldBack(_ end: SuggestionEnd) {
+        guard var suggestion = autocomplete.suggestion, !suggestion.hidden else { return }
+        guard suggestion.answer == nil else { return autocompleteEnded(end) }
+        suggestion.hidden = true
+        autocomplete.suggestion = suggestion
+        emit(.ghost(nil))
+    }
+
+    func autocompleteSettle() {
+        guard let suggestion = autocomplete.suggestion else { return }
+        if composer.isComposing { return autocompleteHeldBack(.unseen) }
+        let mayStay = suggestion.answer == nil ? autocompleteMayRun() : autocompleteMayShow()
+        if suggestion.hidden || !mayStay { autocompleteEnded(.unseen) }
+    }
+}

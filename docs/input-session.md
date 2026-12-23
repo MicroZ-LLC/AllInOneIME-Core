@@ -113,6 +113,16 @@ its start. What is kept across fields and launches (the suggestions, what is lea
 `SessionServices.autocomplete` (`AutocompleteStore`); the time it goes by, `SessionServices.uptime`. The shell draws the
 suggestion and reads the field; the Windows engine, which doesn't run the session yet, has neither.
 
+Inline answers (`InlineAnswer`, InlineAnswer/, `InputSession+InlineAnswer.swift`) come first where autocomplete is on, with
+no AI needed: a sum after its `=`, a day, a time in another zone, a measure or a Unix time that ends the caret's line gets
+its answer as the same `ghost`, on the key that completes it, and nothing is asked for that text. They go by the text the
+key's `FieldContext` told (`inlineAnswerWants` asks for `text` only with a key that would complete one), else by what the
+last read knew; where neither tells it (a composition put in), the field is read at once (`readField`), not after the
+pause. Any key but Tab takes an answer down. A kind not taken 10 times in a row in an app stops there
+(`Autocomplete.Learning.answersNotTaken`); none of it is in the counts. The time zone and region are the system's
+(`SessionServices.inlineAnswerPlace`), the time `Platform.current.clock`'s. Each kind is a `Finder` in
+`InlineAnswer.finders`, its units, zones and phrases rows of a table.
+
 ## Suggestions
 
 Suggestions (`InputSession+Suggestions.swift`, Suggestions/) are the session's too, around the composer: the token typed
