@@ -133,6 +133,39 @@ struct StartInputAfterAnEngineRestartAcceptanceTests {
         }
     }
 
+    @Test func aConversationEnteredWhileTheEngineIsAwayBeginsWithTheStartInput() async {
+        await withInterfaceLanguage("en") {
+            for (start, messages, read) in [(Language.english, AutoLanguageMessages.chinese, Language.chinese),
+                                            (.chinese, AutoLanguageMessages.english, .english)] {
+                let rig = Rig(start: start)
+                let field = rig.field()
+                rig.tellConversation(messages, in: field)
+                Rig.expect(read, in: field, "from the conversation")
+                rig.restart(.awayForAWhile, in: field) { rig.enterAgain(field) }
+                Rig.expect(start, in: field, "in the next conversation")
+            }
+        }
+    }
+
+    @Test(arguments: EngineRestart.allCases)
+    func theInputStaysWhenTheChineseSchemeIsSelectedAfterADraft(_ restart: EngineRestart) async {
+        await withInterfaceLanguage("en") {
+            for (before, now) in [(PinyinScheme.wubi, PinyinScheme.wubi), (.zhuyin, .zhuyin), (.full, .quick)] {
+                for (start, chosen) in [(Language.english, Language.english), (.chinese, .english), (.english, .korean), (.english, .chinese)] {
+                    let rig = Rig(start: start, languages: [.english, .chinese, .korean])
+                    rig.world.config.pinyinScheme = before.setting
+                    let field = rig.field()
+                    rig.choose(chosen, in: field)
+                    Rig.type("@translate ", in: field)
+                    rig.restart(restart, in: field) { rig.world.config.pinyinScheme = now.setting }
+                    field.press(FakeHost.escape)
+                    rig.enterAgain(field)
+                    Rig.expect(chosen, in: field, "in a field that starts in \(start), \(before) before, \(now) now")
+                }
+            }
+        }
+    }
+
     @Test(arguments: EngineRestart.allCases)
     func aStartInputChangedMeanwhileCounts(_ restart: EngineRestart) async {
         await withInterfaceLanguage("en") {

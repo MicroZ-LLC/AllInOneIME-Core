@@ -85,4 +85,18 @@ struct CodeKeptOverAnEngineRestartAcceptanceTests {
             #expect(field.document == "print " && field.preedit.isEmpty, "\(field.document)")
         }
     }
+
+    @Test(arguments: [Input.code, .language(.english), .language(.chinese)], EngineRestart.allCases)
+    func codeStaysCodeWhileTranslateAsYouTypeIsOn(from start: Input, _ restart: EngineRestart) async throws {
+        try await withInterfaceLanguage("en") {
+            let (field, pinyin) = try Rig.codeField(start: start)
+            _ = field.session.apply(field.composer.setTranslateMode(TranslateMode.Session(target: .chinese)))
+            Rig.type("(a, b) ", in: field)
+            #expect(field.document == "(a, b) ", "before the restart: \(field.document)")
+            pinyin.restart(restart, in: field)
+            field.document = ""
+            Rig.type("(a, b) ", in: field)
+            #expect(field.document == "(a, b) " && field.composer.input == .code, "\(field.document)")
+        }
+    }
 }
