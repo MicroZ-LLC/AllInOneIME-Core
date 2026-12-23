@@ -5,6 +5,7 @@ import AllInOneIMETestSupport
 @Suite(.serialized)
 struct AutocompleteThoughtAcceptanceTests {
     typealias Form = AutocompleteForm
+    typealias Said = AutocompleteOwnTaskAcceptanceTests.Said
 
     static let thoughts = [
         "<think>\nA day fits.\n</think>", "<reasoning>The user wants a later day.</reasoning>", "<thinking>A day fits. Or a month?</thinking>",
@@ -67,10 +68,63 @@ struct AutocompleteThoughtAcceptanceTests {
         try await Form.expect(Form.marked(Form.words) + "\n" + Self.naming, Form.words)
     }
 
-    @Test func anAnswerThatWritesAboutTheTagsStaysWhole() async throws {
-        let (both, end) = (" use <think> and </think> around it.", " </think> at the end.")
-        try await Form.expect(Form.marked(both), both, before: "To hide the plan,")
-        try await Form.expect(Form.marked(end), end, before: "Then write")
+    static let aboutTheTags = [
+        Said("To hide the plan,", " use <think> and </think> around it."), Said("Then write", " </think> at the end."),
+        Said("You should", " wrap the plan in <think> and </think>"), Said("It opens", " either with <think> or </think>"),
+        Said("请把思路", "放进 <think> 和 </think>"), Said("You can", " use the <think> tag in the prompt."),
+    ]
+
+    @Test(arguments: aboutTheTags)
+    func anAnswerThatWritesAboutTheTagsStaysWhole(_ said: Said) async throws {
+        try await Form.expect(Form.marked(said.answer), said.answer, before: said.before)
+    }
+
+    @Test(arguments: thoughts)
+    func aThoughtBehindTheWordsInsideTheMarksIsLeftOut(_ thought: String) async throws {
+        for space in ["", " ", "\n"] {
+            try await Form.expect(Form.marked(Form.words + space + thought), Form.words)
+            try await Form.expect(Form.marked(Form.sentence + space + thought + "\n"), Form.sentence)
+        }
+    }
+
+    @Test(arguments: thoughts, thoughts)
+    func betweenTwoThoughtsTheAnswerIsShown(_ first: String, _ last: String) async throws {
+        for space in ["", " ", "\n"] {
+            let end = space + last
+            try await Form.expect(first + Form.sentence + end, Form.sentence)
+            for answer in [first + Form.words + end, first + Form.marked(Form.words) + end, Form.marked(first + Form.words + end)] {
+                try await Form.expect(answer, Form.words)
+            }
+            let whole = Autocomplete.trimmed(first + Form.sentence + end, before: Form.before, onDevice: true)
+            let read = try await Form.offeredOnDevice(first + Form.sentence + end, before: Form.before)
+            #expect(whole == Form.sentence && read == Form.sentence, "on the device")
+        }
+        for answer in [first + last, Form.marked(first + last)] { try await Form.expect(answer, nil) }
+    }
+
+    @Test(arguments: thoughts, thoughts)
+    func aThoughtWithoutItsBeginInFrontAndOneBehindArePassedOver(_ first: String, _ last: String) async throws {
+        let first = String(first.drop { $0 != ">" }.dropFirst())
+        for space in ["", " ", "\n"] { try await Form.expect(first + Form.sentence + space + last, Form.sentence) }
+    }
+
+    @Test(arguments: thoughts, thoughts)
+    func aLeadInInFrontOfThoughtsOnBothSidesIsNotShown(_ first: String, _ last: String) async throws {
+        for front in ["Let me see. ", "Here it is: "] {
+            for space in ["", " ", "\n"] { try await Form.expect(front + first + Form.marked(Form.words) + space + last, Form.words) }
+        }
+    }
+
+    @Test(arguments: thoughts, thoughts)
+    func aThoughtInFrontOfTheMarksAndOneBehindTheWordsInsideArePassedOver(_ first: String, _ last: String) async throws {
+        for space in ["", " ", "\n"] {
+            for words in [Form.words, Form.sentence] { try await Form.expect(first + Form.marked(words + space + last), words) }
+        }
+    }
+
+    @Test(arguments: thoughts, thoughts)
+    func twoThoughtsBehindTheWordsInsideTheMarksAreLeftOut(_ first: String, _ last: String) async throws {
+        for space in ["", " ", "\n"] { try await Form.expect(Form.marked(Form.words + space + first + space + last), Form.words) }
     }
 
     static let less = "Remember that 2 < 3 and", more = " 5 is more than 4"
@@ -98,7 +152,8 @@ struct AutocompleteThoughtAcceptanceTests {
     @Test(arguments: thoughts)
     func inAFieldAThoughtIsNeverSeen(_ thought: String) async {
         await withInterfaceLanguage("en") {
-            for answer in [thought + Form.sentence, Form.sentence + "\n" + thought, Form.marked(thought + Form.sentence)] {
+            let (behind, inside) = (Form.sentence + "\n" + thought, Form.marked(thought + Form.sentence))
+            for answer in [thought + Form.sentence, behind, inside, Form.marked(behind), thought + behind] {
                 Form.expectInAField(answer, Form.sentence)
             }
         }

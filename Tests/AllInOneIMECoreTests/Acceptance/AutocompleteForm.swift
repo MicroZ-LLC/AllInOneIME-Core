@@ -37,10 +37,14 @@ enum AutocompleteForm {
     }
 
     static func offeredOnDevice(_ answer: String, before: String) async throws -> String? {
+        let scalars = answer.unicodeScalars
+        return try await offeredOnDevice(scalars.indices.map { String(scalars[...$0]) }, before: before)
+    }
+
+    static func offeredOnDevice(_ soFar: [String], before: String) async throws -> String? {
         var config = Config.default
         config.provider = .apple
-        let (own, scalars) = (config, answer.unicodeScalars)
-        let model = StubAppleModel(answer: scalars.indices.map { String(scalars[...$0]) })
+        let own = config, model = StubAppleModel(answer: soFar)
         return try await Converter(loadConfig: { own }, appleModel: model).autocomplete(Autocomplete.Context(before: before), app: nil).text
     }
 
@@ -51,6 +55,25 @@ enum AutocompleteForm {
         for size in sizes {
             let read = try await offered(pieces(of: answer, size), before: before)
             #expect(read == shown, "\(answer.debugDescription) in pieces of \(size)", sourceLocation: sourceLocation)
+        }
+    }
+
+    static func expectOnDeviceToo(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
+                                  sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        for form in [answer, marked(answer)] { try await expect(form, shown, before: before, sourceLocation: sourceLocation) }
+        let whole = Autocomplete.trimmed(answer, before: before, onDevice: true)
+        let read = try await offeredOnDevice(answer, before: before)
+        #expect(whole == shown && read == shown, "\(answer.debugDescription) on the device", sourceLocation: sourceLocation)
+    }
+
+    static func expectWhereverAPieceEnds(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
+                                         sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        for end in answer.indices.dropFirst() {
+            let (begun, rest) = (String(answer[..<end]), String(answer[end...]))
+            let read = try await offered([opening + begun, rest + closing], before: before)
+            let onDevice = try await offeredOnDevice([begun, answer], before: before)
+            #expect(read == shown && onDevice == shown, "\(answer.debugDescription) with a piece that ends behind \(begun.debugDescription)",
+                    sourceLocation: sourceLocation)
         }
     }
 
