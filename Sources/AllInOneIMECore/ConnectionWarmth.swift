@@ -29,10 +29,6 @@ public final class ConnectionWarmth: Sendable {
         sent.withLock { $0[origin] = time }
     }
 
-    func forget() {
-        sent.withLock { $0.removeAll() }
-    }
-
     func answered(_ url: URL?) {
         guard let url, let head = Self.headURL(url), let origin = Self.origin(head) else { return }
         succeeded.remember(origin)

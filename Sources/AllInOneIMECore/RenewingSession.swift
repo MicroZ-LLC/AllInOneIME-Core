@@ -15,7 +15,6 @@ final class RenewingSession: Sendable {
     private struct Held {
         var session: URLSession?
         var timedOut: TimeInterval = 0
-        var whenLeft: (@Sendable () -> Void)?
     }
 
     private let held: Locked<Held>
@@ -51,10 +50,6 @@ final class RenewingSession: Sendable {
         }
     }
 
-    func whenLeft(_ run: @escaping @Sendable () -> Void) {
-        held.withLock { $0.whenLeft = run }
-    }
-
     static func heard(_ session: URLSession) {
         guard let owner = (session.delegate as? Owned)?.owner else { return }
         owner.held.withLock { if $0.session === session { $0.timedOut = 0 } }
@@ -65,22 +60,20 @@ final class RenewingSession: Sendable {
     }
 
     private func silent(_ session: URLSession, _ silence: Silence) {
-        let (left, whenLeft) = held.withLock { held -> (Bool, (@Sendable () -> Void)?) in
-            guard held.session === session else { return (false, nil) }
+        let left = held.withLock { held in
+            guard held.session === session else { return false }
             switch silence {
             case let .timedOut(time):
                 held.timedOut += time
-                guard held.timedOut >= patience else { return (false, nil) }
+                guard held.timedOut >= patience else { return false }
             case let .cancelled(time):
-                guard time >= patience else { return (false, nil) }
+                guard time >= patience else { return false }
             }
             held.session = nil
             held.timedOut = 0
-            return (true, held.whenLeft)
+            return true
         }
-        guard left else { return }
-        whenLeft?()
-        Self.retire(session)
+        if left { Self.retire(session) }
     }
 
     private static func retire(_ session: URLSession) {
