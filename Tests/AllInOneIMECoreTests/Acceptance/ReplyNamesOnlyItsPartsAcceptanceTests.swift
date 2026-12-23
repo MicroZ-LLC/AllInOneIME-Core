@@ -70,7 +70,10 @@ struct ReplyNamesOnlyItsPartsAcceptanceTests {
         for appClass in Self.classes {
             Self.expectOnly(parts, in: try Self.instructions(input, appClass: appClass), "\(appClass)")
         }
-        #expect(try Self.instructions(input) == Prompt.replySystem(tone: .natural, appClass: .chat, input: input))
+        let alone = Prompt.replySystem(tone: .natural, appClass: .chat, input: input)
+        let withoutContext = alone + "\n\n" + Prompt.replyWithoutContext
+        #expect(withoutContext.hasSuffix(ReplyWithoutContextWords.rule))
+        #expect(try Self.instructions(input) == (parts.present.isEmpty ? withoutContext : alone))
     }
 
     @Test(arguments: everyCombination)

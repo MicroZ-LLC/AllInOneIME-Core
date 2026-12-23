@@ -42,15 +42,19 @@ struct MagicChordNamesAcceptanceTests {
     static func comments(_ host: FakeHost) -> [String] { host.panel?.rows.map(\.comment) ?? [] }
 
     @Test(arguments: Line.characters, ["", "tr", "bri", "py", "summarize this", "remind me tomorrow at 5pm to call", "3*7+2"])
-    func theRowsNameCommandsWithoutTheCharacter(trigger: String, text: String) async {
-        await Chord.inEnglish {
+    func theRowsNameCommandsWithoutTheCharacter(trigger: String, text: String) async throws {
+        try await Chord.inEnglish {
             let chord = Self.opened(trigger, byChord: true, typing: text)
             let character = Self.opened(trigger, byChord: false, typing: text)
             let (shown, before) = (Self.comments(chord), Self.comments(character))
             #expect(!shown.isEmpty, "the premise: rows for \(text.debugDescription)")
             let address = "me@example.com", kept = "\u{0}"
-            let expected = before.map {
-                $0.replacingOccurrences(of: address, with: kept).replacingOccurrences(of: trigger, with: "").replacingOccurrences(of: kept, with: address)
+            let titles = chord.panel?.rows.map(\.text) ?? []
+            try #require(titles.count == before.count, "\(titles)\n\(before)")
+            let expected = zip(titles, before).map { title, comment in
+                let name = comment.replacingOccurrences(of: address, with: kept).replacingOccurrences(of: trigger, with: "")
+                    .replacingOccurrences(of: kept, with: address)
+                return name.lowercased() == title.lowercased() ? "" : name
             }
             #expect(shown == expected, "\(shown)\n\(before)")
             let leaks = Self.leaks(Self.texts(chord.panel), trigger, except: [address])
@@ -61,9 +65,10 @@ struct MagicChordNamesAcceptanceTests {
     @Test func aSentencesRowsAreNamedByTheCommandAlone() async {
         await Chord.inEnglish {
             for trigger in Line.characters {
-                let chord = Self.comments(Self.opened(trigger, byChord: true, typing: "summarize this"))
+                let host = Self.opened(trigger, byChord: true, typing: "summarize this"), chord = Self.comments(host)
                 let character = Self.comments(Self.opened(trigger, byChord: false, typing: "summarize this"))
-                #expect(chord.contains("improve") && chord.contains { $0.hasSuffix("question") }, "\(chord)")
+                let named = (host.panel?.rows ?? []).map { "\($0.text) \($0.comment)".lowercased().components(separatedBy: "improve").count - 1 }
+                #expect(named.filter { $0 > 0 } == [1] && chord.contains { $0.hasSuffix("question") }, "\(named): \(host.panel?.rows ?? [])")
                 #expect(character.contains("\(trigger)improve") && character.contains { $0.hasSuffix("\(trigger)question") }, "\(character)")
             }
         }

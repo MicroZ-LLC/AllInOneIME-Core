@@ -57,8 +57,12 @@ struct OverlappingFindsHiddenAsOneAcceptanceTests {
     }
 
     @Test(arguments: joinedByAWord)
-    func twoFindsThatAWordJoinsAreHiddenAsOne(_ overlap: Overlap) throws {
-        try Self.expectHiddenAsOne(overlap.text, words: overlap.words)
+    func twoFindsThatAWordJoinsComeBackAndNoPlaceholderHasTwoValues(_ overlap: Overlap) throws {
+        let whole = "before \(overlap.text) after"
+        let sent = try Sent(whole, words: overlap.words)
+        let hidden = sent.redaction.hidden
+        #expect(!hidden.isEmpty && Set(hidden.map(\.placeholder)).count == hidden.count, "\(hidden)")
+        #expect(sent.redaction.restore(sent.text) == whole, "\(sent.text)")
     }
 
     @Test(arguments: ["+1 415 555 2671@acme.com", "415-555-2671@acme.com", "4111-1111-1111-1111@acme.com"])

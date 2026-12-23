@@ -477,7 +477,7 @@ struct ComposerOrderHeldChordAcceptanceTests {
                         #expect(host.settingsOpened.isEmpty && model.requests.isEmpty && host.document == "hello there", "\(selected)")
                     }
                     host.answerFieldReads()
-                    return seen(host, model, expectsRequest: waiting == .returnKey || waiting == .row)
+                    return seen(host, model, expectsRequest: waiting != .gear)
                 }
                 let (alone, held) = (try run(held: false), try run(held: true))
                 #expect(held == alone, "\(selected): \(held), alone \(alone)")
