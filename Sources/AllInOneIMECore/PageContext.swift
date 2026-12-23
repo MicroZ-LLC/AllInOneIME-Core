@@ -84,7 +84,7 @@ public struct PageContext: Sendable, Equatable {
     public static func make(page: PageNode, url: String, title: String, selection: String?, viewport: CGRect?,
                             readWhole: (_ hops: Int) -> PageNode? = { _ in nil }) -> PageContext {
         var context = PageContext(url: url, title: title)
-        let taken = scope(in: page, viewport: viewport)
+        let read = scopeReadWhole(in: page, viewport: viewport, readWhole: readWhole), taken = read?.scope
         if let path = path(to: { $0.focused && $0.isField }, in: page), let field = path.last, !field.isPassword {
             context.field = describe(field)
             let ancestors = path.dropLast().dropFirst(taken?.level ?? 0)
@@ -97,8 +97,7 @@ public struct PageContext: Sendable, Equatable {
         }
         if let taken {
             context.scoped = true
-            let whole = takesWhole(taken, viewport: viewport) ? readWhole(taken.way.count) : nil
-            if let thread = threadText(taken, viewport: viewport, whole: whole) {
+            if let thread = threadText(taken, viewport: viewport, whole: read?.whole) {
                 (context.thread, context.threadBox, context.threadPane) = (thread.text, thread.box, !taken.thread)
                 context.threadStart = thread.start
             }

@@ -21,13 +21,15 @@ extension PageContext {
 
     static func threadScope(in page: PageNode, viewport: CGRect?) -> PageNode? { scope(in: page, viewport: viewport)?.node }
 
-    static func scope(in page: PageNode, viewport: CGRect?) -> Scope? {
+    static func scope(in page: PageNode, viewport: CGRect?) -> Scope? { climb(in: page, viewport: viewport)?.scope() }
+
+    static func climb(in page: PageNode, viewport: CGRect?) -> Climb? {
         guard let way = indexPath(to: { $0.focused && $0.isField }, in: page) else { return nil }
         var nodes = [page]
         for index in way { nodes.append(nodes[nodes.count - 1].children[index]) }
         guard let box = nodes.last, box.role == "AXTextArea", !box.isPassword, box.subrole != "AXSearchField",
               !nodes.contains(where: { $0.subrole == "AXLandmarkSearch" }) else { return nil }
-        return Climb(nodes: nodes, way: way, viewport: viewport).scope()
+        return Climb(nodes: nodes, way: way, viewport: viewport)
     }
 
     struct Climb {

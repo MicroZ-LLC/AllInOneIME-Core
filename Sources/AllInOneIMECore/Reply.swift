@@ -85,8 +85,14 @@ public struct ReplyContext: Equatable, Sendable {
     }
 
     public var isEmpty: Bool {
-        intent.isEmpty && selection == nil && message == nil && screenshot == nil && window == nil && field == nil
+        intent.isEmpty && hasNothingToReplyTo
     }
+
+    var hasNothingToReplyTo: Bool {
+        selection == nil && message == nil && screenshot == nil && window == nil && field == nil
+    }
+
+    var isIntentAlone: Bool { !intent.isEmpty && hasNothingToReplyTo }
 
     static func language(of text: String, chinese: ChineseCharacters = .simplified) -> String? {
         guard let found = Platform.current.languages.dominantLanguage(of: text, among: []),
@@ -123,6 +129,18 @@ extension ChatTranscript {
 extension Prompt {
     public static let replyVersion = 6
 
+    public static let replyWithoutContext = """
+        There is no conversation this time, only what the user wants to say: write 3 different ways of saying it, each ready \
+        to send, in the language it is written in unless it asks for another. Never ask the user for context, never say \
+        that any is missing, and never mention tags.
+        """
+
+    static func holdsReplyContext(_ input: String) -> Bool { !replyPartsGiven(in: input).isEmpty }
+
+    private static func replyPartsGiven(in input: String) -> [(tag: String, meaning: String)] {
+        replyParts.filter { input.contains("<\($0.tag)>\n") }
+    }
+
     public static let replyFollowUp = replyFollowUp(in: "window")
 
     static func replyFollowUp(in tag: String) -> String {
@@ -130,7 +148,7 @@ extension Prompt {
             + "the user would send next after it, not replies to the messages before it."
     }
 
-    private static let replyParts = [
+    private static let replyParts: [(tag: String, meaning: String)] = [
         ("selected_text", "text they selected"), ("their_message", "a message they copied"),
         ("screenshot", "the conversation as read from a screenshot"),
         ("window", "the text of the window they are typing in (the conversation or the page, read by the input method)"),
@@ -146,9 +164,9 @@ extension Prompt {
         """
 
     public static func replySystem(tone: AppTone, appClass: AppClass, input: String = "") -> String {
-        let given = replyParts.filter { input.contains("<\($0.0)>\n") }
-        let parts = given.map { ", <\($0.0)> \($0.1)" }.joined()
-        let screenshotRule = given.contains { $0.0 == "screenshot" } ? replyScreenshotRule : ""
+        let given = replyPartsGiven(in: input)
+        let parts = given.map { ", <\($0.tag)> \($0.meaning)" }.joined()
+        let screenshotRule = given.contains { $0.tag == "screenshot" } ? replyScreenshotRule : ""
         let shape: String
         switch appClass {
         case .chat: shape = "Each reply is one short chat message, as people write in a chat app: no greeting or sign-off unless it fits."
@@ -274,6 +292,7 @@ extension Prompt {
     public static func replyRequest(input: String, tone: AppTone, appClass: AppClass, config: Config,
                                     turns: [Refinement.Turn] = []) -> ConverseRequest {
         var system = replySystem(tone: tone, appClass: appClass, input: input)
+        if !holdsReplyContext(input) { system += "\n\n" + replyWithoutContext }
         if !turns.isEmpty { system += "\n\n" + replyRefineRules }
         var messages = [ConverseRequest.Message(role: "user", text: input)]
         for turn in turns {

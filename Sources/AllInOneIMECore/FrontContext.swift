@@ -137,6 +137,10 @@ public struct FrontContext: Equatable, Sendable {
         t.tr("最后一条是你发的：写的是跟进", "The last message is yours: this is a follow-up")
     }
 
+    public static func repliesWithoutContext(_ words: InterfaceWords) -> String {
+        words.tr("没读到对话，只按你写的来写", "No conversation read: replies only from what you typed")
+    }
+
     public var latestIsYours: Bool {
         guard case let .conversation(_, read, _) = source else { return false }
         let messages = Self.lines(read)
