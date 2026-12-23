@@ -1,3 +1,4 @@
+import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
@@ -115,7 +116,7 @@ struct PackSwitchTogetherAcceptanceTests {
     }
 
     private func leavesTheTrialAlone(_ rig: PackSwitchRig, _ other: PackSwitchRecorder) async {
-        await PackSwitchRig.letOthersRun(turns: 50_000) { rig.shell.count(.swap) > 1 || !other.diary.isEmpty }
+        await PackSwitchRig.letOthersRun { rig.shell.count(.swap) > 1 || !other.diary.isEmpty }
         #expect(rig.look == "live 1.1.0, spare 1.0.0, refused 1.1.0" && rig.shell.count(.swap) == 1 && other.diary == [], "\(other.diary)")
     }
 
@@ -245,7 +246,7 @@ struct PackSwitchTogetherAcceptanceTests {
             return try await rig.update(by: .silentUpdate, app: app)
         }
         await onTrial.wait()
-        await PackSwitchRig.letOthersRun(turns: 50_000) { hasFailed.withLock { $0 } }
+        _ = await Timing.eventually { hasFailed.withLock { $0 } }
         let killed = LanguagePackStore(directory: rig.lib.root.appendingPathComponent("killed", isDirectory: true))
         let copied = Result { try FileManager.default.copyItem(at: rig.store.directory, to: killed.directory) }
         isOver.open()

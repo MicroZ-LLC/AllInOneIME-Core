@@ -255,8 +255,9 @@ extension PackSwitchRig {
         try JSONSerialization.data(withJSONObject: record).write(to: store.directory.appendingPathComponent(recordName))
     }
 
-    static func letOthersRun(turns: Int = 5_000, until isDone: @Sendable () -> Bool = { false }) async {
-        for _ in 0..<turns where !isDone() { await Task.yield() }
+    static func letOthersRun(until isDone: @Sendable () -> Bool) async {
+        let end = Date() + 0.5
+        for _ in 0..<5_000 where !isDone() && Date() < end { await Task.yield() }
     }
 
     func film() -> Locked<[String]> {
