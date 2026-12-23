@@ -195,7 +195,10 @@ extension InputSession {
         let told = toldBeforePunctuation(in: context)
         if let digit = lastTyped.fieldCharacter, !clickedSinceTyped, lastTyped.digitStandsBehind(told.flatMap { $0 }) { return digit }
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
-        if let told { return believed(told, unknown: told) }
+        if let told {
+            let late = told.map { ("0"..."9").contains($0) && lastTyped.standsBeforeTheLastTyped($0) } ?? false
+            return late ? remembered(lastTyped.runEnd) ?? told : believed(told, unknown: told)
+        }
         return remembered(lastTyped.beforeTakenOutRun ?? lastTyped.fieldCharacter)
     }
 

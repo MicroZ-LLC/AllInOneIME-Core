@@ -155,9 +155,20 @@ public struct LastTyped: Equatable, Sendable {
 
     public func digitStandsBehind(_ told: Character?) -> Bool {
         guard let told, told != fieldCharacter else { return true }
-        let beforeDigits = run.last { Self.asciiDigit(String($0.character)) == nil }?.character ?? beforeRun.flatMap { $0 }
-        return told == beforeDigits
+        var typed = run.map(\.character)[...]
+        while true {
+            while let last = typed.last, Self.isDigit(last) { typed.removeLast() }
+            guard told != typed.last ?? beforeRun.flatMap({ $0 }) else { return true }
+            guard let mark = typed.popLast(), ".,:".contains(mark), let digit = typed.last, Self.isDigit(digit) else { return false }
+        }
     }
+
+    public func standsBeforeTheLastTyped(_ told: Character) -> Bool {
+        guard let last = run.last?.character, last != told else { return false }
+        return beforeRun.flatMap { $0 } == told || run.contains { $0.character == told }
+    }
+
+    private static func isDigit(_ character: Character) -> Bool { asciiDigit(String(character)) != nil }
 
     public func deletedJustNow(now: TimeInterval, moved: (TimeInterval) -> Bool) -> Bool {
         guard let deletedAt, away == nil else { return false }
