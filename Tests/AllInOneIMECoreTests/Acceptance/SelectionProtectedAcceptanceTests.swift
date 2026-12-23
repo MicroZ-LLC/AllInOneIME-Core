@@ -195,7 +195,7 @@ struct SelectionSwitchedOffAcceptanceTests {
     }
 
     static func open(_ off: Off, _ magicKey: Rig.MagicKey, selected: Bool,
-                     follows: Bool, language: String = "en") -> (host: FakeHost, model: OneAtKeyAloneTests.Model, context: FieldContext) {
+                     follows: Bool, language: String = "en", engine: FakeEngine = FakeEngine()) -> (host: FakeHost, model: OneAtKeyAloneTests.Model, context: FieldContext) {
         var config = Config.default
         config.uiLanguage = language
         config.provider = .apple
@@ -206,7 +206,7 @@ struct SelectionSwitchedOffAcceptanceTests {
         let (fixed, model) = (config, OneAtKeyAloneTests.Model())
         var services = SessionServices(converter: Converter(loadConfig: { fixed }, loadJargon: { _ in [] }, appleModel: model),
                                        loadSettings: { fixed })
-        services.levelOne = { .engine(FakeEngine()) }
+        services.levelOne = { .engine(engine) }
         services.programInstalled = { _ in true }
         let host = FakeHost(services: services)
         if off == .forTheApp { services.learned.turnSelectionOff(in: host.app ?? "") }

@@ -104,4 +104,22 @@ struct SelectionEscapeFooterAcceptanceTests {
             }
         }
     }
+
+    @Test(arguments: words.indices)
+    func withLettersThatHaveNoCandidatesItNeverPromisesAsTypedOverASelection(index: Int) async {
+        let words = Self.words[index]
+        await withInterfaceLanguage(words.language) {
+            let engine = FakeEngine()
+            engine.dictionary["zzqx"] = []
+            let (host, _, context) = Off.open(.everywhere, .at, selected: true, follows: true, language: words.language, engine: engine)
+            let document = host.document
+            LettersBeingTypedKeepTheirSpaceAcceptanceTests.tapShift(host)
+            Off.type("zzqx", host, context)
+            #expect(host.composer.engineState.isComposing && host.composer.engineState.candidates.isEmpty, "the premise")
+            let footer = host.panel?.footer ?? "no panel"
+            host.press(FakeHost.escape, with: context)
+            #expect(host.document == document, "\(host.document)")
+            #expect(!footer.contains(words.typed), "\(footer)")
+        }
+    }
 }
