@@ -22,6 +22,7 @@ extension InputSession {
 
     func lastTypedPutIn(_ text: String, byKey: Bool) {
         lastTyped.putIn(text, at: ProcessInfo.processInfo.systemUptime, told: toldBeforeCaretNow())
+        lastTyped.caretOffsetRead.textPutIn()
         if !byKey { lastTyped.clicked() }
     }
 
@@ -41,6 +42,7 @@ extension InputSession {
         } else if lastTyped == was, !(taken && shown && clipboard.shown) {
             lastTyped.forget()
         }
+        if taken { lastTyped.caretOffsetRead.keyLeftFieldAlone() }
         return taken
     }
 
