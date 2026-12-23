@@ -312,7 +312,7 @@ public struct PanelPresenter {
             model.rows = composer.paletteVisible.enumerated().map {
                 Row(label: String($0.offset + 1), text: $0.element.name,
                     comment: Self.withTrigger(t.summary($0.element, status: $0.element.script.flatMap(scriptStatus), terms: terms),
-                                              composer.commandTrigger),
+                                              composer.commandPrefix),
                     kind: .candidate, icon: IconToken.command($0.element))
             }
             model.highlighted = composer.paletteHighlighted - first

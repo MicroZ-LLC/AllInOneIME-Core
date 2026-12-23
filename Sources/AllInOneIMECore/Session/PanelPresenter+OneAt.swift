@@ -51,7 +51,7 @@ extension PanelPresenter {
 
     private func oneAtRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {
         typealias Row = PanelModel.Row
-        let trigger = composer.commandTrigger
+        let trigger = composer.commandPrefix
         func named(_ command: Command) -> String { trigger + command.name }
         switch action {
         case let .command(command):

@@ -1,6 +1,8 @@
 import Foundation
 
 extension SettingsSchema {
+    func triggered(_ text: String) -> String { config.triggered(text) }
+
     static func customCommandsFooter(_ config: Config) -> String {
         if let chord = config.magicChord { return MagicKeyText.customCommandsFooter(chord: chord, language: UIText.language) }
         return tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
@@ -19,11 +21,11 @@ extension SettingsSchema {
 
     mutating func aiCommands() -> [Field] {
         var fields: [Field] = []
-        var list = Field(id: Self.aiCommandsField, kind: .items, label: UIText.triggered(tr("AI 命令", "AI commands")),
+        var list = Field(id: Self.aiCommandsField, kind: .items, label: triggered(tr("AI 命令", "AI commands")),
                          help: Self.aiCommandsHelp(config))
         list.actions = [SettingsAction.add]
         list.schema = Self.aiCommandSchema()
-        let trigger = config.commandTrigger, language = UIText.language
+        let trigger = config.commandPrefix, language = UIText.language
         let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
         list.items = PresetCommand.allCases.map { preset in
             let resolved = config.preset(preset, language: language, plugins: plugins)

@@ -59,14 +59,11 @@ struct SettingsSchema {
             SettingsDocument.Section(id: "apps", title: tr("按 App 设置", "Apps"), fields: apps()),
             SettingsDocument.Section(id: "plugins", title: tr("插件", "Plugins"), fields: plugins()),
             SettingsDocument.Section(id: "extensions", title: tr("脚本扩展", "Script Extensions"),
-                                     footer: tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                                                "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")
-                                                .replacingOccurrences(of: "@", with: config.commandTrigger),
+                                     footer: triggered(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
+                                                          "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")),
                                      fields: scriptExtensions()),
-            SettingsDocument.Section(id: "notes", title: tr("笔记（@note）", "Notes (@note)")
-                                        .replacingOccurrences(of: "@", with: config.commandTrigger), fields: notes()),
-            SettingsDocument.Section(id: "commands", title: tr("自定义 @ 命令", "Custom @ Commands")
-                                        .replacingOccurrences(of: "@", with: config.commandTrigger),
+            SettingsDocument.Section(id: "notes", title: triggered(tr("笔记（@note）", "Notes (@note)")), fields: notes()),
+            SettingsDocument.Section(id: "commands", title: triggered(tr("自定义 @ 命令", "Custom @ Commands")),
                                      footer: Self.customCommandsFooter(config),
                                      fields: commands()),
             SettingsDocument.Section(id: "advanced", title: tr("高级", "Advanced"),
@@ -324,10 +321,10 @@ struct SettingsSchema {
             let kept = Self.keepingUnknown(Self.strings(value), had: codes, known: inCatalog)
             store.config.setOrder(kept.map { code in OutputLanguage.catalog.first { $0.code == code } ?? OutputLanguage(code) })
         }
-        let improve = toggle("improveTranslates", UIText.triggered(tr("@improve 同时翻译", "@improve also translates")), nil, true)
+        let improve = toggle("improveTranslates", triggered(tr("@improve 同时翻译", "@improve also translates")), nil, true)
         if config.improveTranslates { add(improve, to: &fields) { store.config.improveTranslates = Self.bool($0) } }
         var jargon = text("jargonFile", tr("黑话库", "Jargon list"),
-                          UIText.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
+                          triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
                                               "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")),
                           value: config.jargonFile, placeholder: defaultJargonFile)
         jargon.picker = .file
@@ -454,7 +451,7 @@ struct SettingsSchema {
     mutating func agent() -> [Field] {
         var fields: [Field] = []
         let store = store
-        add(choice("agent", UIText.triggered(tr("@agent 交给", "@agent hands it to")),
+        add(choice("agent", triggered(tr("@agent 交给", "@agent hands it to")),
                    terms.terminal == .terminalApp
                        ? tr("在终端打开它，你打的字是第一句话。", "It opens in Terminal with what you typed as its first message.")
                        : tr("在终端窗口里打开它，你打的字是第一句话。", "It opens in a terminal window with what you typed as its first message."),
@@ -487,7 +484,7 @@ struct SettingsSchema {
             add(toggle("claudeInBackground", tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"), nil,
                        config.claudeInBackground), to: &fields) { store.config.claudeInBackground = Self.bool($0) }
         }
-        add(toggle("agentPageContext", UIText.triggered(UIText.pageContextSwitch), nil,
+        add(toggle("agentPageContext", triggered(UIText.pageContextSwitch), nil,
                    config.agentPageContext, platforms: [.mac]), to: &fields) { store.config.agentPageContext = Self.bool($0) }
         return fields
     }
@@ -499,14 +496,14 @@ struct SettingsSchema {
         var items: [SettingsDocument.Item] = []
         for plugin in installed {
             let own = pluginFields(plugin)
-            items.append(SettingsDocument.Item(id: plugin.name, title: config.commandTrigger + plugin.name,
-                                               detail: [plugin.manifest.version, plugin.manifest.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandTrigger) }]
+            items.append(SettingsDocument.Item(id: plugin.name, title: config.commandPrefix + plugin.name,
+                                               detail: [plugin.manifest.version, plugin.manifest.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandPrefix) }]
                                                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                                                actions: [SettingsAction.remove], fields: own.isEmpty ? nil : own))
         }
         list.items = items
         if installed.isEmpty {
-            list.help = UIText.triggered(tr("还没有插件。插件是别人写好的 @ 命令，比如 @stock 查股价；装好后和其他命令一样用。",
+            list.help = triggered(tr("还没有插件。插件是别人写好的 @ 命令，比如 @stock 查股价；装好后和其他命令一样用。",
                            "No plugins yet. Plugins are ready-made @ commands, like @stock for stock quotes; once installed they work like any command."))
         }
         add(list, to: &fields)
@@ -528,8 +525,8 @@ struct SettingsSchema {
                 case .installed: (actions, state) = ([], tr("已安装", "Installed"))
                 case .local: (actions, state) = ([], tr("已有同名本地插件", "Local plugin installed"))
                 }
-                return SettingsDocument.Item(id: entry.name, title: config.commandTrigger + entry.name + " " + entry.version,
-                                             detail: [entry.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandTrigger) }, state].compactMap { $0 }
+                return SettingsDocument.Item(id: entry.name, title: config.commandPrefix + entry.name + " " + entry.version,
+                                             detail: [entry.summary.map { PanelPresenter.withTrigger($0.text(chinese: UIText.chinese), config.commandPrefix) }, state].compactMap { $0 }
                                                  .filter { !$0.isEmpty }.joined(separator: " · "),
                                              actions: actions)
             }
@@ -580,7 +577,7 @@ struct SettingsSchema {
 
     mutating func commands() -> [Field] {
         var fields: [Field] = []
-        var list = Field(id: "commands.custom", kind: .items, label: UIText.triggered(tr("自定义 @ 命令", "Custom @ Commands")))
+        var list = Field(id: "commands.custom", kind: .items, label: triggered(tr("自定义 @ 命令", "Custom @ Commands")))
         list.actions = [SettingsAction.save]
         list.schema = Self.commandSchema(terms).filter { on($0.platforms) }
         let trials = platform == .mac
@@ -598,11 +595,11 @@ struct SettingsSchema {
                    ? "\n" + tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it") : "")
                 + (outcome(Self.testKey("commands.custom", item: command.name)).map { "\n" + Self.shortened($0) } ?? "")
             let test = trials && CommandTrial.offered(command.type) ? [SettingsAction.test] : []
-            return SettingsDocument.Item(id: command.name, title: command.shownName(trigger: config.commandTrigger), detail: detail, value: value,
+            return SettingsDocument.Item(id: command.name, title: command.shownName(trigger: config.commandPrefix), detail: detail, value: value,
                                          actions: [SettingsAction.save, SettingsAction.delete] + test)
         }
         list.items? += config.refusedCustomCommands.enumerated().map { index, refused in
-            SettingsDocument.Item(id: CustomCommand.Refused.itemPrefix + String(index), title: config.commandTrigger + (refused.name ?? "?"),
+            SettingsDocument.Item(id: CustomCommand.Refused.itemPrefix + String(index), title: config.commandPrefix + (refused.name ?? "?"),
                                   detail: UIText.describe(refused), actions: [SettingsAction.delete])
         }
         add(list, to: &fields)

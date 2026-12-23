@@ -25,6 +25,8 @@ extension Composer {
         return .consumed([.updateMarkedText, .showPanel])
     }
 
+    var commandPrefix: String { commandTriggerOn ? commandTrigger : "" }
+
     var draftStartsWithTrigger: Bool { draft.hasPrefix(commandTrigger) && (commandTriggerOn || draftOpenedByChord) }
 
     var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }

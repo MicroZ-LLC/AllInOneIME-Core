@@ -12,7 +12,7 @@ extension UIText {
         if let error = error as? AWSCredentialError { return error.shortMessage(language: language) }
         if let error = error as? AIConfigService.TooLong { return error.line(language: language, describe: { describe($0) }) }
         if let error = error as? CommandPipelineError, case let .inner(name, underlying) = error {
-            return commandTrigger + name + tr("：", ": ") + underlying
+            return commandPrefix + name + tr("：", ": ") + underlying
         }
         if let error = error as? NoteError { return error.message(language: language) }
         if let error = error as? InterfaceDescribedError, let text = error.interfaceDescription { return text }

@@ -155,8 +155,8 @@ public enum SessionText {
                         "The selection is too long (\(count) characters, \(Composer.maxSelectionLength) at most): not used")
         }
         if let command = composer.draftCommand, !Composer.usesSelection(command) {
-            return t.tr("@\(command.name) 不用选中的文字，它保持原样", "@\(command.name) doesn't use the selection; it stays as it is")
-                .replacingOccurrences(of: "@", with: composer.commandTrigger)
+            let kept = t.tr("@\(command.name) 不用选中的文字，它保持原样", "@\(command.name) doesn't use the selection; it stays as it is")
+            return UIText.triggered(kept, trigger: composer.commandTrigger, chord: composer.magicChord)
         }
         return t.tr("对选中的文字：“\(selectionPreview(selection))”（\(count) 字）",
                     "On the selection: “\(selectionPreview(selection))” (\(count) characters)")

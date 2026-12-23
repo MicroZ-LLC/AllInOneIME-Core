@@ -31,7 +31,7 @@ extension PanelPresenter {
 
     func aiChatTitle(_ composer: Composer) -> String {
         guard let command = composer.activeCommand else { return "" }
-        let name = config.commandTrigger + command.name
+        let name = config.commandPrefix + command.name
         guard composer.chatRound == 1 else { return name + " · " + roundName(composer.chatRound) }
         let targets = aiTargets(composer).map { t.name($0, typing: config.typedChinese) }
         let what: String?
