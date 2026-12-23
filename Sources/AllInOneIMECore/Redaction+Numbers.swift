@@ -57,7 +57,7 @@ extension Redaction {
             let line = phones.filter { $0.breaks == 0 }
             if let whole = line.last(where: \.isWholePhone) { return [whole.found(.phone, sure: true, standsAlone: true)] }
             let ends = line.last.map { isBeforeADateOrClock(NSMaxRange($0.range), in: units) } ?? false
-            return (ends ? line : phones).map { $0.found(.phone) }
+            return (ends ? line : phones).enumerated().map { $1.found(.phone, standsAlone: $0 == 0 && $1.breaks == 0) }
         }
         return international + local
     }
@@ -66,7 +66,7 @@ extension Redaction {
         let before = units[..<place].suffix(2)
         guard let last = before.last else { return true }
         let isColon = last == 0x3A || last == 0xFF1A
-        return isColon ? before.count == 1 || !(0x30...0x39).contains(before[before.startIndex]) : !(0x21...0x7E).contains(last)
+        return !isColon || before.count == 1 || !(0x30...0x39).contains(before[before.startIndex])
     }
 
     private static func withMostDigits(_ numbers: [Number]) -> [Found] {
@@ -85,22 +85,23 @@ extension Redaction {
                 index = before[index - 1]
             }
         }
-        return out + cutPhones(among: numbers, by: out)
+        return out + cutNumbers(among: numbers, by: out)
     }
 
-    private static func cutPhones(among numbers: [Number], by kept: [Found]) -> [Found] {
-        let kept = kept.sorted { $0.range.location < $1.range.location }, phones = numbers.filter { $0.kind == .phone && $0.standsAlone }
+    private static func cutNumbers(among numbers: [Number], by kept: [Found]) -> [Found] {
+        let kept = kept.sorted { $0.range.location < $1.range.location }
+        let whole = numbers.filter { $0.kind == .phone ? $0.standsAlone : $0.isSure }.sorted { $0.range.location < $1.range.location }
         var next = 0
-        return phones.map(\.range).sorted { $0.location < $1.location }.filter { phone in
-            while next < kept.count, NSMaxRange(kept[next].range) <= phone.location { next += 1 }
-            return kept[next...].prefix { $0.range.location < NSMaxRange(phone) }
-                .contains { NSIntersectionRange($0.range, phone).length < phone.length }
-        }.map { Found(kind: .phone, range: $0) }
+        return whole.filter { number in
+            while next < kept.count, NSMaxRange(kept[next].range) <= number.range.location { next += 1 }
+            return kept[next...].prefix { $0.range.location < NSMaxRange(number.range) }
+                .contains { NSIntersectionRange($0.range, number.range).length < number.range.length }
+        }.map { Found(kind: $0.kind, range: $0.range) }
     }
 
     private static func isBeforeADateOrClock(_ end: Int, in units: [UInt16]) -> Bool {
         written(units[end...].prefix(80))
-            .prefixMatch(of: /[ \t]*\R[ \t]*(?:[0-9]{1,2}[ \t]*[:\/：月日号點点時时]|[0-9]{4}[ \t]*[\/年]|[0-9]{4}-[0-9]{1,2}-[0-9])/) != nil
+            .prefixMatch(of: /[ \t]*\R[ \t]*(?:(?:[01]?[0-9]|2[0-4])(?:[ \t]*[點点時时시]|[ \t]*[:：][ \t]*[0-5][0-9])|(?:0?[1-9]|1[0-2])[ \t]*[月월]|(?:0?[1-9]|[12][0-9]|3[01])(?:\/[0-9]|[ \t]*[日号號일])|(?:19|20)[0-9]{2}(?:\/[0-9]|-[0-9]{1,2}-[0-9]|[ \t]*[年년]))/) != nil
     }
 
     private static func isTiedToADate(_ number: Number, in units: [UInt16], _ moments: Places) -> Bool {
@@ -125,9 +126,11 @@ extension Redaction {
         var kind = Kind.phone
         var isSure = false
         var standsAlone = false
+        var goesOnAsADate = false
 
         var hasUsualGroups: Bool {
             groups.count == 1 || [[4, 4, 4, 4], [4, 4, 4, 4, 3], [4, 6, 5], [4, 6, 4], [6, 13]].contains(groups)
+                || !goesOnAsADate && [[4, 4, 4, 1], [4, 4, 4, 2], [4, 4, 4, 3], [4, 4, 4, 4, 1], [4, 4, 4, 4, 2]].contains(groups)
         }
         var isWholePhone: Bool {
             let digits = digits.map(String.init).joined()
@@ -167,6 +170,8 @@ extension Redaction {
         }
     }
 
+    private static let dateMarks = Set("/:：月월日号號일年년點点時时시-".utf16)
+
     private static func numbers(from run: NSRange, in units: [UInt16]) -> [Number] {
         var number = Number(range: NSRange(location: run.location, length: 0)), out: [Number] = []
         func isDigit(_ index: Int) -> Bool { units.indices.contains(index) && (0x30...0x39).contains(units[index]) }
@@ -182,6 +187,7 @@ extension Redaction {
             guard !isDigit(index + 1) else { continue }
             let closes = index + 1 < NSMaxRange(run) && units[index + 1] == 0x29
             number.range.length = index + (closes ? 2 : 1) - run.location
+            number.goesOnAsADate = units[(index + 1)...].first { $0 != 0x20 && $0 != 0x09 }.map(dateMarks.contains) ?? false
             out.append(number)
         }
         return out
