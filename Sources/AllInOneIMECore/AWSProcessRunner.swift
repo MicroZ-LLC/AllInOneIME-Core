@@ -59,7 +59,7 @@ public enum AWSProcessRunner {
               let url = resolve(program, path: CommandRunner.searchPath(request.environment), directory: request.directory) else {
             throw AWSProcessError.notFound(request.arguments.first ?? "")
         }
-        let run = Run()
+        let run = Run(argv: request.arguments)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 run.start(url, request, continuation)
@@ -79,6 +79,14 @@ public enum AWSProcessRunner {
         private var timeout: TimeInterval = 60
         private var openReads: [ObjectIdentifier: FileHandle] = [:]
         private let pipes = DispatchGroup()
+
+        init(argv: [String]) {
+            AWSProcessRunner.liveRunRegistry.add(self, argv: argv)
+        }
+
+        deinit {
+            AWSProcessRunner.liveRunRegistry.remove(self)
+        }
 
         private func capture(_ pipe: Pipe, isOutput: Bool) {
             pipes.enter()
@@ -109,12 +117,7 @@ public enum AWSProcessRunner {
             }
         }
 
-        deinit {
-            AWSProcessRunner.liveRunRegistry.remove(self)
-        }
-
         func start(_ url: URL, _ request: AWSProcessRequest, _ continuation: CheckedContinuation<AWSProcessResult, Error>) {
-            AWSProcessRunner.liveRunRegistry.add(self, argv: request.arguments)
             lock.lock()
             self.continuation = continuation
             timeout = request.timeout
