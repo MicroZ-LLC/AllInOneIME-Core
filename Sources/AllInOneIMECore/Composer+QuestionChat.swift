@@ -307,12 +307,12 @@ extension Composer {
     public var handoffShown: [ChatHandoff.Destination] {
         guard !offersSession, let place = handoffChoices.firstIndex(of: .claudeSession) else { return handoffChoices }
         var choices = handoffChoices
-        if let own = questionSessionAgent.agentKind.map(ChatHandoff.Destination.init(agent:)), !choices.contains(own) {
+        if !sessionAgentMissing, let own = questionSessionAgent.agentKind.map(ChatHandoff.Destination.init(agent:)), !choices.contains(own) {
             choices[place] = own
         } else {
             choices.remove(at: place)
         }
-        return choices
+        return choices.isEmpty ? [.copy] : choices
     }
 
     var askedWithFront: Bool {

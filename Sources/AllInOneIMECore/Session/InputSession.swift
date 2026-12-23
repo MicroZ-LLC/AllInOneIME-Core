@@ -194,8 +194,7 @@ public final class InputSession {
             case let .voice(update):
                 voiceHeard(update)
             case .configChanged:
-                settings(app: nil)
-                suggestionsSettingsChanged()
+                settingsChanged()
             case let .ghostNotShown(text):
                 autocompleteNotShown(text)
             case .close:
