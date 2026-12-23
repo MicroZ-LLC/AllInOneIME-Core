@@ -20,7 +20,7 @@ extension Composer {
     func returnForCommandDraft(_ event: KeyEvent) -> KeyEvent {
         let primary = Modifiers.kind(modifierRoles.primary)
         guard event.key == .enter || event.key == .keypadEnter, event.modifiers.subtracting(.capsLock) == primary,
-              isCommandDraft else { return event }
+              isCommandDraft || oneAt != nil else { return event }
         var plain = event
         plain.modifiers.remove(primary)
         return plain
