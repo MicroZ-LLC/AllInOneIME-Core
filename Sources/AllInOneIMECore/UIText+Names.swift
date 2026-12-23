@@ -57,6 +57,7 @@ extension InterfaceWords {
         if let preset = command.preset {
             if let summary = command.presetSummary { return summary }
             return preset == .improve ? tr("润色：同一种语言的几种说法", "Polish: a few ways to say it in the same language")
+                : UIText.magicChord != nil ? tr("翻译成你加的语言", "Translate into your languages")
                 : UIText.triggered(tr("翻译成你加的语言；和 @improve 一起写就翻译加润色", "Translate into your languages; with @improve, both"))
         }
         switch command {
