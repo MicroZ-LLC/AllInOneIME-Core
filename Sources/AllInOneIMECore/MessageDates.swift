@@ -28,6 +28,7 @@ enum MessageDates {
     private static let wordedNumber = #"(?<!\d|\d[.:/\-])(?:(?:19|20)\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#
 
     private static let openingClock = #"^\s*(?:(?:上午|早上|凌晨|下午|傍晚|晚上|中午|午前|午後)\s*)?"# + clock
+    private static let chineseMonthAndDay = #"(?<!\d)\#(month)月\#(day)(?!\d)[日号]?"#
     private static let numeralDate = #"[一二三四五六七八九十]{1,3}月[一二三四五六七八九十]{1,3}[日号]"#
     private static let namedDay = #"(?:周|週|星期|礼拜)[一二三四五六日天]|[昨今前]天|[昨今]日|[月火水木金土日]曜"#
 
@@ -62,10 +63,15 @@ enum MessageDates {
         return .unstated
     }
 
-    private static func holdsDate(_ text: String) -> Bool {
+    private static func holdsDate(_ text: String) -> Bool { holds(fullDates.prefix(6) + [slashDate, numeralDate], text) }
+
+    private static func holdsMonthAndDay(_ text: String) -> Bool {
+        holds(fullDates.prefix(3) + [slashDate, numeralDate, chineseMonthAndDay], text)
+    }
+
+    private static func holds(_ shapes: [String], _ text: String) -> Bool {
         let withClock = text.range(of: clock, options: .regularExpression) != nil
-        let shapes = fullDates.prefix(6) + [slashDate, numeralDate] + (withClock ? [shortDate] : [])
-        return shapes.contains { text.range(of: $0, options: .regularExpression) != nil }
+        return (shapes + (withClock ? [shortDate] : [])).contains { text.range(of: $0, options: .regularExpression) != nil }
     }
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
@@ -76,7 +82,7 @@ enum MessageDates {
         guard isTime(line) else { return false }
         switch day(ofLine: line) {
         case .date, .monthDay: return true
-        case .text: return holdsDate(line)
+        case .text: return holdsMonthAndDay(line)
         case .unstated, .relative, .weekday: return false
         }
     }
