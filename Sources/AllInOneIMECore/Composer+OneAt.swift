@@ -120,10 +120,9 @@ extension Composer {
     }
 
     private var oneAtHoldsSentence: Bool {
-        var text = oneAt?.text ?? ""
-        if let engine, engineState.isComposing { text += engine.rawInput }
-        text = text.trimmingCharacters(in: .whitespaces)
-        return text.count > Self.oneAtShortText || text.contains(where: \.isWhitespace)
+        let text = (oneAt?.text ?? "").trimmingCharacters(in: .whitespaces)
+        let letters = engineState.isComposing ? engine?.rawInput.count ?? 0 : 0
+        return max(text.count, letters) > Self.oneAtShortText || text.contains(where: \.isWhitespace)
     }
 
     private static let oneAtShortText = 8
