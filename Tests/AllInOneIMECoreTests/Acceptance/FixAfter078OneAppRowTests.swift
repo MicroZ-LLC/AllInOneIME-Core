@@ -10,9 +10,10 @@ struct FixAfter078OneAppRowTests {
         return result
     }
 
+    static let boardID = "com.example.sketch-board"
     static let settingsID = "com.allinoneime.settings"
 
-    func rows(_ text: String = "settings", instant: [SearchResult], files: [SearchResult]) -> [OneAt.Action] {
+    func rows(_ text: String, instant: [SearchResult], files: [SearchResult]) -> [OneAt.Action] {
         let commands = Command.builtins
         let named = Command.palette(text, in: commands, usage: CommandUsage(), app: nil, limit: .max)
         return OneAt.actions(OneAt.Input(text: text, letters: text, commands: commands, named: named,
@@ -24,25 +25,36 @@ struct FixAfter078OneAppRowTests {
     }
 
     @Test func threeCopiesOfOneAppAreOneRow() {
-        let installed = Self.app("AllInOneIME Settings", in: "Applications", identifier: Self.settingsID)
-        let build1 = Self.app("AllInOneIME Settings", in: "code/AllInOneIME/build/Release", identifier: Self.settingsID)
-        let build2 = Self.app("AllInOneIME Settings", in: "workspace/old-checkout/build/Release", identifier: Self.settingsID)
+        let installed = Self.app("Sketch Board", in: "Applications", identifier: Self.boardID)
+        let build1 = Self.app("Sketch Board", in: "code/SketchBoard/build/Release", identifier: Self.boardID)
+        let build2 = Self.app("Sketch Board", in: "workspace/old-checkout/build/Release", identifier: Self.boardID)
         let all = Set([installed.path, build1.path, build2.path])
-        let shown = opened(rows(instant: [installed], files: [build1, build2]))
+        let shown = opened(rows("sketch", instant: [installed], files: [build1, build2]))
         #expect(shown.filter(all.contains).count == 1, "rows for the same app: \(shown)")
-        let found = opened(rows(instant: [], files: [installed, build1, build2]))
+        let found = opened(rows("sketch", instant: [], files: [installed, build1, build2]))
         #expect(found.filter(all.contains).count == 1, "rows for the same app: \(found)")
-        let known = opened(rows(instant: [installed, build1, build2], files: []))
+        let known = opened(rows("sketch", instant: [installed, build1, build2], files: []))
         #expect(known.filter(all.contains).count == 1, "rows for the same app: \(known)")
     }
 
     @Test func otherAppsKeepTheirRows() {
-        let settings = Self.app("AllInOneIME Settings", in: "Applications", identifier: Self.settingsID)
-        let other = Self.app("AllInOneIME Settings", in: "Downloads/Other", identifier: "com.example.other-settings")
-        let copy = Self.app("AllInOneIME Settings", in: "code/build", identifier: Self.settingsID)
-        let shown = opened(rows(instant: [settings], files: [other, copy]))
+        let board = Self.app("Sketch Board", in: "Applications", identifier: Self.boardID)
+        let other = Self.app("Sketch Board", in: "Downloads/Other", identifier: "com.example.other-board")
+        let copy = Self.app("Sketch Board", in: "code/build", identifier: Self.boardID)
+        let shown = opened(rows("sketch", instant: [board], files: [other, copy]))
         #expect(shown.contains(other.path), "another app (its own identifier) lost its row: \(shown)")
-        #expect(shown.filter { $0 == settings.path || $0 == copy.path }.count == 1, "\(shown)")
+        #expect(shown.filter { $0 == board.path || $0 == copy.path }.count == 1, "\(shown)")
+    }
+
+    @Test func copiesOfOurSettingsAppAreNotListedBesideTheCommand() {
+        let copies = ["Applications", "code/AllInOneIME/build/Release", "workspace/old-checkout/build/Release"].map {
+            Self.app("AllInOneIME Settings", in: $0, identifier: Self.settingsID)
+        }
+        for (instant, files) in [(Array(copies.prefix(1)), Array(copies.dropFirst())), ([], copies), (copies, [])] {
+            let shown = rows("settings", instant: instant, files: files)
+            #expect(shown.filter { $0 == .command(.settings) }.count == 1, "\(shown.map(\.id))")
+            #expect(Set(opened(shown)).isDisjoint(with: copies.map(\.path)), "\(shown.map(\.id))")
+        }
     }
 
     @Test func appsSharingAnIdentifierUnderOtherNamesKeepTheirRows() {

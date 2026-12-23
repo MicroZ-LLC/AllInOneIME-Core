@@ -550,11 +550,21 @@ struct OneAtTests {
         return host
     }
 
-    func parkedReturn(after text: String, secure: Locked<Bool>) -> FakeHost {
-        let host = readingAfterTheKey(text, secure: secure)
-        #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.question) : .value("21")), "\(names(host.composer.oneAtRows))")
+    func parkedReturn(secure: Locked<Bool>) -> FakeHost {
+        let host = readingAfterTheKey("hello", secure: secure)
+        #expect(host.composer.oneAtRows.first == .write(.question), "\(names(host.composer.oneAtRows))")
         #expect(host.press(FakeHost.enter))
         #expect(host.composer.parkedForSelection == .key(FakeHost.enter) && host.document.isEmpty)
+        return host
+    }
+
+    func returnOnASum(secure: Locked<Bool>, turningSecureInputOn: Bool = false) -> FakeHost {
+        let host = readingAfterTheKey("3*7", secure: secure)
+        #expect(host.composer.oneAtRows.first == .value("21"), "\(names(host.composer.oneAtRows))")
+        if turningSecureInputOn { secure.withLock { $0 = true } }
+        #expect(host.press(FakeHost.enter))
+        #expect(host.document == "21" && host.composer.parkedForSelection == nil && !host.composer.selectionPending,
+                "a result waits for no selection: \(host.document)")
         return host
     }
 
@@ -582,7 +592,7 @@ struct OneAtTests {
                 for (text, done) in [("3*7", "21"), ("hello", "@hello")] {
                     if way == "x with secure input on in another app", text == "hello" { continue }
                     let secure = Locked(initialState: false)
-                    let host = parkedReturn(after: text, secure: secure)
+                    let host = text == "hello" ? parkedReturn(secure: secure) : returnOnASum(secure: secure)
                     host.appTypesKeys = true
                     settle(host, secure)
                     let expected = done + (way.hasPrefix("x") ? "x" : "")
@@ -597,8 +607,13 @@ struct OneAtTests {
                 }
             }
 
+            let sum = returnOnASum(secure: Locked(initialState: false), turningSecureInputOn: true)
+            #expect(!sum.composer.isComposing && sum.composer.phase == .idle)
+            sum.answerFieldReads()
+            #expect(sum.document == "21" && sum.composer.selection == nil, "\(sum.document)")
+
             let elsewhere = Locked(initialState: false)
-            let typedOn = parkedReturn(after: "hello", secure: elsewhere)
+            let typedOn = parkedReturn(secure: elsewhere)
             elsewhere.withLock { $0 = true }
             #expect(typedOn.press(k("x")), "x is the draft's")
             #expect(typedOn.composer.draft == "@hellox" && typedOn.document.isEmpty && !typedOn.composer.isLevelTwo,

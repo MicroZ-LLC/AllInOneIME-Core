@@ -134,7 +134,7 @@ struct MagicChordNamesAcceptanceTests {
             [UIText.summary(.translate), SessionText.shortName(.atAgent, picked: .custom, custom: ["/opt/tools/team@agent"], language: "en")]
         }
         #expect(Self.withKey(trigger, Chord.chord, summaries)
-            == ["Translate into your languages; with improve, both", "agent's agent (team@agent)"])
+            == ["Translate into your languages; with improve, both", "The agent command's agent (team@agent)"])
         #expect(Self.withKey(trigger, nil, summaries)
             == ["Translate into your languages; with \(trigger)improve, both", "\(trigger)agent's agent (team@agent)"])
     }

@@ -90,11 +90,13 @@ struct SelectionReadTakenCommandAcceptanceTests {
             let rig = Rig(told: .empty, selected: false)
             rig.type("12*3")
             try #require(rig.host.panel?.rows.first?.text == "= 36", "\(rig.shown)")
-            rig.press(FakeHost.enter)
-            rig.expectStillReading("Return")
-            rig.type("x")
-            #expect(!rig.composer.selectionPending && rig.composer.draftCommand == nil, "\(rig.shown)")
+            rig.host.appTypesKeys = true
+            #expect(rig.press(FakeHost.enter))
             #expect(rig.host.document == Rig.before + "36" + Rig.after, "\(rig.host.document)")
+            #expect(rig.host.panel == nil && !rig.composer.selectionPending && rig.composer.draftCommand == nil, "\(rig.shown)")
+            #expect(!rig.press(k("x")), "x is the app's")
+            #expect(rig.composer.draftCommand == nil, "\(rig.shown)")
+            rig.expectLeft(document: Rig.before + "36x" + Rig.after, "Return on a value")
         }
     }
 }
