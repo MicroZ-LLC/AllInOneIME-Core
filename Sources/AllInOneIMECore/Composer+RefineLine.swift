@@ -34,7 +34,9 @@ extension Composer {
             (refineText, replyState.linePasted) = ("", false)
             return .consumed([.showPanel])
         case .backspace:
+            let deleted = refineEditor.selection == nil ? textBeforeTyping?.last : nil
             refineEditor.deleteBackward()
+            noteDeleted(deleted)
             return .consumed([.showPanel])
         case .tab, .arrow(.up), .arrow(.down), .pageUp, .pageDown:
             return nil
@@ -62,6 +64,7 @@ extension Composer {
     }
 
     func appendRefine(_ text: String) {
+        wordCut = nil
         refineEditor.insert(text, as: .typing, limit: refineLimit)
     }
 

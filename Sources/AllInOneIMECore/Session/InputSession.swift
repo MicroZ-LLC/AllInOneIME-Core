@@ -167,7 +167,7 @@ public final class InputSession {
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
             case .openSettings: perform(composer.openSettings())
-            case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
+            case let .placeCaret(index): caretPlaced(at: index)
             case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
                 panelWheelAt = services.uptime()

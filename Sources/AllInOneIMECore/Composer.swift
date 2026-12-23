@@ -543,7 +543,7 @@ public final class Composer {
         return before + pinyinLine.caret
     }
 
-    var cursorTail = ""
+    var cursorTail = "", wordCut: String?
 
     private var tail: String {
         guard !cursorTail.isEmpty, !isLevelTwo, draft.hasSuffix(cursorTail),
@@ -566,14 +566,14 @@ public final class Composer {
     func insertIntoDraft(_ text: String) {
         let after = tail
         draft = String(draft.dropLast(after.count)) + text + after
-        cursorTail = after
+        (cursorTail, wordCut) = (after, nil)
     }
 
     func deleteBeforeCursor() {
-        let after = tail
+        let after = tail, deleted = beforeCursor.last
         guard draft.count - after.count > (after.isEmpty ? 0 : textStart) else { return }
-        draft = String(draft.dropLast(after.count).dropLast()) + after
-        cursorTail = after
+        (draft, cursorTail) = (String(draft.dropLast(after.count).dropLast()) + after, after)
+        noteDeleted(deleted)
     }
 
     private func moveCursor(_ event: KeyEvent) -> [Effect] {
@@ -1652,7 +1652,7 @@ public final class Composer {
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .showPanel])
         case .backspace where plain:
-            draft.removeLast()
+            noteDeleted(draft.removeLast())
             paletteHighlight = 0
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .showPanel])
@@ -1811,8 +1811,8 @@ public final class Composer {
         case .forwardDelete:
             let after = tail
             guard !after.isEmpty else { return .consumed() }
-            draft = String(draft.dropLast(after.count)) + after.dropFirst()
-            cursorTail = String(after.dropFirst())
+            (draft, cursorTail) = (String(draft.dropLast(after.count)) + after.dropFirst(), String(after.dropFirst()))
+            noteDeleted(after.first)
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .showPanel])
         case .tab, .arrow(.up), .arrow(.down), .pageUp, .pageDown:
