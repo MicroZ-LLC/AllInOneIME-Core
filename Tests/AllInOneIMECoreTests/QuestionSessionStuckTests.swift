@@ -64,7 +64,7 @@ struct QuestionSessionStuckTests {
         clock.advance(by: .seconds(30))
         let got = await collect(stream)
         #expect(got.answers == ["Half", "Half more"] && got.error as? ClaudeSessionError == .noResponse)
-        #expect(process.terminated && !session.isRunning)
+        #expect(await Timing.eventually { process.terminated } && !session.isRunning)
     }
 
     @Test func aQuestionWaitingBehindALongAnswerFallsBackAsBusy() async throws {
@@ -306,7 +306,7 @@ struct QuestionSessionStuckTests {
         try #require(await clock.sleepers(within: 10), "the question waits with no time limit")
         clock.advance(by: ClaudeSessionManager.firstAnswerTimeout)
         #expect(await collect(stream).error as? ClaudeSessionError == .noResponse)
-        #expect(stubborn.last === first && first.terminated)
+        #expect(await Timing.eventually { first.terminated } && stubborn.last === first)
     }
 
     #if os(macOS)

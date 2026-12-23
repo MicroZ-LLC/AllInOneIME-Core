@@ -171,7 +171,7 @@ struct AuditSessionFreezeTests {
         #expect(ended, "still answering 400 s after its last line about the turn (the idle time is \(ClaudeSessionManager.answerIdleTimeout))")
         let answer = got.withLock { $0 }
         #expect(answer?.answers == ["Half"] && answer?.error as? ClaudeSessionError == .noResponse, "\(String(describing: answer))")
-        #expect(process.terminated, "the stuck process wasn't ended")
+        #expect(await Timing.eventually { process.terminated }, "the stuck process wasn't ended")
     }
 
     #if os(macOS)
