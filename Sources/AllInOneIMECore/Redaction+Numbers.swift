@@ -44,10 +44,14 @@ extension Redaction {
             let ends = line.last.map { isBeforeADateOrClock(NSMaxRange($0.range), in: text) } ?? false
             return (ends ? line : phones).map { $0.found(.phone) }
         }
-        return international + local.map { number in
-            let before = number.range.location > 0 ? units[number.range.location - 1] : 0x20
-            return number.found(.phone, standsAlone: number.breaks == 0 && [0x20, 0x09, 0x0A].contains(before))
-        }
+        return international + local.map { $0.found(.phone, standsAlone: $0.breaks == 0 && startsAWord($0.range.location, in: units)) }
+    }
+
+    private static func startsAWord(_ place: Int, in units: [UInt16]) -> Bool {
+        let before = units[..<place].suffix(2)
+        guard let last = before.last else { return true }
+        let isColon = last == 0x3A || last == 0xFF1A
+        return isColon ? before.count == 1 || !(0x30...0x39).contains(before[before.startIndex]) : !(0x21...0x7E).contains(last)
     }
 
     private static func withMostDigits(_ numbers: [Number]) -> [Found] {
