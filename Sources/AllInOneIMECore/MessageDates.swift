@@ -32,7 +32,7 @@ enum MessageDates {
         "lunch", "dinner", "call", "let's", "see", "明天", "后天", "今晚", "明早", "明晚", "下周", "开会",
     ]
 
-    private static let longestTime = 8
+    static let longestTime = 8
 
     static func areUnread(_ text: String) -> Bool {
         !text.split(whereSeparator: \.isNewline).contains { isDated(String($0)) }
@@ -76,7 +76,7 @@ enum MessageDates {
             && !ownTimeWords.contains(bare) && !AutoLanguage.timeWords.contains(bare) && !isTime(bare)
     }
 
-    private static func openingClockTime(_ words: ArraySlice<String>) -> String? {
+    static func openingClockTime(_ words: ArraySlice<String>) -> String? {
         words.indices.reversed().lazy.map { words[...$0].joined(separator: " ") }
             .first { $0.range(of: clock, options: .regularExpression) != nil && isTime($0) }
     }

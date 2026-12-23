@@ -16,25 +16,28 @@ extension Autocomplete {
         }
 
         public func destination(_ config: Config) -> String? {
+            let lines = destinationLines(config)
+            guard lines.count > 1 else { return lines.first }
+            let stop = words.tr("。", ". ")
+            return lines.joined(separator: stop) + stop.trimmingCharacters(in: .whitespaces)
+        }
+
+        public func destinationLines(_ config: Config) -> [String] {
             switch route(config) {
             case .cloud:
                 let name = model(config)
-                return config.redaction.enabled
-                    ? words.tr("每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 \(name)，先去掉隐藏词",
-                               "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to \(name), hidden words removed")
-                    : words.tr("每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 \(name)",
-                               "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to \(name)")
+                var lines = [words.tr("每次停顿会把光标附近的文字发给 \(name)", "Each pause sends the text near the caret to \(name)")]
+                if sendsMessages(config) {
+                    lines.append(words.tr("在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的",
+                                          "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included"))
+                }
+                if config.redaction.enabled { lines.append(words.tr("隐藏词会先去掉", "Hidden words are removed first")) }
+                return lines
             case .onDevice:
-                guard config.provider == .hosted else { return nil }
-                return words.tr("用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快",
-                                "Uses Apple Intelligence; set your own AI provider for faster suggestions")
+                guard config.provider == .hosted else { return [] }
+                return [words.tr("用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快",
+                                 "Uses Apple Intelligence; set your own AI provider for faster suggestions")]
             }
         }
-    }
-}
-
-extension Autocomplete.Words {
-    public func destinationLines(_ config: Config) -> [String] {
-        destination(config).map { [$0] } ?? []
     }
 }

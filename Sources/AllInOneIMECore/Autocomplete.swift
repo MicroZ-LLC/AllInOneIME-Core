@@ -142,7 +142,7 @@ public enum Autocomplete {
         return line
     }
 
-    static let tags = ["<continuation>", "</continuation>", "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
+    static let tags = ["<continuation>", "</continuation>", "<after>", "</after>", "<before>", "</before>", "<caret>", "```"] + conversationTags
 
     public static func isEnough(_ raw: String) -> Bool {
         let body = unwrapped(raw).drop { $0.isWhitespace || $0.isNewline }
@@ -677,11 +677,11 @@ public final class AutocompleteStore: @unchecked Sendable {
     }
 
     @discardableResult
-    public func keep(_ entry: Autocomplete.Cache.Entry) -> Bool {
+    public func keep(_ entry: Autocomplete.Cache.Entry, forLater: Bool = true) -> Bool {
         state.withLock { state in
             guard !state.cache.isRejected(entry.text, for: Autocomplete.Context(before: entry.before, after: entry.after),
                                           in: entry.app) else { return false }
-            state.cache.add(entry)
+            if forLater { state.cache.add(entry) }
             return true
         }
     }
@@ -823,14 +823,13 @@ extension Converter {
             config.provider = .apple
         }
         config.timeoutSeconds = Autocomplete.timeout
-        let verdict = Egress.check([context.before, context.after], to: .provider, settings: config.redaction)
-        let (hidden, redaction) = (verdict.sent([context.before, context.after]) ?? ["", ""], verdict.restore)
-        let sent = Autocomplete.Context(before: hidden[0], after: hidden[1])
+        let (sent, redaction) = Autocomplete.outgoing(context, config: config)
         var request = Prompt.autocompleteRequest(sent, app: app, onDevice: route == .onDevice, chinese: config.typedChinese)
         if route != .onDevice { Autocomplete.quick(&request, config: &config) }
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
         var text = ""
         var inputTokens: Int?, outputTokens: Int?
+        try Task.checkCancellation()
         for try await event in client.stream(body, config: config, loadCredentials: loadCredentials, loadKey: loadKey) {
             switch event {
             case let .textDelta(delta): text += delta
@@ -841,10 +840,11 @@ extension Converter {
             if Autocomplete.isEnough(text) { break }
         }
         try Task.checkCancellation()
-        let restored = Autocomplete.trimmed(text, before: sent.before, after: sent.after).map { redaction?.restore($0) ?? $0 }
+        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before) { redaction?.restore($0) ?? $0 }
         let shown = restored.flatMap { AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil }
         return Autocomplete.Answer(text: shown, before: context.before, route: route,
-                                   inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens)
+                                   inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,
+                                   messages: sent.messages.count)
     }
 
     public var onDeviceAvailability: AppleModelAvailability { client.apple.availability }

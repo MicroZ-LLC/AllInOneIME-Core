@@ -8,7 +8,119 @@ extension Autocomplete {
     public static let messagesBudget: TimeInterval = 0.2
     public static let messagesWait: TimeInterval = 0.3
 
+    static let conversationTags = ["<conversation>", "</conversation>", "<me>", "</me>", "<them>", "</them>"]
+
     public static func sendsMessages(_ config: Config) -> Bool {
         config.agentPageContext && Features.frontContext && offersCloud(config.provider)
+    }
+}
+
+extension Autocomplete {
+    static func outgoing(_ context: Context, config: Config) -> (context: Context, redaction: Redaction?) {
+        let messages = config.autocomplete && sendsMessages(config)
+            ? told(context.messages, names: Prompt.names(config.yourName)) : []
+        let texts = messages.map { $0.text + "\n" } + [context.before, context.after]
+        let verdict = Egress.check(texts, to: .provider, settings: config.redaction)
+        let hidden = verdict.sent(texts) ?? []
+        guard hidden.count == texts.count else { return (Context(before: ""), verdict.restore) }
+        let going = latest(zip(messages, hidden).map { Checked($0, hidden: $1) })
+        guard messages.isEmpty || !going.isEmpty else {
+            return outgoing(Context(before: context.before, after: context.after), config: config)
+        }
+        return (Context(before: hidden[messages.count], after: hidden[messages.count + 1], messages: going), verdict.restore)
+    }
+
+    static func told(_ messages: [ChatTranscript.Message], names: [String]) -> [ChatTranscript.Message] {
+        messages.compactMap { message in
+            let text = String(message.text.map { $0.isNewline ? " " : $0 }).trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { return nil }
+            let isUsers = message.speaker == .unknown && opens(text, withOneOf: names)
+            return ChatTranscript.Message(speaker: isUsers ? .me : message.speaker, text: text)
+        }
+    }
+
+    private static func opens(_ text: String, withOneOf names: [String]) -> Bool {
+        names.contains { name in
+            guard let found = text.range(of: name, options: [.anchored, .caseInsensitive]) else { return false }
+            let rest = text[found.upperBound...]
+            if let next = rest.first, next == ":" || next == "：" { return true }
+            let words = rest.drop { $0.isWhitespace || $0.isPunctuation }.split(whereSeparator: \.isWhitespace)
+                .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+            return words.isEmpty || MessageDates.openingClockTime(words.prefix(MessageDates.longestTime)) != nil
+        }
+    }
+
+    private struct Checked {
+        var speaker: ChatTranscript.Speaker
+        var text: String
+        var mayStartInsideAWord: Bool
+
+        init(_ message: ChatTranscript.Message, hidden: String) {
+            speaker = message.speaker
+            text = hidden.hasSuffix("\n") ? String(hidden.dropLast()) : hidden
+            mayStartInsideAWord = message.text.count >= messagesRead
+        }
+    }
+
+    private static func latest(_ messages: [Checked]) -> [ChatTranscript.Message] {
+        var kept: [ChatTranscript.Message] = []
+        var room = messagesSent
+        for message in messages.reversed() where !message.text.isEmpty {
+            let isNewest = kept.isEmpty
+            let text = isNewest ? end(of: message) : message.text
+            let needed = text.count + (isNewest ? 0 : 1)
+            guard !text.isEmpty, needed <= room else { break }
+            room -= needed
+            kept.append(ChatTranscript.Message(speaker: message.speaker, text: text))
+        }
+        return kept.reversed()
+    }
+
+    private static func end(of message: Checked) -> String {
+        let text = message.text
+        let certain = message.mayStartInsideAWord ? text.count - (messagesRead - messagesSent) : text.count
+        guard min(certain, messagesSent) < text.count else { return text }
+        let start = text.index(text.endIndex, offsetBy: -max(min(certain, messagesSent), 0))
+        let placeholders = AppleModel.placeholder.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text) }
+        let cutThrough = placeholders.first { $0.lowerBound < start && start < $0.upperBound }
+        return String(text[(cutThrough?.upperBound ?? start)...])
+    }
+}
+
+extension Autocomplete {
+    static func suggestion(_ raw: String, for sent: Context, typed: String, restore: (String) -> String) -> String? {
+        guard !sent.messages.isEmpty else { return trimmed(raw, before: sent.before, after: sent.after).map(restore) }
+        guard let line = trimmed(Redaction.xmlUnescaped(raw), before: sent.before, after: sent.after),
+              !repeatsAMessage(line, in: sent), !bringsALink(line, before: sent.before) else { return nil }
+        let restored = restore(line)
+        return bringsALink(restored, before: typed) ? nil : restored
+    }
+
+    static func caretSentence(_ before: String) -> String {
+        var rest = caretLine(before)
+        while let end = sentenceEnd(in: rest) { rest = String(rest[end...]) }
+        return rest
+    }
+
+    private static func repeatsAMessage(_ line: String, in sent: Context) -> Bool {
+        let messages = sent.messages.map { tokens($0.text) }
+        let asks = line.hasSuffix("?") || line.hasSuffix("？")
+        return stands(tokens(caretSentence(sent.before) + line), inOneOf: messages) || asks && stands(tokens(line), inOneOf: messages)
+    }
+
+    private static func stands(_ said: [String], inOneOf messages: [[String]]) -> Bool {
+        guard weight(said) >= copiedRun else { return false }
+        return messages.contains { there in
+            there.count >= said.count
+                && (0...(there.count - said.count)).contains { there[$0..<($0 + said.count)].elementsEqual(said) }
+        }
+    }
+
+    private static func bringsALink(_ line: String, before: String) -> Bool { holdsALink(line) && !holdsALink(before) }
+
+    private static func holdsALink(_ text: String) -> Bool {
+        let text = text.lowercased()
+        return text.contains("://") || text.contains("www.")
     }
 }
