@@ -112,8 +112,12 @@ public enum SessionText {
     public static func refineHeader(_ composer: Composer, language: String) -> String? {
         let history = composer.refineHistory
         guard composer.isLevelTwo, !history.isEmpty, !composer.isQuestionChat else { return nil }
-        let steps = history.map { preview($0, limit: 30) }.joined(separator: " · ")
-        return InterfaceWords(language: language).tr("已修改：", "Refined: ") + steps
+        var steps: [(text: String, times: Int)] = []
+        for text in history.map({ preview($0, limit: 30) }) {
+            if steps.last?.text == text { steps[steps.count - 1].times += 1 } else { steps.append((text, 1)) }
+        }
+        let said = steps.map { $0.times > 1 ? "\($0.text) ×\($0.times)" : $0.text }.joined(separator: " · ")
+        return InterfaceWords(language: language).tr("已修改：", "Refined: ") + said
     }
 
     public static func attachmentHeader(_ composer: Composer, language: String,
