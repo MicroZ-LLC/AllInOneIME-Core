@@ -341,7 +341,7 @@ public final class Composer {
     public var selectionFollows: () -> Bool = { false }
     public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsTheFirstCharacter: () -> Bool = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false, selectionMayBeALineEnd = false
+    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false, selectionMayBeBlank = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
