@@ -243,7 +243,7 @@ final class AuditHold: Sendable {
     func pass(if slow: Bool) {
         guard slow else { return }
         state.withLock { $0.entered = true }
-        let deadline = Date().addingTimeInterval(15)
+        let deadline = Date().addingTimeInterval(TimeInterval(Timing.longSleep))
         while !state.withLock({ $0.open }), Date() < deadline { Thread.sleep(forTimeInterval: 0.005) }
     }
 

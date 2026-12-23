@@ -249,7 +249,7 @@ final class AuditSlowServer: @unchecked Sendable {
     private func serve(_ content: String) {
         defer { Darwin.close(listener) }
         var waiting = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
-        guard poll(&waiting, 1, 15_000) > 0 else { return }
+        guard poll(&waiting, 1, 60_000) > 0 else { return }
         let connection = accept(listener, nil, nil)
         guard connection >= 0 else { return }
         defer { Darwin.close(connection) }

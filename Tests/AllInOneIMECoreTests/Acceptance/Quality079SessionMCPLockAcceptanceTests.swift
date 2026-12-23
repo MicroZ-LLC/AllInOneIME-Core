@@ -181,7 +181,7 @@ final class Q079LockHolder: Sendable {
         let state = state
         Thread.detachNewThread {
             let start = Date()
-            while !state.withLock({ $0.take || $0.release }), Date().timeIntervalSince(start) < 20 {
+            while !state.withLock({ $0.take || $0.release }), Date().timeIntervalSince(start) < TimeInterval(Timing.longSleep) {
                 Thread.sleep(forTimeInterval: 0.005)
             }
             guard state.withLock({ !$0.release }) else { return }
@@ -189,7 +189,7 @@ final class Q079LockHolder: Sendable {
             state.withLock { $0.taken = got }
             guard got else { return }
             let held = Date()
-            while !state.withLock({ $0.release }), Date().timeIntervalSince(held) < 20 { Thread.sleep(forTimeInterval: 0.005) }
+            while !state.withLock({ $0.release }), Date().timeIntervalSince(held) < TimeInterval(Timing.longSleep) { Thread.sleep(forTimeInterval: 0.005) }
             lock.unlock()
         }
     }

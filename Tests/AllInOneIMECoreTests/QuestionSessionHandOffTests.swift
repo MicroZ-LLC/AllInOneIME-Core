@@ -195,16 +195,22 @@ struct QuestionSessionHandOffTests {
     }
 
     @Test func aHandOffThatFailsAfterAQuestionMeanwhileLeavesTheNewConversation() async throws {
-        let launcher = Dying(dying: nil, killable: false)
+        let handing = Locked<ClaudeSessionManager?>(initialState: nil)
+        let meanwhile = Locked<ClaudeSessionManager.Request?>(initialState: nil)
+        let launcher = Dying(dying: nil, killable: false, conversation: {
+            guard let session = handing.withLock({ session in session.take() }) else { return nil }
+            let request = session.request(QuestionConversation())
+            meanwhile.withLock { $0 = request }
+            return nil
+        })
         let session = claude(launcher)
         defer { session.stop() }
         session.prewarm()
         let id = try store.sessionID()
-        let handing = Task { try await session.handOffOnceEnded(program: "/u/claude") }
-        #expect(await Timing.eventually { (try? store.sessionID()) != id }, "handed over")
-        let meanwhile = session.request(QuestionConversation())
+        handing.withLock { $0 = session }
         var failure: Error?
-        do { _ = try await handing.value } catch { failure = error }
+        do { _ = try await session.handOffOnceEnded(program: "/u/claude") } catch { failure = error }
+        #expect(meanwhile.withLock { $0 != nil }, "nothing was asked while the hand-off waited")
         let error = try #require(failure as? SessionHandOffError)
         #expect(error == SessionHandOffError(reason: .stillRunning, kept: false))
         #expect(try store.sessionID() != id)
