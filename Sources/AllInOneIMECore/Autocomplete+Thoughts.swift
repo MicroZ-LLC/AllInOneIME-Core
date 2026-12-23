@@ -27,7 +27,8 @@ extension Autocomplete {
     private static func whole(_ text: String) -> NSRange { NSRange(text.startIndex..., in: text) }
 
     private static func place(of match: NSTextCheckingResult?, in text: String) -> Range<String.Index>? {
-        match.flatMap { Range($0.range, in: text) }
+        guard let range = match?.range else { return nil }
+        return String.Index(utf16Offset: range.lowerBound, in: text)..<String.Index(utf16Offset: range.upperBound, in: text)
     }
 
     private static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }

@@ -38,7 +38,9 @@ extension Autocomplete {
         return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
     }
 
-    private static func mayGoOn(_ text: String) -> Bool { text.last == "." || text.contains { "\"“‘「『（(".contains($0) } }
+    private static func mayGoOn(_ text: String) -> Bool {
+        text.last.map { ".?!".contains($0) } == true || text.contains { "\"“‘「『（(".contains($0) }
+    }
 
     private static func isFenceLine(_ line: Substring) -> Bool {
         let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
