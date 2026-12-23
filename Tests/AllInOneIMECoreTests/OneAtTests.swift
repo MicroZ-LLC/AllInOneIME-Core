@@ -380,17 +380,16 @@ struct OneAtTests {
 
             let rightOnSelection = reading(selected: true, typing: "hello")
             #expect(!rightOnSelection.press(FakeHost.right))
-            #expect(rightOnSelection.document == "@hello", "as with nothing selected: \(rightOnSelection.document)")
+            #expect(rightOnSelection.document == "hello there", "nothing goes in over the told selection: \(rightOnSelection.document)")
             rightOnSelection.answerFieldReads()
-            #expect(rightOnSelection.document == "@hello" && !rightOnSelection.composer.isComposing)
+            #expect(rightOnSelection.document == "hello there" && !rightOnSelection.composer.isComposing)
 
             let space = reading(selected: true, typing: "hello")
             #expect(space.press(FakeHost.space))
-            #expect(!space.composer.selectionPending && space.composer.draft == "@hello " && space.preedit.hasSuffix("hello "),
-                    "in the input line now: \(space.preedit)")
-            let panel = space.panel
+            #expect(space.composer.selectionPending && space.composer.draft == "@hello " && space.preedit.hasSuffix("hello "),
+                    "in the input line, the read goes on: \(space.preedit)")
             space.answerFieldReads()
-            #expect(space.composer.selection == nil && space.panel == panel && space.composer.draft == "@hello ", "dropped")
+            #expect(space.composer.selection?.text == "hello there" && space.composer.draft == "@hello ", "the selection joins the draft")
             for host in [right, rightAlone, rightOnSelection, space] {
                 #expect(host.platformActions.isEmpty && host.composer.parkedForSelection == nil)
             }
@@ -411,9 +410,9 @@ struct OneAtTests {
             asTyped.appTypesKeys = true
             #expect(asTyped.press(shiftEnterKey))
             #expect(!asTyped.press(k("x")), "x is the app's")
-            #expect(asTyped.document == "@x" && !asTyped.composer.isComposing && !asTyped.composer.isLevelTwo, "\(asTyped.document)")
+            #expect(asTyped.document == "x" && !asTyped.composer.isComposing && !asTyped.composer.isLevelTwo, "\(asTyped.document)")
             asTyped.answerFieldReads()
-            #expect(asTyped.document == "@x" && asTyped.composer.selection == nil, "dropped: \(asTyped.document)")
+            #expect(asTyped.document == "x" && asTyped.composer.selection == nil, "dropped: \(asTyped.document)")
 
             let letter = reading(selected: false, typing: "hello")
             letter.press(FakeHost.escape)
@@ -431,7 +430,7 @@ struct OneAtTests {
             let left = reading(selected: true, typing: "hi")
             left.press(FakeHost.escape)
             left.send(.blur)
-            #expect(left.document == "@hi" && !left.composer.isComposing, "the parked Esc done before the field goes: \(left.document)")
+            #expect(left.document == "hello there" && !left.composer.isComposing, "the parked Esc done before the field goes: \(left.document)")
             #expect(left.composer.parkedForSelection == nil && !left.composer.selectionPending)
             for host in [host, asTyped, letter, modifier, left] { #expect(host.platformActions.isEmpty) }
         }

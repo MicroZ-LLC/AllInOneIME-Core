@@ -167,6 +167,21 @@ fileprivate enum PMContext {
         return panel
     }
 
+    static let selectionStays = "⏎ do it · ↑↓ choose · Esc cancel, the selection stays"
+    static let footersOfTheList = [
+        "⏎ do it · ↑↓ choose · Esc as typed", "Type a command's name, or what you want · ⏎ / Tab pick · ↑↓ choose · Esc cancel",
+    ]
+
+    static func withTheSelectionKept(_ seen: Seen) -> Seen {
+        var seen = seen
+        guard let footer = seen.panel?.footer, footersOfTheList.contains(footer) else { return seen }
+        seen.panel?.footer = selectionStays
+        for index in seen.panel?.hints.indices ?? 0..<0 where seen.panel?.hints[index].key == "Esc" {
+            seen.panel?.hints[index].text = "cancel, the selection stays"
+        }
+        return seen
+    }
+
     static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
         let model = PMContextModel()
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
@@ -222,9 +237,12 @@ struct PasswordManagerContextTests {
                     let terminal = PMContext.seen(keys, app: PMContext.terminalApp, terminal: true, field: field)
                     #expect(PMContext.leaks(terminal.requests).isEmpty, "the terminal itself sent the field's text: \(terminal)")
                     #expect(terminal.requests.isEmpty != keys.requests, "\(field), \(keys.name) in the terminal: \(terminal)")
+                    let expected = field == .selected ? PMContext.withTheSelectionKept(terminal) : terminal
                     for app in PMContext.passwordManagers {
                         let manager = PMContext.seen(keys, app: app, field: field)
-                        #expect(manager == terminal, """
+                        let leaks = PMContext.leaks([manager.panel?.footer ?? ""])
+                        #expect(leaks == [], "\(app), \(keys.name): \(manager)")
+                        #expect(manager == expected, """
                             \(app), \(field), \(keys.name): not what a terminal gives
                               password manager: \(manager)
                               terminal:         \(terminal)
