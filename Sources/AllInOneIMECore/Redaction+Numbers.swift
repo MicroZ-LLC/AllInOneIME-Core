@@ -4,7 +4,7 @@ extension Redaction {
     private static let gap = #"(?:[ \-]|[ \t]*\r?\n[ \t]*)"#
 
     static let card = try! NSRegularExpression(
-        pattern: #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9])"#)
+        pattern: #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9](?![0-9]?/[0-9]{2}))"#)
     static let internationalPhone = try! NSRegularExpression(pattern:
         #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
     static let phones: [NSRegularExpression] = [
@@ -35,7 +35,9 @@ extension Redaction {
         let local = phones.flatMap { overlappingMatches(of: $0, in: text) }.compactMap { numbers(from: $0.range, in: units).last }
             .filter { (9...15).contains($0.digits.count) && $0.breaks <= 1 }
         let international = overlappingMatches(of: internationalPhone, in: text).flatMap { match in
-            let phones = numbers(from: match.range, in: units).filter { (8...15).contains($0.digits.count) && $0.breaks <= 1 }
+            let phones = numbers(from: match.range, in: units).filter {
+                (8...15).contains($0.digits.count) && $0.breaks <= 1 && !endsInAYear($0, in: text)
+            }
             let line = phones.filter { $0.breaks == 0 }
             if let whole = line.last(where: \.isWholePhone) { return [whole.found(.phone, sure: true)] }
             let ends = line.last.map { isBeforeADateOrClock(NSMaxRange($0.range), in: text) } ?? false
@@ -66,6 +68,11 @@ extension Redaction {
     private static func isBeforeADateOrClock(_ end: Int, in text: String) -> Bool {
         text[String.Index(utf16Offset: end, in: text)...]
             .prefixMatch(of: /[ \t]*\R[ \t]*(?:[0-9]{1,2}[ \t]*[:\/：月日号點点時时]|[0-9]{4}[ \t]*[\/年]|[0-9]{4}-[0-9]{1,2}-[0-9])/) != nil
+    }
+
+    private static func endsInAYear(_ number: Number, in text: String) -> Bool {
+        guard number.groups.last == 4, [19, 20].contains(number.digits.suffix(4).prefix(2).reduce(0) { $0 * 10 + $1 }) else { return false }
+        return text[String.Index(utf16Offset: NSMaxRange(number.range), in: text)...].prefixMatch(of: /[\-\/][0-9]{1,2}[\-\/][0-9]/) != nil
     }
 
     private struct Number {
@@ -112,7 +119,7 @@ extension Redaction {
         let cards = numbers(from: run, in: units).filter { number in
             let end = NSMaxRange(number.range), goesOn = end + 1 < units.count && [0x2D, 0x2E].contains(units[end])
                 && (0x30...0x39).contains(units[end + 1])
-            return isCard(number.digits) && number.breaks <= 1 && !goesOn
+            return isCard(number.digits) && number.breaks <= 1 && (!goesOn || units[(end + 2)...].prefix(2).contains(0x2F))
         }
         let oneLine = cards.filter { $0.breaks == 0 }
         let best = oneLine.last(where: \.hasUsualGroups)

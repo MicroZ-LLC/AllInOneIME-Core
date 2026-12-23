@@ -49,12 +49,16 @@ enum MessageDates {
 
     private static func days(in messages: String) -> [MessageTime.Day] {
         messages.split(whereSeparator: \.isNewline).map(String.init).compactMap { line in
-            isTime(line) ? day(ofLine: line) : time(of: line).map { day(of: $0) }
+            guard isTime(line) else { return time(of: line).map { day(of: $0) } }
+            return isMessageLikeATime(line) && time(of: line) == nil ? nil : day(ofLine: line)
         }
     }
 
     private static func day(ofLine line: String) -> MessageTime.Day {
-        line.range(of: openingClock, options: .regularExpression) == nil || namesYear(line) ? day(of: line) : .unstated
+        guard line.range(of: openingClock, options: .regularExpression) == nil || namesYear(line) else { return .unstated }
+        let day = day(of: line)
+        guard case .text = day, !holdsMonthAndDay(line), !namesADay(line) else { return day }
+        return .unstated
     }
 
     private static func namesYear(_ text: String) -> Bool {
@@ -66,9 +70,11 @@ enum MessageDates {
 
     private static func day(of text: String) -> MessageTime.Day {
         let day = MessageTime.day(of: text)
-        guard case .text = day, !holdsDate(text), text.range(of: namedDay, options: .regularExpression) == nil else { return day }
+        guard case .text = day, !holdsDate(text), !namesADay(text) else { return day }
         return .unstated
     }
+
+    private static func namesADay(_ text: String) -> Bool { text.range(of: namedDay, options: .regularExpression) != nil }
 
     private static func holdsDate(_ text: String) -> Bool { holds(fullDates.prefix(6) + [slashDate, numeralDate], text) }
 
@@ -85,7 +91,7 @@ enum MessageDates {
 
     static func isDayLine(_ line: String) -> Bool { isTime(line) && !isFraction(line) && day(ofLine: line) != .unstated }
 
-    static func isMessageWithItsClock(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != day(of: line) }
+    static func isMessageLikeATime(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != day(of: line) }
 
     static func isDateLine(_ line: String) -> Bool {
         guard isTime(line), !isFraction(line) else { return false }
@@ -98,7 +104,7 @@ enum MessageDates {
 
     static func time(of line: String) -> String? {
         let line = line.trimmingCharacters(in: .whitespaces)
-        if isMessageWithItsClock(line) { return openingClockTime(line.split(whereSeparator: \.isWhitespace).map(String.init)[...]) }
+        if isMessageLikeATime(line) { return openingClockTime(line.split(whereSeparator: \.isWhitespace).map(String.init)[...]) }
         if isTime(line) { return line }
         let (head, rest) = split(line)
         return openingTime(line) ?? longestTime(in: head) ?? openingTime(rest) ?? closingTime(line) ?? messageRowTime(line)
