@@ -1,11 +1,14 @@
 import Foundation
 
 public enum SessionText {
+    private static let oneLine = 48
 
-    public static func selectionPreview(_ text: String, limit: Int = 60) -> String {
+    public static func selectionPreview(_ text: String, limit: Int = 60, room: Int = .max) -> String {
         let line = text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline).joined(separator: " ↵ ")
             .trimmingCharacters(in: .whitespaces)
-        return line.count > limit ? String(line.prefix(limit)) + "…" : line
+        var taken = 0
+        let shown = line.prefix(limit).prefix { taken += $0.isWide ? 2 : 1; return taken <= room }
+        return shown.endIndex < line.endIndex ? String(shown) + "…" : line
     }
 
     public static func preview(_ text: String, limit: Int = 280) -> String {
@@ -88,12 +91,10 @@ public enum SessionText {
             : composer.spaceActs ? t.name(ActionKey.space, terms: terms) : t.tr("连按两次空格", "Space twice")
         if let preview = composer.snippetPreview { return "\(how) → “" + selectionPreview(preview, limit: 80) + "”" }
         if let selected = composer.selectionInUse {
-            let other = (command.preset?.other).flatMap { Command.preset($0, in: composer.commands)?.name }
-            if command.kind == .convert,
-               !WritingMode.parse(command, composer.sentText, trigger: composer.triggerWhileOn, offered: other).text.isEmpty {
+            if command.kind == .convert, !composer.sentWords.isEmpty {
                 return "\(how) → " + t.tr("按你写的要求改选中的文字", "rewrite the selection as you asked")
             }
-            let text = composer.sentText.isEmpty ? selected : composer.sentText
+            let text = composer.sentWords.isEmpty ? selected : composer.sentWords
             return "\(how) → " + t.action(command, input: config.language(of: text), config: config, draft: composer.draft, terms: terms,
                                           text: text, commands: composer.commands)
         }
@@ -101,19 +102,33 @@ public enum SessionText {
             return t.tr("回复对方：\(paste) 粘贴消息或截图", "Reply: paste their message or a screenshot with \(paste)")
         }
         if composer.readingScreenshot { return composer.messages.reply.reading }
-        if composer.sentText.isEmpty, composer.attachment == nil {
+        if composer.sentWords.isEmpty, composer.attachment == nil {
             return t.tr("写点内容，或按 \(paste) 粘贴", "Write something, or \(paste) to paste")
         }
-        let japanese = Language.isJapanese(composer.sentText) ? composer.sentText : nil
-        return "\(how) → " + t.action(command, input: config.language(of: composer.sentText), config: config, draft: composer.draft,
+        let words = composer.sentWords, japanese = Language.isJapanese(words) ? words : nil
+        return "\(how) → " + t.action(command, input: config.language(of: words), config: config, draft: composer.draft,
                                        terms: terms, text: japanese, commands: composer.commands)
+    }
+
+    static func refinement(_ asked: String, limit: Int, _ words: InterfaceWords) -> String {
+        asked == Composer.moreReplies ? words.tr("再写三条", "three more") : preview(asked, limit: limit)
+    }
+
+    static func refining(_ asked: String, _ words: InterfaceWords) -> String {
+        let step = refinement(asked, limit: 40, words)
+        return words.tr("按「\(step)」修改中…", "Refining: \(step)…")
     }
 
     public static func refineHeader(_ composer: Composer, language: String) -> String? {
         let history = composer.refineHistory
         guard composer.isLevelTwo, !history.isEmpty, !composer.isQuestionChat else { return nil }
-        let steps = history.map { preview($0, limit: 30) }.joined(separator: " · ")
-        return InterfaceWords(language: language).tr("已修改：", "Refined: ") + steps
+        let words = InterfaceWords(language: language)
+        var steps: [(text: String, times: Int)] = []
+        for text in history.map({ refinement($0, limit: 30, words) }) {
+            if steps.last?.text == text { steps[steps.count - 1].times += 1 } else { steps.append((text, 1)) }
+        }
+        let said = steps.map { $0.times > 1 ? "\($0.text) ×\($0.times)" : $0.text }.joined(separator: " · ")
+        return words.tr("已修改：", "Refined: ") + said
     }
 
     public static func attachmentHeader(_ composer: Composer, language: String,
@@ -158,8 +173,8 @@ public enum SessionText {
             let kept = t.tr("@\(command.name) 不用选中的文字，它保持原样", "@\(command.name) doesn't use the selection; it stays as it is")
             return UIText.triggered(kept, trigger: composer.commandTrigger, chord: composer.magicChord)
         }
-        return t.tr("对选中的文字：“\(selectionPreview(selection))”（\(count) 字）",
-                    "On the selection: “\(selectionPreview(selection))” (\(count) characters)")
+        let preview = selectionPreview(selection, room: oneLine)
+        return t.tr("对选中的文字：“\(preview)”（\(count) 字）", "On the selection: “\(preview)” (\(count) characters)")
     }
 
     public static func panelInput(_ composer: Composer) -> PanelModel.Input? {

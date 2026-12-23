@@ -79,7 +79,7 @@ struct ChatKeysAcceptanceTests {
     }
 
     private func settled(_ chat: Chat, round: Int) -> Bool {
-        chat.host.settle(timeout: 10) {
+        chat.host.settle {
             chat.composer.canRefine && chat.composer.chatRound == round
                 && chat.composer.chatRounds.last.map { !$0.answer.isEmpty } == true
         }

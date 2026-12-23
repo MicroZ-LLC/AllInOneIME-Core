@@ -549,7 +549,7 @@ extension SuggestionsSessionTests {
             field.type("Account 12345678901")
             uptime.withLock { $0 += 0.4 }
             field.host.fireTimers()
-            #expect(field.settle(timeout: 5) { field.host.ghost != nil }, "the gray text: \(String(describing: field.host.ghost))")
+            #expect(field.settle { field.host.ghost != nil }, "the gray text: \(String(describing: field.host.ghost))")
             uptime.withLock { $0 += 1 }
             #expect(field.press(SuggestionKeys.tab))
             #expect(field.document == "Account 123456789012 is the prod account.", "\(field.document)")

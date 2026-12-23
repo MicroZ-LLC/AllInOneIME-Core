@@ -21,6 +21,7 @@ public struct LastTyped: Equatable, Sendable {
     private var restored = false
     private var restoredAt: TimeInterval = 0
     public private(set) var keptByClick = false
+    private var deletedAt: TimeInterval?
     private var readAskedAt: TimeInterval?
     public private(set) var pastedAt: TimeInterval?
     public func pasteJustSeen(now: TimeInterval) -> Bool { pastedAt.map { now - $0 <= Self.pasteWindow } ?? false }
@@ -40,6 +41,8 @@ public struct LastTyped: Equatable, Sendable {
 
     public mutating func answered(_ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval,
                                   told: FieldContext.BeforeCaret = .unknown, staleHost: Bool = false) {
+        defer { if passedOn, inserted == nil, Self.deletesBackward(key) { deletedAt = time } }
+        if passedOn || inserted != nil { deletedAt = nil }
         runStartUnknown = false
         if passedOn || inserted != nil { beforeRunAwaited = nil }
         let typed = key.printableText
@@ -81,6 +84,7 @@ public struct LastTyped: Equatable, Sendable {
     }
 
     private mutating func extend(_ chars: [Character], typedLast: Bool, at time: TimeInterval, told: FieldContext.BeforeCaret) {
+        deletedAt = nil
         if keptByClick {
             (taken, beforeRun, beforeRunLetGo, keptByClick, behindUnseen, beforeRunIsSessionText) = ([], nil, false, false, true, false)
         }
@@ -149,6 +153,11 @@ public struct LastTyped: Equatable, Sendable {
 
     public var tookPutIn: Bool { taken.contains { !$0.typed } }
 
+    public func deletedJustNow(now: TimeInterval, moved: (TimeInterval) -> Bool) -> Bool {
+        guard let deletedAt, away == nil else { return false }
+        return !(now > deletedAt && moved(now - deletedAt))
+    }
+
     public mutating func dropRead(moved: (TimeInterval) -> Bool, now: TimeInterval) {
         guard let asked = readAskedAt, run.isEmpty, taken.isEmpty, now > asked, moved(now - asked) else { return }
         (readAskedAt, beforeRunAwaited, beforeRun) = (nil, nil, nil)
@@ -187,7 +196,7 @@ public struct LastTyped: Equatable, Sendable {
         let ownLesson = away == nil
         restored = false
         (character, fieldCharacter, insertedCharacter, beforeRun, beforeRunAwaited, away) = (nil, nil, nil, nil, nil, nil)
-        (readAskedAt, keptByClick, pastedAt) = (nil, false, nil)
+        (readAskedAt, keptByClick, pastedAt, deletedAt) = (nil, false, nil, nil)
         (beforeRunIsSessionText, sessionTextBefore) = (false, sessionText)
         (behindUnseen, runStartUnknown, caretAsked) = (ownLesson && (behindUnseen || !taken.isEmpty), false, false)
         (run, taken) = ([], [])
@@ -205,7 +214,7 @@ public struct LastTyped: Equatable, Sendable {
     public mutating func committed(_ text: String, at time: TimeInterval) {
         (character, fieldCharacter, insertedCharacter, self.time) = (nil, Self.asciiDigit(text), text.last, time)
         (run, taken, beforeRun, beforeRunAwaited, runStartUnknown, caretAsked) = ([], [], nil, nil, false, false)
-        (readAskedAt, keptByClick) = (nil, false)
+        (readAskedAt, keptByClick, deletedAt) = (nil, false, nil)
         (beforeRunIsSessionText, sessionTextBefore) = (false, true)
     }
 
@@ -218,7 +227,7 @@ public struct LastTyped: Equatable, Sendable {
         guard let last = text.last else { return }
         (character, fieldCharacter, insertedCharacter, self.time) = (last, Self.asciiDigit(text), last, time)
         (run, taken, beforeRun) = ([Item(character: last, typed: true)], [], text.dropLast().last.map { .some($0) })
-        (beforeRunAwaited, runStartUnknown, beforeRunLetGo, caretAsked, keptByClick) = (nil, false, false, false, false)
+        (beforeRunAwaited, runStartUnknown, beforeRunLetGo, caretAsked, keptByClick, deletedAt) = (nil, false, false, false, false, nil)
         (beforeRunIsSessionText, sessionTextBefore) = (true, false)
     }
 }

@@ -59,7 +59,7 @@ private struct TimedMessage {
         var messages: [TimedMessage] = []
         for index in part.indices {
             let entry = part[index]
-            if MessageDates.isTime(entry), !MessageDates.isMessageWithItsClock(entry) {
+            if MessageDates.isTime(entry), !MessageDates.isMessageLikeATime(entry) {
                 clock.readStamp(entry, at: index)
             } else {
                 messages.append(clock.readMessage(entry, at: index))

@@ -77,7 +77,7 @@ struct AutocompleteDiagnosisTests {
         func pauseEnds() {
             clock.advance(0.2)
             host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            host.settle(timeout: 10) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+            host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
         }
 
         func place(_ document: String, caret: Int) {

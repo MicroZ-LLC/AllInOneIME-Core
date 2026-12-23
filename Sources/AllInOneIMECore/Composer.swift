@@ -378,6 +378,7 @@ public final class Composer {
     public internal(set) var selection: Selection?
     public var readSelection: () -> Selection? = { nil }
     public var characterBeforeCaret: () -> Character? = { nil }
+    public var tellsBeforeCaret: () -> Bool = { true }
     public var finishesSuggestionPrefix: (String) -> Bool = { _ in false }
     public var typedIntoField: (String) -> Void = { _ in }
     public var holdsCodeWord: () -> Bool = { false }
@@ -728,7 +729,7 @@ public final class Composer {
         parse(draft).map { $0.content.trimmingCharacters(in: .whitespacesAndNewlines) } ?? draft
     }
 
-    public var originalText: String { reopenedOriginal ?? selection?.text ?? sentText }
+    public var originalText: String { reopenedOriginal ?? selection?.text ?? sentWords }
 
     public var draftInPanel: Bool { selection != nil || selectionPending }
 
@@ -771,7 +772,7 @@ public final class Composer {
         let query = draft[draft.index(after: at)...]
         guard query.first?.isNumber != true else { return nil }
         let before = draft[draft.index(before: at)]
-        guard draftCommand != nil, !takesTextAsTyped, !(before.isASCII && (before.isLetter || before.isNumber)) else { return nil }
+        guard draftCommand != nil, !takesTextAsTyped, WritingMode.mayStandBeforeAName(before) else { return nil }
         return (String(query), at)
     }
 
@@ -798,9 +799,9 @@ public final class Composer {
             innerCommands = (commandsGeneration, commands.filter(CommandPlan.canBeInner))
         }
         guard let draftCommand, draftCommand.kind == .convert else { return innerCommands.commands }
-        let written = Set(draft.split(separator: " ").map(String.init))
+        let written = draft[..<(palette?.at ?? draft.endIndex)]
         let pairs = commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-            .filter { $0.kind == .convert && $0 != draftCommand && !written.contains(commandTrigger + $0.name) }
+            .filter { $0.kind == .convert && $0 != draftCommand && WritingMode.place(of: commandTrigger + $0.name, in: written) == nil }
         return pairs + innerCommands.commands
     }
     private var innerCommands: (generation: Int, commands: [Command]) = (-1, [])
@@ -1331,7 +1332,7 @@ public final class Composer {
     }
 
     private func openFailureFix(_ place: SettingsPlace) -> [Effect] {
-        finish(committing: selection == nil ? sentText : "", typed: sentText) + [.openSettingsAt(place)]
+        finish(committing: selection == nil ? sentWords : "", typed: sentWords) + [.openSettingsAt(place)]
     }
 
     public func receiveReminder(_ reminder: ReminderDraft, id: Int) -> [Effect] {
@@ -1982,7 +1983,7 @@ public final class Composer {
                 if let place = failureFixedIn { return .consumed(openFailureFix(place)) }
                 if activeCommand?.kind == .message { return .consumed(startAction().effects) }
                 return .consumed(activeCommand?.kind == .reminder ? backToDraft()
-                                 : finish(committing: selection == nil ? sentText : "", typed: sentText))
+                                 : finish(committing: selection == nil ? sentWords : "", typed: sentWords))
             }
             if event.modifiers.subtracting(.capsLock) == .shift, phase == .choosing,
                refineRequest != nil || activeCommand?.kind == .convert {
@@ -2122,7 +2123,7 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         if command.kind == .report { return startReport(command, sentence: input) }
-        guard !input.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
+        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {
@@ -2231,19 +2232,11 @@ public final class Composer {
         let other = command.preset == .translate ? PresetCommand.improve : .translate
         let (mode, rest) = WritingMode.parse(command, typed, trigger: triggerWhileOn, offered: Command.preset(other, in: commands)?.name)
         if rest.isEmpty {
-            return .startConversion(input: typed.isEmpty ? selection : typed + " " + selection, id: id)
+            let namesACommand = words(of: selection, for: command) != selection
+            return .startConversion(input: (typed.isEmpty ? namesACommand ? WritingMode.namesAreText : "" : typed + " ") + selection, id: id)
         }
-        let names = outputLanguages.map(\.promptName)
-        let into = names.count > 1 ? "translate into \(names[0]) (if it is already in \(names[0]): into \(names[1]))"
-            : names.first.map { "translate into \($0)" } ?? "translate"
-        var instruction: String
-        switch mode {
-        case .improve: instruction = "improve"
-        case .translate: instruction = rest.isEmpty ? into : "translate"
-        case .both: instruction = (rest.isEmpty ? into : "translate") + ", and improve it"
-        }
-        if !rest.isEmpty { instruction += ": " + rest }
-        return .startCommand(.edit, input: Prompt.editRequest(instruction: instruction, text: selection), id: id)
+        let task = mode == .improve ? "improve" : mode == .translate ? "translate" : "translate, and improve it"
+        return .startCommand(.edit, input: Prompt.editRequest(instruction: task + ": " + rest, text: selection), id: id)
     }
 
     private func startScript(_ command: Command, _ script: ScriptCommand, input: String) -> Response {

@@ -33,7 +33,7 @@ struct AWSCTHome {
     func script(_ name: String, _ body: String) throws -> String {
         let url = root.appendingPathComponent(name)
         try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: url)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        try RunnableFile.make(url, permissions: 0o700)
         return url.path
     }
 

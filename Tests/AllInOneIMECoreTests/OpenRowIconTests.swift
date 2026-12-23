@@ -36,7 +36,7 @@ struct OpenRowIconTests {
         await withInterfaceLanguage("en") {
             let host = field(instant: [Self.safari, Self.sales, Self.report], files: [Self.found])
             host.type("@sales")
-            #expect(host.settle(timeout: 5) { host.composer.oneAtRows.contains(.open(Self.found)) }, "\(host.composer.oneAtRows.map(\.id))")
+            #expect(host.settle { host.composer.oneAtRows.contains(.open(Self.found)) }, "\(host.composer.oneAtRows.map(\.id))")
             var opened: Set<String> = []
             for key in [nil, FakeHost.up] {
                 if let key { host.press(key) }

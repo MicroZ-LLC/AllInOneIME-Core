@@ -108,8 +108,12 @@ public struct BedrockClient: Sendable {
     let streaming: StreamingSupport
 
     public init() {
-        self.init(sessions: RenewingSession { Self.makeSession(delegate: $0) }, temperatureSupport: .shared,
-                  warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
+        #if canImport(FoundationNetworking)
+        let sessions = Self.ownSessions
+        #else
+        let sessions = RenewingSession { Self.makeSession(delegate: $0) }
+        #endif
+        self.init(sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
     }
 
     public init(session: URLSession) {
@@ -133,6 +137,10 @@ public struct BedrockClient: Sendable {
         self.warmth = warmth
         self.streaming = streaming
     }
+
+    #if canImport(FoundationNetworking)
+    private static let ownSessions = RenewingSession { makeSession(delegate: $0) }
+    #endif
 
     public static func makeSession(delegate: URLSessionDelegate? = nil) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral

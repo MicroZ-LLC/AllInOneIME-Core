@@ -76,7 +76,7 @@ struct FollowupCSessionLaunchTests {
         #expect(failures.withLock { $0 }.isEmpty, "\(failures.withLock { $0 }.prefix(3))")
 
         let slack = 60
-        let settled = await Timing.eventually(within: 5) { Self.openDescriptors() < before + slack }
+        let settled = await Timing.eventually { Self.openDescriptors() < before + slack }
         #expect(settled, """
             \(Self.openDescriptors() - before) more descriptors open after \(starts) starts that failed to launch \
             (\(before) before them)

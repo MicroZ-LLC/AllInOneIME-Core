@@ -4,7 +4,7 @@ extension Redaction {
     private static let gap = #"(?:[ \-]|[ \t]*\r?\n[ \t]*)"#
 
     static let card = try! NSRegularExpression(
-        pattern: #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9])"#)
+        pattern: #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9](?![0-9]?/[0-9]{2}))"#)
     static let internationalPhone = try! NSRegularExpression(pattern:
         #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
     static let phones: [NSRegularExpression] = [
@@ -13,6 +13,13 @@ extension Redaction {
         #"0[0-9]{1,4}"# + gap + #"[0-9]{3,4}"# + gap + #"?[0-9]{3,4}"#,
     ].map { try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.#/+\-])"# + $0 + #"(?![0-9]|[.\-][0-9])"#) }
 
+    private static let moment = try? NSRegularExpression(pattern: {
+        let year = "(?:19|20)[0-9]{2}", month = "(?:0?[1-9]|1[0-2])", day = "(?:0?[1-9]|[12][0-9]|3[01])"
+        let digits = #"\#(year)([\-/.])\#(month)\1\#(day)|\#(day)([\-/.])\#(day)\2\#(year)|(?:[01]?[0-9]|2[0-4]):[0-5][0-9]"#
+        let words = #"\#(year)[ \t]*[年년]|\#(month)[ \t]*[月월][ \t]*\#(day)[ \t]*[日号號일]"#
+        return #"(?<![0-9])(?:(?:\#(digits))(?![0-9])|\#(words))"#
+    }())
+
     private static let phoneLengths = [
         "1": 11, "7": 11, "33": 11, "34": 11, "44": 12, "61": 11, "65": 10, "81": 12, "82": 12, "86": 13, "91": 12,
         "852": 11, "853": 11, "886": 12,
@@ -20,28 +27,46 @@ extension Redaction {
 
     static func numbers(in text: String, settings: RedactionSettings) -> [Found] {
         let units = Array(text.utf16)
-        return withMostDigits((settings.cards ? cards(in: text, units) : []) + (settings.phones ? phones(in: text, units) : []))
+        let moments = Places(moment?.matches(in: text, range: NSRange(location: 0, length: units.count)).map(\.range) ?? [])
+        return withMostDigits((settings.cards ? cards(in: text, units, moments) : [])
+            + (settings.phones ? phones(in: text, units, moments) : []))
     }
 
-    private static func cards(in text: String, _ units: [UInt16]) -> [Number] {
+    private static func cards(in text: String, _ units: [UInt16], _ moments: Places) -> [Number] {
         let cards = overlappingMatches(of: card, in: text).flatMap { cardNumbers(from: $0.range, in: units) }
+            .filter { !isTiedToADate($0, in: units, moments) }
         let usual = cards.filter(\.hasUsualGroups), oneLine = usual.filter { $0.breaks == 0 }
-        let known = oneLine + usual.filter { $0.breaks > 0 && !$0.overlaps(oneLine) }
+        let beside = Places(oneLine.map(\.range))
+        let known = oneLine + usual.filter { $0.breaks > 0 && !beside.touch($0.range) }, taken = Places(known.map(\.range))
         return known.map { $0.found(.card, sure: $0.breaks == 0) }
-            + cards.filter { !$0.hasUsualGroups && !$0.overlaps(known) }.map { $0.found(.card) }
+            + cards.filter { !$0.hasUsualGroups && !taken.touch($0.range) }.map { $0.found(.card) }
     }
 
-    private static func phones(in text: String, _ units: [UInt16]) -> [Number] {
-        let local = phones.flatMap { overlappingMatches(of: $0, in: text) }.compactMap { numbers(from: $0.range, in: units).last }
-            .filter { (9...15).contains($0.digits.count) && $0.breaks <= 1 }
+    private static func phones(in text: String, _ units: [UInt16], _ moments: Places) -> [Number] {
+        let local = phones.flatMap { overlappingMatches(of: $0, in: text) }.compactMap { match -> Number? in
+            guard let number = numbers(from: match.range, in: units).last, (9...15).contains(number.digits.count), number.breaks <= 1 else { return nil }
+            guard moments.touch(number.range) else {
+                return number.found(.phone, standsAlone: number.breaks == 0 && startsAWord(number.range.location, in: units))
+            }
+            return numbers(from: moments.past(match.range, in: units), in: units).last { !moments.touch($0.range) }?.found(.phone)
+        }
         let international = overlappingMatches(of: internationalPhone, in: text).flatMap { match in
-            let phones = numbers(from: match.range, in: units).filter { (8...15).contains($0.digits.count) && $0.breaks <= 1 }
+            let phones = numbers(from: match.range, in: units).filter {
+                (8...15).contains($0.digits.count) && $0.breaks <= 1 && !moments.touch($0.range)
+            }
             let line = phones.filter { $0.breaks == 0 }
-            if let whole = line.last(where: \.isWholePhone) { return [whole.found(.phone, sure: true)] }
-            let ends = line.last.map { isBeforeADateOrClock(NSMaxRange($0.range), in: text) } ?? false
+            if let whole = line.last(where: \.isWholePhone) { return [whole.found(.phone, sure: true, standsAlone: true)] }
+            let ends = line.last.map { isBeforeADateOrClock(NSMaxRange($0.range), in: units) } ?? false
             return (ends ? line : phones).map { $0.found(.phone) }
         }
-        return international + local.map { $0.found(.phone) }
+        return international + local
+    }
+
+    private static func startsAWord(_ place: Int, in units: [UInt16]) -> Bool {
+        let before = units[..<place].suffix(2)
+        guard let last = before.last else { return true }
+        let isColon = last == 0x3A || last == 0xFF1A
+        return isColon ? before.count == 1 || !(0x30...0x39).contains(before[before.startIndex]) : !(0x21...0x7E).contains(last)
     }
 
     private static func withMostDigits(_ numbers: [Number]) -> [Found] {
@@ -60,21 +85,46 @@ extension Redaction {
                 index = before[index - 1]
             }
         }
-        return out
+        return out + cutPhones(among: numbers, by: out)
     }
 
-    private static func isBeforeADateOrClock(_ end: Int, in text: String) -> Bool {
-        text[String.Index(utf16Offset: end, in: text)...]
+    private static func cutPhones(among numbers: [Number], by kept: [Found]) -> [Found] {
+        let kept = kept.sorted { $0.range.location < $1.range.location }, phones = numbers.filter { $0.kind == .phone && $0.standsAlone }
+        var next = 0
+        return phones.map(\.range).sorted { $0.location < $1.location }.filter { phone in
+            while next < kept.count, NSMaxRange(kept[next].range) <= phone.location { next += 1 }
+            return kept[next...].prefix { $0.range.location < NSMaxRange(phone) }
+                .contains { NSIntersectionRange($0.range, phone).length < phone.length }
+        }.map { Found(kind: .phone, range: $0) }
+    }
+
+    private static func isBeforeADateOrClock(_ end: Int, in units: [UInt16]) -> Bool {
+        written(units[end...].prefix(80))
             .prefixMatch(of: /[ \t]*\R[ \t]*(?:[0-9]{1,2}[ \t]*[:\/：月日号點点時时]|[0-9]{4}[ \t]*[\/年]|[0-9]{4}-[0-9]{1,2}-[0-9])/) != nil
     }
+
+    private static func isTiedToADate(_ number: Number, in units: [UInt16], _ moments: Places) -> Bool {
+        if number.breaks > 0, endsADateOrClock(number, in: units) || isBeforeADateOrClock(number.firstLineEnd, in: units) { return true }
+        return !number.hasUsualGroups && moments.touch(number.range)
+    }
+
+    private static func endsADateOrClock(_ number: Number, in units: [UInt16]) -> Bool {
+        let start = number.range.location
+        guard start > 1, number.firstLineEnd - start <= 2, (0x30...0x39).contains(units[start - 2]) else { return false }
+        return [0x3A, 0x2F, 0xFF1A].contains(units[start - 1])
+    }
+
+    private static func written(_ units: ArraySlice<UInt16>) -> String { String(decoding: units, as: UTF16.self) }
 
     private struct Number {
         var range: NSRange
         var digits: [Int] = []
         var groups: [Int] = []
         var breaks = 0
+        var firstLineEnd = 0
         var kind = Kind.phone
         var isSure = false
+        var standsAlone = false
 
         var hasUsualGroups: Bool {
             groups.count == 1 || [[4, 4, 4, 4], [4, 4, 4, 4, 3], [4, 6, 5], [4, 6, 4], [6, 13]].contains(groups)
@@ -83,19 +133,48 @@ extension Redaction {
             let digits = digits.map(String.init).joined()
             return Redaction.phoneLengths.contains { digits.hasPrefix($0.key) && digits.count == $0.value }
         }
-        func found(_ kind: Kind, sure: Bool = false) -> Number {
+        func found(_ kind: Kind, sure: Bool = false, standsAlone: Bool = false) -> Number {
             var number = self
-            (number.kind, number.isSure) = (kind, sure)
+            (number.kind, number.isSure, number.standsAlone) = (kind, sure, standsAlone)
             return number
         }
-        func overlaps(_ others: [Number]) -> Bool { others.contains { NSIntersectionRange($0.range, range).length > 0 } }
+    }
+
+    private struct Places {
+        let starts: [Int]
+        var ends: [Int] = []
+
+        init(_ ranges: [NSRange]) {
+            let ranges = ranges.sorted { $0.location < $1.location }
+            starts = ranges.map(\.location)
+            for range in ranges { ends.append(max(ends.last ?? 0, NSMaxRange(range))) }
+        }
+
+        private func end(before place: Int) -> Int {
+            var low = 0, high = starts.count
+            while low < high {
+                let middle = (low + high) / 2
+                if starts[middle] < place { low = middle + 1 } else { high = middle }
+            }
+            return low > 0 ? ends[low - 1] : 0
+        }
+
+        func touch(_ range: NSRange) -> Bool { end(before: NSMaxRange(range)) > range.location }
+
+        func past(_ range: NSRange, in units: [UInt16]) -> NSRange {
+            let start = (max(end(before: range.location + 1), range.location)..<NSMaxRange(range)).first { (0x30...0x39).contains(units[$0]) }
+            return NSRange(start.map { $0..<NSMaxRange(range) } ?? 0..<0)
+        }
     }
 
     private static func numbers(from run: NSRange, in units: [UInt16]) -> [Number] {
         var number = Number(range: NSRange(location: run.location, length: 0)), out: [Number] = []
         func isDigit(_ index: Int) -> Bool { units.indices.contains(index) && (0x30...0x39).contains(units[index]) }
         for index in run.location..<NSMaxRange(run) {
-            if units[index] == 0x0A { number.breaks += 1 }
+            if units[index] == 0x0A {
+                if number.breaks == 0 { number.firstLineEnd = NSMaxRange(number.range) }
+                number.breaks += 1
+            }
             guard isDigit(index) else { continue }
             if index == run.location || !isDigit(index - 1) { number.groups.append(0) }
             number.digits.append(Int(units[index]) - 0x30)
@@ -112,13 +191,15 @@ extension Redaction {
         let cards = numbers(from: run, in: units).filter { number in
             let end = NSMaxRange(number.range), goesOn = end + 1 < units.count && [0x2D, 0x2E].contains(units[end])
                 && (0x30...0x39).contains(units[end + 1])
-            return isCard(number.digits) && number.breaks <= 1 && !goesOn
+            return isCard(number.digits) && number.breaks <= 1 && (!goesOn || units[(end + 2)...].prefix(2).contains(0x2F))
         }
         let oneLine = cards.filter { $0.breaks == 0 }
-        let best = oneLine.last(where: \.hasUsualGroups)
-            ?? oneLine.last { number in units[NSMaxRange(number.range)...].first { $0 != 0x20 && $0 != 0x09 }.map { $0 == 0x0A || $0 == 0x0D } ?? true }
-            ?? cards.last(where: \.hasUsualGroups)
-        return [best, cards.last { $0.range == run }].compactMap { $0 }
+        let usual = oneLine.filter(\.hasUsualGroups)
+        let best = usual.isEmpty
+            ? oneLine.last { number in units[NSMaxRange(number.range)...].first { $0 != 0x20 && $0 != 0x09 }.map { $0 == 0x0A || $0 == 0x0D } ?? true }
+                ?? cards.last(where: \.hasUsualGroups)
+            : nil
+        return usual + [best, cards.last { $0.range == run }].compactMap { $0 }
     }
 
     static func isCard(_ digits: [Int]) -> Bool {

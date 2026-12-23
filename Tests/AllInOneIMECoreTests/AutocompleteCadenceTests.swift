@@ -63,7 +63,7 @@ struct AutocompleteCadenceTests {
                 clock.now = max(clock.now, next.at)
                 host.fireTimers { $0 == next.timer }
                 seen = host.timers.count
-                host.settle(timeout: 20) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+                host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
                 note()
             }
             clock.now = max(clock.now, time)
@@ -82,7 +82,7 @@ struct AutocompleteCadenceTests {
         var requests: Int { store.metrics.asked }
     }
 
-    static let sentences = ["Thanks for the update.", " I will send you the report by Friday.", " Let me know if you have any questions."]
+    static let sentences = ["Thanks for the update.", " The report you wrote was a pleasure to read.", " Let me know if you have any questions."]
 
     @Test(.bug(id: "AC-12", "the pause is shorter than the time between keys: a read and a request for nearly every key"),
           arguments: [" and more.", ""])
@@ -142,10 +142,10 @@ struct AutocompleteCadenceTests {
             typist.host.type("Hello wor")
             typist.clock.now += 1.2
             typist.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            #expect(typist.host.settle(timeout: 20, until: typist.model.isWaiting))
+            #expect(typist.host.settle(until: typist.model.isWaiting))
             typist.clock.now += 1.5
             typist.model.release("ld, how are you?")
-            #expect(typist.host.settle(timeout: 20) { typist.host.ghost != nil })
+            #expect(typist.host.settle { typist.host.ghost != nil })
             #expect(typist.host.ghost == "ld, how are you?" && typist.store.metrics.late == 0)
         }
     }

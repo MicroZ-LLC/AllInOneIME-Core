@@ -54,13 +54,25 @@ extension Redaction {
     }
 
     static func overlappingMatches(of regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
-        let length = (text as NSString).length
-        var out: [NSTextCheckingResult] = [], start = 0
-        while start < length,
-              let match = regex.firstMatch(in: text, options: [.withTransparentBounds, .withoutAnchoringBounds],
-                                           range: NSRange(location: start, length: length - start)), match.range.length > 0 {
+        let units = Array(text.utf16), near = 2048, behind = 64
+        var out: [NSTextCheckingResult] = [], start = 0, reach = near
+        while start < units.count {
+            let from = max(0, start - behind)
+            var end = min(start + reach, units.count)
+            if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end += 1 }
+            var match: NSTextCheckingResult?, mayGoOn = true
+            regex.enumerateMatches(in: String(decoding: units[from..<end], as: UTF16.self), options: [.withTransparentBounds, .withoutAnchoringBounds],
+                                   range: NSRange(location: start - from, length: end - start)) { found, flags, stop in
+                (match, mayGoOn) = (found?.adjustingRanges(offset: from), flags.contains(.hitEnd))
+                stop.pointee = true
+            }
+            if mayGoOn, end < units.count {
+                reach *= 2
+                continue
+            }
+            guard let match, match.range.length > 0 else { break }
             out.append(match)
-            start = match.range.location + 1
+            (start, reach) = (match.range.location + 1, near)
         }
         return out
     }

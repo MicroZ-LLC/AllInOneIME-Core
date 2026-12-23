@@ -275,8 +275,7 @@ public struct Redaction: Sendable {
         .item: ["word", "项", "项目", "条目", "內容", "内容", "項目", "词", "항목", "elemento", "élément", "element"],
     ]
 
-    static func search(_ text: String, settings: RedactionSettings) -> [Found] {
-        let folded = Folded(text)
+    static func search(in folded: Folded, settings: RedactionSettings) -> [Found] {
         let ns = folded.text as NSString
         let all = NSRange(location: 0, length: ns.length)
         var found: [Found] = []

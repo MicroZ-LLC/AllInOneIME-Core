@@ -41,7 +41,7 @@ struct AutocompleteAtOnceTests {
     func pauseEnds(_ host: FakeHost, _ clock: Uptime) {
         clock.advance(1)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-        host.settle(timeout: 5) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+        host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
     }
 
     func backspace(_ host: FakeHost) {

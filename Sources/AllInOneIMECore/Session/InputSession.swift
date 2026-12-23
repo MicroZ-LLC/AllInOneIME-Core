@@ -138,10 +138,10 @@ public final class InputSession {
             switch event.bounded {
             case let .key(key, context):
                 keptDraftTypedIn(context)
-                handled = self.key(key, context)
+                handled = self.key(key, withoutDeletedText(context))
             case let .modifiers(change, context):
                 keptDraftBeforeModifiers(change, context)
-                handled = modifiers(change, context)
+                handled = modifiers(change, withoutDeletedText(context))
             case let .focus(info):
                 focusing(info) { focus(info) }
             case .blur:
@@ -731,7 +731,7 @@ public final class InputSession {
             wakePageIfAgent()
             warmModelAhead()
             prewarmQuestionSession()
-            if !composer.isComposing { replyWithPage = nil }
+            followPerformed(effects)
         }
         for effect in effects {
             switch effect {
@@ -948,7 +948,7 @@ public final class InputSession {
         func logged(_ command: Command) -> String { command.custom == nil || command.plugin != nil ? command.name : "custom" }
         let inner = plan.map { ", inside: " + $0.inner.map { "@" + logged($0.command) }.joined(separator: " ") } ?? ""
         log.notice("conversion \(id) started (\(input.count) chars\(command.map { ", @\(logged($0))" } ?? "")\(inner))")
-        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
+        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: composer.words(of: input, for: command), config: services.loadSettings()) {
             log.notice("conversion \(id): no language to translate into")
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return

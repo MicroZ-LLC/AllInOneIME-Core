@@ -35,7 +35,7 @@ struct SuggestionsDigitAfterRowsTests {
     }
 
     static func waitUntilHeld(_ text: String, _ field: SuggestionsField, _ runtime: FakeCompletionRuntime) {
-        field.settle(timeout: 60) { runtime.waiting.contains(text) }
+        field.settle { runtime.waiting.contains(text) }
     }
 
     @Test(arguments: cases)
@@ -51,10 +51,10 @@ struct SuggestionsDigitAfterRowsTests {
             let field = c.code ? world.codeField(app: c.app) : world.field(app: c.app)
             field.host.readsWhatIsWanted = true
             field.type("#1")
-            #expect(field.settle(timeout: 20) { field.issuesShown.count == 5 && field.issuesShown.allSatisfy { $0.hasPrefix("#1") } },
+            #expect(field.settle { field.issuesShown.count == 5 && field.issuesShown.allSatisfy { $0.hasPrefix("#1") } },
                     "\(c): \(field.issuesShown)")
             if c.queryFrom == 1 {
-                #expect(field.settle(timeout: 60) { world.runtime.queries.contains("1") }, "\(c): \(world.runtime.queries)")
+                #expect(field.settle { world.runtime.queries.contains("1") }, "\(c): \(world.runtime.queries)")
             }
             world.runtime.holdQueries = c.heldQuery
             defer { world.runtime.releaseAll() }
@@ -65,7 +65,7 @@ struct SuggestionsDigitAfterRowsTests {
                 if !c.with17 { Self.waitUntilHeld("17", field, world.runtime) }
                 world.runtime.release("17")
             }
-            #expect(field.settle(timeout: 60) { field.issuesShown == ["#17"] }, "\(c): \(field.issuesShown), queries \(world.runtime.queries)")
+            #expect(field.settle { field.issuesShown == ["#17"] }, "\(c): \(field.issuesShown), queries \(world.runtime.queries)")
             #expect(c.with17 || world.runtime.queries.last == "17", "\(c): \(world.runtime.queries)")
         }
     }

@@ -52,12 +52,12 @@ enum RewriteEnglishNumbers {
     }
 
     private static func total(of written: String) -> Double {
-        var total = 0, current = 0
+        var total = 0.0, current = 0.0
         for word in written.split(whereSeparator: { " -\t\n".contains($0) }).map(String.init) {
             if let value = small.firstIndex(of: word) {
-                current += value
+                current += Double(value)
             } else if let ten = tens.firstIndex(of: word) {
-                current += (ten + 2) * 10
+                current += Double((ten + 2) * 10)
             } else if word == "hundred" {
                 current = max(current, 1) * 100
             } else if word == "thousand" || word == "million" {
@@ -65,6 +65,6 @@ enum RewriteEnglishNumbers {
                 current = 0
             }
         }
-        return Double(total + current)
+        return total + current
     }
 }

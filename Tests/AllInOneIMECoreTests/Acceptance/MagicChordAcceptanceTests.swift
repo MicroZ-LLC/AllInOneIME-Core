@@ -270,7 +270,8 @@ struct MagicChordAcceptanceTests {
             option.modifiers(ModifierChange(key: .modifier(.option, .left), modifiers: [.option, .leftOption], timestamp: 100))
             #expect(option.press(Self.chordKey))
             option.modifiers(ModifierChange(key: .modifier(.option, .left), modifiers: [], timestamp: 100.1))
-            #expect(option.composer.draft == "~" && option.preedit == "~" && option.panel?.rows.isEmpty == false,
+            #expect(option.composer.draft == "~" && option.preedit.isEmpty
+                        && option.panel?.input == PanelModel.Input(text: "", caret: 0) && option.panel?.rows.isEmpty == false,
                     "draft \(option.composer.draft.debugDescription), preedit \(option.preedit)")
             #expect(option.composer.phase == .drafting && option.document.isEmpty, "\(option.composer.phase)")
 

@@ -96,7 +96,7 @@ fileprivate enum PMContext {
 
     @discardableResult
     static func requests(_ host: FakeHost, _ model: PMContextModel, expected: Bool) -> [String] {
-        host.settle(timeout: expected ? 5 : 0.4) { expected && !model.requests.isEmpty }
+        host.settle(timeout: expected ? FakeHost.patience : 0.4) { expected && !model.requests.isEmpty }
         return model.texts
     }
 
@@ -158,13 +158,19 @@ fileprivate enum PMContext {
 
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
-    static func withoutTheNoteDestination(_ panel: PanelModel?) -> PanelModel? {
-        let words = "Save a note to "
-        var panel = panel
-        for index in panel?.rows.indices ?? 0..<0 where panel?.rows[index].text == "note" && panel?.rows[index].comment.hasPrefix(words) == true {
-            panel?.rows[index].comment = words
+    static let selectionStays = "⏎ do it · ↑↓ choose · Esc cancel, the selection stays"
+    static let footersOfTheList = [
+        "⏎ do it · ↑↓ choose · Esc as typed", "Type a command's name, or what you want · ⏎ / Tab pick · ↑↓ choose · Esc cancel",
+    ]
+
+    static func withTheSelectionKept(_ seen: Seen) -> Seen {
+        var seen = seen
+        guard let footer = seen.panel?.footer, footersOfTheList.contains(footer) else { return seen }
+        seen.panel?.footer = selectionStays
+        for index in seen.panel?.hints.indices ?? 0..<0 where seen.panel?.hints[index].key == "Esc" {
+            seen.panel?.hints[index].text = "cancel, the selection stays"
         }
-        return panel
+        return seen
     }
 
     static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
@@ -172,7 +178,7 @@ fileprivate enum PMContext {
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: withoutTheNoteDestination(host.panel), notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: host.panel.map { ProcessWideNames.leftOut(of: $0) }, notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)
@@ -222,9 +228,12 @@ struct PasswordManagerContextTests {
                     let terminal = PMContext.seen(keys, app: PMContext.terminalApp, terminal: true, field: field)
                     #expect(PMContext.leaks(terminal.requests).isEmpty, "the terminal itself sent the field's text: \(terminal)")
                     #expect(terminal.requests.isEmpty != keys.requests, "\(field), \(keys.name) in the terminal: \(terminal)")
+                    let expected = field == .selected ? PMContext.withTheSelectionKept(terminal) : terminal
                     for app in PMContext.passwordManagers {
                         let manager = PMContext.seen(keys, app: app, field: field)
-                        #expect(manager == terminal, """
+                        let leaks = PMContext.leaks([manager.panel?.footer ?? ""])
+                        #expect(leaks == [], "\(app), \(keys.name): \(manager)")
+                        #expect(manager == expected, """
                             \(app), \(field), \(keys.name): not what a terminal gives
                               password manager: \(manager)
                               terminal:         \(terminal)
@@ -298,7 +307,7 @@ struct PasswordManagerContextTests {
             Features.$frontContextInTests.withValue(false) {
                 let host = PMContext.host(app: PMContext.editor, field: .caretInside, model: model, page: page)
                 PMContext.write(host, "reply")
-                host.settle(timeout: 5) { !model.requests.isEmpty }
+                host.settle { !model.requests.isEmpty }
             }
             #expect(page.read > 0, "the editor's page wasn't read")
             #expect(model.texts.contains { $0.contains(PMContextPage.secret) }, "the editor's page wasn't sent: \(model.texts)")

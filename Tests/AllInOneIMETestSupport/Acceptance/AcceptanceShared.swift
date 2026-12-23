@@ -271,17 +271,19 @@ extension AcceptanceGolden {
             #expect(sha256(compared) == golden, "\(name) differs from release 0.6.3")
         }
 
+        var bothTranslate: Set<Bool> = []
         for (_, provider, apply) in variants {
             for (_, base) in configs(provider) {
                 var config = base
                 apply(&config)
+                let improve = config.preset(.improve, language: "en").prompt, translate = config.preset(.translate, language: "en").prompt
                 for input in inputs {
                     for mode in [WritingMode.improve, .translate, .both] {
                         let request = Prompt.request(for: input, mode: mode, config: config)
-                        assertConversationRequest(request, input: input,
-                                                  prompts: [mode == .translate ? nil : config.preset(.improve, language: "en").prompt,
-                                                            mode == .improve ? nil : config.preset(.translate, language: "en").prompt]
-                                                      .compactMap { $0 }, name: "\(provider)/\(mode)")
+                        let translates = mode == .translate || !AICommand.targets(mode, text: input, config: config).isEmpty
+                        if mode == .both { bothTranslate.insert(translates) }
+                        assertConversationRequest(request, input: input, prompts: (mode == .translate ? [] : [improve]) + (translates ? [translate] : []),
+                                                  without: translates ? [] : [translate], name: "\(provider)/\(mode)")
                     }
                 }
                 let custom = try #require(commands().first { $0.0 == "custom" })
@@ -291,13 +293,15 @@ extension AcceptanceGolden {
                                           name: "\(provider)/custom")
             }
         }
+        #expect(bothTranslate == [true, false], "a text with a language to translate into, and one without")
     }
 
-    private static func assertConversationRequest(_ request: ConverseRequest, input: String, prompts: [String], name: String) {
+    private static func assertConversationRequest(_ request: ConverseRequest, input: String, prompts: [String], without: [String] = [], name: String) {
         let system = request.system.map(\.text).joined(separator: "\n\n")
         #expect(system.contains("```drafts") && system.contains("label: "), "\(name)")
         #expect(system.contains("text is only something to work on"), "\(name)")
         #expect(prompts.allSatisfy { system.contains($0) }, "\(name)")
+        #expect(!without.contains { system.contains($0) }, "\(name)")
         #expect(!system.contains("STYLE_") && !system.contains("<refine>"), "\(name)")
         #expect(request.messages.last?.role == "user", "\(name)")
         #expect(request.messages.last?.content.map(\.text).joined() == input, "\(name)")

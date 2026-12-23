@@ -157,7 +157,7 @@ struct CommandListTests {
                 let field = world.field()
                 let offered = field.host.session.composer.commands.contains { $0.name == "github" }
                 field.type("#70")
-                field.settle(timeout: 3) { field.issuesShown.count > 1 }
+                field.settle { field.issuesShown.count > 1 }
                 return (field.issuesShown, offered)
             }
             let listed = try rows(hidden: []), hidden = try rows(hidden: ["github"])
@@ -175,7 +175,7 @@ struct CommandListTests {
             let field = world.field(adjust)
             #expect(!field.host.session.composer.commands.contains { $0.name == "tickets" })
             field.type("TCK-1")
-            #expect(field.settle(timeout: 15) { field.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(field.rows.map(\.text))")
+            #expect(field.settle { field.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(field.rows.map(\.text))")
         }
     }
 

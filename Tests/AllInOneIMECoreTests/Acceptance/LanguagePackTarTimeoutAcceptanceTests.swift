@@ -1,3 +1,4 @@
+import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
@@ -32,7 +33,7 @@ struct LanguagePackTarTimeoutAcceptanceTests {
             while :; do sleep 0.2 >/dev/null 2>&1; done
             """
         try Data(script.utf8).write(to: executable)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        try RunnableFile.make(executable, permissions: 0o700)
         let platform = Platform(processes: SubstituteTar(executable: executable))
         let started = Date()
         let result = Result {

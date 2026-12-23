@@ -127,7 +127,7 @@ struct Review076PasswordFieldPendingTests {
                          "the key tells the text around the caret: \(String(describing: told.text))")
             host.press(FakeHost.enter, with: told)
             try #require(host.session.passwordField == nil, "still not told: \(String(describing: host.session.passwordField))")
-            #expect(host.settle(timeout: 5) { !model.requests.isEmpty }, "@reply ok sent nothing while the answer was pending")
+            #expect(host.settle { !model.requests.isEmpty }, "@reply ok sent nothing while the answer was pending")
             #expect(leaks(model.texts).isEmpty, "the field's text was sent while the answer was pending: \(leaks(model.texts))")
             #expect(host.noticeAlone != InputSession.aiRefusal, "refused as an app with no AI")
             #expect(host.noticeAlone?.hasPrefix("Secure input is on") != true,
@@ -152,7 +152,7 @@ struct Review076PasswordFieldPendingTests {
             #expect(host.session.passwordField == .no)
             #expect(host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure)).contains(.text))
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { !model.requests.isEmpty }, "@reply ok sent nothing")
+            #expect(host.settle { !model.requests.isEmpty }, "@reply ok sent nothing")
             #expect(model.texts.contains { $0.contains("4921") && $0.contains("33-12-08") }, "the text around the caret isn't sent: \(model.texts)")
         }
     }
@@ -270,7 +270,7 @@ struct Review076KeyWithoutActivateTests {
             func pauses(_ host: FakeHost) -> [TimerID] { host.timers.filter { if case .autocomplete = $0 { true } else { false } } }
             func pauseEnds(_ host: FakeHost, _ model: Review076Model, expected: Bool) {
                 host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-                host.settle(timeout: expected ? 5 : 0.5) { expected && !model.requests.isEmpty }
+                host.settle(timeout: expected ? FakeHost.patience : 0.5) { expected && !model.requests.isEmpty }
             }
 
             let (editor, editorModel) = rig()

@@ -47,10 +47,10 @@ struct SuggestionsGhostTextAcceptanceTests {
         return code ? world.codeField(app: app, adjust) : world.field(app: app, adjust)
     }
 
-    func pauseEnds(_ field: SuggestionsField, _ uptime: Uptime) {
+    func pauseEnds(_ field: SuggestionsField, _ uptime: Uptime, ghost: Bool = true) {
         uptime.advance(0.4)
         field.host.fireTimers()
-        field.settle(timeout: 5) { field.host.ghost != nil }
+        field.settle(timeout: ghost ? FakeHost.patience : 5) { field.host.ghost != nil }
     }
 
     @Test func rowsTakeTheGhostTextsPlace() async throws {
@@ -79,7 +79,7 @@ struct SuggestionsGhostTextAcceptanceTests {
             let field = field(world, model: model, uptime: uptime)
             field.type("See #7")
             #expect(field.waitForIssues(["#7001", "#7002", "#7090", "#7100", "#789"]))
-            pauseEnds(field, uptime)
+            pauseEnds(field, uptime, ghost: false)
             #expect(field.host.ghost == nil, "\(String(describing: field.host.ghost))")
             uptime.advance(1)
             #expect(field.press(SuggestionKeys.tab))
@@ -95,7 +95,7 @@ struct SuggestionsGhostTextAcceptanceTests {
             let field = field(world, model: model, uptime: uptime, code: true)
             #expect(field.host.composer.input == .code)
             field.type("Hello wor")
-            pauseEnds(field, uptime)
+            pauseEnds(field, uptime, ghost: false)
             #expect(field.host.ghost == nil && model.requests.isEmpty, "\(model.requests.count) requests")
 
             let prose = self.field(world, model: model, uptime: uptime, app: "com.apple.TextEdit")

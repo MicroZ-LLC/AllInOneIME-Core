@@ -42,9 +42,15 @@ public enum MixedSpacing {
         character.unicodeScalars.first?.properties.isIdeographic == true
     }
 
+    private static func opensCode(_ start: Substring) -> Bool {
+        let assigned = /\s*(?:(?:echo|printf|print|puts)\s+|(?:[A-Za-z_][\w.]*\s+)*[A-Za-z_][\w.]*\s*[+:]?=\s*)[brf]?["'`][^"'`]*$/
+        let query = /\s*(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|CREATE TABLE|ALTER TABLE)\s/
+        return start.prefixMatch(of: assigned) != nil || start.prefixMatch(of: query) != nil
+    }
+
     private static func keepsItsSpacing(_ before: String) -> Bool {
         let line = before.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).last ?? ""
-        if AutoLanguage.looksLikeCode(String(line.suffix(AutoLanguage.scanned))) { return true }
+        if AutoLanguage.looksLikeCode(String(line.suffix(AutoLanguage.scanned))) || opensCode(line.prefix(AutoLanguage.scanned)) { return true }
         let run = line.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).last ?? ""
         return run.hasPrefix("@") || run.contains("/") || AutoLanguage.isAddressOrPath(run)
     }

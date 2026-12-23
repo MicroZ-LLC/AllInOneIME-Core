@@ -43,13 +43,13 @@ extension ProbeMac {
     static func lines(_ data: Data?) -> Set<String> {
         guard let data else { return [] }
         let text = String(decoding: data, as: UTF8.self)
-        return Set(text.components(separatedBy: "\n").map {
+        return Set(text.components(separatedBy: .newlines).map {
             $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
         }.filter { !$0.isEmpty })
     }
 
     func save(_ text: String, at: Date, atomic: Bool = false) {
-        try! Data(text.utf8).write(to: jargonURL, options: atomic ? .atomic : [])
+        recordIfThrown { try Data(text.utf8).write(to: jargonURL, options: atomic ? .atomic : []) }
         probeTouch(jargonURL, at)
     }
 
@@ -233,10 +233,27 @@ struct Quality079JargonSaveRaceAcceptanceTests {
         race.a.syncRacing(at: pt(6), window: window) { race.a.save(saved, at: pt(6)) }
         try #require(window.opened == 1, "setup: no window")
         try Self.expectKeptBytes(race.a, "after the run")
+        let (savedLines, incomingLine) = (Self.linesWithTheirEnds(Data(saved.utf8)), Data("gamma-from-B\r\n".utf8))
+        #expect(Self.linesWithTheirEnds(race.a.jargonBytes).filter { $0 != incomingLine } == savedLines,
+                "after the run, line by line with its end: \(race.a.jargonText.debugDescription)")
         race.rounds()
         try Self.expectKeptBytes(race.a, "after three rounds")
-        #expect(race.a.jargonLines.contains("gamma-from-B"), "B's line: \(race.a.jargonText.debugDescription)")
+        let kept = Self.linesWithTheirEnds(race.a.jargonBytes)
+        #expect(kept.count == savedLines.count + 1 && Set(kept) == Set(savedLines + [incomingLine]),
+                "after three rounds, line by line with its end: \(race.a.jargonText.debugDescription)")
         #expect(race.a.jargonBytes == race.b.jargonBytes, "the Macs don't agree")
+    }
+
+    static func linesWithTheirEnds(_ data: Data?) -> [Data] {
+        var lines: [Data] = []
+        var line = Data()
+        for byte in data ?? Data() {
+            line.append(byte)
+            guard byte == UInt8(ascii: "\n") else { continue }
+            lines.append(line)
+            line = Data()
+        }
+        return line.isEmpty ? lines : lines + [line]
     }
 
     static func expectKeptBytes(_ mac: ProbeMac, _ when: String) throws {

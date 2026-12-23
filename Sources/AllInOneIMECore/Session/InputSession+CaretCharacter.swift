@@ -69,7 +69,10 @@ extension InputSession {
             default: false
             }
         }
-        if commits && !others { lastTyped = before }
+        guard commits, !others else { return }
+        let read = lastTyped.caretOffsetRead
+        lastTyped = before
+        lastTyped.caretOffsetRead = read
     }
 
     func lastTypedAnswered(_ key: KeyEvent, _ response: Composer.Response, told: FieldContext.BeforeCaret) {
@@ -78,6 +81,7 @@ extension InputSession {
         lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
                            told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
+        if response.handled, !response.effects.contains(where: \.changesField) { lastTyped.caretOffsetRead.keyLeftFieldAlone() }
         if composer.magicChord?.matches(key, roles: composer.modifierRoles) != true {
             askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
         }
@@ -171,11 +175,7 @@ extension InputSession {
         return before == believed
     }
 
-    private func emptyByAccessibility() -> Bool {
-        guard caretOffsetIsAsked else { return false }
-        return lastTyped.caretOffsetRead.current(focus: fieldSession, now: ProcessInfo.processInfo.systemUptime,
-                                                 moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) }) == 0
-    }
+    private func emptyByAccessibility() -> Bool { caretOffsetNow() == 0 }
 
     private func logClickedBack(told: Character?, believed: Character?) {
         guard lastTyped.keptByClick, services.staleAfterBackspace(currentField.app) else { return }
@@ -189,6 +189,7 @@ extension InputSession {
 
     private func characterBeforeDigitPunctuation(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
+        if let digit = lastTyped.fieldCharacter, !clickedSinceTyped { return digit }
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
         if !(context.field ?? field).textStaysHere, context.read.contains(.text), let text = context.text {
             return believed(text.before.last, unknown: text.before.last)
@@ -213,6 +214,11 @@ extension InputSession {
     }
 
     private func remembered(_ character: Character?) -> Character? { caretMovedSinceTyped ? nil : character }
+
+    private var clickedSinceTyped: Bool {
+        let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick
+        return since > 0 && mouseMovedCaret(within: since)
+    }
 
     private var caretMovedSinceTyped: Bool {
         let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick

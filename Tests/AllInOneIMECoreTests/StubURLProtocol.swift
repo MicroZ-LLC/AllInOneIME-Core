@@ -36,6 +36,8 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     static var sharedTable: Table { shared.withLock { $0 } }
 
+    private let isStopped = OSAllocatedUnfairLock(initialState: false)
+
     class var lane: Int? { nil }
 
     static func register(host: String, _ response: Response) {
@@ -64,6 +66,7 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        guard !isStopped.withLock({ $0 }) else { return }
         var request = self.request
         if request.httpBody == nil, let stream = request.httpBodyStream {
             var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)
@@ -97,7 +100,9 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        isStopped.withLock { $0 = true }
+    }
 }
 
 final class StubHTTP: @unchecked Sendable {

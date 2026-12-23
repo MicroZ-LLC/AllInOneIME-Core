@@ -85,7 +85,7 @@ extension Composer {
 
     private func chatWorkedOut() -> ChatMemo? {
         guard isQuestionChat else { return nil }
-        let typed = sentText, first = typed.isEmpty ? askedSelectionText ?? "" : typed
+        let typed = sentWords, first = typed.isEmpty ? askedSelectionText ?? "" : typed
         let latest = result.versions.first, ai = isAIChat
         let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering, ai: ai,
                                      original: ai ? originalText : "")
@@ -331,7 +331,7 @@ extension Composer {
         }
         if destination == .claudeSession { return resumeSession() }
         var rounds = sentRounds
-        let selected = askedSelectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
+        let selected = askedSelectionInUse.flatMap { sentWords.isEmpty ? nil : $0 }
         let screenshot = askedWithFront ? nil : screenshotText(for: .question).flatMap { text in
             rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text, undatedChat: attachedUndatedChat)) == true
                 ? text : nil
