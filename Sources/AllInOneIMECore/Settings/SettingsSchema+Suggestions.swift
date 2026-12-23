@@ -107,8 +107,8 @@ extension SettingsSchema {
                               : tr("排在输入语言后面，单按 Shift 切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
                                    "An input after the languages, a tap of Shift away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."),
                           value: config.codingLanguage.map(JSON.string) ?? .null,
-                          choices: [(Choice(nil, tr("不用", "Not added")), nil)] + CodingLanguagePack.offered.map { offered in
-                              (Choice(offered.language, offered.title), nil)
+                          choices: [(Choice(nil, tr("不用", "Not added")), nil)] + CodingLanguagePack.choices(config, installed: packs).map { choice in
+                              (Choice(choice.language, choice.title), nil)
                           })
         if let language = config.codingLanguage, !packs.contains(where: { $0.language == language }) {
             code.status = tr("\(CodingLanguagePack.title(of: language)) 的语言包还没安装：从下面的编程语言库装好以后才能切到代码。",

@@ -176,7 +176,7 @@ public final class RimeService {
             redeployLock.unlock()
             if again { startRequestedRedeploy() }
         }
-        if let sharedDataDir, let userDataDir { Self.supplyLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir) }
+        if let sharedDataDir, let userDataDir { Self.supplyLuaData(sharedDataDir: sharedDataDir, userDataDir: userDataDir) }
         if let openCCDir, let userDataDir { Self.supplyOpenCC(from: openCCDir, userDataDir: userDataDir) }
         let asked = Date()
         if let userDataDir {
