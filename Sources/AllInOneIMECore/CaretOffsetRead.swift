@@ -22,6 +22,8 @@ public struct CaretOffsetRead: Equatable, Sendable {
 
     public mutating func keyCame() { keys += 1 }
 
+    public mutating func keyLeftFieldAlone() { keys -= 1 }
+
     public mutating func ask(focus: Int, at time: TimeInterval, click: Bool = false, atFocus: Bool = false,
                              atPaste: Bool = false) -> Int {
         reads += 1

@@ -78,6 +78,7 @@ extension InputSession {
         lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
                            told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
+        if response.handled, !response.effects.contains(where: \.changesField) { lastTyped.caretOffsetRead.keyLeftFieldAlone() }
         if composer.magicChord?.matches(key, roles: composer.modifierRoles) != true {
             askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
         }
@@ -171,11 +172,7 @@ extension InputSession {
         return before == believed
     }
 
-    private func emptyByAccessibility() -> Bool {
-        guard caretOffsetIsAsked else { return false }
-        return lastTyped.caretOffsetRead.current(focus: fieldSession, now: ProcessInfo.processInfo.systemUptime,
-                                                 moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) }) == 0
-    }
+    private func emptyByAccessibility() -> Bool { caretOffsetNow() == 0 }
 
     private func logClickedBack(told: Character?, believed: Character?) {
         guard lastTyped.keptByClick, services.staleAfterBackspace(currentField.app) else { return }

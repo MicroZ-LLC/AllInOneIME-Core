@@ -138,7 +138,7 @@ public final class InputSession {
             switch event.bounded {
             case let .key(key, context):
                 keptDraftTypedIn(context)
-                handled = self.key(key, context)
+                handled = self.key(key, withoutDeletedText(context))
             case let .modifiers(change, context):
                 keptDraftBeforeModifiers(change, context)
                 handled = modifiers(change, context)
