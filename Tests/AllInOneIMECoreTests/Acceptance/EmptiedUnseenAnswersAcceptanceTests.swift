@@ -16,24 +16,21 @@ struct EmptiedUnseenAnswersAcceptanceTests {
     ]
     static let pasted = "bob"
     static let pasteWindowPassed: TimeInterval = 0.6
+    static let waysAndTriggers: [(way: Box.Way, trigger: String)] = Box.Way.allCases.map { (way: $0, trigger: "@") }
+        + Magic.allTriggers.filter { $0 != "@" }.map { (way: Box.Way.enter, trigger: $0) }
 
-    enum LaterKeys: String, CaseIterable, Sendable, CustomTestStringConvertible {
-        case letterTakenOutAgain = "a ⌫"
+    enum AppKey: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case arrow = "←"
         case tab = "⇥"
         case escape = "⎋"
 
         var testDescription: String { rawValue }
-        var asks: Int { self == .letterTakenOutAgain ? 0 : 1 }
 
-        func happen(in typist: Box.Typist) {
+        var event: KeyEvent {
             switch self {
-            case .letterTakenOutAgain:
-                typist.type("a")
-                typist.backspace()
-            case .arrow: typist.rig.press(TeamsAtPasteWindowLaterEventAcceptanceTests.leftArrow)
-            case .tab: typist.rig.press(FakeHost.tab)
-            case .escape: typist.rig.press(FakeHost.escape)
+            case .arrow: TeamsAtPasteWindowLaterEventAcceptanceTests.leftArrow
+            case .tab: FakeHost.tab
+            case .escape: FakeHost.escape
             }
         }
     }
@@ -52,19 +49,48 @@ struct EmptiedUnseenAnswersAcceptanceTests {
         }
     }
 
-    @Test(arguments: Box.reads, LaterKeys.allCases)
-    func anAnswerAfterAnotherKeyCountsForNothing(field: Magic.Field, later: LaterKeys) throws {
-        for way in Box.Way.allCases {
-            for trigger in Magic.allTriggers {
-                let typist = try Box.written(field, trigger: trigger, before: way)
-                let ask = try Box.asked(by: way, in: typist)
-                later.happen(in: typist)
-                try #require(typist.host.document == Box.sent && typist.rig.idle && typist.host.caretOffsetReads.count == 1 + later.asks,
-                             "the premise (the text is as it was, asked \(later.asks) more): \(field), \(later.rawValue): \(typist.state)")
-                Box.answer(0, ask, in: typist)
-                typist.magicKey()
-                #expect(Box.typedItself(typist, trigger, after: Box.sent),
-                        "\(field): \(way.rawValue), \(later.rawValue), then the answer 0, \(trigger): \(typist.state)")
+    @Test(arguments: Box.reads, [true, false])
+    func aLetterTypedAndTakenOutAgainMakesTheAnswerCountForNothing(field: Magic.Field, answerFirst: Bool) throws {
+        for (way, trigger) in Self.waysAndTriggers {
+            let typist = try Box.written(field, trigger: trigger, before: way)
+            let ask = try Box.asked(by: way, in: typist)
+            if answerFirst { Box.answer(0, ask, in: typist) }
+            typist.type("a")
+            typist.backspace()
+            try #require(typist.host.document == Box.sent && typist.rig.idle && typist.host.caretOffsetReads.count == 1,
+                         "the premise (the text is as it was, nothing more asked): \(field), \(way.rawValue): \(typist.state)")
+            if !answerFirst { Box.answer(0, ask, in: typist) }
+            typist.magicKey()
+            #expect(Box.typedItself(typist, trigger, after: Box.sent),
+                    "\(field): \(way.rawValue), \(answerFirst ? "the answer 0, a ⌫" : "a ⌫, the answer 0"), \(trigger): \(typist.state)")
+        }
+    }
+
+    @Test(arguments: Box.reads, AppKey.allCases)
+    func aKeyThatGoesToTheAppAsksAnewAndOnlyTheNewAnswerCounts(field: Magic.Field, key: AppKey) throws {
+        for (way, trigger) in Self.waysAndTriggers {
+            for answerFirst in [true, false] {
+                func pressed() throws -> (typist: Box.Typist, ask: Box.Ask) {
+                    let typist = try Box.written(field, trigger: trigger, before: way)
+                    let older = try Box.asked(by: way, in: typist)
+                    if answerFirst { Box.answer(0, older, in: typist) }
+                    let handled = typist.rig.press(key.event)
+                    let asks = typist.host.caretOffsetReads
+                    try #require(!handled && typist.host.document == Box.sent && typist.rig.idle && asks.count == 2,
+                                 "the premise (the app's key, one more asked): \(field), \(way.rawValue), \(key.rawValue): \(asks), \(typist.state)")
+                    if !answerFirst { Box.answer(0, older, in: typist) }
+                    return (typist, asks[1])
+                }
+                let order = answerFirst ? "the answer 0, \(key.rawValue)" : "\(key.rawValue), the answer 0 to the question before it"
+                let said = "\(field): \(way.rawValue), \(order)"
+                let (older, _) = try pressed()
+                older.magicKey()
+                #expect(Box.typedItself(older, trigger, after: Box.sent), "\(said), \(trigger): \(older.state)")
+
+                let (newer, ask) = try pressed()
+                Box.answer(0, ask, in: newer)
+                newer.magicKey()
+                #expect(Box.opened(newer, over: Box.sent), "\(said), the answer 0 to the new one, \(trigger): \(newer.state)")
             }
         }
     }

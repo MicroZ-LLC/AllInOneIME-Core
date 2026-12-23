@@ -75,6 +75,22 @@ struct EmptiedUnseenPanelsBetweenAcceptanceTests {
         }
     }
 
+    @Test(arguments: Box.reads, [Closed.pinyin, .clipboardHistory])
+    func anAnswerThatComesAfterOnlyAPanelTookKeysCounts(field: Magic.Field, closed: Closed) throws {
+        for way in Box.Way.kinds {
+            for (offset, opens) in [(0, true), (Box.text(in: closed.input).count, false)] {
+                let typist = try Box.written(field, input: closed.input, before: way)
+                let ask = try Box.asked(by: way, in: typist)
+                try closed.happens(in: typist)
+                Box.answer(offset, ask, in: typist)
+                typist.magicKey()
+                #expect(opens ? Box.opened(typist, over: Box.text(in: closed.input))
+                            : Box.typedItself(typist, "@", closed.input, after: Box.text(in: closed.input)),
+                        "\(field): \(way.rawValue), \(closed.rawValue), the answer \(offset), @, the list wanted \(opens): \(typist.state)")
+            }
+        }
+    }
+
     @Test(arguments: Box.reads, PutIn.allCases)
     func afterTextFromTheClipboardHistoryTheKeysAskNothing(field: Magic.Field, putIn: PutIn) throws {
         for way in Box.Way.kinds {
