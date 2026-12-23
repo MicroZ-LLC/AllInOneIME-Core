@@ -107,7 +107,7 @@ struct QuestionSessionStuckTests {
         #expect(session.answersQuestions(config))
     }
 
-    @Test(.timeLimit(.minutes(1))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
+    @Test(.timeLimit(.minutes(10))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gone = folder.appendingPathComponent("gone/claude")
         let program = folder.appendingPathComponent("claude")

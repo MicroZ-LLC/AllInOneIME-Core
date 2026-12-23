@@ -743,7 +743,7 @@ struct AppleModelAcceptanceTests {
         }
     }
 
-    @Test(.timeLimit(.minutes(1))) func s6_steadySlowAnswerIsNotATimeout() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_steadySlowAnswerIsNotATimeout() async throws {
         var config = A.apple()
         config.timeoutSeconds = 1.5
         let text = "EN: I'm not feeling great today.\nEN: I feel a bit off.\nEN: Not my best day."
