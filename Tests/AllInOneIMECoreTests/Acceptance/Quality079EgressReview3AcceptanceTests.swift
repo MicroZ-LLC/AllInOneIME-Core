@@ -54,10 +54,11 @@ struct Quality079EgressReview3AcceptanceTests {
         }
 
         func askTheSession(_ question: String) -> Bool {
+            let fake = fake
             rig.pick("question")
+            guard rig.host.settle(until: { fake.last != nil }) else { return false }
             rig.host.type(question)
             rig.host.press(FakeHost.enter)
-            let fake = fake
             rig.host.settle { fake.last?.messages.isEmpty == false }
             guard let process = fake.last else { return false }
             process.started()

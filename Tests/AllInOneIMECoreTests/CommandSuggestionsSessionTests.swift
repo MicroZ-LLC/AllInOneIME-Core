@@ -58,7 +58,7 @@ struct CommandSuggestionsSessionTests {
 
     static let key = CompletionSourceKey(command: "jira")
 
-    static let wait: TimeInterval = 15
+    static let wait: TimeInterval = FakeHost.patience
 
     @Test func itsListIsWhatTheProgramPrints() async throws {
         try await inEnglish {

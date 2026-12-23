@@ -157,9 +157,9 @@ struct Quality079EgressReviewAcceptanceTests {
             let mark = rig.mark()
             rig.host.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
             rig.host.press(AskRowsRig.optionDigit(1))
-            rig.wait(0.2)
-            let handedOn = rig.sinks(after: mark)
             let sink = destination == .claudeCode ? "hand-off" : destination == .gemini ? "pasteboard" : "opened"
+            rig.waitUntilSent(to: sink, after: mark)
+            let handedOn = rig.sinks(after: mark)
             #expect(handedOn.entries.contains { $0.sink == sink && Self.holds($0.text, control) },
                     "\(attached) → \(destination): what the question was about wasn't handed on: \(handedOn.entries.map(\.sink))")
             let leaks = Self.leaks(handedOn, of: sentinel.value)

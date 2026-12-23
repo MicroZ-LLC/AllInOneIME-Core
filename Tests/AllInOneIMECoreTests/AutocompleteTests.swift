@@ -942,7 +942,10 @@ struct AutocompleteTests {
             host.fireTimers { if case .autocomplete = $0 { true } else { false } }
             if text != nil { host.settle { host.ghost != nil } } else {
                 host.settle(timeout: 0.3) { false }
-                host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+                host.settle {
+                    host.session.passwordField == .yes
+                        || host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil
+                }
             }
         }
     }

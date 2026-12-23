@@ -158,12 +158,9 @@ fileprivate enum PMContext {
 
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
-    static func withoutTheNoteDestination(_ panel: PanelModel?) -> PanelModel? {
-        let words = "Save a note to "
-        var panel = panel
-        for index in panel?.rows.indices ?? 0..<0 where panel?.rows[index].text == "note" && panel?.rows[index].comment.hasPrefix(words) == true {
-            panel?.rows[index].comment = words
-        }
+    static func withoutTheProcessWideNames(_ panel: PanelModel?) -> PanelModel? {
+        guard var panel else { return nil }
+        panel.rows = panel.rows.map(ProcessWideNames.leftOut)
         return panel
     }
 
@@ -172,7 +169,7 @@ fileprivate enum PMContext {
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: withoutTheNoteDestination(host.panel), notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: withoutTheProcessWideNames(host.panel), notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)

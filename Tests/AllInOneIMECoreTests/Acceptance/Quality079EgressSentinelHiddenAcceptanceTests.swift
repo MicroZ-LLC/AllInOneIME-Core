@@ -49,7 +49,7 @@ struct Quality079EgressSentinelHiddenAcceptanceTests {
             rig.host.type(" ok")
             if test.path == .agent {
                 rig.host.press(FakeHost.enter)
-                rig.wait(0.3)
+                rig.waitUntilSent(to: "terminal")
                 return { $0.any("terminal", holds: control) }
             }
             rig.send()

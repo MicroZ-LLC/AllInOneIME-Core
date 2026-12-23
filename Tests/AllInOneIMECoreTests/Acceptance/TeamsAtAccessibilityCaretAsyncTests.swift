@@ -156,7 +156,7 @@ struct TeamsAtAccessibilityCaretAsyncTests {
             let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese, there: "@")
             typist.backspace()
             Self.answer(0, try Self.lastAsk(typist), in: typist)
-            typist.rig.world.button()
+            typist.rig.world.buttonJustBeforeTheNextKey()
             typist.magicKey()
             #expect(TeamsAt.typedItsOwn(typist, trigger, .chinese), "\(field), \(shows): @, ⌫, answer 0, a button used unheard, \(trigger): \(typist.state)")
 

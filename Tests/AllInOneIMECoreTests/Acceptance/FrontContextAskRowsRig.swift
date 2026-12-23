@@ -33,6 +33,10 @@ enum AskRowsRig {
 
     static func comment(_ field: Field) -> String { secondRow(field)?.comment ?? "" }
 
+    static func readAfterThePause(_ field: Field, chip: String = windowChip) async -> Bool {
+        await field.settle { field.shell.reads == 1 && comment(field).contains(chip) }
+    }
+
     static func highlighted(_ panel: PanelModel?) -> String? {
         guard let panel, let index = panel.highlighted, panel.rows.indices.contains(index) else { return nil }
         return panel.rows[index].text

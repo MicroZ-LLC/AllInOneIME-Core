@@ -348,8 +348,8 @@ struct FrontContextAcceptanceTests {
         field.pick("question")
         field.type("what does that")
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
-        await field.wait(1.2)
-        #expect(field.shell.reads == 1, "\"what does that\": read \(field.shell.reads) times")
+        #expect(await Rig.readAfterThePause(field, chip: "Page: Quarterly results"),
+                "\"what does that\": read \(field.shell.reads) times; \(Rig.shown(field))")
         #expect(Rig.plainIndex(field) == 0 && Rig.secondIndex(field) == 1, "\"what does that\": \(Rig.shown(field))")
         #expect(Rig.highlighted(field) == Rig.plain, "\(Rig.shown(field))")
         field.type(" page say")
@@ -525,13 +525,16 @@ struct FrontContextAcceptanceTests {
         var states: [[String]] = [[], []]
         for (index, one) in [today, field].enumerated() {
             request.write(one)
-            await one.wait(Rig.quiet)
+            if one === field {
+                #expect(await Rig.readAfterThePause(field), "the window wasn't read after the pause: read \(field.shell.reads); \(Rig.shown(field))")
+            } else {
+                await one.wait(Rig.quiet)
+            }
             for _ in 0..<3 {
                 one.press(backspaceKey)
                 states[index].append("\(one.host.composer.draft) | \(one.header) | \(one.host.panel != nil)")
             }
         }
-        #expect(field.shell.reads == 1, "the window wasn't read after the pause: read \(field.shell.reads)")
         #expect(states[1] == states[0], "now: \(states[1]); without the feature: \(states[0])")
         #expect(!Rig.headerShown(field, "Notes:") && !Rig.headerShown(field, Suite.reading), "a chip: \(field.headersShown)")
         await field.wait(Rig.quiet)

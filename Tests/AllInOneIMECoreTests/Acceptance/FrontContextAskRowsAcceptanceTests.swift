@@ -11,6 +11,8 @@ struct FrontContextAskRowsAcceptanceTests {
     typealias Shell = FrontContextAcceptanceTests.Shell
     typealias Request = AskRowsRig.Request
 
+    static let neverEnds: TimeInterval = 3600
+
     static let summarizeXia = Request("", "总结下", pinyin: "zongjiexia")
 
     static func summarizeThis(_ command: String) -> Request { Request(command, "总结这个", pinyin: "zongjiezhege") }
@@ -29,20 +31,30 @@ struct FrontContextAskRowsAcceptanceTests {
 
     @Test func r10_1_readAfterATypingPauseNotPerKey() async throws {
         let field = Field(Shell(Suite.window), english: true)
-        field.type("@what")
-        var typed = Date()
-        for character in " about it" {
-            typed = Date()
-            field.type(String(character))
-            await field.wait(0.15)
-            #expect(field.shell.asks == 0, "read while keys came 0.15 s apart: asked \(field.shell.asks)")
-        }
+        field.type("@what about i")
+        let typed = Date()
+        field.type("t")
+        #expect(field.shell.asks == 0, "read with a key: asked \(field.shell.asks)")
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
         #expect(await field.settle { field.shell.reads == 1 }, "not read after the pause")
         #expect(Date().timeIntervalSince(typed) >= 0.45, "read \(Date().timeIntervalSince(typed)) s after the last key")
         await field.wait(Rig.quiet)
         #expect(field.shell.asks == 1 && field.shell.reads == 1, "asked \(field.shell.asks), read \(field.shell.reads)")
         #expect(field.model.requests.isEmpty, "sent: \(Rig.prompts(field))")
+    }
+
+    @Test func r10_1_aPauseThatEndsAfterTheNextKeyReadsNothing() async {
+        let field = Field(Shell(Suite.window), english: true)
+        field.host.session.services.frontPause = 0
+        field.type("@what about i")
+        let ended = field.host.waitForAnswer { event in
+            if case .task(_, .frontPaused) = event { true } else { false }
+        }
+        #expect(ended, "no key before the last one started a pause")
+        field.host.session.services.frontPause = Self.neverEnds
+        field.type("t")
+        await field.wait(Rig.quiet)
+        #expect(field.shell.asks == 0, "read while the text was still typed: asked \(field.shell.asks)")
     }
 
     @Test func r10_1_aGoodReadStandsWhileTheTextIsEdited() async throws {
@@ -349,7 +361,7 @@ struct FrontContextAskRowsSlowAcceptanceTests {
         #expect(field.shell.reads == 1, "read again within 10 s: \(field.shell.reads)")
         await field.wait(max(0, 10.5 - Date().timeIntervalSince(read)))
         field.press(backspaceKey)
-        #expect(await field.settle(5) { field.shell.reads == 2 }, "not read again after 10 s: read \(field.shell.reads)")
+        #expect(await field.settle { field.shell.reads == 2 }, "not read again after 10 s: read \(field.shell.reads)")
     }
 
     @Test func slow_theSecondRowPickedOnAReadOlderThanTenSecondsReadsAgainFirst() async throws {
