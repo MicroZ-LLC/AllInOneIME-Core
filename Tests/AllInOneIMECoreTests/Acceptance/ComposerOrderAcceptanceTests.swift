@@ -144,18 +144,18 @@ struct ComposerOrderCaretAcceptanceTests {
     }
 
     @Test(arguments: [Ending.click, .inputSource], Way.allCases)
-    func theLettersGoInAtTheCaretWhenAClickOrTheInputSourceEndsTheDraft(_ ending: Ending, _ way: Way) async throws {
+    func aClickOrTheInputSourceDropsTheLettersAndPutsTheRestOfTheDraftIn(_ ending: Ending, _ way: Way) async throws {
         try await withInterfaceLanguage("en") {
             try expectPutIn(ending, line: "ask me later", caretBefore: "later", letters: way.letters,
-                            "@ask me \(way.letters)later", way.host())
+                            "@ask me later", way.host())
         }
     }
 
     @Test(arguments: Ending.leaving, Way.allCases)
-    func theLettersOfAOneLineNoteGoInAtTheCaretOnLeaving(_ ending: Ending, _ way: Way) async throws {
+    func leavingAOneLineNoteDropsTheLettersAndPutsTheRestOfItIn(_ ending: Ending, _ way: Way) async throws {
         try await withInterfaceLanguage("en") {
             try expectPutIn(ending, line: "note buy milk", caretBefore: "milk", letters: way.letters,
-                            "@note buy \(way.letters)milk", way.host())
+                            "@note buy milk", way.host())
         }
     }
 
