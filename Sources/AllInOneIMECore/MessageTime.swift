@@ -188,5 +188,5 @@ private struct TextMatch {
 
     func text(_ group: Int) -> String? { groups[group] }
 
-    func number(_ group: Int) -> Int? { groups[group].flatMap { Int($0) } }
+    func number(_ group: Int) -> Int? { groups[group].flatMap { Int($0.compactMap { $0.wholeNumberValue.map(String.init) }.joined()) } }
 }
