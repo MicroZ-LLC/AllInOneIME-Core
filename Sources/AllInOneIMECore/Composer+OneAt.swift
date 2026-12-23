@@ -253,7 +253,8 @@ extension Composer {
             oneAtHighlight = rows.firstIndex(of: action) ?? row
             return doOneAt(action, run: true)
         }
-        parkForSelection(.row(rows[row]))
+        guard let clicked = clickedRow(rows[row], at: index) else { return [.showPanel] }
+        parkForSelection(.row(clicked))
         return []
     }
 

@@ -217,6 +217,13 @@ extension Composer {
         if inUse { attachment = .front(value) } else { replyState.frontAside = value }
     }
 
+    func dropFrontForSelection() {
+        guard front != nil else { return }
+        (replyState.frontID, replyState.frontDone) = (nil, false)
+        (replyState.startWhenRead, replyState.frontHeld) = (false, false)
+        setFront(nil, inUse: false)
+    }
+
     @discardableResult
     func followFrontUse(final: Bool) -> Bool {
         guard frontTaken, let current = front else { return false }

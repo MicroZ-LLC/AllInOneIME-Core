@@ -285,7 +285,7 @@ public final class InputSession {
         if let engine, services.engineIsValid(engine) {
             if englishWords == nil, !composer.isComposing, composer.primaryEngine === engine, services.englishDictionary() != nil {
                 composer.engine = levelOneEngine(engine)
-                settings(app: nil)
+                settingsOfEnglishWords()
             }
             return
         }

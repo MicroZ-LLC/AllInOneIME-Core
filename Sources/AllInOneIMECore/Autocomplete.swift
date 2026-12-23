@@ -117,9 +117,7 @@ public enum Autocomplete {
             text.removeLast(cut)
         }
         text = behindRepeatedLines(text, before: before)
-        guard !thinksAloudInATag(raw, before: before), let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
-            !$0.trimmingCharacters(in: .whitespaces).isEmpty
-        }) else { return nil }
+        guard !thinksAloudInATag(raw, before: before), let first = firstLine(of: text) else { return nil }
         var line = String(first).replacingOccurrences(of: "\t", with: " ")
         line = line.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy(KeyEvent.isPrintable) }
         line = stripQuotes(line)

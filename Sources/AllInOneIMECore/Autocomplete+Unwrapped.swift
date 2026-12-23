@@ -38,7 +38,9 @@ extension Autocomplete {
 
     static func pastTheNaming(_ raw: String) -> String? {
         guard let first = raw.range(of: opening, options: .literal)?.lowerBound,
-              raw[..<first].contains(where: { $0.isLetter || $0.isNumber }) else { return raw }
+              raw[..<first].split(whereSeparator: \.isNewline).contains(where: { line in
+                  !isFenceLine(line) && line.contains { $0.isLetter || $0.isNumber }
+              }) else { return raw }
         var rest = raw[first...]
         while let end = rest.range(of: closing, options: .literal) {
             if let start = rest[..<end.lowerBound].range(of: opening, options: [.literal, .backwards]),
@@ -58,11 +60,25 @@ extension Autocomplete {
         return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
     }
 
+    static func firstLine(of text: String) -> Substring? {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let first = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return nil }
+        return first > 0 && startsAListItem(lines[first]) ? nil : lines[first]
+    }
+
+    private static func startsAListItem(_ line: Substring) -> Bool {
+        let line = line.drop(while: \.isWhitespace), number = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        let rest = line.dropFirst(number.count), isANumber = !number.isEmpty && number.allSatisfy(\.isNumber)
+        guard number.count < 2 || number.count == 2 && isANumber, let mark = rest.first else { return false }
+        if isANumber, mark == "、" { return true }
+        return (number.isEmpty ? "-*•·" : ".)").contains(mark) && rest.dropFirst().first?.isWhitespace ?? true
+    }
+
     private static func behindTheEcho(_ told: String, before: String) -> String? {
         let text = String(told.drop(while: \.isWhitespace)), said = withoutOpeningQuote(text[...])
         if !said.isEmpty, before.suffix(200).contains(said) { return nil }
         let rest = droppingEcho(text, before: before)
-        return rest.count < text.count ? String(rest.drop { $0 == " " }) : text
+        return rest.count < text.count ? String(rest.drop(while: \.isWhitespace)) : text
     }
 
     static func droppingEcho(_ line: String, before: String) -> String {

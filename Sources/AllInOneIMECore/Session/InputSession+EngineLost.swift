@@ -5,7 +5,13 @@ extension InputSession {
         if forGood { inputOfLostEngine = nil } else if engine != nil { inputOfLostEngine = (composer.chosenInput, appliedDefaultInput) }
     }
 
+    func settingsOfEnglishWords() {
+        settings(app: nil)
+        followBefore()
+    }
+
     func settingsOfNewEngine() {
+        defer { followBefore() }
         let lost = inputOfLostEngine
         (inputOfLostEngine, appliedDefaultInput) = (nil, lost?.applied)
         settings(app: nil)
