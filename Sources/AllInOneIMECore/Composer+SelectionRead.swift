@@ -25,9 +25,14 @@ extension Composer {
         if case let .row(row) = parked {
             (parkedOnRow, parkedRowChosen) = (row, true)
         } else {
-            let rows = oneAtRows
-            (parkedOnRow, parkedRowChosen) = (rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted] : nil, oneAtHighlightMoved)
+            (parkedOnRow, parkedRowChosen) = (rowOfTheKey(), oneAtHighlightMoved)
         }
+    }
+
+    private func rowOfTheKey() -> OneAt.Action? {
+        let rows = oneAt == nil ? questionAskRows : oneAtRows
+        guard let place = oneAt == nil ? questionAskHighlighted : oneAtHighlighted, rows.indices.contains(place) else { return nil }
+        return keyedRow(rows[place]) ?? (rows[place] == .askFront ? .write(.question) : rows[place])
     }
 
     func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
@@ -204,6 +209,7 @@ extension Composer {
         if let selected, Selection.isNone(selected.text) {
             selectionTold = false
         } else if let selected {
+            dropFrontForSelection()
             selection = selected
             selectionFits = selected.text.count <= Self.maxSelectionLength
             oneAtCache = nil
@@ -225,13 +231,21 @@ extension Composer {
     }
 
     private func doParked(on row: OneAt.Action?, chosen: Bool, doesRow: Bool, run: Bool = true, _ done: () -> [Effect]) -> [Effect] {
+        if selection != nil {
+            replyState.ahead.shown = nil
+        } else if let row {
+            replyState.ahead.shown = ShownRows(rows: [row], highlighted: 0)
+        }
         guard oneAt != nil, doesRow else { return done() }
         if selection != nil {
             guard chosen, let row else { return done() }
-            oneAtHighlight = oneAtRows.firstIndex(of: row) ?? oneAtHighlighted
-            return forField(doOneAt(row, run: run))
+            let ofSelection = row == .askFront ? .write(.question) : row
+            oneAtHighlight = oneAtRows.firstIndex(of: ofSelection) ?? oneAtHighlighted
+            return forField(doOneAt(ofSelection, run: run))
         }
-        guard let row, let listed = oneAtRows.firstIndex(of: row) else { return forField(finishOneAsTyped()) }
+        guard let row, let listed = oneAtRows.firstIndex(of: row) else {
+            return row == .askFront ? [.showPanel] : forField(finishOneAsTyped())
+        }
         oneAtHighlight = listed
         return done()
     }
