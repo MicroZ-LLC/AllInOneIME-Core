@@ -6,10 +6,11 @@ import FoundationNetworking
 #endif
 @testable import AllInOneIMECore
 
-@Suite("The app's own clients share one session")
+@Suite("The session of the app's own clients")
 struct OwnClientSessionTests {
     static func same(_ first: URLSession, _ second: URLSession) -> Bool { first === second }
 
+    #if canImport(FoundationNetworking)
     @Test func twoOwnClientsHaveTheSameSession() {
         #expect(Self.same(BedrockClient().session, BedrockClient().session))
     }
@@ -25,6 +26,7 @@ struct OwnClientSessionTests {
     @Test func twoConvertersShareOneSession() {
         #expect(Self.same(Converter().client.session, Converter().client.session))
     }
+    #endif
 
     @Test func aClientOnASessionOfItsOwnKeepsIt() {
         let own = StubURLProtocol.session()

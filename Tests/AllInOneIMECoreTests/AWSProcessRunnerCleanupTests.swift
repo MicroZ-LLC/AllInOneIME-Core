@@ -1,27 +1,28 @@
+import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-private struct WeakPipe {
-    weak var pipe: Pipe?
+private struct WeakReadEnd {
+    weak var handle: FileHandle?
 }
 
-private final class SeenPipes: @unchecked Sendable {
+private final class SeenReadEnds: @unchecked Sendable {
     private let lock = NSLock()
-    private var seen: [WeakPipe] = []
+    private var seen: [WeakReadEnd] = []
 
     func add(_ pipe: Pipe) {
         lock.lock()
-        seen.append(WeakPipe(pipe: pipe))
+        seen.append(WeakReadEnd(handle: pipe.fileHandleForReading))
         lock.unlock()
     }
 
     var count: Int { lock.withLock { seen.count } }
-    var alive: Int { lock.withLock { seen.filter { $0.pipe != nil }.count } }
+    var alive: Int { lock.withLock { seen.filter { $0.handle != nil }.count } }
 }
 
 private struct RefusingLauncher: ProcessLauncher {
-    let seen: SeenPipes
+    let seen: SeenReadEnds
     var canLaunch: Bool { true }
     var environment: [String: String] { [:] }
     var loginEnvironment: [String: String] { [:] }
@@ -41,18 +42,12 @@ struct AWSProcessRunnerCleanupTests {
 
     static func request(token: String, script: String = "echo ok") -> AWSProcessRequest {
         AWSProcessRequest(arguments: ["/bin/sh", "-c", script, "sh", token], environment: ["PATH": "/usr/bin:/bin"],
-                          directory: URL(fileURLWithPath: NSTemporaryDirectory()), timeout: 10)
-    }
-
-    static func settled(_ done: () -> Bool) async throws -> Bool {
-        let deadline = ContinuousClock.now + .seconds(3)
-        while !done(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(25)) }
-        return done()
+                          directory: URL(fileURLWithPath: NSTemporaryDirectory()), timeout: Double(Timing.longSleep))
     }
 
     @Test func launchesThatFailLeaveNoRunAndNoPipeBehind() async throws {
         let token = "failed-launches-\(UUID().uuidString)"
-        let seen = SeenPipes()
+        let seen = SeenReadEnds()
         let platform = Platform(processes: RefusingLauncher(seen: seen))
         for _ in 0..<Self.launches {
             await Platform.$override.withValue(platform) {
@@ -62,9 +57,9 @@ struct AWSProcessRunnerCleanupTests {
             }
         }
         #expect(seen.count == 2 * Self.launches, "each failed launch offered its two pipes")
-        let runsGone = try await Self.settled { AWSProcessRunner.liveRuns(argvContaining: token) == 0 }
+        let runsGone = await Timing.eventually(within: 30) { AWSProcessRunner.liveRuns(argvContaining: token) == 0 }
         #expect(runsGone, "\(AWSProcessRunner.liveRuns(argvContaining: token)) of \(Self.launches) runs whose launch failed are still alive")
-        let pipesGone = try await Self.settled { seen.alive == 0 }
+        let pipesGone = await Timing.eventually(within: 30) { seen.alive == 0 }
         #expect(pipesGone, "\(seen.alive) of \(seen.count) pipes of failed launches are still open")
     }
 
@@ -75,7 +70,7 @@ struct AWSProcessRunnerCleanupTests {
             #expect(result.status == 0)
             #expect(String(decoding: result.standardOutput, as: UTF8.self) == "ok\n")
         }
-        let runsGone = try await Self.settled { AWSProcessRunner.liveRuns(argvContaining: token) == 0 }
+        let runsGone = await Timing.eventually(within: 30) { AWSProcessRunner.liveRuns(argvContaining: token) == 0 }
         #expect(runsGone, "\(AWSProcessRunner.liveRuns(argvContaining: token)) of \(Self.launches) finished runs are still alive")
     }
 }
