@@ -8,7 +8,7 @@ public enum Autocomplete {
     public static let tabGrace: TimeInterval = 0.12
     public static let undoWindow: TimeInterval = 5
     public static let timeout: TimeInterval = 4
-    public static let maxTokens = 48
+    public static let maxTokens = 64
 
     public enum Route: Equatable, Sendable {
         case onDevice
@@ -98,7 +98,7 @@ public enum Autocomplete {
     public static func context(_ text: FieldText?, selection: Range<Int>? = nil, typed: String = "") -> Context? {
         if let selection, !selection.isEmpty { return nil }
         let before = text?.before ?? typed
-        let after = text?.after ?? ""
+        let after = (text?.after ?? "").filter { !Composer.zeroWidthFillers.contains($0) }
         let rest = after.prefix { !$0.isNewline }
         guard rest.allSatisfy(\.isWhitespace) else { return nil }
         let line = caretLine(before)
@@ -146,14 +146,14 @@ public enum Autocomplete {
             .map(\.count).max() {
             text.removeLast(cut)
         }
-        guard let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
+        guard !thinksAloudInATag(raw, before: before), let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
             !$0.trimmingCharacters(in: .whitespaces).isEmpty
         }) else { return nil }
         var line = String(first).replacingOccurrences(of: "\t", with: " ")
         line = line.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy(KeyEvent.isPrintable) }
         line = stripQuotes(line)
         if line.contains(where: \.isWideLetter), !languageText(before).contains(where: \.isWideLetter) { return nil }
-        if saysTheEndAgain(line, before: before) { return nil }
+        if saysTheEndAgain(line, before: before) || speaksOfItsOwnTask(line) { return nil }
         line = droppingEcho(line, before: before)
         line = droppingUnfinishedWord(line, before: before)
         if copiesWhatFollows(line, after: after) { return nil }
@@ -171,15 +171,7 @@ public enum Autocomplete {
         return line
     }
 
-    static let tags = ["<continuation>", "</continuation>", "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
-
-    public static func isEnough(_ raw: String) -> Bool {
-        let body = unwrapped(raw).drop { $0.isWhitespace || $0.isNewline }
-        if body.contains(where: \.isNewline) { return true }
-        let text = String(body)
-        if sentenceEnd(in: text) != nil { return true }
-        return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
-    }
+    static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
 
     static func needsSpace(_ line: String, before: String) -> Bool {
         guard let last = before.last, let next = line.first, next.isASCII, next.isLetter || next.isNumber else { return false }
@@ -754,88 +746,6 @@ public final class AutocompleteStore: @unchecked Sendable {
     }
 }
 
-extension Prompt {
-    public static let autocompleteVersion = 3
-
-    static func autocompleteSystem(app: String?, spaced: Bool = true) -> String {
-        let place: String
-        switch AppClass(app: app) {
-        case .chat: place = "a chat message"
-        case .mail: place = "an email"
-        case .other: place = "a document or a text field"
-        }
-        let start = spaced
-            ? "If the text stops inside a word, first finish that word, with no space before it; otherwise start with a "
-                + "space before the next word (none in Chinese or Japanese)."
-            : "If the text stops inside a word, first finish that word. Never start with a space: one is put in where a "
-                + "new word starts."
-        return """
-            You are the autocomplete of a text field: you suggest the next words the user is about to type, shown in gray \
-            after the caret. The text is \(place). The text before the caret is between <before> and </before>. The text \
-            between <after> and </after>, if any, is already in the field after the caret: never write it.
-
-            Rules:
-            - Answer with only the words that come right after the caret, as plain text: no tags, no quotes, no \
-            explanations.
-            - Write as the user, going on with their own text: never reply to it, answer it or greet them.
-            - \(start)
-            - Never repeat the text before the caret.
-            - Use the same language, tone and style as the text.
-            - At most one sentence, ending where that sentence ends; at most \(Autocomplete.maxWords) words (\
-            \(Autocomplete.maxWideCharacters) characters in Chinese or Japanese).
-            - If you can't tell how it goes on, answer with nothing at all.
-            """
-    }
-
-    typealias AutocompleteExample = (context: Autocomplete.Context, answer: String)
-
-    static let autocompleteEnglishExamples: [AutocompleteExample] = [
-        (.init(before: "Can we push the deadline to"), " next Wednesday?"),
-        (.init(before: "Hi Mark,\nJust a quick reminder about", after: "\nCheers,"), " the budget review on Friday."),
-        (.init(before: "Thank you for the invitation."), " I would be happy to join."),
-        (.init(before: "Please review the attached docu"), "ment before our call."),
-    ]
-    static let autocompleteChineseExamples: [AutocompleteExample] = [
-        (.init(before: "这周五晚上我们"), "一起去吃火锅吧？"),
-        (.init(before: "下班后我打算", after: "\n别忘了带钥匙"), "去超市买点水果。"),
-        (.init(before: "感谢大家的支持，"), "我们下周会公布最终结果。"),
-    ]
-
-    static func autocompleteExamples(for before: String, spaced: Bool = true,
-                                     chinese: ChineseCharacters = .simplified) -> [AutocompleteExample] {
-        let text = Autocomplete.languageText(before)
-        if text.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value) }) {
-            return []
-        }
-        if text.contains(where: \.isWideLetter) {
-            let written = chinese.language.written
-            return autocompleteChineseExamples.map { example in
-                (.init(before: written(example.context.before), after: written(example.context.after)), written(example.answer))
-            }
-        }
-        guard AppleModel.mostlyLatin(text) else { return [] }
-        return spaced ? autocompleteEnglishExamples : autocompleteEnglishExamples.map { ($0.context, String($0.answer.drop { $0 == " " })) }
-    }
-
-    public static func autocompleteRequest(_ context: Autocomplete.Context, app: String?, onDevice: Bool = false,
-                                           chinese: ChineseCharacters = .simplified) -> ConverseRequest {
-        let text = Autocomplete.languageText(context.before)
-        let english = AppleModel.mostlyLatin(text) && !text.contains(where: \.isWideLetter) && Autocomplete.looksEnglish(text)
-        let spaced = !onDevice || !english
-        let examples = onDevice ? autocompleteExamples(for: context.before, spaced: spaced, chinese: chinese).flatMap { example in
-            [ConverseRequest.Message(role: "user", text: autocompleteMessage(example.context)),
-             ConverseRequest.Message(role: "assistant", text: example.answer)]
-        } : []
-        return ConverseRequest(system: [.init(autocompleteSystem(app: app, spaced: spaced))],
-                               messages: examples + [.init(role: "user", text: autocompleteMessage(context))],
-                               inferenceConfig: .init(maxTokens: Autocomplete.maxTokens, temperature: 0.2))
-    }
-
-    static func autocompleteMessage(_ context: Autocomplete.Context) -> String {
-        "<before>\(Autocomplete.sent(context.before))</before>" + (context.after.isEmpty ? "" : "\n<after>\(context.after)</after>")
-    }
-}
-
 extension Autocomplete {
     public struct Answer: Equatable, Sendable {
         public var text: String?
@@ -947,7 +857,7 @@ extension Converter {
             case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
             case .messageStop: break
             }
-            if Autocomplete.isEnough(text) { break }
+            if Autocomplete.isEnough(text, inForm: route != .onDevice) { break }
         }
         try Task.checkCancellation()
         let restored = Autocomplete.trimmed(text, before: sent.before, after: sent.after).map { redaction?.restore($0) ?? $0 }
