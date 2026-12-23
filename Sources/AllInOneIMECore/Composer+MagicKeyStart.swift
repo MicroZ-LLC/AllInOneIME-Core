@@ -36,12 +36,12 @@ extension Composer {
     var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }
 
     func isIdleMagicChord(_ event: KeyEvent) -> Bool {
-        !opensOnChord && magicChord?.matches(event, roles: modifierRoles) == true && !isActionKey(event)
+        !opensOnChord && magicChord?.matches(event, roles: modifierRoles) == true && (!isActionKey(event) || event.isRepeat)
     }
 
     func handleMagicChord(_ event: KeyEvent) -> Response? {
         guard let chord = magicChord, chord.matches(event, roles: modifierRoles) else { return nil }
-        guard opensOnChord else { return isActionKey(event) ? nil : .consumed() }
+        guard opensOnChord else { return isIdleMagicChord(event) ? .consumed() : nil }
         if event.isRepeat { return .consumed() }
         let composed = engineState.isComposing || pendingAccent != nil || !hangul.isEmpty
         return .consumed((composed ? commitAll() : []) + openCommandList(byChord: true).effects)
