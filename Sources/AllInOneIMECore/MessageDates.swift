@@ -78,6 +78,8 @@ enum MessageDates {
 
     static func isDayLine(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != .unstated }
 
+    static func isMessageWithItsClock(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != day(of: line) }
+
     static func isDateLine(_ line: String) -> Bool {
         guard isTime(line) else { return false }
         switch day(ofLine: line) {
@@ -89,6 +91,7 @@ enum MessageDates {
 
     static func time(of line: String) -> String? {
         let line = line.trimmingCharacters(in: .whitespaces)
+        if isMessageWithItsClock(line) { return openingClockTime(line.split(whereSeparator: \.isWhitespace).map(String.init)[...]) }
         if isTime(line) { return line }
         let (head, rest) = split(line)
         return openingTime(line) ?? longestTime(in: head) ?? openingTime(rest) ?? closingTime(line) ?? messageRowTime(line)
