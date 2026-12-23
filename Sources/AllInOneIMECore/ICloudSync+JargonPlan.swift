@@ -50,7 +50,7 @@ extension ICloudSync {
         } else if sides.hasSeen(theirs.stamp) {
             let mine = sides.record.flatMap { sides.isUnchangedHere && !$0.stamp.isJoining ? $0 : nil } ?? sides.ownChange
             plan.setJargon(record: mine, outgoing: mine)
-        } else if let record = sides.record, sides.isUnchangedHere, theirs.includes(record.agreedStamp) {
+        } else if let record = sides.record, sides.isUnchangedHere, theirs.contains(record.asUploaded) {
             plan.setJargon(record: theirs, incoming: theirs, kept: record)
         } else {
             plan.setJargon(merges: theirs, kept: sides.record)

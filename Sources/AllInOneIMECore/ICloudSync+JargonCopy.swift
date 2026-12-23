@@ -2,8 +2,15 @@ import Foundation
 
 extension ICloudSync {
     struct JargonVersion: Equatable, Sendable {
-        let stamp: Stamp
+        let upload: Entry
         let text: Data
+
+        var stamp: Stamp { upload.stamp }
+
+        init(_ entry: Entry, text: Data) {
+            upload = entry.asUploaded
+            self.text = text
+        }
     }
 
     struct JargonCopy: Equatable, Sendable {
@@ -48,11 +55,11 @@ extension ICloudSync.JargonVersion {
         guard case let .object(fields) = json, let entry = ICloudSync.Entry(json: json), entry.value == fields["value"],
               case let .string(encoded)? = fields["text"], let text = Data(base64Encoded: encoded),
               ICloudSync.fileValue(text) == entry.value else { return nil }
-        self.init(stamp: entry.stamp, text: text)
+        self.init(entry, text: text)
     }
 
     var json: AIConfig.JSONValue {
-        guard case var .object(fields) = ICloudSync.Entry(value: ICloudSync.fileValue(text), stamp: stamp).json else { return .null }
+        guard case var .object(fields) = upload.json else { return .null }
         fields["text"] = .string(text.base64EncodedString())
         return .object(fields)
     }
@@ -65,8 +72,28 @@ extension ICloudSync.Entry {
         [stamp, base].compactMap { $0 }.reduce(into: olderUploads ?? [:]) { $0.merge([$1.by: $1.modified], uniquingKeysWith: max) }
     }
 
+    var asUploaded: ICloudSync.Entry {
+        var entry = self
+        (entry.stamp, entry.base) = (agreedStamp, stamp.isJoining ? nil : base)
+        return entry
+    }
+
     func includes(_ upload: ICloudSync.Stamp) -> Bool {
         uploadsSeen[upload.by].map { $0 >= upload.modified } ?? false
+    }
+
+    func contains(_ upload: ICloudSync.Entry) -> Bool {
+        guard upload.isFromAnOlderVersion, !upload.stamp.isJoining else { return includes(upload.stamp) }
+        return names(upload.stamp) || isLaterChange(after: upload)
+    }
+
+    private func names(_ upload: ICloudSync.Stamp) -> Bool {
+        stamp == upload || base == upload || olderUploads?[upload.by] == upload.modified
+    }
+
+    private func isLaterChange(after upload: ICloudSync.Entry) -> Bool {
+        guard isFromAnOlderVersion, stamp.by == upload.stamp.by, stamp.modified > upload.stamp.modified, let base else { return false }
+        return base == upload.base && base.by != stamp.by && !base.isJoining
     }
 
     var isFromAnOlderVersion: Bool { olderUploads == nil }

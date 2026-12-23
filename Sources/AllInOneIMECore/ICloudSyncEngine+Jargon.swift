@@ -30,7 +30,7 @@ extension ICloudSyncEngine {
         var refused: ICloudSync.State.Rejection?
 
         func merged(_ file: Data, with icloud: Data, of entry: ICloudSync.Entry) -> Data {
-            guard let base = sides.versions.first(where: { entry.includes($0.stamp) }) else { return ICloudSync.joinedJargon(icloud, file) }
+            guard let base = sides.versions.first(where: { entry.contains($0.upload) }) else { return ICloudSync.joinedJargon(icloud, file) }
             let list = ICloudSync.jargonMerged(file: file, old: base.text, new: icloud)
             return sides.isUnchangedHere && file == read && ICloudSync.sameJargonLines(list, icloud) ? icloud : list
         }
@@ -145,7 +145,7 @@ extension ICloudSyncEngine {
     func keepAgreedJargon(_ run: JargonRun, record: ICloudSync.Entry?) {
         guard let record, let text = [run.out, run.read, run.cloud].compactMap({ $0 }).first(where: { ICloudSync.fileValue($0) == record.value })
         else { return }
-        let version = ICloudSync.JargonVersion(stamp: record.agreedStamp, text: text), known = run.sides.versions
+        let version = ICloudSync.JargonVersion(record, text: text), known = run.sides.versions
         guard known.first != version else { return }
         do {
             try writeJargonCopy(ICloudSync.JargonCopy(versions: [version] + known))
