@@ -14,14 +14,15 @@ enum ConversationSpan {
     }
 
     private static func underItsDate(from first: Int, of messages: [String], limit: Int) -> [String] {
-        let days = messages.indices.filter { MessageDates.isDayLine(messages[$0]) }
+        guard var day = messages[...first].lastIndex(where: MessageDates.tellsADay) else { return Array(messages[first...]) }
         var start = first
         var length = messages[start...].reduce(-1) { $0 + $1.count + 1 }
-        while let day = days.last(where: { $0 <= start }), day < start, MessageDates.isDateLine(messages[day]) {
+        while day < start, MessageDates.isDateLine(messages[day]) {
             if messages[day].count + 1 + length <= limit { return [messages[day]] + messages[start...] }
             guard start + 1 < messages.endIndex, messages[start].count <= longestGivenUp else { return Array(messages[first...]) }
             length -= messages[start].count + 1
             start += 1
+            if MessageDates.tellsADay(messages[start]) { day = start }
         }
         return Array(messages[start...])
     }

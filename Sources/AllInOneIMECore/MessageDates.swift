@@ -10,9 +10,10 @@ enum MessageDates {
     private static let noNumberBefore = #"(?<![\d.:/\-])"#
     private static let noNumberAfter = #"(?!\d|[.:/\-]\d)"#
 
-    private static let clock = #"(?<![\d.:：])\#(hour)[:：][0-5０-５]\d(?:[:：][0-5０-５]\d)?(?!\d|[.:：]\d)"#
+    private static let clockShape = #"(?<![\d.:：])\#(hour)[:：][0-5０-５]\d(?:[:：][0-5０-５]\d)?(?!\d|[.:：]\d)"#
+    private static let clock = LinePattern(clockShape)
 
-    private static let fullDates: [String] = [
+    private static let fullDates: [LinePattern] = [
         #"\#(noNumberBefore)\d{4}([/.\-])\#(month)\1\#(day)\#(noNumberAfter)"#,
         #"\#(noNumberBefore)\#(monthAndDay)[/.\-]\d{4}\#(noNumberAfter)"#,
         #"\#(noNumberBefore)\#(slashed)/\d{2}\#(noNumberAfter)"#,
@@ -21,16 +22,18 @@ enum MessageDates {
         #"(?<!\d)\#(day)[日号]"#,
         #"(?<!\d)\#(hour)[时点](?:\#(sixtieth)(?!\d))?"#,
         #"(?<!\d)\#(sixtieth)[分秒]"#,
-    ]
+    ].map(LinePattern.init)
 
-    private static let slashDate = #"\#(noNumberBefore)\#(slashed)\#(noNumberAfter)"#
-    private static let shortDate = #"\#(noNumberBefore)\#(month)[.\-]\#(day)\#(noNumberAfter)"#
-    private static let wordedNumber = #"(?<!\d|\d[.:/\-])(?:(?:[1１][9９]|[2２][0０])\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#
+    private static let slashDate = LinePattern(#"\#(noNumberBefore)\#(slashed)\#(noNumberAfter)"#)
+    private static let shortDate = LinePattern(#"\#(noNumberBefore)\#(month)[.\-]\#(day)\#(noNumberAfter)"#)
+    private static let wordedNumber = LinePattern(
+        #"(?<!\d|\d[.:/\-])(?:(?:[1１][9９]|[2２][0０])\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#)
 
-    private static let openingClock = #"^\s*(?:(?:上午|早上|凌晨|下午|傍晚|晚上|中午|午前|午後)\s*)?"# + clock
-    private static let chineseMonthAndDay = #"(?<!\d)\#(month)月\#(day)(?!\d)[日号]?"#
-    private static let numeralDate = #"[一二三四五六七八九十]{1,3}月[一二三四五六七八九十]{1,3}[日号]"#
-    private static let namedDay = #"(?:周|週|星期|礼拜)[一二三四五六日天]|[昨今前]天|[昨今]日|[月火水木金土日]曜"#
+    private static let openingClock = LinePattern(#"^\s*(?:(?:上午|早上|凌晨|下午|傍晚|晚上|中午|午前|午後)\s*)?"# + clockShape)
+    private static let chineseMonthAndDay = LinePattern(#"(?<!\d)\#(month)月\#(day)(?!\d)[日号]?"#)
+    private static let numeralDate = LinePattern("[一二三四五六七八九十]{1,3}月[一二三四五六七八九十]{1,3}[日号]")
+    private static let namedDay = LinePattern("(?:周|週|星期|礼拜)[一二三四五六日天]|[昨今前]天|[昨今]日|[月火水木金土日]曜")
+    private static let fraction = LinePattern(#"^\s*\d{1,2}/\d{1,2}\s*$"#)
 
     private static let ownTimeWords: Set<String> = [
         "tomorrow", "tonight", "at", "by", "from", "until", "before", "after", "around", "since", "meet", "meeting",
@@ -55,7 +58,7 @@ enum MessageDates {
     }
 
     private static func day(ofLine line: String) -> MessageTime.Day {
-        guard line.range(of: openingClock, options: .regularExpression) == nil || namesYear(line) else { return .unstated }
+        guard !openingClock.isIn(line) || namesYear(line) else { return .unstated }
         let day = day(of: line)
         guard case .text = day, !holdsMonthAndDay(line), !namesADay(line) else { return day }
         return .unstated
@@ -66,7 +69,7 @@ enum MessageDates {
         return holds(Array(fullDates.prefix(3)), text)
     }
 
-    private static func isFraction(_ line: String) -> Bool { line.wholeMatch(of: /\s*\d{1,2}\/\d{1,2}\s*/) != nil }
+    private static func isFraction(_ line: String) -> Bool { fraction.isIn(line) }
 
     private static func day(of text: String) -> MessageTime.Day {
         let day = MessageTime.day(of: text)
@@ -74,7 +77,7 @@ enum MessageDates {
         return .unstated
     }
 
-    private static func namesADay(_ text: String) -> Bool { text.range(of: namedDay, options: .regularExpression) != nil }
+    private static func namesADay(_ text: String) -> Bool { namedDay.isIn(text) }
 
     private static func holdsDate(_ text: String) -> Bool { holds(fullDates.prefix(6) + [slashDate, numeralDate], text) }
 
@@ -82,16 +85,22 @@ enum MessageDates {
         holds(fullDates.prefix(3) + [slashDate, numeralDate, chineseMonthAndDay], text)
     }
 
-    private static func holds(_ shapes: [String], _ text: String) -> Bool {
-        let withClock = text.range(of: clock, options: .regularExpression) != nil
-        return (shapes + (withClock ? [shortDate] : [])).contains { text.range(of: $0, options: .regularExpression) != nil }
+    private static func holds(_ shapes: [LinePattern], _ text: String) -> Bool {
+        shapes.contains { $0.isIn(text) } || clock.isIn(text) && shortDate.isIn(text)
     }
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
 
     static func isDayLine(_ line: String) -> Bool { isTime(line) && !isFraction(line) && day(ofLine: line) != .unstated }
 
-    static func isMessageLikeATime(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != day(of: line) }
+    static func tellsADay(_ message: String) -> Bool {
+        guard !isTime(message) else { return isDayLine(message) }
+        return time(of: String(message.prefix { !$0.isNewline })).map { day(of: $0) != .unstated } ?? false
+    }
+
+    static func isMessageLikeATime(_ line: String) -> Bool {
+        isTime(line) && (isFraction(line) || day(ofLine: line) != day(of: line))
+    }
 
     static func isDateLine(_ line: String) -> Bool {
         guard isTime(line), !isFraction(line) else { return false }
@@ -111,11 +120,15 @@ enum MessageDates {
     }
 
     static func hasOnlyDateNumbers(_ text: String) -> Bool {
+        guard holdsDigit(text) else { return true }
         var patterns = fullDates + [clock, slashDate]
-        if text.range(of: clock, options: .regularExpression) != nil { patterns.append(shortDate) }
+        if clock.isIn(text) { patterns.append(shortDate) }
         if holdsTimeWord(text) { patterns.append(wordedNumber) }
-        let rest = patterns.reduce(text) { $0.replacingOccurrences(of: $1, with: " ", options: .regularExpression) }
-        return rest.range(of: #"\d"#, options: .regularExpression) == nil
+        return !holdsDigit(patterns.reduce(text) { $1.blanked(in: $0) })
+    }
+
+    private static func holdsDigit(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x30...0x39).contains($0.value) || (0xFF10...0xFF19).contains($0.value) }
     }
 
     private static func holdsTimeWord(_ text: String) -> Bool {
@@ -141,7 +154,7 @@ enum MessageDates {
 
     private static func openingClockTime(_ words: ArraySlice<String>) -> String? {
         words.indices.reversed().lazy.map { words[...$0].joined(separator: " ") }.first { text in
-            guard let clock = text.range(of: clock, options: .regularExpression), isTime(text) else { return false }
+            guard let clock = clock.range(in: text), isTime(text) else { return false }
             let stamp = String(text[clock.lowerBound...])
             return MessageTime.day(of: stamp) == .unstated || namesYear(stamp)
         }

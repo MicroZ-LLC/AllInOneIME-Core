@@ -24,12 +24,11 @@ struct MessageTime: Equatable {
         day = Day(rest)
     }
 
+    private static let hourAlone = LinePattern(#"(?<![\d:.])\d{1,2}(?= ?[ap](?:\.m\.|m(?![a-z])))"#)
+
     static func day(of text: String) -> Day {
         var rest = text.lowercased()
-        if ClockReading.take(from: &rest) == nil {
-            let hour = #"(?<![\d:.])\d{1,2}(?= ?[ap](?:\.m\.|m(?![a-z])))"#
-            rest = rest.replacingOccurrences(of: hour, with: " ", options: .regularExpression)
-        }
+        if ClockReading.take(from: &rest) == nil { rest = hourAlone.blanked(in: rest) }
         _ = Meridiem.take(from: &rest)
         return Day(rest)
     }
@@ -44,9 +43,10 @@ private struct ClockReading {
     let hour: Int
     let minute: Int
 
+    private static let shape = LinePattern(#"(?<!\d)(\d{1,2})[:：](\d{2})(?:[:：]\d{2})?(?!\d)"#)
+
     static func take(from text: inout String) -> ClockReading? {
-        let pattern = #"(?<!\d)(\d{1,2})[:：](\d{2})(?:[:：]\d{2})?(?!\d)"#
-        guard let found = TextMatch(pattern, in: text),
+        guard let found = TextMatch(shape, in: text),
               let hour = found.number(1), let minute = found.number(2), hour < 24, minute < 60 else { return nil }
         text.replaceSubrange(found.range, with: " ")
         return ClockReading(hour: hour, minute: minute)
@@ -56,18 +56,18 @@ private struct ClockReading {
 private enum Meridiem {
     case morning, afternoon, noon, evening
 
-    private static let patterns: [(String, Meridiem)] = [
-        (#"(?<![a-z])a(?:\.m\.|m(?![a-z]))"#, .morning),
-        (#"(?<![a-z])p(?:\.m\.|m(?![a-z]))"#, .afternoon),
-        ("上午|早上|凌晨|午前", .morning),
-        ("下午|傍晚|午後", .afternoon),
-        ("晚上", .evening),
-        ("中午", .noon),
+    private static let patterns: [(LinePattern, Meridiem)] = [
+        (LinePattern(#"(?<![a-z])a(?:\.m\.|m(?![a-z]))"#), .morning),
+        (LinePattern(#"(?<![a-z])p(?:\.m\.|m(?![a-z]))"#), .afternoon),
+        (LinePattern("上午|早上|凌晨|午前"), .morning),
+        (LinePattern("下午|傍晚|午後"), .afternoon),
+        (LinePattern("晚上"), .evening),
+        (LinePattern("中午"), .noon),
     ]
 
     static func take(from text: inout String) -> Meridiem? {
         for (pattern, meridiem) in patterns {
-            guard let range = text.range(of: pattern, options: .regularExpression) else { continue }
+            guard let range = pattern.range(in: text) else { continue }
             text.replaceSubrange(range, with: " ")
             return meridiem
         }
@@ -86,8 +86,10 @@ private enum Meridiem {
 }
 
 extension MessageTime.Day {
+    private static let bracketedWeekday = LinePattern("[(（][月火水木金土日][)）]")
+
     fileprivate init(_ text: String) {
-        let words = text.replacingOccurrences(of: #"[(（][月火水木金土日][)）]"#, with: " ", options: .regularExpression)
+        let words = Self.bracketedWeekday.blanked(in: text)
             .split { $0.isWhitespace || ",，、·[]()（）".contains($0) }.filter { $0 != "at" }
         let normalised = words.joined(separator: " ")
         if normalised.isEmpty {
@@ -136,21 +138,25 @@ extension MessageTime.Day {
         words.filter { weekdays[String($0)] == nil }.joined(separator: " ")
     }
 
+    private static let monthName = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+        + "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?"
+    private static let dayNumber = "(\\d{1,2})(?:st|nd|rd|th)?"
+    private static let yearFirst = LinePattern(#"^(\d{4})(?:[-/.]|年 ?)(\d{1,2})(?:[-/.]|月 ?)(\d{1,2})[日号]?$"#)
+    private static let monthFirst = LinePattern("^\(monthName) ?\(dayNumber)(?: (\\d{4}))?$")
+    private static let dayFirst = LinePattern("^\(dayNumber) \(monthName)(?: (\\d{4}))?$")
+    private static let chineseDay = LinePattern(#"^(\d{1,2})月 ?(\d{1,2})[日号]$"#)
+
     private static func calendarDay(_ text: String) -> MessageTime.Day? {
-        let month = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
-            + "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?"
-        let day = "(\\d{1,2})(?:st|nd|rd|th)?"
-        let yearFirst = #"^(\d{4})(?:[-/.]|年 ?)(\d{1,2})(?:[-/.]|月 ?)(\d{1,2})[日号]?$"#
         if let found = TextMatch(yearFirst, in: text) {
             return dated(year: found.number(1), month: found.number(2), day: found.number(3))
         }
-        if let found = TextMatch("^\(month) ?\(day)(?: (\\d{4}))?$", in: text) {
+        if let found = TextMatch(monthFirst, in: text) {
             return dated(year: found.number(3), month: monthNumber(found.text(1)), day: found.number(2))
         }
-        if let found = TextMatch("^\(day) \(month)(?: (\\d{4}))?$", in: text) {
+        if let found = TextMatch(dayFirst, in: text) {
             return dated(year: found.number(3), month: monthNumber(found.text(2)), day: found.number(1))
         }
-        if let found = TextMatch(#"^(\d{1,2})月 ?(\d{1,2})[日号]$"#, in: text) {
+        if let found = TextMatch(chineseDay, in: text) {
             return dated(year: nil, month: found.number(1), day: found.number(2))
         }
         return nil
@@ -178,10 +184,8 @@ private struct TextMatch {
     let range: Range<String.Index>
     private let groups: [String?]
 
-    init?(_ pattern: String, in text: String) {
-        guard let expression = try? NSRegularExpression(pattern: pattern),
-              let result = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-              let range = Range(result.range, in: text) else { return nil }
+    init?(_ pattern: LinePattern, in text: String) {
+        guard let result = pattern.match(in: text), let range = Range(result.range, in: text) else { return nil }
         self.range = range
         groups = (0..<result.numberOfRanges).map { Range(result.range(at: $0), in: text).map { String(text[$0]) } }
     }

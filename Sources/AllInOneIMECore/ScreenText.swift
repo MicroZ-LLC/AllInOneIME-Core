@@ -185,14 +185,16 @@ public struct ChatTranscript: Equatable, Sendable {
 
     static func isTime(_ text: String) -> Bool { text.count <= 24 && isTimeShaped(text) }
 
+    private static let clockOrDate = LinePattern(#"\d{1,2}[:：]\d{2}|\d{1,4}[/.\-年月]\d{1,2}"#)
+    private static let dayWord = LinePattern(
+        dayWords.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|"))
+    private static let onlyTimeMarks = LinePattern(#"\A[\d:：/.\-,年月日号\s]*\z"#)
+
     private static func isTimeShaped(_ text: String) -> Bool {
-        var rest = text.lowercased()
-        let hasClock = rest.range(of: #"\d{1,2}[:：]\d{2}"#, options: .regularExpression) != nil
-        let hasDate = rest.range(of: #"\d{1,4}[/.\-年月]\d{1,2}"#, options: .regularExpression) != nil
-        for word in dayWords.sorted(by: { $0.count > $1.count }) { rest = rest.replacingOccurrences(of: word, with: " ") }
-        let wordOnly = rest.trimmingCharacters(in: .whitespaces).isEmpty
-        rest = rest.replacingOccurrences(of: #"[\d:：/.\-,年月日号\s]"#, with: "", options: .regularExpression)
-        return rest.isEmpty && (hasClock || hasDate || wordOnly && text.count >= 2)
+        let lowered = text.lowercased()
+        let rest = dayWord.blanked(in: lowered)
+        guard onlyTimeMarks.isIn(rest) else { return false }
+        return clockOrDate.isIn(lowered) || rest.trimmingCharacters(in: .whitespaces).isEmpty && text.count >= 2
     }
 
     static let dayWords: [String] = [
