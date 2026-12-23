@@ -85,7 +85,8 @@ extension InputSession {
         if composer.magicChord?.matches(key, roles: composer.modifierRoles) != true {
             askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
         }
-        if !response.handled, inserted == nil, key.printableText == nil { askCaretOffset(after: key) }
+        guard !response.handled, inserted == nil else { return }
+        if key.printableText == nil { askCaretOffset(after: key) } else { lastTyped.caretOffsetRead.textPutIn() }
     }
 
     func passPasteKeyToApp() {

@@ -118,7 +118,7 @@ extension RewriteStyle {
     public func name(in language: String) -> String {
         let t = InterfaceWords(language: language)
         switch tag {
-        case "POLISH": return t.tr("润色", "Polish", key: "style.polish")
+        case "POLISH": return t.tr("润色", "Polished", key: "style.polish")
         case "CONCISE": return t.tr("简洁", "Concise", key: "style.concise")
         case "FORMAL": return t.tr("正式", "Formal", key: "style.formal")
         case "CASUAL": return t.tr("口语", "Casual", key: "style.casual")

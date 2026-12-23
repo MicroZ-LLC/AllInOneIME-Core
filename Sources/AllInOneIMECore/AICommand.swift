@@ -74,7 +74,7 @@ public enum AICommand {
         if spec.prompts.count > 1 {
             parts.append("Give the translations first, then the versions of the other instructions. A translation's label is only the "
                 + "name of the language it is written in. Every version of the other instructions is in \(spec.input.promptName), the "
-                + "text's own language, never translated, with the label those instructions give it.")
+                + "text's own language, never translated, with the label those instructions give it, in \(label).")
         }
         if !spec.jargon.isEmpty {
             parts.append("Where the instructions ask for jargon, prefer terms from the user's own jargon list below wherever they "
