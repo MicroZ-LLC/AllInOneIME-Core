@@ -586,10 +586,10 @@ public struct ExtensionSourceReview: Equatable, Sendable {
         let enabled = index.enabled(config.disabledExtensions)
         let enabledSnippets = index.enabledSnippets(config.disabledExtensions)
         let hidden = Dictionary(AllInOneIMECore.Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins,
-                                                                      snippets: enabledSnippets)
+                                                                      snippets: enabledSnippets, absent: config.absentAddons)
             .map { ($0.script.id, ScriptCommand.Problem.nameTaken($0.script.name, by: $0.owner)) }, uniquingKeysWith: { (a: ScriptCommand.Problem, _: ScriptCommand.Problem) in a })
         let hiddenSnippets = Dictionary(AllInOneIMECore.Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands,
-                                                                               plugins: plugins)
+                                                                               plugins: plugins, absent: config.absentAddons)
             .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) }, uniquingKeysWith: { (a: ScriptCommand.Problem, _: ScriptCommand.Problem) in a })
         let snippets: [Snippet] = bundle.map { bundle in
             index.snippets.filter { $0.bundle == bundle.name }.map { snippet in

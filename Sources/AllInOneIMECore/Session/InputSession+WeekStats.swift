@@ -58,7 +58,7 @@ extension InputSession {
             let index = services.loadExtensions(config, false)
             return Command.catalog(config.customCommands, plugins: services.plugins(false),
                                    scripts: index.enabled(config.disabledExtensions),
-                                   snippets: index.enabledSnippets(config.disabledExtensions))
+                                   snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons)
                 .contains { $0.name == run.id && WeekStats.CommandSource($0) == .plugin }
         }
     }

@@ -36,12 +36,12 @@ extension Config {
         guard name.count <= 24, name.allSatisfy({ $0.isASCII && $0.isLetter }) else { return .nameNotLetters }
         var renamed = presetCommands
         renamed[preset.rawValue, default: PresetOverride()].name = name
-        return preset.name(in: renamed, custom: customCommands.map(\.name), plugins: plugins) == name ? nil : .nameTaken
+        return preset.name(in: renamed, custom: customCommands.map(\.name), plugins: plugins, absent: absentAddons) == name ? nil : .nameTaken
     }
 
     public func aiCommandProblem(_ command: CustomCommand, editing original: String?, plugins: [String] = []) -> CustomCommand.Problem? {
         if let problem = command.problem(among: CustomCommand.others(than: original, in: customCommands), plugins: plugins,
-                                         unread: unreadCustomCommandNames, trigger: commandTrigger) {
+                                         unread: unreadCustomCommandNames, trigger: commandTrigger, absent: absentAddons) {
             return problem
         }
         let presets = PresetCommand.allCases.map { presetName($0, plugins: plugins) }

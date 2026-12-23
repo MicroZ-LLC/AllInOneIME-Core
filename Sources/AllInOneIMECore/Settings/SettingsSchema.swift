@@ -594,7 +594,7 @@ struct SettingsSchema {
             let state = command.suggestionsState(config, status: suggestionStatuses.first { $0.plugin == key.plugin && $0.source == key.source })
             let detail = [UIText.customKind(command), command.summary].compactMap { $0 }.joined(separator: " · ")
                 + (state.map { "\n" + $0.text } ?? "")
-                + (Command.builtins.contains { $0.name == command.name.lowercased() }
+                + (config.isBuiltinName(command.name)
                    ? "\n" + tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it") : "")
                 + (outcome(Self.testKey("commands.custom", item: command.name)).map { "\n" + Self.shortened($0) } ?? "")
             let test = trials && CommandTrial.offered(command.type) ? [SettingsAction.test] : []
