@@ -6,7 +6,7 @@ import AllInOneIMETestSupport
 @Suite(.serialized)
 struct PyExampleAcceptanceTests {
     static let builtins = ["improve", "translate", "question", "agent", "open", "reply", "note", "reminder", "js", "tasks",
-                           "settings", "imessage", "reportissue", "stats"]
+                           "settings", "reportissue", "stats"]
     static let unknown = "zzqx"
     static let refusal = "AI is off in this app"
 
@@ -113,7 +113,7 @@ struct PyExampleAcceptanceTests {
     }
 
     @Test func n1_theBuiltInsAreTheSpecsListWithoutPy() {
-        #expect(Command.builtins.map(\.name) == Self.builtins, "\(Command.builtins.map(\.name))")
+        #expect(Command.builtins.map(\.name).filter { $0 != Addon079.name } == Self.builtins, "\(Command.builtins.map(\.name))")
         #expect(!Command.catalog([]).contains { $0.name == "py" }, "\(Command.catalog([]).map(\.name))")
         #expect(!Command.off.contains { $0.name == "py" })
         #expect(Command.parse("@py 2**100", in: Command.catalog([])) == nil)

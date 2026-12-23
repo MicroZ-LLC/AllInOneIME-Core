@@ -234,7 +234,8 @@ struct Cleanup079FooterWordsAcceptanceTests {
     func recipients() throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
-        c.commands = Command.catalog([])
+        var cache = CatalogCache()
+        c.commands = cache.catalog(try Addon079.installed(), plugins: [], index: .empty).commands
         _ = c.handleKeyDown(at)
         type("ime", c)
         _ = c.handleKeyDown(tab)

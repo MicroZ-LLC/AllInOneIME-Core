@@ -10,6 +10,7 @@ struct SettingsAssistantAcceptanceTests {
     static let before = ["improve", "translate", "question", "agent", "open", "read", "note", "reminder", "py", "js", "search",
                          "tasks", "settings", "config", "doctor", "imessage", "reportissue"]
     static let deletedLater = ["read", "search", "py"]
+    static let addOns = ["imessage"]
     static let refusal = "AI is off in this app"
 
     func field(commands: [Command] = Command.catalog([]), aiOff: Bool = false) -> Composer {
@@ -138,7 +139,7 @@ struct SettingsAssistantAcceptanceTests {
 
     @Test func r2_theOtherBuiltInsStayInOrder() {
         let names = Command.builtins.map(\.name)
-        let kept = Self.before.filter { !Self.removed.contains($0) && !Self.deletedLater.contains($0) }
+        let kept = Self.before.filter { !Self.removed.contains($0) && !Self.deletedLater.contains($0) && !Self.addOns.contains($0) }
         #expect(names.filter { kept.contains($0) } == kept, "\(names)")
         for name in kept {
             #expect(Command.builtins.filter { $0.name == name }.count == 1, "@\(name)")
@@ -146,10 +147,10 @@ struct SettingsAssistantAcceptanceTests {
         #expect(Command.builtins.contains(.improve) && Command.builtins.contains(.translate) && Command.builtins.contains(.question))
         #expect(Command.builtins.contains(.agent) && Command.builtins.contains(.open) && Command.builtins.contains(.settings))
         #expect(Command.builtins.contains(.js) && Command.builtins.contains(.note))
-        #expect(Command.builtins.contains(.reminder) && Command.builtins.contains(.tasks) && Command.builtins.contains(.imessage))
+        #expect(Command.builtins.contains(.reminder) && Command.builtins.contains(.tasks))
         #expect(Command.builtins.contains(.reportIssue))
         let catalog = Command.catalog([]).map(\.name)
-        let offeredBefore = Self.before.filter { !Self.deletedLater.contains($0) }
+        let offeredBefore = Self.before.filter { !Self.deletedLater.contains($0) && !Self.addOns.contains($0) }
         #expect(catalog.filter { offeredBefore.contains($0) } == offeredBefore.filter { !Self.removed.contains($0) }, "\(catalog)")
         for name in ["improve", "translate", "question", "js", "settings", "note"] {
             #expect(CustomCommand(name: name, type: .prompt, prompt: "x").problem(among: []) == .nameTaken, "@\(name)")
