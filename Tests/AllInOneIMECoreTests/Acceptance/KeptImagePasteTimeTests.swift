@@ -71,7 +71,7 @@ struct KeptImagePasteTimeTests {
             host.press(FakeHost.controlV)
             host.press(FakeHost.down)
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.attachment != nil }, "not read as a screenshot")
+            #expect(host.settle { host.composer.attachment != nil }, "not read as a screenshot")
             #expect(host.imagesPasted.isEmpty)
             expectNoPaste(host)
         }

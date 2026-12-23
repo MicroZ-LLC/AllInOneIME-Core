@@ -145,7 +145,7 @@ struct StartExamplesAcceptanceTests {
                 expectReminderFirst(field, "pinyin and Space")
                 field.host.press(FakeHost.enter)
                 let expected = Suite.reminder(in: Suite.time)
-                #expect(field.host.settle(timeout: 5) { !field.reminders.withLock { $0 }.isEmpty }, "\(trigger): no reminder added")
+                #expect(field.host.settle { !field.reminders.withLock { $0 }.isEmpty }, "\(trigger): no reminder added")
                 let added = field.reminders.withLock { $0 }
                 #expect(added == [expected], "\(trigger): \(added)")
                 let calendar = ReminderParser.localCalendar
@@ -175,7 +175,7 @@ struct StartExamplesAcceptanceTests {
                 field.typeAfterTheKey(Suite.time)
                 expectReminderFirst(field, "characters, English \(english)")
                 field.host.press(FakeHost.enter)
-                #expect(field.host.settle(timeout: 5) { !field.reminders.withLock { $0 }.isEmpty }, "\(trigger): no reminder added")
+                #expect(field.host.settle { !field.reminders.withLock { $0 }.isEmpty }, "\(trigger): no reminder added")
                 #expect(field.reminders.withLock { $0 } == [Suite.reminder(in: Suite.time)])
                 #expect(field.model.requests.isEmpty)
             }
@@ -191,7 +191,7 @@ struct StartExamplesAcceptanceTests {
                 #expect(field.firstIsHighlighted, "\(trigger), English \(english): \(field.texts)")
                 #expect(field.model.requests.isEmpty && field.host.opened.isEmpty, "sent or opened before ⏎")
                 field.host.press(FakeHost.enter)
-                field.host.settle(timeout: 5) { !field.host.opened.isEmpty }
+                field.host.settle { !field.host.opened.isEmpty }
                 #expect(field.host.opened == [Suite.safari.path], "\(trigger), English \(english): \(field.host.opened)")
                 #expect(!field.host.settle(timeout: 0.3) { !field.model.requests.isEmpty }, "an app was sent to the AI")
                 #expect(field.reminders.withLock { $0 }.isEmpty)

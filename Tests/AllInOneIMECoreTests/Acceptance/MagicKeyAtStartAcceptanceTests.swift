@@ -24,13 +24,22 @@ struct MagicKeyAtStartAcceptanceTests {
     final class World: @unchecked Sendable {
         var config: Config
         var lastButton: TimeInterval?
+        private var buttonIsNewest = false
         init(_ config: Config) { self.config = config }
 
         func buttonUsed(within seconds: TimeInterval) -> Bool {
-            lastButton.map { ProcessInfo.processInfo.systemUptime - $0 < seconds } ?? false
+            if buttonIsNewest { return seconds > 0 }
+            return lastButton.map { ProcessInfo.processInfo.systemUptime - $0 < seconds } ?? false
         }
 
         func button() { lastButton = ProcessInfo.processInfo.systemUptime }
+
+        func buttonJustBeforeTheNextKey() {
+            button()
+            buttonIsNewest = true
+        }
+
+        func keyTaken() { buttonIsNewest = false }
     }
 
     enum Field: String, CaseIterable, Sendable, CustomTestStringConvertible {
@@ -102,6 +111,7 @@ struct MagicKeyAtStartAcceptanceTests {
 
         @discardableResult
         func press(_ key: KeyEvent) -> Bool {
+            defer { world.keyTaken() }
             switch field {
             case .macReads, .terminalMacReads: return host.press(key)
             default: return host.press(key, with: told)

@@ -106,7 +106,7 @@ struct OneAtCustomCommandsAcceptanceTests {
                 let before = runs.count
                 field.type(typed)
                 field.press(FakeHost.enter)
-                field.host.settle(timeout: 5) {
+                field.host.settle {
                     !field.model.requests.isEmpty || self.runs.count > before || !field.host.opened.isEmpty
                         || !field.host.document.isEmpty
                 }
@@ -190,7 +190,7 @@ struct OneAtCustomCommandsAcceptanceTests {
 
         func returnSends() -> AppleModelRequest? {
             host.press(FakeHost.enter)
-            host.settle(timeout: 5) { !model.requests.isEmpty }
+            host.settle { !model.requests.isEmpty }
             return model.requests.first
         }
     }
@@ -232,20 +232,20 @@ struct OneAtCustomCommandsAcceptanceTests {
                         if english { picked.type("hello") } else { picked.write(pinyin: "nihao") }
                         picked.press(FakeHost.enter)
                         if name == "formal" {
-                            #expect(picked.host.settle(timeout: 5) { !picked.model.requests.isEmpty })
+                            #expect(picked.host.settle { !picked.model.requests.isEmpty })
                         } else {
-                            #expect(picked.host.settle(timeout: 5) { world.runs.count == 1 }, "\(world.runs)")
+                            #expect(picked.host.settle { world.runs.count == 1 }, "\(world.runs)")
                         }
                         let byName = world.field(english: english)
                         byName.type(trigger + name + " ")
                         if english { byName.type("hello") } else { byName.write(pinyin: "nihao") }
                         byName.press(FakeHost.enter)
                         if name == "formal" {
-                            #expect(byName.host.settle(timeout: 5) { !byName.model.requests.isEmpty })
+                            #expect(byName.host.settle { !byName.model.requests.isEmpty })
                             #expect(picked.model.requests.first == byName.model.requests.first,
                                     "\(trigger), \(name): \(world.requests.map(\.prompt))")
                         } else {
-                            #expect(byName.host.settle(timeout: 5) { world.runs.count == 2 }, "\(world.runs)")
+                            #expect(byName.host.settle { world.runs.count == 2 }, "\(world.runs)")
                             if world.runs.count == 2 {
                                 let input = english ? "hello" : "nihao"
                                 #expect(world.runs[0] == world.runs[1] && world.runs[0].contains(input),
@@ -314,16 +314,16 @@ struct OneAtCustomCommandsAcceptanceTests {
             let shout = world.field(english: true)
             shout.type("@shout hello")
             shout.press(FakeHost.enter)
-            #expect(shout.host.settle(timeout: 5) { world.runs == ["shout hello"] }, "\(world.runs)")
+            #expect(shout.host.settle { world.runs == ["shout hello"] }, "\(world.runs)")
             let sh = world.field(english: true)
             sh.type("@sh ls -la")
             sh.press(FakeHost.enter)
-            #expect(sh.host.settle(timeout: 5) { world.runs.last == "terminal zsh -c ls -la" }, "\(world.runs)")
+            #expect(sh.host.settle { world.runs.last == "terminal zsh -c ls -la" }, "\(world.runs)")
             let google = world.field(english: true)
             google.type("@google swift testing")
             google.press(FakeHost.enter)
             let address = LinkTemplate.url(Suite.google.url ?? "", input: "swift testing")?.absoluteString
-            #expect(address != nil && google.host.settle(timeout: 5) { google.host.opened == [address ?? ""] },
+            #expect(address != nil && google.host.settle { google.host.opened == [address ?? ""] },
                     "\(google.host.opened)")
             let sig = world.field(english: true)
             sig.type("@sig")
@@ -347,16 +347,16 @@ struct OneAtCustomCommandsAcceptanceTests {
             let wordcount = world.field(english: true)
             wordcount.type("@wordcount hello world")
             wordcount.press(FakeHost.enter)
-            #expect(wordcount.host.settle(timeout: 5) { world.runs == ["wordcount hello world"] }, "\(world.runs)")
+            #expect(wordcount.host.settle { world.runs == ["wordcount hello world"] }, "\(world.runs)")
             let tweet = world.field(english: true)
             tweet.type("@tweet hello")
             tweet.press(FakeHost.enter)
             let address = LinkTemplate.url(Suite.tweet.manifest.url ?? "", input: "hello")?.absoluteString
-            #expect(address != nil && tweet.host.settle(timeout: 5) { tweet.host.opened == [address ?? ""] }, "\(tweet.host.opened)")
+            #expect(address != nil && tweet.host.settle { tweet.host.opened == [address ?? ""] }, "\(tweet.host.opened)")
             let script = world.field(english: true)
             script.type("@tsconv 1700000000")
             script.press(FakeHost.enter)
-            #expect(script.host.settle(timeout: 5) { world.runs.last == "tsconv 1700000000" }, "\(world.runs)")
+            #expect(script.host.settle { world.runs.last == "tsconv 1700000000" }, "\(world.runs)")
         }
     }
 

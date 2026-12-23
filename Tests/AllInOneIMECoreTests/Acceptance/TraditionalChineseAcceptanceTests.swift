@@ -656,7 +656,7 @@ struct TraditionalChineseAcceptanceTests {
                 world.pick("reply", in: field)
                 field.clipboard = .image(TCA.png)
                 field.press(FakeHost.controlV)
-                #expect(field.settle(timeout: 5) { !recognizer.languages.isEmpty }, "\(characters): the screenshot wasn't read")
+                #expect(field.settle { !recognizer.languages.isEmpty }, "\(characters): the screenshot wasn't read")
                 #expect(recognizer.languages.first?.first == first, "\(characters): \(recognizer.languages)")
             }
         }

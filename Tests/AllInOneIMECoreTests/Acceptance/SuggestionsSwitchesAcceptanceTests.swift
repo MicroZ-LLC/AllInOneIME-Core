@@ -182,7 +182,7 @@ struct SuggestionsSwitchesAcceptanceTests {
             world.clock.advance(24 * 3600)
             field.fireTimers()
             field.type(" #qzxv")
-            field.settle(timeout: 1) { world.runtime.loads.count == 2 }
+            field.settle { world.runtime.loads.count == 2 }
             field.idle()
             let lines = heard.withLock { $0 }
             for secret in ["qzxv", "Quokka", "zebra", "Wombat", "lantern", "octo-org", "exampletoken", "ghp_"] {

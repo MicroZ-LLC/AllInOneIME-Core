@@ -92,7 +92,7 @@ struct WeekStatsCharactersTests {
             let ai = host(stats, english: true)
             ai.type("@please improve this sentence")
             ai.press(FakeHost.enter)
-            #expect(ai.settle(timeout: 5) { stats.snapshot(for: .current).commandCount >= 2 && ai.composer.phase == .choosing })
+            #expect(ai.settle { stats.snapshot(for: .current).commandCount >= 2 && ai.composer.phase == .choosing })
             ai.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift))
             #expect(!ai.document.isEmpty)
 
@@ -118,7 +118,7 @@ struct WeekStatsCharactersTests {
             #expect(stats.snapshot(for: .current).charactersTyped == 8)
             clock.advance(0.2)
             field.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            #expect(field.settle(timeout: 5) { field.ghost == "ld, how are you?" })
+            #expect(field.settle { field.ghost == "ld, how are you?" })
             clock.advance(0.5)
             #expect(field.press(FakeHost.tab))
             #expect(field.document == "Hello world, how are you?")

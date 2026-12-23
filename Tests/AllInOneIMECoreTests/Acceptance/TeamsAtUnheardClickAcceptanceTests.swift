@@ -42,7 +42,7 @@ struct TeamsAtUnheardClickAcceptanceTests {
         }
         Thread.sleep(forTimeInterval: LastTyped.clickLetGo + 0.1)
         for (trigger, typist) in typists {
-            typist.rig.world.button()
+            typist.rig.world.buttonJustBeforeTheNextKey()
             #expect(endsWithItsOwn(typist, trigger),
                     "\(field), \(shows): hello, away, a click, back, \(LastTyped.clickLetGo + 0.1) s, a click, ⌫ x5 \(trigger): \(typist.state)")
         }
@@ -80,7 +80,7 @@ struct TeamsAtUnheardClickAcceptanceTests {
         for trigger in Magic.allTriggers {
             let typist = try typed(field, shows, trigger: trigger)
             typist.host.session.services.buttonUsedWithin = nil
-            typist.rig.world.button()
+            typist.rig.world.buttonJustBeforeTheNextKey()
             #expect(endsWithItsOwn(typist, trigger), "\(field), \(shows): hello, a click (no button teller), ⌫ x5 \(trigger): \(typist.state)")
         }
     }
@@ -103,7 +103,7 @@ struct TeamsAtUnheardClickAcceptanceTests {
     func aButtonTellerAButtonEndsTheRun(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
             let typist = try typed(field, shows, trigger: trigger)
-            typist.rig.world.button()
+            typist.rig.world.buttonJustBeforeTheNextKey()
             #expect(endsWithItsOwn(typist, trigger), "\(field), \(shows): hello, a click (button teller), ⌫ x5 \(trigger): \(typist.state)")
         }
     }

@@ -65,8 +65,12 @@ struct TeamsAtLoopCAcceptanceTests {
         typist.rig.world.button()
         TeamsAt.takeFocus(typist)
         try #require(!typist.host.caretOffsetReads.isEmpty, "the premise (a read is asked as the field takes the focus): \(typist.state)")
-        if wait > 0 { Thread.sleep(forTimeInterval: wait) }
-        typist.rig.world.button()
+        guard wait > 0 else {
+            typist.rig.world.button()
+            return typist
+        }
+        Thread.sleep(forTimeInterval: wait)
+        typist.rig.world.buttonJustBeforeTheNextKey()
         return typist
     }
 
@@ -123,7 +127,7 @@ struct TeamsAtLoopCAcceptanceTests {
         typist.type("a")
         typist.backspace()
         try #require(!typist.host.caretOffsetReads.isEmpty, "the premise (a read was asked at the ⌫): \(typist.state)")
-        typist.rig.world.button()
+        typist.rig.world.buttonJustBeforeTheNextKey()
         typist.magicKey()
         #expect(TeamsAt.typedItsOwn(typist, "@", .english) && typist.host.document.hasPrefix("测试"),
                 "\(field), \(shows): 测试 told, a ⌫, answer 0, a button, @: \(typist.state)")
