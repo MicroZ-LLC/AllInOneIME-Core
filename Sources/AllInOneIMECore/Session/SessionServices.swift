@@ -43,6 +43,7 @@ public struct SessionServices {
     public var page: (_ app: String?) -> PageSource? = { _ in nil }
     public var frontContext: ((_ app: String?) -> (@Sendable () throws -> FrontContext?)?)?
     public var frontContextAllowed: () -> Bool = { true }
+    public var recentMessages: (_ app: String?) -> Autocomplete.MessagesReader? = { _ in nil }
     public var wakesTree: (_ app: String?) -> Bool = { _ in false }
     public var staleAfterBackspace: (_ app: String?) -> Bool = { _ in false }
     public var frontPause: TimeInterval = FrontPointer.pause

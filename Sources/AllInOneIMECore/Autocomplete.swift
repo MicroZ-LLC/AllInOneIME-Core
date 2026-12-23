@@ -88,10 +88,12 @@ public enum Autocomplete {
     public struct Context: Equatable, Sendable {
         public var before: String
         public var after: String
+        public var messages: [ChatTranscript.Message]
 
-        public init(before: String, after: String = "") {
+        public init(before: String, after: String = "", messages: [ChatTranscript.Message] = []) {
             self.before = before
             self.after = after
+            self.messages = messages
         }
     }
 
@@ -843,13 +845,15 @@ extension Autocomplete {
         public var route: Route
         public var inputTokens: Int?
         public var outputTokens: Int?
+        public var messages: Int
 
-        public init(text: String?, before: String, route: Route, inputTokens: Int? = nil, outputTokens: Int? = nil) {
+        public init(text: String?, before: String, route: Route, inputTokens: Int? = nil, outputTokens: Int? = nil, messages: Int = 0) {
             self.text = text
             self.before = before
             self.route = route
             self.inputTokens = inputTokens
             self.outputTokens = outputTokens
+            self.messages = messages
         }
     }
 }
