@@ -12,6 +12,15 @@ extension InputSession {
         return true
     }
 
+    func makeEnglishWords(_ englishWords: EnglishWordsEngine, _ config: Config) {
+        englishWords.fuzzyPinyin = config.fuzzyPinyin
+        let jargon = services.jargon(config)
+        let madeOf = EnglishWordsEngine.Words.madeOf(config, jargon: jargon)
+        guard madeOf != englishWordsMadeOf else { return }
+        englishWordsMadeOf = madeOf
+        englishWords.made = EnglishWordsEngine.Words.ahead(for: madeOf) ?? EnglishWordsEngine.Words(EnglishWords.offered(config, jargon: jargon))
+    }
+
     func learnHeldEnglishWords(_ config: Config) {
         guard let englishWords, !services.englishWordsHeld.isEmpty else { return }
         for (typed, app) in services.englishWordsHeld.take()
