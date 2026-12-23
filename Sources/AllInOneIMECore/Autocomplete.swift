@@ -140,7 +140,7 @@ public enum Autocomplete {
         return tokens(line).filter { $0.contains(where: \.isLetter) }.count >= 2 ? line : String(before.suffix(200))
     }
 
-    public static func trimmed(_ raw: String, before: String, after: String = "") -> String? {
+    public static func trimmed(_ raw: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
         var text = unwrapped(raw)
         if let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
             .map(\.count).max() {
@@ -153,7 +153,7 @@ public enum Autocomplete {
         line = line.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy(KeyEvent.isPrintable) }
         line = stripQuotes(line)
         if line.contains(where: \.isWideLetter), !languageText(before).contains(where: \.isWideLetter) { return nil }
-        if saysTheEndAgain(line, before: before) || speaksOfItsOwnTask(line) { return nil }
+        if saysTheEndAgain(line, before: before) || !onDevice && isARemark(line, in: raw) { return nil }
         line = droppingEcho(line, before: before)
         line = droppingUnfinishedWord(line, before: before)
         if copiesWhatFollows(line, after: after) { return nil }
@@ -860,7 +860,7 @@ extension Converter {
             if Autocomplete.isEnough(text, inForm: route != .onDevice) { break }
         }
         try Task.checkCancellation()
-        let restored = Autocomplete.trimmed(text, before: sent.before, after: sent.after).map { redaction?.restore($0) ?? $0 }
+        let restored = Autocomplete.trimmed(text, before: sent.before, after: sent.after, onDevice: route == .onDevice).map { redaction?.restore($0) ?? $0 }
         let shown = restored.flatMap { AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil }
         return Autocomplete.Answer(text: shown, before: context.before, route: route,
                                    inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens)

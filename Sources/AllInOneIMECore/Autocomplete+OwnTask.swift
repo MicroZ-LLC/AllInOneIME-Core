@@ -1,6 +1,8 @@
 import Foundation
 
 extension Autocomplete {
+    static func isARemark(_ line: String, in raw: String) -> Bool { !raw.contains(opening) && speaksOfItsOwnTask(line) }
+
     static func speaksOfItsOwnTask(_ line: String) -> Bool {
         ownTask?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
     }
