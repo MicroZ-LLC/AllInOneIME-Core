@@ -146,9 +146,7 @@ public enum Autocomplete {
             text.removeLast(cut)
         }
         text = behindRepeatedLines(text, before: before)
-        guard !thinksAloudInATag(raw, before: before), let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
-            !$0.trimmingCharacters(in: .whitespaces).isEmpty
-        }) else { return nil }
+        guard !thinksAloudInATag(raw, before: before), let first = firstLine(of: text) else { return nil }
         var line = String(first).replacingOccurrences(of: "\t", with: " ")
         line = line.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy(KeyEvent.isPrintable) }
         line = stripQuotes(line)
@@ -163,7 +161,7 @@ public enum Autocomplete {
         } else if needsSpace(line, before: before) {
             line = " " + line
         }
-        line = cutBehindTheListMarker(line, before: before)
+        line = cut(line)
         while line.last == " " { line.removeLast() }
         if copiesWhatWentBefore(line, before: before) { return nil }
         guard line.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }

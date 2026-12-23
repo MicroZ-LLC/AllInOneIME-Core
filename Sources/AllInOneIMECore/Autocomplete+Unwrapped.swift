@@ -56,22 +56,22 @@ extension Autocomplete {
         if inForm, !opens(raw) || holdsAThoughtsTag(raw) { return false }
         guard let told = Self.answer(in: raw), let text = behindTheEcho(told, before: before) else { return false }
         if text.contains(where: \.isNewline) { return true }
-        let said = String(text.dropFirst(listMarker(of: text, before: before).count))
-        if let end = sentenceEnd(in: said), end < said.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) { return true }
-        return words(in: said) > maxWords || said.filter(\.isWide).count > maxWideCharacters
+        if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) { return true }
+        return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
     }
 
-    static func cutBehindTheListMarker(_ line: String, before: String) -> String {
-        let marker = listMarker(of: line, before: before)
-        return marker + cut(String(line.dropFirst(marker.count)))
+    static func firstLine(of text: String) -> Substring? {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard let first = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty }) else { return nil }
+        return first > 0 && startsAListItem(lines[first]) ? nil : lines[first]
     }
 
-    private static func listMarker(of line: String, before: String) -> Substring {
-        guard before.reversed().prefix(while: { !$0.isNewline }).allSatisfy(\.isWhitespace) else { return "" }
-        let number = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber) }
-        guard number.count == 1 || number.count == 2 && number.allSatisfy(\.isNumber), line.dropFirst(number.count).hasPrefix(". ")
-        else { return "" }
-        return line.prefix(number.count + 2)
+    private static func startsAListItem(_ line: Substring) -> Bool {
+        let line = line.drop(while: \.isWhitespace), number = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        let rest = line.dropFirst(number.count), isANumber = !number.isEmpty && number.allSatisfy(\.isNumber)
+        guard number.count < 2 || number.count == 2 && isANumber, let mark = rest.first else { return false }
+        if isANumber, mark == "、" { return true }
+        return (number.isEmpty ? "-*•·" : ".)").contains(mark) && rest.dropFirst().first?.isWhitespace ?? true
     }
 
     private static func behindTheEcho(_ told: String, before: String) -> String? {
