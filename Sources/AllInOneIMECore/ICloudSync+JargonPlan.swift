@@ -70,7 +70,8 @@ extension ICloudSync.Plan {
     mutating func markJargonUpload(_ sides: ICloudSync.JargonSides) {
         let key = ICloudSync.jargonKey
         guard let upload = outgoing[key], !upload.stamp.isJoining, upload.stamp != sides.record?.stamp else { return }
-        let uploads = sides.uploadsIncluded(merging: merges[key] != nil)
+        let seen = sides.uploadsIncluded(merging: merges[key] != nil)
+        let uploads = seen.isEmpty ? [upload.stamp.by: upload.stamp.modified] : seen
         outgoing[key]?.olderUploads = uploads
         entries[key]?.olderUploads = uploads
     }
