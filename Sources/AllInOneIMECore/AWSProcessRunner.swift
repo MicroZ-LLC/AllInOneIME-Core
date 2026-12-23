@@ -101,7 +101,7 @@ public enum AWSProcessRunner {
                     repeat {
                         let chunk = handle.availableData
                         if chunk.isEmpty {
-                            handle.readabilityHandler = nil
+                            withExtendedLifetime(pipe) { handle.readabilityHandler = nil }
                             pipes.leave()
                             return
                         }
