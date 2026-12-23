@@ -1,8 +1,15 @@
 import Foundation
 
 extension InputSession {
+    var caretOffsetIsAsked: Bool { services.staleAfterBackspace(currentField.app) || services.emptiedUnseen(currentField.app) }
+
+    func askCaretOffset(after key: KeyEvent) {
+        guard key.key == .enter || key.key == .keypadEnter || services.staleAfterBackspace(currentField.app) else { return }
+        askCaretOffset()
+    }
+
     func askCaretOffset(click: Bool = false, atFocus: Bool = false) {
-        guard services.staleAfterBackspace(currentField.app), !fieldTextStaysHere, !secureInputActive(), passwordField != .yes,
+        guard caretOffsetIsAsked, !fieldTextStaysHere, !secureInputActive(), passwordField != .yes,
               atFocus || passwordField == .no || lastTyped.caretOffsetRead.secureOff else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let id = lastTyped.caretOffsetRead.ask(focus: fieldSession, at: now, click: click, atFocus: atFocus,

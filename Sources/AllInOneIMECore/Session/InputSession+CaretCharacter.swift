@@ -81,7 +81,7 @@ extension InputSession {
         if composer.magicChord?.matches(key, roles: composer.modifierRoles) != true {
             askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
         }
-        if !response.handled, inserted == nil, key.printableText == nil { askCaretOffset() }
+        if !response.handled, inserted == nil, key.printableText == nil { askCaretOffset(after: key) }
     }
 
     func passPasteKeyToApp() {
@@ -167,7 +167,7 @@ extension InputSession {
     }
 
     private func emptyByAccessibility() -> Bool {
-        guard services.staleAfterBackspace(currentField.app) else { return false }
+        guard caretOffsetIsAsked else { return false }
         return lastTyped.caretOffsetRead.current(focus: fieldSession, now: ProcessInfo.processInfo.systemUptime,
                                                  moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) }) == 0
     }
