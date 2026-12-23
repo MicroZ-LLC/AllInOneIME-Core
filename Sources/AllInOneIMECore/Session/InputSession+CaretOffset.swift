@@ -4,7 +4,8 @@ extension InputSession {
     var caretOffsetIsAsked: Bool { services.staleAfterBackspace(currentField.app) || services.emptiedUnseen(currentField.app) }
 
     func askCaretOffset(after key: KeyEvent) {
-        guard key.key == .enter || key.key == .keypadEnter || services.staleAfterBackspace(currentField.app) else { return }
+        guard key.key == .enter || key.key == .keypadEnter || lastTyped.caretOffsetRead.asksOn
+            || services.staleAfterBackspace(currentField.app) else { return }
         askCaretOffset()
     }
 
