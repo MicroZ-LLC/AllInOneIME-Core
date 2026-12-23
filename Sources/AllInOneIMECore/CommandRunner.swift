@@ -139,6 +139,10 @@ public enum CommandRunner {
     static let streamInterval: Double = 0.1
     public static let stopGrace: Double = 0.5
 
+    private static let liveRunRegistry = RunRegistry()
+    private static let liveFeederRegistry = RunRegistry()
+    static func liveRuns(argvContaining token: String) -> Int { liveRunRegistry.count(argvContaining: token) }
+    static func liveFeeders(argvContaining token: String) -> Int { liveFeederRegistry.count(argvContaining: token) }
     private static let running = Locked(initialState: [ObjectIdentifier: any LaunchedProcess]())
 
     public static func stopAll(grace: Double = stopGrace) {
@@ -246,8 +250,6 @@ public enum CommandRunner {
         private var lastStreamed = ContinuousClock.now
         private var streamPending = false
         private let pipes = DispatchGroup()
-        private var openReads: [ObjectIdentifier: FileHandle] = [:]
-        private var inputFeeder: InputFeeder?
 
         init(launch: Launch, continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation, exit: ProgramExit? = nil) {
             self.launch = launch
@@ -292,10 +294,12 @@ public enum CommandRunner {
             do {
                 let process = try processes.launch(spec)
                 lock.lock()
-                if !finished { self.process = process }
                 let stopped = cancelled, pending = pendingStop
                 pendingStop = nil
-                if !finished { CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = process } }
+                if !finished {
+                    self.process = process
+                    CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = process }
+                }
                 lock.unlock()
                 if stopped {
                     stop(nil)
@@ -303,38 +307,38 @@ public enum CommandRunner {
                     stop(pending)
                 }
             } catch {
-                stopReading()
+                stdout.fileHandleForReading.readabilityHandler = nil
+                stderr.fileHandleForReading.readabilityHandler = nil
                 exit?.signal()
                 continuation.finish(throwing: CommandRunner.launchFailure(error, program: program))
                 return
             }
-            let feeder = InputFeeder(stdin.fileHandleForWriting, text: launch.stdin, argv: argv)
-            lock.lock()
-            if !finished { inputFeeder = feeder }
-            let dropped = finished && (cancelled || stopReason != nil)
-            lock.unlock()
-            if dropped { feeder.cancel() }
+            let text = launch.stdin
+            CommandRunner.liveFeederRegistry.add(stdin, argv: argv)
+            DispatchQueue.global().async {
+                if let text { try? stdin.fileHandleForWriting.write(contentsOf: Data(text.utf8)) }
+                try? stdin.fileHandleForWriting.close()
+                CommandRunner.liveFeederRegistry.remove(stdin)
+            }
             let timeout = max(launch.timeout, 0.1)
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.stop(.timedOut(timeout)) }
         }
 
         func cancel() {
             lock.lock()
-            if !finished { cancelled = true }
+            cancelled = true
             lock.unlock()
             stop(nil)
         }
 
         private func capture(_ pipe: Pipe, into append: @escaping @Sendable (Run, Data) -> Void) {
             pipes.enter()
-            lock.lock()
-            openReads[ObjectIdentifier(pipe.fileHandleForReading)] = pipe.fileHandleForReading
-            lock.unlock()
             pipe.fileHandleForReading.readabilityHandler = { [self] handle in
                 repeat {
                     let chunk = handle.availableData
                     if chunk.isEmpty {
-                        stopReading(handle)
+                        handle.readabilityHandler = nil
+                        pipes.leave()
                         return
                     }
                     lock.lock()
@@ -359,26 +363,6 @@ public enum CommandRunner {
             }
         }
 
-        private func stopReading(_ ended: FileHandle) {
-            lock.lock()
-            let wasReading = openReads.removeValue(forKey: ObjectIdentifier(ended)) != nil
-            lock.unlock()
-            if wasReading { stopped(ended) }
-        }
-
-        private func stopReading() {
-            lock.lock()
-            let reading = openReads.values
-            openReads = [:]
-            lock.unlock()
-            reading.forEach(stopped)
-        }
-
-        private func stopped(_ handle: FileHandle) {
-            handle.readabilityHandler = nil
-            pipes.leave()
-        }
-
         private func stop(_ reason: RunError?) {
             lock.lock()
             let process = process
@@ -401,16 +385,7 @@ public enum CommandRunner {
             self.process = nil
             CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = nil }
             let reason = stopReason, output = output, errors = errors, cancelled = cancelled
-            let leftOpen = Array(openReads.values)
-            openReads = [:]
-            let feeder = inputFeeder
-            inputFeeder = nil
             lock.unlock()
-            if cancelled || reason != nil { feeder?.cancel() }
-            leftOpen.forEach { handle in
-                handle.drainAndDrop()
-                pipes.leave()
-            }
             let status = process.terminationStatus
             if cancelled { return continuation.finish() }
             if let reason { return continuation.finish(throwing: reason) }
@@ -430,5 +405,16 @@ public enum CommandRunner {
                                                 firstTokenLatency: nil, fromCache: false))
             continuation.finish()
         }
+    }
+}
+
+extension FileHandle {
+    var hasMoreToRead: Bool {
+        #if canImport(Glibc) || canImport(Musl)
+        var pipe = pollfd(fd: fileDescriptor, events: Int16(POLLIN), revents: 0)
+        return poll(&pipe, 1, 0) > 0
+        #else
+        return false
+        #endif
     }
 }

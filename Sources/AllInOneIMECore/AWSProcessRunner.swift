@@ -77,8 +77,6 @@ public enum AWSProcessRunner {
         private var timedOut = false, finished = false, started = false, cancelled = false
         private var continuation: CheckedContinuation<AWSProcessResult, Error>?
         private var timeout: TimeInterval = 60
-        private var openReads: [ObjectIdentifier: FileHandle] = [:]
-        private let pipes = DispatchGroup()
 
         init(argv: [String]) {
             AWSProcessRunner.liveRunRegistry.add(self, argv: argv)
@@ -86,35 +84,6 @@ public enum AWSProcessRunner {
 
         deinit {
             AWSProcessRunner.liveRunRegistry.remove(self)
-        }
-
-        private func capture(_ pipe: Pipe, isOutput: Bool) {
-            pipes.enter()
-            lock.lock()
-            openReads[ObjectIdentifier(pipe.fileHandleForReading)] = pipe.fileHandleForReading
-            lock.unlock()
-            pipe.fileHandleForReading.readabilityHandler = { [self] handle in
-                repeat {
-                    let chunk = handle.availableData
-                    if chunk.isEmpty {
-                        lock.lock()
-                        let wasReading = openReads.removeValue(forKey: ObjectIdentifier(handle)) != nil
-                        lock.unlock()
-                        if wasReading {
-                            handle.readabilityHandler = nil
-                            pipes.leave()
-                        }
-                        return
-                    }
-                    lock.lock()
-                    if isOutput {
-                        if output.count < AWSProcessRunner.maxOutput { output.append(chunk.prefix(AWSProcessRunner.maxOutput - output.count)) }
-                    } else if errors.count < AWSProcessRunner.maxOutput {
-                        errors.append(chunk.prefix(AWSProcessRunner.maxOutput - errors.count))
-                    }
-                    lock.unlock()
-                } while handle.hasMoreToRead
-            }
         }
 
         func start(_ url: URL, _ request: AWSProcessRequest, _ continuation: CheckedContinuation<AWSProcessResult, Error>) {
@@ -125,8 +94,27 @@ public enum AWSProcessRunner {
             lock.unlock()
             if skip { return finish(CancellationError()) }
             let stdout = Pipe(), stderr = Pipe()
-            capture(stdout, isOutput: true)
-            capture(stderr, isOutput: false)
+            let pipes = DispatchGroup()
+            for (pipe, isOutput) in [(stdout, true), (stderr, false)] {
+                pipes.enter()
+                pipe.fileHandleForReading.readabilityHandler = { [self] handle in
+                    repeat {
+                        let chunk = handle.availableData
+                        if chunk.isEmpty {
+                            handle.readabilityHandler = nil
+                            pipes.leave()
+                            return
+                        }
+                        lock.lock()
+                        if isOutput {
+                            if output.count < AWSProcessRunner.maxOutput { output.append(chunk.prefix(AWSProcessRunner.maxOutput - output.count)) }
+                        } else if errors.count < AWSProcessRunner.maxOutput {
+                            errors.append(chunk.prefix(AWSProcessRunner.maxOutput - errors.count))
+                        }
+                        lock.unlock()
+                    } while handle.hasMoreToRead
+                }
+            }
             let spec = LaunchSpec(executable: url, arguments: Array(request.arguments.dropFirst()), environment: request.environment,
                                   directory: request.directory, standardInput: .null, standardOutput: .pipe(stdout),
                                   standardError: .pipe(stderr)) { [self] process in
@@ -139,15 +127,8 @@ public enum AWSProcessRunner {
             do {
                 process = try processes.launch(spec)
             } catch {
-                lock.lock()
-                let reading = Array(openReads.values)
-                openReads = [:]
-                lock.unlock()
-                for handle in reading {
-                    handle.readabilityHandler = nil
-                    pipes.leave()
-                    try? handle.close()
-                }
+                stdout.fileHandleForReading.readabilityHandler = nil
+                stderr.fileHandleForReading.readabilityHandler = nil
                 return finish(AWSProcessError.notFound(request.arguments.first ?? ""))
             }
             lock.lock()
@@ -187,13 +168,7 @@ public enum AWSProcessRunner {
             self.continuation = nil
             process = nil
             let (output, errors, timedOut, cancelled, timeout) = (output, errors, timedOut, cancelled, timeout)
-            let leftOpen = Array(openReads.values)
-            openReads = [:]
             lock.unlock()
-            leftOpen.forEach { handle in
-                handle.drainAndDrop()
-                pipes.leave()
-            }
             if let error { return continuation.resume(throwing: error) }
             if cancelled { return continuation.resume(throwing: CancellationError()) }
             if timedOut { return continuation.resume(throwing: AWSProcessError.timedOut(timeout)) }

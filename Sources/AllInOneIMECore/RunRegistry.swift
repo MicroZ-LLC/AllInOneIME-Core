@@ -13,9 +13,3 @@ final class RunRegistry: @unchecked Sendable {
         runs.withLock { $0.values.filter { $0.contains { $0.contains(token) } }.count }
     }
 }
-
-extension CommandRunner {
-    static let liveRunRegistry = RunRegistry()
-    static func liveRuns(argvContaining token: String) -> Int { liveRunRegistry.count(argvContaining: token) }
-    static func liveFeeders(argvContaining token: String) -> Int { InputFeeder.live(argvContaining: token) }
-}

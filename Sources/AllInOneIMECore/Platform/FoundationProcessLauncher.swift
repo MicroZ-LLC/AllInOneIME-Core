@@ -39,7 +39,7 @@ public struct FoundationProcessLauncher: ProcessLauncher {
             outcome.withLock { $0 = Result { try body() } }
             finished.signal()
         }
-        // swiftlint:disable:next blocking_call
+        // swiftlint:disable:next blocking_call - the thread that starts the program, never main
         finished.wait()
         return try outcome.withLock { $0 }.get()
     }
