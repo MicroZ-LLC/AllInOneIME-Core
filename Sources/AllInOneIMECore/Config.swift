@@ -39,9 +39,10 @@ public struct Config: Codable, Equatable, Sendable {
     public var voiceLimitMinutes = Config.defaultVoiceLimitMinutes
     public var jargonFile: String?
     public var actionKey: ActionKey
-    public var commandTrigger: String = "@" {
-        didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" }
-    }
+    public var commandTrigger: String = "@" { didSet { commandTrigger = Self.validCommandTrigger(commandTrigger) ? commandTrigger : "@" } }
+
+    public var magicChord: KeyShortcut?
+    public var commandTriggerOn: Bool { magicChord == nil }
 
     public var uiLanguage: String?
     public var customCommands: [CustomCommand]
@@ -89,6 +90,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var switchKey: SwitchKey
     public var checkForUpdates: Bool
     public var notifiesUpdates: Bool
+    public var installsUpdates: Bool = true
     public var sendsInstallID: Bool
     public var useSelection: Bool
     public var appProfiles: [String: AppProfile]
@@ -219,9 +221,9 @@ public struct Config: Codable, Equatable, Sendable {
         case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
-        case switchKey
+        case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
-        case checkForUpdates, notifiesUpdates, sendsInstallID, useSelection, appProfiles
+        case checkForUpdates, notifiesUpdates, installsUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
         case redaction
         case autocomplete
@@ -259,8 +261,7 @@ public struct Config: Codable, Equatable, Sendable {
         (voiceInput, voiceLimitMinutes) = try Self.decodeVoice(c, default: d)
         jargonFile = try c.decodeIfPresent(String.self, forKey: .jargonFile)
         actionKey = (try? c.decodeIfPresent(ActionKey.self, forKey: .actionKey)).flatMap { $0 } ?? d.actionKey
-        let trigger = (try? c.decodeIfPresent(String.self, forKey: .commandTrigger)).flatMap { $0 } ?? "@"
-        commandTrigger = Self.validCommandTrigger(trigger) ? trigger : "@"
+        (commandTrigger, magicChord) = Self.decodeMagicKey(c)
         uiLanguage = (try? c.decodeIfPresent(String.self, forKey: .uiLanguage)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
@@ -309,8 +310,7 @@ public struct Config: Codable, Equatable, Sendable {
         typeOutMistakes = try c.decodeIfPresent(Bool.self, forKey: .typeOutMistakes) ?? d.typeOutMistakes
         (candidateLayout, keyHints, textReplacements) = try Self.decodePanel(c, default: d)
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
-        checkForUpdates = try c.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? d.checkForUpdates
-        notifiesUpdates = try c.decodeIfPresent(Bool.self, forKey: .notifiesUpdates) ?? d.notifiesUpdates
+        (checkForUpdates, notifiesUpdates, installsUpdates) = try Self.decodeUpdates(c, default: d)
         sendsInstallID = try c.decodeIfPresent(Bool.self, forKey: .sendsInstallID) ?? d.sendsInstallID
         useSelection = try c.decodeIfPresent(Bool.self, forKey: .useSelection) ?? d.useSelection
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
@@ -436,7 +436,7 @@ public struct Config: Codable, Equatable, Sendable {
         try encodeVoice(into: &c)
         try c.encode(jargonFile, forKey: .jargonFile)
         try c.encode(actionKey, forKey: .actionKey)
-        if commandTrigger != "@" { try c.encode(commandTrigger, forKey: .commandTrigger) }
+        try encodeMagicKey(into: &c)
         try c.encode(uiLanguage, forKey: .uiLanguage)
         var commands = c.nestedUnkeyedContainer(forKey: .customCommands)
         for command in customCommands { try commands.encode(command) }
@@ -469,9 +469,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(typeOutMistakes, forKey: .typeOutMistakes)
         try encodePanel(into: &c)
         if switchKey != .shift { try c.encode(switchKey, forKey: .switchKey) }
-        try c.encode(checkForUpdates, forKey: .checkForUpdates)
-        if !notifiesUpdates { try c.encode(notifiesUpdates, forKey: .notifiesUpdates) }
-        if !sendsInstallID { try c.encode(sendsInstallID, forKey: .sendsInstallID) }
+        try encodeUpdates(into: &c)
         try c.encode(useSelection, forKey: .useSelection)
         let profiles = appProfiles.filter { !$0.value.isEmpty }
         if !profiles.isEmpty { try c.encode(profiles, forKey: .appProfiles) }
@@ -540,11 +538,6 @@ public struct Config: Codable, Equatable, Sendable {
         try AIConfig.writing(new, from: old, keys: AIConfig.changedKeys(old, new), at: url, readFrom: read)
         return new
     }
-}
-
-public enum SwitchKey: String, Codable, CaseIterable, Sendable {
-    case shift
-    case capsLock
 }
 
 public enum ConfigError: Error, LocalizedError, Equatable {

@@ -394,15 +394,16 @@ struct SyncListMergeItemAcceptanceTests {
     }
 
     @Test(arguments: [true, false])
-    func aCommandRemovedOnOneMacAndEditedOnTheOtherKeepsTheEdit(_ editIsNewer: Bool) {
+    func aCommandRemovedOnOneMacAndEditedOnTheOtherGoesByTheLaterOne(_ editIsNewer: Bool) {
         let p = SyncedPair(.commands, "rmVsEdit\(editIsNewer)")
         p.a.edit(at: pt(10)) { c in c.customCommands.removeAll { $0.name == "alpha" } }
         p.b.edit(at: pt(editIsNewer ? 11 : 9), Self.edit("alpha", "edited on B"))
         p.a.sync(at: pt(10))
         p.b.sync(at: pt(11))
         p.settle(from: 12)
-        expectProbe(Self.prompt("alpha", p.a) == "edited on B" && Self.prompt("alpha", p.b) == "edited on B",
-                    "the edit kept: A \(Self.prompt("alpha", p.a) ?? "-"), B \(Self.prompt("alpha", p.b) ?? "-")")
+        let want: String? = editIsNewer ? "edited on B" : nil
+        expectProbe(Self.prompt("alpha", p.a) == want && Self.prompt("alpha", p.b) == want,
+                    "A \(Self.prompt("alpha", p.a) ?? "-"), B \(Self.prompt("alpha", p.b) ?? "-"), want \(want ?? "no alpha")")
     }
 
     @Test func aFirstSyncMergesBothListsAndIcloudsCommandWinsAClash() {

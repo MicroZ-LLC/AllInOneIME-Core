@@ -76,14 +76,13 @@ struct SyncListMergeRound6TransitionAcceptanceTests {
     }
 
     @Test(arguments: DeletionTime.allCases)
-    func anEditTheOtherMacMadeIsKeptAgainstTheDeletion(_ deletion: DeletionTime) throws {
+    func aLaterDeletionHoldsOverTheOtherMacsEarlierEdit(_ deletion: DeletionTime) throws {
         let p = try Self.aDeletesGammaAfterBsMerge("r6-transition-edited-\(deletion)", previousVersionOnA: true, deletion) { c in
             c.customCommands.update("gamma") { $0.prompt = "edited again on B" }
             Self.addEpsilon(&c)
         }
         let who = "A on 0.7.8 took B's list, then delta at 10; B: gamma edited at 11; A deletes gamma (\(deletion))"
-        expectProbe([p.a, p.b].allSatisfy { $0.command("gamma")?.prompt == "edited again on B" },
-                    "\(who): B's edit of gamma on both Macs (\(Self.prompts(p)))")
+        expectProbe(p.neither("gamma"), "\(who): the later deletion stands on both Macs (\(Self.prompts(p)))")
         expectProbe(["alpha", "beta", "delta", "epsilon"].allSatisfy(p.both), "\(who): everything else on both Macs (\(p.report))")
     }
 

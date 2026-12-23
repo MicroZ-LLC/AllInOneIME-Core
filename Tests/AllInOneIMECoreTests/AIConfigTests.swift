@@ -39,7 +39,7 @@ struct AIConfigTests {
         let proposal = try AIConfig.parse(#"{"changes": [{"key": "candidateLayout", "value": "vertical"}], "note": "ok"}"#)
         #expect(proposal == AIConfig.Proposal(changes: [.init(key: .setting(.candidateLayout), value: .string("vertical"))], note: "ok"))
         #expect(try AIConfig.parse("```json\n{\"changes\": []}\n```").changes.isEmpty)
-        for bad in ["", "sure!", "{\"changes\": []} thanks", #"{"changes": {}}"#, #"{"change": []}"#, #"{"changes": [], "extra": 1}"#,
+        for bad in ["", "sure!", #"{"changes": {}}"#, #"{"change": []}"#, #"{"changes": [], "extra": 1}"#,
                     #"{"changes": [{"key": "typeOut"}]}"#, #"{"changes": [{"key": "typeOut", "value": true, "why": "x"}]}"#,
                     #"{"changes": [{"key": 3, "value": true}]}"#, #"{"changes": [], "note": 3}"#, "[]"] {
             #expect(throws: AIConfig.ParseError.unreadable, "\(bad)") { try AIConfig.parse(bad) }

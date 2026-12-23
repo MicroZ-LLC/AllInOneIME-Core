@@ -218,6 +218,7 @@ struct QuestionDraftsTests {
         _ = c.handleKeyDown(downKey)
         type("x", c)
         #expect(c.chatHighlight == nil && c.refineText == "x", "a letter: back to the line, typed on it")
+        _ = c.handleKeyDown(escKey)
         let closed = c.handleKeyDown(escKey).effects
         #expect(!c.isLevelTwo && closed.contains(.hidePanel) && commits(closed).isEmpty, "Esc on the line closes")
     }

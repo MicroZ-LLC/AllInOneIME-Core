@@ -15,7 +15,8 @@ extension Converter {
         for (index, turn) in turns.enumerated() {
             if let attachment = attachments[index + 1] {
                 var updated = turn
-                let built = Prompt.withScreenshotWithLayers(turn.instruction, attachment.text)
+                let built = Prompt.withScreenshotWithLayers(
+                    turn.instruction, attachment.text, undatedChat: attachment.undatedChat)
                 updated.instruction = built.text
                 outTurns.append(updated)
                 outLayers.append(built.escapedLayers)

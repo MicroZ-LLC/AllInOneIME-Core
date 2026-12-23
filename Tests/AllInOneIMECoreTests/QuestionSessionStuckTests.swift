@@ -107,7 +107,7 @@ struct QuestionSessionStuckTests {
         #expect(session.answersQuestions(config))
     }
 
-    @Test func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
+    @Test(.timeLimit(.minutes(1))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gone = folder.appendingPathComponent("gone/claude")
         let program = folder.appendingPathComponent("claude")
@@ -129,8 +129,8 @@ struct QuestionSessionStuckTests {
         }
 
         let now = Locked(initialState: 1000.0)
-        let session = ClaudeSessionManager(launcher: launcher(program), store: store, userSettings: { nil },
-                                           uptime: { now.withLock { $0 } })
+        let session = ClaudeSessionManager(launcher: launcher(program), store: store, answerClock: ManualClock(),
+                                           userSettings: { nil }, uptime: { now.withLock { $0 } })
         let error = try #require(await collect(session.ask("hi", in: nil)).error as? ClaudeSessionError)
         guard case let .cannotLaunch(reason) = error else {
             Issue.record("\(error)")

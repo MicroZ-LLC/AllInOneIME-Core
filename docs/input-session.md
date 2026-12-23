@@ -52,6 +52,16 @@ goes by the same answer). The Mac reads so: the selection with Accessibility, wh
 "@" may use it; a password field where secure input isn't on with Accessibility (`AXSecureTextField`), only when asked,
 and with each read autocomplete's pause makes.
 
+The magic key opens the commands at the start of a line (`Composer.opensList(after:)`: the start of the text, a line
+break, or a zero-width filler); after a space or any other text it is typed as it is. There is only one
+magic key: while a key combination is set (`Config.commandTriggerOn` false, `Composer.commandTriggerOn`) the character
+never opens the commands, `magicKeyWants` asks nothing for it, and it is typed as any other symbol. Choosing a character
+removes the key combination.
+A key combination, `Config.magicChord` (`Composer.magicChord`, matched in `handleOtherKeyDown` by `KeyShortcut.matches`), opens
+the same panel anywhere: with nothing of the input method open it puts in what is being composed, then opens, never
+reading the character before the caret (`magicKeyWants`) and never putting the trigger character into the field; with a
+panel open it is consumed. In a password field it goes to the app, as the character does.
+
 What is before a run of characters typed straight in (`LastTyped.beforeRun`: what the magic key and `.` `,` `:` go by
 should ⌫ take the whole run out again) is never read with a key. Where the run's first key didn't tell it, the session
 asks for it once that key is answered (`readBeforeRun`, as `readPasswordField` is asked): the shell reads the two
@@ -149,12 +159,14 @@ two. What is structure is data, for each shell to lay out and draw its own way:
 | `status` | `none`, `loading`, `hint`, `list` (a hint and its items), `error` | under the rows; a list's items after "· " |
 | `candidates`, `candidatesHighlighted` | the pinyin candidates on one line while they are composed with rows that aren't them (one @'s, after the magic key; the results, or a conversation, a follow-up is typed after), and the one highlighted on it (what Space picks; ← → move it, the line a row in either layout) | on the side nearest the caret, the rows on the far side: below the caret at the top, under the input line (the header still just above the rows); above it under the rows and the status, just above the footer; as small as the header; pills, the highlighted one tinted |
 | `footer`, `detail` | what the keys do; on its right the page, the time a result took, a notice | |
+| `showsSettings` | the command panel's way to the settings, never a row | a small gear at the right end of the footer line |
 
 A click on a row: the shell sends `.pick` with the row's index, and the session picks its `choice` (what
 `Composer.pickClicked` takes: the row's own index, a conversation's answer by its round, none for its question; while a
 follow-up's pinyin is composed after results, the result, not a candidate). A click on one of `handoff`'s choices: the
 shell sends `.handoff` with its place (one-based), and the session goes on there as its shortcut does
-(`Composer.handOff(digit:)`).
+(`Composer.handOff(digit:)`). A click on the gear: the shell sends `.openSettings`, and the session does what the settings
+command does.
 
 An icon (`IconToken`) is a `color` and one `glyph`: `.builtin`, one of the core's own icons named for what it stands
 for (`IconToken.Builtin`: its names are the list a shell maps to its icon set; `appleSymbol` is each one's SF Symbol),

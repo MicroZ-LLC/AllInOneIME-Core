@@ -135,8 +135,9 @@ extension PanelPresenter {
         let copy = terms.copy, again = terms.again, enter = terms.enter, shiftEnter = terms.shiftEnter
         let pick = composer.isAIChat ? aiPickDigits(composer.chatPicks) : chatPickDigits(composer.chatRounds)
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
-        if composer.refineIsComposing, !composer.showsHandoff {
-            followUpComposing(footer: footers.composing, into: &model)
+        let composing = composer.refineIsComposing && !composer.showsHandoff
+        if composing {
+            model.footer = footers.composing
         } else if let selected = chatSelectionFooter(composer) {
             model.footer = selected
         } else if let waiting {
@@ -154,6 +155,19 @@ extension PanelPresenter {
         } else {
             model.footer = footers.idle
         }
+        sayWhatEscapeDoes(composer, into: &model)
+        if composing { followUpComposing(footer: model.footer, into: &model) }
+    }
+
+    private func sayWhatEscapeDoes(_ composer: Composer, into model: inout PanelModel) {
+        var parts = model.footer.components(separatedBy: " · ")
+        guard parts.last?.hasPrefix("Esc ") == true else { return }
+        if composer.chatHighlight != nil || chatSelectionFooter(composer) != nil {
+            parts[parts.count - 1] = t.tr("Esc 取消选中", "Esc deselect")
+        } else if composer.refineLine != nil {
+            parts[parts.count - 1] = t.tr("Esc 清除", "Esc clear")
+        }
+        model.footer = parts.joined(separator: " · ")
     }
 
     private func chatDetail(_ composer: Composer, answering: Bool, into model: inout PanelModel) {

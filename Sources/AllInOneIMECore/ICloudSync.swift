@@ -16,7 +16,7 @@ public enum ICloudSync {
         "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
         "claudeInBackground", "rememberQuestions", "questionContinueIn", "menuBarIcon",
         "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode", "keyboardLayouts", "candidateLayout", "keyHints",
-        "switchKey", "checkForUpdates", "notifiesUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
+        "switchKey", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
     ]
     public static let appPrefix = "appProfiles."
     public static let commandsKey = "customCommands"
@@ -32,7 +32,7 @@ public enum ICloudSync {
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
         "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName", "autocomplete",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
-        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
+        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles", "magicChord",
     ]
 
     public static func category(of key: String) -> Category? {
@@ -144,7 +144,6 @@ public enum ICloudSync {
         public var questionsSeen: [String: Date] = [:]
         public var questionsCleared: Date?
         public var pendingRemovals: Set<Category> = []
-        public var pending: [String: Entry] = [:]
 
         public init(macID: String = UUID().uuidString) { self.macID = macID }
 
@@ -160,7 +159,9 @@ public enum ICloudSync {
                   case let .object(fields)? = AIConfig.JSONValue.read(data, limit: OutsideJSON.maximumDepth + 2),
                   case let .string(mac)? = fields["macID"], !mac.isEmpty else { return State() }
             var state = State(macID: mac)
-            if case let .object(entries)? = fields["entries"] { state.entries = entries.compactMapValues(Entry.init(json:)) }
+            if case let .object(entries)? = fields["entries"] {
+                state.entries = entries.filter { !$0.key.contains("#") }.compactMapValues(Entry.init(json:))
+            }
             if case let .string(text)? = fields["lastSync"] { state.lastSync = ICloudSync.date(text) }
             if case let .string(text)? = fields["lastError"] { state.lastError = text }
             if case let .string(text)? = fields["setAside"] { state.setAside = text }
@@ -173,7 +174,6 @@ public enum ICloudSync {
             }
             if case let .string(text)? = fields["questionsCleared"] { state.questionsCleared = ICloudSync.date(text) }
             if let names = fields["pendingRemovals"]?.strings { state.pendingRemovals = Set(names.compactMap(Category.init(rawValue:))) }
-            state.pending = Entry.all(in: fields["pending"])
             if case let .object(rejected)? = fields["rejected"] {
                 for (key, value) in rejected {
                     guard case let .object(f) = value, case let .string(modified)? = f["modified"], let date = ICloudSync.date(modified),
@@ -197,7 +197,6 @@ public enum ICloudSync {
             if !questionsSeen.isEmpty { fields["questionsSeen"] = .object(questionsSeen.mapValues { .string(ICloudSync.dateText($0)) }) }
             if let questionsCleared { fields["questionsCleared"] = .string(ICloudSync.dateText(questionsCleared)) }
             if !pendingRemovals.isEmpty { fields["pendingRemovals"] = .array(pendingRemovals.map(\.rawValue).sorted().map { .string($0) }) }
-            if !pending.isEmpty { fields["pending"] = .object(pending.mapValues(\.stateJSON)) }
             if !rejected.isEmpty {
                 fields["rejected"] = .object(rejected.mapValues { rejection in
                     .object(["modified": .string(ICloudSync.dateText(rejection.stamp.modified)), "by": .string(rejection.stamp.by),
@@ -222,7 +221,7 @@ public enum ICloudSync {
             for key in settingsKeys { out[key] = encoded[key] }
             out["learnsEnglishWords"] = .bool(config.learnsEnglishWords)
             out["switchKey"] = .string(config.switchKey.rawValue)
-            out["notifiesUpdates"] = .bool(config.notifiesUpdates)
+            (out["notifiesUpdates"], out["installsUpdates"]) = (.bool(config.notifiesUpdates), .bool(config.installsUpdates))
             out["commandTrigger"] = .string(config.commandTrigger)
             if case var .object(redaction)? = encoded["redaction"] {
                 redaction["customWords"] = nil
@@ -265,21 +264,17 @@ public enum ICloudSync {
         public var merges: [String: Entry] = [:]
         public var provisional: Set<String> = []
         public var listMerged: [String: Entry] = [:]
-        public var pending: [String: Entry] = [:]
+        public var replaced: [String] = []
     }
 
     public static func plan(local: [String: AIConfig.JSONValue], known: [String: Entry], remote: [String: Entry]?,
                             categories: Set<Category>, modes: [Category: Mode] = [:], mac: String, now: Date,
                             changedAt: (String) -> Date? = { _ in nil }, ignoringLocalAbsence: Set<String> = [],
-                            refused: [String: Stamp] = [:], waited: [String: Entry] = [:]) -> Plan {
+                            refused: [String: Stamp] = [:]) -> Plan {
         var plan = Plan()
         var all = Set(local.keys).union(known.keys)
         if let remote { all.formUnion(remote.keys) }
         let defaults = values(of: .default, in: categories)
-        func real(_ entry: Entry, _ key: String) -> Entry {
-            guard entry.stamp.isJoining, entry.value != defaults[key] else { return entry }
-            return Entry(value: entry.value, stamp: Stamp(modified: now, by: mac), itemTimes: itemTimes(key, entry.value, stamp: now, from: [entry]))
-        }
         for key in all.sorted() {
             guard let category = category(of: key), categories.contains(category) else {
                 if let record = known[key] { plan.entries[key] = record }
@@ -290,22 +285,24 @@ public enum ICloudSync {
             let theirs = remote?[key]
             let absent = value == nil && ignoringLocalAbsence.contains(key)
             func take(_ theirs: Entry, keeping: Entry?) {
-                plan.entries[key] = theirs
-                if theirs.value != value, !(theirs.value == nil && absent) {
-                    plan.incoming[key] = theirs
-                    plan.kept[key] = keeping
-                }
+                plan.take(key, theirs, keeping: keeping, over: value, absent: absent)
             }
-            func put(_ entry: Entry) {
-                plan.outgoing[key] = entry
-                plan.entries[key] = entry
+            func real(_ entry: Entry) -> Entry {
+                realEntry(entry, unset: defaults[key], mac: mac, now: now)
             }
             func merge(_ theirs: Entry, keeping: Entry?, provisional: Bool) {
                 plan.merges[key] = theirs
                 if provisional { plan.provisional.insert(key) }
                 plan.kept[key] = keeping
             }
-            switch mode(of: key, modes[category] ?? .normal, record: record, value: value, theirs: theirs, defaults: defaults) {
+            let keyMode = mode(of: key, modes[category] ?? .normal, record: record, value: value, theirs: theirs, defaults: defaults)
+            if itemTimedKeys.contains(key), record != nil || mergedOnJoin.contains(key) || keyMode == .normal {
+                planList(ListInput(key: key, value: value, record: record, theirs: theirs, online: remote != nil, mode: keyMode,
+                                   unset: defaults[key], added: addedWords(local, remote, known), refused: refused[key], mac: mac, now: now,
+                                   changedAt: changedAt(key)), into: &plan)
+                continue
+            }
+            switch keyMode {
             case .joining:
                 guard remote != nil else { continue }
                 if let theirs {
@@ -333,9 +330,9 @@ public enum ICloudSync {
                 } else if let theirs, changedThere {
                     take(theirs, keeping: held ?? record)
                 } else if changedHere {
-                    put(change(key, value, stamp: Stamp(modified: now, by: mac), on: record))
+                    plan.put(key, change(key, value, stamp: Stamp(modified: now, by: mac), on: record))
                 } else if let record {
-                    let entry = theirs == nil || filler ? real(record, key) : record
+                    let entry = theirs == nil || filler ? real(record) : record
                     if let theirs, filler, entry.stamp.isJoining {
                         take(theirs, keeping: held ?? record)
                         continue
@@ -344,13 +341,13 @@ public enum ICloudSync {
                     plan.entries[key] = entry
                 }
             case .normal:
-                let mine = localEntry(key, value, record: record, absent: absent, mac: mac, now: now, changedAt: changedAt(key), waited: waited[key])
+                let mine = localEntry(key, value, record: record, absent: absent, mac: mac, now: now, changedAt: changedAt(key))
                 guard remote != nil else {
-                    (plan.entries[key], plan.pending[key]) = waitingRecord(key, mine: mine, record: record)
+                    plan.entries[key] = mine
                     continue
                 }
                 guard let theirs else {
-                    if let mine { put(real(mine, key)) }
+                    if let mine { plan.put(key, real(mine)) }
                     continue
                 }
                 if let mine, mine == record, refused[key] == theirs.stamp {
@@ -366,17 +363,13 @@ public enum ICloudSync {
                     continue
                 }
                 if let mine, let record, theirs.stamp.isJoining, theirs.stamp != record.stamp {
-                    let entry = real(mine, key)
+                    let entry = real(mine)
                     if entry.stamp.isJoining {
                         take(theirs, keeping: mine)
                         continue
                     }
                     if entry != theirs { plan.outgoing[key] = entry }
                     plan.entries[key] = entry
-                    continue
-                }
-                if let mine, let record, let merged = listMerge(key, mine: mine, record: record, theirs: theirs, mac: mac, now: now) {
-                    plan.mergeList(key, merged, mine: mine, theirs: theirs)
                     continue
                 }
                 if let mine, mine.stamp >= theirs.stamp {
@@ -440,7 +433,7 @@ public enum ICloudSync {
         if key.hasPrefix(appPrefix) { return appProblem(key, value) }
         switch key {
         case "improveTranslates", "voiceInputOn", "claudeInBackground", "rememberQuestions", "menuBarIcon", "typeOut",
-             "typeOutVaries", "typeOutMistakes", "checkForUpdates", "notifiesUpdates", "useSelection", "learnsEnglishWords", "keyHints", "textReplacements":
+             "typeOutVaries", "typeOutMistakes", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "learnsEnglishWords", "keyHints", "textReplacements":
             if case .bool = value { return nil }
             return .wrongType
         case "provider":

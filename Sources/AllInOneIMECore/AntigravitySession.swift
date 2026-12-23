@@ -40,6 +40,8 @@ public struct AntigravityBackend: SessionBackend {
         # System Prompt
 
         \(ClaudeSession.instructions)
+
+        \(Prompt.sessionDraftsRule)
         """
 
     public static let offlineAgent = """
@@ -55,6 +57,8 @@ public struct AntigravityBackend: SessionBackend {
         # System Prompt
 
         \(ClaudeSession.instructions)
+
+        \(Prompt.sessionDraftsRule)
         """
 
     public static func hooks(in directory: URL) -> String {

@@ -23,14 +23,15 @@ extension Composer {
 
     func questionAttachments(_ command: Command) -> [Int: QuestionConversation.Attachment] {
         guard command == .question, let text = screenshotText(for: command) else { return [:] }
-        return [0: QuestionConversation.Attachment(text: text, image: replyState.image)]
+        return [0: QuestionConversation.Attachment(text: text, image: replyState.image, undatedChat: attachedUndatedChat)]
     }
 
     func withFollowUpAttachment(_ conversation: QuestionConversation) -> QuestionConversation {
         guard case let .screenshot(.ready(text))? = replyState.followUp else { return conversation }
         var conversation = conversation
         if case .open = conversation.web { conversation.web = .only([]) }
-        conversation.attachments[refinements.count] = QuestionConversation.Attachment(text: text.text, image: replyState.followUpImage)
+        conversation.attachments[refinements.count] = QuestionConversation.Attachment(
+            text: text.text, image: replyState.followUpImage, undatedChat: text.isUndatedChat)
         let sent = (text, replyState.followUpImage)
         replyState.followUpEnded()
         replyState.sentFollowUp = sent

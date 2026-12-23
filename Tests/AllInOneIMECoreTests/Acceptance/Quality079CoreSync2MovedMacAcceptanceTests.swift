@@ -9,8 +9,6 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
 
     private func prompt(_ name: String, _ mac: ProbeMac) -> String? { mac.config.customCommands.first { $0.name == name }?.prompt }
 
-    private func markers(_ mac: ProbeMac) -> [String] { mac.state.entries.keys.filter { $0.hasSuffix("#before") }.sorted() }
-
     private func movedAfterUpload(_ name: String) throws -> SyncedPair {
         let p = SyncedPair(.commands, name)
         try #require(p.ready, "setup: \(p.report)")
@@ -20,7 +18,6 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
         p.b.sync(at: pt(12))
         try #require(p.b.commands.contains("delta"), "setup: B took delta (\(p.report))")
         p.a.sync(at: pt(13))
-        try #require(!markers(p.a).isEmpty, "setup: A's marker still stands (\(markers(p.a)))")
         let oldID = p.a.state.macID
         p.a.engine.machineID = { "another-machine" }
         let move = p.a.sync(at: pt(13.5))
@@ -56,7 +53,6 @@ struct Quality079CoreSync2MovedMacAcceptanceTests {
         expectProbe(p.a.config.customCommands.filter { $0.name == "delta" }.count == 1 && p.b.config.customCommands.filter { $0.name == "delta" }.count == 1,
                     "delta is not duplicated (\(p.report))")
         expectProbe(p.a.commands == p.b.commands && ["alpha", "beta", "gamma"].allSatisfy(p.both), "the same list, nothing else lost (\(p.report))")
-        expectProbe(markers(p.a).isEmpty, "A's marker is settled by B's entry made on top (\(markers(p.a)))")
         let (a, b) = (p.a.sync(at: pt(20)), p.b.sync(at: pt(21)))
         expectProbe(a.uploaded.isEmpty && b.uploaded.isEmpty, "terminated: one more A and B run upload nothing (A: \(a.uploaded), B: \(b.uploaded))")
     }

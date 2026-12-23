@@ -43,7 +43,7 @@ extension Composer {
     private func endCodeWord(then event: KeyEvent) -> Response {
         let word = draft
         let typed = endCodeWord()
-        if event.printableText == commandTrigger, !Self.opensList(after: word.last) {
+        if commandTriggerOn, event.printableText == commandTrigger, !Self.opensList(after: word.last) {
             return Response(effects: typed, handled: false)
         }
         let next = handleOtherKeyDown(event)

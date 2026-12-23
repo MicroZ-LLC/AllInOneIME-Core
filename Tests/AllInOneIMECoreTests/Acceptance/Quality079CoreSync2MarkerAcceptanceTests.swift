@@ -19,13 +19,11 @@ struct Quality079CoreSync2MarkerAcceptanceTests {
         expectProbe(a.uploaded.isEmpty && b.uploaded.isEmpty, "terminated: one more A and B run upload nothing (A: \(a.uploaded), B: \(b.uploaded))")
     }
 
-    private func markers(_ mac: ProbeMac) -> [String] { mac.state.entries.keys.filter { $0.hasSuffix("#before") }.sorted() }
-
     private func stateSize(_ mac: ProbeMac) -> Int { (try? Data(contentsOf: mac.engine.stateURL).count) ?? 0 }
 
     private func prompt(_ name: String, _ mac: ProbeMac) -> String? { mac.config.customCommands.first { $0.name == name }?.prompt }
 
-    @Test func aSingleMacsListEditsTerminateAndKeepOneBoundedMarker() throws {
+    @Test func aSingleMacsListEditsTerminateAndKeepABoundedRecord() throws {
         let p = SyncedPair(.commands, "q079-sync2-single")
         try #require(p.ready, "setup: \(p.report)")
         var minute = 10.0
@@ -41,17 +39,16 @@ struct Quality079CoreSync2MarkerAcceptanceTests {
         step { $0.customCommands.removeAll { $0.name == "lima" } }
         step { $0.customCommands.append(probeCommand("mike")) }
         step { $0.customCommands.removeAll { $0.name == "beta" } }
-        var noChange: [[String]] = [], counts: [Int] = [], keys: [[String]] = [], sizes: [Int] = []
+        var noChange: [[String]] = [], keys: [[String]] = [], sizes: [Int] = []
         for i in 0..<20 {
             step { c in if let j = c.customCommands.firstIndex(where: { $0.name == "alpha" }) { c.customCommands[j].prompt = String(format: "v%02d", i) } }
             let idle = p.a.sync(at: pt(minute + 0.5)); minute += 2
             noChange.append(idle.uploaded)
-            counts.append(markers(p.a).count)
             keys.append(p.a.state.entries.keys.sorted())
             sizes.append(stateSize(p.a))
         }
         expectProbe(noChange.allSatisfy(\.isEmpty), "(a) a run with no change uploads nothing (\(noChange.filter { !$0.isEmpty }))")
-        expectProbe(counts.allSatisfy { $0 <= 1 }, "(b) at most one #before marker in A's record (\(counts))")
+        expectProbe(keys.allSatisfy { $0.allSatisfy { !$0.contains("#") } }, "(b) no # key in A's record (\(keys.last ?? []))")
         expectProbe(keys[7...].allSatisfy { $0 == keys[7] }, "(b) A's record has no other growth: same keys from the 8th cycle (\(keys.last ?? []))")
         expectProbe(Double(sizes[19]) <= Double(sizes[7]) * 1.1, "(b) A's record does not keep growing: \(sizes[7]) bytes at cycle 8, \(sizes[19]) at cycle 20")
         let expected = ["alpha", "gamma", "kilo", "mike"]
@@ -64,7 +61,6 @@ struct Quality079CoreSync2MarkerAcceptanceTests {
         p.a.sync(at: pt(minute + 1))
         expectProbe(prompt("gamma", p.a) == "gamma by B", "(d) B's edit is on A (\(prompt("gamma", p.a) ?? "-"))")
         expectProbe(p.neither("beta"), "(d) A's removal of beta does not come back (\(p.report))")
-        expectProbe(markers(p.a).isEmpty, "(d) A's marker is gone, settled by B's entry made on top (\(markers(p.a)))")
         let (a, b) = (p.a.sync(at: pt(minute + 2)), p.b.sync(at: pt(minute + 3)))
         expectProbe(a.uploaded.isEmpty && b.uploaded.isEmpty, "terminated: one more A and B run upload nothing (A: \(a.uploaded), B: \(b.uploaded))")
     }

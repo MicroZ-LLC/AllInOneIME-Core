@@ -67,9 +67,7 @@ struct SettingsSchema {
                                         .replacingOccurrences(of: "@", with: config.commandTrigger), fields: notes()),
             SettingsDocument.Section(id: "commands", title: tr("自定义 @ 命令", "Custom @ Commands")
                                         .replacingOccurrences(of: "@", with: config.commandTrigger),
-                                     footer: tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                                                "Once saved, type @ and its name at the start of any text field, like @improve.")
-                                                .replacingOccurrences(of: "@", with: config.commandTrigger),
+                                     footer: Self.customCommandsFooter(config),
                                      fields: commands()),
             SettingsDocument.Section(id: "advanced", title: tr("高级", "Advanced"),
                                      footer: tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."),
@@ -190,7 +188,7 @@ struct SettingsSchema {
             if let problem = Config.commandTriggerProblem(trigger) {
                 throw SettingsProblem(.badValue, field: "commandTrigger", message: problem.errorDescription ?? SettingsService.badValue)
             }
-            store.config.commandTrigger = trigger
+            store.config.chooseCommandTrigger(trigger)
         }
         add(toggle("typeOut", tr("逐字上屏", "Type results out"),
                    tr("命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",
@@ -243,16 +241,7 @@ struct SettingsSchema {
         var sync = toggle("iCloudSync", tr("通过 iCloud 同步", "Sync through iCloud"), nil, config.iCloudSync.enabled, platforms: [.mac])
         sync.readOnly = true
         add(sync, to: &fields)
-        add(toggle("checkForUpdates", tr("自动检查更新", "Check for updates automatically"),
-                   tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句；只有你点「更新」才会安装。",
-                      "Once a day, in the background; a new version is mentioned here and in the menu bar panel, and only installed when you click Update."),
-                   config.checkForUpdates, platforms: [.mac]), to: &fields) { store.config.checkForUpdates = Self.bool($0) }
-        if config.checkForUpdates {
-            add(toggle("notifiesUpdates", tr("有新版本时通知我", "Notify me when a new version is out"),
-                       tr("每个新版本只发一次系统通知，带「更新」和「不再提示」；不会弹出窗口。",
-                          "One notification per new version, with Update and Don't Show Again; never a window."),
-                       config.notifiesUpdates, platforms: [.mac]), to: &fields) { store.config.notifiesUpdates = Self.bool($0) }
-        }
+        updates(&fields)
         return fields
     }
 

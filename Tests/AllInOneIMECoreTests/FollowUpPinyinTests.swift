@@ -73,14 +73,14 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.chat?.title.hasSuffix(" · Round 2") == true)
         #expect(model.candidatesHint == PanelModel.Hint("Space", "picks a word"))
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc close")
+        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc clear")
         #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
         #expect(zh.model(for: c).footerHints.hints == [PanelModel.Hint("⏎", "追问"), PanelModel.Hint("⇧⏎", "上屏")])
         _ = c.handleKeyDown(k("2"))
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
         let picked = en.model(for: c)
         #expect(picked.rows == before.rows && picked.candidates == nil && picked.candidatesHint == nil)
-        #expect(picked.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc close")
+        #expect(picked.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc clear")
     }
 
     @Test func noConversationYetTheCandidatesAreTheRows() {
@@ -121,11 +121,13 @@ struct FollowUpPinyinTests {
         #expect(meanwhile.candidates == "1 我   2 窝" && meanwhile.input?.text == "wo")
     }
 
-    @Test func escWhileComposingCloses() throws {
+    @Test func escWhileComposingClearsThenCloses() throws {
         let c = try conversation()
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
         type("nihao", c)
+        _ = c.handleKeyDown(escKey)
+        #expect(c.isQuestionChat && !c.engineState.isComposing && c.refineText.isEmpty)
         let effects = c.handleKeyDown(escKey).effects
         #expect(effects.contains(.hidePanel) && !c.isLevelTwo && !c.engineState.isComposing && c.refineText.isEmpty)
         #expect(!effects.contains { if case .commit = $0 { return true } else { return false } })
@@ -174,7 +176,7 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(model.rows == before.rows && model.highlighted == nil && !model.horizontal)
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.candidates == "1 你好   2 拟好")
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc close")
+        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc clear")
         #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)

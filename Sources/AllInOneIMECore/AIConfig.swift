@@ -203,6 +203,10 @@ public enum AIConfig {
     }
 
     static func unfenced(_ text: String) -> String {
+        onlyObject(in: text) ?? withoutFence(text)
+    }
+
+    static func withoutFence(_ text: String) -> String {
         var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if body.hasPrefix("```"), body.hasSuffix("```"), body.count >= 6 {
             body = String(body.dropFirst(3).dropLast(3))
@@ -220,7 +224,7 @@ public enum AIConfig {
         case defaultInput(Language)
         case rewriteStyles([String])
         case candidateLayout(CandidateArrangement)
-        case commandTrigger(String)
+        case commandTrigger(String, chord: KeyShortcut? = nil)
         case flag(Setting, Bool)
         case typeOutRate(Double)
         case addWords([String])
@@ -273,7 +277,7 @@ public enum AIConfig {
             config.setOrder([language] + config.inputLanguages.filter { $0 != language })
         case let .rewriteStyles(names): config.rewriteStyles = names
         case let .candidateLayout(layout): config.candidateLayout = layout
-        case let .commandTrigger(symbol): config.commandTrigger = symbol
+        case let .commandTrigger(symbol, chord): (config.commandTrigger, config.magicChord) = (symbol, chord)
         case let .flag(setting, on): setFlag(setting, on, in: &config)
         case let .typeOutRate(rate): config.typeOutRate = rate
         case let .addWords(words):
@@ -303,7 +307,7 @@ public enum AIConfig {
         case .inputLanguages, .defaultInput: return .inputLanguages(config.inputLanguages)
         case .rewriteStyles: return .rewriteStyles(config.rewriteStyles)
         case .candidateLayout: return .candidateLayout(config.candidateLayout)
-        case .commandTrigger: return .commandTrigger(config.commandTrigger)
+        case .commandTrigger: return .commandTrigger(config.commandTrigger, chord: config.magicChord)
         case let .flag(setting, _): return .flag(setting, flag(setting, in: config))
         case .typeOutRate: return .typeOutRate(config.typeOutRate)
         case .addWords, .customWords: return .customWords(config.redaction.customWords)

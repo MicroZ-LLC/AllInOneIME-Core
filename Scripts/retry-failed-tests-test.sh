@@ -25,8 +25,11 @@
 #   skipped-test.sh   a skipped test, a <testcase> counted in its suite's skipped total and not its tests total (as Swift
 #                     Testing counts it), leaves the first report readable; totals that still don't add up to its
 #                     <testcase> children refuse it ("skipped:")
-#   same-name-test.sh a failed test whose name a test of another suite has, passing, in the first report: the log can't
-#                     say which failed, so no retry clears it ("same name:")
+#   same-name-test.sh the log names a failed test without its suite, the results with it: a failed test whose name a
+#                     test of another suite also has is taken from the results, run again alone and cleared when it
+#                     passes; it stays failed only where they can't tell (one classname and name both failing and not
+#                     failing, a missing or empty classname with a name another test has, a log and results that
+#                     disagree on how many tests of the name failed) ("same name:")
 #   outcomes-test.sh  a first report's failures and errors totals are, suite by suite, the number of <failure> and
 #                     <error> children of its tests (Swift Testing counts each issue), or no retry clears its failure:
 #                     an error or failure no entry holds isn't run again ("outcomes:")

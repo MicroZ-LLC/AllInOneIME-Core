@@ -1,6 +1,13 @@
 import Foundation
 
 extension SettingsSchema {
+    static func customCommandsFooter(_ config: Config) -> String {
+        if let chord = config.magicChord { return MagicKeyText.customCommandsFooter(chord: chord, language: UIText.language) }
+        return tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
+                  "Once saved, type @ and its name at the start of any text field, like @improve.")
+            .replacingOccurrences(of: "@", with: config.commandTrigger)
+    }
+
     static let aiCommandsField = "ai.commands"
     static let presetItemPrefix = "preset:"
 

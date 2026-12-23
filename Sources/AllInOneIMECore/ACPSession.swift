@@ -43,6 +43,7 @@ public struct ACPBackend: SessionBackend {
         {
           "name": "allinoneime",
           "description": "The input method's own session: answers questions, may read the web, nothing else.",
+          "prompt": "\(Prompt.sessionDraftsRule)",
           "tools": ["web_search", "web_fetch"],
           "allowedTools": ["web_search", "web_fetch"],
           "resources": ["file://.kiro/steering/**/*.md"],
@@ -64,6 +65,7 @@ public struct ACPBackend: SessionBackend {
         {
           "name": "allinoneime-offline",
           "description": "The input method's own session, for a question with text the user didn't type: no tools.",
+          "prompt": "\(Prompt.sessionDraftsRule)",
           "tools": [],
           "allowedTools": [],
           "resources": ["file://.kiro/steering/**/*.md"],
@@ -121,6 +123,7 @@ public struct ACPBackend: SessionBackend {
         return SessionMCP.json([
             "name": kiroMCPMode,
             "description": "The input method's own session: answers questions, may read the web and the MCP servers checked in its settings.",
+            "prompt": Prompt.sessionDraftsRule,
             "tools": tools, "allowedTools": tools, "resources": ["file://.kiro/steering/**/*.md"],
             "mcpServers": mcp.kiroServers, "includeMcpJson": false,
             "permissions": ["rules": [["capability": "web_fetch", "effect": "allow"], ["capability": "web_search", "effect": "allow"]]],

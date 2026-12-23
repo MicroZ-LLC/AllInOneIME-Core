@@ -38,12 +38,14 @@ public enum OneAt {
         case noAI
         case passwordField
         case frontUnreadable
+        case frontEmpty
 
         public func reason(_ t: InterfaceWords) -> String {
             switch self {
             case .noAI: return t.tr("这个 App 里不用 AI", "No AI in this app")
             case .passwordField: return t.tr("密码框里不用 AI", "No AI in a password field")
             case .frontUnreadable: return t.tr("读不到当前应用", "Can't read this app")
+            case .frontEmpty: return t.tr("这个窗口里没有内容", "Nothing in this window")
             }
         }
     }
@@ -65,6 +67,7 @@ public enum OneAt {
         public var words: (Command) -> [String]
         public var front = false
         public var pointed = false
+        public var language = "en"
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
@@ -110,19 +113,19 @@ public enum OneAt {
                 if ai { add(.edit) }
                 if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
                 if ai, let question = offered(.question) { add(.write(question)) }
-                return rows
+                return pinningSettings(rows, input)
             }
             if ai, input.chat, let reply = offered(.reply) { add(.write(reply)) }
             let other = isOtherLanguage(selection, main: input.mainLanguage)
             if ai, let first = offered(other ? .translate : .improve) { add(.write(first)) }
             writingActions(input, other: other).forEach { add(.write($0)) }
             if ai, let question = offered(.question) { add(.write(question)) }
-            return rows
+            return pinningSettings(rows, input)
         }
 
         guard !text.isEmpty || input.letters?.isEmpty == false else {
             let all = input.named.isEmpty ? Command.palette("", in: input.commands, usage: input.usage, app: input.app, limit: .max) : input.named
-            return all.filter { ai || !$0.usesAI }.map(Action.command)
+            return openingSystemSettings(all.filter { ai || !$0.usesAI }.map(Action.command), language: input.language)
         }
 
         input.named.forEach { add(.command($0)) }
@@ -160,7 +163,7 @@ public enum OneAt {
         writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
         let files = unlisted(input.files, after: Array(instant)).prefix(openLimit)
-        return withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
+        return pinningSettings(withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed), input)
     }
 
     static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {

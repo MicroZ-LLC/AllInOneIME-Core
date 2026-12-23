@@ -101,7 +101,7 @@ final class CodexDriver: SessionDriver {
 
     private var threadParams: [String: Any] {
         var params: [String: Any] = ["cwd": directory.path, "sandbox": "read-only", "approvalPolicy": "never",
-                                     "developerInstructions": instructions]
+                                     "developerInstructions": instructions + "\n\n" + Prompt.sessionDraftsRule]
         if !config.isEmpty { params["config"] = config }
         return params
     }

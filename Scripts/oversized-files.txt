@@ -2,29 +2,28 @@
 # and comments), each with the size it may not grow past: "SIZE PATH". Lowered by Scripts/check-ratchet.sh --update
 # when a file shrinks; never raised (CI fails a PR that raises a number or adds a file). Make them smaller.
 553 Sources/AllInOneIMECore/AIConfigPreview.swift
-592 Sources/AllInOneIMECore/AWSCredentialResolver.swift
-924 Sources/AllInOneIMECore/Autocomplete.swift
+588 Sources/AllInOneIMECore/AWSCredentialResolver.swift
+923 Sources/AllInOneIMECore/Autocomplete.swift
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 975 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 554 Sources/AllInOneIMECore/Command.swift
-2469 Sources/AllInOneIMECore/Composer.swift
-591 Sources/AllInOneIMECore/Config.swift
+2450 Sources/AllInOneIMECore/Composer.swift
+584 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift
 407 Sources/AllInOneIMECore/EnglishWordsEngine.swift
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
-629 Sources/AllInOneIMECore/ICloudSync.swift
+622 Sources/AllInOneIMECore/ICloudSync.swift
 599 Sources/AllInOneIMECore/PersonalDictionary.swift
 461 Sources/AllInOneIMECore/Redaction.swift
 1107 Sources/AllInOneIMECore/Reminder.swift
 464 Sources/AllInOneIMECore/ScriptCommand.swift
-436 Sources/AllInOneIMECore/Session/InputSession+ClipboardHistory.swift
 785 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
-1213 Sources/AllInOneIMECore/Session/InputSession.swift
+1202 Sources/AllInOneIMECore/Session/InputSession.swift
 434 Sources/AllInOneIMECore/Session/PanelPresenter.swift
 484 Sources/AllInOneIMECore/Session/SessionTasks.swift
-701 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
+690 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 697 Sources/AllInOneIMECore/Settings/SettingsService.swift
 415 Sources/AllInOneIMECore/Settings/SettingsStore.swift
 589 Sources/AllInOneIMECore/Suggestions/ExtensionCompletions.swift

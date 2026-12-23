@@ -59,7 +59,7 @@ public struct FrontContext: Equatable, Sendable {
     public func text(limit: Int) -> String {
         switch source {
         case let .conversation(_, messages, _):
-            return ReplyContext.lastLines(Self.lines(messages).joined(separator: "\n"), limit: limit)
+            return ConversationSpan.latest(Self.lines(messages), limit: limit)
         case let .page(page):
             let head = [page.title, page.url, page.selection].compactMap { Self.nonEmpty($0) }.joined(separator: "\n")
             if let thread = page.thread, Self.nonEmpty(thread) != nil {
@@ -113,6 +113,11 @@ public struct FrontContext: Equatable, Sendable {
         guard count > 0 else { return nil }
         guard count != 1 else { return t.tr("1 个文件的内容也会发送", "The text of 1 file goes too") }
         return t.tr("\(count) 个文件的内容也会发送", "The text of \(count) files goes too")
+    }
+
+    var isConversation: Bool {
+        if case .conversation = source { return true }
+        return false
     }
 
     var kind: String {
@@ -242,6 +247,8 @@ extension Prompt {
             layers += names.escapedLayers.map { NSRange(location: start + $0.location, length: $0.length) }
             out += names.text + "\n"
         }
+        let text = front.text(limit: limit)
+        if front.isConversation, MessageDates.areUnread(text) { out += undatedMessages + "\n" }
         out += "<front_window app=\""
         let appStart = (out as NSString).length
         let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")
@@ -250,7 +257,7 @@ extension Prompt {
         if appLen > 0 { layers.append(NSRange(location: appStart, length: appLen)) }
         out += "\" kind=\"\(front.kind)\">\n"
         let bodyStart = (out as NSString).length
-        let body = escaped(front.text(limit: limit))
+        let body = escaped(text)
         out += body
         let bodyLen = (body as NSString).length
         if bodyLen > 0 { layers.append(NSRange(location: bodyStart, length: bodyLen)) }

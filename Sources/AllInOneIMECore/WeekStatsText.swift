@@ -388,7 +388,7 @@ struct WeekStatsWords: Sendable {
         return first + second
     }
     var hint: String {
-        UIText.triggered(InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command"))
+        UIText.magicChord.map { MagicKeyText.weekHint(chord: $0, language: language) } ?? UIText.triggered(InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command"))
     }
 
     var from: String { pick(["来自", "From", "來自", "内訳", "출처", "Herkunft", "Provenance", "Origen", "Origem"]) }

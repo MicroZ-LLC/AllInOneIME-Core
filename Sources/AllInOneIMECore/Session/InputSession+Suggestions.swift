@@ -485,7 +485,7 @@ extension InputSession {
     }
 
     func suggestionsTyped(_ text: String) {
-        lazy var trigger = services.loadSettings().commandTrigger
+        lazy var trigger = services.loadSettings().triggerWhileOn
         for character in text {
             let normalized = Character(SuggestionsToken.normalized(String(character)))
             guard SuggestionsToken.isTokenCharacter(normalized) else {

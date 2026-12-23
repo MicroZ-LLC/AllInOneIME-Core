@@ -3,9 +3,14 @@ import Foundation
 extension PanelPresenter {
     func oneAtPanel(_ composer: Composer, into model: inout PanelModel) {
         let all = composer.oneAtRows, first = composer.oneAtFirstVisible
+        model.showsSettings = true
         model.rows = numbered(composer.oneAtVisible.map { oneAtRow($0, composer) })
         model.highlighted = all.isEmpty ? nil : composer.oneAtHighlighted - first
         if all.count > Composer.oneAtRowsShown { model.detail = "\(first + 1)–\(first + model.rows.count) / \(all.count)" }
+        if composer.selectionPending {
+            let reading = t.tr("正在读取选中的文字…", "Reading the selection…")
+            model.detail = model.detail.map { $0 + " · " + reading } ?? reading
+        }
         let enter = terms.enter, lone = composer.draft == composer.commandTrigger && !composer.engineState.isComposing
         if all.isEmpty, composer.selection == nil, lone || composer.draft != composer.commandTrigger {
             model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
@@ -33,7 +38,13 @@ extension PanelPresenter {
         }
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))) }
         model.hints = model.withEscape(model.hints)
-        if composer.aheadSaysUnreadable { model.status = .hint(FrontContext.cantRead(t, terms: terms)) }
+        if let hint = frontHint(composer) { model.status = .hint(hint) }
+    }
+
+    func frontHint(_ composer: Composer) -> String? {
+        guard composer.aheadSaysUnreadable else { return nil }
+        let empty = OneAt.Unavailable.frontEmpty
+        return composer.oneAtUnavailable(.askFront) == empty ? empty.reason(t) : FrontContext.cantRead(t, terms: terms)
     }
 
     private func oneAtRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {
@@ -53,7 +64,8 @@ extension PanelPresenter {
                            icon: IconToken.command(command), pickable: false, saysWhy: true)
             }
             let runs = command.script?.input == ScriptCommand.Input.none
-            return Row(label: "", text: command.name,
+            let ours = command == .settings && composer.oneAtRows.contains(where: \.isSystemSettings)
+            return Row(label: "", text: ours ? t.tr("AllInOneIME 设置", "AllInOneIME Settings") : command.name,
                        comment: Self.withTrigger(t.summary(command, status: command.script.flatMap(scriptStatus), terms: terms), trigger),
                        kind: .candidate, icon: IconToken.command(command), action: runs ? t.tr("运行", "run") : t.tr("选择", "choose"),
                        commentDescribes: Command.builtins.contains(command))

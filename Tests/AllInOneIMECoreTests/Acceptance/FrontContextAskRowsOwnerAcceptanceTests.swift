@@ -92,15 +92,17 @@ struct FrontContextAskRowsOwnerAcceptanceTests {
     @Test(arguments: Suite.nothingReadable)
     func owner_nothingReadableDimsTheSecondRowAndAskAIStillWorks(answer: FrontContext?) async throws {
         let today = await Rig.today(Self.summarizeXiaThis, row: Rig.plain)
-        let field = try await Self.readField(Self.summarizeXiaThis, answer, chip: Rig.cantRead)
+        let shown = answer == nil ? Rig.cantRead : Rig.nothingInWindow
+        let field = try await Self.readField(Self.summarizeXiaThis, answer, chip: shown)
         #expect(Rig.secondIndex(field) == 0 && Rig.plainIndex(field) == 1, "\(Rig.shown(field))")
         #expect(Rig.highlighted(field) == Rig.second, "the highlight moved: \(Rig.shown(field))")
-        #expect(Rig.toldCantRead(field), "not told: \(field.noticesSaid); \(Rig.statusLine(field.host.panel))")
+        let told = answer == nil ? Rig.toldCantRead(field) : Rig.statusLine(field.host.panel).contains(shown)
+        #expect(told, "not told: \(field.noticesSaid); \(Rig.statusLine(field.host.panel))")
         let draft = field.host.composer.draft
         field.press(FakeHost.enter)
         #expect(await Rig.sendsNothing(field), "the dimmed row sent: \(Rig.prompts(field))")
         #expect(field.host.composer.draft == draft, "the draft: \(field.host.composer.draft)")
-        #expect(Rig.secondIndex(field) == 0 && Rig.comment(field).contains(Rig.cantRead), "\(Rig.shown(field))")
+        #expect(Rig.secondIndex(field) == 0 && Rig.comment(field).contains(shown), "\(Rig.shown(field))")
         Rig.move(field, to: try #require(Rig.plainIndex(field)))
         let sent = await field.returnSends()?.prompt
         #expect(sent == today.sent, "Ask AI: \(sent ?? "nil"); without the feature: \(today.sent ?? "nil")")

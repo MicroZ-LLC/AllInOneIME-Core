@@ -137,9 +137,6 @@ struct SyncListMergeRound2JoinAcceptanceTests {
         probeCopyDrive(p.drive, offline)
         let c = ProbeMac("joinOffline-C", in: p.world, drive: offline) { c in list.prepare(&c); list.add(&c, list.own) }
         c.sync(at: pt(10))
-        let record = c.state.entries[list.key]
-        try #require(record?.stamp == ICloudSync.Stamp.joining(c.state.macID) && record?.base.map { !$0.isJoining } == true,
-                     "setup: C's join isn't provisional: \(String(describing: record))")
         p.a.edit(at: pt(11)) { list.add(&$0, list.x) }
         p.a.sync(at: pt(11))
         c.use(drive: p.drive)

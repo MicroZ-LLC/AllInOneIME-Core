@@ -4,7 +4,7 @@ extension Composer {
     public static let oneAtRowsShown = 7
 
     public var oneAt: (text: String, letters: String?)? {
-        guard !isLevelTwo, voice == .off, draft.hasPrefix(commandTrigger), !draftHasCommand else { return nil }
+        guard !isLevelTwo, voice == .off, draftStartsWithTrigger, !draftHasCommand else { return nil }
         let after = draft.dropFirst(commandTrigger.count)
         guard engineState.isComposing, let engine else {
             let name = after.first?.isLetter == true && after.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
@@ -39,9 +39,11 @@ extension Composer {
                                 instant: instantResults, files: files, reminder: { [parseReminder] in parseReminder($0) },
                                 words: commandWords())
         (input.front, input.pointed) = (key.front, key.pointed)
+        input.language = key.language
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
-            rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
+            let all = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }
+            rows = OneAt.openingSystemSettings(all.map(OneAt.Action.command), language: key.language)
         }
         let before = oneAtCache?.key
         if before?.text != key.text || before?.letters != key.letters || before?.selection != key.selection {
@@ -109,6 +111,11 @@ extension Composer {
     public var oneAtVisible: ArraySlice<OneAt.Action> {
         let rows = oneAtRows, first = oneAtFirstVisible
         return rows[first..<min(first + Self.oneAtRowsShown, rows.count)]
+    }
+
+    func openSettings() -> [Effect] {
+        guard oneAt != nil else { return [] }
+        return doOneAt(.command(.settings), run: true)
     }
 
     func oneAtReset() {
@@ -199,6 +206,12 @@ extension Composer {
         return doHighlightedOneAt(run: true)
     }
 
+    var oneAtSystemSettingsHighlighted: OneAt.Action? {
+        guard oneAt != nil else { return nil }
+        let rows = oneAtRows
+        return rows.indices.contains(oneAtHighlighted) && rows[oneAtHighlighted].isSystemSettings ? rows[oneAtHighlighted] : nil
+    }
+
     var oneAtVoiceCommand: Command {
         let rows = oneAtRows
         if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
@@ -213,14 +226,8 @@ extension Composer {
             oneAtHighlight = rows.firstIndex(of: action) ?? row
             return doOneAt(action, run: true)
         }
-        if parkedForSelection == nil {
-            parkForSelection(.row(rows[row]))
-            return []
-        }
-        let settled = selectionRead(nil)
-        guard oneAt != nil, let listed = oneAtRows.firstIndex(of: rows[row]) else { return settled }
-        oneAtHighlight = listed
-        return settled + doOneAt(rows[row], run: true)
+        parkForSelection(.row(rows[row]))
+        return []
     }
 
     func scrollOneAt(by steps: Int) -> [Effect] {
@@ -244,7 +251,7 @@ extension Composer {
     }
 
     public func oneAtUnavailable(_ action: OneAt.Action) -> OneAt.Unavailable? {
-        if action == .askFront { return aheadUnreadable ? .frontUnreadable : nil }
+        if action == .askFront { return aheadUnavailable }
         guard case let .command(command) = action, command.usesAI else { return nil }
         if secureInputActive() { return .passwordField }
         return aiAllowed() ? nil : .noAI
@@ -268,7 +275,8 @@ extension Composer {
         case let .value(value):
             return finish(committing: value)
         case let .open(result):
-            return finish(committing: "") + [opening(result.path), used(.open)]
+            let standsForSettings = action.isSystemSettings && oneAt?.text.isEmpty == true
+            return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]
         case let .reminder(reminder):
             let text = oneAt?.text.trimmingCharacters(in: .whitespaces) ?? ""
             return finish(committing: "") + [.addReminder(reminder, input: text), used(.reminder)]
@@ -308,8 +316,8 @@ extension Composer {
         return effects + (isLevelTwo || phase == .idle ? started : [.updateMarkedText, .showPanel] + started)
     }
 
-    private func finishOneAsTyped() -> [Effect] {
-        var text = draft
+    func finishOneAsTyped() -> [Effect] {
+        var text = typedByUser(draft)
         if let engine, engine.snapshot().isComposing { text += engine.rawInput }
         return finish(committing: text, selection: .kept, typed: text)
     }
@@ -340,96 +348,5 @@ extension Composer {
         guard let query = oneAtFileQuery else { return }
         let keywords = FileSearchRanking.keywords(in: query)
         oneAtFiles.show(query, fits: { Self.stillMatches($0, keywords, for: query) })
-    }
-
-    enum ParkedForSelection: Equatable {
-        case key(KeyEvent)
-        case actionKeyTap
-        case row(OneAt.Action)
-    }
-
-    enum SelectionReadKey {
-        case edits
-        case parks
-        case settles
-    }
-
-    func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
-        guard selectionPending, draft.hasPrefix(commandTrigger) else { return nil }
-        guard oneAt != nil, parkedForSelection == nil else { return .settles }
-        let modifiers = event.modifiers.subtracting(.capsLock), lone = draft == commandTrigger && !engineState.isComposing
-        if placesPick(event) { return .edits }
-        let listsKey: Bool
-        switch event.key {
-        case .enter, .keypadEnter: listsKey = modifiers.isEmpty || modifiers == [.shift]
-        case .escape: listsKey = modifiers.isEmpty
-        case .tab: listsKey = modifiers.subtracting(.shift).isEmpty && (!lone || !oneAtRows.isEmpty)
-        case .arrow(.up), .arrow(.down): listsKey = modifiers.isEmpty
-        default: listsKey = false
-        }
-        if isActionKey(event) { return .parks }
-        switch event.key {
-        case .backspace, .arrow(.up), .arrow(.down):
-            return modifiers.isEmpty ? .edits : .settles
-        case .enter, .keypadEnter, .escape, .tab:
-            return listsKey ? .parks : .settles
-        default:
-            guard modifiers.subtracting(.shift).isEmpty, let text = event.printableText, !text.isEmpty,
-                  text.allSatisfy({ $0.isLetter || $0.isNumber || typesZhuyin && PinyinScheme.zhuyinInitials.contains($0) }) else { return .settles }
-            return .edits
-        }
-    }
-
-    public func settleSelectionRead(before event: KeyEvent) -> [Effect] {
-        whileSelectionIsRead(event) == .settles ? selectionRead(nil) : []
-    }
-
-    public func selectionRead(_ selected: Selection?) -> [Effect] {
-        guard selectionPending else { return [] }
-        selectionPending = false
-        let (parked, row) = (parkedForSelection, parkedOnRow)
-        parkedForSelection = nil
-        parkedOnRow = nil
-        guard draft.hasPrefix(commandTrigger) else { return [] }
-        if let selected, !Selection.isNone(selected.text) {
-            selection = selected
-            selectionFits = selected.text.count <= Self.maxSelectionLength
-            oneAtCache = nil
-        }
-        let effects = forField([.updateMarkedText, .showPanel])
-        switch parked {
-        case let .key(event)?:
-            return effects + doParked(on: row, doesRow: parkedKeyDoesRow(event)) { handleKeyDown(event).effects }
-        case .actionKeyTap?:
-            return effects + doParked(on: row, doesRow: true) { forField(actionKeyPressed() ?? []) }
-        case let .row(action)?:
-            guard oneAt != nil else { return effects }
-            return effects + doParked(on: action, doesRow: true) {
-                oneAtHighlight = oneAtRows.firstIndex(of: action) ?? oneAtHighlighted
-                return forField(doOneAt(action, run: true))
-            }
-        case nil:
-            return effects
-        }
-    }
-
-    private func doParked(on row: OneAt.Action?, doesRow: Bool, _ done: () -> [Effect]) -> [Effect] {
-        guard selection == nil, oneAt != nil, doesRow else { return done() }
-        guard let row, let listed = oneAtRows.firstIndex(of: row) else { return forField(finishOneAsTyped()) }
-        oneAtHighlight = listed
-        return done()
-    }
-
-    private func parkedKeyDoesRow(_ event: KeyEvent) -> Bool {
-        let modifiers = event.modifiers.subtracting(.capsLock)
-        if event.key == .tab { return modifiers.subtracting(.shift).isEmpty }
-        let enter = (event.key == .enter || event.key == .keypadEnter) && modifiers.isEmpty
-        return enter || isActionKey(event)
-    }
-}
-
-extension Composer.Selection {
-    public static func isNone(_ text: String) -> Bool {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }

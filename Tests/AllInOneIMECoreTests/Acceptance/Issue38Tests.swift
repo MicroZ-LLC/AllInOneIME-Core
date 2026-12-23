@@ -113,7 +113,7 @@ private enum Issue38 {
     @Test(arguments: Issue38.cutOff)
     func repliesCutOffAreNotCached(reason: String) async throws {
         let host = Issue38.host("reply", reason)
-        Issue38.serve(host, ["Sounds good, see you then!\n---\n", "Thanks for letting me"], finish: reason)
+        Issue38.serve(host, ["<reply>Sounds good, see you then!</reply>\n", "<reply>Thanks for letting me"], finish: reason)
         let converter = Issue38.converter(host)
         let first = await Issue38.ask(converter.generate(.reply, input: "Can we meet at 3pm tomorrow?"))
         let asked = StubURLProtocol.requests(host: host).count

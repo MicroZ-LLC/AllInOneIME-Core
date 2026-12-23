@@ -51,7 +51,7 @@ public final class InputSession {
     var weekStatsRuns = WeekStatsRuns()
     public var clipboardPanelAllowed = true
     var passwordField: PasswordField?
-    var passwordFieldAsked = -1
+    var passwordFieldAsked = -1, frontAwaitsField: (id: Int, focus: Int, composerWaits: Bool)?
     var keyField: FieldInfo?
     private var panelWheelAt: TimeInterval?
     lazy var shiftHold = TranslateMode.ShiftHold(now: { [weak self] in self?.services.uptime() ?? 0 },
@@ -166,6 +166,7 @@ public final class InputSession {
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
+            case .openSettings: perform(composer.openSettings())
             case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
             case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
@@ -189,8 +190,7 @@ public final class InputSession {
             case let .task(id, update):
                 guard tasks.isCurrent(id) else { return }
                 received(update, from: id)
-            case let .timer(id):
-                timer(id)
+            case let .timer(id): timer(id)
             case let .voice(update):
                 voiceHeard(update)
             case .configChanged:
@@ -397,8 +397,8 @@ public final class InputSession {
         let app = app ?? self.app
         composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()
         composer.actionKey = config.actionKey
-        composer.commandTrigger = config.commandTrigger
-        UIText.commandTrigger = config.commandTrigger
+        (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (config.commandTrigger, config.magicChord, config.commandTriggerOn)
+        (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         composer.typesResults = config.applying(app: app).typeOut
         (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
         if let englishWords {
@@ -585,18 +585,7 @@ public final class InputSession {
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
         if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
-        if key.printableText == config.commandTrigger, !composer.isLevelTwo, composer.draft.isEmpty, let engine = composer.engine,
-           !engine.snapshot().isComposing {
-            let staysHere = (context.field ?? field).textStaysHere
-            let range = mayRead || selectionRangeMayBeRead(given: context)
-            if !staysHere { wants.formUnion(range ? [.beforeCaret, .selectedRange] : .beforeCaret) }
-            if passwordField(for: context) == nil { wants.insert(.passwordField) }
-            let notAtStart = context.read.contains(.beforeCaret) && !Composer.opensList(after: characterBeforeCaret(in: context, key: key))
-            if !wants.contains(.beforeCaret) || context.read.contains(.beforeCaret), !notAtStart, !staysHere,
-               usesSelection(in: (context.field ?? field).app, config: config), mayRead {
-                wants.formUnion([.selection, .selectedRange])
-            }
-        }
+        wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
            key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key) {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
@@ -647,8 +636,8 @@ public final class InputSession {
         ensureLevelOne()
         if !composer.isComposing {
             let config = services.loadSettings()
-            composer.commandTrigger = config.commandTrigger
-            UIText.commandTrigger = config.commandTrigger
+            (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (config.commandTrigger, config.magicChord, config.commandTriggerOn)
+            (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
             let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
             applyAgent(config)
             if changed || agentChanged && !checkedCommands.isEmpty {

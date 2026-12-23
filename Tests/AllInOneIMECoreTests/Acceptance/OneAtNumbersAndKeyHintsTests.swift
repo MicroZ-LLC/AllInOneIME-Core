@@ -270,15 +270,20 @@ struct OneAtNumbersAndKeyHintsTests {
         #expect(digit.draftCommand == nil && letter.draftCommand == nil)
     }
 
-    @Test func anotherPrimaryShortcutAfterTriggerPassesThroughTheTypedTrigger() {
+    @Test func primaryPasteAfterTheTriggerAlonePastesIntoTheRequestWithoutCommittingTheTrigger() {
         for trigger in ["@", "~"] {
             let composer = composer(trigger: trigger)
             type(trigger, into: composer)
             let response = composer.handleKeyDown(
                 KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command))
-            #expect(!response.handled)
-            #expect(commits(response) == [trigger])
-            #expect(composer.draft.isEmpty)
+            #expect(response.handled)
+            #expect(commits(response).isEmpty)
+            guard case let .readClipboard(id)? = response.effects.last else {
+                Issue.record("\(trigger): the clipboard isn't asked for: \(response)")
+                continue
+            }
+            _ = composer.pasted(.text("clipboard text"), id: id)
+            #expect(composer.draft == trigger + "clipboard text", "\(composer.draft.debugDescription)")
         }
     }
 

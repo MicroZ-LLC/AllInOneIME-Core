@@ -45,6 +45,10 @@ extension Composer {
         return forField(effects + startAction().effects)
     }
 
+    func awaitsFrontContext(id: Int) -> Bool {
+        replyState.ahead.reading?.id == id || replyState.frontID == id && front == .reading
+    }
+
     public func frontContextRefused(_ refusal: FrontContextRefusal, id: Int) -> [Effect] {
         if replyState.ahead.reading?.id == id { replyState.frontRefused = true }
         if let ahead = aheadRead(nil, id: id) { return ahead }
@@ -250,10 +254,15 @@ extension Composer {
         if case let .front(.ready(front))? = attachment {
             built = Prompt.withFrontContextWithLayers(input, front, limit: FrontContext.limit(provider))
         } else {
-            built = Prompt.withScreenshotWithLayers(input, text)
+            built = Prompt.withScreenshotWithLayers(input, text, undatedChat: attachedUndatedChat)
         }
         replyState.escapedPrompt = built
         return built.text
+    }
+
+    var attachedUndatedChat: Bool {
+        guard case let .screenshot(.ready(text))? = attachment else { return false }
+        return text.isUndatedChat
     }
 
     public var yourNameForText: String {

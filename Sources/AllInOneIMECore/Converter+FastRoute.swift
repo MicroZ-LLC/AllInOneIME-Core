@@ -27,10 +27,10 @@ extension Converter {
         return FastRoute(config: fast)
     }
 
-    public func fastConfig(_ config: Config, readingKeys: Bool = true) -> Config? {
+    public func fastConfig(_ config: Config, readingKeys: Bool = true, asksOnDevice: Bool = true) -> Config? {
         guard case .cli = config.ai else { return config }
         return config.fastConfig(ready: { readingKeys ? isReady($0, config: config) : hasKey($0, config: config) },
-                                 apple: client.apple.availability)
+                                 apple: asksOnDevice ? client.apple.availability : client.apple.presumedAvailability)
     }
 
     func hasKey(_ provider: Provider, config: Config) -> Bool {
@@ -102,7 +102,7 @@ extension Converter {
             let text = message.content.map(\.text).joined(separator: "\n")
             return message.role == "assistant" ? "Your earlier answer:\n" + text : text
         }
-        return "This is a writing task, not a question: follow these instructions exactly and write only what they ask for.\n\n"
+        return Prompt.writingTaskOpening + ": follow these instructions exactly and write only what they ask for.\n\n"
             + "<instructions>\n" + instructions + "\n</instructions>\n\n" + messages.joined(separator: "\n\n")
     }
 }

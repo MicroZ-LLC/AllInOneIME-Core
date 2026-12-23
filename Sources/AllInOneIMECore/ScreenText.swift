@@ -88,11 +88,15 @@ public struct ChatTranscript: Equatable, Sendable {
     public struct Message: Equatable, Sendable {
         public var speaker: Speaker
         public var text: String
+        public var time: String?
 
-        public init(speaker: Speaker, text: String) {
+        public init(speaker: Speaker, text: String, time: String? = nil) {
             self.speaker = speaker
             self.text = text
+            self.time = time
         }
+
+        var withTime: String { time.map { ChatTranscript.prefix($0) + text } ?? text }
     }
 
     public var messages: [Message]
@@ -105,52 +109,67 @@ public struct ChatTranscript: Equatable, Sendable {
 
     public var text: String { render(messages) }
 
-    public var plainText: String { messages.map(\.text).joined(separator: "\n") }
+    public var plainText: String { messages.map(\.withTime).joined(separator: "\n") }
 
     public func last(_ count: Int, of speaker: Speaker = .them) -> [String] {
         Array(messages.filter { !labelled || $0.speaker == speaker }.suffix(count).map(\.text))
     }
 
     public func text(limit: Int) -> String {
-        var kept: [Message] = []
-        var total = 0
-        for message in messages.reversed() {
-            let line = render([message])
-            let added = line.count + (kept.isEmpty ? 0 : 1)
-            if total + added > limit {
-                if kept.isEmpty { return String(line.suffix(limit)) }
-                break
-            }
-            kept.insert(message, at: 0)
-            total += added
-        }
-        return render(kept)
+        ConversationSpan.latest(messages.map { render([$0]) }, limit: limit)
     }
 
     private func render(_ messages: [Message]) -> String {
         messages.map { message in
-            labelled && message.speaker != .unknown ? message.speaker.rawValue + ": " + message.text : message.text
+            labelled && message.speaker != .unknown ? message.speaker.rawValue + ": " + message.withTime : message.withTime
         }.joined(separator: "\n")
+    }
+
+    static func prefix(_ time: String) -> String { "[" + time + "] " }
+
+    static func timeContent(_ prefix: NSRange) -> NSRange { NSRange(location: prefix.location + 1, length: prefix.length - 3) }
+
+    private static let bracketedPrefix = try? NSRegularExpression(pattern: #"\[[^\[\]\r\n]+\] "#)
+
+    static func times(in text: String) -> [NSRange] {
+        guard text.utf8.contains(UInt8(ascii: "[")), let bracketedPrefix else { return [] }
+        let ns = text as NSString
+        return bracketedPrefix.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+            .filter { isTimePrefix(ns.substring(with: $0)) }
+    }
+
+    static func isTimePrefix(_ prefix: String) -> Bool {
+        let content = String(prefix.dropFirst().dropLast(2))
+        return isTimeShaped(content) && MessageDates.hasOnlyDateNumbers(content)
     }
 
     public static func make(lines: [RecognizedLine]) -> ChatTranscript {
         let sorted = lines.sorted { $0.box.minY != $1.box.minY ? $0.box.minY < $1.box.minY : $0.box.minX < $1.box.minX }
-        var messages: [(speaker: Speaker, text: String, bottom: CGFloat, height: CGFloat)] = []
+        var messages: [(message: Message, bottom: CGFloat, height: CGFloat)] = []
+        var times: [String] = []
         for line in sorted {
             let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let speaker = side(of: line.box)
-            if speaker == .unknown, isTime(text) { continue }
-            if let last = messages.last, last.speaker == speaker, speaker != .unknown,
+            if speaker == .unknown, isTime(text), MessageDates.hasOnlyDateNumbers(text) {
+                times.append(text)
+                continue
+            }
+            if times.isEmpty, let last = messages.last, last.message.speaker == speaker, speaker != .unknown,
                line.box.minY - last.bottom < 1.2 * (last.height + line.box.height) / 2 {
-                messages[messages.count - 1].text = join(last.text, text)
+                messages[messages.count - 1].message.text = join(last.message.text, text)
                 messages[messages.count - 1].bottom = max(last.bottom, line.box.maxY)
                 continue
             }
-            messages.append((speaker, text, line.box.maxY, line.box.height))
+            let time = times.isEmpty ? nil : times.joined(separator: " ")
+            messages.append((Message(speaker: speaker, text: text, time: time), line.box.maxY, line.box.height))
+            times = []
         }
-        let them = messages.contains { $0.speaker == .them }, me = messages.contains { $0.speaker == .me }
-        return ChatTranscript(messages: messages.map { Message(speaker: $0.speaker, text: $0.text) }, labelled: them && me)
+        if !times.isEmpty, !messages.isEmpty, messages[messages.count - 1].message.time == nil {
+            messages[messages.count - 1].message.time = times.joined(separator: " ")
+        }
+        let them = messages.contains { $0.message.speaker == .them }, me = messages.contains { $0.message.speaker == .me }
+        return ChatTranscript(messages: messages.map(\.message), labelled: them && me)
     }
 
     static func side(of box: CGRect) -> Speaker {
@@ -164,8 +183,9 @@ public struct ChatTranscript: Equatable, Sendable {
         return Composer.joinsLines(last) && Composer.joinsLines(next) ? first + second : first + " " + second
     }
 
-    static func isTime(_ text: String) -> Bool {
-        guard text.count <= 24 else { return false }
+    static func isTime(_ text: String) -> Bool { text.count <= 24 && isTimeShaped(text) }
+
+    private static func isTimeShaped(_ text: String) -> Bool {
         var rest = text.lowercased()
         let hasClock = rest.range(of: #"\d{1,2}[:：]\d{2}"#, options: .regularExpression) != nil
         let hasDate = rest.range(of: #"\d{1,4}[/.\-年月]\d{1,2}"#, options: .regularExpression) != nil

@@ -159,8 +159,8 @@ struct ClaudeSessionTests {
         let common = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
         let rest = ["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch", "--permission-mode", "dontAsk",
                     "--setting-sources", "project", "--strict-mcp-config"]
-        #expect(ClaudeSession.arguments(sessionID: id, resume: false) == common + ["--session-id", id, "--name", "AllInOneIME"] + rest)
-        #expect(ClaudeSession.arguments(sessionID: id, resume: true) == common + ["--resume", id, "--name", "AllInOneIME"] + rest)
+        #expect(Self.withoutAppendedPrompt(ClaudeSession.arguments(sessionID: id, resume: false)) == common + ["--session-id", id, "--name", "AllInOneIME"] + rest)
+        #expect(Self.withoutAppendedPrompt(ClaudeSession.arguments(sessionID: id, resume: true)) == common + ["--resume", id, "--name", "AllInOneIME"] + rest)
         #expect(ClaudeSession.terminalArguments(claude: "/u/claude", sessionID: id, resume: true) == ["/u/claude", "--resume", id])
     }
 
@@ -419,7 +419,12 @@ struct ClaudeSessionTests {
         #expect(ICloudSync.category(of: "questionBackend") == nil)
     }
 
-    static func asked(_ question: String) -> String { ClaudeSession.message(question, guide: nil) }
+    static func asked(_ question: String) -> String { question }
+
+    static func withoutAppendedPrompt(_ arguments: [String]) -> [String] {
+        guard let at = arguments.firstIndex(of: "--append-system-prompt") else { return arguments }
+        return Array(arguments[..<at]) + arguments.dropFirst(at + 2)
+    }
 
     @Test func aQuestionGoesToTheSessionAloneAndItsFollowUpAlone() async throws {
         let fake = FakeClaude()

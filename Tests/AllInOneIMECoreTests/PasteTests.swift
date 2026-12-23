@@ -68,8 +68,8 @@ extension ComposerTests {
         #expect(p.draft == "@improve hello world" && p.draftCommand == .improve && p.paletteQuery == nil)
         let (m, _) = composer(key: .enter)
         _ = m.handleKeyDown(at)
-        let r = m.handleKeyDown(pasteKey)
-        #expect(!r.handled && commits(r) == ["@"] && !r.effects.contains(.readClipboard(id: 1)))
+        paste("hello world", into: m)
+        #expect(m.draft == "@hello world" && m.draftCommand == nil && m.oneAt?.text == "hello world")
     }
 
     @Test func linesBecomeOneLine() {
@@ -159,7 +159,9 @@ extension ComposerTests {
         let (m, _) = composer(key: .enter)
         _ = m.handleKeyDown(at)
         let mention = m.handleKeyDown(controlV)
-        #expect(commits(mention) == ["@"] && !mention.handled && !readsClipboard(mention.effects))
+        #expect(commits(mention).isEmpty && mention.handled && mention.effects.last == .readClipboard(id: 1))
+        _ = m.pasted(.text("hello world"), id: 1)
+        #expect(m.draft == "@hello world")
         let (l, _) = improveDraft(key: .enter)
         type("nihao", l)
         _ = l.handleKeyDown(enterKey)

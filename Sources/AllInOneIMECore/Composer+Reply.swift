@@ -165,7 +165,11 @@ extension Composer {
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
         var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
                                         window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
-        if case let .front(.ready(read))? = attachment { (context.yourName, context.followUp) = (read.yourName, read.latestIsYours) }
+        if case let .front(.ready(read))? = attachment {
+            (context.yourName, context.followUp) = (read.yourName, read.latestIsYours)
+            context.windowIsConversation = read.isConversation
+        }
+        if let screen { context.followUp = screen.transcript.latestIsYours }
         if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         let built = Prompt.replyMessageWithLayers(context)
@@ -226,7 +230,7 @@ extension Composer {
             refreshEngineState()
         }
         refineText = Self.moreReplies
-        return .consumed(runRefine())
+        return .consumed(runRefine(fresh: true))
     }
 
     public struct ReplyMessages: Equatable, Sendable {

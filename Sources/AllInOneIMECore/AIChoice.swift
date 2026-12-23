@@ -206,19 +206,19 @@ extension Config {
         }
     }
 
-    public func fastProvider(ready: (Provider) -> Bool, apple: AppleModelAvailability) -> Provider? {
+    public func fastProvider(ready: (Provider) -> Bool, apple: @autoclosure () -> AppleModelAvailability) -> Provider? {
         guard case .cli = ai else { return provider }
         if provider != .apple, ready(provider) { return provider }
-        return apple == .available ? .apple : nil
+        return apple() == .available ? .apple : nil
     }
 
     public func fastProvider(_ facts: AIFacts) -> Provider? {
         fastProvider(ready: { facts.isReady($0, config: self) }, apple: facts.apple)
     }
 
-    public func fastConfig(ready: (Provider) -> Bool, apple: AppleModelAvailability) -> Config? {
+    public func fastConfig(ready: (Provider) -> Bool, apple: @autoclosure () -> AppleModelAvailability) -> Config? {
         guard case .cli = ai else { return self }
-        guard let provider = fastProvider(ready: ready, apple: apple) else { return nil }
+        guard let provider = fastProvider(ready: ready, apple: apple()) else { return nil }
         var fast = self
         fast.provider = provider
         return fast
