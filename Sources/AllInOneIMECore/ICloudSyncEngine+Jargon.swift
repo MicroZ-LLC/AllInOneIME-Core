@@ -36,8 +36,13 @@ extension ICloudSyncEngine {
         }
 
         func isOwnUploadCutShort(_ entry: ICloudSync.Entry, found: ICloudSyncFolder.Contents?) -> Bool {
-            entry.stamp.by == sides.mac && !entry.stamp.isJoining && read != nil && !sides.isUnchangedHere
-                && found != nil && found != .placeholder
+            guard entry.stamp.by == sides.mac, !entry.stamp.isJoining, read != nil, let found, found != .placeholder else { return false }
+            return !sides.isUnchangedHere || isListOfRecord(found)
+        }
+
+        private func isListOfRecord(_ found: ICloudSyncFolder.Contents) -> Bool {
+            guard case let .data(data) = found else { return false }
+            return ICloudSync.fileValue(data) == sides.record?.value
         }
     }
 
@@ -65,6 +70,13 @@ extension ICloudSyncEngine {
             try repairJargon(read, entry: entry)
         }
         return false
+    }
+
+    func upload(_ entries: [String: ICloudSync.Entry], to remote: ICloudSync.RemoteSettings, jargon: Data?) throws {
+        let isFirst = try jargon != nil && (remote.entries[ICloudSync.jargonKey] == nil || folder.read(ICloudSync.jargonFile) == .missing)
+        if isFirst, let jargon { try folder.write(ICloudSync.jargonFile, jargon) }
+        try folder.write(ICloudSync.settingsFile, remote.patched(with: entries))
+        if !isFirst, let jargon { try folder.write(ICloudSync.jargonFile, jargon) }
     }
 
     private func repairJargon(_ read: Data, entry: ICloudSync.Entry) throws {

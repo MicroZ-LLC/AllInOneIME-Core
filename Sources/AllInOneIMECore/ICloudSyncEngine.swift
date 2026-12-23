@@ -218,8 +218,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {
 
         if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, now: now, state: &state) }), !plan.outgoing.isEmpty {
             do {
-                try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
-                if let list = jargonRun.out, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, list) }
+                try upload(plan.outgoing, to: remote, jargon: plan.outgoing[ICloudSync.jargonKey] == nil ? nil : jargonRun.out)
                 report.uploaded = plan.outgoing.keys.sorted()
             } catch {
                 return fail(error)
