@@ -49,10 +49,12 @@ struct MagicChordNamesAcceptanceTests {
             let (shown, before) = (Self.comments(chord), Self.comments(character))
             #expect(!shown.isEmpty, "the premise: rows for \(text.debugDescription)")
             let address = "me@example.com", kept = "\u{0}"
-            let expected = before.map {
+            let names = before.map {
                 $0.replacingOccurrences(of: address, with: kept).replacingOccurrences(of: trigger, with: "").replacingOccurrences(of: kept, with: address)
             }
-            #expect(shown == expected, "\(shown)\n\(before)")
+            let titles = chord.panel?.rows.map(\.text) ?? []
+            let expected = zip(names, titles).map { name, title in name.lowercased() == title.lowercased() ? "" : name }
+            #expect(titles.count == names.count && shown == expected, "a name that is the row's title is said once: \(titles)\n\(shown)\n\(before)")
             let leaks = Self.leaks(Self.texts(chord.panel), trigger, except: [address])
             #expect(leaks.isEmpty, "\(leaks)")
         }
@@ -61,9 +63,11 @@ struct MagicChordNamesAcceptanceTests {
     @Test func aSentencesRowsAreNamedByTheCommandAlone() async {
         await Chord.inEnglish {
             for trigger in Line.characters {
-                let chord = Self.comments(Self.opened(trigger, byChord: true, typing: "summarize this"))
+                let rows = Self.opened(trigger, byChord: true, typing: "summarize this").panel?.rows ?? []
+                let chord = rows.map { $0.comment.isEmpty ? $0.text.lowercased() : $0.comment }
                 let character = Self.comments(Self.opened(trigger, byChord: false, typing: "summarize this"))
-                #expect(chord.contains("improve") && chord.contains { $0.hasSuffix("question") }, "\(chord)")
+                #expect(chord.contains("improve") && chord.contains { $0.hasSuffix("question") },
+                        "by its title or, when that is another word, by its comment: \(chord)")
                 #expect(character.contains("\(trigger)improve") && character.contains { $0.hasSuffix("\(trigger)question") }, "\(character)")
             }
         }
