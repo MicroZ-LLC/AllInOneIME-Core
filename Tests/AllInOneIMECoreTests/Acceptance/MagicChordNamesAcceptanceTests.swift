@@ -48,12 +48,12 @@ struct MagicChordNamesAcceptanceTests {
             let character = Self.opened(trigger, byChord: false, typing: text)
             let (shown, before) = (Self.comments(chord), Self.comments(character))
             #expect(!shown.isEmpty, "the premise: rows for \(text.debugDescription)")
-            let address = "me@example.com", kept = "\u{0}"
+            let address = "me@example.com", kept = "\u{0}", secondCommand = "; with \(trigger)improve, both"
             let titles = chord.panel?.rows.map(\.text) ?? []
             try #require(titles.count == before.count, "\(titles)\n\(before)")
             let expected = zip(titles, before).map { title, comment in
-                let name = comment.replacingOccurrences(of: address, with: kept).replacingOccurrences(of: trigger, with: "")
-                    .replacingOccurrences(of: kept, with: address)
+                let name = comment.replacingOccurrences(of: secondCommand, with: "").replacingOccurrences(of: address, with: kept)
+                    .replacingOccurrences(of: trigger, with: "").replacingOccurrences(of: kept, with: address)
                 return name.lowercased() == title.lowercased() ? "" : name
             }
             #expect(shown == expected, "\(shown)\n\(before)")
@@ -139,9 +139,11 @@ struct MagicChordNamesAcceptanceTests {
             [UIText.summary(.translate), SessionText.shortName(.atAgent, picked: .custom, custom: ["/opt/tools/team@agent"], language: "en")]
         }
         #expect(Self.withKey(trigger, Chord.chord, summaries)
-            == ["Translate into your languages; with improve, both", "The agent command's agent (team@agent)"])
+            == ["Translate into your languages", "The agent command's agent (team@agent)"], "no second command can be named in the text")
         #expect(Self.withKey(trigger, nil, summaries)
             == ["Translate into your languages; with \(trigger)improve, both", "\(trigger)agent's agent (team@agent)"])
+        let chinese = [Chord.chord, nil].map { chord in Self.withKey(trigger, chord, language: "zh-Hans") { UIText.summary(.translate) } }
+        #expect(chinese == ["翻译成你加的语言", "翻译成你加的语言；和 \(trigger)improve 一起写就翻译加润色"])
     }
 
     @Test(arguments: Line.characters)
