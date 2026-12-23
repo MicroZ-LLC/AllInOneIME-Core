@@ -95,6 +95,7 @@ final class EngineRestartRig {
     final class World: @unchecked Sendable {
         var config: Config
         var now: TimeInterval = 100
+        var dictionary: EnglishDictionary?
         init(_ config: Config) { self.config = config }
     }
 
@@ -121,8 +122,8 @@ final class EngineRestartRig {
         services.pointerUsedWithin = { _ in false }
         services.uptime = { world.now }
         services.weekStats = WeekStats(salt: Data(repeating: 0x5A, count: 32))
-        let dictionary = englishWords.map { EnglishDictionary($0) }
-        services.englishDictionary = { dictionary }
+        world.dictionary = englishWords.map { EnglishDictionary($0) }
+        services.englishDictionary = { world.dictionary }
         pinyin.serve(&services)
         self.services = services
     }

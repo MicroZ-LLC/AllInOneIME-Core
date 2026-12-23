@@ -40,6 +40,38 @@ struct TypingOverAnEngineRestartAcceptanceTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func theSpaceBetweenTwoEnglishWordsIsThereWhenTheEnglishDictionaryCameBetweenThem(fromTheStart: Bool) async {
+        await withInterfaceLanguage("en") {
+            let words = ["hello", "keyboard"]
+            let rig = Rig(start: .chinese, languages: [.chinese], englishWords: fromTheStart ? words : nil)
+            let field = rig.field()
+            Rig.type("hello ", in: field)
+            #expect(field.document == "hello", "\(field.document)")
+            rig.world.dictionary = EnglishDictionary(words)
+            Rig.type("keyboard ", in: field)
+            #expect(field.document == "hello keyboard", "\(field.document)")
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func theFirstWordOfANewEngineHasASpaceBetweenChineseAndEnglishIfTheUserTypesOne(_ typesOne: Bool) async {
+        await withInterfaceLanguage("en") {
+            for restart in [nil] + EngineRestart.withoutKeys.map(Optional.some) {
+                let rig = Rig(start: .chinese, languages: [.chinese], englishWords: restart == nil ? nil : ["keyboard"])
+                if typesOne { for _ in 0..<MixedSpacingHabit.toStart { rig.learned.mixedSpacing(.spacedByUser) } }
+                let field = rig.field(), new = restart.map { "the engine started anew, \($0)" } ?? "the English dictionary came"
+                Rig.type("nihao ", in: field)
+                if let restart { rig.restart(restart, in: field) } else { rig.world.dictionary = EnglishDictionary(["keyboard"]) }
+                Rig.type("keyboard ", in: field)
+                #expect(field.document == (typesOne ? "你好 keyboard" : "你好keyboard"), "\(new): \(field.document)")
+                rig.restart(restart ?? .atOnce, in: field)
+                Rig.type("nihao ", in: field)
+                #expect(field.document == (typesOne ? "你好 keyboard 你好" : "你好keyboard你好"), "\(new): \(field.document)")
+            }
+        }
+    }
+
     @Test func aSyllableBegunBeforeTheEngineWentIsNotLost() async {
         await withInterfaceLanguage("en") {
             let rig = Rig(start: .korean, languages: [.english, .korean])
