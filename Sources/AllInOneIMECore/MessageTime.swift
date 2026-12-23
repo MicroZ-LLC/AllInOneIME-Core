@@ -56,8 +56,8 @@ private enum Meridiem {
     private static let patterns: [(String, Meridiem)] = [
         (#"(?<![a-z])a(?:\.m\.|m(?![a-z]))"#, .morning),
         (#"(?<![a-z])p(?:\.m\.|m(?![a-z]))"#, .afternoon),
-        ("上午|早上|凌晨", .morning),
-        ("下午|傍晚", .afternoon),
+        ("上午|早上|凌晨|午前", .morning),
+        ("下午|傍晚|午後", .afternoon),
         ("晚上", .evening),
         ("中午", .noon),
     ]
@@ -84,7 +84,8 @@ private enum Meridiem {
 
 extension MessageTime.Day {
     fileprivate init(_ text: String) {
-        let words = text.split { $0.isWhitespace || ",，、·[]()（）".contains($0) }.filter { $0 != "at" }
+        let words = text.replacingOccurrences(of: #"[(（][月火水木金土日][)）]"#, with: " ", options: .regularExpression)
+            .split { $0.isWhitespace || ",，、·[]()（）".contains($0) }.filter { $0 != "at" }
         let normalised = words.joined(separator: " ")
         if normalised.isEmpty {
             self = .unstated
@@ -107,16 +108,18 @@ extension MessageTime.Day {
         }
     }
 
-    private static let relativeDays = ["前天": -2, "昨天": -1, "yesterday": -1, "今天": 0, "today": 0]
+    private static let relativeDays = ["前天": -2, "一昨日": -2, "昨天": -1, "昨日": -1, "yesterday": -1, "今天": 0, "今日": 0, "today": 0]
 
     private static let weekdays: [String: Int] = {
         let names = [["monday", "mon"], ["tuesday", "tue", "tues"], ["wednesday", "wed"], ["thursday", "thu", "thur", "thurs"],
                      ["friday", "fri"], ["saturday", "sat"], ["sunday", "sun"]]
-        var days: [String: Int] = ["周天": 6, "星期天": 6]
+        var days: [String: Int] = ["周天": 6, "週天": 6, "星期天": 6]
         for (day, forms) in names.enumerated() { for form in forms { days[form] = day } }
         for (day, numeral) in ["一", "二", "三", "四", "五", "六", "日"].enumerated() {
-            days["周" + numeral] = day
-            days["星期" + numeral] = day
+            for week in ["周", "週", "星期"] { days[week + numeral] = day }
+        }
+        for (day, name) in ["月", "火", "水", "木", "金", "土", "日"].enumerated() {
+            for form in ["曜日", "曜"] { days[name + form] = day }
         }
         return days
     }()

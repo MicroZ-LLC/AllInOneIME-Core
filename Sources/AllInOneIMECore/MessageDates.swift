@@ -27,6 +27,10 @@ enum MessageDates {
     private static let shortDate = #"\#(noNumberBefore)\#(month)[.\-]\#(day)\#(noNumberAfter)"#
     private static let wordedNumber = #"(?<!\d|\d[.:/\-])(?:(?:19|20)\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#
 
+    private static let openingClock = #"^\s*(?:(?:上午|早上|凌晨|下午|傍晚|晚上|中午|午前|午後)\s*)?"# + clock
+    private static let numeralDate = #"[一二三四五六七八九十]{1,3}月[一二三四五六七八九十]{1,3}[日号]"#
+    private static let namedDay = #"(?:周|週|星期|礼拜)[一二三四五六日天]|[昨今前]天|[昨今]日|[月火水木金土日]曜"#
+
     private static let ownTimeWords: Set<String> = [
         "tomorrow", "tonight", "at", "by", "from", "until", "before", "after", "around", "since", "meet", "meeting",
         "lunch", "dinner", "call", "let's", "see", "明天", "后天", "今晚", "明早", "明晚", "下周", "开会",
@@ -43,18 +47,37 @@ enum MessageDates {
     }
 
     private static func days(in messages: String) -> [MessageTime.Day] {
-        messages.split(whereSeparator: \.isNewline).compactMap { time(of: String($0)).map(MessageTime.day) }
+        messages.split(whereSeparator: \.isNewline).map(String.init).compactMap { line in
+            isTime(line) ? day(ofLine: line) : time(of: line).map { day(of: $0) }
+        }
+    }
+
+    private static func day(ofLine line: String) -> MessageTime.Day {
+        line.range(of: openingClock, options: .regularExpression) == nil ? day(of: line) : .unstated
+    }
+
+    private static func day(of text: String) -> MessageTime.Day {
+        let day = MessageTime.day(of: text)
+        guard case .text = day, !holdsDate(text), text.range(of: namedDay, options: .regularExpression) == nil else { return day }
+        return .unstated
+    }
+
+    private static func holdsDate(_ text: String) -> Bool {
+        let withClock = text.range(of: clock, options: .regularExpression) != nil
+        let shapes = fullDates.prefix(6) + [slashDate, numeralDate] + (withClock ? [shortDate] : [])
+        return shapes.contains { text.range(of: $0, options: .regularExpression) != nil }
     }
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
 
-    static func isDayLine(_ line: String) -> Bool { isTime(line) && MessageTime.day(of: line) != .unstated }
+    static func isDayLine(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != .unstated }
 
     static func isDateLine(_ line: String) -> Bool {
         guard isTime(line) else { return false }
-        switch MessageTime.day(of: line) {
+        switch day(ofLine: line) {
         case .date, .monthDay: return true
-        case .unstated, .relative, .weekday, .text: return false
+        case .text: return holdsDate(line)
+        case .unstated, .relative, .weekday: return false
         }
     }
 

@@ -3,6 +3,7 @@ import Foundation
 enum ConversationSpan {
     static let leastMessages = 10
     static let longPause = 60
+    static let longestGivenUp = 200
 
     static func latest(_ messages: [String], limit: Int) -> String {
         let all = messages.joined(separator: "\n")
@@ -18,7 +19,7 @@ enum ConversationSpan {
         var length = messages[start...].reduce(-1) { $0 + $1.count + 1 }
         while let day = days.last(where: { $0 <= start }), day < start, MessageDates.isDateLine(messages[day]) {
             if messages[day].count + 1 + length <= limit { return [messages[day]] + messages[start...] }
-            guard start + 1 < messages.endIndex else { return Array(messages[first...]) }
+            guard start + 1 < messages.endIndex, messages[start].count <= longestGivenUp else { return Array(messages[first...]) }
             length -= messages[start].count + 1
             start += 1
         }

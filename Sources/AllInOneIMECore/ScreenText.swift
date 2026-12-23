@@ -198,6 +198,8 @@ public struct ChatTranscript: Equatable, Sendable {
     static let dayWords: [String] = [
         "今天", "昨天", "前天", "上午", "下午", "中午", "晚上", "凌晨", "早上", "傍晚", "星期一", "星期二", "星期三", "星期四",
         "星期五", "星期六", "星期日", "星期天", "周一", "周二", "周三", "周四", "周五", "周六", "周日", "周天",
+        "午前", "午後", "昨日", "今日", "週一", "週二", "週三", "週四", "週五", "週六", "週日", "週天",
+        "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日",
         "today", "yesterday", "am", "pm", "a.m.", "p.m.", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
         "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
         "sep", "oct", "nov", "dec",

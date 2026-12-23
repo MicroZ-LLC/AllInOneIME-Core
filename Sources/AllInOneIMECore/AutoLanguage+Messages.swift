@@ -22,11 +22,13 @@ extension AutoLanguage {
 
     private static let ordinalEndings: Set<String> = ["st", "nd", "rd", "th"]
 
-    static let timeCharacters = Set("上下中午晚凌晨早傍今昨前天星期周礼拜日年月号时分秒点一二三四五六七八九十〇零")
+    static let timeCharacters = Set("上下中午晚凌晨早傍今昨前後天星期周週礼拜日年月号时分秒点一二三四五六七八九十〇零")
+
+    static let weekdayMarks = #"[月火水木金土日]曜日?|[(（](?:[月火水木金土日]|(?:周|週|星期)[一二三四五六日天])[)）]"#
 
     static func isTimeOrDate(_ line: String) -> Bool {
         var word = "", any = false, followsNumber = false
-        for character in line.lowercased() + " " {
+        for character in line.replacingOccurrences(of: weekdayMarks, with: " 日 ", options: .regularExpression).lowercased() + " " {
             if character.isASCII && character.isLetter || character == "." && !word.isEmpty {
                 word.append(character)
                 continue
