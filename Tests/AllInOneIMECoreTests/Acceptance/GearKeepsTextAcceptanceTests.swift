@@ -128,6 +128,134 @@ struct GearKeepsTextAcceptanceTests {
         }
     }
 
+    static let selected = "hello there"
+    static let letter = KeyEvent(keyCode: 0, characters: "x")
+    static let sentencesWithoutASpace = sentences.filter { !$0.contains(" ") }
+    static let sentencesWithASpace = sentences.filter { $0.contains(" ") }
+    static let interruptions: [Interruption] = [.key(letter), .key(FakeHost.escape), .key(backspaceKey), .focusLost]
+
+    enum Interruption: CustomStringConvertible {
+        case key(KeyEvent)
+        case focusLost
+
+        var description: String {
+            switch self {
+            case let .key(event): "key \(event.keyCode)"
+            case .focusLost: "focus lost"
+            }
+        }
+    }
+
+    private func hostReadingSelection(selected: Bool, typed: String) throws -> FakeHost {
+        let host = host()
+        let start = (Self.before as NSString).length
+        host.document = Self.before + (selected ? Self.selected : "") + Self.after
+        host.caretOffset = start
+        host.selection = selected ? start..<start + (Self.selected as NSString).length : nil
+        host.selectionReadsWait = true
+        var told = host.context
+        told.selection = nil
+        told.selectionFollows = true
+        told.beforeCaret = .unknown
+        host.press(FakeHost.at, with: told)
+        try #require(host.selectionReads.count == 1 && host.composer.selectionPending)
+        host.type(typed)
+        try #require(host.panel?.showsSettings == true)
+        return host
+    }
+
+    private func expectTheGearWaitsAndKeepsTheSelection(_ sentence: String,
+                                                        sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try hostReadingSelection(selected: true, typed: sentence)
+            let (document, selection) = (host.document, host.selection)
+            host.send(.openSettings)
+            #expect(host.document == document, "before the read lands: \(host.document)", sourceLocation: sourceLocation)
+            host.answerFieldReads()
+            expectSettingsOpenedOnce(host, document: document, sentence, sourceLocation: sourceLocation)
+            #expect(host.selection == selection, "\(sentence)", sourceLocation: sourceLocation)
+        }
+    }
+
+    private func expectTheGearWaitsAndLeavesTheSentence(_ sentence: String,
+                                                       sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try hostReadingSelection(selected: false, typed: sentence)
+            host.send(.openSettings)
+            #expect(host.document == Self.before + Self.after, "before the read lands: \(host.document)", sourceLocation: sourceLocation)
+            host.answerFieldReads()
+            expectSettingsOpenedOnce(host, document: Self.before + "@" + sentence + Self.after, sentence, sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test(arguments: sentencesWithoutASpace)
+    func theGearClickedBeforeTheSelectionIsReadKeepsTheSelection(_ sentence: String) async throws {
+        try await expectTheGearWaitsAndKeepsTheSelection(sentence)
+    }
+
+    @Test(arguments: sentencesWithASpace)
+    func theGearClickedBeforeTheSelectionIsReadKeepsTheSelectionAfterASentenceWithASpace(_ sentence: String) async throws {
+        try await expectTheGearWaitsAndKeepsTheSelection(sentence)
+    }
+
+    @Test(arguments: sentencesWithoutASpace)
+    func theGearClickedBeforeTheReadFindsNothingSelectedLeavesTheSentence(_ sentence: String) async throws {
+        try await expectTheGearWaitsAndLeavesTheSentence(sentence)
+    }
+
+    @Test(arguments: sentencesWithASpace)
+    func theGearClickedBeforeTheReadFindsNothingSelectedLeavesASentenceWithASpace(_ sentence: String) async throws {
+        try await expectTheGearWaitsAndLeavesTheSentence(sentence)
+    }
+
+    @Test(arguments: shortWords, [true, false])
+    func theGearOpensAtOnceForAShortWordWhateverTheReadSays(_ word: String, _ selected: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try hostReadingSelection(selected: selected, typed: word)
+            let (document, selection) = (host.document, host.selection)
+            host.send(.openSettings)
+            expectSettingsOpenedOnce(host, document: document, "\(word), at once")
+            host.answerFieldReads()
+            expectSettingsOpenedOnce(host, document: document, "\(word), once read")
+            #expect(host.selection == selection, "\(word)")
+        }
+    }
+
+    private func expectTheSelectionIsNeverReplaced(_ sentence: String, _ interruption: Interruption,
+                                                   sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try hostReadingSelection(selected: true, typed: sentence)
+            var replaced: [String] = []
+            host.inserted = { if !$0.replaced.isEmpty { replaced.append("\($0.replaced) by \($0.text)") } }
+            host.send(.openSettings)
+            switch interruption {
+            case let .key(event): host.press(event)
+            case .focusLost: host.send(.blur)
+            }
+            #expect(replaced.isEmpty, "\(sentence), \(interruption), before the read lands: \(replaced)", sourceLocation: sourceLocation)
+            host.answerFieldReads()
+            #expect(replaced.isEmpty, "\(sentence), \(interruption): \(replaced)", sourceLocation: sourceLocation)
+            #expect(host.document.contains(Self.selected), "\(sentence), \(interruption): \(host.document)", sourceLocation: sourceLocation)
+            #expect(host.settingsOpened.count <= 1, "\(sentence), \(interruption): \(host.settingsOpened)", sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test(arguments: sentencesWithoutASpace, [letter, FakeHost.escape, backspaceKey])
+    func aKeyAfterTheGearNeverReplacesTheSelectionBeingRead(_ sentence: String, _ key: KeyEvent) async throws {
+        try await expectTheSelectionIsNeverReplaced(sentence, .key(key))
+    }
+
+    @Test(arguments: sentencesWithoutASpace)
+    func focusLostAfterTheGearNeverReplacesTheSelectionBeingRead(_ sentence: String) async throws {
+        try await expectTheSelectionIsNeverReplaced(sentence, .focusLost)
+    }
+
+    @Test(arguments: sentencesWithASpace, interruptions)
+    func nothingAfterTheGearReplacesTheSelectionBeingReadAfterASentenceWithASpace(_ sentence: String,
+                                                                                _ interruption: Interruption) async throws {
+        try await expectTheSelectionIsNeverReplaced(sentence, interruption)
+    }
+
     private static func help(language: String, trigger: String, chord: KeyShortcut?) throws -> String {
         let folder = TestScratch.temporary("gear-keeps-text-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
