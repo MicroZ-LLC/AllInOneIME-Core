@@ -71,6 +71,15 @@ struct CommandRunnerDescriptorTests {
         #expect(received == expected, "the background child received \(received.count) of \(expected.count) bytes")
     }
 
+    @Test func theOutputOfABackgroundChildIsReadAfterTheCommandEnded() async throws {
+        let child = LateWritingChild()
+        defer { child.remove() }
+        let command = CustomCommand(name: "late-writer", type: .run, argv: child.argv, timeoutSeconds: Double(Timing.longSleep))
+        let result = try await Self.runToItsResult(command)
+        #expect(result.contains("done"), "the command's own output: \(result.debugDescription)")
+        await child.expectAllItWritesIsRead()
+    }
+
     @Test func anAbandonedReaderDoesNotKeepTheInputForever() async throws {
         let token = "abandoned-\(UUID().uuidString)"
         let script = "exec 3<&0; (sleep 1) >/dev/null 2>&1 & exit 0"

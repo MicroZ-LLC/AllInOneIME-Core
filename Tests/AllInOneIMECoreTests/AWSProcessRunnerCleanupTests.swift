@@ -63,6 +63,16 @@ struct AWSProcessRunnerCleanupTests {
         #expect(pipesGone, "\(seen.alive) of \(seen.count) pipes of failed launches are still open")
     }
 
+    @Test func theOutputOfABackgroundChildIsReadAfterTheProgramEnded() async throws {
+        let child = LateWritingChild()
+        defer { child.remove() }
+        let request = AWSProcessRequest(arguments: ["/bin/sh"] + child.argv.dropFirst(), environment: ["PATH": "/usr/bin:/bin"],
+                                        directory: URL(fileURLWithPath: NSTemporaryDirectory()), timeout: Double(Timing.longSleep))
+        let result = try await AWSProcessRunner.run(request)
+        #expect(result.status == 0 && String(decoding: result.standardOutput, as: UTF8.self) == "done\n", "the program's own output")
+        await child.expectAllItWritesIsRead()
+    }
+
     @Test func launchesThatSucceedLeaveNoRunBehind() async throws {
         let token = "good-launches-\(UUID().uuidString)"
         for _ in 0..<Self.launches {
