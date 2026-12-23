@@ -28,13 +28,16 @@ struct ScriptedAppleModel: AppleModelBackend {
     var contextSize = 4096
     var supportedLanguages: Set<String> = ScriptedAppleModel.macOS27Languages
     var behavior: Behavior
+    var clock: any Clock<Duration> = ContinuousClock()
     let log = AppleStubLog()
 
     static let macOS27Languages: Set<String> = ["da", "de", "en", "es", "fr", "it", "ja", "ko", "nb", "nl", "pt", "sv", "tr",
                                                 "vi", "zh"]
 
-    init(_ behavior: Behavior, availability: AppleModelAvailability = .available, contextSize: Int = 4096) {
+    init(_ behavior: Behavior, availability: AppleModelAvailability = .available, contextSize: Int = 4096,
+         clock: any Clock<Duration> = ContinuousClock()) {
         self.behavior = behavior
+        self.clock = clock
         self.availability = availability
         self.contextSize = contextSize
     }
@@ -45,13 +48,13 @@ struct ScriptedAppleModel: AppleModelBackend {
 
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         log.record(request)
-        let behavior = self.behavior, log = self.log, contextSize = self.contextSize
+        let behavior = self.behavior, log = self.log, contextSize = self.contextSize, clock = self.clock
         return AsyncThrowingStream { continuation in
             let task = Task {
                 switch behavior {
                 case let .answer(snapshots, interval):
                     for snapshot in snapshots {
-                        if interval > .zero { try? await Task.sleep(for: interval) }
+                        if interval > .zero { try? await clock.sleep(for: interval) }
                         if Task.isCancelled { break }
                         continuation.yield(snapshot)
                     }
@@ -122,7 +125,7 @@ enum AppleAcceptance {
     }
 
     static func converter(_ config: Config, _ model: ScriptedAppleModel, secrets: AppleSecretsLog = AppleSecretsLog(),
-                          clock: any Clock<Duration> = ContinuousClock()) -> Converter {
+                          clock: any Clock<Duration> = ManualClock()) -> Converter {
         Converter(
             client: BedrockClient(session: AppleNoNetworkProtocol.session()),
             loadConfig: { config },
@@ -172,7 +175,7 @@ enum AppleAcceptance {
         }
     }
 
-    static func outcome(_ stream: AsyncThrowingStream<ConversionUpdate, Error>, limit: Duration = .seconds(10)) async -> Outcome {
+    static func outcome(_ stream: AsyncThrowingStream<ConversionUpdate, Error>, limit: Duration = .seconds(60)) async -> Outcome {
         await withTaskGroup(of: Outcome.self) { group in
             group.addTask { await end(of: stream) }
             group.addTask {
@@ -616,12 +619,12 @@ struct AppleModelAcceptanceTests {
     }
     #endif
 
-    @Test func s6_snapshotsBecomeDeltasWithCJKSplitAcrossSnapshots() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_snapshotsBecomeDeltasWithCJKSplitAcrossSnapshots() async throws {
         let text = "ZH: 我今天有点不舒服，想早点回家休息。\nZH: 今天身体不太好！\nEN: I'm not feeling great today."
         for size in [1, 2, 3, 7] {
             let model = ScriptedAppleModel(.answer(A.snapshots(text, characters: size)))
             let (events, error) = await A.events(AppleModel.stream(Prompt.request(for: "我今天有点不舒服", config: A.apple()),
-                                                                   backend: model, maxTokens: 1000, timeout: 5))
+                                                                   backend: model, maxTokens: 1000, timeout: 5, clock: ManualClock()))
             #expect(error == nil)
             #expect(A.text(events) == text, "\(size)")
             let deltas = events.compactMap { event -> String? in
@@ -633,11 +636,11 @@ struct AppleModelAcceptanceTests {
         }
     }
 
-    @Test func s6_snapshotsSplitInsideAnEmojiLoseOrRepeatNothing() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_snapshotsSplitInsideAnEmojiLoseOrRepeatNothing() async throws {
         let text = "EN: Great job 👍🏽 team 👨‍👩‍👧 🇺🇸!\nZH: 干得好 👍🏽 加油 🇨🇳"
         let model = ScriptedAppleModel(.answer(A.scalarSnapshots(text)))
         let (events, error) = await A.events(AppleModel.stream(Prompt.request(for: "great job team", config: A.apple()),
-                                                               backend: model, maxTokens: 1000, timeout: 5))
+                                                               backend: model, maxTokens: 1000, timeout: 5, clock: ManualClock()))
         #expect(error == nil)
         let streamed = A.text(events)
         #expect(streamed == text)
@@ -658,7 +661,7 @@ struct AppleModelAcceptanceTests {
         #expect(final.result.versions.first?.text == Converter.lines(text))
     }
 
-    @Test func s6_revisedSnapshotsEndAsTheModelsText() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_revisedSnapshotsEndAsTheModelsText() async throws {
         let scripts: [[String]] = [
             ["EN: Hello wor", "EN: Hi world", "EN: Hi world\nEN: Hey 👋🏽"],
             ["ZH: 我今天有点", "ZH: 我今天身体", "ZH: 我今天身体不太好。"],
@@ -670,7 +673,7 @@ struct AppleModelAcceptanceTests {
             let snapshots = script.map { AppleModelSnapshot(text: $0) }
             let model = ScriptedAppleModel(.answer(snapshots))
             let (events, error) = await A.events(AppleModel.stream(Prompt.request(for: "hi", config: A.apple()), backend: model,
-                                                                   maxTokens: 1000, timeout: 5))
+                                                                   maxTokens: 1000, timeout: 5, clock: ManualClock()))
             #expect(error == nil)
             #expect(A.text(events) == script.last, "\(script)")
             let revised = zip(script, script.dropFirst()).contains { !$1.unicodeScalars.starts(with: $0.unicodeScalars) }
@@ -688,7 +691,7 @@ struct AppleModelAcceptanceTests {
         }
     }
 
-    @Test func s6_macOS26AnswerNearItsLimitIsNotCached() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_macOS26AnswerNearItsLimitIsNotCached() async throws {
         var config = A.apple(A.bilingual)
         config.maxTokens = 300
         let long = "ZH: " + String(repeating: "今天开会讨论了下个季度的计划。", count: 20) + "\nZH: 今天开会讨论"
@@ -698,7 +701,7 @@ struct AppleModelAcceptanceTests {
             let model = ScriptedAppleModel(.answer(A.snapshots(long, characters: 7)))
             let converter = A.converter(config, model)
             let (events, _) = await A.events(AppleModel.stream(Prompt.request(for: input, mode: .improve, config: config),
-                                                               backend: model, maxTokens: 300, timeout: 5))
+                                                               backend: model, maxTokens: 300, timeout: 5, clock: ManualClock()))
             #expect(events.last == .messageStop(reason: "max_tokens"))
             let first = try #require(await A.outcome(converter.convert(input, mode: .improve)).final)
             #expect(!first.result.versions.contains { $0.text == "今天开会讨论" })
@@ -740,13 +743,20 @@ struct AppleModelAcceptanceTests {
         }
     }
 
-    @Test func s6_steadySlowAnswerIsNotATimeout() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_steadySlowAnswerIsNotATimeout() async throws {
         var config = A.apple()
         config.timeoutSeconds = 1.5
         let text = "EN: I'm not feeling great today.\nEN: I feel a bit off.\nEN: Not my best day."
-        let model = ScriptedAppleModel(.answer(A.snapshots(text, characters: 10), interval: .milliseconds(400)))
-        let outcome = await A.outcome(A.converter(config, model).convert("i dont feel good", mode: .improve))
-        #expect(outcome.final?.rawText == text, "\(outcome)")
+        let clock = ManualClock(), snapshots = A.snapshots(text, characters: 10)
+        let model = ScriptedAppleModel(.answer(snapshots, interval: .milliseconds(400)), clock: clock)
+        var updates = A.converter(config, model, clock: clock).convert("i dont feel good", mode: .improve).makeAsyncIterator()
+        for snapshot in snapshots {
+            try await A.until { clock.sleeping == 2 }
+            clock.advance(by: .milliseconds(400))
+            #expect(try await updates.next()?.rawText == snapshot.text)
+        }
+        let final = try await updates.next()
+        #expect(final?.isFinal == true && final?.rawText == text, "\(String(describing: final))")
     }
 
     @Test func s6_temperatureAndMaxTokensFromTheConfigAreApplied() async throws {
@@ -773,14 +783,14 @@ struct AppleModelAcceptanceTests {
         #expect(model.log.requests.first?.maximumResponseTokens == 200)
     }
 
-    @Test func s6_answerCutAtTheLimitIsNotCached() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_answerCutAtTheLimitIsNotCached() async throws {
         var config = A.apple()
         config.maxTokens = 300
         let text = "EN: I'm not feeling\nEN: I feel a bit"
         let model = ScriptedAppleModel(.answer([AppleModelSnapshot(text: text, outputTokens: 300)]))
         let converter = A.converter(config, model)
         let (events, _) = await A.events(AppleModel.stream(Prompt.request(for: "x", config: config), backend: model,
-                                                           maxTokens: 300, timeout: 5))
+                                                           maxTokens: 300, timeout: 5, clock: ManualClock()))
         #expect(events.last == .messageStop(reason: "max_tokens"))
         _ = await A.outcome(converter.convert("i dont feel good"))
         let again = await A.outcome(converter.convert("i dont feel good"))

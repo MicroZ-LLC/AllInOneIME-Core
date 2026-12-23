@@ -23,6 +23,7 @@ extension InputSession {
     }
 
     func blurred() {
+        endSecureNotice()
         composer.dropAheadPending()
         autocompleteLeft(.ignored)
         clipboardLeft()

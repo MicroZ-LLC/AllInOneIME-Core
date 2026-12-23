@@ -6,12 +6,12 @@ public enum ReplyParser {
     private static let tag = try? NSRegularExpression(pattern: #"<\s*(/?)\s*reply\s*>"#, options: .caseInsensitive)
     private static let halfTag = #"<\s*/?\s*(?:r(?:e(?:p(?:l(?:y\s*)?)?)?)?)?$"#
 
-    public static func parse(_ text: String, isFinal: Bool, request: [String] = []) -> [CandidateLine] {
-        Array(marks(in: text, isFinal: isFinal, request: request).filter { !$0.text.isEmpty }.prefix(maxReplies))
+    public static func parse(_ text: String, isFinal: Bool, request: [String] = [], hasContext: Bool = false) -> [CandidateLine] {
+        Array(marks(in: text, isFinal: isFinal, request: request, hasContext: hasContext).filter { !$0.text.isEmpty }.prefix(maxReplies))
     }
 
-    static func isWellFormed(_ text: String, request: [String]) -> Bool {
-        let all = marks(in: text, isFinal: true, request: request)
+    static func isWellFormed(_ text: String, request: [String], hasContext: Bool = false) -> Bool {
+        let all = marks(in: text, isFinal: true, request: request, hasContext: hasContext)
         return all.count == maxReplies && all.allSatisfy { !$0.text.isEmpty }
     }
 
@@ -19,7 +19,7 @@ public enum ReplyParser {
         replies.map { "<reply>\($0)</reply>" }.joined(separator: "\n")
     }
 
-    private static func marks(in text: String, isFinal: Bool, request: [String]) -> [CandidateLine] {
+    private static func marks(in text: String, isFinal: Bool, request: [String], hasContext: Bool) -> [CandidateLine] {
         guard let tag else { return [] }
         let ns = text as NSString
         var out: [CandidateLine] = [], start: Int?
@@ -65,7 +65,8 @@ public enum ReplyParser {
         }
         return out.map { withoutOpeningBlocks($0, request: request) }.map { line in
             let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
-            return isControl || holdsATag(line.text) ? CandidateLine("", isComplete: line.isComplete) : line
+            let asksForContext = !hasContext && namesContext(line.text, request: request)
+            return isControl || holdsATag(line.text) || asksForContext ? CandidateLine("", isComplete: line.isComplete) : line
         }
     }
 
@@ -91,6 +92,13 @@ public enum ReplyParser {
         tag?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    private static func namesContext(_ text: String, request: [String]) -> Bool {
+        let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
+        return contextTag?.matches(in: text, range: NSRange(location: 0, length: ns.length)).contains {
+            !AnswerTags.names(ns.substring(with: $0.range(at: 1)).lowercased(), in: asked)
+        } ?? false
+    }
+
     private static func replyEnds(in text: String) -> (own: Int?, first: Int?) {
         var depth = 1, first: Int?
         for match in tag?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? [] {
@@ -105,6 +113,9 @@ public enum ReplyParser {
     private static let controlName = #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])"#
     private static let controlTag = try? NSRegularExpression(pattern: controlName + "[^>]*(?<!/)>", options: .caseInsensitive)
     private static let emptyControlTag = try? NSRegularExpression(pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
+
+    private static let contextTag = try? NSRegularExpression(
+        pattern: #"</?(\#(AnswerTags.contextNames.sorted().joined(separator: "|")))(?![\w:.-])[^<>]*(?:>|$)"#, options: .caseInsensitive)
 
     private static func controlTags(in text: String, request: [String]) -> [NSTextCheckingResult] {
         let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString

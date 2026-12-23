@@ -229,14 +229,14 @@ struct OneAtAcceptanceTests {
 
         func returnOpens() -> [String] {
             host.press(FakeHost.enter)
-            host.settle(timeout: 5) { host.composer.phase == .choosing || !host.opened.isEmpty }
+            host.settle { host.composer.phase == .choosing || !host.opened.isEmpty }
             if host.opened.isEmpty { host.press(FakeHost.enter) }
             return host.opened
         }
 
         func returnSends() -> AppleModelRequest? {
             host.press(FakeHost.enter)
-            host.settle(timeout: 5) { !model.requests.isEmpty }
+            host.settle { !model.requests.isEmpty }
             return model.requests.first
         }
 
@@ -289,7 +289,7 @@ struct OneAtAcceptanceTests {
                         if english { first.type("hello") } else { first.write(pinyin: "nihao") }
                         first.press(FakeHost.enter)
                         let input = english ? "hello" : "nihao"
-                        #expect(first.host.settle(timeout: 5) { world.programs.withLock { $0 } == [input] },
+                        #expect(first.host.settle { world.programs.withLock { $0 } == [input] },
                                 "\(trigger), English \(english): \(world.programs.withLock { $0 })")
                     }
 
@@ -305,7 +305,7 @@ struct OneAtAcceptanceTests {
                         if english { second.type("buy milk") } else { second.write(pinyin: "nihao") }
                         second.press(FakeHost.enter)
                         let note = english ? "buy milk" : "你好"
-                        #expect(second.host.settle(timeout: 5) { world.notes.withLock { $0 } == [note] },
+                        #expect(second.host.settle { world.notes.withLock { $0 } == [note] },
                                 "\(trigger), English \(english): \(world.notes.withLock { $0 })")
                     }
                 }
@@ -555,7 +555,7 @@ struct OneAtAcceptanceTests {
             #expect(field.firstIsHighlighted)
             field.press(FakeHost.enter)
             #expect(expected.title == "开会" && expected.hasTime)
-            #expect(field.host.settle(timeout: 5) { !world.reminders.withLock { $0 }.isEmpty })
+            #expect(field.host.settle { !world.reminders.withLock { $0 }.isEmpty })
             #expect(world.reminders.withLock { $0 } == [expected], "\(world.reminders.withLock { $0 })")
             #expect(field.model.requests.isEmpty)
         }
@@ -804,9 +804,9 @@ struct OneAtAcceptanceTests {
                 field.pick("reminder")
                 field.write(pinyin: "mingtianxiawusandiankaihui")
                 field.press(FakeHost.enter)
-                field.host.settle(timeout: 1) { field.host.composer.pendingReminder != nil }
+                field.host.settle { field.host.composer.pendingReminder != nil }
                 field.press(FakeHost.enter)
-                #expect(field.host.settle(timeout: 5) { world.reminders.withLock { $0 }.count == added })
+                #expect(field.host.settle { world.reminders.withLock { $0 }.count == added })
             }
             let replied = world.field(app: Suite.slackApp, selected: "会议室在哪里？")
             replied.pick("reply")
@@ -918,11 +918,11 @@ struct OneAtAcceptanceTests {
             let note = world.field(english: true)
             note.type("@note buy milk")
             note.press(FakeHost.enter)
-            #expect(note.host.settle(timeout: 5) { world.notes.withLock { $0 } == ["buy milk"] }, "\(world.notes.withLock { $0 })")
+            #expect(note.host.settle { world.notes.withLock { $0 } == ["buy milk"] }, "\(world.notes.withLock { $0 })")
             let shout = world.field(english: true)
             shout.type("@shout hello")
             shout.press(FakeHost.enter)
-            #expect(shout.host.settle(timeout: 5) { world.programs.withLock { $0 } == ["hello"] }, "\(world.programs.withLock { $0 })")
+            #expect(shout.host.settle { world.programs.withLock { $0 } == ["hello"] }, "\(world.programs.withLock { $0 })")
             let open = world.field(english: true)
             open.type("@open github.com")
             let opened = open.returnOpens()

@@ -30,8 +30,10 @@ extension InputSession {
 
     func secureNoticeLeft() {
         secureNoticeShown = false
-        _ = endNotice(composer.messages.secureInputPaused)
+        endSecureNotice()
     }
+
+    func endSecureNotice() { _ = endNotice(composer.messages.secureInputPaused) }
 
     func fieldLeft() {
         fieldSession += 1

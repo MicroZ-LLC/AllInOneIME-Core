@@ -178,7 +178,7 @@ struct WeekStatsPrivacyTests {
             #expect(!host.session.weekStatsRuns.pending.isEmpty)
             host.send(.passwordField(true, focus: host.session.fieldSession))
             gate.open()
-            #expect(host.settle(timeout: 5) { host.session.weekStatsRuns.pending.isEmpty })
+            #expect(host.settle { host.session.weekStatsRuns.pending.isEmpty })
             #expect(stats.snapshot(for: .current).commandCount == 0)
         }
     }
@@ -194,7 +194,7 @@ struct WeekStatsPrivacyTests {
                 #expect(stats.snapshot(for: .current).commandCount == 0, "counted once it answers")
                 if forget { stats.clearHistory() }
                 gate.open()
-                #expect(host.settle(timeout: 5) { host.session.weekStatsRuns.pending.isEmpty })
+                #expect(host.settle { host.session.weekStatsRuns.pending.isEmpty })
                 #expect(stats.snapshot(for: .current).commandCount == (forget ? 0 : 1))
                 #expect((stats.snapshot(for: .current).firstRecordedDay == nil) == forget)
             }
@@ -230,7 +230,7 @@ struct WeekStatsPrivacyTests {
                 }
                 stats.keepCommands(WeekStats.ownCommandNames(settings.config), from: .own)
                 gate.open()
-                #expect(host.settle(timeout: 5) { host.session.weekStatsRuns.pending.isEmpty }, "\(change)")
+                #expect(host.settle { host.session.weekStatsRuns.pending.isEmpty }, "\(change)")
                 let counted = change == "kept" || change == "capitals"
                 stats.keepCommands(WeekStats.ownCommandNames(settings.config), from: .own)
                 #expect(stats.snapshot(for: .current).commandCount == (counted ? 1 : 0), "\(change)")

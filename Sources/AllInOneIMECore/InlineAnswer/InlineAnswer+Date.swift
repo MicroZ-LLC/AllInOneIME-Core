@@ -25,13 +25,18 @@ extension InlineAnswer {
 
     private static let endsAWordWithNext: Set<Character> = Set("一线線楼樓私当當")
 
+    private static func endsInOne(_ line: InlineAnswerLine) -> Bool {
+        ["万一", "萬一", "统一", "統一", "唯一", "单一", "單一", "专一", "專一", "之一", "周一", "週一", "期一", "拜一", "第一", "十一"]
+            .contains(where: line.rest.hasSuffix)
+    }
+
     private static let chineseWeekday = DayPhrase { line, today, calendar in
         guard let named = line.take(longestOf: DateLanguage.chinese.weekdays.keys), let day = DateLanguage.chinese.weekdays[named]
         else { return nil }
         line.skipSpaces()
         guard let named = line.take(longestOf: chineseWeeks.keys), var week = chineseWeeks[named], line.last != "下", line.last != "上"
         else { return nil }
-        if named.hasPrefix("下"), let last = line.last, endsAWordWithNext.contains(last) {
+        if named.hasPrefix("下"), let last = line.last, endsAWordWithNext.contains(last), !endsInOne(line) {
             guard week > 1 else { return nil }
             week -= 1
         }

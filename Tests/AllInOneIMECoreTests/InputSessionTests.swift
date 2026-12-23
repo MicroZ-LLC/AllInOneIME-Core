@@ -47,7 +47,7 @@ struct InputSessionTests {
         host.composer.setInputMode(.english)
         pick("que", in: host)
         keyThread.withLock { $0 = nil }
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 1 }, "its process started ahead")
+        #expect(await Timing.eventually { fake.processes.count == 1 }, "its process started ahead")
         #expect(elsewhere.withLock { $0 } == 0, "the settings read off the key's thread")
     }
 
@@ -225,6 +225,8 @@ struct InputSessionTests {
             host.send(.focus(FieldInfo(app: host.app, secure: true)))
             host.press(KeyEvent(keyCode: 0, characters: "a"))
             #expect(host.session.notice == notice, "said again in the next password field")
+            host.send(.blur)
+            #expect(host.session.notice == nil, "nothing has the focus")
         }
     }
 
@@ -496,7 +498,7 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             host.type("6*7")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
+            #expect(host.settle { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
             #expect(host.composer.choices.contains { $0.text == "42" }, "\(host.composer.choices.map(\.text))")
         }
     }

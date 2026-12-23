@@ -1,4 +1,5 @@
 import CryptoKit
+import AllInOneIMETestSupport
 import Foundation
 import os
 import Testing
@@ -60,7 +61,7 @@ struct AWSAccHome: Sendable {
 
     func script(_ name: String, _ body: String) throws -> URL {
         let url = try file("bin/\(name)", "#!/bin/sh\n" + body + "\n")
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        try RunnableFile.make(url, permissions: 0o700)
         return url
     }
 

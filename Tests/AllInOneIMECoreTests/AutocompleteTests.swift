@@ -940,20 +940,24 @@ struct AutocompleteTests {
         func pauseEnds(expecting text: String? = nil) {
             clock.advance(0.2)
             host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            if text != nil { host.settle(timeout: 5) { host.ghost != nil } } else {
+            if text != nil { host.settle { host.ghost != nil } } else {
                 host.settle(timeout: 0.3) { false }
-                host.settle(timeout: 20) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+                host.settle {
+                    host.session.passwordField == .yes
+                        || host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil
+                }
             }
         }
     }
 
     func rig(_ settings: Settings = Settings(), app: String = "com.example.editor", model: ContinuingModel? = nil,
-             store: AutocompleteStore = AutocompleteStore(), _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
+             store: AutocompleteStore = AutocompleteStore(), appleClock: any Clock<Duration> = ContinuousClock(),
+             _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
         let model = model ?? ContinuingModel { _ in "ld, how are you? Fine." }
         let clock = Uptime()
         let engine = FakeEngine()
-        var services = SessionServices(converter: Converter(loadConfig: { settings.config }, appleModel: model),
-                                       loadSettings: { settings.config })
+        let converter = Converter(loadConfig: { settings.config }, appleModel: model, appleClock: appleClock)
+        var services = SessionServices(converter: converter, loadSettings: { settings.config })
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
         services.autocomplete = store
@@ -1153,13 +1157,13 @@ struct AutocompleteTests {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel { _ in "" }
             model.hold = true
-            let r = rig(model: model)
+            let r = rig(model: model, appleClock: ManualClock())
             r.host.type("Hello wor")
             r.clock.advance(0.2)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            #expect(r.host.settle(timeout: 20, until: model.isWaiting))
+            #expect(r.host.settle(until: model.isWaiting))
             r.host.type("l")
-            #expect(r.host.settle(timeout: 20, until: model.wasStopped))
+            #expect(r.host.settle(until: model.wasStopped))
             model.release("d today.")
             r.host.settle(timeout: 0.3) { false }
             #expect(r.host.ghost == nil && r.store.metrics.shown == 0)
@@ -1174,10 +1178,10 @@ struct AutocompleteTests {
             r.host.type("Hello wor")
             r.clock.advance(0.2)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            #expect(r.host.settle(timeout: 20, until: model.isWaiting))
+            #expect(r.host.settle(until: model.isWaiting))
             r.clock.advance(3)
             model.release("d today.")
-            r.host.settle(timeout: 20, until: r.store.hasLate)
+            r.host.settle(until: r.store.hasLate)
             #expect(r.host.ghost == nil && r.store.metrics.late == 1)
         }
     }
@@ -1408,7 +1412,7 @@ struct AutocompleteTests {
             let r = rig(model: ContinuingModel(.appleIntelligenceNotEnabled))
             r.host.type("Hello wor")
             r.pauseEnds()
-            r.host.settle(timeout: 5) { r.host.noticeAlone != nil }
+            r.host.settle { r.host.noticeAlone != nil }
             #expect(r.host.ghost == nil && r.host.noticeAlone?.hasPrefix("Autocomplete needs Apple Intelligence on this Mac") == true)
             #expect(r.host.fieldReads == 0 && r.model.requests.isEmpty && r.store.metrics.asked == 0)
             r.host.type("l")
@@ -1440,17 +1444,17 @@ struct AutocompleteTests {
             }
             r.host.type("Hello wor")
             r.pauseEnds()
-            r.host.settle(timeout: 5) { said() == 1 }
+            r.host.settle { said() == 1 }
             #expect(r.host.ghost == nil && model.requests.isEmpty && r.store.metrics.failed == 1)
             #expect(r.host.noticeAlone == "Autocomplete got no answer from Claude API: No API key for the Claude API: add one in the settings")
             r.host.type("l")
             r.pauseEnds()
-            r.host.settle(timeout: 5) { r.store.metrics.failed == 2 }
+            r.host.settle { r.store.metrics.failed == 2 }
             #expect(said() == 1 && r.host.ghost == nil && model.requests.isEmpty)
             r.host.focus()
             r.host.type(" and")
             r.pauseEnds()
-            r.host.settle(timeout: 5) { said() == 2 }
+            r.host.settle { said() == 2 }
             #expect(said() == 2 && r.store.metrics.failed == 3 && model.requests.isEmpty)
         }
     }

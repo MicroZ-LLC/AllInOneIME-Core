@@ -139,11 +139,15 @@ enum RewriteNumbers {
         }
     }
 
+    private static let exactDigits = 15
+
     static func chineseValue(_ written: String) -> Double? {
         let parts = written.split(separator: "点", omittingEmptySubsequences: false)
         guard parts.count == 2 else { return chineseWhole(written) }
-        guard let whole = chineseWhole(String(parts[0])), let fraction = chineseWhole(String(parts[1])) else { return nil }
-        return Double("\(Int(whole)).\(String(repeating: "0", count: parts[1].prefix { "零〇".contains($0) }.count))\(Int(fraction))")
+        let decimals = parts[1].prefix(exactDigits)
+        guard let whole = chineseWhole(String(parts[0])), let fraction = chineseWhole(String(decimals)), max(whole, fraction) < 1e15
+        else { return nil }
+        return Double("\(Int(whole)).\(String(repeating: "0", count: decimals.prefix { "零〇".contains($0) }.count))\(Int(fraction))")
     }
 
     private static func chineseWhole(_ written: String) -> Double? {

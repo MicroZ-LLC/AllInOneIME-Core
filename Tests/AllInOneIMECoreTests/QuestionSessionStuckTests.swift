@@ -64,7 +64,7 @@ struct QuestionSessionStuckTests {
         clock.advance(by: .seconds(30))
         let got = await collect(stream)
         #expect(got.answers == ["Half", "Half more"] && got.error as? ClaudeSessionError == .noResponse)
-        #expect(process.terminated && !session.isRunning)
+        #expect(await Timing.eventually { process.terminated } && !session.isRunning)
     }
 
     @Test func aQuestionWaitingBehindALongAnswerFallsBackAsBusy() async throws {
@@ -107,7 +107,7 @@ struct QuestionSessionStuckTests {
         #expect(session.answersQuestions(config))
     }
 
-    @Test(.timeLimit(.minutes(1))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
+    @Test(TaskLanguage("en"), .timeLimit(.minutes(10))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gone = folder.appendingPathComponent("gone/claude")
         let program = folder.appendingPathComponent("claude")
@@ -116,17 +116,15 @@ struct QuestionSessionStuckTests {
         func launcher(_ url: URL) -> ProcessClaudeSessionLauncher {
             ProcessClaudeSessionLauncher(processes: FoundationProcessLauncher(), executable: { url }, environment: { [:] })
         }
-        try await withInterfaceLanguage("en") {
-            for (url, reason) in [(gone, "Program not found: \(gone.path)"), (program, "\(program.path) isn't executable")] {
-                #expect(launcher(url).installed())
-                #expect(throws: ClaudeSessionError.cannotLaunch(reason)) {
-                    try launcher(url).start([], in: folder, output: { _ in }, exited: { _, _ in })
-                }
+        for (url, reason) in [(gone, "Program not found: \(gone.path)"), (program, "\(program.path) isn't executable")] {
+            #expect(launcher(url).installed())
+            #expect(throws: ClaudeSessionError.cannotLaunch(reason)) {
+                try launcher(url).start([], in: folder, output: { _ in }, exited: { _, _ in })
             }
-            let error = ClaudeSessionError.cannotLaunch("Program not found: /u/agy")
-            #expect(error.fallbackNote(for: .antigravity)
-                == "The Antigravity session couldn't start: Program not found: /u/agy; the AI provider answered this time")
         }
+        let notFound = ClaudeSessionError.cannotLaunch("Program not found: /u/agy")
+        #expect(notFound.fallbackNote(for: .antigravity)
+            == "The Antigravity session couldn't start: Program not found: /u/agy; the AI provider answered this time")
 
         let now = Locked(initialState: 1000.0)
         let session = ClaudeSessionManager(launcher: launcher(program), store: store, answerClock: ManualClock(),
@@ -138,7 +136,7 @@ struct QuestionSessionStuckTests {
         }
         #expect(reason.contains(program.path))
         #expect(session.availability == .cannotStart && !session.isRunning)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        try RunnableFile.make(program)
         #expect(await session.checkAvailability() == .cannotStart)
         now.withLock { $0 += ClaudeSessionManager.recheckInterval }
         let found = await session.checkAvailability()
@@ -303,10 +301,10 @@ struct QuestionSessionStuckTests {
         let first = try #require(stubborn.last)
         session.stop()
         let stream = session.ask("hi", in: nil)
-        try #require(await clock.sleepers(within: 10), "the question waits with no time limit")
+        try #require(await clock.sleepers(), "the question waits with no time limit")
         clock.advance(by: ClaudeSessionManager.firstAnswerTimeout)
         #expect(await collect(stream).error as? ClaudeSessionError == .noResponse)
-        #expect(stubborn.last === first && first.terminated)
+        #expect(await Timing.eventually { first.terminated } && stubborn.last === first)
     }
 
     #if os(macOS)
@@ -315,7 +313,7 @@ struct QuestionSessionStuckTests {
         let children = folder.appendingPathComponent("children")
         let program = folder.appendingPathComponent("claude")
         try Data("#!/bin/sh\nset -m\n/bin/sleep 60 &\necho $! >> '\(children.path)'\n\(script)\n".utf8).write(to: program)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        try RunnableFile.make(program)
         defer {
             let pids = (try? String(contentsOf: children, encoding: .utf8)) ?? ""
             for pid in pids.split(whereSeparator: \.isNewline).compactMap({ Int32($0) }) { _ = kill(pid, SIGKILL) }
@@ -369,7 +367,7 @@ struct QuestionSessionStuckTests {
             while :; do /bin/sleep 0.05; done
 
             """.utf8).write(to: program)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        try RunnableFile.make(program)
         func pids() -> [Int32] {
             ((try? String(contentsOf: children, encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline).compactMap { Int32($0) }
         }

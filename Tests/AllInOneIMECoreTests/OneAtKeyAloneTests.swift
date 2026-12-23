@@ -130,7 +130,7 @@ struct OneAtKeyAloneTests {
                 #expect(python.composer.draft == trigger + "python " && python.ran.withLock { $0 }.isEmpty, "\(python.composer.draft)")
                 python.host.type("hello")
                 python.host.press(FakeHost.enter)
-                #expect(python.host.settle(timeout: 5) { python.ran.withLock { $0 } == ["python hello"] }, "\(python.ran.withLock { $0 })")
+                #expect(python.host.settle { python.ran.withLock { $0 } == ["python hello"] }, "\(python.ran.withLock { $0 })")
 
                 let sh = field(trigger)
                 sh.host.type(trigger)
@@ -139,7 +139,7 @@ struct OneAtKeyAloneTests {
                 #expect(sh.composer.draft == trigger + "sh ", "\(sh.composer.draft)")
                 sh.host.type("ls")
                 sh.host.press(FakeHost.enter)
-                #expect(sh.host.settle(timeout: 5) { sh.ran.withLock { $0 } == ["terminal zsh -c ls"] }, "\(sh.ran.withLock { $0 })")
+                #expect(sh.host.settle { sh.ran.withLock { $0 } == ["terminal zsh -c ls"] }, "\(sh.ran.withLock { $0 })")
 
                 let reply = field(trigger)
                 reply.host.type(trigger)
@@ -148,7 +148,7 @@ struct OneAtKeyAloneTests {
                 #expect(reply.composer.draft == trigger + "myreply " && reply.model.requests.isEmpty, "\(reply.composer.draft)")
                 reply.host.type("see you soon")
                 reply.host.press(FakeHost.enter)
-                #expect(reply.host.settle(timeout: 5) { !reply.model.requests.isEmpty }, "nothing sent")
+                #expect(reply.host.settle { !reply.model.requests.isEmpty }, "nothing sent")
                 let request = reply.model.requests.first
                 #expect((request.map { $0.instructions + $0.prompt } ?? "").contains(Self.myreply.prompt ?? "-")
                         && request?.prompt.contains("see you soon") == true, "\(String(describing: request))")
@@ -257,7 +257,7 @@ struct OneAtKeyAloneTests {
                 }
                 field.host.press(FakeHost.enter)
                 #expect(field.composer.isLevelTwo && field.composer.activeCommand == first, "\(trigger): \(String(describing: field.composer.activeCommand))")
-                #expect(field.host.settle(timeout: 5) { !field.model.requests.isEmpty }, "\(trigger)")
+                #expect(field.host.settle { !field.model.requests.isEmpty }, "\(trigger)")
                 #expect(field.model.requests.first?.prompt.contains("The report looks good") == true)
             }
         }

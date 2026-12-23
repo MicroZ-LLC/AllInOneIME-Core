@@ -24,7 +24,7 @@ struct ExtensionCompletionsTests {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let text = (["#!/bin/sh"] + metadata.map { "# @allinoneime." + $0 } + [body]).joined(separator: "\n") + "\n"
             try Data(text.utf8).write(to: url)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try RunnableFile.make(url)
             return url
         }
 
@@ -202,7 +202,7 @@ struct ExtensionCompletionsTests {
             let field = world.field(adjust)
             field.host.document = "See "
             field.type("bm.sw")
-            #expect(field.settle(timeout: 15) { field.rows.map(\.text) == ["bm.swift"] }, "\(field.rows.map(\.text))")
+            #expect(field.settle { field.rows.map(\.text) == ["bm.swift"] }, "\(field.rows.map(\.text))")
             #expect(field.press(SuggestionKeys.tab))
             #expect(field.document == "See [Swift](https://www.swift.org)", "\(field.document)")
         }
@@ -228,7 +228,7 @@ struct ExtensionCompletionsTests {
             field.host.document = "See "
             for character in "bm.sw" { press(SuggestionKeys.key(character)) }
             #expect(field.host.composer.codeWord == "sw")
-            #expect(field.settle(timeout: 15) { field.rows.map(\.text).first == "bm.swift" }, "\(field.rows.map(\.text))")
+            #expect(field.settle { field.rows.map(\.text).first == "bm.swift" }, "\(field.rows.map(\.text))")
             let before = field.host.outputs.count
             #expect(press(SuggestionKeys.tab))
             let checks = field.host.outputs.dropFirst(before).compactMap { output -> ReplacementCheck? in
@@ -248,7 +248,7 @@ struct ExtensionCompletionsTests {
             #expect(world.config.completionSources.isEmpty)
             let on = world.field(adjust)
             on.type("TCK-1")
-            #expect(on.settle(timeout: 15) { on.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(on.rows.map(\.text))")
+            #expect(on.settle { on.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(on.rows.map(\.text))")
             #expect(on.footer.contains("Tickets"), "\(on.footer)")
             #expect(on.press(SuggestionKeys.tab))
             #expect(on.document == "[Fix login](https://tickets.example.com/TCK-12)", "\(on.document)")
@@ -326,7 +326,7 @@ struct ExtensionCompletionsTests {
                 services.suggestions.approvalsFollowed = { found in followed.withLock { $0 += found } }
             }
             field.type("TCK-1")
-            #expect(field.settle(timeout: 15) { field.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(field.rows.map(\.text))")
+            #expect(field.settle { field.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(field.rows.map(\.text))")
             #expect(extensions.read("calls.log") == "load|0|\n", "run as it is now")
             #expect(lapsed.withLock { $0 }.isEmpty)
             #expect(world.config.completionSources.map(\.scriptSHA256) == [""] && followed.withLock { $0 }.isEmpty,
@@ -349,7 +349,7 @@ struct ExtensionCompletionsTests {
             let (world, adjust) = Self.world(extensions, on: [command])
             let field = world.field(app: SuggestionsApps.slack, adjust)
             field.type("TCK-34")
-            #expect(field.settle(timeout: 15) { field.rows.map(\.text).contains("TCK-349") }, "\(field.rows.map(\.text))")
+            #expect(field.settle { field.rows.map(\.text).contains("TCK-349") }, "\(field.rows.map(\.text))")
             let calls = (extensions.read("crm/calls.log") ?? "").split(separator: "\n").map(String.init)
             #expect(calls.contains("load|0|") && calls.contains("query|1|34"), "\(calls)")
             for function in ["load", "query"] {
@@ -373,7 +373,7 @@ struct ExtensionCompletionsTests {
             let (world, adjust) = Self.world(extensions, on: [command])
             let field = world.field(adjust)
             field.type("TCK-2999")
-            #expect(field.settle(timeout: 15) { world.lastStatus?.items == 3000 }, "\(String(describing: world.lastStatus))")
+            #expect(field.settle { world.lastStatus?.items == 3000 }, "\(String(describing: world.lastStatus))")
             #expect(field.settle { field.rows.map(\.text) == ["TCK-2999"] }, "\(field.rows.map(\.text))")
         }
     }
@@ -390,7 +390,7 @@ struct ExtensionCompletionsTests {
             let (world, adjust) = Self.world(extensions, on: [command])
             let field = world.field(adjust)
             field.type("TCK-1")
-            #expect(field.settle(timeout: 10) { world.lastStatus?.error != nil }, "\(String(describing: world.lastStatus))")
+            #expect(field.settle { world.lastStatus?.error != nil }, "\(String(describing: world.lastStatus))")
             #expect(world.lastStatus?.error == "Set “Account” in the settings first")
             #expect(extensions.read("crm/calls.log") == nil)
         }

@@ -75,7 +75,7 @@ struct ClipboardHistoryImageTests {
             let before = host.outputs.count
             host.press(FakeHost.enter)
             #expect(host.imagesPasted.isEmpty)
-            #expect(host.settle(timeout: 5) { host.composer.attachment != nil }, "read as a screenshot: \(Array(host.outputs[before...]))")
+            #expect(host.settle { host.composer.attachment != nil }, "read as a screenshot: \(Array(host.outputs[before...]))")
         }
     }
 
