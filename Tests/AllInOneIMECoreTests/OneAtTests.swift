@@ -497,16 +497,18 @@ struct OneAtTests {
     @Test func whichKeysGoWhichWayWhileTheSelectionIsRead() async {
         await withInterfaceLanguage("en") {
             let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
-            let edits = [k("h"), k("H", mods: .shift), k("3"), backspaceKey, upKey, downKey]
+            let edits = [k("h"), k("H", mods: .shift), k("3"), k("("), k("，"), backspaceKey, upKey, downKey]
+            let spaced = [FakeHost.space, k(","), k("?", mods: .shift), FakeHost.at]
             let parks = [FakeHost.enter, shiftEnterKey, FakeHost.escape, FakeHost.tab]
-            let settles = [FakeHost.right, left, FakeHost.space, k(","), k("("), k("v", mods: .command), k("a", mods: .control),
-                           KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .option), FakeHost.shiftUp, FakeHost.at]
+            let settles = [FakeHost.right, left, k("v", mods: .command), k("a", mods: .control),
+                           KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .option), FakeHost.shiftUp]
             for typing in ["", "hello"] {
                 let host = reading(selected: false, typing: typing)
                 let composer = host.composer
                 for key in edits { #expect(composer.whileSelectionIsRead(key) == .edits, "\(typing): \(key)") }
                 for key in parks { #expect(composer.whileSelectionIsRead(key) == .parks, "\(typing): \(key)") }
                 for key in settles { #expect(composer.whileSelectionIsRead(key) == .settles, "\(typing): \(key)") }
+                for key in spaced { #expect(composer.whileSelectionIsRead(key) == (typing.isEmpty ? .settles : .edits), "\(typing): \(key)") }
                 composer.actionKey = .optionSpace
                 #expect(composer.whileSelectionIsRead(optionSpace) == .parks, "\(typing)")
                 composer.actionKey = .enter
@@ -523,9 +525,8 @@ struct OneAtTests {
             host.type("nihao")
             #expect(host.composer.engineState.isComposing && host.composer.selectionPending)
             host.composer.actionKey = .optionSpace
-            for key in edits { #expect(host.composer.whileSelectionIsRead(key) == .edits, "composing: \(key)") }
+            for key in edits + spaced { #expect(host.composer.whileSelectionIsRead(key) == .edits, "composing: \(key)") }
             for key in parks + [optionSpace] { #expect(host.composer.whileSelectionIsRead(key) == .parks, "composing: \(key)") }
-            #expect(host.composer.whileSelectionIsRead(FakeHost.space) == .settles)
         }
     }
 

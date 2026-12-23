@@ -185,16 +185,15 @@ struct GearKeepsTextAcceptanceTests {
     }
 
     @Test(arguments: sentencesWithASpace, [true, false])
-    func theGearPutsNothingInWhenASpaceEndedTheRead(_ sentence: String, _ selected: Bool) async throws {
+    func theGearAfterASentenceWithASpaceWaitsForTheRead(_ sentence: String, _ selected: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let host = try hostReadingSelection(selected: selected, typed: sentence)
-            let (document, selection) = (host.document, host.selection)
-            try #require(!host.composer.selectionPending)
-            host.send(.openSettings)
-            expectSettingsOpenedOnce(host, document: document, "\(sentence), at once")
-            host.answerFieldReads()
-            expectSettingsOpenedOnce(host, document: document, "\(sentence), once read")
-            #expect(host.selection == selection, "\(sentence)")
+            try #require(host.composer.selectionPending)
+        }
+        if selected {
+            try await expectTheGearWaitsAndKeepsTheSelection(sentence)
+        } else {
+            try await expectTheGearWaitsAndLeavesTheSentence(sentence)
         }
     }
 
@@ -246,17 +245,25 @@ struct GearKeepsTextAcceptanceTests {
     }
 
     @Test(arguments: sentencesWithASpace, keysAfterTheGear)
-    func aKeyAfterTheGearPutsNothingInWhenASpaceEndedTheRead(_ sentence: String, _ key: KeyEvent) async throws {
+    func aKeyAfterTheGearAndASentenceWithASpaceTakesTheWaitingGearBack(_ sentence: String, _ key: KeyEvent) async throws {
         try await withInterfaceLanguage("en") {
-            for selected in [true, false] {
-                let host = try hostReadingSelection(selected: selected, typed: sentence)
-                let (document, selection) = (host.document, host.selection)
-                host.send(.openSettings)
-                host.press(key)
-                host.answerFieldReads()
-                expectSettingsOpenedOnce(host, document: document, "\(sentence), key \(key.keyCode), selected: \(selected)")
-                #expect(host.selection == selection, "\(sentence), key \(key.keyCode), selected: \(selected)")
-            }
+            let kept = try hostReadingSelection(selected: true, typed: sentence)
+            let (document, selection) = (kept.document, kept.selection)
+            kept.send(.openSettings)
+            kept.press(key)
+            kept.answerFieldReads()
+            expectSettingsOpenedOnce(kept, document: document, "\(sentence), key \(key.keyCode), selected")
+            #expect(kept.selection == selection, "\(sentence), key \(key.keyCode)")
+
+            let none = try hostReadingSelection(selected: false, typed: sentence)
+            none.send(.openSettings)
+            none.press(key)
+            #expect(none.document == Self.before + Self.after, "\(sentence), key \(key.keyCode), before the read lands: \(none.document)")
+            none.answerFieldReads()
+            let ends = key == FakeHost.escape
+            #expect(none.settingsOpened.isEmpty, "\(sentence), key \(key.keyCode): \(none.settingsOpened)")
+            #expect(none.document == Self.before + (ends ? "@" + sentence : "") + Self.after, "\(sentence), key \(key.keyCode): \(none.document)")
+            #expect(none.composer.isComposing != ends, "\(sentence), key \(key.keyCode): \(none.composer.draft)")
         }
     }
 
