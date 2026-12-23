@@ -122,6 +122,17 @@ extension RimeService {
         return createSession(for: generation)
     }
 
+    public func handBack(_ session: RimeSession) {
+        session.clearComposition()
+        _ = session.takeCommit()
+        session.learns = true
+        guard session.isValid else { return }
+        sessionState.withLock { state in
+            guard !state.shuttingDown, session.generation == state.generation, state.prepared == nil else { return }
+            state.prepared = session
+        }
+    }
+
     private func createSession(for requested: Int) -> RimeSession? {
         let start = DispatchTime.now().uptimeNanoseconds
         let session = RimeSession(api: api, generation: requested)
