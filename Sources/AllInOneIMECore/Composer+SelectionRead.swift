@@ -110,12 +110,12 @@ extension Composer {
 
     public var readsSelection: Bool { selectionPending && (oneAt != nil || commandTakesSelection) }
 
-    var selectionUnread: Bool { selection == nil && !selectionMayBeALineEnd && (selectionTold != false || selectionEnded) }
+    var selectionUnread: Bool { selection == nil && !selectionMayBeBlank && (selectionTold != false || selectionEnded) }
 
     var selectionMayCome: Bool { selectionPending && selectionTold != false }
 
     var selectionInTheWay: Bool {
-        guard selection == nil, !selectionMayBeALineEnd, draftStartsWithTrigger else { return false }
+        guard selection == nil, !selectionMayBeBlank, draftStartsWithTrigger else { return false }
         return selectionMayCome || selectionEnded && selectionTold == true
     }
 
