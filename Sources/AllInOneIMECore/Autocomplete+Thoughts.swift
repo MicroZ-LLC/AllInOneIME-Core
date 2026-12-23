@@ -7,15 +7,15 @@ extension Autocomplete {
 
     static func afterThoughts(_ raw: String) -> String? {
         guard raw.contains("<") else { return raw }
-        let first = place(of: thoughtsBegin?.firstMatch(in: raw, range: whole(raw)), in: raw)?.lowerBound
-        let front = first.map { String(raw[..<$0]) }, begins = front.map(isBlank) ?? false
+        let begins = thoughtsBegin?.matches(in: raw, range: whole(raw)) ?? []
+        let front = place(of: begins.first, in: raw).map { String(raw[..<$0.lowerBound]) }
         guard let end = place(of: thoughtsEnd?.matches(in: raw, range: whole(raw)).last, in: raw)?.upperBound else {
-            return begins ? nil : front ?? raw
+            return front.map(isBlank) == true ? nil : holdsAPair(raw) ? raw : front ?? raw
         }
         let rest = String(raw[end...])
-        if let front, !begins, isBlank(rest) { return front }
-        if begins, isBlank(rest), let last = place(of: thoughtsBegin?.matches(in: raw, range: whole(raw)).last, in: raw)?.lowerBound,
-           !isBlank(String(raw[..<last])) { return afterThoughts(String(raw[..<last])) }
+        if let last = place(of: begins.last, in: raw)?.lowerBound, last >= end || isBlank(rest), !isBlank(String(raw[..<last])) {
+            return afterThoughts(String(raw[..<last]))
+        }
         return opens(rest) || !opens(front ?? raw) ? afterThoughts(rest) : raw
     }
 
@@ -25,9 +25,15 @@ extension Autocomplete {
         let front = String(text[..<first.lowerBound])
         if isBlank(front) { return afterThoughts(text) }
         guard let last = place(of: thoughtsEnd?.matches(in: text, range: whole(text)).last, in: text), first.upperBound < last.lowerBound,
-              isBlank(String(text[last.upperBound...])) else { return text }
-        let thought = text[first.upperBound..<last.lowerBound].drop { $0 != ">" }.dropFirst().trimmingCharacters(in: .whitespaces)
-        return joiningWords.contains(thought.lowercased()) ? text : front
+              isBlank(String(text[last.upperBound...].prefix { $0 != "<" })), !text[last.upperBound...].contains(">") else { return text }
+        return onlyJoins(String(text[first.upperBound..<last.lowerBound].drop { $0 != ">" }.dropFirst())) ? text : front
+    }
+
+    static func holdsAThoughtsTag(_ text: String) -> Bool { thoughtsBegin?.firstMatch(in: text, range: whole(text)) != nil }
+
+    private static func holdsAPair(_ text: String) -> Bool {
+        guard let start = text.range(of: opening, options: .literal)?.upperBound else { return false }
+        return text[start...].range(of: closing, options: .literal) != nil
     }
 
     private static func whole(_ text: String) -> NSRange { NSRange(text.startIndex..., in: text) }

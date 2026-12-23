@@ -145,6 +145,7 @@ public enum Autocomplete {
             .map(\.count).max() {
             text.removeLast(cut)
         }
+        text = behindRepeatedLines(text, before: before)
         guard !thinksAloudInATag(raw, before: before), let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
             !$0.trimmingCharacters(in: .whitespaces).isEmpty
         }) else { return nil }
@@ -172,11 +173,12 @@ public enum Autocomplete {
     static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
 
     static func needsSpace(_ line: String, before: String) -> Bool {
-        guard let last = before.last, let next = line.first, next.isASCII, next.isLetter || next.isNumber else { return false }
+        guard let last = before.last, let next = line.first, next.isASCII && (next.isLetter || next.isNumber) || next.isCurrencySymbol
+        else { return false }
         let start = String(line.prefix { $0.isASCII && $0.isLetter }).lowercased()
         if last.isASCII, last.isLetter {
             let end = lastWord(before).lowercased()
-            guard !start.isEmpty else { return false }
+            guard !start.isEmpty else { return end.count > 1 && isWord(end) || endsWithContraction(before) }
             return !isWord(end + start) && (isWord(end) || endsWithContraction(before))
         }
         let afterDigit = before.dropLast().last?.isNumber == true
@@ -185,7 +187,7 @@ public enum Autocomplete {
         case "!", "?", "…": return true
         case ".":
             if afterDigit && next.isNumber { return false }
-            return next.isUppercase || next.isNumber || endsWithAbbreviation(before.dropLast()) || before.hasSuffix("...")
+            return next.isUppercase || next.isNumber || next.isCurrencySymbol || endsWithAbbreviation(before.dropLast()) || before.hasSuffix("...")
         default:
             return last.isNumber && isWord(start) && !unitsAfterNumbers.contains(start)
         }
@@ -241,7 +243,7 @@ public enum Autocomplete {
                 while end < text.endIndex, "\"'”’」』）)]".contains(text[end]) { end = text.index(after: end) }
                 let ends = "。！？".contains(character) || end == text.endIndex || text[end] == " "
                 if ends, text[..<index].contains(where: { $0.isLetter || $0.isNumber }),
-                   !(character == "." && (endsWithAbbreviation(text[..<index]) || endsWithInitial(text[..<index]))) { return end }
+                   character != "." || !goesOn(behind: text[..<index], before: text[end...]) { return end }
             }
             index = text.index(after: index)
         }
@@ -261,21 +263,6 @@ public enum Autocomplete {
             }
         }
         return count
-    }
-
-    static func droppingEcho(_ line: String, before: String) -> String {
-        let candidate = line.drop { $0 == " " }
-        let tail = before.suffix(200)
-        var length = min(candidate.count, tail.count)
-        while length > 0 {
-            let prefix = candidate.prefix(length)
-            let enough = prefix.count >= 8 || prefix.filter(\.isWide).count >= 3
-            if enough, tail.hasSuffix(prefix) {
-                return String(candidate.dropFirst(length))
-            }
-            length -= 1
-        }
-        return line
     }
 
     static func copiesWhatFollows(_ line: String, after: String) -> Bool {

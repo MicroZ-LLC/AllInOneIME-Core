@@ -17,8 +17,8 @@ extension Prompt {
                 + "new word starts."
         let form = onDevice
             ? "Answer with only the words that come right after the caret, as plain text: no tags, no quotes, no explanations."
-            : "Answer in this form, with nothing before or after it: \(Autocomplete.opening)the words that come right after the "
-                + "caret\(Autocomplete.closing). Plain text inside: no other tags, no quotes, no explanations."
+            : "Answer in this form, with nothing before or after it: "
+                + "\(Autocomplete.opening)\(Autocomplete.wordsToGive)\(Autocomplete.closing). Plain text inside: no other tags, no quotes, no explanations."
         let nothing = onDevice
             ? "If you can't tell how it goes on, answer with nothing at all."
             : "If you can't tell how it goes on, or it needs a fact you don't know (a number, a code, a time), answer with only "
