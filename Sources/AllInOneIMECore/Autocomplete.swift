@@ -124,7 +124,7 @@ public enum Autocomplete {
         line = line.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy(KeyEvent.isPrintable) }
         line = stripQuotes(line)
         if line.contains(where: \.isWideLetter), !languageText(before).contains(where: \.isWideLetter) { return nil }
-        if saysTheEndAgain(line, before: before) { return nil }
+        if saysTheEndAgain(line, before: before) || speaksOfItsOwnTask(line) { return nil }
         line = droppingEcho(line, before: before)
         line = droppingUnfinishedWord(line, before: before)
         if copiesWhatFollows(line, after: after) { return nil }
