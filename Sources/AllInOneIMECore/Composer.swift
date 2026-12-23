@@ -339,9 +339,9 @@ public final class Composer {
     public var parseReminder: (String) -> ReminderDraft? = { _ in nil }
     public internal(set) var selectionPending = false
     public var selectionFollows: () -> Bool = { false }
-    public var selectionRangeTold: () -> Bool? = { false }
+    public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsTheFirstCharacter: () -> Bool = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false
+    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false, selectionMayBeALineEnd = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
@@ -1210,7 +1210,7 @@ public final class Composer {
         enter(input)
     }
 
-    private func enter(_ input: Input) {
+    func enter(_ input: Input) {
         switch input {
         case let .language(language):
             enter(language)

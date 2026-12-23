@@ -76,7 +76,7 @@ public enum InlineAnswer {
     }
 
     static func found(before: String, after: String, in setting: Setting) -> Found? {
-        guard after.prefix(while: { !$0.isNewline }).allSatisfy(\.isWhitespace) else { return nil }
+        guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
         let whole = Autocomplete.caretLine(before)
         guard let last = whole.last, !last.isWhitespace else { return nil }
         let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)

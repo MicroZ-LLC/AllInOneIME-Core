@@ -99,8 +99,7 @@ public enum Autocomplete {
         if let selection, !selection.isEmpty { return nil }
         let before = text?.before ?? typed
         let after = (text?.after ?? "").filter { !Composer.zeroWidthFillers.contains($0) }
-        let rest = after.prefix { !$0.isNewline }
-        guard rest.allSatisfy(\.isWhitespace) else { return nil }
+        guard isBlankToTheLineEnd(after) else { return nil }
         let line = caretLine(before)
         guard line.filter({ !$0.isWhitespace }).count >= 2, hasWord(line) else { return nil }
         if looksLikeNumbers(line) { return nil }
@@ -140,7 +139,8 @@ public enum Autocomplete {
         return tokens(line).filter { $0.contains(where: \.isLetter) }.count >= 2 ? line : String(before.suffix(200))
     }
 
-    public static func trimmed(_ raw: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
+    public static func trimmed(_ answer: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
+        guard let raw = afterThoughts(answer) else { return nil }
         var text = unwrapped(raw)
         if let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
             .map(\.count).max() {
@@ -158,8 +158,7 @@ public enum Autocomplete {
         line = droppingUnfinishedWord(line, before: before)
         if copiesWhatFollows(line, after: after) { return nil }
         if gluesAWordOn(line, before: before, after: after) { return nil }
-        let last = before.last
-        if last == nil || last!.isWhitespace || last!.isWide {
+        if before.last?.needsNoSpaceBehind ?? true {
             line = String(line.drop { $0 == " " })
         } else if needsSpace(line, before: before) {
             line = " " + line
@@ -228,7 +227,7 @@ public enum Autocomplete {
             }
             result.append(character)
         }
-        if result.count < out.count, !(result.last?.isWide ?? false) {
+        if result.count < out.count, result.last.map({ !$0.isWide || $0.isHangul }) ?? true {
             if let space = result.lastIndex(of: " ") { result = String(result[..<space]) }
         }
         return result
@@ -584,21 +583,6 @@ public enum Autocomplete {
             return t.tr("已显示 \(shown) 次 · 接受 \(percent)%", "Shown \(shown) times · \(percent)% taken")
         }
     }
-}
-
-extension Character {
-    var isWide: Bool {
-        guard let scalar = unicodeScalars.first else { return false }
-        switch scalar.value {
-        case 0x3040...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xAC00...0xD7AF, 0x20000...0x2FA1F,
-             0x3000...0x303F, 0xFF01...0xFF60:
-            return true
-        default:
-            return false
-        }
-    }
-
-    var isWideLetter: Bool { isWide && isLetter }
 }
 
 extension Array {

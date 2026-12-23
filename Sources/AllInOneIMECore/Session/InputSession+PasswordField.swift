@@ -98,6 +98,7 @@ extension InputSession {
     func connectSelectionFacts() {
         composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
         composer.selectionRangeTold = { [weak self] in self.map { $0.selectionRangeToldWithKey() } ?? false }
+        composer.selectionToldIsTheFirstCharacter = { [weak self] in self?.keyContext?.selectedRange == 0..<1 }
     }
 
     func selectionRangeToldWithKey() -> Bool? { currentField.terminal ? false : keyContext?.selectedRange.map { !$0.isEmpty } }

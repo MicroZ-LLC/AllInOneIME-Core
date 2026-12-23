@@ -40,7 +40,7 @@ public final class InputSession {
     private var selectedSchema: String?
     private var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
-    var appliedDefaultInput: Input?
+    var appliedDefaultInput: Input?, inputOfLostEngine: (input: Input, applied: Input?)?
     var startingCorrection = StartingCorrection()
     var deadKeys = DeadKeyComposer()
     var lastTyped = LastTyped()
@@ -206,7 +206,7 @@ public final class InputSession {
                 tasks.close()
                 composer.forgetRecentLive()
                 noticeToken += 1
-                dropEngine()
+                dropEngine(forGood: true)
                 fieldLeft()
             }
         }
@@ -275,11 +275,10 @@ public final class InputSession {
 
     public func ensureEngine() -> [SessionOutput] { collect { ensureLevelOne() } }
 
-    public func dropEngine() {
+    public func dropEngine(forGood: Bool = false) {
+        rememberInput(of: engine, forGood: forGood)
         composer.engine = nil
-        engine = nil
-        englishWords = nil
-        selectedSchema = nil
+        (engine, englishWords, selectedSchema) = (nil, nil, nil)
     }
 
     func ensureLevelOne() {
@@ -290,20 +289,18 @@ public final class InputSession {
             }
             return
         }
+        rememberInput(of: engine)
         switch services.levelOne() {
         case let .engine(fresh):
             engine = fresh
             selectedSchema = nil
             composer.pinyinScheme = .full
             composer.engine = levelOneEngine(fresh)
-            appliedDefaultInput = nil
-            settings(app: nil)
+            settingsOfNewEngine()
         case .starting:
             dropEngine()
         case .none:
-            engine = nil
-            englishWords = nil
-            selectedSchema = nil
+            (engine, englishWords, selectedSchema, inputOfLostEngine) = (nil, nil, nil, nil)
             if !(composer.primaryEngine is LatinEngine) {
                 composer.engine = LatinEngine()
                 appliedDefaultInput = nil
@@ -384,7 +381,7 @@ public final class InputSession {
 
     public func applySettings(app: String? = nil) -> [SessionOutput] { collect { settings(app: app) } }
 
-    private func settings(app: String?) {
+    func settings(app: String?) {
         let unwritten = services.unwrittenRemovals?()
         let config = services.loadSettings()
         let valid = services.suggestions.settingsValid()

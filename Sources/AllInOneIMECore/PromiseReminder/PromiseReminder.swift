@@ -22,7 +22,7 @@ public enum PromiseReminder {
     }
 
     static func found(before: String, after: String, now: Date, calendar: Calendar, parse: (String) -> ReminderDraft) -> Found? {
-        guard after.prefix(while: { !$0.isNewline }).allSatisfy(\.isWhitespace) else { return nil }
+        guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
         let line = Autocomplete.caretLine(before)
         guard TextLanguage.hasOwnRules(line), let sentence = PromiseSentence(endOf: line, scanning: scanned) else { return nil }
         for index in sentence.clauses.indices.reversed() {
