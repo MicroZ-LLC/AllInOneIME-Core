@@ -47,6 +47,12 @@ extension InputSession {
             || inlineAnswerWants(for: key, given: context, mayRead: true).contains(.text)
     }
 
+    func fieldBeforeKey(_ event: KeyEvent, _ context: FieldContext) {
+        prepareKeyField(context, keepsText: !readsTextOnlyForSpacing(event, context))
+        lastTypedBeforeKey(context)
+        followFieldBeforeKey(context)
+    }
+
     func followFieldBeforeKey(_ context: FieldContext) {
         guard !composer.isComposing else { return }
         if context.selectedRange?.isEmpty == false { forgetKnownText() }
