@@ -568,10 +568,10 @@ public struct ReminderParser: Sendable {
         + "(?:(?<which>今|(?<![说声表证发光文分透聪标注阐查简])明|(?<![然之以最随而前先背落延往])后)年?|年)?年[底末]"
         + "|\\b(?:the\\s+)?end\\s+of\\s+(?:(?<en>this|next|the)\\s+)?year\\b", options: .caseInsensitive)
     private static let nextWeek = try! NSRegularExpression(pattern:
-        "(?<![上这本每下])(?<which>下下|下)个?(?:周|星期|礼拜)(?![一二三四五六日天末])|\\bnext\\s+week\\b", options: .caseInsensitive)
+        "(?:(?<![上这本每下])|(?<=一下))(?<which>(?<!一)下下|(?<!一)下)个?(?:周|星期|礼拜)(?![一二三四五六日天末])|\\bnext\\s+week\\b", options: .caseInsensitive)
 
     private static let chineseWeekday = try! NSRegularExpression(pattern:
-        "(?<![上这本下每])(?<which>这|本|下下|下)个?(?:周|星期|礼拜)[一二三四五六日天]")
+        "(?:(?<![上这本下每])|(?<=一下))(?<which>这|本|(?<!一)下下|(?<!一)下)个?(?:周|星期|礼拜)[一二三四五六日天]")
     private static let repeatedWeekday = try! NSRegularExpression(pattern:
         "每\\s*个?\\s*(?<zh>(?:周|星期|礼拜)[一二三四五六日天])|\\b(?:every|each)\\s+(?:other\\s+)?(?<en>" + englishWeekday + ")\\b",
         options: .caseInsensitive)

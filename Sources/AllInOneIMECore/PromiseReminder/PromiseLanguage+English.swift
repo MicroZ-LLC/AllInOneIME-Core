@@ -28,7 +28,7 @@ extension PromiseLanguage {
         states: [
             "do nothing", "do well", "do fine", "do better", "do my best", "call it", "call in sick", "check in", "check out", "answer to",
             "get it all", "get this over", "get it over", "get back to work", "get back to normal", "get back to school", "get back to town",
-            "get back to the office", "have it all", "have that day", "have this day", "test positive", "ring in", "write off", "order in",
+            "get back to the office", "have it all", "have that day", "have this day", "test positive", "test my", "ring in", "write off", "order in",
             "complete my degree", "finish work", "finish school", "finish early", "finish late", "sort of", "text and", "sign off", "sign out",
         ],
         negations: [

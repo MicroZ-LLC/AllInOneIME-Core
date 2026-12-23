@@ -7,7 +7,7 @@ private let stocks: [String: String] = ["en": "Stocks: the latest price", "zh": 
 
 private func library() throws -> [PluginIndex.Entry] {
     [try LibPage.entry("xe", summary: currency, hosts: ["open.er-api.com", "api.frankfurter.dev"],
-                       extra: ["category": "lookup", "author": "weijianz-opc", "sample": ["en": [["1 USD", "7 CNY"]],
+                       extra: ["category": "lookup", "author": "example-author", "sample": ["en": [["1 USD", "7 CNY"]],
                                                                                          "zh": [["1 美元", "7 元"]]]]),
      try LibPage.entry("stock", summary: stocks, hosts: ["query1.finance.yahoo.com"], extra: ["category": "lookup"]),
      try LibPage.entry("x", type: "link", summary: ["en": "Post to X: composer", "zh": "发到 X：发帖框"],
@@ -38,7 +38,7 @@ struct PluginLibraryPage079ShelfAcceptanceTests {
         #expect(xe.hosts == ["open.er-api.com", "api.frankfurter.dev"])
         #expect(xe.samples == [PluginSample(typed: "1 USD", result: "7 CNY")])
         #expect(xe.version == "1.0.0")
-        #expect(xe.author == "weijianz-opc")
+        #expect(xe.author == "example-author")
         let link = try #require(shelf.available.first { $0.id == "x" })
         #expect(link.type == .link)
         #expect(link.hosts == ["x.com"])

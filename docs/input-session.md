@@ -157,6 +157,16 @@ pause. Any key but Tab takes an answer down. A kind not taken 10 times in a row 
 (`SessionServices.inlineAnswerPlace`), the time `Platform.current.clock`'s. Each kind is a `Finder` in
 `InlineAnswer.finders`, its units, zones and phrases rows of a table.
 
+A promise with a time (`PromiseReminder`, PromiseReminder/, `InputSession+Promise.swift`) offers a reminder in the same
+places, after inline answers and before a request: 0.6 s after the last key, or at once on closing punctuation. It comes
+as `.offer(SessionOffer)`, not as a `ghost`: its `text` is a label for the shell to draw apart from the sentence, never
+text to insert. Tab adds the reminder (`SessionServices.addReminder`) and leaves the text as it is; any other key takes
+the label down. Offers not taken 5 times in a row in an app stop there (`Autocomplete.Learning.promisesInARow`). What
+counts as a promise is told by word lists, one `PromiseLanguage` for each language.
+
+Rules made for a language act only on a line in it (`TextLanguage`): a line with kana or Hangul gets sums and Unix times,
+which have no language, and no date, zone, unit or reminder.
+
 ## Suggestions
 
 Suggestions (`InputSession+Suggestions.swift`, Suggestions/) are the session's too, around the composer: the token typed

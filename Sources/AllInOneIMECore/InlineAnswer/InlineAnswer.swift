@@ -61,7 +61,14 @@ public enum InlineAnswer {
         var matches: @Sendable (InlineAnswerLine, Setting) -> [Match]
     }
 
-    static let finders = [sum, date, timeZone, unit, timestamp]
+    static let finders = finders(inAnyLanguage: true) + finders(inAnyLanguage: false)
+
+    private static func finders(inAnyLanguage: Bool) -> [Finder] { inAnyLanguage ? [sum, timestamp] : [date, timeZone, unit] }
+
+    static func finders(for line: String) -> [Finder] {
+        TextLanguage.hasOwnRules(line) ? finders : finders(inAnyLanguage: true)
+    }
+
     static let scanned = 200
 
     public static func answer(before: String, after: String, in setting: Setting) -> Answer? {
@@ -74,7 +81,7 @@ public enum InlineAnswer {
         guard let last = whole.last, !last.isWhitespace else { return nil }
         let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)
         var longest: Found?
-        for finder in finders {
+        for finder in finders(for: whole) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
                 let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
                 guard let text = match.text(wording) else { continue }

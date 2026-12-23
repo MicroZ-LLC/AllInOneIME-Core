@@ -139,6 +139,10 @@ public enum CommandRunner {
     static let streamInterval: Double = 0.1
     public static let stopGrace: Double = 0.5
 
+    private static let liveRunRegistry = RunRegistry()
+    private static let liveFeederRegistry = RunRegistry()
+    static func liveRuns(argvContaining token: String) -> Int { liveRunRegistry.count(argvContaining: token) }
+    static func liveFeeders(argvContaining token: String) -> Int { liveFeederRegistry.count(argvContaining: token) }
     private static let running = Locked(initialState: [ObjectIdentifier: any LaunchedProcess]())
 
     public static func stopAll(grace: Double = stopGrace) {
@@ -251,6 +255,11 @@ public enum CommandRunner {
             self.launch = launch
             self.continuation = continuation
             self.exit = exit
+            CommandRunner.liveRunRegistry.add(self, argv: launch.argv)
+        }
+
+        deinit {
+            CommandRunner.liveRunRegistry.remove(self)
         }
 
         func start(environment: [String: String]) {
@@ -303,9 +312,11 @@ public enum CommandRunner {
                 return
             }
             let text = launch.stdin
+            CommandRunner.liveFeederRegistry.add(stdin, argv: argv)
             DispatchQueue.global().async {
                 if let text { try? stdin.fileHandleForWriting.write(contentsOf: Data(text.utf8)) }
                 try? stdin.fileHandleForWriting.close()
+                CommandRunner.liveFeederRegistry.remove(stdin)
             }
             let timeout = max(launch.timeout, 0.1)
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in stop(.timedOut(timeout)) }

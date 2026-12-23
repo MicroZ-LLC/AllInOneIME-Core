@@ -9,7 +9,7 @@ extension InlineAnswer {
         init(line: String, answering length: Int, interfaceLanguage: String) {
             let interfaceIsChinese = InterfaceLanguage.isChinese(interfaceLanguage)
             let hasOtherWords = line.dropLast(length).contains(where: \.isLetter)
-            guard line.containsHan || interfaceIsChinese && !hasOtherWords else {
+            guard TextLanguage.hasOwnRules(line), line.containsHan || interfaceIsChinese && !hasOtherWords else {
                 self = .english
                 return
             }

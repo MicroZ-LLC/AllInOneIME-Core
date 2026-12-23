@@ -25,7 +25,8 @@ struct KeptResultPlaceTests {
         #expect(here.isSameField(as: here, sameSession: false))
     }
 
-    @Test(arguments: ["com.tencent.xinWeChat", "com.electron.lark", "com.apple.MobileSMS", "net.whatsapp.WhatsApp"])
+    @Test(arguments: ["com.tencent.xinWeChat", "com.electron.lark", "com.apple.MobileSMS", "net.whatsapp.WhatsApp", "com.tencent.qq",
+                      "com.alibaba.DingTalkMac", "com.tencent.WeWorkMac", "us.zoom.xos", "com.google.Chrome", "com.apple.Safari"])
     func aChatAppNotKnownToNameItsChatIsNotTrusted(_ app: String) {
         #expect(!FieldPlace.tellsConversationsApart(Self.chatA, app: app))
         #expect(!FieldPlace.tellsConversationsApart(nil, app: app))

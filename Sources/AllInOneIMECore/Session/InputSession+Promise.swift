@@ -63,9 +63,8 @@ extension InputSession {
         emit(.readField(id: autocomplete.pause, focus: fieldSession))
     }
 
-    func promiseRead(_ text: FieldText?, typed: String) -> Bool {
-        guard let text = text ?? (autocomplete.typedFromLineStart ? FieldText(before: typed, after: "") : nil),
-              let found = promiseFound(in: text) else { return false }
+    func promiseRead(_ text: FieldText) -> Bool {
+        guard let found = promiseFound(in: text) else { return false }
         if autocomplete.promise.waited || found.isClosed {
             promiseShow(found)
         } else {

@@ -52,7 +52,8 @@ struct PromiseReminderTests {
     @Test(arguments: [
         "我明天有空", "我明天生日", "我下周三在上海", "我明天开会", "我明天去北京", "我明天下午3点考试", "我明天回家", "我明天上班", "我明天休息", "我后天出差", "我明天过生日",
         "I'll be out tomorrow", "I'll be there tomorrow at 3pm", "I'll see you tomorrow", "I will be late tomorrow", "I'll have a meeting tomorrow",
-        "I'll take tomorrow off", "I'll get back to work tomorrow", "I'll look forward to tomorrow", "let me know tomorrow", "我明天发言", "我明天跟你吃饭",
+        "I'll take tomorrow off", "I'll get back to work tomorrow", "I'll look forward to tomorrow", "let me know tomorrow", "我明天发言", "我明天跟你吃饭", "我明天发布会", "我明天在交大上课", "我明天交流会",
+        "我明天能取得好成绩", "I'll test my luck tomorrow", "我は明天発表する", "我明天发给你です", "내일 I'll send it tomorrow",
     ]) func aStateIsNothing(line: String) { #expect(Self.offer(line) == nil, "\(line)") }
 
     @Test(arguments: [
