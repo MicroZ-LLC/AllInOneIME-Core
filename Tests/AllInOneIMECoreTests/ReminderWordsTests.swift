@@ -18,8 +18,15 @@ struct ReminderWordsTests {
         #expect(draft.due?.hour == 15 && draft.due?.minute == 0 && draft.title == title)
     }
 
-    @Test(arguments: [("下午三点一刻开会", 15), ("下午三点二十开会", 20), ("下午三点二十一分开会", 21), ("下午三点二十一起开会", 20)])
+    @Test(arguments: [
+        ("下午三点一刻开会", 15), ("下午三点二十开会", 20), ("下午三点二十一分开会", 21), ("下午三点二十一起开会", 20), ("早上八点三十起床", 30),
+        ("早上八点十一起床", 11), ("下午三点二十下班", 20), ("下午三点四十直接走", 40), ("下午三点零五定好", 5), ("下午五点三十下班", 30), ("下午三点十五下课", 15), ("早上七点二十五起飞", 25), ("下午三点十一下班", 11),
+    ])
     func minutesAreStillRead(_ text: String, _ minute: Int) { #expect(Self.read(text).due?.minute == minute) }
+
+    @Test func whatFollowsTheMinutesIsTheTitle() {
+        #expect(Self.read("早上八点三十起床").title == "起床" && Self.read("下午五点三十下班").title == "下班")
+    }
 
     @Test func aGlanceIsNotNextWeek() {
         let this = Self.read("周三开会").due, next = Self.read("下周三开会").due
