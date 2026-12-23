@@ -33,6 +33,15 @@ public struct LanguagePack: Sendable, Equatable, Hashable, Identifiable {
         return [code.tablePath]
     }
 
+    func readTables(in folder: URL) throws {
+        do {
+            if self == .koreanHangul { _ = try HangulTables.load(from: folder) }
+            if self == .hindiPhonetic { _ = try HindiTables.load(from: folder) }
+        } catch {
+            throw LanguagePackError.invalidContent("its table can't be read")
+        }
+    }
+
     public var ownFiles: (since: String, files: [String])? {
         guard self == .chinesePinyin else { return nil }
         return ("1.1.0", PinyinScheme.quickData + ShapeCode.allCases.filter(\.isPackTable).map(\.tablePath))
@@ -86,6 +95,7 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
     case invalidContent(String)
     case cancelled
     case removed(String)
+    case doesNotType(String)
 
     public var errorDescription: String? {
         switch self {
@@ -106,6 +116,8 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
         case let .invalidContent(detail): return "The language pack isn't valid: \(detail)"
         case .cancelled: return "Cancelled"
         case let .removed(id): return "\(id) was removed meanwhile; nothing was installed"
+        case .doesNotType:
+            return tr("新版本在这台 Mac 上打不出字，继续用装着的版本", "The new version did not type on this Mac; the installed one stays in use")
         }
     }
 
@@ -195,17 +207,25 @@ public struct LanguagePackStore: Sendable {
 
     func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord, replacingOnly: Bool = false) throws {
         try Self.validate(temporary, pack: pack)
+        try Self.write(record, into: temporary)
+        guard replacingOnly else { return try PluginLibrary.moveIntoPlace(temporary, folder(pack)) }
+        try swapWithInstalled(temporary, pack: pack)
+        try? FileManager.default.removeItem(at: temporary)
+    }
+
+    static func write(_ record: LanguagePackRecord, into temporary: URL) throws {
         try JSONEncoder().encode(record).write(to: temporary.appendingPathComponent("install.json"))
+    }
+
+    func swapWithInstalled(_ other: URL, pack: LanguagePack) throws {
         let destination = folder(pack)
-        guard replacingOnly else { return try PluginLibrary.moveIntoPlace(temporary, destination) }
         Platform.current.files.recoverInterruptedSwaps(in: directory)
         do {
-            try Platform.current.files.swap(temporary, into: destination, exists: true)
+            try Platform.current.files.swap(other, into: destination, exists: true)
         } catch {
             if (try? FileManager.default.attributesOfItem(atPath: destination.path)) == nil { throw LanguagePackError.removed(pack.id) }
             throw error
         }
-        try? FileManager.default.removeItem(at: temporary)
     }
 
     static let codeFolders = [luaFolder]

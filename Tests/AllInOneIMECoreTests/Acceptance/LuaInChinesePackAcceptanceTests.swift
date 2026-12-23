@@ -18,6 +18,7 @@ struct LuaInChinesePackAcceptanceTests {
         "lua/cold_word_drop/filter.lua": "-- cold_word_drop/filter (stand-in)\nreturn {}\n",
         "lua/cold_word_drop/processor.lua": "-- cold_word_drop/processor (stand-in)\nreturn {}\n",
         "lua/lunar.db": "\u{0}\u{1}lunar database (stand-in)\u{0}",
+        "lua/other.db": "\u{0}db",
         "lua/LICENSE": "rime-ice's LICENSE (stand-in)\n",
     ]
     static let packData: [String: String] = [
@@ -117,7 +118,6 @@ struct LuaInChinesePackAcceptanceTests {
             ("a JavaScript file in lua/", ["lua/x.js": "require('child_process')\n"], nil),
             ("an app in lua/", ["lua/Evil.app/Contents/Info.plist": "<plist/>"], nil),
             ("an executable without an extension in lua/", ["lua/run": "\u{CF}\u{FA}\u{ED}\u{FE}binary"], nil),
-            ("another database in lua/", ["lua/other.db": "\u{0}db"], nil),
             ("a link in lua/", [:], "lua/escape.lua"),
             ("a .lua at the pack's top", ["evil.lua": "os.execute('x')"], nil),
             ("a .lua in another folder", ["cn_dicts/evil.lua": "os.execute('x')"], nil),
