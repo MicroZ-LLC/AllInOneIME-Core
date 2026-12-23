@@ -55,7 +55,7 @@ extension Composer {
             return [.showPanel]
         }
         let handled = engine.processKey(key.keycode, mask: key.mask)
-        if let committed = engine.takeCommit(), !committed.isEmpty { appendRefine(committed) }
+        if let committed = engine.takeCommit(), !committed.isEmpty { appendRefine(apartInDraft(committed)) }
         engineState = engine.snapshot()
         if !handled, !engineState.isComposing, let text = event.printableText { appendRefine(text) }
         return [.showPanel]

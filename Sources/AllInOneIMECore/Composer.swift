@@ -1847,11 +1847,11 @@ public final class Composer {
 
     private func accept(_ text: String) -> [Effect] {
         if typesRefine {
-            appendRefine(text)
+            appendRefine(apartInDraft(text))
             return []
         }
         if !draft.isEmpty || modeCollects(text) {
-            insertIntoDraft(text)
+            insertIntoDraft(apartInDraft(text))
             return []
         }
         typedIntoField(text)

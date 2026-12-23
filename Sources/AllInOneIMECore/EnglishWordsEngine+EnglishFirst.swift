@@ -34,8 +34,7 @@ extension EnglishWordsEngine {
     }
 
     public func apart(_ text: String) -> String {
-        guard spaceBefore, scheme == .full, let first = text.first, first.isASCII, first.isLetter,
-              text.allSatisfy(\.isASCII) else { return text }
+        guard spaceBefore, scheme == .full, let first = text.first, first.isASCII, first.isLetter, !text.containsHan else { return text }
         return " " + text
     }
 
