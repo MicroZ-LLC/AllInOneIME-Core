@@ -52,10 +52,11 @@ jobs:
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: git clean -ffdx -e .build/
       - name: The review's script and prompt, from the macOS shell's repository
-        # Its mainline's .github/review/ (anonymously: the repository is public), put where review.py looks for its
-        # prompt when the base branch has none (.github/review/prompt.md in the checkout, untracked: `git clean` above
-        # removes it each run), so that a PR here can't change how it is reviewed. The rules, AGENTS.md there, go
-        # beside it: the reviewer has no network to read them from GitHub (AGENTS.md here points to them).
+        # Its mainline's .github/review/ (anonymously: the repository is public). review.py reads the prompt from this
+        # clone, outside the checkout (REVIEW_PROMPT below), so that a PR here can't change how it is reviewed. The copy
+        # in the checkout (untracked: `git clean` above removes it each run) is for a mainline whose review.py doesn't
+        # know REVIEW_PROMPT yet, and for the rules, AGENTS.md there, which go beside it: the reviewer has no network to
+        # read them from GitHub (AGENTS.md here points to them).
         run: |
           source=$RUNNER_TEMP/allinoneime-review
           rm -rf "$source"
@@ -71,6 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number || inputs.pr }}
+          REVIEW_PROMPT: ${{ runner.temp }}/allinoneime-review/.github/review/prompt.md
         run: |
           case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
           script=$RUNNER_TEMP/review.py
