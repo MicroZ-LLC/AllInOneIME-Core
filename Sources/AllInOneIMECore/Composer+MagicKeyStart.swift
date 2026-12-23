@@ -29,6 +29,8 @@ extension Composer {
 
     var draftStartsWithTrigger: Bool { draft.hasPrefix(commandTrigger) && (commandTriggerOn || draftOpenedByChord) }
 
+    var showsOnlyTheCaret: Bool { draftOpenedByChord && draft == commandTrigger && !isLevelTwo }
+
     var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }
 
     func isIdleMagicChord(_ event: KeyEvent) -> Bool {

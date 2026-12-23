@@ -164,7 +164,7 @@ public enum SessionText {
 
     public static func panelInput(_ composer: Composer) -> PanelModel.Input? {
         let text = composer.markedText
-        guard !text.isEmpty else { return nil }
+        guard !text.isEmpty || composer.showsOnlyTheCaret else { return nil }
         guard !composer.isLevelTwo, !composer.hidesPinyinCaret else { return PanelModel.Input(text: text, caret: nil) }
         return PanelModel.Input(text: text, caret: min(max(composer.markedCursor, 0), text.count))
     }

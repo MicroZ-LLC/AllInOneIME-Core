@@ -278,7 +278,7 @@ public final class Composer {
     var draftOpenedByChord = false
     var triggerCharacter: Character { commandTrigger.first ?? "@" }
     var hiddenTrigger: String {
-        let scalar = commandTrigger.unicodeScalars.first?.value ?? 64
+        guard commandTriggerOn, let scalar = commandTrigger.unicodeScalars.first?.value else { return commandTrigger }
         return UnicodeScalar(scalar + 0xFEE0).map(String.init) ?? commandTrigger
     }
     private var commandsByName = Composer.byName(Command.builtins)
@@ -609,7 +609,7 @@ public final class Composer {
         let trigger = triggerCharacter
         if let (text, letters) = oneAt, draft.count > 1 || engineState.isComposing {
             if letters == text, !text.isEmpty, !paletteMatches.isEmpty { return String(draft.dropFirst(commandTrigger.count)) }
-            return hiddenTrigger + draft.dropFirst(commandTrigger.count).map {
+            return (draftOpenedByChord ? "" : hiddenTrigger) + draft.dropFirst(commandTrigger.count).map {
                 $0 == trigger ? hiddenTrigger : $0.isNewline ? Self.lineBreak : String($0)
             }.joined()
         }
@@ -639,7 +639,7 @@ public final class Composer {
                 out += String(chars[(i + 1)..<j])
                 i = j
             } else if chars.count == 1 || !inCommand && i == 0 {
-                out += commandTrigger
+                out += draftOpenedByChord ? "" : commandTrigger
                 i += 1
             } else {
                 out += hiddenTrigger
