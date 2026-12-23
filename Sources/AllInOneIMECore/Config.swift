@@ -266,7 +266,7 @@ public struct Config: Codable, Equatable, Sendable {
         uiLanguage = (try? c.decodeIfPresent(String.self, forKey: .uiLanguage)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
-        presetCommands = Self.decodePresets(c)
+        (presetCommands, addonCommands) = (Self.decodePresets(c), Self.decodeAddons(c))
         unreadCustomCommands = entries?.compactMap(\.unread) ?? []
         if !unreadCustomCommands.isEmpty {
             let names = unreadCustomCommands.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", ")
@@ -281,7 +281,6 @@ public struct Config: Codable, Equatable, Sendable {
         findRaycastScripts = try c.decodeIfPresent(Bool.self, forKey: .findRaycastScripts) ?? d.findRaycastScripts
         hiddenExtensionFolders = try c.decodeIfPresent([String].self, forKey: .hiddenExtensionFolders) ?? d.hiddenExtensionFolders
         disabledExtensions = try c.decodeIfPresent([String].self, forKey: .disabledExtensions) ?? d.disabledExtensions
-        addonCommands = (try? c.decodeIfPresent([String].self, forKey: .addonCommands)).flatMap { $0 }
         hiddenFromCommandList = (try? c.decodeIfPresent([String].self, forKey: .hiddenFromCommandList)).flatMap { $0 } ?? []
         extensionPreferences = try c.decodeIfPresent([String: [String: String]].self, forKey: .extensionPreferences)
             ?? d.extensionPreferences
@@ -402,7 +401,6 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(findRaycastScripts, forKey: .findRaycastScripts)
         try c.encode(hiddenExtensionFolders, forKey: .hiddenExtensionFolders)
         try c.encode(disabledExtensions, forKey: .disabledExtensions)
-        try c.encodeIfPresent(addonCommands, forKey: .addonCommands)
         if !hiddenFromCommandList.isEmpty { try c.encode(hiddenFromCommandList, forKey: .hiddenFromCommandList) }
         try c.encode(extensionPreferences, forKey: .extensionPreferences)
         try c.encode(agent, forKey: .agent)
