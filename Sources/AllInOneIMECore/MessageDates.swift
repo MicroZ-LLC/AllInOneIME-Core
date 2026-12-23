@@ -1,16 +1,16 @@
 import Foundation
 
 enum MessageDates {
-    private static let month = #"(?:1[0-2]|0?[1-9])"#
-    private static let day = #"(?:3[01]|[12]\d|0?[1-9])"#
-    private static let hour = #"(?:2[0-4]|[01]?\d)"#
-    private static let sixtieth = #"[0-5]?\d"#
+    private static let month = #"(?:[1１][0-2０-２]|[0０]?[1-9１-９])"#
+    private static let day = #"(?:[3３][01０１]|[12１２]\d|[0０]?[1-9１-９])"#
+    private static let hour = #"(?:[2２][0-4０-４]|[01０１]?\d)"#
+    private static let sixtieth = #"[0-5０-５]?\d"#
     private static let monthAndDay = #"(?:\#(month)[/.\-]\#(day)|\#(day)[/.\-]\#(month))"#
     private static let slashed = #"(?:\#(month)/\#(day)|\#(day)/\#(month))"#
     private static let noNumberBefore = #"(?<![\d.:/\-])"#
     private static let noNumberAfter = #"(?!\d|[.:/\-]\d)"#
 
-    private static let clock = #"(?<![\d.:：])\#(hour)[:：][0-5]\d(?:[:：][0-5]\d)?(?!\d|[.:：]\d)"#
+    private static let clock = #"(?<![\d.:：])\#(hour)[:：][0-5０-５]\d(?:[:：][0-5０-５]\d)?(?!\d|[.:：]\d)"#
 
     private static let fullDates: [String] = [
         #"\#(noNumberBefore)\d{4}([/.\-])\#(month)\1\#(day)\#(noNumberAfter)"#,
@@ -25,7 +25,7 @@ enum MessageDates {
 
     private static let slashDate = #"\#(noNumberBefore)\#(slashed)\#(noNumberAfter)"#
     private static let shortDate = #"\#(noNumberBefore)\#(month)[.\-]\#(day)\#(noNumberAfter)"#
-    private static let wordedNumber = #"(?<!\d|\d[.:/\-])(?:(?:19|20)\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#
+    private static let wordedNumber = #"(?<!\d|\d[.:/\-])(?:(?:[1１][9９]|[2２][0０])\d{2}|\#(day))(?!\d|[.:/\-]\d|,\d{3}(?!\d))"#
 
     private static let openingClock = #"^\s*(?:(?:上午|早上|凌晨|下午|傍晚|晚上|中午|午前|午後)\s*)?"# + clock
     private static let chineseMonthAndDay = #"(?<!\d)\#(month)月\#(day)(?!\d)[日号]?"#
@@ -115,7 +115,7 @@ enum MessageDates {
         if text.range(of: clock, options: .regularExpression) != nil { patterns.append(shortDate) }
         if holdsTimeWord(text) { patterns.append(wordedNumber) }
         let rest = patterns.reduce(text) { $0.replacingOccurrences(of: $1, with: " ", options: .regularExpression) }
-        return !rest.contains { $0.isASCII && $0.isNumber }
+        return rest.range(of: #"\d"#, options: .regularExpression) == nil
     }
 
     private static func holdsTimeWord(_ text: String) -> Bool {

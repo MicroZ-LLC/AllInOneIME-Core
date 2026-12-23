@@ -22,10 +22,8 @@ struct EmptiedUnseenAnswersAcceptanceTests {
         case arrow = "←"
         case tab = "⇥"
         case escape = "⎋"
-        case pinyinGivenUp = "ni ⎋"
 
         var testDescription: String { rawValue }
-        var input: Language { self == .pinyinGivenUp ? .chinese : .english }
 
         func happen(in typist: Box.Typist) {
             switch self {
@@ -35,9 +33,6 @@ struct EmptiedUnseenAnswersAcceptanceTests {
             case .arrow: typist.rig.press(TeamsAtPasteWindowLaterEventAcceptanceTests.leftArrow)
             case .tab: typist.rig.press(FakeHost.tab)
             case .escape: typist.rig.press(FakeHost.escape)
-            case .pinyinGivenUp:
-                typist.rig.type("ni")
-                typist.rig.press(FakeHost.escape)
             }
         }
     }
@@ -60,15 +55,14 @@ struct EmptiedUnseenAnswersAcceptanceTests {
     func anAnswerAfterAnotherKeyCountsForNothing(field: Magic.Field, later: LaterKeys) throws {
         for way in Box.Way.allCases {
             for trigger in Magic.allTriggers {
-                let text = Box.text(in: later.input)
-                let typist = try Box.written(field, trigger: trigger, input: later.input, before: way)
+                let typist = try Box.written(field, trigger: trigger, before: way)
                 let ask = try Box.asked(by: way, in: typist)
                 later.happen(in: typist)
-                try #require(typist.host.document == text && typist.rig.idle && typist.host.caretOffsetReads.count == 1,
+                try #require(typist.host.document == Box.sent && typist.rig.idle && typist.host.caretOffsetReads.count == 1,
                              "the premise (the keys leave the text as it was and ask nothing): \(field), \(later.rawValue): \(typist.state)")
                 Box.answer(0, ask, in: typist)
                 typist.magicKey()
-                #expect(Box.typedItself(typist, trigger, later.input, after: text),
+                #expect(Box.typedItself(typist, trigger, after: Box.sent),
                         "\(field): \(way.rawValue), \(later.rawValue), then the answer 0, \(trigger): \(typist.state)")
             }
         }

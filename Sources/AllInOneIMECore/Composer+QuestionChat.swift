@@ -331,7 +331,7 @@ extension Composer {
         }
         if destination == .claudeSession { return resumeSession() }
         var rounds = sentRounds
-        let selected = askedSelectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
+        let selected = askedSelectionInUse.flatMap { sentWords.isEmpty ? nil : $0 }
         let screenshot = askedWithFront ? nil : screenshotText(for: .question).flatMap { text in
             rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text, undatedChat: attachedUndatedChat)) == true
                 ? text : nil

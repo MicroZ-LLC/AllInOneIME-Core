@@ -771,7 +771,7 @@ public final class Composer {
         let query = draft[draft.index(after: at)...]
         guard query.first?.isNumber != true else { return nil }
         let before = draft[draft.index(before: at)]
-        guard draftCommand != nil, !takesTextAsTyped, !(before.isASCII && (before.isLetter || before.isNumber)) else { return nil }
+        guard draftCommand != nil, !takesTextAsTyped, WritingMode.mayStandBeforeAName(before) else { return nil }
         return (String(query), at)
     }
 
@@ -798,9 +798,9 @@ public final class Composer {
             innerCommands = (commandsGeneration, commands.filter(CommandPlan.canBeInner))
         }
         guard let draftCommand, draftCommand.kind == .convert else { return innerCommands.commands }
-        let written = Set(draft[..<(palette?.at ?? draft.endIndex)].split(separator: " ").map(String.init))
+        let written = draft[..<(palette?.at ?? draft.endIndex)]
         let pairs = commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
-            .filter { $0.kind == .convert && $0 != draftCommand && !written.contains(commandTrigger + $0.name) }
+            .filter { $0.kind == .convert && $0 != draftCommand && WritingMode.place(of: commandTrigger + $0.name, in: written) == nil }
         return pairs + innerCommands.commands
     }
     private var innerCommands: (generation: Int, commands: [Command]) = (-1, [])
@@ -1331,7 +1331,7 @@ public final class Composer {
     }
 
     private func openFailureFix(_ place: SettingsPlace) -> [Effect] {
-        finish(committing: selection == nil ? sentText : "", typed: sentText) + [.openSettingsAt(place)]
+        finish(committing: selection == nil ? sentWords : "", typed: sentWords) + [.openSettingsAt(place)]
     }
 
     public func receiveReminder(_ reminder: ReminderDraft, id: Int) -> [Effect] {
@@ -1982,7 +1982,7 @@ public final class Composer {
                 if let place = failureFixedIn { return .consumed(openFailureFix(place)) }
                 if activeCommand?.kind == .message { return .consumed(startAction().effects) }
                 return .consumed(activeCommand?.kind == .reminder ? backToDraft()
-                                 : finish(committing: selection == nil ? sentText : "", typed: sentText))
+                                 : finish(committing: selection == nil ? sentWords : "", typed: sentWords))
             }
             if event.modifiers.subtracting(.capsLock) == .shift, phase == .choosing,
                refineRequest != nil || activeCommand?.kind == .convert {
@@ -2122,7 +2122,7 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         if command.kind == .report { return startReport(command, sentence: input) }
-        guard !input.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
+        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {

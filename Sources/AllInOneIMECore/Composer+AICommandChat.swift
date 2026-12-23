@@ -3,9 +3,11 @@ import Foundation
 extension Composer {
     public var isAIChat: Bool { isQuestionChat && activeCommand != .question }
 
-    var sentWords: String {
-        guard let command = activeCommand ?? draftCommand, let preset = command.preset else { return sentText }
-        return WritingMode.parse(command, sentText, trigger: triggerWhileOn, offered: Command.preset(preset.other, in: commands)?.name).text
+    var sentWords: String { words(of: sentText, for: activeCommand ?? draftCommand) }
+
+    func words(of text: String, for command: Command?) -> String {
+        guard let command, let preset = command.preset else { return text }
+        return WritingMode.parse(command, text, trigger: triggerWhileOn, offered: Command.preset(preset.other, in: commands)?.name).text
     }
 
     func aiChatMemo(_ source: ChatMemo.Source, _ written: [QuestionChat.Round], original: String, complete: Bool) -> ChatMemo {
