@@ -49,7 +49,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     private let userSettings: @Sendable () -> URL?
     private let uptime: @Sendable () -> TimeInterval
     private let mcp: @Sendable () -> SessionMCP
-    private let state = Locked(initialState: State())
+    private let state = Locked(initialState: State()), requestCount = Locked(initialState: 0)
     private let startsAndStops = Locked(initialState: 0)
     private let kept = Locked<Kept?>(initialState: nil)
     private let locks = ConversationLocks()
@@ -225,7 +225,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
 
     public var isRunning: Bool { state.withLock { $0.running != nil } }
 
-    public var requests: Int { state.withLock { $0.serial } }
+    public var requests: Int { requestCount.withLock { $0 } }
 
     public func prewarm(ifRequestsAre requests: Int? = nil) {
         let actions = state.withLock { state -> [Action] in
@@ -263,7 +263,7 @@ public final class ClaudeSessionManager: @unchecked Sendable {
 
     public func request(_ conversation: QuestionConversation?) -> Request {
         state.withLock { state in
-            state.serial += 1
+            state.serial = requestCount.withLock { $0 += 1; return $0 }
             let owner = conversation?.id
             let continues = owner.map { owner in
                 state.owner == owner

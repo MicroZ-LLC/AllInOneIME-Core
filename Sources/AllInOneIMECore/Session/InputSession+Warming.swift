@@ -70,7 +70,7 @@ extension InputSession {
 
     func prewarmQuestionSession() {
         let typed = composer.oneAtHighlighted == 0 ? composer.oneAt?.text : nil
-        guard modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil) else {
+        guard !composer.isLevelTwo, modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil) else {
             if questionSessionWarmed { tasks.cancel(.questionPrewarm) }
             questionSessionWarmed = false
             return
