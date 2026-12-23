@@ -189,7 +189,7 @@ extension Composer {
             return commitPalette(then: event)
         case .space where composing && plain:
             guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else { return nil }
-            return .consumed(doOneAt(.command(command), run: false))
+            return .consumed(command == .settings ? settingsWaitForWords() : doOneAt(.command(command), run: false))
         default:
             break
         }
@@ -303,7 +303,7 @@ extension Composer {
         case let .value(value):
             return finish(committing: value)
         case let .open(result):
-            let standsForSettings = action.isSystemSettings && oneAt?.text.isEmpty == true
+            let standsForSettings = action.isSystemSettings && (oneAt?.text.count ?? 3) < 3
             return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]
         case let .reminder(reminder):
             let text = oneAt?.text.trimmingCharacters(in: .whitespaces) ?? ""
