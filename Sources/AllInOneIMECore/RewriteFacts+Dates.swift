@@ -61,7 +61,7 @@ enum RewriteDates {
     }
 
     private static func number(_ written: String?) -> Int? {
-        written.flatMap { Int($0) ?? RewriteNumbers.chineseValue($0).map { Int($0) } }
+        written.flatMap { Int($0) ?? RewriteNumbers.chineseValue($0).flatMap { Int(exactly: $0) } }
     }
 
     private static func monthNumber(_ name: String?) -> Int? {
