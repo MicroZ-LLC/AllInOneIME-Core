@@ -140,8 +140,7 @@ public enum Autocomplete {
     }
 
     public static func trimmed(_ answer: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
-        guard let raw = afterThoughts(answer) else { return nil }
-        var text = unwrapped(raw)
+        guard let raw = afterThoughts(answer), var text = Self.answer(in: raw) else { return nil }
         if let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
             .map(\.count).max() {
             text.removeLast(cut)

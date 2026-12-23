@@ -30,7 +30,8 @@ extension Autocomplete {
         guard let raw = afterThoughts(answer) else { return false }
         if raw.range(of: closing, options: .literal) != nil { return true }
         if inForm, !opens(raw) { return false }
-        let body = unwrapped(raw).drop { $0.isWhitespace || $0.isNewline }
+        guard let told = Self.answer(in: raw) else { return false }
+        let body = told.drop { $0.isWhitespace || $0.isNewline }
         if body.contains(where: \.isNewline) { return true }
         let text = String(body)
         if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(text) { return true }
