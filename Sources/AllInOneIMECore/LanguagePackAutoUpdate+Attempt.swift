@@ -52,7 +52,7 @@ extension LanguagePackAutoUpdate {
             do {
                 newest = library.newest(pack, in: try await library.fetchIndex())
             } catch {
-                return .stop(indexUnread(error, kept: kept))
+                return .stop(indexUnread(error))
             }
             if let newest, kept?.refuses(newest.version) == true { return .stop(.upToDate) }
             guard let entry = newest, SemVer.compare(entry.version, installed.version) > 0 else {
@@ -69,11 +69,13 @@ extension LanguagePackAutoUpdate {
             return shell.hasRoom(toDownload: entry, in: store.directory)
         }
 
-        private func indexUnread(_ error: Error, kept: Record?) -> Outcome {
+        private func indexUnread(_ error: Error) -> Outcome {
             guard !Task.isCancelled else { return .failed }
             guard store.installed(pack) != nil else { return .notInstalled }
             if !hasWaited {
-                store.keepAutoUpdate(pack, Record(target: kept?.target, failures: kept?.failures ?? 0, failed: now, refused: kept?.refused))
+                var record = store.autoUpdateRecord(pack) ?? Record(failures: 0, failed: now)
+                record.failed = now
+                store.keepAutoUpdate(pack, record)
             }
             log.error("language pack \(pack.id): automatic update: the index couldn't be read: \(type(of: error)), \(private: describe(error))")
             return .failed
@@ -133,7 +135,8 @@ extension LanguagePackAutoUpdate {
             let kept = store.autoUpdateRecord(pack)
             let failures = kept?.target == entry.version ? (kept?.failures ?? 0) + 1 : 1
             let refused = kept?.refuses(entry.version) == true ? true : nil
-            store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now, refused: refused))
+            store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now, refused: refused,
+                                              refusedBefore: kept?.refusals(besides: entry.version)))
             let failed = "language pack \(pack.id): automatic update to \(entry.version) failed (\(failures) in a row)"
             log.error("\(failed), \(installed.version) kept: \(type(of: error)), \(private: describe(error))")
             return .failed

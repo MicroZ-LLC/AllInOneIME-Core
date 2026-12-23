@@ -49,6 +49,7 @@ extension RimeService {
         api.pointee.initialize(nil)
         sessionCreateLock.unlock()
         deploy()
+        Self.trail.step("started")
     }
 
     func beginShutdown() {

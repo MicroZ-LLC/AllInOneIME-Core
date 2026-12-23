@@ -18,6 +18,7 @@ struct LanguagePackSwitch: Sendable {
     }
 
     private func putOnTrial(_ prepared: PreparedLanguagePack, types: @escaping @Sendable () async -> Bool, now: Date) async throws {
+        if store.settle(pack) { await Self.uninterrupted { await shell.reload() } }
         let typedBefore = await types()
         try Self.stopIfCancelled()
         try checkStillWanted(prepared.record)

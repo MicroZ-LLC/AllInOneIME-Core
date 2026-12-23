@@ -20,13 +20,22 @@ public enum LanguagePackAutoUpdate {
         var failures: Int
         var failed: Date
         var refused: Bool?
+        var refusedBefore: [String]?
+
+        private var allRefused: [String] { (refusedBefore ?? []) + (refused == true ? [target].compactMap(\.self) : []) }
 
         static func refusing(_ version: String, after kept: Record?, now: Date) -> Record {
-            Record(target: version, failures: (kept?.target == version ? kept?.failures ?? 0 : 0) + 1, failed: now, refused: true)
+            Record(target: version, failures: (kept?.target == version ? kept?.failures ?? 0 : 0) + 1, failed: now, refused: true,
+                   refusedBefore: kept?.refusals(besides: version))
         }
 
         func refuses(_ version: String) -> Bool {
-            refused == true && target.map { SemVer.compare($0, version) == 0 } == true
+            allRefused.contains { SemVer.compare($0, version) == 0 }
+        }
+
+        func refusals(besides version: String) -> [String]? {
+            let others = allRefused.filter { SemVer.compare($0, version) != 0 }
+            return others.isEmpty ? nil : others
         }
     }
 
