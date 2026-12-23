@@ -18,6 +18,7 @@ enum EmptiedUnseen {
     typealias Magic = TeamsAt.Magic
     typealias Typist = TeamsAt.Typist
     typealias Ask = (id: Int, focus: Int)
+    typealias Named = (name: String, key: KeyEvent)
 
     static let reads: [Magic.Field] = TeamsAt.Backspace.reads
     static let sent = "hi there"
@@ -44,6 +45,7 @@ enum EmptiedUnseen {
 
         static let keys: [Way] = allCases.filter { $0.key != nil }
         static let inTheField: [Way] = allCases.filter { $0 != .focus }
+        static let kinds: [Way] = [.enter, .click, .focus]
 
         var testDescription: String { rawValue }
 
@@ -110,6 +112,22 @@ enum EmptiedUnseen {
         let asks = typist.host.caretOffsetReads.dropFirst(before)
         #expect(asks.count == 1, "\(way.rawValue) asked \(asks.count) reads, exactly one: \(typist.state)", sourceLocation: sourceLocation)
         return try #require(asks.last, "\(way.rawValue) asked nothing: \(typist.state)", sourceLocation: sourceLocation)
+    }
+
+    static func emptied(_ field: Magic.Field, trigger: String = "@", input: Language = .english, by way: Way,
+                        in kind: Kind = .browser, sourceLocation: SourceLocation = #_sourceLocation) throws -> Typist {
+        let typist = try written(field, trigger: trigger, input: input, before: way, in: kind, sourceLocation: sourceLocation)
+        answer(0, try asked(by: way, in: typist, sourceLocation: sourceLocation), in: typist)
+        return typist
+    }
+
+    static func asksNothing(_ keys: [Named], in typist: Typist, _ said: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        for (name, key) in keys {
+            let before = typist.host.caretOffsetReads.count
+            typist.rig.press(key)
+            #expect(typist.host.caretOffsetReads.count == before, "\(said), \(name) asked, nothing wanted: \(typist.state)",
+                    sourceLocation: sourceLocation)
+        }
     }
 
     static func aSecondPasses(in typist: Typist) {
