@@ -84,11 +84,13 @@ public struct FrontContext: Equatable, Sendable {
     public func chip(_ t: InterfaceWords, limit: Int = ReplyContext.Limits.message) -> String {
         switch source {
         case let .conversation(_, _, rows):
-            let count = text(limit: limit).split(separator: "\n").count
+            let lines = text(limit: limit).split(separator: "\n").map(String.init)
             guard rows else {
+                let count = lines.count
                 guard count != 1 else { return t.tr("\(app)：对话，1 行", "\(app): conversation, 1 line") }
                 return t.tr("\(app)：对话，\(count) 行", "\(app): conversation, \(count) lines")
             }
+            let count = lines.filter { !MessageDates.isDateLine($0) }.count
             guard count != 1 else { return t.tr("\(app)：对话，1 条消息", "\(app): conversation, 1 message") }
             return t.tr("\(app)：对话，\(count) 条消息", "\(app): conversation, \(count) messages")
         case let .page(page):

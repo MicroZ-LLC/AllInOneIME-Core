@@ -42,6 +42,14 @@ enum MessageDates {
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
 
+    static func isDateLine(_ line: String) -> Bool {
+        guard isTime(line) else { return false }
+        switch MessageTime.day(of: line) {
+        case .date, .monthDay: return true
+        case .unstated, .relative, .weekday, .text: return false
+        }
+    }
+
     static func time(of line: String) -> String? {
         let line = line.trimmingCharacters(in: .whitespaces)
         if isTime(line) { return line }
