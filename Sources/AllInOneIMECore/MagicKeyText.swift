@@ -8,6 +8,13 @@ public enum MagicKeyText {
         return t.tr("在任意位置按 \(shown)，打开命令面板。", "Press \(shown) anywhere to open the command panel.")
     }
 
+    static func symbolHelp(chord: KeyShortcut?, language: String) -> String {
+        let help = InterfaceWords(language: language).tr("输入一个符号，例如 @ 或 ~。打在行首打开命令列表。",
+                                                         "Type one symbol, such as @ or ~, to open commands at the start of a line.")
+        guard let chord else { return help }
+        return sentences([cardLine(chord: chord, trigger: "", language: language), help], language: language)
+    }
+
     public static func cardExample(language: String) -> String {
         InterfaceWords(language: language).tr("例如 ", "e.g. ").trimmingCharacters(in: .whitespacesAndNewlines)
     }

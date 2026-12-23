@@ -62741,6 +62741,53 @@
         }
       }
     },
+    "The agent command's agent (%@)" : {
+      "comment" : "agent 命令用的 agent（%@）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent des Befehls agent (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El agente del comando agent (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent de la commande agent (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent コマンドのエージェント（%@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent 명령의 에이전트 (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agente do comando agent (%@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent 指令用的 agent（%@）"
+          }
+        }
+      }
+    },
     "The AI declined this request" : {
       "comment" : "AI 拒绝了这个请求",
       "localizations" : {

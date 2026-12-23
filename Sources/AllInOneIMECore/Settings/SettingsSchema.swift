@@ -176,9 +176,8 @@ struct SettingsSchema {
             guard let key = value.string.flatMap(ActionKey.named) else { return }
             store.config.actionKey = key
         }
-        add(text("commandTrigger", tr("魔法键", "Magic key"),
-                 tr("输入一个符号，例如 @ 或 ~。打在行首打开命令列表。", "Type one symbol, such as @ or ~, to open commands at the start of a line."),
-                 value: config.commandTrigger, placeholder: "@"), to: &fields) { value in
+        add(text("commandTrigger", tr("魔法键", "Magic key"), MagicKeyText.symbolHelp(chord: config.magicChord, language: UIText.language),
+                 value: config.triggerWhileOn ?? "", placeholder: "@"), to: &fields) { value in
             guard let trigger = value.string else {
                 throw SettingsProblem(.badValue, field: "commandTrigger", message: SettingsService.badValue)
             }

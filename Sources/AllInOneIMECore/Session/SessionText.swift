@@ -202,6 +202,7 @@ public enum SessionText {
         switch destination {
         case .atAgent:
             let name = picked.displayName(custom: custom)
+            guard UIText.magicChord == nil else { return t.tr("agent 命令用的 agent（\(name)）", "The agent command's agent (\(name))") }
             return UIText.triggered(t.tr("@agent 的 agent（\(UIText.verbatim(name))）", "@agent's agent (\(UIText.verbatim(name)))"))
         case .claudeCode, .geminiCLI, .kiroCLI, .customAgent: return destination.agent?.displayName(custom: custom) ?? ""
         case .claudeSession:
