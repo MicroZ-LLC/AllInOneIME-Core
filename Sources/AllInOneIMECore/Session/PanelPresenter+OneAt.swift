@@ -90,7 +90,8 @@ extension PanelPresenter {
         case .askFront, .write(.question):
             return askRow(action, composer)
         case let .write(command):
-            return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
+            let (text, name) = (oneAtWriting(command, composer), named(command))
+            return Row(label: "", text: text, comment: name.lowercased() == text.lowercased() ? "" : name, kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
         case let .insert(insert):
             return insertRow(insert)
