@@ -44,6 +44,7 @@ extension InputSession {
 
     func readsTextOnlyForSpacing(_ key: KeyEvent, _ context: FieldContext) -> Bool {
         caretTextWants(for: key, given: context, mayRead: true).contains(.text)
+            || inlineAnswerWants(for: key, given: context, mayRead: true).contains(.text)
     }
 
     func followFieldBeforeKey(_ context: FieldContext) {

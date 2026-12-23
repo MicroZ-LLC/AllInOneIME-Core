@@ -587,7 +587,7 @@ public final class InputSession {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
         wants.formUnion(digitPunctuationWants(for: key, context: context))
-        wants.formUnion(caretTextWants(for: key, given: context, mayRead: mayRead))
+        wants.formUnion(caretTextWants(for: key, given: context, mayRead: mayRead).union(inlineAnswerWants(for: key, given: context, mayRead: mayRead)))
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
     }
