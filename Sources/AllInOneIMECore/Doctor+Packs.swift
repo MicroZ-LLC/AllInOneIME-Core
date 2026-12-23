@@ -21,18 +21,16 @@ extension Doctor {
                                    detail: t.tr("可以重新下载", "it can be downloaded again"), fix: .downloadPack(language)))
             case .outdated:
                 installed.append(name)
+                out.append(packNeedsUpdate(language, t.tr("新版的\(name)语言包没能自动装上，装着的这个照常用",
+                                                          "A newer \(name) language pack couldn't be installed automatically; the installed one stays in use"), t))
+            case .lacksFiles:
+                installed.append(name)
                 let quick = TypingWay.quick.name(in: t.language)
-                let cangjie = config.typedPinyin.isPinyin && config.typedShapeCode?.isPackTable == true
-                let detail = config.typedPinyin == .quick
+                out.append(packNeedsUpdate(language, config.typedPinyin == .quick
                     ? t.tr("\(quick)要用新版的中文语言包，更新以前照常打拼音",
                            "\(quick) needs a newer Chinese language pack; until then pinyin types as before")
-                    : cangjie ? t.tr("仓颉辅助码要用新版的中文语言包，更新以前照常打拼音",
-                                     "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before")
-                    : t.tr("新版的\(name)语言包没能自动装上，装着的这个照常用",
-                           "A newer \(name) language pack couldn't be installed automatically; the installed one stays in use")
-                out.append(Finding(area: .languagePacks, status: .warning,
-                                   title: t.tr("\(name)语言包需要更新", "The \(name) language pack needs an update"),
-                                   detail: detail, fix: .downloadPack(language)))
+                    : t.tr("仓颉辅助码要用新版的中文语言包，更新以前照常打拼音",
+                           "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before"), t))
             }
         }
         if !installed.isEmpty {
@@ -41,11 +39,19 @@ extension Doctor {
         }
         return out
     }
+
+    private static func packNeedsUpdate(_ language: Language, _ detail: String, _ t: Words) -> Finding {
+        let name = language.name(in: t.language)
+        return Finding(area: .languagePacks, status: .warning,
+                       title: t.tr("\(name)语言包需要更新", "The \(name) language pack needs an update"),
+                       detail: detail, fix: .downloadPack(language))
+    }
 }
 
 extension Doctor.Facts.Pack {
     public static func of(_ pack: LanguagePack, in store: LanguagePackStore, for config: Config) -> Self {
         if store.lacksOwnFiles(pack) { return .damaged }
-        return store.lacksFiles(pack, for: config) || store.autoUpdateKeepsFailing(pack) ? .outdated : .installed
+        if store.lacksFiles(pack, for: config) { return .lacksFiles }
+        return store.autoUpdateKeepsFailing(pack) ? .outdated : .installed
     }
 }

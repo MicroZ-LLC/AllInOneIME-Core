@@ -68,7 +68,7 @@ public enum Doctor {
 
         public enum Permission: Equatable, Sendable { case granted, denied, notDetermined, unknown }
 
-        public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading, outdated }
+        public enum Pack: Equatable, Sendable { case installed, missing, damaged, downloading, outdated, lacksFiles }
 
         public enum Connection: Equatable, Sendable {
             case notRun
