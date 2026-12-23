@@ -337,6 +337,7 @@ public enum HTTPStream {
         #endif
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if (error as? URLError)?.code == .timedOut { RenewingSession.timedOut(session) }
             update {
                 $0.done = true
                 $0.error = error
