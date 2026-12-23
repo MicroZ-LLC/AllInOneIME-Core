@@ -38,7 +38,9 @@ extension Autocomplete {
 
     static func pastTheNaming(_ raw: String) -> String? {
         guard let first = raw.range(of: opening, options: .literal)?.lowerBound,
-              raw[..<first].contains(where: { $0.isLetter || $0.isNumber }) else { return raw }
+              raw[..<first].split(whereSeparator: \.isNewline).contains(where: { line in
+                  !isFenceLine(line) && line.contains { $0.isLetter || $0.isNumber }
+              }) else { return raw }
         var rest = raw[first...]
         while let end = rest.range(of: closing, options: .literal) {
             if let start = rest[..<end.lowerBound].range(of: opening, options: [.literal, .backwards]),
@@ -54,8 +56,22 @@ extension Autocomplete {
         if inForm, !opens(raw) || holdsAThoughtsTag(raw) { return false }
         guard let told = Self.answer(in: raw), let text = behindTheEcho(told, before: before) else { return false }
         if text.contains(where: \.isNewline) { return true }
-        if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) { return true }
-        return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
+        let said = String(text.dropFirst(listMarker(of: text, before: before).count))
+        if let end = sentenceEnd(in: said), end < said.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) { return true }
+        return words(in: said) > maxWords || said.filter(\.isWide).count > maxWideCharacters
+    }
+
+    static func cutBehindTheListMarker(_ line: String, before: String) -> String {
+        let marker = listMarker(of: line, before: before)
+        return marker + cut(String(line.dropFirst(marker.count)))
+    }
+
+    private static func listMarker(of line: String, before: String) -> Substring {
+        guard before.reversed().prefix(while: { !$0.isNewline }).allSatisfy(\.isWhitespace) else { return "" }
+        let number = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        guard number.count == 1 || number.count == 2 && number.allSatisfy(\.isNumber), line.dropFirst(number.count).hasPrefix(". ")
+        else { return "" }
+        return line.prefix(number.count + 2)
     }
 
     private static func behindTheEcho(_ told: String, before: String) -> String? {

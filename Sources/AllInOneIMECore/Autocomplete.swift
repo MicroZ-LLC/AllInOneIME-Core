@@ -163,7 +163,7 @@ public enum Autocomplete {
         } else if needsSpace(line, before: before) {
             line = " " + line
         }
-        line = cut(line)
+        line = cutBehindTheListMarker(line, before: before)
         while line.last == " " { line.removeLast() }
         if copiesWhatWentBefore(line, before: before) { return nil }
         guard line.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
