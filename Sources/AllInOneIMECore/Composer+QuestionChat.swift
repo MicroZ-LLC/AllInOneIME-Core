@@ -85,7 +85,7 @@ extension Composer {
 
     private func chatWorkedOut() -> ChatMemo? {
         guard isQuestionChat else { return nil }
-        let typed = sentText, first = typed.isEmpty ? askedSelectionText ?? "" : typed
+        let typed = sentWords, first = typed.isEmpty ? askedSelectionText ?? "" : typed
         let latest = result.versions.first, ai = isAIChat
         let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering, ai: ai,
                                      original: ai ? originalText : "")

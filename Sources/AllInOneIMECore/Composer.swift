@@ -728,7 +728,7 @@ public final class Composer {
         parse(draft).map { $0.content.trimmingCharacters(in: .whitespacesAndNewlines) } ?? draft
     }
 
-    public var originalText: String { reopenedOriginal ?? selection?.text ?? sentText }
+    public var originalText: String { reopenedOriginal ?? selection?.text ?? sentWords }
 
     public var draftInPanel: Bool { selection != nil || selectionPending }
 
@@ -798,7 +798,7 @@ public final class Composer {
             innerCommands = (commandsGeneration, commands.filter(CommandPlan.canBeInner))
         }
         guard let draftCommand, draftCommand.kind == .convert else { return innerCommands.commands }
-        let written = Set(draft.split(separator: " ").map(String.init))
+        let written = Set(draft[..<(palette?.at ?? draft.endIndex)].split(separator: " ").map(String.init))
         let pairs = commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
             .filter { $0.kind == .convert && $0 != draftCommand && !written.contains(commandTrigger + $0.name) }
         return pairs + innerCommands.commands
