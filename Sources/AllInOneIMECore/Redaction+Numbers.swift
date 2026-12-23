@@ -4,7 +4,7 @@ extension Redaction {
     private static let gap = #"(?:[ \-]|[ \t]*\r?\n[ \t]*)"#
 
     static let card = expression(
-        #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9](?![0-9]?/[0-9]{2}))"#)
+        #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.](?!"# + momentPattern + #")[0-9](?![0-9]?/[0-9]{2}))"#)
     static let internationalPhone = try! NSRegularExpression(pattern:
         #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
     private static func expression(_ pattern: String) -> NSRegularExpression {
@@ -20,12 +20,13 @@ extension Redaction {
     private static let beforeAPhone = #"(?<![A-Za-z0-9+])(?:(?<![_.#/\-])|(?<=[0-9]{4}/)|(?<=(?:[.\p{Pe}\p{Pf}\p{M}\p{Han}]|[^\P{L}A-Za-z]|"#
         + #"(?i:tel|phone|mobile|mob|cell|fax|hp))[_.#/\-]))"#
 
-    private static let moment = try? NSRegularExpression(pattern: {
+    private static let momentPattern = {
         let year = "(?:19|20)[0-9]{2}", month = "(?:0?[1-9]|1[0-2])", day = "(?:0?[1-9]|[12][0-9]|3[01])"
         let digits = #"\#(year)([\-/.])\#(month)\1\#(day)|\#(day)([\-/.])\#(day)\2\#(year)|(?:[01]?[0-9]|2[0-4]):[0-5][0-9]"#
         let words = #"\#(year)[ \t]*[年년]|\#(month)[ \t]*[月월][ \t]*\#(day)[ \t]*[日号號일]"#
         return #"(?<![0-9])(?:(?:\#(digits))(?![0-9])|\#(words))"#
-    }())
+    }()
+    private static let moment = try? NSRegularExpression(pattern: momentPattern)
 
     private static let phoneLengths = [
         "1": 11, "7": 11, "33": 11, "34": 11, "44": 12, "61": 11, "65": 10, "81": 12, "82": 12, "86": 13, "91": 12,
@@ -213,7 +214,8 @@ extension Redaction {
         let cards = numbers(from: run, in: units).filter { number in
             let end = NSMaxRange(number.range), goesOn = end + 1 < units.count && [0x2D, 0x2E].contains(units[end])
                 && (0x30...0x39).contains(units[end + 1])
-            return isCard(number.digits) && number.breaks <= 1 && (!goesOn || units[(end + 2)...].prefix(2).contains(0x2F))
+            return isCard(number.digits) && number.breaks <= 1
+                && (!goesOn || units[(end + 2)...].prefix(2).contains(0x2F) || number.hasUsualGroups && isMoment(at: end + 1, in: units))
         }
         let oneLine = cards.filter { $0.breaks == 0 }
         let usual = oneLine.filter(\.hasUsualGroups)
@@ -222,6 +224,11 @@ extension Redaction {
                 ?? cards.last(where: \.hasUsualGroups)
             : nil
         return usual + [best, cards.last { $0.range == run }].compactMap { $0 }
+    }
+
+    private static func isMoment(at start: Int, in units: [UInt16]) -> Bool {
+        let text = written(units[start...].prefix(24))
+        return moment?.firstMatch(in: text, options: .anchored, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     static func isCard(_ digits: [Int]) -> Bool {
