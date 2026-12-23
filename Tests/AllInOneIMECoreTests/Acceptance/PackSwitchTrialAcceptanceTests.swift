@@ -38,6 +38,7 @@ struct PackSwitchTrialAcceptanceTests {
         #expect(rig.changes(since: before) == [rig.recordName])
         let record = try #require(rig.record)
         #expect(record.target == "1.1.0" && record.refused == true)
+        #expect(record.failures == 1, "one bad trial is one failure")
         #expect(abs(record.failed.timeIntervalSince(rig.start + 3 * PackSwitchRig.hour)) < 60)
     }
 

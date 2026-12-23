@@ -70,6 +70,21 @@ struct PackNewContentAcceptanceTests {
         }
     }
 
+    @Test(arguments: [nil, "java", "rust", "zig"] as [String?])
+    func theListOfTheAppsWindowsAndMenuHasTheChosenLanguageOnceWhetherItIsInstalledOrNot(chosen: String?) {
+        var config = Config.default
+        config.codingLanguage = chosen
+        func titles(_ installed: [(String, String)]) -> [String] {
+            CodingLanguagePack.choices(config, installed: installed.map {
+                CodingLanguagePack(language: $0.0, title: $0.1, version: "1.0.0", keywords: ["let"], snippets: [])
+            }).map(\.title)
+        }
+        let builtIn = Array(Self.builtIn.dropFirst())
+        #expect(titles([]) == builtIn + (chosen == nil || chosen == "java" ? [] : [chosen ?? ""]))
+        #expect(titles([("java", "Java"), ("rust", "Rust")]) == builtIn + ["Rust"] + (chosen == "zig" ? ["zig"] : []))
+        #expect(titles([("rust", "Rust"), ("zig", "Zig")]) == builtIn + ["Rust", "Zig"])
+    }
+
     static let newData = ["lua/new_words.db": "\u{0}\u{1}words", "lua/pinyin_tips.txt": "a tip a line", "lua/table.TSV": "a\tb",
                           "lua/opencc.v2.json": "{}", "lua/empty.dat": ""]
 
