@@ -3,7 +3,7 @@ import Foundation
 public enum AICommand {
     public static let limit = 6
 
-    public static let version = 1
+    public static let version = 2
 
     public static let promptLanguage = "en"
 
@@ -71,7 +71,11 @@ public enum AICommand {
             parts.append("Target languages, in this order: " + spec.targets.map(\.promptName).joined(separator: ", ")
                 + ". Give one version per target language, in this order.")
         }
-        if spec.prompts.count > 1 { parts.append("Give the translations first, then the versions of the other instructions.") }
+        if spec.prompts.count > 1 {
+            parts.append("Give the translations first, then the versions of the other instructions. A translation's label is only the "
+                + "name of the language it is written in. Every version of the other instructions is in \(spec.input.promptName), the "
+                + "text's own language, never translated, with the label those instructions give it.")
+        }
         if !spec.jargon.isEmpty {
             parts.append("Where the instructions ask for jargon, prefer terms from the user's own jargon list below wherever they "
                 + "fit the text naturally (meanings in parentheses); never force in a term that doesn't fit. The list is "
