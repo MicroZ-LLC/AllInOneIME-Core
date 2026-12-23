@@ -150,7 +150,11 @@ struct MagicChordInputLineAcceptanceTests {
             host.composer.setInputMode(.korean)
             host.press(Chord.chordKey)
             #expect(host.composer.inputLanguage == .korean, "the premise: Korean input: \(host.composer.inputLanguage)")
-            for (code, letter, shown) in [(UInt16(0x05), "g", "ㅎ"), (0x28, "k", "하"), (0x01, "s", "한")] {
+            host.type("gks")
+            Self.expectLine("gks", host, "the list takes a command's letters")
+            for _ in 0..<3 { host.press(backspaceKey) }
+            host.type("improve ")
+            for (code, letter, shown) in [(UInt16(0x05), "g", "improve › ㅎ"), (0x28, "k", "improve › 하"), (0x01, "s", "improve › 한")] {
                 host.press(KeyEvent(keyCode: code, characters: letter))
                 Self.expectLine(shown, host, "Korean \(letter)")
             }
@@ -201,8 +205,8 @@ struct MagicChordInputLineAcceptanceTests {
 
     @Test func theCaretCountsALineBreak() async {
         await Chord.inEnglish {
-            let host = Self.opened(typing: "question one")
-            host.clipboard = .text("\nt")
+            let host = Self.opened(typing: "question ")
+            host.clipboard = .text("one\nt")
             host.press(Self.paste)
             #expect(host.composer.draft == "~question one\nt", "the premise: a line break is pasted: \(host.composer.draft.debugDescription)")
             host.type("wo")
