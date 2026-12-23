@@ -7,7 +7,7 @@ import AllInOneIMETestSupport
 struct ExtensionCompletionsAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    static let wait: TimeInterval = 15
+    static let wait: TimeInterval = FakeHost.patience
 
     final class World: @unchecked Sendable {
         let suggestions: SuggestionsWorld
