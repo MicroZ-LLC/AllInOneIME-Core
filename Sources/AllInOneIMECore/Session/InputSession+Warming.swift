@@ -80,13 +80,13 @@ extension InputSession {
         let config = services.loadSettings()
         let converter = services.converter
         guard let session = converter.questionSession(config), !secureInputActive(), config.allowsAI(in: app) else { return }
-        let secureInput = SessionSendableBox(value: services.secureInputActive)
+        let secureInput = SessionSendableBox(value: services.secureInputActive), requests = session.requests
         tasks.start(.questionPrewarm) { _ in
             try? await Task.sleep(nanoseconds: UInt64(Self.questionPrewarmPause * 1_000_000_000))
             guard !Task.isCancelled, !secureInput.value() else { return }
             converter.questionSessionsFollow(config)
             guard !Task.isCancelled, !secureInput.value() else { return }
-            session.prewarm()
+            session.prewarm(ifRequestsAre: requests)
         }
     }
 }

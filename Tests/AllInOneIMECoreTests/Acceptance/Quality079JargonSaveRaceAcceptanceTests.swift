@@ -43,7 +43,7 @@ extension ProbeMac {
     static func lines(_ data: Data?) -> Set<String> {
         guard let data else { return [] }
         let text = String(decoding: data, as: UTF8.self)
-        return Set(text.split(whereSeparator: { $0 == "\n" || $0 == "\r\n" }).map {
+        return Set(text.components(separatedBy: .newlines).map {
             $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
         }.filter { !$0.isEmpty })
     }

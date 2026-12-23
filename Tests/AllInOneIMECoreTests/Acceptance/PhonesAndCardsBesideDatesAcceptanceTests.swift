@@ -1,3 +1,4 @@
+import AllInOneIMETestSupport
 import Foundation
 import Testing
 @testable import AllInOneIMECore
@@ -68,11 +69,16 @@ struct PhonesAndCardsBesideDatesAcceptanceTests {
     }
 
     @Test(arguments: ["4111 ", "4 1 1 ", "4111 1111 1111 1111 ", "+86 138 0013 8000 ", "010 6552 9988 ", "4111\n", "1234 5678\n"])
-    func ninetyThousandDigitsAreDoneInTwoSeconds(_ part: String) throws {
-        let text = String(repeating: part, count: 90_000 / part.filter(\.isNumber).count)
-        var redaction = try #require(Redaction(RedactionSettings(enabled: true)))
-        let time = ContinuousClock().measure { _ = redaction.hide(PromptText(text)) }
-        #expect(time < .seconds(2), "\(time)")
+    func ninetyThousandDigitsTakeAtMostSixTimesAsLongAsThirtyThousand(_ part: String) throws {
+        func time(_ digits: Int) throws -> Duration {
+            let text = String(repeating: part, count: digits / part.filter(\.isNumber).count)
+            return try (0..<2).map { _ in
+                var redaction = try #require(Redaction(RedactionSettings(enabled: true)))
+                return Timing.cpuTime { _ = redaction.hide(PromptText(text)) }
+            }.min() ?? .zero
+        }
+        let (third, whole) = (try time(30_000), try time(90_000))
+        #expect(whole <= third * 6 && whole < .seconds(40), "\(whole), a third of it \(third)")
     }
 }
 

@@ -62,6 +62,7 @@ struct SelectionReadAccentsAcceptanceTests {
                 #expect(rig.composer.draft == rig.composer.commandTrigger + before + text + " is it", "\(rig.shown)")
                 rig.press(FakeHost.enter)
                 rig.host.answerFieldReads()
+                rig.host.settle(timeout: 10) { !rig.requests.isEmpty }
                 rig.expectAskedOnce(aboutSelection: true, holding: [text + " is it"], "\"\(before)\" \(text)")
             }
         }
