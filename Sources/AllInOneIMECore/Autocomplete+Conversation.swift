@@ -27,19 +27,19 @@ extension Autocomplete {
         let verdict = Egress.check(texts, to: .provider, settings: config.redaction)
         let hidden = verdict.sent(texts) ?? []
         guard hidden.count == texts.count else { return (Context(before: ""), verdict.restore) }
-        let going = latest(zip(messages, hidden).map { Checked($0, hidden: $1) })
+        let going = latest(zip(messages, hidden).map { $0.sent($1) })
         guard messages.isEmpty || !going.isEmpty else {
             return outgoing(Context(before: context.before, after: context.after), config: config)
         }
         return (Context(before: hidden[messages.count], after: hidden[messages.count + 1], messages: going), verdict.restore)
     }
 
-    static func told(_ messages: [ChatTranscript.Message], names: [String]) -> [ChatTranscript.Message] {
+    private static func told(_ messages: [ChatTranscript.Message], names: [String]) -> [Told] {
         messages.compactMap { message in
             let text = String(message.text.map { $0.isNewline ? " " : $0 }).trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { return nil }
             let isUsers = message.speaker == .unknown && opens(text, withOneOf: names)
-            return ChatTranscript.Message(speaker: isUsers ? .me : message.speaker, text: text)
+            return Told(speaker: isUsers ? .me : message.speaker, text: text, mayStartInsideAWord: message.text.count >= messagesRead)
         }
     }
 
@@ -66,19 +66,17 @@ extension Autocomplete {
         return Array(words.dropFirst(1 + then.count))
     }
 
-    private struct Checked {
+    private struct Told {
         var speaker: ChatTranscript.Speaker
         var text: String
         var mayStartInsideAWord: Bool
 
-        init(_ message: ChatTranscript.Message, hidden: String) {
-            speaker = message.speaker
-            text = hidden.hasSuffix("\n") ? String(hidden.dropLast()) : hidden
-            mayStartInsideAWord = message.text.count >= messagesRead
+        func sent(_ hidden: String) -> Told {
+            Told(speaker: speaker, text: hidden.hasSuffix("\n") ? String(hidden.dropLast()) : hidden, mayStartInsideAWord: mayStartInsideAWord)
         }
     }
 
-    private static func latest(_ messages: [Checked]) -> [ChatTranscript.Message] {
+    private static func latest(_ messages: [Told]) -> [ChatTranscript.Message] {
         var kept: [ChatTranscript.Message] = []
         var room = messagesSent
         for message in messages.reversed() where !message.text.isEmpty {
@@ -92,7 +90,7 @@ extension Autocomplete {
         return kept.reversed()
     }
 
-    private static func end(of message: Checked) -> String {
+    private static func end(of message: Told) -> String {
         let text = message.text
         let certain = message.mayStartInsideAWord ? text.count - (messagesRead - messagesSent) : text.count
         guard min(certain, messagesSent) < text.count else { return text }

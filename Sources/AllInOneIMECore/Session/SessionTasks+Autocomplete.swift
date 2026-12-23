@@ -5,9 +5,12 @@ extension SessionTasks {
                              messages: Autocomplete.MessagesReader? = nil) {
         start(.autocomplete) { post in
             do {
-                var context = context
-                if let messages { context.messages = try await Self.lastMessages(messages, id: id) }
-                let answer = try await converter.autocomplete(context, app: app)
+                var context = context, asked: Config?
+                if let messages {
+                    asked = try converter.fastSettings(app: app).config
+                    context.messages = try await Self.lastMessages(messages, id: id)
+                }
+                let answer = try await converter.autocomplete(context, app: app, asked: asked)
                 post(.suggested(.answered(.success(answer), request: id)))
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError) else { return }

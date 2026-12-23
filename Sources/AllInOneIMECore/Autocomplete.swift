@@ -690,8 +690,10 @@ extension Autocomplete {
 }
 
 extension Converter {
-    public func autocomplete(_ context: Autocomplete.Context, app: String?) async throws -> Autocomplete.Answer {
-        let asked = try fastSettings(app: app), credentials = try await credentialsReady(for: asked), fast = try fastSettings(app: app)
+    public func autocomplete(_ context: Autocomplete.Context, app: String?, asked first: Config? = nil) async throws -> Autocomplete.Answer {
+        let asked = try fastSettings(app: app)
+        try Autocomplete.checkStillOn(in: app, first ?? asked.config, now: asked.config)
+        let credentials = try await credentialsReady(for: asked), fast = try fastSettings(app: app)
         try Autocomplete.checkStillOn(in: app, asked.config, now: fast.config)
         guard !fast.slow else { throw AppleModelError.unavailable(client.apple.availability) }
         var config = fast.config
