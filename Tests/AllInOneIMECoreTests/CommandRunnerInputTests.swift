@@ -207,26 +207,30 @@ struct CommandRunnerInputTests {
     @Test func aProgramThatReadsOnceGetsAllOfItsInput() async throws {
         let signals = try SignalFolder()
         defer { signals.remove() }
-        #expect(try await Self.resultOfReading(Self.pattern(40_000), script: Self.readOnce, signals) == "40000")
+        let printed = try await Self.resultOfReading(Self.pattern(40_000), script: Self.readOnce, signals)
+        #expect(printed == "40000")
     }
 
     @Test func aUsersCommandThatReadsOnceGetsAllOfItsInput() async throws {
         let signals = try SignalFolder()
         defer { signals.remove() }
-        #expect(try await Self.resultOfAUsersCommand(Self.pattern(40_000), script: Self.readOnce, signals) == "40000")
+        let printed = try await Self.resultOfAUsersCommand(Self.pattern(40_000), script: Self.readOnce, signals)
+        #expect(printed == "40000")
     }
 
     @Test func aProgramThatDecodesEachPieceSeesNoBrokenCharacter() async throws {
         #expect(Self.chineseText.utf8.count == 30_005)
         let signals = try SignalFolder()
         defer { signals.remove() }
-        #expect(try await Self.resultOfReading(Self.chineseText, script: Self.decodeEachPiece, signals) == "30005 bytes, 0 broken pieces")
+        let printed = try await Self.resultOfReading(Self.chineseText, script: Self.decodeEachPiece, signals)
+        #expect(printed == "30005 bytes, 0 broken pieces")
     }
 
     @Test func aUsersCommandThatDecodesEachPieceSeesNoBrokenCharacter() async throws {
         let signals = try SignalFolder()
         defer { signals.remove() }
-        #expect(try await Self.resultOfAUsersCommand(Self.chineseText, script: Self.decodeEachPiece, signals) == "30005 bytes, 0 broken pieces")
+        let printed = try await Self.resultOfAUsersCommand(Self.chineseText, script: Self.decodeEachPiece, signals)
+        #expect(printed == "30005 bytes, 0 broken pieces")
     }
 }
 #endif
