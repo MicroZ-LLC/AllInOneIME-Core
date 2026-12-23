@@ -1210,7 +1210,7 @@ public final class Composer {
         enter(input)
     }
 
-    private func enter(_ input: Input) {
+    func enter(_ input: Input) {
         switch input {
         case let .language(language):
             enter(language)
