@@ -38,7 +38,7 @@ struct QuestionConversationTests {
             for try await update in stream { last = update }
             return last
         }
-        #expect(await Timing.eventually(within: 10) { fake.processes.map(\.messages.count).reduce(0, +) == before + 1 })
+        #expect(await Timing.eventually { fake.processes.map(\.messages.count).reduce(0, +) == before + 1 })
         let process = try #require(fake.last)
         process.started()
         process.text(text)
@@ -152,7 +152,7 @@ struct QuestionConversationTests {
         try respond(process, "thread/start", result: ["thread": ["id": "t1", "name": NSNull()]])
         let enteredConversation3: QuestionConversation? = QuestionConversation()
         let first = session.ask("one", in: enteredConversation3)
-        #expect(await Timing.eventually(within: 10) { requests(process, "turn/start").count == 1 })
+        #expect(await Timing.eventually { requests(process, "turn/start").count == 1 })
         try respond(process, "turn/start", result: ["turn": ["id": "turn_1"]])
         process.say(["method": "item/agentMessage/delta", "params": ["threadId": "t1", "itemId": "m", "delta": "1"]])
         process.say(["method": "turn/completed", "params": ["threadId": "t1", "turn": ["id": "turn_1", "status": "completed"]]])
@@ -166,7 +166,7 @@ struct QuestionConversationTests {
         #expect(ClaudeSessionStore(backend).agentSessionID() == "t2")
         let enteredConversation4: QuestionConversation? = QuestionConversation()
         _ = session.ask("two", in: enteredConversation4)
-        #expect(await Timing.eventually(within: 10) { requests(process, "turn/start").count == 2 })
+        #expect(await Timing.eventually { requests(process, "turn/start").count == 2 })
         #expect((requests(process, "turn/start").last?["params"] as? [String: Any])?["threadId"] as? String == "t2")
         #expect(fake.processes.count == 1)
     }
@@ -188,7 +188,7 @@ struct QuestionConversationTests {
         let second = session.ask("two", in: enteredConversation6)
         #expect(requests(process, "thread/start").count == 2 && requests(process, "turn/start").count == 1)
         try respond(process, "thread/start", result: ["thread": ["id": "t2", "name": NSNull()]])
-        #expect(await Timing.eventually(within: 10) { requests(process, "turn/start").count == 2 })
+        #expect(await Timing.eventually { requests(process, "turn/start").count == 2 })
         #expect((requests(process, "turn/start").last?["params"] as? [String: Any])?["threadId"] as? String == "t2")
         withExtendedLifetime(second) {}
     }
@@ -207,7 +207,7 @@ struct QuestionConversationTests {
         try respond(process, "session/set_mode", jsonrpc: true)
         let enteredConversation7: QuestionConversation? = QuestionConversation()
         let first = session.ask("one", in: enteredConversation7)
-        #expect(await Timing.eventually(within: 10) { requests(process, "session/prompt").count == 1 })
+        #expect(await Timing.eventually { requests(process, "session/prompt").count == 1 })
         try respond(process, "session/prompt", result: ["stopReason": "end_turn"], jsonrpc: true)
         _ = await collect(first)
         session.prewarm()
@@ -218,7 +218,7 @@ struct QuestionConversationTests {
         try respond(process, "session/set_mode", jsonrpc: true)
         let enteredConversation8: QuestionConversation? = QuestionConversation()
         _ = session.ask("two", in: enteredConversation8)
-        #expect(await Timing.eventually(within: 10) { requests(process, "session/prompt").count == 2 })
+        #expect(await Timing.eventually { requests(process, "session/prompt").count == 2 })
         #expect((requests(process, "session/prompt").last?["params"] as? [String: Any])?["sessionId"] as? String == "sess_2")
         #expect(ClaudeSessionStore(kiro).agentSessionID() == "sess_2" && fake.processes.count == 1)
     }

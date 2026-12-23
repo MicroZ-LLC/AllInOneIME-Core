@@ -201,7 +201,7 @@ struct QuestionSessionHandOffTests {
         session.prewarm()
         let id = try store.sessionID()
         let handing = Task { try await session.handOffOnceEnded(program: "/u/claude") }
-        #expect(await Timing.eventually(within: 5) { (try? store.sessionID()) != id }, "handed over")
+        #expect(await Timing.eventually { (try? store.sessionID()) != id }, "handed over")
         let meanwhile = session.request(QuestionConversation())
         var failure: Error?
         do { _ = try await handing.value } catch { failure = error }

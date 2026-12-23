@@ -44,17 +44,17 @@ struct AuditSessionReviewTests {
             Thread.detachNewThread { session.stop() }
         }
         let warming = AuditCall { session.prewarm() }
-        try #require(await Timing.eventually(within: 10) { before.entered }, "the prewarm's start never read the MCP servers")
+        try #require(await Timing.eventually { before.entered }, "the prewarm's start never read the MCP servers")
         let stop = AuditCall { session.stop() }
         try #require(await stop.returned(within: 5), "stop() waits for the prewarm's start")
         let asking = AuditCall { stream.withLock { $0 = session.ask("q", in: nil) } }
-        try #require(await Timing.eventually(within: 10) { after.entered }, "the question's start never read the MCP servers")
+        try #require(await Timing.eventually { after.entered }, "the question's start never read the MCP servers")
         before.open()
         try await Task.sleep(for: .milliseconds(500))
         after.open()
         #expect(await warming.returned(within: 10), "the prewarm never returned")
         #expect(await asking.returned(within: 10), "the question was never asked")
-        let asked = await Timing.eventually(within: 10) { fake.processes.contains { $0.messages == ["q"] } }
+        let asked = await Timing.eventually { fake.processes.contains { $0.messages == ["q"] } }
         #expect(asked, "no process was started for the question")
         let withServer = fake.processes.filter { $0.arguments.contains("--mcp-config") }
         #expect(withServer.isEmpty,
@@ -72,14 +72,14 @@ struct AuditSessionReviewTests {
                                            answerClock: ManualClock(), userSettings: { server.url })
         defer { Thread.detachNewThread { session.stop() } }
         let warming = AuditCall { session.prewarm() }
-        try #require(await Timing.eventually(within: 10) { server.asked }, "the process's start never read the provider settings")
+        try #require(await Timing.eventually { server.asked }, "the process's start never read the provider settings")
         let reading = AuditCall { _ = session.availability }
         #expect(await reading.returned(within: 3), "reading availability waits for the provider settings to be read")
         let stop = AuditCall { session.stop() }
         #expect(await stop.returned(within: 3), "stop() waits for the provider settings to be read")
         server.answer()
         #expect(await warming.returned(within: 10), "the prewarm never returned")
-        #expect(await Timing.eventually(within: 10) { !session.isRunning && platform.allEnded },
+        #expect(await Timing.eventually { !session.isRunning && platform.allEnded },
                 "the process stopped while it started is left running")
     }
     #endif
@@ -108,7 +108,7 @@ struct AuditSessionReviewTests {
             process.write("claude: waiting for the model")
             process.write(#"{"level":"info","msg":"waiting"}"#)
         }
-        let ended = await Timing.eventually(within: 10) { got.withLock { $0 } != nil }
+        let ended = await Timing.eventually { got.withLock { $0 } != nil }
         #expect(ended, "still answering 400 s after its last stream-json line (the idle time is \(ClaudeSessionManager.answerIdleTimeout))")
         let answer = got.withLock { $0 }
         #expect(answer?.answers == ["Half"] && answer?.error as? ClaudeSessionError == .noResponse, "\(String(describing: answer))")
@@ -143,9 +143,9 @@ struct AuditSessionReviewTests {
         try process.send(Data(repeating: UInt8(ascii: "a"), count: 1 << 20) + Data([0x0A]))
         try await Task.sleep(for: .seconds(1))
         if ending == .kill { process.kill() } else { process.terminate() }
-        #expect(await Timing.eventually(within: 15) { told.withLock { $0 } != nil }, "its end was never told")
+        #expect(await Timing.eventually { told.withLock { $0 } != nil }, "its end was never told")
         #expect(AuditChild.running(child), "the child outside the group was ended with the program")
-        #expect(await Timing.eventually(within: 10) { AuditPipes.held(ours).isEmpty },
+        #expect(await Timing.eventually { AuditPipes.held(ours).isEmpty },
                 "its standard input is still held open here after it ended: the write to it waits for the child, the close behind it")
         #expect(AuditChild.running(child), "the child ended: it wasn't the input let go that ended the wait")
     }
@@ -179,9 +179,9 @@ struct AuditSessionReviewTests {
             Thread.detachNewThread { session.stop() }
         }
         let pid = try #require(await AuditChild.firstPID(in: pids), "the session's process never started")
-        #expect(await Timing.eventually(within: 10) { !AuditChild.running(pid) },
+        #expect(await Timing.eventually { !AuditChild.running(pid) },
                 "the process that never reads the replies to its requests still runs: they pile up unread")
-        #expect(await Timing.eventually(within: 5) { got.withLock { $0 } != nil }, "the question never ended")
+        #expect(await Timing.eventually { got.withLock { $0 } != nil }, "the question never ended")
         #expect(got.withLock { $0 }.map { $0.error != nil } ?? true, "the question ended as answered: \(String(describing: got.withLock { $0 }))")
     }
     #endif
@@ -197,7 +197,7 @@ struct AuditSessionReviewTests {
         })
         defer { session.stop() }
         let stream = session.ask("q", in: QuestionConversation(web: closed.web))
-        try #require(await Timing.eventually(within: 10) { fake.last != nil }, "no process was started for the question")
+        try #require(await Timing.eventually { fake.last != nil }, "no process was started for the question")
         #expect(fake.last?.arguments.contains("--mcp-config") == false)
         #expect(reads.withLock { $0 } == 0, "the MCP config was read \(reads.withLock { $0 }) time(s) for a process whose web is \(closed)")
         withExtendedLifetime(stream) {}

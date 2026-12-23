@@ -303,7 +303,7 @@ struct QuestionSessionStuckTests {
         let first = try #require(stubborn.last)
         session.stop()
         let stream = session.ask("hi", in: nil)
-        try #require(await clock.sleepers(within: 10), "the question waits with no time limit")
+        try #require(await clock.sleepers(), "the question waits with no time limit")
         clock.advance(by: ClaudeSessionManager.firstAnswerTimeout)
         #expect(await collect(stream).error as? ClaudeSessionError == .noResponse)
         #expect(await Timing.eventually { first.terminated } && stubborn.last === first)

@@ -47,7 +47,7 @@ struct InputSessionTests {
         host.composer.setInputMode(.english)
         pick("que", in: host)
         keyThread.withLock { $0 = nil }
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 1 }, "its process started ahead")
+        #expect(await Timing.eventually { fake.processes.count == 1 }, "its process started ahead")
         #expect(elsewhere.withLock { $0 } == 0, "the settings read off the key's thread")
     }
 

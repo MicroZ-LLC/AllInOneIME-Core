@@ -76,7 +76,7 @@ struct FrontContextAcceptanceTests {
 
     static let reading = "Reading…"
 
-    static let patience: TimeInterval = 30
+    static let patience: TimeInterval = FakeHost.patience
 
     final class Model: AppleModelBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
