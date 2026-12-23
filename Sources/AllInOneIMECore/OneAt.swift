@@ -133,8 +133,8 @@ public enum OneAt {
             return openingSystemSettings(all.filter { ai || !$0.usesAI }.map(Action.command), language: input.language)
         }
 
-        input.named.forEach { add(.command($0)) }
-        for command in found(byWords: text, input) where ai || !command.usesAI { add(.command(command)) }
+        let (byWords, exact) = rowsByWords(text, input)
+        (input.named.map(Action.command) + byWords).forEach(add)
         var ruled = false
         if let value = Arithmetic.value(of: text) {
             add(.value(Arithmetic.format(value)))
@@ -159,7 +159,7 @@ public enum OneAt {
             add(.reminder(reminder))
             ruled = true
         }
-        input.inserts.filter(\.strong).forEach { add(.insert($0)) }
+        exact.forEach(add)
         let other = isOtherLanguage(text, main: input.mainLanguage)
         let free = !ruled && input.named.isEmpty
         if free, ai, let ask = offered(.question) { add(.write(ask)) }
