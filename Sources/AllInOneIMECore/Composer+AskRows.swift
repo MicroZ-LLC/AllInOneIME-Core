@@ -209,17 +209,18 @@ extension Composer {
 
     func keyedRow(_ row: OneAt.Action?) -> OneAt.Action? {
         guard let shown = replyState.ahead.shown else { return row }
-        return Self.asShown(row, shown.highlighted.flatMap { shown.rows.indices.contains($0) ? shown.rows[$0] : nil })
+        return asShown(row, at: shown.highlighted, in: shown.rows)
     }
 
     func clickedRow(_ row: OneAt.Action?, at index: Int) -> OneAt.Action? {
         guard let shown = replyState.ahead.shown else { return row }
-        let place = shown.first + index
-        return Self.asShown(row, shown.rows.indices.contains(place) ? shown.rows[place] : nil)
+        return asShown(row, at: shown.first + index, in: shown.rows)
     }
 
-    private static func asShown(_ row: OneAt.Action?, _ shown: OneAt.Action?) -> OneAt.Action? {
-        row == .askFront || shown == .askFront ? shown : row
+    private func asShown(_ row: OneAt.Action?, at place: Int?, in rows: [OneAt.Action]) -> OneAt.Action? {
+        let shown = place.flatMap { rows.indices.contains($0) ? rows[$0] : nil }
+        let expired = rows.contains(where: \.isLastResult) && !oneAtRows.contains(where: \.isLastResult)
+        return row == .askFront || shown == .askFront || shown?.isLastResult == true || expired ? shown : row
     }
 
     private var aheadDraft: HeldDraft {
@@ -329,5 +330,12 @@ extension Composer {
         let rows = questionAskRows
         guard rows.indices.contains(index), rows[index] == .askFront, aheadUnreadable else { return [] }
         return pickAhead()
+    }
+}
+
+private extension OneAt.Action {
+    var isLastResult: Bool {
+        if case .lastResult = self { return true }
+        return false
     }
 }

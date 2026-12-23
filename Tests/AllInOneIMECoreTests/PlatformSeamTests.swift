@@ -180,7 +180,7 @@ struct PlatformTermsTests {
         #expect(windows.pickRecipient == "Pick a recipient first: ↑↓ choose, Enter / Tab confirm (or type a phone number or email)")
         #expect(TranslateMode.Messages.make(language: "en", terms: .mac).failed("offline") == "Not translated: offline (⏎ to retry)")
         #expect(TranslateMode.Messages.make(language: "zh-Hans", terms: .windows).failed("offline") == "没翻译成：offline（Enter 重试）")
-        #expect(en.summary(.reply, terms: .windows) == "Reply: Ctrl+V their message or a screenshot")
+        #expect(en.summary(.reply, terms: .windows) == "Reply: paste their message or a screenshot with Ctrl+V")
         let terminal = CustomCommand(name: "top", type: .terminal, argv: ["/usr/bin/top"])
         #expect(en.customKind(terminal, terms: .mac) == "Run in Terminal: top" && en.customKind(terminal, terms: .windows) == "Run in a terminal: top")
         var config = Config.default

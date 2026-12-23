@@ -26,6 +26,8 @@ public struct PanelModel: Equatable, Sendable {
         public var chatLine: ChatLine?
         public var compact: Bool
         public var fullText: String?
+        public var marks: RowMarks?
+        public var previewsOriginal = false
 
         public struct Tag: Equatable, Sendable {
             public var text: String
@@ -161,7 +163,14 @@ public struct PanelModel: Equatable, Sendable {
     public var transcript: Bool
     public var chat: Chat?
     public var chip: Chip?
+    public var said: String? = nil
+
+    public func saidNow(after old: PanelModel) -> String? { said == old.said ? nil : said }
     public var showsSettings = false
+    public var lines: [Range<Int>] = []
+    public var line: Int?
+    public var detailHint: Hint? { detail?.hasPrefix("↓ ") == true ? detail.map { Hint("↓", String($0.dropFirst(2))) } : nil }
+    public var keepsWidth = false
 
     public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
                 handoff: Handoff? = nil, header: [String] = [], candidates: String? = nil, footer: String = "", detail: String? = nil,

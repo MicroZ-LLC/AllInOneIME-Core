@@ -215,6 +215,12 @@ struct OwnerDecisions075WheelTests {
     static func recipients(count: Int) -> FakeHost {
         let book = (1...count).map { Contact(name: String(format: "Person %02d", $0), handles: [String(format: "+1 555 01%02d", $0)]) }
         let host = Suite.host {
+            let load = $0.loadSettings
+            $0.loadSettings = {
+                var config = load()
+                Addon079.install(&config)
+                return config
+            }
             $0.loadContacts = { book }
             $0.cachedContacts = { book }
         }

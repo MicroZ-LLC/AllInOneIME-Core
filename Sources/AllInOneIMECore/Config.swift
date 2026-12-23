@@ -59,6 +59,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var hiddenExtensionFolders: [String]
     public var disabledExtensions: [String]
     public var hiddenFromCommandList: [String] = []
+    public var addonCommands: [String]?
     public var extensionPreferences: [String: [String: String]]
     public var extensionSources: [ExtensionSource]
     public var agent: AgentKind
@@ -219,7 +220,7 @@ public struct Config: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
         case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
-        case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, extensionPreferences
+        case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, addonCommands, extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
@@ -265,7 +266,7 @@ public struct Config: Codable, Equatable, Sendable {
         uiLanguage = (try? c.decodeIfPresent(String.self, forKey: .uiLanguage)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
         let entries = try c.decodeIfPresent([CustomCommand.Entry].self, forKey: .customCommands)
         customCommands = entries?.compactMap(\.command) ?? d.customCommands
-        presetCommands = Self.decodePresets(c)
+        (presetCommands, addonCommands) = (Self.decodePresets(c), Self.decodeAddons(c))
         unreadCustomCommands = entries?.compactMap(\.unread) ?? []
         if !unreadCustomCommands.isEmpty {
             let names = unreadCustomCommands.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", ")
@@ -333,53 +334,6 @@ public struct Config: Codable, Equatable, Sendable {
         gemini = try c.decodeIfPresent(ProviderSettings.self, forKey: .gemini) ?? d.gemini
         openai = try c.decodeIfPresent(ProviderSettings.self, forKey: .openai) ?? d.openai
         normalizeLanguages()
-    }
-
-    public mutating func freeBuiltinNames(taken extensions: [String]) -> [(old: String, new: String)] {
-        let builtins = Set(Command.builtins.map(\.name))
-        var taken = builtins.union(extensions.map { $0.lowercased() }).union(customCommands.map { $0.name.lowercased() })
-            .union(unreadCustomCommandNames.map { $0.lowercased() })
-        var renamed: [(old: String, new: String)] = []
-        for index in customCommands.indices {
-            let name = customCommands[index].name
-            guard builtins.contains(name.lowercased()),
-                  let new = Self.renameCandidates(for: name).first(where: { !taken.contains($0) }) else { continue }
-            taken.insert(new)
-            if let mark = unconfirmedCommands.firstIndex(where: { $0.marks(customCommands[index]) }) { unconfirmedCommands[mark].name = new }
-            customCommands[index].name = new
-            renamed.append((name, new))
-        }
-        return renamed
-    }
-
-    @discardableResult
-    public static func writeRenames(_ renamed: [(old: String, new: String)], at url: URL) throws -> [(old: String, new: String)] {
-        var written: [(old: String, new: String)] = []
-        try AIConfig.patchingFile(at: url) { file in
-            guard case var .array(commands)? = file["customCommands"] else { return }
-            var done = Set<Int>()
-            for pair in renamed {
-                let found = commands.indices.first { index in
-                    guard !done.contains(index), case let .object(fields) = commands[index] else { return false }
-                    return fields["name"] == .string(pair.old)
-                }
-                guard let index = found, case var .object(fields) = commands[index] else { continue }
-                let argv = fields["argv"]
-                fields["name"] = .string(pair.new)
-                commands[index] = .object(fields)
-                done.insert(index)
-                written.append(pair)
-                guard case var .array(marks)? = file["unconfirmedCommands"], let mark = marks.firstIndex(where: { mark in
-                    guard case let .object(fields) = mark else { return false }
-                    return fields["name"] == .string(pair.old) && fields["argv"] == argv
-                }), case var .object(markFields) = marks[mark] else { continue }
-                markFields["name"] = .string(pair.new)
-                marks[mark] = .object(markFields)
-                file["unconfirmedCommands"] = .array(marks)
-            }
-            file["customCommands"] = .array(commands)
-        }
-        return written
     }
 
     static func renameCandidates(for name: String) -> [String] {

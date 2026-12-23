@@ -49,7 +49,9 @@ struct AsYouTypeTimingTests {
     func recipientsOnTheKey() {
         let book = (0..<3000).map { Contact(name: "Person \($0)", otherNames: ["P\($0)"], handles: ["+1 555 \(1000 + $0)", "p\($0)@example.com"]) }
         + [Contact(name: "张三", handles: ["+86 138 0000 0000"])]
-        var services = SessionServices(loadSettings: { .default })
+        var config = Config.default
+        config.setAddon("imessage", installed: true)
+        var services = SessionServices(loadSettings: { [config] in config })
         services.levelOne = { .engine(FakeEngine()) }
         services.programInstalled = { _ in true }
         services.loadContacts = { book }

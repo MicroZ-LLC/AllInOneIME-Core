@@ -9,6 +9,8 @@ public enum OneAt {
         case write(Command)
         case edit
         case askFront
+        case insert(OneAtInsert)
+        case lastResult(KeptResult.Summary)
 
         public var id: String {
             switch self {
@@ -19,13 +21,15 @@ public enum OneAt {
             case let .write(command): return "write:" + command.name
             case .edit: return "edit"
             case .askFront: return "askFront"
+            case let .insert(insert): return "insert:" + insert.text
+            case .lastResult: return "lastResult"
             }
         }
 
         public var command: Command? {
             switch self {
             case let .command(command), let .write(command): return command
-            case .value: return nil
+            case .value, .insert, .lastResult: return nil
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
@@ -68,6 +72,7 @@ public enum OneAt {
         public var front = false
         public var pointed = false
         public var language = "en"
+        public var inserts: [OneAtInsert] = []
 
         public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
                     usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
@@ -154,6 +159,7 @@ public enum OneAt {
             add(.reminder(reminder))
             ruled = true
         }
+        input.inserts.filter(\.strong).forEach { add(.insert($0)) }
         let other = isOtherLanguage(text, main: input.mainLanguage)
         let free = !ruled && input.named.isEmpty
         if free, ai, let ask = offered(.question) { add(.write(ask)) }
@@ -162,8 +168,7 @@ public enum OneAt {
         let named = Set(input.named.map(\.name))
         writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
-        let files = unlisted(input.files, after: Array(instant)).prefix(openLimit)
-        return pinningSettings(withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed), input)
+        return arranged(rows, files: unlisted(input.files, after: Array(instant)).prefix(openLimit), input)
     }
 
     static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {
@@ -171,28 +176,6 @@ public enum OneAt {
         var kept: [SearchResult] = []
         for result in results where !(listed + kept).contains(where: { same($0, result) }) { kept.append(result) }
         return kept
-    }
-
-    static func withAskFront(_ rows: [Action], front: Bool, pointed: Bool) -> [Action] {
-        guard front, let ask = rows.firstIndex(of: .write(.question)) else { return rows }
-        var rows = rows
-        guard pointed else {
-            rows.insert(.askFront, at: ask + 1)
-            return rows
-        }
-        rows.remove(at: ask)
-        return [.askFront, .write(.question)] + rows
-    }
-
-    static func askRows(pointed: Bool) -> [Action] {
-        pointed ? [.askFront, .write(.question)] : [.write(.question), .askFront]
-    }
-
-    static func withFiles(_ rows: [Action], _ files: [Action]) -> [Action] {
-        let files = files.filter { !rows.contains($0) }
-        guard !rows.isEmpty, !files.isEmpty else { return rows }
-        let ask = rows.count > 1 && rows.last == .write(.question) ? 1 : 0
-        return Array(rows.dropLast(ask)) + files + rows.suffix(ask)
     }
 
     static func writingActions(_ input: Input, other: Bool) -> [Command] {

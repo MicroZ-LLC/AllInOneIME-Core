@@ -1,0 +1,16 @@
+{
+  "name": "uuid",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "UUID: random version 4 or time-ordered version 7", "zh": "UUID：随机的版本 4 或按时间排序的版本 7"},
+  "script": "main.js",
+  "random": true,
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "number.square",
+  "color": "purple",
+  "category": "developer",
+  "sample": {"en": [["upper", "3F2B8C1E-9A47-4D0B-B6E2-5C81F0A7D934"]], "zh": [["大写", "3F2B8C1E-9A47-4D0B-B6E2-5C81F0A7D934"]]}
+}

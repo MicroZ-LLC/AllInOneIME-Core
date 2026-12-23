@@ -1,6 +1,10 @@
 import Foundation
 
 extension EnglishWordsEngine {
+    public static let maxPerPage = 3
+    public static let maxSkipped = 5
+    public static let maxReturned = 10
+
     func englishFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String) -> [Entry] {
         guard scheme == .full, snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !raw.isEmpty,
               raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside else { return entries }
@@ -29,10 +33,16 @@ extension EnglishWordsEngine {
     }
 
     func spaced(_ committed: String) -> String {
-        defer { picksShown = false }
-        guard picksShown, spaceBefore, scheme == .full, let first = committed.first, first.isASCII, first.isLetter,
-              committed.allSatisfy(\.isASCII) else { return committed }
-        return " " + committed
+        let picked = picksShown
+        picksShown = false
+        if picked, spaceBefore, scheme == .full, let first = committed.first, first.isASCII, first.isLetter,
+           committed.allSatisfy(\.isASCII) {
+            mixed.committed(committed, picked: true, spaced: false)
+            return " " + committed
+        }
+        let spaced = picked && scheme.isPinyin && mixed.wants?(committed) == true
+        mixed.committed(committed, picked: picked, spaced: spaced)
+        return spaced ? " " + committed : committed
     }
 
     static func picksShown(_ keycode: Int32, mask: Int32) -> Bool {

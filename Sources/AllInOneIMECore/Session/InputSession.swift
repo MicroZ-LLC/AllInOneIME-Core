@@ -10,12 +10,12 @@ public final class InputSession {
     public private(set) var field = FieldInfo()
     public var notice: String?
     var preeditShown: PanelModel.Input?
-    public private(set) var lastElapsed: TimeInterval?
-    public private(set) var lastFromCache = false
-    public private(set) var lastHidden = 0
-    public private(set) var lastShortened = false
-    public private(set) var lastNote: String?
-    public private(set) var lastAnswer: PanelPresenter.Answer?
+    public internal(set) var lastElapsed: TimeInterval?
+    public internal(set) var lastFromCache = false
+    public internal(set) var lastHidden = 0
+    public internal(set) var lastShortened = false
+    public internal(set) var lastNote: String?
+    public internal(set) var lastAnswer: PanelPresenter.Answer?
     var questionSessionWarmed = false
     public private(set) var agent = AgentKind.claude
     public private(set) var agentCommand: [String] = []
@@ -93,7 +93,7 @@ public final class InputSession {
     var modelWarmedFor: String?
     private var agentMessages: (language: String, terms: PlatformTerms, openedTerminal: String, secureInputTerminal: String)?
     var chatMessages: (language: String, messages: Composer.ChatMessages)?
-    private var outputs: [SessionOutput] = []
+    private(set) var outputs: [SessionOutput] = []
     private var depth = 0
     private var turn = 0
     private var aiAllowedRead: (turn: Int, app: String?, allowed: Bool)?
@@ -226,6 +226,7 @@ public final class InputSession {
         body()
         depth -= 1
         guard depth == 0 else { return [] }
+        if autoLanguage.writes.takeLost() { followOurInsert() }
         followPreedit()
         defer { outputs = [] }
         return outputs
@@ -237,18 +238,13 @@ public final class InputSession {
             output = .panel(panelTold(withPreedit(model)))
         }
         outputs.append(output)
+        autoLanguage.writes.wrote(output)
         autocompleteFollow(output)
     }
 
     var app: String? { currentField.app }
     var terminal: Bool { currentField.terminal }
     var fieldTextStaysHere: Bool { currentField.textStaysHere }
-
-    func intoField(_ text: String) -> String {
-        guard terminal, Composer.actsInTerminal(text) else { return text }
-        guard services.pastesInTerminal() else { return Composer.oneLine(text) }
-        return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-    }
 
     public func secureInputActive() -> Bool { field.secure || secureKey || services.secureInputActive() }
 
@@ -286,7 +282,7 @@ public final class InputSession {
         selectedSchema = nil
     }
 
-    private func ensureLevelOne() {
+    func ensureLevelOne() {
         if let engine, services.engineIsValid(engine) {
             if englishWords == nil, !composer.isComposing, composer.primaryEngine === engine, services.englishDictionary() != nil {
                 composer.engine = levelOneEngine(engine)
@@ -591,6 +587,7 @@ public final class InputSession {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
         wants.formUnion(digitPunctuationWants(for: key, context: context))
+        wants.formUnion(caretTextWants(for: key, given: context, mayRead: mayRead).union(inlineAnswerWants(for: key, given: context, mayRead: mayRead)))
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
     }
@@ -605,8 +602,7 @@ public final class InputSession {
     private func key(_ event: KeyEvent, _ context: FieldContext) -> Bool {
         keyContext = context
         defer { keyContext = nil; keyBeingHandled = nil }
-        prepareKeyField(context)
-        lastTypedBeforeKey(context)
+        fieldBeforeKey(event, context)
         if context.secure || field.secure {
             secureKey = true
             defer { secureKey = false }
@@ -692,34 +688,6 @@ public final class InputSession {
         followKey(key, handled: response.handled, inserted: put, held: held, context: context)
         if let learned { say(learned, long: true) }
         return response.handled
-    }
-
-    private func modifiers(_ change: ModifierChange, _ context: FieldContext) -> Bool {
-        prepareKeyField(context)
-        guard !(context.secure || field.secure) else {
-            modifiersInSecureInput(change)
-            return false
-        }
-        ensureLevelOne()
-        let settings = services.loadSettings(), switchKey = settings.switchKey, shown = clipboard.shown
-        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (switchKey == .shift, shown ? nil : settings.typedShapeCode, shown)
-        suggestionsModifiers(change)
-        let late = change.late, pointerUsed = services.pointerUsedWithin
-        let keyPressed = services.keyPressedWithin, moved = services.pointerMovedWithin
-        composer.pointerUsedWithin = { pointerUsed($0 + late) }
-        composer.keyPressedWithin = { keyPressed($0 + late) }
-        composer.pointerMovedWithin = { moved($0 + late) }
-        composer.fnKeyAction = services.fnKeyAction
-        keyContext = context
-        let before = composer.input
-        perform(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
-        if switchKey == .capsLock, capsLockPressed(change) {
-            perform(composer.shiftTapped())
-            emit(.platform(.setCapsLock(false)))
-        }
-        keyContext = nil
-        learningSwitched(from: before)
-        return composer.tookModifierChange
     }
 
     func aiAllowedNow(in app: String?) -> Bool {
@@ -897,7 +865,7 @@ public final class InputSession {
                 log.notice("conversion \(id) started (Translate as You Type, \(input.count) chars, into \(session.target.code))")
                 tasks.translate(input, session: session, id: id, in: place(generates: false), converter: services.converter)
             case let .addReminder(reminder, input):
-                addToReminders(reminder, input: input)
+                addToReminders(reminder, from: .command(input: input))
             case let .copy(text): emit(.copy(text))
             case let .report(step): reportStep(step)
             case .copyWeekStatsImage:
@@ -1226,16 +1194,7 @@ public final class InputSession {
                        needsTheUser: services.needsTheUser, errorKind: errorKinds)
     }
 
-    private func addToReminders(_ reminder: ReminderDraft, input: String) {
-        let kind = reminder.due == nil ? "no date" : reminder.hasTime ? "a time" : "a day"
-        log.notice("@reminder: adding one with \(kind)")
-        let progress = tr("正在加到提醒事项…", "Adding to Reminders…")
-        say(progress, lasting: Self.progressNoticeLimit)
-        tasks.addReminder(reminder, input: input, progress: progress, fieldSession: fieldSession, with: services.addReminder,
-                          needsTheUser: services.needsTheUser, errorKind: errorKinds)
-    }
-
-    private var errorKinds: @Sendable (Error) -> String {
+    var errorKinds: @Sendable (Error) -> String {
         let shell = services.errorKind
         return { shell($0) ?? Self.errorKind($0) }
     }

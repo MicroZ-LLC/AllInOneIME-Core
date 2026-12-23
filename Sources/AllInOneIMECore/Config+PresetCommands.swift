@@ -33,12 +33,17 @@ extension Config {
     func encodePresets(into c: inout KeyedEncodingContainer<CodingKeys>) throws {
         let kept = presetCommands.filter { !$0.value.isEmpty }
         if !kept.isEmpty { try c.encode(kept, forKey: .presetCommands) }
+        try c.encodeIfPresent(addonCommands, forKey: .addonCommands)
         if rewriteStyles != RewriteStyle.defaultNames { try c.encode(rewriteStyles, forKey: .rewriteStyles) }
     }
 
     static func isPresetCommands(_ value: AIConfig.JSONValue) -> Bool {
         guard case let .object(presets) = value else { return false }
         return presets.values.allSatisfy { if case .object = $0 { return true } else { return false } }
+    }
+
+    static func decodeAddons(_ c: KeyedDecodingContainer<CodingKeys>) -> [String]? {
+        (try? c.decodeIfPresent([String].self, forKey: .addonCommands)).flatMap { $0 }
     }
 
     static func decodePresets(_ c: KeyedDecodingContainer<CodingKeys>) -> [String: PresetOverride] {
