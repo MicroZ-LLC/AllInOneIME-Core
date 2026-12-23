@@ -80,7 +80,7 @@ struct AutocompleteNamedMarksAcceptanceTests {
 
     @Test func onTheDeviceNoMarksAreAskedForSoItIsReadAsBefore() async throws {
         let answer = "Here it is: " + Form.opening + Form.words
-        #expect(Autocomplete.trimmed(answer, before: Form.before, onDevice: true) == Form.words)
+        #expect(try await Form.offeredOnDevice([answer], before: Form.before) == Form.words)
         #expect(try await Form.offeredOnDevice(answer, before: Form.before) == Form.words)
     }
 

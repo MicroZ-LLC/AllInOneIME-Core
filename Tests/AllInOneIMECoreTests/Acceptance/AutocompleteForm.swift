@@ -61,9 +61,19 @@ enum AutocompleteForm {
     static func expectOnDeviceToo(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
                                   sourceLocation: SourceLocation = #_sourceLocation) async throws {
         for form in [answer, marked(answer)] { try await expect(form, shown, before: before, sourceLocation: sourceLocation) }
-        let whole = Autocomplete.trimmed(answer, before: before, onDevice: true)
+        let whole = try await offeredOnDevice([answer], before: before)
         let read = try await offeredOnDevice(answer, before: before)
         #expect(whole == shown && read == shown, "\(answer.debugDescription) on the device", sourceLocation: sourceLocation)
+    }
+
+    static func expectHoweverItComes(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
+                                     sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        try await expectOnDeviceToo(answer, shown, before: before, sourceLocation: sourceLocation)
+        try await expectWhereverAPieceEnds(answer, shown, before: before, sourceLocation: sourceLocation)
+        let tokens = AutocompleteFullStopAcceptanceTests.tokens(of: answer)
+        let read = try await offered([opening] + tokens + [closing], before: before)
+        let onDevice = try await offeredOnDevice(tokens.indices.map { tokens[...$0].joined() }, before: before)
+        #expect(read == shown && onDevice == shown, "\(answer.debugDescription) token by token", sourceLocation: sourceLocation)
     }
 
     static func expectWhereverAPieceEnds(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
