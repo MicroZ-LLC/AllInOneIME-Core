@@ -1398,7 +1398,7 @@ public final class Composer {
         return beforeCursor + hangul.preedit + (pendingAccent ?? "") + (composed ?? "") + tail
     }
 
-    private func typePendingAccent() {
+    func typePendingAccent() {
         if !hangul.isEmpty { insertIntoDraft(hangul.flush()) }
         guard let accent = pendingAccent else { return }
         pendingAccent = nil
