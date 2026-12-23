@@ -247,7 +247,7 @@ public final class Composer {
     public var questionSessionAgent = SessionAgent.claude
     public var handoffChoices = ChatHandoff.defaultChoices(picked: .claude, installed: { _ in false })
     public var pickedAgent: AgentKind?
-    public var providerContinue: ChatHandoff.Destination?
+    public var providerContinue, sessionContinue: ChatHandoff.Destination?
     public var providerAnswered: String?
     public var chatMessages = ChatMessages.chinese
     public var userGuidePath: String?

@@ -46,6 +46,14 @@ public enum ChatHandoff {
         }
     }
 
+    static func maker(ofSession agent: SessionAgent) -> Maker? {
+        switch agent {
+        case .claude, .kiro: return nil
+        case .codex: return .openai
+        case .antigravity: return .google
+        }
+    }
+
     static func maker(ofModel model: String) -> Maker? {
         let name = model.lowercased()
         if name.contains("claude") { return .anthropic }
