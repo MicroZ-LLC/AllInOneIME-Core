@@ -141,7 +141,7 @@ public final class InputSession {
                 handled = self.key(key, withoutDeletedText(context))
             case let .modifiers(change, context):
                 keptDraftBeforeModifiers(change, context)
-                handled = modifiers(change, context)
+                handled = modifiers(change, withoutDeletedText(context))
             case let .focus(info):
                 focusing(info) { focus(info) }
             case .blur:

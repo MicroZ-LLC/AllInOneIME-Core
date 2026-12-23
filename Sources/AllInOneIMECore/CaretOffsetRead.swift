@@ -38,9 +38,9 @@ public struct CaretOffsetRead: Equatable, Sendable {
         told = offset
     }
 
-    public func current(focus: Int, now: TimeInterval, moved: (TimeInterval) -> Bool) -> Int? {
+    public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, moved: (TimeInterval) -> Bool) -> Int? {
         let since = now - askedAt - letGo
-        guard let told, !atPaste, focus == self.focus, keys <= keysAtAsk + 1, !(since > 0 && moved(since)) else { return nil }
+        guard let told, !atPaste, focus == self.focus, keys <= keysAtAsk + (keyCounted ? 1 : 0), !(since > 0 && moved(since)) else { return nil }
         return told
     }
 }
