@@ -395,7 +395,7 @@ struct ICloudSyncAcceptanceTests {
         #expect(noSettings.config.iCloudSync.settings == false)
     }
 
-    @Test("what: the jargon list syncs into each Mac's own jargon file, newest wins; its path never syncs")
+    @Test("what: the jargon list syncs into each Mac's own jargon file, with the lines of both when both changed it; its path never syncs")
     func jargonSyncs() throws {
         let world = ICAWorld()
         let a = world.mac("A")
@@ -412,8 +412,8 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 200)
         b.sync(at: 210)
         a.sync(at: 220)
-        #expect(a.jargon == "B's version\n")
-        #expect(b.jargon == "B's version\n")
+        #expect(ICA.lines(a.jargon).sorted() == ["A's version", "B's version"])
+        #expect(b.jargon == a.jargon)
     }
 
     @Test("what: a jargon list deleted on one Mac is never deleted elsewhere")
@@ -856,21 +856,19 @@ struct ICloudSyncAcceptanceTests {
     }
 
     @Test("merge: a key both Macs set for the first time since they synced: the newer wins",
-          arguments: ["voiceLimitMinutes", "appProfile", "jargon"])
+          arguments: ["voiceLimitMinutes", "appProfile"])
     func newKeyOnBothNewerWins(what: String) throws {
         let (_, a, b) = ICA.pair()
         func set(_ mac: ICAMac, _ n: Int, at seconds: TimeInterval) {
             switch what {
             case "voiceLimitMinutes": mac.edit(at: seconds) { $0.voiceLimitMinutes = n }
-            case "appProfile": mac.edit(at: seconds) { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: n == 3) }
-            default: mac.writeJargon("list \(n)\n", at: seconds)
+            default: mac.edit(at: seconds) { $0.appProfiles["com.apple.mail"] = AppProfile(typeOut: n == 3) }
             }
         }
         func value(_ mac: ICAMac) -> String {
             switch what {
             case "voiceLimitMinutes": return "\(mac.config.voiceLimitMinutes)"
-            case "appProfile": return mac.config.appProfiles["com.apple.mail"]?.typeOut == true ? "3" : "8"
-            default: return mac.jargon == "list 3\n" ? "3" : mac.jargon == "list 8\n" ? "8" : "\(mac.jargon ?? "none")"
+            default: return mac.config.appProfiles["com.apple.mail"]?.typeOut == true ? "3" : "8"
             }
         }
         set(a, 3, at: 100)
@@ -880,6 +878,18 @@ struct ICloudSyncAcceptanceTests {
         a.sync(at: 220)
         #expect(value(a) == "8", "A")
         #expect(value(b) == "8", "B: its newer change was lost")
+    }
+
+    @Test("merge: a jargon list both Macs made for the first time since they synced: both hold the lines of both")
+    func newJargonListOnBothIsJoined() throws {
+        let (_, a, b) = ICA.pair()
+        a.writeJargon("list 3\n", at: 100)
+        b.writeJargon("list 8\n", at: 150)
+        a.sync(at: 200)
+        b.sync(at: 210)
+        a.sync(at: 220)
+        #expect(ICA.lines(a.jargon).sorted() == ["list 3", "list 8"], "A")
+        #expect(b.jargon == a.jargon, "B")
     }
 
     @Test("merge: one app is one app whatever the case of its bundle id: both Macs end with one, the same")

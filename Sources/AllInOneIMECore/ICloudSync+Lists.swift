@@ -17,51 +17,12 @@ extension ICloudSync {
         return base + added.joined(separator: "\n") + "\n"
     }
 
-    static func jargonMerged(file: Data, old: Data, new: Data) -> Data {
-        let (lines, oldLines, newLines) = (jargonLines(file), jargonLines(old), jargonLines(new))
-        guard case let .array(merged)? = listMerged(file: .array(lines), old: .array(oldLines), new: .array(newLines),
-                                                    key: jargonLinesKey) else { return file }
-        if merged == newLines { return new }
-        if merged == lines { return file }
-        let here = Set(lines.compactMap(jargonLineID))
-        func isHere(_ item: AIConfig.JSONValue) -> Bool { jargonLineID(item).map(here.contains) ?? false }
-        var out = Data()
-        for item in merged.filter(isHere) + merged.filter({ !isHere($0) }) {
-            guard case let .object(fields) = item, case let .string(text)? = fields["line"], let line = Data(base64Encoded: text) else { continue }
-            if let last = out.last, last != 0x0A { out.append(0x0A) }
-            out.append(line)
-        }
-        return out
-    }
-
-    static let jargonLinesKey = "jargon lines"
-
-    static func jargonLines(_ data: Data) -> [AIConfig.JSONValue] {
-        var lines: [Data] = []
-        var start = data.startIndex
-        while start < data.endIndex {
-            let end = data[start...].firstIndex(of: 0x0A).map { $0 + 1 } ?? data.endIndex
-            lines.append(Data(data[start..<end]))
-            start = end
-        }
-        let ends = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
-        return lines.map { line in
-            let text = String(decoding: line, as: UTF8.self).trimmingCharacters(in: ends)
-            return .object(["id": .string(Data(text.utf8).base64EncodedString()), "line": .string(line.base64EncodedString())])
-        }
-    }
-
-    static func jargonLineID(_ item: AIConfig.JSONValue) -> String? {
-        if case let .object(fields) = item, case let .string(id)? = fields["id"] { id } else { nil }
-    }
-
     static func listItemKey(_ key: String) -> ((AIConfig.JSONValue) -> String?)? {
         switch key {
         case commandsKey:
             return { if case let .object(fields) = $0, case let .string(name)? = fields["name"] { name.lowercased() } else { nil } }
         case hiddenWordsKey: return { if case let .string(word) = $0 { word.lowercased() } else { nil } }
         case englishWordsKey, addedEnglishWordsKey: return { if case let .string(word) = $0 { EnglishWords.key(word) } else { nil } }
-        case jargonLinesKey: return jargonLineID
         case removedCandidatesKey, "outputLanguages", "inputLanguages", "fuzzyPinyin":
             return { if case let .string(text) = $0 { text } else { nil } }
         default: return nil
