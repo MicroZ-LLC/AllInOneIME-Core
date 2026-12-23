@@ -11,7 +11,7 @@ extension Config {
 
     public var commandPrefix: String { triggerWhileOn ?? "" }
 
-    func triggered(_ text: String) -> String { UIText.triggered(text, trigger: commandTrigger, chord: magicChord) }
+    public func triggered(_ text: String) -> String { UIText.triggered(text, trigger: commandTrigger, chord: magicChord) }
 
     public mutating func chooseCommandTrigger(_ symbol: String) {
         commandTrigger = symbol
