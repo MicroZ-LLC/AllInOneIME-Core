@@ -262,15 +262,15 @@ extension LettersBeingTypedKeepTheirSpaceAcceptanceTests {
     }
 
     @Test(arguments: AsTyped.allCases)
-    func pinyinWithAPartPickedAlreadyGoesInWithoutASpace(_ way: AsTyped) async throws {
+    func pinyinWithAPartPickedAlreadyGoesInWithASpace(_ way: AsTyped) async throws {
         try await withInterfaceLanguage("en") {
             let host = try Self.request("@please check", KeepsPicksEngine())
             host.type("nihao")
             host.press(Self.two)
             try #require(host.composer.engineState.preedit == "你hao")
-            #expect(host.composer.textAsTyped == "@please checknihao", "\(host.composer.textAsTyped)")
+            #expect(host.composer.textAsTyped == "@please check nihao", "\(host.composer.textAsTyped)")
             way.put(in: host)
-            #expect(host.document == "@please checknihao", "\(host.document)")
+            #expect(host.document == "@please check nihao", "\(host.document)")
         }
     }
 
