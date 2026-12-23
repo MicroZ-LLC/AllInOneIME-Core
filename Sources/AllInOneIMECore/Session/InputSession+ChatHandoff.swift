@@ -10,6 +10,7 @@ extension InputSession {
         composer.handoffChoices = composer.questionSession ? ChatHandoff.withSession(choices, agent: sessionAgent ?? .claude) : choices
         composer.pickedAgent = installed(config.agent, config.agentCommand) ? config.agent : nil
         composer.providerContinue = providerContinue(config)
+        composer.sessionContinue = sessionAgent.flatMap(ChatHandoff.maker(ofSession:)).map(continueDestination)
         composer.userGuidePath = services.converter.userGuideFile?.path
         let language = UIText.language
         if let made = chatMessages, made.language == language {
@@ -21,11 +22,14 @@ extension InputSession {
         }
     }
 
+    private func continueDestination(_ maker: ChatHandoff.Maker) -> ChatHandoff.Destination {
+        let installed = services.agentInstalled
+        return ChatHandoff.continueDestination(maker, program: { installed(.custom, [$0]) }, app: services.appInstalled)
+    }
+
     private func providerContinue(_ config: Config) -> ChatHandoff.Destination? {
+        if let maker = ChatHandoff.maker(of: config) { return continueDestination(maker) }
         let (installed, app) = (services.agentInstalled, services.appInstalled)
-        if let maker = ChatHandoff.maker(of: config) {
-            return ChatHandoff.continueDestination(maker, program: { installed(.custom, [$0]) }, app: app)
-        }
         guard config.questionContinueIn == nil else { return nil }
         return ChatHandoff.installedDestination(picked: config.agent, agent: { installed($0, config.agentCommand) },
                                                 program: { installed(.custom, [$0]) }, app: app)

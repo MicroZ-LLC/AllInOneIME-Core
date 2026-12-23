@@ -287,7 +287,8 @@ extension Composer {
 
     public var continueTarget: ChatHandoff.Destination? {
         guard isQuestionChat, phase == .choosing else { return nil }
-        return (questionSession && !providerAnsweredHere ? nil : providerContinue) ?? handoffShown.first
+        guard questionSession, !providerAnsweredHere else { return providerContinue ?? handoffShown.first }
+        return offersSession ? handoffShown.first : sessionContinue ?? handoffShown.first
     }
 
     var providerAnsweredHere: Bool {
