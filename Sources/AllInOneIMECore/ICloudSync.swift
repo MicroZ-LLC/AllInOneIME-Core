@@ -350,7 +350,7 @@ public enum ICloudSync {
                     if let mine { plan.put(key, real(mine)) }
                     continue
                 }
-                if let mine, mine == record, refused[key] == theirs.stamp {
+                if key != jargonKey, let mine, mine == record, refused[key] == theirs.stamp {
                     plan.entries[key] = mine
                     plan.incoming[key] = theirs
                     plan.kept[key] = mine
