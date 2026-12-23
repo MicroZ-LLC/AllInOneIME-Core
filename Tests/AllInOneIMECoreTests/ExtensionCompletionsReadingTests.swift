@@ -25,7 +25,7 @@ struct ExtensionCompletionsReadingTests {
         try Data(ExtensionCompletionsTrustTests.manifest(ExtensionCompletionsTrustTests.tickets()).utf8)
             .write(to: folder.appendingPathComponent("extension.json"))
         try Data("#!/bin/sh\n".utf8).write(to: folder.appendingPathComponent("tickets.sh"))
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appendingPathComponent("tickets.sh").path)
+        try RunnableFile.make(folder.appendingPathComponent("tickets.sh"))
     }
 
     static func tickets(in folder: URL) throws -> ScriptCommand {

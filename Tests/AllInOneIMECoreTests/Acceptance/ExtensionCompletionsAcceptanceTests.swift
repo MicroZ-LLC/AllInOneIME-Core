@@ -7,7 +7,7 @@ import AllInOneIMETestSupport
 struct ExtensionCompletionsAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    static let wait: TimeInterval = 15
+    static let wait: TimeInterval = FakeHost.patience
 
     final class World: @unchecked Sendable {
         let suggestions: SuggestionsWorld
@@ -77,8 +77,8 @@ struct ExtensionCompletionsAcceptanceTests {
             kind="${ALLINONEIME_COMPLETION:-command}"
             call="$kind"; for a in "$@"; do call="$call$(printf '\037')$a"; done
             printf '%s\n' "$call" >> "$log/$name.calls"
-            env > "$log/$name.$kind.$$.env"
             pwd -P > "$log/$name.$$.pwd"
+            env > "$log/.$$" && mv "$log/.$$" "$log/$name.$kind.$$.env"
             printf 'start %s %s %s\n' "$name" "$kind" "$*" >> "$log/events"
             pause="$log/$name.$kind${1:+.$1}.sleep"
             if [ -f "$pause" ]; then sleep "$(cat "$pause")"; fi
@@ -488,7 +488,7 @@ struct ExtensionCompletionsAcceptanceTests {
             field.type("TKT-1")
             #expect(field.settle(timeout: Self.wait) { world.events.contains("start tickets load") }, "\(world.events)")
             let started = Date()
-            #expect(field.settle(timeout: 22) { world.status(command)?.error?.isEmpty == false },
+            #expect(field.settle { world.status(command)?.error?.isEmpty == false },
                     "stopped, a failure: \(String(describing: world.status(command)))")
             #expect(Date().timeIntervalSince(started) < 21.5, "within 20 s (\(Date().timeIntervalSince(started)) s)")
             #expect(!world.events.contains("end tickets load"), "\(world.events)")

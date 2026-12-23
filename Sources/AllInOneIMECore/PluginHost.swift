@@ -17,6 +17,13 @@ public enum PluginHost {
     }
 
     public static let preferencesFlag = "--with-preferences"
+    public static let randomByteCount = 512
+
+    static func randomBytes(for manifest: PluginManifest) -> [UInt8]? {
+        guard manifest.random == true else { return nil }
+        var generator = SystemRandomNumberGenerator()
+        return (0..<randomByteCount).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+    }
 
     public struct RunInput: Codable, Equatable, Sendable {
         public var input: String
@@ -58,7 +65,8 @@ public enum PluginHost {
         input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let text = try PluginScript.evaluate(source: String(decoding: source, as: UTF8.self), input: input,
-                                                 language: language, preferences: values, fetcher: URLSessionFetcher(hosts: manifest.hosts))
+                                                 fetcher: URLSessionFetcher(hosts: manifest.hosts), language: language,
+                                                 random: randomBytes(for: manifest), preferences: values)
             FileHandle.standardOutput.write(Data(text.utf8))
             return 0
         } catch {
@@ -88,7 +96,7 @@ public enum PluginRunner {
         return CustomCommand(name: plugin.name, type: .run,
                              argv: [executable, "--run-plugin", plugin.directory.path] + (language.map { ["--language", $0.rawValue] } ?? [])
                                  + (preferences ? [PluginHost.preferencesFlag] : []),
-                             stdin: CustomCommand.placeholder, ascii: plugin.manifest.typesLatin && !preferences,
+                             stdin: CustomCommand.placeholder, ascii: plugin.manifest.narrowsInput && !preferences,
                              timeoutSeconds: plugin.manifest.timeout)
     }
 
@@ -108,7 +116,7 @@ public enum PluginRunner {
             let task = Task {
                 do {
                     let values = PluginPreference.values(for: plugin, set: preferences?() ?? [:])
-                    let text = plugin.manifest.typesLatin ? CustomCommand.halfWidth(input) : input
+                    let text = plugin.manifest.narrowsInput ? CustomCommand.halfWidth(input) : input
                     for try await update in CommandRunner.run(command, input: standardInput(text, preferences: values)) {
                         continuation.yield(update)
                     }

@@ -201,7 +201,7 @@ enum PluginRows {
             lowered = SuggestionsToken.normalized(token).lowercased()
             self.templates = templates.compactMap(CompletionTemplate.parts)
             matchOnly = self.templates == [[.variable("match")]]
-            title = source.title.text(chinese: t.chinese)
+            title = source.title.text(in: t)
         }
 
         func insertion(_ item: CompletionItem) -> (text: String, replaces: Bool, plain: String?)? {

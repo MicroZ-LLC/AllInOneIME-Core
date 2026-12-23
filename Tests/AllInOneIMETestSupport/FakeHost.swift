@@ -2,6 +2,8 @@ import Foundation
 import AllInOneIMECore
 
 public final class FakeHost: @unchecked Sendable {
+    public static let patience: TimeInterval = 60
+
     public private(set) var session: InputSession!
 
     public var app: String? = "com.example.editor"
@@ -62,6 +64,7 @@ public final class FakeHost: @unchecked Sendable {
     public private(set) var timers: [TimerID] = []
     public private(set) var timerDelays: [TimerID: TimeInterval] = [:]
     public private(set) var ghost: String?
+    public private(set) var offer: SessionOffer?
     public private(set) var fieldReads = 0
     public private(set) var passwordFieldReads = 0
     public var caretOffsetReads: [(id: Int, focus: Int)] {
@@ -228,8 +231,11 @@ public final class FakeHost: @unchecked Sendable {
         }
     }
 
-    public func modifiers(_ change: ModifierChange) {
-        apply(inInterface { session.handle(.modifiers(change, context)).outputs })
+    @discardableResult
+    public func modifiers(_ change: ModifierChange) -> Bool {
+        let response = inInterface { session.handle(.modifiers(change, context)) }
+        apply(response.outputs)
+        return response.handled
     }
 
     public func showNotice(_ text: String) {
@@ -244,13 +250,17 @@ public final class FakeHost: @unchecked Sendable {
         apply(inInterface { session.userAway() })
     }
 
+    public func fieldTold(_ ticket: FieldTicket?) {
+        apply(inInterface { session.fieldTold(ticket) })
+    }
+
     public func send(_ event: SessionEvent) {
         if case .key = event { answerBeforeKey() }
         apply(inInterface { session.handle(event).outputs })
     }
 
     @discardableResult
-    public func settle(timeout: TimeInterval = 10, until condition: () -> Bool) -> Bool {
+    public func settle(timeout: TimeInterval = FakeHost.patience, until condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             let events = inbox.withLock { events -> [SessionEvent] in
@@ -265,7 +275,7 @@ public final class FakeHost: @unchecked Sendable {
     }
 
     @discardableResult
-    public func settled(within timeout: TimeInterval = 60, until condition: () -> Bool) async -> Bool {
+    public func settled(within timeout: TimeInterval = FakeHost.patience, until condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             if settle(timeout: 0, until: condition) { return true }
@@ -275,7 +285,7 @@ public final class FakeHost: @unchecked Sendable {
     }
 
     @discardableResult
-    public func waitForAnswer(timeout: TimeInterval = 10, where matches: (SessionEvent) -> Bool) -> Bool {
+    public func waitForAnswer(timeout: TimeInterval = FakeHost.patience, where matches: (SessionEvent) -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !inbox.withLock({ $0.contains(where: matches) }) {
             if Date() >= deadline { return false }
@@ -392,6 +402,8 @@ public final class FakeHost: @unchecked Sendable {
                 if selectionReadsWait { waitingReads.append(told) } else { afterKey.append { [weak self] in self?.send(told) } }
             case let .ghost(text):
                 ghost = text
+            case let .offer(shown):
+                offer = shown
             case let .readConversation(focus, parts):
                 conversationReads.append((focus, parts))
             case let .platform(action):

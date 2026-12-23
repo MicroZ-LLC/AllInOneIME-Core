@@ -1,0 +1,15 @@
+{
+  "name": "zone",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "Time Zones: what time it is in another city", "zh": "时区换算：换算到另一个城市的时间"},
+  "script": "main.js",
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "globe",
+  "color": "green",
+  "category": "calculate",
+  "sample": {"en": [["3pm beijing la", "15:00 Beijing = 23:00 Los Angeles (-1 day)"]], "zh": [["下午3点 北京 洛杉矶", "15:00 北京 = 23:00 洛杉矶 (-1天)"]]}
+}

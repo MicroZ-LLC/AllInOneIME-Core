@@ -229,7 +229,7 @@ struct FollowUpPinyinTests {
             host.press(FakeHost.tab)
             host.type("what is rust")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
+            try #require(host.settle { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
             host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: 100))
             host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: 100.1))
             host.type("nihao")

@@ -195,7 +195,7 @@ extension VoiceEndLogAcceptanceTests {
             #expect(rig.stops == 1 && rig.cancels == 0, "\(stop): \(rig.host.platformActions)")
             clock.advance(1)
             rig.host.send(.voice(.finished(Self.heard, id: id)))
-            if stop.command { rig.host.settle(timeout: 15) { !rig.model.requests.isEmpty } }
+            if stop.command { rig.host.settle { !rig.model.requests.isEmpty } }
             clock.advance(60)
         }
         #expect(Self.aboutHeard(lines).isEmpty, "\(stop): \(Self.aboutHeard(lines))")

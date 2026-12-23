@@ -50,7 +50,7 @@ struct OwnerDecisions075WheelTests {
         host.type("file")
         #expect(host.composer.draft == "@open file", "\(host.composer.draft)")
         host.press(FakeHost.enter)
-        #expect(host.settle(timeout: 10) { host.composer.isLevelTwo && host.composer.choices.count == count },
+        #expect(host.settle { host.composer.isLevelTwo && host.composer.choices.count == count },
                 "\(host.composer.choices.map(\.text))")
         #expect(host.composer.choicesArePaged)
         return host
@@ -122,7 +122,7 @@ struct OwnerDecisions075WheelTests {
         host.type("@pages")
         #expect(host.press(FakeHost.tab))
         #expect(host.composer.draftCommand?.name == "pages", "\(host.composer.draft)")
-        #expect(host.settle(timeout: 15) { host.composer.currentList?.items.count == count },
+        #expect(host.settle { host.composer.currentList?.items.count == count },
                 "\(String(describing: host.composer.currentList?.items.map(\.title)))")
         return host
     }
@@ -215,13 +215,19 @@ struct OwnerDecisions075WheelTests {
     static func recipients(count: Int) -> FakeHost {
         let book = (1...count).map { Contact(name: String(format: "Person %02d", $0), handles: [String(format: "+1 555 01%02d", $0)]) }
         let host = Suite.host {
+            let load = $0.loadSettings
+            $0.loadSettings = {
+                var config = load()
+                Addon079.install(&config)
+                return config
+            }
             $0.loadContacts = { book }
             $0.cachedContacts = { book }
         }
         host.type("@imessage")
         host.press(FakeHost.tab)
         host.type("person")
-        #expect(host.settle(timeout: 5) { host.composer.currentRecipients.count == count },
+        #expect(host.settle { host.composer.currentRecipients.count == count },
                 "\(host.composer.draft): \(host.composer.currentRecipients.map(\.name))")
         return host
     }
@@ -345,7 +351,7 @@ struct OwnerDecisions075WheelTests {
             Suite.pick(host, "imp")
             host.type("hello there")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.phase == .choosing && !(host.panel?.rows.isEmpty ?? true) },
+            #expect(host.settle { host.composer.phase == .choosing && !(host.panel?.rows.isEmpty ?? true) },
                     "\(host.composer.phase) \(Suite.look(host))")
             #expect(!host.composer.choicesArePaged)
             let (before, highlighted) = (Suite.look(host), host.composer.highlighted)

@@ -147,7 +147,7 @@ struct Quality079EgressReviewAcceptanceTests {
                 ])) }
                 rig.pick("question")
                 rig.host.type("summarize this")
-                rig.host.settle(timeout: 5) { rig.host.panel?.rows.first?.comment.hasPrefix("Notes:") == true }
+                rig.host.settle { rig.host.panel?.rows.first?.comment.hasPrefix("Notes:") == true }
             }
             rig.send()
             let asked = rig.sinks()
@@ -157,9 +157,9 @@ struct Quality079EgressReviewAcceptanceTests {
             let mark = rig.mark()
             rig.host.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
             rig.host.press(AskRowsRig.optionDigit(1))
-            rig.wait(0.2)
-            let handedOn = rig.sinks(after: mark)
             let sink = destination == .claudeCode ? "hand-off" : destination == .gemini ? "pasteboard" : "opened"
+            rig.waitUntilSent(to: sink, after: mark)
+            let handedOn = rig.sinks(after: mark)
             #expect(handedOn.entries.contains { $0.sink == sink && Self.holds($0.text, control) },
                     "\(attached) → \(destination): what the question was about wasn't handed on: \(handedOn.entries.map(\.sink))")
             let leaks = Self.leaks(handedOn, of: sentinel.value)
@@ -226,7 +226,7 @@ struct Quality079EgressReviewAcceptanceTests {
             #expect(rig.host.session.fieldSession == focus && rig.host.session.nothingLeavesDevice(),
                     "\(launch): the field wasn't told a password field (the case is wrong)")
             page.release()
-            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage }
+            rig.host.settle { !rig.host.session.waitsForPage }
             rig.wait(0.3)
             let started = rig.sinks().entries.filter { $0.sink == launch.sink }.map(\.text)
             #expect(!started.contains { ESScan.holds($0, control) },
@@ -245,8 +245,8 @@ struct Quality079EgressReviewAcceptanceTests {
             rig.host.focus()
             rig.host.send(.passwordField(false, focus: rig.host.session.fieldSession))
             page.release()
-            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage }
-            rig.host.settle(timeout: 2) { rig.sinks().any(launch.sink, holds: control) }
+            rig.host.settle { !rig.host.session.waitsForPage }
+            rig.host.settle { rig.sinks().any(launch.sink, holds: control) }
             let sinks = rig.sinks()
             #expect(sinks.any(launch.sink, holds: control), "\(launch): the agent didn't start: \(sinks.entries.map(\.sink))")
         }
@@ -274,7 +274,7 @@ struct Quality079EgressReviewAcceptanceTests {
                                             visible: "Step 3 failed: \(onPage) \(sentinel.planted) in build 7"), held: false)
             let rig = Self.agentRig(launch, page: page, words: sentinel.words)
             Self.submitAgent(rig, "\(control) fix it")
-            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
+            rig.host.settle { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
             rig.wait(0.2)
             let sinks = rig.sinks()
             let started = sinks.entries.filter { $0.sink == launch.sink }.map(\.text)

@@ -32,7 +32,13 @@ extension Composer {
         if !event.modifiers.contains(Modifiers.kind(modifierRoles.actionTap)) { (optionTap.down, optionTap.kept) = ([], nil) }
     }
 
-    func optionTapHeld(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval) -> TimeInterval? {
+    func optionTapUnderPanel(key: Key, modifiers: Modifiers, timestamp: TimeInterval) -> Bool {
+        shiftPressedAt = nil
+        let held = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp, underPanel: true)
+        return tookModifierChange && held.map { !pointerUsedWithin($0) } == true
+    }
+
+    func optionTapHeld(key: Key, modifiers: KeyModifiers, timestamp: TimeInterval, underPanel: Bool = false) -> TimeInterval? {
         optionTap.tookChange = false
         guard case let .modifier(kind, keySide) = key, kind == modifierRoles.actionTap else {
             (optionTap.pressed, optionTap.kept) = (nil, nil)
@@ -51,7 +57,7 @@ extension Composer {
             }
             optionTap.down.append(key)
             optionPressed = alone && optionPressed == nil ? (key, timestamp) : nil
-            optionTap.kept = optionPressed != nil && mayTypeShapeCode(key) ? key : nil
+            optionTap.kept = optionPressed != nil && (underPanel || mayTypeShapeCode(key)) ? key : nil
             optionTap.tookChange = optionTap.kept != nil
             return nil
         }

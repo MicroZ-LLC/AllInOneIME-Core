@@ -3,15 +3,14 @@
 # when a file shrinks; never raised (CI fails a PR that raises a number or adds a file). Make them smaller.
 553 Sources/AllInOneIMECore/AIConfigPreview.swift
 588 Sources/AllInOneIMECore/AWSCredentialResolver.swift
-923 Sources/AllInOneIMECore/Autocomplete.swift
+886 Sources/AllInOneIMECore/Autocomplete.swift
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 975 Sources/AllInOneIMECore/ClaudeSessionManager.swift
-554 Sources/AllInOneIMECore/Command.swift
+537 Sources/AllInOneIMECore/Command.swift
 2445 Sources/AllInOneIMECore/Composer.swift
-584 Sources/AllInOneIMECore/Config.swift
+540 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift
-407 Sources/AllInOneIMECore/EnglishWordsEngine.swift
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
 622 Sources/AllInOneIMECore/ICloudSync.swift
@@ -20,9 +19,9 @@
 1107 Sources/AllInOneIMECore/Reminder.swift
 464 Sources/AllInOneIMECore/ScriptCommand.swift
 785 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
-1202 Sources/AllInOneIMECore/Session/InputSession.swift
-434 Sources/AllInOneIMECore/Session/PanelPresenter.swift
-484 Sources/AllInOneIMECore/Session/SessionTasks.swift
+1164 Sources/AllInOneIMECore/Session/InputSession.swift
+432 Sources/AllInOneIMECore/Session/PanelPresenter.swift
+470 Sources/AllInOneIMECore/Session/SessionTasks.swift
 690 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 697 Sources/AllInOneIMECore/Settings/SettingsService.swift
 415 Sources/AllInOneIMECore/Settings/SettingsStore.swift
@@ -32,6 +31,6 @@
 428 Sources/AllInOneIMECore/TypeOut.swift
 445 Sources/AllInOneIMECore/WeekStats.swift
 481 Sources/AllInOneIMECore/WeekStatsText.swift
-463 Sources/AllInOneIMERime/Rime.swift
+451 Sources/AllInOneIMERime/Rime.swift
 632 Sources/AllInOneIMEWire/WireMessages.swift
 633 Sources/AllInOneIMEWire/WireServer.swift

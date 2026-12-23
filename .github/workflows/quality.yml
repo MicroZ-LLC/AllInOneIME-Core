@@ -150,9 +150,9 @@ jobs:
     container: swift:6.4
     timeout-minutes: 60
     env:
-      # At most 16 tests at once: all at once on the runner's 4 cores, the first minute of a run held a test up past
-      # what acceptance tests wait for (3 to 10 s).
-      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "16"
+      # At most 8 tests at once, as on macOS (above): all at once on the runner's 4 cores, the first minute of a run held
+      # a test up past what acceptance tests wait for (3 to 10 s), and with 16 a run still had up to six that were late.
+      SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
     steps:
       - uses: actions/checkout@v5
         with:

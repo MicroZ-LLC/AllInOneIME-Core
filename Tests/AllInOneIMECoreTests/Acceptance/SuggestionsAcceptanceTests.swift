@@ -501,7 +501,7 @@ struct SuggestionsField {
     var footer: String { (host.panel?.footer ?? "") + " " + (host.panel?.detail ?? "") }
 
     @discardableResult
-    func settle(timeout: TimeInterval = 3, until condition: () -> Bool) -> Bool {
+    func settle(timeout: TimeInterval = FakeHost.patience, until condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         var last = Date()
         while true {
@@ -522,7 +522,7 @@ struct SuggestionsField {
     func idleWithoutTime(_ seconds: TimeInterval = 0.2) { host.settle(timeout: seconds) { false } }
 
     @discardableResult
-    func waitForIssues(_ expected: [String], timeout: TimeInterval = 3) -> Bool {
+    func waitForIssues(_ expected: [String], timeout: TimeInterval = FakeHost.patience) -> Bool {
         settle(timeout: timeout) { issuesShown == expected }
     }
 

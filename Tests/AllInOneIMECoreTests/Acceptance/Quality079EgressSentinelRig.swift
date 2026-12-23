@@ -317,6 +317,10 @@ final class ESRig {
         return sinks
     }
 
+    var isPrivate: Bool {
+        host.passwordField || secureInput.withLock { $0 } || host.app == Self.passwordManager
+    }
+
     var busy: Bool {
         if case .translating = composer.phase { return true }
         return false
@@ -328,7 +332,7 @@ final class ESRig {
         } else {
             host.clipboard = .text(text)
             host.press(FakeHost.controlV)
-            host.settle(timeout: 2) { composer.draft.contains(text.prefix(4)) }
+            host.settle { composer.draft.contains(text.prefix(4)) }
         }
     }
 
@@ -338,10 +342,12 @@ final class ESRig {
         host.press(FakeHost.tab)
     }
 
-    func send(expecting count: Int = 1, timeout: TimeInterval = 5) {
+    func send(expecting count: Int = 1, timeout: TimeInterval = FakeHost.patience) {
         let before = providerRequests.count
         host.press(FakeHost.enter)
-        host.settle(timeout: timeout) { !busy && providerRequests.count >= before + count }
+        let mustSendNothing = isPrivate
+        host.settle(timeout: timeout) { !busy && (mustSendNothing || providerRequests.count >= before + count) }
+        if mustSendNothing { wait(0.3) }
     }
 
     func shiftTap() {
@@ -349,12 +355,16 @@ final class ESRig {
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: 100.1))
     }
 
+    func waitUntilSent(to sink: String, after mark: Mark = Mark()) {
+        host.settle { sinks(after: mark).entries.contains { $0.sink.hasPrefix(sink) } }
+    }
+
     func wait(_ seconds: TimeInterval) { host.settle(timeout: seconds) { false } }
 
     func pauseEnds() {
         clock.advance(3)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-        host.settle(timeout: 5) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
+        host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil }
     }
 }
 

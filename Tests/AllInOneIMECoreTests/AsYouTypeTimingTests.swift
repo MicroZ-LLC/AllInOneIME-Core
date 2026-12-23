@@ -27,14 +27,14 @@ struct AsYouTypeTimingTests {
         host.type("@clock")
         let picked = Date()
         host.press(FakeHost.tab)
-        #expect(host.settle(timeout: 15) { host.composer.currentList?.items.isEmpty == false })
+        #expect(host.settle { host.composer.currentList?.items.isEmpty == false })
         print("list: first rows after the command was picked: \(ms(Date().timeIntervalSince(picked)))")
         var blank: [String] = []
         for key in ["l", "o", "n"] {
             let typed = Date()
             host.type(key)
             let empty = host.panel?.rows.isEmpty ?? true
-            let answered = host.settle(timeout: 15) { host.composer.listItem != nil }
+            let answered = host.settle { host.composer.listItem != nil }
             let took = Date().timeIntervalSince(typed)
             blank.append("\(key): rows of the new text after \(ms(took)), blank \(empty ? ms(took) : "0 ms")\(answered ? "" : " (no answer)")")
             #expect(!empty, "rows up on the key")
@@ -49,7 +49,9 @@ struct AsYouTypeTimingTests {
     func recipientsOnTheKey() {
         let book = (0..<3000).map { Contact(name: "Person \($0)", otherNames: ["P\($0)"], handles: ["+1 555 \(1000 + $0)", "p\($0)@example.com"]) }
         + [Contact(name: "张三", handles: ["+86 138 0000 0000"])]
-        var services = SessionServices(loadSettings: { .default })
+        var config = Config.default
+        config.setAddon("imessage", installed: true)
+        var services = SessionServices(loadSettings: { [config] in config })
         services.levelOne = { .engine(FakeEngine()) }
         services.programInstalled = { _ in true }
         services.loadContacts = { book }
@@ -64,7 +66,7 @@ struct AsYouTypeTimingTests {
             let typed = Date()
             host.type(key)
             let on = !(host.panel?.rows.isEmpty ?? true)
-            let shown = host.settle(timeout: 5) { !(host.panel?.rows.isEmpty ?? true) }
+            let shown = host.settle { !(host.panel?.rows.isEmpty ?? true) }
             lines.append("\(key): \(on ? "on the key" : "after \(ms(Date().timeIntervalSince(typed)))")\(shown ? "" : " (none)") (\(ms(Date().timeIntervalSince(typed))))")
             #expect(on)
         }

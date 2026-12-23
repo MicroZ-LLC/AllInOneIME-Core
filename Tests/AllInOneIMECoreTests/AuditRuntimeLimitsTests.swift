@@ -26,7 +26,7 @@ struct AuditRuntimeLimitsTests {
         done
         """
         try Data(body.utf8).write(to: scriptURL)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+        try RunnableFile.make(scriptURL)
         let script = try #require(try ScriptCommand.read(body, file: scriptURL, executable: true)?.get())
         var maxStreamedChars = 0
         var caughtError: CommandRunner.RunError?

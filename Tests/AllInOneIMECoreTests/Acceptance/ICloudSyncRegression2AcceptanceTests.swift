@@ -38,7 +38,7 @@ enum ICAR2 {
         } else {
             clean(&object)
         }
-        try! JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]).write(to: url)
+        recordIfThrown { try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]).write(to: url) }
     }
 
     static func describe(_ profile: AppProfile?) -> String { profile.map { String(describing: $0) } ?? "none" }

@@ -25,7 +25,7 @@ let package = Package(
                 .target(name: "AllInOneIMEQuickJS", condition: .when(platforms: [.linux, .windows, .android])),
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
-            resources: [.copy("Resources/RedactionWords.txt")]
+            resources: [.copy("Resources/RedactionWords.txt"), .copy("Resources/NamedGlyphs.txt"), .copy("Resources/NamedGlyphsOwn.txt")]
         ),
 
         .target(name: "AllInOneIMEScriptEngine"),

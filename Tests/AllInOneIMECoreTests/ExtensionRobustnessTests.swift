@@ -39,7 +39,7 @@ struct ExtensionRobustnessTests {
         let file = folder.add("plain.sh", "# @allinoneime.schemaVersion 1\necho plain\n", executable: false)
         let cache = ExtensionCache()
         #expect(folder.load(cache: cache).skipped.map(\.problem) == [.notRunnable])
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        try RunnableFile.make(file)
         let index = folder.load(cache: cache)
         #expect(index.skipped.isEmpty && index.commands.first?.launch == ["/bin/sh", file.path])
     }
