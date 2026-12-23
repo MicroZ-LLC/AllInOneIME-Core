@@ -59,9 +59,9 @@ public struct ChineseStartLine: Equatable, Sendable {
             line.spoken = line.text
             line.action = .retry
             line.help = reason
-            line.changeTitle = words.tr("更改", "Change")
+            line.changeTitle = words.tr("更换", "Change")
         }
-        line.actionTitle = line.action == .retry ? words.tr("重试", "Try Again") : words.tr("更改", "Change")
+        line.actionTitle = line.action == .retry ? words.tr("重试", "Try Again") : words.tr("更换", "Change")
         return line
     }
 

@@ -75642,7 +75642,7 @@
       }
     },
     "Change" : {
-      "comment" : "更改",
+      "comment" : "更换",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -75683,7 +75683,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更改"
+            "value" : "更換"
           }
         }
       }

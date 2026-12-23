@@ -29,7 +29,7 @@ import Testing
         #expect(shown == window.shown, "lines \(window.lines), current \(window.current), from \(window.first)")
     }
 
-    @Test(arguments: [("zh-Hans", "中文打法：全拼 · 下载失败，先用英文", "重试", "更改"),
+    @Test(arguments: [("zh-Hans", "中文打法：全拼 · 下载失败，先用英文", "重试", "更换"),
                       ("en", "Chinese: Full pinyin · Download failed, English still works", "Try Again", "Change")])
     func aFailedDownloadKeepsTheWayOfTypingAndChange(_ language: String, _ text: String, _ retry: String, _ change: String) {
         let typing = ChineseTyping(scheme: .full, characters: .simplified)
