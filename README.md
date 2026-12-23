@@ -56,7 +56,7 @@ or an older version, and its removals: a hash of each removed item (never its te
 5,000 of a list; one older than 180 days is ignored, and leaves the file when that list next changes. A hash hides the
 word from a reader, but whoever can read the file could test a guess against it. The jargon list and the recent questions are files
 beside it; the jargon list's entry also says when each Mac's last upload in it was made. While the jargon list syncs, each
-Mac keeps the last texts it agreed on with iCloud in a private file beside its sync state (`jargon-base.json`, at most 8), to
+Mac keeps the last texts it agreed on with iCloud in a private file beside its sync state (`jargon-base.json`, at most 64), to
 tell a removed line from one the other Mac never saw. The app's README (its Privacy section) is the description users read.
 
 ## Building and testing

@@ -16,7 +16,7 @@ extension ICloudSync {
     struct JargonCopy: Equatable, Sendable {
         static let fileName = "jargon-base.json"
         static let format = 1.0
-        static let keptVersions = 8
+        static let keptVersions = 64
         static let keptBytes = 4 * JargonLibrary.maxFileBytes
 
         private(set) var versions: [JargonVersion]
