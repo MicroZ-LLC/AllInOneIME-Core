@@ -11,7 +11,7 @@ struct CardUnderADateAcceptanceTests {
         "Tue 2026-12-22", "2026/12/22", "12/22", "12月22日 14:32", "2:23", "14:32", "$12.99", "¥1,299", "Total 35", "Order 48213",
     ]
     static let sameLine = ["2:24", "14:32", "12/22", "2026-12-22", "12月22日 14:32", "Tue 2026-12-22 14:32"]
-    static let noCards = ["4111 1111 1111 1112", "4111-1111-1111-1112", "3782 822463 10006", "4000 0000 0000 0000 007"]
+    static let noCards = ["4111 1111 1111 1112", "4111-1111-1111-1112", "3782 822463 10006", "6234 5678 9012 3456 781"]
 
     static func hidden(_ prompt: PromptText) throws -> (sent: String, redaction: Redaction) {
         var redaction = try #require(Redaction(RedactionSettings(enabled: true)))
@@ -60,10 +60,15 @@ struct CardUnderADateAcceptanceTests {
     }
 
     @Test func twoCardsUnderTheirDatesAreHiddenOnceEach() throws {
-        let text = "12/22\n4111 1111 1111 1111\n14:32\n5555 5555 5555 4444\n2:23\n4111 1111 1111 1111"
+        let text = "12/22\n4111 1111 1111 1111\nBob: or\n14:32\n5555 5555 5555 4444\nAnn: no\n2:23\n4111 1111 1111 1111"
         let (sent, redaction) = try Self.hidden(PromptText(text))
-        #expect(sent == "12/22\n[CARD_1]\n14:32\n[CARD_2]\n2:23\n[CARD_1]")
+        #expect(sent == "12/22\n[CARD_1]\nBob: or\n14:32\n[CARD_2]\nAnn: no\n2:23\n[CARD_1]")
         #expect(redaction.count == 2 && redaction.restore(sent) == text)
+    }
+
+    @Test(arguments: cards, ["\n14:32", "\n2:23 PM", "\n12/23", "\n2:24 thanks", "\n12 people", " 12/28"])
+    func aCardUnderADateIsHiddenAlsoWhenDigitsFollowIt(_ card: String, _ after: String) throws {
+        try Self.expectOnlyTheCardHidden(card, after: "12/22\n", then: after)
     }
 
     @Test func withCardsNotHiddenTheNumberUnderADateIsSent() throws {

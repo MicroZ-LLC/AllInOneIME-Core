@@ -178,7 +178,7 @@ extension DaysAndClockWordsAcceptanceTests {
     @Test(arguments: ["8:02 December 31st", "8:02 Monday", "8:02 Today", "08:02 昨天", "08:02 12月25日"])
     func aLineThatBeginsWithItsClockDoesNotEndTheDayAboveIt(_ line: String) {
         let span = ConversationSpanTests(), date = "Monday, December 21st", latest = span.stamped("16:00", 10)
-        let earlier = span.stamped("08:00", 2) + [line] + span.stamped("08:05", 1)
+        let earlier = span.stamped("08:00", 2) + [line]
         let messages = ["Zed: the oldest message", date] + earlier + latest
         #expect(span.sent(messages, limit: Self.joined(messages).count - 1) == Self.joined([date] + latest))
     }
