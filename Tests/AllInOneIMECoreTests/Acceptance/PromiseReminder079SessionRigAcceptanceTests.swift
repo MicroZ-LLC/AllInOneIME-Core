@@ -78,7 +78,7 @@ enum PromiseReminder079Session {
     static func rig(_ settings: Settings = Settings(), app: String = "com.example.editor",
                     store: AutocompleteStore = AutocompleteStore(), reminders: Reminders = Reminders(),
                     _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
-        let rig = AutocompleteTests().rig(settings, app: app, store: store) { services in
+        let rig = AutocompleteTests().rig(settings, app: app, model: ContinuingModel(), store: store) { services in
             services.parseReminder = { parse($0) }
             services.addReminder = { try reminders.add($0) }
             adjust(&services)

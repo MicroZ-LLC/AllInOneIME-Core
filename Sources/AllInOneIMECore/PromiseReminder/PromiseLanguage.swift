@@ -71,7 +71,7 @@ struct PromiseLanguage: Sendable {
             return clause.filter { !$0.isWhitespace }.hasSuffix(title.filter { !$0.isWhitespace })
         }
         let written = Self.words(Self.folded(clause)), left = Self.words(Self.folded(rest))
-        guard !left.contains(where: { $0.hasPrefix("'") }) else { return false }
+        guard !left.contains(where: { $0.hasPrefix("'") }), !written.contains(where: { $0.hasSuffix("'s") && !left.contains($0) }) else { return false }
         let before = zip(written, left).prefix { $0 == $1 }.count
         let following = zip(written.reversed(), left.reversed()).prefix { $0 == $1 }.count
         if before > 0, partsOfNoun.contains(written[before - 1]) { return false }

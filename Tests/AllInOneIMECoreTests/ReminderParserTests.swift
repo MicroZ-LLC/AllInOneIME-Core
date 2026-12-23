@@ -46,6 +46,17 @@ struct ReminderParserTests {
         parser(found).parse(text, now: time ?? now)
     }
 
+    @Test func aWordAfterTheHourIsNotItsMinutes() {
+        for (text, title) in [("下午3点一定交报告", "一定交报告"), ("下午三点一起开会", "一起开会"), ("下午3點一直等", "一直等")] {
+            let draft = ReminderParser(calendar: PromiseReminder079.calendar) { _ in [] }.parse(text, now: PromiseReminder079.now)
+            #expect(draft.due?.hour == 15 && draft.due?.minute == 0 && draft.title == title, "\(text): \(draft)")
+        }
+        let quarter = ReminderParser(calendar: PromiseReminder079.calendar) { _ in [] }.parse("下午三点一刻开会", now: PromiseReminder079.now)
+        #expect(quarter.due?.minute == 15)
+        let five = ReminderParser(calendar: PromiseReminder079.calendar) { _ in [] }.parse("下午三点二十开会", now: PromiseReminder079.now)
+        #expect(five.due?.minute == 20)
+    }
+
     @Test func theTitleIsTheTextWithoutTheDate() {
         let tomorrow3pm = Self.date(10, 10, 15)
         #expect(parse("明天下午3点给张三打电话", ["明天下午3点": tomorrow3pm]) == Self.timed("给张三打电话", 10, 10, 15))

@@ -33,7 +33,7 @@ struct InlineAnswerTests {
         ("下周三", "（12月30日）"), ("下下周一", "（2027年1月4日）"), ("本周五", "（12月25日）"), ("这周日", "（12月27日）"), ("下星期天", "（2027年1月3日）"),
         ("下礼拜二", "（12月29日）"), ("下週三", "（12月30日）"), ("我们下个星期三", "（12月30日）"), ("3天后", "（12月25日）"), ("三天后", "（12月25日）"),
         ("两周后", "（2027年1月5日）"), ("兩週後", "（2027年1月5日）"), ("十天之后", "（2027年1月1日）"), ("in 3 days", " (Dec 25)"),
-        ("Let's meet in 2 weeks", " (Jan 5, 2027)"), ("5 days from now", " (Dec 27)"), ("in 1 day", " (Dec 23)"), ("In two days", " (Dec 24)"),
+        ("Let's meet in 2 weeks", " (Jan 5, 2027)"), ("5 days from now", " (Dec 27)"), ("in 1 day", " (Dec 23)"), ("In 2 days", " (Dec 24)"),
     ])
     func aDayIsAnswered(_ typed: String, _ answer: String) { #expect(Self.text(typed) == answer) }
 

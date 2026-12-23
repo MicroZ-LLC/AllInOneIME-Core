@@ -14,7 +14,7 @@ struct PromiseSentence {
     private static let quotes: [(open: Character, close: Character)] = [("“", "”"), ("「", "」"), ("『", "』"), ("\"", "\"")]
     private static let abbreviations: Set<String> = ["a.m", "p.m", "mr", "mrs", "ms", "dr", "no", "st", "vs", "e.g", "i.e", "approx"]
     private static let halvesOfDay: Set<String> = ["a.m", "p.m"]
-    private static let quotedLine: Set<Character> = Set(">＞|")
+    private static let quotedLine: Set<Character> = Set(">＞|/#")
 
     init?(endOf line: String, scanning limit: Int) {
         let characters = Array(line)

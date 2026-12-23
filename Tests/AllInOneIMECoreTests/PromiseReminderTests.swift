@@ -15,8 +15,12 @@ struct PromiseReminderTests {
 
     static let now = date(22, 10)
 
+    static let vocabulary = PromiseReminder079.vocabulary.merging([
+        "tomorrow at 3 p.m.": date(23, 15), "today at 3pm": date(22, 15), "今天下午3点": date(22, 15), "12月23日": date(23), "9点": date(22, 9),
+    ]) { first, _ in first }
+
     static func offer(_ before: String, after: String = "", at now: Date = now) -> PromiseReminder.Offer? {
-        let parser = ReminderParser(calendar: calendar) { _ in [] }
+        let parser = ReminderParser(calendar: calendar) { PromiseReminder079.matches(in: $0, from: vocabulary) }
         return PromiseReminder.offer(before: before, after: after, now: now, calendar: calendar) { parser.parse($0, now: now) }
     }
 

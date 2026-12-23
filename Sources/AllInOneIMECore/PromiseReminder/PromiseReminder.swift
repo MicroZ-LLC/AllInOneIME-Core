@@ -64,18 +64,19 @@ public enum PromiseReminder {
     private static func promise(at index: Int, of sentence: PromiseSentence, in language: PromiseLanguage,
                                 parse: (String) -> ReminderDraft) -> Promise? {
         let clause = language.withoutLeadIns(sentence.clauses[index])
-        let next = sentence.clauses.indices.contains(index + 1) ? sentence.clauses[index + 1] : nil
+        let following = sentence.clauses[(index + 1)...].prefix(2)
         guard language.contains(language.subjects, in: clause),
-              language.contains(language.deeds, in: clause + " " + (next ?? "")) else { return nil }
+              language.contains(language.deeds, in: ([clause] + following).joined(separator: " ")) else { return nil }
         if index > 0, let whole = timeOnly(sentence.clauses[index - 1], in: language, parse: parse).map({ $0 + language.comma + clause }),
            let promise = timed(whole, in: language, parse: parse) { return promise }
         if let promise = timed(clause, in: language, parse: parse) { return promise }
-        guard let next else { return nil }
+        guard let next = following.first else { return nil }
         if let title = language.deed(in: clause), timeOnly(next, in: language, parse: parse) != nil {
             return Promise(title: title, draft: parse(next), clause: clause)
         }
         guard language.saysOnlyWho(parse(clause).title) else { return nil }
-        return timed(clause + language.comma + next, in: language, parse: parse)
+        let whole = timeOnly(next, in: language, parse: parse) == nil ? [clause, next] : [clause] + following
+        return timed(whole.joined(separator: language.comma), in: language, parse: parse)
     }
 
     private static func timed(_ clause: String, in language: PromiseLanguage, parse: (String) -> ReminderDraft) -> Promise? {

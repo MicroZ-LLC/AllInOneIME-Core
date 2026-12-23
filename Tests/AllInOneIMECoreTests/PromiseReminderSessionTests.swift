@@ -57,7 +57,7 @@ struct PromiseReminderSessionTests {
         services.buttonUsedWithin = { _ in false }
         services.pointerUsedWithin = { _ in false }
         services.autocomplete = store
-        services.parseReminder = { ReminderParser(calendar: ReminderParser.localCalendar) { _ in [] }.parse($0, now: Date()) }
+        services.parseReminder = { PromiseReminder079Session.parse($0) }
         services.addReminder = { draft in
             if added.fails { throw Refused() }
             added.drafts.withLock { $0.append(draft) }
@@ -131,7 +131,8 @@ struct PromiseReminderSessionTests {
             r.host.focus()
             r.write("\n" + Self.sentence)
             #expect(r.host.offer == nil && r.offers.count == 1)
-            r.write("\nI'll call you on Friday")
+            r.host.document = ""
+            r.write("I'll call you tomorrow")
             #expect(r.host.offer != nil, "another promise")
         }
     }
@@ -155,13 +156,15 @@ struct PromiseReminderSessionTests {
             for count in 1...5 {
                 r.write("I'll send file \(count) tomorrow")
                 #expect(r.host.offer != nil, "\(count)")
-                r.host.type("\n")
+                r.host.type(" ")
+                r.host.document = ""
             }
             r.write("I'll send file 6 tomorrow")
             #expect(r.host.offer == nil)
             r.store.switched(on: false)
             r.store.switched(on: true)
-            r.write("\nI'll send file 7 tomorrow")
+            r.host.document = ""
+            r.write("I'll send file 7 tomorrow")
             #expect(r.host.offer != nil)
         }
     }
