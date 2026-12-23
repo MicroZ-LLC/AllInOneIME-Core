@@ -55,13 +55,14 @@ extension Composer {
         case .enter, .keypadEnter, .escape, .tab:
             return listsKey ? .parks : .settles
         default:
-            guard let text = plainText(of: event), !lone || text.allSatisfy(startsSentence) else { return .settles }
+            guard let text = plainText(of: event), !lone || event.isDeadKey || text.allSatisfy(startsSentence) else { return .settles }
             return .edits
         }
     }
 
     private func commandReadKind(of event: KeyEvent) -> SelectionReadKey {
-        guard commandTakesSelection, !placesPick(event) else { return .settles }
+        guard commandTakesSelection else { return .settles }
+        if placesPick(event), questionRowsByPlace > 0 { return .edits }
         if isActionKey(event) || spaceStarts(event) { return typedTextIsEnough ? .settles : .parks }
         let bare = event.modifiers.subtracting(.capsLock).isEmpty
         switch event.key {
@@ -102,7 +103,7 @@ extension Composer {
         return selectionMayCome || selectionEnded && selectionTold == true
     }
 
-    var selectionStays: Bool { selection != nil || !selectionPending && selectionInTheWay }
+    var selectionStays: Bool { selection != nil || selectionInTheWay && (!selectionPending || selectionTold == true) }
 
     func rangeToldAgain(_ range: Range<Int>?) {
         guard !selectionPending, selectionInTheWay, range?.isEmpty == true else { return }
