@@ -317,6 +317,10 @@ final class ESRig {
         return sinks
     }
 
+    var isPrivate: Bool {
+        host.passwordField || secureInput.withLock { $0 } || host.app == Self.passwordManager
+    }
+
     var busy: Bool {
         if case .translating = composer.phase { return true }
         return false
@@ -341,12 +345,18 @@ final class ESRig {
     func send(expecting count: Int = 1, timeout: TimeInterval = FakeHost.patience) {
         let before = providerRequests.count
         host.press(FakeHost.enter)
-        host.settle(timeout: timeout) { !busy && providerRequests.count >= before + count }
+        let mustSendNothing = isPrivate
+        host.settle(timeout: timeout) { !busy && (mustSendNothing || providerRequests.count >= before + count) }
+        if mustSendNothing { wait(0.3) }
     }
 
     func shiftTap() {
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: 100))
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: 100.1))
+    }
+
+    func waitUntilSent(to sink: String, after mark: Mark = Mark()) {
+        host.settle { sinks(after: mark).entries.contains { $0.sink.hasPrefix(sink) } }
     }
 
     func wait(_ seconds: TimeInterval) { host.settle(timeout: seconds) { false } }
