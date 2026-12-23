@@ -7,7 +7,6 @@ struct SelectionReadLeavingAcceptanceTests {
     typealias Rig = SelectionReadRig
 
     static let drafts = ["make it shorter", "translate to Japanese"]
-    static let unselected: [Rig.Told] = [.untold, .empty]
 
     enum Leaving: CaseIterable, Sendable {
         case click, commit
@@ -151,14 +150,14 @@ struct SelectionReadLeavingAcceptanceTests {
     }
 
     @Test(arguments: Ending.allCases, Rig.MagicKey.allCases)
-    func endingAfterAKeyEndedTheReadPutsTheTextInWhenNoSelectionWasTold(ending: Ending, magicKey: Rig.MagicKey) async {
+    func endingAfterAKeyEndedTheReadPutsTheTextInOnlyWhenAnEmptyRangeWasTold(ending: Ending, magicKey: Rig.MagicKey) async {
         await withInterfaceLanguage("en") {
-            for told in Self.unselected {
+            for told in [Rig.Told.untold, .empty] {
                 let rig = Rig(magicKey, told: told, selected: false)
                 rig.type("make it shorter")
                 rig.press(Rig.left)
                 rig.press(ending.key)
-                rig.expectLeft(document: rig.holding("make it shorter"), "told \(told)")
+                rig.expectLeft(document: told == .empty ? rig.holding("make it shorter") : rig.document, "told \(told)")
             }
         }
     }
