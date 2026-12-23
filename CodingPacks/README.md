@@ -29,8 +29,8 @@ downloads its pack; Code's chip there lists the packs installed and the library.
   "keyword", a built-in's "built-in": never the language, which is Code's.
 - At most 2,000 keywords, as many built-ins and 500 snippets (a body of 4,000 characters at most), 1 MiB in all.
 
-`make coding-packs` writes each pack and its index entry (`build/coding-packs/<language>-<version>.json` and `.json.entry`);
-`swift Scripts/build-packs-index.swift --coding OUT_DIR build/coding-packs/*.entry` writes and signs `coding-packs.json`.
+The packs are built in [AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages), the language
+library's repository: a new coding language, or a new version of one, needs no release of the app.
 The packs' files are release assets of the language library, as the input languages' packs are.
 
 | Pack | Keywords and built-ins | Snippets' triggers |

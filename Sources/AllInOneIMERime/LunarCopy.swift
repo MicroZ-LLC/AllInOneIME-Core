@@ -2,7 +2,8 @@ import Foundation
 
 extension RimeService {
     struct LunarCopy: Codable, Equatable {
-        static let fileName = "lunar.db.allinoneime.json"
+        static let database = "lunar.db"
+        static let recordSuffix = ".allinoneime.json"
 
         struct Stamp: Codable, Equatable {
             var size: UInt64

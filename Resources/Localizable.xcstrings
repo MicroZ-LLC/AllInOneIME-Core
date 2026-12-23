@@ -65532,6 +65532,53 @@
         }
       }
     },
+    "The new version did not type on this Mac; the installed one stays in use" : {
+      "comment" : "新版本在这台 Mac 上打不出字，继续用装着的版本",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der neuen Version ließ sich auf diesem Mac nicht tippen; die installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la versión nueva no se podía escribir en este Mac; la instalada se sigue usando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nouvelle version ne permettait pas de taper sur ce Mac ; celle qui est installée reste utilisée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンではこの Mac で入力できませんでした。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전으로는 이 Mac에서 입력되지 않음. 설치된 버전을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A nova versão não digitou neste Mac; a instalada continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版本在這台 Mac 上打不出字，繼續用裝著的版本"
+          }
+        }
+      }
+    },
     "The note wasn't saved; its text is on the clipboard" : {
       "comment" : "笔记还没存，原文已复制到剪贴板",
       "localizations" : {

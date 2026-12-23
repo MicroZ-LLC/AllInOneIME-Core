@@ -107,7 +107,7 @@ struct ChinesePackOwnDataTests {
             config.shapeCode = shapeCode?.rawValue
             var facts = Doctor.Facts()
             facts.config = config
-            facts.packs = [.chinese: .outdated]
+            facts.packs = [.chinese: .lacksFiles]
             return Doctor.findings(facts, language: language).filter { $0.area == .languagePacks }
         }
         let quick = findings(scheme: .quick, shapeCode: nil, language: "en")
@@ -179,7 +179,7 @@ struct ChinesePackOwnDataTests {
         try setUp(version: "1.0.0")
         #expect(!store.lacksOwnFiles(.chinesePinyin), "1.0.0 never had them")
         #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: .fresh) == .installed)
-        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .outdated)
+        #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .lacksFiles)
 
         try setUp(version: "1.1.0", own: Dictionary(uniqueKeysWithValues: own.files.map { ($0, "x") }))
         #expect(!store.lacksOwnFiles(.chinesePinyin))
