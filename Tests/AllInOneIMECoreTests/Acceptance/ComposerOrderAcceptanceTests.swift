@@ -427,6 +427,7 @@ struct ComposerOrderHeldChordAcceptanceTests {
             #expect(host.settle { !model.requests.isEmpty && host.composer.phase == .choosing }, "\(host.composer.phase)")
         } else {
             host.settle(timeout: 0.1) { false }
+            #expect(host.settle { if case .translating = host.composer.phase { false } else { true } }, "\(host.composer.phase)")
         }
         return Seen(document: host.document, draft: host.composer.draft, selection: host.composer.selection?.text,
                     phase: host.composer.phase, settings: host.settingsOpened.count, panel: host.panel?.rows.map(\.text) ?? [],

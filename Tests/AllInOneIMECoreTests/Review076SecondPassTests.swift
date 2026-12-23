@@ -278,8 +278,9 @@ struct Review076AutocompleteToldLaterTests {
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
         try #require(host.session.autocomplete.asked != nil, "the premise: a request is on its way")
         let asked = try #require(host.session.autocomplete.request)
+        try #require(host.waitForAnswer { if case .task(_, .suggested(.answered)) = $0 { true } else { false } },
+                     "the premise: the answer is on its way")
         told()
-        host.settle { !model.requests.isEmpty && host.session.autocomplete.asked == nil }
         host.settle(timeout: 0.3) { false }
         return asked
     }
