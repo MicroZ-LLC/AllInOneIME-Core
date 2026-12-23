@@ -29,6 +29,7 @@ struct AutocompleteField {
     var askedAt: TimeInterval = 0
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
+    var keyAt: TimeInterval = 0
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
@@ -38,6 +39,7 @@ struct AutocompleteField {
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
     static let stillBeforeRead: TimeInterval = 1
+    static let keyMargin: TimeInterval = 0.05
     var keyOpen = false
     var fastRoute: Autocomplete.Route??
     var routeLookup = 0
@@ -98,7 +100,7 @@ extension InputSession {
 
     func autocompleteBeforeKey(_ event: KeyEvent) -> Bool? {
         if autocomplete.keyOpen { autocomplete.known = nil }
-        autocomplete.keyOpen = true
+        (autocomplete.keyOpen, autocomplete.keyAt) = (true, services.uptime())
         autocomplete.told = autocomplete.active ? autocompleteTextTold() : nil
         guard autocomplete.active || autocomplete.suggestion != nil || autocomplete.taken != nil else { return nil }
         let now = services.uptime()
@@ -290,6 +292,10 @@ extension InputSession {
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
         guard !readsForAnswer, autocompleteMayRun(),
               let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
+        guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
+            autocompleteForgetTyped()
+            return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
+        }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }
         if let kept = autocompleteKept(for: request) {
             autocompleteShow(kept.rest, kept: kept.entry, fromCache: true)

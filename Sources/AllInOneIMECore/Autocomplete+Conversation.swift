@@ -46,8 +46,20 @@ extension Autocomplete {
             if let next = rest.first, next == ":" || next == "：" { return true }
             let words = rest.drop { $0.isWhitespace || $0.isPunctuation }.split(whereSeparator: \.isWhitespace)
                 .map { $0.trimmingCharacters(in: .punctuationCharacters) }
-            return words.isEmpty || MessageDates.openingClockTime(words.prefix(MessageDates.longestTime)) != nil
+            return words.isEmpty || MessageDates.openingClockTime(behindDay(words).prefix(MessageDates.longestTime)) != nil
         }
+    }
+
+    private static let days: [(words: Set<String>, then: [[String]])] = [
+        (["오늘", "어제", "그저께"], [["오전"], ["오후"]]), (["heute", "gestern"], [["um"]]), (["aujourd'hui", "hier"], [["à"]]),
+        (["hoy", "ayer"], [["a", "las"], ["a", "la"]]), (["hoje", "ontem"], [["às"]]), (["오전", "오후"], []),
+    ]
+
+    private static func behindDay(_ words: [String]) -> [String] {
+        let small = words.prefix(3).map { $0.lowercased().replacingOccurrences(of: "’", with: "'") }
+        guard let first = small.first, let day = days.first(where: { $0.words.contains(first) }) else { return words }
+        let then = day.then.first { small.dropFirst().starts(with: $0) } ?? []
+        return Array(words.dropFirst(1 + then.count))
     }
 
     private struct Checked {
@@ -90,11 +102,12 @@ extension Autocomplete {
 
 extension Autocomplete {
     static func suggestion(_ raw: String, for sent: Context, typed: String, restore: (String) -> String) -> String? {
-        guard !sent.messages.isEmpty else { return trimmed(raw, before: sent.before, after: sent.after).map(restore) }
+        func restored(_ line: String) -> String { String(restore(line).map { $0.isNewline ? " " : $0 }) }
+        guard !sent.messages.isEmpty else { return trimmed(raw, before: sent.before, after: sent.after).map(restored) }
         guard let line = trimmed(Redaction.xmlUnescaped(raw), before: sent.before, after: sent.after),
               !repeatsAMessage(line, in: sent), !bringsALink(line, before: sent.before) else { return nil }
-        let restored = restore(line)
-        return bringsALink(restored, before: typed) ? nil : restored
+        let shown = restored(line)
+        return bringsALink(shown, before: typed) ? nil : shown
     }
 
     static func caretSentence(_ before: String) -> String {

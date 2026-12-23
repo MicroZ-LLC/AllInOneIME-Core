@@ -41,3 +41,13 @@ extension Autocomplete {
         }
     }
 }
+
+extension AIConfig {
+    static func autocompleteNote(with provider: Provider, in config: Config, text: Text) -> String {
+        guard config.autocomplete else { return "" }
+        var next = config
+        next.provider = provider
+        let destination = Autocomplete.Words(language: text.language).destination(next)
+        return destination.map { text.tr("。", ". ") + text.autocompleteLabel + text.tr("：", ": ") + $0 } ?? ""
+    }
+}

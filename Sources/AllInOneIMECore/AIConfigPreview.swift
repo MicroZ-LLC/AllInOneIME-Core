@@ -475,7 +475,7 @@ extension AIConfig {
                 return refused(text.notTheOneNamed(named, chosen: provider))
             }
             if let named = namedProvider(env.typedText), named != provider { return refused(text.notTheOneNamed(named, chosen: provider)) }
-            return row(text.provider(config.provider), text.provider(provider), .provider(provider))
+            return row(text.provider(config.provider), text.provider(provider) + autocompleteNote(with: provider, in: config, text: text), .provider(provider))
         case .awsProfile:
             guard case let .string(name) = value, !name.isEmpty else { return refused(text.notValid) }
             guard env.awsProfiles().contains(name) else { return refused(text.unknownProfile) }

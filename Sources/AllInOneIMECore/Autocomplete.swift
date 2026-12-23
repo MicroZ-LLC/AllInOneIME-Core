@@ -813,6 +813,7 @@ extension Autocomplete {
 
 extension Converter {
     public func autocomplete(_ context: Autocomplete.Context, app: String?) async throws -> Autocomplete.Answer {
+        let credentials = try await credentialsReady(for: try fastSettings(app: app))
         let fast = try fastSettings(app: app)
         guard !fast.slow else { throw AppleModelError.unavailable(client.apple.availability) }
         var config = fast.config
@@ -827,10 +828,9 @@ extension Converter {
         var request = Prompt.autocompleteRequest(sent, app: app, onDevice: route == .onDevice, chinese: config.typedChinese)
         if route != .onDevice { Autocomplete.quick(&request, config: &config) }
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
-        var text = ""
-        var inputTokens: Int?, outputTokens: Int?
+        var text = "", inputTokens: Int?, outputTokens: Int?
         try Task.checkCancellation()
-        for try await event in client.stream(body, config: config, loadCredentials: loadCredentials, loadKey: loadKey) {
+        for try await event in client.stream(body, config: config, loadCredentials: credentials, loadKey: loadKey) {
             switch event {
             case let .textDelta(delta): text += delta
             case let .textReplaced(whole): text = whole
