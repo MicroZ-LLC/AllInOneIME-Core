@@ -7,7 +7,7 @@ public enum SessionText {
         let line = text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline).joined(separator: " ↵ ")
             .trimmingCharacters(in: .whitespaces)
         var taken = 0
-        let shown = line.prefix(limit).prefix { taken += $0.isWide ? 2 : 1; return taken <= room }
+        let shown = line.prefix(limit).prefix { taken += $0.columns; return taken <= room }
         return shown.endIndex < line.endIndex ? String(shown) + "…" : line
     }
 

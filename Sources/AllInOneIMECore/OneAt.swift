@@ -165,7 +165,7 @@ public enum OneAt {
         if free, ai, let ask = offered(.question) { add(.write(ask)) }
         if !free, isQuestion(text), ai, let ask = offered(.question), !input.named.contains(ask) { add(.write(ask)) }
         if !free, other, ai, let translate = offered(.translate), !input.named.contains(translate) { add(.write(translate)) }
-        let named = Set(input.named.map(\.name))
+        let named = Set((input.named.map(Action.command) + byWords + exact).compactMap { $0.command?.name })
         writingActions(input, other: other || free).filter { !named.contains($0.name) }.forEach { add(.write($0)) }
         if ai, let ask = offered(.question), !named.contains(ask.name) { add(.write(ask)) }
         return arranged(rows, files: unlisted(input.files, after: Array(instant)).prefix(openLimit), input)

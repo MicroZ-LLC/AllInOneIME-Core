@@ -2,11 +2,11 @@ import Foundation
 
 public struct PanelPresenter {
     public static func withTrigger(_ text: String, _ trigger: String) -> String {
-        guard trigger != "@" else { return text }
+        guard trigger != "@", let commandAt else { return text }
         return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: trigger))
     }
 
-    private static let commandAt = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.])(?<!://\S{0,300})@(?=[A-Za-z])"#)
+    private static let commandAt = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.])(?<!://\S{0,300})@(?=[A-Za-z])"#)
 
     public var config: Config
     public var language: String

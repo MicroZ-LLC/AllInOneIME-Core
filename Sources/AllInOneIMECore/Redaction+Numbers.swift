@@ -111,7 +111,7 @@ extension Redaction {
     private static func endsADateOrClock(_ number: Number, in units: [UInt16]) -> Bool {
         let start = number.range.location
         guard start > 1, number.firstLineEnd - start <= 2, (0x30...0x39).contains(units[start - 2]) else { return false }
-        return [0x3A, 0x2F, 0xFF1A].contains(units[start - 1])
+        return [0x3A, 0x2F, 0xFF1A, 0x70B9, 0x9EDE].contains(units[start - 1])
     }
 
     private static func written(_ units: ArraySlice<UInt16>) -> String { String(decoding: units, as: UTF16.self) }

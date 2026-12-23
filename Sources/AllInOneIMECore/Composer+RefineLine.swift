@@ -60,6 +60,7 @@ extension Composer {
             if let text = event.printableText { appendRefine(text) }
             return [.showPanel]
         }
+        forgetDigitNotBeforeTheMark(event)
         let handled = engine.processKey(key.keycode, mask: key.mask)
         if let committed = engine.takeCommit(), !committed.isEmpty { appendRefine(apartInDraft(committed)) }
         engineState = engine.snapshot()

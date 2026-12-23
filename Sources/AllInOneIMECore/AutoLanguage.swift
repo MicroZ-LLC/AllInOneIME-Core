@@ -53,10 +53,10 @@ public enum AutoLanguage {
         return french ? Language.of(tail, french: true) : .english
     }
 
-    static func looksLikeCode(_ text: String) -> Bool {
+    static func looksLikeCode(_ text: String, least: Int = 1) -> Bool {
         let marks = text.filter { "{}[]();=<>\\_$#*`|&^~".contains($0) }.count
         let letters = text.filter { !$0.isWhitespace }.count
-        return letters > 0 && marks * 8 > letters
+        return marks >= least && marks * 8 > letters
     }
 
     static func isAddressOrPath(_ word: Substring) -> Bool {
