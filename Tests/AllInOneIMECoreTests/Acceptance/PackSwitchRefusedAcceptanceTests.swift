@@ -81,6 +81,55 @@ struct PackSwitchRefusedAcceptanceTests {
         #expect(rig.version == "1.0.0")
     }
 
+    private func rigThatRefusedTwo(by caller: PackSwitchRig.Caller = .silentUpdate) async throws -> (PackSwitchRig, [PackSwitchRig.Offer]) {
+        let rig = try PackSwitchRig(), refused = try await [rig.refuse("1.1.0"), rig.publish("1.2.0")]
+        try rig.offer(refused)
+        rig.shell.answers(true, false)
+        #expect(try await rig.update(by: caller, hours: 7) == false)
+        #expect(rig.look == "live 1.0.0, refused 1.2.0", "the control")
+        rig.shell.startAgain()
+        return (rig, refused)
+    }
+
+    @Test(arguments: PackSwitchRig.Caller.allCases)
+    func everyVersionThatDidNotTypeStaysRefusedWhateverIsOfferedLater(theSecondIsRefusedBy caller: PackSwitchRig.Caller) async throws {
+        let (rig, refused) = try await rigThatRefusedTwo(by: caller), third = try rig.publish("1.3.0")
+        defer { rig.cleanUp() }
+        try rig.offer(refused + [third])
+        rig.breakArchive(of: third)
+        #expect(try await rig.run(hours: 14) == .failed)
+        rig.breakIndex()
+        #expect(try await rig.run(hours: 21) == .failed)
+        rig.shell.startAgain()
+        var sameAsTheFirst = refused[0]
+        sameAsTheFirst.version = "1.1"
+        for (hours, offers) in [(28.0, refused), (35, [refused[0]]), (42, [sameAsTheFirst]), (49, refused)] {
+            try rig.offer(offers)
+            #expect(try await rig.run(hours: hours) == .upToDate, "\(offers.map(\.version)) after \(hours) hours")
+        }
+        #expect(rig.shell.count(.archive) == 0 && rig.shell.count(.types) == 0 && rig.holds(rig.old), "\(rig.look), \(rig.shell.diary)")
+        #expect(try await rig.click() == rig.installed(refused[1]), "a click tries it again")
+        #expect(rig.look == "live 1.2.0")
+    }
+
+    @Test func whatWasRefusedIsForgottenWhenNothingNewerIsOffered() async throws {
+        let (rig, refused) = try await rigThatRefusedTwo()
+        defer { rig.cleanUp() }
+        try rig.offer(PackSwitchRig.Offer(version: "1.0.0"))
+        #expect(try await rig.run(hours: 14) == .upToDate)
+        #expect(rig.look == "live 1.0.0" && rig.names == ["zh-pinyin"], "\(rig.names)")
+        try rig.offer(refused[0])
+        #expect(try await rig.run(hours: 21) == .installed(rig.installed(refused[0])), "it is a new version again")
+    }
+
+    @Test func whatWasRefusedIsForgottenWhenANewerVersionTypes() async throws {
+        let (rig, refused) = try await rigThatRefusedTwo(), third = try rig.publish("1.3.0")
+        defer { rig.cleanUp() }
+        try rig.offer(refused + [third])
+        #expect(try await rig.run(hours: 14) == .installed(rig.installed(third)))
+        #expect(rig.look == "live 1.3.0" && rig.names == ["zh-pinyin"], "\(rig.names)")
+    }
+
     @Test func whatAClickRefusedIsNotTriedByTheSilentUpdate() async throws {
         let rig = try PackSwitchRig()
         defer { rig.cleanUp() }

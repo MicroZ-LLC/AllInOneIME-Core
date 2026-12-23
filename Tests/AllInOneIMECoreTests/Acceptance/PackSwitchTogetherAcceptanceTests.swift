@@ -114,23 +114,90 @@ struct PackSwitchTogetherAcceptanceTests {
         #expect(!rig.store.settle(rig.pack) && rig.version == "1.1.0")
     }
 
+    private func leavesTheTrialAlone(_ rig: PackSwitchRig, _ other: PackSwitchRecorder) async {
+        await PackSwitchRig.letOthersRun(turns: 50_000) { rig.shell.count(.swap) > 1 || !other.diary.isEmpty }
+        #expect(rig.look == "live 1.1.0, spare 1.0.0, refused 1.1.0" && rig.shell.count(.swap) == 1 && other.diary == [], "\(other.diary)")
+    }
+
     @Test(arguments: [true, false])
-    func aClickWhileTheNewPackIsLiveOnTrialLeavesOneWholePack(itTypes: Bool) async throws {
+    func aClickWhileTheNewPackIsLiveOnTrialWaitsForItsEnd(itTypes: Bool) async throws {
         let (rig, other) = try rigAndOther()
         defer { rig.cleanUp() }
         let new = try rig.offerNew("1.1.0"), click = Locked<Click?>(initialState: nil)
         rig.shell.answers(true, itTypes)
         let app = try app(rig, whileItAsks: Self.withTheNewPack) {
-            let started = await clickUntilItIsUnpacked(rig, other)
-            click.withLock { $0 = started }
-            #expect(other.diary == [], "nothing is asked for the click during the trial")
+            click.withLock { $0 = Click { try await rig.click(app: other.app()) } }
+            await leavesTheTrialAlone(rig, other)
         }
         #expect(try await rig.update(by: .silentUpdate, app: app) == itTypes)
         let clicked = await click.withLock { $0 }?.result
-        let isIn = itTypes || (try? clicked?.get()) != nil
-        #expect(rig.look == (isIn ? "live 1.1.0" : "live 1.0.0, refused 1.1.0") && rig.holds(isIn ? new.files : rig.old))
-        #expect(rig.names == (isIn ? [] : [rig.recordName]) + ["zh-pinyin"], "\(rig.names)")
+        if itTypes {
+            #expect(throws: LanguagePackError.noNewerVersion(rig.pack.id)) { try clicked?.get() }
+        } else {
+            #expect(try clicked?.get() == rig.installed(new), "a click tries what the silent update refused")
+        }
+        #expect(rig.look == "live 1.1.0" && rig.holds(new.files) && rig.names == ["zh-pinyin"], "\(rig.names)")
         #expect(!rig.store.settle(rig.pack))
+    }
+
+    @Test(arguments: [true, false])
+    func aSilentUpdateWhileTheNewPackOfAClickIsLiveOnTrialWaitsForItsEnd(itTypes: Bool) async throws {
+        let (rig, other) = try rigAndOther()
+        defer { rig.cleanUp() }
+        let new = try rig.offerNew("1.1.0"), silent = Locked<Task<LanguagePackAutoUpdate.Outcome, any Error>?>(initialState: nil)
+        rig.shell.answers(true, itTypes)
+        let app = try app(rig, whileItAsks: Self.withTheNewPack) {
+            silent.withLock { $0 = Task { try await rig.run(hours: 7, app: other.app()) } }
+            await leavesTheTrialAlone(rig, other)
+        }
+        #expect(try await rig.update(by: .click, app: app) == itTypes)
+        #expect(try await silent.withLock { $0 }?.value == .upToDate)
+        #expect(rig.shell.count(.swap) == (itTypes ? 1 : 2) && other.diary == [], "one trial, one way back: \(rig.shell.diary), \(other.diary)")
+        #expect(rig.look == (itTypes ? "live 1.1.0" : "live 1.0.0, refused 1.1.0") && rig.holds(itTypes ? new.files : rig.old))
+    }
+
+    @Test(arguments: [true, false])
+    func aWayBackThatFailedInAClickIsMadeByTheReadySilentUpdateBeforeItsTrial(itTypes: Bool) async throws {
+        let (rig, other) = try rigAndOther()
+        defer { rig.cleanUp() }
+        let new = try rig.offerNew("1.2.0"), bad = try rig.publish("1.1.0"), diary = Locked<[String]>(initialState: [])
+        rig.shell.types(only: ["1.0.0"] + (itTypes ? ["1.2.0"] : []))
+        other.types(only: "1.0.0")
+        rig.shell.on(.swap, 2) { throw CocoaError(.fileWriteUnknown) }
+        let app = try app(rig, duringQuiet: 2, itWaited: false) {
+            try rig.offer(bad)
+            await #expect(throws: LanguagePackError.doesNotType(rig.pack.id)) { try await rig.click(app: other.app()) }
+            #expect(rig.look == "live 1.1.0, spare 1.0.0, refused 1.1.0", "the control")
+            diary.withLock { $0 = rig.shell.diary }
+        }
+        #expect(try await rig.run(app: app) == (itTypes ? .installed(rig.installed(new)) : .failed))
+        #expect(Array(rig.shell.diary.dropFirst(diary.withLock { $0.count })) == Self.wayBackThenTrial(typing: itTypes))
+        #expect(rig.look == (itTypes ? "live 1.2.0" : "live 1.0.0, refused 1.2.0") && rig.holds(itTypes ? new.files : rig.old))
+    }
+
+    @Test(arguments: [true, false])
+    func aWayBackThatFailedInTheSilentUpdateIsMadeByTheReadyClickBeforeItsTrial(itTypes: Bool) async throws {
+        let (rig, other) = try rigAndOther()
+        defer { rig.cleanUp() }
+        _ = try rig.offerNew("1.1.0")
+        let new = try rig.publish("1.2.0"), click = Locked<Click?>(initialState: nil)
+        rig.shell.types(only: "1.0.0")
+        other.types(only: ["1.0.0"] + (itTypes ? ["1.2.0"] : []))
+        rig.shell.on(.swap, 2) { throw CocoaError(.fileWriteUnknown) }
+        let app = try app(rig, whileItAsks: Self.withTheOldPack) {
+            try rig.offer(new)
+            let started = await clickUntilItIsUnpacked(rig, other)
+            click.withLock { $0 = started }
+        }
+        #expect(try await rig.run(app: app) == .failed)
+        let clicked = await click.withLock { $0 }?.result
+        #expect((try? clicked?.get()) == (itTypes ? rig.installed(new) : nil))
+        #expect(other.diary == Self.wayBackThenTrial(typing: itTypes).filter { $0 != "swap" })
+        #expect(rig.look == (itTypes ? "live 1.2.0" : "live 1.0.0, refused 1.2.0") && rig.holds(itTypes ? new.files : rig.old))
+    }
+
+    private static func wayBackThenTrial(typing itTypes: Bool) -> [String] {
+        ["swap", "reload 1.0.0", "types 1.0.0", "swap", "reload 1.2.0", "types 1.2.0"] + (itTypes ? [] : ["swap", "reload 1.0.0"])
     }
 
     @Test func aPackRemovedAndDownloadedAgainDuringATrialIsKept() async throws {

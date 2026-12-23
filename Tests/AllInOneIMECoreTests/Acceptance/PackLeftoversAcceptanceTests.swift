@@ -84,6 +84,7 @@ struct PackLeftoversAcceptanceTests {
         let live: String, spare: String
         var target: String?
         var refused: Bool?
+        var refusedBefore: [String]?
         var hasRecord = true
         let movesBack: Bool
     }
@@ -96,6 +97,12 @@ struct PackLeftoversAcceptanceTests {
         Start(testDescription: "a refusal of the spare itself", live: "1.0.0", spare: "1.1.0", target: "1.1.0", refused: true, movesBack: false),
         Start(testDescription: "a refusal of a higher version", live: "1.1.0", spare: "1.0.0", target: "1.2.0", refused: true, movesBack: false),
         Start(testDescription: "a refusal of no version", live: "1.1.0", spare: "1.0.0", refused: true, movesBack: false),
+        Start(testDescription: "the live version was refused before a higher one", live: "1.1.0", spare: "1.0.0", target: "1.2.0", refused: true,
+              refusedBefore: ["1.1.0"], movesBack: true),
+        Start(testDescription: "the live version was refused before a failed download", live: "1.1.0", spare: "1.0.0", target: "1.2.0",
+              refusedBefore: ["1.0.5", "1.1.0"], movesBack: true),
+        Start(testDescription: "only other versions were refused before", live: "1.1.0", spare: "1.0.0", target: "1.3.0", refused: true,
+              refusedBefore: ["1.0.5", "1.2.0"], movesBack: false),
     ]
 
     @Test(arguments: starts)
@@ -105,7 +112,7 @@ struct PackLeftoversAcceptanceTests {
         try FileManager.default.moveItem(at: rig.store.folder(rig.pack), to: PackSwitchRig.spare(rig.pack, in: rig.store))
         let live = try PackSwitchRig.files(rig.pack, start.live)
         try rig.putInstalled(live, version: start.live)
-        if start.hasRecord { try rig.keep(target: start.target, refused: start.refused) }
+        if start.hasRecord { try rig.keep(target: start.target, refused: start.refused, refusedBefore: start.refusedBefore) }
         let record = rig.record
 
         #expect(rig.store.settle(rig.pack) == start.movesBack)
@@ -122,7 +129,7 @@ struct PackLeftoversAcceptanceTests {
         let live = rig.store.folder(rig.pack), spare = PackSwitchRig.spare(rig.pack, in: rig.store)
         try FileManager.default.moveItem(at: live, to: spare)
         try rig.putInstalled(try PackSwitchRig.files(rig.pack, start.live), version: start.live)
-        if start.hasRecord { try rig.keep(target: start.target, refused: start.refused) }
+        if start.hasRecord { try rig.keep(target: start.target, refused: start.refused, refusedBefore: start.refusedBefore) }
         for folder in [live, spare] { try PackSwitchRig.setChanged(folder, to: rig.start - 30 * Self.day) }
 
         let lastDeployment = Date()

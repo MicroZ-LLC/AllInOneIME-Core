@@ -92,7 +92,9 @@ struct PackSwitchRig: Sendable {
                      installedSize: installedSize)
     }
 
-    func offer(_ offers: Offer...) throws {
+    func offer(_ offers: Offer...) throws { try offer(offers) }
+
+    func offer(_ offers: [Offer]) throws {
         let packs = offers.map { offer in
             var entry: [String: Any] = ["id": pack.id, "version": offer.version, "minAppVersion": offer.minAppVersion, "url": offer.url,
                                         "sha256": offer.sha256, "size": offer.size]
@@ -154,9 +156,10 @@ struct PackSwitchRig: Sendable {
 
     enum Caller: String, CaseIterable, Sendable { case silentUpdate, click }
 
-    func update(by caller: Caller, app: LanguagePackShell? = nil) async throws -> Bool {
+    @discardableResult
+    func update(by caller: Caller, hours: Double = 0, app: LanguagePackShell? = nil) async throws -> Bool {
         if caller == .click { return (try? await click(app: app)) != nil }
-        guard case .installed = try await run(app: app) else { return false }
+        guard case .installed = try await run(hours: hours, app: app) else { return false }
         return true
     }
 
@@ -244,10 +247,11 @@ extension PackSwitchRig {
         LanguagePackRecord(id: pack.id, version: offer.version, source: .library, sha256: offer.sha256)
     }
 
-    func keep(target: String?, failures: Int = 1, refused: Bool? = nil, hoursAgo: Double = 7) throws {
+    func keep(target: String?, failures: Int = 1, refused: Bool? = nil, refusedBefore: [String]? = nil, hoursAgo: Double = 7) throws {
         var record: [String: Any] = ["failures": failures, "failed": (start - hoursAgo * Self.hour).timeIntervalSinceReferenceDate]
         if let target { record["target"] = target }
         if let refused { record["refused"] = refused }
+        if let refusedBefore { record["refusedBefore"] = refusedBefore }
         try JSONSerialization.data(withJSONObject: record).write(to: store.directory.appendingPathComponent(recordName))
     }
 

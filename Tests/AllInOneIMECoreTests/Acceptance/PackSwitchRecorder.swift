@@ -17,6 +17,7 @@ final class PackSwitchRecorder: Sendable {
         var watcher: (@Sendable (PackSwitchCall, String) -> Void)?
         var waits: Set<Int> = []
         var answers: [Bool] = []
+        var typing: Set<String>?
         var config: Config? = .fresh
         var free: @Sendable () -> Int64? = { nil }
         var foldersAsked: [Bool] = []
@@ -45,6 +46,10 @@ final class PackSwitchRecorder: Sendable {
     func answers(_ answers: Bool...) { self.answers(answers) }
 
     func answers(_ answers: [Bool]) { state.withLock { $0.answers = answers } }
+
+    func types(only versions: String...) { types(only: versions) }
+
+    func types(only versions: [String]) { state.withLock { $0.typing = Set(versions) } }
 
     func settings(_ config: Config?) { state.withLock { $0.config = config } }
 
@@ -80,8 +85,12 @@ final class PackSwitchRecorder: Sendable {
 
     func app(trial: Bool = true) -> LanguagePackShell {
         let types: @Sendable () async -> Bool = { [self] in
-            note(.types, live())
-            return state.withLock { $0.answers.isEmpty ? true : $0.answers.removeFirst() }
+            let version = live()
+            note(.types, version)
+            return state.withLock { state in
+                if let typing = state.typing { return typing.contains(version) }
+                return state.answers.isEmpty ? true : state.answers.removeFirst()
+            }
         }
         return LanguagePackShell(config: { [self] in
             note(.config)
