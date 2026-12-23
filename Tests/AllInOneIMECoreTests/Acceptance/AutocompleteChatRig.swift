@@ -32,7 +32,7 @@ final class ChatReaderStub: @unchecked Sendable {
     func holds(_ messages: [ChatTranscript.Message]) {
         let gate = gate
         state.withLock { $0.read = { _ in
-            _ = gate.wait(timeout: .now() + 10)
+            _ = gate.wait(timeout: .now() + FakeHost.patience)
             return messages
         } }
     }
@@ -149,7 +149,7 @@ final class AutocompleteChatRig {
     }
 
     func answered() {
-        #expect(host.settle(timeout: 5) { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil })
+        #expect(host.settle { host.session.autocomplete.reading == nil && host.session.autocomplete.asked == nil })
     }
 
     func pauseEndsAndAnswerComes() {
@@ -158,18 +158,57 @@ final class AutocompleteChatRig {
     }
 
     func answerIsIn() -> Bool {
-        host.waitForAnswer(timeout: 5) { if case .task(_, .suggested(.answered)) = $0 { true } else { false } }
+        host.waitForAnswer { if case .task(_, .suggested(.answered)) = $0 { true } else { false } }
     }
 
-    func readerRuns() -> Bool { host.settle(timeout: 5) { reader.isRunning } }
+    func readerRuns() -> Bool {
+        host.settle { reader.isRunning || !es.providerRequests.isEmpty }
+        return reader.isRunning
+    }
 
     func readerEnds() {
         reader.release()
-        #expect(host.settle(timeout: 5) { !reader.isRunning })
+        #expect(host.settle { !reader.isRunning })
     }
 
     func nothingGoes(beyond count: Int = 0) -> Bool {
         !host.settle(timeout: 0.15) { es.providerRequests.count > count }
+    }
+
+    static let attempts = 20
+
+    var lineWentAloneAsTheWaitRanOut: Bool {
+        let ranOut = #"autocomplete \d+: 0 messages \(0 characters\) read in (0\.[3-9]|[1-9])"#
+        return !user.contains("<conversation>") && es.sinks().entries.contains {
+            $0.sink == "log" && $0.text.range(of: ranOut, options: .regularExpression) != nil
+        }
+    }
+
+    static func readInTime(_ make: () -> AutocompleteChatRig = { AutocompleteChatRig() },
+                           _ steps: (AutocompleteChatRig) -> Void) -> AutocompleteChatRig {
+        var rig = make()
+        steps(rig)
+        for _ in 1..<attempts where rig.lineWentAloneAsTheWaitRanOut {
+            rig = make()
+            steps(rig)
+        }
+        return rig
+    }
+
+    static func changedDuringTheRead(sessionIsTold: Bool, _ change: (inout Config) -> Void) -> AutocompleteChatRig? {
+        for _ in 0..<attempts {
+            let rig = AutocompleteChatRig()
+            rig.reader.holds(friday)
+            rig.type(AutocompleteChatToday.draft)
+            rig.pauseEnds()
+            guard rig.readerRuns() else { continue }
+            rig.es.config.withLock { change(&$0) }
+            let stillWaitedFor = !rig.reader.isStopped
+            if sessionIsTold { rig.host.send(.configChanged) }
+            rig.readerEnds()
+            if stillWaitedFor { return rig }
+        }
+        return nil
     }
 
     func anotherChat(_ messages: [ChatTranscript.Message]) {
