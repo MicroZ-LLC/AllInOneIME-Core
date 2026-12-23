@@ -503,7 +503,7 @@ extension WeekStats {
             return topCommands.map { command in
                 guard hideOwnCommandNames, command.source == .own else {
                     return ShareCommand(id: command.id, source: command.source, count: command.count,
-                                        displayName: UIText.commandTrigger + command.id, isHidden: false)
+                                        displayName: UIText.commandPrefix + command.id, isHidden: false)
                 }
                 own += 1
                 return ShareCommand(id: command.id, source: command.source, count: command.count,

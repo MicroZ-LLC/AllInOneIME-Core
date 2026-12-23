@@ -330,53 +330,6 @@
         }
       }
     },
-    " · 90%% within %@ ms" : {
-      "comment" : " · 九成在 %@ ms 内",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90 %% innerhalb von %@ ms"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · el 90 %% en menos de %@ ms"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90 %% en moins de %@ ms"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%% が %@ ms 以内"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%%가 %@ms 이내"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%% em até %@ ms"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 九成在 %@ ms 內"
-          }
-        }
-      }
-    },
     " · ends in %@" : {
       "comment" : " · 结尾 %@",
       "localizations" : {
@@ -24139,49 +24092,49 @@
         }
       }
     },
-    "Continue in Claude or another AI" : {
-      "comment" : "在 Claude 或别的 AI 里接着聊",
+    "Continue in another AI" : {
+      "comment" : "在别的 AI 里接着聊",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Claude oder einer anderen KI fortsetzen"
+            "value" : "In einer anderen KI fortsetzen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuar en Claude u otra IA"
+            "value" : "Continuar en otra IA"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuer dans Claude ou une autre IA"
+            "value" : "Continuer dans une autre IA"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ClaudeなどのAIで続ける"
+            "value" : "ほかのAIで続ける"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude 또는 다른 AI에서 이어 가기"
+            "value" : "다른 AI에서 이어 가기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuar no Claude ou em outra IA"
+            "value" : "Continuar em outra IA"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Claude 或其他 AI 中繼續"
+            "value" : "在其他 AI 中繼續"
           }
         }
       }
@@ -42678,6 +42631,53 @@
         }
       }
     },
+    "On the selection: “%@” (1 character)" : {
+      "comment" : "对选中的文字：“%@”（1 字）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Auswahl: „%@“ (1 Zeichen)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre la selección: “%@” (1 carácter)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur la sélection : « %@ » (1 caractère)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したテキスト：「%@」（1文字）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 영역에 적용: “%@” (1자)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na seleção: “%@” (1 caractere)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "針對選取的文字：「%@」（1 個字元）"
+          }
+        }
+      }
+    },
     "On: choose it again to turn it off" : {
       "comment" : "已开：再选一次就关",
       "extractionState" : "stale",
@@ -59950,7 +59950,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Polish"
+            "value" : "Polished"
           }
         },
         "es" : {
@@ -62832,6 +62832,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網址必須以 https:// 開頭"
+          }
+        }
+      }
+    },
+    "The agent command's agent (%@)" : {
+      "comment" : "agent 命令用的 agent（%@）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent des Befehls agent (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El agente del comando agent (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent de la commande agent (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent コマンドのエージェント（%@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent 명령의 에이전트 (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agente do comando agent (%@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent 指令用的 agent（%@）"
           }
         }
       }

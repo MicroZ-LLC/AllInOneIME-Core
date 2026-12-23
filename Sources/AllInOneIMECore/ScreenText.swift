@@ -185,19 +185,23 @@ public struct ChatTranscript: Equatable, Sendable {
 
     static func isTime(_ text: String) -> Bool { text.count <= 24 && isTimeShaped(text) }
 
+    private static let clockOrDate = LinePattern(#"\d{1,2}[:：]\d{2}|\d{1,4}[/.\-年月]\d{1,2}"#)
+    private static let dayWord = LinePattern(
+        dayWords.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|"))
+    private static let onlyTimeMarks = LinePattern(#"\A[\d:：/.\-,年月日号\s]*\z"#)
+
     private static func isTimeShaped(_ text: String) -> Bool {
-        var rest = text.lowercased()
-        let hasClock = rest.range(of: #"\d{1,2}[:：]\d{2}"#, options: .regularExpression) != nil
-        let hasDate = rest.range(of: #"\d{1,4}[/.\-年月]\d{1,2}"#, options: .regularExpression) != nil
-        for word in dayWords.sorted(by: { $0.count > $1.count }) { rest = rest.replacingOccurrences(of: word, with: " ") }
-        let wordOnly = rest.trimmingCharacters(in: .whitespaces).isEmpty
-        rest = rest.replacingOccurrences(of: #"[\d:：/.\-,年月日号\s]"#, with: "", options: .regularExpression)
-        return rest.isEmpty && (hasClock || hasDate || wordOnly && text.count >= 2)
+        let lowered = text.lowercased()
+        let rest = dayWord.blanked(in: lowered)
+        guard onlyTimeMarks.isIn(rest) else { return false }
+        return clockOrDate.isIn(lowered) || rest.trimmingCharacters(in: .whitespaces).isEmpty && text.count >= 2
     }
 
     static let dayWords: [String] = [
         "今天", "昨天", "前天", "上午", "下午", "中午", "晚上", "凌晨", "早上", "傍晚", "星期一", "星期二", "星期三", "星期四",
         "星期五", "星期六", "星期日", "星期天", "周一", "周二", "周三", "周四", "周五", "周六", "周日", "周天",
+        "午前", "午後", "昨日", "今日", "週一", "週二", "週三", "週四", "週五", "週六", "週日", "週天",
+        "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日",
         "today", "yesterday", "am", "pm", "a.m.", "p.m.", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
         "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
         "sep", "oct", "nov", "dec",

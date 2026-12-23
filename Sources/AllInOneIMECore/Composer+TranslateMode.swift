@@ -44,9 +44,8 @@ extension Composer {
         guard session != translateMode else { return [] }
         var effects: [Effect] = []
         if session == nil, inModeComposition, !draft.isEmpty || modeTranslating {
-            var text = draft
-            if !isLevelTwo, let engine, engine.snapshot().isComposing { text += engine.commitComposition() ?? "" }
-            effects = finish(committing: text, typed: text)
+            if !isLevelTwo, let engine, engine.snapshot().isComposing { insertIntoDraft(engine.commitComposition() ?? "") }
+            effects = finish(committing: draft, typed: draft)
         }
         translateMode = session
         return effects + [.updateMarkedText]

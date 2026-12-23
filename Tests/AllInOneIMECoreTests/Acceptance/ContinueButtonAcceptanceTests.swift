@@ -92,8 +92,14 @@ struct ContinueButtonAcceptanceTests {
 
     static func askedWithTheWindow(_ setup: Setup) throws -> Composer {
         let c = composer(setup)
+        try askAboutTheWindow(c)
+        return c
+    }
+
+    static func askAboutTheWindow(_ c: Composer) throws {
         c.commands = Command.catalog([])
         c.readsFrontContext = { true }
+        c.readsWindow = { true }
         _ = c.handleKeyDown(at)
         let typed = type("summarize this page", c)
         var pause: Int?, read: Int?
@@ -106,7 +112,6 @@ struct ContinueButtonAcceptanceTests {
         let withWindow: Bool
         if case .front? = c.attachment { withWindow = true } else { withWindow = false }
         try #require(withWindow && c.isQuestionChat && c.phase == .choosing, "the premise: asked with the window, \(c.phase)")
-        return c
     }
 
     static func panel(_ c: Composer, _ setup: Setup, _ language: String = "en") -> PanelModel {
@@ -262,7 +267,6 @@ struct ContinueButtonAcceptanceTests {
         let cases: [(Setup, Destination, String, [String])] = [
             (Setup(session: .claude), .claudeCode, "Claude Code", ["Claude Code"]),
             (Setup(session: .kiro, programs: ["kiro-cli"]), .kiroCLI, "Kiro CLI", ["agent kiro"]),
-            (Setup(session: .codex, programs: []), .claudeWeb, "Claude", ["open claude.ai with the text"]),
         ]
         for (setup, target, name, handed) in cases {
             let button = try Self.askedWithTheWindow(setup), list = try Self.askedWithTheWindow(setup)

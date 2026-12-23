@@ -55,8 +55,9 @@ extension InputSessionTests {
                 #expect(host.composer.selection == nil && !host.composer.draftInPanel && host.preedit == "@"
                         && host.composer.draft == "@", "\(host.app ?? "-"): \(host.composer.draft) \(host.preedit)")
             }
-            #expect(vault.panel?.rows.map(\.text) == terminal.panel?.rows.map(\.text) && vault.panel?.footer == terminal.panel?.footer,
-                    "the same list as a terminal's")
+            #expect(vault.panel?.rows.map(\.text) == terminal.panel?.rows.map(\.text), "the same list as a terminal's")
+            #expect(vault.panel?.footer == "⏎ do it · ↑↓ choose · Esc cancel, the selection stays"
+                    && terminal.panel?.footer.contains("the selection stays") == false, "\(vault.panel?.footer ?? "") \(terminal.panel?.footer ?? "")")
             vault.type("i")
             vault.press(FakeHost.tab)
             #expect(vault.composer.draftCommand == .improve && vault.composer.selection == nil && vault.document == "Recovery code: 4F2K-9QX1",

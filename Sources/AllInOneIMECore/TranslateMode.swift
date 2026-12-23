@@ -289,7 +289,8 @@ extension Converter {
         let stream = self.stream(redaction?.protect(request, sent: sent) ?? request, route)
         let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started)
         try Task.checkCancellation()
-        let parsed = Self.finalResult(text, stopReason: stopReason, output: nil, translations: [target])
+        let oneLine = !input.trimmingCharacters(in: .whitespacesAndNewlines).contains(where: \.isNewline)
+        let parsed = Self.finalResult(text, stopReason: stopReason, output: nil, translations: [target], ofOneLine: oneLine)
         let final = redaction?.restore(parsed) ?? parsed
         if !final.isEmpty, stopReason != "max_tokens" { cache.withLock { $0.set(key, final) } }
         continuation.yield(ConversionUpdate(result: final, rawText: text, isFinal: true, elapsed: elapsed(),

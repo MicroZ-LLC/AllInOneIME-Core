@@ -127,7 +127,7 @@ extension ChatTranscript {
 }
 
 extension Prompt {
-    public static let replyVersion = 6
+    public static let replyVersion = 7
 
     public static let replyWithoutContext = """
         There is no conversation this time, only what the user wants to say: write 3 different ways of saying it, each ready \
@@ -135,21 +135,39 @@ extension Prompt {
         that any is missing, and never mention tags.
         """
 
-    private static let replyContextTags = ["selected_text", "their_message", "screenshot", "window", "field_before_caret",
-                                           "field_after_caret", "page"]
+    static func holdsReplyContext(_ input: String) -> Bool { !replyPartsGiven(in: input).isEmpty }
 
-    static func holdsReplyContext(_ input: String) -> Bool {
-        replyContextTags.contains { input.contains("<\($0)>") }
+    private static func replyPartsGiven(in input: String) -> [(tag: String, meaning: String)] {
+        replyParts.filter { input.contains("<\($0.tag)>\n") }
     }
 
     public static let replyFollowUp = replyFollowUp(in: "window")
 
     static func replyFollowUp(in tag: String) -> String {
         "The latest message in <\(tag)> is the user's own: write 3 follow-ups to it, what "
-            + "the user would send next after it, not replies to the messages before it."
+            + "the user would send next after it, not replies to the messages before it. The user wrote it and nobody has "
+            + "answered yet: go on from it as its writer, never thank for it, confirm it or answer it."
     }
 
-    public static func replySystem(tone: AppTone, appClass: AppClass) -> String {
+    private static let replyParts: [(tag: String, meaning: String)] = [
+        ("selected_text", "text they selected"), ("their_message", "a message they copied"),
+        ("screenshot", "the conversation as read from a screenshot"),
+        ("window", "the text of the window they are typing in (the conversation or the page, read by the input method)"),
+        ("field_before_caret", "the text before their cursor"), ("field_after_caret", "the text after their cursor"),
+        ("page", "the web page they are on"),
+    ]
+
+    private static let replyScreenshotRule = """
+
+        - In <screenshot>, lines starting with "them:" are the other party's messages and "me:" the user's own \
+        messages; reply to the other party's latest. The screenshot text was read by OCR and may contain errors: read \
+        it charitably and don't copy its mistakes.
+        """
+
+    public static func replySystem(tone: AppTone, appClass: AppClass, input: String = "") -> String {
+        let given = replyPartsGiven(in: input)
+        let parts = given.map { ", <\($0.tag)> \($0.meaning)" }.joined()
+        let screenshotRule = given.contains { $0.tag == "screenshot" } ? replyScreenshotRule : ""
         let shape: String
         switch appClass {
         case .chat: shape = "Each reply is one short chat message, as people write in a chat app: no greeting or sign-off unless it fits."
@@ -159,10 +177,7 @@ extension Prompt {
         return """
             You are the reply assistant inside an input method. The user is answering someone, and wants replies they \
             could send as their own. The user's message gives what is known, in tags, nearest first: <intent> what the \
-            user wants to say (missing: answer sensibly on their behalf), <selected_text> text they selected, \
-            <their_message> a message they copied, <screenshot> the conversation as read from a screenshot, \
-            <window> the text of the window they are typing in (the conversation or the page, read by the input method), \
-            <field_before_caret> and <field_after_caret> the text around their cursor, <page> the web page they are on.
+            user wants to say (missing: answer sensibly on their behalf)\(parts).
 
             Write 3 different replies the user could send, each between <reply> and </reply>:
             <reply>first reply</reply>
@@ -177,10 +192,7 @@ extension Prompt {
             wording or approach, not in what the user wants.
             - Write in the language named in <reply_language>; without one, in the language the other party writes in. \
             The intent may ask for another language.
-            - \(tone.replyRule)
-            - In <screenshot>, lines starting with "them:" are the other party's messages and "me:" the user's own \
-            messages; reply to the other party's latest. The screenshot text was read by OCR and may contain errors: read \
-            it charitably and don't copy its mistakes.
+            - \(tone.replyRule)\(screenshotRule)
             - Keep names, numbers, dates, URLs and placeholders as they are.
             - Never claim what is not in the message or the context: no action done, nothing checked, booked or \
             confirmed, no fact the user didn't give (what <intent> says is given). Where something is unknown, write the reply without asserting it, \
@@ -220,8 +232,8 @@ extension Prompt {
         }
         let conversationTag = context.window != nil ? "window" : context.screenshot != nil ? "screenshot" : nil
         if let conversationTag, context.followUp { appendSeparator(); out += replyFollowUp(in: conversationTag) }
-        let undatedWindow = context.windowIsConversation && context.window.map(MessageDates.areUnread) == true
-        if undatedWindow || context.screenshot.map(MessageDates.areUnread) == true { appendSeparator(); out += undatedMessages }
+        let notes = [context.windowIsConversation ? context.window : nil, context.screenshot].compactMap { $0.flatMap(MessageDates.note) }
+        if let note = notes.contains(undatedMessages) ? undatedMessages : notes.first { appendSeparator(); out += note }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
                             ("screenshot", context.screenshot), ("window", context.window),
                             ("field_before_caret", context.field?.before),
@@ -256,7 +268,7 @@ extension Prompt {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         var out = typed.isEmpty ? "" : typed + "\n\n"
         out += screenshotRule + "\n"
-        if undatedChat { out += undatedMessages + "\n" }
+        if undatedChat { out += MessageDates.undatedNote(on: text) + "\n" }
         out += "<screenshot_text>\n"
         let start = (out as NSString).length
         let body = escaped(text)
@@ -280,7 +292,7 @@ extension Prompt {
 
     public static func replyRequest(input: String, tone: AppTone, appClass: AppClass, config: Config,
                                     turns: [Refinement.Turn] = []) -> ConverseRequest {
-        var system = replySystem(tone: tone, appClass: appClass)
+        var system = replySystem(tone: tone, appClass: appClass, input: input)
         if !holdsReplyContext(input) { system += "\n\n" + replyWithoutContext }
         if !turns.isEmpty { system += "\n\n" + replyRefineRules }
         var messages = [ConverseRequest.Message(role: "user", text: input)]

@@ -22,6 +22,7 @@ extension InputSession {
         if !goesOn { emit(.rowByKey) }
         emit(.commit(typed))
         lastTyped.forget()
+        lastTyped.caretOffsetRead.textPutIn()
         suggestionsBoundary()
         emit(.panel(composer.wantsPanel ? panelModel() : nil))
         return !goesOn

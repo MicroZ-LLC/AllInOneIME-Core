@@ -34,15 +34,15 @@ public final class InputSession {
     static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
     var log: CoreLog { Self.log }
 
-    private var engine: PinyinEngine?
+    private(set) var engine: PinyinEngine?
     var englishWords: EnglishWordsEngine?
-    private var englishWordsMadeOf: [String]?
-    private var selectedSchema: String?
+    var englishWordsMadeOf: [String]?
+    var selectedSchema: String?
     private var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
-    var appliedDefaultInput: Input?
+    var appliedDefaultInput: Input?, inputOfLostEngine: (input: Input, applied: Input?)?
     var startingCorrection = StartingCorrection()
-    private var deadKeys = DeadKeyComposer()
+    var deadKeys = DeadKeyComposer()
     var lastTyped = LastTyped()
     var autoLanguage = AutoLanguageField()
     var autocomplete = AutocompleteField()
@@ -138,10 +138,10 @@ public final class InputSession {
             switch event.bounded {
             case let .key(key, context):
                 keptDraftTypedIn(context)
-                handled = self.key(key, context)
+                handled = self.key(key, withoutDeletedText(context))
             case let .modifiers(change, context):
                 keptDraftBeforeModifiers(change, context)
-                handled = modifiers(change, context)
+                handled = modifiers(change, withoutDeletedText(context))
             case let .focus(info):
                 focusing(info) { focus(info) }
             case .blur:
@@ -167,7 +167,7 @@ public final class InputSession {
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
             case .openSettings: perform(composer.openSettings())
-            case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
+            case let .placeCaret(index): caretPlaced(at: index)
             case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
                 panelWheelAt = services.uptime()
@@ -194,8 +194,7 @@ public final class InputSession {
             case let .voice(update):
                 voiceHeard(update)
             case .configChanged:
-                settings(app: nil)
-                suggestionsSettingsChanged()
+                settingsChanged()
             case let .ghostNotShown(text):
                 autocompleteNotShown(text)
             case .close:
@@ -206,7 +205,7 @@ public final class InputSession {
                 tasks.close()
                 composer.forgetRecentLive()
                 noticeToken += 1
-                dropEngine()
+                dropEngine(forGood: true)
                 fieldLeft()
             }
         }
@@ -275,35 +274,32 @@ public final class InputSession {
 
     public func ensureEngine() -> [SessionOutput] { collect { ensureLevelOne() } }
 
-    public func dropEngine() {
+    public func dropEngine(forGood: Bool = false) {
+        rememberInput(of: engine, forGood: forGood)
         composer.engine = nil
-        engine = nil
-        englishWords = nil
-        selectedSchema = nil
+        (engine, englishWords, selectedSchema) = (nil, nil, nil)
     }
 
     func ensureLevelOne() {
         if let engine, services.engineIsValid(engine) {
             if englishWords == nil, !composer.isComposing, composer.primaryEngine === engine, services.englishDictionary() != nil {
                 composer.engine = levelOneEngine(engine)
-                settings(app: nil)
+                settingsOfEnglishWords()
             }
             return
         }
+        rememberInput(of: engine)
         switch services.levelOne() {
         case let .engine(fresh):
             engine = fresh
             selectedSchema = nil
             composer.pinyinScheme = .full
             composer.engine = levelOneEngine(fresh)
-            appliedDefaultInput = nil
-            settings(app: nil)
+            settingsOfNewEngine()
         case .starting:
             dropEngine()
         case .none:
-            engine = nil
-            englishWords = nil
-            selectedSchema = nil
+            (engine, englishWords, selectedSchema, inputOfLostEngine) = (nil, nil, nil, nil)
             if !(composer.primaryEngine is LatinEngine) {
                 composer.engine = LatinEngine()
                 appliedDefaultInput = nil
@@ -384,7 +380,7 @@ public final class InputSession {
 
     public func applySettings(app: String? = nil) -> [SessionOutput] { collect { settings(app: app) } }
 
-    private func settings(app: String?) {
+    func settings(app: String?) {
         let unwritten = services.unwrittenRemovals?()
         let config = services.loadSettings()
         let valid = services.suggestions.settingsValid()
@@ -397,15 +393,7 @@ public final class InputSession {
         (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         composer.typesResults = config.applying(app: app).typeOut
         (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
-        if let englishWords {
-            englishWords.fuzzyPinyin = config.fuzzyPinyin
-            let jargon = services.jargon(config)
-            let madeOf = EnglishWordsEngine.Words.madeOf(config, jargon: jargon)
-            if madeOf != englishWordsMadeOf {
-                englishWordsMadeOf = madeOf
-                englishWords.made = EnglishWordsEngine.Words.ahead(for: madeOf) ?? EnglishWordsEngine.Words(EnglishWords.offered(config, jargon: jargon))
-            }
-        }
+        if let englishWords { makeEnglishWords(englishWords, config) }
         takeRemovedCandidates(config.removedCandidates, unwritten: unwritten)
         selectPinyinScheme(config)
         if valid { learnHeldEnglishWords(config) }
@@ -425,10 +413,8 @@ public final class InputSession {
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
         (agentMessages, chatMessages) = (nil, nil)
-        composer.messages.startedInBackground = composer.messages.startedInBackground
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
-        composer.messages.codeNotRun = composer.messages.codeNotRun
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
+        composer.messages.startedInBackground = config.triggered(composer.messages.startedInBackground)
+        composer.messages.codeNotRun = config.triggered(composer.messages.codeNotRun)
         composer.messages.actionKeyName = UIText.words.name(config.actionKey, terms: terms)
         let notes = services.noteDestination(config.notes)
         UIText.noteDestinationName = notes.name
@@ -455,17 +441,6 @@ public final class InputSession {
             learningApplied()
         }
         emit(.keyboardLayout)
-    }
-
-    private func selectPinyinScheme(_ config: Config) {
-        let scheme = config.typedPinyin
-        guard let engine, scheme.schema != selectedSchema, !composer.isComposing else { return }
-        selectedSchema = scheme.schema
-        if (englishWords ?? engine).selectSchema(scheme.schema) {
-            composer.pinyinScheme = scheme
-        } else if scheme != .full {
-            log.notice("level one can't type with \(scheme.schema) yet: it types as before")
-        }
     }
 
     func codePack(_ config: Config) -> CodingLanguagePack? {
@@ -579,7 +554,7 @@ public final class InputSession {
         var wants: FieldContext.Parts = [.secure]
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
-        if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
+        if composer.draftInPanel || composer.selectionInTheWay, selectionReported != nil { wants.insert(.selectedRange) }
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
@@ -625,7 +600,7 @@ public final class InputSession {
         }
         secureNoticeShown = false
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
-        performBeforeKey(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
+        performBeforeKey(selectionReadEnds(before: event, context) + composer.voiceEnded(before: event))
         if let taken = autocompleteBeforeKey(event) { return taken }
         if let taken = clipboardTakesKey(event, context) { return taken }
         if let taken = suggestionsBeforeKey(event, context) { return taken }
@@ -733,7 +708,7 @@ public final class InputSession {
             wakePageIfAgent()
             warmModelAhead()
             prewarmQuestionSession()
-            if !composer.isComposing { replyWithPage = nil }
+            followPerformed(effects)
         }
         for effect in effects {
             switch effect {
@@ -950,7 +925,7 @@ public final class InputSession {
         func logged(_ command: Command) -> String { command.custom == nil || command.plugin != nil ? command.name : "custom" }
         let inner = plan.map { ", inside: " + $0.inner.map { "@" + logged($0.command) }.joined(separator: " ") } ?? ""
         log.notice("conversion \(id) started (\(input.count) chars\(command.map { ", @\(logged($0))" } ?? "")\(inner))")
-        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
+        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: composer.words(of: input, for: command), config: services.loadSettings()) {
             log.notice("conversion \(id): no language to translate into")
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return

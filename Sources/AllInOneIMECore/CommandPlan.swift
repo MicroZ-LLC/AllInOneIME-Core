@@ -25,7 +25,7 @@ public struct CommandPlan: Equatable, Sendable {
         command.kind == .snippet && command.snippet?.needs.contains(.input) != true
     }
 
-    public static func make(_ text: String, commands: [Command], trigger: Character = "@") -> CommandPlan {
+    public static func make(_ text: String, commands: [Command], trigger: Character? = "@") -> CommandPlan {
         let inners = Dictionary(commands.filter(canBeInner).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         var parts: [Part] = []
         var inner: [Inner] = []
@@ -35,7 +35,7 @@ public struct CommandPlan: Equatable, Sendable {
         while i < chars.count {
             let c = chars[i]
             let afterWordChar = i > 0 && chars[i - 1].isASCII && (chars[i - 1].isLetter || chars[i - 1].isNumber)
-            if c == trigger, !afterWordChar {
+            if let trigger, c == trigger, !afterWordChar {
                 var j = i + 1
                 while j < chars.count, chars[j].isASCII, chars[j].isLetter || j > i + 1 && chars[j].isNumber { j += 1 }
                 let name = String(chars[(i + 1)..<j]).lowercased()
@@ -109,7 +109,7 @@ public enum CommandPipelineError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case let .inner(name, message): return UIText.commandTrigger + "\(name): \(message)"
+        case let .inner(name, message): return UIText.commandPrefix + "\(name): \(message)"
         }
     }
 }

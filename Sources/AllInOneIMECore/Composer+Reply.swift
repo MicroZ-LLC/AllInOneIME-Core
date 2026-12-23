@@ -264,9 +264,9 @@ extension Composer {
             let t = InterfaceWords(language: language)
             let old = old.lowercased()
             guard !Command.off.contains(where: { $0.name == old }) else {
-                return t.tr("你自己的 @\(old) 改名为 @\(new)", "Your own @\(old) is now @\(new)")
+                return UIText.triggered(t.tr("你自己的 @\(old) 改名为 @\(new)", "Your own @\(old) is now @\(new)"))
             }
-            return t.tr("你自己的 @\(old) 改名为 @\(new)：@\(old) 现在是内置命令", "Your own @\(old) is now @\(new): @\(old) is built in")
+            return UIText.triggered(t.tr("你自己的 @\(old) 改名为 @\(new)：@\(old) 现在是内置命令", "Your own @\(old) is now @\(new): @\(old) is built in"))
         }
 
         public static func make(language: String, terms: PlatformTerms = Platform.current.terms) -> ReplyMessages {

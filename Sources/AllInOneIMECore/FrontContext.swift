@@ -34,6 +34,7 @@ public struct FrontContext: Equatable, Sendable {
     public var app: String
     public var source: Source
     public var yourName = ""
+    public var newestIsYours = false
 
     public init(app: String, source: Source) {
         self.app = app
@@ -84,11 +85,13 @@ public struct FrontContext: Equatable, Sendable {
     public func chip(_ t: InterfaceWords, limit: Int = ReplyContext.Limits.message) -> String {
         switch source {
         case let .conversation(_, _, rows):
-            let count = text(limit: limit).split(separator: "\n").count
+            let lines = text(limit: limit).split(separator: "\n").map(String.init)
             guard rows else {
+                let count = lines.count
                 guard count != 1 else { return t.tr("\(app)：对话，1 行", "\(app): conversation, 1 line") }
                 return t.tr("\(app)：对话，\(count) 行", "\(app): conversation, \(count) lines")
             }
+            let count = lines.filter { !MessageDates.isDateLine($0) }.count
             guard count != 1 else { return t.tr("\(app)：对话，1 条消息", "\(app): conversation, 1 message") }
             return t.tr("\(app)：对话，\(count) 条消息", "\(app): conversation, \(count) messages")
         case let .page(page):
@@ -143,7 +146,7 @@ public struct FrontContext: Equatable, Sendable {
         guard case let .conversation(_, read, _) = source else { return false }
         let messages = Self.lines(read)
         guard let last = messages.last else { return false }
-        if last.hasPrefix("me: "), messages.contains(where: { $0.hasPrefix("them: ") }) { return true }
+        if newestIsYours || last.hasPrefix("me: ") && messages.contains(where: { $0.hasPrefix("them: ") }) { return true }
         return Prompt.names(yourName).contains { name in
             guard let range = last.range(of: name, options: [.anchored, .caseInsensitive]) else { return false }
             return last[range.upperBound...].first.map { !$0.isLetter && !$0.isNumber } ?? true
@@ -252,7 +255,7 @@ extension Prompt {
             out += names.text + "\n"
         }
         let text = front.text(limit: limit)
-        if front.isConversation, MessageDates.areUnread(text) { out += undatedMessages + "\n" }
+        if front.isConversation, let note = MessageDates.note(on: text) { out += note + "\n" }
         out += "<front_window app=\""
         let appStart = (out as NSString).length
         let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")

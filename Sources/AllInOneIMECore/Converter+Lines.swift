@@ -26,11 +26,11 @@ extension Converter {
     static let maxOutputBytes = 32 * 1024
 
     static func finalResult(_ text: String, stopReason: String?, output: OutputLanguage? = .english,
-                            translations: [OutputLanguage] = []) -> ConversionResult {
+                            translations: [OutputLanguage] = [], ofOneLine: Bool = true) -> ConversionResult {
         guard stopReason == "max_tokens" else {
-            return CandidateParser.parse(text, isFinal: true, output: output, translations: translations)
+            return CandidateParser.parse(text, isFinal: true, output: output, translations: translations, ofOneLine: ofOneLine)
         }
-        var result = CandidateParser.parse(text, isFinal: false, output: output, translations: translations)
+        var result = CandidateParser.parse(text, isFinal: false, output: output, translations: translations, ofOneLine: ofOneLine)
         result.versions = result.versions.filter { $0.isComplete }
         result.translations = result.translations.filter { $0.line.isComplete }
         result.rewrites = result.rewrites.filter { $0.line.isComplete }

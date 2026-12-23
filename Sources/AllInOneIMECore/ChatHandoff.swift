@@ -40,9 +40,17 @@ public enum ChatHandoff {
 
     public static func maker(of config: Config) -> Maker? {
         switch config.provider {
-        case .anthropic, .hosted: return .anthropic
-        case .apple: return nil
+        case .anthropic: return .anthropic
+        case .apple, .hosted: return nil
         case .bedrock, .gemini, .openai: return maker(ofModel: config.settings(for: config.provider).model ?? "")
+        }
+    }
+
+    static func maker(ofSession agent: SessionAgent) -> Maker? {
+        switch agent {
+        case .claude, .kiro: return nil
+        case .codex: return .openai
+        case .antigravity: return .google
         }
     }
 
@@ -62,6 +70,17 @@ public enum ChatHandoff {
         }
     }
 
+    public static func installedDestination(picked: AgentKind, agent: (AgentKind) -> Bool, program: (String) -> Bool,
+                                            app: (String) -> Bool) -> Destination {
+        if agent(picked) { return Destination(agent: picked) }
+        if agent(.claude) { return .claudeCode }
+        if program("codex") { return .codexCLI }
+        if let other = [AgentKind.gemini, .kiro].first(where: agent) { return Destination(agent: other) }
+        let apps: [(String, Destination)] = [(claudeAppID, .claudeApp), (codexAppID, .codexApp), (chatGPTAppID, .chatgpt)]
+        return apps.first { app($0.0) }?.1 ?? .copy
+    }
+
+    public static let chatGPTAppID = "com.openai.chat"
     public static let claudeAppID = "com.anthropic.claudefordesktop"
     public static let codexAppID = "com.openai.codex"
     public static let codexArguments = ["codex", "--"]
@@ -120,10 +139,12 @@ public enum ChatHandoff {
                                 front: FrontContext? = nil, limit: Int = ReplyContext.Limits.message,
                                 hiding hide: (String) -> String = { $0 }, undatedChat: Bool = false) -> String {
         let selected = quoted("Selected text", selection.map(hide))
-        let shot = quoted("Screenshot text", screenshot.map(hide)).map { undatedChat ? $0 + "\n\n" + Prompt.undatedMessages : $0 }
+        let shotNote = undatedChat ? "\n\n" + (screenshot.map(MessageDates.undatedNote) ?? Prompt.undatedMessages) : ""
+        let shot = quoted("Screenshot text", screenshot.map(hide)).map { $0 + shotNote }
         let window = front.flatMap { front -> String? in
             let text = front.text(limit: limit)
-            let note = front.isConversation && MessageDates.areUnread(text) ? dataNote + " " + Prompt.undatedMessages : dataNote
+            let dates = front.isConversation ? MessageDates.note(on: text) : nil
+            let note = [dataNote, dates].compactMap { $0 }.joined(separator: " ")
             return quoted("Context (\(front.app): \(front.kind))", hide(text)).map { $0 + "\n\n" + note }
         }
         let blocks = [selected, shot, window].compactMap { $0 }

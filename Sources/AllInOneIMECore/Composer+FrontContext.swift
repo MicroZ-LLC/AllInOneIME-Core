@@ -170,7 +170,7 @@ extension Composer {
 
     func frontWanted(final: Bool, paused: Bool = false, text: String? = nil, untold: Bool = false) -> Bool {
         guard !draft.isEmpty, !replyState.frontDone, !replyState.frontRefused, attachment == nil, selection == nil,
-              !selectionPending, !isLevelTwo, voice == .off, frontTaken else { return false }
+              !selectionMayCome, !isLevelTwo, voice == .off, frontTaken else { return false }
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? frontRequest
         let replyPaused = paused || replyState.frontPaused == text
         guard !text.isEmpty || (final || replyPaused) && draftCommand == .reply,
@@ -196,7 +196,7 @@ extension Composer {
     }
 
     var frontRequest: String {
-        let text = draftCommand == nil ? String(draft.dropFirst(commandTrigger.count)) : sentText
+        let text = draftCommand == nil ? String(draft.dropFirst(commandTrigger.count)) : sentWords
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -215,6 +215,13 @@ extension Composer {
         if case .front? = attachment { attachment = nil }
         guard let value else { return }
         if inUse { attachment = .front(value) } else { replyState.frontAside = value }
+    }
+
+    func dropFrontForSelection() {
+        guard front != nil else { return }
+        (replyState.frontID, replyState.frontDone) = (nil, false)
+        (replyState.startWhenRead, replyState.frontHeld) = (false, false)
+        setFront(nil, inUse: false)
     }
 
     @discardableResult
@@ -245,7 +252,7 @@ extension Composer {
         attachAheadIfChosen()
         followFrontUse(final: true)
         guard case .front(.ready)? = attachment else { return typed }
-        if draftCommand?.kind == .convert { return FrontPointer.remainder(typed) }
+        if draftCommand?.kind == .convert { return keepingTheSecondName(of: typed, FrontPointer.remainder) }
         return FrontPointer.isOnlyPointer(typed) ? "" : typed
     }
 

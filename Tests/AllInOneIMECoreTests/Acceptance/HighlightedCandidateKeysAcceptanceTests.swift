@@ -334,7 +334,7 @@ struct HighlightedCandidateKeysAcceptanceTests {
         #expect(rig.world.reads == 0, "asked for the list \(rig.world.reads) times with the switch off")
         #expect(rig.host.document == "事实")
         rig.world.config.textReplacements = true
-        _ = rig.host.session.applySettings()
+        _ = rig.host.inInterface { rig.host.session.applySettings() }
         #expect(rig.world.reads == 0, "asked for the list as the switch turned on, before a composition")
         #expect(rig.type("shishi") == ["事实", Fake.phrase, "实施", "时事"])
         #expect(rig.world.reads == 1)

@@ -185,16 +185,15 @@ struct GearKeepsTextAcceptanceTests {
     }
 
     @Test(arguments: sentencesWithASpace, [true, false])
-    func theGearPutsNothingInWhenASpaceEndedTheRead(_ sentence: String, _ selected: Bool) async throws {
+    func theGearAfterASentenceWithASpaceWaitsForTheRead(_ sentence: String, _ selected: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let host = try hostReadingSelection(selected: selected, typed: sentence)
-            let (document, selection) = (host.document, host.selection)
-            try #require(!host.composer.selectionPending)
-            host.send(.openSettings)
-            expectSettingsOpenedOnce(host, document: document, "\(sentence), at once")
-            host.answerFieldReads()
-            expectSettingsOpenedOnce(host, document: document, "\(sentence), once read")
-            #expect(host.selection == selection, "\(sentence)")
+            try #require(host.composer.selectionPending)
+        }
+        if selected {
+            try await expectTheGearWaitsAndKeepsTheSelection(sentence)
+        } else {
+            try await expectTheGearWaitsAndLeavesTheSentence(sentence)
         }
     }
 
@@ -246,17 +245,25 @@ struct GearKeepsTextAcceptanceTests {
     }
 
     @Test(arguments: sentencesWithASpace, keysAfterTheGear)
-    func aKeyAfterTheGearPutsNothingInWhenASpaceEndedTheRead(_ sentence: String, _ key: KeyEvent) async throws {
+    func aKeyAfterTheGearAndASentenceWithASpaceTakesTheWaitingGearBack(_ sentence: String, _ key: KeyEvent) async throws {
         try await withInterfaceLanguage("en") {
-            for selected in [true, false] {
-                let host = try hostReadingSelection(selected: selected, typed: sentence)
-                let (document, selection) = (host.document, host.selection)
-                host.send(.openSettings)
-                host.press(key)
-                host.answerFieldReads()
-                expectSettingsOpenedOnce(host, document: document, "\(sentence), key \(key.keyCode), selected: \(selected)")
-                #expect(host.selection == selection, "\(sentence), key \(key.keyCode), selected: \(selected)")
-            }
+            let kept = try hostReadingSelection(selected: true, typed: sentence)
+            let (document, selection) = (kept.document, kept.selection)
+            kept.send(.openSettings)
+            kept.press(key)
+            kept.answerFieldReads()
+            expectSettingsOpenedOnce(kept, document: document, "\(sentence), key \(key.keyCode), selected")
+            #expect(kept.selection == selection, "\(sentence), key \(key.keyCode)")
+
+            let none = try hostReadingSelection(selected: false, typed: sentence)
+            none.send(.openSettings)
+            none.press(key)
+            #expect(none.document == Self.before + Self.after, "\(sentence), key \(key.keyCode), before the read lands: \(none.document)")
+            none.answerFieldReads()
+            let ends = key == FakeHost.escape
+            #expect(none.settingsOpened.isEmpty, "\(sentence), key \(key.keyCode): \(none.settingsOpened)")
+            #expect(none.document == Self.before + (ends ? "@" + sentence : "") + Self.after, "\(sentence), key \(key.keyCode): \(none.document)")
+            #expect(none.composer.isComposing != ends, "\(sentence), key \(key.keyCode): \(none.composer.draft)")
         }
     }
 
@@ -570,28 +577,43 @@ extension GearKeepsTextAcceptanceTests {
         }
     }
 
+    private func sceneAfterAShapeCodeTap(_ typed: (before: String, after: String), _ magicKey: MagicKey, selected: Bool,
+                                         _ note: String) throws -> Scene {
+        let scene = try scene(magicKey, told: selected ? .notEmpty : .empty, selected: selected, reads: true, chinese: true) {
+            $0.setOrder([Language.chinese, .english])
+            $0.shapeCode = "moqi"
+            $0.actionKey = .optionSpace
+        }
+        scene.type(typed.before)
+        try #require(scene.host.composer.selectionPending && scene.host.composer.engineState.isComposing, "\(note)")
+        scene.host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: 1))
+        scene.host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: 1.1))
+        try #require(scene.engine.keys.contains { $0.keycode == 0x60 }, "\(note): the tap typed no shape code")
+        try #require(scene.host.composer.selectionPending, "\(note): the tap ended the read")
+        scene.type(typed.after)
+        try #require(scene.engine.rawInput.count > 8, "\(note): \(scene.engine.rawInput)")
+        return scene
+    }
+
     @Test(arguments: [("zhongguoren", ""), ("yu", "zhongguoren")], [true, false])
-    func theGearPutsNothingInWhenAShapeCodeTapEndedTheRead(_ typed: (before: String, after: String), _ selected: Bool) async throws {
+    func theGearAfterAShapeCodeTapKeepsToTheOpenRead(_ typed: (before: String, after: String), _ selected: Bool) async throws {
         try await withInterfaceLanguage("en") {
             for magicKey in MagicKey.allCases {
                 let note = "\(typed), \(magicKey)"
-                let scene = try scene(magicKey, told: selected ? .notEmpty : .empty, selected: selected, reads: true, chinese: true) {
-                    $0.setOrder([Language.chinese, .english])
-                    $0.shapeCode = "moqi"
-                    $0.actionKey = .optionSpace
-                }
-                scene.type(typed.before)
-                try #require(scene.host.composer.selectionPending && scene.host.composer.engineState.isComposing, "\(note)")
-                scene.host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [.option, .rightOption], timestamp: 1))
-                scene.host.modifiers(ModifierChange(key: .modifier(.option, .right), modifiers: [], timestamp: 1.1))
-                try #require(scene.engine.keys.contains { $0.keycode == 0x60 }, "\(note): the tap typed no shape code")
-                try #require(!scene.host.composer.selectionPending, "\(note): the tap left the read open")
-                scene.type(typed.after)
-                try #require(scene.engine.rawInput.count > 8, "\(note): \(scene.engine.rawInput)")
+                let scene = try sceneAfterAShapeCodeTap(typed, magicKey, selected: selected, note)
                 try clickGear(scene)
-                expectNothingWentIn(scene, "\(note), at once")
-                scene.host.answerFieldReads()
-                expectNothingWentIn(scene, "\(note), once read")
+                guard !selected else {
+                    expectNothingWentIn(scene, "\(note), at once")
+                    scene.host.answerFieldReads()
+                    expectNothingWentIn(scene, "\(note), once read")
+                    continue
+                }
+                #expect(scene.host.document == scene.document && scene.host.settingsOpened.isEmpty, "\(note): the gear waits for the read")
+                let escaped = try sceneAfterAShapeCodeTap(typed, magicKey, selected: false, note)
+                escaped.host.press(FakeHost.escape, with: escaped.told)
+                for read in [scene, escaped] { read.host.answerFieldReads() }
+                #expect(escaped.host.document != escaped.document, "\(note): Esc leaves what was typed")
+                expectSettingsOpenedOnce(scene.host, document: escaped.host.document, "\(note), once read")
             }
         }
     }

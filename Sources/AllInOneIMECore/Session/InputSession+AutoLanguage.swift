@@ -36,6 +36,7 @@ extension InputSession {
     func autoLanguageFocused() {
         let carried = autoLanguage.carried
         autoLanguage = AutoLanguageField()
+        if carried, let start = inputOfLostEngine?.applied { inputOfLostEngine?.input = start }
         followBefore()
         guard autoLanguageApplies else { return }
         if carried, let start = appliedDefaultInput, start != composer.input, !composer.isComposing {
@@ -249,12 +250,17 @@ extension InputSession {
         autoLanguage.before = text.map { String($0.suffix(AutoLanguage.scanned)) }
     }
 
+    func caretPlaced(at index: Int) {
+        perform(composer.placeCaret(atIndex: index))
+        followBefore()
+    }
+
     func followBefore() {
         guard let englishWords else { return }
         englishWords.mixed.wants = { [weak self] in self?.wantsMixedSpace($0) ?? false }
         if !composer.draft.isEmpty || composer.isLevelTwo {
             englishWords.englishBefore = false
-            englishWords.spaceBefore = AutoLanguage.spaceBefore(after: composer.textBeforeTyping)
+            englishWords.spaceBefore = !composer.isInsideWord && AutoLanguage.spaceBefore(after: composer.textBeforeTyping)
         }
         guard !composer.isComposing else { return }
         let before = knownBefore

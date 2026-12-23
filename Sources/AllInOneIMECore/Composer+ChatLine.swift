@@ -6,7 +6,7 @@ extension Composer {
     public var refineSelection: Range<Int>? { refineEditor.selection }
 
     public var refineLineShown: (text: String, caret: Int, selection: Range<Int>?) {
-        refineEditor.shown(composing: engineState.isComposing ? engineState.preedit : nil)
+        refineEditor.shown(composing: engineState.isComposing ? apartInDraft(engineState.preedit) : nil)
     }
 
     func handleChatEditingKey(_ event: KeyEvent) -> Response? {

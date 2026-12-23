@@ -18,22 +18,27 @@ extension Composer {
         shiftPressedAt = nil
         optionPressed = nil
         voiceKeys.keyPressed()
-        if parkedForSelection != nil {
+        if let before = parkedForSelection, before != .settings {
             guard case let .key(event) = parked, event.key == .escape else { return }
         }
         parkedForSelection = parked
         if case let .row(row) = parked {
-            parkedOnRow = row
+            (parkedOnRow, parkedRowChosen) = (row, true)
         } else {
-            let rows = oneAtRows
-            parkedOnRow = rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted] : nil
+            (parkedOnRow, parkedRowChosen) = (rowOfTheKey(), oneAtHighlightMoved)
         }
+    }
+
+    private func rowOfTheKey() -> OneAt.Action? {
+        let rows = oneAt == nil ? questionAskRows : oneAtRows
+        guard let place = oneAt == nil ? questionAskHighlighted : oneAtHighlighted, rows.indices.contains(place) else { return nil }
+        return keyedRow(rows[place]) ?? (rows[place] == .askFront ? .write(.question) : rows[place])
     }
 
     func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
         guard selectionPending, draft.hasPrefix(commandTrigger), !isIdleMagicChord(event) else { return nil }
-        guard oneAt != nil else { return .settles }
-        let kind = readKind(of: returnForCommandDraft(event))
+        let key = returnForCommandDraft(event)
+        let kind = oneAt != nil ? readKind(of: key) : commandReadKind(of: key)
         return parkedForSelection == nil || parkedCanBeTakenBack || kind == .parks ? kind : .settles
     }
 
@@ -48,6 +53,7 @@ extension Composer {
         case .arrow(.up), .arrow(.down): listsKey = modifiers.isEmpty
         default: listsKey = false
         }
+        if typedTextIsEnough, parkedKeyDoesRow(event) { return .settles }
         if isActionKey(event) { return .parks }
         switch event.key {
         case .backspace, .arrow(.up), .arrow(.down):
@@ -55,10 +61,74 @@ extension Composer {
         case .enter, .keypadEnter, .escape, .tab:
             return listsKey ? .parks : .settles
         default:
-            guard modifiers.subtracting(.shift).isEmpty, let text = event.printableText, !text.isEmpty,
-                  text.allSatisfy({ $0.isLetter || $0.isNumber || typesZhuyin && PinyinScheme.zhuyinInitials.contains($0) }) else { return .settles }
+            guard let text = plainText(of: event), !lone || event.isDeadKey || text.allSatisfy(startsSentence) else { return .settles }
             return .edits
         }
+    }
+
+    private func commandReadKind(of event: KeyEvent) -> SelectionReadKey {
+        guard commandTakesSelection else { return .settles }
+        if placesPick(event) && questionRowsByPlace > 0 || worksInSecondList(event) { return .edits }
+        if isActionKey(event) || spaceStarts(event) { return typedTextIsEnough ? .settles : .parks }
+        let bare = event.modifiers.subtracting(.capsLock).isEmpty
+        switch event.key {
+        case .enter, .keypadEnter: return bare && !typedTextIsEnough ? .parks : .settles
+        case .backspace: return bare ? .edits : .settles
+        default: return plainText(of: event) == nil ? .settles : .edits
+        }
+    }
+
+    private func worksInSecondList(_ event: KeyEvent) -> Bool {
+        guard oneAt == nil, let query = paletteQuery else { return false }
+        let plain = event.modifiers.subtracting([.capsLock, .shift]).isEmpty
+        switch event.key {
+        case .enter, .keypadEnter, .tab, .escape, .arrow(.up), .arrow(.down): return plain
+        case .space where plain: return !query.isEmpty
+        default: return isActionKey(event)
+        }
+    }
+
+    private func plainText(of event: KeyEvent) -> String? {
+        guard event.modifiers.subtracting([.capsLock, .shift, .option]).isEmpty else { return nil }
+        return event.composed ?? event.printableText
+    }
+
+    var typedTextIsEnough: Bool {
+        if oneAt != nil {
+            let rows = oneAtRows
+            guard rows.indices.contains(oneAtHighlighted), case .value = rows[oneAtHighlighted] else { return false }
+            return true
+        }
+        guard let kind = draftCommand?.kind, [.note, .link, .run].contains(kind) else { return false }
+        return !sentText.isEmpty || engineState.isComposing
+    }
+
+    private func spaceStarts(_ event: KeyEvent) -> Bool {
+        actionKey == .space && event.key == .space && event.modifiers.subtracting([.capsLock, .shift]).isEmpty
+            && !engineState.isComposing && (!engineState.isAsciiMode || beforeCursor.hasSuffix(" "))
+    }
+
+    private var commandTakesSelection: Bool {
+        guard !isLevelTwo, voice == .off, let command = draftCommand, command != .reply else { return false }
+        return Self.usesSelection(command)
+    }
+
+    public var readsSelection: Bool { selectionPending && (oneAt != nil || commandTakesSelection) }
+
+    var selectionUnread: Bool { selection == nil && !selectionMayBeBlank && (selectionTold != false || selectionEnded) }
+
+    var selectionMayCome: Bool { selectionPending && selectionTold != false && !selectionMayBeBlank }
+
+    var selectionInTheWay: Bool {
+        guard selection == nil, !selectionMayBeBlank, draftStartsWithTrigger else { return false }
+        return selectionMayCome || selectionEnded && selectionTold == true
+    }
+
+    var selectionStays: Bool { selection != nil || selectionInTheWay && (!selectionPending || selectionTold == true) }
+
+    func rangeToldAgain(_ range: Range<Int>?) {
+        guard !selectionPending, selectionInTheWay, range?.isEmpty == true else { return }
+        (selectionTold, selectionEnded) = (false, false)
     }
 
     public func settleSelectionRead(before event: KeyEvent) -> [Effect] {
@@ -72,7 +142,7 @@ extension Composer {
     }
 
     func endSelectionRead() -> [Effect] {
-        if selectionPending { selectionUnread = true }
+        if selectionPending { (selectionEnded, selectionTold) = (true, selectionTold ?? true) }
         return selectionRead(nil)
     }
 
@@ -80,6 +150,7 @@ extension Composer {
         switch parkedForSelection {
         case nil: return false
         case .settings?: return true
+        case .key? where oneAt == nil, .actionKeyTap? where oneAt == nil: return true
         case let .key(event)? where !parkedKeyDoesRow(event): return false
         default: break
         }
@@ -95,19 +166,50 @@ extension Composer {
         parkedOnRow = nil
     }
 
+    func typesOnBehindParkedKey(before event: KeyEvent) -> [Effect] {
+        guard case let .command(command)? = parkedOnRow, parkedCompletes, !placesPick(event) else {
+            takeBackParkedKey()
+            return []
+        }
+        (parkedForSelection, parkedOnRow) = (nil, nil)
+        return doOneAt(.command(command), run: false)
+    }
+
+    private var parkedCompletes: Bool {
+        switch parkedForSelection {
+        case .row?: return true
+        case let .key(event)?: return event.key == .tab
+        case .actionKeyTap?, .settings?, nil: return false
+        }
+    }
+
+    func chooseEndingTheRead(_ index: Int) -> [Effect] {
+        let asks = questionAskRows.count, settled = giveUpSelectionRead()
+        return settled + chooseRow(index + questionAskRows.count - asks)
+    }
+
+    func leaveSelectionUnread() {
+        guard selectionPending, parkedForSelection == nil else { return }
+        (selectionPending, selectionEnded, selectionTold) = (false, true, selectionTold ?? true)
+    }
+
     func selectionReadOnLeaving() -> [Effect] {
+        if selectionPending, selectionTold == nil { selectionTold = true }
         guard parkedForSelection != nil else { return [] }
         return giveUpSelectionRead()
     }
 
     public func selectionRead(_ selected: Selection?) -> [Effect] {
         guard selectionPending else { return [] }
-        selectionPending = false
-        let (parked, row) = (parkedForSelection, parkedOnRow)
+        (selectionPending, selectionEnded) = (false, selectionEnded || selected == nil && selectionTold == true)
+        let (parked, row, chosen) = (parkedForSelection, parkedOnRow, parkedRowChosen)
         parkedForSelection = nil
         parkedOnRow = nil
-        guard draft.hasPrefix(commandTrigger) else { return [] }
-        if let selected, !Selection.isNone(selected.text) {
+        guard !isLevelTwo, draft.hasPrefix(commandTrigger) else { return [] }
+        if let selected, Selection.isNone(selected.text) {
+            selectionTold = false
+        } else if let selected {
+            dropFrontForSelection()
             selection = selected
             selectionFits = selected.text.count <= Self.maxSelectionLength
             oneAtCache = nil
@@ -115,15 +217,12 @@ extension Composer {
         let effects = forField([.updateMarkedText, .showPanel])
         switch parked {
         case let .key(event)?:
-            return effects + doParked(on: row, doesRow: parkedKeyDoesRow(event)) { handleKeyDown(event).effects }
+            return effects + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) { handleKeyDown(event).effects }
         case .actionKeyTap?:
-            return effects + doParked(on: row, doesRow: true) { forField(actionKeyPressed() ?? []) }
+            return effects + doParked(on: row, chosen: chosen, doesRow: true) { forField(actionKeyPressed() ?? []) }
         case let .row(action)?:
             guard oneAt != nil else { return effects }
-            return effects + doParked(on: action, doesRow: true) {
-                oneAtHighlight = oneAtRows.firstIndex(of: action) ?? oneAtHighlighted
-                return forField(doOneAt(action, run: true))
-            }
+            return effects + doParked(on: action, chosen: true, doesRow: true) { forField(doOneAt(action, run: true)) }
         case .settings?:
             return effects + forField(openSettings())
         case nil:
@@ -131,9 +230,22 @@ extension Composer {
         }
     }
 
-    private func doParked(on row: OneAt.Action?, doesRow: Bool, _ done: () -> [Effect]) -> [Effect] {
-        guard selection == nil, oneAt != nil, doesRow else { return done() }
-        guard let row, let listed = oneAtRows.firstIndex(of: row) else { return forField(finishOneAsTyped()) }
+    private func doParked(on row: OneAt.Action?, chosen: Bool, doesRow: Bool, run: Bool = true, _ done: () -> [Effect]) -> [Effect] {
+        if selection != nil {
+            replyState.ahead.shown = nil
+        } else if let row {
+            replyState.ahead.shown = ShownRows(rows: [row], highlighted: 0)
+        }
+        guard oneAt != nil, doesRow else { return done() }
+        if selection != nil {
+            guard chosen, let row else { return done() }
+            let ofSelection = row == .askFront ? .write(.question) : row
+            oneAtHighlight = oneAtRows.firstIndex(of: ofSelection) ?? oneAtHighlighted
+            return forField(doOneAt(ofSelection, run: run))
+        }
+        guard let row, let listed = oneAtRows.firstIndex(of: row) else {
+            return row == .askFront ? [.showPanel] : forField(finishOneAsTyped())
+        }
         oneAtHighlight = listed
         return done()
     }
@@ -148,6 +260,6 @@ extension Composer {
 
 extension Composer.Selection {
     public static func isNone(_ text: String) -> Bool {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        text.allSatisfy { $0.isWhitespace || Composer.zeroWidthFillers.contains($0) }
     }
 }

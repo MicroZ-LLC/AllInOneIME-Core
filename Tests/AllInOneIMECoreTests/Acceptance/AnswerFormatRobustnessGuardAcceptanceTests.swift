@@ -38,7 +38,7 @@ enum PromptScanner {
 
 @Suite struct AnswerFormatRobustnessGuardAcceptanceTests {
     static let askingNoFormat: Set<String> = [
-        "Prompt.screenshotRule", "Prompt.liveDataRule", "Prompt.frontContextRule", "QuestionChat.fitting",
+        "Prompt.screenshotRule", "Prompt.replyScreenshotRule", "Prompt.liveDataRule", "Prompt.frontContextRule", "QuestionChat.fitting",
     ]
 
     static let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

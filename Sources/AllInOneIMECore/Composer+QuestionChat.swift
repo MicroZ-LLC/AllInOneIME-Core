@@ -85,7 +85,7 @@ extension Composer {
 
     private func chatWorkedOut() -> ChatMemo? {
         guard isQuestionChat else { return nil }
-        let typed = sentText, first = typed.isEmpty ? askedSelectionText ?? "" : typed
+        let typed = sentWords, first = typed.isEmpty ? askedSelectionText ?? "" : typed
         let latest = result.versions.first, ai = isAIChat
         let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering, ai: ai,
                                      original: ai ? originalText : "")
@@ -287,7 +287,8 @@ extension Composer {
 
     public var continueTarget: ChatHandoff.Destination? {
         guard isQuestionChat, phase == .choosing else { return nil }
-        return (questionSession && !providerAnsweredHere ? nil : providerContinue) ?? handoffShown.first
+        guard questionSession, !providerAnsweredHere else { return providerContinue ?? handoffShown.first }
+        return offersSession ? handoffShown.first : sessionContinue ?? handoffShown.first
     }
 
     var providerAnsweredHere: Bool {
@@ -306,12 +307,12 @@ extension Composer {
     public var handoffShown: [ChatHandoff.Destination] {
         guard !offersSession, let place = handoffChoices.firstIndex(of: .claudeSession) else { return handoffChoices }
         var choices = handoffChoices
-        if let own = questionSessionAgent.agentKind.map(ChatHandoff.Destination.init(agent:)), !choices.contains(own) {
+        if !sessionAgentMissing, let own = questionSessionAgent.agentKind.map(ChatHandoff.Destination.init(agent:)), !choices.contains(own) {
             choices[place] = own
         } else {
             choices.remove(at: place)
         }
-        return choices
+        return choices.isEmpty ? [.copy] : choices
     }
 
     var askedWithFront: Bool {
@@ -331,7 +332,7 @@ extension Composer {
         }
         if destination == .claudeSession { return resumeSession() }
         var rounds = sentRounds
-        let selected = askedSelectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
+        let selected = askedSelectionInUse.flatMap { sentWords.isEmpty ? nil : $0 }
         let screenshot = askedWithFront ? nil : screenshotText(for: .question).flatMap { text in
             rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text, undatedChat: attachedUndatedChat)) == true
                 ? text : nil

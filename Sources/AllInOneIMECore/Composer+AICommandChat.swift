@@ -3,6 +3,21 @@ import Foundation
 extension Composer {
     public var isAIChat: Bool { isQuestionChat && activeCommand != .question }
 
+    var sentWords: String { words(of: sentText, for: activeCommand ?? draftCommand) }
+
+    func words(of text: String, for command: Command?) -> String {
+        guard let command, command.preset != nil else { return text }
+        return WritingMode.parse(command, text, trigger: triggerWhileOn, offered: otherName(of: command)).text
+    }
+
+    private func otherName(of command: Command) -> String? { command.preset.flatMap { Command.preset($0.other, in: commands)?.name } }
+
+    func keepingTheSecondName(of text: String, _ change: (String) -> String) -> String {
+        let words = words(of: text, for: draftCommand)
+        guard words != text, let trigger = triggerWhileOn, let other = draftCommand.flatMap(otherName) else { return change(text) }
+        return (trigger + other + " " + change(words)).trimmingCharacters(in: .whitespaces)
+    }
+
     func aiChatMemo(_ source: ChatMemo.Source, _ written: [QuestionChat.Round], original: String, complete: Bool) -> ChatMemo {
         var rounds: [QuestionChat.Round] = [], picks: [Choice] = [], latestStart = 0, places: [[Int]] = []
         for (index, round) in written.enumerated() {

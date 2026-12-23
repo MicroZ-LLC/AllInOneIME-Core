@@ -19,10 +19,16 @@ extension Composer {
     func handleNumberedPick(_ event: KeyEvent) -> Response? {
         guard placesPick(event), let digit = event.placeDigit else { return nil }
         if isQuestionChat, phase == .choosing, showsHandoff { return .consumed(digit >= 1 ? handOff(digit: digit) : []) }
-        let question = questionAskRows.count + (questionAskRows.isEmpty ? 0 : questionMatches.count)
+        let question = questionRowsByPlace
         guard oneAt != nil || question > 0 else { return nil }
         guard digit >= 1, digit <= (oneAt == nil ? question : oneAtVisible.count) else { return .consumed() }
         return .consumed(choose(index: digit - 1))
+    }
+
+    var questionRowsByPlace: Int {
+        guard draftCommand == .question, !engineState.isComposing else { return 0 }
+        let asks = questionAskRows.count
+        return asks > 0 || readsSelection ? asks + questionMatches.count : 0
     }
 
     func placesPick(_ event: KeyEvent) -> Bool {

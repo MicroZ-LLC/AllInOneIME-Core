@@ -88,8 +88,8 @@ extension SettingsSchema {
 
     mutating func commandListSwitch(_ fieldID: String, id: String, to fields: inout [Field]) {
         let store = store
-        add(toggle(fieldID, UIText.showInCommandList(trigger: config.commandTrigger),
-                   UIText.showInCommandListHelp(trigger: config.commandTrigger), config.showsInCommandList(id)), to: &fields) {
+        add(toggle(fieldID, UIText.showInCommandList(trigger: config.commandTrigger, chord: config.magicChord),
+                   UIText.showInCommandListHelp(trigger: config.commandTrigger, chord: config.magicChord), config.showsInCommandList(id)), to: &fields) {
             store.config.setShownInCommandList(id, Self.bool($0))
         }
     }

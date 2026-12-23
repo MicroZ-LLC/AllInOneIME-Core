@@ -35,14 +35,19 @@ extension EnglishWordsEngine {
     func spaced(_ committed: String) -> String {
         let picked = picksShown
         picksShown = false
-        if picked, spaceBefore, scheme == .full, let first = committed.first, first.isASCII, first.isLetter,
-           committed.allSatisfy(\.isASCII) {
+        let parted = picked ? apart(committed) : committed
+        if parted != committed {
             mixed.committed(committed, picked: true, spaced: false)
-            return " " + committed
+            return parted
         }
         let spaced = picked && scheme.isPinyin && mixed.wants?(committed) == true
         mixed.committed(committed, picked: picked, spaced: spaced)
         return spaced ? " " + committed : committed
+    }
+
+    public func apart(_ text: String) -> String {
+        guard spaceBefore, scheme == .full, let first = text.first, first.isASCII, first.isLetter, !text.containsHan else { return text }
+        return " " + text
     }
 
     static func picksShown(_ keycode: Int32, mask: Int32) -> Bool {

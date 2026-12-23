@@ -36,7 +36,7 @@ extension PanelPresenter {
     func askRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {
         let doIt = t.tr("执行", "do it"), icon = IconToken.command(.question)
         guard action == .askFront else {
-            let name = composer.commandTrigger + Command.question.name
+            let name = composer.commandPrefix + Command.question.name
             let comment = composer.offersAhead ? t.tr("只发送你打的字", "Only what you typed") + " · " + name : name
             return PanelModel.Row(label: "", text: t.tr("问 AI", "Ask AI"), comment: comment, kind: .candidate, icon: icon, action: doIt)
         }

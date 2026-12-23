@@ -24,6 +24,8 @@ extension RimeService {
         shutDown(exitOnTimeout: false)
     }
 
+    public static var endedBeforeExit: Bool { exitState.withLock { $0 == .ended } }
+
     private static func endAtExit() {
         switch exitState.withLock({ $0 }) {
         case .ended: return

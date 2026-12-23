@@ -71,7 +71,7 @@ extension Composer {
 
     private var aheadGate: AheadGate {
         let question = oneAt == nil && draftCommand == .question
-        let context = !isLevelTwo && voice == .off && selection == nil && !selectionPending && attachment == nil
+        let context = !isLevelTwo && voice == .off && selection == nil && !selectionMayCome && attachment == nil
         return AheadGate(text: askText, letters: oneAt?.letters, question: question, context: context,
                          generation: commandsGeneration, app: appInUse(), on: Features.frontContext)
     }
