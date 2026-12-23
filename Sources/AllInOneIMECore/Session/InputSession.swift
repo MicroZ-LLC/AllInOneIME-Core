@@ -121,7 +121,7 @@ public final class InputSession {
         composer.appInUse = { [weak self] in self?.app }
         composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
-        composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
+        connectSelectionFacts()
         composer.instantRecipients = { [weak self] query in
             guard let self, let contacts = services.cachedContacts() else { return nil }
             let found = RecipientSearch.results(query, contacts: contacts, recent: services.loadRecentHandles())

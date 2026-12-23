@@ -5,6 +5,7 @@ extension Composer {
         case key(KeyEvent)
         case actionKeyTap
         case row(OneAt.Action)
+        case settings
     }
 
     enum SelectionReadKey {
@@ -30,7 +31,7 @@ extension Composer {
     }
 
     func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
-        guard selectionPending, draft.hasPrefix(commandTrigger) else { return nil }
+        guard selectionPending, draft.hasPrefix(commandTrigger), !isIdleMagicChord(event) else { return nil }
         guard oneAt != nil else { return .settles }
         let kind = readKind(of: returnForCommandDraft(event))
         return parkedForSelection == nil || parkedCanBeTakenBack || kind == .parks ? kind : .settles
@@ -62,13 +63,23 @@ extension Composer {
 
     public func settleSelectionRead(before event: KeyEvent) -> [Effect] {
         guard whileSelectionIsRead(event) == .settles else { return [] }
+        return giveUpSelectionRead()
+    }
+
+    func giveUpSelectionRead() -> [Effect] {
         takeBackParkedKey()
+        return endSelectionRead()
+    }
+
+    func endSelectionRead() -> [Effect] {
+        if selectionPending { selectionUnread = true }
         return selectionRead(nil)
     }
 
     private var parkedCanBeTakenBack: Bool {
         switch parkedForSelection {
         case nil: return false
+        case .settings?: return true
         case let .key(event)? where !parkedKeyDoesRow(event): return false
         default: break
         }
@@ -86,8 +97,7 @@ extension Composer {
 
     func selectionReadOnLeaving() -> [Effect] {
         guard parkedForSelection != nil else { return [] }
-        takeBackParkedKey()
-        return selectionRead(nil)
+        return giveUpSelectionRead()
     }
 
     public func selectionRead(_ selected: Selection?) -> [Effect] {
@@ -114,6 +124,8 @@ extension Composer {
                 oneAtHighlight = oneAtRows.firstIndex(of: action) ?? oneAtHighlighted
                 return forField(doOneAt(action, run: true))
             }
+        case .settings?:
+            return effects + forField(openSettings())
         case nil:
             return effects
         }

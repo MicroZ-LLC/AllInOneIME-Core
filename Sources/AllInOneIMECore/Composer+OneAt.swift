@@ -124,7 +124,12 @@ extension Composer {
 
     func openSettings() -> [Effect] {
         guard oneAt != nil else { return [] }
-        guard selection == nil, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
+        guard selection == nil, !selectionUnread, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
+        guard !selectionPending else {
+            parkedForSelection = nil
+            parkForSelection(.settings)
+            return []
+        }
         return finishOneAsTyped() + [.openSettings, used(.settings)]
     }
 
@@ -339,8 +344,8 @@ extension Composer {
     }
 
     func finishOneAsTyped() -> [Effect] {
-        var text = typedByUser(draft)
-        if let engine, engine.snapshot().isComposing { text += engine.rawInput }
+        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.rawInput) }
+        let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)
     }
 

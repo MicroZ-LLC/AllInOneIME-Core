@@ -59,8 +59,9 @@ never opens the commands, `magicKeyWants` asks nothing for it, and it is typed a
 removes the key combination.
 A key combination, `Config.magicChord` (`Composer.magicChord`, matched in `handleOtherKeyDown` by `KeyShortcut.matches`), opens
 the same panel anywhere: with nothing of the input method open it puts in what is being composed, then opens, never
-reading the character before the caret (`magicKeyWants`) and never putting the trigger character into the field; with a
-panel open it is consumed. In a password field it goes to the app, as the character does.
+reading the character before the caret (`magicKeyWants` asks only for the selection and where it is) and never putting
+the trigger character into the field; with a panel open it is consumed, and a selection still being read goes on being
+read, so holding the combination changes nothing. In a password field it goes to the app, as the character does.
 
 What is before a run of characters typed straight in (`LastTyped.beforeRun`: what the magic key and `.` `,` `:` go by
 should ⌫ take the whole run out again) is never read with a key. Where the run's first key didn't tell it, the session
@@ -177,7 +178,9 @@ follow-up's pinyin is composed after results, the result, not a candidate). A cl
 shell sends `.handoff` with its place (one-based), and the session goes on there as its shortcut does
 (`Composer.handOff(digit:)`). A click on the gear: the shell sends `.openSettings`, and the session does what the settings
 command does; a sentence typed after the magic key (it has a space, or more than 8 characters) goes into the field as
-typed first, as Esc leaves it, unless text is selected.
+typed first, as Esc leaves it, when nothing is selected. That has to be known: the app told an empty selection with the
+magic key (a terminal needs none), and a read after the key, which the click waits for, found nothing and wasn't ended by
+another key. Otherwise nothing goes in.
 
 An icon (`IconToken`) is a `color` and one `glyph`: `.builtin`, one of the core's own icons named for what it stands
 for (`IconToken.Builtin`: its names are the list a shell maps to its icon set; `appleSymbol` is each one's SF Symbol),

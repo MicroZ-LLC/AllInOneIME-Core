@@ -24,7 +24,7 @@ extension Composer {
         shiftPressedAt = nil
         voiceKeys.keyPressed()
         optionTapEnded(by: event)
-        return selectionRead(nil)
+        return endSelectionRead()
     }
 
     func optionTapEnded(by event: KeyEvent) {
