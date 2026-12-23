@@ -38,6 +38,10 @@ extension Composer {
             refineEditor.deleteBackward()
             noteDeleted(deleted)
             return .consumed([.showPanel])
+        case .forwardDelete:
+            let deleted = refineEditor.selection == nil ? refineText.dropFirst(refineEditor.caret).first : nil
+            if refineEditor.deleteForward() { noteDeleted(deleted) }
+            return .consumed([.showPanel])
         case .tab, .arrow(.up), .arrow(.down), .pageUp, .pageDown:
             return nil
         default:
