@@ -34,6 +34,7 @@ public struct FrontContext: Equatable, Sendable {
     public var app: String
     public var source: Source
     public var yourName = ""
+    public var newestIsYours = false
 
     public init(app: String, source: Source) {
         self.app = app
@@ -145,7 +146,7 @@ public struct FrontContext: Equatable, Sendable {
         guard case let .conversation(_, read, _) = source else { return false }
         let messages = Self.lines(read)
         guard let last = messages.last else { return false }
-        if last.hasPrefix("me: "), messages.contains(where: { $0.hasPrefix("them: ") }) { return true }
+        if newestIsYours || last.hasPrefix("me: ") && messages.contains(where: { $0.hasPrefix("them: ") }) { return true }
         return Prompt.names(yourName).contains { name in
             guard let range = last.range(of: name, options: [.anchored, .caseInsensitive]) else { return false }
             return last[range.upperBound...].first.map { !$0.isLetter && !$0.isNumber } ?? true
