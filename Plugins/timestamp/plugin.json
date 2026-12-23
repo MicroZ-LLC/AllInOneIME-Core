@@ -1,0 +1,15 @@
+{
+  "name": "timestamp",
+  "version": "1.0.0",
+  "api": 1,
+  "minAppVersion": "0.7.9",
+  "type": "script",
+  "summary": {"en": "Timestamp: Unix time to date and back", "zh": "时间戳：时间戳与日期互转"},
+  "script": "main.js",
+  "author": "MicroZ LLC",
+  "homepage": "https://github.com/MicroZ-LLC/AllInOneIME-plugins",
+  "icon": "clock",
+  "color": "teal",
+  "category": "developer",
+  "sample": {"en": [["2026-12-22T15:00:00Z", "1797951600"], ["ms 2026-12-22T15:00:00Z", "1797951600000"]], "zh": [["2026-12-22T15:00:00Z", "1797951600"], ["毫秒 2026-12-22T15:00:00Z", "1797951600000"]]}
+}

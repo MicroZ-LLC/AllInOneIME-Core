@@ -39,10 +39,10 @@ struct ContinueAfterProviderAnswerTests {
             if agent == .kiro {
                 var kiro = ACPBackend.kiro
                 kiro.base = folder.appendingPathComponent("kiro")
-                session = ClaudeSessionManager(backend: kiro, launcher: fake)
+                session = ClaudeSessionManager(backend: kiro, launcher: fake, answerClock: ManualClock())
             } else {
                 session = ClaudeSessionManager(launcher: fake, store: ClaudeSessionStore(directory: folder.appendingPathComponent("claude")),
-                                               userSettings: { nil })
+                                               answerClock: ManualClock(), userSettings: { nil })
             }
             let fixed = config, programs = ContinueAfterProviderAnswerTests.programs, engine = FakeEngine()
             let converter = Converter(client: BedrockClient(session: QHAcceptanceURLProtocol.session()), loadConfig: { fixed },
@@ -81,7 +81,7 @@ struct ContinueAfterProviderAnswerTests {
 
         func answered(_ text: String, round: Int) -> QuestionBackend? {
             let host = self.host
-            let done = host.settle(timeout: 20) {
+            let done = host.settle {
                 host.composer.isQuestionChat && host.composer.phase == .choosing && host.composer.chatRound == round
                     && String(describing: host.panel).contains(text)
             }
@@ -90,7 +90,7 @@ struct ContinueAfterProviderAnswerTests {
 
         func kiro(answering text: String?) -> Bool {
             let modes: [String: Any] = ["currentModeId": ACPBackend.kiroMode, "availableModes": [["id": ACPBackend.kiroMode]]]
-            let deadline = Date().addingTimeInterval(20)
+            let deadline = Date().addingTimeInterval(FakeHost.patience)
             while Date() < deadline {
                 guard let process = fake.last else {
                     host.settle(timeout: 0.02) { false }

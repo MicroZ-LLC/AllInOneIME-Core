@@ -28,12 +28,20 @@ public struct FoundationProcessLauncher: ProcessLauncher {
     }
 
     #if canImport(Glibc) || canImport(Musl)
-    private static func unblocked<T>(_ body: () throws -> T) rethrows -> T {
-        var none = sigset_t(), mask = sigset_t()
-        sigemptyset(&none)
-        pthread_sigmask(SIG_SETMASK, &none, &mask)
-        defer { pthread_sigmask(SIG_SETMASK, &mask, nil) }
-        return try body()
+    private static func unblocked<T: Sendable>(_ body: @escaping () throws -> T) throws -> T {
+        nonisolated(unsafe) let body = body
+        let outcome = Locked<Result<T, Error>>(initialState: .failure(CocoaError(.fileNoSuchFile)))
+        let finished = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            var none = sigset_t()
+            sigemptyset(&none)
+            pthread_sigmask(SIG_SETMASK, &none, nil)
+            outcome.withLock { $0 = Result { try body() } }
+            finished.signal()
+        }
+        // swiftlint:disable:next blocking_call - the thread that starts the program, never main
+        finished.wait()
+        return try outcome.withLock { $0 }.get()
     }
     #endif
 
@@ -54,6 +62,9 @@ public struct FoundationProcessLauncher: ProcessLauncher {
         #if canImport(Glibc) || canImport(Musl)
         let child = FoundationProcess(process, onExit: spec.onExit)
         try child.start()
+        if case let .pipe(pipe) = spec.standardInput { try? pipe.fileHandleForReading.close() }
+        if case let .pipe(pipe) = spec.standardOutput { try? pipe.fileHandleForWriting.close() }
+        if case let .pipe(pipe) = spec.standardError { try? pipe.fileHandleForWriting.close() }
         #else
         let child = FoundationProcess(process)
         if let onExit = spec.onExit { process.terminationHandler = { _ in onExit(child) } }
@@ -85,11 +96,11 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
     let process: Process
 
     #if canImport(Glibc) || canImport(Musl)
-    private let onExit: ((any LaunchedProcess) -> Void)?
+    private let onExit: Locked<((any LaunchedProcess) -> Void)?>
 
     init(_ process: Process, onExit: ((any LaunchedProcess) -> Void)? = nil) {
         self.process = process
-        self.onExit = onExit
+        self.onExit = Locked(initialState: onExit)
         ending.enter()
     }
     #else
@@ -121,8 +132,8 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
         process.terminationHandler = { [self] process in
             ended(nil)
             process.terminationHandler = nil
-            // swiftlint:disable:next blocking_call - a global queue's thread, never main; returns at once (above)
-            DispatchQueue.global().async { process.waitUntilExit() }
+            // swiftlint:disable:next blocking_call - a thread of its own, never main; returns at once (above)
+            Thread.detachNewThread { process.waitUntilExit() }
         }
         do {
             try Self.watched.withLock { watched in
@@ -171,7 +182,11 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
         }
         guard first else { return }
         ending.leave()
-        onExit?(self)
+        let notify = onExit.withLock { handler -> ((any LaunchedProcess) -> Void)? in
+            defer { handler = nil }
+            return handler
+        }
+        notify?(self)
     }
     #else
     var isRunning: Bool { process.isRunning }

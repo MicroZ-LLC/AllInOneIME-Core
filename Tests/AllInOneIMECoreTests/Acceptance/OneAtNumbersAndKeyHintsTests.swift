@@ -36,6 +36,10 @@ struct OneAtNumbersAndKeyHintsTests {
         PanelPresenter(config: config, language: "en", terms: terms).model(for: composer)
     }
 
+    private func modelWithoutProcessWideNames(_ composer: Composer, config: Config = .default) -> PanelModel {
+        ProcessWideNames.leftOut(of: model(composer, config: config))
+    }
+
     @Test func oneAtRowsArePlainNumberedAndOnePickHintSaysOptionNumber() throws {
         let composer = composer()
         type("@", into: composer)
@@ -116,11 +120,11 @@ struct OneAtNumbersAndKeyHintsTests {
 
         let zero = composer()
         type("@", into: zero)
-        let before = model(zero)
+        let before = modelWithoutProcessWideNames(zero)
         let padZero = shortcut(0, keypad: true)
         #expect(padZero.usage == 0x62 && padZero.placeDigit == 0)
         let response = zero.handleKeyDown(padZero)
-        #expect(response.handled && response.effects.isEmpty && model(zero) == before)
+        #expect(response.handled && response.effects.isEmpty && modelWithoutProcessWideNames(zero) == before)
     }
 
     @Test func optionDigitInsertsASumsValueAsItsClickDoes() throws {
@@ -138,20 +142,20 @@ struct OneAtNumbersAndKeyHintsTests {
         for (text, digit) in [("@", 9), ("@", 0)] {
             let composer = composer()
             type(text, into: composer)
-            let before = model(composer)
+            let before = modelWithoutProcessWideNames(composer)
             let draft = composer.draft
             let response = composer.handleKeyDown(shortcut(digit))
             #expect(response.handled && response.effects.isEmpty, "\(text), ⌥\(digit)")
-            #expect(composer.draft == draft && model(composer) == before)
+            #expect(composer.draft == draft && modelWithoutProcessWideNames(composer) == before)
         }
         let three = composer()
         three.commands = Array(Command.builtins.prefix(3))
         type("@", into: three)
         #expect(model(three).rows.count == 3)
-        let before = model(three)
+        let before = modelWithoutProcessWideNames(three)
         let response = three.handleKeyDown(shortcut(5))
         #expect(response.handled && response.effects.isEmpty)
-        #expect(three.draft == "@" && model(three) == before)
+        #expect(three.draft == "@" && modelWithoutProcessWideNames(three) == before)
     }
 
     @Test func plainDigitsRemainTextForEitherCommandTrigger() {
@@ -369,8 +373,8 @@ struct OneAtNumbersAndKeyHintsTests {
             return [at, sum, pinyin, composingAt, command]
         }()
         for composer in examples {
-            let shown = model(composer, config: on)
-            let hidden = model(composer, config: off)
+            let shown = modelWithoutProcessWideNames(composer, config: on)
+            let hidden = modelWithoutProcessWideNames(composer, config: off)
             #expect(!shown.footer.isEmpty)
             #expect(hidden.footer.isEmpty && hidden.hints.isEmpty)
             #expect(hidden.footerHints.hints.isEmpty)
@@ -397,8 +401,8 @@ struct OneAtNumbersAndKeyHintsTests {
         config.keyHints = true
         let composer = composer()
         type("@", into: composer)
-        let shown = model(composer, config: config)
-        #expect(shown == model(composer, config: .default))
+        let shown = modelWithoutProcessWideNames(composer, config: config)
+        #expect(shown == modelWithoutProcessWideNames(composer))
         #expect(!shown.footer.isEmpty && !shown.footerHints.hints.isEmpty)
         #expect(shown.rows.first?.action == model(composer).rows.first?.action)
     }

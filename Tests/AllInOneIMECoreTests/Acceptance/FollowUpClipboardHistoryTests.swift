@@ -48,7 +48,7 @@ struct FollowUpClipboardHistoryTests {
         h.type("@\(command) ")
         h.type(text)
         h.press(FakeHost.enter)
-        try #require(h.settle(timeout: 5) { h.composer.canRefine && h.composer.isQuestionChat },
+        try #require(h.settle { h.composer.canRefine && h.composer.isQuestionChat },
                      "no conversation: \(h.composer.phase) \(h.composer.draft)")
         h.type(typed)
         try #require(h.composer.refineText == typed && h.composer.typesRefine, "line: \(h.composer.refineText)")
@@ -129,7 +129,7 @@ struct FollowUpClipboardHistoryTests {
             h.type("?")
             #expect(h.composer.refineText == "who older?")
             h.press(FakeHost.enter)
-            #expect(h.settle(timeout: 5) { h.composer.chatRounds.count == 2 && h.composer.canRefine })
+            #expect(h.settle { h.composer.chatRounds.count == 2 && h.composer.canRefine })
             #expect(h.composer.chatRounds.last?.question == "who older?")
             #expect(h.document.isEmpty)
         }

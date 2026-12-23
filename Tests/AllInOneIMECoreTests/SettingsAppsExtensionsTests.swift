@@ -91,7 +91,7 @@ struct SettingsAppsExtensionsTests {
         try Data("#!/bin/sh\n# @allinoneime.schemaVersion 1\n# @allinoneime.title Say hi\necho hi\n".utf8)
             .write(to: extensions.appendingPathComponent("hello.sh"))
         for script in [bundle.appendingPathComponent("find.sh"), extensions.appendingPathComponent("hello.sh")] {
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+            try RunnableFile.make(script)
         }
 
         let (service, url) = try service()

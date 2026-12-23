@@ -236,8 +236,8 @@ public final class RimeSession: PinyinEngine {
         guard id != 0 else { return nil }
     }
 
-    private func enter() -> Bool { RimeService.shared.enterSession(generation) }
-    private func leave() { RimeService.shared.leaveSession() }
+    func enter() -> Bool { RimeService.shared.enterSession(generation) }
+    func leave() { RimeService.shared.leaveSession() }
 
     deinit {
         guard enter() else { return }
@@ -421,19 +421,7 @@ public final class RimeSession: PinyinEngine {
         let selectKeys = menu.select_keys.map { Array(String(cString: $0)) } ?? []
         if let candidates = menu.candidates {
             for i in 0..<Int(max(menu.num_candidates, 0)) {
-                let candidate = candidates[i]
-                let label: String
-                if let labels = context.select_labels, let l = labels[i] {
-                    label = String(cString: l)
-                } else if i < selectKeys.count {
-                    label = String(selectKeys[i])
-                } else {
-                    label = String((i + 1) % 10)
-                }
-                snap.candidates.append(EngineCandidate(
-                    label: label,
-                    text: candidate.text.map { String(cString: $0) } ?? "",
-                    comment: candidate.comment.map { String(cString: $0) } ?? ""))
+                snap.candidates.append(Self.row(candidates[i], label: Self.label(i, context, selectKeys)))
             }
         }
         if !snap.preedit.isEmpty { snap.isComposing = true }

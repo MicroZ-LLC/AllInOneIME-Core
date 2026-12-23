@@ -308,7 +308,7 @@ public final class Composer {
     var recalled: (entry: QuestionHistory.Entry, draftBefore: String)?
     public var claudeInBackground = false
     public var typesResults = false
-    public var horizontalCandidates = false
+    var rowsState = CandidateRowsState()
     public var pinyinScheme: PinyinScheme = .full
     var typesZhuyin: Bool { pinyinScheme == .zhuyin && engine?.language == .chinese && !engineState.isAsciiMode }
     public internal(set) var pendingReminder: ReminderDraft?
@@ -417,7 +417,7 @@ public final class Composer {
     private var listActsWhenAnswered: String?
     static let recentListLimit = 16
     var draftHasOutsideText = false
-    public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin() } }
+    public internal(set) var engineState = EngineSnapshot.empty { didSet { rememberWholePinyin(); followCandidateRows() } }
     var wholePinyinSeen: (raw: String, preedit: String)?
     public internal(set) var result = ConversionResult.empty
     public internal(set) var voice = Voice.off { didSet { if voice == .off { voiceKeys.handsFree = false } } }
@@ -728,7 +728,7 @@ public final class Composer {
         parse(draft).map { $0.content.trimmingCharacters(in: .whitespacesAndNewlines) } ?? draft
     }
 
-    public var originalText: String { selection?.text ?? sentText }
+    public var originalText: String { reopenedOriginal ?? selection?.text ?? sentText }
 
     public var draftInPanel: Bool { selection != nil || selectionPending }
 
@@ -1180,12 +1180,12 @@ public final class Composer {
     public func choose(index: Int) -> [Effect] { forField(chooseRow(index)) }
 
     public func pickClicked(_ choice: Int) -> [Effect] {
-        guard refineIsComposing else { return choose(index: choice) }
+        guard refineIsComposing else { return choose(index: standOnRow(of: choice)) }
         return forField(isQuestionChat ? commitChatPick(choice) : commitChoice(at: choice))
     }
 
     public func deleteClicked(_ choice: Int) -> [Effect] {
-        refineIsComposing ? [] : deleteCandidate(index: choice)
+        refineIsComposing ? [] : deleteCandidate(index: standOnRow(of: choice))
     }
 
     public func deleteCandidate(index: Int) -> [Effect] {
@@ -1971,7 +1971,7 @@ public final class Composer {
     private func handleLevelTwo(_ event: KeyEvent) -> Response {
         refineError = nil
         if let response = handleModeTranslatingKey(event) { return response }
-        if let response = handleChatKey(event) ?? handleRefineKey(event) { return response }
+        if let response = handleChatKey(event) ?? handleRefineKey(event) ?? handleReopenedKey(event) { return response }
         switch event.key {
         case .space:
             if activeCommand?.kind == .message || activeCommand?.kind == .report, actionKey != .space, phase == .choosing {
@@ -2083,7 +2083,7 @@ public final class Composer {
             engine.clearComposition()
             engineState = engine.snapshot()
         }
-        (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition) = ("", nil, nil, nil)
+        (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition, replyState.kept.reopened) = ("", nil, nil, nil, nil)
         (refinements, replyState.pastedSites, replyState.linePasted, replyState.sentLinePasted) = ([], [], false, false)
         refineRequest = nil
         refineID = nil
@@ -2583,7 +2583,7 @@ public final class Composer {
         guard all.indices.contains(index), all[index].isComplete else { return [] }
         if case let .issue(url) = all[index].kind, let command = activeCommand { return openReport(url, command) }
         guard !all[index].text.isEmpty else { return [] }
-        if all[index].kind == .original, selection != nil { return finish(committing: "", selection: .kept) }
+        if all[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
         if case let .file(path) = all[index].kind { return finish(committing: "") + [opening(path)] }
         if all[index].kind == .shown { return finish(committing: "") }
         if case let .item(item) = all[index].kind, let command = activeCommand { return perform(item, of: command) }

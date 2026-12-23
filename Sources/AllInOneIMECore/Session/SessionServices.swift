@@ -91,6 +91,9 @@ public struct SessionServices {
     }
     public var translateChip: () -> TranslateMode.Chip? = { nil }
     public var autocomplete = AutocompleteStore()
+    public var inlineAnswerPlace: () -> InlineAnswer.Place = { .current }
+    public var systemAnswersSums: (_ app: String?) -> Bool = { _ in false }
+    public var keptResults = KeptResultStore()
     public var learned: LearnedStore
     public var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     public var appName: (String) -> String? = { _ in nil }

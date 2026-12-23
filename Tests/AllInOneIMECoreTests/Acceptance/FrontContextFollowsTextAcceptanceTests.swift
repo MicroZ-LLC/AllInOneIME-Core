@@ -13,7 +13,7 @@ struct FrontContextFollowsTextAcceptanceTests {
     static let windowLines = ["Eggs", "Bread \(Suite.marker)", "Coffee"]
 
     static func rows(_ field: Field) -> [String] {
-        field.host.panel?.rows.map { "\($0.label) \($0.text) | \($0.comment)" } ?? []
+        field.host.panel?.rows.map { ProcessWideNames.leftOut(of: $0) }.map { "\($0.label) \($0.text) | \($0.comment)" } ?? []
     }
 
     static func sentTheWindow(_ field: Field) -> Bool {
@@ -76,7 +76,8 @@ struct FrontContextFollowsTextAcceptanceTests {
         let field = Field(Shell(Suite.window), english: true)
         request.write(field)
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
-        await field.wait(1.0)
+        #expect(await field.settle { field.shell.reads > 0 }, "never read")
+        await field.wait(0.5)
         #expect(field.shell.reads == 1, "read \(field.shell.reads) times")
         #expect(!Rig.panels(field).contains { Rig.texts($0).first == Rig.second }, "the second row was first on the way")
         let sent = await field.returnSends()?.prompt
@@ -133,7 +134,8 @@ struct FrontContextFollowsTextAcceptanceTests {
         let field = Field(Shell(Suite.window), english: true)
         field.type(keys)
         try #require(Rig.secondIndex(field) != nil, "no \"\(Rig.second)\" row: \(Rig.shown(field))")
-        await field.wait(1.0)
+        #expect(await Rig.readAfterThePause(field), "not read after the pause: read \(field.shell.reads); \(Rig.shown(field))")
+        await field.wait(Rig.quiet)
         #expect(field.host.composer.draft == today.host.composer.draft, "\(field.host.composer.draft)")
         #expect(field.shell.reads == 1, "read \(field.shell.reads) times")
         #expect(Rig.withoutSecond(Rig.texts(field)) == Rig.texts(today), "rows now: \(Rig.texts(field)); before: \(Rig.texts(today))")

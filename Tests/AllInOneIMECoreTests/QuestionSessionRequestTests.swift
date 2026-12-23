@@ -308,7 +308,7 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         #expect(one.arguments.contains(#"web_search="live""#))
         try openCodex(one, thread: "t1")
-        #expect(await Timing.eventually(within: 10) { codexTurns(one) == ["first question"] })
+        #expect(await Timing.eventually { codexTurns(one) == ["first question"] })
         let writing = session.ask("rewrite this", in: .oneOff)
         let second = session.ask("second question", in: QuestionConversation())
         try endCodexTurn(one, thread: "t1")
@@ -317,13 +317,13 @@ struct QuestionSessionRequestTests {
         #expect(fake.processes.count == 2 && one.terminated && codexTurns(one) == ["first question"])
         #expect(two.arguments.contains(#"web_search="disabled""#) && !two.arguments.contains(#"web_search="live""#))
         try openCodex(two, thread: "t2")
-        #expect(await Timing.eventually(within: 10) { codexTurns(two) == ["rewrite this"] })
+        #expect(await Timing.eventually { codexTurns(two) == ["rewrite this"] })
         try endCodexTurn(two, thread: "t2")
         _ = await collect(writing)
         let three = try #require(fake.last)
         #expect(fake.processes.count == 3 && three.arguments.contains(#"web_search="live""#))
         try openCodex(three, thread: "t3")
-        #expect(await Timing.eventually(within: 10) { codexTurns(three) == ["second question"] })
+        #expect(await Timing.eventually { codexTurns(three) == ["second question"] })
         withExtendedLifetime(second) {}
     }
 
@@ -355,7 +355,7 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         try openKiro(one, session: "s1")
         #expect(mode(one) == ACPBackend.kiroMode)
-        #expect(await Timing.eventually(within: 10) { prompts(one) == ["first question"] })
+        #expect(await Timing.eventually { prompts(one) == ["first question"] })
         let writing = session.ask("rewrite this", in: .oneOff)
         let second = session.ask("second question", in: QuestionConversation())
         try respond(one, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
@@ -364,13 +364,13 @@ struct QuestionSessionRequestTests {
         #expect(fake.processes.count == 2 && one.terminated && prompts(one) == ["first question"])
         try openKiro(two, session: "s2")
         #expect(mode(two) == ACPBackend.kiroOfflineMode)
-        #expect(await Timing.eventually(within: 10) { prompts(two) == ["rewrite this"] })
+        #expect(await Timing.eventually { prompts(two) == ["rewrite this"] })
         try respond(two, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
         _ = await collect(writing)
         let three = try #require(fake.last)
         try openKiro(three, session: "s3")
         #expect(mode(three) == ACPBackend.kiroMode)
-        #expect(await Timing.eventually(within: 10) { prompts(three) == ["second question"] })
+        #expect(await Timing.eventually { prompts(three) == ["second question"] })
         withExtendedLifetime(second) {}
     }
 
@@ -388,7 +388,7 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         #expect(agent(one) == AntigravityBackend.agentName)
         try open(one, session: "g1")
-        #expect(await Timing.eventually(within: 10) { prompts(one) == ["first question"] })
+        #expect(await Timing.eventually { prompts(one) == ["first question"] })
         let writing = session.ask("rewrite this", in: .oneOff)
         let second = session.ask("second question", in: QuestionConversation())
         try respond(one, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
@@ -396,14 +396,14 @@ struct QuestionSessionRequestTests {
         let two = try #require(fake.last)
         #expect(fake.processes.count == 2 && one.terminated && agent(two) == AntigravityBackend.offlineAgentName)
         try open(two, session: "g2")
-        #expect(await Timing.eventually(within: 10) { prompts(two) == ["rewrite this"] })
+        #expect(await Timing.eventually { prompts(two) == ["rewrite this"] })
         #expect(prompts(one) == ["first question"])
         try respond(two, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
         _ = await collect(writing)
         let three = try #require(fake.last)
         #expect(fake.processes.count == 3 && two.terminated && agent(three) == AntigravityBackend.agentName)
         try open(three, session: "g3")
-        #expect(await Timing.eventually(within: 10) { prompts(three) == ["second question"] })
+        #expect(await Timing.eventually { prompts(three) == ["second question"] })
         withExtendedLifetime(second) {}
     }
 
@@ -426,13 +426,13 @@ struct QuestionSessionRequestTests {
         let process = try #require(fake.last)
         try respond(process, "initialize", ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]], jsonrpc: true)
         try respond(process, "session/new", ["sessionId": "s1"], jsonrpc: true)
-        #expect(await Timing.eventually(within: 10) { prompts(process) == ["a question"] })
+        #expect(await Timing.eventually { prompts(process) == ["a question"] })
         #expect(fake.processes.count == 1)
         withExtendedLifetime(question) {}
     }
 
     func answerCheck(_ fake: FakeClaude, signedIn: Bool) async throws {
-        #expect(await Timing.eventually(within: 10) { fake.processes.contains { $0.arguments.contains("auth") && !$0.terminated } })
+        #expect(await Timing.eventually { fake.processes.contains { $0.arguments.contains("auth") && !$0.terminated } })
         let check = try #require(fake.processes.last { $0.arguments.contains("auth") })
         check.say(["loggedIn": signedIn])
         check.exit(signedIn ? 0 : 1)

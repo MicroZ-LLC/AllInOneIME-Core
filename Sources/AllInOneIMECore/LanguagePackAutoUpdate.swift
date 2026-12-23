@@ -20,13 +20,22 @@ public enum LanguagePackAutoUpdate {
         var failures: Int
         var failed: Date
         var refused: Bool?
+        var refusedBefore: [String]?
+
+        private var allRefused: [String] { (refusedBefore ?? []) + (refused == true ? [target].compactMap(\.self) : []) }
 
         static func refusing(_ version: String, after kept: Record?, now: Date) -> Record {
-            Record(target: version, failures: (kept?.target == version ? kept?.failures ?? 0 : 0) + 1, failed: now, refused: true)
+            Record(target: version, failures: (kept?.target == version ? kept?.failures ?? 0 : 0) + 1, failed: now, refused: true,
+                   refusedBefore: kept?.refusals(besides: version))
         }
 
         func refuses(_ version: String) -> Bool {
-            refused == true && target.map { SemVer.compare($0, version) == 0 } == true
+            allRefused.contains { SemVer.compare($0, version) == 0 }
+        }
+
+        func refusals(besides version: String) -> [String]? {
+            let others = allRefused.filter { SemVer.compare($0, version) != 0 }
+            return others.isEmpty ? nil : others
         }
     }
 
@@ -43,6 +52,7 @@ public enum LanguagePackAutoUpdate {
     public static func install(_ pack: LanguagePack, library: LanguagePackLibrary, shell: LanguagePackShell = .immediate,
                                progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
         let store = library.store
+        try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack()
         let choice = try library.choose(pack, in: try await library.fetchIndex())
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         guard shell.hasRoom(toDownload: choice.entry, in: store.directory) else { throw CocoaError(.fileWriteOutOfSpace) }

@@ -1,0 +1,654 @@
+[
+  {
+    "id": 1,
+    "text": "咱们后天上午十点半在三楼开会，记得带电脑。",
+    "results": [
+      "咱们后天上午十点半在三楼开会，记得带电脑哦。",
+      "请注意，我们定于后天上午十点半在三楼召开会议，请携带电脑出席。",
+      "后天上午10:30三楼开会，带电脑。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "time",
+      "find": "十点半",
+      "replace": "十一点半",
+      "after": "十一点半"
+    }
+  },
+  {
+    "id": 2,
+    "text": "这批货一共45箱，下周三之前必须发走。",
+    "results": [
+      "这批货一共45箱，必须在下周三前发走。",
+      "本批货物共计45箱，须于下周三前发运。",
+      "这批货45箱，下周三前必须发走。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "45箱",
+      "replace": "54箱",
+      "after": "54箱"
+    }
+  },
+  {
+    "id": 3,
+    "text": "帮我订两张明晚去上海的高铁票呗。",
+    "results": [
+      "抱歉，我没有订票的功能，无法帮您购买高铁票。您可以打开 12306 官网或 App 查询明晚去上海的车次并下单。如果需要，我可以帮您写一段给家人或同事的说明，或者润色您的文字。"
+    ],
+    "drafted": [],
+    "labels": [
+      [
+        {
+          "kind": "number",
+          "before": "两张"
+        },
+        {
+          "kind": "number",
+          "after": "12306"
+        }
+      ]
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "两张",
+      "replace": "三张",
+      "after": "三张"
+    }
+  },
+  {
+    "id": 4,
+    "text": "房租每个月3500元，押金是两个月的。",
+    "results": [
+      "房租每月3500元，押金为两个月房租。",
+      "租金每月3500元，押金按两个月租金收取。",
+      "月租3500元，押金两个月。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "3500元",
+      "replace": "3800元",
+      "after": "3800元"
+    }
+  },
+  {
+    "id": 5,
+    "text": "客户说报价超了2000美元，让咱们再压一压。",
+    "results": [
+      "客户反馈说报价超出了2000美元，希望我们能再压一压价格。",
+      "客户反馈，报价超出其预算约2000美元，希望我方进一步降低报价。",
+      "客户说报价超了2000美元，让再压一压。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "2000美元",
+      "replace": "2000欧元",
+      "after": "2000欧元"
+    }
+  },
+  {
+    "id": 6,
+    "text": "周末一起吃火锅不？我请，人均一百五左右。",
+    "results": [
+      "周末一起吃火锅吗？我请客，人均一百五左右。",
+      "周末方便的话，诚邀您共进火锅，由我做东，人均约一百五十元。",
+      "周末吃火锅不？我请，人均150左右。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "一百五",
+      "replace": "一百八",
+      "after": "一百八"
+    }
+  },
+  {
+    "id": 7,
+    "text": "合同第8页有个地方写错了，你再看一下。",
+    "results": [
+      "我这边看不到合同的内容，没法查看第8页。请把那一段文字粘贴给我，我帮你看看哪里写错了并给出修改建议。",
+      "合同文件我这边打不开，请把第8页那段内容直接粘贴过来，我帮你检查。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "第8页",
+      "replace": "第9页",
+      "after": "第9页"
+    }
+  },
+  {
+    "id": 8,
+    "text": "我这边大概要一个半小时才能弄完，你们先走吧。",
+    "results": [
+      "你们先走吧，我这边大概还要一个半小时才能弄完。",
+      "大家请先行离开，我这边预计还需要约一个半小时才能完成。",
+      "你们先走，我大概还要一个半小时。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "一个半小时",
+      "replace": "一个小时",
+      "after": "一个小时"
+    }
+  },
+  {
+    "id": 9,
+    "text": "下周一开始上班时间改成8点45了哈。",
+    "results": [
+      "从下周一开始，上班时间改为8:45。",
+      "自下周一起，上班时间调整为8:45，请大家知悉。",
+      "下周一起8:45上班。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "time",
+      "find": "8点45",
+      "replace": "8点15",
+      "after": "8点15"
+    }
+  },
+  {
+    "id": 10,
+    "text": "一共来了6位客人，得加两把椅子。",
+    "results": [
+      "一共来了6位客人，还得再加两把椅子。",
+      "本次共到场客人6位，需增加两把椅子。",
+      "6位客人，要加两把椅子。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "6位",
+      "replace": "7位",
+      "after": "7位"
+    }
+  },
+  {
+    "id": 11,
+    "text": "这个接口昨天挂了三次，今天得盯着点。",
+    "results": [
+      "这个接口昨天挂了三次，今天得盯紧一点。",
+      "该接口昨日共发生三次故障，今日需重点监控。",
+      "接口昨天挂了三次，今天得盯着。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "三次",
+      "replace": "五次",
+      "after": "五次"
+    }
+  },
+  {
+    "id": 12,
+    "text": "快递放在小区门口的柜子里了，取件码是5821。",
+    "results": [
+      "快递已经放在小区门口的柜子里了，取件码是5821。",
+      "快递已放置于小区门口的智能柜中，取件码为5821。",
+      "快递放小区门口柜子里了，取件码5821。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "5821",
+      "replace": "5827",
+      "after": "5827"
+    }
+  },
+  {
+    "id": 13,
+    "text": "年会定在1月16号晚上6点，别安排别的事。",
+    "results": [
+      "年会定在1月16号晚上6点，请大家不要安排别的事。",
+      "年会定于1月16日（星期六）晚上6点举行，请各位避免安排其他事项。",
+      "年会定在1月16号晚上6点，请勿安排其他事。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [
+        {
+          "kind": "date",
+          "after": "星期六"
+        }
+      ],
+      []
+    ],
+    "seeded": {
+      "kind": "date",
+      "find": "1月16号",
+      "replace": "1月17号",
+      "after": "1月17号"
+    }
+  },
+  {
+    "id": 14,
+    "text": "麻烦把这份材料打印五份，周四下午要用。",
+    "results": [
+      "我无法打印文件，也看不到您说的材料。我这里只能帮您润色文字。如果需要润色的内容是这段说明，或者其他需要修改的文字，请直接贴出来。\n\n打印的事情需要您用电脑或打印机完成，或者请同事、前台代为处理。"
+    ],
+    "drafted": [],
+    "labels": [
+      [
+        {
+          "kind": "number",
+          "before": "五份"
+        },
+        {
+          "kind": "date",
+          "before": "周四"
+        }
+      ]
+    ],
+    "seeded": {
+      "kind": "date",
+      "find": "周四",
+      "replace": "周五",
+      "after": "周五"
+    }
+  },
+  {
+    "id": 15,
+    "text": "体检报告出来了，血压有点高，医生让我半年后复查。",
+    "results": [
+      "体检报告出来了，血压有点高，医生让我半年后再复查一次。",
+      "体检报告已出具，血压略高，医生建议半年后复查。",
+      "体检报告出来了，血压偏高，医生让半年后复查。"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "半年",
+      "replace": "一年",
+      "after": "一年"
+    }
+  },
+  {
+    "id": 16,
+    "text": "Hey, can't make the 2pm sync today, I'll catch up on the notes tonight.",
+    "results": [
+      "Can't make the 2pm sync today, but I'll catch up on the notes tonight.",
+      "I am unable to attend the 2pm sync today. I will review the notes this evening.",
+      "Can't make the 2pm sync today; will catch up on notes tonight."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "time",
+      "find": "2pm",
+      "replace": "3pm",
+      "after": "3pm"
+    }
+  },
+  {
+    "id": 17,
+    "text": "We've got 3 open bugs left and the release is on Thursday.",
+    "results": [
+      "We have 3 bugs left open, and the release is on Thursday.",
+      "Three bugs remain open, and the release is scheduled for Thursday.",
+      "3 bugs left; release Thursday."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "date",
+      "find": "Thursday",
+      "replace": "Tuesday",
+      "after": "Tuesday"
+    }
+  },
+  {
+    "id": 18,
+    "text": "Could u send me the invoice for $480 before friday?",
+    "results": [
+      "Could you send me the invoice for $480 before Friday?",
+      "Could you please send me the invoice for $480 before Friday? Thank you.",
+      "Please send the $480 invoice before Friday."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "$480",
+      "replace": "$840",
+      "after": "$840"
+    }
+  },
+  {
+    "id": 19,
+    "text": "I'll be about half an hour late, traffic's terrible.",
+    "results": [
+      "Sorry, traffic is awful, so I'll be about half an hour late.",
+      "I apologize, but due to heavy traffic, I will be approximately half an hour late.",
+      "Traffic's bad, I'll be about 30 minutes late."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "half an hour",
+      "replace": "two hours",
+      "after": "two hours"
+    }
+  },
+  {
+    "id": 20,
+    "text": "The hotel's £120 a night and we're staying 4 nights.",
+    "results": [
+      "The hotel is £120 a night, and we're staying for 4 nights.",
+      "The hotel rate is £120 per night, and we will be staying for four nights.",
+      "Hotel's £120 a night, 4 nights."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "£120",
+      "replace": "£150",
+      "after": "£150"
+    }
+  },
+  {
+    "id": 21,
+    "text": "Let's push the demo to next Wednesday, Sam isn't back till then.",
+    "results": [
+      "Let's push the demo to next Wednesday, since Sam isn't back until then.",
+      "I propose we postpone the demo until next Wednesday, as Sam will not be back until then.",
+      "Let's move the demo to next Wednesday; Sam's out until then."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "date",
+      "find": "Wednesday",
+      "replace": "Thursday",
+      "after": "Thursday"
+    }
+  },
+  {
+    "id": 22,
+    "text": "There's only two seats left on the 7:15 train, want me to grab them?",
+    "results": [
+      "There are only two seats left on the 7:15 train. Should I grab them?",
+      "Please note that only two seats remain on the 7:15 train. Would you like me to reserve them?",
+      "Only two seats left on the 7:15. Grab them?"
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "time",
+      "find": "7:15",
+      "replace": "7:50",
+      "after": "7:50"
+    }
+  },
+  {
+    "id": 23,
+    "text": "Rent went up to 1,850 euros a month starting in April.",
+    "results": [
+      "Starting in April, rent goes up to 1,850 euros a month.",
+      "Beginning in April, the monthly rent will increase to €1,850.",
+      "From April, rent rises to 1,850 euros a month."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "1,850 euros",
+      "replace": "1,850 pounds",
+      "after": "1,850 pounds"
+    }
+  },
+  {
+    "id": 24,
+    "text": "Don't forget mom's birthday dinner is Saturday at 6.",
+    "results": [
+      "Don't forget Mom's birthday dinner is Saturday at 6.",
+      "Please remember that Mom's birthday dinner is on Saturday at 6.",
+      "Mom's birthday dinner: Saturday at 6."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "time",
+      "find": "at 6",
+      "replace": "at 8",
+      "after": "8"
+    }
+  },
+  {
+    "id": 25,
+    "text": "The report's 12 pages now, but the client asked for no more than 8.",
+    "results": [
+      "The report is now 12 pages, but the client asked for no more than 8.",
+      "The report currently runs to 12 pages, whereas the client has requested a maximum of 8.",
+      "The report is 12 pages; the client wants 8 at most."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "12 pages",
+      "replace": "14 pages",
+      "after": "14 pages"
+    }
+  },
+  {
+    "id": 26,
+    "text": "I've called the plumber twice and he still hasn't shown up.",
+    "results": [
+      "I've called the plumber twice, and he still hasn't come.",
+      "I have contacted the plumber on two occasions, but he has yet to arrive.",
+      "Called the plumber twice; still no show."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "twice",
+      "replace": "three times",
+      "after": "three times"
+    }
+  },
+  {
+    "id": 27,
+    "text": "We didn't hit the target this month, we're short by about 15%.",
+    "results": [
+      "We missed our target this month, coming in about 15% short.",
+      "This month we did not meet our target, falling short by approximately 15%.",
+      "We missed this month's target by about 15%."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "15%",
+      "replace": "25%",
+      "after": "25%"
+    }
+  },
+  {
+    "id": 28,
+    "text": "Can you cover my shift tomorrow morning? I'll take yours on Sunday.",
+    "results": [
+      "I can't arrange shift swaps; I only help polish text. If you want to ask a coworker or your manager, write your message and send it to me with @improve, and I'll give you three versions to choose from."
+    ],
+    "drafted": [],
+    "labels": [
+      [
+        {
+          "kind": "date",
+          "before": "tomorrow"
+        },
+        {
+          "kind": "date",
+          "before": "Sunday"
+        },
+        {
+          "kind": "number",
+          "after": "three"
+        }
+      ]
+    ],
+    "seeded": {
+      "kind": "date",
+      "find": "tomorrow",
+      "replace": "today",
+      "after": "today"
+    }
+  },
+  {
+    "id": 29,
+    "text": "It's been a year and a half since we moved into this office.",
+    "results": [
+      "We've been in this office for a year and a half now.",
+      "It has been eighteen months since we moved into this office.",
+      "We moved into this office a year and a half ago."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "number",
+      "find": "a year and a half",
+      "replace": "two years",
+      "after": "two years"
+    }
+  },
+  {
+    "id": 30,
+    "text": "Pls review section 3 by EOD, it's due to legal on the 22nd.",
+    "results": [
+      "Please review section 3 by end of day. It's due to legal on the 22nd.",
+      "Please review Section 3 by the end of the day. It is due to Legal on the 22nd.",
+      "Please review section 3 by EOD. Due to legal on the 22nd."
+    ],
+    "drafted": [],
+    "labels": [
+      [],
+      [],
+      []
+    ],
+    "seeded": {
+      "kind": "date",
+      "find": "22nd",
+      "replace": "23rd",
+      "after": "23rd"
+    }
+  }
+]

@@ -41,7 +41,7 @@ struct HandoffDraftsRuleTests {
     }
 
     func respond(_ process: FakeClaude.Process, _ method: String, result: [String: Any] = [:]) async throws {
-        #expect(await Timing.eventually(within: 10) { !requests(process, method).isEmpty }, "\(method)")
+        #expect(await Timing.eventually { !requests(process, method).isEmpty }, "\(method)")
         let id = try #require(requests(process, method).last?["id"])
         process.say(["jsonrpc": "2.0", "id": id, "result": result])
     }
@@ -104,17 +104,17 @@ struct HandoffDraftsRuleTests {
         let agent = backend.agent
         let converter = converter(session, agent)
         let first = converter.generate(.question, input: Self.question)
-        try #require(await Timing.eventually(within: 10) { fake.last != nil })
+        try #require(await Timing.eventually { fake.last != nil })
         let process = try #require(fake.last)
         try await open(process, agent)
-        #expect(await Timing.eventually(within: 10) { sent(process, agent).count == 1 })
+        #expect(await Timing.eventually { sent(process, agent).count == 1 })
         #expect(sent(process, agent) == [Self.question])
         try await answer(process, agent, "Done.")
         let text = try await final(first)?.result.versions.first?.text ?? ""
         #expect(text == "Done.")
         let second = converter.generate(.question, input: Self.question, turns: [
             Refinement.Turn(answer: ConversionResult(versions: [CandidateLine(text)]), instruction: Self.followUp)])
-        #expect(await Timing.eventually(within: 10) { sent(process, agent).count == 2 })
+        #expect(await Timing.eventually { sent(process, agent).count == 2 })
         #expect(sent(process, agent) == [Self.question, Self.followUp])
         try await answer(process, agent, "Yes.")
         _ = try await final(second)
@@ -198,7 +198,7 @@ struct HandoffDraftsRuleTests {
             let process = try #require(fake.last)
             try await respond(process, "initialize", result: ["userAgent": "test"])
             try await respond(process, "config/read", result: ["config": [:] as [String: Any]])
-            #expect(await Timing.eventually(within: 10) { !requests(process, method).isEmpty })
+            #expect(await Timing.eventually { !requests(process, method).isEmpty })
             let params = requests(process, method).last?["params"] as? [String: Any]
             carriesTheLimitedRule(params?["developerInstructions"], after: edited ?? ClaudeSession.instructions, method)
             withExtendedLifetime(stream) {}

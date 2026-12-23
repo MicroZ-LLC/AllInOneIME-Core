@@ -12,6 +12,11 @@ public struct LocalizedText: Codable, Equatable, Hashable, Sendable {
 
     public func text(chinese: Bool) -> String { chinese ? (zh ?? en) : en }
 
+    public func text(in words: InterfaceWords) -> String {
+        guard words.chinese, let zh else { return en }
+        return words.chineseOnly(zh)
+    }
+
     public init(from decoder: Decoder) throws {
         if let single = try? decoder.singleValueContainer().decode(String.self) {
             self.init(en: single)
@@ -45,6 +50,10 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
     public var icon: String?
     public var color: String?
     public var url: String?
+    public var category: PluginCategory?
+    var sampleSet: PluginSampleSet?
+    public var random: Bool?
+    public var exact: Bool?
     public var completions: [CompletionSource] = []
     public var refusedCompletions: [CompletionRefusal] = []
     public var preferences: [PluginPreference] = []
@@ -92,6 +101,10 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
         icon = try c.decodeIfPresent(String.self, forKey: .icon)
         color = try c.decodeIfPresent(String.self, forKey: .color)
         url = try c.decodeIfPresent(String.self, forKey: .url)
+        category = c.pluginCategory(forKey: .category)
+        sampleSet = c.pluginSamples(forKey: .sample, isLink: type == .link)
+        random = try c.decodeIfPresent(Bool.self, forKey: .random)
+        exact = try c.decodeIfPresent(Bool.self, forKey: .exact)
         (completions, refusedCompletions) = CompletionDeclaration.read(try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .completions),
                                                                        type: type, timeoutSeconds: timeoutSeconds)
         switch PluginPreference.read(try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .preferences)) {
@@ -102,7 +115,7 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case name, version, api, minAppVersion, type, summary, script, prompt, hosts, timeoutSeconds, ascii, author, homepage
-        case icon, color, url, completions, preferences
+        case icon, color, url, random, exact, category, sample, completions, preferences
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -123,6 +136,10 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
         try c.encodeIfPresent(icon, forKey: .icon)
         try c.encodeIfPresent(color, forKey: .color)
         try c.encodeIfPresent(url, forKey: .url)
+        try c.encodeIfPresent(category, forKey: .category)
+        try c.encodeIfPresent(sampleSet?.json, forKey: .sample)
+        try c.encodeIfPresent(random, forKey: .random)
+        try c.encodeIfPresent(exact, forKey: .exact)
         if !completions.isEmpty { try c.encode(completions.map(CompletionDeclaration.json), forKey: .completions) }
         if !preferences.isEmpty { try c.encode(preferences.map(\.json), forKey: .preferences) }
     }
@@ -130,10 +147,10 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
     public var timeout: Double { min(max(timeoutSeconds ?? 10, 1), Self.maxTimeout) }
     public var typesLatin: Bool { ascii ?? (type == .script) }
 
+    var narrowsInput: Bool { typesLatin && exact != true }
+
     public func problem(appVersion: String) -> String? {
-        guard !name.isEmpty, name.count <= 24, name.allSatisfy({ $0.isASCII && $0.isLowercase && $0.isLetter }) else {
-            return "the name must be lowercase letters"
-        }
+        guard PluginLibrary.isValidName(name) else { return "the name must be lowercase letters and digits, a letter first" }
         if api > Self.supportedAPI { return "needs a newer AllInOneIME (plugin API \(api))" }
         if let preferencesProblem { return preferencesProblem }
         if let min = minAppVersion, SemVer.compare(appVersion, min) < 0 { return "needs AllInOneIME \(min) or later" }

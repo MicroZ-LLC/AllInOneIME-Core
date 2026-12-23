@@ -294,10 +294,12 @@ public enum CommandRunner {
             do {
                 let process = try processes.launch(spec)
                 lock.lock()
-                self.process = process
                 let stopped = cancelled, pending = pendingStop
                 pendingStop = nil
-                if !finished { CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = process } }
+                if !finished {
+                    self.process = process
+                    CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = process }
+                }
                 lock.unlock()
                 if stopped {
                     stop(nil)
@@ -319,7 +321,7 @@ public enum CommandRunner {
                 CommandRunner.liveFeederRegistry.remove(stdin)
             }
             let timeout = max(launch.timeout, 0.1)
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in stop(.timedOut(timeout)) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.stop(.timedOut(timeout)) }
         }
 
         func cancel() {
@@ -335,7 +337,7 @@ public enum CommandRunner {
                 repeat {
                     let chunk = handle.availableData
                     if chunk.isEmpty {
-                        handle.readabilityHandler = nil
+                        withExtendedLifetime(pipe) { handle.readabilityHandler = nil }
                         pipes.leave()
                         return
                     }
@@ -380,6 +382,7 @@ public enum CommandRunner {
             lock.lock()
             guard !finished else { return lock.unlock() }
             finished = true
+            self.process = nil
             CommandRunner.running.withLock { $0[ObjectIdentifier(process)] = nil }
             let reason = stopReason, output = output, errors = errors, cancelled = cancelled
             lock.unlock()

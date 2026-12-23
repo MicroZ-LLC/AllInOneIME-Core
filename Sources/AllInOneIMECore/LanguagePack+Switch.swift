@@ -17,7 +17,19 @@ struct LanguagePackSwitch: Sendable {
         return prepared.record
     }
 
+    func finishAnEarlierWayBack() async throws {
+        guard store.waitsForTheWayBack(pack) else { return }
+        try await LanguagePackTurn.take(pack, in: store) { try await finishTheWayBack() }
+    }
+
+    private func finishTheWayBack() async throws {
+        guard store.waitsForTheWayBack(pack) else { return }
+        guard store.settle(pack) else { throw CocoaError(.fileWriteUnknown) }
+        await Self.uninterrupted { await shell.reload() }
+    }
+
     private func putOnTrial(_ prepared: PreparedLanguagePack, types: @escaping @Sendable () async -> Bool, now: Date) async throws {
+        try await finishTheWayBack()
         let typedBefore = await types()
         try Self.stopIfCancelled()
         try checkStillWanted(prepared.record)
@@ -114,15 +126,18 @@ enum LanguagePackTurn {
 extension LanguagePackStore {
     @discardableResult
     public func settle(_ pack: LanguagePack) -> Bool {
-        guard Self.isThere(spare(pack)) else { return false }
-        guard let kept = autoUpdateRecord(pack), kept.refused == true, let target = kept.target,
-              installed(pack)?.version == target else {
+        guard waitsForTheWayBack(pack) else {
             discardSpare(pack)
             return false
         }
         guard swapSpareBack(pack) else { return false }
         discardSpare(pack)
         return true
+    }
+
+    func waitsForTheWayBack(_ pack: LanguagePack) -> Bool {
+        guard Self.isThere(spare(pack)), let live = installed(pack) else { return false }
+        return autoUpdateRecord(pack)?.refuses(live.version) == true
     }
 
     public func clearLeftovers(olderThan age: TimeInterval = 86_400) {

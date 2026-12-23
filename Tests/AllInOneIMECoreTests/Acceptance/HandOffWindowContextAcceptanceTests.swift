@@ -236,12 +236,17 @@ struct HandOffWindowContextAcceptanceTests {
         try #require(await field.settle { Rig.secondIndex(field) == 0 && field.shell.reads == 1 && Rig.comment(field).contains(Rig.windowChip) },
                      "read \(field.shell.reads): \(Rig.shown(field))")
         field.press(FakeHost.enter)
-        try #require(await field.settle { field.host.composer.isQuestionChat && field.host.composer.chatRounds.first?.answer.contains("OK") == true },
+        try #require(await field.settle {
+            field.host.composer.phase == .choosing && field.host.composer.isQuestionChat
+                && field.host.composer.chatRounds.first?.answer.contains("OK") == true
+        },
                      "no answer: \(Rig.shown(field))")
         try #require(Rig.sentTheWindow(field), "the premise: sent with the window: \(Rig.prompts(field))")
         field.write(pinyin: "zongjiexia")
         field.press(FakeHost.enter)
-        try #require(await field.settle { field.host.composer.chatRounds.count == 2 && field.host.composer.chatRounds[1].answer.contains("OK") },
+        try #require(await field.settle {
+            field.host.composer.phase == .choosing && field.host.composer.chatRounds.count == 2 && field.host.composer.chatRounds[1].answer.contains("OK")
+        },
                      "the next question wasn't answered: \(Rig.prompts(field))")
 
         let (copied, opened) = (field.host.copied.count, field.host.opened.count)

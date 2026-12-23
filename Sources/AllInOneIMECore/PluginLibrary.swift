@@ -22,6 +22,8 @@ public struct PluginIndex: Decodable, Equatable, Sendable {
         public var icon: String?
         public var color: String?
         public var url: String?
+        public var category: PluginCategory?
+        var sampleSet: PluginSampleSet?
         public var base: String
         public var files: [String: String]
 
@@ -60,12 +62,14 @@ public struct PluginIndex: Decodable, Equatable, Sendable {
             icon = try c.decodeIfPresent(String.self, forKey: .icon)
             color = try c.decodeIfPresent(String.self, forKey: .color)
             url = try c.decodeIfPresent(String.self, forKey: .url)
+            category = c.pluginCategory(forKey: .category)
+            sampleSet = c.pluginSamples(forKey: .sample, isLink: type == PluginManifest.PluginType.link.rawValue)
             base = try c.decode(String.self, forKey: .base)
             files = try c.decode([String: String].self, forKey: .files)
         }
 
         private enum CodingKeys: String, CodingKey {
-            case name, version, api, minAppVersion, type, summary, hosts, author, homepage, icon, color, url, base, files
+            case name, version, api, minAppVersion, type, summary, hosts, author, homepage, icon, color, url, category, sample, base, files
         }
     }
 
@@ -242,7 +246,8 @@ public struct PluginLibrary: Sendable {
     }
 
     public static func isValidName(_ name: String) -> Bool {
-        (1...24).contains(name.unicodeScalars.count) && name.unicodeScalars.allSatisfy { ("a"..."z").contains($0) }
+        guard let first = name.unicodeScalars.first, ("a"..."z").contains(first), name.unicodeScalars.count <= 24 else { return false }
+        return name.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) }
     }
 
     public static func isValidFileName(_ name: String) -> Bool {
