@@ -7,7 +7,7 @@ struct LateWritingChild: Sendable {
 
     private static let script = """
         (n=0; while [ ! -e "$2" ] && [ $n -lt 1000 ]; do sleep 0.05; n=$((n+1)); done
-        head -c \(moreThanAPipeHolds) /dev/zero && echo ok > "$1") &
+        dd if=/dev/zero bs=\(moreThanAPipeHolds) count=1 2>/dev/null && echo ok > "$1") &
         echo done
         """
 
