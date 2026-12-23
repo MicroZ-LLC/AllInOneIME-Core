@@ -349,7 +349,7 @@ struct PanelPresenterTests {
         try #require(c.showsHandoff)
         let model = en.model(for: c)
         let handoff = try #require(model.handoff)
-        #expect(handoff.title == "Continue in Claude or another AI")
+        #expect(handoff.title == "Continue in another AI")
         #expect(handoff.choices.map(\.shortcut) == ["1", "2", "3", "4", "5"])
         #expect(handoff.choices.map(\.name) == ["Claude Code", "Claude", "ChatGPT", "Gemini", "Copy"])
         #expect(model.input == nil, "nothing typed to take along")
@@ -364,7 +364,7 @@ struct PanelPresenterTests {
         let early = conversation(handoff: [.copy])
         #expect(en.model(for: early).handoff == nil)
         _ = early.handleKeyDown(commandReturn)
-        #expect(en.model(for: early).handoff == PanelModel.Handoff(title: "Continue in Claude or another AI",
+        #expect(en.model(for: early).handoff == PanelModel.Handoff(title: "Continue in another AI",
                                                                    choices: [.init(shortcut: "1", name: "Copy")]))
         #expect(en.model(for: early).footer.hasPrefix("⌥+number continue · "))
     }
