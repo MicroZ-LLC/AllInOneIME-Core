@@ -36,14 +36,14 @@ final class ICARSaved: @unchecked Sendable {
 enum ICAR {
     static func folder(_ world: ICAWorld, _ name: String) -> ICloudSyncFolder {
         let drive = world.root.appendingPathComponent("Drive-\(name)", isDirectory: true)
-        try! FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        recordIfThrown { try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true) }
         return ICloudSyncFolder(url: drive.appendingPathComponent("AllInOneIME", isDirectory: true))
     }
 
     static func copy(_ from: ICloudSyncFolder, to: ICloudSyncFolder) {
         try? FileManager.default.removeItem(at: to.url)
-        try! FileManager.default.createDirectory(at: to.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try! FileManager.default.copyItem(at: from.url, to: to.url)
+        recordIfThrown { try FileManager.default.createDirectory(at: to.url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+        recordIfThrown { try FileManager.default.copyItem(at: from.url, to: to.url) }
     }
 
     static func collide(server: ICloudSyncFolder, other: ICloudSyncFolder, into out: ICloudSyncFolder) {

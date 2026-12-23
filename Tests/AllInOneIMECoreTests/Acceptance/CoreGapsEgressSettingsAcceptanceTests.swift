@@ -25,7 +25,7 @@ struct CoreGapsEgressSettingsAcceptanceTests {
             s.rig.host.press(Self.commandReturn)
             s.rig.host.type("and Orion and Zephyr?")
             s.rig.host.press(AskRowsRig.optionDigit(1))
-            s.rig.host.settle(timeout: 3) { s.rig.sinks(after: mark).entries.contains { $0.sink == "claude session" } }
+            s.rig.host.settle { s.rig.sinks(after: mark).entries.contains { $0.sink == "claude session" } }
             let sent = s.rig.sinks(after: mark).entries.filter { $0.sink == "claude session" }.map(\.text)
             let next = max(phoenix, orion) + 1
             #expect(sent == ["and [ITEM_\(orion)] and [ITEM_\(next)]?"],

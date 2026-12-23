@@ -22,7 +22,7 @@ struct QuestionAnswerFooterTests {
             for try await update in stream { last = update }
             return last
         }
-        #expect(await Timing.eventually(within: 10) { fake.last?.messages.count == messages })
+        #expect(await Timing.eventually { fake.last?.messages.count == messages })
         try answer(try #require(fake.last))
         return try await task.value
     }
@@ -72,11 +72,11 @@ struct QuestionAnswerFooterTests {
             for try await update in stream { last = update }
             return last
         }
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 2 && fake.last?.messages.count == 1 })
+        #expect(await Timing.eventually { fake.processes.count == 2 && fake.last?.messages.count == 1 })
         let resumed = try #require(fake.last)
         #expect(resumed.arguments.contains("--resume"))
         resumed.exit(1, "No conversation found with session ID")
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 3 && fake.last?.messages.count == 1 })
+        #expect(await Timing.eventually { fake.processes.count == 3 && fake.last?.messages.count == 1 })
         let again = try #require(fake.last)
         #expect(again.arguments.contains("--session-id"))
         again.started()
@@ -133,7 +133,7 @@ struct QuestionAnswerFooterTests {
         let modes: [String: Any] = ["currentModeId": ACPBackend.kiroMode, "availableModes": [["id": ACPBackend.kiroMode]]]
         try respond("initialize", ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]])
         try respond("session/new", ["sessionId": "sess_1", "modes": modes])
-        #expect(await Timing.eventually(within: 10) { process.lines.contains { $0["method"] as? String == "session/prompt" } })
+        #expect(await Timing.eventually { process.lines.contains { $0["method"] as? String == "session/prompt" } })
         process.say(["jsonrpc": "2.0", "method": "session/update",
                      "params": ["sessionId": "sess_1", "update": ["sessionUpdate": "agent_message_chunk",
                                                                   "content": ["type": "text", "text": "1"]]]])

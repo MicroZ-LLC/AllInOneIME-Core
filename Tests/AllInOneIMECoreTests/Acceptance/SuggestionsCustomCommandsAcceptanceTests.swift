@@ -7,7 +7,7 @@ import AllInOneIMETestSupport
 struct SuggestionsCustomCommandsAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    static let wait: TimeInterval = 15
+    static let wait: TimeInterval = FakeHost.patience
 
     final class UserProgram: @unchecked Sendable {
         let folder: URL
@@ -34,7 +34,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
 
                 """
             try Data(text.utf8).write(to: url, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try RunnableFile.make(url)
         }
 
         func setBody(_ body: String) throws {
@@ -442,7 +442,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         try await inEnglish {
             let program = try UserProgram(#"""
                 cat > "$dir/stdin.$$"
-                env > "$dir/env.$$"
+                env > "$dir/.$$" && mv "$dir/.$$" "$dir/env.$$"
                 cat "$dir/list.tsv"
                 """#)
             try program.write("list.tsv", Self.listLines)
@@ -832,7 +832,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
                 var said: [String] = []
                 var offered = false
                 func look() {
-                    said += field.rows.map { $0.text + " " + $0.comment }
+                    said += field.rows.map { ProcessWideNames.leftOut(of: $0) }.map { $0.text + " " + $0.comment }
                     said += [field.footer, field.host.noticeAlone ?? ""]
                     offered = offered || field.host.session.composer.paletteMatches.contains { $0.name == "jira" }
                 }
@@ -850,7 +850,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
             #expect(!with.offered, "never in the command list")
             #expect(!with.said.contains { $0.contains("Jira issues") }, "its summary isn't said: \(with.said)")
             #expect(with.document == without.document && with.said == without.said,
-                    "as with no such command: \(with.document.debugDescription) / \(without.document.debugDescription)")
+                    "as with no such command: \(with.document.debugDescription) / \(without.document.debugDescription); said \(with.said.difference(from: without.said))")
             #expect(with.document == "\(trigger)jira", "the name goes in as typed: \(with.document)")
             #expect(!with.acted)
             #expect(!with.ran, "nothing runs: \(program.calls)")

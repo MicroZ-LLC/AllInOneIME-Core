@@ -76,7 +76,7 @@ extension FrontContextAskRowsTests {
         host.answerFieldReads()
         #expect(host.panel?.rows.first?.text == Self.secondRow && host.panel?.highlighted == 0,
                 "not redrawn at the answer: \(host.panel?.rows.map(\.text) ?? [])")
-        #expect(host.settle(timeout: 60) { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
+        #expect(host.settle { secondRow(host)?.comment == "Slack: conversation, 2 messages" },
                 "not read after the answer: \(secondRow(host)?.comment ?? "no row")")
         #expect(reads.withLock { $0 } == 1)
     }

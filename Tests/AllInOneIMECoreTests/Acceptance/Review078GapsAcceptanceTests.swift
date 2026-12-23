@@ -199,7 +199,7 @@ struct Review078GapsAcceptanceTests {
                     host.type("round \(round) please")
                     host.press(FakeHost.enter)
                 }
-                let answered = host.settle(timeout: 30) {
+                let answered = host.settle {
                     QCStubProtocol.bodies(stub).count == round && host.composer.phase == .choosing && host.composer.isQuestionChat
                 }
                 try #require(answered, "round \(round) wasn't answered: \(QCStubProtocol.bodies(stub).count) sent, \(host.composer.phase)")

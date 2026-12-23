@@ -131,7 +131,7 @@ struct ReportDraftRig {
     }
 
     @discardableResult
-    func settle(timeout: TimeInterval = 10) -> Bool {
+    func settle(timeout: TimeInterval = FakeHost.patience) -> Bool {
         host.settle(timeout: timeout) {
             if case .translating = composer.phase { return false }
             return true

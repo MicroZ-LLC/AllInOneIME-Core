@@ -129,7 +129,7 @@ struct ClaudeSessionTests {
         try await Task.sleep(for: .seconds(ClaudeSessionManager.handOffGrace * 2))
         #expect(fake.processes.count == 1, "started while the one before still ran")
         old.kill()
-        #expect(await Timing.eventually(within: 3) { fake.processes.count == 2 })
+        #expect(await Timing.eventually { fake.processes.count == 2 })
         #expect(!old.isRunning)
         withExtendedLifetime(next) {}
     }

@@ -470,7 +470,7 @@ struct QuestionSessionBackendsTests {
             #expect(host.composer.oneAtRows.first == .write(.question), "\(host.composer.oneAtRows.map(\.id))")
             #expect(settled { fake.processes.count == 1 } && runs.runs == 0)
             #expect(fake.last?.arguments == ["acp"])
-            #expect(host.settle(timeout: 5) { host.composer.questionSession && host.composer.questionSessionAgent == .kiro })
+            #expect(host.settle { host.composer.questionSession && host.composer.questionSessionAgent == .kiro })
             host.type(" x")
             Thread.sleep(forTimeInterval: 0.1)
             #expect(fake.processes.count == 1 && runs.runs == 0)
@@ -500,7 +500,7 @@ struct QuestionSessionBackendsTests {
             let ask = host.composer.oneAtRows.firstIndex(of: .write(.question))
             #expect(ask != nil, "\(host.composer.oneAtRows.map(\.id))")
             while let ask, host.composer.oneAtHighlighted < ask { host.press(FakeHost.down) }
-            #expect(host.settle(timeout: 5) { fake.processes.count == 1 })
+            #expect(host.settle { fake.processes.count == 1 })
             #expect(runs.runs == 0)
         }
     }

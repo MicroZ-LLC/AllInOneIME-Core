@@ -22,7 +22,7 @@ public final class ScriptFolder {
         let file = url.appendingPathComponent(name)
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data(text.utf8).write(to: file)
-        try? FileManager.default.setAttributes([.posixPermissions: executable ? 0o755 : 0o644], ofItemAtPath: file.path)
+        try? RunnableFile.make(file, permissions: executable ? 0o755 : 0o644)
         return file
     }
 

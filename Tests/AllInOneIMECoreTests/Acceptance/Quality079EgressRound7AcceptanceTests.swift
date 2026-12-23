@@ -37,12 +37,12 @@ struct Quality079EgressRound7AcceptanceTests {
         let notice: String?
     }
 
-    static func press(_ rig: ESRig, _ file: Review3.SettingsFile, unreadable: Bool, control: String) -> Pressed {
+    static func press(_ rig: ESRig, _ file: Review3.SettingsFile, sink: String? = nil, control: String) -> Pressed {
         let before = rig.composer.draft
         let mark = rig.mark()
-        file.unreadable.withLock { $0 = unreadable }
+        file.unreadable.withLock { $0 = sink == nil }
         rig.host.press(FakeHost.enter)
-        rig.wait(0.5)
+        if let sink { rig.waitUntilSent(to: sink, after: mark) } else { rig.wait(0.5) }
         return Pressed(before: before, after: rig.composer.draft, went: Review3.went(rig.sinks(after: mark), control),
                        notice: rig.host.session.notice)
     }
@@ -56,13 +56,13 @@ struct Quality079EgressRound7AcceptanceTests {
             rig.pick(entry.prepare(rig))
             rig.host.type("\(control) fix it")
             try #require(rig.composer.draft.contains(control), "the premise: the text is in the draft: \(rig.composer.draft)")
-            let pressed = Self.press(rig, file, unreadable: true, control: control)
+            let pressed = Self.press(rig, file, control: control)
             #expect(pressed.went.isEmpty, "\(entry): launched with the settings file unreadable: \(pressed.went)")
             let refusal = Egress.unreadable(language: "en")
             #expect(pressed.notice?.contains(refusal) == true, "\(entry): the notice isn't the refusal: \(pressed.notice ?? "none")")
             #expect(pressed.after == pressed.before,
                     "\(entry): refused, but the draft is lost: \(pressed.before.debugDescription) → \(pressed.after.debugDescription)")
-            let again = Self.press(rig, file, unreadable: false, control: control)
+            let again = Self.press(rig, file, sink: entry.sink, control: control)
             #expect(again.went.contains { $0.hasPrefix(entry.sink) },
                     "\(entry): the file read again, ⏎ didn't launch what was written: \(again.went)")
         }
@@ -77,7 +77,7 @@ struct Quality079EgressRound7AcceptanceTests {
             rig.pick(entry.prepare(rig))
             rig.host.type("\(control) fix it")
             try #require(rig.composer.draft.contains(control), "the premise: the text is in the draft: \(rig.composer.draft)")
-            let pressed = Self.press(rig, file, unreadable: false, control: control)
+            let pressed = Self.press(rig, file, sink: entry.sink, control: control)
             #expect(pressed.went.contains { $0.hasPrefix(entry.sink) }, "\(entry): didn't launch: \(pressed.went)")
             #expect(!pressed.after.contains(control), "\(entry): launched, but the draft stays: \(pressed.after.debugDescription)")
             #expect(pressed.notice?.contains(Egress.unreadable(language: "en")) != true,

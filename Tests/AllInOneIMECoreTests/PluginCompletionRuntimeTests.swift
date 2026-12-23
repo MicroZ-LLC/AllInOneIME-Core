@@ -13,7 +13,7 @@ struct PluginCompletionRuntimeTests {
         init(_ body: String) throws {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data("#!/bin/sh\nprintf '%s\\n' \"$@\" > '\(arguments.path)'\n\(body)\n".utf8).write(to: executable)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+            try RunnableFile.make(executable, permissions: 0o700)
         }
 
         deinit { try? FileManager.default.removeItem(at: folder) }
