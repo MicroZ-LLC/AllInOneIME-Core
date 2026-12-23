@@ -27,10 +27,15 @@ extension Composer {
         let fileQuery = oneAtFileQuery
         if fileQuery != nil, oneAtFiles.query != fileQuery { showOneAtFiles() }
         let files = fileQuery != nil && oneAtFiles.query == fileQuery ? oneAtFiles.rows : []
-        let key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
+        let kept = text.isEmpty && !noAI ? lastResult() : nil
+        let calendar = Calendar(identifier: .gregorian), now = Platform.current.clock.now, before = oneAtCache?.key
+        let sameText = before?.text == text && before?.letters == letters && before?.selection == selection?.text
+        let glyphs = sameText && before?.glyphsLoaded == false ? nil : NamedGlyphs.loaded
+        var key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
                            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
                            language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
-                           pointed: front && aheadPointed)
+                           pointed: front && aheadPointed, kept: kept)
+        (key.day, key.glyphsLoaded) = (calendar.startOfDay(for: now), glyphs != nil)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
         var input = OneAt.Input(text: text, letters: letters, selection: selection.flatMap { selectionFits ? $0.text : nil },
@@ -40,13 +45,14 @@ extension Composer {
                                 words: commandWords())
         (input.front, input.pointed) = (key.front, key.pointed)
         input.language = key.language
+        input.inserts = oneAtInserts(text, letters: letters, now: now, calendar: calendar, glyphs: glyphs)
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
             let all = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }
             rows = OneAt.openingSystemSettings(all.map(OneAt.Action.command), language: key.language)
         }
-        let before = oneAtCache?.key
-        if before?.text != key.text || before?.letters != key.letters || before?.selection != key.selection {
+        if let kept, !rows.isEmpty { rows.insert(.lastResult(kept), at: 1) }
+        if !sameText {
             oneAtReset()
         } else if oneAtHighlightMoved, let id = oneAtHighlightedID,
                   let index = rows.firstIndex(where: { $0.id == id })
@@ -74,6 +80,9 @@ extension Composer {
         var screenshot = false
         var front = false
         var pointed = false
+        var day: Date?
+        var glyphsLoaded = false
+        var kept: KeptResult.Summary?
     }
 
     private func commandWords() -> (Command) -> [String] {
@@ -234,9 +243,9 @@ extension Composer {
 
     func chooseOneAt(_ index: Int) -> [Effect] {
         let row = oneAtFirstVisible + index, rows = oneAtRows
-        guard rows.indices.contains(row) else { return [] }
+        guard rows.indices.contains(row) || replyState.ahead.shown != nil && !selectionPending else { return [] }
         guard selectionPending else {
-            guard let action = clickedRow(rows[row], at: index) else { return [.showPanel] }
+            guard let action = clickedRow(rows.indices.contains(row) ? rows[row] : nil, at: index) else { return [.showPanel] }
             oneAtHighlight = rows.firstIndex(of: action) ?? row
             return doOneAt(action, run: true)
         }
@@ -300,6 +309,10 @@ extension Composer {
             return editOneAt()
         case .askFront:
             return pickAhead()
+        case let .insert(insert):
+            return putOneAt(insert)
+        case .lastResult:
+            return reopenLastResult()
         }
     }
 
@@ -308,7 +321,7 @@ extension Composer {
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)
-        guard let selected = selectionInUse, !text.isEmpty else { return effects }
+        guard let selected = selectionFits ? selection?.text : nil, !text.isEmpty else { return effects }
         if let refusal = aiRefusal() { return effects + [.updateMarkedText, .notice(refusal)] }
         (draft, cursorTail) = ("\(commandTrigger)\(Command.edit.name) " + text, "")
         setLevelOnePhase()

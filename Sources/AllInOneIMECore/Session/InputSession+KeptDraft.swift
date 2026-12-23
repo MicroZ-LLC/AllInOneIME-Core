@@ -54,11 +54,13 @@ extension InputSession {
     }
 
     func keptDraftTypedIn(_ context: FieldContext) {
+        if context.secure { services.keptResults.clear() }
         guard let kept = keptDraft else { return }
         if kept.held || keptDraftMustGo(context) { dropKeptDraft() } else { showKeptDraft() }
     }
 
     func keptDraftBeforeModifiers(_ change: ModifierChange, _ context: FieldContext) {
+        if context.secure { services.keptResults.clear() }
         guard let kept = keptDraft else { return }
         if keptDraftMustGo(context) { return dropKeptDraft() }
         guard kept.held else { return showKeptDraft() }

@@ -25,7 +25,7 @@ extension InputSession {
         case let .command(command), let .write(command): return asksTheModel(command) ? command : nil
         case .edit: return .improve
         case .askFront: return .question
-        case .value, .open, .reminder: return nil
+        case .value, .open, .reminder, .insert, .lastResult: return nil
         }
     }
 

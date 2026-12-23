@@ -1,0 +1,94 @@
+import Foundation
+
+public enum InlineAnswer {
+    public enum Kind: String, CaseIterable, Sendable { case sum, date, timeZone, unit, timestamp }
+
+    public struct Place: Sendable {
+        public var timeZone: TimeZone
+        public var region: String
+
+        public init(timeZone: TimeZone, region: String) {
+            self.timeZone = timeZone
+            self.region = region
+        }
+
+        public static var current: Place {
+            Place(timeZone: .autoupdatingCurrent, region: Locale.autoupdatingCurrent.region?.identifier ?? "")
+        }
+    }
+
+    public struct Setting: Sendable {
+        var now: Date
+        var timeZone: TimeZone
+        var region: String
+        var interfaceLanguage: String
+        var writesChinese: Bool
+
+        public init(now: Date, timeZone: TimeZone, region: String, interfaceLanguage: String, writesChinese: Bool) {
+            self.now = now
+            self.timeZone = timeZone
+            self.region = region
+            self.interfaceLanguage = interfaceLanguage
+            self.writesChinese = writesChinese
+        }
+
+        func calendar(in zone: TimeZone? = nil) -> Calendar {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone ?? timeZone
+            return calendar
+        }
+    }
+
+    public struct Answer: Equatable, Sendable {
+        public let kind: Kind
+        public let text: String
+    }
+
+    struct Match {
+        var length: Int
+        var mayBeUnfinished = false
+        var text: (Wording) -> String?
+    }
+
+    struct Found {
+        var answer: Answer
+        var length: Int
+        var mayBeUnfinished: Bool
+    }
+
+    struct Finder: Sendable {
+        var kind: Kind
+        var matches: @Sendable (InlineAnswerLine, Setting) -> [Match]
+    }
+
+    static let finders = finders(inAnyLanguage: true) + finders(inAnyLanguage: false)
+
+    private static func finders(inAnyLanguage: Bool) -> [Finder] { inAnyLanguage ? [sum, timestamp] : [date, timeZone, unit] }
+
+    static func finders(for line: String) -> [Finder] {
+        TextLanguage.hasOwnRules(line) ? finders : finders(inAnyLanguage: true)
+    }
+
+    static let scanned = 200
+
+    public static func answer(before: String, after: String, in setting: Setting) -> Answer? {
+        found(before: before, after: after, in: setting)?.answer
+    }
+
+    static func found(before: String, after: String, in setting: Setting) -> Found? {
+        guard after.prefix(while: { !$0.isNewline }).allSatisfy(\.isWhitespace) else { return nil }
+        let whole = Autocomplete.caretLine(before)
+        guard let last = whole.last, !last.isWhitespace else { return nil }
+        let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)
+        var longest: Found?
+        for finder in finders(for: whole) {
+            for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
+                let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
+                guard let text = match.text(wording) else { continue }
+                longest = Found(answer: Answer(kind: finder.kind, text: text), length: match.length,
+                                mayBeUnfinished: match.mayBeUnfinished)
+            }
+        }
+        return longest
+    }
+}

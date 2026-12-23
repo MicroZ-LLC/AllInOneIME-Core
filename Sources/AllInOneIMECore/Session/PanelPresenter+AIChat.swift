@@ -26,7 +26,7 @@ extension PanelPresenter {
                                              offered: Command.preset(preset.other, in: composer.commands)?.name)
         if mode == .improve, config.improveTranslates { mode = .both }
         guard mode != .improve else { return [] }
-        return AICommand.targets(mode, text: composer.selectionInUse ?? text, config: config)
+        return AICommand.targets(mode, text: composer.askedSelectionInUse ?? text, config: config)
     }
 
     func aiChatTitle(_ composer: Composer) -> String {

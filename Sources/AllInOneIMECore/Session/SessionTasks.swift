@@ -54,15 +54,18 @@ public struct SaveOutcome: Sendable {
     public enum Result: Sendable {
         case saved(String)
         case failed(reason: String, command: Command, text: String, needsTheUser: Bool)
+        case promiseNotAdded(reason: String)
     }
 
     public var result: Result
     public var progress: String
     public var fieldSession: Int
+    public var noticeLasts: TimeInterval?
 
     public var elsewhere: (notice: String, long: Bool, copy: String?) {
         switch result {
         case let .saved(notice): return (notice, false, nil)
+        case let .promiseNotAdded(reason): return (reason, true, nil)
         case let .failed(reason, _, text, _):
             return (tr("没有存上，原文已复制到剪贴板。", "Not saved; the text is on the clipboard. ") + reason, true, text)
         }
@@ -504,24 +507,6 @@ public final class SessionTasks {
             } catch {
                 Self.log.error("@note: not saved: \(errorKind(error))")
                 result = .failed(reason: UIText.describe(error), command: .note, text: draft.text, needsTheUser: needsTheUser(error))
-            }
-            post(.saved(SaveOutcome(result: result, progress: progress, fieldSession: fieldSession)))
-        }
-    }
-
-    public func addReminder(_ reminder: ReminderDraft, input: String, progress: String, fieldSession: Int,
-                            with add: @escaping @Sendable (ReminderDraft) async throws -> Void,
-                            needsTheUser: @escaping @Sendable (Error) -> Bool, errorKind: @escaping @Sendable (Error) -> String) {
-        start(nil) { post in
-            let result: SaveOutcome.Result
-            do {
-                try await add(reminder)
-                Self.log.notice("@reminder: added")
-                let when = reminder.due == nil ? "" : tr("：", ": ") + UIText.when(reminder)
-                result = .saved(tr("已加到提醒事项", "Added to Reminders") + when)
-            } catch {
-                Self.log.error("@reminder: not added: \(errorKind(error))")
-                result = .failed(reason: UIText.describe(error), command: .reminder, text: input, needsTheUser: needsTheUser(error))
             }
             post(.saved(SaveOutcome(result: result, progress: progress, fieldSession: fieldSession)))
         }

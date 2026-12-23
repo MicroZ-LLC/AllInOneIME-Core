@@ -42,6 +42,13 @@ public enum ClipboardTextPreview {
         return row.next() != nil
     }
 
+    static func goesBeyondRow(_ text: String, rowLength: Int) -> Bool {
+        let rest = text.drop(while: isSpace)
+        guard rest.dropFirst(rowLength).allSatisfy(isSpace) else { return true }
+        let head = rest.prefix(rowLength)
+        return head.firstIndex(where: \.isNewline).map { !head[$0...].allSatisfy(isSpace) } ?? false
+    }
+
     private static func isBlank(_ line: Substring) -> Bool { line.allSatisfy(\.isWhitespace) }
 
     private static func isSpace(_ character: Character) -> Bool {

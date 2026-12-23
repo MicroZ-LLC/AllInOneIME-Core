@@ -85,7 +85,7 @@ extension Composer {
 
     private func chatWorkedOut() -> ChatMemo? {
         guard isQuestionChat else { return nil }
-        let typed = sentText, first = typed.isEmpty ? selection?.text ?? "" : typed
+        let typed = sentText, first = typed.isEmpty ? askedSelectionText ?? "" : typed
         let latest = result.versions.first, ai = isAIChat
         let source = ChatMemo.Source(first: first, turns: refinements, latest: latest, answering: chatIsAnswering, ai: ai,
                                      original: ai ? originalText : "")
@@ -178,7 +178,7 @@ extension Composer {
     func commitChatPick(_ index: Int?) -> [Effect] {
         let picks = chatPicks
         guard let index, picks.indices.contains(index), Self.picks(picks[index]) else { return [] }
-        if picks[index].kind == .original, selection != nil { return finish(committing: "", selection: .kept) }
+        if picks[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
         if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(picks[index].text)] }
         return finish(committing: picks[index].text)
     }
@@ -190,7 +190,7 @@ extension Composer {
     }
 
     func rememberAnswer() -> [Effect] {
-        guard remembersQuestions, phase == .choosing, recalled == nil, activeCommand == .question, selection == nil,
+        guard remembersQuestions, phase == .choosing, recalled == nil, activeCommand == .question, askedSelectionText == nil,
               attachment == nil, !hasQuestionScreenshot, !secureInputActive(), let answer = result.versions.first, answer.isComplete,
               !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
         let question = sentText
@@ -331,7 +331,7 @@ extension Composer {
         }
         if destination == .claudeSession { return resumeSession() }
         var rounds = sentRounds
-        let selected = selectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
+        let selected = askedSelectionInUse.flatMap { sentText.isEmpty ? nil : $0 }
         let screenshot = askedWithFront ? nil : screenshotText(for: .question).flatMap { text in
             rounds.first?.question.hasSuffix(Prompt.withScreenshot("", text, undatedChat: attachedUndatedChat)) == true
                 ? text : nil
