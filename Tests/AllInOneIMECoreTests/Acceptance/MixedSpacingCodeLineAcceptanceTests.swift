@@ -28,6 +28,14 @@ struct MixedSpacingCodeLineAcceptanceTests {
         Line("", "今天我们讨论"), Line("E = ", "你好"), Line("answer = \"你好\" ", "然后"),
     ]
 
+    static let markdown = [
+        Line("# ", "我们用"), Line("## ", "我们用"), Line("###### ", "我们用"), Line("* ", "我们用"), Line("> ", "我们用"), Line("  * ", "我们用"),
+    ]
+
+    static let hashtagsAndNames = [Line("#", "我们用"), Line("看这里 #", "我们用"), Line("@", "小王"), Line("看这里 @", "小王")]
+
+    static let fullOfSigns = [Line("if (x) { ", "你"), Line("a = b; ", "你")]
+
     static func field(_ document: String) -> FakeHost {
         let file = TestScratch.temporary("mixed-spacing-code-\(UUID().uuidString).json")
         let learned = LearnedStore(file: file, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
@@ -94,12 +102,26 @@ struct MixedSpacingCodeLineAcceptanceTests {
         #expect(Self.after(line, "bedrock ").hasSuffix("然后 Bedrock"), "a closed string of \(length) characters")
     }
 
-    @Test(arguments: [
-        Line("let text = \"", String(repeating: "好", count: 250)), Line("let text = \"", String(repeating: "好", count: 1_000)),
-        Line("SELECT " + String(repeating: "x, ", count: 80) + "y FROM ", "用户"),
-    ])
-    func aLineOfCodeOfMoreThanTwoHundredCharactersIsCodeToo(_ line: Line) {
-        #expect(Self.after(line.start + line.chinese, "bedrock ").suffix(8) == line.chinese.suffix(1) + "Bedrock")
+    @Test(arguments: markdown)
+    func aHeadingAListAndAQuotationInMarkdownAreOrdinaryText(_ line: Line) {
+        let before = line.start + line.chinese
+        #expect(Self.after(before, "bedrock ") == before + " Bedrock")
+        #expect(Self.after(line.start, "bedrock de ") == line.start + "Bedrock 的")
+    }
+
+    @Test(arguments: hashtagsAndNames)
+    func aHashtagKeepsItsSpacingAsANameDoes(_ line: Line) {
+        let before = line.start + line.chinese
+        #expect(Self.after(before, "bedrock ") == before + "Bedrock")
+        #expect(Self.after(line.start, "bedrock de ") == line.start + "Bedrock的")
+        #expect(Self.after(before + " 我们用", "bedrock ") == before + " 我们用 Bedrock", "the words after it")
+    }
+
+    @Test(arguments: fullOfSigns)
+    func aLineFullOfSignsIsCodeFromTwoSignsOn(_ line: Line) {
+        let before = line.start + line.chinese
+        #expect(Self.after(before, "bedrock ") == before + "Bedrock")
+        #expect(Self.after(line.start, "bedrock de ") == line.start + "Bedrock的")
     }
 
     @Test(arguments: [

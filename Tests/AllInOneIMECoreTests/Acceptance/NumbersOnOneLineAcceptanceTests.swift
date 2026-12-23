@@ -93,15 +93,16 @@ struct NumbersOnOneLineAcceptanceTests {
 
     static func list(_ found: [String]) -> String { "\(found.count) of 1000:\n\(found.prefix(12).joined(separator: "\n"))" }
 
+    static let mostListsHidingAnotherNumber = [" ": 20, "  ": 0, "\n": 10]
+
     @Test(arguments: [UInt64(20_261_223), 7, 415, 86], [" ", "  ", "\n"])
     func inListsOfThreeToSixItemsNoDigitOfANumberGoesOut(_ seed: UInt64, _ separator: String) throws {
-        let result = try Self.sweep(seed, by: separator)
+        let result = try Self.sweep(seed, by: separator), most = try #require(Self.mostListsHidingAnotherNumber[separator])
         #expect(result.leaked.isEmpty, "\(Self.list(result.leaked))")
         #expect(result.notRestored.isEmpty, "\(Self.list(result.notRestored))")
         print("NumbersOnOneLine, seed \(seed), by \(separator.debugDescription): "
             + "\(result.overHidden.count) of 1000 lists hide another number with a phone or card number")
-        guard separator != " " else { return }
-        #expect(result.overHidden.count <= (separator == "\n" ? 10 : 0), "\(Self.list(result.overHidden))")
+        #expect(result.overHidden.count <= most, "\(Self.list(result.overHidden))")
     }
 
     @Test func eachNumberOfTheListsIsHiddenAlone() throws {

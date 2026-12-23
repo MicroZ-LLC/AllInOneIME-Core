@@ -164,7 +164,7 @@ struct AtRecognisesOrderAcceptanceTests {
         var input = Self.input(Self.sure[0], inserts: exact ? Self.strong : [])
         input.usage.record("digest")
         let rows = OneAt.actions(input)
-        #expect(Self.commandNames(rows).filter { $0 == "digest" }.count == 1, "\(rows.map(\.id))")
+        #expect(rows.filter { $0.command?.name == "digest" }.map(\.id) == ["command:digest"], "the command itself: \(rows.map(\.id))")
     }
 
     static func days() throws -> InstalledPlugin {

@@ -152,4 +152,28 @@ struct DigitMemoryPanelAcceptanceTests {
         Self.type("jintian " + number, in: composer)
         #expect(composer.refineText == "今天" + number && !engine.isComposing, "\(composer.refineText), the engine holds \(engine.rawInput)")
     }
+
+    @Test func inTheLineUnderAnAnswerTheEngineIsAskedToForgetOnlyAtAMarkKeyAndNeverWhileComposing() throws {
+        let engine = DigitMemoryEngine(), composer = try Self.chat(engine)
+        var askedAt: [String] = []
+        func press(_ key: KeyEvent) {
+            let asked = engine.askedWhileComposing.count
+            _ = composer.handleKeyDown(key)
+            askedAt += Array(repeating: key.characters, count: engine.askedWhileComposing.count - asked)
+        }
+        func type(_ text: String) { for character in text { press(Rig.key(character)) } }
+        type("nihao 5")
+        for key in [Self.left, Rig.arrow(VirtualKey.right), Self.left, Self.left] { press(key) }
+        press(backspaceKey)
+        type("hao ")
+        try #require(composer.refineText == "好好5" && composer.refineCaret == 1, "the premise: \(composer.refineText)")
+        #expect(askedAt.isEmpty, "asked with no mark typed, at \(askedAt)")
+        for mark in Rig.marks {
+            type("5")
+            press(Self.left)
+            type("\(mark.typed)nihao\(mark.typed)hao \(mark.typed)")
+        }
+        #expect(!askedAt.isEmpty && Set(askedAt).isSubset(of: DigitMemoryEngine.separators.map(String.init)), "asked at \(askedAt)")
+        #expect(!engine.askedWhileComposing.contains(true), "asked while something was being composed, at \(askedAt)")
+    }
 }
