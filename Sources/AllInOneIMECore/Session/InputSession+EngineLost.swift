@@ -9,7 +9,7 @@ extension InputSession {
         let lost = inputOfLostEngine
         (inputOfLostEngine, appliedDefaultInput) = (nil, lost?.applied)
         settings(app: nil)
-        guard let lost, appliedDefaultInput == lost.applied else { return }
+        guard let lost, appliedDefaultInput == lost.applied else { return composer.restoreChineseAfterOpen = false }
         let kept = [lost.input, lost.applied].compactMap { $0 }.first(where: composer.has) ?? composer.inputs.first
         if let kept { composer.engineIsBack(in: kept) }
     }
