@@ -36,7 +36,7 @@ public final class InputSession {
 
     private(set) var engine: PinyinEngine?
     var englishWords: EnglishWordsEngine?
-    private var englishWordsMadeOf: [String]?
+    var englishWordsMadeOf: [String]?
     var selectedSchema: String?
     private var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
@@ -393,15 +393,7 @@ public final class InputSession {
         (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         composer.typesResults = config.applying(app: app).typeOut
         (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
-        if let englishWords {
-            englishWords.fuzzyPinyin = config.fuzzyPinyin
-            let jargon = services.jargon(config)
-            let madeOf = EnglishWordsEngine.Words.madeOf(config, jargon: jargon)
-            if madeOf != englishWordsMadeOf {
-                englishWordsMadeOf = madeOf
-                englishWords.made = EnglishWordsEngine.Words.ahead(for: madeOf) ?? EnglishWordsEngine.Words(EnglishWords.offered(config, jargon: jargon))
-            }
-        }
+        if let englishWords { makeEnglishWords(englishWords, config) }
         takeRemovedCandidates(config.removedCandidates, unwritten: unwritten)
         selectPinyinScheme(config)
         if valid { learnHeldEnglishWords(config) }

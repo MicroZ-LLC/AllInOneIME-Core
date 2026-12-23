@@ -270,20 +270,36 @@ struct ComposerOrderCaretAcceptanceTests {
         }
     }
 
-    @Test(arguments: [Ending.shiftReturn, .secureInput, .click, .inputSource, .focusLost])
+    static func hostWithAPendingAccentAtTheCaret() throws -> FakeHost {
+        let host = Way.pinyin.host()
+        Order.write("ask me later", caretBefore: "later", composing: "", in: host)
+        Order.typeLetters(true, host)
+        var accent = KeyEvent(keyCode: 0x0E, characters: "´")
+        accent.isDeadKey = true
+        host.press(accent)
+        try #require(host.composer.pendingAccent == "´")
+        #expect(host.composer.textAsTyped == "@ask me ´later", "\(host.composer.textAsTyped)")
+        #expect(String(host.preedit.dropFirst()) == "ask me ´later", "\(host.preedit)")
+        return host
+    }
+
+    @Test(arguments: [Ending.shiftReturn, .secureInput, .click, .inputSource])
     func aPendingAccentGoesInAtTheCaret(_ ending: Ending) async throws {
         try await withInterfaceLanguage("en") {
-            let host = Way.pinyin.host()
-            Order.write("ask me later", caretBefore: "later", composing: "", in: host)
-            Order.typeLetters(true, host)
-            var accent = KeyEvent(keyCode: 0x0E, characters: "´")
-            accent.isDeadKey = true
-            host.press(accent)
-            try #require(host.composer.pendingAccent == "´")
-            #expect(host.composer.textAsTyped == "@ask me ´later", "\(host.composer.textAsTyped)")
-            #expect(String(host.preedit.dropFirst()) == "ask me ´later", "\(host.preedit)")
+            let host = try Self.hostWithAPendingAccentAtTheCaret()
             ending.end(host)
             expectEnded(host, "@ask me ´later", "\(ending)")
+        }
+    }
+
+    @Test func aPendingAccentStaysInTheDraftAtTheCaretWhenTheFocusIsLost() async throws {
+        try await withInterfaceLanguage("en") {
+            let host = try Self.hostWithAPendingAccentAtTheCaret()
+            Ending.focusLost.end(host)
+            #expect(host.document.isEmpty && host.panel == nil, "the field holds \(host.document.debugDescription)")
+            host.focus()
+            #expect(host.composer.draft == "@ask me ´later" && host.composer.cursorTailCount == "later".count, "\(host.composer.draft)")
+            #expect(host.document.isEmpty && host.composer.pendingAccent == nil && host.panel != nil, "the field holds \(host.document.debugDescription)")
         }
     }
 

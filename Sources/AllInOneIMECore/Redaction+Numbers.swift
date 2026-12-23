@@ -3,10 +3,15 @@ import Foundation
 extension Redaction {
     private static let gap = #"(?:[ \-]|[ \t]*\r?\n[ \t]*)"#
 
-    static let card = try! NSRegularExpression(
-        pattern: #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9](?![0-9]?/[0-9]{2}))"#)
+    static let card = expression(
+        #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.][0-9](?![0-9]?/[0-9]{2}))"#)
     static let internationalPhone = try! NSRegularExpression(pattern:
         #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
+    private static func expression(_ pattern: String) -> NSRegularExpression {
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { preconditionFailure("A fixed pattern is always valid") }
+        return expression
+    }
+
     static let phones: [NSRegularExpression] = [
         #"(?:\([0-9]{3}\) ?|[0-9]{3}(?:[.]|"# + gap + #"))[0-9]{3}(?:[.]|"# + gap + #")[0-9]{4}"#,
         #"1[3-9][0-9](?:"# + gap + #"?[0-9]{4}){2}"#,
