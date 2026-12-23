@@ -11,13 +11,14 @@ struct MagicChordNamesSettingsAcceptanceTests {
     static let characters = MagicChordInputLineAcceptanceTests.characters
     static let languages = ["en", "zh-Hans", "zh-Hant"]
     static let notTheMagicKey = [
-        "such as @ or ~", "例如 @ 或 ~", "me@example.com", "git@",
+        "such as @ or ~", "#1234 Fix login", ". _ - #", "例如 @ 或 ~", "me@example.com", "git@",
         "~/.config/allinoneime", "not starting with @", "不能以 @ 开头", "不能以 @ 開頭",
     ]
 
     static let plugin = """
         { "name": "stock", "version": "1.0.0", "type": "script", "script": "main.js", "hosts": [],
-          "summary": {"en": "Quotes, like @question", "zh": "查股价，像 @question"} }
+          "summary": {"en": "Quotes, like @question", "zh": "查股价，像 @question"},
+          "completions": [{ "name": "tickers", "title": "Tickers", "prefix": "PROJ-", "list": true, "insert": { "default": "{match}" } }] }
         """
     static var commands: [[String: Any]] { [
         ["name": "py", "type": "run", "argv": ["python3"], "summary": "Python"],
@@ -37,7 +38,7 @@ struct MagicChordNamesSettingsAcceptanceTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hello.path)
         _ = try SuggestionsPlugins.install(plugin, in: folder)
         var json: [String: Any] = ["uiLanguage": language, "commandTrigger": trigger, "customCommands": commands,
-                                   "extensionFolders": [scripts.path], "claudeInBackground": true]
+                                   "extensionFolders": [scripts.path], "improveTranslates": true, "claudeInBackground": true]
         if let chord { json["magicChord"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(chord)) }
         let url = folder.appendingPathComponent("config.json")
         try JSONSerialization.data(withJSONObject: json).write(to: url)

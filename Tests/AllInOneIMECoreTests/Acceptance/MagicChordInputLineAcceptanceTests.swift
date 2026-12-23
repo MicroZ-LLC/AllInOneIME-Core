@@ -15,6 +15,7 @@ struct MagicChordInputLineAcceptanceTests {
     static let commandSpaceKey = KeyEvent(keyCode: 0x31, characters: " ", charactersIgnoringModifiers: " ", modifiers: .command)
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
     static let shiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
+    static let paste = KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command)
     static let onlyTheCaret = Input(text: "", caret: 0)
 
     static func wide(_ character: String) -> String {
@@ -144,18 +145,20 @@ struct MagicChordInputLineAcceptanceTests {
     @Test func koreanIsShownWithoutTheCharacter() async {
         await Chord.inEnglish {
             let host = Chord.host { $0.setOrder([Language.english, .korean]) }
-            host.composer.hangulTables = PackData.hangul
-            host.press(Chord.chordKey)
+            host.session.services.hangulTables = { PackData.hangul }
+            host.focus()
             host.composer.setInputMode(.korean)
-            for key in ["g", "k", "s"] {
-                let usage = MacKeyCodes.usage(["g": 0x05, "k": 0x28, "s": 0x01][key] ?? 0)
-                host.press(KeyEvent(keyCode: ["g": 0x05, "k": 0x28, "s": 0x01][key] ?? 0, usage: usage, characters: key))
+            host.press(Chord.chordKey)
+            #expect(host.composer.inputLanguage == .korean, "the premise: Korean input: \(host.composer.inputLanguage)")
+            for (code, letter, shown) in [(UInt16(0x05), "g", "ㅎ"), (0x28, "k", "하"), (0x01, "s", "한")] {
+                host.press(KeyEvent(keyCode: code, characters: letter))
+                Self.expectLine(shown, host, "Korean \(letter)")
             }
-            Self.expectLine("한", host, "Korean")
         }
     }
 
-    @Test func voiceTextIsShownWithoutTheCharacter() async throws {
+    @Test(arguments: ["": "improve › 你好", "xyzq": "xyzq你好"])
+    func voiceTextIsShownWithoutTheCharacter(typed: String, shown: String) async throws {
         try await Features.$voiceInputInTests.withValue(true) {
             try await Chord.inEnglish {
                 let host = Chord.host { $0.voiceInput = true }
@@ -163,16 +166,17 @@ struct MagicChordInputLineAcceptanceTests {
                 host.session.services.isVoiceKeyHeld = { true }
                 host.focus()
                 host.press(Chord.chordKey)
+                host.type(typed)
                 host.modifiers(ModifierChange(key: .function, modifiers: .function, timestamp: 100))
                 host.fireTimers()
                 let id = try #require(host.platformActions.compactMap { if case let .startVoice(id, _) = $0 { id } else { nil } }.last,
                                       "the premise: it listens: \(host.platformActions)")
                 Self.expectNoCharacter("~", host, "it listens")
                 host.send(.voice(.text("你好", id: id)))
-                Self.expectLine("你好", host, "heard so far")
+                Self.expectLine(shown, host, "heard so far")
                 host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 101))
                 host.send(.voice(.finished("你好", id: id)))
-                #expect(host.panel?.input?.text.hasPrefix("你好") == true, "\(String(describing: host.panel?.input))")
+                #expect(host.panel?.input?.text.hasPrefix(shown) == true, "\(String(describing: host.panel?.input))")
                 Self.expectNoCharacter("~", host, "all heard")
             }
         }
@@ -198,16 +202,24 @@ struct MagicChordInputLineAcceptanceTests {
     @Test func theCaretCountsALineBreak() async {
         await Chord.inEnglish {
             let host = Self.opened(typing: "question one")
-            host.press(Self.shiftReturn)
-            guard host.composer.draft.contains("\n") else {
-                Issue.record("the premise: a line break in a question: \(host.composer.draft.debugDescription)")
-                return
-            }
-            host.type("two")
+            host.clipboard = .text("\nt")
+            host.press(Self.paste)
+            #expect(host.composer.draft == "~question one\nt", "the premise: a line break is pasted: \(host.composer.draft.debugDescription)")
+            host.type("wo")
             let shown = "question › one" + Composer.lineBreak + "two"
             Self.expectLine(shown, host, "after the line break")
             for _ in 0..<4 { host.press(Self.left) }
             Self.expectLine(shown, caret: "question › one".count, host, "back over the line break")
+        }
+    }
+
+    @Test func shiftReturnPutsInWhatWasTypedWithoutTheCharacter() async {
+        await Chord.inEnglish {
+            for text in ["xyzq", "5~10"] {
+                let host = Self.opened(typing: text)
+                host.press(Self.shiftReturn)
+                #expect(host.document == text && host.panel?.input == nil && Chord.idle(host), "\(host.document.debugDescription)")
+            }
         }
     }
 
@@ -256,6 +268,15 @@ struct MagicChordInputLineAcceptanceTests {
             Self.expectLine("translate › \(text)", command, "a name after the character in a command's text")
             let list = Self.opened(trigger: trigger, typing: text)
             Self.expectLine(text, list, "a name after the character in the list")
+        }
+    }
+
+    @Test(arguments: characters)
+    func theStoredCharacterBeforeTheUsersOwnCommandInTheTextIsAPlainCharacter(trigger: String) async {
+        await Chord.inEnglish {
+            let host = Self.opened(trigger: trigger) { $0.customCommands = MagicChordNamesAcceptanceTests.own }
+            host.type("translate a \(trigger)py")
+            Self.expectLine("translate › a \(trigger)py", host, "the user's own command after the character")
         }
     }
 

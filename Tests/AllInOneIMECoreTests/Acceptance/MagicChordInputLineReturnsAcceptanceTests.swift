@@ -59,36 +59,23 @@ struct MagicChordInputLineReturnsAcceptanceTests {
         }
     }
 
-    @Test(arguments: Line.characters)
-    func theDraftBackFromTheResultsShowsNoCharacter(trigger: String) async {
-        await Chord.inEnglish {
-            let host = Line.opened(trigger: trigger, typing: "note 5\(trigger)10")
-            _ = host.composer.commitAll()
+    @Test(arguments: Line.characters, [true, false])
+    func theDraftBackFromTheResultsShowsNoCharacter(trigger: String, found: Bool) async throws {
+        try await Chord.inEnglish {
             let composer = Self.composer(trigger)
-            for letter in "translate 5\(trigger)10" { _ = composer.handleKeyDown(k(String(letter))) }
-            let effects = composer.handleKeyDown(enterKey).effects
-            let id = Self.request(effects)
-            #expect(id != nil, "the premise: it is asked: \(effects)")
-            #expect(SessionText.panelInput(composer)?.text == "translate › 5\(trigger)10", "\(String(describing: SessionText.panelInput(composer)))")
-            _ = composer.receive(ConversionResult(versions: [CandidateLine("Done.", isComplete: true)]), isFinal: true, id: id ?? 0)
-            #expect(composer.isLevelTwo, "\(composer.phase)")
-            _ = composer.handleKeyDown(escKey)
-            #expect(composer.phase == .drafting && composer.draft == "\(trigger)translate 5\(trigger)10", "\(composer.phase), \(composer.draft)")
-            let shown = "translate › 5\(trigger)10"
+            let text = "report 5\(trigger)10", shown = "open › \(text)"
+            for letter in "open \(text)" { _ = composer.handleKeyDown(letter == " " ? spaceKey : k(String(letter))) }
             #expect(SessionText.panelInput(composer) == PanelModel.Input(text: shown, caret: shown.count),
                     "\(String(describing: SessionText.panelInput(composer)))")
-        }
-    }
-
-    @Test func aRequestThatFailedComesBackWithoutTheCharacter() async {
-        await Chord.inEnglish {
-            let composer = Self.composer("~")
-            for letter in "improve hello" { _ = composer.handleKeyDown(k(String(letter))) }
-            let id = Self.request(composer.handleKeyDown(enterKey).effects)
-            _ = composer.fail("no network", id: id ?? 0)
-            #expect(composer.phase == .failed("no network"), "\(composer.phase)")
+            let effects = composer.handleKeyDown(enterKey).effects
+            let id = try #require(effects.compactMap { if case let .search(_, id) = $0 { id } else { nil } }.first, "the premise: \(effects)")
+            #expect(SessionText.panelInput(composer) == PanelModel.Input(text: shown, caret: nil), "while it searches")
+            let results = ["a", "b"].map { SearchResult(name: $0, path: "/tmp/\($0).txt") }
+            _ = found ? composer.receiveSearch(results, id: id) : composer.fail("no results", id: id)
+            #expect(composer.isLevelTwo && SessionText.panelInput(composer)?.text == shown, "\(composer.phase)")
             _ = composer.handleKeyDown(escKey)
-            #expect(SessionText.panelInput(composer) == PanelModel.Input(text: "improve › hello", caret: 15),
+            #expect(composer.phase == .drafting && composer.draft == "\(trigger)open \(text)", "\(composer.phase), \(composer.draft)")
+            #expect(SessionText.panelInput(composer) == PanelModel.Input(text: shown, caret: shown.count),
                     "\(String(describing: SessionText.panelInput(composer)))")
         }
     }
@@ -109,15 +96,5 @@ struct MagicChordInputLineReturnsAcceptanceTests {
         (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (trigger, Chord.chord, false)
         _ = composer.handleKeyDown(Chord.chordKey)
         return composer
-    }
-
-    static func request(_ effects: [Composer.Effect]) -> Int? {
-        effects.compactMap {
-            switch $0 {
-            case let .startConversion(_, id): id
-            case let .startCommand(_, _, id): id
-            default: nil
-            }
-        }.first
     }
 }
