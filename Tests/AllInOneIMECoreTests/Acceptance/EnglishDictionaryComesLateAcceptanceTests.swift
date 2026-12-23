@@ -71,6 +71,28 @@ struct EnglishDictionaryComesLateAcceptanceTests {
         }
     }
 
+    @Test(arguments: PinyinScheme.allCases, ["", "@translate "])
+    func pinyinLettersNotYetPickedStayWhenTheDictionaryComes(_ scheme: PinyinScheme, draft: String) async {
+        await withInterfaceLanguage("en") {
+            for chosenMeanwhile in [scheme, .full, .microsoft, .wubi] {
+                let rig = Rig(start: .chinese, languages: Rig.all)
+                rig.world.config.pinyinScheme = scheme.setting
+                let field = rig.field()
+                Rig.type(draft + scheme.nihao, in: field)
+                let (shown, rows) = (field.preedit, field.panel?.rows.map(\.text))
+                #expect(rows == ["你好", "拟好"], "\(rows ?? [])")
+                rig.world.dictionary = EnglishDictionary(["see", "me"])
+                rig.world.config.pinyinScheme = chosenMeanwhile.setting
+                field.send(.configChanged)
+                rig.tapCommand(in: field)
+                #expect(field.preedit == shown && field.panel?.rows.map(\.text) == rows, "\(chosenMeanwhile) chosen meanwhile: \(field.preedit)")
+                Rig.type(" ", in: field)
+                let text = draft.isEmpty ? field.document : field.composer.draft
+                #expect(text == draft + "你好", "\(chosenMeanwhile) chosen meanwhile: \(text)")
+            }
+        }
+    }
+
     @Test(arguments: PinyinScheme.allCases)
     func theRunningEngineKeepsItsSchemeAndFullPinyinIsNotSelectedAgain(_ scheme: PinyinScheme) async {
         await withInterfaceLanguage("en") {
