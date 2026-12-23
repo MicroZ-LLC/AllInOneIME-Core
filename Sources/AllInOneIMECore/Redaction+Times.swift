@@ -54,16 +54,19 @@ extension Redaction {
     }
 
     static func overlappingMatches(of regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
-        let length = (text as NSString).length, near = 512
+        let units = Array(text.utf16), near = 2048, behind = 64
         var out: [NSTextCheckingResult] = [], start = 0, reach = near
-        while start < length {
-            let range = NSRange(location: start, length: min(reach, length - start))
+        while start < units.count {
+            let from = max(0, start - behind)
+            var end = min(start + reach, units.count)
+            if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end += 1 }
             var match: NSTextCheckingResult?, mayGoOn = true
-            regex.enumerateMatches(in: text, options: [.withTransparentBounds, .withoutAnchoringBounds], range: range) { found, flags, stop in
-                (match, mayGoOn) = (found, flags.contains(.hitEnd))
+            regex.enumerateMatches(in: String(decoding: units[from..<end], as: UTF16.self), options: [.withTransparentBounds, .withoutAnchoringBounds],
+                                   range: NSRange(location: start - from, length: end - start)) { found, flags, stop in
+                (match, mayGoOn) = (found?.adjustingRanges(offset: from), flags.contains(.hitEnd))
                 stop.pointee = true
             }
-            if mayGoOn, NSMaxRange(range) < length {
+            if mayGoOn, end < units.count {
                 reach *= 2
                 continue
             }
