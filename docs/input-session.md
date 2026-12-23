@@ -166,7 +166,8 @@ A click on a row: the shell sends `.pick` with the row's index, and the session 
 follow-up's pinyin is composed after results, the result, not a candidate). A click on one of `handoff`'s choices: the
 shell sends `.handoff` with its place (one-based), and the session goes on there as its shortcut does
 (`Composer.handOff(digit:)`). A click on the gear: the shell sends `.openSettings`, and the session does what the settings
-command does.
+command does; a sentence typed after the magic key (it has a space, or more than 8 characters) goes into the field as
+typed first, as Esc leaves it, unless text is selected.
 
 An icon (`IconToken`) is a `color` and one `glyph`: `.builtin`, one of the core's own icons named for what it stands
 for (`IconToken.Builtin`: its names are the list a shell maps to its icon set; `appleSymbol` is each one's SF Symbol),
