@@ -112,7 +112,7 @@ extension Composer {
 
     var selectionUnread: Bool { selection == nil && !selectionMayBeBlank && (selectionTold != false || selectionEnded) }
 
-    var selectionMayCome: Bool { selectionPending && selectionTold != false }
+    var selectionMayCome: Bool { selectionPending && selectionTold != false && !selectionMayBeBlank }
 
     var selectionInTheWay: Bool {
         guard selection == nil, !selectionMayBeBlank, draftStartsWithTrigger else { return false }
@@ -246,6 +246,6 @@ extension Composer {
 
 extension Composer.Selection {
     public static func isNone(_ text: String) -> Bool {
-        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        text.allSatisfy { $0.isWhitespace || Composer.zeroWidthFillers.contains($0) }
     }
 }
