@@ -16,7 +16,7 @@ extension Composer {
         selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
         selectionPending = selection == nil && selectionFollows()
         parkedForSelection = nil
-        selectionTold = selectionRangeTold()
+        (selectionTold, selectionMayBeALineEnd) = (selectionRangeTold(), selectionToldIsOneCharacter())
         selectionEnded = told == nil && !selectionPending && selectionTold == true
         draft = commandTrigger
         paletteHighlight = 0

@@ -116,7 +116,7 @@ extension Composer {
 
     var selectionInTheWay: Bool {
         guard selection == nil, draftStartsWithTrigger else { return false }
-        return selectionMayCome || selectionEnded && selectionTold == true
+        return selectionMayCome || selectionEnded && selectionTold == true && !selectionMayBeALineEnd
     }
 
     var selectionStays: Bool { selection != nil || selectionInTheWay && (!selectionPending || selectionTold == true) }
