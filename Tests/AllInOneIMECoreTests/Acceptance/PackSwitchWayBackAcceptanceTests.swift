@@ -62,6 +62,33 @@ struct PackSwitchWayBackAcceptanceTests {
         #expect(rig.look == "live 1.0.0, refused 1.1.0" && rig.holds(rig.old))
     }
 
+    @Test(arguments: Attempt.allCases, [true, false])
+    func aVersionRefusedBeforeAnotherOneGivesWayAsWell(_ attempt: Attempt, theOtherIsRefusedToo: Bool) async throws {
+        let (rig, _) = try await rigWhoseWayBackFailed()
+        defer { rig.cleanUp() }
+        try rig.keep(target: "1.2.0", refused: theOtherIsRefusedToo ? true : nil, refusedBefore: ["1.0.5", "1.1.0"], hoursAgo: 0)
+        #expect(try await attempt.make(in: rig) == attempt.outcome)
+        #expect(Array(rig.shell.diary.prefix(2)) == ["swap", "reload 1.0.0"], "\(rig.shell.diary)")
+        #expect(rig.holds(rig.old) && rig.names == [rig.recordName, "zh-pinyin"], "\(rig.look), \(rig.names)")
+    }
+
+    @Test(arguments: Rig.Caller.allCases)
+    func aCancelDuringTheWayBackStillLoadsThePackThatIsBack(caller: Rig.Caller) async throws {
+        let (rig, _) = try await rigWhoseWayBackFailed()
+        defer { rig.cleanUp() }
+        let isCancelled = Locked<[Bool]>(initialState: [])
+        var app = rig.shell.app()
+        let reload = app.reload
+        app.reload = {
+            isCancelled.withLock { $0.append(Task.isCancelled) }
+            await reload()
+        }
+        let updated = try await rig.stopped(at: .swap, 1) { [app] in try await rig.update(by: caller, hours: 7, app: app) }
+        #expect(!updated && rig.shell.diary.starts(with: ["swap", "reload 1.0.0"]), "\(rig.shell.diary)")
+        #expect(isCancelled.withLock { $0 } == [false], "the app isn't asked in a cancelled task")
+        #expect(rig.look == "live 1.0.0, refused 1.1.0" && rig.holds(rig.old))
+    }
+
     enum Next: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case aHigherVersionDoesNotTypeEither, aHigherVersionCannotBeSwappedIn, aHigherVersionCannotBeDownloaded
         case thereIsNoRoomForAHigherVersion, theBadVersionIsWithdrawn, theIndexCannotBeRead
