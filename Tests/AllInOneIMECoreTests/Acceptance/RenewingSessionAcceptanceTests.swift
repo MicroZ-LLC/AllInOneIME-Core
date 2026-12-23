@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-private final class ConnectionStub: URLProtocol, @unchecked Sendable {
+final class ConnectionStub: URLProtocol, @unchecked Sendable {
     static let body = "0123456789"
     private static let held = Locked<[String: ConnectionStub]>(initialState: [:])
 
@@ -18,6 +18,8 @@ private final class ConnectionStub: URLProtocol, @unchecked Sendable {
     }
 
     static func holds(_ path: String) -> Bool { held.withLock { $0[path] != nil } }
+
+    static func sendBody(_ path: String) { held.withLock { $0[path] }?.begin(200) }
 
     static func release(_ path: String, _ error: URLError? = nil) {
         guard let stub = held.withLock({ $0.removeValue(forKey: path) }) else { return }
@@ -41,7 +43,7 @@ private final class ConnectionStub: URLProtocol, @unchecked Sendable {
 
     private func begin(_ status: Int) {
         guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: [:]) else { return }
+              let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"]) else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(Self.body.utf8))
     }
@@ -67,10 +69,10 @@ struct RenewingSessionAcceptanceTests {
         let made: Locked<[URLSession]>
         let client: BedrockClient
 
-        init() {
+        init(patience: TimeInterval = RenewingSession.patience) {
             let made = Locked<[URLSession]>(initialState: [])
             self.made = made
-            client = BedrockClient(sessions: RenewingSession { delegate in
+            client = BedrockClient(sessions: RenewingSession(patience: patience) { delegate in
                 let session = ConnectionStub.session(delegate: delegate)
                 made.withLock { $0.append(session) }
                 return session
@@ -80,8 +82,8 @@ struct RenewingSessionAcceptanceTests {
         var sessionsMade: Int { made.withLock { $0.count } }
     }
 
-    static func request(_ host: String, _ path: String = "/") throws -> URLRequest {
-        URLRequest(url: try #require(URL(string: "https://\(host)\(path)")), timeoutInterval: 30)
+    static func request(_ host: String, _ path: String = "/", limit: TimeInterval = 30) throws -> URLRequest {
+        URLRequest(url: try #require(URL(string: "https://\(host)\(path)")), timeoutInterval: limit)
     }
 
     static func ask(_ request: URLRequest, on session: URLSession) async throws -> String {
@@ -108,13 +110,13 @@ struct RenewingSessionAcceptanceTests {
         return true
     }
 
-    static func expectTimeOut(_ host: String = "stuck.test", on session: URLSession) async throws {
-        let request = try request(host)
+    static func expectTimeOut(_ host: String = "stuck.test", limit: TimeInterval = 30, on session: URLSession) async throws {
+        let request = try request(host, limit: limit)
         await #expect(throws: URLError.self) { try await ask(request, on: session) }
     }
 
     @Test(arguments: ["stuck.test", "stalls.test"])
-    func theRequestAfterATimeOutUsesANewSession(host: String) async throws {
+    func theRequestAfterATimeOutOfFiveSecondsOrMoreUsesANewSession(host: String) async throws {
         let rig = Rig()
         let first = rig.client.session
         #expect(rig.client.session === first && rig.sessionsMade == 1, "one session is shared")
@@ -155,7 +157,7 @@ struct RenewingSessionAcceptanceTests {
         #expect(rig.client.session === first && rig.sessionsMade == 1, "\(host)")
     }
 
-    @Test func aCancelledRequestKeepsTheSession() async throws {
+    @Test func aRequestCancelledAtOnceKeepsTheSession() async throws {
         let rig = Rig()
         let first = rig.client.session
         let running = try await Self.hold(on: first)
