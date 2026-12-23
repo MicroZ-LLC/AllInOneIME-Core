@@ -20,10 +20,24 @@ public enum WritingMode: String, Equatable, Sendable {
 
     private static func commands(_ command: Command?, _ text: String, token: String?) -> (mode: WritingMode, text: String) {
         let own: WritingMode = command?.preset == .translate ? .translate : .improve
-        var words = text.components(separatedBy: " ")
-        guard let token, let index = words.firstIndex(of: token) else { return (own, text) }
-        words.remove(at: index)
-        return (.both, words.joined(separator: " ").trimmingCharacters(in: .whitespaces))
+        guard let token, let name = place(of: token, in: text) else { return (own, text) }
+        let before = text[..<name.lowerBound], after = text[name.upperBound...]
+        let staysApart = before.last.map { !$0.isWhitespace && !($0.isWide && after.dropFirst().first?.isWide == true) } ?? false
+        return (.both, (String(before) + (staysApart ? after : after.dropFirst())).trimmingCharacters(in: .whitespaces))
+    }
+
+    static func place(of name: String, in text: some StringProtocol) -> Range<String.Index>? {
+        var from = text.startIndex
+        while let found = text.range(of: name, options: .literal, range: from..<text.endIndex) {
+            let begins = text[..<found.lowerBound].last.map(mayStandBeforeAName) ?? true
+            if begins, text[found.upperBound...].first?.isWhitespace ?? true { return found }
+            from = found.upperBound
+        }
+        return nil
+    }
+
+    static func mayStandBeforeAName(_ character: Character) -> Bool {
+        !(character.isASCII && (character.isLetter || character.isNumber))
     }
 }
 

@@ -91,12 +91,10 @@ public enum SessionText {
             : composer.spaceActs ? t.name(ActionKey.space, terms: terms) : t.tr("连按两次空格", "Space twice")
         if let preview = composer.snippetPreview { return "\(how) → “" + selectionPreview(preview, limit: 80) + "”" }
         if let selected = composer.selectionInUse {
-            let other = (command.preset?.other).flatMap { Command.preset($0, in: composer.commands)?.name }
-            if command.kind == .convert,
-               !WritingMode.parse(command, composer.sentText, trigger: composer.triggerWhileOn, offered: other).text.isEmpty {
+            if command.kind == .convert, !composer.sentWords.isEmpty {
                 return "\(how) → " + t.tr("按你写的要求改选中的文字", "rewrite the selection as you asked")
             }
-            let text = composer.sentText.isEmpty ? selected : composer.sentText
+            let text = composer.sentWords.isEmpty ? selected : composer.sentWords
             return "\(how) → " + t.action(command, input: config.language(of: text), config: config, draft: composer.draft, terms: terms,
                                           text: text, commands: composer.commands)
         }
@@ -104,11 +102,11 @@ public enum SessionText {
             return t.tr("回复对方：\(paste) 粘贴消息或截图", "Reply: paste their message or a screenshot with \(paste)")
         }
         if composer.readingScreenshot { return composer.messages.reply.reading }
-        if composer.sentText.isEmpty, composer.attachment == nil {
+        if composer.sentWords.isEmpty, composer.attachment == nil {
             return t.tr("写点内容，或按 \(paste) 粘贴", "Write something, or \(paste) to paste")
         }
-        let japanese = Language.isJapanese(composer.sentText) ? composer.sentText : nil
-        return "\(how) → " + t.action(command, input: config.language(of: composer.sentText), config: config, draft: composer.draft,
+        let words = composer.sentWords, japanese = Language.isJapanese(words) ? words : nil
+        return "\(how) → " + t.action(command, input: config.language(of: words), config: config, draft: composer.draft,
                                        terms: terms, text: japanese, commands: composer.commands)
     }
 
