@@ -52,6 +52,7 @@ public enum LanguagePackAutoUpdate {
     public static func install(_ pack: LanguagePack, library: LanguagePackLibrary, shell: LanguagePackShell = .immediate,
                                progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
         let store = library.store
+        try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack()
         let choice = try library.choose(pack, in: try await library.fetchIndex())
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         guard shell.hasRoom(toDownload: choice.entry, in: store.directory) else { throw CocoaError(.fileWriteOutOfSpace) }

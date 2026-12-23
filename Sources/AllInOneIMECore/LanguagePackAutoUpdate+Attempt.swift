@@ -44,6 +44,7 @@ extension LanguagePackAutoUpdate {
                 guard let latest = await shell.config() else { return .stop(.off) }
                 config = latest
             }
+            do { try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack() } catch { return .stop(.failed) }
             guard config.checkForUpdates else { return .stop(.off) }
             guard let installed = store.installed(pack) else { return .stop(.notInstalled) }
             let kept = store.autoUpdateRecord(pack)
