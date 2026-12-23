@@ -126,6 +126,23 @@ struct PinyinSchemeOverAnEngineRestartAcceptanceTests {
         }
     }
 
+    @Test(arguments: PinyinScheme.allCases, EngineRestart.withoutKeys)
+    func chineseAfterAHindiWordThatWasUnfinishedIsTypedInTheSchemeOfTheUser(_ scheme: PinyinScheme, _ restart: EngineRestart) async {
+        await withInterfaceLanguage("en") {
+            let (rig, field) = Self.field(typing: scheme, start: .hindi)
+            Rig.type("@translate namas", in: field)
+            let shown = field.preedit
+            rig.restart(restart, in: field)
+            rig.tapCommand(in: field)
+            #expect(field.preedit == shown, "the unfinished word stays: \(field.preedit)")
+            Rig.type("te ", in: field)
+            #expect(field.composer.draft == "@translate नमस्ते ", "\(field.composer.draft)")
+            rig.choose(.chinese, in: field)
+            Rig.type("\(scheme.nihao) ", in: field)
+            #expect(field.composer.draft == "@translate नमस्ते 你好", "\(field.composer.draft)")
+        }
+    }
+
     @Test(arguments: Rig.all, [PinyinScheme.xiaohe, .zhuyin, .wubi, .quick])
     func theInputStaysWhenAnotherSchemeIsChosenAndTheEngineRunsOn(_ chosen: Language, _ scheme: PinyinScheme) async {
         await withInterfaceLanguage("en") {
