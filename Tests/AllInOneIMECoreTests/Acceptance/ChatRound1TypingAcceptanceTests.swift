@@ -174,7 +174,7 @@ extension OneAtAcceptanceTests {
             chat.host.press(FakeHost.enter)
             #expect(chat.host.settle { chat.model.requests.count == 2 }, "⏎ asked nothing: \(chat.model.requests.count) request(s)")
             #expect(chat.model.requests.last?.prompt.contains("你好") == true, "asked: \(chat.model.requests.last?.prompt ?? "nil")")
-            #expect(chat.host.settle { chat.rounds.count == 2 }, "rounds: \(chat.rounds)")
+            #expect(chat.host.settle { chat.rounds.count == 2 && chat.rounds.last?.answer == HeldModel.part(2) }, "rounds: \(chat.rounds)")
             #expect(chat.rounds.map(\.question) == [StreamingFirstAnswer.question, "你好"])
             #expect(chat.nothingInsertedAndTheQuestionLineUnchanged, "in the field: \(chat.host.document), marked: \(chat.host.marked)")
         }

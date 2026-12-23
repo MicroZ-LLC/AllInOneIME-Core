@@ -951,12 +951,13 @@ struct AutocompleteTests {
     }
 
     func rig(_ settings: Settings = Settings(), app: String = "com.example.editor", model: ContinuingModel? = nil,
-             store: AutocompleteStore = AutocompleteStore(), _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
+             store: AutocompleteStore = AutocompleteStore(), appleClock: any Clock<Duration> = ContinuousClock(),
+             _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
         let model = model ?? ContinuingModel { _ in "ld, how are you? Fine." }
         let clock = Uptime()
         let engine = FakeEngine()
-        var services = SessionServices(converter: Converter(loadConfig: { settings.config }, appleModel: model),
-                                       loadSettings: { settings.config })
+        let converter = Converter(loadConfig: { settings.config }, appleModel: model, appleClock: appleClock)
+        var services = SessionServices(converter: converter, loadSettings: { settings.config })
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
         services.autocomplete = store
@@ -1156,7 +1157,7 @@ struct AutocompleteTests {
         await withInterfaceLanguage("en") {
             let model = ContinuingModel { _ in "" }
             model.hold = true
-            let r = rig(model: model)
+            let r = rig(model: model, appleClock: ManualClock())
             r.host.type("Hello wor")
             r.clock.advance(0.2)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }

@@ -39,10 +39,10 @@ struct ContinueAfterProviderAnswerTests {
             if agent == .kiro {
                 var kiro = ACPBackend.kiro
                 kiro.base = folder.appendingPathComponent("kiro")
-                session = ClaudeSessionManager(backend: kiro, launcher: fake)
+                session = ClaudeSessionManager(backend: kiro, launcher: fake, answerClock: ManualClock())
             } else {
                 session = ClaudeSessionManager(launcher: fake, store: ClaudeSessionStore(directory: folder.appendingPathComponent("claude")),
-                                               userSettings: { nil })
+                                               answerClock: ManualClock(), userSettings: { nil })
             }
             let fixed = config, programs = ContinueAfterProviderAnswerTests.programs, engine = FakeEngine()
             let converter = Converter(client: BedrockClient(session: QHAcceptanceURLProtocol.session()), loadConfig: { fixed },
