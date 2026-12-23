@@ -35,12 +35,20 @@ enum MessageDates {
     private static let longestTime = 8
 
     static func note(on messages: String) -> String? {
-        let times = messages.split(whereSeparator: \.isNewline).compactMap { time(of: String($0)) }
-        guard !times.isEmpty else { return Prompt.undatedMessages }
-        return times.contains { MessageTime.day(of: $0) != .unstated } ? nil : Prompt.messagesWithoutDays
+        days(in: messages).contains { $0 != .unstated } ? nil : undatedNote(on: messages)
+    }
+
+    static func undatedNote(on messages: String) -> String {
+        days(in: messages).contains(.unstated) ? Prompt.messagesWithoutDays : Prompt.undatedMessages
+    }
+
+    private static func days(in messages: String) -> [MessageTime.Day] {
+        messages.split(whereSeparator: \.isNewline).compactMap { time(of: String($0)).map(MessageTime.day) }
     }
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
+
+    static func isDayLine(_ line: String) -> Bool { isTime(line) && MessageTime.day(of: line) != .unstated }
 
     static func isDateLine(_ line: String) -> Bool {
         guard isTime(line) else { return false }

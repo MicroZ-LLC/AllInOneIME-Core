@@ -12,13 +12,13 @@ enum ConversationSpan {
         return underItsDate(from: startAfterPause(in: fitting), of: messages, limit: limit).joined(separator: "\n")
     }
 
-    private static func underItsDate(from start: Int, of messages: [String], limit: Int) -> [String] {
-        let dated = messages.indices.filter { MessageDates.isDateLine(messages[$0]) }
-        var start = start
+    private static func underItsDate(from first: Int, of messages: [String], limit: Int) -> [String] {
+        let days = messages.indices.filter { MessageDates.isDayLine(messages[$0]) }
+        var start = first
         var length = messages[start...].reduce(-1) { $0 + $1.count + 1 }
-        while let date = dated.last(where: { $0 <= start }), date < start {
-            if messages[date].count + 1 + length <= limit { return [messages[date]] + messages[start...] }
-            guard start + 1 < messages.endIndex else { break }
+        while let day = days.last(where: { $0 <= start }), day < start, MessageDates.isDateLine(messages[day]) {
+            if messages[day].count + 1 + length <= limit { return [messages[day]] + messages[start...] }
+            guard start + 1 < messages.endIndex else { return Array(messages[first...]) }
             length -= messages[start].count + 1
             start += 1
         }

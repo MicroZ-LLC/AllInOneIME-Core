@@ -237,7 +237,7 @@ extension Prompt {
         let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         var out = typed.isEmpty ? "" : typed + "\n\n"
         out += screenshotRule + "\n"
-        if undatedChat { out += (MessageDates.note(on: text) ?? undatedMessages) + "\n" }
+        if undatedChat { out += MessageDates.undatedNote(on: text) + "\n" }
         out += "<screenshot_text>\n"
         let start = (out as NSString).length
         let body = escaped(text)
