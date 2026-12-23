@@ -7,8 +7,6 @@ import Testing
 struct ReplyWithoutContextNoticeAcceptanceTests {
     static let languages = ["en", "zh-Hans"]
 
-    static func words(_ language: String) -> InterfaceWords { InterfaceWords(language: language) }
-
     static func draft(_ language: String, selection: String? = nil) -> Composer {
         let picked = selection.map { Composer.Selection(text: $0, range: 0..<($0 as NSString).length) }
         let composer = ReplyTests().draft("reply", selection: picked)
@@ -24,25 +22,30 @@ struct ReplyWithoutContextNoticeAcceptanceTests {
         return effects
     }
 
-    static func tells(_ effects: [Composer.Effect], _ language: String) -> Bool {
-        effects.contains(.notice(FrontContext.repliesWithoutContext(words(language))))
+    static func tells(_ effects: [Composer.Effect], _ language: String) throws -> Bool {
+        effects.contains(.notice(try ReplyWithoutContextWords.notice(language)))
     }
 
-    @Test func theNoticeIsInTheInterfaceLanguageAndNamesNoTag() {
-        let said = Self.languages.map { FrontContext.repliesWithoutContext(Self.words($0)) }
-        #expect(said.allSatisfy { !$0.isEmpty && !$0.contains("<") } && Set(said).count == said.count, "\(said)")
+    static func noticesSaid(_ effects: [Composer.Effect]) -> [String] {
+        effects.compactMap { if case let .notice(text) = $0 { text } else { nil } }
+    }
+
+    @Test func theNoticeIsInTheInterfaceLanguageAndNamesNoTag() throws {
+        let said = try Self.languages.map { Self.noticesSaid(try Self.start(Self.draft($0))) }
+        #expect(said == (try Self.languages.map { [try ReplyWithoutContextWords.notice($0)] }), "\(said)")
+        #expect(said.joined().allSatisfy { !$0.isEmpty && !$0.contains("<") } && Set(said).count == said.count, "\(said)")
     }
 
     @Test(arguments: languages)
     func anIntentAloneSaysNoConversationWasRead(_ language: String) throws {
         let effects = try Self.start(Self.draft(language))
-        #expect(Self.tells(effects, language), "\(effects)")
+        #expect(try Self.tells(effects, language), "\(effects)")
     }
 
     @Test(arguments: languages)
     func aSelectionSaysNothingOfIt(_ language: String) throws {
         let effects = try Self.start(Self.draft(language, selection: "Lunch at noon?"))
-        #expect(!Self.tells(effects, language), "\(effects)")
+        #expect(try !Self.tells(effects, language), "\(effects)")
     }
 
     @Test(arguments: languages)
@@ -52,7 +55,7 @@ struct ReplyWithoutContextNoticeAcceptanceTests {
         _ = ReplyTests().screenshot(["Lunch at noon?"], screenshot)
         for composer in [copied, screenshot] {
             let effects = try Self.start(composer)
-            #expect(!Self.tells(effects, language), "\(effects)")
+            #expect(try !Self.tells(effects, language), "\(effects)")
         }
     }
 
@@ -61,7 +64,7 @@ struct ReplyWithoutContextNoticeAcceptanceTests {
         let composer = Self.draft(language)
         composer.readFieldText = { FieldText(before: "Hi Ann,", after: "") }
         let effects = try Self.start(composer)
-        #expect(!Self.tells(effects, language), "\(effects)")
+        #expect(try !Self.tells(effects, language), "\(effects)")
     }
 
     @Test func theWindowReadOrNotDecidesTheNoticeInThePanel() async throws {
@@ -99,7 +102,7 @@ struct ReplyWithoutContextNoticeAcceptanceTests {
     }
 
     static func expectNotice(in told: [String], told expected: Bool, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
-        let notice = FrontContext.repliesWithoutContext(words("en"))
+        let notice = try ReplyWithoutContextWords.notice("en")
         #expect(told.contains { $0.contains(notice) } == expected, "\(what): \(told.filter { !$0.isEmpty })", sourceLocation: sourceLocation)
     }
 }

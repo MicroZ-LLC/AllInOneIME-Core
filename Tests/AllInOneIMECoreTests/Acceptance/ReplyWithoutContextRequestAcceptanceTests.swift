@@ -2,6 +2,16 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
+enum ReplyWithoutContextWords {
+    static let rule = "Never ask the user for context, never say that any is missing, and never mention tags."
+    static let notices = [
+        "en": "No conversation read: replies only from what you typed",
+        "zh-Hans": "没读到对话，只按你写的来写",
+    ]
+
+    static func notice(_ language: String) throws -> String { try #require(notices[language], "no words for \(language)") }
+}
+
 struct ReplyWithoutContextRequestAcceptanceTests {
     typealias Marks = ReplyMarksAcceptanceTests
 
@@ -43,30 +53,38 @@ struct ReplyWithoutContextRequestAcceptanceTests {
     }
 
     @Test func theRuleSaysSomething() {
-        #expect(!Prompt.replyWithoutContext.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        func system(_ context: ReplyContext) -> String {
+            Prompt.replyRequest(input: Prompt.replyMessage(context), tone: .natural, appClass: .chat, config: .default)
+                .system.map(\.text).joined(separator: "\n")
+        }
+        let alone = system(ReplyContext(intent: Self.intent))
+        let answering = system(ReplyContext(intent: Self.intent, message: "Lunch at noon?"))
+        let added = alone.replacingOccurrences(of: answering, with: "")
+        #expect(added != alone, "the premise: the rest of the instructions differs too")
+        #expect(added.contains(ReplyWithoutContextWords.rule), "only added without context: \(added)")
     }
 
     @Test(arguments: intents, [AppClass.chat, .mail, .other])
     func anIntentAloneCarriesTheRule(_ intent: String, _ appClass: AppClass) {
         let input = Prompt.replyMessage(ReplyContext(intent: intent))
-        #expect(Self.sent(input, appClass: appClass).contains(Prompt.replyWithoutContext), "\(intent)")
-        #expect(Self.sent(input, turns: [Self.earlier], appClass: appClass).contains(Prompt.replyWithoutContext), "\(intent), refined")
+        #expect(Self.sent(input, appClass: appClass).contains(ReplyWithoutContextWords.rule), "\(intent)")
+        #expect(Self.sent(input, turns: [Self.earlier], appClass: appClass).contains(ReplyWithoutContextWords.rule), "\(intent), refined")
     }
 
     @Test func anIntentWithCommandsInItAloneCarriesTheRule() {
-        #expect(Self.sent(Self.planned()).contains(Prompt.replyWithoutContext))
+        #expect(Self.sent(Self.planned()).contains(ReplyWithoutContextWords.rule))
     }
 
     @Test func aFieldOfOnlySpacesIsNoContext() {
         let context = ReplyContext.make(intent: Self.intent, selection: " ", message: nil, screen: nil,
                                         field: FieldText(before: " \n", after: ""), provider: .bedrock)
-        #expect(Self.sent(Prompt.replyMessage(context)).contains(Prompt.replyWithoutContext))
+        #expect(Self.sent(Prompt.replyMessage(context)).contains(ReplyWithoutContextWords.rule))
     }
 
     @Test(arguments: known)
     func aRequestWithContextDoesNotCarryTheRule(_ known: Known) {
-        #expect(!Self.sent(known.input).contains(Prompt.replyWithoutContext), "\(known)")
-        #expect(!Self.sent(known.input, turns: [Self.earlier]).contains(Prompt.replyWithoutContext), "\(known), refined")
+        #expect(!Self.sent(known.input).contains(ReplyWithoutContextWords.rule), "\(known)")
+        #expect(!Self.sent(known.input, turns: [Self.earlier]).contains(ReplyWithoutContextWords.rule), "\(known), refined")
     }
 
     @Test(arguments: [false, true])
@@ -78,8 +96,8 @@ struct ReplyWithoutContextRequestAcceptanceTests {
             return model.requests.map { ([$0.instructions] + $0.examples.map(\.prompt) + [$0.prompt]).joined(separator: "\n") }
         }
         let alone = await asked(Prompt.replyMessage(ReplyContext(intent: Self.intent)))
-        #expect(alone.count == 1 && alone.allSatisfy { $0.contains(Prompt.replyWithoutContext) }, "\(alone)")
+        #expect(alone.count == 1 && alone.allSatisfy { $0.contains(ReplyWithoutContextWords.rule) }, "\(alone)")
         let answering = await asked(Prompt.replyMessage(ReplyContext(intent: Self.intent, message: "Lunch at noon?")))
-        #expect(answering.count == 1 && !answering.contains { $0.contains(Prompt.replyWithoutContext) }, "\(answering)")
+        #expect(answering.count == 1 && !answering.contains { $0.contains(ReplyWithoutContextWords.rule) }, "\(answering)")
     }
 }
