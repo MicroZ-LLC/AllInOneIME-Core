@@ -201,7 +201,9 @@ extension Composer {
         parkedForSelection = nil
         parkedOnRow = nil
         guard !isLevelTwo, draft.hasPrefix(commandTrigger) else { return [] }
-        if let selected, !Selection.isNone(selected.text) {
+        if let selected, Selection.isNone(selected.text) {
+            selectionTold = false
+        } else if let selected {
             selection = selected
             selectionFits = selected.text.count <= Self.maxSelectionLength
             oneAtCache = nil

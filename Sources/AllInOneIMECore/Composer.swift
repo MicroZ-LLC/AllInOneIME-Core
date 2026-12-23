@@ -339,7 +339,7 @@ public final class Composer {
     public var parseReminder: (String) -> ReminderDraft? = { _ in nil }
     public internal(set) var selectionPending = false
     public var selectionFollows: () -> Bool = { false }
-    public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsOneCharacter: () -> Bool = { false }
+    public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsTheFirstCharacter: () -> Bool = { false }
     var parkedForSelection: ParkedForSelection?
     var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false, selectionMayBeALineEnd = false
     public private(set) var messageRecipient: Recipient?
