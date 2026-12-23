@@ -13,7 +13,6 @@ extension LanguagePackAutoUpdate {
         struct Offer {
             let entry: LanguagePackIndex.Entry
             let installed: LanguagePackRecord
-            let kept: Record?
         }
 
         enum Step {
@@ -60,7 +59,7 @@ extension LanguagePackAutoUpdate {
                 if kept != nil { store.keepAutoUpdate(pack, nil) }
                 return .stop(.upToDate)
             }
-            return hasRoom(for: entry) ? .take(Offer(entry: entry, installed: installed, kept: kept)) : .stop(.waiting)
+            return hasRoom(for: entry) ? .take(Offer(entry: entry, installed: installed)) : .stop(.waiting)
         }
 
         private mutating func hasRoom(for entry: LanguagePackIndex.Entry) -> Bool {
@@ -119,7 +118,7 @@ extension LanguagePackAutoUpdate {
         }
 
         private func failed(_ error: Error, _ offer: Offer) -> Outcome {
-            let (entry, installed, kept) = (offer.entry, offer.installed, offer.kept)
+            let (entry, installed) = (offer.entry, offer.installed)
             let known = error as? LanguagePackError
             if known == .doesNotType(pack.id) {
                 log.error("language pack \(pack.id): \(entry.version) didn't type on trial, \(installed.version) kept; it isn't tried again")
@@ -131,8 +130,10 @@ extension LanguagePackAutoUpdate {
                 log.notice("language pack \(pack.id): automatic update to \(entry.version) stopped: the pack was removed")
                 return .notInstalled
             }
+            let kept = store.autoUpdateRecord(pack)
             let failures = kept?.target == entry.version ? (kept?.failures ?? 0) + 1 : 1
-            store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now))
+            let refused = kept?.refuses(entry.version) == true ? true : nil
+            store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now, refused: refused))
             let failed = "language pack \(pack.id): automatic update to \(entry.version) failed (\(failures) in a row)"
             log.error("\(failed), \(installed.version) kept: \(type(of: error)), \(private: describe(error))")
             return .failed

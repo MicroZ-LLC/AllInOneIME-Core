@@ -157,12 +157,18 @@ extension LanguagePackStore {
     func swapSpareBack(_ pack: LanguagePack) -> Bool {
         do {
             try swapWithInstalled(spare(pack), pack: pack)
+            deployAtNextStart(pack)
             return true
         } catch {
             let failed = "language pack \(pack.id): the pack before the update couldn't be put back"
             LanguagePackAutoUpdate.log.error("\(failed): \(type(of: error)), \(private: error.localizedDescription)")
             return false
         }
+    }
+
+    private func deployAtNextStart(_ pack: LanguagePack) {
+        let afterTheLastDeployment = Date().addingTimeInterval(2)
+        try? FileManager.default.setAttributes([.modificationDate: afterTheLastDeployment], ofItemAtPath: folder(pack).path)
     }
 
     func discardSpare(_ pack: LanguagePack) {
