@@ -83,6 +83,10 @@ struct PromiseReminder079WhereAcceptanceTests {
             r.host.type(Session.promise)
             r.rest()
             #expect(r.host.offer == nil)
+            r.clock.advance(0.5)
+            r.host.press(FakeHost.tab)
+            r.host.settle(timeout: 0.2) { false }
+            #expect(r.reminders.added.isEmpty)
         }
     }
 

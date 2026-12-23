@@ -8,6 +8,11 @@ struct RewriteNumbersLengthTests {
         #expect(RewriteNumbers.chineseValue(nines + "点五") == nil)
     }
 
+    @Test(arguments: ["hundred", "million"]) func aLongRunOfEnglishNumberWordsIsNoCrash(_ word: String) {
+        let run = Array(repeating: word, count: 200).joined(separator: " ")
+        #expect(!RewriteCheck.compare(original: "We need " + run + " parts", rewrite: "We need five hundred parts").changed.isEmpty)
+    }
+
     @Test func shortDecimalsStayAsTheyWere() {
         #expect(RewriteNumbers.chineseValue("三点零五") == 3.05 && RewriteNumbers.chineseValue("九十九点九") == 99.9)
     }

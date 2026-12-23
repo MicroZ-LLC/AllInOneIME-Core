@@ -82,7 +82,7 @@ struct AutocompleteCadenceTests {
         var requests: Int { store.metrics.asked }
     }
 
-    static let sentences = ["Thanks for the update.", " I will send you the report by Friday.", " Let me know if you have any questions."]
+    static let sentences = ["Thanks for the update.", " The report you wrote was a pleasure to read.", " Let me know if you have any questions."]
 
     @Test(.bug(id: "AC-12", "the pause is shorter than the time between keys: a read and a request for nearly every key"),
           arguments: [" and more.", ""])
