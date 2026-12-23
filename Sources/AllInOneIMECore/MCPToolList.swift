@@ -64,11 +64,6 @@ public enum MCPToolList {
             throw MCPToolListError.notFound(command)
         }
         let input = Pipe(), output = Pipe()
-        let reader = MCPLineReader()
-        output.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; reader.finish() } else { reader.add(data) }
-        }
         let process: any LaunchedProcess
         do {
             process = try processes.launch(LaunchSpec(executable: executable, arguments: args, environment: environment,
@@ -77,15 +72,16 @@ public enum MCPToolList {
         } catch {
             throw MCPToolListError.failed
         }
-        let writer = PipeWriter(input.fileHandleForWriting)
+        let answers = MCPLineReader(), writer = PipeWriter(input.fileHandleForWriting)
+        let reader = StoppablePipeReader(output.fileHandleForReading, read: { answers.add($0) }, ended: { answers.finish() })
         defer {
-            output.fileHandleForReading.readabilityHandler = nil
+            reader.stop()
             writer.stop()
             process.kill()
         }
         let send: @Sendable (Data) -> Void = { line in writer.write(line + Data("\n".utf8)) }
         return try await withTimeout(timeout) {
-            try await converse(send: send, answers: reader.lines)
+            try await converse(send: send, answers: answers.lines)
         }
     }
 
