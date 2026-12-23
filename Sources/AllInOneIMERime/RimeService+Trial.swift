@@ -14,11 +14,11 @@ extension PinyinScheme {
 extension RimeService {
     public func types(_ scheme: PinyinScheme) -> Bool? {
         guard let session = makeSession() else { return nil }
-        session.learns = false
         var found = false
         if session.selectSchema(scheme.schema) {
+            session.learns = false
             for key in scheme.trialKeys.unicodeScalars { _ = session.processKey(Int32(key.value), mask: 0) }
-            found = !session.snapshot().candidates.isEmpty
+            found = session.snapshot().candidates.contains { $0.text.containsHan }
         }
         let valid = session.isValid
         handBack(session)

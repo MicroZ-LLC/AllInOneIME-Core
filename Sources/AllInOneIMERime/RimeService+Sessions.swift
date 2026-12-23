@@ -38,6 +38,19 @@ extension RimeService {
         api.pointee.cleanup_all_sessions()
     }
 
+    func withLibrimeStartedAgain(_ deploy: () -> Void) {
+        guard !isShuttingDown, startLock.try() else { return }
+        defer { startLock.unlock() }
+        guard !isShuttingDown else { return }
+        dropSessions()
+        sessionCreateLock.lock()
+        Self.trail.step("finalize, initialize")
+        api.pointee.finalize()
+        api.pointee.initialize(nil)
+        sessionCreateLock.unlock()
+        deploy()
+    }
+
     func beginShutdown() {
         sessionState.withLock { $0.shuttingDown = true }
     }
