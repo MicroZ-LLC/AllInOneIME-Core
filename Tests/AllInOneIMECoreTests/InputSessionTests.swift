@@ -204,6 +204,26 @@ struct InputSessionTests {
         }
     }
 
+    @Test(arguments: [true, false]) func secureInputNoticeStaysInThePasswordField(toldByFocus: Bool) async {
+        await inEnglish {
+            let host = host()
+            let notice = Composer.Messages.english.secureInputPaused
+            if toldByFocus { host.send(.focus(FieldInfo(app: host.app, secure: true))) } else { host.secure = true }
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said in the password field")
+            host.secure = false
+            host.focus()
+            #expect(host.session.notice == nil, "the focus left the password field")
+            host.type("nihao")
+            #expect(host.panel != nil && host.panel?.detail != notice, "an ordinary field's panel (\(host.panel?.detail ?? "-"))")
+            host.send(.focus(FieldInfo(app: host.app, secure: true)))
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said again in the next password field")
+            host.send(.blur)
+            #expect(host.session.notice == nil, "nothing has the focus")
+        }
+    }
+
     @Test func whatIsTypedShowsOnlyInThePanel() async {
         await inEnglish {
             let host = host()
