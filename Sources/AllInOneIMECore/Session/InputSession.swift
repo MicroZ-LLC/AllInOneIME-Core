@@ -34,10 +34,10 @@ public final class InputSession {
     static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
     var log: CoreLog { Self.log }
 
-    private var engine: PinyinEngine?
+    private(set) var engine: PinyinEngine?
     var englishWords: EnglishWordsEngine?
     private var englishWordsMadeOf: [String]?
-    private var selectedSchema: String?
+    var selectedSchema: String?
     private var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
     var appliedDefaultInput: Input?, inputOfLostEngine: (input: Input, applied: Input?)?
@@ -450,17 +450,6 @@ public final class InputSession {
             learningApplied()
         }
         emit(.keyboardLayout)
-    }
-
-    private func selectPinyinScheme(_ config: Config) {
-        let scheme = config.typedPinyin
-        guard let engine, scheme.schema != selectedSchema, !composer.isComposing else { return }
-        selectedSchema = scheme.schema
-        if (englishWords ?? engine).selectSchema(scheme.schema) {
-            composer.pinyinScheme = scheme
-        } else if scheme != .full {
-            log.notice("level one can't type with \(scheme.schema) yet: it types as before")
-        }
     }
 
     func codePack(_ config: Config) -> CodingLanguagePack? {

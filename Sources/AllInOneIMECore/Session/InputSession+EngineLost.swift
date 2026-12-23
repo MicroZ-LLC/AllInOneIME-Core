@@ -2,7 +2,7 @@ import Foundation
 
 extension InputSession {
     func rememberInput(of engine: PinyinEngine?, forGood: Bool = false) {
-        if forGood { inputOfLostEngine = nil } else if engine != nil { inputOfLostEngine = (composer.input, appliedDefaultInput) }
+        if forGood { inputOfLostEngine = nil } else if engine != nil { inputOfLostEngine = (composer.chosenInput, appliedDefaultInput) }
     }
 
     func settingsOfNewEngine() {
@@ -10,8 +10,20 @@ extension InputSession {
         (inputOfLostEngine, appliedDefaultInput) = (nil, lost?.applied)
         settings(app: nil)
         guard let lost, appliedDefaultInput == lost.applied else { return }
-        if composer.inputs.contains(lost.input) { return composer.enter(lost.input) }
-        appliedDefaultInput = nil
-        settings(app: nil)
+        let kept = [lost.input, lost.applied].compactMap { $0 }.first(where: composer.has) ?? composer.inputs.first
+        if let kept { composer.engineIsBack(in: kept) }
+    }
+
+    func selectPinyinScheme(_ config: Config) {
+        let scheme = config.typedPinyin
+        guard let engine, scheme.schema != selectedSchema, !composer.isComposing else { return }
+        selectedSchema = scheme.schema
+        let input = composer.input
+        if (englishWords ?? engine).selectSchema(scheme.schema) {
+            composer.pinyinScheme = scheme
+            composer.enter(input)
+        } else if scheme != .full {
+            log.notice("level one can't type with \(scheme.schema) yet: it types as before")
+        }
     }
 }
