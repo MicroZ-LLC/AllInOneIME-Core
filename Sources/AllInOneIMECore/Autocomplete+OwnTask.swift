@@ -1,14 +1,14 @@
 import Foundation
 
 extension Autocomplete {
-    static func isARemark(_ line: String, in raw: String) -> Bool { !raw.contains(opening) && speaksOfItsOwnTask(line) }
+    static func isARemark(_ line: String, in raw: String) -> Bool { !opens(raw) && speaksOfItsOwnTask(line) }
 
     static func speaksOfItsOwnTask(_ line: String) -> Bool {
         ownTask?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
     }
 
     static func thinksAloudInATag(_ raw: String, before: String) -> Bool {
-        guard !raw.contains(opening), !before.contains("<") else { return false }
+        guard !opens(raw), !before.contains("<") else { return false }
         let text = raw.drop { $0.isWhitespace }
         guard text.first == "<", !tags.contains(where: text.hasPrefix) else { return false }
         return text.dropFirst().first?.isLetter == true
