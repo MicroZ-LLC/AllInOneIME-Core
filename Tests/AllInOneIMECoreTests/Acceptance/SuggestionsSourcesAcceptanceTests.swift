@@ -127,7 +127,7 @@ struct SuggestionsSourcesAcceptanceTests {
             field.idleWithoutTime(0.3)
             #expect(world.runtime.queries == ["70"], "\(world.runtime.queries)")
             field.pause(0.2)
-            #expect(field.settle { world.runtime.queries == ["70", "7001"] }, "after the pause, once: \(world.runtime.queries)")
+            #expect(settleWithoutTime(field) { world.runtime.queries == ["70", "7001"] }, "after the pause, once: \(world.runtime.queries)")
             field.idle(0.5)
             #expect(world.runtime.queries == ["70", "7001"], "\(world.runtime.queries)")
         }
@@ -190,7 +190,7 @@ struct SuggestionsSourcesAcceptanceTests {
             world.clock.advance(6 * 60)
             field.fireTimers()
             field.type(" #7")
-            #expect(field.settle { world.runtime.loads.count == 2 }, "due: \(world.runtime.loads.count) loads")
+            #expect(settleWithoutTime(field) { world.runtime.loads.count == 2 }, "due: \(world.runtime.loads.count) loads")
             #expect(field.issuesShown == ["#7001", "#7002", "#7090", "#7100", "#789"], "the old list meanwhile: \(field.issuesShown)")
             world.runtime.release("load:issues")
             field.type("0")
@@ -261,10 +261,11 @@ struct SuggestionsSourcesAcceptanceTests {
     }
 
     @discardableResult
-    func use(_ field: SuggestionsField, untilLoads loads: Int, timeout: TimeInterval = FakeHost.patience) -> Bool {
+    func use(_ field: SuggestionsField, untilLoads loads: Int, timeout: TimeInterval? = nil) -> Bool {
         field.fireTimers()
         field.type(" #7")
-        return field.settle(timeout: timeout) { field.world.runtime.loads.count >= loads }
+        let loaded = { field.world.runtime.loads.count >= loads }
+        return timeout.map { field.settle(timeout: $0, until: loaded) } ?? settleWithoutTime(field, until: loaded)
     }
 
     @Test func failuresBackOffAndTheFifthInARowPausesTheSource() async throws {
@@ -284,8 +285,10 @@ struct SuggestionsSourcesAcceptanceTests {
                 world.clock.advance(backOff - 20)
                 use(field, untilLoads: loads + 1, timeout: 0.5)
                 #expect(world.runtime.loads.count == loads, "failure \(failure): no load within \(Int(backOff)) s")
+                let told = world.statuses.withLock { $0.count }
                 world.clock.advance(40)
                 #expect(use(field, untilLoads: loads + 1), "failure \(failure): a load after \(Int(backOff)) s (\(world.runtime.loads.count))")
+                #expect(settleWithoutTime(field) { world.statuses.withLock { $0.count } > told }, "failure \(failure): the next failure is taken in")
                 #expect(field.waitForIssues(Self.allRows), "failure \(failure): the old list (\(field.issuesShown))")
             }
             #expect(world.runtime.loads.count == 6, "1 load and 5 failures: \(world.runtime.loads.count)")
@@ -420,11 +423,15 @@ struct SuggestionsSourcesAcceptanceTests {
             next.switches = world.switches
             next.runtime.list("issues", .failure("offline"))
             next.runtime.holdLoads = true
+            next.clock.advance(20 * 60)
             let launched = next.field()
             launched.type("#7")
-            #expect(launched.waitForIssues(Self.allRows), "the next launch, while it loads: \(launched.issuesShown)")
+            #expect(launched.waitForIssues(Self.allRows), "the next launch: \(launched.issuesShown)")
+            #expect(launched.settle { next.runtime.waiting == ["load:issues"] }, "the list is old, so it loads: \(next.runtime.waiting)")
+            #expect(launched.issuesShown == Self.allRows, "while it loads: \(launched.issuesShown)")
             next.runtime.releaseAll()
-            launched.settle { next.lastStatus?.error != nil }
+            #expect(settleWithoutTime(launched) { next.lastStatus?.error != nil }, "the failed load: \(String(describing: next.lastStatus))")
+            #expect(launched.issuesShown == Self.allRows, "once the load failed: \(launched.issuesShown)")
 
             world.disable("github", "issues")
             field.host.send(.configChanged)
