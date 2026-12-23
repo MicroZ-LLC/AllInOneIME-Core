@@ -123,11 +123,11 @@ public enum SessionText {
         let history = composer.refineHistory
         guard composer.isLevelTwo, !history.isEmpty, !composer.isQuestionChat else { return nil }
         let words = InterfaceWords(language: language)
-        var steps: [(text: String, times: Int)] = []
-        for text in history.map({ refinement($0, limit: 30, words) }) {
-            if steps.last?.text == text { steps[steps.count - 1].times += 1 } else { steps.append((text, 1)) }
+        var steps: [(asked: String, times: Int)] = []
+        for asked in history {
+            if steps.last?.asked == asked { steps[steps.count - 1].times += 1 } else { steps.append((asked, 1)) }
         }
-        let said = steps.map { $0.times > 1 ? "\($0.text) ×\($0.times)" : $0.text }.joined(separator: " · ")
+        let said = steps.map { refinement($0.asked, limit: 30, words) + ($0.times > 1 ? " ×\($0.times)" : "") }.joined(separator: " · ")
         return words.tr("已修改：", "Refined: ") + said
     }
 

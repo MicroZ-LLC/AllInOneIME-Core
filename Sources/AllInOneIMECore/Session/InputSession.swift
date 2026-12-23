@@ -731,7 +731,7 @@ public final class InputSession {
             wakePageIfAgent()
             warmModelAhead()
             prewarmQuestionSession()
-            if !composer.isComposing { replyWithPage = nil }
+            followPerformed(effects)
         }
         for effect in effects {
             switch effect {

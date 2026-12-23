@@ -7,7 +7,7 @@
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 973 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 537 Sources/AllInOneIMECore/Command.swift
-2444 Sources/AllInOneIMECore/Composer.swift
+2405 Sources/AllInOneIMECore/Composer.swift
 540 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
 483 Sources/AllInOneIMECore/EnglishWords.swift

@@ -18,8 +18,11 @@ public enum WritingMode: String, Equatable, Sendable {
         return (parsed.mode == .improve && improveTranslates ? .both : parsed.mode, parsed.text)
     }
 
+    static let namesAreText = "\u{0}"
+
     private static func commands(_ command: Command?, _ text: String, token: String?) -> (mode: WritingMode, text: String) {
         let own: WritingMode = command?.preset == .translate ? .translate : .improve
+        if text.hasPrefix(namesAreText) { return (own, String(text.dropFirst())) }
         guard let token, let name = place(of: token, in: text) else { return (own, text) }
         let before = text[..<name.lowerBound], after = text[name.upperBound...]
         let staysApart = before.last.map { !$0.isWhitespace && !($0.isWide && after.dropFirst().first?.isWide == true) } ?? false

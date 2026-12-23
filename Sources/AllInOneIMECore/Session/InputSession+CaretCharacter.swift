@@ -69,7 +69,10 @@ extension InputSession {
             default: false
             }
         }
-        if commits && !others { lastTyped = before }
+        guard commits, !others else { return }
+        let read = lastTyped.caretOffsetRead
+        lastTyped = before
+        lastTyped.caretOffsetRead = read
     }
 
     func lastTypedAnswered(_ key: KeyEvent, _ response: Composer.Response, told: FieldContext.BeforeCaret) {
@@ -186,13 +189,18 @@ extension InputSession {
 
     private func characterBeforeDigitPunctuation(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
+        let told = toldBeforePunctuation(in: context)
+        if let digit = lastTyped.fieldCharacter, !clickedSinceTyped, lastTyped.digitStandsBehind(told.flatMap { $0 }) { return digit }
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
-        if !(context.field ?? field).textStaysHere, context.read.contains(.text), let text = context.text {
-            return believed(text.before.last, unknown: text.before.last)
-        }
-        if !(context.field ?? field).textStaysHere, case let .text(before) = context.beforeCaret,
-           context.read.contains(.beforeCaret) { return believed(before.last, unknown: before.last) }
+        if let told { return believed(told, unknown: told) }
         return remembered(lastTyped.beforeTakenOutRun ?? lastTyped.fieldCharacter)
+    }
+
+    private func toldBeforePunctuation(in context: FieldContext) -> Character?? {
+        guard !(context.field ?? field).textStaysHere else { return nil }
+        if context.read.contains(.text), let text = context.text { return .some(text.before.last) }
+        guard context.read.contains(.beforeCaret), case let .text(before) = context.beforeCaret else { return nil }
+        return .some(before.last)
     }
 
     private func believed(_ told: Character?, unknown: Character?) -> Character? {
@@ -210,6 +218,11 @@ extension InputSession {
     }
 
     private func remembered(_ character: Character?) -> Character? { caretMovedSinceTyped ? nil : character }
+
+    private var clickedSinceTyped: Bool {
+        let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick
+        return since > 0 && mouseMovedCaret(within: since)
+    }
 
     private var caretMovedSinceTyped: Bool {
         let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick

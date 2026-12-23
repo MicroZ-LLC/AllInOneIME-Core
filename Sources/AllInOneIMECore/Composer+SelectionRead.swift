@@ -23,10 +23,10 @@ extension Composer {
         }
         parkedForSelection = parked
         if case let .row(row) = parked {
-            parkedOnRow = row
+            (parkedOnRow, parkedRowChosen) = (row, true)
         } else {
             let rows = oneAtRows
-            parkedOnRow = rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted] : nil
+            (parkedOnRow, parkedRowChosen) = (rows.indices.contains(oneAtHighlighted) ? rows[oneAtHighlighted] : nil, oneAtHighlightMoved)
         }
     }
 
@@ -63,13 +63,23 @@ extension Composer {
 
     private func commandReadKind(of event: KeyEvent) -> SelectionReadKey {
         guard commandTakesSelection else { return .settles }
-        if placesPick(event), questionRowsByPlace > 0 { return .edits }
+        if placesPick(event) && questionRowsByPlace > 0 || worksInSecondList(event) { return .edits }
         if isActionKey(event) || spaceStarts(event) { return typedTextIsEnough ? .settles : .parks }
         let bare = event.modifiers.subtracting(.capsLock).isEmpty
         switch event.key {
         case .enter, .keypadEnter: return bare && !typedTextIsEnough ? .parks : .settles
         case .backspace: return bare ? .edits : .settles
         default: return plainText(of: event) == nil ? .settles : .edits
+        }
+    }
+
+    private func worksInSecondList(_ event: KeyEvent) -> Bool {
+        guard oneAt == nil, let query = paletteQuery else { return false }
+        let plain = event.modifiers.subtracting([.capsLock, .shift]).isEmpty
+        switch event.key {
+        case .enter, .keypadEnter, .tab, .escape, .arrow(.up), .arrow(.down): return plain
+        case .space where plain: return !query.isEmpty
+        default: return isActionKey(event)
         }
     }
 
@@ -94,7 +104,7 @@ extension Composer {
     }
 
     private var commandTakesSelection: Bool {
-        guard !isLevelTwo, voice == .off, paletteQuery == nil, let command = draftCommand, command != .reply else { return false }
+        guard !isLevelTwo, voice == .off, let command = draftCommand, command != .reply else { return false }
         return Self.usesSelection(command)
     }
 
@@ -151,8 +161,8 @@ extension Composer {
         parkedOnRow = nil
     }
 
-    func typesOnBehindParkedKey() -> [Effect] {
-        guard case let .command(command)? = parkedOnRow, parkedCompletes else {
+    func typesOnBehindParkedKey(before event: KeyEvent) -> [Effect] {
+        guard case let .command(command)? = parkedOnRow, parkedCompletes, !placesPick(event) else {
             takeBackParkedKey()
             return []
         }
@@ -187,7 +197,7 @@ extension Composer {
     public func selectionRead(_ selected: Selection?) -> [Effect] {
         guard selectionPending else { return [] }
         selectionPending = false
-        let (parked, row) = (parkedForSelection, parkedOnRow)
+        let (parked, row, chosen) = (parkedForSelection, parkedOnRow, parkedRowChosen)
         parkedForSelection = nil
         parkedOnRow = nil
         guard !isLevelTwo, draft.hasPrefix(commandTrigger) else { return [] }
@@ -199,15 +209,12 @@ extension Composer {
         let effects = forField([.updateMarkedText, .showPanel])
         switch parked {
         case let .key(event)?:
-            return effects + doParked(on: row, doesRow: parkedKeyDoesRow(event)) { handleKeyDown(event).effects }
+            return effects + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) { handleKeyDown(event).effects }
         case .actionKeyTap?:
-            return effects + doParked(on: row, doesRow: true) { forField(actionKeyPressed() ?? []) }
+            return effects + doParked(on: row, chosen: chosen, doesRow: true) { forField(actionKeyPressed() ?? []) }
         case let .row(action)?:
             guard oneAt != nil else { return effects }
-            return effects + doParked(on: action, doesRow: true) {
-                oneAtHighlight = oneAtRows.firstIndex(of: action) ?? oneAtHighlighted
-                return forField(doOneAt(action, run: true))
-            }
+            return effects + doParked(on: action, chosen: true, doesRow: true) { forField(doOneAt(action, run: true)) }
         case .settings?:
             return effects + forField(openSettings())
         case nil:
@@ -215,8 +222,13 @@ extension Composer {
         }
     }
 
-    private func doParked(on row: OneAt.Action?, doesRow: Bool, _ done: () -> [Effect]) -> [Effect] {
-        guard selection == nil, oneAt != nil, doesRow else { return done() }
+    private func doParked(on row: OneAt.Action?, chosen: Bool, doesRow: Bool, run: Bool = true, _ done: () -> [Effect]) -> [Effect] {
+        guard oneAt != nil, doesRow else { return done() }
+        if selection != nil {
+            guard chosen, let row else { return done() }
+            oneAtHighlight = oneAtRows.firstIndex(of: row) ?? oneAtHighlighted
+            return forField(doOneAt(row, run: run))
+        }
         guard let row, let listed = oneAtRows.firstIndex(of: row) else { return forField(finishOneAsTyped()) }
         oneAtHighlight = listed
         return done()

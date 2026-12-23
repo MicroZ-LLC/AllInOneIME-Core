@@ -43,9 +43,12 @@ public enum MixedSpacing {
     }
 
     private static func opensCode(_ start: Substring) -> Bool {
-        let assigned = /\s*(?:(?:echo|printf|print|puts)\s+|(?:[A-Za-z_][\w.]*\s+)*[A-Za-z_][\w.]*\s*[+:]?=\s*)[brf]?["'`][^"'`]*$/
+        let printed = /\s*(?:echo|printf|print|puts|return)\s+[brf]?["'`][^"'`]*$/
+        let given = /\s*(?:[A-Za-z_][\w.]*\s+)*[$A-Za-z_][\w.]*(?:\s*(?:[+:.]?=|:)\s*|\([\w\s,.:$]*)[brf]?["'`][^"'`]*$/
         let query = /\s*(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|CREATE TABLE|ALTER TABLE)\s/
-        return start.prefixMatch(of: assigned) != nil || start.prefixMatch(of: query) != nil
+        let lowerQuery = /\s*(?:select\s.*\sfrom|insert\s+into\s+\S+|update\s+\S+\s+set|delete\s+from\s+\S+|(?:create|alter)\s+table\s+\S+)\s/
+        return [printed, given].contains { start.prefixMatch(of: $0) != nil }
+            || [query, lowerQuery].contains { start.prefixMatch(of: $0) != nil }
     }
 
     private static func keepsItsSpacing(_ before: String) -> Bool {
