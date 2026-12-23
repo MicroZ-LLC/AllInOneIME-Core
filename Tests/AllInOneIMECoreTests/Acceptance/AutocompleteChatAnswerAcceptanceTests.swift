@@ -28,13 +28,18 @@ struct AutocompleteChatAnswerAcceptanceTests {
         Repeat("Docs are at https://example.com/a", "See", " https://example.com/a"),
         Repeat("Docs are at www.example.com", "Have a look at", " www.example.com"),
         Repeat("Nothing about links here", "Have a look at", " https://example.org/b"),
-        Repeat("Can we meet on Friday at three?", "Thanks for the slides. Can we", " meet on Friday at three?"),
+        Repeat("We can meet on Friday at three", "Thanks for the slides. We can", " meet on Friday at three."),
         Repeat("Write to anna@example.com about the room today", "Write to", " [EMAIL_1] about the room today."),
     ]
 
     @Test(arguments: withheld)
     func p16_aRepeatedMessageOrANewLinkIsNotShown(_ item: Repeat) async {
         #expect(await Self.shown(item.answer, draft: item.draft, message: item.message) == nil)
+    }
+
+    @Test func p16_aLinkHiddenAsOneOfYourWordsIsNotShownEither() async {
+        let link = "https://example.com/plan"
+        #expect(await Self.shown(" [ITEM_1]", draft: "Have a look at", message: "It is all in \(link)", words: [link]) == nil)
     }
 
     static let welcome = [
@@ -132,6 +137,22 @@ struct AutocompleteChatAnswerAcceptanceTests {
             rig.type(" ")
             #expect(rig.host.ghost == "tomorrow at noon.")
             #expect(rig.requests.count == 1 && rig.reader.runs == 0)
+        }
+    }
+
+    @Test func p17_aSuggestionKeptWhileTheSwitchWasOffDoesNotStopTheRead() async {
+        await withInterfaceLanguage("en") {
+            let rig = AutocompleteChatRig { $0.agentPageContext = false }
+            rig.write("See you")
+            rig.pauseEndsAndAnswerComes()
+            #expect(rig.reader.runs == 0 && rig.store.kept(for: Autocomplete.Context(before: "See you"), in: ESRig.chatApp) != nil)
+            rig.es.edit { $0.agentPageContext = true }
+            rig.anotherChat(AutocompleteChatRig.budget)
+            rig.write("See you")
+            rig.pauseEnds()
+            #expect(rig.host.ghost == nil)
+            rig.answered()
+            #expect(rig.reader.runs == 1 && rig.requests.count == 2 && rig.user.contains("The budget needs one more look"))
         }
     }
 

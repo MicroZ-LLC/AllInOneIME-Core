@@ -63,11 +63,12 @@ struct AutocompleteChatHiddenAcceptanceTests {
         }
     }
 
-    @Test func p10_aSecretCutByTheReaderDoesNotGo() async {
-        let cut = String(Self.key.suffix(30))
-        let addresses = (0..<30).map { "someone\($0)@example.com" }.joined(separator: " ")
-        let text = String((cut + " " + addresses + " " + String(repeating: "word ", count: 200)).prefix(Autocomplete.messagesRead))
-        #expect(!ESScan.holds(await Self.sent([text]).body, cut))
+    @Test func p10_aPhraseWhoseStartTheReaderCutOffDoesNotGo() async {
+        let addresses = (10..<40).map { "someone\($0)@example.com" }.joined(separator: " ")
+        let text = String(("Falcon is late " + addresses + String(repeating: " fine", count: 200)).prefix(Autocomplete.messagesRead - 1)) + "."
+        let sent = await Self.sent([text])
+        #expect(text.count == Autocomplete.messagesRead && sent.user.contains("[EMAIL_30]"))
+        #expect(!sent.body.contains("Falcon"), "\(sent.user.prefix(80))")
     }
 
     @Test func p10_yourMessageIsYoursAlsoWhenYourNameIsHidden() async {

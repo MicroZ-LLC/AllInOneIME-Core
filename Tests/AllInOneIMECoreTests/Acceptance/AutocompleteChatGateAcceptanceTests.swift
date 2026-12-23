@@ -139,6 +139,17 @@ struct AutocompleteChatGateAcceptanceTests {
         }
     }
 
+    @Test func p8_secureInputThatStartsRightBeforeTheReadStopsIt() async {
+        await withInterfaceLanguage("en") {
+            let rig = AutocompleteChatRig()
+            let host = rig.host
+            host.session.services.secureInputActive = { [unowned host] in host.session.autocomplete.asked != nil }
+            rig.type(Self.draft)
+            rig.pauseEndsAndAnswerComes()
+            #expect(rig.reader.runs == 0 && !rig.requests.contains { $0.contains("booked at three") })
+        }
+    }
+
     enum Local: String, CaseIterable, Sendable { case apple, hosted }
 
     @Test(arguments: Local.allCases)
