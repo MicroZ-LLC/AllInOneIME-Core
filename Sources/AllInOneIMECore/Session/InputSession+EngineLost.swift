@@ -24,7 +24,8 @@ extension InputSession {
     func selectPinyinScheme(_ config: Config) {
         let scheme = config.typedPinyin
         guard let engine, scheme.schema != selectedSchema else { return }
-        guard !composer.isComposing || selectedSchema == nil && !composer.engineState.isComposing else { return }
+        let holdsPinyin = composer.engineState.isComposing && composer.nativeLanguage == .chinese
+        guard !composer.isComposing || selectedSchema == nil && !holdsPinyin else { return }
         selectedSchema = scheme.schema
         let input = composer.input
         if (englishWords ?? engine).selectSchema(scheme.schema) {

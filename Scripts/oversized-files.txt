@@ -10,7 +10,7 @@
 2391 Sources/AllInOneIMECore/Composer.swift
 540 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
-483 Sources/AllInOneIMECore/EnglishWords.swift
+463 Sources/AllInOneIMECore/EnglishWords.swift
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
 622 Sources/AllInOneIMECore/ICloudSync.swift
