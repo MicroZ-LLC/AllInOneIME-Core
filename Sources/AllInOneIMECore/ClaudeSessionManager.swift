@@ -225,16 +225,15 @@ public final class ClaudeSessionManager: @unchecked Sendable {
 
     public var isRunning: Bool { state.withLock { $0.running != nil } }
 
-    public func prewarm() {
+    public var requests: Int { state.withLock { $0.serial } }
+
+    public func prewarm(ifRequestsAre requests: Int? = nil) {
         let actions = state.withLock { state -> [Action] in
-            guard state.turns.isEmpty else { return [] }
+            guard state.turns.isEmpty, requests == nil || requests == state.serial else { return [] }
             if asked(&state) { rollOver(&state) }
-            var actions = follow(&state, web: .open)
-            guard state.running != nil || state.retiring.isEmpty else {
-                state.prewarmWaiting = true
-                return actions
-            }
-            return actions + startPrewarmed(&state)
+            let actions = follow(&state, web: .open)
+            state.prewarmWaiting = state.running == nil && !state.retiring.isEmpty
+            return state.prewarmWaiting ? actions : actions + startPrewarmed(&state)
         }
         perform(actions)
     }
