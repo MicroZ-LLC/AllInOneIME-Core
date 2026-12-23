@@ -91,7 +91,7 @@ struct Quality079EgressSentinelHiddenAcceptanceTests {
             ])) }
             rig.pick("question")
             rig.host.type("summarize this")
-            rig.host.settle(timeout: 5) { rig.host.panel?.rows.first?.comment.hasPrefix("Notes:") == true }
+            rig.host.settle { rig.host.panel?.rows.first?.comment.hasPrefix("Notes:") == true }
             rig.send()
             return provider
         default:

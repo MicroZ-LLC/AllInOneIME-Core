@@ -82,7 +82,7 @@ struct HandoffKiroAndReopenedTests {
 
         func answered(_ text: String, round: Int) -> QuestionBackend? {
             let host = self.host
-            let done = host.settle(timeout: 20) {
+            let done = host.settle {
                 host.composer.isQuestionChat && host.composer.phase == .choosing && host.composer.chatRound == round
                     && String(describing: host.panel).contains(text)
             }
@@ -91,7 +91,7 @@ struct HandoffKiroAndReopenedTests {
 
         func kiro(answering text: String?) -> Bool {
             let modes: [String: Any] = ["currentModeId": ACPBackend.kiroMode, "availableModes": [["id": ACPBackend.kiroMode]]]
-            let deadline = Date().addingTimeInterval(20)
+            let deadline = Date().addingTimeInterval(FakeHost.patience)
             while Date() < deadline {
                 guard let process = fake.last else {
                     host.settle(timeout: 0.02) { false }
@@ -126,10 +126,10 @@ struct HandoffKiroAndReopenedTests {
             return false
         }
 
-        func handOff(_ digit: Int = 0) {
+        func handOff(_ digit: Int = 0, resumes: Bool = false) {
             host.send(.handoff(digit))
             let resumed = self.resumed
-            host.settle(timeout: 1) { !resumed.withLock { $0.isEmpty } }
+            host.settle(timeout: resumes ? FakeHost.patience : 1) { !resumed.withLock { $0.isEmpty } }
         }
 
         var startedNow: [Started] { started.withLock { $0 } }
@@ -162,7 +162,7 @@ struct HandoffKiroAndReopenedTests {
             let rig = Rig(.claude, folder: folder)
             defer { rig.session.stop() }
             rig.ask("what is rust")
-            let deadline = Date().addingTimeInterval(20)
+            let deadline = Date().addingTimeInterval(FakeHost.patience)
             while rig.fake.last == nil, Date() < deadline { rig.host.settle(timeout: 0.02) { false } }
             let process = try #require(rig.fake.last, "the premise: Claude Code was asked")
             process.started()
@@ -170,7 +170,7 @@ struct HandoffKiroAndReopenedTests {
             process.done("Rust is a language.")
             try #require(rig.answered("Rust is a language.", round: 1) == .claudeSession, "the premise: the session answered")
             try #require(rig.host.composer.continueTarget == .claudeSession, "\(String(describing: rig.host.composer.continueTarget))")
-            rig.handOff()
+            rig.handOff(resumes: true)
             #expect(rig.resumedNow.count == 1, "resumed: \(rig.resumedNow)")
             #expect(rig.startedNow.isEmpty, "started: \(rig.startedNow.map(\.arguments))")
         }

@@ -261,7 +261,7 @@ struct SuggestionsSourcesAcceptanceTests {
     }
 
     @discardableResult
-    func use(_ field: SuggestionsField, untilLoads loads: Int, timeout: TimeInterval = 1) -> Bool {
+    func use(_ field: SuggestionsField, untilLoads loads: Int, timeout: TimeInterval = FakeHost.patience) -> Bool {
         field.fireTimers()
         field.type(" #7")
         return field.settle(timeout: timeout) { field.world.runtime.loads.count >= loads }
@@ -307,7 +307,7 @@ struct SuggestionsSourcesAcceptanceTests {
     @discardableResult
     func settleWithoutTime(_ field: SuggestionsField, until condition: () -> Bool) -> Bool {
         defer { field.noteTimers() }
-        return field.host.settle(timeout: 30, until: condition)
+        return field.host.settle(until: condition)
     }
 
     func useWithoutTime(_ field: SuggestionsField) -> Bool {
@@ -424,7 +424,7 @@ struct SuggestionsSourcesAcceptanceTests {
             launched.type("#7")
             #expect(launched.waitForIssues(Self.allRows), "the next launch, while it loads: \(launched.issuesShown)")
             next.runtime.releaseAll()
-            launched.settle(timeout: 1) { next.lastStatus?.error != nil }
+            launched.settle { next.lastStatus?.error != nil }
 
             world.disable("github", "issues")
             field.host.send(.configChanged)

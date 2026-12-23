@@ -472,7 +472,7 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             host.type("6*7")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
+            #expect(host.settle { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
             #expect(host.composer.choices.contains { $0.text == "42" }, "\(host.composer.choices.map(\.text))")
         }
     }

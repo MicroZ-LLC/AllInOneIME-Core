@@ -289,7 +289,7 @@ struct StableReturnsTests {
             host.type("what is rust")
             host.press(FakeHost.enter)
         }
-        let shown = host.settle(timeout: 30) { host.composer.phase == .choosing && host.composer.isQuestionChat }
+        let shown = host.settle { host.composer.phase == .choosing && host.composer.isQuestionChat }
         #expect(shown && host.composer.showsSavedAnswer == saved, "the answer is shown: \(state(host))")
         return host
     }

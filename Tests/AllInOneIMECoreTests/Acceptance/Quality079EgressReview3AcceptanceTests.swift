@@ -58,13 +58,13 @@ struct Quality079EgressReview3AcceptanceTests {
             rig.host.type(question)
             rig.host.press(FakeHost.enter)
             let fake = fake
-            rig.host.settle(timeout: 20) { fake.last?.messages.isEmpty == false }
+            rig.host.settle { fake.last?.messages.isEmpty == false }
             guard let process = fake.last else { return false }
             process.started()
             process.text("Fine.")
             process.done("Fine.")
             let (composer, session) = (rig.composer, rig.host.session!)
-            return rig.host.settle(timeout: 20) { composer.phase == .choosing && session.lastAnswer?.by == .claudeSession }
+            return rig.host.settle { composer.phase == .choosing && session.lastAnswer?.by == .claudeSession }
         }
     }
 
@@ -88,7 +88,7 @@ struct Quality079EgressReview3AcceptanceTests {
             s.rig.host.type("and \(followed) \(sentinel.planted) too")
             #expect(s.rig.composer.refineText.contains(sentinel.planted), "the follow-up wasn't typed (the case is wrong): \(s.rig.composer.refineText)")
             s.rig.host.press(AskRowsRig.optionDigit(1))
-            s.rig.host.settle(timeout: 3) { s.rig.sinks(after: mark).any("claude session", holds: followed) }
+            s.rig.host.settle { s.rig.sinks(after: mark).any("claude session", holds: followed) }
             let sinks = s.rig.sinks(after: mark)
             #expect(sinks.any("claude session", holds: followed),
                     "\(source): the session wasn't resumed with the follow-up: \(sinks.entries.map(\.sink))")
@@ -197,7 +197,7 @@ struct Quality079EgressReview3AcceptanceTests {
             rig.pick("agent")
             rig.host.type("\(again) \(word) fix it")
             rig.host.press(FakeHost.enter)
-            rig.host.settle(timeout: 3) { rig.sinks(after: before).any("terminal", holds: again) }
+            rig.host.settle { rig.sinks(after: before).any("terminal", holds: again) }
             let later = rig.sinks(after: before)
             #expect(later.any("terminal", holds: again), "the file read again, @agent didn't go: \(later.entries.map(\.sink))")
             #expect(later.leaks(of: word, ignoring: Self.ownStores).isEmpty, "the file read again, the word went in clear")
@@ -234,7 +234,7 @@ struct Quality079EgressReview3AcceptanceTests {
             rig.enter(typed)
             #expect(rig.composer.draft.contains(typed), "\(written): the text isn't in the draft (the case is wrong): \(rig.composer.draft)")
             rig.host.press(FakeHost.enter)
-            rig.host.settle(timeout: 3) { rig.sinks().any("terminal", holds: control) }
+            rig.host.settle { rig.sinks().any("terminal", holds: control) }
             let sinks = rig.sinks()
             #expect(sinks.any("terminal", holds: control), "\(written): the command didn't run: \(sinks.entries.map(\.sink))")
             let leaks = sinks.leaks(of: hidden, ignoring: Self.ownStores)

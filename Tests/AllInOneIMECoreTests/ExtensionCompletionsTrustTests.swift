@@ -282,7 +282,7 @@ struct ExtensionCompletionsTrustTests {
             first.type("TCK-1")
             switch origin {
             case .own, .trusted:
-                #expect(first.settle(timeout: 15) { first.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(origin): \(first.rows.map(\.text))")
+                #expect(first.settle { first.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(origin): \(first.rows.map(\.text))")
                 #expect(place.calls == "load|\n", "\(origin): run as it is now (\(place.calls))")
                 #expect(lapsed.withLock { $0 }.isEmpty)
                 #expect(approval.scriptSHA256.isEmpty && followed.withLock { $0 }.isEmpty, "\(origin): \(followed.withLock { $0 })")

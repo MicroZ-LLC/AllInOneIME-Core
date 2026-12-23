@@ -248,19 +248,19 @@ struct QuestionConversationTests {
             let host = FakeHost(services: services)
             host.focus()
             func answered(_ text: String, messages: Int) throws -> Bool {
-                guard host.settle(timeout: 30, until: { fake.last?.messages.count == messages }) else { return false }
+                guard host.settle(until: { fake.last?.messages.count == messages }) else { return false }
                 let process = try #require(fake.last)
                 process.started()
                 process.text(text)
                 process.done(text)
-                return host.settle(timeout: 30) {
+                return host.settle {
                     host.composer.phase == .choosing && String(describing: host.panel).contains(text)
                 }
             }
             host.press(FakeHost.at)
             host.type("question")
             host.press(FakeHost.tab)
-            #expect(host.settle(timeout: 30) { fake.processes.count == 1 })
+            #expect(host.settle { fake.processes.count == 1 })
             host.type("what is rust")
             host.press(FakeHost.enter)
             #expect(try answered("Systems language.", messages: 1))
@@ -276,7 +276,7 @@ struct QuestionConversationTests {
             host.press(FakeHost.at)
             host.type("question")
             host.press(FakeHost.tab)
-            #expect(host.settle(timeout: 30) { fake.processes.count == 2 })
+            #expect(host.settle { fake.processes.count == 2 })
             host.type("what is go")
             host.press(FakeHost.enter)
             #expect(try answered("Another language.", messages: 1))

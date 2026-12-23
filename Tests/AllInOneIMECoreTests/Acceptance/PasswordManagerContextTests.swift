@@ -96,7 +96,7 @@ fileprivate enum PMContext {
 
     @discardableResult
     static func requests(_ host: FakeHost, _ model: PMContextModel, expected: Bool) -> [String] {
-        host.settle(timeout: expected ? 5 : 0.4) { expected && !model.requests.isEmpty }
+        host.settle(timeout: expected ? FakeHost.patience : 0.4) { expected && !model.requests.isEmpty }
         return model.texts
     }
 
@@ -298,7 +298,7 @@ struct PasswordManagerContextTests {
             Features.$frontContextInTests.withValue(false) {
                 let host = PMContext.host(app: PMContext.editor, field: .caretInside, model: model, page: page)
                 PMContext.write(host, "reply")
-                host.settle(timeout: 5) { !model.requests.isEmpty }
+                host.settle { !model.requests.isEmpty }
             }
             #expect(page.read > 0, "the editor's page wasn't read")
             #expect(model.texts.contains { $0.contains(PMContextPage.secret) }, "the editor's page wasn't sent: \(model.texts)")

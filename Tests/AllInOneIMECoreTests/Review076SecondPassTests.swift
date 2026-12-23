@@ -279,7 +279,7 @@ struct Review076AutocompleteToldLaterTests {
         try #require(host.session.autocomplete.asked != nil, "the premise: a request is on its way")
         let asked = try #require(host.session.autocomplete.request)
         told()
-        host.settle(timeout: 2) { !model.requests.isEmpty && host.session.autocomplete.asked == nil }
+        host.settle { !model.requests.isEmpty && host.session.autocomplete.asked == nil }
         host.settle(timeout: 0.3) { false }
         return asked
     }

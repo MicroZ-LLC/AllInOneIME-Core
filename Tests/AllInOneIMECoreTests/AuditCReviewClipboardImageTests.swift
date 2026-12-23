@@ -38,10 +38,10 @@ struct AuditCReviewClipboardImageTests {
             host.press(FakeHost.controlV)
             host.press(FakeHost.down)
             host.press(FakeHost.enter)
-            let attached = host.settle(timeout: 5) { host.composer.attachment != nil }
+            let attached = host.settle { host.composer.attachment != nil }
             #expect(attached, "the kept image never went into the command")
             #expect(host.imagesPasted.isEmpty)
-            let read = host.settle(timeout: 5) { recognizer.images == [png] }
+            let read = host.settle { recognizer.images == [png] }
             #expect(read, "the image read as a screenshot: \(recognizer.images.map(\.count)) byte(s)")
             let calls = asked.withLock { $0 }
             #expect(calls == 0, "imageData asked \(calls) time(s): the image's file read on the session's thread")

@@ -929,7 +929,7 @@ struct QuestionSessionAcceptanceTests {
             typed.press(FakeHost.tab)
             typed.type("what is rust")
             typed.press(FakeHost.enter)
-            #expect(typed.settle(timeout: 20) { String(describing: typed.panel).contains("Provider answer") })
+            #expect(typed.settle { String(describing: typed.panel).contains("Provider answer") })
         }
         let apple = StubAppleModel(answer: ["From the provider."])
         let provider = config(.provider)
@@ -1373,7 +1373,7 @@ struct QuestionSessionAcceptanceTests {
                 host.press(FakeHost.tab)
                 host.type("what is rust")
                 host.press(FakeHost.enter)
-                #expect(host.settle(timeout: 30) { String(describing: host.panel).contains("Partial") }, "\(program): no partial answer")
+                #expect(host.settle { String(describing: host.panel).contains("Partial") }, "\(program): no partial answer")
                 host.press(FakeHost.escape)
                 let interrupted = settled(20) {
                     let lines = fakes.received(program)

@@ -50,7 +50,7 @@ struct SuggestionsGhostTextAcceptanceTests {
     func pauseEnds(_ field: SuggestionsField, _ uptime: Uptime) {
         uptime.advance(0.4)
         field.host.fireTimers()
-        field.settle(timeout: 5) { field.host.ghost != nil }
+        field.settle { field.host.ghost != nil }
     }
 
     @Test func rowsTakeTheGhostTextsPlace() async throws {
