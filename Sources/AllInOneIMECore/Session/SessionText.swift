@@ -1,11 +1,14 @@
 import Foundation
 
 public enum SessionText {
+    private static let oneLine = 48
 
-    public static func selectionPreview(_ text: String, limit: Int = 60) -> String {
+    public static func selectionPreview(_ text: String, limit: Int = 60, room: Int = .max) -> String {
         let line = text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline).joined(separator: " ↵ ")
             .trimmingCharacters(in: .whitespaces)
-        return line.count > limit ? String(line.prefix(limit)) + "…" : line
+        var taken = 0
+        let shown = line.prefix(limit).prefix { taken += $0.isWide ? 2 : 1; return taken <= room }
+        return shown.endIndex < line.endIndex ? String(shown) + "…" : line
     }
 
     public static func preview(_ text: String, limit: Int = 280) -> String {
@@ -172,8 +175,8 @@ public enum SessionText {
             let kept = t.tr("@\(command.name) 不用选中的文字，它保持原样", "@\(command.name) doesn't use the selection; it stays as it is")
             return UIText.triggered(kept, trigger: composer.commandTrigger, chord: composer.magicChord)
         }
-        return t.tr("对选中的文字：“\(selectionPreview(selection))”（\(count) 字）",
-                    "On the selection: “\(selectionPreview(selection))” (\(count) characters)")
+        let preview = selectionPreview(selection, room: oneLine)
+        return t.tr("对选中的文字：“\(preview)”（\(count) 字）", "On the selection: “\(preview)” (\(count) characters)")
     }
 
     public static func panelInput(_ composer: Composer) -> PanelModel.Input? {
