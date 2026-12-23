@@ -26,6 +26,20 @@ struct TypingOverAnEngineRestartAcceptanceTests {
         }
     }
 
+    @Test(arguments: EngineRestart.withoutKeys)
+    func theSpaceBetweenTwoEnglishWordsTypedInChineseStays(_ restart: EngineRestart) async {
+        await withInterfaceLanguage("en") {
+            for restarts in [false, true] {
+                let rig = Rig(start: .chinese, languages: [.chinese], englishWords: ["hello", "keyboard"])
+                let field = rig.field()
+                Rig.type("hello ", in: field)
+                if restarts { rig.restart(restart, in: field) }
+                Rig.type("keyboard ", in: field)
+                #expect(field.document == "hello keyboard", "\(restarts ? "with" : "without") a restart in between: \(field.document)")
+            }
+        }
+    }
+
     @Test func aSyllableBegunBeforeTheEngineWentIsNotLost() async {
         await withInterfaceLanguage("en") {
             let rig = Rig(start: .korean, languages: [.english, .korean])
