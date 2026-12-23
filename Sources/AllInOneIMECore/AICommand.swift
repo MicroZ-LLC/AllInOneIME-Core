@@ -29,9 +29,9 @@ public enum AICommand {
                             plugins: [String] = [], jargon loadJargon: (Config) -> [JargonEntry] = { _ in [] }) -> Spec {
         let plan = WritingPlan.make(mode, text: text, config: config)
         let improves = mode != .translate, targets = targets(mode, plan: plan)
-        let prompts = prompts(mode == .both && targets.isEmpty ? .improve : mode, config: config)
+        let asked: WritingMode = mode == .both && targets.isEmpty ? .improve : mode, prompts = prompts(asked, config: config)
         let name = config.presetName(mode == .translate ? .translate : .improve, plugins: plugins)
-        let examples = examples(mode, plan: plan, config: config, language: language)
+        let examples = examples(asked, plan: plan, config: config, language: language)
         return Spec(name: name, prompts: prompts, targets: targets, input: plan.input, namesInput: improves,
                     jargon: improves && config.improveAsksForJargon ? loadJargon(config) : [], language: language, examples: examples)
     }
