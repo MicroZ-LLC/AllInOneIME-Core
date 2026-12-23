@@ -29,7 +29,7 @@ extension Redaction {
         let units = Array(text.utf16)
         let moments = Places(moment?.matches(in: text, range: NSRange(location: 0, length: units.count)).map(\.range) ?? [])
         return withMostDigits((settings.cards ? cards(in: text, units, moments) : [])
-            + (settings.phones ? phones(in: text, units, moments) : []))
+            + (settings.phones ? phones(in: text, units, moments) : []), in: units)
     }
 
     private static func cards(in text: String, _ units: [UInt16], _ moments: Places) -> [Number] {
@@ -69,7 +69,7 @@ extension Redaction {
         return !isColon || before.count == 1 || !(0x30...0x39).contains(before[before.startIndex])
     }
 
-    private static func withMostDigits(_ numbers: [Number]) -> [Found] {
+    private static func withMostDigits(_ numbers: [Number], in units: [UInt16]) -> [Found] {
         let sorted = numbers.sorted { NSMaxRange($0.range) < NSMaxRange($1.range) }
         var best = [0], before: [Int] = []
         for (index, number) in sorted.enumerated() {
@@ -85,18 +85,27 @@ extension Redaction {
                 index = before[index - 1]
             }
         }
-        return out + cutNumbers(among: numbers, by: out)
+        return out + cutNumbers(among: numbers, by: out, in: units)
     }
 
-    private static func cutNumbers(among numbers: [Number], by kept: [Found]) -> [Found] {
+    private static func cutNumbers(among numbers: [Number], by kept: [Found], in units: [UInt16]) -> [Found] {
         let kept = kept.sorted { $0.range.location < $1.range.location }
         let whole = numbers.filter { $0.kind == .phone ? $0.standsAlone : $0.isSure }.sorted { $0.range.location < $1.range.location }
         var next = 0
         return whole.filter { number in
             while next < kept.count, NSMaxRange(kept[next].range) <= number.range.location { next += 1 }
-            return kept[next...].prefix { $0.range.location < NSMaxRange(number.range) }
-                .contains { NSIntersectionRange($0.range, number.range).length < number.range.length }
+            let end = NSMaxRange(number.range)
+            var place = number.range.location
+            for found in kept[next...].prefix(while: { $0.range.location < end }) {
+                if holdsPart(units, from: place, to: found.range.location) { return true }
+                place = NSMaxRange(found.range)
+            }
+            return holdsPart(units, from: place, to: end)
         }.map { Found(kind: $0.kind, range: $0.range) }
+    }
+
+    private static func holdsPart(_ units: [UInt16], from start: Int, to end: Int) -> Bool {
+        start < end && units[start..<end].contains { (0x30...0x39).contains($0) || $0 == 0x2B }
     }
 
     private static func isBeforeADateOrClock(_ end: Int, in units: [UInt16]) -> Bool {
