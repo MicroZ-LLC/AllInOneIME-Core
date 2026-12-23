@@ -8,11 +8,20 @@ extension Autocomplete {
     static func afterThoughts(_ raw: String) -> String? {
         guard raw.contains("<") else { return raw }
         let first = place(of: thoughtsBegin?.firstMatch(in: raw, range: whole(raw)), in: raw)?.lowerBound
-        let begins = first.map { isBlank(raw[..<$0]) } ?? false
-        guard let end = place(of: thoughtsEnd?.matches(in: raw, range: whole(raw)).last, in: raw)?.upperBound else { return begins ? nil : raw }
+        let front = first.map { String(raw[..<$0]) }, begins = front.map(isBlank) ?? false
+        guard let end = place(of: thoughtsEnd?.matches(in: raw, range: whole(raw)).last, in: raw)?.upperBound else {
+            return begins ? nil : front ?? raw
+        }
         let rest = String(raw[end...])
-        if let first, !begins, isBlank(raw[end...]) { return String(raw[..<first]) }
-        return begins || opens(rest) || !opens(raw) ? afterThoughts(rest) : raw
+        if let front, !begins, isBlank(rest) { return front }
+        return opens(rest) || !opens(front ?? raw) ? afterThoughts(rest) : raw
+    }
+
+    static func answer(in raw: String) -> String? {
+        let text = unwrapped(raw)
+        guard let first = place(of: thoughtsBegin?.firstMatch(in: text, range: whole(text)), in: text)?.lowerBound,
+              isBlank(String(text[..<first])) else { return text }
+        return afterThoughts(text)
     }
 
     private static func whole(_ text: String) -> NSRange { NSRange(text.startIndex..., in: text) }
@@ -21,5 +30,5 @@ extension Autocomplete {
         match.flatMap { Range($0.range, in: text) }
     }
 
-    private static func isBlank(_ text: Substring) -> Bool { text.allSatisfy(\.isWhitespace) }
+    private static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
 }
