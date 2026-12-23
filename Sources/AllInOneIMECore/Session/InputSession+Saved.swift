@@ -10,7 +10,9 @@ extension InputSession {
         }
         switch outcome.result {
         case let .saved(notice):
-            say(notice)
+            say(notice, lasting: outcome.noticeLasts)
+        case let .promiseNotAdded(reason):
+            say(reason, long: true)
         case let .failed(reason, command, text, needsTheUser):
             if let effects = composer.restoreDraft(command, text: text) {
                 perform(effects)

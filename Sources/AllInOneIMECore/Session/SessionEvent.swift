@@ -67,7 +67,20 @@ public enum SessionOutput: Equatable, Sendable {
     case readConversation(focus: Int, parts: ConversationRead.Parts)
     case readSelection(id: Int)
     case ghost(String?)
+    case offer(SessionOffer?)
     case platform(PlatformAction)
+}
+
+public struct SessionOffer: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable { case reminder }
+
+    public var kind: Kind
+    public var text: String
+
+    public init(kind: Kind, text: String) {
+        self.kind = kind
+        self.text = text
+    }
 }
 
 public struct ReplacementCheck: Equatable, Sendable {

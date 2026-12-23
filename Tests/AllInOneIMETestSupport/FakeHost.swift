@@ -62,6 +62,7 @@ public final class FakeHost: @unchecked Sendable {
     public private(set) var timers: [TimerID] = []
     public private(set) var timerDelays: [TimerID: TimeInterval] = [:]
     public private(set) var ghost: String?
+    public private(set) var offer: SessionOffer?
     public private(set) var fieldReads = 0
     public private(set) var passwordFieldReads = 0
     public var caretOffsetReads: [(id: Int, focus: Int)] {
@@ -399,6 +400,8 @@ public final class FakeHost: @unchecked Sendable {
                 if selectionReadsWait { waitingReads.append(told) } else { afterKey.append { [weak self] in self?.send(told) } }
             case let .ghost(text):
                 ghost = text
+            case let .offer(shown):
+                offer = shown
             case let .readConversation(focus, parts):
                 conversationReads.append((focus, parts))
             case let .platform(action):

@@ -6,9 +6,11 @@ struct AutocompleteField {
         var shownAt: TimeInterval
         var hidden = false
         var typed = 0
-        var kept: Autocomplete.Cache.Entry
+        var kept: Autocomplete.Cache.Entry?
         var answer: InlineAnswer.Kind?
         var mayBeUnfinished = false
+        var promise: PromiseReminder.Found?
+        var isAIs: Bool { answer == nil && promise == nil }
     }
 
     struct Taken {
@@ -38,6 +40,7 @@ struct AutocompleteField {
     var keyOpen = false
     var fastRoute: Autocomplete.Route??
     var routeLookup = 0
+    var promise = PromiseField()
 }
 
 extension InputSession {
@@ -65,9 +68,9 @@ extension InputSession {
 
     func autocompleteFocused() {
         autocompleteEnded(.unseen)
-        let (pause, lookup) = (autocomplete.pause + 1, autocomplete.routeLookup)
+        let (pause, lookup, settled) = (autocomplete.pause + 1, autocomplete.routeLookup, autocomplete.promise.settled)
         autocomplete = AutocompleteField()
-        (autocomplete.pause, autocomplete.routeLookup) = (pause, lookup)
+        (autocomplete.pause, autocomplete.routeLookup, autocomplete.promise.settled) = (pause, lookup, settled)
         tasks.cancel(.autocomplete)
         let config = services.loadSettings()
         autocompleteTakeSettings(config)
@@ -103,7 +106,7 @@ extension InputSession {
         }
         autocomplete.taken = nil
         autocomplete.pause += 1
-        (autocomplete.reading, autocomplete.asked) = (nil, nil)
+        (autocomplete.reading, autocomplete.asked, autocomplete.promise.waited) = (nil, nil, false)
         tasks.cancel(.autocomplete)
         guard let suggestion = autocomplete.suggestion, !suggestion.hidden else { return nil }
         if caretMayHaveMoved(within: now - suggestion.shownAt) {
@@ -116,6 +119,7 @@ extension InputSession {
                 return nil
             }
             emit(.rowByKey)
+            if let promise = suggestion.promise { return promiseTaken(promise) }
             perform([.commit(suggestion.text)])
             suggestionsGhostTaken(suggestion.text)
             let answer = inlineAnswerTaken(suggestion)
@@ -130,11 +134,13 @@ extension InputSession {
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
             emit(.rowsTookKey)
-            services.autocomplete.reject(suggestion.kept)
+            if let kept = suggestion.kept { services.autocomplete.reject(kept) }
+            promiseSettled(suggestion.promise)
             autocompleteEnded(.dismissed)
             autocomplete.keyOpen = false
             return true
         }
+        if suggestion.promise != nil { autocompleteEnded(.dismissed) }
         return nil
     }
 
@@ -163,7 +169,7 @@ extension InputSession {
             if key.key == .backspace, plain { autocomplete.typed.backspace() } else if key.key.modifierKind == nil { autocompleteForgetTyped(by: key) }
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
-        if inlineAnswerAfterKey(inserted) { return }
+        if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
         if var suggestion = autocomplete.suggestion {
             if !inserted.isEmpty, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {
                 suggestion.text.removeFirst(inserted.count)
@@ -245,7 +251,9 @@ extension InputSession {
     }
 
     func autocompletePaused(_ token: Int) {
-        guard token == autocomplete.pause, autocomplete.suggestion == nil, autocompleteMayRun() else { return }
+        guard token == autocomplete.pause, autocomplete.suggestion == nil else { return }
+        if autocomplete.promise.waited, autocompleteMayShow() { return promiseReadField() }
+        guard autocompleteMayRun() else { return }
         if autocompleteRoute(services.loadSettings()) == .onDevice {
             let availability = services.converter.onDeviceAvailability
             guard availability == .available else {
@@ -277,7 +285,7 @@ extension InputSession {
         let now = services.uptime()
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : ($0, now, now) }
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
-        if selection?.isEmpty != false, inlineAnswerRead(text, typed: typed) { return }
+        if selection?.isEmpty != false, inlineAnswerRead(text, typed: typed) || promiseRead(text, typed: typed) { return }
         guard !readsForAnswer, autocompleteMayRun(),
               let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }
@@ -352,8 +360,9 @@ extension InputSession {
     func autocompleteEnded(_ end: SuggestionEnd) {
         guard let suggestion = autocomplete.suggestion else { return }
         autocomplete.suggestion = nil
-        if !suggestion.hidden { emit(.ghost(nil)) }
+        if !suggestion.hidden { emit(suggestion.promise == nil ? .ghost(nil) : .offer(nil)) }
         guard end != .unseen else { return }
+        if let promise = suggestion.promise { return promiseEnded(promise, taken: end == .accepted) }
         if let kind = suggestion.answer { return inlineAnswerEnded(kind, taken: end == .accepted) }
         services.autocomplete.count { metrics in
             switch end {

@@ -867,7 +867,7 @@ public final class InputSession {
                 log.notice("conversion \(id) started (Translate as You Type, \(input.count) chars, into \(session.target.code))")
                 tasks.translate(input, session: session, id: id, in: place(generates: false), converter: services.converter)
             case let .addReminder(reminder, input):
-                addToReminders(reminder, input: input)
+                addToReminders(reminder, from: .command(input: input))
             case let .copy(text): emit(.copy(text))
             case let .report(step): reportStep(step)
             case .copyWeekStatsImage:
@@ -1196,16 +1196,7 @@ public final class InputSession {
                        needsTheUser: services.needsTheUser, errorKind: errorKinds)
     }
 
-    private func addToReminders(_ reminder: ReminderDraft, input: String) {
-        let kind = reminder.due == nil ? "no date" : reminder.hasTime ? "a time" : "a day"
-        log.notice("@reminder: adding one with \(kind)")
-        let progress = tr("正在加到提醒事项…", "Adding to Reminders…")
-        say(progress, lasting: Self.progressNoticeLimit)
-        tasks.addReminder(reminder, input: input, progress: progress, fieldSession: fieldSession, with: services.addReminder,
-                          needsTheUser: services.needsTheUser, errorKind: errorKinds)
-    }
-
-    private var errorKinds: @Sendable (Error) -> String {
+    var errorKinds: @Sendable (Error) -> String {
         let shell = services.errorKind
         return { shell($0) ?? Self.errorKind($0) }
     }

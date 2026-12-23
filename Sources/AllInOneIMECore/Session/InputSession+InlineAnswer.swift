@@ -9,7 +9,8 @@ extension InputSession {
     func inlineAnswerWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
         guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
               key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
-              typed == "=" || typed == "＝" || inlineAnswerFound(before: autocomplete.typed.text + typed) != nil,
+              typed == "=" || typed == "＝" || promiseMayClose(with: typed)
+                || inlineAnswerFound(before: autocomplete.typed.text + typed) != nil,
               autocompleteMayShow() else { return [] }
         return [.selectedRange, .text]
     }
@@ -49,7 +50,7 @@ extension InputSession {
         }
     }
 
-    private func inlineAnswerText(after inserted: String) -> FieldText? {
+    func inlineAnswerText(after inserted: String) -> FieldText? {
         if let told = autocomplete.told {
             let typed = autocomplete.typed.text.dropLast(inserted.count)
             guard told.before.hasSuffix(typed) || typed.hasSuffix(told.before) else { return nil }
@@ -111,7 +112,7 @@ extension InputSession {
 
     func autocompleteHeldBack(_ end: SuggestionEnd) {
         guard var suggestion = autocomplete.suggestion, !suggestion.hidden else { return }
-        guard suggestion.answer == nil else { return autocompleteEnded(end) }
+        guard suggestion.isAIs else { return autocompleteEnded(end) }
         suggestion.hidden = true
         autocomplete.suggestion = suggestion
         emit(.ghost(nil))
@@ -120,7 +121,7 @@ extension InputSession {
     func autocompleteSettle() {
         guard let suggestion = autocomplete.suggestion else { return }
         if composer.isComposing { return autocompleteHeldBack(.unseen) }
-        let mayStay = suggestion.answer == nil ? autocompleteMayRun() : autocompleteMayShow()
+        let mayStay = suggestion.isAIs ? autocompleteMayRun() : autocompleteMayShow()
         if suggestion.hidden || !mayStay { autocompleteEnded(.unseen) }
     }
 }

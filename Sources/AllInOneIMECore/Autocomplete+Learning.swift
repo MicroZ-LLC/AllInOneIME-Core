@@ -62,6 +62,17 @@ extension Autocomplete {
 
 extension Autocomplete.Learning {
     static let answersInARow = 10
+    static let promisesInARow = 5
+    private static let promiseKind = "promise"
+
+    func promisesNotTaken(in app: String) -> Int { answersNotTaken?[app.lowercased()]?[Self.promiseKind] ?? 0 }
+
+    func promisesStopped(in app: String?) -> Bool { app.map { promisesNotTaken(in: $0) >= Self.promisesInARow } ?? false }
+
+    mutating func setPromisesNotTaken(_ count: Int, in app: String) {
+        answersNotTaken = answersNotTaken ?? [:]
+        answersNotTaken?[app.lowercased(), default: [:]][Self.promiseKind] = min(max(count, 0), Self.promisesInARow)
+    }
 
     func answersNotTaken(_ kind: InlineAnswer.Kind, in app: String) -> Int {
         answersNotTaken?[app.lowercased()]?[kind.rawValue] ?? 0
