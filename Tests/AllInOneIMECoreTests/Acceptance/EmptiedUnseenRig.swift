@@ -3,6 +3,17 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
+protocol WithoutEmptiedUnseenInTheCore {}
+
+extension WithoutEmptiedUnseenInTheCore {
+    var emptiedUnseen: (String?) -> Bool {
+        get { { _ in false } }
+        nonmutating set {}
+    }
+}
+
+extension SessionServices: WithoutEmptiedUnseenInTheCore {}
+
 enum EmptiedUnseen {
     typealias Magic = TeamsAt.Magic
     typealias Typist = TeamsAt.Typist
