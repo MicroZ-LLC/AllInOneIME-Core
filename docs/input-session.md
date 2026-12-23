@@ -116,12 +116,14 @@ suggestion and reads the field; the Windows engine, which doesn't run the sessio
 
 In a chat app a request may carry the last messages above the field. The shell gives them with
 `SessionServices.recentMessages`: called on the main thread with the app, it answers at once, with a reader
-(`Autocomplete.MessagesReader`) or nil for an app it can't read without waking it (the default: no messages anywhere). The
-session asks for a reader only when a request is about to go, never for a key, a kept suggestion, an inline answer or a
-reminder's offer, and only where `autocompleteMessagesReader` allows it: the autocomplete switch on, a cloud provider, a chat
-app that tells its fields, `Config.agentPageContext` on, a field told to be no password field, no secure input, no click or
-scroll in the last second. `SessionTasks.autocomplete` runs the reader off the main thread and waits for it for
-`Autocomplete.messagesWait` (0.3 s) at most; then the request goes without messages and a later answer is thrown away.
+(`Autocomplete.MessagesReader`) or nil for an app it can't read without waking it (the default: no messages anywhere).
+The session asks for a reader only when a request is about to go, never for a key, a kept suggestion, an inline answer
+or a reminder's offer, and only where `autocompleteMessagesReader` allows it: the autocomplete switch on, a cloud
+provider, a chat app that tells its fields, `Config.agentPageContext` on, a field told to be no password field, no
+secure input, no click or scroll in the last second. A key that only the app saw (`keyPressedWithin`, more than 0.05 s
+after the session's last key) may have changed the chat or the text: then nothing is asked for at all.
+`SessionTasks.autocomplete` runs the reader off the main thread and waits for it for `Autocomplete.messagesWait` (0.3 s)
+at most; then the request goes without messages and a later answer is thrown away.
 
 What a reader does, in any shell:
 
@@ -134,15 +136,16 @@ What a reader does, in any shell:
 - It returns nothing when a key or a mouse button was used since it was made, or when it isn't sure of the field.
 - It only reads: it wakes nothing, sets nothing, moves no focus, and logs no text.
 
-Core does the rest (`Autocomplete.outgoing`): the settings are checked again, the user's own messages are found by "Your
-name", the messages go through `Egress.check` in one call with the text around the caret, and the newest whole ones that
-fit in `Autocomplete.messagesSent` (600) characters are sent as data in a `<conversation>` block. They live only in the
-request's task: never in the session, `AutocompleteStore`, a file or the log, which gets their count, their length and
-the time. Without messages the request is the one of any other app. An answer that repeats a message or brings a link
-shows nothing. Where messages can go along (`autocompleteTakesMessages`), no suggestion is kept for later and no kept one
-is shown; only one that Esc took down is remembered. In every app, an answer isn't shown when the user clicked, scrolled or
-pressed a key since it was asked for (`buttonUsedWithin`, `pointerUsedWithin`, `keyPressedWithin`: a shell gives the last
-one too, for shortcuts the session never sees).
+Core does the rest (`Autocomplete.outgoing`): the settings are checked again (with Amazon Bedrock after the wait for the
+credentials), the user's own messages are found by "Your name", the messages go through `Egress.check` in one call with
+the text around the caret, and the newest whole ones that fit in `Autocomplete.messagesSent` (600) characters are sent
+as data in a `<conversation>` block. They live only in the request's task: never in the session, `AutocompleteStore`, a
+file or the log, which gets their count, their length and the time. Without messages the request is the one of any other
+app. An answer that repeats a message or brings a link shows nothing. Where messages can go along
+(`autocompleteTakesMessages`), no suggestion is kept for later and no kept one is shown; only one that Esc took down is
+remembered. In every app, an answer isn't shown when the user clicked, scrolled or pressed a key since it was asked for
+(`buttonUsedWithin`, `pointerUsedWithin`, `keyPressedWithin`: a shell gives the last one too, for shortcuts the session
+never sees).
 
 A switch that turns autocomplete on says what goes and where: `Autocomplete.Words.destination`, or `destinationLines`, one
 line for each sentence, where only one line fits.
