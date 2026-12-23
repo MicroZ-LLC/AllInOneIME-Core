@@ -3,13 +3,16 @@ import Foundation
 public struct FieldTicket: Equatable, Sendable {
     public var element: Int?
     public var caret: Range<Int>?
+    public var place: FieldPlace?
 
-    public init(element: Int? = nil, caret: Range<Int>? = nil) {
+    public init(element: Int? = nil, caret: Range<Int>? = nil, place: FieldPlace? = nil) {
         self.element = element
         self.caret = caret
+        self.place = place
     }
 
     public func isSameField(as asked: FieldTicket, sameSession: Bool) -> Bool {
+        guard place == asked.place else { return false }
         if element != nil || asked.element != nil { return element == asked.element }
         guard sameSession, let caret, let before = asked.caret else { return false }
         return caret == before
