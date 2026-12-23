@@ -6,6 +6,7 @@ extension InputSession {
     }
 
     func settingsOfEnglishWords() {
+        if selectedSchema != PinyinScheme.full.schema { selectedSchema = nil }
         settings(app: nil)
         followBefore()
     }
@@ -22,7 +23,8 @@ extension InputSession {
 
     func selectPinyinScheme(_ config: Config) {
         let scheme = config.typedPinyin
-        guard let engine, scheme.schema != selectedSchema, !composer.isComposing else { return }
+        guard let engine, scheme.schema != selectedSchema else { return }
+        guard !composer.isComposing || selectedSchema == nil && !composer.engineState.isComposing else { return }
         selectedSchema = scheme.schema
         let input = composer.input
         if (englishWords ?? engine).selectSchema(scheme.schema) {
