@@ -30,6 +30,6 @@
 428 Sources/AllInOneIMECore/TypeOut.swift
 445 Sources/AllInOneIMECore/WeekStats.swift
 481 Sources/AllInOneIMECore/WeekStatsText.swift
-451 Sources/AllInOneIMERime/Rime.swift
+449 Sources/AllInOneIMERime/Rime.swift
 632 Sources/AllInOneIMEWire/WireMessages.swift
 633 Sources/AllInOneIMEWire/WireServer.swift
