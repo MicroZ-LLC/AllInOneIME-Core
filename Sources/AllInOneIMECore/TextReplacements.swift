@@ -41,6 +41,7 @@ public final class TextReplacementsEngine: PinyinEngine {
 
     public var language: Language { base.language }
     public var rawInput: String { base.rawInput }
+    public func apart(_ text: String) -> String { base.apart(text) }
 
     private struct Shown {
         let phrase: String

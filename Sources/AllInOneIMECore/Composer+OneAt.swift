@@ -15,7 +15,7 @@ extension Composer {
         let candidate = state.candidates.indices.contains(state.highlighted) ? picked + state.candidates[state.highlighted].text
             : picked.isEmpty ? engine.rawInput : state.preedit
         let at = after.count - cursorTailCount
-        let text = String(after.prefix(at)) + candidate + String(after.dropFirst(at))
+        let text = String(after.prefix(at)) + engine.apart(candidate) + String(after.dropFirst(at))
         let letters = after.isEmpty && picked.isEmpty ? engine.rawInput.filter { $0.isASCII && ($0.isLetter || $0.isNumber) } : nil
         if typesZhuyin, letters?.count != engine.rawInput.count || engine.rawInput.first?.isLetter != true { return (text, nil) }
         return (text, letters?.isEmpty == false ? letters : nil)
@@ -331,7 +331,7 @@ extension Composer {
     }
 
     func finishOneAsTyped() -> [Effect] {
-        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.rawInput) }
+        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.apart(engine.rawInput)) }
         let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)
     }

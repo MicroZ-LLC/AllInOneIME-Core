@@ -30,9 +30,13 @@ extension EnglishWordsEngine {
 
     func spaced(_ committed: String) -> String {
         defer { picksShown = false }
-        guard picksShown, spaceBefore, scheme == .full, let first = committed.first, first.isASCII, first.isLetter,
-              committed.allSatisfy(\.isASCII) else { return committed }
-        return " " + committed
+        return picksShown ? apart(committed) : committed
+    }
+
+    public func apart(_ text: String) -> String {
+        guard spaceBefore, scheme == .full, let first = text.first, first.isASCII, first.isLetter,
+              text.allSatisfy(\.isASCII) else { return text }
+        return " " + text
     }
 
     static func picksShown(_ keycode: Int32, mask: Int32) -> Bool {

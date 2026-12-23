@@ -51,6 +51,7 @@ public protocol PinyinEngine: AnyObject {
     func setRemovedCandidates(_ texts: [String])
     func commitComposition() -> String?
     var rawInput: String { get }
+    func apart(_ text: String) -> String
     func clearComposition()
     func setAsciiMode(_ on: Bool)
     var language: Language { get }
@@ -60,6 +61,7 @@ public protocol PinyinEngine: AnyObject {
 
 extension PinyinEngine {
     public var language: Language { .chinese }
+    public func apart(_ text: String) -> String { text }
     public func placeCaret(atLetter letter: Int) -> Bool { false }
     public func deleteCandidate(onPage index: Int) -> Bool { false }
     public func setRemovedCandidates(_ texts: [String]) {}

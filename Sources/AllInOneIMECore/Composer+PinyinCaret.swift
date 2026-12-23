@@ -49,6 +49,17 @@ extension Composer {
     }
 
     var pinyinLine: (text: String, caret: Int) {
+        let line = pinyinLetters
+        let text = apartInDraft(line.text)
+        return (text, line.caret + text.count - line.text.count)
+    }
+
+    func apartInDraft(_ letters: String) -> String {
+        guard !draft.isEmpty || typesRefine, let engine else { return letters }
+        return engine.apart(letters)
+    }
+
+    private var pinyinLetters: (text: String, caret: Int) {
         let preedit = engineState.preedit, cursor = min(max(engineState.cursor, 0), preedit.count)
         guard let whole = pinyinWhole else { return (preedit, cursor) }
         let letters = browsesCandidates ? whole.letters : PinyinCaret.letters(before: cursor, in: preedit)

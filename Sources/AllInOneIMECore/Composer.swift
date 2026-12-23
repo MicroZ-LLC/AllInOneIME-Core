@@ -1419,12 +1419,12 @@ public final class Composer {
         typePendingAccent()
         var effects: [Effect] = []
         if let id = voice.id { effects = cancelVoice(id, refresh: false, because: .secureInput) }
-        if !isLevelTwo, let engine, engine.snapshot().isComposing { insertIntoDraft(engine.rawInput) }
+        if !isLevelTwo, let engine, engine.snapshot().isComposing { insertIntoDraft(apartInDraft(engine.rawInput)) }
         return effects + finishAsTyped(draft)
     }
 
     public var textAsTyped: String {
-        let composed = isLevelTwo ? nil : engine.flatMap { $0.snapshot().isComposing ? $0.rawInput : nil }
+        let composed = isLevelTwo ? nil : engine.flatMap { $0.snapshot().isComposing ? apartInDraft($0.rawInput) : nil }
         return beforeCursor + hangul.preedit + (pendingAccent ?? "") + (composed ?? "") + tail
     }
 
@@ -1925,11 +1925,11 @@ public final class Composer {
         _ = engine.processKey(RimeKey.shiftL, mask: RimeKey.releaseMask)
         var effects: [Effect] = []
         if let committed = engine.takeCommit(), !committed.isEmpty {
-            effects += accept(committed)
+            effects += accept(apartInDraft(committed))
         }
         if engine.snapshot().isAsciiMode == latin {
             if !latin, engine.snapshot().isComposing {
-                let rest = engine.rawInput
+                let rest = apartInDraft(engine.rawInput)
                 engine.clearComposition()
                 if !rest.isEmpty { effects += accept(rest) }
             }
