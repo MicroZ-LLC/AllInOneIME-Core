@@ -77,8 +77,8 @@ struct ExtensionCompletionsAcceptanceTests {
             kind="${ALLINONEIME_COMPLETION:-command}"
             call="$kind"; for a in "$@"; do call="$call$(printf '\037')$a"; done
             printf '%s\n' "$call" >> "$log/$name.calls"
-            env > "$log/$name.$kind.$$.env"
             pwd -P > "$log/$name.$$.pwd"
+            env > "$log/.$$" && mv "$log/.$$" "$log/$name.$kind.$$.env"
             printf 'start %s %s %s\n' "$name" "$kind" "$*" >> "$log/events"
             pause="$log/$name.$kind${1:+.$1}.sleep"
             if [ -f "$pause" ]; then sleep "$(cat "$pause")"; fi

@@ -442,7 +442,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
         try await inEnglish {
             let program = try UserProgram(#"""
                 cat > "$dir/stdin.$$"
-                env > "$dir/env.$$"
+                env > "$dir/.$$" && mv "$dir/.$$" "$dir/env.$$"
                 cat "$dir/list.tsv"
                 """#)
             try program.write("list.tsv", Self.listLines)
