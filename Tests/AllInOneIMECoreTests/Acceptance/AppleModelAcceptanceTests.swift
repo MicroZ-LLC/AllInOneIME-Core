@@ -619,7 +619,7 @@ struct AppleModelAcceptanceTests {
     }
     #endif
 
-    @Test func s6_snapshotsBecomeDeltasWithCJKSplitAcrossSnapshots() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_snapshotsBecomeDeltasWithCJKSplitAcrossSnapshots() async throws {
         let text = "ZH: 我今天有点不舒服，想早点回家休息。\nZH: 今天身体不太好！\nEN: I'm not feeling great today."
         for size in [1, 2, 3, 7] {
             let model = ScriptedAppleModel(.answer(A.snapshots(text, characters: size)))
@@ -636,7 +636,7 @@ struct AppleModelAcceptanceTests {
         }
     }
 
-    @Test func s6_snapshotsSplitInsideAnEmojiLoseOrRepeatNothing() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_snapshotsSplitInsideAnEmojiLoseOrRepeatNothing() async throws {
         let text = "EN: Great job 👍🏽 team 👨‍👩‍👧 🇺🇸!\nZH: 干得好 👍🏽 加油 🇨🇳"
         let model = ScriptedAppleModel(.answer(A.scalarSnapshots(text)))
         let (events, error) = await A.events(AppleModel.stream(Prompt.request(for: "great job team", config: A.apple()),
@@ -661,7 +661,7 @@ struct AppleModelAcceptanceTests {
         #expect(final.result.versions.first?.text == Converter.lines(text))
     }
 
-    @Test func s6_revisedSnapshotsEndAsTheModelsText() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_revisedSnapshotsEndAsTheModelsText() async throws {
         let scripts: [[String]] = [
             ["EN: Hello wor", "EN: Hi world", "EN: Hi world\nEN: Hey 👋🏽"],
             ["ZH: 我今天有点", "ZH: 我今天身体", "ZH: 我今天身体不太好。"],
@@ -691,7 +691,7 @@ struct AppleModelAcceptanceTests {
         }
     }
 
-    @Test func s6_macOS26AnswerNearItsLimitIsNotCached() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_macOS26AnswerNearItsLimitIsNotCached() async throws {
         var config = A.apple(A.bilingual)
         config.maxTokens = 300
         let long = "ZH: " + String(repeating: "今天开会讨论了下个季度的计划。", count: 20) + "\nZH: 今天开会讨论"
@@ -783,7 +783,7 @@ struct AppleModelAcceptanceTests {
         #expect(model.log.requests.first?.maximumResponseTokens == 200)
     }
 
-    @Test func s6_answerCutAtTheLimitIsNotCached() async throws {
+    @Test(.timeLimit(.minutes(10))) func s6_answerCutAtTheLimitIsNotCached() async throws {
         var config = A.apple()
         config.maxTokens = 300
         let text = "EN: I'm not feeling\nEN: I feel a bit"

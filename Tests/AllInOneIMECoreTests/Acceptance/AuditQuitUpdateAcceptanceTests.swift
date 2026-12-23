@@ -88,7 +88,7 @@ struct AuditLanguagePackCancelAcceptanceTests {
     }
     #endif
 
-    static let endsWellBeforeTar: TimeInterval = 60
+    static let endsWellBeforeTar: TimeInterval = 15
 
     static func pid(in file: URL) -> Int32? {
         (try? String(contentsOf: file, encoding: .utf8)).flatMap { Int32($0.trimmingCharacters(in: .whitespacesAndNewlines)) }

@@ -3,6 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
+@Suite(.timeLimit(.minutes(1)))
 struct ACPSessionTests {
     let folder = TestScratch.temporary("kiro-session-\(UUID().uuidString)")
     var store: ClaudeSessionStore { ClaudeSessionStore(directory: folder, files: ACPBackend.kiro.files) }

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct AntigravitySessionTests {
     let base = TestScratch.temporary("antigravity-\(UUID().uuidString)")
     var backend: AntigravityBackend { AntigravityBackend(base: base, signIn: { _, _ in true }) }

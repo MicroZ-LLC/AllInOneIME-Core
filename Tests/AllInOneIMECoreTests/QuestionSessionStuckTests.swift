@@ -107,7 +107,7 @@ struct QuestionSessionStuckTests {
         #expect(session.answersQuestions(config))
     }
 
-    @Test(.timeLimit(.minutes(10))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
+    @Test(TaskLanguage("en"), .timeLimit(.minutes(10))) func aProgramThatWontLaunchFallsBackAndIsLookedAtAgainLater() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gone = folder.appendingPathComponent("gone/claude")
         let program = folder.appendingPathComponent("claude")
@@ -116,17 +116,15 @@ struct QuestionSessionStuckTests {
         func launcher(_ url: URL) -> ProcessClaudeSessionLauncher {
             ProcessClaudeSessionLauncher(processes: FoundationProcessLauncher(), executable: { url }, environment: { [:] })
         }
-        try await withInterfaceLanguage("en") {
-            for (url, reason) in [(gone, "Program not found: \(gone.path)"), (program, "\(program.path) isn't executable")] {
-                #expect(launcher(url).installed())
-                #expect(throws: ClaudeSessionError.cannotLaunch(reason)) {
-                    try launcher(url).start([], in: folder, output: { _ in }, exited: { _, _ in })
-                }
+        for (url, reason) in [(gone, "Program not found: \(gone.path)"), (program, "\(program.path) isn't executable")] {
+            #expect(launcher(url).installed())
+            #expect(throws: ClaudeSessionError.cannotLaunch(reason)) {
+                try launcher(url).start([], in: folder, output: { _ in }, exited: { _, _ in })
             }
-            let error = ClaudeSessionError.cannotLaunch("Program not found: /u/agy")
-            #expect(error.fallbackNote(for: .antigravity)
-                == "The Antigravity session couldn't start: Program not found: /u/agy; the AI provider answered this time")
         }
+        let notFound = ClaudeSessionError.cannotLaunch("Program not found: /u/agy")
+        #expect(notFound.fallbackNote(for: .antigravity)
+            == "The Antigravity session couldn't start: Program not found: /u/agy; the AI provider answered this time")
 
         let now = Locked(initialState: 1000.0)
         let session = ClaudeSessionManager(launcher: launcher(program), store: store, answerClock: ManualClock(),
