@@ -1633,7 +1633,7 @@ public final class Composer {
         }
         if plain, let text = event.printableText, text.count == 1, let c = text.first, c.isASCII {
             let next = query + text, commands = commands(after: draft[..<at])
-            if c.isLetter, !Command.palette(next, in: commands, usage: commandUsage).isEmpty {
+            if c.isLetter, !named(next, in: commands).isEmpty {
                 draft += text
                 paletteHighlight = 0
                 return .consumed([.updateMarkedText, .showPanel])

@@ -42,9 +42,15 @@ extension Composer {
     func matches(for name: SecondName) -> [Command] {
         let key = SecondNames.Key(draft: draft, generation: commandsGeneration, usage: commandUsage, app: appInUse())
         if let known = secondNames.matched, known.for == key { return known.commands }
-        let found = Command.palette(name.query, in: commands(after: draft[..<name.at]), usage: key.usage, app: key.app, limit: .max)
+        let found = named(name.query, in: commands(after: draft[..<name.at]))
         secondNames.matched = (key, found)
         return found
+    }
+
+    func named(_ query: String, in commands: [Command]) -> [Command] {
+        let found = Command.palette(query, in: commands, usage: commandUsage, app: appInUse(), limit: .max), start = query.lowercased()
+        let begins = found.contains { $0.name.lowercased().hasPrefix(start) || $0.script?.searchTerms.contains { $0.hasPrefix(start) } == true }
+        return begins ? found : []
     }
 
     func commands(after written: Substring) -> [Command] {
