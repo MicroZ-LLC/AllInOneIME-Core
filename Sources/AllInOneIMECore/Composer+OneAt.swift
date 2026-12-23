@@ -176,7 +176,7 @@ extension Composer {
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .hidePanel])
         case .arrow(.right) where !composing && plain && cursorTailCount == 0:
-            if selection != nil { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
+            if selection != nil || selectionInTheWay { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
             return commitPalette(then: event)
         case .space where composing && plain:
             guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else { return nil }
@@ -200,8 +200,12 @@ extension Composer {
             || !modifiers.isDisjoint(with: [.control, .command]) { return commitPalette(then: event) }
         if event.key == .space { return plain ? commitPalette(then: event) : nil }
         guard plain, let text = event.printableText, let c = text.first, text.count == 1 else { return nil }
-        if c.isLetter || c.isNumber || c == "(" || !c.isASCII || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) { return nil }
+        if startsSentence(c) { return nil }
         return commitPalette(then: event)
+    }
+
+    func startsSentence(_ c: Character) -> Bool {
+        c.isLetter || c.isNumber || c == "(" || !c.isASCII || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c)
     }
 
     public var oneAtStatsHighlighted: Bool {

@@ -339,9 +339,9 @@ public final class Composer {
     public var parseReminder: (String) -> ReminderDraft? = { _ in nil }
     public internal(set) var selectionPending = false
     public var selectionFollows: () -> Bool = { false }
-    public var selectionUntold: () -> Bool = { false }
+    public var selectionRangeTold: () -> Bool? = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, selectionUnread = false
+    var parkedOnRow: OneAt.Action?, selectionTold: Bool? = false, selectionEnded = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
@@ -1134,7 +1134,7 @@ public final class Composer {
         var settled: [Effect] = []
         let tapped = optionTapHeld(key: key, modifiers: modifiers, timestamp: timestamp).map { !pointerUsedWithin($0) } == true
         if tapped, actionKey == .optionTap {
-            if oneAt != nil, selectionPending {
+            if readsSelection {
                 parkForSelection(.actionKeyTap)
                 return []
             }
@@ -1177,7 +1177,7 @@ public final class Composer {
     static let shiftTapWindow: TimeInterval = 0.5
     static let optionTapWindow: TimeInterval = 0.5
 
-    public func choose(index: Int) -> [Effect] { forField(chooseRow(index)) }
+    public func choose(index: Int) -> [Effect] { forField((oneAt == nil && !engineState.isComposing ? giveUpSelectionRead() : []) + chooseRow(index)) }
 
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: choice) }
@@ -1862,8 +1862,7 @@ public final class Composer {
         phase = draft.isEmpty && !engineState.isComposing && hangul.isEmpty && pendingAccent == nil && voice == .off ? .idle : .drafting
         if phase == .idle {
             draftOpenedByChord = false
-            selection = nil
-            selectionPending = false
+            (selection, selectionPending, selectionEnded) = (nil, false, false)
             parkedForSelection = nil
         }
         if messageRecipient != nil, draftCommand?.kind != .message { messageRecipient = nil }
@@ -2607,9 +2606,8 @@ public final class Composer {
     func finish(committing text: String, leaving: Bool = false, selection end: SelectionEnd? = nil,
                 typed: String? = nil) -> [Effect] {
         let typed = draftHasOutsideText ? nil : typed
-        let selected = selection
-        selection = nil
-        selectionPending = false
+        let (selected, inTheWay) = (selection, end == .kept && selectionInTheWay)
+        (selection, selectionPending, selectionEnded) = (nil, false, false)
         parkedForSelection = nil
         var effects: [Effect] = []
         if case let .translating(id) = phase {
@@ -2652,6 +2650,7 @@ public final class Composer {
                 if let typed { typedIntoField(typed) }
             }
         } else {
+            let text = inTheWay ? "" : text
             effects.append(text.isEmpty ? .updateMarkedText : .commit(text))
             if let typed, !text.isEmpty { typedIntoField(typed) }
         }

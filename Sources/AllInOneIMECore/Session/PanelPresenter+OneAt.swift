@@ -7,10 +7,6 @@ extension PanelPresenter {
         model.rows = numbered(composer.oneAtVisible.map { oneAtRow($0, composer) })
         model.highlighted = all.isEmpty ? nil : composer.oneAtHighlighted - first
         if all.count > Composer.oneAtRowsShown { model.detail = "\(first + 1)–\(first + model.rows.count) / \(all.count)" }
-        if composer.selectionPending {
-            let reading = t.tr("正在读取选中的文字…", "Reading the selection…")
-            model.detail = model.detail.map { $0 + " · " + reading } ?? reading
-        }
         let enter = terms.enter, lone = composer.draft == composer.commandTrigger && !composer.engineState.isComposing
         if all.isEmpty, composer.selection == nil, lone || composer.draft != composer.commandTrigger {
             model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
@@ -39,6 +35,12 @@ extension PanelPresenter {
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))) }
         model.hints = model.withEscape(model.hints)
         if let hint = frontHint(composer) { model.status = .hint(hint) }
+    }
+
+    func detail(_ detail: String?, whileReading composer: Composer) -> String? {
+        guard composer.readsSelection else { return detail }
+        let reading = t.tr("正在读取选中的文字…", "Reading the selection…")
+        return detail.map { $0 + " · " + reading } ?? reading
     }
 
     func frontHint(_ composer: Composer) -> String? {
@@ -75,7 +77,8 @@ extension PanelPresenter {
                        lead: sum.isEmpty ? nil : sum)
         case let .open(result):
             let row = SessionText.openRow(result, language: language, terms: terms)
-            return Row(label: "", text: t.tr("打开 \(row.text)", "Open \(row.text)"), comment: row.comment + " · " + named(.open),
+            let opens = t.tr("打开 \(row.text)", "Open \(row.text)"), han = String(row.text.prefix(1)).containsHan
+            return Row(label: "", text: han ? opens.replacing("打开 ", with: "打开") : opens, comment: row.comment + " · " + named(.open),
                        kind: .candidate, icon: IconToken.item(result) ?? IconToken.command(.open), action: SessionText.openAction(result, t, terms: terms))
         case let .reminder(reminder):
             let when = t.when(reminder)

@@ -29,6 +29,7 @@ extension InputSession {
         suggestionsLeft()
         if keptDraft == nil { perform(composer.leftWhileListening(.focusLost)) }
         if keptDraft == nil {
+            composer.leaveSelectionUnread()
             if composer.waitsForField {
                 composer.modifierChangesMissed()
                 keptDraft = KeptDraft(field: field, since: services.uptime())

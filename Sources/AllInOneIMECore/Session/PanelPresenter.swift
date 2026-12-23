@@ -383,7 +383,7 @@ public struct PanelPresenter {
             pageKeys(&model)
         }
         for index in model.rows.indices where composer.oneAt == nil || model.rows[index].pickable { model.rows[index].choice = firstRow + index }
-        if let notice { model.detail = notice }
+        model.detail = notice ?? detail(model.detail, whileReading: composer)
         if composer.inModeComposition { model.chip = chip().map { PanelModel.Chip($0, language: language) } }
         return model
     }
