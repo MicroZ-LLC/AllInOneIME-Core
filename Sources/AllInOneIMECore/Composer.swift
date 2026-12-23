@@ -984,7 +984,7 @@ public final class Composer {
         shiftPressedAt = nil
         optionTapEnded(by: event)
         voiceKeys.keyPressed()
-        if let response = handleCodeWordKey(event) ?? handleMagicChord(event) { return response }
+        if let response = handleCodeWordKey(event) ?? handleMagicChord(event) ?? leaveToTheSystem(event) { return response }
         if event.isRepeat, isLevelTwo || !draft.isEmpty,
            [.enter, .keypadEnter, .space, .tab].contains(event.key)
             || isLevelTwo && event.printableText?.first?.isNumber == true {
