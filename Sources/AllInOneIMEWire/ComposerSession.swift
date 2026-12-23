@@ -84,6 +84,7 @@ public final class ComposerSession: @unchecked Sendable {
             guard let context = self?.context, context.selText.isEmpty else { return nil }
             return context.before.last
         }
+        composer.tellsBeforeCaret = { [weak self] in self?.context != nil }
         composer.secureInputActive = { [unowned self] in self.field.secure }
         applyIdentity()
     }

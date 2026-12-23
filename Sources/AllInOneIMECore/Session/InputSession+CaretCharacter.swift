@@ -69,7 +69,10 @@ extension InputSession {
             default: false
             }
         }
-        if commits && !others { lastTyped = before }
+        guard commits, !others else { return }
+        let read = lastTyped.caretOffsetRead
+        lastTyped = before
+        lastTyped.caretOffsetRead = read
     }
 
     func lastTypedAnswered(_ key: KeyEvent, _ response: Composer.Response, told: FieldContext.BeforeCaret) {
@@ -186,6 +189,7 @@ extension InputSession {
 
     private func characterBeforeDigitPunctuation(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
+        if let digit = lastTyped.fieldCharacter, !clickedSinceTyped { return digit }
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
         if !(context.field ?? field).textStaysHere, context.read.contains(.text), let text = context.text {
             return believed(text.before.last, unknown: text.before.last)
@@ -210,6 +214,11 @@ extension InputSession {
     }
 
     private func remembered(_ character: Character?) -> Character? { caretMovedSinceTyped ? nil : character }
+
+    private var clickedSinceTyped: Bool {
+        let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick
+        return since > 0 && mouseMovedCaret(within: since)
+    }
 
     private var caretMovedSinceTyped: Bool {
         let since = ProcessInfo.processInfo.systemUptime - lastTyped.time - lastTyped.ownClick

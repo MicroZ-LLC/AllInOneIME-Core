@@ -7,6 +7,7 @@ public struct CaretOffsetRead: Equatable, Sendable {
     private var keysAtAsk = 0
     private var askedAt: TimeInterval = 0
     private var letGo: TimeInterval = 0
+    private var answeredAt: TimeInterval = 0
     private var atPaste = false
     private var lastPasteAt: TimeInterval?
     private var keys = 0
@@ -33,13 +34,16 @@ public struct CaretOffsetRead: Equatable, Sendable {
         return reads
     }
 
-    public mutating func answer(_ offset: Int?, id: Int, focus: Int) {
+    public mutating func answer(_ offset: Int?, id: Int, focus: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard id == self.id, focus == self.focus, keys == keysAtAsk else { return }
-        told = offset
+        (told, answeredAt) = (offset, time)
     }
 
-    public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, moved: (TimeInterval) -> Bool) -> Int? {
-        let since = now - askedAt - letGo
+    public mutating func textPutIn() { told = nil }
+
+    public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, sinceAnswer: Bool = false,
+                        moved: (TimeInterval) -> Bool) -> Int? {
+        let since = now - (sinceAnswer ? answeredAt : askedAt + letGo)
         guard let told, !atPaste, focus == self.focus, keys <= keysAtAsk + (keyCounted ? 1 : 0), !(since > 0 && moved(since)) else { return nil }
         return told
     }

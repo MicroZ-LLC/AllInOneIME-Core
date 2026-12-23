@@ -378,6 +378,7 @@ public final class Composer {
     public internal(set) var selection: Selection?
     public var readSelection: () -> Selection? = { nil }
     public var characterBeforeCaret: () -> Character? = { nil }
+    public var tellsBeforeCaret: () -> Bool = { true }
     public var finishesSuggestionPrefix: (String) -> Bool = { _ in false }
     public var typedIntoField: (String) -> Void = { _ in }
     public var holdsCodeWord: () -> Bool = { false }
@@ -2231,19 +2232,11 @@ public final class Composer {
         let other = command.preset == .translate ? PresetCommand.improve : .translate
         let (mode, rest) = WritingMode.parse(command, typed, trigger: triggerWhileOn, offered: Command.preset(other, in: commands)?.name)
         if rest.isEmpty {
-            return .startConversion(input: typed.isEmpty ? selection : typed + " " + selection, id: id)
+            let namesACommand = words(of: selection, for: command) != selection
+            return .startConversion(input: (typed.isEmpty ? namesACommand ? WritingMode.namesAreText : "" : typed + " ") + selection, id: id)
         }
-        let names = outputLanguages.map(\.promptName)
-        let into = names.count > 1 ? "translate into \(names[0]) (if it is already in \(names[0]): into \(names[1]))"
-            : names.first.map { "translate into \($0)" } ?? "translate"
-        var instruction: String
-        switch mode {
-        case .improve: instruction = "improve"
-        case .translate: instruction = rest.isEmpty ? into : "translate"
-        case .both: instruction = (rest.isEmpty ? into : "translate") + ", and improve it"
-        }
-        if !rest.isEmpty { instruction += ": " + rest }
-        return .startCommand(.edit, input: Prompt.editRequest(instruction: instruction, text: selection), id: id)
+        let task = mode == .improve ? "improve" : mode == .translate ? "translate" : "translate, and improve it"
+        return .startCommand(.edit, input: Prompt.editRequest(instruction: task + ": " + rest, text: selection), id: id)
     }
 
     private func startScript(_ command: Command, _ script: ScriptCommand, input: String) -> Response {
