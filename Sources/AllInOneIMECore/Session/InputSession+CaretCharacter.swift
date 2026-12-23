@@ -197,7 +197,7 @@ extension InputSession {
         if context.read.contains(.beforeCaret), context.beforeCaret == .nothing { return nil }
         if let told {
             let late = told.map { ("0"..."9").contains($0) && lastTyped.standsBeforeTheLastTyped($0) } ?? false
-            return late ? remembered(lastTyped.runEnd) ?? believed(told, unknown: told) : believed(told, unknown: told)
+            return (late && !clickedSinceTyped ? lastTyped.runEnd : nil) ?? believed(told, unknown: told)
         }
         return remembered(lastTyped.beforeTakenOutRun ?? lastTyped.fieldCharacter)
     }
