@@ -29,7 +29,7 @@ struct MagicKeyRoundNineCatalogAcceptanceTests {
 
     @Test func theTraditionalChineseTextsOfTheNameSentencesHaveNoFixedSpaceAroundTheName() throws {
         let strings = try Cleanup079FalseTextAcceptanceTests.strings()
-        for row in MagicKeyRoundNineCatalogData.changedRows.dropFirst(2) {
+        for row in MagicKeyRoundNineCatalogData.changedRows {
             let entry = try #require(Cleanup079FalseTextAcceptanceTests.entry(row.key, in: strings))
             let text = Cleanup079FalseTextAcceptanceTests.translations(entry)["zh-Hant"] ?? ""
             #expect(!text.contains(" 佔用") && !text.contains("在 %") && !text.contains("$@ 裡"), "fixed space round a name in \"\(text)\"")

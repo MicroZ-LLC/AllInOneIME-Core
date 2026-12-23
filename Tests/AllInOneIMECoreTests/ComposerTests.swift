@@ -1410,7 +1410,8 @@ struct ComposerTests {
         d.commands = catalog
         _ = d.handleKeyDown(at)
         #expect(d.scrollPalette(by: 100) == [.showPanel] && d.oneAtHighlighted == 16 && d.oneAtFirstVisible == 10)
-        #expect(names(d.oneAtVisible) == ["settings", "imessage", "reportissue", "stats", "alpha", "bravo", "charlie"])
+        #expect(d.oneAtVisible.first?.isSystemSettings == true)
+        #expect(names(d.oneAtVisible) == ["open", "imessage", "reportissue", "stats", "alpha", "bravo", "charlie"])
         _ = d.scrollPalette(by: -2)
         #expect(d.oneAtHighlighted == 14 && d.oneAtFirstVisible == 10)
         _ = d.choose(index: 4)

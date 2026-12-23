@@ -77,6 +77,7 @@ struct SettingsGearAcceptanceTests {
         await withInterfaceLanguage("en") {
             let typed = host()
             typed.type("@sett")
+            typed.press(FakeHost.down)
             typed.press(FakeHost.enter)
             let clicked = host()
             clicked.type("@")
@@ -229,6 +230,7 @@ struct SettingsGearAcceptanceTests {
         await withInterfaceLanguage("en") {
             let command = barred(kind)
             command.type("@sett")
+            command.press(FakeHost.down)
             command.press(FakeHost.enter)
             expectOurSettingsOpened(command, document: "", "\(kind) command")
 

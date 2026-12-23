@@ -12,25 +12,13 @@ public enum MagicKeyText {
         InterfaceWords(language: language).tr("例如 ", "e.g. ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    public static func cardAlsoCharacter(trigger: String, language: String) -> String {
-        InterfaceWords(language: language).tr("也可在行首输入 \(trigger)", "\(trigger) at line start works too")
-    }
-
     public static func nothingArrived(language: String) -> String {
         InterfaceWords(language: language).tr("没有收到这个组合键。可能被 macOS 或别的 App 占用了。",
                                               "That key combination didn't arrive. macOS or another app may use it.")
     }
 
-    public static func cardTaken(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
-        MagicChordTaker.primary(takers).map { takenBy($0, chord: chord, language: language) } ?? ""
-    }
-
     public static func takenReason(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {
         MagicChordTaker.primary(takers)?.reason(chord, language: language) ?? ""
-    }
-
-    public static func cardTakenNext(trigger: String, language: String) -> String {
-        InterfaceWords(language: language).tr("仍可在行首输入 \(trigger)。", "At line start, \(trigger) still works.")
     }
 
     public static func cardTakenOff(chord: KeyShortcut, takers: [MagicChordTaker], language: String) -> String {

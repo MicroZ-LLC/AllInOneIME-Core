@@ -4,17 +4,16 @@ import Testing
 import AllInOneIMETestSupport
 
 @Suite(.serialized, SuggestionsOneAtATime())
-struct MagicCharacterNoneAcceptanceTests {
+struct MagicChordReplacesCharacterAcceptanceTests {
     typealias Chord = MagicChordAcceptanceTests
     typealias Base = TriggerPunctuationAcceptanceTests
 
-    static func host(trigger: String = "~", on: Bool = false, input: Language = .english) -> FakeHost {
+    static func host(trigger: String = "~", byCharacter: Bool = false, input: Language = .english) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
         config.autocomplete = false
         config.commandTrigger = trigger
-        config.magicChord = Chord.chord
-        config.commandTriggerOn = on
+        config.magicChord = byCharacter ? nil : Chord.chord
         config.setOrder([Language.chinese, .english])
         config.defaultInput = input
         let settled = config
@@ -40,7 +39,7 @@ struct MagicCharacterNoneAcceptanceTests {
     }
 
     @Test(arguments: Base.otherTriggers + ["@"])
-    func withTheCharacterNoneItIsTypedAtTheStartOfALine(trigger: String) async {
+    func withACombinationTheCharacterIsTypedAtTheStartOfALine(trigger: String) async {
         await Chord.inEnglish {
             let host = Self.host(trigger: trigger)
             host.press(Base.key(trigger))
@@ -49,15 +48,15 @@ struct MagicCharacterNoneAcceptanceTests {
     }
 
     @Test(arguments: Base.otherTriggers + ["@"])
-    func withTheCharacterOnTheSameKeyOpensTheList(trigger: String) async {
+    func withoutACombinationTheSameKeyOpensTheList(trigger: String) async {
         await Chord.inEnglish {
-            let host = Self.host(trigger: trigger, on: true)
+            let host = Self.host(trigger: trigger, byCharacter: true)
             host.press(Base.key(trigger))
             #expect(host.document.isEmpty && host.composer.draft == trigger && host.panel?.rows.isEmpty == false)
         }
     }
 
-    @Test func afterALineBreakTheCharacterIsStillTypedWhenNone() async {
+    @Test func afterALineBreakTheCharacterIsStillTypedWithACombination() async {
         await Chord.inEnglish {
             let host = Self.host()
             host.document = "ab\n"
@@ -67,7 +66,7 @@ struct MagicCharacterNoneAcceptanceTests {
     }
 
     @Test(arguments: Base.punctuationTriggers)
-    func inChineseInputTheTriggerIsChinesePunctuationWhenNone(trigger: String) async {
+    func inChineseInputTheCharacterIsChinesePunctuationWithACombination(trigger: String) async {
         await Chord.inEnglish {
             let host = Self.host(trigger: trigger, input: .chinese)
             #expect(host.composer.input == .language(.chinese))
@@ -78,15 +77,15 @@ struct MagicCharacterNoneAcceptanceTests {
     }
 
     @Test(arguments: Base.punctuationTriggers)
-    func inChineseInputTheTriggerOpensTheListWhenOn(trigger: String) async {
+    func inChineseInputTheCharacterOpensTheListWithoutACombination(trigger: String) async {
         await Chord.inEnglish {
-            let host = Self.host(trigger: trigger, on: true, input: .chinese)
+            let host = Self.host(trigger: trigger, byCharacter: true, input: .chinese)
             host.press(Base.key(trigger))
             #expect(host.document.isEmpty && host.composer.draft == trigger, "\(trigger): \(host.document.debugDescription)")
         }
     }
 
-    @Test func theChordStillOpensWithPreeditAndTheCharacterNone() async {
+    @Test func theChordOpensWithPreeditAndEscLeavesNoCharacter() async {
         await Chord.inEnglish {
             let host = Self.host()
             #expect(host.press(Chord.chordKey))
@@ -98,7 +97,7 @@ struct MagicCharacterNoneAcceptanceTests {
         }
     }
 
-    @Test func theChordOpensRightAfterAWordWhenTheCharacterIsNone() async {
+    @Test func theChordOpensRightAfterATypedWord() async {
         await Chord.inEnglish {
             let host = Self.host()
             host.type("ab")
@@ -107,36 +106,36 @@ struct MagicCharacterNoneAcceptanceTests {
         }
     }
 
-    @Test func theCharacterKeyAsksNothingOfTheFieldWhenNone() async {
+    @Test func theCharacterKeyAsksNothingOfTheFieldWithACombination() async {
         await Chord.inEnglish {
-            for on in [true, false] {
-                let host = Self.host(on: on)
+            for byCharacter in [true, false] {
+                let host = Self.host(byCharacter: byCharacter)
                 host.readsWhatIsWanted = true
                 host.document = "hello world"
                 host.selection = 6..<11
                 let wanted = host.session.fieldWants(for: Base.key("~"), given: FieldContext(read: .secure))
-                if on {
-                    #expect(wanted.contains(.beforeCaret), "on: \(wanted)")
+                if byCharacter {
+                    #expect(wanted.contains(.beforeCaret), "character: \(wanted)")
                 } else {
                     #expect(!wanted.contains(.beforeCaret) && !wanted.contains(.selection) && !wanted.contains(.selectedRange)
-                            && !wanted.contains(.passwordField), "none: \(wanted)")
+                            && !wanted.contains(.passwordField), "combination: \(wanted)")
                 }
             }
         }
     }
 
-    @Test func theChordKeysWantsAreTheSameWhenTheCharacterIsNone() async {
+    @Test func theChordKeysWantsAreTheSameWhateverTheStoredCharacter() async {
         await Chord.inEnglish {
-            let none = Self.host()
-            let on = Self.host(on: true)
-            for host in [none, on] {
+            let tilde = Self.host(trigger: "~")
+            let at = Self.host(trigger: "@")
+            for host in [tilde, at] {
                 host.readsWhatIsWanted = true
                 host.document = "hello world"
                 host.selection = 6..<11
             }
-            let wantedNone = none.session.fieldWants(for: Chord.chordKey, given: FieldContext(read: .secure))
-            let wantedOn = on.session.fieldWants(for: Chord.chordKey, given: FieldContext(read: .secure))
-            #expect(wantedNone == wantedOn && !wantedNone.contains(.beforeCaret), "none \(wantedNone), on \(wantedOn)")
+            let wantedTilde = tilde.session.fieldWants(for: Chord.chordKey, given: FieldContext(read: .secure))
+            let wantedAt = at.session.fieldWants(for: Chord.chordKey, given: FieldContext(read: .secure))
+            #expect(wantedTilde == wantedAt && !wantedTilde.contains(.beforeCaret), "~ \(wantedTilde), @ \(wantedAt)")
         }
     }
 
@@ -153,11 +152,10 @@ struct MagicCharacterNoneAcceptanceTests {
         }
     }
 
-    @Test func theTakenTextsWhenTheCharacterIsNoneAreForTheCard() {
+    @Test func theTakenCardSaysTheMagicKeyDoesNotWork() {
         let raycast = MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast")
         let chord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
         let off = MagicKeyText.cardTakenOff(chord: chord, takers: [raycast], language: "en")
-        let on = MagicKeyText.cardTakenNext(trigger: "~", language: "en")
-        #expect(off == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change." && on == "At line start, ~ still works.", "\(off) / \(on)")
+        #expect(off == "Raycast uses ⌥␣, so the magic key doesn't work. Click Change.", "\(off)")
     }
 }

@@ -9,7 +9,7 @@ extension AIConfig {
         guard case let .string(symbol) = value else { return refused(.notASymbol) }
         if let problem = Config.offeredCommandTriggerProblem(symbol) { return refused(problem) }
         guard symbol != config.commandTrigger || !config.commandTriggerOn else { return nil }
-        let old = config.commandTriggerOn ? config.commandTrigger : text.onOff(false)
+        let old = config.magicChord.map { MagicChord.name($0, language: text.language) } ?? config.commandTrigger
         return Row(key: path, label: label, old: old, new: symbol, status: .change, edit: .commandTrigger(symbol))
     }
 }
@@ -18,9 +18,9 @@ extension AIConfigPrompt {
     static func magicKeyLine(_ config: Config, compact: Bool) -> (part: Part, text: String) {
         let symbols = Config.commandTriggers.map { AIConfig.JSONValue.string($0).json }.joined(separator: ", ")
         return (.magicKey, "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
-                    + "; a key combination (magicChord, such as ⌥Space) is set in Settings only"
-                    + (compact ? "" : " — one of \(symbols)") + " — now \(AIConfig.JSONValue.string(config.commandTrigger).json)"
-                    + (config.commandTriggerOn ? "" : " (off: only the key combination opens the commands)"))
+                    + "; it replaces a key combination (magicChord, such as ⌥Space), which is set in Settings only"
+                    + (compact ? "" : " — one of \(symbols)") + " — now "
+                    + (config.magicChord.map { "the key combination \(MagicChord.name($0, language: "en"))" } ?? AIConfig.JSONValue.string(config.commandTrigger).json))
     }
 }
 
