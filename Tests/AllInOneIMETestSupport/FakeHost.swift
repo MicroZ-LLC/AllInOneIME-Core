@@ -101,7 +101,7 @@ public final class FakeHost: @unchecked Sendable {
         }
     }
 
-    private func inInterface<T>(_ body: () throws -> T) rethrows -> T {
+    public func inInterface<T>(_ body: () throws -> T) rethrows -> T {
         try UIText.$scopedInterface.withValue(interface, operation: body)
     }
 

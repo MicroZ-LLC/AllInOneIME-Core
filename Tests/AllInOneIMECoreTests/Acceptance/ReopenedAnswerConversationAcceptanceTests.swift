@@ -98,7 +98,7 @@ struct ReopenedAnswerConversationAcceptanceTests {
             let process = try rig.answer("The Nile does.")
             rig.leaveAndComeBack()
             rig.ask("how old is the moon")
-            let asked = rig.host.settle(timeout: 20) { rig.fake.processes.count == 2 && rig.fake.last.map { !Rig.sent(to: $0).isEmpty } == true }
+            let asked = rig.host.settle(timeout: Rig.patience) { rig.fake.processes.count == 2 && rig.fake.last.map { !Rig.sent(to: $0).isEmpty } == true }
             try #require(asked, "\(rig.fake.processes.count) agents")
             #expect(Rig.sent(to: process) == [.init(text: "which rivers flow north")])
             #expect(rig.fake.last.map(Rig.sent) == [.init(text: "how old is the moon")])

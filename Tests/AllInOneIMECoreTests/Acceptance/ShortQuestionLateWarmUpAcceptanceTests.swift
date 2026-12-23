@@ -80,7 +80,7 @@ struct ShortQuestionLateWarmUpAcceptanceTests {
                 if !late.isEmpty { host.settle(timeout: 2) { late.allSatisfy { $0.rig.fake.processes.count > 1 } } }
                 for round in rounds {
                     round.rig.followUp("tell me more about it")
-                    round.rig.host.settle(timeout: 20) { round.conversations.flatMap { $0 }.count > 1 }
+                    round.rig.host.settle(timeout: Rig.patience) { round.conversations.flatMap { $0 }.count > 1 }
                 }
                 conversations += rounds.map(\.conversations)
             }

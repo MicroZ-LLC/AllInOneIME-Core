@@ -298,7 +298,7 @@ struct WubiTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你好国您好特性")
         box.config.candidateLayout = .vertical
-        _ = host.session.applySettings()
+        _ = host.inInterface { host.session.applySettings() }
         host.type("trnt")
         host.press(FakeHost.down)
         #expect(host.panel?.highlighted == 1)
