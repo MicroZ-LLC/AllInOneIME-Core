@@ -172,6 +172,7 @@ extension Composer {
         if let screen { context.followUp = screen.transcript.latestIsYours }
         if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
         if let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
+        let isWithoutContext = context.isIntentAlone && !replyTakesPage
         let built = Prompt.replyMessageWithLayers(context)
         replyState.escapedPrompt = built
         let input = built.text
@@ -187,6 +188,9 @@ extension Composer {
         }
         var response = requestStarted(start, commands: [command] + snippets + plan.inner.map(\.command), codeLeft: codeLeft)
         if context.followUp { response.effects.append(.notice(FrontContext.followUp(InterfaceWords(language: messages.language)))) }
+        if isWithoutContext, !codeLeft {
+            response.effects.append(.notice(FrontContext.repliesWithoutContext(InterfaceWords(language: messages.language))))
+        }
         return response
     }
 

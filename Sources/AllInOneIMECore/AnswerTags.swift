@@ -62,6 +62,11 @@ enum AnswerTags {
         "inner_monologue", "internal_monologue", "thinking_budget", "max_thinking_length",
     ]
 
+    static let contextNames: Set = [
+        "intent", "reply_language", "selected_text", "their_message", "screenshot", "window", "field_before_caret",
+        "field_after_caret", "page", "you_are_here", "surrounding", "under_pointer", "selection", "thread", "visible",
+    ]
+
     static let answerNames: Set = ["answer", "final_answer", "result", "response", "output", "reply", "translation"]
 
     static let markupNames: Set = [

@@ -129,7 +129,13 @@ extension InputSession {
                 _ = context
             }
             self.startConversion(prompt.text, escapedLayers: prompt.escapedLayers, id: id, command: command)
+            if context == nil { self.tellRepliesWithoutContext() }
         }
+    }
+
+    private func tellRepliesWithoutContext() {
+        guard composer.replyContext?.isIntentAlone == true, notice != composer.messages.codeNotRun else { return }
+        say(FrontContext.repliesWithoutContext(InterfaceWords(language: composer.messages.language)))
     }
 
     func startReplyPlanWithPage(outer: Command?, plan: CommandPlan, id: Int) {
@@ -138,6 +144,7 @@ extension InputSession {
             let page = context.map { Prompt.replyMessageWithLayers(PromptText(""), page: $0) } ?? PromptText("")
             if context != nil { self.log.notice("@agent: page context \(page.text.count) chars") }
             self.startConversion("", id: id, command: outer, plan: plan, replyPage: page)
+            if context == nil { self.tellRepliesWithoutContext() }
         }
     }
 

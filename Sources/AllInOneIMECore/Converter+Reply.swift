@@ -23,6 +23,7 @@ extension Converter {
         }
         let request = Prompt.replyRequest(input: input, tone: tone, appClass: appClass, config: config, turns: turns)
         let asked = [Self.intent(in: input)] + turns.map(\.instruction)
+        let hasContext = Prompt.holdsReplyContext(input)
         let sent = redaction?.protect(request, sent: lastMessage) ?? request
         func update(_ result: ConversionResult, _ answer: ReplyAnswer, isFinal: Bool) -> ConversionUpdate {
             ConversionUpdate(result: result, rawText: result.isEmpty ? "" : answer.text, isFinal: isFinal, elapsed: elapsed(),
@@ -31,13 +32,13 @@ extension Converter {
         var last = ConversionResult.empty, shown: ReplyAnswer?
         func read(over kept: Int) async throws -> ReplyAnswer {
             let (text, firstToken, stopReason) = try await Self.readStream(stream(sent, route), since: started) { text, firstToken in
-                let result = Self.replies(text, isFinal: false, asked, redaction)
+                let result = Self.replies(text, isFinal: false, asked, hasContext: hasContext, redaction)
                 guard result != last, kept == 0 || result.versions.filter(\.isComplete).count > kept else { return }
-                let answer = ReplyAnswer(text: text, asked: asked, firstToken: firstToken, isCut: true)
+                let answer = ReplyAnswer(text: text, asked: asked, hasContext: hasContext, firstToken: firstToken, isCut: true)
                 (last, shown) = (result, answer)
                 continuation.yield(update(result, answer, isFinal: false))
             }
-            return ReplyAnswer(text: text, asked: asked, firstToken: firstToken, isCut: stopReason == "max_tokens")
+            return ReplyAnswer(text: text, asked: asked, hasContext: hasContext, firstToken: firstToken, isCut: stopReason == "max_tokens")
         }
         var answer = try await read(over: 0)
         try Task.checkCancellation()
@@ -53,7 +54,7 @@ extension Converter {
                 if let shown { answer = shown }
             }
         }
-        var final = Self.replies(answer.text, isFinal: !answer.isCut, asked, redaction)
+        var final = Self.replies(answer.text, isFinal: !answer.isCut, asked, hasContext: hasContext, redaction)
         final.versions = final.versions.filter(\.isComplete)
         let kept = final
         if answer.isWellFormed { cache.withLock { $0.set(key, kept) } }
@@ -69,8 +70,9 @@ extension Converter {
         return Redaction.xmlUnescaped(String(input[open.upperBound..<close.lowerBound]))
     }
 
-    private static func replies(_ text: String, isFinal: Bool, _ asked: [String], _ redaction: Redaction?) -> ConversionResult {
-        ConversionResult(versions: ReplyParser.parse(text, isFinal: isFinal, request: asked).map { line in
+    private static func replies(_ text: String, isFinal: Bool, _ asked: [String], hasContext: Bool,
+                                _ redaction: Redaction?) -> ConversionResult {
+        ConversionResult(versions: ReplyParser.parse(text, isFinal: isFinal, request: asked, hasContext: hasContext).map { line in
             CandidateLine(redaction?.restore(line.text, complete: line.isComplete) ?? line.text, isComplete: line.isComplete)
         })
     }
@@ -79,9 +81,10 @@ extension Converter {
 private struct ReplyAnswer {
     var text: String
     var asked: [String]
+    var hasContext: Bool
     var firstToken: TimeInterval?
     var isCut = false
 
-    var rows: [CandidateLine] { ReplyParser.parse(text, isFinal: !isCut, request: asked).filter(\.isComplete) }
-    var isWellFormed: Bool { !isCut && ReplyParser.isWellFormed(text, request: asked) }
+    var rows: [CandidateLine] { ReplyParser.parse(text, isFinal: !isCut, request: asked, hasContext: hasContext).filter(\.isComplete) }
+    var isWellFormed: Bool { !isCut && ReplyParser.isWellFormed(text, request: asked, hasContext: hasContext) }
 }

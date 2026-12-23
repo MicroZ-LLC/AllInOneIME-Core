@@ -38153,6 +38153,53 @@
         }
       }
     },
+    "No conversation read: replies only from what you typed" : {
+      "comment" : "没读到对话，只按你写的来写",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Unterhaltung gelesen: Antworten nur nach deiner Eingabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se leyó ninguna conversación: respuestas solo según lo que escribiste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune conversation lue : réponses uniquement d’après ce que vous avez saisi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会話は読み取られていません：入力した内容だけで返信を書きます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "읽은 대화가 없습니다: 입력한 내용만으로 답장을 씁니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma conversa lida: respostas só com base no que você digitou"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒讀到對話，只按你寫的來寫"
+          }
+        }
+      }
+    },
     "No credentials" : {
       "comment" : "没有凭证",
       "localizations" : {
