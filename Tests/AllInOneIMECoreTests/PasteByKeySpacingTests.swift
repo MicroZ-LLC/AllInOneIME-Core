@@ -58,4 +58,13 @@ struct PasteByKeySpacingTests {
         page.pick("bedrock")
         #expect(page.field.document == pasted + "Bedrock")
     }
+
+    @Test func aFieldEmptiedWithoutAKeyStartsWithNoSpace() {
+        let page = Page()
+        page.pick("women")
+        page.pick("bedrock")
+        page.field.document = ""
+        page.pick("bedrock")
+        #expect(page.field.document == "Bedrock")
+    }
 }

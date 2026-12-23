@@ -55,7 +55,7 @@ extension InputSession {
         let caret = context.read.contains(.selectedRange) ? context.selectedRange?.lowerBound : nil
         let text = readable ? context.text?.before : nil
         if !autoLanguage.caretText.saw(text: text, caret: caret) { autoLanguage.mixed.moved() }
-        guard let text, !text.isEmpty || caret == 0 else { return }
+        guard let text, !text.isEmpty || caret == 0 && autoLanguage.typed else { return }
         setBefore(text)
         followBefore()
     }
