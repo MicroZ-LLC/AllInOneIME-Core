@@ -36,6 +36,7 @@ extension InputSession {
     func autoLanguageFocused() {
         let carried = autoLanguage.carried
         autoLanguage = AutoLanguageField()
+        if carried, let start = inputOfLostEngine?.applied { inputOfLostEngine?.input = start }
         followBefore()
         guard autoLanguageApplies else { return }
         if carried, let start = appliedDefaultInput, start != composer.input, !composer.isComposing {

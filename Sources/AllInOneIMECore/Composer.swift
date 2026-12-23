@@ -349,8 +349,8 @@ public final class Composer {
     public var recipientHighlight: Int { recipients.highlight }
     public var recipientFirstShown: Int { recipients.firstShown }
     public var instantRecipients: (String) -> (rows: [Recipient], note: String?)? = { _ in nil }
-    private var restoreChineseAfterOpen = false
-    private var nestedLatinFrom: Int?
+    var restoreChineseAfterOpen = false
+    var nestedLatinFrom: Int?
     var paletteHighlight = 0 {
         didSet { if paletteHighlight == 0 { paletteTop = 0 } }
     }
@@ -493,7 +493,7 @@ public final class Composer {
             if !isLevelTwo { setLevelOnePhase() }
         }
     }
-    public private(set) var asciiLanguage: Language = .english
+    public internal(set) var asciiLanguage: Language = .english
 
     public var inputLanguage: Language { engineState.isAsciiMode ? asciiLanguage : nativeLanguage }
 
@@ -507,7 +507,7 @@ public final class Composer {
         inputLanguages.first { $0 != language } ?? .english
     }
 
-    private var nativeLanguage: Language { hindiActive ? .hindi : .chinese }
+    var nativeLanguage: Language { hindiActive ? .hindi : .chinese }
 
     public init(engine: PinyinEngine? = nil, voiceEnabled: Bool = Features.voiceInput, actionKey: ActionKey = .enter) {
         primaryEngine = engine
@@ -823,7 +823,7 @@ public final class Composer {
         return sentText
     }
 
-    private var pickingRecipient: Bool { messageRecipient == nil && draftCommand?.kind == .message }
+    var pickingRecipient: Bool { messageRecipient == nil && draftCommand?.kind == .message }
 
     public var currentRecipients: [Recipient] {
         guard let query = recipientQuery else { return [] }
@@ -1836,22 +1836,6 @@ public final class Composer {
         if messageRecipient != nil, draftCommand?.kind != .message { messageRecipient = nil }
         if recipients.query != nil, !pickingRecipient { clearRecipientResults() }
         restoreInputModeAfterOpen()
-    }
-
-    private func typeLetters(_ engine: PinyinEngine) {
-        engine.setAsciiMode(true)
-        asciiLanguage = .english
-        restoreChineseAfterOpen = true
-        engineState = engine.snapshot()
-    }
-
-    private func restoreInputModeAfterOpen() {
-        if draft.isEmpty { nestedLatinFrom = nil }
-        guard restoreChineseAfterOpen, draft.isEmpty || draftCommand?.typesLatin != true && nestedLatinFrom == nil && !pickingRecipient,
-              let engine else { return }
-        restoreChineseAfterOpen = false
-        engine.setAsciiMode(false)
-        engineState = engine.snapshot()
     }
 
     private func switchInputLanguage() -> [Effect] {
