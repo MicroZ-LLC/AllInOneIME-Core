@@ -19,6 +19,13 @@ extension RimeSession {
         return handled
     }
 
+    public func setAsciiMode(_ on: Bool) {
+        typesLetters = on
+        guard enter() else { return }
+        defer { leave() }
+        api.pointee.set_option(id, "ascii_mode", on ? 1 : 0)
+    }
+
     public func forgetTypedDigit() {
         guard typedDigit, enter() else { return }
         defer { leave() }

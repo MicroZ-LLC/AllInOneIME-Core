@@ -426,15 +426,15 @@ struct AutocompleteTests {
     }
 
     static let claudeCases = [
-        ClaudeCase(model: "claude-haiku-5-5", effort: nil, thinking: "disabled", sentEffort: "low", maxTokens: 48),
-        ClaudeCase(model: "claude-haiku-5-5", effort: "high", thinking: "disabled", sentEffort: "low", maxTokens: 48),
-        ClaudeCase(model: "claude-sonnet-5", effort: "xhigh", thinking: "disabled", sentEffort: "low", maxTokens: 48),
-        ClaudeCase(model: "claude-opus-5", effort: "medium", thinking: "disabled", sentEffort: "low", maxTokens: 48),
-        ClaudeCase(model: "claude-sonnet-5-5", effort: "medium", thinking: "between_tools", sentEffort: "low", maxTokens: 48),
-        ClaudeCase(model: "claude-opus-5-5", effort: "max", thinking: nil, sentEffort: "low", maxTokens: 48 + 4096),
-        ClaudeCase(model: "claude-opus-5-5", effort: "", thinking: nil, sentEffort: "low", maxTokens: 48 + 4096),
-        ClaudeCase(model: "claude-fable-5-1", effort: nil, thinking: nil, sentEffort: "low", maxTokens: 48 + 4096),
-        ClaudeCase(model: "claude-haiku-4-5", effort: "", thinking: nil, sentEffort: nil, maxTokens: 48),
+        ClaudeCase(model: "claude-haiku-5-5", effort: nil, thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
+        ClaudeCase(model: "claude-haiku-5-5", effort: "high", thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
+        ClaudeCase(model: "claude-sonnet-5", effort: "xhigh", thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
+        ClaudeCase(model: "claude-opus-5", effort: "medium", thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
+        ClaudeCase(model: "claude-sonnet-5-5", effort: "medium", thinking: "between_tools", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
+        ClaudeCase(model: "claude-opus-5-5", effort: "max", thinking: nil, sentEffort: "low", maxTokens: Autocomplete.maxTokens + 4096),
+        ClaudeCase(model: "claude-opus-5-5", effort: "", thinking: nil, sentEffort: "low", maxTokens: Autocomplete.maxTokens + 4096),
+        ClaudeCase(model: "claude-fable-5-1", effort: nil, thinking: nil, sentEffort: "low", maxTokens: Autocomplete.maxTokens + 4096),
+        ClaudeCase(model: "claude-haiku-4-5", effort: "", thinking: nil, sentEffort: nil, maxTokens: Autocomplete.maxTokens),
     ]
 
     @Test(arguments: Array(claudeCases.enumerated()))
@@ -456,11 +456,11 @@ struct AutocompleteTests {
     }
 
     @Test(arguments: [
-        ("us.anthropic.claude-haiku-4-5-20251001-v1:0", nil as String?, 48),
-        ("anthropic.claude-haiku-5-5", "disabled", 48),
-        ("global.anthropic.claude-sonnet-5-5", "between_tools", 48),
-        ("us.anthropic.claude-opus-5-5", nil, 48 + 4096),
-        ("amazon.nova-lite-v1:0", nil, 48),
+        ("us.anthropic.claude-haiku-4-5-20251001-v1:0", nil as String?, Autocomplete.maxTokens),
+        ("anthropic.claude-haiku-5-5", "disabled", Autocomplete.maxTokens),
+        ("global.anthropic.claude-sonnet-5-5", "between_tools", Autocomplete.maxTokens),
+        ("us.anthropic.claude-opus-5-5", nil, Autocomplete.maxTokens + 4096),
+        ("amazon.nova-lite-v1:0", nil, Autocomplete.maxTokens),
     ])
     func bedrockIsAskedForNoThinking(_ modelId: String, _ thinking: String?, _ maxTokens: Int) async throws {
         let region = "ac-" + modelId.filter { $0.isLetter || $0.isNumber }.lowercased().prefix(30)
@@ -489,7 +489,7 @@ struct AutocompleteTests {
         config.openai = ProviderSettings(model: "o-small", baseURL: "https://\(host)/v1", effort: effort)
         _ = try await Self.stubbed(config, model: ContinuingModel()).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
         let body = try Self.sent(to: host)
-        #expect(body["reasoning_effort"] as? String == sent && body["max_tokens"] as? Int == 48 + 4096)
+        #expect(body["reasoning_effort"] as? String == sent && body["max_tokens"] as? Int == Autocomplete.maxTokens + 4096)
         let gemini = "autocomplete-gemini-\(effort).test"
         StubURLProtocol.register(host: gemini, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: []))
         config.provider = .gemini
@@ -868,7 +868,8 @@ struct AutocompleteTests {
         let again = AutocompleteStore(defaults: defaults).metrics
         #expect(again.shown == 2 && again.fromCache == 1 && again.acceptance == 0.5 && again.acceptedShare == 3.0 / 8)
         #expect(again.p90 == 400 && again.turnedOn == 2 && again.turnedOffWithinADay == 1 && again.offWithinADayShare == 0.5)
-        #expect(again.summary(language: "en") == "Shown 2 times · 50% taken · 90% within 400 ms")
+        #expect(again.summary(language: "en") == "Shown 2 times · 50% taken")
+        #expect(again.summary(language: "zh-Hans") == "已显示 2 次 · 接受 50%")
         #expect(Autocomplete.Metrics().summary(language: "en") == nil)
     }
 
