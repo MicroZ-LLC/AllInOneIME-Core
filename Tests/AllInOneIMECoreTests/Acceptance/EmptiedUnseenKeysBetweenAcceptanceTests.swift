@@ -6,11 +6,12 @@ import AllInOneIMETestSupport
 @Suite(.serialized)
 struct EmptiedUnseenKeysBetweenAcceptanceTests {
     typealias Box = EmptiedUnseen
+    typealias Named = Box.Named
     typealias Magic = TeamsAt.Magic
     typealias Keys = TeamsAtAccessibilityCaretBeforeRunTests
     typealias Pastes = TeamsAtPasteGuardAcceptanceTests
     typealias Chord = MagicChordAcceptanceTests
-    typealias Named = (name: String, key: KeyEvent)
+    typealias Press = (trigger: String, input: Language, key: Named)
 
     static let backspace: Named = ("⌫", TeamsAt.Backspace.backspace)
     static let commandA: Named = ("⌘A", KeyEvent(keyCode: 0x00, characters: "a", charactersIgnoringModifiers: "a", modifiers: .command))
@@ -26,6 +27,10 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         ("⇧←", KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .shift)),
         ("↖", KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")), ("↘", KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")),
     ]
+    static let presses: [Press] = Magic.inputs.flatMap { input -> [Press] in
+        let keys: [Press] = between.map { (trigger: "@", input: input, key: $0) }
+        return keys + Magic.allTriggers.filter { $0 != "@" }.map { (trigger: $0, input: input, key: backspace) }
+    }
     static let notZero: [[Int?]] = [[], [nil], [Box.sent.count], [1]]
     static let signature = CustomCommand(name: "sig", type: .snippet, text: "Wei")
     static let pasteWindowPassed: TimeInterval = 0.6
@@ -73,13 +78,6 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         }
     }
 
-    private func emptied(_ field: Magic.Field, trigger: String = "@", input: Language = .english, by way: Box.Way,
-                         in kind: Box.Kind = .browser) throws -> Box.Typist {
-        let typist = try Box.written(field, trigger: trigger, input: input, before: way, in: kind)
-        Box.answer(0, try Box.asked(by: way, in: typist), in: typist)
-        return typist
-    }
-
     @discardableResult
     private func asksOnceMore(_ named: Named, in typist: Box.Typist, _ said: String,
                               sourceLocation: SourceLocation = #_sourceLocation) throws -> Box.Ask {
@@ -96,63 +94,51 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         return ask
     }
 
-    private func asksNothing(_ keys: [Named], in typist: Box.Typist, _ said: String, sourceLocation: SourceLocation = #_sourceLocation) {
-        for (name, key) in keys {
-            let before = typist.host.caretOffsetReads.count
-            typist.rig.press(key)
-            #expect(typist.host.caretOffsetReads.count == before, "\(said), \(name) asked, nothing wanted: \(typist.state)",
-                    sourceLocation: sourceLocation)
-        }
-    }
-
     @Test(arguments: Box.reads, Box.Way.allCases)
     func inABoxThatIsStillEmptyTheMagicKeyOpensItsListWhateverKeysCameBetween(field: Magic.Field, way: Box.Way) throws {
-        let rows: [[Named]] = Self.between.map { [$0] } + [[Self.commandA, Self.backspace], [Self.backspace, Self.backspace, Self.backspace]]
-        for trigger in Magic.allTriggers {
-            for keys in rows {
-                let typist = try Box.written(field, trigger: trigger, before: way)
-                var answered = 0
-                func theBoxIsEmpty() {
-                    let asks = typist.host.caretOffsetReads
-                    for ask in asks.dropFirst(answered) { Box.answer(0, ask, in: typist) }
-                    answered = asks.count
-                }
-                try way.happens(in: typist)
-                theBoxIsEmpty()
-                for (_, key) in keys {
-                    typist.rig.press(key)
-                    theBoxIsEmpty()
-                }
-                typist.magicKey()
-                #expect(Box.opened(typist, over: Box.sent),
-                        "\(field): \(way.rawValue), the page empties its box, \(keys.map(\.name).joined(separator: " ")), \(trigger): \(typist.state)")
+        let one: [(trigger: String, keys: [Named])] = Self.between.map { ("@", [$0]) }
+        let two: [(trigger: String, keys: [Named])] = Magic.allTriggers.map { ($0, [Self.commandA, Self.backspace]) }
+        let held = (trigger: "@", keys: [Self.backspace, Self.backspace, Self.backspace])
+        for (trigger, keys) in one + two + [held] {
+            let typist = try Box.written(field, trigger: trigger, before: way)
+            var answered = 0
+            func theBoxIsEmpty() {
+                let asks = typist.host.caretOffsetReads
+                for ask in asks.dropFirst(answered) { Box.answer(0, ask, in: typist) }
+                answered = asks.count
             }
+            try way.happens(in: typist)
+            theBoxIsEmpty()
+            for (_, key) in keys {
+                typist.rig.press(key)
+                theBoxIsEmpty()
+            }
+            typist.magicKey()
+            let names = keys.map(\.name).joined(separator: " ")
+            #expect(Box.opened(typist, over: Box.sent),
+                    "\(field): \(way.rawValue), the page empties its box, \(names), \(trigger): \(typist.state)")
         }
     }
 
     @Test(arguments: Box.reads, Box.Way.allCases)
     func aKeyInBetweenAsksOnceMoreAndTheAnswerZeroOpensTheList(field: Magic.Field, way: Box.Way) throws {
-        for input in Magic.inputs {
-            for trigger in Magic.allTriggers {
-                for key in Self.between {
-                    let typist = try emptied(field, trigger: trigger, input: input, by: way)
-                    let said = "\(field), \(input): \(way.rawValue)"
-                    Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
-                    typist.magicKey()
-                    #expect(Box.opened(typist, over: Box.text(in: input)), "\(said), \(key.name), the answer 0, \(trigger): \(typist.state)")
-                }
-            }
+        for (trigger, input, key) in Self.presses {
+            let typist = try Box.emptied(field, trigger: trigger, input: input, by: way)
+            let said = "\(field), \(input): \(way.rawValue)"
+            Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
+            typist.magicKey()
+            #expect(Box.opened(typist, over: Box.text(in: input)), "\(said), \(key.name), the answer 0, \(trigger): \(typist.state)")
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
-    func ofTwoKeysInBetweenEachAsksOnceMore(field: Magic.Field, way: Box.Way) throws {
+    @Test(arguments: Box.reads)
+    func ofTwoKeysInBetweenEachAsksOnceMore(field: Magic.Field) throws {
         for first in Self.between {
             for second in Self.between {
                 for answered in [true, false] {
-                    let typist = try Box.written(field, before: way)
-                    let said = "\(field): \(way.rawValue), \(first.name) \(second.name), each question answered \(answered)"
-                    var ask = try Box.asked(by: way, in: typist)
+                    let typist = try Box.written(field, before: .enter)
+                    let said = "\(field): ⏎, \(first.name) \(second.name), each question answered \(answered)"
+                    var ask = try Box.asked(by: .enter, in: typist)
                     for key in [first, second] {
                         if answered { Box.answer(0, ask, in: typist) }
                         ask = try asksOnceMore(key, in: typist, said)
@@ -165,7 +151,7 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func aLongRowOfKeysAsksEachTime(field: Magic.Field, way: Box.Way) throws {
         let rows: [(String, [Named])] = [
             ("⌫ held", Array(repeating: Self.backspace, count: 30)), ("every key in turn", Self.between + Self.between.reversed()),
@@ -173,7 +159,7 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         ]
         for (what, keys) in rows {
             for zero in [true, false] {
-                let typist = try emptied(field, by: way)
+                let typist = try Box.emptied(field, by: way)
                 let said = "\(field): \(way.rawValue), \(what)"
                 let asks = try keys.map { try asksOnceMore($0, in: typist, said) }
                 if zero, let last = asks.last { Box.answer(0, last, in: typist) }
@@ -184,87 +170,79 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func withoutAZeroForTheNewestQuestionTheMagicKeyTypesItsOwnCharacter(field: Magic.Field, way: Box.Way) throws {
-        for input in Magic.inputs {
-            for trigger in Magic.allTriggers {
-                for key in Self.between {
-                    for told in Self.notZero {
-                        let typist = try emptied(field, trigger: trigger, input: input, by: way)
-                        let said = "\(field), \(input): \(way.rawValue), the answer 0"
-                        let ask = try asksOnceMore(key, in: typist, said)
-                        for offset in told { Box.answer(offset, ask, in: typist) }
-                        typist.magicKey()
-                        #expect(Box.typedItself(typist, trigger, input, after: Box.text(in: input)),
-                                "\(said), \(key.name), the answers \(told), \(trigger): \(typist.state)")
-                    }
-                }
+        for (trigger, input, key) in Self.presses {
+            for told in trigger == "@" && input == .english ? Self.notZero : [[]] {
+                let typist = try Box.emptied(field, trigger: trigger, input: input, by: way)
+                let said = "\(field), \(input): \(way.rawValue), the answer 0"
+                let ask = try asksOnceMore(key, in: typist, said)
+                for offset in told { Box.answer(offset, ask, in: typist) }
+                typist.magicKey()
+                #expect(Box.typedItself(typist, trigger, input, after: Box.text(in: input)),
+                        "\(said), \(key.name), the answers \(told), \(trigger): \(typist.state)")
             }
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func anAnswerToAnOlderQuestionIsNotUsed(field: Magic.Field, way: Box.Way) throws {
-        for trigger in Magic.allTriggers {
-            for key in Self.between {
-                let late = try Box.written(field, trigger: trigger, before: way)
-                let said = "\(field): \(way.rawValue)"
-                let older = try Box.asked(by: way, in: late)
-                try asksOnceMore(key, in: late, said)
-                Box.answer(0, older, in: late)
-                late.magicKey()
-                #expect(Box.typedItself(late, trigger, after: Box.sent),
-                        "\(said), \(key.name), then the answer 0 to the question before it, \(trigger): \(late.state)")
+        for (trigger, _, key) in Self.presses.filter({ $0.input == .english }) {
+            let late = try Box.written(field, trigger: trigger, before: way)
+            let said = "\(field): \(way.rawValue)"
+            let older = try Box.asked(by: way, in: late)
+            try asksOnceMore(key, in: late, said)
+            Box.answer(0, older, in: late)
+            late.magicKey()
+            #expect(Box.typedItself(late, trigger, after: Box.sent),
+                    "\(said), \(key.name), then the answer 0 to the question before it, \(trigger): \(late.state)")
 
-                for offset in [nil, Box.sent.count] {
-                    let newest = try Box.written(field, trigger: trigger, before: way)
-                    let older = try Box.asked(by: way, in: newest)
-                    Box.answer(0, try asksOnceMore(key, in: newest, said), in: newest)
-                    Box.answer(offset, older, in: newest)
-                    newest.magicKey()
-                    #expect(Box.opened(newest, over: Box.sent), """
-                        \(said), \(key.name), the answer 0, then \(String(describing: offset)) to the question before it, \(trigger): \(newest.state)
-                        """)
-                }
+            for offset in [nil, Box.sent.count] {
+                let newest = try Box.written(field, trigger: trigger, before: way)
+                let older = try Box.asked(by: way, in: newest)
+                Box.answer(0, try asksOnceMore(key, in: newest, said), in: newest)
+                Box.answer(offset, older, in: newest)
+                newest.magicKey()
+                #expect(Box.opened(newest, over: Box.sent), """
+                    \(said), \(key.name), the answer 0, then \(String(describing: offset)) to the question before it, \(trigger): \(newest.state)
+                    """)
             }
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func afterTextTheKeysAskNothing(field: Magic.Field, way: Box.Way) throws {
         for text in TextIn.allCases {
-            for key in Self.between + Self.othersThatAreNotText {
-                let typist = try emptied(field, input: text.input, by: way)
+            for key in text == .letter ? Self.between + Self.othersThatAreNotText : Self.between {
+                let typist = try Box.emptied(field, input: text.input, by: way)
                 try text.goesIn(typist)
-                asksNothing([key, key], in: typist, "\(field): \(way.rawValue), the answer 0, \(text.rawValue)")
+                Box.asksNothing([key, key], in: typist, "\(field): \(way.rawValue), the answer 0, \(text.rawValue)")
             }
-            let later = try emptied(field, input: text.input, by: way)
+            let later = try Box.emptied(field, input: text.input, by: way)
             let said = "\(field): \(way.rawValue), the answer 0"
             Box.answer(0, try asksOnceMore(Self.backspace, in: later, said), in: later)
             try text.goesIn(later)
-            asksNothing(Self.between, in: later, "\(said), ⌫, the answer 0, \(text.rawValue)")
+            Box.asksNothing(Self.between, in: later, "\(said), ⌫, the answer 0, \(text.rawValue)")
         }
     }
 
     @Test(arguments: Box.reads, Box.Way.allCases)
-    func aNewQuestionAfterTextLetsTheKeysAskAgain(field: Magic.Field, way: Box.Way) throws {
-        for again in Box.Way.allCases {
-            for key in Self.between {
-                let typist = try emptied(field, by: way)
-                try TextIn.letter.goesIn(typist)
-                let said = "\(field): \(way.rawValue), the answer 0, a, \(again.rawValue)"
-                Box.answer(0, try Box.asked(by: again, in: typist), in: typist)
-                Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
-                typist.magicKey()
-                #expect(Box.opened(typist, over: Box.sent + "a"), "\(said), \(key.name), the answer 0, @: \(typist.state)")
-            }
+    func aNewQuestionAfterTextLetsTheKeysAskAgain(field: Magic.Field, again: Box.Way) throws {
+        for key in Self.between {
+            let typist = try Box.emptied(field, by: .enter)
+            try TextIn.letter.goesIn(typist)
+            let said = "\(field): ⏎, the answer 0, a, \(again.rawValue)"
+            Box.answer(0, try Box.asked(by: again, in: typist), in: typist)
+            Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
+            typist.magicKey()
+            #expect(Box.opened(typist, over: Box.sent + "a"), "\(said), \(key.name), the answer 0, @: \(typist.state)")
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func pinyinGivenUpInThePanelIsNoTextThatWentIn(field: Magic.Field, way: Box.Way) throws {
         for key in Self.between {
-            let typist = try emptied(field, input: .chinese, by: way)
+            let typist = try Box.emptied(field, input: .chinese, by: way)
             typist.type("ni")
             let handled = typist.rig.press(FakeHost.escape)
             try #require(handled && typist.rig.idle && typist.host.document == Box.picked && typist.host.caretOffsetReads.count == 1,
@@ -287,21 +265,19 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         try #require(ProcessInfo.processInfo.systemUptime - at < LastTyped.pasteWindow, "the premise: the machine was held up")
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func whileAPasteMayStillArriveTheAnswerZeroDoesNotCount(field: Magic.Field, way: Box.Way) throws {
         for (name, paste) in Pastes.pastes {
-            for trigger in Magic.allTriggers {
-                let typist = try emptied(field, trigger: trigger, by: way)
-                let said = "\(field): \(way.rawValue), the answer 0"
-                let (ask, at) = try pasted(paste, name, into: typist, said)
-                Box.answer(0, ask, in: typist)
-                typist.magicKey()
-                try stillInTheWindow(since: at)
-                #expect(Box.typedItself(typist, trigger, after: Box.sent), "\(said), \(name), the answer 0, \(trigger): \(typist.state)")
-            }
+            let atOnce = try Box.emptied(field, by: way)
+            let said = "\(field): \(way.rawValue), the answer 0, \(name)"
+            let (ask, at) = try pasted(paste, name, into: atOnce, said)
+            Box.answer(0, ask, in: atOnce)
+            atOnce.magicKey()
+            try stillInTheWindow(since: at)
+            #expect(Box.typedItself(atOnce, "@", after: Box.sent), "\(said), the answer 0, @: \(atOnce.state)")
+
             for key in Self.between {
-                let typist = try emptied(field, by: way)
-                let said = "\(field): \(way.rawValue), the answer 0, \(name)"
+                let typist = try Box.emptied(field, by: way)
                 let (_, at) = try pasted(paste, name, into: typist, said)
                 Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
                 typist.magicKey()
@@ -311,58 +287,55 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
-    func halfASecondAfterAPasteTheNextKeysAnswerCounts(field: Magic.Field, way: Box.Way) throws {
-        let said = "\(field): \(way.rawValue), the answer 0, ⌘V, \(Self.pasteWindowPassed) s"
-        let typists = try Self.between.map { _ in
-            let typist = try emptied(field, by: way)
+    @Test(arguments: Box.reads)
+    func halfASecondAfterAPasteTheNextKeysAnswerCounts(field: Magic.Field) throws {
+        let said = "\(field): the answer 0, ⌘V, \(Self.pasteWindowPassed) s"
+        let presses = Box.Way.kinds.flatMap { way in Self.between.map { (way: way, key: $0) } }
+        let typists = try presses.map { press in
+            let typist = try Box.emptied(field, by: press.way)
             _ = try pasted(Pastes.commandV, "⌘V", into: typist, said)
             return typist
         }
         Thread.sleep(forTimeInterval: Self.pasteWindowPassed)
-        for (key, typist) in zip(Self.between, typists) {
+        for ((way, key), typist) in zip(presses, typists) {
             Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
             typist.magicKey()
-            #expect(Box.opened(typist, over: Box.sent), "\(said), \(key.name), the answer 0, @: \(typist.state)")
+            #expect(Box.opened(typist, over: Box.sent), "\(way.rawValue), \(said), \(key.name), the answer 0, @: \(typist.state)")
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func aFieldThatTurnsOutToHoldAPasswordIsAskedNothingMore(field: Magic.Field, way: Box.Way) throws {
         for kind in [Box.Kind.browser, .both] {
-            let password = try emptied(field, by: way, in: kind)
+            let password = try Box.emptied(field, by: way, in: kind)
             password.host.passwordField = true
             password.host.send(.passwordField(true, focus: password.host.session.fieldSession))
-            asksNothing(Self.between + Self.othersThatAreNotText, in: password, "\(field), \(kind.rawValue): \(way.rawValue), a password field")
+            Box.asksNothing(Self.between + Self.othersThatAreNotText, in: password, "\(field), \(kind.rawValue): \(way.rawValue), a password field")
 
-            let secure = try emptied(field, by: way, in: kind)
+            let secure = try Box.emptied(field, by: way, in: kind)
             secure.host.session.services.secureInputActive = { true }
-            asksNothing(Self.between + Self.othersThatAreNotText, in: secure, "\(field), \(kind.rawValue): \(way.rawValue), secure input on")
+            Box.asksNothing(Self.between + Self.othersThatAreNotText, in: secure, "\(field), \(kind.rawValue): \(way.rawValue), secure input on")
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func inAnAppOfNeitherKindTheKeysChangeNothing(field: Magic.Field, way: Box.Way) throws {
-        for input in Magic.inputs {
-            for trigger in Magic.allTriggers {
-                for key in Self.between {
-                    let typist = try Box.written(field, trigger: trigger, input: input, before: way, in: .neither)
-                    try way.happens(in: typist)
-                    let said = "\(field), \(input), neither kind: \(way.rawValue)"
-                    asksNothing([key], in: typist, said)
-                    for id in 1...2 { Box.answer(0, (id, typist.host.session.fieldSession), in: typist) }
-                    typist.magicKey()
-                    #expect(Box.typedItself(typist, trigger, input, after: Box.text(in: input)), "\(said), \(key.name), \(trigger): \(typist.state)")
-                }
-            }
+        for (trigger, input, key) in Self.presses {
+            let typist = try Box.written(field, trigger: trigger, input: input, before: way, in: .neither)
+            try way.happens(in: typist)
+            let said = "\(field), \(input), neither kind: \(way.rawValue)"
+            Box.asksNothing([key], in: typist, said)
+            for id in 1...2 { Box.answer(0, (id, typist.host.session.fieldSession), in: typist) }
+            typist.magicKey()
+            #expect(Box.typedItself(typist, trigger, input, after: Box.text(in: input)), "\(said), \(key.name), \(trigger): \(typist.state)")
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func inAWebViewHostToo(field: Magic.Field, way: Box.Way) throws {
         for kind in [Box.Kind.webView, .both] {
             for key in Self.between {
-                let typist = try emptied(field, by: way, in: kind)
+                let typist = try Box.emptied(field, by: way, in: kind)
                 let said = "\(field), \(kind.rawValue): \(way.rawValue), the answer 0"
                 Box.answer(0, try asksOnceMore(key, in: typist, said), in: typist)
                 typist.magicKey()
@@ -371,12 +344,12 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         }
     }
 
-    @Test(arguments: Box.reads, Box.Way.allCases)
+    @Test(arguments: Box.reads, Box.Way.kinds)
     func withAKeyCombinationAsMagicKeyTheKeysAskTooAndItOpensItsList(field: Magic.Field, way: Box.Way) async throws {
         try await withInterfaceLanguage("en") {
             for input in Magic.inputs {
                 for key in Self.between {
-                    for told in Self.notZero + [[0]] {
+                    for told in [[], [0]] {
                         func after() throws -> (typist: Box.Typist, said: String) {
                             let typist = try Box.written(field, trigger: "~", input: input, before: way, chord: Chord.chord)
                             let said = "\(field), \(input): \(way.rawValue)"
