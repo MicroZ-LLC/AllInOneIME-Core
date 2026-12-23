@@ -29,6 +29,10 @@ extension Composer {
 
     var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }
 
+    func isIdleMagicChord(_ event: KeyEvent) -> Bool {
+        !opensOnChord && magicChord?.matches(event, roles: modifierRoles) == true && !isActionKey(event)
+    }
+
     func handleMagicChord(_ event: KeyEvent) -> Response? {
         guard let chord = magicChord, chord.matches(event, roles: modifierRoles) else { return nil }
         guard opensOnChord else { return isActionKey(event) ? nil : .consumed() }

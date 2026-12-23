@@ -31,7 +31,7 @@ extension Composer {
     }
 
     func whileSelectionIsRead(_ event: KeyEvent) -> SelectionReadKey? {
-        guard selectionPending, draft.hasPrefix(commandTrigger) else { return nil }
+        guard selectionPending, draft.hasPrefix(commandTrigger), !isIdleMagicChord(event) else { return nil }
         guard oneAt != nil else { return .settles }
         let kind = readKind(of: returnForCommandDraft(event))
         return parkedForSelection == nil || parkedCanBeTakenBack || kind == .parks ? kind : .settles

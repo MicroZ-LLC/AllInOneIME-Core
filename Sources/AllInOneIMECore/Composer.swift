@@ -1407,10 +1407,10 @@ public final class Composer {
             spoken = voice.text
             effects += cancelVoice(id, refresh: false, because: reason, heard: .putIn)
         }
-        var text = draft
         if !isLevelTwo, convertingComposition, let engine, engine.snapshot().isComposing {
-            text += engine.commitComposition() ?? ""
+            insertIntoDraft(engine.commitComposition() ?? "")
         }
+        var text = draft
         text += spoken.isEmpty ? "" : separator(before: spoken, after: text) + spoken
         return effects + finishAsTyped(text, typed: spoken.isEmpty)
     }
@@ -1419,18 +1419,13 @@ public final class Composer {
         typePendingAccent()
         var effects: [Effect] = []
         if let id = voice.id { effects = cancelVoice(id, refresh: false, because: .secureInput) }
-        var text = draft
-        if !isLevelTwo, let engine, engine.snapshot().isComposing { text += engine.rawInput }
-        return effects + finishAsTyped(text)
+        if !isLevelTwo, let engine, engine.snapshot().isComposing { insertIntoDraft(engine.rawInput) }
+        return effects + finishAsTyped(draft)
     }
 
     public var textAsTyped: String {
-        let after = tail
-        var text = String(draft.dropLast(after.count)) + hangul.preedit + (pendingAccent ?? "") + after
-        if !isLevelTwo, let engine, engine.snapshot().isComposing {
-            text += engine.rawInput
-        }
-        return text
+        let composed = isLevelTwo ? nil : engine.flatMap { $0.snapshot().isComposing ? $0.rawInput : nil }
+        return beforeCursor + hangul.preedit + (pendingAccent ?? "") + (composed ?? "") + tail
     }
 
     private func typePendingAccent() {

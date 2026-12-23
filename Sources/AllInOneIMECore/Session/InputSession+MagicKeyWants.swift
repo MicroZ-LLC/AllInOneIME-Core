@@ -7,8 +7,9 @@ extension InputSession {
         guard byCharacter || config.magicChord?.matches(key, roles: composer.modifierRoles) == true else { return [] }
         var wants: FieldContext.Parts = []
         let staysHere = (context.field ?? field).textStaysHere
-        if byCharacter, !staysHere {
-            wants.formUnion(mayRead || selectionRangeMayBeRead(given: context) ? [.beforeCaret, .selectedRange] : .beforeCaret)
+        if !staysHere {
+            if byCharacter { wants.insert(.beforeCaret) }
+            if mayRead || selectionRangeMayBeRead(given: context) { wants.insert(.selectedRange) }
         }
         if passwordField(for: context) == nil { wants.insert(.passwordField) }
         if !staysHere, mayRead, !byCharacter || characterOpensHere(context: context, key: key, wants: wants),
