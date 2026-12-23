@@ -16,7 +16,7 @@ struct TeamsAtDraggedSelectionAcceptanceTests {
     enum Pace: CaseIterable, Sendable {
         case asInTheApp, atOnce
 
-        func after(_ seconds: TimeInterval) -> TimeInterval { self == .asInTheApp ? seconds : 0 }
+        func after(_ seconds: TimeInterval) -> TimeInterval { self == .asInTheApp ? seconds : seconds / 10 }
     }
 
     enum Leaving: CaseIterable, Sendable {

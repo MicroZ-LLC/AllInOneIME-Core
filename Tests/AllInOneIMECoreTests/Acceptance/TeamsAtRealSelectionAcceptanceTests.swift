@@ -31,7 +31,9 @@ struct TeamsAtRealSelectionAcceptanceTests {
         func click(_ rig: Rig) {
             switch self {
             case .told: rig.typist.rig.clickInTheField()
-            case .onlyTheButton: rig.typist.rig.world.button()
+            case .onlyTheButton:
+                Thread.sleep(forTimeInterval: 0.05)
+                rig.typist.rig.world.button()
             }
         }
     }
