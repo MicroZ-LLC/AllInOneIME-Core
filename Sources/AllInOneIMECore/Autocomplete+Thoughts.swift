@@ -2,20 +2,24 @@ import Foundation
 
 extension Autocomplete {
     private static let thoughts = #"(?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|")))(?![\w:.-])"#
-    private static let thoughtsBegin = try? NSRegularExpression(pattern: #"^\s*<\s*"# + thoughts, options: .caseInsensitive)
+    private static let thoughtsBegin = try? NSRegularExpression(pattern: #"<\s*"# + thoughts, options: .caseInsensitive)
     private static let thoughtsEnd = try? NSRegularExpression(pattern: #"<\s*/\s*"# + thoughts + #"\s*>"#, options: .caseInsensitive)
 
     static func afterThoughts(_ raw: String) -> String? {
         guard raw.contains("<") else { return raw }
-        let begins = beginsWithThoughts(raw)
-        guard let last = thoughtsEnd?.matches(in: raw, range: NSRange(raw.startIndex..., in: raw)).last,
-              let end = Range(last.range, in: raw)?.upperBound else { return begins ? nil : raw }
+        let first = place(of: thoughtsBegin?.firstMatch(in: raw, range: whole(raw)), in: raw)?.lowerBound
+        let begins = first.map { isBlank(raw[..<$0]) } ?? false
+        guard let end = place(of: thoughtsEnd?.matches(in: raw, range: whole(raw)).last, in: raw)?.upperBound else { return begins ? nil : raw }
         let rest = String(raw[end...])
-        guard begins || opens(rest) || !opens(raw) else { return raw }
-        return beginsWithThoughts(rest) ? nil : rest
+        if let first, !begins, isBlank(raw[end...]) { return String(raw[..<first]) }
+        return begins || opens(rest) || !opens(raw) ? afterThoughts(rest) : raw
     }
 
-    private static func beginsWithThoughts(_ text: String) -> Bool {
-        thoughtsBegin?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    private static func whole(_ text: String) -> NSRange { NSRange(text.startIndex..., in: text) }
+
+    private static func place(of match: NSTextCheckingResult?, in text: String) -> Range<String.Index>? {
+        match.flatMap { Range($0.range, in: text) }
     }
+
+    private static func isBlank(_ text: Substring) -> Bool { text.allSatisfy(\.isWhitespace) }
 }
