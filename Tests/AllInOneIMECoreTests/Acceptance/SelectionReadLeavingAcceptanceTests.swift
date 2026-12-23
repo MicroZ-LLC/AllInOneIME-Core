@@ -21,7 +21,7 @@ struct SelectionReadLeavingAcceptanceTests {
         var key: KeyEvent { self == .escape ? FakeHost.escape : shiftEnterKey }
     }
 
-    @Test(arguments: Rig.MagicKey.allCases, drafts)
+    @Test(arguments: Rig.MagicKey.allCases, drafts + ["", "hello", "improve "])
     func theDraftWaitsForItsFieldAndTheLateAnswerIsIgnored(magicKey: Rig.MagicKey, typed: String) async {
         await withInterfaceLanguage("en") {
             for told in Rig.Told.allCases {
@@ -46,14 +46,16 @@ struct SelectionReadLeavingAcceptanceTests {
 
     @Test func backInTheFieldReturnAsksOnceWithWhatWasTyped() async {
         await withInterfaceLanguage("en") {
-            for told in Rig.Told.allCases {
-                let rig = Rig(told: told)
-                rig.type("make it shorter")
-                rig.host.send(.blur)
-                rig.host.focus()
-                rig.press(FakeHost.enter)
-                rig.host.answerFieldReads()
-                rig.expectAskedOnce(aboutSelection: false, holding: ["make it shorter"], "told \(told)")
+            for typed in ["make it shorter", "hello"] {
+                for told in Rig.Told.allCases {
+                    let rig = Rig(told: told)
+                    rig.type(typed)
+                    rig.host.send(.blur)
+                    rig.host.focus()
+                    rig.press(FakeHost.enter)
+                    rig.host.answerFieldReads()
+                    rig.expectAskedOnce(aboutSelection: false, holding: [typed], "\(typed), told \(told)")
+                }
             }
         }
     }
