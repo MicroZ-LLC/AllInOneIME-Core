@@ -18,6 +18,8 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
         static let twoCharacters = Place(document: "ok", selection: 0..<2)
         static let blanks = [Place(document: "one   two", selection: 3..<6), Place(document: "Hi\n\nBob", selection: 2..<4),
                              Place(document: "a b", selection: 1..<2)]
+        static let blanksOfAnApp = blanks + [slack, Place(document: "Hello\n\nBye", selection: 6..<7),
+                                             Place(document: "\n\nBye", selection: 0..<2)]
 
         var testDescription: String { "\(selection) in \(document.debugDescription)" }
 
@@ -54,11 +56,19 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
         }
     }
 
+    enum Telling: CaseIterable, Sendable {
+        case afterTheKey, withTheKey, withTheKeyAndAfterIt
+
+        var readFollows: Bool { self != .withTheKey }
+    }
+
     struct Box {
         let host: FakeHost
         let place: Place
+        let telling: Telling
 
-        init(_ place: Place = .slack, _ magicKey: MagicKey = .at, actionKey: ActionKey = .enter) {
+        init(_ place: Place = .slack, _ magicKey: MagicKey = .at, actionKey: ActionKey = .enter, telling: Telling = .afterTheKey,
+             toldWithTheKey: Range<Int>? = nil) {
             var config = Config.default
             config.uiLanguage = "en"
             config.provider = .apple
@@ -76,18 +86,22 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
                                            loadSettings: { fixed })
             services.levelOne = { .engine(FakeEngine()) }
             services.programInstalled = { _ in true }
-            (host, self.place) = (FakeHost(services: services), place)
+            (host, self.place, self.telling) = (FakeHost(services: services), place, telling)
             host.app = BlankSelectionAcceptanceTests.slack
             host.focus()
             host.composer.setInputMode(.english)
-            (host.document, host.selection, host.selectionReadsWait) = (place.document, place.selection, true)
-            host.press(magicKey.event, with: context(follows: true))
-            #expect(host.composer.oneAt != nil && host.composer.selectionPending, "the premise: a read goes on")
+            (host.document, host.selection, host.selectionReadsWait) = (place.document, toldWithTheKey ?? place.selection, true)
+            var told = host.context
+            if telling == .afterTheKey { told.selection = nil }
+            told.selectionFollows = telling.readFollows
+            host.selection = place.selection
+            host.press(magicKey.event, with: told)
+            #expect(host.composer.oneAt != nil && host.composer.selectionPending == telling.readFollows, "the premise: \(telling)")
         }
 
-        func context(follows: Bool = false) -> FieldContext {
+        func context() -> FieldContext {
             var told = host.context
-            (told.selection, told.selectionFollows) = (nil, follows)
+            (told.selection, told.selectionFollows) = (nil, false)
             return told
         }
 
@@ -99,8 +113,8 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
         func type(_ text: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
             let start = host.composer.draft
             for character in text { press(character == " " ? FakeHost.space : k(String(character))) }
-            try #require(host.composer.selectionPending && host.composer.draft == start + text, "the premise: the read goes on: \(shown)",
-                         sourceLocation: sourceLocation)
+            try #require(host.composer.selectionPending == telling.readFollows && host.composer.draft == start + text,
+                         "the premise: \(telling): \(shown)", sourceLocation: sourceLocation)
         }
 
         func type(_ text: String, thenEndingTheReadBy ending: Ending, sourceLocation: SourceLocation = #_sourceLocation) throws {
@@ -215,14 +229,16 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
     @Test(arguments: [Ending.gaveUp, .answered])
     func theGearWaitsForTheReadAndThenPutsTheSentenceIn(ending: Ending) async throws {
         try await withInterfaceLanguage("en") {
-            for sentence in Self.sentences {
-                let box = Box()
-                try box.type(sentence)
-                box.clickTheGear()
-                #expect(box.host.composer.selectionPending && box.host.settingsOpened.isEmpty, "\(sentence): the gear didn't wait")
-                #expect(box.host.document == box.place.document && box.host.panel != nil, "\(sentence), while it waits: \(box.shown)")
-                ending.end(box)
-                box.expectHolds("@" + sentence, opening: [nil], sentence)
+            for telling in Telling.allCases where telling.readFollows {
+                for sentence in Self.sentences {
+                    let box = Box(telling: telling), note = "\(sentence), told \(telling)"
+                    try box.type(sentence)
+                    box.clickTheGear()
+                    #expect(box.host.composer.selectionPending && box.host.settingsOpened.isEmpty, "\(note): the gear didn't wait")
+                    #expect(box.host.document == box.place.document && box.host.panel != nil, "\(note), while it waits: \(box.shown)")
+                    ending.end(box)
+                    box.expectHolds("@" + sentence, opening: [nil], note)
+                }
             }
         }
     }
@@ -324,10 +340,13 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
     func whereOnlyBlanksAreSelectedTheWordsGoIn(place: Place) async throws {
         try await withInterfaceLanguage("en") {
             for leaving in Leaving.allCases {
-                let box = Box(place)
-                try box.type("tr hello", thenEndingTheReadBy: .answered)
-                leaving.leave(box)
-                box.expectHolds("@tr hello", "\(leaving)")
+                let read = Box(place), told = Box(place, telling: .withTheKey)
+                try read.type("tr hello", thenEndingTheReadBy: .answered)
+                try told.type("tr hello")
+                for box in [read, told] {
+                    leaving.leave(box)
+                    box.expectHolds("@tr hello", "\(leaving), told \(box.telling)")
+                }
             }
         }
     }
@@ -340,6 +359,54 @@ struct SelectionReadSlacksEmptyBoxAcceptanceTests {
                 try box.type(sentence, thenEndingTheReadBy: .answered)
                 box.clickTheGear()
                 box.expectHolds(magicKey.rawValue + sentence, opening: [nil], sentence)
+            }
+        }
+    }
+
+    @Test(arguments: Place.blanksOfAnApp, MagicKey.allCases)
+    func whereTheBlanksAreToldWithTheMagicKeyTheGearKeepsTheSentence(place: Place, magicKey: MagicKey) async throws {
+        try await withInterfaceLanguage("en") {
+            for sentence in Self.sentences {
+                let box = Box(place, magicKey, telling: .withTheKey)
+                try box.type(sentence)
+                box.clickTheGear()
+                box.expectHolds(magicKey.rawValue + sentence, opening: [nil], sentence)
+            }
+            for word in Self.shortWords {
+                let box = Box(place, magicKey, telling: .withTheKey)
+                try box.type(word)
+                box.clickTheGear()
+                box.expectUntouched(opening: [nil], word)
+            }
+        }
+    }
+
+    @Test(arguments: Place.blanksOfAnApp)
+    func whereAReadFollowsTheToldBlanksAndFindsBlanksTheGearKeepsTheSentence(place: Place) async throws {
+        try await withInterfaceLanguage("en") {
+            for sentence in Self.sentences {
+                let box = Box(place, telling: .withTheKeyAndAfterIt)
+                try box.type(sentence, thenEndingTheReadBy: .answered)
+                box.clickTheGear()
+                box.expectHolds("@" + sentence, opening: [nil], sentence)
+            }
+        }
+    }
+
+    @Test(arguments: [Place(document: "one   two", selection: 6..<9), Place(document: "\nBye", selection: 1..<4)], [false, true])
+    func whereAReadFollowsTheToldBlanksAndFindsAWordTheGearLeavesItAlone(place: Place, clickedAfterTheRead: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let blanks = place.selection.lowerBound == 1 ? 0..<1 : 3..<6
+            for sentence in Self.sentences {
+                let box = Box(place, telling: .withTheKeyAndAfterIt, toldWithTheKey: blanks)
+                try box.type(sentence)
+                if clickedAfterTheRead {
+                    box.host.answerFieldReads()
+                    try #require(box.host.composer.selection?.range == place.selection, "the premise: the word was read: \(box.shown)")
+                }
+                box.clickTheGear()
+                box.host.answerFieldReads()
+                box.expectUntouched(opening: [nil], sentence)
             }
         }
     }
