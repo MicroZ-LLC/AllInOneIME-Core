@@ -8,7 +8,7 @@ extension RimeService {
     static func prepareUserFolder(sharedDataDir: URL, userDataDir: URL, logDir: URL?, openCCDir: URL?) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: userDataDir, withIntermediateDirectories: true)
-        supplyLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir)
+        supplyLuaData(sharedDataDir: sharedDataDir, userDataDir: userDataDir)
         if let openCCDir { supplyOpenCC(from: openCCDir, userDataDir: userDataDir) }
         if let logDir { try fm.createDirectory(at: logDir, withIntermediateDirectories: true) }
         let patch = "default.custom.yaml"
@@ -22,6 +22,26 @@ extension RimeService {
         }
     }
 
+    static func supplyLuaData(sharedDataDir: URL, userDataDir: URL) {
+        supplyLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir)
+        for name in luaDataFiles(sharedDataDir: sharedDataDir) where name != LunarCopy.database {
+            do {
+                try prepareLuaData(name, sharedDataDir: sharedDataDir, userDataDir: userDataDir)
+            } catch {
+                log.error("lua/\(name) not copied into the Rime user folder: \(type(of: error)), \(private: error.localizedDescription)")
+            }
+        }
+    }
+
+    static func luaDataFiles(sharedDataDir: URL) -> [String] {
+        let lua = sharedDataDir.appendingPathComponent(LanguagePackStore.luaFolder, isDirectory: true)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: lua.path)) ?? []
+        return names.sorted().filter { name in
+            !name.hasPrefix(".") && !name.lowercased().hasSuffix(LunarCopy.recordSuffix)
+                && LanguagePackStore.isLuaData(lua.appendingPathComponent(name))
+        }
+    }
+
     static func supplyLunarDatabase(sharedDataDir: URL, userDataDir: URL) {
         do {
             try prepareLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir)
@@ -31,9 +51,14 @@ extension RimeService {
     }
 
     static func prepareLunarDatabase(sharedDataDir: URL, userDataDir: URL) throws {
-        let source = sharedDataDir.appendingPathComponent("lua/lunar.db").resolvingSymlinksInPath()
-        let destination = userDataDir.appendingPathComponent("lua/lunar.db")
-        let record = userDataDir.appendingPathComponent("lua/" + LunarCopy.fileName)
+        try prepareLuaData(LunarCopy.database, sharedDataDir: sharedDataDir, userDataDir: userDataDir)
+    }
+
+    static func prepareLuaData(_ name: String, sharedDataDir: URL, userDataDir: URL) throws {
+        let path = "\(LanguagePackStore.luaFolder)/\(name)"
+        let source = sharedDataDir.appendingPathComponent(path).resolvingSymlinksInPath()
+        let destination = userDataDir.appendingPathComponent(path)
+        let record = userDataDir.appendingPathComponent(path + LunarCopy.recordSuffix)
         let copied = (try? Data(contentsOf: record)).flatMap { try? JSONDecoder().decode(LunarCopy.self, from: $0) }
         let now = try prepareCopy(of: source, to: destination, recorded: copied)
         if let now, now != copied { try JSONEncoder().encode(now).write(to: record, options: .atomic) }
@@ -46,7 +71,7 @@ extension RimeService {
             let present = LunarCopy.Stamp(destination, type: .typeRegular)
             if let copied, present == copied.copy {
                 guard copied.source != shared else { return copied }
-            } else if copied == nil, let present, try Data(contentsOf: destination) == Data(contentsOf: source) {
+            } else if let present, present.size == shared.size, try Data(contentsOf: destination) == Data(contentsOf: source) {
                 return LunarCopy(source: shared, copy: present)
             } else {
                 return copied

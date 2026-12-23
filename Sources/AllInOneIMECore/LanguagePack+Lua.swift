@@ -9,7 +9,12 @@ extension LanguagePackStore {
 
     public static let appLua = ["\(ShapeCode.luaFilter).lua", "\(RemovedCandidates.luaFilter).lua"]
 
-    static let luaData: Set<String> = ["lunar.db", "LICENSE"]
+    static let luaLicense = "LICENSE"
+
+    public static func isLuaData(_ url: URL) -> Bool {
+        let kind = url.pathExtension.lowercased()
+        return !kind.isEmpty && !codeExtensions.contains(kind) && !isCompiledLua(url)
+    }
 
     static func isTop(_ url: URL, of folder: URL) -> Bool {
         let parent = url.deletingLastPathComponent()
@@ -35,8 +40,8 @@ extension LanguagePackStore {
             }
             guard values.isRegularFile == true else { throw LanguagePackError.invalidContent("it has a special file (\(luaFolder)/…/\(name))") }
             let script = url.pathExtension == "lua" && !isCompiledLua(url)
-            guard script || (luaData.contains(name) && isTop(url, of: lua)) else {
-                throw LanguagePackError.invalidContent("\(luaFolder)/ holds only Lua scripts, \(luaData.sorted().joined(separator: " and ")) (\(name))")
+            guard script || ((name == luaLicense || isLuaData(url)) && isTop(url, of: lua)) else {
+                throw LanguagePackError.invalidContent("\(luaFolder)/ holds only Lua scripts and data files (\(name))")
             }
             if values.isExecutable == true { try fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
         }
