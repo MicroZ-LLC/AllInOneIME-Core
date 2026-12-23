@@ -157,7 +157,7 @@ struct AutocompleteTests {
         #expect(Autocomplete.trimmed("Schedule a call.", before: "Please sched") == "ule a call.")
         #expect(Autocomplete.trimmed("documents by Friday.", before: "Sign the docu") == "ments by Friday.")
         #expect(Autocomplete.trimmed("there.", before: "Over there") == nil)
-        #expect(Autocomplete.trimmed("there is more.", before: "Over there") == " there is more.")
+        #expect(Autocomplete.trimmed("there is more.", before: "Over there") == " is more.")
     }
 
     @Test func anEarlierSentenceWrittenAgainIsNotShown() {

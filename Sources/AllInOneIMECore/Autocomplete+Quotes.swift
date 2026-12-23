@@ -29,6 +29,7 @@ extension Autocomplete {
     static let abbreviations: Set<String> = [
         "mr", "mrs", "ms", "dr", "prof", "jr", "sr", "e.g", "i.e", "etc", "vs", "cf", "st", "approx", "inc", "ltd", "nr",
         "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+        "tue", "wed", "thu", "fri", "bzw", "ggf", "inkl", "evtl", "mio", "mme", "sra", "ex", "ave", "mt",
     ]
 
     static func endsWithAbbreviation(_ text: Substring) -> Bool {
@@ -44,6 +45,7 @@ extension Autocomplete {
             return first?.isUppercase != true || (next.count == 1 ? mayGrow : next.prefix(2).allSatisfy(\.isUppercase))
         }
         if endsWithAbbreviation(text) || endsWithInitial(text, before: next, mayGrow: mayGrow) { return true }
+        if word == "p", next == "ex." || mayGrow && "ex.".hasPrefix(next) { return true }
         if wordsBeforeANumber.contains(word) { return first?.isNumber ?? true }
         let month = next.prefix(while: \.isLetter).lowercased()
         return isDayNumber(word) && (first?.isLowercase ?? true || germanMonths.contains { $0 == month || mayGrow && $0.hasPrefix(month) })
@@ -57,7 +59,8 @@ extension Autocomplete {
     private static func isDayNumber(_ word: String) -> Bool { (1...2).contains(word.count) && word.allSatisfy(\.isNumber) }
 
     private static func endsWithInitial(_ text: Substring, before next: Substring, mayGrow: Bool) -> Bool {
-        guard let letter = text.last, letter.isLetter, !letter.isWide, letter.lowercased() != "i" else { return false }
+        guard let letter = text.last, letter.isLetter, !letter.isWide else { return false }
+        if letter.lowercased() == "i", !(next.isEmpty || next.count == 1 && mayGrow || next.count == 2 && next.last == ".") { return false }
         let previous = text.dropLast().split(whereSeparator: \.isWhitespace).last ?? ""
         guard letter.isUppercase || next.isEmpty || next.count == 1 && mayGrow
                 || [next, previous].contains(where: { $0.count == 2 && $0.last == "." }) else { return false }

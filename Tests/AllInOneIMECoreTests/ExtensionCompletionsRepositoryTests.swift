@@ -241,9 +241,12 @@ struct ExtensionCompletionsRepositoryTests {
             let saved = try Config.load(from: url)
             #expect(saved.completionSources.isEmpty)
         }
-        #expect((try? service.set("uiLanguage", to: .string("zh-Hans")).get()) != nil)
-        #expect(service.document().field("extensions.completion." + command.id)?.status == "它的仓库太大，没法检查改动（超过 2,000 个文件或 20 MB）。")
-        #expect((try? service.set("uiLanguage", to: .string("en")).get()) != nil)
+        await withInterfaceLanguage("en") {
+            #expect((try? service.set("uiLanguage", to: .string("zh-Hans")).get()) != nil)
+            let status = service.document().field("extensions.completion." + command.id)?.status
+            #expect(status == "它的仓库太大，没法检查改动（超过 2,000 个文件或 20 MB）。")
+            #expect((try? service.set("uiLanguage", to: .string("en")).get()) != nil)
+        }
         try FileManager.default.removeItem(at: try #require(place.clone).appendingPathComponent("data"))
         try await withInterfaceLanguage("en") {
             let id = "extensions.completion." + command.id

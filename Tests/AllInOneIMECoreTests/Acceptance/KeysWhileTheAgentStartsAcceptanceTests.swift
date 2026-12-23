@@ -74,7 +74,7 @@ struct KeysWhileTheAgentStartsAcceptanceTests {
             }
             for key in Self.keys("@question john") { rig.host.press(key) }
             rig.host.press(FakeHost.enter)
-            let starts = rig.host.settle(timeout: 20) { launcher.isStarting }
+            let starts = rig.host.settle(timeout: Rig.patience) { launcher.isStarting }
             try #require(starts, "the premise: the agent is being started")
             leaving.leave(rig)
             #expect(launcher.isStarting, "leaving the question waited for the agent")
@@ -95,7 +95,7 @@ struct KeysWhileTheAgentStartsAcceptanceTests {
                 rig.end()
             }
             rig.openQuestion()
-            let starts = rig.host.settle(timeout: 20) { launcher.isStarting }
+            let starts = rig.host.settle(timeout: Rig.patience) { launcher.isStarting }
             try #require(starts, "the premise: the agent is warmed up")
             for key in Self.keys("who is john") + [FakeHost.enter] {
                 rig.host.press(key)
@@ -103,7 +103,7 @@ struct KeysWhileTheAgentStartsAcceptanceTests {
                 guard launcher.isStarting else { return }
             }
             launcher.letGo()
-            rig.host.settle(timeout: 20) { rig.fake.last.map { !Rig.sent(to: $0).isEmpty } == true }
+            rig.host.settle(timeout: Rig.patience) { rig.fake.last.map { !Rig.sent(to: $0).isEmpty } == true }
             #expect(rig.fake.processes.map(Rig.sent) == [[.init(text: "who is john")]], "\(launcher.starts) starts")
         }
     }
@@ -114,7 +114,7 @@ struct KeysWhileTheAgentStartsAcceptanceTests {
                 let launcher = Launcher(pace), rig = Rig(fake: launcher.fake, startedBy: launcher)
                 defer { rig.end() }
                 let first = Self.slowest(Self.keys("@question john") + [FakeHost.enter], in: rig)
-                let starts = rig.host.settle(timeout: 20) { launcher.starts > 0 }
+                let starts = rig.host.settle(timeout: Rig.patience) { launcher.starts > 0 }
                 try #require(starts, "the premise: the agent is started")
                 let left = Self.slowest([FakeHost.escape, FakeHost.escape], in: rig)
                 return max(first, left, Self.slowest(Self.keys("@question"), in: rig))

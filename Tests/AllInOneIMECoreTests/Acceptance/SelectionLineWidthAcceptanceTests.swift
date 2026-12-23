@@ -34,8 +34,8 @@ struct SelectionLineWidthAcceptanceTests {
     ]
 
     static let words = [
-        "en": (before: "On the selection: “", after: "” (%@ characters)"),
-        "zh-Hans": (before: "对选中的文字：“", after: "”（%@ 字）"),
+        "en": (before: "On the selection: “", one: "” (1 character)", other: "” (%@ characters)"),
+        "zh-Hans": (before: "对选中的文字：“", one: "”（1 字）", other: "”（%@ 字）"),
     ]
 
     static func columns(_ text: some Sequence<Character>) -> Int { text.reduce(0) { $0 + ($1.isASCII || $1 == "↵" ? 1 : 2) } }
@@ -49,8 +49,8 @@ struct SelectionLineWidthAcceptanceTests {
     }
 
     static func line(showing preview: String, of selection: String, _ language: String) throws -> String {
-        let (before, after) = try #require(words[language])
-        return before + preview + after.replacingOccurrences(of: "%@", with: String(selection.count))
+        let (before, one, other) = try #require(words[language]), count = selection.count
+        return before + preview + (count == 1 ? one : other.replacingOccurrences(of: "%@", with: String(count)))
     }
 
     static func preview(_ selection: String, _ language: String) throws -> String {

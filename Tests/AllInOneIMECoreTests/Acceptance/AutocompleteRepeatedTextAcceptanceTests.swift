@@ -82,6 +82,29 @@ struct AutocompleteRepeatedTextAcceptanceTests {
     @Test(arguments: [Said("嗯。", "这个方案可以。"), Said("好！", "就这么定了。"), Said("啊？", "你说什么？")])
     func aRepeatedSentenceOfOneCharacterIsPassedOver(_ said: Said) async throws { try await Self.expect(said.before, said) }
 
+    static let otherwiseWritten = [
+        (Said("Tomorrow morning works, let’s", "Tomorrow morning works, let's meet at nine."), " meet at nine."),
+        (Said("Tomorrow morning works, let's", "Tomorrow morning works, let’s meet at nine."), " meet at nine."),
+        (Said("i think we should", "I think we should wait until Friday."), " wait until Friday."),
+    ]
+    static let oneWord = [
+        (Said("Thanks", "Thanks for your help!"), " for your help!"), (Said("See you then. Thanks", "thanks for your help!"), " for your help!"),
+        (Said("Tomorrow morning works, let's", "let's 9:30 call."), " 9:30 call."),
+        (Said("Tomorrow morning works, let’s", "let's 9:30 call."), " 9:30 call."),
+        (Said("Please", "Please send me the file."), " send me the file."), (Said("Just", "Just checking in."), " checking in."),
+        (Said("Many", "Many thanks for your help."), " thanks for your help."),
+    ]
+
+    @Test(arguments: otherwiseWritten + oneWord)
+    func aRepeatedEndIsLeftOutAlsoWithAnotherApostropheOrCapitalOrAsOneWord(_ said: Said, _ rest: String) async throws {
+        try await Form.expectHoweverItComes(said.answer, rest, before: said.before)
+    }
+
+    @Test(arguments: [Said("It is very", "very good."), Said("I think that", "that is fine."), Said("It was really", "really good.")])
+    func aWordThatIsOftenSaidTwiceStays(_ said: Said) async throws {
+        try await Form.expectHoweverItComes(said.answer, " " + said.answer, before: said.before)
+    }
+
     @Test func aRepeatedTextInQuotesIsPassedOver() async throws {
         for (said, open, close) in [(Self.repeated[0], "\"", "\""), (Self.repeated[1], "“", "”"), (Self.repeated[3], "「", "」")] {
             for answer in [open + said.before + said.answer + close, open + said.before + close + said.answer] {

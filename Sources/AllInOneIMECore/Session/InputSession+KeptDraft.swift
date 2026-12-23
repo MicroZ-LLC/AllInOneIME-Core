@@ -37,6 +37,7 @@ extension InputSession {
         if keptDraft == nil { perform(composer.leftWhileListening(.focusLost)) }
         if keptDraft == nil {
             composer.leaveSelectionUnread()
+            if composer.dropsCommandDraft || composer.oneAt != nil { composer.typePendingAccent() }
             if composer.waitsForField {
                 composer.modifierChangesMissed()
                 keptDraft = KeptDraft(field: field, since: services.uptime())

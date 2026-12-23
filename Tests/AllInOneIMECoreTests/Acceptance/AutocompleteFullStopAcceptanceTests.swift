@@ -38,7 +38,11 @@ struct AutocompleteFullStopAcceptanceTests {
         Said("Wir treffen uns", " am 5. Mai um 10 Uhr."), Said("Das Fest ist", " am 12. und 13. Juni in Berlin."), Said("Es beginnt", " am 3. März."),
     ]
     static let letterPairs = [Said("Wir treffen uns", " z. B. am Montag."), Said("Das ist", " d. h. erst morgen.")]
-    static let all = [whole, addresses, pauses, names, months, hours, numbered, dates, letterPairs].flatMap { $0 }
+    static let otherLanguages = [
+        Said("Das dauert", " i. d. R. zwei Tage."), Said("Prends un fruit,", " p. ex. une pomme."), Said("Nimm den Bus", " bzw. die Bahn."),
+        Said("Hablé con la", " Sra. López ayer."),
+    ]
+    static let all = [whole, addresses, pauses, names, months, hours, numbered, dates, letterPairs, otherLanguages].flatMap { $0 }
 
     static func tokens(of text: String) -> [String] {
         text.reduce(into: [String]()) { tokens, character in
@@ -92,6 +96,12 @@ struct AutocompleteFullStopAcceptanceTests {
     @Test(arguments: dates + letterPairs)
     func aGermanDateOrAPairOfLettersDoesNotEndTheReading(_ said: Said) async throws {
         try await Self.expectWhole(said)
+    }
+
+    @Test(arguments: otherLanguages)
+    func aShortenedWordOfAnotherLanguageDoesNotEndTheReading(_ said: Said) async throws {
+        try await Self.expectWhole(said)
+        try await Form.expectWhereverAPieceEnds(said.answer, said.answer, before: said.before)
     }
 
     static let twoSentences = [

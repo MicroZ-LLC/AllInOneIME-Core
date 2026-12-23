@@ -3,14 +3,14 @@
 # when a file shrinks; never raised (CI fails a PR that raises a number or adds a file). Make them smaller.
 553 Sources/AllInOneIMECore/AIConfigPreview.swift
 588 Sources/AllInOneIMECore/AWSCredentialResolver.swift
-737 Sources/AllInOneIMECore/Autocomplete.swift
+681 Sources/AllInOneIMECore/Autocomplete.swift
 410 Sources/AllInOneIMECore/ClaudeSession.swift
 973 Sources/AllInOneIMECore/ClaudeSessionManager.swift
 537 Sources/AllInOneIMECore/Command.swift
 2391 Sources/AllInOneIMECore/Composer.swift
 540 Sources/AllInOneIMECore/Config.swift
 682 Sources/AllInOneIMECore/Doctor.swift
-483 Sources/AllInOneIMECore/EnglishWords.swift
+463 Sources/AllInOneIMECore/EnglishWords.swift
 783 Sources/AllInOneIMECore/ExtensionSources.swift
 544 Sources/AllInOneIMECore/ExtensionStore.swift
 622 Sources/AllInOneIMECore/ICloudSync.swift
