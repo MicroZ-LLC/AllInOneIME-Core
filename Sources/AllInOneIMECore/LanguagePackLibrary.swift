@@ -93,25 +93,48 @@ public struct LanguagePackLibrary: Sendable {
 
     @discardableResult
     public func install(_ pack: LanguagePack, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
-        let index = try await fetchIndex()
+        let choice = try choose(pack, in: try await fetchIndex())
+        return try await install(choice.entry, pack: pack, progress: progress)
+    }
+
+    func choose(_ pack: LanguagePack, in index: LanguagePackIndex) throws -> (entry: LanguagePackIndex.Entry, isUpgrade: Bool) {
         guard let entry = newest(pack, in: index) else { throw LanguagePackError.notOffered(pack.id) }
-        if let installed = store.installed(pack) {
-            let order = SemVer.compare(entry.version, installed.version)
-            guard order > 0 || (order == 0 && store.lacksOwnFiles(pack)) else { throw LanguagePackError.noNewerVersion(pack.id) }
-        }
-        return try await install(entry, pack: pack, progress: progress)
+        guard let installed = store.installed(pack) else { return (entry, false) }
+        let order = SemVer.compare(entry.version, installed.version)
+        guard order > 0 || (order == 0 && store.lacksOwnFiles(pack)) else { throw LanguagePackError.noNewerVersion(pack.id) }
+        return (entry, order > 0)
     }
 
     @discardableResult
     public func install(_ entry: LanguagePackIndex.Entry, pack: LanguagePack, replacing installed: LanguagePackRecord? = nil,
                         progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
+        let prepared = try await prepare(entry, pack: pack, progress: progress)
+        defer { prepared.discard() }
+        try Self.stopIfCancelled()
+        if installed != nil, store.installed(pack) == nil { throw LanguagePackError.removed(pack.id) }
+        try store.finish(pack, temporary: prepared.folder, record: prepared.record, replacingOnly: installed != nil)
+        return prepared.record
+    }
+
+    func prepare(_ entry: LanguagePackIndex.Entry, pack: LanguagePack,
+                 progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> PreparedLanguagePack {
         guard entry.id == pack.id else { throw LanguagePackError.invalidEntry(entry.id) }
         let url = try signedIndex.fileURL(of: entry)
         let fm = FileManager.default
         try fm.createDirectory(at: store.directory, withIntermediateDirectories: true)
         let work = store.directory.appendingPathComponent(".\(pack.id).tmp-\(UUID().uuidString)", isDirectory: true)
-        defer { try? fm.removeItem(at: work) }
-        try fm.createDirectory(at: work, withIntermediateDirectories: false)
+        do {
+            try fm.createDirectory(at: work, withIntermediateDirectories: false)
+            return try await prepare(entry, from: url, pack: pack, in: work, progress: progress)
+        } catch {
+            try? fm.removeItem(at: work)
+            throw error
+        }
+    }
+
+    private func prepare(_ entry: LanguagePackIndex.Entry, from url: URL, pack: LanguagePack, in work: URL,
+                         progress: @escaping @Sendable (Double) -> Void) async throws -> PreparedLanguagePack {
+        let fm = FileManager.default
         let archive = work.appendingPathComponent("pack.tar.xz")
         let hash = try await Download.run(url, to: archive, expectedSize: entry.size, configuration: configuration,
                                           allowsLocalHTTP: allowsLocalHTTP, progress: progress)
@@ -127,11 +150,10 @@ public struct LanguagePackLibrary: Sendable {
         guard size <= Self.maxInstalledBytes else { throw LanguagePackError.invalidContent("too large unpacked") }
         let manifest = try? JSONDecoder().decode(LanguagePackManifest.self, from: Data(contentsOf: unpacked.appendingPathComponent("pack.json")))
         guard manifest?.version == entry.version else { throw LanguagePackError.invalidContent("pack.json doesn't match the index") }
+        try LanguagePackStore.validate(unpacked, pack: pack)
+        try pack.readTables(in: unpacked)
         let record = LanguagePackRecord(id: pack.id, version: entry.version, source: .library, sha256: entry.sha256.lowercased())
-        try Self.stopIfCancelled()
-        if installed != nil, store.installed(pack) == nil { throw LanguagePackError.removed(pack.id) }
-        try store.finish(pack, temporary: unpacked, record: record, replacingOnly: installed != nil)
-        return record
+        return PreparedLanguagePack(entry: entry, work: work, folder: unpacked, record: record, unpackedSize: size)
     }
 
     private static func stopIfCancelled() throws {
