@@ -10,9 +10,9 @@
 #     display name, @Test("…"), which the log names by it, is never run again), when a failed test has no
 #     classname, or its classname and name are also those of a test that didn't fail (the results can't say which
 #     one failed; the log names a test without its suite, so the suite is taken from the results), when the run's own
-#     count of its issues, less its warnings and known issues, isn't the number of
-#     failures and errors its results hold (an issue of a suite, or one recorded before its test started, is in no
-#     test's entry, and no retry runs it; python3 reads it: below), or when a failed test's name can't be found again
+#     count of its issues, less its warnings and known issues (added over the test targets that failed, each of which
+#     ends with its own count), isn't the number of failures and errors its results hold (an issue of a suite, or one
+#     recorded before its test started, is in no test's entry, and no retry runs it; python3 reads it: below), or when a failed test's name can't be found again
 #     in `swift test list`. The first run's status is then the result.
 #   - The tests are found in Swift Testing's xUnit results (--xunit-output): a test's suite (`classname`, the module then
 #     its types, "AllInOneIMECoreTests.Outer.Inner") and its function (`name`, "test(_:)"), which `swift test list` names
@@ -22,10 +22,10 @@
 #     anywhere but in a <testsuite> child of the root <testsuites>, or a <testsuite> whose tests and skipped totals,
 #     added, aren't the number of its own <testcase> children, or whose failures or errors total isn't the number of
 #     <failure> or <error> children of those (Swift Testing counts each issue of a test that started), or whose tests'
-#     <failure> and <error> children, all its suites', aren't the issues of the log's one "✘ Test run with … with 4
-#     issues (including 1 warning and 1 known issue)." line less those two kinds, runs nothing again: a retry clears
-#     only the failures the report names): a test failed when its <testcase> has a <failure> or <error> child; text,
-#     CDATA and comments are no evidence.
+#     <failure> and <error> children, all its suites', aren't the issues of the log's "✘ Test run with … with 4
+#     issues (including 1 warning and 1 known issue)." lines (one for each test target that failed), added, less those
+#     two kinds, runs nothing again: a retry clears only the failures the report names): a test failed when its
+#     <testcase> has a <failure> or <error> child; text, CDATA and comments are no evidence.
 #   - Without python3 on PATH (the Linux CI container's) a POSIX sh and awk reader (shell_reader) replaces it, for the
 #     first run's report and the retry's, with the same checks. It is a strict subset reader, a small XML parser of the
 #     forms Swift Testing writes: whatever it doesn't fully understand (a form of valid XML it doesn't read: a
@@ -161,7 +161,7 @@ PY
 # saying why, as for a report that isn't well-formed: nothing is run again, nothing is accepted. It checks what
 # python3's reader checks, in the same words: shared (xml_program's read_xml) well-formedness, no DOCTYPE or entity,
 # a <testcase> only in a <testsuite> child of the root <testsuites>; first (the python reader of the first report)
-# the suites' tests, skipped, failures and errors totals against their own children, the log's one run line
+# the suites' tests, skipped, failures and errors totals against their own children, the log's run lines, added,
 # against the report's <failure> and <error> elements, a failed test's classname and name against the passing
 # tests'; retry the asked tests, each exactly once, finished, with no <failure>, <error> or <skipped> child, no other
 # test, and no suite total above 0 or tests total other than its own <testcase> children.
@@ -468,19 +468,12 @@ function f_end(name,    k, kind) {
     }
     sp--
 }
-function f_final(    k, m, ended, kinds, count, rest, tail, head) {
-    # The run's own count of its issues, on the line that ends a failed run: the one "✘ Test run with … failed after … with
-    # 4 issues (including 1 warning and 1 known issue)." line (see the python3 reader).
-    if (nlog != 1) {
-        for (k = 1; k <= nlog; k++) ended = ended (k > 1 ? " / " : "") logline[k]
-        stop(sprintf("the log has %d \"" MARK " Test run with\" lines, not one that counts its issues: %s", nlog, ended))
-    }
-    ended = logline[1]
-    if (!match(ended, / with [0-9]+ issues?( \(including [0-9]+ warnings?\)| \(including [0-9]+ known issues?\)| \(including [0-9]+ warnings? and [0-9]+ known issues?\))?[.]$/) \
-        || substr(ended, 1, RSTART - 1) !~ ("^" MARK " Test run with .* failed after .*$")) {
-        stop(sprintf("the log has %d \"" MARK " Test run with\" lines, not one that counts its issues: %s", nlog, ended))
-    }
-    tail = substr(ended, RSTART + 6)
+# issues_of(line): the issues that fail (its count less its warnings and known issues) of a line that ends a failed run,
+# "✘ Test run with … failed after … with 4 issues (including 1 warning and 1 known issue)."; "" when it doesn't count them.
+function issues_of(line,    kinds, count, rest, tail) {
+    if (!match(line, / with [0-9]+ issues?( \(including [0-9]+ warnings?\)| \(including [0-9]+ known issues?\)| \(including [0-9]+ warnings? and [0-9]+ known issues?\))?[.]$/) \
+        || substr(line, 1, RSTART - 1) !~ ("^" MARK " Test run with .* failed after .*$")) return ""
+    tail = substr(line, RSTART + 6)
     count = tail + 0
     kinds = 0
     if (index(tail, "(including ") > 0) {
@@ -488,8 +481,23 @@ function f_final(    k, m, ended, kinds, count, rest, tail, head) {
         kinds = rest + 0
         if (rest ~ /^[0-9]+ warnings? and /) { sub(/^[0-9]+ warnings? and /, "", rest); kinds += rest + 0 }
     }
-    if (count - kinds != issues) {
-        stop(sprintf("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's, or before its test started) is run again by no retry", count - kinds, ended, issues))
+    return count - kinds
+}
+function f_final(    k, m, ended, unread, failing, n) {
+    # The run's own count of its issues: the sum of its failed runs' lines, one for each test target that failed, every
+    # one of which must count its issues (see the python3 reader).
+    unread = (nlog == 0)
+    for (k = 1; k <= nlog; k++) {
+        ended = ended (k > 1 ? " / " : "") logline[k]
+        n = issues_of(logline[k])
+        if (n == "") unread = 1
+        failing += n
+    }
+    if (unread) {
+        stop(sprintf("the log has %d \"" MARK " Test run with\" lines, not %s that counts its issues: %s", nlog, (nlog > 1) ? "every one" : "one", ended))
+    }
+    if (failing != issues) {
+        stop(sprintf("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's, or before its test started) is run again by no retry", failing, ended, issues))
     }
     # The results name the failed test's suite (classname): only it is run again. Not told apart where it has none, or
     # where one classname and name both failed and didn't.
@@ -619,8 +627,8 @@ if command -v python3 > /dev/null 2>&1; then
     # suites), one with a <testsuite> whose tests and skipped totals, added, aren't the number of its own <testcase>
     # children (a skipped test is in the second only) or whose failures or errors total isn't the number of <failure>
     # or <error> children of those (one it counts that no test holds would be cleared by no retry), one whose
-    # <failure> and <error> elements aren't the issues the log's run counts (less its warnings and known issues), a
-    # failed test whose classname or name holds a tab or a line break (it couldn't be one line of the list), or a
+    # <failure> and <error> elements aren't the issues the log's failed runs count, added (less their
+    # warnings and known issues), a failed test whose classname or name holds a tab or a line break (it couldn't be one line of the list), or a
     # failed test with no classname or whose classname and name a <testcase> has without failing, says nothing:
     # nothing is run again.
     xml_reader "$results" "$work/first.log" > "$work/failed.tsv" <<'PY' || give_up "the first run's results couldn't be read as XML, or don't say which tests failed"
@@ -684,22 +692,26 @@ read_xml(sys.argv[1], start, end, path)
 # <testcase> holds. Less its warnings and known issues (no <failure> either), it is the number of the report's <failure>
 # and <error> (all its suites'), or something failed that no retry runs. Only that line counts (a test's and a suite's
 # have counts of their own). SwiftPM runs each test target on its own, each run ending with its line (a passed one's
-# "✔ …" or "━ …" has no issue that fails), and puts their results in one report: the one failed run's line is read;
-# none, two (two failed runs, even with the same count), or one whose count isn't digits or names another kind of
-# issue, says nothing.
+# "✔ …" or "━ …" has no issue that fails), and puts their results in one report, a <testsuite> for each: every failed
+# run's line is read, and their counts are added. No such line, or any whose count isn't digits or names another kind
+# of issue, says nothing.
 RUN = re.compile(r"✘ Test run with .* failed after .* with ([0-9]+) issues?"
                  r"(?: \(including ([0-9]+) warnings?\)| \(including ([0-9]+) known issues?\)"
                  r"| \(including ([0-9]+) warnings? and ([0-9]+) known issues?\))?\.")
 with open(sys.argv[2], encoding="utf-8", errors="replace") as f:
     ends = [line.rstrip("\n") for line in f if line.startswith("✘ Test run with ")]
-said = RUN.fullmatch(ends[0]) if len(ends) == 1 else None
-if said is None:
-    say('the log has %d "✘ Test run with" lines, not one that counts its issues: %s' % (len(ends), " / ".join(ends)))
+said = [RUN.fullmatch(line) for line in ends]
+if not said or None in said:
+    say('the log has %d "✘ Test run with" lines, not %s that counts its issues: %s'
+        % (len(ends), "every one" if len(ends) > 1 else "one", " / ".join(ends)))
     sys.exit(1)
-count, *kinds = (int(n or "0") for n in said.groups())
-if count - sum(kinds) != issues:
+failing = 0    # the issues that fail, all the failed runs'
+for run in said:
+    count, *kinds = (int(n or "0") for n in run.groups())
+    failing += count - sum(kinds)
+if failing != issues:
     say("the run had %d issues that fail (%s), its results hold %d <failure> and <error>: one no test holds (a suite's,"
-        " or before its test started) is run again by no retry" % (count - sum(kinds), ends[0], issues))
+        " or before its test started) is run again by no retry" % (failing, " / ".join(ends), issues))
     sys.exit(1)
 # The results name the failed test's suite (classname): only it is run again, also where a test of that name in another
 # suite passed. Not told apart where it has no classname, or where one classname and name both failed and didn't
