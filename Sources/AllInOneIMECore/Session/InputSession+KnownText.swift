@@ -53,7 +53,11 @@ extension InputSession {
         guard mixedSpacingApplies, !context.secure else { return }
         let readable = context.read.contains(.text) && !currentField.textStaysHere && !fieldMayNotBeRead()
         let caret = context.read.contains(.selectedRange) ? context.selectedRange?.lowerBound : nil
-        if !autoLanguage.caretText.saw(text: readable ? context.text?.before : nil, caret: caret) { autoLanguage.mixed.moved() }
+        let text = readable ? context.text?.before : nil
+        if !autoLanguage.caretText.saw(text: text, caret: caret) { autoLanguage.mixed.moved() }
+        guard let text, !text.isEmpty || caret == 0 else { return }
+        setBefore(text)
+        followBefore()
     }
 
     func followOurInsert() {

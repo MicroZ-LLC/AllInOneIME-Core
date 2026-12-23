@@ -245,7 +245,7 @@ extension InputSession {
 
     var knownBefore: String? { autoLanguage.before }
 
-    private func setBefore(_ text: String?) {
+    func setBefore(_ text: String?) {
         autoLanguage.before = text.map { String($0.suffix(AutoLanguage.scanned)) }
     }
 
