@@ -99,7 +99,7 @@ extension Autocomplete {
         return tail.dropLast(length).last?.last.map { !$0.isLetter && !$0.isNumber } ?? true
     }
 
-    private static let doubled: Set<String> = ["that", "very", "really", "much", "many", "long", "more", "over", "again", "never", "same", "just", "please"]
+    private static let doubled: Set<String> = ["that", "very", "really", "much", "long", "over", "again", "never"]
 
     static func behindRepeatedLines(_ text: String, before: String) -> String {
         let said = text.drop(while: \.isWhitespace), rest = said.contains(where: \.isNewline) ? droppingEcho(String(said), before: before) : text
