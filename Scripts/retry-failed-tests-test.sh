@@ -36,7 +36,10 @@
 #   issues-test.sh    the run's own issue count ("✘ Test run with … with 2 issues (including 1 warning)."), less its
 #                     warnings and known issues, is the number of the report's <failure> and <error> elements, or no
 #                     retry clears its failure: an issue recorded for a suite, or before a test started, is in no entry;
-#                     a count that can't be read, or two run lines that differ, say nothing ("issues:")
+#                     a count that can't be read says nothing ("issues:")
+#   two-bundles-test.sh  each test bundle's failed run has its own line: every one counts its issues and their sum is
+#                     the report's, or nothing is run again; the limit is the whole run's, and the retry over two
+#                     bundles, a <testsuite> each, is judged as one is ("two bundles:")
 # Second pass: every test above except python-test.sh and python-retry-test.sh (about python3 itself) runs again with
 # RETRY_TEST_NO_PYTHON=1 (harness.sh: a PATH without python3, lines tagged "[no python3]"). Without python3 a shell
 # reader replaces it for both reports with the same checks: every case that keeps the first run's failure or refuses a
@@ -49,7 +52,7 @@ failed=""
 for test in "$here"/retry-failed-tests-test/*-test.sh; do
     "$test" || failed="$failed ${test##*/}"
 done
-for test in gate xml evidence write list runs first-run agree same-name outcomes issues skipped; do
+for test in gate xml evidence write list runs first-run agree same-name outcomes issues skipped two-bundles; do
     RETRY_TEST_NO_PYTHON=1 "$here/retry-failed-tests-test/$test-test.sh" || failed="$failed $test-test.sh(no python3)"
 done
 [ -z "$failed" ] || { echo "retry-failed-tests-test: failed:$failed"; exit 1; }

@@ -11,8 +11,8 @@
 # warning(s) and K known issue(s))"; neither a warning nor a known issue is a <failure> (the real runs below). So
 # N - W - K must be the number of <failure> and <error> elements of the report's tests (all its suites'), or something
 # went wrong that no retry runs: the first run's status stands. A run's line whose count can't be read (left out, not
-# digits, a kind of issue Swift Testing doesn't name) says nothing, and nor does a log that ends the run twice with
-# different counts ("issues:"). Every test run alone passes here, so only the first run's evidence can keep the
+# digits, a kind of issue Swift Testing doesn't name) says nothing; of a log that ends more than one failed run (one a
+# test bundle: two-bundles-test.sh), every line counts, and their sum must be the report's ("issues:"). Every test run alone passes here, so only the first run's evidence can keep the
 # failure. The controls, counts that do account for the report, are run again and pass.
 set -eu
 . "$(dirname "$0")/harness.sh"
@@ -62,7 +62,7 @@ ends both-kinds "$fail_a
 $fail_c" "$(run_says '3 issues (including 1 warning and 1 known issue)')" "$(line 'a()')" "$(line 'c()')"
 kept "issues: 3 issues (including 1 warning and 1 known issue), two <failure> (a(), c()): 1 failing issue, 2 held (taking off one kind only gives 2), not cleared"
 
-# MARK: - A run's line whose count can't be read, or two of them: not cleared
+# MARK: - A run's line whose count can't be read, or two whose sum isn't the report's: not cleared
 
 ends no-count "$passes
 $fail_a" '✘ Test run with 4 tests in 2 suites failed after 1 seconds.' "$(line 'a()')"
@@ -79,26 +79,26 @@ kept "issues: 2 issues (including 1 deferred issue, a kind Swift Testing doesn't
 ends ended-twice "$passes
 $fail_a" "$(run_says '1 issue')
 $(run_says '2 issues')" "$(line 'a()')"
-kept "issues: the log ends the run twice, with 1 issue (the report's one <failure>) then 2: not cleared"
+kept "issues: two run lines, 1 issue (the report's one <failure>) then 2: 3 failing issues, 1 held, not cleared"
 
 ends ended-twice-last "$passes
 $fail_a" "$(run_says '2 issues')
 $(run_says '1 issue')" "$(line 'a()')"
-kept "issues: the log ends the run twice, with 2 issues then 1 (the report's one <failure>): not cleared"
+kept "issues: two run lines, 2 issues then 1 (the report's one <failure>): 3 failing issues, 1 held, not cleared"
 
 # A second run line behind a carriage return (a progress line the run overwrote) is a line python3 reads (it opens the log
-# with universal newlines: "\r" ends a line): the log ends the run twice, and the first run's failure stands, with or
-# without python3 (a reader that splits on "\n" only sees one run line and clears a()).
+# with universal newlines: "\r" ends a line): its issue is added, one more than the report holds, and the first
+# run's failure stands, with or without python3 (a reader that splits on "\n" only sees one run line and clears a()).
 cr=$(printf '\r')
 ends carriage-return "$passes
 $fail_a" "$(run_says '1 issue')
 progress${cr}$(run_says '1 issue')" "$(line 'a()')"
-kept "issues: the log ends the run with 1 issue (the report's one <failure>) and, after a carriage return, again with 1 issue: two run lines, not cleared"
+kept "issues: the log ends the run with 1 issue (the report's one <failure>) and, after a carriage return, again with 1 issue: 2 failing issues, 1 held, not cleared"
 
 ends carriage-return-other "$passes
 $fail_a" "$(run_says '1 issue')
 progress${cr}✘ Test run with 9 tests in 1 suite failed after 1.0 seconds with 1 issue." "$(line 'a()')"
-kept "issues: the log ends the run with 1 issue and, after a carriage return, with 9 tests and 1 issue: two run lines, not cleared"
+kept "issues: the log ends the run with 1 issue and, after a carriage return, with 9 tests and 1 issue: 2 failing issues, 1 held, not cleared"
 
 # MARK: - Real runs: an issue no <testcase> holds
 
