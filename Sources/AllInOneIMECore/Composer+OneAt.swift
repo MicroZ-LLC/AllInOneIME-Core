@@ -115,8 +115,22 @@ extension Composer {
 
     func openSettings() -> [Effect] {
         guard oneAt != nil else { return [] }
-        return doOneAt(.command(.settings), run: true)
+        guard selection == nil, !selectionUnread, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
+        guard !selectionPending else {
+            parkedForSelection = nil
+            parkForSelection(.settings)
+            return []
+        }
+        return finishOneAsTyped() + [.openSettings, used(.settings)]
     }
+
+    private var oneAtHoldsSentence: Bool {
+        let text = (oneAt?.text ?? "").trimmingCharacters(in: .whitespaces)
+        let letters = engineState.isComposing ? engine?.rawInput.count ?? 0 : 0
+        return max(text.count, letters) > Self.oneAtShortText || text.contains(where: \.isWhitespace)
+    }
+
+    private static let oneAtShortText = 8
 
     func oneAtReset() {
         oneAtHighlight = 0
@@ -317,8 +331,8 @@ extension Composer {
     }
 
     func finishOneAsTyped() -> [Effect] {
-        var text = typedByUser(draft)
-        if let engine, engine.snapshot().isComposing { text += engine.rawInput }
+        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.rawInput) }
+        let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)
     }
 

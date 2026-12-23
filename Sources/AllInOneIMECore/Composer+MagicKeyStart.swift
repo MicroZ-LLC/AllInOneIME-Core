@@ -15,6 +15,7 @@ extension Composer {
         selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
         selectionPending = selection == nil && selectionFollows()
         parkedForSelection = nil
+        selectionUnread = selection == nil && selectionUntold()
         draft = commandTrigger
         paletteHighlight = 0
         oneAtReset()
@@ -27,6 +28,10 @@ extension Composer {
     var draftStartsWithTrigger: Bool { draft.hasPrefix(commandTrigger) && (commandTriggerOn || draftOpenedByChord) }
 
     var opensOnChord: Bool { !isLevelTwo && draft.isEmpty && voice == .off }
+
+    func isIdleMagicChord(_ event: KeyEvent) -> Bool {
+        !opensOnChord && magicChord?.matches(event, roles: modifierRoles) == true && !isActionKey(event)
+    }
 
     func handleMagicChord(_ event: KeyEvent) -> Response? {
         guard let chord = magicChord, chord.matches(event, roles: modifierRoles) else { return nil }
