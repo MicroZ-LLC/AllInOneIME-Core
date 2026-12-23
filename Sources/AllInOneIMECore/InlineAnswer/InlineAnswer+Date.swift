@@ -48,9 +48,6 @@ extension InlineAnswer {
 
     private static let englishOneSpan = ["day": 1, "week": 7]
     private static let englishSpans = ["days": 1, "weeks": 7]
-    private static let englishNumbers: [String: Int] = [
-        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-    ]
 
     private static let englishDaysAfterIn = DayPhrase { line, _, _ in
         guard let days = takeEnglishSpan(&line), line.skipSpaces(), line.take(longestOf: ["in"]) != nil, line.startsWord else { return nil }
@@ -66,13 +63,8 @@ extension InlineAnswer {
         let isPlural = line.last?.lowercased() == "s"
         let spans = isPlural ? englishSpans : englishOneSpan
         guard let span = line.take(longestOf: spans.keys).flatMap({ spans[$0] }), line.skipSpaces(),
-              let count = takeEnglishCount(&line), isPlural == (count > 1) else { return nil }
+              let count = line.takeWhole(farthest), isPlural == (count > 1) else { return nil }
         return count * span
-    }
-
-    private static func takeEnglishCount(_ line: inout InlineAnswerLine) -> Int? {
-        guard let word = line.take(longestOf: englishNumbers.keys) else { return line.takeWhole(farthest) }
-        return line.startsWord ? englishNumbers[word] : nil
     }
 
     private static func written(_ day: Date, in wording: Wording, thisYear today: Date, _ calendar: Calendar) -> String {
