@@ -1,12 +1,22 @@
 import Foundation
 
 extension InputSession {
+    func settingsChanged() {
+        let (target, places) = (composer.continueTarget, composer.handoffShown)
+        settings(app: nil)
+        suggestionsSettingsChanged()
+        guard composer.isQuestionChat, composer.phase == .choosing,
+              composer.continueTarget != target || composer.handoffShown != places else { return }
+        showPanel()
+    }
+
     func applyChatSettings(_ config: Config) {
         let installed = services.agentInstalled
         let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
         let sessionAgent = config.questionSessionAgent
         composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
         composer.questionSessionAgent = sessionAgent ?? .claude
+        composer.sessionAgentMissing = sessionAgent?.agentKind.map { !installed($0, config.agentCommand) } ?? false
         composer.handoffChoices = composer.questionSession ? ChatHandoff.withSession(choices, agent: sessionAgent ?? .claude) : choices
         composer.pickedAgent = installed(config.agent, config.agentCommand) ? config.agent : nil
         composer.providerContinue = providerContinue(config)

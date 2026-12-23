@@ -243,7 +243,7 @@ public final class Composer {
     private var refineID: Int?
     public internal(set) var refineError: String?
 
-    public var questionSession = false
+    public var questionSession = false, sessionAgentMissing = false
     public var questionSessionAgent = SessionAgent.claude
     public var handoffChoices = ChatHandoff.defaultChoices(picked: .claude, installed: { _ in false })
     public var pickedAgent: AgentKind?
