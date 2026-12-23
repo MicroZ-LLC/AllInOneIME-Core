@@ -115,8 +115,18 @@ extension Composer {
 
     func openSettings() -> [Effect] {
         guard oneAt != nil else { return [] }
-        return doOneAt(.command(.settings), run: true)
+        guard selection == nil, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
+        return finishOneAsTyped() + [.openSettings, used(.settings)]
     }
+
+    private var oneAtHoldsSentence: Bool {
+        var text = oneAt?.text ?? ""
+        if let engine, engineState.isComposing { text += engine.rawInput }
+        text = text.trimmingCharacters(in: .whitespaces)
+        return text.count > Self.oneAtShortText || text.contains(where: \.isWhitespace)
+    }
+
+    private static let oneAtShortText = 8
 
     func oneAtReset() {
         oneAtHighlight = 0

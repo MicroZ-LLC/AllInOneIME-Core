@@ -1464,53 +1464,6 @@
         }
       }
     },
-    "%@ may use %@." : {
-      "comment" : "%@可能占用了 %@。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ nutzt %2$@ vielleicht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puede que %1$@ use %2$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ utilise peut-être %2$@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ は %1$@ が使っている可能性があります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@에서 %2$@ 키를 쓰고 있을 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ talvez use %2$@."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@可能佔用了 %2$@。"
-          }
-        }
-      }
-    },
     ", " : {
       "comment" : "、",
       "localizations" : {
@@ -7308,6 +7261,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 %@ 列出最近複製的文字，選一條就放進去；⇧↓ ⇧↑ 多選，%@ 一行一條放進去。只記文字，只存在這台 Mac 上，密碼管理器標成隱藏的內容不記。關掉後 %@ 和以前一樣。"
+          }
+        }
+      }
+    },
+    "%@ may use %@." : {
+      "comment" : "%@可能占用了 %@。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ nutzt %2$@ vielleicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que %1$@ use %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ utilise peut-être %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ は %1$@ が使っている可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@에서 %2$@ 키를 쓰고 있을 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ talvez use %2$@."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@可能佔用了 %2$@。"
           }
         }
       }
@@ -47124,6 +47124,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再按 %@ 即停止 · Esc 取消"
+          }
+        }
+      }
+    },
+    "Press %@ and type the name to use one. The presets can be renamed and edited too, and added back once removed." : {
+      "comment" : "按 %@ 再打名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke %@ und tippe den Namen, um einen zu verwenden. Auch die Vorgaben lassen sich umbenennen und bearbeiten und nach dem Entfernen wieder hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ y escribe el nombre para usar uno. Los predefinidos también se pueden renombrar y editar, y volver a añadir después de quitarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur %@ et tapez le nom pour en utiliser une. Les préréglages peuvent aussi être renommés et modifiés, et rajoutés une fois retirés."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を押して名前を入力すると使えます。プリセットも名前やプロンプトを変えられ、削除しても追加し直せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 누르고 이름을 입력해 사용하세요. 프리셋도 이름과 프롬프트를 바꿀 수 있고, 제거한 뒤 다시 추가할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ e digite o nome para usar um. As predefinições também podem ser renomeadas e editadas, e adicionadas de volta depois de removidas."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@ 再輸入名稱使用。預設的也可以修改名稱和提示詞，移除後還能加回來。"
           }
         }
       }
