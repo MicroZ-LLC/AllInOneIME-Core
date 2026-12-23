@@ -210,6 +210,7 @@ public final class TextReplacementsEngine: PinyinEngine {
 
     public func setRemovedCandidates(_ texts: [String]) { base.setRemovedCandidates(texts) }
     public func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
+    public func forgetTypedDigit() { base.forgetTypedDigit() }
 }
 
 enum PickKeys: Equatable {

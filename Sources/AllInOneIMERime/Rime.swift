@@ -289,8 +289,9 @@ public final class RimeSession: PinyinEngine {
 
     private var unlearned = ""
     private var shiftTap = false
+    var typedDigit = false
 
-    public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
+    func process(_ keycode: Int32, mask: Int32) -> Bool {
         guard enter() else { return false }
         defer { leave() }
         let shift = keycode == RimeKey.shiftL || keycode == RimeKey.shiftR
@@ -328,10 +329,6 @@ public final class RimeSession: PinyinEngine {
         if !editing, !zhuyin, let after = composition(), after.isConfirmed { put(after.preview) }
         return handled
     }
-
-    static let editingKeys: Set<Int32> = [RimeKey.backSpace, RimeKey.delete, RimeKey.escape, RimeKey.left, RimeKey.right,
-                                          RimeKey.up, RimeKey.down, RimeKey.home, RimeKey.end, RimeKey.pageUp,
-                                          RimeKey.pageDown, RimeKey.tab, RimeKey.shiftL, RimeKey.shiftR]
 
     private func put(_ text: String) {
         unlearned += text

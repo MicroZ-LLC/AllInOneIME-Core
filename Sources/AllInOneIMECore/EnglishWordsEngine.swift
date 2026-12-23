@@ -430,4 +430,5 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     public func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
+    public func forgetTypedDigit() { base.forgetTypedDigit() }
 }

@@ -2,11 +2,14 @@ import Foundation
 
 extension Composer {
     func handleDigitPunctuation(_ event: KeyEvent, composing: Bool) -> Response? {
-        guard !composing, draft.isEmpty, !isLevelTwo, voice == .off,
+        guard !composing, !isLevelTwo, voice == .off,
               input == .language(.chinese), !typesZhuyin,
               event.modifiers.subtracting([.capsLock, .shift]).subtracting(.sides).isEmpty,
-              let mark = event.printableText, [".", ",", ":"].contains(mark),
-              let before = characterBeforeCaret(), before >= "0", before <= "9" else { return nil }
-        return .consumed([.commit(mark)])
+              let mark = event.printableText, [".", ",", ":"].contains(mark) else { return nil }
+        guard let before = draft.isEmpty ? characterBeforeCaret() : beforeCursor.last, before >= "0", before <= "9" else {
+            engine?.forgetTypedDigit()
+            return nil
+        }
+        return draft.isEmpty ? .consumed([.commit(mark)]) : nil
     }
 }
