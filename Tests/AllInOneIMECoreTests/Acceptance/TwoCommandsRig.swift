@@ -100,10 +100,12 @@ struct TwoCommandsRig {
               requests: rig.requests, notice: host.noticeAlone)
     }
 
-    func select() {
+    var hint: String? { if case let .hint(text)? = host.panel?.status { text } else { nil } }
+
+    func select(_ text: String = TwoCommandsRig.selected) {
         let start = Self.around.before.utf16.count
-        host.document = Self.documentWithSelection
-        host.selection = start..<start + Self.selected.utf16.count
+        host.document = Self.around.before + text + Self.around.after
+        host.selection = start..<start + text.utf16.count
     }
 
     func type(_ text: String) { for character in text { host.press(Self.key(character)) } }
@@ -122,7 +124,7 @@ struct TwoCommandsRig {
     }
 
     func settleRequest() {
-        host.settle(timeout: 5) { if case .translating = composer.phase { false } else { true } }
+        host.settle { if case .translating = composer.phase { false } else { true } }
     }
 
     func ask(_ request: String, answering versions: [String] = TwoCommandsRig.versions) throws {
