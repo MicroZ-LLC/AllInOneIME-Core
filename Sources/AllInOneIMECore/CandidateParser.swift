@@ -55,12 +55,12 @@ public enum CandidateParser {
 
     public static func parse(
         _ raw: String, isFinal: Bool, output: OutputLanguage? = .english, translations languages: [OutputLanguage] = [],
-        maxVersions: Int = 3
+        maxVersions: Int = 3, ofOneLine: Bool = true
     ) -> ConversionResult {
         let lines = raw.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
-        let (tagged, untagged) = read(lines, isFinal: isFinal, output: output, translations: languages)
+        let (tagged, untagged) = read(lines, isFinal: isFinal, output: output, translations: languages, ofOneLine: ofOneLine)
         var versions: [CandidateLine] = []
         var rewrites: [Rewrite] = []
         var translations: [Translation] = []
@@ -98,7 +98,7 @@ public enum CandidateParser {
         return ConversionResult(versions: Array(versions.prefix(maxVersions)), translations: translations, rewrites: rewrites)
     }
 
-    private static func read(_ lines: [String], isFinal: Bool, output: OutputLanguage?, translations: [OutputLanguage])
+    private static func read(_ lines: [String], isFinal: Bool, output: OutputLanguage?, translations: [OutputLanguage], ofOneLine: Bool)
         -> (tagged: [(tag: Tag, lines: [String])], untagged: [String]) {
         var tagged: [(tag: Tag, lines: [String])] = [], untagged: [String] = []
         for (index, raw) in lines.enumerated() {
@@ -107,7 +107,7 @@ public enum CandidateParser {
             guard !line.isEmpty, !line.hasPrefix("```"), !AnswerLines.isSeparator(trimmed) else { continue }
             if let (tag, body) = splitTag(line, output: output, translations: translations) {
                 tagged.append((tag, [body]))
-            } else if (isFinal || index < lines.count - 1) && !(isUnknownTag(line) && holdsOneText(tagged.last?.lines)) {
+            } else if (isFinal || index < lines.count - 1) && !(ofOneLine && isUnknownTag(line) && holdsOneText(tagged.last?.lines)) {
                 if tagged.isEmpty { untagged.append(line) } else { tagged[tagged.count - 1].lines.append(trimmed) }
             }
         }
