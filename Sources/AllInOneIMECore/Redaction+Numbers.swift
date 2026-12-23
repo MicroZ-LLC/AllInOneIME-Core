@@ -12,7 +12,7 @@ extension Redaction {
         #"1[3-9][0-9](?:"# + gap + #"?[0-9]{4}){2}"#,
         #"0[0-9]{1,4}"# + gap + #"[0-9]{3,4}"# + gap + #"?[0-9]{3,4}"#,
     ].compactMap { try? NSRegularExpression(pattern: beforeAPhone + $0 + #"(?![0-9]|[.\-][0-9])"#) }
-    private static let beforeAPhone = #"(?<![A-Za-z0-9+])(?:(?<![_.#/\-])|(?<=[0-9]{4}/)|(?<=(?:[.\p{Pe}\p{Pf}\p{M}\p{Nl}]|[^\P{L}A-Za-z]|"#
+    private static let beforeAPhone = #"(?<![A-Za-z0-9+])(?:(?<![_.#/\-])|(?<=[0-9]{4}/)|(?<=(?:[.\p{Pe}\p{Pf}\p{M}\p{Han}]|[^\P{L}A-Za-z]|"#
         + #"(?i:tel|phone|mobile|mob|cell|fax|hp))[_.#/\-]))"#
 
     private static let moment = try? NSRegularExpression(pattern: {
