@@ -76,25 +76,30 @@ extension Autocomplete {
 
     private static func behindTheEcho(_ told: String, before: String) -> String? {
         let text = String(told.drop(while: \.isWhitespace)), said = withoutOpeningQuote(text[...])
-        if !said.isEmpty, before.suffix(200).contains(said) { return nil }
+        if !said.isEmpty, before.suffix(200).map(folded).joined().contains(said.map(folded).joined()) { return nil }
         let rest = droppingEcho(text, before: before)
         return rest.count < text.count ? String(rest.drop(while: \.isWhitespace)) : text
     }
 
     static func droppingEcho(_ line: String, before: String) -> String {
-        let answer = line.drop { $0 == " " }, candidate = withoutOpeningQuote(answer), tail = before.suffix(200)
-        guard tail.contains(candidate.prefix(2)) else { return line }
-        var length = min(candidate.count, tail.count)
-        while length > 0 {
-            let prefix = candidate.prefix(length)
-            let enough = prefix.count >= 8 || prefix.filter(\.isWide).count >= 3 || prefix.count == 2 && prefix.last.map("。！？".contains) == true
-            if enough, tail.hasSuffix(prefix) {
-                return String(answer.count == candidate.count ? candidate.dropFirst(length) : withoutClosingQuote(candidate.dropFirst(length)))
-            }
-            length -= 1
-        }
-        return line
+        let answer = line.drop { $0 == " " }, candidate = withoutOpeningQuote(answer)
+        let tail = before.suffix(200).map(folded), said = candidate.prefix(tail.count).map(folded)
+        guard let length = (1...max(1, said.count)).reversed().first(where: { isEcho(said, $0, of: tail, next: candidate.dropFirst($0).first) })
+        else { return line }
+        return String(answer.count == candidate.count ? candidate.dropFirst(length) : withoutClosingQuote(candidate.dropFirst(length)))
     }
+
+    private static func folded(_ character: Character) -> String { character == "’" ? "'" : character.lowercased() }
+
+    private static func isEcho(_ said: [String], _ length: Int, of tail: [String], next: Character?) -> Bool {
+        guard length <= said.count, tail.suffix(length).elementsEqual(said.prefix(length)) else { return false }
+        let text = said.prefix(length).joined()
+        if length >= 8 || text.filter(\.isWide).count >= 3 || length == 2 && text.last.map("。！？".contains) == true { return true }
+        guard length >= 4, next == " ", text.allSatisfy({ $0.isASCII && $0.isLetter || $0 == "'" }), !doubled.contains(text) else { return false }
+        return tail.dropLast(length).last?.last.map { !$0.isLetter && !$0.isNumber } ?? true
+    }
+
+    private static let doubled: Set<String> = ["that", "very", "really", "much", "many", "long", "more", "over", "again", "never", "same", "just", "please"]
 
     static func behindRepeatedLines(_ text: String, before: String) -> String {
         let said = text.drop(while: \.isWhitespace), rest = said.contains(where: \.isNewline) ? droppingEcho(String(said), before: before) : text

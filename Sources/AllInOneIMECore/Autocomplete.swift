@@ -170,42 +170,6 @@ public enum Autocomplete {
 
     static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
 
-    static func needsSpace(_ line: String, before: String) -> Bool {
-        guard let last = before.last, let next = line.first, next.isASCII && (next.isLetter || next.isNumber) || next.isCurrencySymbol
-        else { return false }
-        let start = String(line.prefix { $0.isASCII && $0.isLetter }).lowercased()
-        if last.isASCII, last.isLetter {
-            let end = lastWord(before).lowercased()
-            guard !start.isEmpty else { return end.count > 1 && isWord(end) || endsWithContraction(before) }
-            return !isWord(end + start) && (isWord(end) || endsWithContraction(before))
-        }
-        let afterDigit = before.dropLast().last?.isNumber == true
-        switch last {
-        case ",", ";", ":": return !(afterDigit && next.isNumber)
-        case "!", "?", "…": return true
-        case ".":
-            if afterDigit && next.isNumber { return false }
-            return next.isUppercase || next.isNumber || next.isCurrencySymbol || endsWithAbbreviation(before.dropLast()) || before.hasSuffix("...")
-        default:
-            return last.isNumber && isWord(start) && !unitsAfterNumbers.contains(start)
-        }
-    }
-
-    static let shortWords: Set<String> = [
-        "a", "i", "am", "an", "as", "at", "be", "by", "do", "go", "he", "hi", "if", "in", "is", "it", "me", "my", "no", "of",
-        "oh", "ok", "on", "or", "so", "to", "up", "us", "we",
-    ]
-
-    static let unitsAfterNumbers: Set<String> = ["a", "am"]
-
-    static func endsWithContraction(_ text: String) -> Bool {
-        let end = lastWord(text)
-        let rest = text.dropLast(end.count)
-        guard ["s", "t", "d", "m", "ll", "re", "ve"].contains(end.lowercased()), let mark = rest.last, mark == "'" || mark == "’"
-        else { return false }
-        return rest.dropLast().last?.isLetter == true
-    }
-
     static func cut(_ text: String) -> String {
         var out = text
         if let end = sentenceEnd(in: out) { out = String(out[..<end]) }
@@ -317,29 +281,6 @@ public enum Autocomplete {
         return first.isWide || !(previous.isLetter || previous.isNumber)
     }
 
-    static func droppingUnfinishedWord(_ line: String, before: String) -> String {
-        let typed = lastWord(before).lowercased(), said = line.lowercased()
-        guard !typed.isEmpty, !isWord(typed) else { return line }
-        if said.hasPrefix(typed) { return String(line.dropFirst(typed.count)) }
-        let next = String(said.prefix { $0.isASCII && $0.isLetter })
-        guard !next.isEmpty, !isWord(typed + next) else { return line }
-        let overlap = (1..<typed.count).reversed().first { count in
-            next.count > count && next.hasPrefix(typed.suffix(count)) && isWord(String(typed.dropLast(count)) + next)
-        }
-        return overlap.map { String(line.dropFirst($0)) } ?? line
-    }
-
-    static func gluesAWordOn(_ line: String, before: String, after: String = "") -> Bool {
-        let typed = lastWord(before), next = String(line.prefix { $0.isASCII && $0.isLetter })
-        guard let last = typed.last, let first = next.first else { return false }
-        let (end, start) = (typed.lowercased(), next.lowercased())
-        if isWord(end + start) || isWord(end) || endsWithContraction(before) { return false }
-        if last.isLowercase && first.isUppercase { return true }
-        if isWord(start) { return true }
-        let field = before.dropLast(typed.count) + " " + after
-        return field.split { !($0.isASCII && $0.isLetter) }.contains { $0.lowercased() == start }
-    }
-
     static func lastWord(_ text: String) -> String {
         String(text.reversed().prefix { $0.isASCII && $0.isLetter }.reversed())
     }
@@ -348,10 +289,6 @@ public enum Autocomplete {
         var words = text.split { !($0.isASCII && $0.isLetter) }.map { $0.lowercased() }
         if let last = text.last, last.isASCII, last.isLetter { words.removeLast() }
         return words.isEmpty || words.filter(isWord).count * 2 >= words.count
-    }
-
-    static func isWord(_ word: String) -> Bool {
-        shortWords.contains(word) || RedactionWords.isEnglish(word)
     }
 
     public enum TabUse: Equatable, Sendable {
