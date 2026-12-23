@@ -97,4 +97,11 @@ extension ICloudSync.Entry {
     }
 
     var isFromAnOlderVersion: Bool { olderUploads == nil }
+
+    var mayBeJoinedAgain: Bool { isFromAnOlderVersion && (stamp.isJoining || base == nil) }
+
+    var joinedUpload: ICloudSync.Stamp? {
+        if isFromAnOlderVersion { return mayBeJoinedAgain ? agreedStamp : nil }
+        return stamp.isJoining ? nil : base
+    }
 }

@@ -24,7 +24,7 @@ extension ICloudSync {
         var ownChange: Entry { Entry(value: value, stamp: newStamp(at: min(changedAt ?? now, now)), base: baseForOlderVersions) }
 
         private var baseForOlderVersions: Stamp? {
-            guard let record, record.stamp.by != mac, record.isFromAnOlderVersion, record.stamp.isJoining || record.base == nil else { return nil }
+            guard let record, record.stamp.by != mac, record.mayBeJoinedAgain else { return nil }
             return record.agreedStamp
         }
 
@@ -48,7 +48,8 @@ extension ICloudSync {
         } else if theirs.stamp.isJoining, sides.record != nil {
             return
         } else if sides.hasSeen(theirs.stamp) {
-            let mine = sides.record.flatMap { sides.isUnchangedHere && !$0.stamp.isJoining ? $0 : nil } ?? sides.ownChange
+            let mine = sides.record.flatMap { sides.isUnchangedHere && !$0.stamp.isJoining && $0.stamp > theirs.stamp ? $0 : nil }
+                ?? sides.ownChange
             plan.setJargon(record: mine, outgoing: mine)
         } else if let record = sides.record, sides.isUnchangedHere, theirs.contains(record.asUploaded) {
             plan.setJargon(record: theirs, incoming: theirs, kept: record)

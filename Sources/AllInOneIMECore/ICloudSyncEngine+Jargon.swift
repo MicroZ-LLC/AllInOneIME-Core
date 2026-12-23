@@ -96,7 +96,7 @@ extension ICloudSyncEngine {
                 (plan.entries[key], plan.outgoing[key], run.out) = (merging ? entry : planned, nil, nil)
                 return
             }
-            let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: sides.newStamp(at: sides.now))
+            let mine = ICloudSync.Entry(value: ICloudSync.fileValue(list), stamp: sides.newStamp(at: sides.now), base: entry.joinedUpload)
             plan.entries[key] = plan.provisional.contains(key) ? mine.provisional(on: sides.mac) : mine
             (plan.outgoing[key], run.out) = (mine, list)
         }
