@@ -139,6 +139,12 @@ public struct ICloudSyncEngine: @unchecked Sendable {
                                    ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
         Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
                                 changedAt: dates.config)
+        let jargonSides = ICloudSync.JargonSides(value: local[ICloudSync.jargonKey], record: known[ICloudSync.jargonKey],
+                                                 theirs: theirs?[ICloudSync.jargonKey],
+                                                 versions: agreedJargon(with: known[ICloudSync.jargonKey]), mac: state.macID, now: now,
+                                                 changedAt: modes[.jargon] == .rejoining ? nil : dates.jargon)
+        var jargonRun = JargonRun(sides: jargonSides, read: jargon, link: jargonFile, url: jargonURL)
+        if let mode = modes[.jargon], mode != .joining { ICloudSync.planJargon(jargonSides, online: remote != nil, into: &plan) }
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
 
         report.replacedCommands = plan.replaced
@@ -189,33 +195,12 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             report.configKeys = written
         }
 
-        var jargonOut: Data?
-        if let entry = plan.incoming[ICloudSync.jargonKey] ?? plan.merges[ICloudSync.jargonKey] {
-            if case let .data(data)? = try? folder.read(ICloudSync.jargonFile), ICloudSync.fileValue(data) == entry.value,
-               ICloudSync.problem(ICloudSync.jargonKey, entry.value, environment: environment) == nil {
-                do {
-                    report.jargonChanged = try takeJargon(data, entry: entry, read: jargon, from: jargonFile, at: jargonURL, plan: &plan,
-                                                          state: state, now: now, waiting: &waiting, out: &jargonOut)
-                } catch {
-                    return fail(error)
-                }
-            } else {
-                waiting.insert(.jargon)
-                plan.entries[ICloudSync.jargonKey] = plan.kept[ICloudSync.jargonKey] ?? state.entries[ICloudSync.jargonKey]
-                plan.outgoing[ICloudSync.jargonKey] = nil
-            }
-        } else if let entry = plan.outgoing[ICloudSync.jargonKey] {
-            if let jargon, ICloudSync.fileValue(jargon) == entry.value {
-                jargonOut = jargon
-            } else {
-                plan.outgoing[ICloudSync.jargonKey] = nil
-            }
-        } else if let entry = theirs?[ICloudSync.jargonKey], let jargon, ICloudSync.fileValue(jargon) == entry.value {
-            var again = false
-            if case let .data(data)? = try? folder.read(ICloudSync.jargonFile) { again = ICloudSync.fileValue(data) != entry.value }
-            if again {
-                do { try folder.write(ICloudSync.jargonFile, jargon) } catch { return fail(error) }
-            }
+        do { report.jargonChanged = try syncJargon(&jargonRun, plan: &plan) } catch { return fail(error) }
+        plan.markJargonUpload(jargonSides)
+        if jargonRun.waits { waiting.insert(.jargon) }
+        if let rejection = jargonRun.refused {
+            refused[ICloudSync.jargonKey] = rejection
+            if state.rejected[ICloudSync.jargonKey] != rejection { report.rejected[ICloudSync.jargonKey] = rejection.problem }
         }
 
         if categories.contains(.recentQuestions) {
@@ -233,8 +218,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {
 
         if let remote = remote.map({ settingsNow($0, plan: &plan, records: dropping, now: now, state: &state) }), !plan.outgoing.isEmpty {
             do {
-                if let jargonOut, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, jargonOut) }
                 try folder.write(ICloudSync.settingsFile, remote.patched(with: plan.outgoing))
+                if let list = jargonRun.out, plan.outgoing[ICloudSync.jargonKey] != nil { try folder.write(ICloudSync.jargonFile, list) }
                 report.uploaded = plan.outgoing.keys.sorted()
             } catch {
                 return fail(error)
@@ -256,6 +241,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             state.unpause(done, of: categories)
             state.lastSync = now
             state.lastError = nil
+        }
+        if !categories.contains(.jargon) {
+            removeJargonCopy()
+        } else if !waiting.contains(.jargon) {
+            keepAgreedJargon(jargonRun, record: state.entries[ICloudSync.jargonKey])
         }
         do {
             try state.write(to: stateURL)
@@ -314,6 +304,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {
         try SystemFileOps.writeFollowingLinks(list, to: url, readFrom: file)
     }
 
+    func writeJargonCopy(_ copy: ICloudSync.JargonCopy) throws {
+        try SystemFileOps.createPrivateFolder(at: jargonCopyURL.deletingLastPathComponent())
+        try Platform.current.files.writePrivate(copy.data(), to: jargonCopyURL)
+    }
+
     func removing(_ category: ICloudSync.Category, state: inout ICloudSync.State) throws -> Bool {
         let key = category == .hiddenWords ? ICloudSync.hiddenWordsKey : ICloudSync.questionsKey
         let fm = FileManager.default
@@ -353,6 +348,7 @@ public struct ICloudSyncEngine: @unchecked Sendable {
     }
 
     public func forget() {
+        removeJargonCopy()
         try? ICloudSync.State().write(to: stateURL)
     }
 
