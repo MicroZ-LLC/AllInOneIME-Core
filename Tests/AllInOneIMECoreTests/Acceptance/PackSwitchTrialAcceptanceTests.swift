@@ -41,6 +41,29 @@ struct PackSwitchTrialAcceptanceTests {
         #expect(abs(record.failed.timeIntervalSince(rig.start + 3 * PackSwitchRig.hour)) < 60)
     }
 
+    @Test(arguments: Caller.allCases)
+    func theOldPackThatComesBackIsDeployedAgainAtTheNextStartEvenIfTheAppEndsAtOnce(caller: Caller) async throws {
+        let rig = try PackSwitchRig()
+        defer { rig.cleanUp() }
+        _ = try rig.offerNew("1.1.0")
+        let live = rig.store.folder(rig.pack), monthAgo = rig.start - 720 * PackSwitchRig.hour
+        try PackSwitchRig.setChanged(live, to: monthAgo)
+        let newPackDeployed = Locked(initialState: Date.distantFuture), deployedAgain = Locked<Bool?>(initialState: nil)
+        rig.shell.answers(true, false)
+        rig.shell.on(.types, 1) {
+            let date = try PackSwitchRig.changed(live)
+            #expect(abs(date.timeIntervalSince(monthAgo)) < 1, "before the trial its date stays")
+        }
+        rig.shell.on(.types, 2) { newPackDeployed.withLock { $0 = Date() } }
+        rig.shell.on(.reload, 2) {
+            let again = try PackSwitchRig.isDeployedAgain(live, after: newPackDeployed.withLock { $0 })
+            deployedAgain.withLock { $0 = again }
+        }
+        #expect(try await rig.update(by: caller) == false)
+        #expect(rig.look == "live 1.0.0, refused 1.1.0")
+        #expect(deployedAgain.withLock { $0 } == true, "the folder is newer than the deployment of the new pack when the app is told")
+    }
+
     @Test func aRefusedVersionIsNotTriedAgainByItselfHoweverMuchTimePasses() async throws {
         let rig = try PackSwitchRig()
         defer { rig.cleanUp() }

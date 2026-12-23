@@ -221,6 +221,18 @@ extension PackSwitchRig {
         return look.joined(separator: ", ")
     }
 
+    static func changed(_ folder: URL) throws -> Date {
+        try #require(try FileManager.default.attributesOfItem(atPath: folder.path)[.modificationDate] as? Date)
+    }
+
+    static func setChanged(_ folder: URL, to date: Date) throws {
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: folder.path)
+    }
+
+    static func isDeployedAgain(_ folder: URL, after deployment: Date) throws -> Bool {
+        try changed(folder).timeIntervalSince1970.rounded(.down) > deployment.timeIntervalSince1970.rounded(.down)
+    }
+
     func holds(_ files: [String: String], in store: LanguagePackStore? = nil) -> Bool {
         let store = store ?? self.store
         var found = Self.everything(store.folder(pack)).filter { $0.value != "(no text)" }

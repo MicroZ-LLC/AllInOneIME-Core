@@ -115,6 +115,24 @@ struct PackLeftoversAcceptanceTests {
         #expect(!rig.store.settle(rig.pack) && rig.version == (start.movesBack ? start.spare : start.live))
     }
 
+    @Test(arguments: starts)
+    func onlyThePackThatIsPutBackAtTheStartIsDeployedAgain(_ start: Start) throws {
+        let rig = try PackSwitchRig(installed: start.spare)
+        defer { rig.cleanUp() }
+        let live = rig.store.folder(rig.pack), spare = PackSwitchRig.spare(rig.pack, in: rig.store)
+        try FileManager.default.moveItem(at: live, to: spare)
+        try rig.putInstalled(try PackSwitchRig.files(rig.pack, start.live), version: start.live)
+        if start.hasRecord { try rig.keep(target: start.target, refused: start.refused) }
+        for folder in [live, spare] { try PackSwitchRig.setChanged(folder, to: rig.start - 30 * Self.day) }
+
+        let lastDeployment = Date()
+        rig.store.settle(rig.pack)
+        #expect(try PackSwitchRig.isDeployedAgain(live, after: lastDeployment) == start.movesBack)
+        let settled = try PackSwitchRig.changed(live)
+        rig.store.settle(rig.pack)
+        #expect(try PackSwitchRig.changed(live) == settled, "a start with nothing to put back asks for no deployment")
+    }
+
     @Test func aSpareIsNoPackWhenThePackWasRemoved() throws {
         let rig = try PackSwitchRig()
         defer { rig.cleanUp() }

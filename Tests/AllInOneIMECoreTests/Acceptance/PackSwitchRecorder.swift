@@ -138,10 +138,11 @@ final class PackSwitchServer: URLProtocol, @unchecked Sendable {
         #else
         nonisolated(unsafe) let server = self
         #endif
-        Task {
+        let whenLetGo: @Sendable () async -> Void = {
             await gate.wait()
             server.answer(url, of: host)
         }
+        Task { await whenLetGo() }
     }
 
     private func answer(_ url: URL, of host: String) {
