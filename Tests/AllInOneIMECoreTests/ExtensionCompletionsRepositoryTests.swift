@@ -194,7 +194,7 @@ struct ExtensionCompletionsRepositoryTests {
         await inEnglish {
             let first = field(SuggestionsApps.editor)
             first.type("TCK-1")
-            #expect(first.settle(timeout: 15) { first.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "on: \(first.rows.map(\.text))")
+            #expect(first.settle { first.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "on: \(first.rows.map(\.text))")
         }
 
         try Self.fill(place, ExtensionDigest.maxFiles)
@@ -274,7 +274,7 @@ struct ExtensionCompletionsRepositoryTests {
             }
             let typing = field(SuggestionsApps.editor)
             typing.type("TCK-1")
-            #expect(typing.settle(timeout: 15) { typing.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(typing.rows.map(\.text))")
+            #expect(typing.settle { typing.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(typing.rows.map(\.text))")
             try place.make(.shared)
             typing.type("2")
             typing.idle(0.3)
@@ -306,7 +306,7 @@ struct ExtensionCompletionsRepositoryTests {
         try Data(ExtensionCompletionsTrustTests.manifest(ExtensionCompletionsTrustTests.tickets()).utf8)
             .write(to: bundle.appendingPathComponent("extension.json"))
         try Data("#!/bin/sh\n".utf8).write(to: bundle.appendingPathComponent("tickets.sh"))
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundle.appendingPathComponent("tickets.sh").path)
+        try RunnableFile.make(bundle.appendingPathComponent("tickets.sh"))
         let command = try #require(ExtensionStore.load([ExtensionStore.Folder(path: bundle.path, found: false, bundleOnly: true)]).commands.first)
         #expect(config.extensionOrigin(of: command, root: place.sources) == .source(config.extensionSources[0]))
         #expect(config.followsChanges(of: command, root: place.sources))

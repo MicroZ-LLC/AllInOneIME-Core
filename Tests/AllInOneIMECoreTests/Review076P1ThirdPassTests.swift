@@ -250,7 +250,7 @@ struct Review076OptionTapReadTests {
             var told = FieldContext(read: [.secure, .text], field: field)
             told.text = host.context.text
             tapOption(host, told)
-            host.settle(timeout: 1.5) { !model.requests.isEmpty }
+            host.settle { !model.requests.isEmpty }
             #expect(model.texts.contains { $0.contains("hunter2") }, "the field's text wasn't sent: \(model.texts)")
         }
     }

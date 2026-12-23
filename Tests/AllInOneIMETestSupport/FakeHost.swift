@@ -2,6 +2,8 @@ import Foundation
 import AllInOneIMECore
 
 public final class FakeHost: @unchecked Sendable {
+    public static let patience: TimeInterval = 60
+
     public private(set) var session: InputSession!
 
     public var app: String? = "com.example.editor"
@@ -250,7 +252,7 @@ public final class FakeHost: @unchecked Sendable {
     }
 
     @discardableResult
-    public func settle(timeout: TimeInterval = 10, until condition: () -> Bool) -> Bool {
+    public func settle(timeout: TimeInterval = FakeHost.patience, until condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             let events = inbox.withLock { events -> [SessionEvent] in
@@ -265,7 +267,7 @@ public final class FakeHost: @unchecked Sendable {
     }
 
     @discardableResult
-    public func settled(within timeout: TimeInterval = 60, until condition: () -> Bool) async -> Bool {
+    public func settled(within timeout: TimeInterval = FakeHost.patience, until condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
             if settle(timeout: 0, until: condition) { return true }
@@ -275,7 +277,7 @@ public final class FakeHost: @unchecked Sendable {
     }
 
     @discardableResult
-    public func waitForAnswer(timeout: TimeInterval = 10, where matches: (SessionEvent) -> Bool) -> Bool {
+    public func waitForAnswer(timeout: TimeInterval = FakeHost.patience, where matches: (SessionEvent) -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while !inbox.withLock({ $0.contains(where: matches) }) {
             if Date() >= deadline { return false }

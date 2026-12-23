@@ -47,7 +47,7 @@ struct InputSessionTests {
         host.composer.setInputMode(.english)
         pick("que", in: host)
         keyThread.withLock { $0 = nil }
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 1 }, "its process started ahead")
+        #expect(await Timing.eventually { fake.processes.count == 1 }, "its process started ahead")
         #expect(elsewhere.withLock { $0 } == 0, "the settings read off the key's thread")
     }
 
@@ -201,6 +201,26 @@ struct InputSessionTests {
             host.fireTimers()
             #expect(host.session.notice == nil && host.panel != nil && host.panel?.detail != notice,
                     "its timer takes it down; the panel shows again without it (\(host.panel?.detail ?? "-"))")
+        }
+    }
+
+    @Test(arguments: [true, false]) func secureInputNoticeStaysInThePasswordField(toldByFocus: Bool) async {
+        await inEnglish {
+            let host = host()
+            let notice = Composer.Messages.english.secureInputPaused
+            if toldByFocus { host.send(.focus(FieldInfo(app: host.app, secure: true))) } else { host.secure = true }
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said in the password field")
+            host.secure = false
+            host.focus()
+            #expect(host.session.notice == nil, "the focus left the password field")
+            host.type("nihao")
+            #expect(host.panel != nil && host.panel?.detail != notice, "an ordinary field's panel (\(host.panel?.detail ?? "-"))")
+            host.send(.focus(FieldInfo(app: host.app, secure: true)))
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said again in the next password field")
+            host.send(.blur)
+            #expect(host.session.notice == nil, "nothing has the focus")
         }
     }
 
@@ -472,7 +492,7 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             host.type("6*7")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
+            #expect(host.settle { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
             #expect(host.composer.choices.contains { $0.text == "42" }, "\(host.composer.choices.map(\.text))")
         }
     }

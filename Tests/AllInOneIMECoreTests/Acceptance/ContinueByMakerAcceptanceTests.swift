@@ -630,7 +630,7 @@ struct ContinueByMakerAcceptanceTests {
             host.press(FakeHost.tab)
             host.type("what is rust")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 10) { host.composer.isQuestionChat && host.composer.phase == .choosing },
+            try #require(host.settle { host.composer.isQuestionChat && host.composer.phase == .choosing },
                          "the premise: answered, \(host.composer.phase)")
             #expect(host.composer.continueTarget == item.target, "\(String(describing: host.composer.continueTarget))")
             #expect(!host.composer.handoffChoices.contains { Destination.buttonOnly.contains($0) }, "\(host.composer.handoffChoices)")

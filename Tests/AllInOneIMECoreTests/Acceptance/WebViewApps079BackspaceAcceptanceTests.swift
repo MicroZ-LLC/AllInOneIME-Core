@@ -176,14 +176,14 @@ struct WebViewApps079BackspaceAcceptanceTests {
     func afterAButtonToldByTheSystemTheFieldDecides(field: Magic.Field, shows: Shows) {
         let clicked = Typist(field, shows)
         Self.run(["1", "⌫"], in: clicked)
-        clicked.rig.world.button()
+        clicked.rig.world.buttonJustBeforeTheNextKey()
         clicked.magicKey()
         #expect(clicked.typedItsOwn("@") && clicked.host.document == "1@",
                 "\(field), \(shows): 1 ⌫, a button used (told by the system), @: \(clicked.state)")
 
         let twoTyped = Typist(field, shows)
         Self.run(["1", "2", "⌫"], in: twoTyped)
-        twoTyped.rig.world.button()
+        twoTyped.rig.world.buttonJustBeforeTheNextKey()
         twoTyped.magicKey()
         #expect(twoTyped.typedItsOwn("@"), "\(field), \(shows): 1 2 ⌫, a button used, @: \(twoTyped.state)")
     }

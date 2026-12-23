@@ -9,9 +9,6 @@ func withInterfaceLanguage<T>(_ choice: String, _ body: () throws -> T) async re
 
 func inInterfaceLanguage<T>(_ choice: String, _ body: () throws -> T) rethrows -> T {
     if !interfaceLanguageTurn.isHeld { Issue.record("the interface language set outside its turn (withInterfaceLanguage)") }
-    let process = UIText.$scopedInterface.withValue(nil) { UIText.choice }
-    UIText.$scopedInterface.withValue(nil) { UIText.choice = choice }
-    defer { UIText.$scopedInterface.withValue(nil) { UIText.choice = process } }
     if let scoped = UIText.scopedInterface {
         let before = scoped.choice
         scoped.choice = choice
@@ -108,6 +105,15 @@ struct SessionTextTests {
         let englishInEnglish = await withInterfaceLanguage("en") { SessionText.draftHint(c, config: .default, language: "en") }
         #expect(english == englishInEnglish)
         #expect(english.hasPrefix("Tap ⌥ → ") && chinese == "Chinese")
+    }
+
+    @Test func aTestsOwnLanguageIsNotTheProcesss() async {
+        let process = { UIText.$scopedInterface.withValue(nil) { (UIText.choice, UIText.language) } }
+        let before = process()
+        for language in ["zh", "en", "fr"] {
+            let (own, meanwhile) = await withInterfaceLanguage(language) { (UIText.choice, process()) }
+            #expect(own == language && meanwhile == before, "\(language): \(String(describing: own)), the process's \(meanwhile), before \(before)")
+        }
     }
 
     @Test func menuAndSettingsRules() {

@@ -25,7 +25,15 @@ extension InputSession {
         fieldSession += 1
         (passwordField, fieldText) = (nil, nil)
         if !secureInputActive(), !current.textStaysHere { askPasswordField() }
+        if !current.secure { secureNoticeLeft() }
     }
+
+    func secureNoticeLeft() {
+        secureNoticeShown = false
+        endSecureNotice()
+    }
+
+    func endSecureNotice() { _ = endNotice(composer.messages.secureInputPaused) }
 
     func fieldLeft() {
         fieldSession += 1

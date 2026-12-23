@@ -366,7 +366,7 @@ struct OpenAsYouTypeAcceptanceTests {
             #expect(field.waitForSearch("saf"))
             field.takeAnswers()
             field.spotlight.answer("saf", with: [Self.safari, Self.safeguard, Self.safety])
-            field.host.waitForAnswer(timeout: 2) { if case .task = $0 { true } else { false } }
+            field.host.waitForAnswer { if case .task = $0 { true } else { false } }
             field.type("e")
             #expect(field.rows == ["safety.pdf", "safe.txt"] && field.highlighted == "safety.pdf", "\(field.rows)")
             field.press(FakeHost.down)

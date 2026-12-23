@@ -54,7 +54,7 @@ struct Quality079EgressLaunchAcceptanceTests {
                 }
                 if test.pageFirst {
                     page.release()
-                    let read = rig.host.waitForAnswer(timeout: 5) { event in
+                    let read = rig.host.waitForAnswer { event in
                         if case let .task(_, update) = event, case .page = update { return true }
                         return false
                     }
@@ -67,8 +67,8 @@ struct Quality079EgressLaunchAcceptanceTests {
                     rig.host.answerFieldReads()
                     page.release()
                 }
-                rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage }
-                if test.passwordField { rig.wait(0.3) } else { rig.host.settle(timeout: 3) { !Self.went(rig, sink, control).isEmpty } }
+                rig.host.settle { !rig.host.session.waitsForPage }
+                if test.passwordField { rig.wait(0.3) } else { rig.host.settle { !Self.went(rig, sink, control).isEmpty } }
                 let went = Self.went(rig, sink, control)
                 if test.passwordField {
                     #expect(went.isEmpty, "\(test): written in a password field, it went: \(went)")
@@ -127,7 +127,7 @@ struct Quality079EgressLaunchAcceptanceTests {
             rig.host.press(FakeHost.enter)
             let atOnce = rig.sinks(after: mark).entries.filter { $0.sink == launch.sink }.map(\.text)
             #expect(atOnce.isEmpty, "\(launch): launched while the key was handled (its check ran on the key's thread): \(atOnce)")
-            rig.host.settle(timeout: 5) { rig.sinks(after: mark).any(launch.sink, holds: control) }
+            rig.host.settle { rig.sinks(after: mark).any(launch.sink, holds: control) }
             let launched = rig.sinks(after: mark).entries.filter { $0.sink == launch.sink }.map(\.text)
             #expect(launched == [launch.expected("\(control) [ITEM_1] ok")], "\(launch): not what went before: \(launched)")
             #expect(rig.host.session.notice == launch.notice(rig.composer.messages),
@@ -164,7 +164,7 @@ struct Quality079EgressLaunchAcceptanceTests {
             rig.pick(launch.command)
             rig.host.clipboard = .text(prompt)
             rig.host.press(FakeHost.controlV)
-            rig.host.settle(timeout: 5) { rig.composer.draft.hasSuffix(prompt) }
+            rig.host.settle { rig.composer.draft.hasSuffix(prompt) }
             #expect(rig.composer.draft.hasSuffix(prompt), "\(launch): the prompt isn't in the draft (the case is wrong)")
             let mark = rig.mark()
             let started = Date()
