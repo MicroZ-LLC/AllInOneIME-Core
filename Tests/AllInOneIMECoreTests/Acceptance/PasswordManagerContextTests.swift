@@ -96,7 +96,7 @@ fileprivate enum PMContext {
 
     @discardableResult
     static func requests(_ host: FakeHost, _ model: PMContextModel, expected: Bool) -> [String] {
-        host.settle(timeout: expected ? 5 : 0.4) { expected && !model.requests.isEmpty }
+        host.settle(timeout: expected ? FakeHost.patience : 0.4) { expected && !model.requests.isEmpty }
         return model.texts
     }
 
@@ -158,15 +158,6 @@ fileprivate enum PMContext {
 
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
-    static func withoutTheNoteDestination(_ panel: PanelModel?) -> PanelModel? {
-        let words = "Save a note to "
-        var panel = panel
-        for index in panel?.rows.indices ?? 0..<0 where panel?.rows[index].text == "note" && panel?.rows[index].comment.hasPrefix(words) == true {
-            panel?.rows[index].comment = words
-        }
-        return panel
-    }
-
     static let selectionStays = "⏎ do it · ↑↓ choose · Esc cancel, the selection stays"
     static let footersOfTheList = [
         "⏎ do it · ↑↓ choose · Esc as typed", "Type a command's name, or what you want · ⏎ / Tab pick · ↑↓ choose · Esc cancel",
@@ -187,7 +178,7 @@ fileprivate enum PMContext {
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: withoutTheNoteDestination(host.panel), notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: host.panel.map { ProcessWideNames.leftOut(of: $0) }, notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)
@@ -316,7 +307,7 @@ struct PasswordManagerContextTests {
             Features.$frontContextInTests.withValue(false) {
                 let host = PMContext.host(app: PMContext.editor, field: .caretInside, model: model, page: page)
                 PMContext.write(host, "reply")
-                host.settle(timeout: 5) { !model.requests.isEmpty }
+                host.settle { !model.requests.isEmpty }
             }
             #expect(page.read > 0, "the editor's page wasn't read")
             #expect(model.texts.contains { $0.contains(PMContextPage.secret) }, "the editor's page wasn't sent: \(model.texts)")

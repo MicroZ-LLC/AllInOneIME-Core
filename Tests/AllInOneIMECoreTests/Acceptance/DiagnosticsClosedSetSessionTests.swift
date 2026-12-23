@@ -69,7 +69,7 @@ struct DXSessionRig {
         if let last = host.document.last, !last.isNewline { host.document += "\n" }
         host.type("@\(command) \(text)")
         host.press(FakeHost.enter)
-        let finished = host.settle(timeout: 10, until: done)
+        let finished = host.settle(until: done)
         #expect(finished, "@\(command) didn't finish")
         host.press(FakeHost.escape)
         host.press(FakeHost.escape)
@@ -87,7 +87,7 @@ struct DXSessionRig {
         if let last = host.document.last, !last.isNewline { host.document += "\n" }
         host.type("@reportissue")
         host.press(FakeHost.enter)
-        _ = host.settle(timeout: 15) {
+        _ = host.settle {
             if case .translating = composer.phase { return false }
             return true
         }

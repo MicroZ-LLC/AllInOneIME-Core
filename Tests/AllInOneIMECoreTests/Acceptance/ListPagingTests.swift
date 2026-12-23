@@ -30,7 +30,7 @@ struct ListPagingTests {
         #expect(host.press(FakeHost.tab))
         #expect(host.composer.draftCommand?.name == "pages", "\(folder.load().commands.map(\.name)) / \(host.composer.draft)")
         #expect(host.composer.listQuery != nil, "\(String(describing: host.composer.draftCommand?.script?.output))")
-        #expect(host.settle(timeout: 15) { host.composer.currentList?.items.count == count },
+        #expect(host.settle { host.composer.currentList?.items.count == count },
                 "\(String(describing: host.composer.currentList?.items.map(\.title))) / \(output)")
         return host
     }

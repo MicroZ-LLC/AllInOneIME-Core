@@ -31,19 +31,19 @@ struct Quality079SupersededLaunchAcceptanceTests {
             let stream = restricted.answer("q1")
             streams.withLock { $0.append(stream) }
         }
-        try #require(await Timing.eventually(within: 10) { hold.entered }, "the first answer's start never made its MCP servers' files")
+        try #require(await Timing.eventually { hold.entered }, "the first answer's start never made its MCP servers' files")
         let second = AuditCall {
             let stream = open.answer("q2")
             streams.withLock { $0.append(stream) }
         }
         #expect(await second.returned(within: 10), "the second answer waits for the stalled start")
-        try #require(await Timing.eventually(within: 10) { fake.processes.first?.messages == ["q1"] },
+        try #require(await Timing.eventually { fake.processes.first?.messages == ["q1"] },
                      "the restricted question never went to a process (\(fake.processes.map(\.messages)))")
         let restrictedProcess = try #require(fake.processes.first)
 
         restrictedProcess.started()
         restrictedProcess.done("a1")
-        try #require(await Timing.eventually(within: 10) { fake.processes.count == 2 && fake.processes[1].messages == ["q2"] },
+        try #require(await Timing.eventually { fake.processes.count == 2 && fake.processes[1].messages == ["q2"] },
                      "the open question never went to a process of its own (\(fake.processes.map(\.messages)))")
         let running = fake.processes[1]
         let config = try #require(Self.mcpConfig(running), "setup: the open question's process has no MCP servers' file")

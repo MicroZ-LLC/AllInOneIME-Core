@@ -32,18 +32,28 @@ struct StoppablePipeReaderTests {
         Data((0..<count).map { UInt8(truncatingIfNeeded: $0 % 251) })
     }
 
+    static func room(in pipe: Pipe) -> Int {
+        #if os(Linux)
+        let getPipeSize: Int32 = 1032
+        let size = Int(fcntl(pipe.fileHandleForWriting.fileDescriptor, getPipeSize))
+        return size > 0 ? size : 4096
+        #else
+        return 64 * 1024
+        #endif
+    }
+
     @Test(arguments: [0, 1, 4096, 4097, 48 * 1024])
     func whatWasWrittenAndClosedBeforeTheReaderIsMadeIsReadAndEndsOnce(count: Int) async throws {
-        let sent = Self.bytes(count)
         for round in 0..<20 {
             let pipe = Pipe(), reading = Reading()
+            let sent = Self.bytes(min(count, Self.room(in: pipe)))
             try Self.write(sent, andClose: pipe)
             let reader = reading.reader(of: pipe)
             defer { reader.stop() }
-            try #require(await reading.ended(), "round \(round): never ended, \(reading.data.count) of \(count) bytes read")
+            try #require(await reading.ended(), "round \(round): never ended, \(reading.data.count) of \(sent.count) bytes read")
             try await Task.sleep(for: .milliseconds(5))
             try #require(reading.ends == 1, "round \(round): ended \(reading.ends) times")
-            try #require(reading.data == sent, "round \(round): \(reading.data.count) of \(count) bytes read")
+            try #require(reading.data == sent, "round \(round): \(reading.data.count) of \(sent.count) bytes read")
         }
     }
 
@@ -78,7 +88,7 @@ struct StoppablePipeReaderTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let program = folder.appendingPathComponent("claude")
         try Data("#!/bin/sh\necho 'one line'\n".utf8).write(to: program)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        try RunnableFile.make(program)
         let launcher = ProcessClaudeSessionLauncher(processes: FoundationProcessLauncher(), executable: { program },
                                                     environment: { [:] })
         for round in 0..<20 {

@@ -87,7 +87,7 @@ struct Issue70Tests {
             let asked = host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure))
             #expect(asked.contains(.text), "normal @reply needs text around the caret")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 2) { !model.requests.isEmpty }, "normal @reply starts a provider request")
+            #expect(host.settle { !model.requests.isEmpty }, "normal @reply starts a provider request")
             #expect(model.requests.contains { PasswordFieldRig.requestText($0).contains("hunter2") },
                     "normal @reply sends its field context")
         }

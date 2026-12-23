@@ -477,7 +477,7 @@ struct CompletionSourcesOnByDefaultTests {
             first.type("TCK-1")
             switch origin {
             case .own, .trusted:
-                #expect(first.settle(timeout: 15) { first.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(origin): \(first.rows.map(\.text))")
+                #expect(first.settle { first.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(origin): \(first.rows.map(\.text))")
                 #expect(place.calls == "load|\n", "\(origin): run (\(place.calls))")
             case .untrusted:
                 first.idle()

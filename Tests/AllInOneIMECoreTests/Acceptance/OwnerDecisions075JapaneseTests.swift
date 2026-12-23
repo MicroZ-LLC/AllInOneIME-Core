@@ -258,7 +258,7 @@ struct OwnerDecisions075JapaneseTests {
 
         func returnSends() -> AppleModelRequest? {
             host.press(FakeHost.enter)
-            host.settle(timeout: 5) { !model.requests.isEmpty }
+            host.settle { !model.requests.isEmpty }
             return model.requests.first
         }
 

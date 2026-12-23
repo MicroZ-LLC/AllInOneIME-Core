@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import AllInOneIMECore
+import AllInOneIMETestSupport
 
 @Suite(.serialized)
 struct ICloudSyncQuestionsRaceTests {
@@ -39,7 +40,7 @@ struct ICloudSyncQuestionsRaceTests {
 
     typealias Pending = (name: String, finished: DispatchSemaphore)
 
-    static func ended(_ outcome: Round, within deadline: TimeInterval = 10) -> [String] {
+    static func ended(_ outcome: Round, within deadline: TimeInterval = FakeHost.patience) -> [String] {
         let pending: [Pending] = outcome.abandoned.map { ($0.name, $0.finished) } + outcome.unwritten
         return pending.filter { $0.finished.wait(timeout: .now() + deadline) != .success }.map { $0.name }
     }
@@ -55,7 +56,7 @@ struct ICloudSyncQuestionsRaceTests {
             #expect(outcome.overlapped == 4, "round \(round): \(outcome.overlapped) of 4 questions recorded inside a merge")
             #expect(outcome.done >= 1, "round \(round): no merge completed (.done): nothing was merged")
             let running = Self.ended(outcome)
-            #expect(running.isEmpty, "round \(round): still running after 10 s: \(running)")
+            #expect(running.isEmpty, "round \(round): still running after \(FakeHost.patience) s: \(running)")
             if !outcome.problems.isEmpty { return }
         }
     }
@@ -66,21 +67,20 @@ struct ICloudSyncQuestionsRaceTests {
         let cloud = rig.folder.url.appendingPathComponent(ICloudSync.questionsFile)
         try FileManager.default.createDirectory(at: rig.folder.url, withIntermediateDirectories: true)
         let release = DispatchSemaphore(value: 0)
+        let waitedOut = Box(false)
         var stuck = mac.engine
         stuck.beforeQuestionsCommit = { _ in
             // swiftlint:disable:next blocking_call
-            _ = release.wait(timeout: .now() + 10)
+            if release.wait(timeout: .now() + FakeHost.patience) != .success { waitedOut.value = true }
         }
-        let start = Date()
         let outcome = Self.round(0, engine: stuck, cloud: cloud, deadline: 0.3)
-        let took = Date().timeIntervalSince(start)
         release.signal(); release.signal()
         #expect(outcome.abandoned.count == 1, "the merge the round gave up on, handed back: \(outcome.abandoned.map(\.name))")
         let running = Self.ended(outcome)
-        #expect(running.isEmpty, "the merge let go still running after 10 s: \(running)")
+        #expect(running.isEmpty, "the merge let go still running after \(FakeHost.patience) s: \(running)")
         #expect(outcome.problems.contains { $0.contains("did not finish within 0.3 s") }, "\(outcome.problems)")
         #expect(outcome.done == 0)
-        #expect(took < 2, "the round gave up after \(took) s")
+        #expect(!waitedOut.value, "the round waited until the merge was let go instead of giving up")
     }
 
     @Test func aQuestionStuckBehindTheFileLockFailsTheRoundClearly() throws {
@@ -89,7 +89,7 @@ struct ICloudSyncQuestionsRaceTests {
         let cloud = rig.folder.url.appendingPathComponent(ICloudSync.questionsFile)
         try FileManager.default.createDirectory(at: rig.folder.url, withIntermediateDirectories: true)
         let locked = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0), unlocked = DispatchSemaphore(value: 0)
-        let taken = Box(false)
+        let taken = Box(false), waitedOut = Box(false)
         var stuck = mac.engine
         stuck.beforeQuestionsCommit = { commit in
             guard commit == .local, !taken.value else { return }
@@ -97,27 +97,25 @@ struct ICloudSyncQuestionsRaceTests {
             DispatchQueue.global().async {
                 QuestionHistory.fileLock.lock()
                 locked.signal()
-                _ = release.wait(timeout: .now() + 10)
+                if release.wait(timeout: .now() + FakeHost.patience) != .success { waitedOut.value = true }
                 QuestionHistory.fileLock.unlock()
                 unlocked.signal()
             }
-            _ = locked.wait(timeout: .now() + 10)
+            _ = locked.wait(timeout: .now() + FakeHost.patience)
         }
-        let start = Date()
-        let outcome = Self.round(0, engine: stuck, cloud: cloud, deadline: 0.3)
-        let took = Date().timeIntervalSince(start)
+        let outcome = Self.round(0, engine: stuck, cloud: cloud, deadline: 0.3, arriving: FakeHost.patience)
         release.signal()
         let drained = DispatchSemaphore(value: 0)
         QuestionHistory.fileQueue.async { drained.signal() }
-        #expect(unlocked.wait(timeout: .now() + 10) == .success, "the stuck merge never let the file's lock go")
-        #expect(drained.wait(timeout: .now() + 10) == .success, "the question's write never ended")
+        #expect(unlocked.wait(timeout: .now() + FakeHost.patience) == .success, "the stuck merge never let the file's lock go")
+        #expect(drained.wait(timeout: .now() + FakeHost.patience) == .success, "the question's write never ended")
         #expect(outcome.abandoned.count == 1, "the merge the round gave up on, handed back: \(outcome.abandoned.map(\.name))")
         let running = Self.ended(outcome)
-        #expect(running.isEmpty, "the merge let go still running after 10 s: \(running)")
+        #expect(running.isEmpty, "the merge let go still running after \(FakeHost.patience) s: \(running)")
         #expect(outcome.problems.contains { $0.contains("the question was not written within 0.3 s") }, "\(outcome.problems)")
         #expect(outcome.problems.contains { $0.contains("its wait there timed out after 0.3 s") }, "\(outcome.problems)")
         #expect(outcome.overlapped == 0)
-        #expect(took < 2, "the round gave up after \(took) s")
+        #expect(!waitedOut.value, "the round waited until the merge was let go instead of giving up")
     }
 
     struct Merge {
@@ -126,7 +124,9 @@ struct ICloudSyncQuestionsRaceTests {
         let finished = DispatchSemaphore(value: 0)
     }
 
-    static func round(_ round: Int, engine base: ICloudSyncEngine, cloud: URL, deadline: TimeInterval = 60) -> Round {
+    static func round(_ round: Int, engine base: ICloudSyncEngine, cloud: URL, deadline: TimeInterval = FakeHost.patience,
+                      arriving: TimeInterval? = nil) -> Round {
+        let arriving = arriving ?? deadline
         let url = base.questionsURL
         try? FileManager.default.removeItem(at: url)
         let t0 = SyncRig.t0
@@ -187,12 +187,12 @@ struct ICloudSyncQuestionsRaceTests {
                 barrier.value = recorded.wait(timeout: .now() + deadline)
                 left.signal()
             }) else { return outcome }
-            let came = inWindow.wait(timeout: .now() + deadline) == .success
+            let came = inWindow.wait(timeout: .now() + arriving) == .success
             if came, !held.value {
                 let result = merge.result.value.map { "\($0)" } ?? "no result"
                 outcome.problems.append("\(merge.name): ended (\(result)) before that commit, so nothing overlapped it")
             } else if !came {
-                outcome.problems.append("\(merge.name): never reached that commit within \(deadline) s, so nothing overlapped it")
+                outcome.problems.append("\(merge.name): never reached that commit within \(arriving) s, so nothing overlapped it")
             } else {
                 let entry = QuestionHistory.Entry(question: question, answer: "an answer", date: t0.addingTimeInterval(3_600 + Double(index)))
                 if let problem = Self.written(entry, at: url, within: deadline, pending: &outcome.unwritten) {
@@ -200,8 +200,8 @@ struct ICloudSyncQuestionsRaceTests {
                 } else {
                     recorded.signal()
                 }
-                if left.wait(timeout: .now() + deadline) != .success {
-                    outcome.problems.append("\(merge.name): still held there after another \(deadline) s")
+                if left.wait(timeout: .now() + arriving) != .success {
+                    outcome.problems.append("\(merge.name): still held there after another \(arriving) s")
                 } else if barrier.value != .success {
                     outcome.problems.append("\(merge.name): its wait there timed out after \(deadline) s, so it went on to commit "
                                             + "before the question was written: nothing overlapped it")

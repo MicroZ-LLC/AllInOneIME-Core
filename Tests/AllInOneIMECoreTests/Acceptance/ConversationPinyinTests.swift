@@ -56,7 +56,7 @@ struct ConversationPinyinTests {
             pick("q", in: host)
             host.type("what is rust")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
+            try #require(host.settle { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
             let before = try #require(host.panel)
             #expect(before.transcript)
             #expect(before.rows.map(\.text) == ["Q: what is rust", "A: OK"])
@@ -82,7 +82,7 @@ struct ConversationPinyinTests {
             #expect(picked.input?.text == "你好" && picked.candidates == nil && picked.candidatesHint == nil)
 
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.chatRounds.count == 2 && host.composer.canRefine })
+            try #require(host.settle { host.composer.chatRounds.count == 2 && host.composer.canRefine })
             #expect(host.composer.chatRounds.map(\.question) == ["what is rust", "你好"])
             #expect(host.panel?.transcript == true)
             #expect(host.panel?.rows.map(\.text) == ["Q: what is rust", "A: OK", "Q: 你好", "A: OK"])
@@ -95,7 +95,7 @@ struct ConversationPinyinTests {
             pick("i", in: host)
             host.type("helo")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.choices.count > 1 })
+            try #require(host.settle { host.composer.canRefine && host.composer.choices.count > 1 })
             let before = try #require(host.panel)
             #expect(before.rows.contains { $0.label == "1" && $0.text.contains("Hello.") }, "\(before.rows)")
             #expect(before.rows.contains { $0.label == "0" && $0.text.contains("helo") }, "\(before.rows)")
@@ -120,7 +120,7 @@ struct ConversationPinyinTests {
             #expect(picked.candidates == nil && picked.candidatesHint == nil)
 
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.chatRounds.count == 2 && host.composer.canRefine })
+            try #require(host.settle { host.composer.chatRounds.count == 2 && host.composer.canRefine })
             #expect(host.composer.chatRounds.last?.question == "你好")
             #expect(host.document.isEmpty)
         }

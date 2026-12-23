@@ -64,8 +64,8 @@ struct Quality079EgressReview2AcceptanceTests {
                 #expect(other != written && !rig.host.session.nothingLeavesDevice(), "\(pending): the focus didn't move (the case is wrong)")
                 rig.host.answerFieldReads()
                 page.release()
-                rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage }
-                if passwordField { rig.wait(0.3) } else { rig.host.settle(timeout: 3) { rig.sinks().any(sink, holds: control) } }
+                rig.host.settle { !rig.host.session.waitsForPage }
+                if passwordField { rig.wait(0.3) } else { rig.host.settle { rig.sinks().any(sink, holds: control) } }
                 let sinks = rig.sinks()
                 if passwordField {
                     let went = sinks.entries.filter { $0.sink.hasPrefix(sink) && ESScan.holds($0.text, control) }.map { "\($0.sink): \($0.text.prefix(160))" }
@@ -95,8 +95,8 @@ struct Quality079EgressReview2AcceptanceTests {
                 #expect(rig.host.session.fieldSession == focus && rig.host.session.nothingLeavesDevice() == passwordField,
                         "the field wasn't told what it is (the case is wrong)")
                 page.release()
-                rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage }
-                if passwordField { rig.wait(0.3) } else { rig.host.settle(timeout: 3) { rig.sinks().any(sink, holds: control) } }
+                rig.host.settle { !rig.host.session.waitsForPage }
+                if passwordField { rig.wait(0.3) } else { rig.host.settle { rig.sinks().any(sink, holds: control) } }
                 let sinks = rig.sinks()
                 if passwordField {
                     let went = sinks.entries.filter { $0.sink.hasPrefix(sink) && ESScan.holds($0.text, control) }.map { "\($0.sink): \($0.text.prefix(160))" }
@@ -144,7 +144,7 @@ struct Quality079EgressReview2AcceptanceTests {
             let page = Review.HeldPage(PageContext(url: url, title: "Results", visible: "Results: \(onPage) in build 7"), held: false)
             let rig = Review.agentRig(launch, page: page, words: [value])
             Review.submitAgent(rig, "\(control) fix it")
-            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
+            rig.host.settle { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
             rig.wait(0.2)
             let sinks = rig.sinks()
             let started = sinks.entries.filter { $0.sink == launch.sink }.map(\.text)
@@ -203,7 +203,7 @@ struct Quality079EgressReview2AcceptanceTests {
             let page = Review.HeldPage(PageContext(url: url, title: "Sign in", visible: "Sign in: \(onPage) to continue"), held: false)
             let rig = Review.agentRig(launch, page: page, words: [value])
             Review.submitAgent(rig, "\(control) fix it")
-            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
+            rig.host.settle { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
             rig.wait(0.2)
             let sinks = rig.sinks()
             let started = sinks.entries.filter { $0.sink == launch.sink }.map(\.text)
@@ -267,7 +267,7 @@ struct Quality079EgressReview2AcceptanceTests {
             let page = Review.HeldPage(PageContext(url: url, title: "Sign in", visible: "Sign in to continue"), held: false)
             let rig = Review.agentRig(launch, page: page, words: ["Orion Research"])
             Review.submitAgent(rig, "\(control) fix it")
-            rig.host.settle(timeout: 5) { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
+            rig.host.settle { !rig.host.session.waitsForPage && rig.sinks().any(launch.sink, holds: control) }
             let started = rig.sinks().entries.filter { $0.sink == launch.sink }.map(\.text)
             let attribute = "<page url=\"\(url.replacingOccurrences(of: "&", with: "&amp;"))\""
             let addresses = started.flatMap { $0.components(separatedBy: "\n").filter { $0.contains("<page url=") } }

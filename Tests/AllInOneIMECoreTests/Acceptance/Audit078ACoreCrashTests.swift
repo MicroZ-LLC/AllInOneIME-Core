@@ -63,7 +63,7 @@ struct Audit078ACoreCrashTests {
             let host = Self.listHost(folder)
             host.type("@farlist")
             host.press(FakeHost.tab)
-            guard host.settle(timeout: 15, until: { host.composer.currentList?.items.map(\.title) == ["Row one", "Row two"] }) else {
+            guard host.settle(until: { host.composer.currentList?.items.map(\.title) == ["Row one", "Row two"] }) else {
                 exit(EXIT_FAILURE)
             }
             host.settle(timeout: 0.5) { false }
@@ -81,7 +81,7 @@ struct Audit078ACoreCrashTests {
             let host = Self.listHost(folder)
             host.type("@slowlist")
             host.press(FakeHost.tab)
-            guard host.settle(timeout: 15, until: { host.composer.currentList?.items.isEmpty == false }) else { exit(EXIT_FAILURE) }
+            guard host.settle(until: { host.composer.currentList?.items.isEmpty == false }) else { exit(EXIT_FAILURE) }
             host.type("x")
             host.settle(timeout: 0.5) { false }
             exit(host.panel?.rows.isEmpty == false ? EXIT_SUCCESS : EXIT_FAILURE)
