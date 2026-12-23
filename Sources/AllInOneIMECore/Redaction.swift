@@ -306,8 +306,8 @@ public struct Redaction: Sendable {
         let ns = folded.text as NSString
         let all = NSRange(location: 0, length: ns.length)
         var found: [Found] = []
-        func add(_ kind: Kind, _ regex: NSRegularExpression, _ valid: (String) -> Bool = { _ in true }) {
-            for match in regex.matches(in: folded.text, range: all) where match.range.length > 0 && valid(ns.substring(with: match.range)) {
+        func add(_ kind: Kind, _ regex: NSRegularExpression, in matches: [NSTextCheckingResult]? = nil, _ valid: (String) -> Bool = { _ in true }) {
+            for match in matches ?? regex.matches(in: folded.text, range: all) where match.range.length > 0 && valid(ns.substring(with: match.range)) {
                 found.append(Found(kind: kind, range: match.range))
             }
         }
@@ -325,7 +325,7 @@ public struct Redaction: Sendable {
             }
         }
         if settings.emails { add(.email, email) }
-        if settings.cards { add(.card, card) { isCardNumber($0) && oneBreak($0) } }
+        if settings.cards { add(.card, card, in: overlappingMatches(of: card, in: folded.text)) { isCardNumber($0) && oneBreak($0) } }
         if settings.ips {
             add(.ip, ipv4)
             add(.ip, ipv6, isIPv6)

@@ -53,7 +53,7 @@ extension Redaction {
         }
     }
 
-    private static func overlappingMatches(of regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
+    static func overlappingMatches(of regex: NSRegularExpression, in text: String) -> [NSTextCheckingResult] {
         let length = (text as NSString).length
         var out: [NSTextCheckingResult] = [], start = 0
         while start < length,
