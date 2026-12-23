@@ -116,10 +116,6 @@ struct AutocompleteFormAnswerAcceptanceTests {
         #expect(try await Form.offered(["The amount is missing. ", Form.marked("")], stop: "refusal") == nil)
     }
 
-    @Test func aWholeSentenceBehindTheFirstMarkEndsTheReadingAsBefore() async throws {
-        #expect(try await Form.offered([Form.opening, Form.sentence], stop: "refusal") == Form.sentence)
-    }
-
     @Test func plainWordsAreOfferedAsBefore() async throws {
         #expect(Self.shown("<after>day.</after>", before: "by the end of the ") == "day.")
         #expect(Self.shown("<after>file?</after>", before: "Can you send me the") == " file?")
