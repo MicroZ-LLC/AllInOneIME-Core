@@ -138,6 +138,7 @@ public struct BedrockClient: Sendable {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
         #if canImport(Darwin)
         configuration.waitsForConnectivity = false
         #endif

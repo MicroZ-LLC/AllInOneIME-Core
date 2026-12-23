@@ -1,7 +1,11 @@
 import Foundation
 
 final class InputFeeder: @unchecked Sendable {
+    #if os(Windows)
     private static let chunk = 4096
+    #else
+    private static let chunk = Int(PIPE_BUF)
+    #endif
     private let lock = NSLock()
     private let handle: FileHandle
     private var data: Data
@@ -23,11 +27,13 @@ final class InputFeeder: @unchecked Sendable {
         if data.isEmpty {
             close()
         } else {
+            #if canImport(Glibc) || canImport(Musl)
             let timer = DispatchSource.makeTimerSource(queue: .global())
             timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
             timer.setEventHandler { [weak self] in self?.checkReader() }
             watcher = timer
             timer.resume()
+            #endif
             handle.writeabilityHandler = { [self] _ in feed() }
         }
     }
@@ -38,15 +44,15 @@ final class InputFeeder: @unchecked Sendable {
         lock.unlock()
     }
 
+    #if canImport(Glibc) || canImport(Musl)
     private func checkReader() {
         lock.lock()
         defer { lock.unlock() }
         guard !done else { return }
-        #if !os(Windows)
         var state = pollfd(fd: handle.fileDescriptor, events: Int16(POLLOUT), revents: 0)
         if poll(&state, 1, 0) > 0, state.revents & Int16(POLLERR | POLLHUP) != 0 { close() }
-        #endif
     }
+    #endif
 
     private func feed() {
         lock.lock()
