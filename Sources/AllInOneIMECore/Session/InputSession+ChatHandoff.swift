@@ -22,9 +22,13 @@ extension InputSession {
     }
 
     private func providerContinue(_ config: Config) -> ChatHandoff.Destination? {
-        guard let maker = ChatHandoff.maker(of: config) else { return nil }
         let (installed, app) = (services.agentInstalled, services.appInstalled)
-        return ChatHandoff.continueDestination(maker, program: { installed(.custom, [$0]) }, app: app)
+        if let maker = ChatHandoff.maker(of: config) {
+            return ChatHandoff.continueDestination(maker, program: { installed(.custom, [$0]) }, app: app)
+        }
+        guard config.questionContinueIn == nil else { return nil }
+        return ChatHandoff.installedDestination(picked: config.agent, agent: { installed($0, config.agentCommand) },
+                                                program: { installed(.custom, [$0]) }, app: app)
     }
 
     func answer(of update: ConversionUpdate) -> PanelPresenter.Answer? {

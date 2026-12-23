@@ -40,8 +40,8 @@ public enum ChatHandoff {
 
     public static func maker(of config: Config) -> Maker? {
         switch config.provider {
-        case .anthropic, .hosted: return .anthropic
-        case .apple: return nil
+        case .anthropic: return .anthropic
+        case .apple, .hosted: return nil
         case .bedrock, .gemini, .openai: return maker(ofModel: config.settings(for: config.provider).model ?? "")
         }
     }
@@ -62,6 +62,17 @@ public enum ChatHandoff {
         }
     }
 
+    public static func installedDestination(picked: AgentKind, agent: (AgentKind) -> Bool, program: (String) -> Bool,
+                                            app: (String) -> Bool) -> Destination {
+        if agent(picked) { return Destination(agent: picked) }
+        if agent(.claude) { return .claudeCode }
+        if program("codex") { return .codexCLI }
+        if let other = [AgentKind.gemini, .kiro].first(where: agent) { return Destination(agent: other) }
+        let apps: [(String, Destination)] = [(claudeAppID, .claudeApp), (codexAppID, .codexApp), (chatGPTAppID, .chatgpt)]
+        return apps.first { app($0.0) }?.1 ?? .copy
+    }
+
+    public static let chatGPTAppID = "com.openai.chat"
     public static let claudeAppID = "com.anthropic.claudefordesktop"
     public static let codexAppID = "com.openai.codex"
     public static let codexArguments = ["codex", "--"]
