@@ -24,7 +24,7 @@ struct ExtensionCompletionsTests {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let text = (["#!/bin/sh"] + metadata.map { "# @allinoneime." + $0 } + [body]).joined(separator: "\n") + "\n"
             try Data(text.utf8).write(to: url)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try RunnableFile.make(url)
             return url
         }
 

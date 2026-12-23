@@ -34,7 +34,7 @@ struct SuggestionsCustomCommandsAcceptanceTests {
 
                 """
             try Data(text.utf8).write(to: url, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try RunnableFile.make(url)
         }
 
         func setBody(_ body: String) throws {

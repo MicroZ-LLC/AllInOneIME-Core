@@ -112,7 +112,7 @@ struct AuditAIPrivacyTests {
 
         let script = dir.appendingPathComponent("gate.sh")
         try AntigravityBackend.gate.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        try RunnableFile.make(script)
 
         #if os(macOS)
         func runGate(env extra: [String: String]) throws -> String {

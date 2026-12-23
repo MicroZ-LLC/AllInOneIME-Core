@@ -63,7 +63,7 @@ struct AuditLanguagePackCancelAcceptanceTests {
             exec sleep 10
             """
         try Data(script.utf8).write(to: tar)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tar.path)
+        try RunnableFile.make(tar, permissions: 0o700)
         let platform = Platform(processes: LongTar(executable: tar, loseExit: loseExit))
         let archive = directory.appendingPathComponent("pack.tar.xz")
         let unpacked = directory.appendingPathComponent("data", isDirectory: true)

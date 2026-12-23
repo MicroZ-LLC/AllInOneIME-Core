@@ -78,7 +78,7 @@ struct StoppablePipeReaderTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let program = folder.appendingPathComponent("claude")
         try Data("#!/bin/sh\necho 'one line'\n".utf8).write(to: program)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        try RunnableFile.make(program)
         let launcher = ProcessClaudeSessionLauncher(processes: FoundationProcessLauncher(), executable: { program },
                                                     environment: { [:] })
         for round in 0..<20 {

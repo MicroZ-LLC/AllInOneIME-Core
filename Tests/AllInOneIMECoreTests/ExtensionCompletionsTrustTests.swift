@@ -57,7 +57,7 @@ struct ExtensionCompletionsTrustTests {
             let file = bundle.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: file)
-            if path.hasSuffix(".sh") { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path) }
+            if path.hasSuffix(".sh") { try RunnableFile.make(file) }
         }
 
         func desk(_ completion: String = ExtensionCompletionsTrustTests.tickets()) throws {

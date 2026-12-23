@@ -23,7 +23,7 @@ final class FakeAgentCLIs: @unchecked Sendable {
         for program in Self.programs {
             let url = bin.appendingPathComponent(program)
             try Data(Self.script.utf8).write(to: url)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+            try RunnableFile.make(url)
         }
     }
 
