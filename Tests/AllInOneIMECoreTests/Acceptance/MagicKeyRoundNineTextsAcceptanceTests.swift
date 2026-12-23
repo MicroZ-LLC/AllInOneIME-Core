@@ -16,24 +16,6 @@ struct MagicKeyRoundNineTextsAcceptanceTests {
         CatalogLookupForTests.serve(MagicKeyRoundEightCatalogData.servedKeys.union(["Space"]), in: Set(Cleanup079FalseTextAcceptanceTests.others))
     }
 
-    @Test func theCardTextsInChineseSayTypeAtLineStart() {
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "zh-Hans") == "也可在行首输入 ~")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "@", language: "zh-Hans") == "也可在行首输入 @")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans") == "仍可在行首输入 ~。")
-        #expect(MagicKeyText.cardTakenNext(trigger: "#", language: "zh-Hans") == "仍可在行首输入 #。")
-        let taken = MagicKeyText.cardTaken(chord: Self.optionSpace, takers: [Self.raycast], language: "zh-Hans")
-        let next = MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hans")
-        #expect(MagicKeyText.sentences([taken, next], language: "zh-Hans") == "Raycast 占用了 ⌥␣。仍可在行首输入 ~。")
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "en") == "~ at line start works too")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "en") == "At line start, ~ still works.")
-    }
-
-    @Test func theTraditionalChineseCardTextsFollowSimplified() {
-        Self.serve()
-        #expect(MagicKeyText.cardAlsoCharacter(trigger: "~", language: "zh-Hant") == "也可在行首輸入 ~")
-        #expect(MagicKeyText.cardTakenNext(trigger: "~", language: "zh-Hant") == "仍可在行首輸入 ~。")
-    }
-
     @Test func traditionalChineseSpacesANameLikeSimplifiedChineseDoes() {
         Self.serve()
         let cases: [(String, String)] = [

@@ -32,7 +32,7 @@ public enum ICloudSync {
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
         "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName", "autocomplete",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
-        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles", "magicChord", "commandTriggerOn",
+        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles", "magicChord",
     ]
 
     public static func category(of key: String) -> Category? {
@@ -298,7 +298,7 @@ public enum ICloudSync {
             let keyMode = mode(of: key, modes[category] ?? .normal, record: record, value: value, theirs: theirs, defaults: defaults)
             if itemTimedKeys.contains(key), record != nil || mergedOnJoin.contains(key) || keyMode == .normal {
                 planList(ListInput(key: key, value: value, record: record, theirs: theirs, online: remote != nil, mode: keyMode,
-                                   unset: defaults[key], added: addedWords(local, remote), refused: refused[key], mac: mac, now: now,
+                                   unset: defaults[key], added: addedWords(local, remote, known), refused: refused[key], mac: mac, now: now,
                                    changedAt: changedAt(key)), into: &plan)
                 continue
             }

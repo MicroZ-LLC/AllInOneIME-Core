@@ -31,12 +31,25 @@ public enum ReplyParser {
             out.append(CandidateLine(written(isComplete ? inside : withoutHalfTag(unfenced(inside))), isComplete: isComplete))
             start = nil
         }
-        let control = controlBlock(in: text, request: request)
+        func isBlank(_ from: Int, _ to: Int) -> Bool {
+            let between = ns.substring(with: NSRange(location: from, length: to - from))
+            return AnswerTags.isEmptyControl(between, request: request)
+        }
+        func blockRange(_ open: NSTextCheckingResult) -> NSRange {
+            let after = ns.substring(from: NSMaxRange(open.range))
+            let name = ns.substring(with: open.range(at: 1))
+            let ends = isFinal && start != nil ? replyEnds(in: after) : (own: nil, first: nil)
+            let first = AnswerTags.closing(name, in: after, final: isFinal).map { NSMaxRange(NSRange($0, in: after)) }
+            let balanced = ends.own == nil ? first : AnswerTags.closing(name, in: after, final: false).map { NSMaxRange(NSRange($0, in: after)) }
+            let length = balanced ?? [first, ends.own].compactMap { $0 }.min() ?? ends.first ?? (after as NSString).length
+            return NSRange(location: open.range.location, length: open.range.length + length)
+        }
+        let controls = controlTags(in: text, request: request)
         var end = 0
         for match in tag.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            while start == nil, end < match.range.location,
-                  let block = control?.firstMatch(in: text, range: NSRange(location: end, length: ns.length - end))?.range,
-                  block.location < match.range.location {
+            while end < match.range.location,
+                  let block = controls.first(where: { $0.range.location >= end }).map(blockRange),
+                  block.location < match.range.location, start == nil || isBlank(end, block.location) {
                 end = NSMaxRange(block)
             }
             guard match.range.location >= end else { continue }
@@ -50,18 +63,54 @@ public enum ReplyParser {
         } else {
             close(at: ns.length, isComplete: false)
         }
-        return out.map { line in
-            let isControl = AnswerTags.isControl(AnswerTags.read(line.text), request: request, final: line.isComplete)
-            return isControl ? CandidateLine("", isComplete: line.isComplete) : line
+        return out.map { withoutOpeningBlocks($0, request: request) }.map { line in
+            let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
+            return isControl || holdsATag(line.text) ? CandidateLine("", isComplete: line.isComplete) : line
         }
     }
 
-    private static func controlBlock(in text: String, request: [String]) -> NSRegularExpression? {
+    private static func withoutOpeningBlocks(_ line: CandidateLine, request: [String]) -> CandidateLine {
+        var rest = line.text
+        while let open = controlTags(in: rest, request: request).first {
+            let ns = rest as NSString
+            guard AnswerTags.isEmptyControl(ns.substring(to: open.range.location), request: request) else { break }
+            let after = ns.substring(from: NSMaxRange(open.range))
+            guard let end = AnswerTags.closing(ns.substring(with: open.range(at: 1)), in: after, final: line.isComplete) else { break }
+            rest = after[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         let asked = request.joined(separator: "\n").lowercased()
-        let names = AnswerTags.controlNames.filter { !asked.contains("<" + $0) }.sorted().joined(separator: "|")
-        let pattern = #"<\s*(\#(names))(?![\w-])[^>]*(?<!/)>.*?(?:<\s*/\s*\1\s*>|$)"#
-        guard !names.isEmpty, AnswerTags.controlNames.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) else { return nil }
-        return try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
+        while let tag = emptyControlTag?.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)) {
+            let ns = rest as NSString
+            guard !AnswerTags.names(ns.substring(with: tag.range(at: 1)).lowercased(), in: asked) else { break }
+            rest = ns.substring(from: NSMaxRange(tag.range))
+        }
+        return rest.isEmpty ? line : CandidateLine(rest, isComplete: line.isComplete)
+    }
+
+    private static func holdsATag(_ text: String) -> Bool {
+        tag?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    private static func replyEnds(in text: String) -> (own: Int?, first: Int?) {
+        var depth = 1, first: Int?
+        for match in tag?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? [] {
+            let closes = match.range(at: 1).length > 0
+            depth += closes ? -1 : 1
+            if closes { first = first ?? match.range.location }
+            if depth == 0 { return (match.range.location, first) }
+        }
+        return (nil, first)
+    }
+
+    private static let controlName = #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])"#
+    private static let controlTag = try? NSRegularExpression(pattern: controlName + "[^>]*(?<!/)>", options: .caseInsensitive)
+    private static let emptyControlTag = try? NSRegularExpression(pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
+
+    private static func controlTags(in text: String, request: [String]) -> [NSTextCheckingResult] {
+        let asked = request.joined(separator: "\n").lowercased(), ns = text as NSString
+        return controlTag?.matches(in: text, range: NSRange(location: 0, length: ns.length)).filter {
+            !AnswerTags.names(ns.substring(with: $0.range(at: 1)).lowercased(), in: asked)
+        } ?? []
     }
 
     private static func withoutHalfTag(_ text: String) -> String {

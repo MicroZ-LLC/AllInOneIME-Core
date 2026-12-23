@@ -10,11 +10,16 @@ extension ICloudSyncEngine {
                 && ICloudSync.addsWords(after[key], to: plan.listMerged[key]?.value ?? incoming[key]?.value ?? local[key])
             if added {
                 let stamp = ICloudSync.Stamp(modified: max(now, planned.stamp.modified.addingTimeInterval(0.001)), by: mac)
-                entry = ICloudSync.change(key, after[key], stamp: stamp, on: planned)
+                entry = ICloudSync.change(key, after[key], stamp: stamp, on: planned, added: ICloudSync.addedWords(after.merging(local) { new, _ in new }))
             }
             if added || plan.listMerged[key] != nil { plan.outgoing[key] = entry }
             plan.entries[key] = entry
         }
+    }
+
+    static func refusedRecord(_ key: String, plan: ICloudSync.Plan, state: ICloudSync.State) -> ICloudSync.Entry? {
+        let kept = plan.kept[key], record = state.entries[key]
+        return ICloudSync.itemTimedKeys.contains(key) && record == nil && kept?.stamp.isJoining == true ? nil : kept ?? record
     }
 
     func configChangeDate(_ state: ICloudSync.State) -> Date? {

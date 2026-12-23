@@ -37,7 +37,16 @@ struct ReplyNoInventedFactsTests {
         }
     }
 
+    @Test func theInstructionsAllowAScreenshotPictureFileOrLinkOnlyIfTheConversationOrTheIntentSpeaksOfIt() {
+        for (name, prompt) in Self.everyPrompt {
+            let rules = prompt.components(separatedBy: "\n- ")
+            #expect(rules.contains { rule in
+                ["screenshot", "picture", "file", "link", "only if", "conversation", "intent"].allSatisfy(rule.contains)
+            }, "\(name): no rule on what the conversation doesn't speak of")
+        }
+    }
+
     @Test func theReplyCacheVersionWasBumped() {
-        #expect(Prompt.replyVersion > 2, "replyVersion \(Prompt.replyVersion): bump it with the new rule")
+        #expect(Prompt.replyVersion > 4, "replyVersion \(Prompt.replyVersion): bump it with the new rule")
     }
 }

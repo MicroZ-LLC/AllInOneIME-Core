@@ -48,7 +48,8 @@ extension Composer {
         input.inserts = oneAtInserts(text, letters: letters, now: now, calendar: calendar, glyphs: glyphs)
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
-            rows = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }.map(OneAt.Action.command)
+            let all = Command.palette("", in: commands, usage: commandUsage, app: app, limit: .max).filter { !$0.usesAI }
+            rows = OneAt.openingSystemSettings(all.map(OneAt.Action.command), language: key.language)
         }
         if let kept, !rows.isEmpty { rows.insert(.lastResult(kept), at: 1) }
         if !sameText {
@@ -214,6 +215,12 @@ extension Composer {
         return doHighlightedOneAt(run: true)
     }
 
+    var oneAtSystemSettingsHighlighted: OneAt.Action? {
+        guard oneAt != nil else { return nil }
+        let rows = oneAtRows
+        return rows.indices.contains(oneAtHighlighted) && rows[oneAtHighlighted].isSystemSettings ? rows[oneAtHighlighted] : nil
+    }
+
     var oneAtVoiceCommand: Command {
         let rows = oneAtRows
         if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
@@ -277,7 +284,8 @@ extension Composer {
         case let .value(value):
             return finish(committing: value)
         case let .open(result):
-            return finish(committing: "") + [opening(result.path), used(.open)]
+            let standsForSettings = action.isSystemSettings && oneAt?.text.isEmpty == true
+            return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]
         case let .reminder(reminder):
             let text = oneAt?.text.trimmingCharacters(in: .whitespaces) ?? ""
             return finish(committing: "") + [.addReminder(reminder, input: text), used(.reminder)]

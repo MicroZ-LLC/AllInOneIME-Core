@@ -56,7 +56,7 @@ struct AIConfigMagicKeyTests {
         config.commandTrigger = "%"
         let full = AIConfigPrompt.settings(.init(config: config), compact: false).filter { $0.hasPrefix("commandTrigger:") }
         let line = "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
-            + "; a key combination (magicChord, such as ⌥Space) is set in Settings only"
+            + "; it replaces a key combination (magicChord, such as ⌥Space), which is set in Settings only"
         #expect(full == [line + ##" — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "%""##], "\(full)")
         let compact = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
         #expect(compact == [line + #" — now "%""#], "\(compact)")
@@ -68,19 +68,18 @@ struct AIConfigMagicKeyTests {
         #expect(String(describing: schema).contains(String(describing: expected)), "\(schema)")
     }
 
-    @Test func theLineSaysWhenOnlyTheKeyCombinationOpensTheCommands() {
+    @Test func theLineSaysWhichKeyCombinationIsSetNow() {
         var config = Config.default
         config.commandTrigger = "~"
         config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
-        config.commandTriggerOn = false
         let line = "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
-            + "; a key combination (magicChord, such as ⌥Space) is set in Settings only"
-        let off = " (off: only the key combination opens the commands)"
+            + "; it replaces a key combination (magicChord, such as ⌥Space), which is set in Settings only"
+        let combination = " — now the key combination ⌥␣"
         let full = AIConfigPrompt.settings(.init(config: config), compact: false).filter { $0.hasPrefix("commandTrigger:") }
-        #expect(full == [line + ##" — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+" — now "~""## + off], "\(full)")
+        #expect(full == [line + ##" — one of "~", "!", "@", "#", "$", "%", "^", "&", "*", "+""## + combination], "\(full)")
         let compact = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
-        #expect(compact == [line + #" — now "~""# + off], "\(compact)")
-        config.commandTriggerOn = true
+        #expect(compact == [line + combination], "\(compact)")
+        config.magicChord = nil
         let on = AIConfigPrompt.settings(.init(config: config), compact: true, scope: .init(parts: [.magicKey]))
         #expect(on == [line + #" — now "~""#], "\(on)")
     }
@@ -130,22 +129,21 @@ struct AIConfigMagicKeyTests {
         #expect(try Config.load(from: url).commandTrigger == "!", "Settings' pick kept")
     }
 
-    @Test func undoTurnsAnOffCharacterOffAgain() {
+    @Test func undoBringsTheKeyCombinationAndTheOldCharacterBack() {
         var config = Config.default
         config.commandTrigger = "~"
         config.magicChord = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
-        config.commandTriggerOn = false
         let before = config
         for symbol in ["#", "~"] {
             var changed = before
             let undo = AIConfig.apply([.commandTrigger(symbol)], to: &changed)
-            #expect(changed.commandTrigger == symbol && changed.commandTriggerOn)
+            #expect(changed.commandTrigger == symbol && changed.magicChord == nil && changed.commandTriggerOn)
             AIConfig.apply(undo, to: &changed)
-            #expect(changed == before, "\(symbol): \(changed.commandTrigger) on: \(changed.commandTriggerOn)")
+            #expect(changed == before, "\(symbol): \(changed.commandTrigger), \(String(describing: changed.magicChord))")
         }
     }
 
-    @Test func aCharacterTurnedOffSinceTheChangeIsLeftAsItIs() throws {
+    @Test func aKeyCombinationSetSinceTheChangeIsLeftAsItIs() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("aio-magic-undo-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
         var config = Config.default
@@ -154,10 +152,12 @@ struct AIConfigMagicKeyTests {
         try JSONEncoder().encode(config).write(to: url)
         let applied = try AIConfig.applying([.commandTrigger("#")], at: url)
         var since = try Config.load(from: url)
-        since.commandTriggerOn = false
+        #expect(since.magicChord == nil && since.commandTrigger == "#", "applying removed the combination")
+        let newer = KeyShortcut(keyCode: 0x32, modifiers: .control, name: "⌃`")
+        since.magicChord = newer
         try JSONEncoder().encode(since).write(to: url)
         let left = try #require(try AIConfig.undoing(applied, at: url))
         let now = try Config.load(from: url)
-        #expect(left.undone == 0 && now.commandTrigger == "#" && !now.commandTriggerOn, "\(left)")
+        #expect(left.undone == 0 && now.commandTrigger == "#" && now.magicChord == newer, "\(left)")
     }
 }

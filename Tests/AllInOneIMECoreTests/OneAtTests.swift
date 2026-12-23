@@ -84,7 +84,9 @@ struct OneAtTests {
 
     @Test func nothingTypedIsTheCommandListWithoutAIWhereThereIsNone() {
         let all = OneAt.actions(input(""))
-        #expect(all.count == Command.builtins.count && all.allSatisfy { if case .command = $0 { true } else { false } })
+        let commands = all.filter { if case .command = $0 { true } else { false } }
+        #expect(all.count == Command.builtins.count && all.filter(\.isSystemSettings).count == 1)
+        #expect(commands == Command.builtins.filter { $0 != .settings }.map(OneAt.Action.command))
         let noAI = OneAt.actions(input("", noAI: true))
         #expect(!noAI.contains { $0.command?.usesAI == true } && noAI.contains(.command(.open)))
     }

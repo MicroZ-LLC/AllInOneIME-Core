@@ -115,7 +115,7 @@ struct ReplyMarksRetryAcceptanceTests {
     }
 
     @Test func aReplyWithWordsAndATagStaysAsWritten() async {
-        let replies = ["Set \(Self.effort) please.", "\(Self.thinking) Sure.", "<b>Yes</b>"]
+        let replies = ["Set \(Self.effort) please.", "Well. \(Self.thinking) Sure.", "<b>Yes</b>"]
         let model = ReplyMarksModel([.answer(Marks.marked(replies))])
         let outcome = await Marks.ask(Marks.converter(model))
         #expect(Marks.rows(outcome) == replies && model.requests.count == 1, "\(outcome), \(model.requests.count) requests")
