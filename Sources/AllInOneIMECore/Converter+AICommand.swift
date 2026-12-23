@@ -4,7 +4,7 @@ extension Converter {
     func aiText(_ command: Command, _ text: String, mode: WritingMode?, config: Config, plugins: [String] = []) -> (mode: WritingMode?, text: String) {
         guard let preset = command.preset else { return (nil, text) }
         var (parsed, rest) = mode.map { ($0, text) }
-            ?? WritingMode.parse(command, text, trigger: config.commandTrigger, offered: config.offeredPresetName(preset.other, plugins: plugins))
+            ?? WritingMode.parse(command, text, trigger: config.triggerWhileOn, offered: config.offeredPresetName(preset.other, plugins: plugins))
         if parsed == .improve, config.improveTranslates { parsed = .both }
         return (parsed, rest)
     }

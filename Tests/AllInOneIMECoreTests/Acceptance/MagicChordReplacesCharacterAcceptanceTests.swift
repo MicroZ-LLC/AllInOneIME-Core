@@ -89,7 +89,7 @@ struct MagicChordReplacesCharacterAcceptanceTests {
         await Chord.inEnglish {
             let host = Self.host()
             #expect(host.press(Chord.chordKey))
-            #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit == "~" && host.panel?.rows.isEmpty == false,
+            #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit.isEmpty && host.panel?.rows.isEmpty == false,
                     "document \(host.document.debugDescription), draft \(host.composer.draft), preedit \(host.preedit)")
             host.type("tr")
             host.press(FakeHost.escape)

@@ -101,18 +101,19 @@ public enum BedrockError: Error, LocalizedError, Equatable {
 }
 
 public struct BedrockClient: Sendable {
-    public let session: URLSession
+    public var session: URLSession { sessions.current }
+    private let sessions: RenewingSession
     let temperatureSupport: TemperatureSupport
     let warmth: ConnectionWarmth
     let streaming: StreamingSupport
 
     public init() {
         #if canImport(FoundationNetworking)
-        let session = Self.ownSession
+        let sessions = Self.ownSessions
         #else
-        let session = Self.makeSession()
+        let sessions = RenewingSession { Self.makeSession(delegate: $0) }
         #endif
-        self.init(session: session, temperatureSupport: .shared, warmOrigins: .shared, streaming: .shared)
+        self.init(sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
     }
 
     public init(session: URLSession) {
@@ -121,26 +122,27 @@ public struct BedrockClient: Sendable {
 
     init(session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil),
          streaming: StreamingSupport = StreamingSupport()) {
-        self.init(session: session, temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
+        self.init(sessions: RenewingSession(session), temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
                   streaming: streaming)
     }
 
     init(session: URLSession, warmth: ConnectionWarmth) {
-        self.init(session: session, temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
+        self.init(sessions: RenewingSession(session), temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
     }
 
-    private init(session: URLSession, temperatureSupport: TemperatureSupport, warmth: ConnectionWarmth, streaming: StreamingSupport) {
-        self.session = session
+    init(sessions: RenewingSession, temperatureSupport: TemperatureSupport = TemperatureSupport(file: nil),
+         warmth: ConnectionWarmth = ConnectionWarmth(), streaming: StreamingSupport = StreamingSupport()) {
+        self.sessions = sessions
         self.temperatureSupport = temperatureSupport
         self.warmth = warmth
         self.streaming = streaming
     }
 
     #if canImport(FoundationNetworking)
-    static let ownSession = makeSession()
+    private static let ownSessions = RenewingSession { makeSession(delegate: $0) }
     #endif
 
-    public static func makeSession() -> URLSession {
+    public static func makeSession(delegate: URLSessionDelegate? = nil) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
@@ -149,7 +151,7 @@ public struct BedrockClient: Sendable {
         configuration.waitsForConnectivity = false
         #endif
         configuration.timeoutIntervalForResource = 120
-        return URLSession(configuration: configuration)
+        return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 
     public static func endpoint(region: String, modelId: String) throws -> URL {

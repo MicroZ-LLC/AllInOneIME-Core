@@ -42,7 +42,7 @@ public final class InputSession {
     var englishModeWords = EnglishModeWords()
     var appliedDefaultInput: Input?
     var startingCorrection = StartingCorrection()
-    private var deadKeys = DeadKeyComposer()
+    var deadKeys = DeadKeyComposer()
     var lastTyped = LastTyped()
     var autoLanguage = AutoLanguageField()
     var autocomplete = AutocompleteField()
@@ -138,10 +138,10 @@ public final class InputSession {
             switch event.bounded {
             case let .key(key, context):
                 keptDraftTypedIn(context)
-                handled = self.key(key, context)
+                handled = self.key(key, withoutDeletedText(context))
             case let .modifiers(change, context):
                 keptDraftBeforeModifiers(change, context)
-                handled = modifiers(change, context)
+                handled = modifiers(change, withoutDeletedText(context))
             case let .focus(info):
                 focusing(info) { focus(info) }
             case .blur:
@@ -167,7 +167,7 @@ public final class InputSession {
                 lastTyped.forget()
             case let .handoff(digit): perform(composer.handOff(digit: digit))
             case .openSettings: perform(composer.openSettings())
-            case let .placeCaret(index): perform(composer.placeCaret(atIndex: index))
+            case let .placeCaret(index): caretPlaced(at: index)
             case let .selectText(selected): textSelected(selected)
             case let .scroll(steps):
                 panelWheelAt = services.uptime()
@@ -425,10 +425,8 @@ public final class InputSession {
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
         (agentMessages, chatMessages) = (nil, nil)
-        composer.messages.startedInBackground = composer.messages.startedInBackground
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
-        composer.messages.codeNotRun = composer.messages.codeNotRun
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
+        composer.messages.startedInBackground = config.triggered(composer.messages.startedInBackground)
+        composer.messages.codeNotRun = config.triggered(composer.messages.codeNotRun)
         composer.messages.actionKeyName = UIText.words.name(config.actionKey, terms: terms)
         let notes = services.noteDestination(config.notes)
         UIText.noteDestinationName = notes.name
@@ -579,7 +577,7 @@ public final class InputSession {
         var wants: FieldContext.Parts = [.secure]
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
-        if composer.draftInPanel, selectionReported != nil { wants.insert(.selectedRange) }
+        if composer.draftInPanel || composer.selectionInTheWay, selectionReported != nil { wants.insert(.selectedRange) }
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
@@ -625,7 +623,7 @@ public final class InputSession {
         }
         secureNoticeShown = false
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
-        performBeforeKey(composer.settleSelectionRead(before: event) + composer.voiceEnded(before: event))
+        performBeforeKey(selectionReadEnds(before: event, context) + composer.voiceEnded(before: event))
         if let taken = autocompleteBeforeKey(event) { return taken }
         if let taken = clipboardTakesKey(event, context) { return taken }
         if let taken = suggestionsBeforeKey(event, context) { return taken }
@@ -733,7 +731,7 @@ public final class InputSession {
             wakePageIfAgent()
             warmModelAhead()
             prewarmQuestionSession()
-            if !composer.isComposing { replyWithPage = nil }
+            followPerformed(effects)
         }
         for effect in effects {
             switch effect {
@@ -950,7 +948,7 @@ public final class InputSession {
         func logged(_ command: Command) -> String { command.custom == nil || command.plugin != nil ? command.name : "custom" }
         let inner = plan.map { ", inside: " + $0.inner.map { "@" + logged($0.command) }.joined(separator: " ") } ?? ""
         log.notice("conversion \(id) started (\(input.count) chars\(command.map { ", @\(logged($0))" } ?? "")\(inner))")
-        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: input, config: services.loadSettings()) {
+        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: composer.words(of: input, for: command), config: services.loadSettings()) {
             log.notice("conversion \(id): no language to translate into")
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return

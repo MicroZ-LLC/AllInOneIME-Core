@@ -24,9 +24,11 @@ enum RedactionWords {
         return false
     }
 
+    private static let longestPair = 64
+
     static func isWordOrPair(_ word: String) -> Bool {
         if isEnglish(word) { return true }
-        guard word.count >= 8 else { return false }
+        guard (8...longestPair).contains(word.count) else { return false }
         return (4...(word.count - 4)).contains { cut in
             isEnglish(String(word.prefix(cut))) && isEnglish(String(word.dropFirst(cut)))
         }

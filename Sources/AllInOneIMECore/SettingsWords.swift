@@ -26,7 +26,7 @@ extension OneAt {
         let system = systemSettings(in: rows, language: input.language)
         let others = rows.filter { action in
             guard case let .open(result) = action else { return action != ours }
-            return !action.isSystemSettings && result.path != system.path
+            return !action.isSystemSettings && result.path != system.path && (ours == nil || result.bundleID != Updater.settingsBundleID)
         }
         return [.open(system)] + [ours].compactMap { $0 } + others
     }

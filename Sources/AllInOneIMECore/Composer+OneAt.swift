@@ -15,7 +15,7 @@ extension Composer {
         let candidate = state.candidates.indices.contains(state.highlighted) ? picked + state.candidates[state.highlighted].text
             : picked.isEmpty ? engine.rawInput : state.preedit
         let at = after.count - cursorTailCount
-        let text = String(after.prefix(at)) + candidate + String(after.dropFirst(at))
+        let text = String(after.prefix(at)) + engine.apart(candidate) + String(after.dropFirst(at))
         let letters = after.isEmpty && picked.isEmpty ? engine.rawInput.filter { $0.isASCII && ($0.isLetter || $0.isNumber) } : nil
         if typesZhuyin, letters?.count != engine.rawInput.count || engine.rawInput.first?.isLetter != true { return (text, nil) }
         return (text, letters?.isEmpty == false ? letters : nil)
@@ -185,7 +185,7 @@ extension Composer {
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .hidePanel])
         case .arrow(.right) where !composing && plain && cursorTailCount == 0:
-            if selection != nil { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
+            if selection != nil || selectionInTheWay { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
             return commitPalette(then: event)
         case .space where composing && plain:
             guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else { return nil }
@@ -209,8 +209,12 @@ extension Composer {
             || !modifiers.isDisjoint(with: [.control, .command]) { return commitPalette(then: event) }
         if event.key == .space { return plain ? commitPalette(then: event) : nil }
         guard plain, let text = event.printableText, let c = text.first, text.count == 1 else { return nil }
-        if c.isLetter || c.isNumber || c == "(" || !c.isASCII || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) { return nil }
+        if startsSentence(c) { return nil }
         return commitPalette(then: event)
+    }
+
+    func startsSentence(_ c: Character) -> Bool {
+        c.isLetter || c.isNumber || c == "(" || !c.isASCII || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c)
     }
 
     public var oneAtStatsHighlighted: Bool {
@@ -344,7 +348,7 @@ extension Composer {
     }
 
     func finishOneAsTyped() -> [Effect] {
-        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.rawInput) }
+        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.apart(engine.rawInput)) }
         let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)
     }

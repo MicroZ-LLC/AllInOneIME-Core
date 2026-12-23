@@ -55,8 +55,8 @@ and with each read autocomplete's pause makes.
 The magic key opens the commands at the start of a line (`Composer.opensList(after:)`: the start of the text, a line
 break, or a zero-width filler); after a space or any other text it is typed as it is. There is only one
 magic key: while a key combination is set (`Config.commandTriggerOn` false, `Composer.commandTriggerOn`) the character
-never opens the commands, `magicKeyWants` asks nothing for it, and it is typed as any other symbol. Choosing a character
-removes the key combination.
+never opens the commands, `magicKeyWants` asks nothing for it, and it is typed as any other symbol, in a command's text
+too: it names no second command there (`triggerWhileOn` nil). Choosing a character removes the key combination.
 A key combination, `Config.magicChord` (`Composer.magicChord`, matched in `handleOtherKeyDown` by `KeyShortcut.matches`), opens
 the same panel anywhere: with nothing of the input method open it puts in what is being composed, then opens, never
 reading the character before the caret (`magicKeyWants` asks only for the selection and where it is) and never putting
@@ -70,6 +70,12 @@ characters before the caret off the main thread (the run's first one is in the f
 `SessionEvent.beforeRun` (nil: not read). Only in a field told to be no password field, never during secure input, in a
 terminal or a password manager, nor where the field may still be behind an earlier ⌫. An answer that comes after the
 field's next key is dropped; without one the keys do what they did before it was read.
+
+A page can take the text out of its field by itself (a chat that has just sent the message), and the field then goes on
+telling the old text before the caret. In an app of that kind (`SessionServices.emptiedUnseen`: browsers and Electron
+apps) the session asks after Return, after a click and at the focus (`readCaretOffset`), and the shell answers with
+`SessionEvent.caretOffset`: 0 when the field is empty now, nil when it is not, and it may answer more than once. The magic
+key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used.
 
 `FieldInfo` comes with the focus: the app (its own settings: `AppProfile`), whether it's a terminal (it runs every line
 it is given and pastes on ⌘V itself), whether it's a password field. Once the shell has said what it says of the focus

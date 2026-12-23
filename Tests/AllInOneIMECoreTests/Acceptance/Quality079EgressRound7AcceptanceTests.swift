@@ -42,7 +42,12 @@ struct Quality079EgressRound7AcceptanceTests {
         let mark = rig.mark()
         file.unreadable.withLock { $0 = sink == nil }
         rig.host.press(FakeHost.enter)
-        if let sink { rig.waitUntilSent(to: sink, after: mark) } else { rig.wait(0.5) }
+        if let sink {
+            rig.waitUntilSent(to: sink, after: mark)
+        } else {
+            rig.host.settle(timeout: 10) { rig.host.session.notice?.contains(Egress.unreadable(language: "en")) == true }
+            rig.wait(0.5)
+        }
         return Pressed(before: before, after: rig.composer.draft, went: Review3.went(rig.sinks(after: mark), control),
                        notice: rig.host.session.notice)
     }

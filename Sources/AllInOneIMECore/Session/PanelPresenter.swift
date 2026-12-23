@@ -2,11 +2,11 @@ import Foundation
 
 public struct PanelPresenter {
     public static func withTrigger(_ text: String, _ trigger: String) -> String {
-        guard trigger != "@" else { return text }
+        guard trigger != "@", let commandAt else { return text }
         return commandAt.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: NSRegularExpression.escapedTemplate(for: trigger))
     }
 
-    private static let commandAt = try! NSRegularExpression(pattern: #"(?<![\w.])@(?=[A-Za-z])"#)
+    private static let commandAt = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.])(?<!://\S{0,300})@(?=[A-Za-z])"#)
 
     public var config: Config
     public var language: String
@@ -187,7 +187,7 @@ public struct PanelPresenter {
                     : command == .tasks ? t.tr("读取后台任务…", "Reading the background tasks…")
                     : command?.kind == .message ? t.tr("运行句中的命令…", "Running the commands in the message…")
                     : polishing ? t.tr("AI 润色中…", "Polishing…") : t.tr("AI 翻译中…", "Translating…"))
-                let refining = composer.refineHistory.last.map { t.tr("按「\(SessionText.preview($0, limit: 40))」修改中…", "Refining: \(SessionText.preview($0, limit: 40))…") }
+                let refining = composer.refineHistory.last.map { SessionText.refining($0, t) }
                 model.status = choices.count <= 1 ? .loading(composer.isRefining ? refining ?? loading : loading) : .none
                 let writing = command == nil || command?.kind == .convert, answering = command?.kind == .generate && command?.script == nil
                 model.numberedRowsComing = writing || answering
@@ -310,7 +310,7 @@ public struct PanelPresenter {
             model.rows = composer.paletteVisible.enumerated().map {
                 Row(label: String($0.offset + 1), text: $0.element.name,
                     comment: Self.withTrigger(t.summary($0.element, status: $0.element.script.flatMap(scriptStatus), terms: terms),
-                                              composer.commandTrigger),
+                                              composer.commandPrefix),
                     kind: .candidate, icon: IconToken.command($0.element))
             }
             model.highlighted = composer.paletteHighlighted - first
@@ -381,7 +381,7 @@ public struct PanelPresenter {
             pageKeys(&model)
         }
         for index in model.rows.indices where composer.oneAt == nil || model.rows[index].pickable { model.rows[index].choice = firstRow + index }
-        if let notice { model.detail = notice }
+        model.detail = notice ?? detail(model.detail, whileReading: composer)
         if composer.inModeComposition { model.chip = chip().map { PanelModel.Chip($0, language: language) } }
         return model
     }

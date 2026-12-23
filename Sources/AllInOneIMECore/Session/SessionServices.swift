@@ -46,6 +46,7 @@ public struct SessionServices {
     public var recentMessages: (_ app: String?) -> Autocomplete.MessagesReader? = { _ in nil }
     public var wakesTree: (_ app: String?) -> Bool = { _ in false }
     public var staleAfterBackspace: (_ app: String?) -> Bool = { _ in false }
+    public var emptiedUnseen: (_ app: String?) -> Bool = { _ in false }
     public var frontPause: TimeInterval = FrontPointer.pause
     public var needsTheUser: @Sendable (Error) -> Bool = { ($0 as? NoteError)?.needsTheUser ?? false }
     public var errorKind: @Sendable (Error) -> String? = { _ in nil }

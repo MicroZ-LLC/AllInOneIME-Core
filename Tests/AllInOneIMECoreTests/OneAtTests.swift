@@ -380,17 +380,16 @@ struct OneAtTests {
 
             let rightOnSelection = reading(selected: true, typing: "hello")
             #expect(!rightOnSelection.press(FakeHost.right))
-            #expect(rightOnSelection.document == "@hello", "as with nothing selected: \(rightOnSelection.document)")
+            #expect(rightOnSelection.document == "hello there", "nothing goes in over the told selection: \(rightOnSelection.document)")
             rightOnSelection.answerFieldReads()
-            #expect(rightOnSelection.document == "@hello" && !rightOnSelection.composer.isComposing)
+            #expect(rightOnSelection.document == "hello there" && !rightOnSelection.composer.isComposing)
 
             let space = reading(selected: true, typing: "hello")
             #expect(space.press(FakeHost.space))
-            #expect(!space.composer.selectionPending && space.composer.draft == "@hello " && space.preedit.hasSuffix("hello "),
-                    "in the input line now: \(space.preedit)")
-            let panel = space.panel
+            #expect(space.composer.selectionPending && space.composer.draft == "@hello " && space.preedit.hasSuffix("hello "),
+                    "in the input line, the read goes on: \(space.preedit)")
             space.answerFieldReads()
-            #expect(space.composer.selection == nil && space.panel == panel && space.composer.draft == "@hello ", "dropped")
+            #expect(space.composer.selection?.text == "hello there" && space.composer.draft == "@hello ", "the selection joins the draft")
             for host in [right, rightAlone, rightOnSelection, space] {
                 #expect(host.platformActions.isEmpty && host.composer.parkedForSelection == nil)
             }
@@ -411,9 +410,9 @@ struct OneAtTests {
             asTyped.appTypesKeys = true
             #expect(asTyped.press(shiftEnterKey))
             #expect(!asTyped.press(k("x")), "x is the app's")
-            #expect(asTyped.document == "@x" && !asTyped.composer.isComposing && !asTyped.composer.isLevelTwo, "\(asTyped.document)")
+            #expect(asTyped.document == "x" && !asTyped.composer.isComposing && !asTyped.composer.isLevelTwo, "\(asTyped.document)")
             asTyped.answerFieldReads()
-            #expect(asTyped.document == "@x" && asTyped.composer.selection == nil, "dropped: \(asTyped.document)")
+            #expect(asTyped.document == "x" && asTyped.composer.selection == nil, "dropped: \(asTyped.document)")
 
             let letter = reading(selected: false, typing: "hello")
             letter.press(FakeHost.escape)
@@ -431,7 +430,7 @@ struct OneAtTests {
             let left = reading(selected: true, typing: "hi")
             left.press(FakeHost.escape)
             left.send(.blur)
-            #expect(left.document == "@hi" && !left.composer.isComposing, "the parked Esc done before the field goes: \(left.document)")
+            #expect(left.document == "hello there" && !left.composer.isComposing, "the parked Esc done before the field goes: \(left.document)")
             #expect(left.composer.parkedForSelection == nil && !left.composer.selectionPending)
             for host in [host, asTyped, letter, modifier, left] { #expect(host.platformActions.isEmpty) }
         }
@@ -499,16 +498,18 @@ struct OneAtTests {
     @Test func whichKeysGoWhichWayWhileTheSelectionIsRead() async {
         await withInterfaceLanguage("en") {
             let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
-            let edits = [k("h"), k("H", mods: .shift), k("3"), backspaceKey, upKey, downKey]
+            let edits = [k("h"), k("H", mods: .shift), k("3"), k("("), k("，"), backspaceKey, upKey, downKey]
+            let spaced = [FakeHost.space, k(","), k("?", mods: .shift), FakeHost.at]
             let parks = [FakeHost.enter, shiftEnterKey, FakeHost.escape, FakeHost.tab]
-            let settles = [FakeHost.right, left, FakeHost.space, k(","), k("("), k("v", mods: .command), k("a", mods: .control),
-                           KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .option), FakeHost.shiftUp, FakeHost.at]
+            let settles = [FakeHost.right, left, k("v", mods: .command), k("a", mods: .control),
+                           KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .option), FakeHost.shiftUp]
             for typing in ["", "hello"] {
                 let host = reading(selected: false, typing: typing)
                 let composer = host.composer
                 for key in edits { #expect(composer.whileSelectionIsRead(key) == .edits, "\(typing): \(key)") }
                 for key in parks { #expect(composer.whileSelectionIsRead(key) == .parks, "\(typing): \(key)") }
                 for key in settles { #expect(composer.whileSelectionIsRead(key) == .settles, "\(typing): \(key)") }
+                for key in spaced { #expect(composer.whileSelectionIsRead(key) == (typing.isEmpty ? .settles : .edits), "\(typing): \(key)") }
                 composer.actionKey = .optionSpace
                 #expect(composer.whileSelectionIsRead(optionSpace) == .parks, "\(typing)")
                 composer.actionKey = .enter
@@ -525,9 +526,8 @@ struct OneAtTests {
             host.type("nihao")
             #expect(host.composer.engineState.isComposing && host.composer.selectionPending)
             host.composer.actionKey = .optionSpace
-            for key in edits { #expect(host.composer.whileSelectionIsRead(key) == .edits, "composing: \(key)") }
+            for key in edits + spaced { #expect(host.composer.whileSelectionIsRead(key) == .edits, "composing: \(key)") }
             for key in parks + [optionSpace] { #expect(host.composer.whileSelectionIsRead(key) == .parks, "composing: \(key)") }
-            #expect(host.composer.whileSelectionIsRead(FakeHost.space) == .settles)
         }
     }
 
@@ -551,11 +551,21 @@ struct OneAtTests {
         return host
     }
 
-    func parkedReturn(after text: String, secure: Locked<Bool>) -> FakeHost {
-        let host = readingAfterTheKey(text, secure: secure)
-        #expect(host.composer.oneAtRows.first == (text == "hello" ? .write(.question) : .value("21")), "\(names(host.composer.oneAtRows))")
+    func parkedReturn(secure: Locked<Bool>) -> FakeHost {
+        let host = readingAfterTheKey("hello", secure: secure)
+        #expect(host.composer.oneAtRows.first == .write(.question), "\(names(host.composer.oneAtRows))")
         #expect(host.press(FakeHost.enter))
         #expect(host.composer.parkedForSelection == .key(FakeHost.enter) && host.document.isEmpty)
+        return host
+    }
+
+    func returnOnASum(secure: Locked<Bool>, turningSecureInputOn: Bool = false) -> FakeHost {
+        let host = readingAfterTheKey("3*7", secure: secure)
+        #expect(host.composer.oneAtRows.first == .value("21"), "\(names(host.composer.oneAtRows))")
+        if turningSecureInputOn { secure.withLock { $0 = true } }
+        #expect(host.press(FakeHost.enter))
+        #expect(host.document == "21" && host.composer.parkedForSelection == nil && !host.composer.selectionPending,
+                "a result waits for no selection: \(host.document)")
         return host
     }
 
@@ -583,7 +593,7 @@ struct OneAtTests {
                 for (text, done) in [("3*7", "21"), ("hello", "@hello")] {
                     if way == "x with secure input on in another app", text == "hello" { continue }
                     let secure = Locked(initialState: false)
-                    let host = parkedReturn(after: text, secure: secure)
+                    let host = text == "hello" ? parkedReturn(secure: secure) : returnOnASum(secure: secure)
                     host.appTypesKeys = true
                     settle(host, secure)
                     let expected = done + (way.hasPrefix("x") ? "x" : "")
@@ -598,8 +608,13 @@ struct OneAtTests {
                 }
             }
 
+            let sum = returnOnASum(secure: Locked(initialState: false), turningSecureInputOn: true)
+            #expect(!sum.composer.isComposing && sum.composer.phase == .idle)
+            sum.answerFieldReads()
+            #expect(sum.document == "21" && sum.composer.selection == nil, "\(sum.document)")
+
             let elsewhere = Locked(initialState: false)
-            let typedOn = parkedReturn(after: "hello", secure: elsewhere)
+            let typedOn = parkedReturn(secure: elsewhere)
             elsewhere.withLock { $0 = true }
             #expect(typedOn.press(k("x")), "x is the draft's")
             #expect(typedOn.composer.draft == "@hellox" && typedOn.document.isEmpty && !typedOn.composer.isLevelTwo,

@@ -7,27 +7,26 @@ extension PanelPresenter {
         model.rows = numbered(composer.oneAtVisible.map { oneAtRow($0, composer) })
         model.highlighted = all.isEmpty ? nil : composer.oneAtHighlighted - first
         if all.count > Composer.oneAtRowsShown { model.detail = "\(first + 1)–\(first + model.rows.count) / \(all.count)" }
-        if composer.selectionPending {
-            let reading = t.tr("正在读取选中的文字…", "Reading the selection…")
-            model.detail = model.detail.map { $0 + " · " + reading } ?? reading
-        }
         let enter = terms.enter, lone = composer.draft == composer.commandTrigger && !composer.engineState.isComposing
-        if all.isEmpty, composer.selection == nil, lone || composer.draft != composer.commandTrigger {
+        let stays = composer.selectionStays
+        let kept = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 取消，选中的文字不变", "\(enter) do it · ↑↓ choose · Esc cancel, the selection stays")
+        let asTyped = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
+        if all.isEmpty, !stays, lone || composer.draft != composer.commandTrigger {
             model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
                 : t.tr("\(enter) / Esc 原样输入", "\(enter) / Esc as typed")
         } else if composer.engineState.isComposing {
-            model.footer = composer.engineState.candidates.isEmpty ? t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
+            model.footer = composer.engineState.candidates.isEmpty ? stays ? kept : asTyped
                 : t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
             model.hints = [PanelModel.Hint("Esc", t.tr("交还给 App", "back to the app"))]
-        } else if composer.selection != nil {
-            model.footer = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 取消，选中的文字不变", "\(enter) do it · ↑↓ choose · Esc cancel, the selection stays")
+        } else if stays {
+            model.footer = kept
         } else if lone {
             model.footer = t.tr("打命令名，或者想做的事 · \(enter) / Tab 选 · ↑↓ 选择 · Esc 取消",
                                 "Type a command's name, or what you want · \(enter) / Tab pick · ↑↓ choose · Esc cancel")
         } else {
-            model.footer = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
+            model.footer = asTyped
         }
-        if !all.isEmpty || composer.selection != nil, !composer.engineState.isComposing {
+        if !all.isEmpty || stays, !composer.engineState.isComposing {
             model.hints = [PanelModel.Hint("→", t.tr("交还给 App", "back to the app"))]
         }
         if composer.oneAtStatsHighlighted {
@@ -41,6 +40,12 @@ extension PanelPresenter {
         if let hint = frontHint(composer) { model.status = .hint(hint) }
     }
 
+    func detail(_ detail: String?, whileReading composer: Composer) -> String? {
+        guard composer.readsSelection else { return detail }
+        let reading = t.tr("正在读取选中的文字…", "Reading the selection…")
+        return detail.map { $0 + " · " + reading } ?? reading
+    }
+
     func frontHint(_ composer: Composer) -> String? {
         guard composer.aheadSaysUnreadable else { return nil }
         let empty = OneAt.Unavailable.frontEmpty
@@ -49,7 +54,7 @@ extension PanelPresenter {
 
     private func oneAtRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {
         typealias Row = PanelModel.Row
-        let trigger = composer.commandTrigger
+        let trigger = composer.commandPrefix
         func named(_ command: Command) -> String { trigger + command.name }
         switch action {
         case let .command(command):
@@ -75,7 +80,7 @@ extension PanelPresenter {
                        lead: sum.isEmpty ? nil : sum)
         case let .open(result):
             let row = SessionText.openRow(result, language: language, terms: terms)
-            return Row(label: "", text: t.tr("打开 \(row.text)", "Open \(row.text)"), comment: row.comment + " · " + named(.open),
+            return Row(label: "", text: Self.opening(row.text, t), comment: row.comment + " · " + named(.open),
                        kind: .candidate, icon: IconToken.item(result) ?? IconToken.command(.open), action: SessionText.openAction(result, t, terms: terms))
         case let .reminder(reminder):
             let when = t.when(reminder)
@@ -85,7 +90,8 @@ extension PanelPresenter {
         case .askFront, .write(.question):
             return askRow(action, composer)
         case let .write(command):
-            return Row(label: "", text: oneAtWriting(command, composer), comment: named(command), kind: .candidate,
+            let (text, name) = (oneAtWriting(command, composer), named(command))
+            return Row(label: "", text: text, comment: name.lowercased() == text.lowercased() ? "" : name, kind: .candidate,
                        icon: IconToken.command(command), action: t.tr("执行", "do it"))
         case let .insert(insert):
             return insertRow(insert)
@@ -95,6 +101,12 @@ extension PanelPresenter {
             return Row(label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
                        kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
         }
+    }
+
+    private static func opening(_ name: String, _ t: InterfaceWords) -> String {
+        let text = t.tr("打开 \(name)", "Open \(name)"), verb = String(text.dropLast(name.count))
+        guard text.hasSuffix(name), verb.containsHan, String(name.prefix(1)).containsHan else { return text }
+        return verb.trimmingCharacters(in: .whitespaces) + name
     }
 
     private func insertRow(_ insert: OneAtInsert) -> PanelModel.Row {

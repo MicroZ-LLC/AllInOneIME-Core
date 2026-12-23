@@ -52,9 +52,7 @@ public final class RimeService {
 
     private let syncLock = NSLock()
     private var syncing = false
-    private var redeployWanted = false
-    private var starting = false
-    private var invalidateSchemaWanted = false
+    private var (redeployWanted, starting, invalidateSchemaWanted) = (false, false, false)
     private var redeployPoll: DispatchWorkItem?
     private let redeployLock = NSLock()
     private var deployedSince: Date?
@@ -149,7 +147,7 @@ public final class RimeService {
     private func startRequestedRedeploy() {
         redeployLock.lock()
         guard redeployWanted, !starting, !isSyncing else { return redeployLock.unlock() }
-        guard api.pointee.is_maintenance_mode() == 0 else {
+        guard api.pointee.is_maintenance_mode() == 0, sessionCalls == 0 else {
             if redeployPoll == nil {
                 let poll = DispatchWorkItem { [weak self] in
                     guard let self else { return }
@@ -165,9 +163,8 @@ public final class RimeService {
         }
         (redeployWanted, starting) = (false, true)
         redeployPoll?.cancel()
-        redeployPoll = nil
         let invalidateSchema = invalidateSchemaWanted
-        invalidateSchemaWanted = false
+        (redeployPoll, invalidateSchemaWanted) = (nil, false)
         redeployLock.unlock()
         defer {
             redeployLock.lock()
@@ -176,7 +173,7 @@ public final class RimeService {
             redeployLock.unlock()
             if again { startRequestedRedeploy() }
         }
-        if let sharedDataDir, let userDataDir { Self.supplyLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir) }
+        if let sharedDataDir, let userDataDir { Self.supplyLuaData(sharedDataDir: sharedDataDir, userDataDir: userDataDir) }
         if let openCCDir, let userDataDir { Self.supplyOpenCC(from: openCCDir, userDataDir: userDataDir) }
         let asked = Date()
         if let userDataDir {
@@ -187,11 +184,12 @@ public final class RimeService {
             }
         }
         deployedSince = asked
-        dropSessions()
-        setDeploymentStatus(.deploying)
-        beforeMaintenance?()
-        if api.pointee.start_maintenance(1) == 0, deploymentStatus == .deploying {
-            setDeploymentStatus(.failed)
+        withLibrimeStartedAgain {
+            setDeploymentStatus(.deploying)
+            beforeMaintenance?()
+            if api.pointee.start_maintenance(1) == 0, deploymentStatus == .deploying {
+                setDeploymentStatus(.failed)
+            }
         }
     }
 
@@ -283,14 +281,17 @@ public final class RimeSession: PinyinEngine {
         didSet {
             guard learns != oldValue, enter() else { return }
             defer { leave() }
-            api.pointee.set_option(id, "_auto_commit", learns ? 1 : 0)
+            if !learns { autoCommits = api.pointee.get_option(id, "_auto_commit") != 0 }
+            api.pointee.set_option(id, "_auto_commit", learns && autoCommits && !zhuyin ? 1 : 0)
         }
     }
+    private var autoCommits = true
 
     private var unlearned = ""
     private var shiftTap = false
+    var typedDigit = false
 
-    public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
+    func process(_ keycode: Int32, mask: Int32) -> Bool {
         guard enter() else { return false }
         defer { leave() }
         let shift = keycode == RimeKey.shiftL || keycode == RimeKey.shiftR
@@ -328,10 +329,6 @@ public final class RimeSession: PinyinEngine {
         if !editing, !zhuyin, let after = composition(), after.isConfirmed { put(after.preview) }
         return handled
     }
-
-    static let editingKeys: Set<Int32> = [RimeKey.backSpace, RimeKey.delete, RimeKey.escape, RimeKey.left, RimeKey.right,
-                                          RimeKey.up, RimeKey.down, RimeKey.home, RimeKey.end, RimeKey.pageUp,
-                                          RimeKey.pageDown, RimeKey.tab, RimeKey.shiftL, RimeKey.shiftR]
 
     private func put(_ text: String) {
         unlearned += text

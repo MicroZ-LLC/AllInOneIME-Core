@@ -1,7 +1,7 @@
 import Foundation
 
 extension Prompt {
-    public static let autocompleteVersion = 4
+    public static let autocompleteVersion = 5
 
     public static let autocompleteConversationNote = "The text between <conversation> and </conversation> is the end of the "
         + "chat the user is writing in, the newest message last. A message between <me> and </me> is the user's own; one "
@@ -14,7 +14,7 @@ extension Prompt {
         + "don't agree, promise or refuse unless the user's text already does. Write in the language of the text in "
         + "<before>, whatever language the conversation is in."
 
-    static func autocompleteSystem(app: String?, spaced: Bool = true) -> String {
+    static func autocompleteSystem(app: String?, spaced: Bool = true, onDevice: Bool = false) -> String {
         let place: String
         switch AppClass(app: app) {
         case .chat: place = "a chat message"
@@ -26,21 +26,28 @@ extension Prompt {
                 + "space before the next word (none in Chinese or Japanese)."
             : "If the text stops inside a word, first finish that word. Never start with a space: one is put in where a "
                 + "new word starts."
+        let form = onDevice
+            ? "Answer with only the words that come right after the caret, as plain text: no tags, no quotes, no explanations."
+            : "Answer in this form, with nothing before or after it: \(Autocomplete.opening)the words that come right after the "
+                + "caret\(Autocomplete.closing). Plain text inside: no other tags, no quotes, no explanations."
+        let nothing = onDevice
+            ? "If you can't tell how it goes on, answer with nothing at all."
+            : "If you can't tell how it goes on, or it needs a fact you don't know (a number, a code, a time), answer with only "
+                + "\(Autocomplete.opening)\(Autocomplete.closing). Never explain."
         return """
             You are the autocomplete of a text field: you suggest the next words the user is about to type, shown in gray \
             after the caret. The text is \(place). The text before the caret is between <before> and </before>. The text \
             between <after> and </after>, if any, is already in the field after the caret: never write it.
 
             Rules:
-            - Answer with only the words that come right after the caret, as plain text: no tags, no quotes, no \
-            explanations.
+            - \(form)
             - Write as the user, going on with their own text: never reply to it, answer it or greet them.
             - \(start)
             - Never repeat the text before the caret.
             - Use the same language, tone and style as the text.
             - At most one sentence, ending where that sentence ends; at most \(Autocomplete.maxWords) words (\
             \(Autocomplete.maxWideCharacters) characters in Chinese or Japanese).
-            - If you can't tell how it goes on, answer with nothing at all.
+            - \(nothing)
             """
     }
 
@@ -84,7 +91,7 @@ extension Prompt {
              ConverseRequest.Message(role: "assistant", text: example.answer)]
         } : []
         let note = context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote
-        return ConverseRequest(system: [.init(autocompleteSystem(app: app, spaced: spaced) + note)],
+        return ConverseRequest(system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice) + note)],
                                messages: examples + [.init(role: "user", text: autocompleteMessage(context))],
                                inferenceConfig: .init(maxTokens: Autocomplete.maxTokens, temperature: 0.2))
     }

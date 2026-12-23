@@ -169,7 +169,7 @@ extension Redaction {
 
     static func customWordRegexes(_ words: [String]) -> [NSRegularExpression] {
         var out: [NSRegularExpression] = []
-        for word in words.map(\.precomposedStringWithCompatibilityMapping) {
+        for word in words.flatMap(Folded.forms) {
             var forms = [word]
             let body = xmlEscaped(word)
             if !forms.contains(body) { forms.append(body) }
@@ -195,7 +195,7 @@ extension Redaction {
     }
 
     static func wordKey(_ text: String) -> String {
-        text.precomposedStringWithCompatibilityMapping.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        Folded(text).text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
 
     static func isInEscapedLayer(_ range: NSRange, escapedLayers: [NSRange]) -> Bool {

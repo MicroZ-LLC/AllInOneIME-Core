@@ -97,10 +97,10 @@ extension InputSession {
 
     func connectSelectionFacts() {
         composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
-        composer.selectionUntold = { [weak self] in self?.selectionUntoldWithKey() ?? false }
+        composer.selectionRangeTold = { [weak self] in self.map { $0.selectionRangeToldWithKey() } ?? false }
     }
 
-    func selectionUntoldWithKey() -> Bool { !currentField.terminal && keyContext?.selectedRange?.isEmpty != true }
+    func selectionRangeToldWithKey() -> Bool? { currentField.terminal ? false : keyContext?.selectedRange.map { !$0.isEmpty } }
 
     func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
         passwordField(for: context) == .unknown && readTellsField && currentField.chromiumBrowser

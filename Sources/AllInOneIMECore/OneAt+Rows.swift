@@ -1,6 +1,12 @@
 import Foundation
 
 extension OneAt {
+    static func rowsByWords(_ text: String, _ input: Input) -> (early: [Action], exact: [Action]) {
+        let commands = found(byWords: text, input).filter { !input.noAI || !$0.usesAI }.map(Action.command)
+        let exact = input.inserts.filter(\.strong).map(Action.insert)
+        return exact.isEmpty ? (commands, []) : ([], exact + commands)
+    }
+
     static func arranged(_ rows: [Action], files: [SearchResult].SubSequence, _ input: Input) -> [Action] {
         let asking = withAskFront(withFiles(rows, files.map(Action.open)), front: input.front, pointed: input.pointed)
         return pinningSettings(withWeakInserts(asking, input.inserts), input)

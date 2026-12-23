@@ -119,19 +119,75 @@ struct TeamsAtAccessibilityCaretAsyncTests {
         }
     }
 
+    struct Later {
+        let name: String
+        var input = Language.chinese
+        let keys: [KeyEvent]
+        var putsIn = ""
+        var passedOn = false
+        var tells: String?
+
+        static func letters(_ text: String) -> [KeyEvent] { text.map { k(String($0)) } }
+
+        static let changingTheBox = [
+            Later(name: "ni ␣", keys: letters("ni") + [FakeHost.space], putsIn: "ni"),
+            Later(name: "nihao ␣", keys: letters("nihao") + [FakeHost.space], putsIn: "你好"),
+            Later(name: "ni ⏎", keys: letters("ni") + [FakeHost.enter], putsIn: "ni"),
+            Later(name: "nihao ␣ ni ⎋", keys: letters("nihao") + [FakeHost.space] + letters("ni") + [FakeHost.escape], putsIn: "你好"),
+            Later(name: "a", input: .english, keys: letters("a"), putsIn: "a"),
+            Later(name: "⌫", keys: [Backspace.backspace], passedOn: true, tells: "测"),
+            Later(name: "⌫ in English", input: .english, keys: [Backspace.backspace], passedOn: true, tells: "测"),
+            Later(name: "⏎", keys: [FakeHost.enter], passedOn: true),
+            Later(name: "⏎ in English", input: .english, keys: [FakeHost.enter], passedOn: true),
+        ]
+        static let takenByThePanel = [
+            Later(name: "ni ⎋", keys: letters("ni") + [FakeHost.escape]),
+            Later(name: "ni ⌫ ⌫", keys: letters("ni") + [Backspace.backspace, Backspace.backspace]),
+            Later(name: "nihao ↓ ⎋ wo ⎋", keys: letters("nihao") + [FakeHost.down, FakeHost.escape] + letters("wo") + [FakeHost.escape]),
+        ]
+    }
+
+    private func pressed(_ later: Later, _ field: Magic.Field, _ shows: Shows, trigger: String, answerFirst: Bool,
+                         sourceLocation: SourceLocation = #_sourceLocation) throws -> Typist {
+        let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: later.input, there: "测试")
+        TeamsAt.takeFocus(typist)
+        let ask = try Self.lastAsk(typist, sourceLocation: sourceLocation)
+        if answerFirst { Self.answer(0, ask, in: typist) }
+        let handled = later.keys.map { typist.rig.press($0) }
+        try #require(typist.host.caretOffsetReads.count == (later.passedOn ? 2 : 1) && typist.host.document == "测试" + later.putsIn && typist.rig.idle,
+                     "the premise (\(later.name), asked again only after a key of the app's): \(typist.host.caretOffsetReads): \(typist.state)",
+                     sourceLocation: sourceLocation)
+        try #require(!later.passedOn || handled == [false], "the premise (\(later.name) is the app's): \(typist.state)", sourceLocation: sourceLocation)
+        if !answerFirst { Self.answer(0, ask, in: typist) }
+        return typist
+    }
+
     @Test(arguments: Backspace.reads, Shows.behind)
-    func anAnswerAfterALaterKeyIsNotUsed(field: Magic.Field, shows: Shows) throws {
+    func anAnswerIsNotUsedOnceAKeyHasChangedTheBox(field: Magic.Field, shows: Shows) throws {
         for trigger in Magic.allTriggers {
-            let typist = try TeamsAt.typist(field, shows, trigger: trigger, input: .chinese, there: "测试")
-            TeamsAt.takeFocus(typist)
-            let ask = try Self.lastAsk(typist)
-            typist.rig.type("ni")
-            typist.rig.press(FakeHost.escape)
-            try #require(typist.host.caretOffsetReads.count == 1 && typist.host.document == "测试" && typist.rig.idle,
-                         "the premise (keys handled, none passed on, nothing more asked): \(typist.host.caretOffsetReads): \(typist.state)")
-            Self.answer(0, ask, in: typist)
-            typist.magicKey()
-            #expect(TeamsAt.typedItsOwn(typist, trigger, .chinese), "\(field), \(shows): 测试, ask, ni Esc, the answer 0, \(trigger): \(typist.state)")
+            for later in Later.changingTheBox {
+                for (answerFirst, tellsTheOldText) in [(false, false), (false, true), (true, false), (true, true)] {
+                    let typist = try pressed(later, field, shows, trigger: trigger, answerFirst: answerFirst)
+                    if tellsTheOldText { typist.host.document = "测试" } else if let tells = later.tells { typist.host.document = tells }
+                    typist.magicKey()
+                    #expect(TeamsAt.typedItsOwn(typist, trigger, later.input),
+                            "\(field), \(shows): 测试, \(later.name), the answer 0 \(answerFirst ? "before" : "after") it, the old text told \(tellsTheOldText), \(trigger): \(typist.state)")
+                }
+            }
+        }
+    }
+
+    @Test(arguments: Backspace.reads, Shows.behind)
+    func anAnswerIsUsedWhenOnlyThePanelTookTheKeysSince(field: Magic.Field, shows: Shows) throws {
+        for trigger in Magic.allTriggers {
+            for later in Later.takenByThePanel {
+                for answerFirst in [false, true] {
+                    let typist = try pressed(later, field, shows, trigger: trigger, answerFirst: answerFirst)
+                    typist.magicKey()
+                    #expect(typist.listOpen && typist.host.document == "测试",
+                            "\(field), \(shows): 测试, \(later.name), the answer 0 \(answerFirst ? "before" : "after") it, \(trigger): \(typist.state)")
+                }
+            }
         }
     }
 

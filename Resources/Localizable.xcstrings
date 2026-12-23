@@ -330,53 +330,6 @@
         }
       }
     },
-    " · 90%% within %@ ms" : {
-      "comment" : " · 九成在 %@ ms 内",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90 %% innerhalb von %@ ms"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · el 90 %% en menos de %@ ms"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90 %% en moins de %@ ms"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%% が %@ ms 以内"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%%가 %@ms 이내"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 90%% em até %@ ms"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " · 九成在 %@ ms 內"
-          }
-        }
-      }
-    },
     " · ends in %@" : {
       "comment" : " · 结尾 %@",
       "localizations" : {
@@ -60093,7 +60046,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Polish"
+            "value" : "Polished"
           }
         },
         "es" : {
@@ -62979,6 +62932,53 @@
         }
       }
     },
+    "The agent command's agent (%@)" : {
+      "comment" : "agent 命令用的 agent（%@）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent des Befehls agent (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El agente del comando agent (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent de la commande agent (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent コマンドのエージェント（%@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent 명령의 에이전트 (%@)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agente do comando agent (%@)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "agent 指令用的 agent（%@）"
+          }
+        }
+      }
+    },
     "The AI declined this request" : {
       "comment" : "AI 拒绝了这个请求",
       "localizations" : {
@@ -65624,6 +65624,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個名稱已被先找到的片段 %@ 使用"
+          }
+        }
+      }
+    },
+    "The new version did not type on this Mac; the installed one stays in use" : {
+      "comment" : "新版本在这台 Mac 上打不出字，继续用装着的版本",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der neuen Version ließ sich auf diesem Mac nicht tippen; die installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la versión nueva no se podía escribir en este Mac; la instalada se sigue usando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nouvelle version ne permettait pas de taper sur ce Mac ; celle qui est installée reste utilisée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンではこの Mac で入力できませんでした。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전으로는 이 Mac에서 입력되지 않음. 설치된 버전을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A nova versão não digitou neste Mac; a instalada continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版本在這台 Mac 上打不出字，繼續用裝著的版本"
           }
         }
       }

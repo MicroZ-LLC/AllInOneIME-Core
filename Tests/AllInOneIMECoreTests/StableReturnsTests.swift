@@ -7,7 +7,7 @@ struct StableReturnsTests {
     static let signature = "Best,\nWei"
     static let keypadReturn = KeyEvent(keyCode: VirtualKey.keypadEnter, characters: "\u{3}")
 
-    static let atOnce: [(typed: String, inserted: String)] = [("sig", signature), ("3*7", "21")]
+    static let atOnce: [(typed: String, inserted: String)] = [("sig", signature)]
     static let returns = [FakeHost.enter, keypadReturn]
 
     enum ReadEnd: CaseIterable {
@@ -145,11 +145,28 @@ struct StableReturnsTests {
             told.selectionFollows = true
             host.press(FakeHost.at, with: told)
             host.type("3*7")
-            #expect(!host.composer.selectionPending, "the operator ended the read: \(state(host))")
+            #expect(host.composer.selectionPending, "the read goes on: \(state(host))")
             #expect(host.press(FakeHost.enter), "\(state(host))")
             #expect(host.document == "21" && !host.composer.isComposing, "\(state(host))")
             #expect(!host.press(FakeHost.enter), "the app's: \(state(host))")
             #expect(host.document == "21", "\(state(host))")
+        }
+    }
+
+    @Test(arguments: returns)
+    func theResultOfASumGoesInAtOnceWhileTheSelectionIsRead(key: KeyEvent) async {
+        await withInterfaceLanguage("en") {
+            for (end, english) in Self.readings {
+                let host = reading("3*7", english: english)
+                #expect(host.press(key), "\(end), English \(english): taken: \(state(host))")
+                #expect(host.document == "21" && !host.composer.isComposing, "\(end), English \(english): at once: \(state(host))")
+                #expect(!host.press(key) && !host.press(key), "\(end), English \(english): the next ones are the app's: \(state(host))")
+                end.apply(to: host)
+                #expect(host.document == "21" && !host.composer.isComposing, "\(end), English \(english): exactly once: \(state(host))")
+            }
+            let host = listed("3*7")
+            #expect(host.press(primary(key, on: host)), "with the primary key: \(state(host))")
+            #expect(host.document == "21" && !host.composer.isComposing, "with the primary key: \(state(host))")
         }
     }
 

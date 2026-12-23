@@ -8,7 +8,7 @@ public enum Autocomplete {
     public static let tabGrace: TimeInterval = 0.12
     public static let undoWindow: TimeInterval = 5
     public static let timeout: TimeInterval = 4
-    public static let maxTokens = 48
+    public static let maxTokens = 64
 
     public enum Route: Equatable, Sendable {
         case onDevice
@@ -69,7 +69,7 @@ public enum Autocomplete {
     public static func context(_ text: FieldText?, selection: Range<Int>? = nil, typed: String = "") -> Context? {
         if let selection, !selection.isEmpty { return nil }
         let before = text?.before ?? typed
-        let after = text?.after ?? ""
+        let after = (text?.after ?? "").filter { !Composer.zeroWidthFillers.contains($0) }
         let rest = after.prefix { !$0.isNewline }
         guard rest.allSatisfy(\.isWhitespace) else { return nil }
         let line = caretLine(before)
@@ -111,20 +111,20 @@ public enum Autocomplete {
         return tokens(line).filter { $0.contains(where: \.isLetter) }.count >= 2 ? line : String(before.suffix(200))
     }
 
-    public static func trimmed(_ raw: String, before: String, after: String = "") -> String? {
+    public static func trimmed(_ raw: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
         var text = unwrapped(raw)
         if let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
             .map(\.count).max() {
             text.removeLast(cut)
         }
-        guard let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
+        guard !thinksAloudInATag(raw, before: before), let first = text.split(separator: "\n", omittingEmptySubsequences: false).first(where: {
             !$0.trimmingCharacters(in: .whitespaces).isEmpty
         }) else { return nil }
         var line = String(first).replacingOccurrences(of: "\t", with: " ")
         line = line.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy(KeyEvent.isPrintable) }
         line = stripQuotes(line)
         if line.contains(where: \.isWideLetter), !languageText(before).contains(where: \.isWideLetter) { return nil }
-        if saysTheEndAgain(line, before: before) || speaksOfItsOwnTask(line) { return nil }
+        if saysTheEndAgain(line, before: before) || !onDevice && isARemark(line, in: raw) { return nil }
         line = droppingEcho(line, before: before)
         line = droppingUnfinishedWord(line, before: before)
         if copiesWhatFollows(line, after: after) { return nil }
@@ -142,15 +142,7 @@ public enum Autocomplete {
         return line
     }
 
-    static let tags = ["<continuation>", "</continuation>", "<after>", "</after>", "<before>", "</before>", "<caret>", "```"] + conversationTags
-
-    public static func isEnough(_ raw: String) -> Bool {
-        let body = unwrapped(raw).drop { $0.isWhitespace || $0.isNewline }
-        if body.contains(where: \.isNewline) { return true }
-        let text = String(body)
-        if sentenceEnd(in: text) != nil { return true }
-        return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
-    }
+    static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"] + conversationTags
 
     static func needsSpace(_ line: String, before: String) -> Bool {
         guard let last = before.last, let next = line.first, next.isASCII, next.isLetter || next.isNumber else { return false }
@@ -560,9 +552,7 @@ public enum Autocomplete {
             guard let acceptance else { return nil }
             let t = InterfaceWords(language: language)
             let percent = Int((acceptance * 100).rounded())
-            var line = t.tr("已显示 \(shown) 次 · 接受 \(percent)%", "Shown \(shown) times · \(percent)% taken")
-            if let p90 { line += t.tr(" · 九成在 \(p90) ms 内", " · 90% within \(p90) ms") }
-            return line
+            return t.tr("已显示 \(shown) 次 · 接受 \(percent)%", "Shown \(shown) times · \(percent)% taken")
         }
     }
 }
@@ -837,10 +827,10 @@ extension Converter {
             case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
             case .messageStop: break
             }
-            if Autocomplete.isEnough(text) { break }
+            if Autocomplete.isEnough(text, inForm: route != .onDevice) { break }
         }
         try Task.checkCancellation()
-        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before) { redaction?.restore($0) ?? $0 }
+        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before, onDevice: route == .onDevice) { redaction?.restore($0) ?? $0 }
         let shown = restored.flatMap { AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil }
         return Autocomplete.Answer(text: shown, before: context.before, route: route,
                                    inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,

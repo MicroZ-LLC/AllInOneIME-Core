@@ -66,7 +66,7 @@ struct MagicChordAcceptanceTests {
             let host = Self.host()
             let before = host.outputs.count
             #expect(host.press(Self.chordKey), "the chord is the input method's")
-            #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit == "~",
+            #expect(host.document.isEmpty && host.composer.draft == "~" && host.preedit.isEmpty,
                     "document \(host.document.debugDescription), draft \(host.composer.draft.debugDescription), preedit \(host.preedit)")
             #expect(host.panel?.rows.isEmpty == false, "the commands are listed")
             #expect(Self.commits(host.outputs[before...]).isEmpty, "nothing is put into the field: \(Array(host.outputs[before...]))")
@@ -270,7 +270,8 @@ struct MagicChordAcceptanceTests {
             option.modifiers(ModifierChange(key: .modifier(.option, .left), modifiers: [.option, .leftOption], timestamp: 100))
             #expect(option.press(Self.chordKey))
             option.modifiers(ModifierChange(key: .modifier(.option, .left), modifiers: [], timestamp: 100.1))
-            #expect(option.composer.draft == "~" && option.preedit == "~" && option.panel?.rows.isEmpty == false,
+            #expect(option.composer.draft == "~" && option.preedit.isEmpty
+                        && option.panel?.input == PanelModel.Input(text: "", caret: 0) && option.panel?.rows.isEmpty == false,
                     "draft \(option.composer.draft.debugDescription), preedit \(option.preedit)")
             #expect(option.composer.phase == .drafting && option.document.isEmpty, "\(option.composer.phase)")
 

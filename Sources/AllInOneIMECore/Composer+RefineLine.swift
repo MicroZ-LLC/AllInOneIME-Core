@@ -24,7 +24,7 @@ extension Composer {
         if refineText.isEmpty {
             guard let text = event.printableText, text.count == 1, let c = text.first,
                   c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
-                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && c != triggerCharacter else { return nil }
+                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && String(c) != triggerWhileOn else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {
@@ -34,7 +34,13 @@ extension Composer {
             (refineText, replyState.linePasted) = ("", false)
             return .consumed([.showPanel])
         case .backspace:
+            let deleted = refineEditor.selection == nil ? textBeforeTyping?.last : nil
             refineEditor.deleteBackward()
+            noteDeleted(deleted)
+            return .consumed([.showPanel])
+        case .forwardDelete:
+            let deleted = refineEditor.selection == nil ? refineText.dropFirst(refineEditor.caret).first : nil
+            if refineEditor.deleteForward() { noteDeleted(deleted) }
             return .consumed([.showPanel])
         case .tab, .arrow(.up), .arrow(.down), .pageUp, .pageDown:
             return nil
@@ -54,14 +60,16 @@ extension Composer {
             if let text = event.printableText { appendRefine(text) }
             return [.showPanel]
         }
+        forgetDigitNotBeforeTheMark(event)
         let handled = engine.processKey(key.keycode, mask: key.mask)
-        if let committed = engine.takeCommit(), !committed.isEmpty { appendRefine(committed) }
+        if let committed = engine.takeCommit(), !committed.isEmpty { appendRefine(apartInDraft(committed)) }
         engineState = engine.snapshot()
         if !handled, !engineState.isComposing, let text = event.printableText { appendRefine(text) }
         return [.showPanel]
     }
 
     func appendRefine(_ text: String) {
+        wordCut = nil
         refineEditor.insert(text, as: .typing, limit: refineLimit)
     }
 

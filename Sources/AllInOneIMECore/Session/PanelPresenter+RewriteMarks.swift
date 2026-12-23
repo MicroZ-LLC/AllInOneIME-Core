@@ -35,7 +35,7 @@ extension PanelPresenter {
     }
 
     private func marks(of version: String, shown: String, _ composer: Composer) -> PanelModel.RowMarks? {
-        let asked = composer.askedSelectionText != nil && !composer.sentText.isEmpty ? [composer.sentText] : []
+        let asked = composer.askedSelectionText != nil && !composer.sentWords.isEmpty ? [composer.sentWords] : []
         let result = composer.rewriteCheck(original: composer.originalText, rewrite: version,
                                            instructions: asked + composer.refinements.map(\.instruction))
         let visible = shown.hasPrefix(version) ? version.count : zip(shown, version).prefix { $0 == $1 }.count

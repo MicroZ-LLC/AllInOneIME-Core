@@ -111,6 +111,7 @@ public final class WarmOrigins: Sendable {
     let file: URL?
     private let today: @Sendable () -> Date
     private let origins = Locked<[String: Date]?>(initialState: nil)
+    private let writing = Locked<Void>(initialState: ())
 
     public init(file: URL?, today: @escaping @Sendable () -> Date = { Date() }) {
         self.file = file
@@ -137,20 +138,27 @@ public final class WarmOrigins: Sendable {
 
     func remember(_ origin: String) {
         let now = today()
-        origins.withLock { origins in
+        let due = origins.withLock { origins in
             var known = origins ?? Self.read(file)
             let last = known[origin]
             known[origin] = now
-            known = known.filter { now.timeIntervalSince($0.value) < Self.kept }
-            origins = known
-            guard let file, last.map({ now.timeIntervalSince($0) >= Self.rewrite }) ?? true else { return }
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            encoder.dateEncodingStrategy = .iso8601
-            guard let data = try? encoder.encode(known) else { return }
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? Platform.current.files.writePrivate(data, to: file)
+            origins = known.filter { now.timeIntervalSince($0.value) < Self.kept }
+            return last.map { now.timeIntervalSince($0) >= Self.rewrite } ?? true
         }
+        guard due, let file else { return }
+        writing.withLock { _ in
+            guard let known = origins.withLock({ $0 }) else { return }
+            Self.write(known, to: file)
+        }
+    }
+
+    private static func write(_ known: [String: Date], to file: URL) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(known) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Platform.current.files.writePrivate(data, to: file)
     }
 
     private static func read(_ file: URL?) -> [String: Date] {

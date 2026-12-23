@@ -410,17 +410,17 @@ public final class EnglishWordsEngine: PinyinEngine {
         let (snap, entries) = current()
         if let cursor, case let .word(word) = entries[cursor] {
             _ = pick(word)
-            return takeCommit()
+            return takeCommit().map(apart)
         }
         rawBefore = nil
         if !Self.isLibrimes(entries, of: snap) {
             guard let at = highlighted(snap, entries) else {
                 _ = base.processKey(RimeKey.returnKey, mask: 0)
-                return takeCommit()
+                return takeCommit().map(apart)
             }
             _ = toLibrime(highlighting: entries[at])
         }
-        return base.commitComposition()
+        return base.commitComposition().map(apart)
     }
 
     public func clearComposition() {
@@ -430,4 +430,5 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     public func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
+    public func forgetTypedDigit() { base.forgetTypedDigit() }
 }

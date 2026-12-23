@@ -77,6 +77,15 @@ public struct LineEditor: Equatable, Sendable {
         return true
     }
 
+    @discardableResult
+    public mutating func deleteForward() -> Bool {
+        guard selection == nil else { return deleteBackward() }
+        guard caret < text.count else { return false }
+        record(.deleting)
+        replace(caret..<caret + 1, with: "")
+        return true
+    }
+
     public mutating func cut() -> String? {
         guard let selection, let cut = selectedText else { return nil }
         record(.other)

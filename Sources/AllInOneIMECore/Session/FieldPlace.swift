@@ -6,6 +6,8 @@ public struct FieldPlace: Equatable, Sendable {
 
     static let chatAppsWhoseFieldNamesTheChat: Set<String> = ["com.tinyspeck.slackmacgap"]
 
+    static let appsThatRenameTheirWindows: Set<String> = ["com.apple.textedit"]
+
     static let appsThatMayHoldManyChats: Set<String> = Set([
         "com.tencent.qq", "com.alibaba.dingtalkmac", "com.tencent.weworkmac", "us.zoom.xos", "com.skype.skype", "im.riot.app",
         "mattermost.desktop", "org.zulip.zulip-electron", "chat.rocket", "com.apple.safari", "com.apple.safaritechnologypreview",
@@ -22,5 +24,14 @@ public struct FieldPlace: Equatable, Sendable {
         guard AppClass(app: app) == .chat || appsThatMayHoldManyChats.contains(id) else { return true }
         guard chatAppsWhoseFieldNamesTheChat.contains(id), let place else { return false }
         return place.window?.isEmpty == false && place.label?.isEmpty == false
+    }
+}
+
+extension FieldTicket {
+    func withoutChangingNames(in app: String?) -> FieldTicket {
+        guard FieldPlace.appsThatRenameTheirWindows.contains(app?.lowercased() ?? "") else { return self }
+        var ticket = self
+        ticket.place?.window = nil
+        return ticket
     }
 }

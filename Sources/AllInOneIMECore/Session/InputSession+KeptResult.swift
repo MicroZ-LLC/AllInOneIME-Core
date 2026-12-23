@@ -5,7 +5,7 @@ extension InputSession {
         collect {
             connectKeptResult()
             let before = composer.oneAt == nil ? [] : composer.oneAtRows.map(\.id)
-            composer.replyState.kept.ticket = composer.isComposing ? ticket : nil
+            composer.replyState.kept.ticket = composer.isComposing ? ticket?.withoutChangingNames(in: app) : nil
             if composer.oneAt != nil, composer.oneAtRows.map(\.id) != before { showPanel() }
         }
     }

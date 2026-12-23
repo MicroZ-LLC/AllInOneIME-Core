@@ -77,6 +77,15 @@ extension CodingLanguagePack {
     public static func title(of language: String, installed: [CodingLanguagePack] = []) -> String {
         offered.first { $0.language == language }?.title ?? installed.first { $0.language == language }?.title ?? language
     }
+
+    public static func choices(_ config: Config, installed: [CodingLanguagePack]) -> [(language: String, title: String)] {
+        var all = offered
+        for language in installed.map(\.language) + [config.codingLanguage].compactMap({ $0 })
+        where !all.contains(where: { $0.language == language }) {
+            all.append((language, title(of: language, installed: installed)))
+        }
+        return all
+    }
 }
 
 public final class CodingPackStore: @unchecked Sendable {

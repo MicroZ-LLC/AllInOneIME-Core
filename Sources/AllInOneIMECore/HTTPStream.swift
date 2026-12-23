@@ -84,6 +84,7 @@ public enum HTTPStream {
 
         func start() {
             started.withLock { $0 = true }
+            receiver.started()
             task.resume()
             #if !canImport(Darwin)
             own.finishTasksAndInvalidate()
@@ -254,6 +255,7 @@ public enum HTTPStream {
             var data = Data()
             var done = false
             var error: Error?
+            var heard: TimeInterval?
             var waiting: CheckedContinuation<Void, Never>?
         }
 
@@ -267,6 +269,10 @@ public enum HTTPStream {
         }
 
         var isDone: Bool { state.withLock { $0.done } }
+
+        func started() {
+            state.withLock { $0.heard = ProcessInfo.processInfo.systemUptime }
+        }
 
         func response() async throws -> URLResponse {
             while true {
@@ -315,12 +321,28 @@ public enum HTTPStream {
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
                         completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
-            update { $0.response = response }
+            hear(on: session) { $0.response = response }
             completionHandler(.allow)
         }
 
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-            update { $0.data.append(data) }
+            hear(on: session) { $0.data.append(data) }
+        }
+
+        private func hear(on session: URLSession, _ change: (inout State) -> Void) {
+            RenewingSession.heard(session)
+            update {
+                change(&$0)
+                $0.heard = ProcessInfo.processInfo.systemUptime
+            }
+        }
+
+        private func silence(of task: URLSessionTask, endedBy error: Error?) -> RenewingSession.Silence? {
+            switch (error as? URLError)?.code {
+            case .timedOut?: return .timedOut(task.originalRequest?.timeoutInterval ?? RenewingSession.patience)
+            case .cancelled?: return state.withLock { $0.heard }.map { .cancelled(ProcessInfo.processInfo.systemUptime - $0) }
+            default: return nil
+            }
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -337,6 +359,7 @@ public enum HTTPStream {
         #endif
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if let silence = silence(of: task, endedBy: error) { RenewingSession.silent(session, silence) }
             update {
                 $0.done = true
                 $0.error = error

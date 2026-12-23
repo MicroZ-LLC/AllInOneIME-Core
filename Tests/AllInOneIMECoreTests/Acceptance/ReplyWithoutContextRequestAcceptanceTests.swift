@@ -57,11 +57,11 @@ struct ReplyWithoutContextRequestAcceptanceTests {
             Prompt.replyRequest(input: Prompt.replyMessage(context), tone: .natural, appClass: .chat, config: .default)
                 .system.map(\.text).joined(separator: "\n")
         }
-        let alone = system(ReplyContext(intent: Self.intent))
-        let answering = system(ReplyContext(intent: Self.intent, message: "Lunch at noon?"))
-        let added = alone.replacingOccurrences(of: answering, with: "")
-        #expect(added != alone, "the premise: the rest of the instructions differs too")
-        #expect(added.contains(ReplyWithoutContextWords.rule), "only added without context: \(added)")
+        let alone = system(ReplyContext(intent: Self.intent)).components(separatedBy: "\n\n")
+        let answering = system(ReplyContext(intent: Self.intent, message: "Lunch at noon?")).components(separatedBy: "\n\n")
+        let added = alone.dropFirst().filter { !answering.contains($0) }
+        #expect(Array(alone.dropFirst().dropLast()) == Array(answering.dropFirst()), "the premise: apart from the list the rest is the same")
+        #expect(added.count == 1 && added.first?.contains(ReplyWithoutContextWords.rule) == true, "only added without context: \(added)")
     }
 
     @Test(arguments: intents, [AppClass.chat, .mail, .other])

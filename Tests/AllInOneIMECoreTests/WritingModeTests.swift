@@ -104,7 +104,7 @@ struct WritingModeTests {
         let outputs: [[OutputLanguage]] = [[.english], [.chinese], [.english, .chinese], [.chinese, .english],
                                            [.english, OutputLanguage("ja"), .chinese], [OutputLanguage("ja")],
                                            [OutputLanguage("fr"), .english], [OutputLanguage("ko"), .english, .chinese]]
-        var checked = 0
+        var checked = 0, onlyImproved = 0
         for (text, language) in sentences {
             for output in outputs {
                 var c = config(output)
@@ -113,13 +113,22 @@ struct WritingModeTests {
                 for mode in [WritingMode.improve, .translate, .both] {
                     let request = AICommand.request(AICommand.spec(mode, text: text, config: c, language: "en"), input: text, config: c)
                     #expect(request.system.first?.text.contains("```" + QuestionChat.Drafts.tag) == true)
-                    let asked = labels(mode, WritingPlan.make(mode, text: text, config: c))
+                    let hasTarget = output.contains { !$0.isSame(as: c.writtenLanguage(of: text)) }
+                    let asks = mode == .both && !hasTarget ? WritingMode.improve : mode
+                    let asked = labels(asks, WritingPlan.make(asks, text: text, config: c))
                     let examples = request.messages.dropLast()
+                    if asks != mode {
+                        let improve = AICommand.request(AICommand.spec(asks, text: text, config: c, language: "en"), input: text, config: c)
+                        #expect(request.system == improve.system && request.messages == improve.messages,
+                                "\(text) \(output.map(\.code)): the instructions and examples of @improve alone")
+                        #expect(asked == ["Natural", "Formal", "Short"] && !examples.isEmpty)
+                        onlyImproved += 1
+                    }
                     for (question, answer) in zip(examples.filter { $0.role == "user" }, examples.filter { $0.role == "assistant" }) {
                         let written = AICommand.round(question: "", written: answer.content.first?.text ?? "", complete: true)
                         let versions = written.versions.map { AICommand.labelled($0).label }
                         if language == .chinese || language == .english {
-                            #expect(versions == labels(mode, WritingPlan.make(mode, text: question.content.first?.text ?? "", config: c)))
+                            #expect(versions == labels(asks, WritingPlan.make(asks, text: question.content.first?.text ?? "", config: c)))
                         } else {
                             #expect(versions == asked, "\(text) \(output.map(\.code)) \(mode): \(versions) for \(asked)")
                         }
@@ -128,7 +137,7 @@ struct WritingModeTests {
                 }
             }
         }
-        #expect(checked > 0)
+        #expect(checked > 0 && onlyImproved == 2, "\(checked) examples, \(onlyImproved) requests that only improve")
         let korean = Prompt.request(for: "오늘 몸이 좀 안 좋아요", mode: .translate, config: config([.english, .chinese]))
         #expect(AICommand.targets(.translate, text: "오늘 몸이 좀 안 좋아요", config: config([.english, .chinese])) == [.english, .chinese]
                 && korean.messages.count == 1)

@@ -70,7 +70,7 @@ extension InputSession {
 
     func prewarmQuestionSession() {
         let typed = composer.oneAtHighlighted == 0 ? composer.oneAt?.text : nil
-        guard modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil) else {
+        guard !composer.isLevelTwo, modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil) else {
             if questionSessionWarmed { tasks.cancel(.questionPrewarm) }
             questionSessionWarmed = false
             return
@@ -80,13 +80,13 @@ extension InputSession {
         let config = services.loadSettings()
         let converter = services.converter
         guard let session = converter.questionSession(config), !secureInputActive(), config.allowsAI(in: app) else { return }
-        let secureInput = SessionSendableBox(value: services.secureInputActive)
+        let secureInput = SessionSendableBox(value: services.secureInputActive), requests = session.requests
         tasks.start(.questionPrewarm) { _ in
             try? await Task.sleep(nanoseconds: UInt64(Self.questionPrewarmPause * 1_000_000_000))
             guard !Task.isCancelled, !secureInput.value() else { return }
             converter.questionSessionsFollow(config)
             guard !Task.isCancelled, !secureInput.value() else { return }
-            session.prewarm()
+            session.prewarm(ifRequestsAre: requests)
         }
     }
 }

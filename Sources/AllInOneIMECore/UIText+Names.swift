@@ -57,6 +57,7 @@ extension InterfaceWords {
         if let preset = command.preset {
             if let summary = command.presetSummary { return summary }
             return preset == .improve ? tr("润色：同一种语言的几种说法", "Polish: a few ways to say it in the same language")
+                : UIText.magicChord != nil ? tr("翻译成你加的语言", "Translate into your languages")
                 : UIText.triggered(tr("翻译成你加的语言；和 @improve 一起写就翻译加润色", "Translate into your languages; with @improve, both"))
         }
         switch command {
@@ -126,7 +127,7 @@ extension InterfaceWords {
         }
         if let preset = command.preset {
             let other = commands.map { Command.preset(preset.other, in: $0)?.name } ?? config.offeredPresetName(preset.other)
-            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.commandTrigger,
+            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.triggerWhileOn,
                                             offered: other).mode, input: input, config: config, text: text)
         }
         switch command {
@@ -159,7 +160,7 @@ extension InterfaceWords {
     public var noteDestinationName: String { UIText.noteDestinationState.withLock { $0 } ?? tr("备忘录", "Notes") }
 
     public func answerLabel(_ command: Command?) -> String {
-        if command?.kind == .run { return command?.plugin.map { UIText.commandTrigger + $0.name } ?? tr("输出", "output") }
+        if command?.kind == .run { return command?.plugin.map { UIText.commandPrefix + $0.name } ?? tr("输出", "output") }
         if command == .reply { return "" }
         return command == .agent ? UIText.agentName : tr("回答", "answer")
     }
@@ -263,7 +264,7 @@ extension UIText {
                       "Downloaded from the internet: not loaded from a folder Spotlight found (add the folder to use it)")
         case .bundleTaken: return tr("已经有一个同名的扩展包", "Another bundle with this name is loaded")
         case let .nameTaken(taken, owner):
-            let name = UIText.commandTrigger + taken
+            let name = UIText.commandPrefix + taken
             switch owner {
             case .builtIn: return tr("\(name) 是内置命令的名字", "\(name) is a built-in command")
             case .plugin: return tr("\(name) 是一个插件的名字", "\(name) is a plugin's name")
@@ -343,7 +344,14 @@ extension UIText {
 
     @TaskLocal public static var scopedCommandTrigger: String?
 
-    public static func triggered(_ text: String) -> String { triggered(text, trigger: commandTrigger) }
+    public static var commandPrefix: String { magicChord == nil ? commandTrigger : "" }
+
+    public static func triggered(_ text: String) -> String { triggered(text, trigger: commandTrigger, chord: magicChord) }
+
+    static func triggered(_ text: String, trigger: String, chord: KeyShortcut?) -> String {
+        guard let chord else { return triggered(text, trigger: trigger) }
+        return triggered(PanelPresenter.withTrigger(text, ""), trigger: MagicChord.name(chord, language: language))
+    }
 
     public static func triggered(_ text: String, trigger: String) -> String {
         let named = trigger == "@" ? text : text.replacingOccurrences(of: "@", with: trigger)

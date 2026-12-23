@@ -3,13 +3,28 @@ import Foundation
 enum ConversationSpan {
     static let leastMessages = 10
     static let longPause = 60
+    static let longestGivenUp = 200
 
     static func latest(_ messages: [String], limit: Int) -> String {
         let all = messages.joined(separator: "\n")
         guard all.count > limit else { return all }
         let fitting = fittingSuffix(of: messages, limit: limit)
         guard !fitting.isEmpty else { return messages.last.map { ReplyContext.lastLines($0, limit: limit) } ?? "" }
-        return fitting[startAfterPause(in: fitting)...].joined(separator: "\n")
+        return underItsDate(from: startAfterPause(in: fitting), of: messages, limit: limit).joined(separator: "\n")
+    }
+
+    private static func underItsDate(from first: Int, of messages: [String], limit: Int) -> [String] {
+        guard var day = messages[...first].lastIndex(where: MessageDates.tellsADay) else { return Array(messages[first...]) }
+        var start = first
+        var length = messages[start...].reduce(-1) { $0 + $1.count + 1 }
+        while day < start, MessageDates.isDateLine(messages[day]) {
+            if messages[day].count + 1 + length <= limit { return [messages[day]] + messages[start...] }
+            guard start + 1 < messages.endIndex, messages[start].count <= longestGivenUp else { return Array(messages[first...]) }
+            length -= messages[start].count + 1
+            start += 1
+            if MessageDates.tellsADay(messages[start]) { day = start }
+        }
+        return Array(messages[start...])
     }
 
     private static func fittingSuffix(of messages: [String], limit: Int) -> ArraySlice<String> {
@@ -45,7 +60,7 @@ private struct TimedMessage {
         var messages: [TimedMessage] = []
         for index in part.indices {
             let entry = part[index]
-            if MessageDates.isTime(entry) {
+            if MessageDates.isTime(entry), !MessageDates.isMessageLikeATime(entry) {
                 clock.readStamp(entry, at: index)
             } else {
                 messages.append(clock.readMessage(entry, at: index))

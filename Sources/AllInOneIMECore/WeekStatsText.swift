@@ -27,7 +27,7 @@ public struct WeekStatsText: Equatable, Sendable {
     public var hideNamesLabel: String { words.hideNames }
     public var hideNamesNote: String {
         guard let own = week.topCommands.first(where: { $0.source == .own }) else { return words.hideNamesNoteGeneric }
-        return words.hideNamesNote(UIText.commandTrigger + own.id, words.ownCommand(1))
+        return words.hideNamesNote(UIText.commandPrefix + own.id, words.ownCommand(1))
     }
     public var saveImageLabel: String { words.saveImage }
     public var copyImageLabel: String { words.copyImage }
