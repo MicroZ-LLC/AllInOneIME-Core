@@ -281,8 +281,7 @@ struct MessageDaysAcceptanceTests {
         var context = ReplyContext(window: body)
         (context.yourName, context.followUp, context.windowIsConversation) = ("Alex", true, true)
         #expect(Prompt.replyMessage(context) == "\(signed); write the replies as the user.\n"
-            + "The latest message in <window> is the user's own: write 3 follow-ups to it, what the user would send next after it, "
-            + "not replies to the messages before it.\n\(Self.line(days))<window>\n\(body)\n</window>")
+            + "\(ScreenshotFollowUpTests.sentence("window"))\n\(Self.line(days))<window>\n\(body)\n</window>")
     }
 
     @Test(arguments: [["Alice: a < b"], ["Yesterday", "Alice 14:23: a < b"], ["Alice 14:23: a < b"]])

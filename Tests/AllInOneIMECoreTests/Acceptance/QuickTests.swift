@@ -420,7 +420,7 @@ struct QuickTests {
         host.press(FakeHost.space)
         #expect(host.document == "你好你的我無我")
         box.config.candidateLayout = .vertical
-        _ = host.session.applySettings()
+        _ = host.inInterface { host.session.applySettings() }
         host.type("hi")
         host.press(FakeHost.down)
         #expect(host.panel?.highlighted == 1)

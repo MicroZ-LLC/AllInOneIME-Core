@@ -38,6 +38,10 @@ struct PasswordFieldAtFocusTests {
         }
     }
 
+    private func outputs(_ host: FakeHost, _ event: SessionEvent) -> [SessionOutput] {
+        host.inInterface { host.session.handle(event).outputs }
+    }
+
     private func asks(_ outputs: [SessionOutput]) -> [Int] {
         outputs.compactMap { if case let .readPasswordField(focus) = $0 { return focus } else { return nil } }
     }
@@ -45,19 +49,19 @@ struct PasswordFieldAtFocusTests {
     @Test func theFocusAsksOnceAField() {
         let host = host()
         let field = FieldInfo(app: Self.editor, terminal: false)
-        let first = host.session.handle(.focus(field)).outputs
+        let first = outputs(host, .focus(field))
         #expect(asks(first) == [host.session.fieldSession], "\(first)")
         #expect(host.session.passwordField == nil, "not told until the shell answers")
-        let key = host.session.handle(.key(FakeHost.at, macContext(host, for: FakeHost.at))).outputs
+        let key = outputs(host, .key(FakeHost.at, macContext(host, for: FakeHost.at)))
         #expect(asks(key).isEmpty, "asked again with a key: \(key)")
         let asked = host.session.fieldSession
-        let second = host.session.handle(.focus(field)).outputs
+        let second = outputs(host, .focus(field))
         #expect(asks(second) == [host.session.fieldSession] && host.session.fieldSession != asked, "\(second)")
     }
 
     @Test func noFocusAsksDuringSecureInputNorInAPasswordManager() {
         let secure = host()
-        #expect(asks(secure.session.handle(.focus(FieldInfo(app: Self.editor, terminal: false, secure: true))).outputs).isEmpty)
+        #expect(asks(outputs(secure, .focus(FieldInfo(app: Self.editor, terminal: false, secure: true)))).isEmpty)
 
         var config = Config.default
         config.uiLanguage = "en"
@@ -65,12 +69,12 @@ struct PasswordFieldAtFocusTests {
         var services = SessionServices(loadSettings: { fixed })
         services.secureInputActive = { true }
         let system = FakeHost(services: services)
-        #expect(asks(system.session.handle(.focus(FieldInfo(app: Self.editor, terminal: false))).outputs).isEmpty)
+        #expect(asks(outputs(system, .focus(FieldInfo(app: Self.editor, terminal: false)))).isEmpty)
 
         let manager = host()
         let field = FieldInfo(app: "com.1password.1password", terminal: false)
         #expect(field.textStaysHere, "the premise: a password manager")
-        #expect(asks(manager.session.handle(.focus(field)).outputs).isEmpty)
+        #expect(asks(outputs(manager, .focus(field))).isEmpty)
     }
 
     @Test func theFirstAtReadsTheSelectionOnceToldNone() throws {

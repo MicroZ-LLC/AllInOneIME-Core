@@ -10,9 +10,10 @@ struct ScreenshotFollowUpTests {
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
     let controlV = KeyEvent(keyCode: 0x09, characters: "\u{16}", charactersIgnoringModifiers: "v", modifiers: .control)
 
-    func sentence(_ tag: String) -> String {
+    static func sentence(_ tag: String) -> String {
         "The latest message in <\(tag)> is the user's own: write 3 follow-ups to it, what the user would send next after it, "
-            + "not replies to the messages before it."
+            + "not replies to the messages before it. The user wrote it and nobody has answered yet: go on from it as its writer, "
+            + "never thank for it, confirm it or answer it."
     }
 
     func line(_ text: String, x: Double, y: Double, width: Double) -> RecognizedLine {
@@ -99,14 +100,14 @@ struct ScreenshotFollowUpTests {
     @Test func aScreenshotEndingWithMyMessageGivesAFollowUp() throws {
         let reply = try replyWithScreenshot(endingWithMine)
         #expect(reply.input.contains("me: yes, at noon"), "\(reply.input)")
-        #expect(reply.input.contains(sentence("screenshot")), "\(reply.input)")
+        #expect(reply.input.contains(Self.sentence("screenshot")), "\(reply.input)")
         #expect(!reply.input.contains("The latest message in <window>"), "\(reply.input)")
         #expect(reply.noticed)
     }
 
     @Test func enterWhileTheScreenshotIsReadGivesTheFollowUpWhenRead() throws {
         let reply = try replyEnteredWhileReading(endingWithMine)
-        #expect(reply.input.contains(sentence("screenshot")), "\(reply.input)")
+        #expect(reply.input.contains(Self.sentence("screenshot")), "\(reply.input)")
         #expect(reply.noticed)
     }
 
@@ -131,12 +132,31 @@ struct ScreenshotFollowUpTests {
 
     @Test func aWindowEndingWithMyMessageStillNamesTheWindow() throws {
         let reply = try replyWithWindow(["them: lunch tomorrow?", "me: yes, at noon"])
-        #expect(reply.input.contains(sentence("window")), "\(reply.input)")
+        #expect(reply.input.contains(Self.sentence("window")), "\(reply.input)")
         #expect(!reply.input.contains("The latest message in <screenshot>"), "\(reply.input)")
         #expect(reply.noticed)
     }
 
     @Test func aWindowEndingWithTheirMessageIsStillNoFollowUp() throws {
         expectNoFollowUp(try replyWithWindow(["me: lunch tomorrow?", "them: yes, at noon"]))
+    }
+
+    @Test(arguments: ["window", "screenshot"])
+    func onlyAFollowUpHasTheSentenceAndItStandsBeforeTheConversation(_ tag: String) throws {
+        let conversation = "them: lunch tomorrow?\nme: yes, at noon", sentence = Self.sentence(tag)
+        var context = tag == "window" ? ReplyContext(window: conversation) : ReplyContext(screenshot: conversation)
+        let reply = Prompt.replyMessage(context)
+        for words in ["is the user's own", "follow-ups", "nobody has answered yet", "as its writer"] {
+            #expect(!reply.contains(words), "\(reply)")
+        }
+        context.followUp = true
+        let followUp = Prompt.replyMessage(context)
+        #expect(followUp.replacingOccurrences(of: sentence + "\n", with: "") == reply, "\(followUp)")
+        let entered = try tag == "window" ? replyWithWindow(conversation.components(separatedBy: "\n")) : replyWithScreenshot(endingWithMine)
+        for request in [followUp, entered.input] {
+            let around = request.components(separatedBy: sentence)
+            try #require(around.count == 2, "said once: \(request)")
+            #expect(!around[0].contains("<\(tag)>\n") && around[1].contains("<\(tag)>\n\(conversation)\n</\(tag)>"), "\(request)")
+        }
     }
 }
