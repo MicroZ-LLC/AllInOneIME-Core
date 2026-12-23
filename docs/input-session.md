@@ -128,7 +128,9 @@ last read knew; where neither tells it (a composition put in), the field is read
 pause. Any key but Tab takes an answer down. A kind not taken 10 times in a row in an app stops there
 (`Autocomplete.Learning.answersNotTaken`); none of it is in the counts. The time zone and region are the system's
 (`SessionServices.inlineAnswerPlace`), the time `Platform.current.clock`'s. Each kind is a `Finder` in
-`InlineAnswer.finders`, its units, zones and phrases rows of a table.
+`InlineAnswer.finders`, its units, zones and phrases rows of a table. Where the system answers sums in the field itself
+(`SessionServices.systemAnswersSums`: macOS in its own text fields), none is shown and nothing is asked: two answers at one
+place replaced the sum.
 
 A promise with a time (`PromiseReminder`, PromiseReminder/, `InputSession+Promise.swift`) offers a reminder in the same
 places, after inline answers and before a request: 0.6 s after the last key, or at once on closing punctuation. It comes

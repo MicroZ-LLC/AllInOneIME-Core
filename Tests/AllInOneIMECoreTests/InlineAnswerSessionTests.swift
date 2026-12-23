@@ -32,7 +32,8 @@ struct InlineAnswerSessionTests {
         }
     }
 
-    func rig(wantedOnly: Bool = false, pinyin: [String: [String]] = [:], change: (inout Config) -> Void = { _ in }) -> Rig {
+    func rig(wantedOnly: Bool = false, pinyin: [String: [String]] = [:], change: (inout Config) -> Void = { _ in },
+             services adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
         var config = Config.default
         config.provider = .apple
         config.uiLanguage = "en"
@@ -49,10 +50,28 @@ struct InlineAnswerSessionTests {
         services.pointerUsedWithin = { _ in false }
         services.autocomplete = store
         services.inlineAnswerPlace = { InlineAnswer.Place(timeZone: TimeZone(identifier: "Asia/Shanghai")!, region: "CN") }
+        adjust(&services)
         let host = FakeHost(services: services)
         host.appTypesKeys = true
         host.readsWhatIsWanted = wantedOnly
         return Rig(host: host, model: model, clock: clock, store: store)
+    }
+
+    @Test func aSumIsLeftToASystemThatAnswersItInTheField() async {
+        await withInterfaceLanguage("en") {
+            let r = rig(services: { $0.systemAnswersSums = { $0 == "com.apple.TextEdit" } })
+            r.host.app = "com.apple.TextEdit"
+            r.start("The bill was ")
+            r.host.type("14+5=")
+            r.pauseEnds()
+            #expect(r.host.ghost == nil && r.model.requests.isEmpty)
+            #expect(r.host.press(Self.tab) == false, "Tab is the app's")
+            let other = rig(services: { $0.systemAnswersSums = { $0 == "com.apple.TextEdit" } })
+            other.host.app = "com.tinyspeck.slackmacgap"
+            other.start("The bill was ")
+            other.host.type("14+5=")
+            #expect(other.host.ghost == "19")
+        }
     }
 
     @Test(arguments: [false, true]) func anAnswerIsUpOnTheKeyAndTabPutsItIn(wantedOnly: Bool) async {

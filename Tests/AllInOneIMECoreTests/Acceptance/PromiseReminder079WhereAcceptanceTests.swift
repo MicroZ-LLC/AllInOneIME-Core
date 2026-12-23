@@ -86,6 +86,20 @@ struct PromiseReminder079WhereAcceptanceTests {
         }
     }
 
+    @Test func tabInANamedCommandAddsNoReminder() async {
+        await withInterfaceLanguage("en") {
+            let r = Session.rig()
+            r.host.press(FakeHost.at)
+            r.host.type("translate " + Session.promise)
+            r.rest()
+            #expect(r.host.offer == nil)
+            r.clock.advance(0.5)
+            r.host.press(FakeHost.tab)
+            r.host.settle(timeout: 0.2) { false }
+            #expect(r.reminders.added.isEmpty)
+        }
+    }
+
     @Test func onlyAtTheEndOfTheLine() async {
         await withInterfaceLanguage("en") {
             let middle = Session.rig()
