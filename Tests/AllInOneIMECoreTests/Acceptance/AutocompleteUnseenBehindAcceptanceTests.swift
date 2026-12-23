@@ -80,4 +80,45 @@ struct AutocompleteUnseenBehindAcceptanceTests {
             #expect(rig.providerRequests.isEmpty && rig.host.ghost == nil)
         }
     }
+
+    static func beginBefore(_ rest: String, in host: FakeHost) {
+        (host.document, host.caretOffset) = (rest, 0)
+        host.focus()
+    }
+
+    @Test(arguments: fillers)
+    func theInlineAnswerComesWithThemBehindTheCaret(_ filler: String) async {
+        let end = Self.behindTheText(filler)
+        let cases: [(String, String?)] = [(end, "8"), ("\(filler) and more\(end)", nil)]
+        for (rest, shown) in cases { #expect(InlineAnswer079.answer("3+5=", after: rest)?.text == shown, "\(Self.named(rest))") }
+        await withInterfaceLanguage("en") {
+            for (rest, shown) in cases {
+                let r = InlineAnswer079Session.rig(app: "com.electron.lark")
+                Self.beginBefore(rest, in: r.host)
+                r.host.type("3+5=")
+                #expect(r.host.ghost == shown, "\(Self.named(rest))")
+                r.clock.advance(0.5)
+                #expect(r.host.press(FakeHost.tab) == (shown != nil), "\(Self.named(rest))")
+                #expect(r.host.document == "3+5=" + (shown ?? "") + rest)
+            }
+        }
+    }
+
+    @Test(arguments: fillers)
+    func thePromiseReminderComesWithThemBehindTheCaret(_ filler: String) async {
+        let (end, promise) = (Self.behindTheText(filler), PromiseReminder079Session.promise)
+        #expect(PromiseReminder079.offer(promise, after: end) != nil)
+        #expect(PromiseReminder079.offer(promise, after: end) == PromiseReminder079.offer(promise))
+        PromiseReminder079.nothing(promise, after: "\(filler) and more\(end)")
+        await withInterfaceLanguage("en") {
+            let r = PromiseReminder079Session.rig(app: "com.electron.lark")
+            Self.beginBefore(end, in: r.host)
+            r.offered(promise)
+            r.takes()
+            let other = PromiseReminder079Session.rig(app: "com.electron.lark")
+            Self.beginBefore("\(filler) and more\(end)", in: other.host)
+            other.offered(promise)
+            other.tabIsTheApps("visible words behind the caret")
+        }
+    }
 }

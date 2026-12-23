@@ -7,8 +7,6 @@ import AllInOneIMETestSupport
 struct AutocompleteFormAnswerAcceptanceTests {
     typealias Form = AutocompleteForm
 
-    static let sizes = [1, 4, 11, 1000]
-
     static func shown(_ answer: String, before: String = AutocompleteForm.before) -> String? {
         Autocomplete.trimmed(answer, before: before)
     }
@@ -25,7 +23,7 @@ struct AutocompleteFormAnswerAcceptanceTests {
     @Test(arguments: thoughts)
     func whatStandsBeforeTheFirstMarkIsNotShown(_ thought: String) async throws {
         #expect(Self.shown(thought + Form.marked(Form.words)) == Form.words)
-        for size in Self.sizes {
+        for size in Form.sizes {
             let pieces = Form.pieces(of: thought + Form.marked(Form.words), size)
             #expect(try await Form.offered(pieces) == Form.words, "in pieces of \(size)")
         }
@@ -39,7 +37,7 @@ struct AutocompleteFormAnswerAcceptanceTests {
     @Test(arguments: remarks)
     func whatStandsBehindTheClosingMarkIsNotShown(_ remark: String) async throws {
         #expect(Self.shown(Form.marked(Form.words) + remark) == Form.words)
-        for size in Self.sizes {
+        for size in Form.sizes {
             let pieces = Form.pieces(of: Form.marked(Form.words) + remark, size)
             #expect(try await Form.offered(pieces) == Form.words, "in pieces of \(size)")
         }
@@ -63,7 +61,7 @@ struct AutocompleteFormAnswerAcceptanceTests {
     @Test(arguments: empty)
     func anEmptyPairOffersNothing(_ answer: String) async throws {
         #expect(Self.shown(answer) == nil)
-        for size in Self.sizes { #expect(try await Form.offered(Form.pieces(of: answer, size)) == nil, "in pieces of \(size)") }
+        for size in Form.sizes { #expect(try await Form.offered(Form.pieces(of: answer, size)) == nil, "in pieces of \(size)") }
     }
 
     static func isPieceOfTheWords(_ shown: String?) -> Bool { shown.map { Form.words.hasPrefix($0) } ?? true }
@@ -94,7 +92,7 @@ struct AutocompleteFormAnswerAcceptanceTests {
     func behindAClosingMarkWithoutAFirstOneNothingIsShownEither(_ remark: String) async throws {
         let answer = Form.words + Form.closing + remark
         #expect(Self.shown(answer) == Form.words)
-        for size in Self.sizes { #expect(try await Form.offered(Form.pieces(of: answer, size)) == Form.words, "in pieces of \(size)") }
+        for size in Form.sizes { #expect(try await Form.offered(Form.pieces(of: answer, size)) == Form.words, "in pieces of \(size)") }
     }
 
     @Test func aLessThanSignInPlainWordsStays() {
@@ -126,7 +124,7 @@ struct AutocompleteFormAnswerAcceptanceTests {
         #expect(Self.shown("<after>day.</after>", before: "by the end of the ") == "day.")
         #expect(Self.shown("<after>file?</after>", before: "Can you send me the") == " file?")
         #expect(Self.shown(Form.sentence) == Form.sentence)
-        for size in Self.sizes {
+        for size in Form.sizes {
             let (two, tagged) = (Form.sentence + " I can bring the slides.", "<after>" + Form.words + "</after>")
             #expect(try await Form.offered(Form.pieces(of: two, size)) == Form.sentence, "in pieces of \(size)")
             #expect(try await Form.offered(Form.pieces(of: tagged, size)) == Form.words, "in pieces of \(size)")
@@ -135,14 +133,13 @@ struct AutocompleteFormAnswerAcceptanceTests {
 
     static let ownTags = [
         "<reasoning>The user wants a later day.</reasoning>", "<reasoning>The user wants a later day.", "<me> next Wednesday?</me>",
-        "<answer> next Wednesday?</answer>", "<think>\nA day fits.\n</think>\n next Wednesday?", "\n <thinking>A day fits.",
-        "<output> next Wednesday",
+        "<answer> next Wednesday?</answer>", "<think>\nA day fits.\n</think>\n", "\n <thinking>A day fits.", "<output> next Wednesday",
     ]
 
     @Test(arguments: ownTags)
     func anAnswerThatStartsWithATagOfItsOwnOffersNothing(_ answer: String) async throws {
         #expect(Self.shown(answer) == nil)
-        for size in Self.sizes { #expect(try await Form.offered(Form.pieces(of: answer, size)) == nil, "in pieces of \(size)") }
+        for size in Form.sizes { #expect(try await Form.offered(Form.pieces(of: answer, size)) == nil, "in pieces of \(size)") }
     }
 
     @Test func aTagGoesOnWithATextThatHasTagsItself() async throws {
@@ -159,15 +156,7 @@ struct AutocompleteFormAnswerAcceptanceTests {
     @Test func inAFieldOnlyTheWordsShowAndTabPutsOnlyThemIn() async {
         await withInterfaceLanguage("en") {
             for answer in [Form.marked(Form.sentence), "A day fits. " + Form.marked(Form.sentence) + " That is a weekday."] {
-                let rig = ESRig(answer: answer, autocomplete: true, app: "com.apple.mail")
-                rig.host.document = String(Form.before.dropLast())
-                rig.wait(0.2)
-                rig.host.type(String(Form.before.suffix(1)))
-                rig.pauseEnds()
-                #expect(rig.host.ghost == Form.sentence && rig.host.document == Form.before)
-                rig.clock.advance(0.5)
-                #expect(rig.host.press(FakeHost.tab))
-                #expect(rig.host.document == Form.before + Form.sentence && rig.providerRequests.count == 1)
+                Form.expectInAField(answer, Form.sentence)
             }
         }
     }

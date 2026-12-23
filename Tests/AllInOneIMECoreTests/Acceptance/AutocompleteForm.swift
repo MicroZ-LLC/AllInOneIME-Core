@@ -2,6 +2,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
@@ -9,11 +10,13 @@ enum AutocompleteForm {
     static let opening = "<continuation>", closing = "</continuation>"
     static let before = "Can we push the deadline to"
     static let sentence = " next Wednesday?", words = " next Wednesday"
+    static let sizes = [1, 4, 11, 1000]
 
     static func marked(_ words: String) -> String { opening + words + closing }
 
     static func pieces(of text: String, _ size: Int) -> [String] {
-        stride(from: 0, to: text.count, by: size).map { String(text.dropFirst($0).prefix(size)) }
+        let scalars = text.unicodeScalars
+        return stride(from: 0, to: scalars.count, by: size).map { String(scalars.dropFirst($0).prefix(size)) }
     }
 
     private static func event(_ object: [String: Any]) throws -> Data {
@@ -31,6 +34,37 @@ enum AutocompleteForm {
         config.anthropic = ProviderSettings(model: "claude-haiku-5-5", baseURL: "https://\(host)")
         let converter = AutocompleteTests.stubbed(config, model: ContinuingModel())
         return try await converter.autocomplete(Autocomplete.Context(before: before), app: nil).text
+    }
+
+    static func offeredOnDevice(_ answer: String, before: String) async throws -> String? {
+        var config = Config.default
+        config.provider = .apple
+        let (own, scalars) = (config, answer.unicodeScalars)
+        let model = StubAppleModel(answer: scalars.indices.map { String(scalars[...$0]) })
+        return try await Converter(loadConfig: { own }, appleModel: model).autocomplete(Autocomplete.Context(before: before), app: nil).text
+    }
+
+    static func expect(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
+                       sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        let whole = Autocomplete.trimmed(answer, before: before)
+        #expect(whole == shown, "\(answer.debugDescription)", sourceLocation: sourceLocation)
+        for size in sizes {
+            let read = try await offered(pieces(of: answer, size), before: before)
+            #expect(read == shown, "\(answer.debugDescription) in pieces of \(size)", sourceLocation: sourceLocation)
+        }
+    }
+
+    static func expectInAField(_ answer: String, _ shown: String, before: String = AutocompleteForm.before,
+                               sourceLocation: SourceLocation = #_sourceLocation) {
+        let rig = ESRig(answer: answer, autocomplete: true, app: "com.apple.mail")
+        rig.host.document = String(before.dropLast())
+        rig.wait(0.2)
+        rig.host.type(String(before.suffix(1)))
+        rig.pauseEnds()
+        #expect(rig.host.ghost == shown && rig.host.document == before, "\(answer.debugDescription)", sourceLocation: sourceLocation)
+        rig.clock.advance(0.5)
+        #expect(rig.host.press(FakeHost.tab), "\(answer.debugDescription)", sourceLocation: sourceLocation)
+        #expect(rig.host.document == before + shown && rig.providerRequests.count == 1, "\(rig.host.document)", sourceLocation: sourceLocation)
     }
 }
 
