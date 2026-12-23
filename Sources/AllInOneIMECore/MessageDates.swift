@@ -34,8 +34,10 @@ enum MessageDates {
 
     private static let longestTime = 8
 
-    static func areUnread(_ text: String) -> Bool {
-        !text.split(whereSeparator: \.isNewline).contains { isDated(String($0)) }
+    static func note(on messages: String) -> String? {
+        let times = messages.split(whereSeparator: \.isNewline).compactMap { time(of: String($0)) }
+        guard !times.isEmpty else { return Prompt.undatedMessages }
+        return times.contains { MessageTime.day(of: $0) != .unstated } ? nil : Prompt.messagesWithoutDays
     }
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
@@ -128,5 +130,7 @@ enum MessageDates {
 
 extension Prompt {
     static let undatedMessages = "The dates of these messages are unknown: no date or time was read with them. "
+        + "Don't guess them or assume the messages are from today."
+    static let messagesWithoutDays = "The days of these messages are unknown: only clock times were read with them. "
         + "Don't guess them or assume the messages are from today."
 }

@@ -248,7 +248,7 @@ extension Prompt {
             out += names.text + "\n"
         }
         let text = front.text(limit: limit)
-        if front.isConversation, MessageDates.areUnread(text) { out += undatedMessages + "\n" }
+        if front.isConversation, let note = MessageDates.note(on: text) { out += note + "\n" }
         out += "<front_window app=\""
         let appStart = (out as NSString).length
         let app = escaped(front.app).replacingOccurrences(of: "\"", with: "&quot;")
