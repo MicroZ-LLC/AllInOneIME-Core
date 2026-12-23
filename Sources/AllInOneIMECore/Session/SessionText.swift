@@ -109,15 +109,25 @@ public enum SessionText {
                                        terms: terms, text: japanese, commands: composer.commands)
     }
 
+    static func refinement(_ asked: String, limit: Int, _ words: InterfaceWords) -> String {
+        asked == Composer.moreReplies ? words.tr("再写三条", "three more") : preview(asked, limit: limit)
+    }
+
+    static func refining(_ asked: String, _ words: InterfaceWords) -> String {
+        let step = refinement(asked, limit: 40, words)
+        return words.tr("按「\(step)」修改中…", "Refining: \(step)…")
+    }
+
     public static func refineHeader(_ composer: Composer, language: String) -> String? {
         let history = composer.refineHistory
         guard composer.isLevelTwo, !history.isEmpty, !composer.isQuestionChat else { return nil }
+        let words = InterfaceWords(language: language)
         var steps: [(text: String, times: Int)] = []
-        for text in history.map({ preview($0, limit: 30) }) {
+        for text in history.map({ refinement($0, limit: 30, words) }) {
             if steps.last?.text == text { steps[steps.count - 1].times += 1 } else { steps.append((text, 1)) }
         }
         let said = steps.map { $0.times > 1 ? "\($0.text) ×\($0.times)" : $0.text }.joined(separator: " · ")
-        return InterfaceWords(language: language).tr("已修改：", "Refined: ") + said
+        return words.tr("已修改：", "Refined: ") + said
     }
 
     public static func attachmentHeader(_ composer: Composer, language: String,

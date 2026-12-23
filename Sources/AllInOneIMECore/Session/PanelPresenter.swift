@@ -187,7 +187,7 @@ public struct PanelPresenter {
                     : command == .tasks ? t.tr("读取后台任务…", "Reading the background tasks…")
                     : command?.kind == .message ? t.tr("运行句中的命令…", "Running the commands in the message…")
                     : polishing ? t.tr("AI 润色中…", "Polishing…") : t.tr("AI 翻译中…", "Translating…"))
-                let refining = composer.refineHistory.last.map { t.tr("按「\(SessionText.preview($0, limit: 40))」修改中…", "Refining: \(SessionText.preview($0, limit: 40))…") }
+                let refining = composer.refineHistory.last.map { SessionText.refining($0, t) }
                 model.status = choices.count <= 1 ? .loading(composer.isRefining ? refining ?? loading : loading) : .none
                 let writing = command == nil || command?.kind == .convert, answering = command?.kind == .generate && command?.script == nil
                 model.numberedRowsComing = writing || answering
