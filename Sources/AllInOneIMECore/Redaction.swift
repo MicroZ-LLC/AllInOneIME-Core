@@ -306,8 +306,8 @@ public struct Redaction: Sendable {
         let ns = folded.text as NSString
         let all = NSRange(location: 0, length: ns.length)
         var found: [Found] = []
-        func add(_ kind: Kind, _ regex: NSRegularExpression, in matches: [NSTextCheckingResult]? = nil, _ valid: (String) -> Bool = { _ in true }) {
-            for match in matches ?? regex.matches(in: folded.text, range: all) where match.range.length > 0 && valid(ns.substring(with: match.range)) {
+        func add(_ kind: Kind, _ regex: NSRegularExpression, _ valid: (String) -> Bool = { _ in true }) {
+            for match in regex.matches(in: folded.text, range: all) where match.range.length > 0 && valid(ns.substring(with: match.range)) {
                 found.append(Found(kind: kind, range: match.range))
             }
         }
@@ -325,15 +325,12 @@ public struct Redaction: Sendable {
             }
         }
         if settings.emails { add(.email, email) }
-        if settings.cards { add(.card, card, in: overlappingMatches(of: card, in: folded.text)) { isCardNumber($0) && oneBreak($0) } }
+        if settings.cards { found += cardRanges(in: folded.text).map { Found(kind: .card, range: $0) } }
         if settings.ips {
             add(.ip, ipv4)
             add(.ip, ipv6, isIPv6)
         }
-        if settings.phones {
-            add(.phone, internationalPhone) { (8...15).contains(digits($0)) && oneBreak($0) }
-            for regex in phones { add(.phone, regex) { (9...15).contains(digits($0)) && oneBreak($0) } }
-        }
+        if settings.phones { found += phoneRanges(in: folded.text).map { Found(kind: .phone, range: $0) } }
         var kept: [Found] = []
         let ordered = found.enumerated().sorted {
             $0.element.range.length != $1.element.range.length ? $0.element.range.length > $1.element.range.length : $0.offset < $1.offset
@@ -471,27 +468,6 @@ public struct Redaction: Sendable {
         }
     }
 
-    private static let gap = #"(?:[ \-]|[ \t]*\r?\n[ \t]*)"#
-    private static func oneBreak(_ text: String) -> Bool { text.filter(\.isNewline).count <= 1 }
-
-    static let card = try! NSRegularExpression(pattern: #"(?<![0-9\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9\-]|\.[0-9])"#)
-
-    static func isCardNumber(_ text: String) -> Bool {
-        let d = text.filter(\.isNumber).compactMap(\.wholeNumberValue)
-        guard (13...19).contains(d.count) else { return false }
-        let prefix = d.prefix(4).reduce(0) { $0 * 10 + $1 }
-        let two = prefix / 100
-        let issuer = d[0] == 4 || (51...55).contains(two) || (2221...2720).contains(prefix) || two == 34 || two == 37
-            || two == 36 || two == 38 || two == 30 || two == 35 || prefix == 6011 || (644...649).contains(prefix / 10)
-            || two == 65 || two == 62
-        guard issuer else { return false }
-        let sum = d.reversed().enumerated().reduce(0) { total, item in
-            let doubled = item.offset % 2 == 1 ? item.element * 2 : item.element
-            return total + (doubled > 9 ? doubled - 9 : doubled)
-        }
-        return sum % 10 == 0
-    }
-
     static let ipv4 = try! NSRegularExpression(pattern:
         #"(?<![A-Za-z0-9_.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"#
         + #"(?![A-Za-z0-9_]|\.[0-9])"#)
@@ -502,14 +478,4 @@ public struct Redaction: Sendable {
         guard inet_pton(AF_INET6, text, &address) == 1 else { return false }
         return text.split(separator: ":").count >= 2
     }
-
-    static let internationalPhone = try! NSRegularExpression(pattern:
-        #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
-    static let phones: [NSRegularExpression] = [
-        #"(?:\([0-9]{3}\) ?|[0-9]{3}(?:[.]|"# + gap + #"))[0-9]{3}(?:[.]|"# + gap + #")[0-9]{4}"#,
-        #"1[3-9][0-9](?:"# + gap + #"?[0-9]{4}){2}"#,
-        #"0[0-9]{1,4}"# + gap + #"[0-9]{3,4}"# + gap + #"?[0-9]{3,4}"#,
-    ].map { try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_.#/+\-])"# + $0 + #"(?![0-9]|[.\-][0-9])"#) }
-
-    private static func digits(_ text: String) -> Int { text.filter(\.isNumber).count }
 }
