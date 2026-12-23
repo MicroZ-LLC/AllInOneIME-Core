@@ -26,7 +26,10 @@ struct MessageTime: Equatable {
 
     static func day(of text: String) -> Day {
         var rest = text.lowercased()
-        _ = ClockReading.take(from: &rest)
+        if ClockReading.take(from: &rest) == nil {
+            let hour = #"(?<![\d:.])\d{1,2}(?= ?[ap](?:\.m\.|m(?![a-z])))"#
+            rest = rest.replacingOccurrences(of: hour, with: " ", options: .regularExpression)
+        }
         _ = Meridiem.take(from: &rest)
         return Day(rest)
     }

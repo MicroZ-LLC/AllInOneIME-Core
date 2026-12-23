@@ -54,8 +54,15 @@ enum MessageDates {
     }
 
     private static func day(ofLine line: String) -> MessageTime.Day {
-        line.range(of: openingClock, options: .regularExpression) == nil ? day(of: line) : .unstated
+        line.range(of: openingClock, options: .regularExpression) == nil || namesYear(line) ? day(of: line) : .unstated
     }
+
+    private static func namesYear(_ text: String) -> Bool {
+        if case .date = MessageTime.day(of: text) { return true }
+        return holds(Array(fullDates.prefix(3)), text)
+    }
+
+    private static func isFraction(_ line: String) -> Bool { line.wholeMatch(of: /\s*\d{1,2}\/\d{1,2}\s*/) != nil }
 
     private static func day(of text: String) -> MessageTime.Day {
         let day = MessageTime.day(of: text)
@@ -76,12 +83,12 @@ enum MessageDates {
 
     static func isDated(_ line: String) -> Bool { time(of: line) != nil }
 
-    static func isDayLine(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != .unstated }
+    static func isDayLine(_ line: String) -> Bool { isTime(line) && !isFraction(line) && day(ofLine: line) != .unstated }
 
     static func isMessageWithItsClock(_ line: String) -> Bool { isTime(line) && day(ofLine: line) != day(of: line) }
 
     static func isDateLine(_ line: String) -> Bool {
-        guard isTime(line) else { return false }
+        guard isTime(line), !isFraction(line) else { return false }
         switch day(ofLine: line) {
         case .date, .monthDay: return true
         case .text: return holdsMonthAndDay(line)
@@ -129,7 +136,8 @@ enum MessageDates {
     private static func openingClockTime(_ words: ArraySlice<String>) -> String? {
         words.indices.reversed().lazy.map { words[...$0].joined(separator: " ") }.first { text in
             guard let clock = text.range(of: clock, options: .regularExpression), isTime(text) else { return false }
-            return MessageTime.day(of: String(text[clock.lowerBound...])) == .unstated
+            let stamp = String(text[clock.lowerBound...])
+            return MessageTime.day(of: stamp) == .unstated || namesYear(stamp)
         }
     }
 
