@@ -2061,7 +2061,7 @@ public final class Composer {
         if let screenshot, command.kind != .convert { input = withAttached(input, screenshot) }
         if command.kind == .message { return startMessage(command, input: input) }
         if command.kind == .settings, !isLevelTwo {
-            return .consumed(finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)])
+            return .consumed(finish(committing: "") + [settingsMeant(by: command), used(command)])
         }
         if command.kind == .agents, !isLevelTwo {
             requestCounter += 1
