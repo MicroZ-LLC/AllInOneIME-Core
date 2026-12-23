@@ -70,6 +70,12 @@ public enum MagicKeyText {
                                                      "Once saved, press \(shown) in any text field and type its name, like improve.")
     }
 
+    public static func aiCommandsHelp(chord: KeyShortcut, language: String) -> String {
+        let shown = MagicChord.name(chord, language: language)
+        return InterfaceWords(language: language).tr("按 \(shown) 再打名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
+                                                     "Press \(shown) and type the name to use one. The presets can be renamed and edited too, and added back once removed.")
+    }
+
     public static func commandsSummary(languages: String, chord: KeyShortcut, language: String) -> String {
         let shown = MagicChord.name(chord, language: language)
         return InterfaceWords(language: language).tr("平时就是普通输入法：\(languages)。别的事，按 \(shown)，再打你想做的事。",

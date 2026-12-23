@@ -8,14 +8,19 @@ extension SettingsSchema {
             .replacingOccurrences(of: "@", with: config.commandTrigger)
     }
 
+    static func aiCommandsHelp(_ config: Config) -> String {
+        if let chord = config.magicChord { return MagicKeyText.aiCommandsHelp(chord: chord, language: UIText.language) }
+        return UIText.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
+                                   "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed."))
+    }
+
     static let aiCommandsField = "ai.commands"
     static let presetItemPrefix = "preset:"
 
     mutating func aiCommands() -> [Field] {
         var fields: [Field] = []
         var list = Field(id: Self.aiCommandsField, kind: .items, label: UIText.triggered(tr("AI 命令", "AI commands")),
-                         help: UIText.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
-                                                   "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed.")))
+                         help: Self.aiCommandsHelp(config))
         list.actions = [SettingsAction.add]
         list.schema = Self.aiCommandSchema()
         let trigger = config.commandTrigger, language = UIText.language
