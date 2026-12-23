@@ -174,7 +174,8 @@ public enum SessionText {
             return UIText.triggered(kept, trigger: composer.commandTrigger, chord: composer.magicChord)
         }
         let preview = selectionPreview(selection, room: oneLine)
-        return t.tr("对选中的文字：“\(preview)”（\(count) 字）", "On the selection: “\(preview)” (\(count) characters)")
+        return count == 1 ? t.tr("对选中的文字：“\(preview)”（1 字）", "On the selection: “\(preview)” (1 character)")
+            : t.tr("对选中的文字：“\(preview)”（\(count) 字）", "On the selection: “\(preview)” (\(count) characters)")
     }
 
     public static func panelInput(_ composer: Composer) -> PanelModel.Input? {

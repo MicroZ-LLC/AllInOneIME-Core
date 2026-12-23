@@ -42631,6 +42631,53 @@
         }
       }
     },
+    "On the selection: “%@” (1 character)" : {
+      "comment" : "对选中的文字：“%@”（1 字）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für die Auswahl: „%@“ (1 Zeichen)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre la selección: “%@” (1 carácter)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur la sélection : « %@ » (1 caractère)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したテキスト：「%@」（1文字）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 영역에 적용: “%@” (1자)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na seleção: “%@” (1 caractere)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "針對選取的文字：「%@」（1 個字元）"
+          }
+        }
+      }
+    },
     "On: choose it again to turn it off" : {
       "comment" : "已开：再选一次就关",
       "extractionState" : "stale",
