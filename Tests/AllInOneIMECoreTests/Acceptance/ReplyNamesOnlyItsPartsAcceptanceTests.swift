@@ -44,6 +44,10 @@ struct ReplyNamesOnlyItsPartsAcceptanceTests {
         text.matches(of: /<([a-z_]+)>/).map { String($0.output.1) }
     }
 
+    static func openings(in message: String) -> [String] {
+        message.components(separatedBy: "\n").compactMap { $0.wholeMatch(of: /<([a-z_]+)>/).map { String($0.output.1) } }
+    }
+
     static func listed(_ system: String) -> [String] { tags(in: system.components(separatedBy: "\n\n")[0]) }
 
     static func instructions(_ input: String, tone: AppTone = .natural, appClass: AppClass = .chat, turns: [Refinement.Turn] = []) throws -> String {
@@ -65,8 +69,9 @@ struct ReplyNamesOnlyItsPartsAcceptanceTests {
     @Test(arguments: everyCombination)
     func theInstructionsListWhatIsInTheMessage(_ parts: Parts) throws {
         let input = parts.input()
-        let inside = Self.tags(in: input).filter { Part(rawValue: $0) != nil }
+        let inside = Self.openings(in: input).filter { Part(rawValue: $0) != nil }
         #expect(inside == parts.present.map(\.rawValue), "the premise: nearest first in the message: \(input)")
+        #expect(Self.tags(in: input).compactMap(Part.init(rawValue:)).allSatisfy(parts.present.contains), "only parts that are there are named: \(input)")
         for appClass in Self.classes {
             Self.expectOnly(parts, in: try Self.instructions(input, appClass: appClass), "\(appClass)")
         }
