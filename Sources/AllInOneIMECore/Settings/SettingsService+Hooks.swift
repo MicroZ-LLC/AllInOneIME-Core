@@ -14,6 +14,8 @@ extension SettingsService {
         var chinesePack: LanguagePackSettings?
         var updates: UpdateSettings?
         var notesFolder: URL?
+        var commandShelf: CommandShelfSettings?
+        var trial: Running?
         var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? = { nil }
         var loadCredentials: Converter.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0, forceRefresh: true) }
         var notionSession: URLSession = NotionAPI.session
@@ -47,6 +49,11 @@ extension SettingsService {
         set { hooks.withLock { $0.notesFolder = newValue } }
     }
 
+    public var commandShelf: CommandShelfSettings? {
+        get { hooks.withLock { $0.commandShelf } }
+        set { hooks.withLock { $0.commandShelf = newValue } }
+    }
+
     public func statusesChanged() { changing { revisionValue += 1 } }
 
     func downloadAction(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
@@ -57,6 +64,30 @@ extension SettingsService {
         default: return nil
         }
         return Task.isCancelled ? .failure(Self.cancelled(action.field)) : Self.done(action, failure: failure)
+    }
+
+    func commandTryOut(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
+        guard action.field == CommandShelfSettings.field, action.name == SettingsAction.test, let commandShelf else { return nil }
+        let (config, entries) = locked { (store.config, libraryEntries) }
+        let (running, contents) = (Running(), CommandShelfSettings.Contents(config: config, entries: entries, library: library))
+        replaceTrial(with: running)?.stop(Self.cancelled(action.field))
+        running.task = Task { running.answer(await commandShelf.perform(action, contents)) }
+        let result = await withTaskCancellationHandler { await running.outcome } onCancel: { running.stop(Self.cancelled(action.field)) }
+        hooks.withLock { if $0.trial === running { $0.trial = nil } }
+        return result
+    }
+
+    func stopTrial(_ field: String) -> Bool {
+        guard field == CommandShelfSettings.field, let trial = replaceTrial(with: nil) else { return false }
+        trial.stop(Self.cancelled(field))
+        return true
+    }
+
+    private func replaceTrial(with running: Running?) -> Running? {
+        hooks.withLock { hooks in
+            defer { hooks.trial = running }
+            return hooks.trial
+        }
     }
 
     static func done(_ action: SettingsAction, failure: String?) -> Result<SettingsActionOutcome, SettingsProblem> {
