@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
@@ -104,6 +107,73 @@ struct CloudAutocompleteLimitsAcceptanceTests {
                 rig.clock.advance(10)
                 rig.writeInANewField(Self.third)
                 #expect(rig.requests.count == 2 && rig.host.ghost == " tomorrow at noon.", "\(status): \(rig.paths)")
+            }
+        }
+    }
+
+    enum Unanswered: String, CaseIterable, Sendable {
+        case timeout, lostConnection, lostInTheMiddle, errorInTheStream
+
+        var response: StubURLProtocol.Response {
+            switch self {
+            case .timeout: CloudAutocomplete.fails(.timedOut)
+            case .lostConnection: CloudAutocomplete.fails(.networkConnectionLost)
+            case .lostInTheMiddle: CloudAutocomplete.fails(.networkConnectionLost, after: " tom")
+            case .errorInTheStream: CloudAutocomplete.failsInTheStream()
+            }
+        }
+    }
+
+    @Test(arguments: Unanswered.allCases)
+    func r6_aRequestThatEndsWithoutAnAnswerWaitsAMinuteToo(_ end: Unanswered) async {
+        await withInterfaceLanguage("en") {
+            CloudAutocomplete.onMac {
+                let rig = CloudAutocompleteRig(answers: [end.response, Self.answer])
+                rig.write()
+                #expect(rig.paths == ["/complete"] && rig.store.cloudState() == .init(), "the switch says nothing about it")
+                Self.expectSilent(rig, end.rawValue)
+                Self.expectClosed(rig, after: 1, "\(end), right after it")
+                rig.clock.advance(55)
+                Self.expectClosed(rig, after: 1, "\(end), before the minute is over")
+                rig.clock.advance(10)
+                rig.writeInANewField(Self.third)
+                #expect(rig.requests.count == 2 && rig.host.ghost == " tomorrow at noon.", "\(end): \(rig.paths)")
+            }
+        }
+    }
+
+    @Test func r6_aCancelledRequestClosesNothing() async {
+        await withInterfaceLanguage("en") {
+            CloudAutocomplete.onMac {
+                let rig = CloudAutocompleteRig(answers: [CloudAutocomplete.fails(.cancelled), Self.answer])
+                rig.write()
+                #expect(rig.paths == ["/complete"] && rig.host.ghost == nil)
+                rig.store.cloudFailed(CancellationError(), uptime: rig.clock.now)
+                #expect(rig.store.cloudIsOpen(uptime: rig.clock.now) && rig.store.cloudState() == .init())
+                rig.writeInANewField(Self.second)
+                #expect(rig.requests.count == 2 && rig.host.ghost == " tomorrow at noon.", "\(rig.paths)")
+            }
+        }
+    }
+
+    @Test(arguments: Unanswered.allCases)
+    func r6_aFailureOfTheUsersOwnProviderDoesNotCloseTheCloud(_ end: Unanswered) async throws {
+        let gemini = try #require(HTTPProviders.host(of: CloudAutocomplete.config().settings(for: .gemini)))
+        await withInterfaceLanguage("en") {
+            CloudAutocomplete.onMac {
+                let rig = CloudAutocompleteRig()
+                rig.stub.register(host: gemini, end.response)
+                rig.ownKey.withLock { $0 = "test-key-not-a-real-one" }
+                rig.edit { $0.provider = .gemini }
+                rig.writeInANewField()
+                #expect(rig.requests.map { $0.url?.host } == [gemini], "the premise: the user's own provider was asked")
+                #expect(rig.host.ghost == nil && rig.store.cloudIsOpen(uptime: rig.clock.now), "\(end)")
+                rig.edit {
+                    $0.provider = .hosted
+                    $0.turnAutocomplete(true)
+                }
+                rig.writeInANewField(Self.second)
+                #expect(rig.requests.count == 2 && rig.paths.last == "/complete" && rig.host.ghost == " tomorrow at noon.", "\(end): \(rig.paths)")
             }
         }
     }

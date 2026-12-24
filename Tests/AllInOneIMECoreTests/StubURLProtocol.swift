@@ -9,6 +9,7 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
         var status: Int
         var headers: [String: String]
         var chunks: [Data]
+        var failure: URLError.Code?
     }
 
     struct Table: Sendable {
@@ -93,9 +94,15 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
-        client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
+        if response.failure == nil || !response.chunks.isEmpty {
+            client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
+        }
         for chunk in response.chunks {
             client?.urlProtocol(self, didLoad: chunk)
+        }
+        if let failure = response.failure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
+            return
         }
         client?.urlProtocolDidFinishLoading(self)
     }

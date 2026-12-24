@@ -165,6 +165,113 @@ struct CloudAutocompleteConsentAcceptanceTests {
         }
     }
 
+    static func changeBoth(to provider: Provider, _ config: Config, keyless: Provider?) throws -> [AIConfig.Row] {
+        var environment = environment
+        environment.hasKey = { $0 != keyless }
+        let changes = #"{"key": "provider", "value": "\#(provider.rawValue)"}, {"key": "autocomplete", "value": true}"#
+        return AIConfig.check(try AIConfig.parse(#"{"changes": [\#(changes)]}"#), config: config, environment: environment).rows
+    }
+
+    static func autocompleteRow(_ rows: [AIConfig.Row]) throws -> String {
+        let named = rows.filter { $0.edit == .autocomplete(true) }
+        #expect(named.count == 1, "\(rows)")
+        return try #require(named.first).text(chinese: false)
+    }
+
+    @Test func r4_whenTheNewAIWaitsForItsKeyTheRowNamesTheCloudThatStays() throws {
+        try CloudAutocomplete.onMac {
+            var config = Self.off()
+            let rows = try Self.changeBoth(to: .gemini, config, keyless: .gemini)
+            let text = try Self.autocompleteRow(rows)
+            #expect(text.contains("Each pause sends the text near the caret to AllInOneIME Cloud"), "\(text)")
+            #expect(!text.contains("Gemini"), "\(text)")
+            #expect(rows.contains { $0.status == .needsKey(.gemini) } && !rows.contains { $0.edit == .provider(.gemini) }, "\(rows)")
+            var without = config
+            AIConfig.apply(rows.compactMap { $0.edit }.filter { $0 != .autocomplete(true) }, to: &without)
+            #expect(without.provider == .hosted && without.cloudAutocompleteMac == nil, "only that row is the consent")
+            AIConfig.apply(rows.compactMap { $0.edit }, to: &config)
+            #expect(config.provider == .hosted && config.autocomplete && config.cloudAutocompleteAllowed)
+        }
+    }
+
+    @Test func r4_whenTheCloudWaitsForASignInTheRowNamesTheAIThatStays() throws {
+        try CloudAutocomplete.onMac {
+            var config = AutocompleteChatSend.config { ($0.provider, $0.autocomplete) = (.bedrock, false) }
+            let rows = try Self.changeBoth(to: .hosted, config, keyless: .hosted)
+            let text = try Self.autocompleteRow(rows)
+            #expect(text.contains("Each pause sends the text near the caret to Amazon Bedrock"), "\(text)")
+            #expect(!text.contains("AllInOneIME Cloud"), "\(text)")
+            #expect(rows.contains { $0.status == .needsKey(.hosted) } && !rows.contains { $0.edit == .provider(.hosted) }, "\(rows)")
+            AIConfig.apply(rows.compactMap { $0.edit }, to: &config)
+            #expect(config.provider == .bedrock && config.autocomplete && config.cloudAutocompleteMac == nil)
+        }
+    }
+
+    @Test(arguments: [(Provider.hosted, Provider.gemini, "Gemini"), (.bedrock, .hosted, "AllInOneIME Cloud")])
+    func r4_withTheKeyThereTheRowNamesTheNewAI(_ old: Provider, _ new: Provider, _ name: String) throws {
+        try CloudAutocomplete.onMac {
+            var config = AutocompleteChatSend.config { ($0.provider, $0.autocomplete) = (old, false) }
+            let rows = try Self.changeBoth(to: new, config, keyless: nil)
+            let text = try Self.autocompleteRow(rows)
+            #expect(text.contains("Each pause sends the text near the caret to ") && text.contains(name), "\(text)")
+            #expect(!text.contains(old == .hosted ? "AllInOneIME Cloud" : "Bedrock"), "\(text)")
+            #expect(rows.contains { $0.edit == .provider(new) } && !rows.contains { $0.status == .needsKey(new) }, "\(rows)")
+            AIConfig.apply(rows.compactMap { $0.edit }, to: &config)
+            #expect(config.provider == new && config.autocomplete)
+            #expect(config.cloudAutocompleteAllowed == (new == .hosted) && (config.cloudAutocompleteMac != nil) == (new == .hosted))
+        }
+    }
+
+    enum Withdrawn: String, CaseIterable, Sendable {
+        case autocompleteOff, noAI
+
+        func change(_ config: inout Config) {
+            switch self {
+            case .autocompleteOff: config.turnAutocomplete(false)
+            case .noAI: config.appProfiles = [ESRig.editor: AppProfile(noAI: true)]
+            }
+        }
+    }
+
+    static func converter(_ stub: StubHTTP, _ config: Locked<Config>, model: ContinuingModel,
+                          loadKey: @escaping ChatClient.KeyLoader) -> Converter {
+        stub.register(host: CloudAutocomplete.host, CloudAutocomplete.answers(" tomorrow."))
+        return Converter(client: BedrockClient(session: stub.session()), loadConfig: { config.withLock { $0 } },
+                         loadCredentials: { _ in throw ProviderError.missingKey(.bedrock) }, loadKey: loadKey, loadJargon: { _ in [] },
+                         appleModel: model, hasAWSProfile: { _ in false })
+    }
+
+    @Test(arguments: Withdrawn.allCases)
+    func r4_takenBackWhileTheSignInIsReadNothingLeaves(_ withdrawn: Withdrawn) async {
+        await CloudAutocomplete.whileOnMac {
+            let config = Locked(initialState: CloudAutocomplete.config()), reads = Locked(initialState: 0)
+            let (stub, model) = (StubHTTP(), ContinuingModel { _ in " from this Mac." })
+            let converter = Self.converter(stub, config, model: model) { provider, _ in
+                guard provider == .hosted else { return nil }
+                reads.withLock { $0 += 1 }
+                config.withLock { withdrawn.change(&$0) }
+                return CloudAutocomplete.session
+            }
+            await #expect(throws: (any Error).self) {
+                try await converter.autocomplete(Autocomplete.Context(before: CloudAutocomplete.draft), app: ESRig.editor)
+            }
+            #expect(reads.withLock { $0 } > 0, "the premise: the sign-in is read")
+            #expect(stub.allRequests.isEmpty && model.requests.isEmpty, "\(withdrawn): \(stub.allRequests.count) sent")
+        }
+    }
+
+    @Test func r4_withNoSignInItSaysSignedOutAndSendsNothing() async {
+        await CloudAutocomplete.whileOnMac {
+            let config = Locked(initialState: CloudAutocomplete.config())
+            let (stub, model) = (StubHTTP(), ContinuingModel { _ in " from this Mac." })
+            let converter = Self.converter(stub, config, model: model) { _, _ in nil }
+            await #expect(throws: ProviderError.signedOut) {
+                try await converter.autocomplete(Autocomplete.Context(before: CloudAutocomplete.draft), app: ESRig.editor)
+            }
+            #expect(stub.allRequests.isEmpty && model.requests.isEmpty)
+        }
+    }
+
     @Test func r4_anUndoNeverGivesConsent() throws {
         try CloudAutocomplete.onMac {
             let url = TestScratch.temporary("cloud-autocomplete-\(UUID().uuidString).json")
