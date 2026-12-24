@@ -15,10 +15,11 @@ public struct CaretOffsetRead: Equatable, Sendable {
     public private(set) var asksOn = false
 
     public var secureOff = false
+    var sentText: SentText?
 
     public init() {}
 
-    public mutating func pasteSeen(at time: TimeInterval) { lastPasteAt = time }
+    public mutating func pasteSeen(at time: TimeInterval) { (lastPasteAt, sentText) = (time, nil) }
 
     public func pasteJustSeen(now: TimeInterval) -> Bool { lastPasteAt.map { now - $0 <= LastTyped.pasteWindow } ?? false }
 
@@ -40,7 +41,9 @@ public struct CaretOffsetRead: Equatable, Sendable {
         (told, answeredAt) = (offset, time)
     }
 
-    public mutating func textPutIn() { (told, asksOn) = (nil, false) }
+    public mutating func textPutIn() { (told, asksOn, sentText) = (nil, false, nil) }
+
+    func toldFilled(focus: Int) -> Bool { told == nil && answeredAt > askedAt && focus == self.focus }
 
     public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, sinceAnswer: Bool = false,
                         moved: (TimeInterval) -> Bool) -> Int? {

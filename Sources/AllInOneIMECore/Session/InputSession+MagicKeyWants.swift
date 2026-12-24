@@ -8,7 +8,7 @@ extension InputSession {
         var wants: FieldContext.Parts = []
         let staysHere = (context.field ?? field).textStaysHere
         if !staysHere {
-            if byCharacter { wants.insert(.beforeCaret) }
+            if byCharacter { wants.formUnion(lastTyped.caretOffsetRead.sentText == nil ? .beforeCaret : [.beforeCaret, .selectedRange]) }
             if mayRead || selectionRangeMayBeRead(given: context) { wants.insert(.selectedRange) }
         }
         if passwordField(for: context) == nil { wants.insert(.passwordField) }
