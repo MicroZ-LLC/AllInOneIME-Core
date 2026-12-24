@@ -68,7 +68,7 @@ struct SettingsSchema {
                                      fields: scriptExtensions()),
             SettingsDocument.Section(id: "notes", title: triggered(tr("笔记（@note）", "Notes (@note)")), fields: notes()),
             SettingsDocument.Section(id: "commands", title: triggered(tr("自定义 @ 命令", "Custom @ Commands")),
-                                     footer: Self.customCommandsFooter(config),
+                                     footer: customCommandsFooter,
                                      fields: commands()),
             SettingsDocument.Section(id: "advanced", title: tr("高级", "Advanced"),
                                      footer: tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."),
