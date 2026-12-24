@@ -107,12 +107,9 @@ struct AutocompleteSpacesAcceptanceTests {
     static let address = Said("Mail it to anna@x.com", "before Friday.")
 
     @Test func behindAHiddenAddressTheSpaceStandsInFrontOfTheAnswer() async throws {
-        var config = Config.default
-        config.provider = .apple
-        config.redaction = RedactionSettings(enabled: true)
-        let own = config, model = StubAppleModel(answer: ["before", "before Friday."])
-        let converter = Converter(loadConfig: { own }, appleModel: model)
-        let shown = try await converter.autocomplete(Autocomplete.Context(before: Self.address.before), app: nil)
+        let own = AutocompleteTests.configOn { $0.redaction = RedactionSettings(enabled: true) }
+        let model = CloudModel { _ in "before Friday." }
+        let shown = try await model.converter { own }.autocomplete(Autocomplete.Context(before: Self.address.before), app: nil)
         #expect(shown.text == " before Friday.")
         let prompt = try #require(model.requests.first?.prompt)
         #expect(prompt.contains("Mail it to [EMAIL_1]") && !prompt.contains("anna@x.com"))

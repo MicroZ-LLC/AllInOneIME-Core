@@ -314,7 +314,7 @@ struct Quality079EgressReview2AcceptanceTests {
             #expect(rig.host.document == "Note \(control) \(line)\n\(key.second) for staging", "\(rig.host.document)")
             rig.pauseEnds()
             let sinks = rig.sinks()
-            #expect(sinks.any("HTTP \(rig.providerHost) body", holds: control),
+            #expect(sinks.any(rig.requestSink(.autocomplete), holds: control),
                     "autocomplete asked nothing (the control word reached no request): \(sinks.entries.map(\.sink))")
             let leaks = sinks.leaks(of: key.value)
             #expect(leaks.isEmpty, "the wrapped key left with autocomplete's request: \(leaks)")
@@ -351,7 +351,7 @@ struct Quality079EgressReview2AcceptanceTests {
             rig.host.type(String(line.last!))
             rig.pauseEnds()
             let sinks = rig.sinks()
-            #expect(sinks.any("HTTP \(rig.providerHost) body", holds: control),
+            #expect(sinks.any(rig.requestSink(.autocomplete), holds: control),
                     "autocomplete asked nothing (the control word reached no request): \(sinks.entries.map(\.sink))")
             for phrase in words.phrases {
                 let leaks = sinks.leaks(of: phrase)

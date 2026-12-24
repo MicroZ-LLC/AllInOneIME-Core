@@ -39,7 +39,7 @@ struct Quality079EgressSentinelHiddenAcceptanceTests {
     }
 
     static func drive(_ test: ESCase, _ rig: ESRig, _ sentinel: ESSentinel, _ control: String) -> (ESSinks) -> Bool {
-        let provider: (ESSinks) -> Bool = { $0.any("HTTP \(rig.providerHost) body", holds: control) }
+        let provider: (ESSinks) -> Bool = { $0.any(rig.requestSink(test.path), holds: control) }
         switch test.path {
         case .question, .aiCommand, .improve, .agent:
             let name = ["question": "question", "aiCommand": "zebra", "improve": "improve", "agent": "agent"][test.path.rawValue]!

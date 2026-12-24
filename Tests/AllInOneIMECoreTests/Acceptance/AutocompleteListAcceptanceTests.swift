@@ -8,7 +8,7 @@ struct AutocompleteListAcceptanceTests {
     typealias Said = AutocompleteOwnTaskAcceptanceTests.Said
 
     static func expect(_ said: Said, _ shown: String?, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        try await Form.expectOnDeviceToo(said.answer, shown, before: said.before, sourceLocation: sourceLocation)
+        try await Form.expectWithTheMarksAndWithout(said.answer, shown, before: said.before, sourceLocation: sourceLocation)
         for answer in [said.answer, Form.marked(said.answer)] {
             let read = try await Form.offered(AutocompleteFullStopAcceptanceTests.tokens(of: answer), before: said.before)
             #expect(read == shown, "\(answer.debugDescription) token by token", sourceLocation: sourceLocation)

@@ -7,11 +7,9 @@ import AllInOneIMETestSupport
 struct CloudAutocompleteWordsAcceptanceTests {
     static let english: [Autocomplete.Reason: String] = [
         .signIn: CloudAutocomplete.signIn, .turnOnAgain: CloudAutocomplete.turnOnAgain, .usedUp: CloudAutocomplete.usedUp,
-        .noFasterAI: "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)",
     ]
     static let chinese: [Autocomplete.Reason: String] = [
         .signIn: "登录 AllInOneIME 后才能用", .turnOnAgain: "续写现在用 AllInOneIME Cloud，请重新打开", .usedUp: "今天的续写次数用完了",
-        .noFasterAI: "选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
     ]
     static let near = "Each pause sends the text near the caret to AllInOneIME Cloud"
     static let messages = "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included"
@@ -25,14 +23,13 @@ struct CloudAutocompleteWordsAcceptanceTests {
         for language in ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"] {
             let translated = CatalogLookupForTests.tables[language]?[text] ?? ""
             #expect(!translated.isEmpty && translated != text, "\(language): “\(text)” isn't translated")
-            #expect(reason == .noFasterAI || reason == .usedUp || translated.contains("AllInOneIME"), "\(language): \(translated)")
+            #expect(reason == .usedUp || translated.contains("AllInOneIME"), "\(language): \(translated)")
         }
     }
 
     @Test func r7_withTheCloudTheSwitchSaysWhereTheTextGoes() {
         let words = Autocomplete.Words(language: "en")
         let config = AutocompleteChatSend.config { $0.provider = .hosted }
-        #expect(words.model(config) == "AllInOneIME Cloud")
         #expect(words.destinationLines(config) == [Self.near, Self.messages, Self.hidden])
         #expect(words.destination(config) == [Self.near, Self.messages, Self.hidden].map { $0 + "." }.joined(separator: " "))
         let bare = AutocompleteChatSend.config(hiding: false) { ($0.provider, $0.agentPageContext) = (.hosted, false) }
@@ -43,27 +40,20 @@ struct CloudAutocompleteWordsAcceptanceTests {
     @Test func r7_noTextSaysThatTheCloudStaysOnThisMac() {
         for language in InterfaceLanguage.builtIn {
             let words = Autocomplete.Words(language: language)
-            let config = AutocompleteChatSend.config { $0.provider = .hosted }
-            for text in words.destinationLines(config) + [words.model(config)] {
+            let config = AutocompleteChatSend.config { $0.provider = .apple }
+            for text in words.destinationLines(config) {
                 #expect(!text.contains("Apple") && !text.contains("this Mac") && !text.contains("本机"), "\(language): \(text)")
             }
         }
     }
 
-    @Test func r7_theNoteUnderACLINamesAutocompleteForTheCloudToo() async {
-        let english = await withInterfaceLanguage("en") { AIChoice.fallbackNote(.hosted) }
-        #expect(english == "What has to be fast (rewriting, translating, autocomplete) uses AllInOneIME Cloud.")
-        let chinese = await withInterfaceLanguage("zh") { AIChoice.fallbackNote(.hosted) }
-        #expect(chinese == "改写、翻译、续写这些要快的，自动用「AllInOneIME Cloud」。")
-    }
-
-    @Test func r2_whileNobodyIsSignedInTheNoteGivesAppleOnlyTheOtherTwo() async {
-        let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(.apple, autocomplete: .signIn), AIChoice.provider(.apple).name) }
-        #expect(english.0.contains("(rewriting, translating) uses \(english.1)"), "\(english.0)")
-        #expect(!english.0.contains(CloudAutocomplete.signIn) && !english.0.contains("utocomplete"), "\(english.0)")
-        let chinese = await withInterfaceLanguage("zh") { AIChoice.fallbackNote(.apple, autocomplete: .signIn) }
-        #expect(chinese.contains("改写、翻译这些要快的") && !chinese.contains("登录") && !chinese.contains("续写"), "\(chinese)")
-        let slow = await withInterfaceLanguage("en") { AIChoice.fallbackNote(nil, autocomplete: .signIn) }
+    @Test(arguments: Provider.allCases)
+    func l4_theNoteUnderACLISpeaksOnlyOfRewritingAndTranslating(_ fast: Provider) async {
+        let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }
+        #expect(english.0 == "What has to be fast (rewriting, translating) uses \(english.1).")
+        let chinese = await withInterfaceLanguage("zh") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }
+        #expect(chinese.0 == "改写、翻译这些要快的，自动用「\(chinese.1)」。")
+        let slow = await withInterfaceLanguage("en") { AIChoice.fallbackNote(nil) }
         #expect(slow == "With no faster AI, rewriting and translating go to the CLI, more slowly.")
     }
 
@@ -96,10 +86,15 @@ struct CloudAutocompleteWordsAcceptanceTests {
         }
     }
 
-    @Test func r7_troubleshootSaysNothingOfTheKindWithAnotherProvider() {
-        for provider in [Provider.anthropic, .apple] {
-            let text = Self.doctor(AutocompleteChatSend.config { $0.provider = provider }, signedIn: false)
-            #expect(!text.contains(CloudAutocomplete.signIn) && !text.contains(CloudAutocomplete.turnOnAgain), "\(text)")
+    @Test(arguments: Provider.allCases)
+    func l2l3_troubleshootSaysTheSameWhateverAITheCommandsUse(_ provider: Provider) {
+        CloudAutocomplete.onMac {
+            let agreed = CloudAutocomplete.config { $0.provider = provider }
+            #expect(Self.doctor(agreed, signedIn: false).contains(CloudAutocomplete.signIn))
+            let again = Self.doctor(CloudAutocomplete.config { ($0.provider, $0.cloudAutocompleteMac) = (provider, nil) }, signedIn: true)
+            #expect(again.contains("Now uses AllInOneIME Cloud. Each pause sends the text near the caret to AllInOneIME Cloud"), "\(again)")
+            let fine = Self.doctor(agreed, signedIn: true)
+            #expect(!fine.contains(CloudAutocomplete.signIn) && !fine.contains("Now uses AllInOneIME Cloud"), "\(fine)")
         }
     }
 

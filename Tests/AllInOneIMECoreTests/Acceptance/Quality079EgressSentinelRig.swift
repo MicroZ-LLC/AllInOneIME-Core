@@ -218,13 +218,14 @@ final class ESRig {
         config.commandTrigger = "@"
         config.agentPageContext = true
         config.rememberQuestions = true
-        config.autocomplete = autocomplete
+        if autocomplete { config.autocompleteOnHere() }
         config.notes = NoteSettings(destination: .notion,
                                     notion: NotionTarget(id: "01234567-89ab-cdef-0123-456789abcdef", kind: .page, title: "Journal"))
         let box = Locked(initialState: config)
         self.config = box
         stub.register(host: providerHost, StubURLProtocol.Response(
             status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [RedactionTests.claudeAnswer(answer)]))
+        stub.register(host: CloudAutocomplete.host, CloudAutocomplete.answers(answer))
         stub.register(host: NotionAPI.host, StubURLProtocol.Response(
             status: 200, headers: ["Content-Type": "application/json"],
             chunks: [Data(#"{"object":"page","id":"fedcba98-7654-3210-fedc-ba9876543210","url":"https://www.notion.so/x"}"#.utf8)]))
@@ -274,6 +275,7 @@ final class ESRig {
         host = FakeHost(services: services)
         host.app = app
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
         if english { host.composer.setInputMode(.english) }
     }
@@ -287,7 +289,10 @@ final class ESRig {
         host.send(.configChanged)
     }
 
-    var providerRequests: [URLRequest] { stub.requests(host: providerHost) }
+    var providerRequests: [URLRequest] { stub.requests(host: providerHost) + cloudRequests }
+    var cloudRequests: [URLRequest] { stub.requests(host: CloudAutocomplete.host) }
+
+    func requestSink(_ path: ESPath) -> String { "HTTP \(path == .autocomplete ? CloudAutocomplete.host : providerHost) body" }
 
     struct Mark {
         var requests = 0, outside = 0, heard = 0, opened = 0, copied = 0

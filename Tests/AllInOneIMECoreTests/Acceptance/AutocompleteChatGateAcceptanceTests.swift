@@ -151,30 +151,20 @@ struct AutocompleteChatGateAcceptanceTests {
         }
     }
 
-    @Test func p8_withAppleIntelligenceNothingIsReadAndNothingGoesToTheNetwork() async {
+    @Test(arguments: Provider.allCases, [true, false])
+    func l1_whateverAITheCommandsUseTheCloudGetsTheMessages(_ provider: Provider, behindACLI: Bool) async {
         await withInterfaceLanguage("en") {
-            let rig = AutocompleteChatRig { $0.provider = .apple }
-            let model = ContinuingModel { _ in " tomorrow at noon." }
-            let config = rig.es.config
-            rig.host.session.services.converter = Converter(
-                client: BedrockClient(session: rig.es.stub.session()), loadConfig: { config.withLock { $0 } },
-                loadCredentials: { _ in throw ProviderError.missingKey(.bedrock) }, loadKey: { _, _ in ESRig.providerKey },
-                loadJargon: { _ in [] }, appleModel: model, hasAWSProfile: { _ in false })
-            rig.type(Self.draft)
-            rig.pauseEndsAndAnswerComes()
-            #expect(rig.reader.runs == 0 && rig.es.stub.allRequests.isEmpty)
-            #expect(model.requests.map(\.prompt) == ["<before>\(Self.draft)</before>"])
-            #expect(rig.host.ghost == " tomorrow at noon.")
-        }
-    }
-
-    @Test func r3_withACLIPickedTheFasterProviderGetsTheMessages() async {
-        await withInterfaceLanguage("en") {
-            let rig = AutocompleteChatRig { $0.questionBackend = .claudeSession }
-            #expect(rig.host.settle(timeout: 5) { rig.host.session.autocomplete.fastRoute == .some(.cloud(.anthropic)) })
-            rig.type(Self.draft)
-            rig.pauseEndsAndAnswerComes()
+            let rig = AutocompleteChatRig.readInTime({
+                AutocompleteChatRig {
+                    $0.provider = provider
+                    if behindACLI { $0.questionBackend = .claudeSession }
+                }
+            }, { rig in
+                rig.type(Self.draft)
+                rig.pauseEndsAndAnswerComes()
+            })
             #expect(rig.reader.runs == 1 && rig.requests.count == 1 && rig.user.hasPrefix("<conversation>\n"))
+            #expect(rig.es.cloudRequests.map { $0.url?.path } == ["/complete"] && rig.es.stub.allRequests.count == 1)
         }
     }
 
@@ -223,14 +213,11 @@ struct AutocompleteChatGateAcceptanceTests {
         #expect(on.conversation.count == 3 && on.answer?.messages == 3)
         let off = await AutocompleteChatSend.send(context, config: AutocompleteChatSend.config { Self.turnOff(which, in: &$0) })
         #expect(AutocompleteChatToday.normal(off.body) == AutocompleteChatRecorded.chat && off.answer?.messages == 0)
-        let apple = await AutocompleteChatSend.send(context, config: AutocompleteChatSend.config { $0.provider = .apple })
-        #expect(apple.requests.isEmpty && apple.onDevice.map(\.prompt) == ["<before>\(Self.draft)</before>"])
     }
 
     @Test func p24_theLineInPrivacyStandsOnlyWhileMessagesCanGo() {
-        let ways: [(Provider, Bool)] = [(.anthropic, true), (.gemini, true), (.openai, true), (.bedrock, true), (.apple, false), (.hosted, true)]
-        for (provider, sends) in ways {
-            #expect(Autocomplete.sendsMessages(AutocompleteChatSend.config { $0.provider = provider }) == sends, "\(provider)")
+        for provider in Provider.allCases {
+            #expect(Autocomplete.sendsMessages(AutocompleteChatSend.config { $0.provider = provider }), "\(provider)")
             #expect(!Autocomplete.sendsMessages(AutocompleteChatSend.config { ($0.provider, $0.agentPageContext) = (provider, false) }))
         }
         Features.$frontContextInTests.withValue(false) { #expect(!Autocomplete.sendsMessages(AutocompleteChatSend.config())) }

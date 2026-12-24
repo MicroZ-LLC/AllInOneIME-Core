@@ -10,7 +10,7 @@ enum InlineAnswer079Session {
     static let undo = KeyEvent(keyCode: 0x06, characters: "z", charactersIgnoringModifiers: "z", modifiers: .command)
     static let delete = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}")
 
-    static func rig(_ settings: Settings = Settings(), app: String = "com.example.editor", model: ContinuingModel? = nil,
+    static func rig(_ settings: Settings = Settings(), app: String = "com.example.editor", model: CloudModel? = nil,
                     store: AutocompleteStore = AutocompleteStore(), _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
         AutocompleteTests().rig(settings, app: app, model: model, store: store, adjust)
     }

@@ -6,18 +6,18 @@ import Testing
 struct Cleanup079FalseTextAcceptanceTests {
 
     @Test(arguments: Provider.allCases)
-    func withAnyFastAITheNoteNamesAutocomplete(_ fast: Provider) async {
+    func withAnyFastAITheNoteNamesOnlyRewritingAndTranslating(_ fast: Provider) async {
         let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }
-        #expect(english.0 == "What has to be fast (rewriting, translating, autocomplete) uses \(english.1).", "\(fast): \(english.0)")
+        #expect(english.0 == "What has to be fast (rewriting, translating) uses \(english.1).", "\(fast): \(english.0)")
         let chinese = await withInterfaceLanguage("zh") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }
-        #expect(chinese.0 == "改写、翻译、续写这些要快的，自动用「\(chinese.1)」。", "\(fast): \(chinese.0)")
+        #expect(chinese.0 == "改写、翻译这些要快的，自动用「\(chinese.1)」。", "\(fast): \(chinese.0)")
     }
 
-    @Test func withNoFastAITheNoteIsAsToday() async {
+    @Test func withNoFastAITheNoteSaysNothingOfAutocomplete() async {
         let english = await withInterfaceLanguage("en") { AIChoice.fallbackNote(nil) }
-        #expect(english == "With no faster AI, autocomplete is off, and rewriting and translating go to the CLI too, more slowly.")
+        #expect(english == "With no faster AI, rewriting and translating go to the CLI, more slowly.")
         let chinese = await withInterfaceLanguage("zh") { AIChoice.fallbackNote(nil) }
-        #expect(chinese == "没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。")
+        #expect(chinese == "没有更快的 AI：改写、翻译走 CLI，会慢一些。")
     }
 
     @Test func notionsOtherMessagesAreAsToday() {
@@ -153,7 +153,7 @@ struct Cleanup079FalseTextAcceptanceTests {
             }
             #expect(!translated.values.contains { $0.contains("Plugins") || $0.contains("autocomplete") }, "\(new): \(translated)")
         }
-        let kept = try #require(Self.entry("What has to be fast (rewriting, translating, autocomplete) uses %@.", in: strings))
+        let kept = try #require(Self.entry("What has to be fast (rewriting, translating) uses %@.", in: strings))
         #expect(Self.others.allSatisfy { !(Self.translations(kept)[$0] ?? "").isEmpty })
     }
 }

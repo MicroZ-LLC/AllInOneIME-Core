@@ -298,16 +298,13 @@ struct AutocompleteTests {
         #expect(!Autocomplete.looksEnglish("Merci pour votre message. Je vous envoie le rapport"))
     }
 
-    @Test func itAsksTheProviderTheCommandsUse() {
+    @Test func itAsksTheCloudWhateverTheCommandsUse() {
         var config = Config.default
-        #expect(Autocomplete.route(config) == .cloud(.bedrock))
-        for provider in [Provider.anthropic, .gemini, .openai, .hosted] {
+        for provider in Provider.allCases {
             config.provider = provider
-            #expect(Autocomplete.route(config) == .cloud(provider), "\(provider)")
+            #expect(Autocomplete.route(config.autocompleteConfig) == .cloud(.hosted), "\(provider)")
         }
-        config.provider = .apple
-        #expect(Autocomplete.route(config) == .onDevice)
-        #expect(Autocomplete.Route.onDevice.pause == 0.35 && Autocomplete.Route.cloud(.anthropic).pause == 0.5)
+        #expect(Autocomplete.Route.cloud(.hosted).pause == 0.5 && Autocomplete.Route.cloud(.hosted).late == 3)
     }
 
     @Test func onlyTheSwitchIsKeptAndAnOldAnswerIsIgnored() throws {
@@ -323,239 +320,70 @@ struct AutocompleteTests {
         #expect(!AppProfile(autocomplete: false).isEmpty)
         let no = try JSONDecoder().decode(Config.self, from: Data(
             #"{"autocomplete": true, "autocompleteCloud": {"allowed": false, "destination": "bedrock default"}}"#.utf8))
-        #expect(no.autocomplete && Autocomplete.route(no) == .cloud(.bedrock))
+        #expect(no.autocomplete && !no.cloudAutocompleteAllowed)
         let early = try JSONDecoder().decode(Config.self, from: Data(#"{"autocomplete": true, "autocompleteCloud": true, "provider": "openai"}"#.utf8))
-        #expect(early.autocomplete && Autocomplete.route(early) == .cloud(.openai))
+        #expect(early.autocomplete && early.provider == .openai && !early.cloudAutocompleteAllowed)
         let odd = try JSONDecoder().decode(Config.self, from: Data(#"{"autocomplete": "yes", "autocompleteCloud": "no"}"#.utf8))
         #expect(!odd.autocomplete)
         #expect(!Config.allKeys.contains("autocompleteCloud") && !ICloudSync.neverSynced.contains("autocompleteCloud"))
     }
 
-    @Test func withAppleIntelligenceTheOnDeviceModelAndNothingElse() async throws {
-        let model = ContinuingModel { _ in " tomorrow at noon. And more" }
-        var config = Config.default
-        config.provider = .apple
-        let fixed = config
-        let asked = Locked(initialState: 0)
-        func converter(_ model: ContinuingModel) -> Converter {
-            Converter(loadConfig: { fixed }, loadCredentials: { _ in asked.withLock { $0 += 1 }; throw ProviderError.missingKey(.bedrock) },
-                      loadKey: { _, _ in asked.withLock { $0 += 1 }; return "k" }, loadJargon: { _ in [] }, appleModel: model)
-        }
-        let answer = try await converter(model).autocomplete(Autocomplete.Context(before: "See you"), app: nil)
-        #expect(answer.text == " tomorrow at noon." && answer.route == .onDevice && answer.before == "See you")
-        #expect(model.requests.first?.maximumResponseTokens == Autocomplete.maxTokens)
-        #expect(model.requests.first?.prompt == "<before>See you</before>")
-        await #expect(throws: AppleModelError.unavailable(.appleIntelligenceNotEnabled)) {
-            _ = try await converter(ContinuingModel(.appleIntelligenceNotEnabled)).autocomplete(Autocomplete.Context(before: "See you"), app: nil)
-        }
-        #expect(asked.withLock { $0 } == 0)
-    }
-
     @Test func allInOneIMECloudIsNeverAskedBeforeTheUserAgreed() async throws {
         var config = Config.default
         config.provider = .hosted
-        #expect(Autocomplete.route(config) == .cloud(.hosted) && !config.cloudAutocompleteAllowed)
-        let model = ContinuingModel { _ in " tomorrow at noon." }
-        let fixed = config, stub = StubHTTP()
-        let converter = Converter(client: BedrockClient(session: stub.session()), loadConfig: { fixed }, loadKey: { _, _ in "token" },
-                                  loadJargon: { _ in [] }, appleModel: model)
+        #expect(!config.cloudAutocompleteAllowed)
+        let model = CloudModel { _ in " tomorrow at noon." }
+        let fixed = config
         await #expect(throws: (any Error).self) {
-            try await converter.autocomplete(Autocomplete.Context(before: "See you"), app: nil)
+            try await model.converter { fixed }.autocomplete(Autocomplete.Context(before: "See you"), app: nil)
         }
-        #expect(stub.allRequests.isEmpty && model.requests.isEmpty)
+        #expect(model.requests.isEmpty && model.onDevice.requests.isEmpty)
         let on = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": true}]}"#)
         #expect(AIConfig.check(on, config: config, environment: Self.assistant([.hosted, .bedrock])).rows.map { $0.text(chinese: false) }
             == ["Autocomplete (Beta): off → on. Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."])
     }
 
-    static func stubbed(_ config: Config, model: ContinuingModel, key: String? = "test-key") -> Converter {
-        stubbed(loading: { config }, model: model, key: key)
-    }
-
-    static func stubbed(loading config: @escaping @Sendable () -> Config, model: ContinuingModel, key: String? = "test-key") -> Converter {
-        Converter(client: BedrockClient(session: StubURLProtocol.session()), loadConfig: { config() },
-                  loadCredentials: { _ in
-                      AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: "AKIDTEST", secretAccessKey: "secret"), region: nil)
-                  },
-                  loadKey: { _, _ in key }, loadJargon: { _ in [] }, appleModel: model)
-    }
-
-    static func sent(to host: String) throws -> [String: Any] {
-        let request = try #require(StubURLProtocol.lastRequest(host: host))
-        let body = try #require(request.httpBody ?? request.httpBodyStream.map(read))
-        return try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-    }
-
-    static let claudeEvents = [
-        #"data: {"type":"message_start","message":{"id":"msg_1","usage":{"input_tokens":120}}}"#,
-        #"data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" at the station. Then"}}"#,
-        #"data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}"#,
-        #"data: {"type":"message_stop"}"#,
-    ].map { Data(($0 + "\n\n").utf8) }
-
-    @Test func theProviderPickedGetsTheRequestWithItsModel() async throws {
-        let host = "autocomplete-cloud.test"
-        let events = [
-            #"data: {"choices":[{"index":0,"delta":{"content":" at the"},"finish_reason":null}]}"#,
-            #"data: {"choices":[{"index":0,"delta":{"content":" station. Then"},"finish_reason":null}]}"#,
-            "data: [DONE]",
-        ].map { Data(($0 + "\n\n").utf8) }
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: events))
+    static func configOn(_ provider: Provider = .apple, _ change: (inout Config) -> Void = { _ in }) -> Config {
         var config = Config.default
-        config.provider = .openai
-        config.openai = ProviderSettings(model: "small", baseURL: "https://\(host)/v1")
-        let model = ContinuingModel { _ in " never asked." }
-        let answer = try await Self.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
-        #expect(answer.text == " at the station." && answer.route == .cloud(.openai))
-        #expect(model.requests.isEmpty)
-        let body = try Self.sent(to: host)
-        #expect(body["model"] as? String == "small" && body["max_tokens"] as? Int == Autocomplete.maxTokens && body["reasoning_effort"] == nil)
-        let messages = try #require(body["messages"] as? [[String: Any]])
-        #expect(messages.last?["content"] as? String == "<before>Meet me</before>")
+        config.provider = provider
+        config.autocompleteOnHere()
+        change(&config)
+        return config
     }
 
-    struct ClaudeCase: Sendable, CustomTestStringConvertible {
-        let model: String
-        let effort: String?
-        let thinking: String?
-        let sentEffort: String?
-        let maxTokens: Int
-        var testDescription: String { "\(model), effort \(effort ?? "unset")" }
-    }
-
-    static let claudeCases = [
-        ClaudeCase(model: "claude-haiku-5-5", effort: nil, thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
-        ClaudeCase(model: "claude-haiku-5-5", effort: "high", thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
-        ClaudeCase(model: "claude-sonnet-5", effort: "xhigh", thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
-        ClaudeCase(model: "claude-opus-5", effort: "medium", thinking: "disabled", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
-        ClaudeCase(model: "claude-sonnet-5-5", effort: "medium", thinking: "between_tools", sentEffort: "low", maxTokens: Autocomplete.maxTokens),
-        ClaudeCase(model: "claude-opus-5-5", effort: "max", thinking: nil, sentEffort: "low", maxTokens: Autocomplete.maxTokens + 4096),
-        ClaudeCase(model: "claude-opus-5-5", effort: "", thinking: nil, sentEffort: "low", maxTokens: Autocomplete.maxTokens + 4096),
-        ClaudeCase(model: "claude-fable-5-1", effort: nil, thinking: nil, sentEffort: "low", maxTokens: Autocomplete.maxTokens + 4096),
-        ClaudeCase(model: "claude-haiku-4-5", effort: "", thinking: nil, sentEffort: nil, maxTokens: Autocomplete.maxTokens),
-    ]
-
-    @Test(arguments: Array(claudeCases.enumerated()))
-    func theClaudeAPIIsAskedForNoThinking(_ index: Int, _ c: ClaudeCase) async throws {
-        let host = "autocomplete-claude-\(index).test"
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: Self.claudeEvents))
-        var config = Config.default
-        config.provider = .anthropic
-        config.anthropic = ProviderSettings(model: c.model, baseURL: "https://\(host)", effort: c.effort)
-        let model = ContinuingModel { _ in " never asked." }
-        let answer = try await Self.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
-        #expect(answer.text == " at the station." && answer.route == .cloud(.anthropic) && model.requests.isEmpty)
-        let body = try Self.sent(to: host)
-        #expect(body["model"] as? String == c.model)
-        #expect((body["thinking"] as? [String: Any])?["type"] as? String == c.thinking)
-        #expect(body["thinking"] == nil || (body["thinking"] as? [String: Any])?.count == 1)
-        #expect((body["output_config"] as? [String: Any])?["effort"] as? String == c.sentEffort)
-        #expect(body["max_tokens"] as? Int == c.maxTokens)
-    }
-
-    @Test(arguments: [
-        ("us.anthropic.claude-haiku-4-5-20251001-v1:0", nil as String?, Autocomplete.maxTokens),
-        ("anthropic.claude-haiku-5-5", "disabled", Autocomplete.maxTokens),
-        ("global.anthropic.claude-sonnet-5-5", "between_tools", Autocomplete.maxTokens),
-        ("us.anthropic.claude-opus-5-5", nil, Autocomplete.maxTokens + 4096),
-        ("amazon.nova-lite-v1:0", nil, Autocomplete.maxTokens),
-    ])
-    func bedrockIsAskedForNoThinking(_ modelId: String, _ thinking: String?, _ maxTokens: Int) async throws {
-        let region = "ac-" + modelId.filter { $0.isLetter || $0.isNumber }.lowercased().prefix(30)
-        let host = "bedrock-runtime.\(region).amazonaws.com"
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "application/vnd.amazon.eventstream"],
-                                                   chunks: [Data(try fixture("bedrock-converse-stream"))]))
-        var config = Config.default
-        (config.modelId, config.region, config.awsProfile) = (modelId, region, "test")
-        let model = ContinuingModel { _ in " never asked." }
-        let answer = try await Self.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
-        #expect(answer.route == .cloud(.bedrock) && model.requests.isEmpty)
-        let body = try Self.sent(to: host)
-        let fields = body["additionalModelRequestFields"] as? [String: Any]
-        #expect((fields?["thinking"] as? [String: Any])?["type"] as? String == thinking)
-        #expect(thinking != nil || fields == nil)
-        #expect((body["inferenceConfig"] as? [String: Any])?["maxTokens"] as? Int == maxTokens)
-    }
-
-    @Test(arguments: [("high", "low"), ("medium", "low"), ("low", "low"), ("minimal", "minimal"), ("none", "none")])
-    func reasoningModelsAtTheLowestEffort(_ effort: String, _ sent: String) async throws {
-        let host = "autocomplete-reasoning-\(effort).test"
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"],
-                                                   chunks: [Data("data: [DONE]\n\n".utf8)]))
-        var config = Config.default
-        config.provider = .openai
-        config.openai = ProviderSettings(model: "o-small", baseURL: "https://\(host)/v1", effort: effort)
-        _ = try await Self.stubbed(config, model: ContinuingModel()).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
-        let body = try Self.sent(to: host)
-        #expect(body["reasoning_effort"] as? String == sent && body["max_tokens"] as? Int == Autocomplete.maxTokens + 4096)
-        let gemini = "autocomplete-gemini-\(effort).test"
-        StubURLProtocol.register(host: gemini, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: []))
-        config.provider = .gemini
-        config.gemini = ProviderSettings(model: "gemini-flash", baseURL: "https://\(gemini)", effort: effort)
-        _ = try? await Self.stubbed(config, model: ContinuingModel()).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
-        let generation = try Self.sent(to: gemini)["generationConfig"] as? [String: Any]
-        #expect((generation?["thinkingConfig"] as? [String: Any])?["thinkingLevel"] as? String == sent)
-    }
-
-    @Test func noOtherModelWhenTheProviderCantAnswer() async throws {
-        let model = ContinuingModel { _ in " never asked." }
-        var config = Config.default
-        config.provider = .anthropic
-        config.anthropic = ProviderSettings(baseURL: "https://autocomplete-refused.test")
-        await #expect(throws: ProviderError.missingKey(.anthropic)) {
-            _ = try await Self.stubbed(config, model: model, key: nil).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
+    @Test func noOtherModelWhenTheCloudCantAnswer() async throws {
+        let config = Self.configOn(), context = Autocomplete.Context(before: "Meet me")
+        let model = CloudModel { _ in " never asked." }
+        await #expect(throws: ProviderError.signedOut) {
+            _ = try await model.converter(signedIn: false) { config }.autocomplete(context, app: nil)
         }
-        StubURLProtocol.register(host: "autocomplete-refused.test", .init(status: 529, headers: [:], chunks: [Data(#"{"error":{"type":"overloaded_error","message":"Overloaded"}}"#.utf8)]))
+        #expect(model.requests.isEmpty && model.onDevice.requests.isEmpty)
+        let stub = StubHTTP()
+        stub.register(host: CloudAutocomplete.host, CloudAutocomplete.refuses(529, "overloaded_error"))
         await #expect(throws: (any Error).self) {
-            _ = try await Self.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: "Meet me"), app: nil)
+            _ = try await CloudAutocomplete.converter(stub, key: CloudModel.session, model: model.onDevice) { config }.autocomplete(context, app: nil)
         }
-        #expect(model.requests.isEmpty)
+        #expect(stub.allRequests.count == 1 && model.onDevice.requests.isEmpty)
     }
 
     @Test func theConverterShowsNothingThatIsAfterTheCaretAlready() async throws {
-        let model = ContinuingModel { _ in " tomorrow at noon." }
-        var config = Config.default
-        config.provider = .apple
-        let fixed = config
-        let converter = Converter(loadConfig: { fixed }, appleModel: model)
-        let answer = try await converter.autocomplete(Autocomplete.Context(before: "See you", after: "\nTomorrow at noon, then"), app: nil)
+        let model = CloudModel { _ in " tomorrow at noon." }
+        let config = Self.configOn()
+        let answer = try await model.converter { config }
+            .autocomplete(Autocomplete.Context(before: "See you", after: "\nTomorrow at noon, then"), app: nil)
         #expect(answer.text == nil && model.requests.count == 1)
-        #expect(model.requests.first?.examples.count == 4 && model.requests.first?.prompt == "<before>See you</before>\n<after>\nTomorrow at noon, then</after>")
+        #expect(model.requests.first?.messages == 1 && model.requests.first?.prompt == "<before>See you</before>\n<after>\nTomorrow at noon, then</after>")
     }
 
     @Test func theConverterHidesValuesAndPutsThemBack() async throws {
-        let model = ContinuingModel { prompt in
+        let model = CloudModel { prompt in
             prompt.contains("[EMAIL_1]") ? " [EMAIL_1] by Friday." : " nowhere."
         }
-        var config = Config.default
-        config.provider = .apple
-        config.redaction = RedactionSettings(enabled: true)
-        let fixed = config
-        let converter = Converter(loadConfig: { fixed }, appleModel: model)
-        let answer = try await converter.autocomplete(Autocomplete.Context(before: "Write to ann@example.com or to"), app: nil)
-        #expect(model.requests.first?.prompt.contains("ann@example.com") == false)
+        let config = Self.configOn { $0.redaction = RedactionSettings(enabled: true) }
+        let answer = try await model.converter { config }.autocomplete(Autocomplete.Context(before: "Write to ann@example.com or to"), app: nil)
+        #expect(model.requests.first?.text.contains("ann@example.com") == false)
+        #expect(model.prompts == ["<before>Write to [EMAIL_1] or to</before>"])
         #expect(answer.text == " ann@example.com by Friday.")
-        let host = "autocomplete-hidden.test"
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: Self.claudeEvents))
-        config.provider = .anthropic
-        config.anthropic = ProviderSettings(baseURL: "https://\(host)")
-        _ = try await Self.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: "Write to ann@example.com or to"), app: nil)
-        let body = try Self.sent(to: host)
-        let messages = try #require(body["messages"] as? [[String: Any]])
-        #expect(messages.last?["content"] as? String == "<before>Write to [EMAIL_1] or to</before>")
-    }
-
-    static func read(_ stream: InputStream) -> Data {
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            data.append(buffer, count: count)
-        }
-        return data
     }
 
     static func assistant(_ offered: [Provider], chinese: Bool = false) -> AIConfig.Environment {
@@ -566,22 +394,25 @@ struct AutocompleteTests {
     @Test func theAssistantTurnsItOnAndSaysWhereTheTextGoes() throws {
         #expect(AIConfig.Key.parse("autocomplete") == .autocomplete)
         #expect(AIConfig.Key.parse("autocompleteCloud") == nil)
-        let env = Self.assistant([.bedrock, .anthropic])
+        let env = Self.assistant([.bedrock, .anthropic]), goes = "Autocomplete (Beta): off → on. "
+        let sent = "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."
         let on = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": true}]}"#)
         var config = Config.default
         let rows = AIConfig.check(on, config: config, environment: env).rows
-        #expect(rows.map { $0.text(chinese: false) } == ["Autocomplete (Beta): off → on. Each pause sends the text near the caret to Amazon Bedrock · us.anthropic.claude-haiku-4-5-20251001-v1:0. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."])
+        #expect(rows.map { $0.text(chinese: false) } == [goes + sent])
+        _ = TestMac.id
         let undo = AIConfig.apply(rows.compactMap { $0.edit }, to: &config)
-        #expect(config.autocomplete && undo == [.autocomplete(false)])
-        config.autocomplete = false
-        config.provider = .anthropic
+        #expect(config.autocomplete && config.cloudAutocompleteAllowed && undo == [.autocomplete(false)])
+        #expect(AIConfig.check(on, config: config, environment: env).rows.isEmpty, "it is on already")
+        config.turnAutocomplete(false)
         config.redaction = RedactionSettings(enabled: true)
-        #expect(AIConfig.check(on, config: config, environment: env).rows.map { $0.text(chinese: false) }
-            == ["Autocomplete (Beta): off → on. Each pause sends the text near the caret to Claude API · claude-haiku-5-5. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first."])
-        #expect(AIConfig.check(on, config: config, environment: Self.assistant([.bedrock, .anthropic], chinese: true)).rows.map { $0.text(chinese: true) }
-            == ["续写（Beta）：关 → 开。每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。"])
-        config.provider = .apple
-        #expect(AIConfig.check(on, config: config, environment: env).rows.map { $0.text(chinese: false) } == ["Autocomplete (Beta): off → on"])
+        for provider in Provider.allCases {
+            config.provider = provider
+            #expect(AIConfig.check(on, config: config, environment: env).rows.map { $0.text(chinese: false) }
+                == [goes + sent + " Hidden words are removed first."], "\(provider)")
+            #expect(AIConfig.check(on, config: config, environment: Self.assistant([.bedrock, .anthropic], chinese: true)).rows.map { $0.text(chinese: true) }
+                == ["续写（Beta）：关 → 开。每次停顿会把光标附近的文字发给 AllInOneIME Cloud。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。"], "\(provider)")
+        }
         (config.autocomplete, config.provider) = (true, .anthropic)
         let off = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": false}]}"#)
         #expect(AIConfig.check(off, config: config, environment: env).rows.map { $0.text(chinese: false) } == ["Autocomplete (Beta): on → off"])
@@ -593,41 +424,18 @@ struct AutocompleteTests {
     }
 
     @Test func theSwitchSaysWhereTheTextGoes() async {
-        let words = Autocomplete.Words(language: "en")
-        var config = Config.default
-        #expect(words.model(config) == "Amazon Bedrock · us.anthropic.claude-haiku-4-5-20251001-v1:0")
-        #expect(words.destination(config) == "Each pause sends the text near the caret to Amazon Bedrock · us.anthropic.claude-haiku-4-5-20251001-v1:0. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included.")
-        config.provider = .gemini
-        config.redaction = RedactionSettings(enabled: true)
-        #expect(words.destination(config) == "Each pause sends the text near the caret to Gemini API · gemini-3.8-flash. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
-        config.provider = .openai
-        config.openai = ProviderSettings(baseURL: "https://api.deepseek.com/v1")
-        #expect(words.model(config) == "OpenAI-compatible API")
-        config.provider = .hosted
-        #expect(words.model(config) == "AllInOneIME Cloud")
-        #expect(words.destination(config) == "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
-        config.provider = .apple
-        #expect(words.model(config) == "Apple Intelligence on this Mac" && words.destination(config) == nil)
-        #expect(words.model(config, onDeviceAvailable: false) == "Apple Intelligence on this Mac, not available")
-        let chinese = Autocomplete.Words(language: "zh-Hans")
-        config.provider = .hosted
-        #expect(chinese.model(config) == "AllInOneIME Cloud"
-                && chinese.destination(config)?.hasPrefix("每次停顿会把光标附近的文字发给 AllInOneIME Cloud。") == true)
+        let words = Autocomplete.Words(language: "en"), chinese = Autocomplete.Words(language: "zh-Hans")
+        for provider in Provider.allCases {
+            var config = Config.default
+            config.provider = provider
+            #expect(words.destination(config) == "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included.", "\(provider)")
+            config.redaction = RedactionSettings(enabled: true)
+            #expect(words.destination(config) == "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.", "\(provider)")
+            #expect(chinese.destination(config).hasPrefix("每次停顿会把光标附近的文字发给 AllInOneIME Cloud。"), "\(provider)")
+        }
     }
 
-    @Test func theModelsNameAsksForTheOnDeviceModelOnlyWhereItIsAsked() {
-        let words = Autocomplete.Words(language: "en")
-        var asked = 0
-        func available() -> Bool {
-            asked += 1
-            return false
-        }
-        var config = Config.default
-        config.provider = .anthropic
-        #expect(words.model(config, onDeviceAvailable: available()).hasPrefix("Claude API") && asked == 0, "\(asked)")
-        config.provider = .apple
-        #expect(words.model(config, onDeviceAvailable: available()) == "Apple Intelligence on this Mac, not available" && asked == 1)
-
+    @Test func theOnDeviceModelsAvailabilityIsKeptAWhile() {
         var recent = RecentAvailability(lifetime: 10)
         var calls = 0
         func ask(_ value: AppleModelAvailability) -> () -> AppleModelAvailability { { calls += 1; return value } }
@@ -652,7 +460,7 @@ struct AutocompleteTests {
                 for now in [false, true] {
                     let model = AIConfigTests.GuidedStub(answer: #"{"changes": [{"key": "autocomplete", "value": \#(now)}]}"#)
                     var config = Config.default
-                    config.autocomplete = now
+                    if now { config.autocompleteOnHere() }
                     let answer = try await AIConfigService(client: ChatClient(apple: model)).ask(sentence, context: .init(config: config))
                     let env = AIConfig.Environment(chinese: true, typedText: sentence)
                     let preview = AIConfig.preview(try AIConfig.parse(answer.text), config: config, environment: env)
@@ -924,13 +732,13 @@ struct AutocompleteTests {
             config.uiLanguage = "en"
             config.setOrder([Language.english])
             config.setOrder([OutputLanguage.english, .chinese])
-            config.autocomplete = true
+            config.autocompleteOnHere()
         }
     }
 
     struct Rig {
         let host: FakeHost
-        let model: ContinuingModel
+        let model: CloudModel
         let clock: Uptime
         let store: AutocompleteStore
 
@@ -949,14 +757,13 @@ struct AutocompleteTests {
         }
     }
 
-    func rig(_ settings: Settings = Settings(), app: String = "com.example.editor", model: ContinuingModel? = nil,
-             store: AutocompleteStore = AutocompleteStore(), appleClock: any Clock<Duration> = ContinuousClock(),
+    func rig(_ settings: Settings = Settings(), app: String = "com.example.editor", model: CloudModel? = nil,
+             store: AutocompleteStore = AutocompleteStore(),
              _ adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
-        let model = model ?? ContinuingModel { _ in "ld, how are you? Fine." }
+        let model = model ?? CloudModel { _ in "ld, how are you? Fine." }
         let clock = Uptime()
         let engine = FakeEngine()
-        let converter = Converter(loadConfig: { settings.config }, appleModel: model, appleClock: appleClock)
-        var services = SessionServices(converter: converter, loadSettings: { settings.config })
+        var services = SessionServices(converter: model.converter { settings.config }, loadSettings: { settings.config })
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
         services.autocomplete = store
@@ -965,6 +772,7 @@ struct AutocompleteTests {
         let host = FakeHost(services: services)
         host.app = app
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
         return Rig(host: host, model: model, clock: clock, store: store)
     }
@@ -974,7 +782,7 @@ struct AutocompleteTests {
             let r = rig()
             r.host.type("Hello wor")
             #expect(r.host.document == "Hello wor")
-            #expect(r.pauses.count == 9 && r.host.timerDelays[r.pauses.last!] == 0.35)
+            #expect(r.pauses.count == 9 && r.host.timerDelays[r.pauses.last!] == 0.5)
             r.pauseEnds(expecting: "ld, how are you?")
             #expect(r.host.ghost == "ld, how are you?" && r.host.fieldReads == 1)
             #expect(r.model.requests.first?.prompt == "<before>Hello wor</before>")
@@ -1009,7 +817,7 @@ struct AutocompleteTests {
     @Test func whatTabPutsInEndsNoWordTypedInEnglishMode() async {
         await withInterfaceLanguage("en") {
             let learned = Locked(initialState: [String]())
-            let r = rig(model: ContinuingModel { _ in "e went well. Then" }) {
+            let r = rig(model: CloudModel { _ in "e went well. Then" }) {
                 $0.englishDictionary = { EnglishDictionary(["hello", "world", "it"]) }
                 $0.learnEnglishWord = { word in learned.withLock { $0.append(word) } }
             }
@@ -1076,8 +884,8 @@ struct AutocompleteTests {
         }
     }
 
-    static func helloWorld() -> ContinuingModel {
-        ContinuingModel { prompt in
+    static func helloWorld() -> CloudModel {
+        CloudModel { prompt in
             prompt.hasSuffix("Hello wor</before>") ? "ld, how are you?" : prompt.hasSuffix("Hello worl</before>") ? "d, how are you?" : " and so on."
         }
     }
@@ -1111,7 +919,7 @@ struct AutocompleteTests {
     @Test func theKeysItTakesSaySo() async {
         await withInterfaceLanguage("en") {
             func press(_ key: KeyEvent, suggested: String) -> (handled: Bool, outputs: [SessionOutput]) {
-                let r = rig(model: ContinuingModel { _ in suggested })
+                let r = rig(model: CloudModel { _ in suggested })
                 r.host.type("Hello wor")
                 r.pauseEnds(expecting: "x")
                 #expect(r.host.ghost == suggested)
@@ -1154,9 +962,9 @@ struct AutocompleteTests {
 
     @Test func everyKeyStopsTheRequest() async {
         await withInterfaceLanguage("en") {
-            let model = ContinuingModel { _ in "" }
+            let model = CloudModel { _ in "" }
             model.hold = true
-            let r = rig(model: model, appleClock: ManualClock())
+            let r = rig(model: model)
             r.host.type("Hello wor")
             r.clock.advance(0.2)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
@@ -1171,14 +979,14 @@ struct AutocompleteTests {
 
     @Test func anAnswerThatComesTooLateIsDropped() async {
         await withInterfaceLanguage("en") {
-            let model = ContinuingModel { _ in "" }
+            let model = CloudModel { _ in "" }
             model.hold = true
             let r = rig(model: model)
             r.host.type("Hello wor")
             r.clock.advance(0.2)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
             #expect(r.host.settle(until: model.isWaiting))
-            r.clock.advance(3)
+            r.clock.advance(3.1)
             model.release("d today.")
             r.host.settle(until: r.store.hasLate)
             #expect(r.host.ghost == nil && r.store.metrics.late == 1)
@@ -1189,7 +997,7 @@ struct AutocompleteTests {
         await withInterfaceLanguage("en") {
             let settings = Settings()
             settings.config.setOrder([Language.chinese, .english])
-            let r = rig(settings, model: ContinuingModel { _ in "，今天怎么样？" })
+            let r = rig(settings, model: CloudModel { _ in "，今天怎么样？" })
             r.host.type("nihao")
             #expect(r.pauses.isEmpty)
             r.host.press(FakeHost.space)
@@ -1358,7 +1166,7 @@ struct AutocompleteTests {
             let r = rig(store: store)
             #expect(r.store.pause(0.15, in: "com.example.editor") == 0.3)
             r.host.type("Hello wor")
-            #expect(r.host.timerDelays[r.pauses.last!] == 0.7)
+            #expect(r.host.timerDelays[r.pauses.last!] == 1)
             r.pauseEnds(expecting: "x")
             #expect(r.host.press(FakeHost.escape))
             #expect(store.stopped(in: "com.example.editor") && store.metrics.stoppedApps == 1)
@@ -1393,7 +1201,7 @@ struct AutocompleteTests {
             _ = AIConfig.apply([.autocomplete(false)], to: &settings.config)
             r.host.send(.configChanged)
             #expect(store.metrics.turnedOffWithinADay == 1)
-            settings.config.autocomplete = true
+            settings.config.autocompleteOnHere()
             store.switched(on: true)
             r.host.focus()
             #expect(store.metrics.turnedOn == 2)
@@ -1406,85 +1214,4 @@ struct AutocompleteTests {
         }
     }
 
-    @Test func theOnDeviceModelUnavailableShowsNothingAndSaysSoOnce() async {
-        await withInterfaceLanguage("en") {
-            let r = rig(model: ContinuingModel(.appleIntelligenceNotEnabled))
-            r.host.type("Hello wor")
-            r.pauseEnds()
-            r.host.settle { r.host.noticeAlone != nil }
-            #expect(r.host.ghost == nil && r.host.noticeAlone?.hasPrefix("Autocomplete needs Apple Intelligence on this Mac") == true)
-            #expect(r.host.fieldReads == 0 && r.model.requests.isEmpty && r.store.metrics.asked == 0)
-            r.host.type("l")
-            r.pauseEnds()
-            #expect(r.host.fieldReads == 0)
-            #expect(r.host.outputs.filter { if case let .notice(text) = $0 { text.hasPrefix("Autocomplete needs") } else { false } }.count == 1)
-        }
-    }
-
-    @Test func aCloudProviderWaitsLonger() async {
-        await withInterfaceLanguage("en") {
-            let settings = Settings()
-            settings.config.provider = .anthropic
-            let model = ContinuingModel()
-            let r = rig(settings, model: model) { $0.converter = Self.stubbed(loading: { settings.config }, model: model, key: nil) }
-            r.host.type("Hi")
-            #expect(r.host.timerDelays[r.pauses.last!] == 0.5)
-        }
-    }
-
-    @Test func aProviderThatCantAnswerIsSaidOncePerField() async {
-        await withInterfaceLanguage("en") {
-            let settings = Settings()
-            settings.config.provider = .anthropic
-            let model = ContinuingModel { _ in "ld, never asked." }
-            let r = rig(settings, model: model) { $0.converter = Self.stubbed(loading: { settings.config }, model: model, key: nil) }
-            func said() -> Int {
-                r.host.outputs.filter { if case let .notice(text) = $0 { text.hasPrefix("Autocomplete got no answer") } else { false } }.count
-            }
-            r.host.type("Hello wor")
-            r.pauseEnds()
-            r.host.settle { said() == 1 }
-            #expect(r.host.ghost == nil && model.requests.isEmpty && r.store.metrics.failed == 1)
-            #expect(r.host.noticeAlone == "Autocomplete got no answer from Claude API: No API key for the Claude API: add one in the settings")
-            r.host.type("l")
-            r.pauseEnds()
-            r.host.settle { r.store.metrics.failed == 2 }
-            #expect(said() == 1 && r.host.ghost == nil && model.requests.isEmpty)
-            r.host.focus()
-            r.host.type(" and")
-            r.pauseEnds()
-            r.host.settle { said() == 2 }
-            #expect(said() == 2 && r.store.metrics.failed == 3 && model.requests.isEmpty)
-        }
-    }
-
-    @Test func theProviderPickedNowIsAskedWithoutAQuestion() async {
-        await withInterfaceLanguage("en") {
-            let host = "autocomplete-session.test"
-            StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: Self.claudeEvents))
-            let settings = Settings()
-            let model = ContinuingModel { _ in "ld, how are you? Fine." }
-            let r = rig(settings, model: model) { $0.converter = Self.stubbed(loading: { settings.config }, model: model) }
-            r.host.type("Hello wor")
-            r.pauseEnds(expecting: "ld, how are you?")
-            #expect(r.host.ghost == "ld, how are you?" && model.requests.count == 1)
-            r.host.press(FakeHost.escape)
-            settings.config.provider = .anthropic
-            settings.config.anthropic = ProviderSettings(baseURL: "https://\(host)")
-            r.host.send(.configChanged)
-            r.host.type(". Meet me")
-            #expect((r.host.timerDelays[r.pauses.last!] ?? 0) >= 0.5, "a cloud provider's pause")
-            r.pauseEnds(expecting: " at the station.")
-            #expect(r.host.ghost == " at the station." && model.requests.count == 1)
-            #expect(StubURLProtocol.requests(host: host).count == 1)
-            #expect(!r.host.outputs.contains { if case .notice = $0 { true } else { false } })
-        }
-    }
-
-    @Test func theModelIsLoadedWhenAFieldTakesTheFocusAtMostOnceAMinute() async {
-        await withInterfaceLanguage("en") {
-            let store = AutocompleteStore()
-            #expect(store.prewarmDue(at: 10) && !store.prewarmDue(at: 30) && store.prewarmDue(at: 71))
-        }
-    }
 }

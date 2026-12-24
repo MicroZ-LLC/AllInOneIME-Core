@@ -45,9 +45,9 @@ struct CloudAutocompleteRequestAcceptanceTests {
     ]
 
     @Test(arguments: contexts, [ESRig.chatApp, "com.apple.mail", ESRig.editor])
-    func r5_itIsThePromptEveryOtherCloudGets(_ context: Autocomplete.Context, app: String) async throws {
+    func r5_whateverAITheCommandsUseThePromptIsTheSame(_ context: Autocomplete.Context, app: String) async throws {
         let sent = try await Self.send(context, app: app) { $0.redaction = RedactionSettings(enabled: true, customWords: ["Zorquil"]) }
-        let other = await AutocompleteChatSend.send(context, config: AutocompleteChatSend.config(words: ["Zorquil"]), app: app)
+        let other = await AutocompleteChatSend.send(context, config: AutocompleteChatSend.config(words: ["Zorquil"]) { $0.provider = .bedrock }, app: app)
         #expect(AutocompleteChatSend.system(in: sent.body) == AutocompleteChatSend.system(in: other.body))
         #expect(AutocompleteChatSend.user(in: sent.body) == AutocompleteChatSend.user(in: other.body))
     }

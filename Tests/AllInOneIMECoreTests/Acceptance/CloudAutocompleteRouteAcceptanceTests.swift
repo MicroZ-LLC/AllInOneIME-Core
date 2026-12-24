@@ -26,63 +26,21 @@ struct CloudAutocompleteRouteAcceptanceTests {
         }
     }
 
-    @Test func r1_applePickedByTheUserStaysOnThisMacAndNeedsNoSignIn() async {
-        await withInterfaceLanguage("en") {
-            CloudAutocomplete.onMac(nil) {
-                var config = AutocompleteChatSend.config { $0.provider = .apple }
-                config.turnAutocomplete(true)
-                #expect(Autocomplete.route(config) == .onDevice && config.cloudAutocompleteMac == nil)
-                let rig = CloudAutocompleteRig(config, key: nil)
-                rig.write()
-                #expect(rig.host.ghost == " from this Mac." && rig.model.requests.count == 1 && rig.requests.isEmpty)
-            }
-        }
-    }
-
-    @Test(arguments: [Provider.anthropic, .gemini, .openai, .bedrock])
-    func r1_aProviderOfTheUsersOwnNeedsNeitherASignInNorTheMarker(_ provider: Provider) {
-        CloudAutocomplete.onMac {
-            let config = AutocompleteChatSend.config { $0.provider = provider }
-            let state = Autocomplete.switchState(config, asks: config, signedIn: false)
-            #expect(Autocomplete.route(config) == .cloud(provider) && config.cloudAutocompleteMac == nil)
-            #expect(state == Autocomplete.SwitchState(on: true, available: true, reason: nil), "\(state)")
-        }
-    }
-
-    @Test func r1_aProviderOfTheUsersOwnIsStillAskedWithNobodySignedIn() async {
-        let sent = await AutocompleteChatSend.send(Autocomplete.Context(before: CloudAutocomplete.draft), answer: " tomorrow at noon.")
-        #expect(sent.requests.count == 1 && sent.answer?.route == .cloud(.anthropic))
-    }
-
     static func withCLI(_ provider: Provider) -> Config {
         AutocompleteChatSend.config { ($0.provider, $0.questionBackend) = (provider, .claudeSession) }
     }
 
-    @Test(arguments: [AppleModelAvailability.available, .appleIntelligenceNotEnabled], [true, false])
-    func r2_aCLIWithTheCloudBehindItAsksTheCloudSignedInOrNot(_ apple: AppleModelAvailability, signedIn: Bool) {
-        let config = Self.withCLI(.hosted)
-        let asks = config.autocompleteConfig(AIFacts(hostedSignedIn: signedIn, apple: apple))
-        #expect(asks.map(Autocomplete.route) == .cloud(.hosted))
-        let stub = StubHTTP()
-        let converter = CloudAutocomplete.converter(stub, key: signedIn ? CloudAutocomplete.session : nil, model: ContinuingModel(apple)) { config }
-        #expect(converter.autocompleteConfig(config).map(Autocomplete.route) == .cloud(.hosted))
-        #expect(converter.autocompleteConfig(config, readingKeys: false, asksOnDevice: false).map(Autocomplete.route) == .cloud(.hosted))
-    }
-
-    @Test(arguments: [Provider.anthropic, .gemini, .openai, .bedrock, .apple], [AppleModelAvailability.available, .appleIntelligenceNotEnabled])
-    func r2_aCLIWithAnotherProviderBehindItIsAsToday(_ provider: Provider, _ apple: AppleModelAvailability) {
-        let config = Self.withCLI(provider)
-        for ready in [true, false] {
-            let asks = config.autocompleteConfig(ready: { _ in ready }, apple: apple)
-            #expect(asks?.provider == config.fastConfig(ready: { _ in ready }, apple: apple)?.provider, "ready: \(ready)")
+    @Test(arguments: Provider.allCases, [true, false])
+    func l1_autocompleteAsksWithTheCloudAndTheUsersOtherSettings(_ provider: Provider, behindACLI: Bool) {
+        let config = AutocompleteChatSend.config(words: ["Zorquil"]) {
+            $0.provider = provider
+            if behindACLI { $0.questionBackend = .claudeSession }
         }
-    }
-
-    @Test func r2_withoutACLIItIsTheProviderThatWasPicked() {
-        for provider in Provider.allCases {
-            let config = AutocompleteChatSend.config { $0.provider = provider }
-            #expect(config.autocompleteConfig(AIFacts())?.provider == provider)
-        }
+        let asks = config.autocompleteConfig
+        #expect(asks.provider == .hosted && Autocomplete.route(asks) == .cloud(.hosted))
+        var back = asks
+        back.provider = provider
+        #expect(back == config, "nothing else differs")
     }
 
     @Test func r2_rewritingAndTranslatingKeepTheirFallbackToThisMac() {
@@ -97,8 +55,7 @@ struct CloudAutocompleteRouteAcceptanceTests {
             CloudAutocomplete.onMac {
                 let config = CloudAutocomplete.config { $0.questionBackend = .claudeSession }
                 CloudAutocompleteRig(config, key: nil).expectSilence("a CLI, the cloud behind it, nobody signed in")
-                let asks = config.autocompleteConfig(AIFacts(hostedSignedIn: false, apple: .available))
-                #expect(Autocomplete.switchState(config, asks: asks, signedIn: false)
+                #expect(Autocomplete.switchState(config, signedIn: false)
                     == Autocomplete.SwitchState(on: false, available: true, reason: .signIn))
             }
         }

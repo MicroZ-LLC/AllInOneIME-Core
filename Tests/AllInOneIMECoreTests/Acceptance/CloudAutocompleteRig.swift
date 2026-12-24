@@ -135,7 +135,7 @@ final class CloudAutocompleteRig {
     func lookedUp() {
         let session = key.withLock { $0 ?? "" }.trimmingCharacters(in: .whitespacesAndNewlines)
         let expected = !session.isEmpty && config.withLock {
-            $0.provider == .hosted && $0.cloudAutocompleteAllowed && $0.autocomplete && $0.allowsAI(in: host.app)
+            $0.cloudAutocompleteAllowed && $0.autocomplete && $0.allowsAI(in: host.app)
         } && !host.terminal && !PasswordManagers.contains(host.app)
         host.settle(timeout: expected ? 5 : 0.4) { expected && host.session.autocomplete.fastRoute == .some(.cloud(.hosted)) }
     }

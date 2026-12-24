@@ -12360,49 +12360,49 @@
         }
       }
     },
-    "a few password fields aren't recognized: autocomplete may send what you type in them to your AI provider, and suggestions may show there" : {
-      "comment" : "少数密码框认不出来：续写可能把你在里面打的字发给 AI 服务，建议也可能出现在里面",
+    "a few password fields aren't recognized: autocomplete may send what you type in them to AllInOneIME Cloud, and suggestions may show there" : {
+      "comment" : "少数密码框认不出来：续写可能把你在里面打的字发给 AllInOneIME Cloud，建议也可能出现在里面",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "einige wenige Passwortfelder werden nicht erkannt: Autovervollständigen kann, was du darin tippst, an deinen KI-Anbieter senden, und Vorschläge können darin erscheinen"
+            "value" : "einige wenige Passwortfelder werden nicht erkannt: Autovervollständigen kann, was du darin tippst, an AllInOneIME Cloud senden, und Vorschläge können darin erscheinen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "algunos campos de contraseña no se reconocen: Autocompletar puede enviar lo que escribes en ellos a tu proveedor de IA, y pueden aparecer sugerencias en ellos"
+            "value" : "algunos campos de contraseña no se reconocen: Autocompletar puede enviar lo que escribes en ellos a AllInOneIME Cloud, y pueden aparecer sugerencias en ellos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "quelques champs de mot de passe ne sont pas reconnus : la complétion automatique peut envoyer ce que vous y tapez à votre fournisseur d’IA, et des suggestions peuvent s’y afficher"
+            "value" : "quelques champs de mot de passe ne sont pas reconnus : la complétion automatique peut envoyer ce que vous y tapez à AllInOneIME Cloud, et des suggestions peuvent s’y afficher"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一部のパスワード欄を見分けられません：そこで入力した文字がオートコンプリートでAIプロバイダに送られたり、候補が出たりすることがあります"
+            "value" : "一部のパスワード欄を見分けられません：そこで入力した文字がオートコンプリートでAllInOneIME Cloudに送られたり、候補が出たりすることがあります"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일부 암호 입력란을 알아보지 못함: 자동 완성이 그 안에 입력한 내용을 선택한 AI 서비스로 보낼 수 있고, 제안이 그 안에 나올 수도 있음"
+            "value" : "일부 암호 입력란을 알아보지 못함: 자동 완성이 그 안에 입력한 내용을 AllInOneIME Cloud로 보낼 수 있고, 제안이 그 안에 나올 수도 있음"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "alguns campos de senha não são reconhecidos: o Autocompletar pode enviar o que você digita neles ao seu provedor de IA, e sugestões podem aparecer neles"
+            "value" : "alguns campos de senha não são reconhecidos: o Autocompletar pode enviar o que você digita neles ao AllInOneIME Cloud, e sugestões podem aparecer neles"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "少數密碼欄位認不出來：續寫可能把你在裡面打的字傳送給 AI 服務，建議也可能出現在裡面"
+            "value" : "少數密碼欄位認不出來：續寫可能把你在裡面打的字傳送給 AllInOneIME Cloud，建議也可能出現在裡面"
           }
         }
       }
@@ -38484,49 +38484,49 @@
         }
       }
     },
-    "no faster AI: autocomplete is off" : {
-      "comment" : "没有更快的 AI：续写关闭",
+    "no faster AI: rewriting and translating use it too, more slowly" : {
+      "comment" : "没有更快的 AI：改写、翻译也走它，会慢一些",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "keine schnellere KI: Autovervollständigen ist aus"
+            "value" : "keine schnellere KI: Umschreiben und Übersetzen nutzen sie auch, langsamer"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sin una IA más rápida: autocompletar está desactivado"
+            "value" : "sin una IA más rápida: reescribir y traducir también la usan, más despacio"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "pas d’IA plus rapide : complétion automatique désactivée"
+            "value" : "pas d’IA plus rapide : la réécriture et la traduction l’utilisent aussi, plus lentement"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "より速いAIがありません：オートコンプリートはオフ"
+            "value" : "より速いAIがありません：書き換えと翻訳にもこれを使うため、遅くなります"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "더 빠른 AI 없음: 자동 완성 꺼짐"
+            "value" : "더 빠른 AI 없음: 다시 쓰기와 번역에도 이것을 써서 더 느림"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sem IA mais rápida: autocompletar desligado"
+            "value" : "sem IA mais rápida: reescrever e traduzir também a usam, mais devagar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有更快的 AI：續寫關閉"
+            "value" : "沒有更快的 AI：改寫、翻譯也走它，會慢一些"
           }
         }
       }

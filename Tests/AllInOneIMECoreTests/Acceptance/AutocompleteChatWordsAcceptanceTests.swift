@@ -12,30 +12,30 @@ struct AutocompleteChatWordsAcceptanceTests {
         let text: String
     }
 
-    static let near = "Each pause sends the text near the caret to Claude API · claude-haiku-5-5"
+    static let near = "Each pause sends the text near the caret to AllInOneIME Cloud"
     static let chats = "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included"
     static let hidden = "Hidden words are removed first"
-    static let nearChinese = "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5"
+    static let nearChinese = "每次停顿会把光标附近的文字发给 AllInOneIME Cloud"
     static let chatsChinese = "在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的"
     static let hiddenChinese = "隐藏词会先去掉"
 
     static let texts = [
         Text(language: "en", window: true, hiding: true, lines: [near, chats, hidden],
-             text: "Each pause sends the text near the caret to Claude API · claude-haiku-5-5. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first."),
+             text: "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first."),
         Text(language: "en", window: true, hiding: false, lines: [near, chats],
-             text: "Each pause sends the text near the caret to Claude API · claude-haiku-5-5. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."),
+             text: "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."),
         Text(language: "en", window: false, hiding: true, lines: [near, hidden],
-             text: "Each pause sends the text near the caret to Claude API · claude-haiku-5-5. Hidden words are removed first."),
+             text: "Each pause sends the text near the caret to AllInOneIME Cloud. Hidden words are removed first."),
         Text(language: "en", window: false, hiding: false, lines: [near],
-             text: "Each pause sends the text near the caret to Claude API · claude-haiku-5-5"),
+             text: "Each pause sends the text near the caret to AllInOneIME Cloud"),
         Text(language: "zh-Hans", window: true, hiding: true, lines: [nearChinese, chatsChinese, hiddenChinese],
-             text: "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。"),
+             text: "每次停顿会把光标附近的文字发给 AllInOneIME Cloud。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。"),
         Text(language: "zh-Hans", window: true, hiding: false, lines: [nearChinese, chatsChinese],
-             text: "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。"),
+             text: "每次停顿会把光标附近的文字发给 AllInOneIME Cloud。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。"),
         Text(language: "zh-Hans", window: false, hiding: true, lines: [nearChinese, hiddenChinese],
-             text: "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5。隐藏词会先去掉。"),
+             text: "每次停顿会把光标附近的文字发给 AllInOneIME Cloud。隐藏词会先去掉。"),
         Text(language: "zh-Hans", window: false, hiding: false, lines: [nearChinese],
-             text: "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5"),
+             text: "每次停顿会把光标附近的文字发给 AllInOneIME Cloud"),
     ]
 
     static func config(window: Bool, hiding: Bool, on: Bool) -> Config {
@@ -60,13 +60,13 @@ struct AutocompleteChatWordsAcceptanceTests {
         }
     }
 
-    @Test(arguments: [true, false], [true, false])
-    func p23_onThisMacTheTextIsTodays(window: Bool, hiding: Bool) {
-        var config = Self.config(window: window, hiding: hiding, on: true)
-        let (english, chinese) = (Autocomplete.Words(language: "en"), Autocomplete.Words(language: "zh-Hans"))
-        config.provider = .apple
-        #expect(english.destination(config) == nil && chinese.destination(config) == nil)
-        #expect(english.destinationLines(config).isEmpty && chinese.destinationLines(config).isEmpty)
+    @Test(arguments: texts, Provider.allCases)
+    func l4_theTextIsTheSameWhateverAITheCommandsUse(_ item: Text, provider: Provider) {
+        var config = Self.config(window: item.window, hiding: item.hiding, on: true)
+        config.provider = provider
+        #expect(Autocomplete.Words(language: item.language).destination(config) == item.text)
+        config.questionBackend = .claudeSession
+        #expect(Autocomplete.Words(language: item.language).destination(config) == item.text)
     }
 
     @Test(arguments: texts)

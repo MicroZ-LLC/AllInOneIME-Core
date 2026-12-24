@@ -14,7 +14,7 @@ struct AutocompleteQuotesAcceptanceTests {
 
     @Test(arguments: several)
     func quotesAroundTwoWordsStay(_ said: Said) async throws {
-        try await Form.expectOnDeviceToo(said.answer, said.answer, before: said.before)
+        try await Form.expectWithTheMarksAndWithout(said.answer, said.answer, before: said.before)
     }
 
     static let around = [
@@ -26,7 +26,7 @@ struct AutocompleteQuotesAcceptanceTests {
 
     @Test(arguments: around)
     func quotesAroundTheWholeAnswerAreTakenOff(_ said: Said, _ words: String) async throws {
-        try await Form.expectOnDeviceToo(said.answer, words, before: said.before)
+        try await Form.expectWithTheMarksAndWithout(said.answer, words, before: said.before)
     }
 
     @Test func inAFieldTheQuotesGoInAsTheyShow() async {

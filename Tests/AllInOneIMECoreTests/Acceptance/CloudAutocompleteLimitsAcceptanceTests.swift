@@ -54,7 +54,7 @@ struct CloudAutocompleteLimitsAcceptanceTests {
                 let rig = CloudAutocompleteRig(answers: [Self.usedUp])
                 rig.write()
                 let config = rig.config.withLock { $0 }
-                let state = Autocomplete.switchState(config, asks: config, signedIn: true, cloud: rig.store.cloudState())
+                let state = Autocomplete.switchState(config, signedIn: true, cloud: rig.store.cloudState())
                 #expect(state == .init(on: true, available: true, reason: .usedUp), "\(state)")
                 #expect(config.autocomplete && config.cloudAutocompleteAllowed, "neither the switch nor the consent changes")
             }
@@ -156,24 +156,19 @@ struct CloudAutocompleteLimitsAcceptanceTests {
         }
     }
 
-    @Test(arguments: Unanswered.allCases)
-    func r6_aFailureOfTheUsersOwnProviderDoesNotCloseTheCloud(_ end: Unanswered) async throws {
-        let gemini = try #require(HTTPProviders.host(of: CloudAutocomplete.config().settings(for: .gemini)))
+    @Test(arguments: Provider.allCases.filter { $0 != .hosted })
+    func r6_theCloudsTroubleCountsWhateverTheCommandsUse(_ provider: Provider) async {
         await withInterfaceLanguage("en") {
             CloudAutocomplete.onMac {
-                let rig = CloudAutocompleteRig()
-                rig.stub.register(host: gemini, end.response)
+                let rig = CloudAutocompleteRig(CloudAutocomplete.config { $0.provider = provider },
+                                               answers: [CloudAutocomplete.fails(.timedOut), Self.answer])
                 rig.ownKey.withLock { $0 = "test-key-not-a-real-one" }
-                rig.edit { $0.provider = .gemini }
-                rig.writeInANewField()
-                #expect(rig.requests.map { $0.url?.host } == [gemini], "the premise: the user's own provider was asked")
-                #expect(rig.host.ghost == nil && rig.store.cloudIsOpen(uptime: rig.clock.now), "\(end)")
-                rig.edit {
-                    $0.provider = .hosted
-                    $0.turnAutocomplete(true)
-                }
-                rig.writeInANewField(Self.second)
-                #expect(rig.requests.count == 2 && rig.paths.last == "/complete" && rig.host.ghost == " tomorrow at noon.", "\(end): \(rig.paths)")
+                rig.write()
+                #expect(rig.paths == ["/complete"] && !rig.store.cloudIsOpen(uptime: rig.clock.now))
+                Self.expectClosed(rig, after: 1, "\(provider), right after it")
+                rig.clock.advance(65)
+                rig.writeInANewField(Self.third)
+                #expect(rig.paths == ["/complete", "/complete"] && rig.host.ghost == " tomorrow at noon.")
             }
         }
     }
@@ -190,14 +185,15 @@ struct CloudAutocompleteLimitsAcceptanceTests {
         }
     }
 
-    @Test func r6_theCloudsLimitsStopNoOtherProvider() async {
+    @Test(arguments: Provider.allCases.filter { $0 != .hosted })
+    func l1_usedUpNoOtherAIStandsIn(_ provider: Provider) async {
         await withInterfaceLanguage("en") {
             CloudAutocomplete.onMac {
                 let rig = CloudAutocompleteRig(answers: [Self.usedUp])
+                rig.ownKey.withLock { $0 = "test-key-not-a-real-one" }
                 rig.write()
-                rig.edit { $0.provider = .apple }
-                rig.writeInANewField(Self.second)
-                #expect(rig.requests.count == 1 && rig.model.requests.count == 1 && rig.host.ghost == " from this Mac.")
+                rig.edit { $0.provider = provider }
+                Self.expectClosed(rig, after: 1, "\(provider)")
             }
         }
     }

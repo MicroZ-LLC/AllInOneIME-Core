@@ -24,28 +24,11 @@ enum AutocompleteForm {
     }
 
     static func offered(_ pieces: [String], before: String = AutocompleteForm.before, stop: String = "end_turn") async throws -> String? {
-        let host = "form-\(UUID().uuidString.lowercased()).example"
-        let chunks = try pieces.map {
-            try event(["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": $0]])
-        } + [event(["type": "message_delta", "delta": ["stop_reason": stop]])]
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: chunks))
-        var config = Config.default
-        config.provider = .anthropic
-        config.anthropic = ProviderSettings(model: "claude-haiku-5-5", baseURL: "https://\(host)")
-        let converter = AutocompleteTests.stubbed(config, model: ContinuingModel())
+        let chunks = try pieces.map { try event(["text": $0]) } + [event(["stop": stop])]
+        let stub = StubHTTP(), model = ContinuingModel(), config = AutocompleteTests.configOn()
+        stub.register(host: CloudAutocomplete.host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: chunks))
+        let converter = CloudAutocomplete.converter(stub, key: CloudAutocomplete.session, model: model) { config }
         return try await converter.autocomplete(Autocomplete.Context(before: before), app: nil).text
-    }
-
-    static func offeredOnDevice(_ answer: String, before: String) async throws -> String? {
-        let scalars = answer.unicodeScalars
-        return try await offeredOnDevice(scalars.indices.map { String(scalars[...$0]) }, before: before)
-    }
-
-    static func offeredOnDevice(_ soFar: [String], before: String) async throws -> String? {
-        var config = Config.default
-        config.provider = .apple
-        let own = config, model = StubAppleModel(answer: soFar)
-        return try await Converter(loadConfig: { own }, appleModel: model).autocomplete(Autocomplete.Context(before: before), app: nil).text
     }
 
     static func expect(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
@@ -58,22 +41,19 @@ enum AutocompleteForm {
         }
     }
 
-    static func expectOnDeviceToo(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
-                                  sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    static func expectWithTheMarksAndWithout(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
+                                             sourceLocation: SourceLocation = #_sourceLocation) async throws {
         for form in [answer, marked(answer)] { try await expect(form, shown, before: before, sourceLocation: sourceLocation) }
-        let whole = try await offeredOnDevice([answer], before: before)
-        let read = try await offeredOnDevice(answer, before: before)
-        #expect(whole == shown && read == shown, "\(answer.debugDescription) on the device", sourceLocation: sourceLocation)
     }
 
     static func expectHoweverItComes(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
                                      sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        try await expectOnDeviceToo(answer, shown, before: before, sourceLocation: sourceLocation)
+        try await expectWithTheMarksAndWithout(answer, shown, before: before, sourceLocation: sourceLocation)
         try await expectWhereverAPieceEnds(answer, shown, before: before, sourceLocation: sourceLocation)
         let tokens = AutocompleteFullStopAcceptanceTests.tokens(of: answer)
         let read = try await offered([opening] + tokens + [closing], before: before)
-        let onDevice = try await offeredOnDevice(tokens.indices.map { tokens[...$0].joined() }, before: before)
-        #expect(read == shown && onDevice == shown, "\(answer.debugDescription) token by token", sourceLocation: sourceLocation)
+        let plain = try await offered(tokens, before: before)
+        #expect(read == shown && plain == shown, "\(answer.debugDescription) token by token", sourceLocation: sourceLocation)
     }
 
     static func expectWhereverAPieceEnds(_ answer: String, _ shown: String?, before: String = AutocompleteForm.before,
@@ -81,8 +61,8 @@ enum AutocompleteForm {
         for end in answer.indices.dropFirst() {
             let (begun, rest) = (String(answer[..<end]), String(answer[end...]))
             let read = try await offered([opening + begun, rest + closing], before: before)
-            let onDevice = try await offeredOnDevice([begun, answer], before: before)
-            #expect(read == shown && onDevice == shown, "\(answer.debugDescription) with a piece that ends behind \(begun.debugDescription)",
+            let plain = try await offered([begun, rest], before: before)
+            #expect(read == shown && plain == shown, "\(answer.debugDescription) with a piece that ends behind \(begun.debugDescription)",
                     sourceLocation: sourceLocation)
         }
     }

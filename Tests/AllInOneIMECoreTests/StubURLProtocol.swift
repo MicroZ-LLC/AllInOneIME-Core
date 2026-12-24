@@ -81,12 +81,18 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
             request.httpBody = data
         }
         let asked = request
+        if let lane = type(of: self).lane, StubHTTP.takes(asked, lane: lane, by: self) { return }
         let response: Response?
         if let lane = type(of: self).lane {
             response = StubHTTP.answer(asked, lane: lane)
         } else {
             response = Self.shared.withLock { $0.answer(asked) }
         }
+        load(response)
+    }
+
+    func load(_ response: Response?) {
+        guard isOpen else { return }
         guard let response, let url = request.url,
               let http = HTTPURLResponse(url: url, statusCode: response.status, httpVersion: "HTTP/1.1",
                                          headerFields: response.headers)
@@ -107,6 +113,8 @@ class StubURLProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
 
+    var isOpen: Bool { !isStopped.withLock { $0 } }
+
     override func stopLoading() {
         isStopped.withLock { $0 = true }
     }
@@ -126,6 +134,7 @@ final class StubHTTP: @unchecked Sendable {
 
     let lane: Int
     private let table = OSAllocatedUnfairLock(initialState: StubURLProtocol.Table(keepsAll: true))
+    private let answerer = OSAllocatedUnfairLock<(@Sendable (URLRequest, StubURLProtocol) -> Bool)?>(initialState: nil)
     private let protocolClass: AnyClass
 
     init() {
@@ -167,6 +176,15 @@ final class StubHTTP: @unchecked Sendable {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [protocolClass]
         return URLSession(configuration: configuration)
+    }
+
+    func answers(with answerer: @escaping @Sendable (URLRequest, StubURLProtocol) -> Bool) {
+        self.answerer.withLock { $0 = answerer }
+    }
+
+    static func takes(_ request: URLRequest, lane: Int, by loading: StubURLProtocol) -> Bool {
+        let server = lanes.withLock { $0.servers[lane]?.server }
+        return server?.answerer.withLock { $0 }?(request, loading) ?? false
     }
 
     static func answer(_ request: URLRequest, lane: Int) -> StubURLProtocol.Response? {

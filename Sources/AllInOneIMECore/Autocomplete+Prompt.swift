@@ -34,6 +34,14 @@ extension Prompt {
             ? "If you can't tell how it goes on, answer with nothing at all."
             : "If you can't tell how it goes on, or it needs a fact you don't know (a number, a code, a time), answer with only "
                 + "\(Autocomplete.opening)\(Autocomplete.closing). Never explain."
+        let length = onDevice
+            ? "At most one sentence, ending where that sentence ends; at most \(Autocomplete.maxWords) words "
+                + "(\(Autocomplete.maxWideCharacters) characters in Chinese or Japanese)."
+            : "Finish the whole sentence, not just the next word: usually 5 to \(Autocomplete.maxWords) words (8 to "
+                + "\(Autocomplete.maxWideCharacters) characters in Chinese or Japanese), never more, ending where that sentence "
+                + "ends. Write what people really say there, not empty phrases, but never make up a name, a time, a place, a "
+                + "number or a result. If the text already is a complete sentence, write only its missing punctuation mark, or "
+                + "one short next sentence by the same person."
         return """
             You are the autocomplete of a text field: you suggest the next words the user is about to type, shown in gray \
             after the caret. The text is \(place). The text before the caret is between <before> and </before>. The text \
@@ -45,8 +53,7 @@ extension Prompt {
             - \(start)
             - Never repeat the text before the caret.
             - Use the same language, tone and style as the text.
-            - At most one sentence, ending where that sentence ends; at most \(Autocomplete.maxWords) words (\
-            \(Autocomplete.maxWideCharacters) characters in Chinese or Japanese).
+            - \(length)
             - \(nothing)
             """
     }

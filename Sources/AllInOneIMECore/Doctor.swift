@@ -299,7 +299,7 @@ public enum Doctor {
                 named(t.tr("@agent 和 @reply 带不上 Chrome 里的网页", "@agent and @reply can't take the Chrome page along")),
                 t.tr("续写的灰字可能超出输入框", "autocomplete's gray text can run past the field's edge"),
                 t.tr("不会从你打的字里学英文词", "English words aren't learned from what you type"),
-                t.tr("少数密码框认不出来：续写可能把你在里面打的字发给 AI 服务，建议也可能出现在里面",
+                t.tr("少数密码框认不出来：续写可能把你在里面打的字发给 AllInOneIME Cloud，建议也可能出现在里面",
                      "a few password fields aren't recognized: autocomplete may send what you type in them to AllInOneIME Cloud, and suggestions may show there"),
             ]
             let detail = [t.tr("这些会受影响：", "what doesn't work fully:")] + without.map { "• " + $0 }
