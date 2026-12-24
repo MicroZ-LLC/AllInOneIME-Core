@@ -16,7 +16,8 @@ extension InputSession {
     func sentTextWants(for key: KeyEvent, context: FieldContext) -> FieldContext.Parts {
         let field = context.field ?? field
         let sent = lastTyped.caretOffsetRead.sentText != nil
-        guard key.isReturn || sent, !field.secure, !field.textStaysHere, services.emptiedUnseen(field.app) else { return [] }
+        guard key.isReturn || sent, !field.secure, !field.textStaysHere, services.emptiedUnseen(field.app),
+              passwordField(for: context) != .yes, !secureInputActive() else { return [] }
         return !composer.isComposing && (key.isReturn || key.movesOrDeletes) ? [.selectedRange, .beforeCaret] : sent ? .selectedRange : []
     }
 
