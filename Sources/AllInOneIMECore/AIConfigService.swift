@@ -62,7 +62,7 @@ public final class AIConfigService: Sendable {
             [
                 GuidedTool(name: "findApps", description: "Finds installed apps whose name contains the text; returns their names and bundle IDs.",
                            arguments: [("name", "the app's name, as the user wrote it")]) { self.findApps($0["name"] ?? "") },
-                GuidedTool(name: "awsProfiles", description: "Lists the AWS profiles on this Mac and their regions (names only).",
+                GuidedTool(name: "awsProfiles", description: "Lists the AWS profiles on this \(Platform.current.terms.computer) and their regions (names only).",
                            arguments: []) { _ in self.awsProfiles() },
                 GuidedTool(name: "languagePacks", description: "Lists the input languages and whether their language pack is installed.",
                            arguments: []) { _ in self.languagePacks() },

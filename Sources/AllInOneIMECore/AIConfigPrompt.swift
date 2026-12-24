@@ -160,7 +160,7 @@ public enum AIConfigPrompt {
             (.typing, line(AIConfig.Key.autocomplete.path, "true or false: Autocomplete (auto complete, 续写, 自动补全, 自动联想): after a pause in typing, the rest of the sentence in gray after the caret, Tab inserts it",
                            nil, json(config.autocomplete))),
             (.selection, line("useSelection", "true or false: commands work on the selected text", nil, json(config.useSelection))),
-            (.questions, line("rememberQuestions", "true or false: @question keeps recent questions on this Mac", nil, json(config.rememberQuestions))),
+            (.questions, line("rememberQuestions", "true or false: @question keeps recent questions on this \(Platform.current.terms.computer)", nil, json(config.rememberQuestions))),
             (.privacy, line("redaction.enabled", "true or false: hide sensitive information from the AI before sending", nil, json(config.redaction.enabled))),
         ]
         let detectors: [(String, Bool, String)] = [
