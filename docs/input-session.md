@@ -123,8 +123,9 @@ suggestion and reads the field; the Windows engine, which doesn't run the sessio
 In a chat app a request may carry the last messages above the field. The shell gives them with
 `SessionServices.recentMessages`: called on the main thread with the app, it answers at once, with a reader
 (`Autocomplete.MessagesReader`) or nil for an app it can't read without waking it (the default: no messages anywhere).
-The session asks for a reader only when a request is about to go, never for a key, a kept suggestion, an inline answer
-or a reminder's offer, and only where `autocompleteMessagesReader` allows it: the autocomplete switch on, a cloud
+The session runs a reader only when a request is about to go, never for a key, a kept suggestion, an inline answer
+or a reminder's offer. It may ask whether there is one on a key too, to know which kept suggestions fit, so giving it
+must be cheap and read nothing. It asks only where `autocompleteMessagesReader` allows it: the autocomplete switch on, a cloud
 provider, a chat app that tells its fields, `Config.agentPageContext` on, a field told to be no password field, no
 secure input, no click or scroll in the last second. A key that only the app saw (`keyPressedWithin`, more than 0.05 s
 after the session's last key) may have changed the chat or the text: then nothing is asked for at all.

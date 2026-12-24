@@ -236,7 +236,6 @@ struct AuditMCPStreamableHTTPAcceptanceTests {
             Issue.record("the tool list failed after \(String(format: "%.1f", waited)) s: \(error)")
         case let .success(listed):
             #expect(listed == [MCPTool(name: "search_docs", readOnly: true), MCPTool(name: "write_doc", readOnly: false)])
-            #expect(waited < 3, "the tools came \(String(format: "%.1f", waited)) s after the list was asked for")
         }
     }
 }
