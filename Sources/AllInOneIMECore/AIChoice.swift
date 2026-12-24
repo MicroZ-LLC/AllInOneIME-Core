@@ -231,22 +231,18 @@ extension Config {
 
 extension AIChoice {
     public static func fallbackNote(_ fast: Provider?, autocomplete reason: Autocomplete.Reason? = nil) -> String {
-        var note: String
-        if let fast, reason == .signIn || reason == .turnOnAgain {
-            let name = AIChoice.provider(fast).name
+        let apart = reason == .signIn || reason == .turnOnAgain, note: String
+        switch fast.map({ AIChoice.provider($0).name }) {
+        case let name? where apart:
             note = tr("改写、翻译这些要快的，自动用「\(name)」。", "What has to be fast (rewriting, translating) uses \(name).")
-        } else if let fast {
-            let name = AIChoice.provider(fast).name
+        case let name?:
             note = tr("改写、翻译、续写这些要快的，自动用「\(name)」。",
                       "What has to be fast (rewriting, translating, autocomplete) uses \(name).")
-        } else {
+        case nil where apart:
+            note = tr("没有更快的 AI：改写、翻译走 CLI，会慢一些。", "With no faster AI, rewriting and translating go to the CLI, more slowly.")
+        case nil:
             note = tr("没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。",
                       "With no faster AI, autocomplete is off, and rewriting and translating go to the CLI too, more slowly.")
-        }
-        if let reason, reason != .noFasterAI {
-            let text = AIConfig.Text(language: UIText.language)
-            note += " " + text.autocompleteLabel + text.tr("：", ": ") + Autocomplete.Words(language: UIText.language).reason(reason)
-                + text.tr("。", ". ").trimmingCharacters(in: .whitespaces)
         }
         return UIText.triggered(note)
     }

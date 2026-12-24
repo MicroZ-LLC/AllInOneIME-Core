@@ -32,6 +32,7 @@ public enum Doctor {
         case repairConfig([AIConfig.Change])
         case resaveConfig
         case openKeyField(Provider)
+        case turnOnAutocomplete
         case copyCommand(String)
         case openAppleIntelligenceSettings
         case checkForUpdates
@@ -704,17 +705,16 @@ extension Doctor {
             case .resaveConfig:
                 action(t.tr("去掉 config.json 里重复的语言（别的不动）",
                             "Remove the repeated languages from config.json (nothing else changes)"), .resaveConfig)
-            case .enableInputMethod:
-                action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
-            case let .openPrivacy(pane):
-                action(pane.label(t), .openPrivacy(pane))
+            case .enableInputMethod: action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
+            case let .openPrivacy(pane): action(pane.label(t), .openPrivacy(pane))
             case let .downloadPack(language):
                 action(t.tr("下载\(language.displayName)语言包", "Download the \(language.name(in: t.language)) language pack"),
                        .downloadPack(language))
             case .openAppleIntelligenceSettings:
                 action(t.tr("打开系统设置 → Apple 智能与 Siri", "Open System Settings → Apple Intelligence & Siri"), .openAppleIntelligenceSettings)
-            case .checkForUpdates:
-                action(t.tr("检查更新", "Check for updates"), .checkForUpdates)
+            case .turnOnAutocomplete:
+                rows += [AIConfig.checkAutocomplete(.bool(true), in: working, text: AIConfig.Text(language: env.language))].compactMap { $0 }
+            case .checkForUpdates: action(t.tr("检查更新", "Check for updates"), .checkForUpdates)
             case let .copyCommand(command):
                 action(t.tr("复制命令到剪贴板，在终端里运行：\(command)", "Copy the command to run in Terminal: \(command)"), .copyCommand(command))
             case let .openKeyField(provider):

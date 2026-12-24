@@ -42351,6 +42351,53 @@
         }
       }
     },
+    "Now uses AllInOneIME Cloud" : {
+      "comment" : "现在用 AllInOneIME Cloud",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutzt jetzt AllInOneIME Cloud"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora usa AllInOneIME Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise désormais AllInOneIME Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME Cloudを使うようになりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 AllInOneIME Cloud를 사용합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora usa o AllInOneIME Cloud"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在使用 AllInOneIME Cloud"
+          }
+        }
+      }
+    },
     "number" : {
       "comment" : "数字",
       "localizations" : {
@@ -73330,6 +73377,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有更快的 AI：續寫關閉，改寫、翻譯也走 CLI，會慢一些。"
+          }
+        }
+      }
+    },
+    "With no faster AI, rewriting and translating go to the CLI, more slowly." : {
+      "comment" : "没有更快的 AI：改写、翻译走 CLI，会慢一些。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne schnellere KI gehen Umschreiben und Übersetzen an die CLI, langsamer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin una IA más rápida, reescribir y traducir van a la CLI, más despacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans IA plus rapide, la réécriture et la traduction passent par la CLI, plus lentement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "より速い AI がないので、書き換えと翻訳は CLI に送るため遅くなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 빠른 AI가 없어 다시 쓰기와 번역은 CLI로 가서 더 느립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem uma IA mais rápida, reescrever e traduzir vão para a CLI, mais devagar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有更快的 AI：改寫、翻譯走 CLI，會慢一些。"
           }
         }
       }
