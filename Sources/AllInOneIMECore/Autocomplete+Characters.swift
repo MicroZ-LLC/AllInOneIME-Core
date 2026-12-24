@@ -4,18 +4,6 @@ extension Autocomplete {
     static func isBlankToTheLineEnd(_ after: String) -> Bool {
         after.prefix { !$0.isNewline }.allSatisfy { $0.isWhitespace || Composer.zeroWidthFillers.contains($0) }
     }
-
-    private static let chineseQuestionWords = ["什么", "谁", "哪", "几", "多少", "怎么", "吗", "呢"]
-    private static let englishQuestionWords: Set<String> = [
-        "what", "who", "where", "when", "why", "how", "which", "did", "do", "does", "is", "are", "have", "has",
-    ]
-
-    static func answersAQuestion(_ answer: String, before: String) -> Bool {
-        guard !answer.hasSuffix("?"), !answer.hasSuffix("？") else { return false }
-        let line = caretLine(before)
-        let first = line.drop(while: \.isWhitespace).prefix { $0.isLetter }.lowercased()
-        return englishQuestionWords.contains(first) || chineseQuestionWords.contains(where: line.contains)
-    }
 }
 
 extension Character {

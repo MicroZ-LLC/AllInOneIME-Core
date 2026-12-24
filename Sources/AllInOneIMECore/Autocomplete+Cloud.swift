@@ -33,7 +33,7 @@ extension Autocomplete {
     public static func switchState(_ config: Config, asks: Config?, signedIn: Bool, cloud: CloudState = CloudState()) -> SwitchState {
         guard let asks else { return SwitchState(on: false, available: false, reason: .noFasterAI) }
         guard asks.provider == .hosted else { return SwitchState(on: config.autocomplete, available: true, reason: nil) }
-        guard signedIn, !cloud.signedOut else { return SwitchState(on: false, available: false, reason: .signIn) }
+        guard signedIn, !cloud.signedOut else { return SwitchState(on: false, available: true, reason: .signIn) }
         guard config.autocomplete else { return SwitchState(on: false, available: true, reason: nil) }
         guard config.cloudAutocompleteAllowed else { return SwitchState(on: false, available: true, reason: .turnOnAgain) }
         return SwitchState(on: true, available: true, reason: cloud.usedUp ? .usedUp : nil)

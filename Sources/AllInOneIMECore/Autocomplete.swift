@@ -136,7 +136,7 @@ public enum Autocomplete {
         while line.last == " " { line.removeLast() }
         if copiesWhatWentBefore(line, before: before) { return nil }
         guard line.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
-        return onDevice && answersAQuestion(line, before: before) ? nil : line
+        return line
     }
 
     static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"] + conversationTags
