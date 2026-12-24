@@ -6,9 +6,9 @@ extension Autocomplete {
 
         public init(language: String) { words = InterfaceWords(language: language) }
 
-        public func destination(_ config: Config) -> String? {
+        public func destination(_ config: Config) -> String {
             let lines = destinationLines(config)
-            guard lines.count > 1 else { return lines.first }
+            guard lines.count > 1 else { return lines[0] }
             let stop = words.tr("。", ". ")
             return lines.joined(separator: stop) + stop.trimmingCharacters(in: .whitespaces)
         }
