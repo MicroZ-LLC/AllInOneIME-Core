@@ -698,10 +698,7 @@ public final class InputSession {
             : tr("这个 App 里关了 AI，没有发给 AI（设置 → 按 App 设置）", "AI is off in this app: nothing was sent (Settings → Apps)")
     }
 
-    var noTranslationTargetText: String {
-        let (enter, page) = (terms.enter, terms.device == .mac ? tr("常用", "Common") : tr("翻译与改写", "Translate & Rewrite"))
-        return tr("还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
-    }
+    var noTranslationTargetText: String { SessionText.noTranslationTarget(terms) }
 
     func perform(_ effects: [Composer.Effect]) {
         defer {

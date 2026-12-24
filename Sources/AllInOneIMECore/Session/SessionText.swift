@@ -82,6 +82,11 @@ public enum SessionText {
         return config.outputLanguages.contains { !$0.isSame(as: own) }
     }
 
+    public static func noTranslationTarget(_ terms: PlatformTerms) -> String {
+        let (enter, page) = (terms.enter, terms.device == .mac ? tr("常用", "Common") : tr("翻译与改写", "Translate & Rewrite"))
+        return tr("还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
+    }
+
     public static func draftHint(_ composer: Composer, config: Config, language: String,
                                  terms: PlatformTerms = Platform.current.terms) -> String {
         guard let command = composer.draftCommand else { return "" }

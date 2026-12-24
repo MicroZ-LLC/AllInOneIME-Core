@@ -170,6 +170,7 @@ public struct Updater: Sendable {
     public var systemVersion: String
     public var allowsLocalHTTP: Bool
     public var installID: String?
+    public var product = "AllInOneIME"
     public var manifestTimeout: TimeInterval = 60
 
     public init(manifestURL: URL, publicKey: Data = Updater.publicKey,
@@ -186,7 +187,7 @@ public struct Updater: Sendable {
 
     public var manifestUserAgent: String? {
         guard let installID, InstallID.isValid(installID) else { return nil }
-        return "AllInOneIME/\(currentVersion) (install \(installID))"
+        return "\(product)/\(currentVersion) (install \(installID))"
     }
 
     public static var thisSystem: String {

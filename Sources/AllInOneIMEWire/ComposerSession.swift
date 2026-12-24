@@ -190,6 +190,10 @@ public final class ComposerSession: @unchecked Sendable {
         }
     }
 
+    public func look(_ body: @escaping @Sendable (Composer?) -> Void) {
+        enqueue { [self] in body(alive ? composer : nil) }
+    }
+
     func run(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
         let outputs = map(body(composer), from: origin)
         guard !outputs.isEmpty else { return }

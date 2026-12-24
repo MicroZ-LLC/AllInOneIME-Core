@@ -20,6 +20,10 @@ struct SettingsSchema {
     private(set) var setters: [String: (JSON) throws -> Void] = [:]
     var handlers: [String: Handler] = [:]
     var recentApps: [String] = []
+    var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
+    var hosted: HostedSettings?
+    var (chinesePack, updates): (LanguagePackSettings?, UpdateSettings?)
+    var notesFolder: URL?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
     var extensionSourcesFolder = ExtensionSources.directory
@@ -176,16 +180,7 @@ struct SettingsSchema {
             guard let key = value.string.flatMap(ActionKey.named) else { return }
             store.config.actionKey = key
         }
-        add(text("commandTrigger", tr("魔法键", "Magic key"), MagicKeyText.symbolHelp(chord: config.magicChord, language: UIText.language),
-                 value: config.triggerWhileOn ?? "", placeholder: "@"), to: &fields) { value in
-            guard let trigger = value.string else {
-                throw SettingsProblem(.badValue, field: "commandTrigger", message: SettingsService.badValue)
-            }
-            if let problem = Config.commandTriggerProblem(trigger) {
-                throw SettingsProblem(.badValue, field: "commandTrigger", message: problem.errorDescription ?? SettingsService.badValue)
-            }
-            store.config.chooseCommandTrigger(trigger)
-        }
+        magicKeyFields(&fields)
         add(toggle("typeOut", tr("逐字上屏", "Type results out"),
                    tr("命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",
                       "A command's result is typed in character by character, like a person typing; Esc stops it, any other key types the rest at once."),
@@ -237,7 +232,7 @@ struct SettingsSchema {
         var sync = toggle("iCloudSync", tr("通过 iCloud 同步", "Sync through iCloud"), nil, config.iCloudSync.enabled, platforms: [.mac])
         sync.readOnly = true
         add(sync, to: &fields)
-        updates(&fields)
+        updateFields(&fields)
         return fields
     }
 
@@ -255,6 +250,7 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
+        fields += chinesePackFields()
         code(&fields)
         add(choice("switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
                    choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
@@ -337,12 +333,7 @@ struct SettingsSchema {
     mutating func provider() -> [Field] {
         var fields: [Field] = []
         let store = store
-        let offered = Provider.offered(apple: platform == .mac ? AppleModel.system.availability : .unsupportedSystem)
-        let clis = QuestionBackend.sessionAgents.map { (Choice(AIChoice.cli($0).id, $0.displayName), [SettingsPlatform.mac] as [SettingsPlatform]?) }
-        let choices = clis + Provider.allCases.filter { offered.contains($0) || $0 == config.provider }.map { provider in
-            (Choice(provider.rawValue, UIText.name(provider)), provider == .hosted || provider == .apple ? [SettingsPlatform.mac] : nil)
-        }
-        add(choice("provider", tr("服务", "Provider"), value: .string(config.ai.id), choices: choices), to: &fields) { value in
+        add(choice("provider", tr("服务", "Provider"), value: .string(config.ai.id), choices: serviceChoices()), to: &fields) { value in
             if let chosen = value.string.flatMap(AIChoice.init(id:)) { store.setAI(chosen) }
         }
         guard config.ai.agent == nil else { return fields }
@@ -371,7 +362,7 @@ struct SettingsSchema {
             add(model, to: &fields) { value in
                 let id = SettingsStore.typed(value.string ?? "")
                 guard !id.isEmpty else {
-                    throw SettingsProblem(.badValue, field: "bedrock.modelId", message: SettingsService.badValue)
+                    throw SettingsProblem(.badValue, field: "bedrock.modelId", message: tr("填一个模型", "Enter a model"))
                 }
                 store.setBedrockModelId(id)
             }
@@ -385,7 +376,9 @@ struct SettingsSchema {
                      placeholder: tr("留空用 profile 的区域（\(region)）", "Empty: the profile's region (\(region))")), to: &fields) { value in
                 store.setBedrockRegion(value.string ?? "")
             }
-        case .hosted, .apple:
+        case .hosted:
+            fields += hostedFields()
+        case .apple:
             break
         }
         var test = Field(id: "provider.test", kind: .button, label: tr("测试连接", "Test Connection"))
@@ -456,7 +449,8 @@ struct SettingsSchema {
                        : tr("在终端窗口里打开它，你打的字是第一句话。", "It opens in a terminal window with what you typed as its first message."),
                    value: .string(config.agent.rawValue),
                    choices: AgentKind.allCases.map { kind in
-                       (Choice(kind.rawValue, kind == .custom ? tr("自定义", "Custom") : kind.displayName(custom: config.agentCommand)), nil)
+                       (Choice(kind.rawValue, kind == .custom ? tr("自定义", "Custom") : kind.displayName(custom: config.agentCommand)),
+                        kind == .gemini || kind == .kiro ? [SettingsPlatform.mac] : nil)
                    }), to: &fields) { value in
             store.config.agent = value.string.flatMap(AgentKind.init(rawValue:)) ?? store.config.agent
         }
@@ -483,8 +477,7 @@ struct SettingsSchema {
             add(toggle("claudeInBackground", tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"), nil,
                        config.claudeInBackground), to: &fields) { store.config.claudeInBackground = Self.bool($0) }
         }
-        add(toggle("agentPageContext", triggered(UIText.pageContextSwitch), nil,
-                   config.agentPageContext, platforms: [.mac]), to: &fields) { store.config.agentPageContext = Self.bool($0) }
+        frontWindow(&fields)
         return fields
     }
 
@@ -531,46 +524,6 @@ struct SettingsSchema {
             }
         }
         add(browse, to: &fields)
-        return fields
-    }
-
-    mutating func notes() -> [Field] {
-        var fields: [Field] = []
-        let store = store
-        let notes = config.notes
-        add(choice("notes.destination", tr("存到", "Save to"), value: .string(notes.destination.rawValue),
-                   choices: [(Choice("notes", tr("备忘录", "Notes")), [.mac]), (Choice("notion", "Notion"), nil),
-                             (Choice("folder", tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)")), nil)]), to: &fields) { value in
-            guard let destination = value.string.flatMap(NoteSettings.Destination.init(rawValue:)) else { return }
-            if destination == .folder, store.config.notes.folderURL == nil {
-                throw SettingsProblem(.badValue, field: "notes.destination",
-                                      message: tr("还没选文件夹：笔记先存到备忘录", "No folder chosen: notes go to Notes until you choose one"))
-            }
-            store.setNotesDestination(destination) { nil }
-        }
-        if notes.destination == .folder || platform != .mac {
-            var folder = text("notes.folder", tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), value: notes.folder)
-            folder.picker = .folder
-            add(folder, to: &fields) { value in
-                let path = value.string?.trimmingCharacters(in: .whitespaces) ?? ""
-                guard !path.isEmpty else { throw SettingsProblem(.badValue, field: "notes.folder", message: SettingsService.badValue) }
-                store.setNotesFolder(path)
-            }
-        }
-        if notes.destination == .notion {
-            let source = APIKeys.source(account: NotionAPI.keyAccount, variables: [])
-            add(secret("notes.notionToken", tr("令牌", "Token"),
-                       tr("新建集成 → 内部 → 复制令牌", "New integration → Internal → copy the token"),
-                       state: KeyState(source, ending: APIKeys.keyEnding(account: NotionAPI.keyAccount)),
-                       missing: tr("还没有设置", "Not set yet"), removable: source == .keychain), to: &fields)
-            var link = Field(id: "notes.notion", kind: .button, label: tr("页面或数据库链接", "Page or database link"),
-                             help: tr("在 Notion 里打开那个页面 → ··· → 连接 → 加上你的集成", "In Notion, open the page → ··· → Connections → add your integration"))
-            link.placeholder = "https://www.notion.so/…"
-            link.actions = [SettingsAction.test]
-            link.textActions = [SettingsAction.test]
-            link.status = outcome("notes.notion") ?? notes.notion?.label(language: UIText.language)
-            add(link, to: &fields)
-        }
         return fields
     }
 
