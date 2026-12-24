@@ -37,6 +37,8 @@ struct StoppablePipeReaderTests {
         let getPipeSize: Int32 = 1032
         let size = Int(fcntl(pipe.fileHandleForWriting.fileDescriptor, getPipeSize))
         return size > 0 ? size : 4096
+        #elseif os(Windows)
+        return 4096
         #else
         return 64 * 1024
         #endif
