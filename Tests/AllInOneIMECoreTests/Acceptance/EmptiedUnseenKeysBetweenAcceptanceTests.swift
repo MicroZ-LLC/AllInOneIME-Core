@@ -27,7 +27,7 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         ("⇧←", KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .shift)),
         ("↖", KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")), ("↘", KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")),
     ]
-    static let leavingTheReturn: Set<String> = ["⌫", "⌘⌫", "←", "→", "↑", "↓", "⎋"]
+    static let leavingTheReturn: Set<String> = ["⌫", "⌘⌫", "←", "→", "⎋"]
     static let presses: [Press] = Magic.inputs.flatMap { input -> [Press] in
         let keys: [Press] = between.map { (trigger: "@", input: input, key: $0) }
         return keys + Magic.allTriggers.filter { $0 != "@" }.map { (trigger: $0, input: input, key: backspace) }

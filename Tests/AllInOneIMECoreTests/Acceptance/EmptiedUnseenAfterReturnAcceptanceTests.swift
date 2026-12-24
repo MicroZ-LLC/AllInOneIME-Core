@@ -9,9 +9,9 @@ enum AfterReturn {
     typealias Between = EmptiedUnseenKeysBetweenAcceptanceTests
 
     static let kept: [Box.Named] = [
-        Between.backspace, ("←", TeamsAtPasteWindowLaterEventAcceptanceTests.leftArrow), ("→", FakeHost.right), ("↑", FakeHost.up),
-        ("↓", FakeHost.down), ("⎋", FakeHost.escape),
+        Between.backspace, ("←", TeamsAtPasteWindowLaterEventAcceptanceTests.leftArrow), ("→", FakeHost.right), ("⎋", FakeHost.escape),
     ]
+    static let ending: [Box.Named] = [("↑", FakeHost.up), ("↓", FakeHost.down)]
     static let kinds: [Box.Kind] = [.browser, .both]
 
     static func handOn(_ way: Box.Way, in typist: Box.Typist, sourceLocation: SourceLocation = #_sourceLocation) throws {
@@ -65,7 +65,7 @@ struct EmptiedUnseenAfterReturnAcceptanceTests {
     typealias Magic = TeamsAt.Magic
 
     static let shownLate: [(typed: String, shown: String)] = [
-        ("hi there", "hi ther"), ("hi there", "hi the"), ("hi there", "hi th"), ("hello", "hell"), ("so I go to a", "so I go to "), ("ok", "o"),
+        ("hi there", "hi ther"), ("hi there", "hi th"), ("abcdefghijk", "abc"), ("hello", "hell"), ("so I go to a", "so I go to "), ("ok", "o"),
     ]
 
     @Test(arguments: Box.reads, Box.Way.keys)

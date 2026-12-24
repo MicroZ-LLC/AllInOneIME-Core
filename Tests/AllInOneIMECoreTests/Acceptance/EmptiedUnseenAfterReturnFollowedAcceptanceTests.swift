@@ -16,7 +16,7 @@ struct EmptiedUnseenAfterReturnFollowedAcceptanceTests {
     static let right = AfterReturn.kept[2]
     static let keptText: [(typed: String, atReturn: String)] = [("hi there", "hi there"), ("see", "see"), ("a a", "a a")]
     static let keptAndLate: [(typed: String, atReturn: String)] = [("see", "se"), ("hello", "hel"), ("ok", ""), ("oo", "")]
-    static let late: [Late] = [("hi there", "hi the", "hi there"), ("hi there", "hi ther", "hi ther"), ("hello", "hell", "hello"), ("ok", "", "ok")]
+    static let late: [Late] = [("hi there", "hi th", "hi there"), ("hi there", "hi ther", "hi ther"), ("hello", "hell", "hello"), ("ok", "", "ok")]
 
     private func kept(_ field: Magic.Field, _ way: Box.Way, _ text: (typed: String, atReturn: String)) throws -> Box.Typist {
         let typist = try Box.typist(field)
@@ -115,7 +115,7 @@ struct EmptiedUnseenAfterReturnFollowedAcceptanceTests {
 
     @Test(arguments: Box.reads, Box.Way.keys)
     func keysPressedWhileLookingAtAnotherAppLeaveTheListOpen(field: Magic.Field, way: Box.Way) throws {
-        for key in AfterReturn.kept {
+        for key in AfterReturn.kept + AfterReturn.ending {
             let typist = try AfterReturn.returned(field, by: way)
             let host = typist.host, app = host.app
             host.send(.blur)

@@ -54,10 +54,10 @@ struct EmptiedUnseenAfterReturnReplyAcceptanceTests {
 
             let late = try Self.rig(field)
             late.type(EmptiedUnseen.sent)
-            late.host.document = "hi the"
+            late.host.document = "hi ther"
             try AfterReturn.handOn(.enter, in: late.typist)
             late.host.document = EmptiedUnseen.sent
-            Self.getsNothing(late, of: "hi the", "\(field): ⏎ while hi the is told")
+            Self.getsNothing(late, of: "hi ther", "\(field): ⏎ while hi ther is told")
         }
     }
 
