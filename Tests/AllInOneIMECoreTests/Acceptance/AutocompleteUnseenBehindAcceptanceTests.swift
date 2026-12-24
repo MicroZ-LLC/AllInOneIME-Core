@@ -61,11 +61,10 @@ struct AutocompleteUnseenBehindAcceptanceTests {
     }
 
     @Test(arguments: fillers, apps)
-    func atTheEndOfTheTextItIsAskedWithoutThem(_ filler: String, _ app: String) async throws {
-        try await withInterfaceLanguage("en") {
+    func atTheEndOfTheTextItIsAskedWithoutThem(_ filler: String, _ app: String) async {
+        await withInterfaceLanguage("en") {
             let end = Self.behindTheText(filler), rig = Self.rig(end, app: app)
-            let bodies = try rig.providerRequests.map { try JSONSerialization.jsonObject(with: Data(RedactionTests.body($0).utf8)) }
-            let asked = bodies.flatMap(AutocompleteFormRequestAcceptanceTests.texts).filter { $0.contains(Self.draft) }
+            let asked = rig.providerRequests.map { AutocompleteChatSend.user(in: RedactionTests.body($0)) }
             #expect(asked == ["<before>\(Self.draft)</before>"] && rig.host.ghost == " at noon.", "\(asked.map(Self.named))")
             rig.clock.advance(0.5)
             #expect(rig.host.press(FakeHost.tab))

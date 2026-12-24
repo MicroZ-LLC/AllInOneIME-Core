@@ -41,17 +41,17 @@ struct AutocompleteKeptTests {
     }
 
     func field(_ answer: @escaping @Sendable (String) -> String, app: String = "com.example.editor",
-               store: AutocompleteStore = AutocompleteStore()) -> (host: FakeHost, model: ContinuingModel, clock: Uptime) {
+               store: AutocompleteStore = AutocompleteStore()) -> (host: FakeHost, model: CloudModel, clock: Uptime) {
         var config = Config.default
         config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         let fixed = config
-        let model = ContinuingModel(answer: answer)
+        let model = CloudModel(answer: answer)
         let clock = Uptime()
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         let engine = FakeEngine()
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
@@ -59,6 +59,7 @@ struct AutocompleteKeptTests {
         let host = FakeHost(services: services)
         host.app = app
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
         return (host, model, clock)
     }

@@ -317,14 +317,4 @@ struct AutocompleteOwnTaskAcceptanceTests {
         }
     }
 
-    @Test(arguments: ordinaryAboutUsers)
-    func withTheOnDeviceModelASentenceAboutUsersShows(_ said: Said) async {
-        await withInterfaceLanguage("en") {
-            let rig = AutocompleteTests().rig(model: ContinuingModel { _ in said.answer })
-            rig.host.document = String(said.before.dropLast())
-            rig.host.type(String(said.before.suffix(1)))
-            rig.pauseEnds()
-            #expect(rig.host.ghost == said.answer && rig.host.document == said.before && rig.model.requests.count == 1)
-        }
-    }
 }

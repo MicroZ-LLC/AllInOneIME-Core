@@ -132,7 +132,7 @@ struct AutocompleteChatHiddenAcceptanceTests {
             rig.write(draft)
             rig.pauseEndsAndAnswerComes()
             let sinks = rig.es.sinks()
-            #expect(sinks.any("HTTP \(rig.es.providerHost) body", holds: control), "the messages did not go")
+            #expect(sinks.any(rig.es.requestSink(.autocomplete), holds: control), "the messages did not go")
             let leaks = sinks.leaks(of: sentinel.value)
             #expect(leaks.isEmpty, "\(test.testDescription): \(sentinel.planted.debugDescription) left as \(rig.user)")
         }

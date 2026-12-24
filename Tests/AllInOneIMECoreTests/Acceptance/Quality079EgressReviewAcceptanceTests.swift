@@ -38,7 +38,7 @@ struct Quality079EgressReviewAcceptanceTests {
             #expect(rig.host.document == "Note \(control) \(line)\n\(next)", "\(rig.host.document)")
             rig.pauseEnds()
             let sinks = rig.sinks()
-            #expect(sinks.any("HTTP \(rig.providerHost) body", holds: control),
+            #expect(sinks.any(rig.requestSink(.autocomplete), holds: control),
                     "\(planted): autocomplete asked nothing (the control word reached no request): \(sinks.entries.map(\.sink))")
             let leaks = sinks.leaks(of: value, ignoring: Self.ownStores)
             #expect(leaks.isEmpty, "\(planted): the hidden value left with autocomplete's request: \(leaks)")
@@ -68,14 +68,10 @@ struct Quality079EgressReviewAcceptanceTests {
 
     @Test(arguments: caretTexts)
     func autocompleteRequestHoldsNothingHiddenOfTheTextAroundTheCaret(_ test: CaretText) async throws {
-        let model = ContinuingModel { _ in " soon." }
-        var config = Config.default
-        config.provider = .apple
-        config.redaction = RedactionSettings(enabled: true, customWords: test.words)
-        let fixed = config
-        let converter = Converter(loadConfig: { fixed }, appleModel: model)
+        let model = CloudModel { _ in " soon." }
+        let config = AutocompleteTests.configOn { $0.redaction = RedactionSettings(enabled: true, customWords: test.words) }
         let context = try #require(Autocomplete.context(test.field), "\(test.name): autocomplete asks nothing here")
-        _ = try await converter.autocomplete(context, app: nil)
+        _ = try await model.converter { config }.autocomplete(context, app: nil)
         let prompt = try #require(model.requests.first?.prompt)
         let squeezed = prompt.filter { !$0.isWhitespace }
         for value in test.gone {

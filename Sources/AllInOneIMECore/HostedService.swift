@@ -13,6 +13,11 @@ public enum HostedService {
     public static let paymentLink = "https://buy.stripe.com/8x29AU1bY3nd2Ig1aTdEs00"
     public static let portalLink = "https://billing.stripe.com/p/login/8x29AU1bY3nd2Ig1aTdEs00"
 
+    public enum Path: String, Sendable {
+        case chat = "/chat"
+        case complete = "/complete"
+    }
+
     public static var isConfigured: Bool { !baseURL.isEmpty && !authDomain.isEmpty && !clientId.isEmpty }
 
     public static let callbackScheme = "allinoneime"
@@ -111,6 +116,8 @@ public struct HostedAccount: Codable, Equatable, Sendable {
     public var credits: Int
     public var plan: String
     public var sub: String?
+    public var autocompleteLimit: Int?
+    public var autocompleteRemaining: Int?
 
     public var isSubscribed: Bool { plan == "plus" }
 

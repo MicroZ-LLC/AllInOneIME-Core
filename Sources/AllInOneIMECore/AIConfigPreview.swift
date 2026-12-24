@@ -315,7 +315,7 @@ extension AIConfig {
         let keyed: [Provider] = [.anthropic, .gemini, .openai, .hosted]
         let switched = working.provider != config.provider ? working.provider : nil
         if let target = switched, keyed.contains(target), !env.hasKey(target) {
-            rows.removeAll { $0.edit == .provider(target) }
+            rows = rows.filter { $0.edit != .provider(target) }
             rows.append(Row(key: Setting.provider.path, label: text.needsKey(target), new: text.addKey(target, choose: true),
                             status: .needsKey(target)))
             return (rows, unchanged, unclear)
@@ -475,7 +475,7 @@ extension AIConfig {
                 return refused(text.notTheOneNamed(named, chosen: provider))
             }
             if let named = namedProvider(env.typedText), named != provider { return refused(text.notTheOneNamed(named, chosen: provider)) }
-            return row(text.provider(config.provider), text.provider(provider) + autocompleteNote(with: provider, in: config, text: text), .provider(provider))
+            return row(text.provider(config.provider), text.provider(provider), .provider(provider))
         case .awsProfile:
             guard case let .string(name) = value, !name.isEmpty else { return refused(text.notValid) }
             guard env.awsProfiles().contains(name) else { return refused(text.unknownProfile) }

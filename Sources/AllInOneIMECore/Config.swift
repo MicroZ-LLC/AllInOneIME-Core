@@ -96,7 +96,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var useSelection: Bool
     public var appProfiles: [String: AppProfile]
     public var redaction: RedactionSettings
-    public var autocomplete: Bool = false
+    public var autocomplete = false, cloudAutocompleteMac: String?
     public var iCloudSync: ICloudSyncSettings
     public var notes: NoteSettings
     public var suggestions: Bool?
@@ -226,8 +226,7 @@ public struct Config: Codable, Equatable, Sendable {
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, installsUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
-        case redaction
-        case autocomplete
+        case redaction, autocomplete, cloudAutocompleteMac
         case iCloudSync
         case notes
         case suggestions, completionSources, completionSourcesOff, pluginsSeen, pluginPreferences, unconfirmedCommands, suggestionsInsert
@@ -316,7 +315,7 @@ public struct Config: Codable, Equatable, Sendable {
         useSelection = try c.decodeIfPresent(Bool.self, forKey: .useSelection) ?? d.useSelection
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
         redaction = try c.decodeIfPresent(RedactionSettings.self, forKey: .redaction) ?? d.redaction
-        autocomplete = (try? c.decodeIfPresent(Bool.self, forKey: .autocomplete)).flatMap { $0 } ?? d.autocomplete
+        (autocomplete, cloudAutocompleteMac) = Self.decodeAutocomplete(c, default: d)
         extensionSources = ExtensionSource.decodeAll(c, forKey: .extensionSources)
         iCloudSync = (try? c.decodeIfPresent(ICloudSyncSettings.self, forKey: .iCloudSync)).flatMap { $0 } ?? d.iCloudSync
         notes = (try? c.decodeIfPresent(NoteSettings.self, forKey: .notes)).flatMap { $0 } ?? d.notes
@@ -428,7 +427,7 @@ public struct Config: Codable, Equatable, Sendable {
         let profiles = appProfiles.filter { !$0.value.isEmpty }
         if !profiles.isEmpty { try c.encode(profiles, forKey: .appProfiles) }
         try c.encode(redaction, forKey: .redaction)
-        if autocomplete { try c.encode(autocomplete, forKey: .autocomplete) }
+        try encodeAutocomplete(into: &c)
         if !extensionSources.isEmpty { try c.encode(extensionSources, forKey: .extensionSources) }
         if iCloudSync != ICloudSyncSettings() { try c.encode(iCloudSync, forKey: .iCloudSync) }
         if notes != NoteSettings() { try c.encode(notes, forKey: .notes) }
