@@ -190,7 +190,7 @@ public final class ClipboardStore: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
             let files = Platform.current.files
-            if !FileManager.default.fileExists(atPath: imageURL(id).path) { try files.writePrivate(image.png, to: imageURL(id)) }
+            try files.writePrivate(image.png, to: imageURL(id))
             if let thumbnail = image.thumbnail { try files.writePrivate(thumbnail, to: thumbnailURL(id)) }
             return true
         } catch {
