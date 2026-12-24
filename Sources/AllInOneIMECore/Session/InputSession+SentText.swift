@@ -23,15 +23,18 @@ extension InputSession {
 
     func followSentText(_ key: KeyEvent, typedBefore: Character?) {
         guard key.isReturn else {
-            if !key.movesOrDeletes || !stillTellsSentText() { lastTyped.caretOffsetRead.sentText = nil }
+            lastTyped.caretOffsetRead.sentText = key.movesOrDeletes ? sentTextStillTold() : nil
             return
         }
         lastTyped.caretOffsetRead.sentText = sentText(typedBefore: typedBefore)
     }
 
-    private func stillTellsSentText() -> Bool {
-        guard let context = keyContext, case let .text(before) = context.beforeCaret else { return false }
-        return tellsSentText(before.last, in: context)
+    private func sentTextStillTold() -> SentText? {
+        guard let sent = lastTyped.caretOffsetRead.sentText, let context = keyContext else { return nil }
+        guard (context.field ?? field).app == sent.app else { return sent }
+        guard case let .text(before) = context.beforeCaret, let last = before.last, let caret = context.selectedRange,
+              tellsSentText(last, in: context) else { return nil }
+        return SentText(app: sent.app, last: [last], at: caret.lowerBound)
     }
 
     private func sentText(typedBefore: Character?) -> SentText? {
