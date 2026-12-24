@@ -16,7 +16,7 @@ final class CadenceClock: @unchecked Sendable {
 struct AutocompleteCadenceTests {
     struct Typist {
         let host: FakeHost
-        let model: ContinuingModel
+        let model: CloudModel
         let clock: CadenceClock
         let store: AutocompleteStore
         private(set) var pending: [(timer: TimerID, at: TimeInterval)] = []
@@ -30,13 +30,13 @@ struct AutocompleteCadenceTests {
                 config.uiLanguage = "en"
                 config.setOrder([Language.english])
                 config.setOrder([OutputLanguage.english, .chinese])
-                config.autocomplete = true
+                config.autocompleteOnHere()
             }
             let fixed = config
-            model = ContinuingModel { _ in answer }
+            model = CloudModel { _ in answer }
             clock = CadenceClock()
             self.store = store
-            var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+            var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
             let engine = FakeEngine()
             services.levelOne = { .engine(engine) }
             let clock = clock
@@ -45,6 +45,7 @@ struct AutocompleteCadenceTests {
             host = FakeHost(services: services)
             host.app = "com.apple.TextEdit"
             host.appTypesKeys = true
+            host.waitsForTheCloud()
             host.focus()
         }
 

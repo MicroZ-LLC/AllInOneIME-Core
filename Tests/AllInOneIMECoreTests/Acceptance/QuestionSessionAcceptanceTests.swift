@@ -741,8 +741,8 @@ struct QuestionSessionAcceptanceTests {
 
         let onDevice = converter(settings, s, apple: apple)
         _ = try await rewrite("hello again", onDevice)
-        _ = try? await onDevice.autocomplete(context, app: nil)
-        #expect(apple.requests.count == 2 && !sent("hello again"))
+        await #expect(throws: (any Error).self) { _ = try await onDevice.autocomplete(context, app: nil) }
+        #expect(apple.requests.count == 1 && !sent("hello again"))
         #expect(!fakes.anyStarted, "the CLI was asked while a faster AI could answer")
 
         for provider in [Provider.openai, .apple] {

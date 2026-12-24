@@ -78,12 +78,6 @@ struct AutocompleteNamedMarksAcceptanceTests {
         try await Form.expect("Here it is:\n" + fence + Form.opening + Form.words, nil)
     }
 
-    @Test func onTheDeviceNoMarksAreAskedForSoItIsReadAsBefore() async throws {
-        let answer = "Here it is: " + Form.opening + Form.words
-        #expect(try await Form.offeredOnDevice([answer], before: Form.before) == Form.words)
-        #expect(try await Form.offeredOnDevice(answer, before: Form.before) == Form.words)
-    }
-
     @Test func inAFieldNothingOfTheLeadInIsSeen() async {
         await withInterfaceLanguage("en") {
             let (lead, naming) = (Self.unclosed[0].0.answer, Self.naming(" and "))

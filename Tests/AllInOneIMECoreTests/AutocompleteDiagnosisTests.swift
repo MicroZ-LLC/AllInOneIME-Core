@@ -3,29 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-final class DiagnosisModel: AppleModelBackend, @unchecked Sendable {
-    let availability = AppleModelAvailability.available
-    let contextSize = 8192
-    let supportedLanguages: Set<String> = ["en", "zh", "ja", "fr", "de", "es"]
-    private let lock = NSLock()
-    private var _requests: [AppleModelRequest] = []
-    let answer: @Sendable (String) -> String
-
-    init(_ answer: @escaping @Sendable (String) -> String) { self.answer = answer }
-
-    var requests: [AppleModelRequest] { lock.withLock { _requests } }
-    var prompts: [String] { requests.map(\.prompt) }
-
-    func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
-        lock.withLock { _requests.append(request) }
-        let text = answer(request.prompt)
-        return AsyncThrowingStream { continuation in
-            continuation.yield(AppleModelSnapshot(text: text))
-            continuation.finish()
-        }
-    }
-}
-
 final class DiagnosisClock: @unchecked Sendable {
     private let lock = NSLock()
     private var value: TimeInterval = 5000
@@ -53,7 +30,7 @@ struct AutocompleteDiagnosisTests {
         config.uiLanguage = "en"
         config.provider = .apple
         config.modelId = "us.anthropic.claude-haiku-5-5"
-        config.autocomplete = true
+        config.autocompleteOnHere()
         config.englishWords = ["frobnicate"]
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
@@ -67,10 +44,9 @@ struct AutocompleteDiagnosisTests {
 
     struct Field {
         let host: FakeHost
-        let model: DiagnosisModel
+        let model: CloudModel
         let clock: DiagnosisClock
         let store: AutocompleteStore
-        let cloudAsked: Locked<Int>
 
         var pauses: [TimerID] { host.timers.filter { if case .autocomplete = $0 { true } else { false } } }
 
@@ -87,14 +63,9 @@ struct AutocompleteDiagnosisTests {
     }
 
     func field(_ settings: Settings = Settings(), app: String = "com.apple.TextEdit", store: AutocompleteStore = AutocompleteStore(),
-               model: DiagnosisModel) -> Field {
+               model: CloudModel) -> Field {
         let clock = DiagnosisClock()
-        let cloudAsked = Locked(initialState: 0)
-        let converter = Converter(loadConfig: { settings.config },
-                                  loadCredentials: { _ in cloudAsked.withLock { $0 += 1 }; throw ProviderError.missingKey(.bedrock) },
-                                  loadKey: { _, _ in cloudAsked.withLock { $0 += 1 }; return nil },
-                                  loadJargon: { _ in [] }, appleModel: model)
-        var services = SessionServices(converter: converter, loadSettings: { settings.config })
+        var services = SessionServices(converter: model.converter { settings.config }, loadSettings: { settings.config })
         let engine = FakeEngine()
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
@@ -103,21 +74,21 @@ struct AutocompleteDiagnosisTests {
         let host = FakeHost(services: services)
         host.app = app
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
-        return Field(host: host, model: model, clock: clock, store: store, cloudAsked: cloudAsked)
+        return Field(host: host, model: model, clock: clock, store: store)
     }
 
     @Test(.bug(id: "AC-1", "a suggestion that copies the text after the caret is shown"))
     func theOwnersFrobnicateIsTheTextAfterTheCaretCopied() async {
         await withInterfaceLanguage("en") {
-            let model = DiagnosisModel { prompt in
+            let model = CloudModel { prompt in
                 prompt == "<before>iss</before>\n<after>\nFrobnicate</after>" ? "Frobnicate" : "<after>iss</after>"
             }
             let f = field(model: model)
             f.host.type("iss")
             f.place("iss\nFrobnicate", caret: 3)
             f.pauseEnds()
-            #expect(Autocomplete.route(Self.ownersConfig()) == .onDevice && f.cloudAsked.withLock { $0 } == 0)
             #expect(model.prompts == ["<before>iss</before>\n<after>\nFrobnicate</after>"])
             #expect(f.host.ghost == nil, "AC-1: shown \(f.host.ghost.map { "“\($0)”" } ?? "nothing"), the word already after the caret")
             f.clock.advance(0.5)
@@ -129,7 +100,7 @@ struct AutocompleteDiagnosisTests {
     @Test(.bug(id: "AC-1", "a suggestion that copies a word of the field after a partial word is shown"))
     func aWordOfTheFieldCopiedAfterAPartialWordIsNotShown() async {
         await withInterfaceLanguage("en") {
-            let model = DiagnosisModel { _ in "<after>frobnicate</after>" }
+            let model = CloudModel { _ in "<after>frobnicate</after>" }
             let f = field(model: model)
             f.host.document = "Testing English words: frobnicate\n"
             f.host.type("iss")
@@ -142,7 +113,7 @@ struct AutocompleteDiagnosisTests {
     @Test(.bug(id: "AC-7", "the kept suggestions ignore the text after the caret and the app"))
     func aSuggestionKeptForOneFieldIsNotShownInAnotherThatDiffersAfterTheCaret() async {
         await withInterfaceLanguage("en") {
-            let model = DiagnosisModel { prompt in
+            let model = CloudModel { prompt in
                 prompt == "<before>iss</before>\n<after>\nFrobnicate</after>" ? "Frobnicate" : "<after>ue</after>"
             }
             let store = AutocompleteStore()
@@ -173,10 +144,10 @@ struct AutocompleteDiagnosisTests {
     @Test(.bug(id: "AC-2"), .bug(id: "AC-5"), arguments: issAnswers)
     func whatIsShownAfterTheOwnersIss(_ answer: TrimCase) async {
         await withInterfaceLanguage("en") {
-            let f = field(model: DiagnosisModel { _ in answer.raw })
+            let f = field(model: CloudModel { _ in answer.raw })
             f.host.type("iss")
             f.pauseEnds()
-            #expect(f.model.prompts == ["<before>iss</before>"] && f.cloudAsked.withLock { $0 } == 0)
+            #expect(f.model.prompts == ["<before>iss</before>"])
             #expect(f.host.ghost == answer.shown, "\(answer.note): shown \(f.host.ghost.map { "“\($0)”" } ?? "nothing")")
         }
     }
@@ -261,7 +232,7 @@ struct AutocompleteDiagnosisTests {
             settings.config.appProfiles = ["com.example.editor": AppProfile(autocomplete: true)]
             let store = AutocompleteStore()
             store.learn { learning in for _ in 0..<29 { _ = learning.record(false, in: "com.example.editor") } }
-            let f = field(settings, app: "com.example.editor", store: store, model: DiagnosisModel { _ in "<after>ld, how are you?</after>" })
+            let f = field(settings, app: "com.example.editor", store: store, model: CloudModel { _ in "<after>ld, how are you?</after>" })
             f.host.type("Hello wor")
             f.pauseEnds()
             #expect(f.host.ghost == "ld, how are you?")
@@ -272,18 +243,6 @@ struct AutocompleteDiagnosisTests {
             f.host.type("l")
             #expect(!f.pauses.isEmpty, "control: it goes on in an app set to always")
         }
-    }
-
-    @Test(.bug(id: "AC-9", "the yes to one cloud provider sends text to another"))
-    func thePauseAsksTheProviderPickedNow() {
-        var config = Self.ownersConfig()
-        config.provider = .bedrock
-        #expect(Autocomplete.route(config) == .cloud(.bedrock))
-        #expect(ICloudSync.settingsKeys.contains("provider") && !Config.allKeys.contains("autocompleteCloud"), "control")
-        config.provider = .openai
-        config.openai = ProviderSettings(model: "gpt-small", baseURL: "https://api.openai.com/v1")
-        #expect(Autocomplete.route(config) == .cloud(.openai), "AC-9: now \(Autocomplete.route(config))")
-        #expect(Autocomplete.Words(language: "en").model(config) == "OpenAI-compatible API · gpt-small")
     }
 
     static let notesTyped = "我原本计划明天去hiking，"
@@ -304,18 +263,15 @@ struct AutocompleteDiagnosisTests {
         #expect(Autocomplete.trimmed(c.raw, before: c.before) == c.shown, "\(c.note)")
     }
 
-    @Test(.bug(id: "AC-12", "an English line under a Chinese paragraph gets the Chinese examples"))
-    func theOwnersEnglishLineUnderAChineseParagraphGetsTheEnglishExamples() async {
+    @Test(.bug(id: "AC-12", "an English line under a Chinese paragraph is answered in Chinese"))
+    func onlyTheEnglishLineUnderAChineseParagraphIsSent() async {
         await withInterfaceLanguage("en") {
-            let model = DiagnosisModel { _ in "图书馆有新书推荐。" }
+            let model = CloudModel { _ in "图书馆有新书推荐。" }
             let f = field(app: "com.apple.Notes", model: model)
             f.host.type("today, ")
             f.place(Self.notesEnglishLine, caret: Self.notesEnglishLine.utf16.count)
             f.pauseEnds()
             #expect(model.prompts == ["<before>I have an appointment today, </before>"])
-            let examples = model.requests.first?.examples.map(\.response) ?? []
-            #expect(examples == Prompt.autocompleteEnglishExamples.map { String($0.answer.drop { $0 == " " }) },
-                    "AC-12: the examples were \(examples)")
             #expect(f.host.ghost == nil, "AC-12: shown \(f.host.ghost.map { "“\($0)”" } ?? "nothing") on the English line")
         }
     }

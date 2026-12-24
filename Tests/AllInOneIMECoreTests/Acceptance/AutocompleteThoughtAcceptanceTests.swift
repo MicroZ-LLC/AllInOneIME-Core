@@ -95,9 +95,6 @@ struct AutocompleteThoughtAcceptanceTests {
             for answer in [first + Form.words + end, first + Form.marked(Form.words) + end, Form.marked(first + Form.words + end)] {
                 try await Form.expect(answer, Form.words)
             }
-            let whole = try await Form.offeredOnDevice([first + Form.sentence + end], before: Form.before)
-            let read = try await Form.offeredOnDevice(first + Form.sentence + end, before: Form.before)
-            #expect(whole == Form.sentence && read == Form.sentence, "on the device")
         }
         for answer in [first + last, Form.marked(first + last)] { try await Form.expect(answer, nil) }
     }

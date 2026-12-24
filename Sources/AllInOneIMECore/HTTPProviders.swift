@@ -35,7 +35,7 @@ public enum HTTPProviders {
     }
 
     public static func makeRequest(_ body: ConverseRequest, provider: Provider, settings: ProviderSettings,
-                                   key: String, maxTokens: Int, timeout: TimeInterval) throws -> URLRequest {
+                                   key: String, maxTokens: Int, timeout: TimeInterval, hostedPath: HostedService.Path = .chat) throws -> URLRequest {
         let model = settings.model ?? ""
         if model.isEmpty, provider != .hosted { throw ProviderError.missingModel(provider) }
         let base = (settings.baseURL ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
@@ -91,7 +91,7 @@ public enum HTTPProviders {
             json[base.lowercased().contains("api.openai.com") ? "max_completion_tokens" : "max_tokens"] = maxTokens
             if let effort { json["reasoning_effort"] = effort }
         case .hosted:
-            path = "/chat"
+            path = hostedPath.rawValue
             headers["Authorization"] = "Bearer \(key)"
             json = [
                 "system": body.system.map { ["text": $0.text] },

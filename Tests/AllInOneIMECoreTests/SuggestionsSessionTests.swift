@@ -537,17 +537,18 @@ extension SuggestionsSessionTests {
         try await inEnglish {
             let world = SuggestionsWorld()
             try world.aws()
-            world.config.autocomplete = true
+            world.config.autocompleteOnHere()
             world.config.provider = .apple
-            let model = SuggestionsGhostModel(answer: "2 is the prod account.")
+            let model = CloudModel { _ in "2 is the prod account." }
             let uptime = Locked<TimeInterval>(initialState: 1000)
             let field = world.field { services in
-                services.converter = Converter(loadConfig: { world.config }, appleModel: model)
+                services.converter = model.converter { world.config }
                 services.uptime = { uptime.withLock { $0 } }
                 services.autocomplete = AutocompleteStore()
             }
+            field.host.cloudLookedUp()
             field.type("Account 12345678901")
-            uptime.withLock { $0 += 0.4 }
+            uptime.withLock { $0 += 0.6 }
             field.host.fireTimers()
             #expect(field.settle { field.host.ghost != nil }, "the gray text: \(String(describing: field.host.ghost))")
             uptime.withLock { $0 += 1 }

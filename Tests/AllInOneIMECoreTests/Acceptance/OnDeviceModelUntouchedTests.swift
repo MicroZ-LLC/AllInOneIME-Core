@@ -49,7 +49,7 @@ struct OnDeviceModelUntouchedTests {
         config.setOrder([OutputLanguage.english, .chinese])
         if case let .provider(chosen) = ai { config.provider = chosen } else { config.provider = provider }
         config.ai = ai
-        config.autocomplete = autocomplete
+        if autocomplete { config.autocompleteOnHere() }
         return config
     }
 

@@ -11,7 +11,7 @@ extension Autocomplete {
     static let conversationTags = ["<conversation>", "</conversation>", "<me>", "</me>", "<them>", "</them>"]
 
     public static func sendsMessages(_ config: Config) -> Bool {
-        config.agentPageContext && Features.frontContext && offersCloud(config.provider)
+        config.agentPageContext && Features.frontContext
     }
 }
 
@@ -142,11 +142,20 @@ extension Autocomplete {
 }
 
 extension Converter {
-    func autocompleteReady(app: String?, asked first: Config?) async throws -> (fast: FastRoute, credentials: CredentialLoader) {
-        let asked = try fastSettings(app: app)
+    func autocompleteReady(app: String?, asked first: Config?) async throws
+        -> (fast: FastRoute, credentials: CredentialLoader, key: ChatClient.KeyLoader) {
+        let asked = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, first ?? asked.config, now: asked.config)
-        let credentials = try await credentialsReady(for: asked), fast = try fastSettings(app: app)
+        let credentials = try await credentialsReady(for: asked)
+        let (load, hosted) = (loadKey, asked.config.provider == .hosted ? try hostedKey(asked.config) : nil)
+        let fast = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, asked.config, now: fast.config)
-        return (fast, credentials)
+        return (fast, credentials, { provider, host in try hosted.flatMap { provider == .hosted ? $0 : nil } ?? load(provider, host) })
+    }
+
+    private func hostedKey(_ config: Config) throws -> String {
+        guard let host = HTTPProviders.host(of: config.settings(for: .hosted)), let key = try loadKey(.hosted, host),
+              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ProviderError.signedOut }
+        return key
     }
 }

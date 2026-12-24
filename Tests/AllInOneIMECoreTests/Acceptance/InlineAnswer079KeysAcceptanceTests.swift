@@ -124,11 +124,12 @@ struct InlineAnswer079KeysAcceptanceTests {
 
     @Test func noAIProviderIsNeeded() async {
         await withInterfaceLanguage("en") {
-            let r = Session.rig(model: ContinuingModel(.appleIntelligenceNotEnabled))
+            let settings = Session.Settings(), model = CloudModel()
+            let r = Session.rig(settings, model: model) { $0.converter = model.converter(signedIn: false) { settings.config } }
             r.host.type("3+5=")
             #expect(r.host.ghost == "8")
             r.pauseEnds()
-            #expect(r.host.ghost == "8" && r.host.noticeAlone == nil)
+            #expect(r.host.ghost == "8" && r.host.noticeAlone == nil && model.requests.isEmpty)
         }
     }
 

@@ -37,59 +37,39 @@ struct AutocompleteRepairProviderRowAcceptanceTests {
 
     static func from(_ provider: Provider) -> Provider { provider == .bedrock ? .anthropic : .bedrock }
 
-    static func switchSentence(_ setup: Setup) throws -> String {
-        let text = try row("autocomplete", "true", config(setup.provider, window: setup.window, hiding: setup.hiding, autocomplete: false),
-                           chinese: setup.chinese).text(chinese: setup.chinese)
-        let opening = setup.chinese ? "续写（Beta）：关 → 开。" : "Autocomplete (Beta): off → on. "
-        #expect(text.hasPrefix(opening))
-        return String(text.dropFirst(opening.count))
+    static func bothWays(_ provider: Provider, _ config: (Bool) -> Config, chinese: Bool) throws -> String {
+        let (on, off) = (try row("provider", "\"\(provider.rawValue)\"", config(true), chinese: chinese),
+                         try row("provider", "\"\(provider.rawValue)\"", config(false), chinese: chinese))
+        #expect(on.edit == .provider(provider) && off.edit == on.edit)
+        #expect(on.text(chinese: chinese) == off.text(chinese: chinese), "\(on.text(chinese: chinese))")
+        return on.text(chinese: chinese)
     }
 
     @Test(arguments: setups)
-    func r6_theRowSaysWhatAutocompleteThenSendsAndWhere(_ setup: Setup) throws {
-        func change(autocomplete: Bool) throws -> AIConfig.Row {
-            try Self.row("provider", "\"\(setup.provider.rawValue)\"",
-                         Self.config(Self.from(setup.provider), window: setup.window, hiding: setup.hiding, autocomplete: autocomplete), chinese: setup.chinese)
-        }
-        let (on, off) = (try change(autocomplete: true), try change(autocomplete: false))
-        let (text, before) = (on.text(chinese: setup.chinese), off.text(chinese: setup.chinese))
-        let sentence = try Self.switchSentence(setup)
-        #expect(text.hasPrefix(before) && text.hasSuffix(sentence) && text.components(separatedBy: sentence).count == 2, "\(text)")
-        #expect(on.edit == .provider(setup.provider) && off.edit == on.edit)
-        #expect(sentence.contains(setup.provider.displayName) && !sentence.contains(Self.from(setup.provider).displayName))
-        #expect(text.contains("WhatsApp") == setup.window)
+    func l3_aProviderRowSaysNothingOfAutocompleteAndIsNoYesToIt(_ setup: Setup) throws {
+        let text = try Self.bothWays(setup.provider, {
+            Self.config(Self.from(setup.provider), window: setup.window, hiding: setup.hiding, autocomplete: $0)
+        }, chinese: setup.chinese)
+        let name = setup.chinese && setup.provider == .openai ? "兼容 OpenAI 的服务" : setup.provider.displayName
+        #expect(text.contains(name), "\(text)")
+        #expect(!["AllInOneIME Cloud", "WhatsApp", "caret", "光标", "续写", "utocomplete"].contains { text.contains($0) }, "\(text)")
+        _ = TestMac.id
+        var config = Self.config(Self.from(setup.provider), autocomplete: true)
+        AIConfig.apply([.provider(setup.provider)], to: &config)
+        #expect(config.provider == setup.provider && config.autocomplete && !config.cloudAutocompleteAllowed)
     }
 
-    @Test func r6_toClaudeTheRowReads() throws {
-        let config = Self.config(.bedrock, autocomplete: true)
-        let english = try Self.row("provider", "\"anthropic\"", config, chinese: false).text(chinese: false)
-        #expect(english.hasPrefix("AI provider: Amazon Bedrock → Claude API. "))
-        #expect(english.hasSuffix(AutocompleteChatWordsAcceptanceTests.texts[1].text))
-        let chinese = try Self.row("provider", "\"anthropic\"", config, chinese: true).text(chinese: true)
-        #expect(chinese.hasPrefix("AI 服务：Amazon Bedrock → Claude API。"))
-        #expect(chinese.hasSuffix(AutocompleteChatWordsAcceptanceTests.texts[5].text))
+    @Test func l3_toClaudeTheRowReads() throws {
+        #expect(try Self.bothWays(.anthropic, { Self.config(.bedrock, hiding: true, autocomplete: $0) }, chinese: false)
+            == "AI provider: Amazon Bedrock → Claude API")
+        #expect(try Self.bothWays(.anthropic, { Self.config(.bedrock, hiding: true, autocomplete: $0) }, chinese: true)
+            == "AI 服务：Amazon Bedrock → Claude API")
     }
 
-    @Test func r6_withAutocompleteOffTheRowIsAsBefore() throws {
-        let config = Self.config(.bedrock, hiding: true, autocomplete: false)
-        #expect(try Self.row("provider", "\"anthropic\"", config, chinese: false).text(chinese: false) == "AI provider: Amazon Bedrock → Claude API")
-        #expect(try Self.row("provider", "\"anthropic\"", config, chinese: true).text(chinese: true) == "AI 服务：Amazon Bedrock → Claude API")
-    }
-
-    @Test(arguments: [true, false])
-    func r6_withAppleIntelligenceNothingIsSaidToBeSent(autocomplete: Bool) throws {
-        let config = Self.config(.anthropic, hiding: true, autocomplete: autocomplete)
-        #expect(try Self.row("provider", "\"apple\"", config, chinese: false).text(chinese: false)
+    @Test func l3_toAppleIntelligenceTheRowReads() throws {
+        #expect(try Self.bothWays(.apple, { Self.config(.anthropic, hiding: true, autocomplete: $0) }, chinese: false)
             == "AI provider: Claude API → Apple Intelligence (on this Mac)")
-        #expect(try Self.row("provider", "\"apple\"", config, chinese: true).text(chinese: true)
+        #expect(try Self.bothWays(.apple, { Self.config(.anthropic, hiding: true, autocomplete: $0) }, chinese: true)
             == "AI 服务：Claude API → Apple Intelligence（本机）")
-    }
-
-    @Test(arguments: [true, false])
-    func r6_whileTheWindowFeatureIsOffTheRowNamesNoMessages(chinese: Bool) throws {
-        try Features.$frontContextInTests.withValue(false) {
-            let text = try Self.row("provider", "\"anthropic\"", Self.config(.bedrock, autocomplete: true), chinese: chinese).text(chinese: chinese)
-            #expect(text.hasSuffix(chinese ? AutocompleteChatWordsAcceptanceTests.nearChinese : AutocompleteChatWordsAcceptanceTests.near))
-        }
     }
 }

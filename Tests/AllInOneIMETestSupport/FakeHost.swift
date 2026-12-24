@@ -81,6 +81,8 @@ public final class FakeHost: @unchecked Sendable {
     private var beforeKey: [() -> Void] = []
     private var inKey = false
 
+    public var afterSettings: ((FakeHost) -> Void)?
+
     public init(services: SessionServices, composer: Composer = Composer()) {
         var services = services
         if let chosen = UIText.scopedInterface?.choice {
@@ -173,6 +175,7 @@ public final class FakeHost: @unchecked Sendable {
     public func focus() {
         apply(inInterface { session.handle(.focus(FieldInfo(app: app, terminal: terminal))).outputs })
         apply(inInterface { session.tellBuiltinRenames() })
+        afterSettings?(self)
     }
 
     @discardableResult
@@ -257,6 +260,7 @@ public final class FakeHost: @unchecked Sendable {
     public func send(_ event: SessionEvent) {
         if case .key = event { answerBeforeKey() }
         apply(inInterface { session.handle(event).outputs })
+        if case .configChanged = event { afterSettings?(self) }
     }
 
     @discardableResult
