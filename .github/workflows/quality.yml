@@ -216,7 +216,7 @@ jobs:
       - name: Build the tests
         run: swift build --build-tests -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
       - name: Run the tests of what differs on Windows
-        run: swift test --skip-build -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH --filter 'PathCheckTests|SwapRecoveryTests|RedactionWordListTests|ScriptEngineTests|QuickJSEngineTests|OnQuickJSTests|AllInOneIMEWireTests'
+        run: swift test --skip-build -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH --filter 'PathCheckTests|SwapRecoveryTests|RedactionWordListTests|ScriptEngineTests|QuickJSEngineTests|OnQuickJSTests|PipeWriterTests|StoppablePipeReaderTests/(whatWasWritten|aWriteAndClose)|AllInOneIMEWireTests'
 
   follow-up-check:
     name: "Quality gate: follow-up-check"

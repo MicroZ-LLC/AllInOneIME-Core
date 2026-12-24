@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 final class PipeWriter: @unchecked Sendable {
     static let maxWaiting = 256
@@ -60,9 +63,15 @@ final class PipeWriter: @unchecked Sendable {
 
 #if os(Windows)
 private final class PipeChannel: @unchecked Sendable {
+    private struct State {
+        var stopped = false
+        var closed = false
+    }
+
     private let handle: FileHandle
     private let queue: DispatchQueue
-    private let stopped = Locked(initialState: false)
+    private let blockingWrites = DispatchQueue(label: "com.allinoneime.pipe-writer.blocking-writes")
+    private let state = Locked(initialState: State())
 
     init(_ handle: FileHandle, queue: DispatchQueue) {
         self.handle = handle
@@ -70,24 +79,38 @@ private final class PipeChannel: @unchecked Sendable {
     }
 
     func write(_ data: Data, completed: @escaping @Sendable (_ succeeded: Bool) -> Void) {
-        queue.async { [self] in
-            guard !stopped.withLock({ $0 }) else { return completed(false) }
-            do {
-                try handle.write(contentsOf: data)
-                completed(true)
-            } catch {
-                completed(false)
-            }
+        blockingWrites.async { [self] in
+            let succeeded = writeUnlessStopped(data)
+            queue.async { completed(succeeded) }
         }
     }
 
     func close() {
-        queue.async { [self] in try? handle.close() }
+        blockingWrites.async { [self] in
+            state.withLock { state in
+                guard !state.closed else { return }
+                state.closed = true
+                try? handle.close()
+            }
+        }
     }
 
     func stop() {
-        stopped.withLock { $0 = true }
+        state.withLock { state in
+            state.stopped = true
+            if !state.closed { CancelIoEx(handle._handle, nil) }
+        }
         close()
+    }
+
+    private func writeUnlessStopped(_ data: Data) -> Bool {
+        guard !state.withLock({ $0.stopped || $0.closed }) else { return false }
+        do {
+            try handle.write(contentsOf: data)
+            return true
+        } catch {
+            return false
+        }
     }
 }
 #else
