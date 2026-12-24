@@ -33,6 +33,7 @@ public struct ReplyContext: Equatable, Sendable {
     public var yourName = ""
     public var followUp = false
     public var windowIsConversation = false
+    var asksWhoWroteLatest = false
 
     public init(intent: String = "", selection: String? = nil, message: String? = nil, screenshot: String? = nil,
                 window: String? = nil, field: FieldText? = nil, language: String? = nil) {
@@ -151,12 +152,17 @@ extension Prompt {
         + "the messages before it. The user wrote it and nobody has answered yet: go on from it as its writer, never thank "
         + "for it, confirm it or answer it."
 
-    static let replyToLatestOnPage =
-        "First find who wrote the latest message in <page>, the last one before the field the user types in (what it quotes "
+    static func replyToLatest(in tag: String) -> String {
+        "First find who wrote the latest message in <\(tag)>, the last one before the field the user types in (what it quotes "
             + "or forwards is part of it). The user wrote it if its sender is \"me\", \"You\" or \"我\", one of the user's names, "
             + "or the account the page is signed in to (a mail page's title gives its address), or if it goes to somebody "
             + "else and not \"to me\". If the user wrote it: " + followUpToOwn + " If somebody else wrote it, or nothing tells "
             + "who the user is: reply to it."
+    }
+
+    static func asksWhoWroteLatest(_ input: String) -> Bool {
+        ["page", "window"].contains { input.contains(replyToLatest(in: $0)) }
+    }
 
     private static let replyToLatestRoom = 2000
 
@@ -243,6 +249,7 @@ extension Prompt {
         }
         let conversationTag = context.window != nil ? "window" : context.screenshot != nil ? "screenshot" : nil
         if let conversationTag, context.followUp { appendSeparator(); out += replyFollowUp(in: conversationTag) }
+        if context.asksWhoWroteLatest { appendSeparator(); out += replyToLatest(in: "window") }
         let notes = [context.windowIsConversation ? context.window : nil, context.screenshot].compactMap { $0.flatMap(MessageDates.note) }
         if let note = notes.contains(undatedMessages) ? undatedMessages : notes.first { appendSeparator(); out += note }
         for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
@@ -262,8 +269,10 @@ extension Prompt {
 
     public static func replyMessageWithLayers(_ message: PromptText, page: PageContext) -> PromptText {
         var out = message
-        if let names = yourNameWithLayers(page.yourName, asReply: true) { out.append(PromptText("\n").appending(names)) }
-        out.text += "\n" + replyToLatestOnPage + "\n<page>\n"
+        let latest = page.latestMail()
+        if let names = yourNameWithLayers(latest.yourName, asReply: true) { out.append(PromptText("\n").appending(names)) }
+        if latest.isYours != false { out.text += "\n" + (latest.isYours == nil ? replyToLatest(in: "page") : replyFollowUp(in: "page")) }
+        out.text += "\n<page>\n"
         out.append(page.layersWithRanges(separator: "\n"))
         out.text += "\n</page>"
         return out
@@ -313,7 +322,7 @@ extension Prompt {
         }
         let room = appClass == .mail ? 2048 : 1024
         let limit = config.maxTokens == Config.default.maxTokens ? max(config.maxTokens, room) : config.maxTokens
-        let maxTokens = input.contains(replyToLatestOnPage) ? max(limit, replyToLatestRoom) : limit
+        let maxTokens = asksWhoWroteLatest(input) ? max(limit, replyToLatestRoom) : limit
         return ConverseRequest(system: [.init(system)], messages: messages,
                                inferenceConfig: .init(maxTokens: maxTokens, temperature: config.temperature))
     }
