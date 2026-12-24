@@ -48,17 +48,17 @@ extension SettingsService {
             if failure == nil { autocomplete?.accountChanged() }
             return failure
         }
-        changing {
-            if action.field == SettingsSchema.autocompleteField {
-                store.config.turnAutocomplete(true)
-                store.save()
-            } else if store.config.cloudAutocompleteMac != nil {
-                store.config.cloudAutocompleteMac = nil
-                store.save()
-            }
+        let unsaved = changing { () -> String? in
+            let turnsOn = action.field == SettingsSchema.autocompleteField
+            guard turnsOn || store.config.cloudAutocompleteMac != nil else { return nil }
+            if let broken = store.loadError { return broken }
+            if turnsOn { store.config.turnAutocomplete(true) } else { store.config.cloudAutocompleteMac = nil }
+            let failures = store.failedSaves
+            store.save()
+            return store.failedSaves == failures ? nil : store.saveError ?? ""
         }
         autocomplete?.accountChanged()
-        return nil
+        return unsaved
     }
 
     func accountNow(_ action: SettingsAction) -> String? {
