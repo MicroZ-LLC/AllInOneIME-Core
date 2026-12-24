@@ -45,12 +45,12 @@ struct VoiceAwayAcceptanceTests {
         case .holdReleased: id = try rig.record(.holdReleased)
         }
         let (outputs, voice) = (rig.host.outputs.count, rig.host.composer.voice)
-        let (draft, preedit, panel) = (rig.host.composer.draft, rig.host.preedit, rig.host.panel)
+        let (draft, preedit, panel) = (rig.host.composer.draft, rig.host.preedit, rig.host.comparablePanel)
         rig.host.userAway()
         #expect(rig.host.outputs.count == outputs, "\(state): \(rig.host.outputs.dropFirst(outputs))")
         #expect(rig.host.composer.voice == voice && rig.host.composer.draft == draft && rig.host.preedit == preedit,
                 "\(state): \(rig.host.composer.voice), \(rig.host.composer.draft), \(rig.host.preedit)")
-        #expect(rig.host.panel == panel, "\(state): the panel changed")
+        #expect(rig.host.comparablePanel == panel, "\(state): the panel changed")
         if let id {
             rig.host.send(.voice(.finished("hello world", id: id)))
             #expect(rig.host.document == "hello world" && rig.host.composer.voice == .off, "\(state): \(rig.host.document)")

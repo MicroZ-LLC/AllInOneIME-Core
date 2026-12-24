@@ -311,7 +311,7 @@ struct ClipboardHistoryAcceptanceTests {
                 if inCommand { worlds.forEach { command($0) } }
                 let handled = worlds.map { $0.press(FakeHost.controlV) }
                 #expect(handled[1] == handled[0] && handled[2] == handled[0])
-                #expect(off.panel == legacy.panel && unavailable.panel == legacy.panel)
+                #expect(off.comparablePanel == legacy.comparablePanel && unavailable.comparablePanel == legacy.comparablePanel)
                 #expect(off.composer.draft == legacy.composer.draft)
                 #expect(unavailable.composer.draft == legacy.composer.draft)
             }

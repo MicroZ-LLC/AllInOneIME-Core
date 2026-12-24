@@ -9,9 +9,10 @@ struct AutocompleteChatReadAcceptanceTests {
 
     @Test func p2_theLastMessagesGoAlongAfterThePause() async throws {
         try await withInterfaceLanguage("en") {
-            let rig = AutocompleteChatRig()
-            rig.type(Self.draft)
-            rig.pauseEndsAndAnswerComes()
+            let rig = AutocompleteChatRig.readInTime { rig in
+                rig.type(Self.draft)
+                rig.pauseEndsAndAnswerComes()
+            }
             #expect(rig.requests.count == 1 && rig.reader.runs == 1)
             #expect(rig.user == """
                 <conversation>

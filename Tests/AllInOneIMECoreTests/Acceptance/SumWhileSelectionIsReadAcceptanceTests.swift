@@ -101,14 +101,14 @@ struct SumWhileSelectionIsReadAcceptanceTests {
             after.host.answerFieldReads()
             after.press(FakeHost.down)
             key.press(after)
-            after.quiet(0.4)
+            after.quietOnceAnswered(0.4)
             let rig = Self.reading("3*7", magicKey)
             rig.press(FakeHost.down)
             #expect(rig.composer.oneAtHighlighted == 1 && rig.composer.oneAtRows.count > 1, "the premise: \(rig.shown)")
             key.press(rig)
             rig.expectStillReading("\(magicKey)")
             rig.host.answerFieldReads()
-            rig.quiet(0.4)
+            rig.quietOnceAnswered(0.4)
             #expect(rig.state == after.state && rig.host.document == rig.document, "\(rig.state) / \(after.state)")
         }
     }

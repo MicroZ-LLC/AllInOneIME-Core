@@ -64,7 +64,7 @@ struct SystemKeysKeepTheCommandAcceptanceTests {
 
         init(_ host: FakeHost) {
             (draft, tail, open) = (host.composer.draft, host.composer.cursorTailCount, host.composer.engineState.preedit)
-            (preedit, panel) = (host.preedit, host.panel)
+            (preedit, panel) = (host.preedit, host.comparablePanel)
         }
 
         var description: String {
@@ -392,7 +392,8 @@ struct SystemKeysKeepTheCommandAcceptanceTests {
                 let before = Seen(field.host)
                 #expect(field.press(key) == [false], "\(note): taken")
                 field.letGo(key.modifiers)
-                #expect(field.host.preedit == before.preedit && field.host.panel == before.panel && field.host.document.isEmpty,
+                let now = Seen(field.host)
+                #expect(now.preedit == before.preedit && now.panel == before.panel && field.host.document.isEmpty,
                         "\(note): \(Seen(field.host)); before: \(before)")
             }
             field.host.send(.blur)

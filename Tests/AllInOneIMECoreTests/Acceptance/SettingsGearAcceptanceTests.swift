@@ -141,10 +141,10 @@ struct SettingsGearAcceptanceTests {
 
     private func expectNoGearAndNothingDone(_ host: FakeHost, _ note: String, sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(host.panel?.showsSettings != true, "\(note)", sourceLocation: sourceLocation)
-        let panel = host.panel, document = host.document, draft = host.composer.draft, marked = host.marked
+        let panel = host.comparablePanel, document = host.document, draft = host.composer.draft, marked = host.marked
         host.send(.openSettings)
         #expect(host.settingsOpened.isEmpty && host.opened.isEmpty, "\(note)", sourceLocation: sourceLocation)
-        #expect(host.panel == panel && host.document == document && host.composer.draft == draft && host.marked == marked,
+        #expect(host.comparablePanel == panel && host.document == document && host.composer.draft == draft && host.marked == marked,
                 "\(note)", sourceLocation: sourceLocation)
     }
 

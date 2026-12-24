@@ -10,9 +10,10 @@ struct AutocompleteChatGateAcceptanceTests {
 
     @Test func p8_whereEveryConditionHoldsTheMessagesGo() async {
         await withInterfaceLanguage("en") {
-            let rig = AutocompleteChatRig()
-            rig.type(Self.draft)
-            rig.pauseEndsAndAnswerComes()
+            let rig = AutocompleteChatRig.readInTime { rig in
+                rig.type(Self.draft)
+                rig.pauseEndsAndAnswerComes()
+            }
             #expect(rig.reader.runs == 1 && rig.requests.count == 1 && rig.user.hasPrefix("<conversation>\n"))
         }
     }

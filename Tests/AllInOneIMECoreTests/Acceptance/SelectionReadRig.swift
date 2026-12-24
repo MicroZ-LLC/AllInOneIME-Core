@@ -107,6 +107,11 @@ struct SelectionReadRig {
 
     func quiet(_ seconds: TimeInterval = 0.15) { host.settle(timeout: seconds) { false } }
 
+    func quietOnceAnswered(_ seconds: TimeInterval) {
+        host.settle { !composer.isLevelTwo || composer.phase == .choosing }
+        quiet(seconds)
+    }
+
     func holding(_ typed: String) -> String { Self.before + magicKey.rawValue + typed + Self.after }
 
     func texts(_ request: AppleModelRequest) -> String { YourNameAcceptanceTests.texts(request).joined(separator: "\n") }
@@ -120,7 +125,7 @@ struct SelectionReadRig {
     var state: [String] {
         [host.document, host.marked, composer.draft, String(describing: host.selection), String(composer.isComposing),
          String(composer.isLevelTwo), composer.draftCommand?.name ?? "-", composer.activeCommand?.name ?? "-",
-         String(composer.selectionPending), "\(host.settingsOpened.count) settings", host.panel?.detail ?? "-",
+         String(composer.selectionPending), "\(host.settingsOpened.count) settings", host.comparablePanel?.detail ?? "-",
          host.noticeAlone ?? "-"] + requests.map(texts)
     }
 

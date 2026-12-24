@@ -186,7 +186,7 @@ struct FollowUpClipboardHistoryTests {
                 #expect(!h.session.clipboardShown)
                 #expect(handled[index + 1] == handled[0])
                 #expect(h.composer.refineText == legacy.composer.refineText)
-                #expect(h.panel == legacy.panel && h.document.isEmpty)
+                #expect(h.comparablePanel == legacy.comparablePanel && h.document.isEmpty)
             }
 
             let secureLegacy = host(withHistory: false)
@@ -198,7 +198,7 @@ struct FollowUpClipboardHistoryTests {
             #expect(secure.press(FakeHost.controlV) == secureLegacy.press(FakeHost.controlV))
             #expect(!secure.session.clipboardShown)
             #expect(secure.composer.refineText == secureLegacy.composer.refineText)
-            #expect(secure.panel == secureLegacy.panel && secure.document.isEmpty)
+            #expect(secure.comparablePanel == secureLegacy.comparablePanel && secure.document.isEmpty)
         }
     }
 
