@@ -196,10 +196,10 @@ struct CloudAutocompleteConsentAcceptanceTests {
     static let states: [State] = [
         State(name: "no faster AI", config: agreed, asks: false, signedIn: false, shows: .init(on: false, available: false, reason: .noFasterAI)),
         State(name: "off", config: off, shows: .init(on: false, available: true, reason: nil)),
-        State(name: "off, signed out", config: off, signedIn: false, shows: .init(on: false, available: false, reason: .signIn)),
-        State(name: "on, signed out", config: agreed, signedIn: false, shows: .init(on: false, available: false, reason: .signIn)),
-        State(name: "not agreed, signed out", config: notAgreed, signedIn: false, shows: .init(on: false, available: false, reason: .signIn)),
-        State(name: "the service said 401", config: agreed, cloud: .init(signedOut: true), shows: .init(on: false, available: false, reason: .signIn)),
+        State(name: "off, signed out", config: off, signedIn: false, shows: .init(on: false, available: true, reason: .signIn)),
+        State(name: "on, signed out", config: agreed, signedIn: false, shows: .init(on: false, available: true, reason: .signIn)),
+        State(name: "not agreed, signed out", config: notAgreed, signedIn: false, shows: .init(on: false, available: true, reason: .signIn)),
+        State(name: "the service said 401", config: agreed, cloud: .init(signedOut: true), shows: .init(on: false, available: true, reason: .signIn)),
         State(name: "not agreed", config: notAgreed, shows: .init(on: false, available: true, reason: .turnOnAgain)),
         State(name: "not agreed, used up", config: notAgreed, cloud: .init(usedUp: true), shows: .init(on: false, available: true, reason: .turnOnAgain)),
         State(name: "on", config: agreed, shows: .init(on: true, available: true, reason: nil)),
@@ -211,11 +211,53 @@ struct CloudAutocompleteConsentAcceptanceTests {
     ]
 
     @Test(arguments: states)
-    func r3r4r6_whatTheSwitchShows(_ state: State) {
+    func r3r4r6u2_whatTheSwitchShows(_ state: State) {
         CloudAutocomplete.onMac {
             let config = state.config()
             let shown = Autocomplete.switchState(config, asks: state.asks ? config : nil, signedIn: state.signedIn, cloud: state.cloud)
             #expect(shown == state.shows, "\(shown)")
+        }
+    }
+
+    static func signedInLater(_ first: Config, _ change: (inout Config) -> Void = { _ in }) -> CloudAutocompleteRig {
+        let rig = CloudAutocompleteRig(first, key: nil)
+        rig.key.withLock { $0 = CloudAutocomplete.session }
+        rig.store.cloudAccountChanged()
+        rig.edit(change)
+        return rig
+    }
+
+    static func state(_ rig: CloudAutocompleteRig) -> Autocomplete.SwitchState {
+        let config = rig.config.withLock { $0 }
+        return Autocomplete.switchState(config, asks: config, signedIn: true, cloud: rig.store.cloudState())
+    }
+
+    @Test func u2_theSignInFromTheSwitchTurnsItOnWithoutAnotherClick() async {
+        await withInterfaceLanguage("en") {
+            CloudAutocomplete.onMac {
+                for first in [Self.off(), Self.notAgreed()] {
+                    let rig = Self.signedInLater(first) { $0.turnAutocomplete(true) }
+                    #expect(Self.state(rig) == .init(on: true, available: true, reason: nil))
+                    rig.write()
+                    #expect(rig.paths == ["/complete"] && rig.host.ghost == " tomorrow at noon.")
+                }
+            }
+        }
+    }
+
+    @Test func u2_anyOtherSignInTurnsNothingOn() async {
+        await withInterfaceLanguage("en") {
+            CloudAutocomplete.onMac {
+                let off = Self.signedInLater(Self.off())
+                #expect(Self.state(off) == .init(on: false, available: true, reason: nil))
+                off.expectSilence("off, signed in elsewhere")
+                let hadItOn = Self.signedInLater(Self.agreed()) { $0.cloudAutocompleteMac = nil }
+                #expect(Self.state(hadItOn) == .init(on: false, available: true, reason: .turnOnAgain))
+                hadItOn.expectSilence("on before the session ended, signed in elsewhere")
+                hadItOn.edit { _ in }
+                hadItOn.writeInANewField("3+5=")
+                #expect(hadItOn.host.ghost == "8" && hadItOn.requests.isEmpty, "the sums in gray stay")
+            }
         }
     }
 }

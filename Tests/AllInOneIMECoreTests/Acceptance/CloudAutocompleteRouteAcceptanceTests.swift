@@ -99,7 +99,7 @@ struct CloudAutocompleteRouteAcceptanceTests {
                 CloudAutocompleteRig(config, key: nil).expectSilence("a CLI, the cloud behind it, nobody signed in")
                 let asks = config.autocompleteConfig(AIFacts(hostedSignedIn: false, apple: .available))
                 #expect(Autocomplete.switchState(config, asks: asks, signedIn: false)
-                    == Autocomplete.SwitchState(on: false, available: false, reason: .signIn))
+                    == Autocomplete.SwitchState(on: false, available: true, reason: .signIn))
             }
         }
     }
