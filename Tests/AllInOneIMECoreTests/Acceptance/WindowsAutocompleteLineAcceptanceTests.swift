@@ -178,7 +178,8 @@ struct WindowsAutocompleteLineAcceptanceTests {
             rig.type("Sounds good, see you")
             #expect(await rig.nothingGoes(), "not before the pause")
             rig.pauseEnds()
-            #expect(await rig.settle { rig.ghost != nil }, "\(rig.actions)")
+            let shown = await rig.settle { rig.ghost != nil }
+            #expect(shown, "\(rig.actions)")
             #expect(rig.ghost == " tomorrow at noon." && rig.http.allRequests.count == 1)
             #expect(rig.http.allRequests.allSatisfy { $0.url?.host == HostedService.host })
             #expect(rig.pressTab() && rig.before == "Sounds good, see you tomorrow at noon.", "\(rig.before)")

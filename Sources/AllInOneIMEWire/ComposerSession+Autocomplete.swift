@@ -40,7 +40,8 @@ extension ComposerSession {
         suggesting.turn += 1
         let app = field.app.isEmpty ? "win:" + field.process.lowercased() : field.app
         let info = FieldInfo(app: app, terminal: host.runsWhatIsTyped(self), secure: field.secure)
-        return autocompleteActions(line.focus(info, keepsNothing: field.keepsNothing || field.readOnly || !peer.trusted))
+        let keepsNothing = field.keepsNothing || field.readOnly || !peer.trusted || textStaysHere
+        return autocompleteActions(line.focus(info, keepsNothing: keepsNothing))
     }
 
     func autocompleteLeft() -> [Output] {
