@@ -4,24 +4,16 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Coding languages (spec 2, decision 22): packages of their own kind, the Code input's (Settings → Input, under Code:
-// never among the input languages' packs). Each pack is one JSON file (`CodingLanguagePack`) from the language library
-// (the same as language packs': https://languages.allinoneime.com/), listed in its signed `coding-packs.json` (the
-// language packs' key), checked against its sha256 and size there and for what it holds before it is kept.
-
-/// The language library's `coding-packs.json`: every coding pack version on offer.
 public struct CodingPackIndex: Decodable, Equatable, Sendable {
     public var schema: Int
     public var generated: String?
     public var packs: [Entry]
 
     public struct Entry: Codable, Equatable, Sendable {
-        /// The pack's language ("python").
         public var language: String
         public var title: String
         public var version: String
         public var minAppVersion: String?
-        /// The pack's file: an https address (a release asset of the library), or a path relative to the library.
         public var url: String
         public var sha256: String
         public var size: Int64
@@ -42,7 +34,6 @@ public struct CodingPackIndex: Decodable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schema = try c.decode(Int.self, forKey: .schema)
         generated = try c.decodeIfPresent(String.self, forKey: .generated)
-        // An entry this app can't read (a field a later schema changed) is left out, not the whole index.
         packs = try c.decode([Lenient].self, forKey: .packs).compactMap(\.entry)
     }
 
@@ -55,14 +46,10 @@ public struct CodingPackIndex: Decodable, Equatable, Sendable {
 }
 
 extension CodingLanguagePack {
-    /// The most a pack may be, and hold.
     public static let maxBytes = 1 << 20
     static let maxKeywords = 2000
     static let maxSnippets = 500
 
-    /// Why `self` isn't a pack to keep (nil: it is): its language ([a-z0-9+#-], 1–32), a title and a version, at most
-    /// `maxKeywords` keywords, and as many built-ins, of 1–64 characters and `maxSnippets` snippets each with a trigger of
-    /// identifier characters and a body of 4,000 characters at most.
     public var problem: String? {
         guard Self.isLanguage(language) else { return "the language must be 1–32 small letters, digits, +, # or -" }
         guard !title.trimmingCharacters(in: .whitespaces).isEmpty, !version.isEmpty else { return "no title or version" }
@@ -78,26 +65,29 @@ extension CodingLanguagePack {
         return nil
     }
 
-    /// Whether `id` can be a pack's language (`Config.codingLanguage`): 1–32 small letters, digits, +, # or -.
     public static func isLanguage(_ id: String) -> Bool {
         (1...32).contains(id.count) && id.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || "+#-".contains($0)) }
     }
 
-    /// The coding languages the Code input offers, in the order its menu lists them: the language library's packs.
     public static let offered: [(language: String, title: String)] = [
         ("python", "Python"), ("java", "Java"), ("go", "Go"), ("typescript", "TypeScript"), ("javascript", "JavaScript"),
         ("c", "C"), ("cpp", "C++"),
     ]
 
-    /// The name of the coding language `language` ("Python"): as offered, else an installed pack's own title (a language
-    /// a later library added), else the id.
     public static func title(of language: String, installed: [CodingLanguagePack] = []) -> String {
         offered.first { $0.language == language }?.title ?? installed.first { $0.language == language }?.title ?? language
     }
+
+    public static func choices(_ config: Config, installed: [CodingLanguagePack]) -> [(language: String, title: String)] {
+        var all = offered
+        for language in installed.map(\.language) + [config.codingLanguage].compactMap({ $0 })
+        where !all.contains(where: { $0.language == language }) {
+            all.append((language, title(of: language, installed: installed)))
+        }
+        return all
+    }
 }
 
-/// Where coding packs are kept: `<language>.json` each, in the app's data folder (`CodingPacks/`), read once a change
-/// shows (the folder's date and the files').
 public final class CodingPackStore: @unchecked Sendable {
     public static var defaultDirectory: URL { CorePaths.dataDir.appendingPathComponent("CodingPacks", isDirectory: true) }
 
@@ -108,7 +98,6 @@ public final class CodingPackStore: @unchecked Sendable {
         self.directory = directory
     }
 
-    /// The packs installed, by language; one that can't be read (or isn't a pack) is left out.
     public func installed() -> [CodingLanguagePack] {
         let fm = FileManager.default
         let files = ((try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
@@ -128,7 +117,6 @@ public final class CodingPackStore: @unchecked Sendable {
         return packs
     }
 
-    /// `data` kept as the pack of `language` (it must be one, of that language), in place of the one before, in one step.
     @discardableResult
     public func keep(_ data: Data, language: String, version: String? = nil) throws -> CodingLanguagePack {
         guard data.count <= CodingLanguagePack.maxBytes, let pack = try? JSONDecoder().decode(CodingLanguagePack.self, from: data)
@@ -143,7 +131,6 @@ public final class CodingPackStore: @unchecked Sendable {
         return pack
     }
 
-    /// The pack of `language` removed.
     public func remove(_ language: String) throws {
         guard CodingLanguagePack.isLanguage(language) else { return }
         let file = directory.appendingPathComponent(language + ".json")
@@ -152,9 +139,6 @@ public final class CodingPackStore: @unchecked Sendable {
     }
 }
 
-/// Downloads and installs coding packs from the language library, as language packs are (`LanguagePackLibrary`: the
-/// index's signature checked with the key built into the app before it is read, a pack kept only once its sha256 and
-/// size match the index and it reads as a pack of its language). Network only when the user asks.
 public struct CodingPackLibrary: Sendable {
     public static let indexName = "coding-packs.json"
     public static let schema = 1
@@ -164,7 +148,6 @@ public struct CodingPackLibrary: Sendable {
     public var configuration: URLSessionConfiguration
     public var appVersion: String
     public var store: CodingPackStore
-    /// Plain http to this computer (a test server): only for tests.
     public var allowsLocalHTTP: Bool
 
     public init(baseURL: URL = LanguagePackLibrary.defaultBaseURL, publicKey: Data = LanguagePackLibrary.publicKey,
@@ -178,7 +161,6 @@ public struct CodingPackLibrary: Sendable {
         self.allowsLocalHTTP = allowsLocalHTTP
     }
 
-    /// Its index as the library signs it, and what is checked of it and its entries (`SignedIndex`, language packs' too).
     var signedIndex: SignedIndex<CodingPackIndex> {
         SignedIndex(name: Self.indexName, schema: Self.schema, baseURL: baseURL, configuration: configuration,
                     allowsLocalHTTP: allowsLocalHTTP)
@@ -188,12 +170,10 @@ public struct CodingPackLibrary: Sendable {
         try await signedIndex.fetch(publicKey: publicKey)
     }
 
-    /// The index in `data`, if `signature` is the key's signature of exactly these bytes (checked first).
     public static func verify(index data: Data, signature: Data, publicKey: Data) throws -> CodingPackIndex {
         try SignedIndex.verify(data, signature: signature, publicKey: publicKey, schema: schema)
     }
 
-    /// The newest version of each language this app can use, by title.
     public func offered(in index: CodingPackIndex) -> [CodingPackIndex.Entry] {
         let usable = index.packs.filter { entry in
             CodingLanguagePack.isLanguage(entry.language) && (entry.minAppVersion.map { SemVer.compare(appVersion, $0) >= 0 } ?? true)
@@ -203,7 +183,6 @@ public struct CodingPackLibrary: Sendable {
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
-    /// Downloads `entry`'s pack (its size and sha256 checked as it comes) and keeps it in place of the one before.
     @discardableResult
     public func install(_ entry: CodingPackIndex.Entry, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws
         -> CodingLanguagePack {
@@ -217,9 +196,6 @@ public struct CodingPackLibrary: Sendable {
         return try store.keep(Data(contentsOf: work), language: entry.language, version: entry.version)
     }
 
-    /// `language`'s pack, the newest version the library offers this app (`offered`), downloaded and kept in place of the
-    /// one before: what picking a coding language whose pack isn't installed does (the Code input's menu, decision 22),
-    /// as adding an input language downloads its pack. The library has none for it: `notOffered`.
     @discardableResult
     public func install(language: String, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> CodingLanguagePack {
         guard let entry = offered(in: try await fetchIndex()).first(where: { $0.language == language }) else {

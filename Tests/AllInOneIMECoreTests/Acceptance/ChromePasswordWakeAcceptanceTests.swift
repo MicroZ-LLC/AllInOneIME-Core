@@ -2,8 +2,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Chrome tells no field until its tree wakes. The window reader then identifies a password field,
-/// even though secure input is off and the ordinary per-key check still can't tell.
 @Suite(.serialized, FrontContextOn())
 struct ChromePasswordWakeAcceptanceTests {
     typealias Chrome = FrontContextAskRowsChromeAcceptanceTests

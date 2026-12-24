@@ -1,24 +1,8 @@
 import Foundation
 
-/// `@js`: a line of code, run REPL style. When the code ends with an expression, its value is the result
-/// (text as it is, anything else written as a literal: `[1, "a"]`); before it comes what the code printed.
-/// Code that ends with a statement gives what it printed. An error (an exception, a failed exit) is shown
-/// as one line: its first. (Python, `@py`, is one of Settings' examples: `CommandExamples.python`.)
-///
-/// The code always runs in a child process through `CommandRunner` (timeout, output limit, Esc, the
-/// user's shell PATH, the home folder as the working directory), never in the input method: a script
-/// that doesn't end couldn't be stopped there. It runs in this app's own executable (`runJavaScriptHost`),
-/// in the platform's JavaScript (`Platform.scripts`: JavaScriptCore, which is part of macOS; QuickJS-ng
-/// elsewhere), which has nothing but the language (no files, programs, network or timers).
-///
-/// The code is what the user typed or pasted: it never contains the output of other commands
-/// (`Command.isCode`), let alone a model's.
 public enum InlineCode {
-    /// The option that makes this app's executable the child process `@js` code runs in.
     public static let javaScriptHostOption = "--run-js"
 
-    /// The program `command` runs, as a `run` definition for `CommandRunner` (the code on standard
-    /// input, full-width punctuation as ASCII); nil for a command that isn't code.
     public static func definition(for command: Command,
                                   executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]) -> CustomCommand? {
         guard command == .js else { return nil }
@@ -26,12 +10,6 @@ public enum InlineCode {
                              ascii: true, timeoutSeconds: CustomCommand.defaultTimeout)
     }
 
-    // MARK: - JavaScript
-
-    /// Defines `console` (log, info, debug, dir: printed; warn, error, trace: warnings) over the native
-    /// `write(text, isWarning)` it is called with, and returns `show` (a value as inserted: text and
-    /// numbers as they are, anything else as a literal like the browser console's) and `describe` (a
-    /// thrown value as text).
     static let javaScriptPrelude = #"""
         (function (write) {
           function key(name) {
@@ -85,12 +63,6 @@ public enum InlineCode {
         })
         """#
 
-    /// Runs `code` REPL style in a fresh JavaScript context (`Platform.scripts`): `console.log` lines go to `print` as
-    /// they are logged, then the value of the last statement (the script's completion value, as in the browser
-    /// console; none for `undefined`); `console.warn` and `console.error` lines go to `warn`. Code in
-    /// braces is an object literal when it can be one (`{a: 1}`), as in Node's REPL. Throws the error as
-    /// one line. Only for the child process (`runJavaScriptHost`) and tests: a script that never ends
-    /// can't be stopped in the process it runs in.
     static func runJavaScript(_ code: String, print: @escaping (String) -> Void, warn: @escaping (String) -> Void,
                               engine: any ScriptEngine = Platform.current.scripts) throws {
         guard let context = engine.makeContext() else { throw InlineCodeError("JavaScript is not available") }
@@ -115,22 +87,17 @@ public enum InlineCode {
         message = message.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         if message.isEmpty { message = "error" }
         if trimmed.contains(where: \.isNewline), let line = exception.property("line")?.numberValue {
-            // As JavaScript makes it a 32-bit integer (anything thrown may carry a `line`, NaN too).
             message += " (line \(line.isFinite ? Int32(truncatingIfNeeded: Int64(line.truncatingRemainder(dividingBy: 4_294_967_296))) : 0))"
         }
         throw InlineCodeError(message)
     }
 
-    /// `runJavaScript`, with what it prints collected: one line each.
     static func evaluateJavaScript(_ code: String) throws -> String {
         var lines: [String] = []
         try runJavaScript(code, print: { lines.append($0) }, warn: { _ in })
         return lines.joined(separator: "\n")
     }
 
-    /// `AllInOneIME --run-js`: the child process `@js` code runs in. The code comes on standard input; what
-    /// it prints goes to standard output as it comes (so the runner's output limit applies), warnings and
-    /// an error message to standard error (exit status 1).
     public static func runJavaScriptHost() -> Int32 {
         func write(_ text: String, to handle: FileHandle) { handle.write(Data((text + "\n").utf8)) }
         let code = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
@@ -144,7 +111,6 @@ public enum InlineCode {
     }
 }
 
-/// Code that failed, with its error as one line ("ReferenceError: Can't find variable: x").
 public struct InlineCodeError: Error, LocalizedError, Equatable, Sendable {
     public var message: String
 

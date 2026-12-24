@@ -3,17 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Regression tests for what the second review of the 0.7.6 privacy fixes found (AGENTS.md rule 20: each failed on the
-// code as reviewed, for the reason its comment gives):
-//  1. A field never asked whether it is a password field was read as if told none: the first "@" read its selection,
-//     `@reply` its text. A read waits for "none"; a field not asked yet is asked first.
-//  2. Keys for a password manager's field the session wasn't told took the focus still fed the English words followed
-//     (learned once the field was left, by the stale field) and suggestions' token.
-//  4. A field told to be a password field while autocomplete's request was on its way kept the answer.
-//  5. `Example.APP` wasn't an app to `@open`'s ranking.
-//  6. A dead key that tells no characters at all had its key code recorded.
-
-/// Apple's on-device model, standing in for any provider: records every request, answers "OK".
 private final class SecondPassModel: AppleModelBackend, @unchecked Sendable {
     let availability = AppleModelAvailability.available
     let contextSize = 4096
@@ -38,8 +27,6 @@ private enum SecondPass {
     static let editor = "com.example.editor"
     static let passwordManager = "com.1password.1password"
 
-    /// What the field says for `key` as the Mac reads it: only what the session asks for, and whether it is a password
-    /// field never with the key (told after it: `FieldContext.passwordFieldFollows`).
     static func macContext(_ host: FakeHost, for key: KeyEvent) -> FieldContext {
         let full = host.context
         var told = FieldContext(field: FieldInfo(app: host.app, terminal: host.terminal))
@@ -62,12 +49,8 @@ private enum SecondPass {
     }
 }
 
-// MARK: - 1. A field never asked
-
 @Suite(.serialized)
 struct Review076NeverAskedFieldTests {
-    /// A field of an ordinary app, "hunter2 secret" in it, all selected; nothing has the shell asked whether it is a
-    /// password field (no suggestion source, no English words learned), and its answers wait (`answerFieldReads`).
     private func host(model: SecondPassModel = SecondPassModel(), passwordField: Bool, useSelection: Bool = true,
                       actionKey: ActionKey = .enter) -> FakeHost {
         var config = Config.default
@@ -97,9 +80,6 @@ struct Review076NeverAskedFieldTests {
         host.press(key, with: SecondPass.macContext(host, for: key))
     }
 
-    /// The first "@" of a field nothing asked about yet: the shell is asked whether it is a password field, and the
-    /// selection isn't read with the key nor after it; told a password field, it never is. (Failed: never asked counted
-    /// as none, so the selection was asked for with the same key.)
     @Test func theFirstAtAsksBeforeItReadsTheSelection() throws {
         let host = host(passwordField: true)
         try #require(host.session.passwordField == nil && host.passwordFieldReads == 1, "the premise: asked with the focus, not answered")
@@ -116,8 +96,6 @@ struct Review076NeverAskedFieldTests {
         #expect(!String(describing: host.panel).contains("hunter2"))
     }
 
-    /// The same key where the answer is "none": that "@" starts on nothing and no read is asked for after it (as while
-    /// the answer is awaited: `PasswordFieldUnknownTests`); the next "@" reads the selection with the key.
     @Test func theSelectionIsReadOnceToldItIsNoPasswordField() throws {
         let host = host(passwordField: false)
         press(host, FakeHost.at)
@@ -132,7 +110,6 @@ struct Review076NeverAskedFieldTests {
         #expect(host.composer.selection?.text == "hunter2 secret" && host.passwordFieldReads == 1)
     }
 
-    /// The shell couldn't tell: not read then either (the owner's decision, 2026-11-26), and not asked again.
     @Test func theSelectionIsNotReadWhereTheShellCouldNotTell() throws {
         let host = host(passwordField: false)
         host.cannotTellPasswordField = true
@@ -146,8 +123,6 @@ struct Review076NeverAskedFieldTests {
         #expect(host.composer.selection == nil && host.selectionReads.isEmpty && host.passwordFieldReads == 1)
     }
 
-    /// "@" asks where no selection would be read either ("Use the selected text" off), so that a password field is
-    /// known as one by the time a command is run in it. (Failed: nothing asked, `nothingLeavesDevice` stayed false.)
     @Test func atAsksWhereTheSelectionIsNotUsed() {
         let host = host(passwordField: true, useSelection: false)
         press(host, FakeHost.at)
@@ -157,29 +132,24 @@ struct Review076NeverAskedFieldTests {
         #expect(!host.composer.oneAtRows.contains { $0.command?.usesAI == true }, "\(host.composer.oneAtRows)")
     }
 
-    /// `@reply`'s ⏎ in a field never asked about (the draft was there before the field was known): asked first, no text
-    /// read with the key nor sent. (Failed: the text was asked for and sent.)
     @Test func replyAsksBeforeItReadsTheText() async throws {
         try await withInterfaceLanguage("en") {
             let model = SecondPassModel()
             let host = host(model: model, passwordField: true)
             host.selection = nil
-            host.document += "\n"  // the draft on a line of its own: only there does the magic key open the list
+            host.document += "\n"
             host.type("@reply")
             host.press(FakeHost.tab)
             host.type("ok")
             try #require(host.composer.draftCommand == .reply)
-            // Not asked in this field, as after a focus nothing told the session of.
             host.session.passwordField = nil
             host.session.passwordFieldAsked = -1
             let reads = host.passwordFieldReads
             let wanted = host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure, field: FieldInfo(app: host.app)))
             #expect(wanted.contains(.passwordField) && !wanted.contains(.text), "\(wanted)")
-            // The same of a tap of Option, where that is the action key (with ⏎ the action key no tap reads anything,
-            // whatever the session knows: the check held of itself). The premise first: told none, the tap reads the text.
             let tapped = self.host(passwordField: true, actionKey: .optionTap)
             tapped.selection = nil
-            tapped.document += "\n"  // the draft on a line of its own: only there does the magic key open the list
+            tapped.document += "\n"
             tapped.type("@reply")
             tapped.press(FakeHost.tab)
             tapped.type("ok")
@@ -192,7 +162,6 @@ struct Review076NeverAskedFieldTests {
             tapped.session.passwordFieldAsked = -1
             let tapWanted = tapped.session.fieldWants(forModifiers: option, given: field)
             #expect(tapWanted.contains(.passwordField) && !tapWanted.contains(.text), "\(tapWanted)")
-            // A shell that told the text all the same, and nothing of a password field.
             var told = FieldContext(read: [.secure, .text], field: FieldInfo(app: host.app))
             told.text = host.context.text
             host.press(FakeHost.enter, with: told)
@@ -202,8 +171,6 @@ struct Review076NeverAskedFieldTests {
         }
     }
 }
-
-// MARK: - 2. A key with no activate before it
 
 @Suite(.serialized, SuggestionsOneAtATime())
 struct Review076PasswordManagerKeysTests {
@@ -237,9 +204,6 @@ struct Review076PasswordManagerKeysTests {
         return host
     }
 
-    /// A password and ⏎, twice (the password, then its confirmation), each key for a field of `app`, the session's own
-    /// field the editor it was last told; the field is left after each (`leave`: the focus lost, or the editor's taken
-    /// again).
     private func typePasswordTwice(_ host: FakeHost, app: String, leave: (FakeHost) -> Void) {
         for _ in 0..<2 {
             for character in "zorblax\r" { host.press(SecondPass.key(character), with: context(host, app: app)) }
@@ -248,8 +212,6 @@ struct Review076PasswordManagerKeysTests {
         }
     }
 
-    /// Item 2, scenario A. The word ended by ⏎ in a password manager's field is learned when the field is left, by the
-    /// field the session was last told (the editor). (Failed: learned the second time, as in the editor.)
     @Test(arguments: [true, false])
     func aPasswordManagersWordIsNotLearnedWhenTheFieldIsLeft(_ blur: Bool) async throws {
         try await withInterfaceLanguage("en") {
@@ -270,8 +232,6 @@ struct Review076PasswordManagerKeysTests {
         }
     }
 
-    /// Item 2, scenario B. What is typed for a password manager's field isn't followed for suggestions either: nothing
-    /// of it is left in the token once the key is handled. (Failed: every key put its character back.)
     @Test func nothingTypedInAPasswordManagerIsKeptForSuggestions() async throws {
         try await withInterfaceLanguage("en") {
             let world = SuggestionsWorld()
@@ -289,46 +249,43 @@ struct Review076PasswordManagerKeysTests {
     }
 }
 
-// MARK: - 4. Told a password field while autocomplete asks
-
 @Suite(.serialized)
 struct Review076AutocompleteToldLaterTests {
-    private func rig() -> (FakeHost, ContinuingModel, Uptime) {
+    private func rig() -> (FakeHost, CloudModel, Uptime) {
         var config = Config.default
         config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         let fixed = config
-        let model = ContinuingModel(answer: { _ in "ld of wonders." })
+        let model = CloudModel(answer: { _ in "ld of wonders." })
         let clock = Uptime()
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         services.levelOne = { .engine(FakeEngine()) }
         services.uptime = { clock.now }
         services.autocomplete = AutocompleteStore()
         let host = FakeHost(services: services)
         host.app = SecondPass.editor
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
         return (host, model, clock)
     }
 
-    /// "Hello wor" typed, the pause over and the request on its way; `told` happens before its answer is heard.
-    private func askThen(_ host: FakeHost, _ model: ContinuingModel, _ clock: Uptime, _ told: () -> Void) throws -> Autocomplete.Context {
+    private func askThen(_ host: FakeHost, _ model: CloudModel, _ clock: Uptime, _ told: () -> Void) throws -> Autocomplete.Context {
         host.type("Hello wor")
         clock.advance(1)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }
         try #require(host.session.autocomplete.asked != nil, "the premise: a request is on its way")
         let asked = try #require(host.session.autocomplete.request)
+        try #require(host.waitForAnswer { if case .task(_, .suggested(.answered)) = $0 { true } else { false } },
+                     "the premise: the answer is on its way")
         told()
-        host.settle(timeout: 2) { !model.requests.isEmpty && host.session.autocomplete.asked == nil }
         host.settle(timeout: 0.3) { false }
         return asked
     }
 
-    /// Item 4. The shell says the field is a password field while autocomplete's request is on its way: the request is
-    /// given up, its answer isn't kept, nor what was typed. (Failed: the answer was kept for the field's text.)
     @Test func anAnswerOnItsWayIsNotKeptOnceTheFieldIsAPasswordField() async throws {
         try await withInterfaceLanguage("en") {
             let (editor, editorModel, editorClock) = rig()
@@ -346,11 +303,7 @@ struct Review076AutocompleteToldLaterTests {
     }
 }
 
-// MARK: - 5, 6
-
 struct Review076SecondPassPureTests {
-    /// Item 5. An app whose bundle is named in capitals is an app to the ranking: listed as one, its name without the
-    /// extension, not found by "app" alone. (Failed: only ".app" in small letters.)
     @Test(arguments: ["/Applications/Example.APP", "/Applications/Example.App"])
     func anAppNamedInCapitalsRanksAsAnApp(_ path: String) {
         #expect(FileSearchRanking.isApp(path))
@@ -360,9 +313,6 @@ struct Review076SecondPassPureTests {
         #expect(!FileSearchRanking.isApp("/Users/me/notes.app.txt") && !FileSearchRanking.isApp("/Users/me/snapp"))
     }
 
-    /// Item 6. A dead key as AppKit tells it on a layout where it needs no modifier (the French ^, the German ´): no
-    /// characters, with or without modifiers. No key code in a recording that keeps no text. (Failed: taken for a key
-    /// that types nothing, its code recorded.)
     @Test(arguments: [
         KeyEvent(keyCode: 0x21, characters: "", charactersIgnoringModifiers: ""),
         KeyEvent(keyCode: 0x21, characters: "", charactersIgnoringModifiers: "", modifiers: [.shift, .leftShift]),
@@ -376,7 +326,6 @@ struct Review076SecondPassPureTests {
         let kept = HostCallRecording(keepsText: true)
         let keptRead = try #require(HostCallRecording.parse(kept.event("keyDown", at: 0, kept.key(deadKey))))
         #expect(keptRead.number("code") == Double(deadKey.keyCode))
-        // A shortcut and a named key keep their code, as before.
         let shortcut = KeyEvent(keyCode: 0x09, characters: "", charactersIgnoringModifiers: "", modifiers: [.command, .leftCommand])
         #expect(HostCallRecording.parse(redacted.event("keyDown", at: 0, redacted.key(shortcut)))?.fields["code"] != nil)
         #expect(HostCallRecording.parse(redacted.event("keyDown", at: 0, redacted.key(FakeHost.enter)))?.fields["code"] != nil)

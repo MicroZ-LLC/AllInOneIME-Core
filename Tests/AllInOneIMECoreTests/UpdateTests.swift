@@ -4,8 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// An update server on "this Mac" (http://127.0.0.1/<test>/, answered by LibraryStubProtocol), signed with a key
-/// made for the test.
 struct TestUpdateServer {
     let base = "http://127.0.0.1/update-\(UUID().uuidString.prefix(8).lowercased())/"
     let key = Curve25519.Signing.PrivateKey()
@@ -18,7 +16,6 @@ struct TestUpdateServer {
                        currentVersion: current, systemVersion: system, allowsLocalHTTP: true, installID: installID)
     }
 
-    /// Serves `archive` as the download and returns the manifest's fields for it.
     func publish(_ archive: Data, version: String = "0.7.0", size: Int? = nil, sha256: String? = nil) -> [String: Any] {
         let url = base + "AllInOneIME-\(version)-update.zip"
         LibraryStubProtocol.serve(url, archive)
@@ -33,7 +30,6 @@ struct TestUpdateServer {
          "summary": ["en": "One-click updates.", "zh": "一键更新。"]]
     }
 
-    /// Serves `fields` as update.json, signed (by `signer`, else the test key).
     @discardableResult
     func serve(_ fields: [String: Any], signer: Curve25519.Signing.PrivateKey? = nil) throws -> Data {
         let data = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
@@ -48,15 +44,11 @@ struct TestUpdateServer {
 }
 
 struct UpdateTests {
-    // MARK: Identity
 
-    /// The apps' system identity: AllInOneIME's own bundle IDs, the only ones an update may have.
     @Test func theAppsHaveAllInOneIMEsOwnIdentity() {
         #expect(Updater.bundleID == "com.allinoneime.inputmethod.AllInOneIME")
         #expect(Updater.settingsBundleID == "com.allinoneime.settings")
     }
-
-    // MARK: Manifest and signature
 
     @Test func theManifestIsReadOnlyWhenSigned() async throws {
         let server = TestUpdateServer()
@@ -66,7 +58,6 @@ struct UpdateTests {
         #expect(found.manifest.size == 1000 && found.manifest.sha256.count == 64)
         #expect(found.availability == .available)
         #expect(found.manifest.summary(chinese: true) == "一键更新。" && found.manifest.summary(chinese: false) == "One-click updates.")
-        // What's kept for after a restart checks out again on its own.
         #expect(try Updater.verify(manifest: found.data, signature: found.signature, publicKey: server.key.publicKey.rawRepresentation)
                 == found.manifest)
     }
@@ -76,15 +67,12 @@ struct UpdateTests {
         let key = server.key.publicKey.rawRepresentation
         let data = try server.serve(server.manifest())
         let signature = Data(try server.key.signature(for: data).base64EncodedString().utf8)
-        // One byte changed: the version, say.
         let tampered = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "0.7.0", with: "9.7.0").utf8)
         #expect(throws: UpdateError.badSignature) { try Updater.verify(manifest: tampered, signature: signature, publicKey: key) }
-        // Signed with another key (not the releases').
         let other = Data(try Curve25519.Signing.PrivateKey().signature(for: data).base64EncodedString().utf8)
         #expect(throws: UpdateError.badSignature) { try Updater.verify(manifest: data, signature: other, publicKey: key) }
         #expect(throws: UpdateError.badSignature) { try Updater.verify(manifest: data, signature: Data("not base64!".utf8), publicKey: key) }
         #expect(throws: UpdateError.missingSignature) { try Updater.verify(manifest: data, signature: Data("\n".utf8), publicKey: key) }
-        // No signature on the server at all.
         LibraryStubProtocol.serve(server.base + "update.json.sig", Data(), status: 404)
         await #expect(throws: UpdateError.missingSignature) { try await server.updater().check() }
         LibraryStubProtocol.serve(server.base + "update.json", Data(), status: 404)
@@ -108,7 +96,6 @@ struct UpdateTests {
         #expect(throws: UpdateError.malformedManifest) { try Updater.verify(manifest: data, signature: signature, publicKey: key) }
         (data, signature) = (Data("[1]".utf8), Data(try server.key.signature(for: Data("[1]".utf8)).base64EncodedString().utf8))
         #expect(throws: UpdateError.malformedManifest) { try Updater.verify(manifest: data, signature: signature, publicKey: key) }
-        // Without a summary or notes: still an update.
         fields = server.manifest()
         fields["summary"] = nil
         fields["notesURL"] = nil
@@ -122,8 +109,6 @@ struct UpdateTests {
         #expect(Updater.publicKey != PluginLibrary.publicKey && Updater.publicKey != LanguagePackLibrary.publicKey)
     }
 
-    // MARK: Versions
-
     @Test func onlyANewerVersionIsAnUpdate() throws {
         let server = TestUpdateServer()
         let updater = server.updater(current: "0.6.3")
@@ -132,7 +117,6 @@ struct UpdateTests {
         #expect(updater.availability(of: try server.decoded(server.manifest(version: "0.6.3"))) == .upToDate)
         #expect(updater.availability(of: try server.decoded(server.manifest(version: "0.6.2"))) == .upToDate)
         #expect(updater.availability(of: try server.decoded(server.manifest(version: "0.5.9"))) == .upToDate)
-        // For a newer macOS than this one: said so, never installed.
         let later = try server.decoded(server.manifest(version: "0.7.0", minimumSystem: "26.0"))
         #expect(updater.availability(of: later) == .needsNewerSystem)
         #expect(server.updater(system: "26.0.1").availability(of: later) == .available)
@@ -148,11 +132,8 @@ struct UpdateTests {
             await #expect(throws: UpdateError.notNewer(version)) { try await server.updater(current: "0.6.3").download(manifest, to: file) }
             #expect(!FileManager.default.fileExists(atPath: file.path))
         }
-        // Nothing was asked of the server for the archive.
         #expect(!LibraryStubProtocol.asked(host: "127.0.0.1").contains { $0.hasPrefix(server.base) && $0.hasSuffix(".zip") })
     }
-
-    // MARK: Download
 
     @Test func theDownloadIsCheckedAgainstItsSizeAndHash() async throws {
         let server = TestUpdateServer()
@@ -169,18 +150,15 @@ struct UpdateTests {
         #expect(try Data(contentsOf: file) == archive)
         #expect(progress.all.last == 1)
 
-        // Another archive's hash: refused, and the download deleted.
         let wrongHash = try server.decoded(server.publish(archive, sha256: String(repeating: "b", count: 64)))
         let bad = folder.appendingPathComponent("bad.zip")
         await #expect(throws: UpdateError.hashMismatch) { try await updater.download(wrongHash, to: bad) }
         #expect(!FileManager.default.fileExists(atPath: bad.path))
-        // Larger, or smaller, than the manifest says.
         let tooBig = try server.decoded(server.publish(archive, size: archive.count - 1))
         await #expect(throws: UpdateError.sizeMismatch) { try await updater.download(tooBig, to: bad) }
         let tooSmall = try server.decoded(server.publish(archive, size: archive.count + 1))
         await #expect(throws: UpdateError.sizeMismatch) { try await updater.download(tooSmall, to: bad) }
         #expect(!FileManager.default.fileExists(atPath: bad.path))
-        // Gone from the server.
         var missing = server.manifest(url: server.base + "gone.zip", sha256: PluginLibrary.sha256(archive), size: archive.count)
         missing["version"] = "0.7.0"
         await #expect(throws: UpdateError.http(status: 404, file: "gone.zip")) { try await updater.download(try server.decoded(missing), to: bad) }
@@ -204,8 +182,6 @@ struct UpdateTests {
         #expect(try updater.archiveURL(try server.decoded(server.manifest())).host == "github.com")
     }
 
-    // MARK: Where from
-
     @Test func downloadsComeOnlyFromTheSiteOrGitHubReleases() {
         func allows(_ url: String, local: Bool = false) -> Bool { UpdateURLPolicy.allowsDownload(URL(string: url)!, allowsLocalHTTP: local) }
         #expect(allows("https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v0.7.0/AllInOneIME-0.7.0-update.zip"))
@@ -219,9 +195,8 @@ struct UpdateTests {
         #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME/archive/refs/heads/main.zip"))
         #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-plugins/releases/download/v1/a.zip"))
         #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME/releases/download/../../../evil/a.zip"))
-        #expect(!allows("https://objects.githubusercontent.com/release-asset/a.zip"))  // only as a redirect
+        #expect(!allows("https://objects.githubusercontent.com/release-asset/a.zip"))
         #expect(!allows("file:///tmp/a.zip"))
-        // A test server on this Mac, only when allowed.
         #expect(!allows("http://127.0.0.1:8123/a.zip"))
         #expect(allows("http://127.0.0.1:8123/a.zip", local: true) && allows("http://localhost/a.zip", local: true))
         #expect(!allows("http://192.168.1.2/a.zip", local: true))
@@ -238,6 +213,19 @@ struct UpdateTests {
         #expect(manifest("https://allinoneime.com/update.json"))
         #expect(!manifest("http://allinoneime.com/update.json") && !manifest("https://evil.example/update.json"))
         #expect(manifest("http://127.0.0.1:8123/update.json", local: true))
+    }
+
+    @Test func downloadsComeAlsoFromTheReleasesRepository() {
+        func allows(_ url: String) -> Bool { UpdateURLPolicy.allowsDownload(URL(string: url)!, allowsLocalHTTP: false) }
+        func redirect(_ url: String) -> Bool { UpdateURLPolicy.allowsRedirect(to: URL(string: url)!, allowsLocalHTTP: false) }
+        let asset = "https://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/v0.8.0/AllInOneIME-0.8.0-update.zip"
+        #expect(allows(asset) && redirect(asset))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-releases/archive/refs/heads/main.zip"))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/../../../evil/a.zip"))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-releases2/releases/download/v1/a.zip"))
+        #expect(!allows("https://github.com/MicroZ-LLC/AllInOneIME-release/releases/download/v1/a.zip"))
+        #expect(!allows("https://github.com/someone/AllInOneIME-releases/releases/download/v1/a.zip"))
+        #expect(!allows("http://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/v1/a.zip"))
     }
 
     @Test func theManifestRedirectsOnlyToItsHostOrTheSite() {
@@ -258,7 +246,6 @@ struct UpdateTests {
         let server = TestUpdateServer()
         LibraryStubProtocol.serve(server.base + "update.json", Data(repeating: 0x20, count: Updater.maxManifestBytes + 1))
         await #expect(throws: UpdateError.tooLarge("update.json")) { try await server.updater().check() }
-        // Exactly the limit is read (and then refused for its signature, not its size).
         LibraryStubProtocol.serve(server.base + "update.json", Data(repeating: 0x20, count: Updater.maxManifestBytes))
         await #expect(throws: UpdateError.missingSignature) { try await server.updater().check() }
     }
@@ -272,22 +259,18 @@ struct UpdateTests {
         #expect(LibraryStubProtocol.asked(host: updater.manifestURL.host!).isEmpty)
     }
 
-    // MARK: Install ID
-
     @Test func anInstallIDIsSixteenRandomHexDigits() {
         let ids = (0..<200).map { _ in InstallID.make() }
         for id in ids {
             #expect(id.count == 16 && id.allSatisfy { "0123456789abcdef".contains($0) } && InstallID.isValid(id), "\(id)")
         }
         #expect(Set(ids).count == ids.count)
-        // Anything else kept is replaced, never sent.
         for kept in [nil, "", "0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0", "0123456789abcdeg", "0123456789abcde\n",
                      "０123456789abcde"] {
             #expect(!InstallID.isValid(kept), "\(kept ?? "nil")")
         }
     }
 
-    /// The install ID rides only in the manifest's request, in its User-Agent: never the signature's or the archive's.
     @Test func onlyTheManifestsRequestCarriesTheInstallID() async throws {
         let server = TestUpdateServer()
         let fields = server.publish(Data("archive".utf8))
@@ -306,7 +289,6 @@ struct UpdateTests {
         #expect(LibraryStubProtocol.asked(host: "127.0.0.1").contains(archive))
         #expect(LibraryStubProtocol.userAgent(archive)?.contains("install") != true)
 
-        // Without one (turned off), or with anything but an install ID: the manifest's request as the signature's.
         for id in [nil, "not an install id"] {
             let plain = server.updater(installID: id)
             #expect(plain.manifestUserAgent == nil)
@@ -316,8 +298,6 @@ struct UpdateTests {
         }
     }
 
-    // MARK: Once a day
-
     @Test func checksOnceADayAndRetriesAnHourAfterAFailure() {
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         func due(success: TimeInterval?, attempt: TimeInterval?, enabled: Bool = true) -> Bool {
@@ -325,15 +305,15 @@ struct UpdateTests {
                                  lastAttempt: attempt.map { now.addingTimeInterval(-$0) }, enabled: enabled)
         }
         let hour: TimeInterval = 3600
-        #expect(due(success: nil, attempt: nil))                    // never checked
-        #expect(!due(success: nil, attempt: nil, enabled: false))   // turned off
-        #expect(!due(success: 2 * hour, attempt: 2 * hour))        // checked today
+        #expect(due(success: nil, attempt: nil))
+        #expect(!due(success: nil, attempt: nil, enabled: false))
+        #expect(!due(success: 2 * hour, attempt: 2 * hour))
         #expect(!due(success: 23.9 * hour, attempt: 23.9 * hour))
-        #expect(due(success: 24 * hour, attempt: 24 * hour))        // a day later
-        #expect(!due(success: 30 * hour, attempt: 0.5 * hour))      // a failed check half an hour ago: not yet
-        #expect(due(success: 30 * hour, attempt: 1 * hour))         // …an hour later, again
-        #expect(!due(success: nil, attempt: 10))                    // never got an answer, tried just now
-        #expect(due(success: -48 * hour, attempt: -48 * hour))      // the clock went back: as if long ago
+        #expect(due(success: 24 * hour, attempt: 24 * hour))
+        #expect(!due(success: 30 * hour, attempt: 0.5 * hour))
+        #expect(due(success: 30 * hour, attempt: 1 * hour))
+        #expect(!due(success: nil, attempt: 10))
+        #expect(due(success: -48 * hour, attempt: -48 * hour))
     }
 
     @Test func theHelpersResultReadsBack() throws {
@@ -343,7 +323,6 @@ struct UpdateTests {
         try result.write(to: url)
         #expect(UpdateResult.read(url) == result)
         #expect(UpdateResult.read(url.appendingPathExtension("missing")) == nil)
-        // The input method not started again (the update in): said with it; a result written without it reads back.
         let notStarted = UpdateResult(from: "0.7.1", to: "0.7.2", ok: true, launchError: "open: -600", date: Date(timeIntervalSince1970: 1_800_000_000))
         try notStarted.write(to: url)
         #expect(UpdateResult.read(url) == notStarted && UpdateResult.read(url)?.launchError == "open: -600")
@@ -353,16 +332,13 @@ struct UpdateTests {
 
     @Test func checkingByItselfIsOnUnlessTurnedOff() throws {
         #expect(Config.default.checkForUpdates)
-        #expect(try JSONDecoder().decode(Config.self, from: Data("{}".utf8)).checkForUpdates)  // a file from before the switch
+        #expect(try JSONDecoder().decode(Config.self, from: Data("{}".utf8)).checkForUpdates)
         var config = Config.default
         config.checkForUpdates = false
         let saved = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
         #expect(!saved.checkForUpdates && saved == config)
     }
 
-    /// A new version's notification (`notifiesUpdates`, 0.7.0): on by default, also for a file from before the switch,
-    /// which doesn't gain the key (it is written only when off); turned off, it stays off; synced as checking is, between
-    /// Macs, on or off.
     @Test func notifyingIsOnUnlessTurnedOff() throws {
         #expect(Config.default.notifiesUpdates && Config.fresh.notifiesUpdates)
         let before = try JSONDecoder().decode(Config.self, from: Data(#"{"checkForUpdates": false, "provider": "anthropic"}"#.utf8))
@@ -380,8 +356,6 @@ struct UpdateTests {
         #expect(ICloudSync.values(of: config, in: [.settings])["notifiesUpdates"] == .bool(false))
     }
 
-    /// Sending the install ID (`sendsInstallID`): on by default, also for a file from before the switch, which doesn't
-    /// gain the key (it is written only when off); turned off, it stays off; each Mac's own, never synced.
     @Test func sendingTheInstallIDIsOnUnlessTurnedOff() throws {
         #expect(Config.default.sendsInstallID && Config.fresh.sendsInstallID)
         let before = try JSONDecoder().decode(Config.self, from: Data(#"{"checkForUpdates": false, "provider": "anthropic"}"#.utf8))
@@ -397,7 +371,6 @@ struct UpdateTests {
         #expect(ICloudSync.values(of: config, in: Set(ICloudSync.Category.allCases))["sendsInstallID"] == nil)
     }
 
-    /// Don't Show Again writes only that key (`Config.change`): the rest of the file as it was, a later version's key too.
     @Test func turningNotificationsOffWritesOnlyThatKey() throws {
         let folder = TestScratch.temporary("update-notify-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -413,7 +386,6 @@ struct UpdateTests {
     @Test func errorsReadInEnglish() {
         #expect(UpdateError.hashMismatch.errorDescription == "The download doesn't match the signed manifest; nothing was changed")
         #expect(UpdateError.notNewer("0.6.2").errorDescription == "Version 0.6.2 isn't newer than this one; nothing was changed")
-        // Without it: the About page's text for a refused update says it, once ("…; nothing was changed: " and this).
         #expect(UpdateError.invalidApp("AllInOneIME.app doesn't start").errorDescription
                 == "The update isn't a valid AllInOneIME: AllInOneIME.app doesn't start")
     }

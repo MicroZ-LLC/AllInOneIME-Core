@@ -2,14 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Assumed minimal Core API for this acceptance contract:
-//   UserGuide(text: String) has `sections` and `excerpts(for question: String) -> String?`.
-//   Converter.init(..., loadUserGuide: @escaping @Sendable () -> String?) accepts the text read by
-//   the shell from its bundled Resources/user-guide.md. Only @question may use that loader.
-//   The selected excerpts are sent under "AllInOneIME user guide, excerpts"; a file-capable agent
-//   receives the bundled guide's path instead of the excerpts.
-// The fixture below isolates selection and request composition from the shipped guide's wording.
-
 @Suite("User guide for @question", .serialized, MemorySecrets())
 struct UserGuideTests {
     private let fixture = """

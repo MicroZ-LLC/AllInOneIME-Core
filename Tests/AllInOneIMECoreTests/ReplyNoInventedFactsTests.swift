@@ -2,12 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Written from the spec by a separate agent (AGENTS.md rules 11, 20). Reproduces a bug seen on the owner's iMac (release
-// candidate 0.7.8, aio-notes/layout078/GPT-CRITIQUE.md: "test unsupported reply claims"): @reply's suggestions claimed
-// things the user never said and the context never showed ("I've checked the photos", "the room and projector are
-// confirmed"), which the user would send as their own. Spec: `@reply`'s instructions (`Prompt.replySystem`) tell the
-// model not to claim actions, checks, bookings or facts that aren't in the message or the context; where something is
-// unknown, a reply doesn't assert it (or asks). The wording is the implementer's: only key phrases are checked.
 struct ReplyNoInventedFactsTests {
     static let forbids = ["don't claim", "do not claim", "never claim", "don't invent", "do not invent", "never invent",
                           "don't make up", "do not make up", "never make up", "don't assert", "do not assert", "never assert",
@@ -30,7 +24,6 @@ struct ReplyNoInventedFactsTests {
     }
 
     @Test func theInstructionsNameActionsAndFactsAsWhatIsNotClaimed() {
-        // Actions done ("I've checked"), checks, bookings or confirmations, facts: the kinds seen made up.
         for (name, prompt) in Self.everyPrompt {
             #expect(["action", "done", "checked", "check"].contains(where: prompt.contains), "\(name): actions/checks not named")
             #expect(["booking", "booked", "confirm", "fact"].contains(where: prompt.contains), "\(name): bookings/facts not named")
@@ -44,8 +37,16 @@ struct ReplyNoInventedFactsTests {
         }
     }
 
-    /// The wording changed: replies cached under the old one (made-up claims included) aren't served again.
+    @Test func theInstructionsAllowAScreenshotPictureFileOrLinkOnlyIfTheConversationOrTheIntentSpeaksOfIt() {
+        for (name, prompt) in Self.everyPrompt {
+            let rules = prompt.components(separatedBy: "\n- ")
+            #expect(rules.contains { rule in
+                ["screenshot", "picture", "file", "link", "only if", "conversation", "intent"].allSatisfy(rule.contains)
+            }, "\(name): no rule on what the conversation doesn't speak of")
+        }
+    }
+
     @Test func theReplyCacheVersionWasBumped() {
-        #expect(Prompt.replyVersion > 2, "replyVersion \(Prompt.replyVersion): bump it with the new rule")
+        #expect(Prompt.replyVersion > 4, "replyVersion \(Prompt.replyVersion): bump it with the new rule")
     }
 }

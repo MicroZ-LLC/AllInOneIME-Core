@@ -4,8 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Refactor guard (item 4): signed-index entry checks (sha256, size, allowed URL) reject the same
-/// invalid entries before any download for both language packs and coding packs.
 struct SignedPackIndexesAcceptanceTests {
     @Test func languageAndCodingPackEntryChecksRejectTheSameBadEntries() async throws {
         let key = Curve25519.Signing.PrivateKey()

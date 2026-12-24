@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for spec rules 1, 4 and 6. Assumption: the Settings document's
-// existing `items` field is used for the AI command list; the test finds it by its visible label,
-// not by an unagreed field id. Only the document is inspected, so no window or app is launched.
 @Suite(.serialized)
 struct AICommandsSettingsAcceptanceTests {
     private func document(_ json: String, language: String = "en") throws -> SettingsDocument {

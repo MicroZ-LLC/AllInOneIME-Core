@@ -3,12 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// The Mac's Text Replacements among the candidates (#249) beyond the acceptance tests: Space on the phrase where it is
-// first (it is the first candidate then, picked as the first is), the arrows on and off it, what isn't picked by itself,
-// removing it, Zhuyin's numbers. Every shortcut and phrase is made up.
-
-/// FakeEngine with no candidate at all for letters it doesn't know (as librime has none for keys that spell no word), and
-/// what it committed: the engine learns from those.
 private final class BareEngine: PinyinEngine {
     let base = FakeEngine()
     private(set) var committed: [String] = []
@@ -16,7 +10,7 @@ private final class BareEngine: PinyinEngine {
     private var empty: Bool { !base.input.isEmpty && base.dictionary[base.input] == nil && base.candidates() == [base.input] }
 
     func processKey(_ keycode: Int32, mask: Int32) -> Bool {
-        if empty, keycode == RimeKey.space || (0x31...0x39).contains(keycode) { return true }  // nothing to pick
+        if empty, keycode == RimeKey.space || (0x31...0x39).contains(keycode) { return true }
         return base.processKey(keycode, mask: mask)
     }
 
@@ -44,7 +38,6 @@ private final class BareEngine: PinyinEngine {
     func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
 }
 
-/// A text field typing Chinese, the Mac's Text Replacements `replacements`; what was removed (`removed`).
 private final class Field {
     final class World: @unchecked Sendable {
         var removed: [String] = []
@@ -79,7 +72,6 @@ private final class Field {
 
 @Suite("Text Replacements, more")
 struct TextReplacementsTests {
-    // MARK: Where the engine has no candidates of its own
 
     @Test func spacePicksItWhereItIsTheFirstCandidate() {
         let engine = BareEngine()
@@ -118,8 +110,6 @@ struct TextReplacementsTests {
         #expect(!field.host.document.contains("Example"))
     }
 
-    // MARK: The arrows
-
     @Test func downMovesOntoItAndOnUpBack() {
         let field = Field(["wo": "Example phrase"])
         #expect(field.type("wo") == ["我", "Example phrase", "窝"])
@@ -152,8 +142,6 @@ struct TextReplacementsTests {
         #expect(field.highlighted == 1)
     }
 
-    // MARK: Removing
-
     @Test func itCantBeRemovedTheEnginesRowsStillCan() throws {
         let field = Field(["wo": "Example phrase"])
         field.type("wo")
@@ -165,8 +153,6 @@ struct TextReplacementsTests {
         #expect(!field.rows.contains("窝"), "\(field.rows)")
     }
 
-    // MARK: The list
-
     @Test func whatIsOffered() {
         let list = TextReplacements(["omw": "On my way", "Omw": "On My Way", "iphone": "iPhone", "same": "same",
                                      "a1": "x", "a b": "x", "é": "x", "empty": ""])
@@ -177,9 +163,6 @@ struct TextReplacementsTests {
         for typed in ["same", "a1", "a b", "é", "empty", "om", ""] { #expect(list.phrase(for: typed) == nil, "\(typed)") }
     }
 
-    // MARK: Zhuyin's numbers
-
-    /// FakeEngine typing Zhuyin: librime's bopomofo labels its rows ⇧1, ⇧2 … and picks with them; its digits type.
     private final class ZhuyinEngine: PinyinEngine {
         let base = FakeEngine()
         static let shifted = Array("!@#$%^&*()")
@@ -191,7 +174,7 @@ struct TextReplacementsTests {
                 return base.selectCandidate(onPage: place)
             }
             if mask == 0, (0x30...0x39).contains(keycode), let scalar = Unicode.Scalar(UInt32(keycode)) {
-                base.input.append(Character(scalar))  // ㄅ, ㄉ, a tone …
+                base.input.append(Character(scalar))
                 return true
             }
             return base.processKey(keycode, mask: mask)
@@ -227,7 +210,6 @@ struct TextReplacementsTests {
         let snap = engine.snapshot()
         #expect(snap.candidates.map(\.text) == ["我", "Example phrase", "窝"])
         #expect(snap.candidates.map(\.label) == ["⇧1", "⇧2", "⇧3"])
-        // A digit is a key of Zhuyin's, never a pick.
         _ = engine.processKey(0x32, mask: 0)
         #expect(engine.takeCommit() == nil)
         _ = engine.processKey(RimeKey.backSpace, mask: 0)
@@ -240,19 +222,14 @@ struct TextReplacementsTests {
     }
 
     @Test func rowsNumberedOtherwiseKeepTheirLabelsAndItHasNone() {
-        let level = EnglishWordsEngine(base: ZhuyinEngine(), dictionary: EnglishDictionary([]))  // not Zhuyin: ⇧ isn't its
+        let level = EnglishWordsEngine(base: ZhuyinEngine(), dictionary: EnglishDictionary([]))
         let engine = TextReplacementsEngine(base: level) { ["wo": "Example phrase"] }
         Self.type("wo", into: engine)
         #expect(engine.snapshot().candidates.map(\.label) == ["⇧1", "", "⇧2"])
-        _ = engine.processKey(Int32(UInt8(ascii: "@")), mask: RimeKey.shiftMask)  // the engine's own key: its second
+        _ = engine.processKey(Int32(UInt8(ascii: "@")), mask: RimeKey.shiftMask)
         #expect(engine.takeCommit() == "窝")
     }
 
-    // MARK: A mark with the highlight moved onto it (0.7.7)
-
-    /// The keys that put the phrase in before their mark once the highlight is on it, as librime puts in its candidate
-    /// highlighted: punctuation (⇧ and one too), "[" and "]", in every way of typing Chinese; never a key the scheme types
-    /// with (Zhuyin's , . ; / -, the ; of three Shuangpin schemes), a letter, a digit, ' - = ` or a shortcut.
     @Test(arguments: PinyinScheme.allCases)
     func theKeysThatPutItInBeforeTheirMark(_ scheme: PinyinScheme) {
         func puts(_ key: String, _ mask: Int32 = 0) -> Bool {
@@ -267,8 +244,6 @@ struct TextReplacementsTests {
         #expect(!puts(",", RimeKey.controlMask) && !puts(",", RimeKey.releaseMask), "\(scheme): a shortcut, a release")
     }
 
-    /// Zhuyin: moved onto the phrase, ㄝ (",") is a key of Zhuyin's, never a mark after it; "[" is: the phrase goes in,
-    /// then the engine's mark, nothing of its first row.
     @Test func inZhuyinItsOwnKeysAreNoMarks() {
         let engine = Self.zhuyin("Example phrase")
         Self.type("wo", into: engine)
@@ -283,8 +258,6 @@ struct TextReplacementsTests {
         #expect(engine.rawInput.isEmpty)
     }
 
-    /// Where it is first, unmoved onto, a punctuation key stays the engine's (#249); moved onto where it is second, the
-    /// phrase goes in, then the engine's mark.
     @Test func aMarkPutsItInOnlyOnceMovedOnto() {
         let engine = TextReplacementsEngine(base: EnglishWordsEngine(base: FakeEngine(), dictionary: EnglishDictionary([]))) {
             ["wo": "Example phrase"]

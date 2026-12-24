@@ -1,7 +1,6 @@
 import Foundation
 import AllInOneIMECore
 
-/// The Korean and Hindi packs' data as this checkout has it (LanguagePacks/), for the tests.
 public enum PackData {
     public static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("LanguagePacks")

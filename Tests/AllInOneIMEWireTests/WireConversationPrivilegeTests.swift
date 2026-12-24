@@ -3,10 +3,6 @@
 import Foundation
 import Testing
 
-/// §8: an untrusted client gets AI rewriting and translating of its own text, not what `@question` does. An AI command's
-/// later rounds are a conversation's, which goes where `@question` goes (0.7.8: the CLI's session, with the web and its
-/// MCP servers: `Converter.runCommand`), so an untrusted client's follow-up is refused as `@question` is; its round 1
-/// still runs, and a trusted client's follow-up too.
 struct WireConversationPrivilegeTests {
     private let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     private let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -22,7 +18,6 @@ struct WireConversationPrivilegeTests {
         send(.hello(Hello(client: "privilege-client", capabilities: [])))
         send(.open(sid: 1, field: GoldenWriter.notepad))
         send(.focus(sid: 1, focus: 1, field: nil))
-        // "@" shows the panel, so that TestHost records the session.
         let key = try #require(GoldenWriter.usKey("@"))
         let wire = WireKey(vk: key.vk, scan: key.scan, text: "@", textIgnoringModifiers: "@", modifiers: [.shift, .leftShift])
         _ = engine.send(ClientFrame(id: nextID, .keyDown(KeyFrame(sid: 1, t: 1100, key: wire))), on: conn)
@@ -37,7 +32,6 @@ struct WireConversationPrivilegeTests {
         text.map { $0 == " " ? KeyEvent(keyCode: VirtualKey.space, characters: " ") : KeyEvent(keyCode: 0, characters: String($0)) }
     }
 
-    /// `@improve hi` sent and answered, then a follow-up asked: what the host was asked to do after round 1's answer.
     private func followUp(peer: WirePeer) throws -> (round1: [String], after: [String], session: ComposerSession) {
         let engine = TestEngine()
         let session = try openSession(in: engine, peer: peer)

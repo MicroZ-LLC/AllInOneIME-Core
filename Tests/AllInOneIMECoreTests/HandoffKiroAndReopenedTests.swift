@@ -3,12 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Written from the spec by a separate agent (rule 11). The spec: (1) when @question goes to the input method's own Kiro
-// CLI session and it answered every round, "go on in the session" (`.claudeSession`) starts Kiro CLI afresh in Terminal
-// with the whole conversation (as `.kiroCLI` does), never `continueClaudeSession`; Claude Code's session is unchanged.
-// (2) A saved conversation picked again from the recent questions is never handed to the session: the button and ⌘⏎
-// go elsewhere, never `continueClaudeSession`.
-
 struct HandoffKiroAndReopenedTests {
     typealias Destination = ChatHandoff.Destination
 
@@ -22,7 +16,6 @@ struct HandoffKiroAndReopenedTests {
         var prompt: String
     }
 
-    /// A field whose `@question` goes to `agent`'s session (R1), and what its hand-offs asked of the shell (R4).
     final class Rig {
         let host: FakeHost
         let fake: FakeClaude
@@ -30,7 +23,6 @@ struct HandoffKiroAndReopenedTests {
         let stub: String
         let started = Locked<[Started]>(initialState: [])
         let resumed = Locked<[String]>(initialState: [])
-        /// The Kiro requests replied to, by process and id.
         private var replied = Set<String>()
         private var sessions = 0
 
@@ -69,10 +61,8 @@ struct HandoffKiroAndReopenedTests {
             host.composer.setInputMode(.english)
         }
 
-        /// The provider's next answers.
         func provider(answers: String...) { QHAcceptanceURLProtocol.script(answers, for: stub) }
 
-        /// "@question `text`" ⏎: a new conversation.
         func ask(_ text: String) {
             host.press(FakeHost.at)
             host.type("question")
@@ -81,33 +71,27 @@ struct HandoffKiroAndReopenedTests {
             host.press(FakeHost.enter)
         }
 
-        /// The next question of the conversation.
         func followUp(_ text: String) {
             host.type(text)
             host.press(FakeHost.enter)
         }
 
-        /// Out of the conversation (R5).
         func leave() {
             for _ in 0..<3 where host.composer.isQuestionChat || host.panel != nil { host.press(FakeHost.escape) }
         }
 
-        /// Waits for round `round`'s answer, `text`, to be in; who answered it (nil: it didn't come).
         func answered(_ text: String, round: Int) -> QuestionBackend? {
             let host = self.host
-            let done = host.settle(timeout: 20) {
+            let done = host.settle {
                 host.composer.isQuestionChat && host.composer.phase == .choosing && host.composer.chatRound == round
                     && String(describing: host.panel).contains(text)
             }
             return done ? host.session.lastAnswer?.by : nil
         }
 
-        /// Kiro CLI as `kiro-cli acp` answers (R1): the handshake and new sessions as they come, in the input method's
-        /// mode, until its next prompt, which it answers `text`, or (nil) fails signed out before any of an answer (R2).
-        /// False: no prompt came.
         func kiro(answering text: String?) -> Bool {
             let modes: [String: Any] = ["currentModeId": ACPBackend.kiroMode, "availableModes": [["id": ACPBackend.kiroMode]]]
-            let deadline = Date().addingTimeInterval(20)
+            let deadline = Date().addingTimeInterval(FakeHost.patience)
             while Date() < deadline {
                 guard let process = fake.last else {
                     host.settle(timeout: 0.02) { false }
@@ -142,12 +126,10 @@ struct HandoffKiroAndReopenedTests {
             return false
         }
 
-        /// The conversation's button clicked (`SessionEvent.handoff(0)`), or ⌘⏎'s `digit`-th picked.
-        func handOff(_ digit: Int = 0) {
+        func handOff(_ digit: Int = 0, resumes: Bool = false) {
             host.send(.handoff(digit))
-            // A session resumed is asked for off the key's thread: given the time it takes to come, if it does.
             let resumed = self.resumed
-            host.settle(timeout: 1) { !resumed.withLock { $0.isEmpty } }
+            host.settle(timeout: resumes ? FakeHost.patience : 1) { !resumed.withLock { $0.isEmpty } }
         }
 
         var startedNow: [Started] { started.withLock { $0 } }
@@ -180,7 +162,7 @@ struct HandoffKiroAndReopenedTests {
             let rig = Rig(.claude, folder: folder)
             defer { rig.session.stop() }
             rig.ask("what is rust")
-            let deadline = Date().addingTimeInterval(20)
+            let deadline = Date().addingTimeInterval(FakeHost.patience)
             while rig.fake.last == nil, Date() < deadline { rig.host.settle(timeout: 0.02) { false } }
             let process = try #require(rig.fake.last, "the premise: Claude Code was asked")
             process.started()
@@ -188,7 +170,7 @@ struct HandoffKiroAndReopenedTests {
             process.done("Rust is a language.")
             try #require(rig.answered("Rust is a language.", round: 1) == .claudeSession, "the premise: the session answered")
             try #require(rig.host.composer.continueTarget == .claudeSession, "\(String(describing: rig.host.composer.continueTarget))")
-            rig.handOff()
+            rig.handOff(resumes: true)
             #expect(rig.resumedNow.count == 1, "resumed: \(rig.resumedNow)")
             #expect(rig.startedNow.isEmpty, "started: \(rig.startedNow.map(\.arguments))")
         }

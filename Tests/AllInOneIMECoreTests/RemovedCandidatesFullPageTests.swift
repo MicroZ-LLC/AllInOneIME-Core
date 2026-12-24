@@ -3,18 +3,11 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// librime with AllInOneIME's filter of the candidates removed, as level one meets it: it is given the list
-/// (`setRemovedCandidates`), leaves them out itself and lays out anew what is being typed at once, from its first page
-/// (the filter does on the list's change); its pages are laid out from what is left, five each. A delete is recorded
-/// with the list it was given before it (librime's `delete_candidate` works on the page it is on). The rest as
-/// `PagesEngine`: ↑↓ move the highlight, on to the next page past the last row, Page Up and Down turn the page, Space and
-/// the digits pick on the page.
 final class FilteringEngine: PinyinEngine {
     let lists: [String: [String]]
     var input = ""
     var highlighted = 0
     var page = 0
-    /// What it was told, in order: "delete <text>" (librime's delete, on the page it is on), "list <texts>" (the list).
     var told: [String] = []
     private(set) var removed: [String] = []
     private var commit: String?
@@ -28,7 +21,7 @@ final class FilteringEngine: PinyinEngine {
     func setRemovedCandidates(_ texts: [String]) {
         removed = texts
         told.append("list " + texts.joined(separator: " "))
-        if !input.isEmpty { (page, highlighted) = (0, 0) }  // laid out anew at once, from the first page
+        if !input.isEmpty { (page, highlighted) = (0, 0) }
     }
 
     func processKey(_ keycode: Int32, mask: Int32) -> Bool {
@@ -95,15 +88,8 @@ final class FilteringEngine: PinyinEngine {
     func setAsciiMode(_ on: Bool) {}
 }
 
-/// Candidates removed (a right-click, ⌃⌦) where librime leaves them out itself (`FilteringEngine`, AllInOneIME's Lua
-/// filter): the page they were on stays full, the ones after them moved up, from the pages after too; every page after
-/// it, and back, has each candidate once, none skipped, none removed; the highlight stays on the removed one's row, on
-/// what moved up into it, else (the end of the list) on the one before. Where librime doesn't (`PagesEngine`, the Swift
-/// fallback: the user's own patch file, Windows), they are left out of librime's pages as before.
 struct RemovedCandidatesFullPageTests {
-    /// "niubi" as rime-ice gives it: three pages, the last of three.
     static let niubi = ["牛逼", "👍", "牛屄", "牛鼻", "纽币", "牛", "🐮", "扭", "纽", "妞", "钮", "拗", "忸"]
-    /// Three pages, the last of one.
     static let fangfa = ["方法", "访法", "放", "房", "防", "方", "仿", "芳", "访", "妨", "牥"]
 
     let pageDown = KeyEvent(keyCode: VirtualKey.pageDown, characters: "\u{F72D}")
@@ -128,7 +114,6 @@ struct RemovedCandidatesFullPageTests {
         effects.compactMap { if case let .candidateRemoved(text) = $0 { return text } else { return nil } }
     }
 
-    /// The pages for what is being typed, from the one shown on to the last (Page Down), then back to the first (Page Up).
     func pagesOnAndBack(_ c: Composer) -> (on: [[String]], back: [[String]]) {
         var on = [rows(c)]
         while !c.engineState.isLastPage {
@@ -147,8 +132,6 @@ struct RemovedCandidatesFullPageTests {
         return (on, back)
     }
 
-    /// `niubi` with two of its first page removed: the page shows five, the next ones moved up; librime deleted each on
-    /// the page it was on, then was given the list with it. Its pages on and back: each candidate left once, in order.
     @Test func twoRemovedOfAPageLeaveItFull() {
         let (c, engine) = filtering()
         type("niubi", c)
@@ -164,14 +147,11 @@ struct RemovedCandidatesFullPageTests {
         let pages = pagesOnAndBack(c)
         #expect(pages.on == [Array(left[0..<5]), Array(left[5..<10]), Array(left[10...])], "\(pages.on)")
         #expect(pages.back == pages.on.reversed(), "\(pages.back)")
-        // Typed again: the same pages.
         press(escKey, c)
         type("niubi", c)
         #expect(pagesOnAndBack(c).on == pages.on)
     }
 
-    /// The same where librime doesn't leave them out (`PagesEngine`, no filter): left out of its pages of five, the page
-    /// shows three; its pages on and back have each of the others once all the same.
     @Test func withoutTheFilterTheyAreLeftOutOfLibrimesPages() {
         let engine = PagesEngine(["niubi": Self.niubi])
         let c = Composer(engine: engine, actionKey: .enter)
@@ -184,8 +164,6 @@ struct RemovedCandidatesFullPageTests {
         #expect(pages.back == pages.on.reversed())
     }
 
-    /// A row removed on the second page: librime deletes the one on that page (not the first page's row there), the user
-    /// stays on it, full, the first of the third moved up; the pages before and after as they should be.
     @Test func oneRemovedOnTheSecondPageLeavesItFull() {
         let (c, engine) = filtering()
         type("niubi", c)
@@ -199,8 +177,6 @@ struct RemovedCandidatesFullPageTests {
         #expect(pages.back == [["拗", "忸"], ["牛", "🐮", "纽", "妞", "钮"], ["牛逼", "👍", "牛屄", "牛鼻", "纽币"]], "\(pages.back)")
     }
 
-    /// ⌃⌦ on the highlighted one: the highlight stays on its row, on what moved up into it, from the page after too at the
-    /// end of a page; at the end of the list, nothing moved up: on the one before. Space puts in the one highlighted.
     @Test func theHighlightStaysOnTheRemovedOnesRow() {
         func removingHighlighted(downs: Int, pages: Int = 0) -> Composer {
             let (c, _) = filtering()
@@ -211,27 +187,21 @@ struct RemovedCandidatesFullPageTests {
             #expect(response.handled && removals(response.effects).count == 1, "\(response.effects)")
             return c
         }
-        // In the middle of a page.
         let middle = removingHighlighted(downs: 2)
         #expect(rows(middle) == ["牛逼", "👍", "牛鼻", "纽币", "牛"] && highlighted(middle) == "牛鼻", "\(String(describing: highlighted(middle)))")
-        // At the end of the first page: the second page's first moved up into it.
         let end = removingHighlighted(downs: 4)
         #expect(rows(end) == ["牛逼", "👍", "牛屄", "牛鼻", "牛"] && end.engineState.highlighted == 4, "\(rows(end)) \(end.engineState.highlighted)")
         #expect(commits(end.handleKeyDown(KeyEvent(keyCode: VirtualKey.space, characters: " "))) == ["牛"])
-        // At the end of the second page: the third's first.
         let second = removingHighlighted(downs: 4, pages: 1)
         #expect(second.engineState.pageNumber == 1 && rows(second) == ["牛", "🐮", "扭", "纽", "钮"] && highlighted(second) == "钮",
                 "\(rows(second)) \(String(describing: highlighted(second)))")
-        // In the middle of the last page.
         let last = removingHighlighted(downs: 1, pages: 2)
         #expect(last.engineState.pageNumber == 2 && rows(last) == ["钮", "忸"] && highlighted(last) == "忸", "\(rows(last))")
-        // At the end of the list: the one before.
         let end2 = removingHighlighted(downs: 2, pages: 2)
         #expect(end2.engineState.pageNumber == 2 && rows(end2) == ["钮", "拗"] && highlighted(end2) == "拗",
                 "\(rows(end2)) \(String(describing: highlighted(end2)))")
     }
 
-    /// A right-click on another row: the highlight stays on the candidate it was on, which moved up a row.
     @Test func anotherRowRemovedLeavesTheHighlightOnItsCandidate() {
         let (c, _) = filtering()
         type("niubi", c)
@@ -243,8 +213,6 @@ struct RemovedCandidatesFullPageTests {
         #expect(rows(c) == ["👍", "牛屄", "牛鼻", "纽币", "🐮"] && highlighted(c) == "牛屄", "\(String(describing: highlighted(c)))")
     }
 
-    /// The only one on the last page removed: no page there any more, the user on the one before, the highlight on its
-    /// last row.
     @Test func theOnlyOneOnTheLastPageRemovedGoesBackAPage() {
         let (c, _) = filtering()
         type("fangfa", c)
@@ -256,8 +224,6 @@ struct RemovedCandidatesFullPageTests {
         #expect(c.engineState.isLastPage)
     }
 
-    /// An English word of the user's removed: by its letters (written another way, it isn't offered either), the page
-    /// full of librime's; one of librime's removed beside it: its page full, the word still on it.
     @Test func anEnglishWordRemovedByItsLetters() {
         let engine = FilteringEngine(["niubi": Self.niubi])
         let mixed = EnglishWordsEngine(base: engine, dictionary: EnglishDictionary([]), words: ["Niubi"])
@@ -274,8 +240,6 @@ struct RemovedCandidatesFullPageTests {
         #expect(rows(c) == ["牛逼", "👍", "牛鼻", "纽币", "牛"], "by its letters: \(rows(c))")
     }
 
-    // MARK: The patch
-
     static let schema = """
     schema:
       schema_id: rime_ice
@@ -288,10 +252,6 @@ struct RemovedCandidatesFullPageTests {
         - abbrev/^([a-z]).+$/$1/
     """
 
-    /// The filter is in the patch (`rime_ice.custom.yaml`) when the shared data's Lua has the script (the app's, linked
-    /// into the pack), last, after Traditional characters' lines (it sees the text as shown); with no fuzzy pinyin or
-    /// characters, a patch of the filter alone; without the script (Windows, an app without it), none, as before. The
-    /// file stays the app's (its first line), and the user's own is never written over.
     @Test func thePatchHasTheFilterLastWhereTheScriptIs() throws {
         let fm = FileManager.default
         let dir = TestScratch.temporary("removed-filter-\(UUID().uuidString)")
@@ -304,19 +264,16 @@ struct RemovedCandidatesFullPageTests {
         func patch() throws -> String { try String(contentsOf: file, encoding: .utf8) }
         let filter = "  engine/filters/+:\n    - lua_filter@*allinoneime_removed\n"
 
-        // No script: no patch for nothing, none of the filter with something.
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .unchanged && !fm.fileExists(atPath: file.path))
         #expect(try FuzzyPinyin.apply([], characters: .taiwan, schema: schema, userDir: user) == .written)
         #expect(try !patch().contains("allinoneime_removed"))
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .removed)
 
-        // The script beside the schema, as the app links its Lua into the pack.
         try Data("return function(input, env) end".utf8).write(to: shared.appendingPathComponent("lua/allinoneime_removed.lua"))
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .written)
         let alone = try patch()
         #expect(alone.hasPrefix(FuzzyPinyin.marker + "\n") && alone.hasSuffix("patch:\n" + filter), "\(alone)")
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .unchanged)
-        // Traditional and fuzzy pinyin: the filter after the Traditional lines, last.
         #expect(try FuzzyPinyin.apply(["n-l"], characters: .taiwan, schema: schema, userDir: user) == .written)
         let text = try patch()
         let traditional = try #require(text.range(of: "traditionalize/opencc_config: s2twp.json"))
@@ -324,11 +281,9 @@ struct RemovedCandidatesFullPageTests {
         #expect(text.hasPrefix(FuzzyPinyin.marker + "\n") && text.contains("speller/algebra:") && text.contains("switches/@1/reset: 1"))
         #expect(traditional.upperBound < filterAt.lowerBound && filterAt.upperBound == text.endIndex, "\(text)")
         #expect(text.components(separatedBy: "allinoneime_removed").count == 2, "once: \(text)")
-        // The script gone (an older app's Lua): the patch without it.
         try fm.removeItem(at: shared.appendingPathComponent("lua/allinoneime_removed.lua"))
         #expect(try FuzzyPinyin.apply(["n-l"], characters: .taiwan, schema: schema, userDir: user) == .written)
         #expect(try !patch().contains("allinoneime_removed"))
-        // The user's own file: left as it is, the script there or not.
         try Data("return function(input, env) end".utf8).write(to: shared.appendingPathComponent("lua/allinoneime_removed.lua"))
         try "patch:\n  menu/page_size: 9\n".write(to: file, atomically: true, encoding: .utf8)
         #expect(try FuzzyPinyin.apply([], schema: schema, userDir: user) == .unchanged)

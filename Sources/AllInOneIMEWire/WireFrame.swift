@@ -1,27 +1,14 @@
 import Foundation
 
-/// A frame on the wire (§2.2): a u32 little-endian body length, then that many bytes of UTF-8 JSON (one object). On a
-/// Windows pipe in message mode a message is one frame, the prefix then redundant but kept, so that the same bytes go
-/// over byte streams (the replay CLI, sockets in tests); transports that delimit calls themselves pass the body alone.
 public enum WireFrame {
-    /// The length prefix's size.
     public static let prefixSize = 4
-    /// The largest body a client may send (DLL → engine).
     public static let clientLimit = 64 * 1024
-    /// The largest body a settings window may send once it has the settings (§12: a trusted client that asked for them
-    /// in `hello`): a list as long as the settings keep (the user's English words, 2,000 of up to 40 characters) with
-    /// the list it showed (`shown`), escaped as a client may escape them. As much as the engine may send.
     public static let settingsClientLimit = 1024 * 1024
-    /// The largest body the engine may send (engine → DLL): a long answer committed in one frame.
     public static let engineLimit = 1024 * 1024
-    /// The deepest a body's JSON may nest (§8): objects and arrays, the body itself one.
     public static let maxDepth = 16
 
-    /// Why a frame was refused: both are fatal (§3), the connection closes.
     public enum Failure: Error, Equatable, Sendable {
-        /// A bad length, invalid UTF-8 or JSON, or JSON nested deeper than `maxDepth`.
         case badFrame(String)
-        /// Over the limit.
         case tooLarge(Int)
 
         public var code: WireErrorCode {
@@ -31,7 +18,6 @@ public enum WireFrame {
             }
         }
 
-        /// For logs: never any of the frame's text.
         public var message: String {
             switch self {
             case let .badFrame(why): return why
@@ -40,7 +26,6 @@ public enum WireFrame {
         }
     }
 
-    /// `body` with its length prefix.
     public static func frame(_ body: Data) -> Data {
         var out = Data(capacity: body.count + prefixSize)
         let n = UInt32(body.count)
@@ -49,8 +34,6 @@ public enum WireFrame {
         return out
     }
 
-    /// The body of a message that is one frame (a pipe message): its prefix must equal its size minus 4, and the body
-    /// be no longer than `limit`.
     public static func body(ofMessage message: Data, limit: Int) throws(Failure) -> Data {
         guard message.count >= prefixSize else { throw .badFrame("message of \(message.count) bytes has no length prefix") }
         let length = prefix(message)
@@ -61,14 +44,11 @@ public enum WireFrame {
         return message.subdata(in: message.startIndex + prefixSize..<message.endIndex)
     }
 
-    /// The length a prefix at the start of `data` (4 bytes at least) gives.
     static func prefix(_ data: Data) -> Int {
         let b = data.startIndex
         return Int(data[b]) | Int(data[b + 1]) << 8 | Int(data[b + 2]) << 16 | Int(data[b + 3]) << 24
     }
 
-    /// Checks a body before it is read as a message: UTF-8, one JSON object, nested no deeper than `maxDepth`. (The JSON
-    /// itself is checked as it is decoded.)
     public static func check(_ body: Data) throws(Failure) {
         guard isValidUTF8(body) else { throw .badFrame("body isn't valid UTF-8") }
         var depth = 0, inString = false, escaped = false, sawObject = false
@@ -79,14 +59,14 @@ public enum WireFrame {
             }
             switch byte {
             case 0x22: inString = true
-            case 0x7B, 0x5B:  // { [
+            case 0x7B, 0x5B:
                 if depth == 0 {
                     guard byte == 0x7B, !sawObject else { throw .badFrame("body isn't one JSON object") }
                     sawObject = true
                 }
                 depth += 1
                 guard depth <= maxDepth else { throw .badFrame("JSON nested deeper than \(maxDepth)") }
-            case 0x7D, 0x5D:  // } ]
+            case 0x7D, 0x5D:
                 depth -= 1
                 guard depth >= 0 else { throw .badFrame("unbalanced JSON") }
             case 0x20, 0x09, 0x0A, 0x0D:
@@ -98,7 +78,6 @@ public enum WireFrame {
         guard sawObject, depth == 0, !inString else { throw .badFrame("body isn't one JSON object") }
     }
 
-    /// Strict UTF-8 (RFC 3629): no overlong forms, surrogates or code points past U+10FFFF.
     public static func isValidUTF8(_ data: Data) -> Bool {
         var i = data.startIndex
         let end = data.endIndex
@@ -127,7 +106,6 @@ public enum WireFrame {
         return true
     }
 
-    /// Frames out of a byte stream (a socket, a file of frames): bytes in, whole bodies out.
     public struct Reader: Sendable {
         public let limit: Int
         private var buffer = Data()
@@ -136,7 +114,6 @@ public enum WireFrame {
 
         public mutating func append(_ bytes: Data) { buffer.append(bytes) }
 
-        /// The next whole body, or nil until more bytes come.
         public mutating func next() throws(Failure) -> Data? {
             guard buffer.count >= prefixSize else { return nil }
             let length = prefix(buffer)
@@ -150,15 +127,10 @@ public enum WireFrame {
     }
 }
 
-/// How long the fields of a message may be (§8), in UTF-16 units (`scopes`: entries). Over any: `badMessage`.
 public enum FieldLimits {
-    /// `key.text` and `key.textIgnoringModifiers`.
     public static let keyText = 64
-    /// `ctx.before`.
     public static let before = 256
-    /// `field.app`, `field.process` and `field.layout`.
     public static let app = 256
     public static let scopes = 32
-    /// The most `welcome.limits.contextBefore` may be raised to.
     public static let maxContextBefore = 256
 }

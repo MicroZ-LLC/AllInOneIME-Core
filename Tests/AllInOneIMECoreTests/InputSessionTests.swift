@@ -3,33 +3,26 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A text field's session (`InputSession`) driven as a shell drives it (`FakeHost`): keys with what the field says
-/// around them, the outputs applied to a field of the test's own, the session's work answered on the test's thread. What
-/// the Mac's self-test checks of its input controller, here on every platform, without librime, a model or the system:
-/// `FakeEngine` for pinyin, stand-ins for programs, notes, reminders, searches and the web page.
-///
-/// The session sets the process's interface language from its settings (English here): each test runs while it is held
-/// (`withInterfaceLanguage`).
 @Suite(.serialized)
 struct InputSessionTests {
     @Test func handingOffDoesNotWaitOnTheKeyThread() async {
         let entered = Locked(initialState: false)
         let released = Locked(initialState: false)
+        let finished = Locked(initialState: false)
         let host = host {
             $0.continueClaudeSession = { _ in
                 entered.withLock { $0 = true }
-                _ = await Timing.eventually(within: 3) { released.withLock { $0 } }
+                _ = await Timing.eventually { released.withLock { $0 } }
+                finished.withLock { $0 = true }
             }
         }
-        let started = Date()
         host.session.perform([.continueClaudeSession(followUp: "next")])
-        #expect(Date().timeIntervalSince(started) < 0.1)
-        #expect(await Timing.eventually(within: 2) { entered.withLock { $0 } })
+        #expect(!finished.withLock { $0 })
+        #expect(await Timing.eventually { entered.withLock { $0 } })
         released.withLock { $0 = true }
+        #expect(await Timing.eventually { finished.withLock { $0 } })
     }
 
-    /// `@question` picked while a CLI is the AI: its process starts ahead, off the key's thread, and nothing there reads
-    /// the settings (the Mac's are the main thread's, `LiveConfig`): they're read on the key's thread before.
     @Test func theQuestionPrewarmReadsNoSettingsOffTheKeyThread() async throws {
         let folder = TestScratch.temporary("prewarm-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -41,7 +34,6 @@ struct InputSessionTests {
         settings.config.questionBackend = QuestionBackend(.claude)
         let converter = Converter(loadConfig: { settings.config }, appleModel: StubAppleModel(answer: ["P"]),
                                   questionSessions: [.claude: claude])
-        // The key's thread: this one, until the key is handled (synchronous code stays on its thread).
         let keyThread = Locked<UInt?>(initialState: threadID())
         let elsewhere = Locked(initialState: 0)
         let host = host(settings) { services in
@@ -55,12 +47,10 @@ struct InputSessionTests {
         host.composer.setInputMode(.english)
         pick("que", in: host)
         keyThread.withLock { $0 = nil }
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 1 }, "its process started ahead")
+        #expect(await Timing.eventually { fake.processes.count == 1 }, "its process started ahead")
         #expect(elsewhere.withLock { $0 } == 0, "the settings read off the key's thread")
     }
 
-    /// The settings the session reads: pinyin first, Shift to English; English then Chinese to translate into; English
-    /// interface; `@agent` in a terminal, not in the background.
     final class Settings: @unchecked Sendable {
         var config: Config
         init() {
@@ -72,7 +62,12 @@ struct InputSessionTests {
         }
     }
 
-    /// A session in a field that has the focus, with `adjust`'s services (programs installed, by default).
+    static var withAddons: Settings {
+        let settings = Settings()
+        settings.config.setAddon("imessage", installed: true)
+        return settings
+    }
+
     func host(_ settings: Settings = Settings(), composer: Composer = Composer(),
               _ adjust: (inout SessionServices) -> Void = { _ in }) -> FakeHost {
         let engine = FakeEngine()
@@ -85,7 +80,6 @@ struct InputSessionTests {
         return host
     }
 
-    /// `@js` stand-in: what it prints for any code (`SessionServices.runProgram`).
     static func printing(_ text: String, after delay: Duration = .zero) -> @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         { _, _ in
             AsyncThrowingStream { continuation in
@@ -100,7 +94,6 @@ struct InputSessionTests {
         }
     }
 
-    /// Picks `command` from the list ("@" and its first letters, Tab).
     func pick(_ letters: String, in host: FakeHost) {
         host.press(FakeHost.at)
         host.type(letters)
@@ -108,8 +101,6 @@ struct InputSessionTests {
     }
 
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
-
-    // MARK: - Keys
 
     @Test func idleKeysGoToTheApp() async {
         await inEnglish {
@@ -152,7 +143,7 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             for character in "bob@" {
                 let key = character == "@" ? FakeHost.at : KeyEvent(keyCode: 0, characters: String(character))
-                if !host.press(key) { host.document += String(character) }  // the app types it
+                if !host.press(key) { host.document += String(character) }
             }
             #expect(host.document == "bob@" && !host.composer.isComposing, "no command list after a word (\(host.preedit))")
             host.document += " "
@@ -163,8 +154,6 @@ struct InputSessionTests {
             #expect(host.composer.draft == "@", "on a line of its own it opens")
         }
     }
-
-    // MARK: - Secure input and the field
 
     @Test func secureInputLetsKeysThrough() async {
         await inEnglish {
@@ -180,8 +169,6 @@ struct InputSessionTests {
         }
     }
 
-    /// The secure input notice is in the session's interface language (its messages, from its settings), as its other
-    /// notices are: not in the process's, which may be another one's meanwhile.
     @Test func secureInputNoticeIsInTheSessionsLanguage() async {
         await inEnglish {
             let host = host()
@@ -198,9 +185,6 @@ struct InputSessionTests {
         }
     }
 
-    /// A notice is up until its own timer fires or a newer notice takes its place, as the Mac's controller had it before
-    /// the session (0.6.5.1): composing again once secure input is off (the notice on the panel's footer, over what is
-    /// there) and committing leave the secure input notice up; an older notice's timer leaves the newer one.
     @Test func secureInputNoticeGoesWithItsTimer() async {
         await inEnglish {
             let host = host()
@@ -210,7 +194,7 @@ struct InputSessionTests {
             host.secure = false
             host.type("ni")
             host.secure = true
-            host.press(KeyEvent(keyCode: 2, characters: "d"))  // said again: secure input came on again
+            host.press(KeyEvent(keyCode: 2, characters: "d"))
             host.secure = false
             #expect(host.timers.count == 2 && host.session.notice == notice, "\(host.timers)")
             host.send(.timer(host.timers[0]))
@@ -218,7 +202,6 @@ struct InputSessionTests {
             host.type("nihao")
             #expect(host.panel?.detail == notice, "on the panel while composing (\(host.panel?.detail ?? "-"))")
             host.send(.commit)
-            // The app ends the composition (a click): the pinyin goes, nothing of it in (#116).
             #expect(host.session.notice == notice && host.document == "ni", "committing leaves it (\(host.document))")
             host.type("nihao")
             host.fireTimers()
@@ -227,8 +210,26 @@ struct InputSessionTests {
         }
     }
 
-    /// What is being typed shows only in the panel's input line, with its caret, never in the field (the owner,
-    /// 2026-11-15): pinyin, a command's draft, Code's word; the field gets text only when something goes in.
+    @Test(arguments: [true, false]) func secureInputNoticeStaysInThePasswordField(toldByFocus: Bool) async {
+        await inEnglish {
+            let host = host()
+            let notice = Composer.Messages.english.secureInputPaused
+            if toldByFocus { host.send(.focus(FieldInfo(app: host.app, secure: true))) } else { host.secure = true }
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said in the password field")
+            host.secure = false
+            host.focus()
+            #expect(host.session.notice == nil, "the focus left the password field")
+            host.type("nihao")
+            #expect(host.panel != nil && host.panel?.detail != notice, "an ordinary field's panel (\(host.panel?.detail ?? "-"))")
+            host.send(.focus(FieldInfo(app: host.app, secure: true)))
+            host.press(KeyEvent(keyCode: 0, characters: "a"))
+            #expect(host.session.notice == notice, "said again in the next password field")
+            host.send(.blur)
+            #expect(host.session.notice == nil, "nothing has the focus")
+        }
+    }
+
     @Test func whatIsTypedShowsOnlyInThePanel() async {
         await inEnglish {
             let host = host()
@@ -237,22 +238,16 @@ struct InputSessionTests {
             #expect(host.preedit == "nihao" && host.panel?.input?.caret == 5 && host.document == "Hi ", "\(host.preedit)")
             host.press(KeyEvent(keyCode: VirtualKey.space, characters: " "))
             #expect(host.document == "Hi 你好" && host.preedit.isEmpty && host.panel == nil, "\(host.document) | \(host.preedit)")
-            // A command's draft (on a line of its own: only there does the magic key open the list): in the input line, the
-            // panel with it.
             host.document += "\n"
             host.composer.setInputMode(.english)
             host.type("@improve ok")
             #expect(host.preedit == "improve › ok" && host.document == "Hi 你好\n", "\(host.preedit)")
-            // The app empties the field meanwhile: nothing of ours is there, and the draft is kept.
             host.document = ""
             host.type("!")
             #expect(host.preedit == "improve › ok!" && host.document.isEmpty, "\(host.preedit)")
         }
     }
 
-    /// Leaving the field while pinyin is typed puts nothing of it in and hides the panel, the same in every app (the
-    /// owner, 2026-11-15; #116). The app's commit (a click) drops it: the next key starts afresh. The field losing the
-    /// focus without a click keeps it for the field (#180): back there it is as it was, and typing goes on.
     @Test(arguments: [SessionEvent.commit, .blur]) func leavingMidCompositionPutsNothingIn(_ leaving: SessionEvent) async {
         await inEnglish {
             let host = host()
@@ -272,8 +267,6 @@ struct InputSessionTests {
         }
     }
 
-    /// A draft kept on a blur (#180) goes, nothing of it in, once another field takes the focus, the session closes or
-    /// the app ends the composition; a click while the focus is elsewhere leaves it; a key with no focus told shows it.
     @Test func aKeptDraftGoesWithAnotherFieldAndStaysThroughAClickElsewhere() async {
         await inEnglish {
             for ending in [SessionEvent.focus(FieldInfo(app: "com.example.other")), .close, .commit, .cancel] {
@@ -294,8 +287,6 @@ struct InputSessionTests {
         }
     }
 
-    /// The app cancelled the composition (IMK's `cancelComposition`): nothing goes in, neither the pinyin nor the draft
-    /// before it, and the panel goes.
     @Test func aCancelledCompositionPutsNothingIn() async {
         await inEnglish {
             let host = host()
@@ -310,8 +301,6 @@ struct InputSessionTests {
         }
     }
 
-    /// A mouse down outside the input method's windows (contract v1.4): whatever is being typed goes, nothing of it in
-    /// (the pinyin, a command's draft), and the panel goes; the next key starts afresh.
     @Test func aClickLeavesNothing() async {
         await inEnglish {
             let host = host()
@@ -354,17 +343,14 @@ struct InputSessionTests {
             func at(_ host: FakeHost) -> FieldContext.Parts {
                 host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure))
             }
-            // Pinyin being typed: "@" goes to the engine.
             let pinyin = host()
             pinyin.type("ni")
             #expect(!at(pinyin).contains(.selection), "\(at(pinyin))")
-            // A command written on the selection: "@" goes into its text.
             let selected = host()
             selected.document = "hello world"
             selected.selection = 6..<11
             pick("i", in: selected)
             #expect(selected.composer.draftInPanel && !at(selected).contains(.selection), "\(at(selected))")
-            // No engine yet (librime deploying): the key goes to the app.
             let starting = host { $0.levelOne = { .starting } }
             #expect(starting.composer.engine == nil && at(starting) == [.secure], "\(at(starting))")
         }
@@ -373,20 +359,15 @@ struct InputSessionTests {
     @Test func nothingIsReadInAPasswordField() async {
         await inEnglish {
             let host = host()
-            // "@" would have the selection read; secure input on for the key's app: nothing but that.
             #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure, secure: true)) == [.secure])
-            // `@reply` written, and a key that runs it: its text would be read…
             pick("rep", in: host)
             #expect(host.composer.draftCommand == .reply, "\(host.composer.draft)")
             #expect(host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure)).contains(.text))
-            // …but not in a field the shell says is a password field (Windows').
             host.send(.focus(FieldInfo(app: host.app, secure: true)))
             #expect(host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure)) == [.secure])
             #expect(host.session.fieldWants(for: FakeHost.at, given: FieldContext(read: .secure)) == [.secure])
         }
     }
-
-    // MARK: - Level two
 
     @Test func aRequestsResultGoesIn() async {
         await inEnglish {
@@ -459,7 +440,7 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             host.type("6*7")
             host.press(FakeHost.enter)
-            host.press(FakeHost.escape)  // back to the draft: the request stops
+            host.press(FakeHost.escape)
             #expect(!host.settle(timeout: 0.3) { host.composer.phase == .choosing }, "its answer counts no more")
             #expect(host.composer.draft == "@js 6*7", "\(host.composer.draft)")
         }
@@ -467,9 +448,8 @@ struct InputSessionTests {
 
     @Test func anAnswerOfWorkStoppedSinceIsDroppedEvenForTheSameText() async {
         await inEnglish {
-            // The first search answers at once; the later ones once the test lets them.
             let (later, go) = (Locked(initialState: false), Locked(initialState: false))
-            let host = host {
+            let host = host(Self.withAddons) {
                 $0.loadContacts = {
                     guard later.withLock({ $0 }) else { return [Contact(name: "Ann Old", handles: ["+1 555 0100"])] }
                     while !go.withLock({ $0 }), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
@@ -479,8 +459,6 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             pick("ime", in: host)
             host.type("a")
-            // "a"'s answer is in, not handed over yet; meanwhile "an", then "a" again: another search for the same text,
-            // which the composer can't tell from the first.
             #expect(host.waitForAnswer { if case .task(_, .recipients(_, _, "a")) = $0 { true } else { false } })
             later.withLock { $0 = true }
             host.type("n")
@@ -495,7 +473,6 @@ struct InputSessionTests {
 
     @Test func nothingCountsOnceTheSessionIsClosed() async {
         await inEnglish {
-            // A request on its way.
             let host = host { $0.runProgram = Self.printing("42", after: .milliseconds(100)) }
             pick("js", in: host)
             host.composer.setInputMode(.english)
@@ -503,7 +480,6 @@ struct InputSessionTests {
             host.press(FakeHost.enter)
             host.send(.close)
             #expect(!host.settle(timeout: 0.4) { host.composer.phase == .choosing }, "its answer counts no more")
-            // Recipients being looked up.
             let typing = self.host { $0.loadContacts = { [Contact(name: "Ann Lee", handles: ["+1 555 0100"])] } }
             typing.composer.setInputMode(.english)
             pick("ime", in: typing)
@@ -522,12 +498,10 @@ struct InputSessionTests {
             host.composer.setInputMode(.english)
             host.type("6*7")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
+            #expect(host.settle { host.composer.phase == .choosing }, "its request answers (\(host.composer.phase))")
             #expect(host.composer.choices.contains { $0.text == "42" }, "\(host.composer.choices.map(\.text))")
         }
     }
-
-    // MARK: - The selection
 
     @Test func aCommandOnTheSelectionReplacesIt() async {
         await inEnglish {
@@ -550,13 +524,11 @@ struct InputSessionTests {
             host.selection = 6..<11
             pick("i", in: host)
             #expect(host.composer.draftInPanel)
-            host.selection = 0..<5  // a click
+            host.selection = 0..<5
             host.press(KeyEvent(keyCode: 0, characters: "a"))
             #expect(!host.composer.draftInPanel && host.preedit == "a", "given up; the key types as usual (\(host.preedit))")
         }
     }
-
-    // MARK: - Notices, the clipboard
 
     @Test func aNoticeExpiresOnItsTimer() async {
         await inEnglish {
@@ -582,7 +554,6 @@ struct InputSessionTests {
 
     @Test func theClipboardIsntTakenDuringSecureInput() async {
         await inEnglish {
-            /// ⌃V in an `@improve` draft, the clipboard answered after `meanwhile`: the draft then.
             func paste(_ adjust: (inout SessionServices) -> Void = { _ in }, meanwhile: (FakeHost) -> Void) -> String {
                 let host = host(Settings(), adjust)
                 pick("i", in: host)
@@ -604,9 +575,6 @@ struct InputSessionTests {
         }
     }
 
-    // MARK: - Notes and reminders
-
-    /// Saves what it's given, or fails with `failure` (`SessionServices.noteDestination`).
     struct StandInNotes: NoteDestination {
         let saved: Locked<[String]>
         var failure: (any Error)?
@@ -624,7 +592,7 @@ struct InputSessionTests {
         await inEnglish {
             let saved = Locked<[String]>(initialState: [])
             let host = host { $0.noteDestination = { _ in StandInNotes(saved: saved) } }
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.composer.setInputMode(.english)
             pick("no", in: host)
             host.type("milk")
             host.press(FakeHost.enter)
@@ -641,7 +609,7 @@ struct InputSessionTests {
                 $0.noteDestination = { _ in StandInNotes(saved: saved, failure: NoteError.notionRefused(code: "unauthorized")) }
                 $0.needsTheUser = { _ in true }
             }
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.composer.setInputMode(.english)
             pick("no", in: host)
             host.type("milk")
             host.press(FakeHost.enter)
@@ -651,14 +619,13 @@ struct InputSessionTests {
         }
     }
 
-    /// Left, and maybe focused again: the field the save came from is gone either way.
     @Test(arguments: [false, true]) func aSaveOutcomeAfterTheFieldWasLeftGoesElsewhere(focusedAgain: Bool) async {
         await inEnglish {
             let saved = Locked<[String]>(initialState: [])
             let host = host {
                 $0.noteDestination = { _ in StandInNotes(saved: saved, failure: NoteError.notionTrouble(status: 500)) }
             }
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.composer.setInputMode(.english)
             pick("no", in: host)
             host.type("milk")
             host.press(FakeHost.enter)
@@ -678,7 +645,7 @@ struct InputSessionTests {
                 $0.parseReminder = { _ in draft }
                 $0.addReminder = { reminder in added.withLock { $0.append(reminder) } }
             }
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.composer.setInputMode(.english)
             pick("rem", in: host)
             host.type("call Ann")
             host.press(FakeHost.enter)
@@ -690,8 +657,6 @@ struct InputSessionTests {
         }
     }
 
-    // MARK: - @open, @agent
-
     @Test func openFindsAndOpens() async {
         await inEnglish {
             let recorded = Locked<[String]>(initialState: [])
@@ -699,9 +664,9 @@ struct InputSessionTests {
                 $0.searchFiles = { query, _ in [SearchResult(name: "notes.txt", path: "/tmp/\(query).txt")] }
                 $0.recordOpen = { path in recorded.withLock { $0.append(path) } }
             }
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.composer.setInputMode(.english)
             pick("ope", in: host)
-            host.type("n")  // one letter: searched on ⏎ only
+            host.type("n")
             host.press(FakeHost.enter)
             #expect(host.settle { host.composer.phase == .choosing })
             host.press(FakeHost.enter)
@@ -720,7 +685,7 @@ struct InputSessionTests {
                 }
                 $0.runInTerminal = { _, prompt in started.withLock { $0.append(prompt) } }
             }
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.composer.setInputMode(.english)
             pick("age", in: host)
             host.type("fix it")
             host.press(FakeHost.enter)
@@ -739,13 +704,8 @@ struct InputSessionTests {
         }
     }
 
-    /// A field that takes the focus has the plugins looked for again (one installed or removed shows up there), in the
-    /// background where the shell can (`SessionServices.rescanPlugins`): the focus has them as last looked for at once,
-    /// never looking itself (that hashes their files), and the command list takes what was found once the scan ends,
-    /// through the session's events; keys before have the list as it was. Once a focus.
     @Test func aFocusLooksForThePluginsAgainInTheBackground() async {
         await inEnglish {
-            /// What is installed, and what was found when the plugins were last looked for (what `plugins(false)` gives).
             final class Plugins: @unchecked Sendable {
                 var installed: [InstalledPlugin] = []
                 var found: [InstalledPlugin] = []
@@ -761,28 +721,21 @@ struct InputSessionTests {
                 services.rescanPlugins = { plugins.scans.append($0) }
             }
             #expect(plugins.lookedHere == 0 && plugins.scans.count == 1, "\(plugins.lookedHere) \(plugins.scans.count)")
-            // One installed meanwhile: keys have the list as it was until the scan ends.
             plugins.installed = [InstalledPlugin(manifest: PluginManifest(name: "x", version: "1.0.0", minAppVersion: "0.5.0", type: .link,
                                                                           url: LinkTests.x),
                                                  directory: URL(fileURLWithPath: "/tmp/x"), isLocal: true)]
             host.press(KeyEvent(keyCode: 0, characters: "a"))
             host.press(FakeHost.escape)
             #expect(!host.composer.commands.contains { $0.name == "x" }, "\(host.composer.commands.map(\.name))")
-            // The scan ends, on another thread: the command list has it, no key needed.
             let scanned = plugins.scans.removeFirst()
             plugins.found = plugins.installed
             DispatchQueue.global().async { scanned() }
             #expect(host.settle { host.composer.commands.contains { $0.name == "x" } }, "\(host.composer.commands.map(\.name))")
-            // Another field: looked for again, once, in the background.
             host.focus()
             #expect(plugins.lookedHere == 0 && plugins.scans.count == 1, "\(plugins.lookedHere) \(plugins.scans.count)")
         }
     }
 
-    // MARK: - Terminals, voice
-
-    /// The session's messages name the keys the composer acts on (`Composer.modifierRoles`), as its panel does, whatever
-    /// roles the platform's terms came with: the right Ctrl to talk, a tap of Ctrl to run, on a composer with Windows'.
     @Test func theMessagesNameTheKeysTheComposerActsOn() async {
         await inEnglish {
             var platform = Platform.current
@@ -814,7 +767,6 @@ struct InputSessionTests {
         }
     }
 
-    /// The user's setting on (`Config.voiceInput`): a trial, off until turned on.
     static func voiceTurnedOn(_ services: inout SessionServices) {
         let settings = services.loadSettings
         services.loadSettings = {
@@ -824,7 +776,6 @@ struct InputSessionTests {
         }
     }
 
-    /// With voice input on (`Features.voiceInput`): fn held on its own.
     @Test func holdingTheVoiceKeyStartsDictation() async {
         await Features.$voiceInputInTests.withValue(true) {
             await inEnglish {
@@ -842,7 +793,7 @@ struct InputSessionTests {
                 }
                 #expect(language == .chinese)
                 host.send(.voice(.text("你好", id: id)))
-                host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 101))  // let go
+                host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 101))
                 #expect(host.platformActions.last == .stopVoice(id: id), "\(host.platformActions)")
                 host.send(.voice(.finished("你好。", id: id)))
                 #expect(host.composer.voice == .off && host.document == "你好。", "the transcript goes in (\(host.document) | \(host.preedit))")
@@ -850,8 +801,6 @@ struct InputSessionTests {
         }
     }
 
-    /// fn with a key the input method is never handed (fn-F, fn-A and the system's other fn shortcuts): no dictation
-    /// when the hold is up, no "Hold fn to talk" when it is let go, and its changes stay the app's.
     @Test(arguments: [false, true]) func anFnShortcutTheSessionNeverSawStartsAndSaysNothing(_ heldPast: Bool) async {
         await Features.$voiceInputInTests.withValue(true) {
             await inEnglish {
@@ -863,7 +812,7 @@ struct InputSessionTests {
                 }
                 let before = host.outputs.count
                 host.modifiers(ModifierChange(key: .function, modifiers: .function, timestamp: 100))
-                #expect(!host.composer.tookModifierChange)  // the press is the app's too
+                #expect(!host.composer.tookModifierChange)
                 if heldPast { host.fireTimers() }
                 host.modifiers(ModifierChange(key: .function, modifiers: [], timestamp: 100.1))
                 #expect(!host.composer.tookModifierChange)
@@ -874,8 +823,6 @@ struct InputSessionTests {
             }
         }
     }
-
-    // MARK: - Script extensions
 
     @Test func aScriptExtensionRunsWhereTheShellRunsIt() async {
         await inEnglish {
@@ -891,8 +838,8 @@ struct InputSessionTests {
                     return 1
                 }
             }
-            host.send(.focus(FieldInfo(app: host.app)))  // the extensions read again
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.send(.focus(FieldInfo(app: host.app)))
+            host.composer.setInputMode(.english)
             pick("hel", in: host)
             host.type("you")
             host.press(FakeHost.enter)
@@ -917,8 +864,8 @@ struct InputSessionTests {
                     return 1
                 }
             }
-            host.send(.focus(FieldInfo(app: host.app)))  // the extensions read again
-            host.composer.setInputMode(.english)  // letters, not pinyin
+            host.send(.focus(FieldInfo(app: host.app)))
+            host.composer.setInputMode(.english)
             pick("gre", in: host)
             host.type("you")
             host.press(FakeHost.enter)
@@ -927,8 +874,6 @@ struct InputSessionTests {
             #expect(ran.withLock { $0 } == 0 && host.session.preparingScripts.isEmpty, "nothing waits to start")
         }
     }
-
-    // MARK: - More of the self-test's
 
     @Test func aSnippetsCaretGoesWhereItsCursorIs() async {
         await inEnglish {
@@ -944,9 +889,6 @@ struct InputSessionTests {
         }
     }
 
-    /// A snippet with line breaks goes into a terminal as clipboard history and answers do (`InputSession.intoField`): its
-    /// lines kept where they go in as a paste, else on one line (a line break typed there is Return: the shell would run
-    /// each line), typed out too. Elsewhere as written.
     @Test func aSnippetsLinesIntoATerminal() async {
         await inEnglish {
             for (terminal, pastes, typesOut, expected) in [(true, false, false, "echo one echo two"), (true, true, false, "echo one\n  echo two"),
@@ -967,8 +909,6 @@ struct InputSessionTests {
         }
     }
 
-    /// Nothing to translate into: no request and nothing opens by itself; the notice says where, and ⏎ on it puts
-    /// the sentence in as typed and opens the settings there (`NoTranslationTargetTests` has the composer's side).
     @Test func nothingToTranslateIntoOpensTheSettingsOnReturn() async {
         await inEnglish {
             let settings = Settings()
@@ -978,8 +918,6 @@ struct InputSessionTests {
             pick("tr", in: host)
             host.type("hello there")
             host.press(FakeHost.enter)
-            // The page as the platform's settings name it: the Mac's Common ("Translate to" is there since 0.7.5, #120),
-            // Windows' Translate & Rewrite.
             let page = Platform.current.terms.device == .mac ? "Common" : "Translate & Rewrite"
             let notice = "No language to translate into yet: \(Platform.current.terms.enter) opens Settings → \(page) to add one"
             #expect(host.settingsOpened.isEmpty, "\(host.settingsOpened)")
@@ -1008,7 +946,6 @@ struct InputSessionTests {
             host.session.notice = nil
             host.focus()
             #expect(first?.contains("@myreply") == true && host.session.notice == nil, "\(first ?? "-")")
-            // Told when the shell says, after its own notices of the focus: none of those covers it.
             told.withLock { $0 = false }
             host.send(.focus(FieldInfo(app: host.app)))
             #expect(host.session.notice == nil, "not with the focus itself")
@@ -1049,12 +986,11 @@ struct InputSessionTests {
                 $0.secureInputActive = { secure.withLock { $0 } }
                 $0.startScriptInBackground = { command, _, _, _ in started.withLock { $0.append(command.name) } }
             }
-            host.send(.focus(FieldInfo(app: host.app)))  // the extensions read again
+            host.send(.focus(FieldInfo(app: host.app)))
             host.composer.setInputMode(.english)
             secure.withLock { $0 = true }
             pick("syn", in: host)
             host.press(FakeHost.enter)
-            // Said, then the composer's own notice of a background command over it (as before the session was the core's).
             #expect(started.withLock { $0 }.isEmpty
                     && host.outputs.contains(.notice("Secure input is on (a password field or the lock screen): the command was not run")),
                     "\(host.session.notice ?? "-")")
@@ -1073,7 +1009,7 @@ struct InputSessionTests {
             }
             let sender = Sender()
             let recent = Locked<[String]>(initialState: [])
-            let host = host {
+            let host = host(Self.withAddons) {
                 $0.loadContacts = { [Contact(name: "Ann Lee", handles: ["+1 555 0100"])] }
                 $0.messageSender = sender
                 $0.saveRecentHandles = { handles in recent.withLock { $0 = handles } }
@@ -1082,16 +1018,14 @@ struct InputSessionTests {
             pick("ime", in: host)
             host.type("ann")
             #expect(host.settle { host.composer.recipientResults.first?.name == "Ann Lee" }, "Contacts searched as typed")
-            host.press(FakeHost.enter)  // the recipient
+            host.press(FakeHost.enter)
             host.type("see you at 6")
-            host.press(FakeHost.enter)  // the message, to confirm
-            host.press(FakeHost.enter)  // sent
+            host.press(FakeHost.enter)
+            host.press(FakeHost.enter)
             #expect(host.settle { host.session.notice == "Sent to Ann Lee" }, "\(host.session.notice ?? "-")")
             #expect(sender.sent.withLock { $0.map(\.0) } == ["see you at 6"] && recent.withLock { $0 } == ["+1 555 0100"])
         }
     }
-
-    // MARK: - The model (a stand-in)
 
     @Test func aRequestToTheModelThenAFollowUp() async {
         await inEnglish {
@@ -1109,14 +1043,12 @@ struct InputSessionTests {
             #expect(host.composer.choices.contains { $0.text == "Canberra is the capital." } && host.session.lastElapsed != nil,
                     "\(host.composer.choices.map(\.text))")
             host.type("shorter")
-            host.press(FakeHost.enter)  // ⏎ asks a follow-up (0.7.3)
+            host.press(FakeHost.enter)
             #expect(host.settle { stub.requests.count == 2 && host.composer.phase == .choosing }, "asked again (\(stub.requests.count))")
             #expect(stub.requests.last.map { "\($0)".contains("shorter") } == true, "with the follow-up")
         }
     }
 
-    /// A click on a row picks what the panel says it does (`PanelModel.Row.choice`): a candidate by its number; in a
-    /// conversation, whose rows are its questions and answers, an answer by its round, and nothing for a question.
     @Test func aClickPicksTheRowsChoice() async {
         await inEnglish {
             let typing = host()
@@ -1158,7 +1090,6 @@ struct InputSessionTests {
             host.type("hello thre")
             host.press(FakeHost.enter)
             #expect(host.settle { host.composer.phase == .choosing }, "\(host.composer.phase)")
-            // Its conversation (0.7.8): the versions of the answer's block, then the original.
             #expect(host.composer.isAIChat && host.composer.choices.map(\.text) == ["Hello there.", "Hi there.", "hello thre"],
                     "\(host.composer.choices.map(\.text))")
             host.press(shiftEnterKey)
@@ -1167,7 +1098,6 @@ struct InputSessionTests {
     }
 }
 
-/// This thread, on every platform (`pthread_t` is a pointer on Darwin, an integer on Linux).
 private func threadID() -> UInt {
     #if canImport(Darwin)
     UInt(bitPattern: pthread_self())

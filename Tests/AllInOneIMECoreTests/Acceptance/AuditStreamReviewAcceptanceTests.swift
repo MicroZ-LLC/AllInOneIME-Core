@@ -6,8 +6,6 @@ import Testing
 @testable import AllInOneIMECore
 
 struct AuditStreamReviewAcceptanceTests {
-    /// The stub leaves the connection open. Ending the event sequence alone would still leave the
-    /// request running if the stop timer kept the body alive.
     private func read(_ provider: Provider, _ body: String) async throws -> [BedrockStreamEvent] {
         let host = AuditStreamEndAcceptanceTests.host("review")
         StreamStub.serve(host, [.respond(200), .send(body)])
@@ -46,7 +44,6 @@ struct AuditStreamReviewAcceptanceTests {
         #expect(events == [.textDelta("Hello"), .messageStop(reason: "stop")])
     }
 
-    /// The HTTP reader can still have buffered data when the end timer cancels the request.
     @Test func firingTheTimerOnlySuppressesItsCancellation() {
         let problem = ProviderError.stream(provider: .openai, type: "error", message: "Failed")
         #expect(!SSEStream.shouldIgnore(problem, ended: true))

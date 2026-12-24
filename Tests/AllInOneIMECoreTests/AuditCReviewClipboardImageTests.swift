@@ -3,13 +3,8 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The review of 0.7.8's freeze audit, part C: a kept image chosen in ⌃V's clipboard-history panel inside a command goes
-/// in as a screenshot. The session took its data from `ClipboardHistoryServices.imageData`, which on the Mac reads the
-/// image's file (megabytes, maybe on a network home folder) on the session's thread, the main one. It goes in as before,
-/// read from the file the shell names (`imageFile`) off the session's thread; `imageData` is never asked.
 @Suite(.serialized)
 struct AuditCReviewClipboardImageTests {
-    /// The images the session handed to be read (`TextRecognizer.recognize`), each one's data.
     final class SeenImages: TextRecognizer, @unchecked Sendable {
         private let seen = Locked<[Data]>(initialState: [])
         var images: [Data] { seen.withLock { $0 } }
@@ -43,10 +38,10 @@ struct AuditCReviewClipboardImageTests {
             host.press(FakeHost.controlV)
             host.press(FakeHost.down)
             host.press(FakeHost.enter)
-            let attached = host.settle(timeout: 5) { host.composer.attachment != nil }
+            let attached = host.settle { host.composer.attachment != nil }
             #expect(attached, "the kept image never went into the command")
             #expect(host.imagesPasted.isEmpty)
-            let read = host.settle(timeout: 5) { recognizer.images == [png] }
+            let read = host.settle { recognizer.images == [png] }
             #expect(read, "the image read as a screenshot: \(recognizer.images.map(\.count)) byte(s)")
             let calls = asked.withLock { $0 }
             #expect(calls == 0, "imageData asked \(calls) time(s): the image's file read on the session's thread")

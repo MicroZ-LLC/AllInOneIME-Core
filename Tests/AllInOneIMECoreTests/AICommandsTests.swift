@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The implementation's own tests of the AI commands (0.7.8): the presets in the catalog and in Settings, their edits on
-/// disk, the rewrite styles' migration, an AI command's conversation and its rows, and how an answer is read.
 @Suite(.serialized)
 struct AICommandsTests {
     private func file(_ json: String) throws -> URL {
@@ -20,20 +18,16 @@ struct AICommandsTests {
 
     private func block(_ versions: [String]) -> String { "```drafts\n" + versions.joined(separator: "\n---\n") + "\n```" }
 
-    // MARK: The preset list
-
     @Test func thePresetsLeadTheCatalogRenamedOrDeleted() throws {
         #expect(Array(Command.catalog([]).prefix(2)) == [.improve, .translate])
         let renamed = Command.catalog([], presets: ["improve": PresetOverride(name: "Polish", summary: "Mine")])
         #expect(renamed.first?.name == "polish" && renamed.first?.preset == .improve && renamed.first?.presetSummary == "Mine")
         #expect(!renamed.contains { $0.name == "improve" })
-        // A name a custom command has is no new name: the default stays, and the custom command keeps its own.
         let custom = CustomCommand(name: "polish", type: .prompt, prompt: "Polish it.")
         let taken = Command.catalog([custom], presets: ["improve": PresetOverride(name: "polish")])
         #expect(taken.first?.name == "improve" && taken.contains { $0.name == "polish" && $0.custom != nil })
         let deleted = Command.catalog([], presets: ["translate": PresetOverride(deleted: true)])
         #expect(Command.preset(.translate, in: deleted) == nil && Command.preset(.improve, in: deleted) == .improve)
-        // Its old name stays reserved: a custom "translate" is still hidden.
         #expect(!Command.catalog([CustomCommand(name: "translate", type: .prompt, prompt: "x")], presets: ["translate": PresetOverride(deleted: true)])
             .contains { $0.name == "translate" })
     }
@@ -46,11 +40,9 @@ struct AICommandsTests {
         let items = try #require(UIText.$scopedLanguage.withValue("en") { service.document().field(SettingsSchema.aiCommandsField)?.items })
         #expect(items.map(\.title) == ["@improve", "@translate", "@weekly"])
         #expect(items[0].actions == ["save", "delete", "restore"] && items[1].actions == ["add"] && items[2].actions == ["save", "delete"])
-        #expect(items[0].detail?.contains("Preset") == true && items[1].detail?.contains("Deleted") == true)
+        #expect(items[0].detail?.contains("Preset") == true && items[1].detail?.contains("Removed") == true)
     }
 
-    /// Editing a prompt command in the AI commands list keeps what the form doesn't show (its icon, color, `ascii`), as the
-    /// Commands page's editor did (#53).
     @Test func editingAPromptCommandKeepsWhatTheFormDoesntShow() throws {
         let url = try file(##"{"customCommands":[{"name":"polite","type":"prompt","summary":"Reply politely","prompt":"Be polite.","icon":"bubble.left","color":"#FF8800","ascii":true}]}"##)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -67,8 +59,6 @@ struct AICommandsTests {
         #expect(polite["icon"] as? String == "bubble.left" && polite["color"] as? String == "#FF8800" && polite["ascii"] as? Bool == true,
                 "\(polite)")
     }
-
-    // MARK: Restore default, delete, add back
 
     @Test func editsKeepOnlyWhatDiffersAndRestoreRemovesTheEntry() throws {
         let url = try file(#"{"maxTokens":1234,"presetCommands":{"improve":{"futureField":7}}}"#)
@@ -92,8 +82,6 @@ struct AICommandsTests {
         #expect(try Config.load(from: url).preset(.improve, language: "en").prompt == PresetCommand.improve.defaultPrompt(language: "en"))
     }
 
-    // MARK: The migration
-
     @Test func theMigrationKeepsUnknownKeysAndRunsOnce() throws {
         let url = try file(#"{"rewriteStyles":["口语","黑话","Future"],"futureKey":[1,2],"appProfiles":{"com.example.a":{"rewriteStyles":["正式"]}}}"#)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
@@ -105,14 +93,10 @@ struct AICommandsTests {
         #expect(json["rewriteStyles"] == nil && json["futureKey"] as? [Int] == [1, 2])
         #expect((json["appProfiles"] as? [String: [String: Any]])?["com.example.a"]?["rewriteStyles"] as? [String] == ["正式"])
         #expect(try !Config.writeRewriteStyleMigration(at: url, language: "en") && Data(contentsOf: url) == once)
-        // The jargon style asks for the jargon list; the prompt restored, it doesn't.
         #expect(try Config.load(from: url).improveAsksForJargon)
         #expect(!Config.default.improveAsksForJargon)
-        // No file: nothing.
         #expect(try !Config.writeRewriteStyleMigration(at: url.deletingLastPathComponent().appendingPathComponent("none.json")))
     }
-
-    // MARK: A prompt command's conversation
 
     @Test func aPromptCommandsConversationHasItsOriginalInRoundOneOnly() async throws {
         let command = CustomCommand(name: "weekly", type: .prompt, prompt: "Make a weekly report.")
@@ -136,11 +120,6 @@ struct AICommandsTests {
         #expect(rig.committed == ["Done: A and B."])
     }
 
-    // MARK: ⏎ with nothing on the line
-
-    /// ⏎ with nothing on the continue line inserts what ⇧⏎ would (owner, 0.7.8: a ⏎ the panel takes never reaches the
-    /// app): round 1's version 1, on a selection in its place; the row ↓ moved onto; a later round's version 1. Whether ⏎
-    /// is the action key (`.enter`) or not (`.optionSpace`).
     @Test(arguments: [ActionKey.enter, .optionSpace])
     func returnOnAnEmptyLineInsertsWhatShiftReturnWould(_ actionKey: ActionKey) async throws {
         let optionSpace = KeyEvent(keyCode: VirtualKey.space, characters: "\u{A0}", charactersIgnoringModifiers: " ",
@@ -184,8 +163,6 @@ struct AICommandsTests {
         #expect(later.committed == ["Short version."] && later.requestCount == 2)
     }
 
-    /// ⏎ with nothing on the line where it doesn't insert: after round 1 failed it asks again; in `@question`'s
-    /// conversation it does nothing.
     @Test func returnElsewhereInTheConversationIsAsBefore() async throws {
         let failed = QCRig()
         QCStubProtocol.enqueue(failed.host, .status(500), .answer(block(["Second try."])))
@@ -228,10 +205,6 @@ struct AICommandsTests {
         #expect(try #require(rig.requests.first?.system).contains("Give 3 versions in Japanese"))
     }
 
-    // MARK: Going on elsewhere
-
-    /// ⌘⏎ works in every AI command's conversation as in @question's: what goes on elsewhere (here copied) is the text it
-    /// ran on and the versions as the panel shows them, without their label lines; a preset's as a prompt command's.
     @Test func handingOnAConversationTakesItsRounds() async throws {
         let command = CustomCommand(name: "weekly", type: .prompt, prompt: "Make a weekly report.")
         for name in ["improve", "weekly"] {
@@ -252,8 +225,6 @@ struct AICommandsTests {
         }
     }
 
-    /// Going on in the input method's own session (questions go to a CLI) after an AI command: its round 1 never went
-    /// there, so the CLI starts in Terminal with the whole conversation, not the session's last one resumed.
     @Test func handingAnAIConversationToTheSessionStartsItsCLIWithTheConversation() async throws {
         let rig = QCRig()
         QCStubProtocol.enqueue(rig.host, .answer(block(["label: Natural\nHello, world."])))
@@ -271,14 +242,11 @@ struct AICommandsTests {
         #expect(prompt.contains("helo wrld") && prompt.contains("1. Hello, world."), "\(effects)")
     }
 
-    // MARK: Reading an answer
-
     @Test func anAnswerIsReadWhileItStreamsAndWithoutItsFormat() {
         let streaming = AICommand.round(question: "q", written: "```drafts\nlabel: A\nOne\n---\nTw", complete: false)
         #expect(streaming.versions == ["label: A\nOne", "Tw"])
         #expect(AICommand.round(question: "q", written: "```drafts\nOne\n--", complete: false).versions == ["One"])
         #expect(AICommand.round(question: "q", written: "```dra", complete: false).versions.isEmpty)
-        // The on-device model's ways: no closing fence, no fence at all, plain text.
         #expect(AICommand.round(question: "q", written: "```drafts\nOne\n---\nTwo", complete: true).versions == ["One", "Two"])
         #expect(AICommand.round(question: "q", written: "One\n---\nTwo", complete: true).versions == ["One", "Two"])
         #expect(AICommand.round(question: "q", written: "Just this.", complete: true).versions == ["Just this."])

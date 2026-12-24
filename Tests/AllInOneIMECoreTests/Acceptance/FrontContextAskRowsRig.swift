@@ -3,34 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// What the acceptance tests of the two ask rows (spec revision 10, 0.7.8: One @ with free text, and `@question`) share:
-// the panel read by what it shows, the keys that pick a row, and the same keys where the feature can't act. Written from
-// the spec by a separate agent (AGENTS.md rule 11), with FrontContextAcceptanceTests' stand-ins (the shell's reader
-// counted and held at will, the on-device model keeping every request). How the spec's words are read:
-//  R1. The rows by their visible text: "Ask AI", the plain row (the typed words only), and "Ask AI · with what's in
-//      front", the second row; its comment, the words after its text: "Reading…" while its read hasn't finished, the
-//      chip's words for what was read ("Notes: window text, 4 lines", "Page: <title> · this thread"), or "Can't read
-//      this app". No symbol of the implementation names them.
-//  R2. "Drawn dimmed": the row's kind is `PanelModel.Row.Kind.original`, the kind the panel already draws dimmed (one
-//      @'s AI command where AI isn't used). One test checks it (FrontContextAskRowsAcceptanceTests); the others know the
-//      dimmed row by its comment.
-//  R3. "The panel's status line says": the line under the rows (`PanelModel.status`), or a notice the session says on
-//      the panel (`PanelModel.detail`) or alone, where 0.7.7's hint for a window with nothing readable went. It is told
-//      when one of the panels shown said it.
-//  R4. "A typing pause": the session's own (`SessionServices.frontPause`, 0.5 s, real time), the mechanism 0.7.7's
-//      pointer at the end of the text waits with: no key for that long. "Before the pause ended": keys with no wait.
-//  R5. "Sends": a request reaches the AI (the model stand-in keeps each). "Sends nothing": none within `quiet`, a time
-//      past the pause.
-//  R6. "The usual order", "its usual place", "as before": the rows (by text) and the highlighted row the same keys give
-//      where the privacy switch is off (no second row there, R10.5), and what ⏎ sends there; the second row taken out.
-//  R7. "Read", "the window read on the device": the shell's reader ran (`Shell.reads`). "Asked": its reader was asked
-//      for (`Shell.asks`). "Never read", "the reader never asked": neither.
-//  R8. "Highlighted", "the highlight": the row the panel draws highlighted (`PanelModel.highlighted`), known by its text.
-//  R9. "No chip before a pick" (revision 10's note 4): the window's chip words never show in the panel's header for One
-//      @ or `@question`.
-// Where a test needs the second row before anything else can be checked, it stops at once when the row isn't there
-// (no waiting out the patience for what can't come).
-
 enum AskRowsRig {
     typealias Suite = FrontContextAcceptanceTests
     typealias Field = FrontContextAcceptanceTests.Field
@@ -41,14 +13,11 @@ enum AskRowsRig {
     static let plain = "Ask AI"
     static let second = "Ask AI · with what's in front"
     static let cantRead = "Can't read this app"
+    static let nothingInWindow = "Nothing in this window"
     static let reading = Suite.reading
     static let windowChip = Follows.windowChip
-    /// A line of `Suite.window`'s text.
     static let windowLine = "Bread \(Suite.marker)"
-    /// How long "nothing sent" and "never read" wait: past the typing pause and its read.
     static let quiet: TimeInterval = 0.8
-
-    // MARK: - The rows
 
     static func texts(_ panel: PanelModel?) -> [String] { panel?.rows.map(\.text) ?? [] }
     static func texts(_ field: Field) -> [String] { texts(field.host.panel) }
@@ -62,10 +31,12 @@ enum AskRowsRig {
         return panel.rows[index]
     }
 
-    /// The second row's comment ("" without one).
     static func comment(_ field: Field) -> String { secondRow(field)?.comment ?? "" }
 
-    /// The highlighted row's text.
+    static func readAfterThePause(_ field: Field, chip: String = windowChip) async -> Bool {
+        await field.settle { field.shell.reads == 1 && comment(field).contains(chip) }
+    }
+
     static func highlighted(_ panel: PanelModel?) -> String? {
         guard let panel, let index = panel.highlighted, panel.rows.indices.contains(index) else { return nil }
         return panel.rows[index].text
@@ -75,7 +46,6 @@ enum AskRowsRig {
 
     static func withoutSecond(_ texts: [String]) -> [String] { texts.filter { $0 != second } }
 
-    /// Every panel shown so far.
     static func panels(_ field: Field) -> [PanelModel] {
         field.host.outputs.compactMap { output -> PanelModel? in
             if case let .panel(model?) = output { return model }
@@ -83,10 +53,8 @@ enum AskRowsRig {
         }
     }
 
-    /// Whether any panel shown so far had the second row.
     static func everShownSecond(_ field: Field) -> Bool { panels(field).contains { texts($0).contains(second) } }
 
-    /// The rows as shown, for messages: "> " before the highlighted one, its comment after it.
     static func shown(_ field: Field) -> String {
         guard let panel = field.host.panel else { return "no panel" }
         return panel.rows.enumerated().map { index, row in
@@ -94,12 +62,9 @@ enum AskRowsRig {
         }.joined(separator: "; ")
     }
 
-    /// Whether a header line shown so far carries `words` (R9).
     static func headerShown(_ field: Field, _ words: String) -> Bool {
         field.headersShown.contains { $0.contains(words) }
     }
-
-    // MARK: - The status line (R3)
 
     static func statusLine(_ panel: PanelModel?) -> String {
         guard let panel else { return "" }
@@ -112,21 +77,16 @@ enum AskRowsRig {
         return [status, panel.detail ?? "", panel.note ?? ""].joined(separator: " ")
     }
 
-    /// Whether the panel said that this app can't be read, and to take a screenshot and paste it.
     static func toldCantRead(_ field: Field) -> Bool {
         let lines = panels(field).map(statusLine) + field.noticesSaid + [field.host.noticeAlone ?? ""]
         return lines.contains { $0.contains(cantRead) && $0.localizedCaseInsensitiveContains("screenshot") }
     }
 
-    // MARK: - Keys
-
-    /// ↑ or ↓ from the highlighted row to row `target` (of those shown).
     static func move(_ field: Field, to target: Int) {
         let from = field.host.panel?.highlighted ?? 0
         for _ in 0..<abs(target - from) { field.press(target > from ? FakeHost.down : FakeHost.up) }
     }
 
-    /// ⌥ and a digit (a US layout's characters), as the keys at the bottom of the panel say it picks a row by its number.
     static func optionDigit(_ digit: Int) -> KeyEvent {
         let codes: [UInt16] = [0x1D, 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19]
         let characters = ["º", "¡", "™", "£", "¢", "∞", "§", "¶", "•", "ª"]
@@ -134,7 +94,6 @@ enum AskRowsRig {
                         modifiers: .option)
     }
 
-    /// The ways a row is picked (R10.3): the action key on it highlighted, Tab, a click, its number.
     enum Way: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case enter = "⏎"
         case tab = "Tab"
@@ -143,7 +102,6 @@ enum AskRowsRig {
         var testDescription: String { rawValue }
     }
 
-    /// Row `row` (of those shown) picked `way`.
     static func pick(_ field: Field, row: Int, by way: Way) {
         switch way {
         case .enter:
@@ -157,26 +115,19 @@ enum AskRowsRig {
         }
     }
 
-    // MARK: - What was sent
-
     static func prompts(_ field: Field) -> [String] { field.model.requests.map(\.prompt) }
 
-    /// Whether any request the AI got carries the window's text (`Suite.marker`, a word only the windows have).
     static func sentTheWindow(_ field: Field) -> Bool { prompts(field).contains { $0.contains(Suite.marker) } }
 
-    /// The first request once one came (nil: none within `timeout`).
     static func sent(_ field: Field, timeout: TimeInterval = Suite.patience) async -> String? {
         await field.settle(timeout) { !field.model.requests.isEmpty }
         return field.model.requests.first?.prompt
     }
 
-    /// Whether nothing reached the AI within `quiet`.
     static func sendsNothing(_ field: Field) async -> Bool {
         await field.wait(quiet)
         return field.model.requests.isEmpty
     }
-
-    // MARK: - The same keys where the feature can't act (R6)
 
     struct Today {
         var rows: [String]
@@ -184,15 +135,12 @@ enum AskRowsRig {
         var sent: String?
     }
 
-    /// The field where the privacy switch is off and the shell has nothing.
     static func switchedOff(app: String = Suite.editor, english: Bool, uiLanguage: String = "en") -> Field {
         var config = Suite.config(switchOn: false)
         config.uiLanguage = uiLanguage
         return Field(Shell(nil), config: config, app: app, english: english)
     }
 
-    /// `request` written where the switch is off, a pause: its rows, the highlighted one, and what ⏎ sends there (on the
-    /// row `row` names, moved to with ↑↓; nil: the one highlighted).
     static func today(_ request: Request, app: String = Suite.editor, row: String? = nil) async -> Today {
         let field = switchedOff(app: app, english: request.english)
         request.write(field)
@@ -202,11 +150,6 @@ enum AskRowsRig {
         return Today(rows: rows, highlighted: chosen, sent: await field.returnSends()?.prompt)
     }
 
-    // MARK: - What the tests expect again and again
-
-    /// Text that doesn't point (R10.2): the window read on the device after the pause, once; the rows in their usual
-    /// order with the second row right after the plain row, never first; the highlight where it is without the
-    /// feature; ⏎ sends what it sends there, nothing of the window.
     static func expectUsualOrder(_ request: Request, app: String = Suite.editor,
                                  sourceLocation: SourceLocation = #_sourceLocation) async {
         let today = await Self.today(request, app: app)
@@ -224,7 +167,6 @@ enum AskRowsRig {
         #expect(field.shell.asks == 1 && field.shell.reads == 1, "asked \(field.shell.asks), read \(field.shell.reads)",
                 sourceLocation: sourceLocation)
         if request.command == "question" {
-            // `@question` lists no row of its own without the feature: its two, the plain one first and highlighted.
             #expect(Array(texts(field).prefix(2)) == [plain, second], "\(shown(field))", sourceLocation: sourceLocation)
             #expect(highlighted(field) == plain, "highlighted: \(highlighted(field) ?? "none")", sourceLocation: sourceLocation)
         } else {
@@ -242,8 +184,6 @@ enum AskRowsRig {
         #expect(!sentTheWindow(field), "the window went: \(prompts(field))", sourceLocation: sourceLocation)
     }
 
-    /// Text that points (R10.2): the second row first and highlighted, the plain row second, its comment naming what was
-    /// read (`chip`); one ⏎ sends the request with the window's text (`line`), once. What was sent (nil: nothing).
     @discardableResult
     static func expectSecondFirstAndSent(_ request: Request, context: FrontContext = Suite.window, chip: String = windowChip,
                                          line: String = windowLine, app: String = Suite.editor,

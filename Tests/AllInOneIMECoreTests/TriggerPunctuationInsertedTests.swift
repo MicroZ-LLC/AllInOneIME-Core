@@ -3,24 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Where the field can't tell the character before the caret, a magic key that may be Chinese punctuation (! $ ^) goes by
-// Chinese the input method put in last (`LastTyped.insertedCharacter`). Two things leave that character unknown, so the
-// command list opens: a snippet's caret moved back into what it put in (its `{cursor}`), and a selection the field tells
-// (the command works on it). Regressions for the review of that change, typed in the acceptance tests' field
-// (`TriggerPunctuationAfterOwnCommitAcceptanceTests.Rig`), not among them.
 @Suite(.serialized)
 struct TriggerPunctuationInsertedTests {
     typealias Rig = TriggerPunctuationAfterOwnCommitAcceptanceTests.Rig
     typealias Field = TriggerPunctuationAfterOwnCommitAcceptanceTests.Field
     typealias Base = TriggerPunctuationAcceptanceTests
 
-    /// The fields that tell no character before the caret, as a shell reads them with each key.
     static let silent: [Field] = [.terminal, .unreadable, .caretOnly]
 
-    // MARK: - A snippet's caret
-
-    /// "!sig", Return: the snippet "{cursor} —— 张三" goes in and the caret back to its start; then ! opens the list (the
-    /// caret is at the start, not after 张三), nothing more put in.
     @Test(arguments: silent)
     func afterASnippetsCaretMovedBackTheMagicKeyOpensTheList(field: Field) throws {
         let rig = Rig(field, trigger: "!")
@@ -30,12 +20,11 @@ struct TriggerPunctuationInsertedTests {
         rig.press(FakeHost.enter)
         #expect(rig.document == " —— 张三" && rig.idle, "\(field): \(rig.state)")
         #expect(rig.host.outputs.contains(.moveCaret(back: 6, after: " —— 张三")), "\(field): \(rig.host.outputs.suffix(4))")
-        rig.host.caretOffset = 0  // where the field put its caret
+        rig.host.caretOffset = 0
         rig.magicKey()
         #expect(rig.listOpen && rig.document == " —— 张三", "\(field) |—— 张三 !: \(rig.state)")
     }
 
-    /// The same snippet without `{cursor}` ("—— 张三"): the caret stays after 张三, so ! there is ！.
     @Test(arguments: silent)
     func afterASnippetWithoutACursorTheMagicKeyIsThePunctuation(field: Field) {
         let rig = Rig(field, trigger: "!")
@@ -48,11 +37,6 @@ struct TriggerPunctuationInsertedTests {
         #expect(rig.document == "—— 张三！" && rig.idle, "\(field) —— 张三!: \(rig.state)")
     }
 
-    // MARK: - A selection
-
-    /// What a field that tells its caret and selection but never the character before the caret (`.unknown`) says with
-    /// `key`, as the Mac reads it: only what the session asks for (`InputSession.fieldWants`), `selected` (UTF-16) of
-    /// `document` selected.
     static func told(_ key: KeyEvent, in rig: Rig, selected: Range<Int>) -> FieldContext {
         let text = (rig.document as NSString).substring(with: NSRange(location: selected.lowerBound, length: selected.count))
         var told = FieldContext()
@@ -66,8 +50,6 @@ struct TriggerPunctuationInsertedTests {
         }
     }
 
-    /// 你好 put in, then selected where the input method didn't see it (a shortcut the app's menu took), in a field that
-    /// tells no character before the caret: ! $ ^ open the list on the selection, nothing typed over it.
     @Test(arguments: Base.punctuationTriggers)
     func aSelectionWinsOverChineseTheInputMethodPutIn(trigger: String) {
         let rig = Rig(.unreadable, trigger: trigger)
@@ -82,7 +64,6 @@ struct TriggerPunctuationInsertedTests {
         #expect(rig.host.composer.selection?.text == "你好", "the command works on the selection: \(rig.state)")
     }
 
-    /// The same, the field telling everything but the character before the caret with the key: the list opens.
     @Test(arguments: Base.punctuationTriggers)
     func aSelectionToldWithTheKeyOpensTheList(trigger: String) {
         let rig = Rig(.unreadable, trigger: trigger)
@@ -93,7 +74,6 @@ struct TriggerPunctuationInsertedTests {
         #expect(rig.listOpen && rig.document == "你好", "你好 selected, \(trigger): \(rig.state)")
     }
 
-    /// Nothing selected (the caret alone, after 你好): ！ as before, the caret's range read with the key.
     @Test func noSelectionKeepsThePunctuation() {
         let rig = Rig(.unreadable, trigger: "!")
         rig.pinyin("nihao")
@@ -103,8 +83,6 @@ struct TriggerPunctuationInsertedTests {
         #expect(rig.document == "你好！" && rig.idle, "\(rig.state)")
     }
 
-    /// Where the field's text stays here (a terminal), neither the character before the caret nor the selection is read
-    /// for the magic key: no read there costs more than before.
     @Test func aTerminalReadsNothingMoreForTheMagicKey() {
         let rig = Rig(.terminal, trigger: "!")
         rig.pinyin("nihao")

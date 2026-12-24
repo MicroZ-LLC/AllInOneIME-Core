@@ -4,32 +4,25 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The developer's own service (a separate, private repository): sign in with an email or Google (Cognito), a few free
-/// requests a day, more with a subscription (Stripe). Fill these in from `sam deploy`'s outputs and
-/// the Stripe dashboard; while `baseURL` is empty, the provider isn't offered.
 public enum HostedService {
-    /// The function URL (output `Url`).
     public static let baseURL = "https://nijsd6m4tyals3k4odja2fj7be0vmvhm.lambda-url.us-west-2.on.aws"
-    /// `baseURL`'s host, lowercased (nil: none): what nothing but the service's own requests go to (no HEAD ahead).
     public static let host: String? = URL(string: baseURL)?.host?.lowercased()
-    /// The sign-in page's host (output `AuthDomain`), e.g. "allinoneime-you.auth.us-east-1.amazoncognito.com".
     public static let authDomain = "allinoneime-c5d745.auth.us-west-2.amazoncognito.com"
-    /// The app client of the user pool (output `ClientId`).
     public static let clientId = "7iesei7paeg1gur2sfu74q8omd"
-    /// Whether the pool offers "Sign in with Google" (deployed with GoogleClientId).
     public static let googleEnabled = false
-    /// The Stripe payment link of the subscription ($3 a month for 3000 requests).
     public static let paymentLink = "https://buy.stripe.com/8x29AU1bY3nd2Ig1aTdEs00"
-    /// The Stripe customer portal's login link, where subscribers cancel or change their card.
     public static let portalLink = "https://billing.stripe.com/p/login/8x29AU1bY3nd2Ig1aTdEs00"
+
+    public enum Path: String, Sendable {
+        case chat = "/chat"
+        case complete = "/complete"
+    }
 
     public static var isConfigured: Bool { !baseURL.isEmpty && !authDomain.isEmpty && !clientId.isEmpty }
 
-    /// Where the sign-in page sends the user back (an app client callback URL in the template).
     public static let callbackScheme = "allinoneime"
     public static let redirectURI = "allinoneime://auth"
 
-    /// The checkout page for the user (Stripe sends their ID back with the payment).
     public static func checkoutURL(sub: String, email: String?, link: String = paymentLink) -> URL? {
         guard var components = URLComponents(string: link), !link.isEmpty else { return nil }
         components.queryItems = [URLQueryItem(name: "client_reference_id", value: sub)]
@@ -37,8 +30,6 @@ public enum HostedService {
         return components.url
     }
 
-    /// Sends `request` and reads the answer. A redirect isn't followed: it comes back as the (unsuccessful) answer, so
-    /// what the request carries (a token, a code) reaches its own host and no other.
     static func send(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
         let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
         var data = Data()
@@ -47,12 +38,8 @@ public enum HostedService {
     }
 }
 
-/// Signing in on the user pool's page in the browser: the authorization code flow with PKCE, back to
-/// allinoneime://auth. The page signs in or signs up with an email (confirmed with a code), or goes
-/// straight to Google (`Method.google`). The code becomes an ID token, which the service checks.
 public struct HostedSignIn: Sendable {
     public enum Method: Sendable {
-        /// The sign-in page: email and password, with "Sign up" and "Forgot your password?".
         case email
         case google
     }
@@ -69,7 +56,6 @@ public struct HostedSignIn: Sendable {
         state = Self.random(16)
     }
 
-    /// The page to open in the browser.
     public func authorizationURL(_ method: Method) -> URL {
         var components = URLComponents()
         components.scheme = "https"
@@ -88,14 +74,12 @@ public struct HostedSignIn: Sendable {
         return components.url!
     }
 
-    /// The code in the redirect, if it is the answer to this sign-in.
     public func code(from callback: URL) -> String? {
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         guard items.first(where: { $0.name == "state" })?.value == state else { return nil }
         return items.first { $0.name == "code" }?.value
     }
 
-    /// Exchanges the code for the pool's ID token.
     public func idToken(for code: String, session: URLSession = .shared) async throws -> String {
         var components = URLComponents()
         components.scheme = "https"
@@ -112,7 +96,7 @@ public struct HostedSignIn: Sendable {
         ]
         request.httpBody = Data((form.percentEncodedQuery ?? "").utf8)
         let (data, response) = try await HostedService.send(request, session: session)
-        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let object = try? OutsideJSON.object(with: data) as? [String: Any]
         guard (response as? HTTPURLResponse)?.statusCode == 200, let token = object?["id_token"] as? String else {
             throw ProviderError.http(provider: .hosted, status: (response as? HTTPURLResponse)?.statusCode ?? 0,
                                      type: object?["error"] as? String, message: object?["error_description"] as? String ?? "Sign-in failed")
@@ -125,35 +109,34 @@ public struct HostedSignIn: Sendable {
     }
 }
 
-/// The signed-in account: its allowance, and signing in with the pool's ID token.
 public struct HostedAccount: Codable, Equatable, Sendable {
     public var email: String?
     public var freeLimit: Int
     public var freeRemaining: Int
     public var credits: Int
     public var plan: String
-    /// The user's ID (from the session token), for the checkout.
     public var sub: String?
+    public var autocompleteLimit: Int?
+    public var autocompleteRemaining: Int?
 
     public var isSubscribed: Bool { plan == "plus" }
 
-    /// Signs in with the pool's ID token: the service's session token is stored in the keychain.
     public static func signIn(idToken: String, baseURL: String = HostedService.baseURL,
                               session: URLSession = .shared) async throws -> HostedAccount {
         let body = try JSONSerialization.data(withJSONObject: ["idToken": idToken])
-        let object = try await call("/login", method: "POST", body: body, token: nil, baseURL: baseURL, session: session)
+        let object = try await call("/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
+                                    session: session)
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
         try APIKeys.save(token, for: .hosted)
         return try account(object, token: token)
     }
 
-    /// The allowance as of now; nil when signed out.
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {
         guard let token = APIKeys.keychainKey(.hosted) else { return nil }
         do {
             return try account(try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
         } catch ProviderError.signedOut {
-            try? APIKeys.remove(.hosted)  // the service ended the session
+            try? APIKeys.remove(.hosted)
             return nil
         }
     }
@@ -167,17 +150,16 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         return account
     }
 
-    /// The user ID inside a session token ("v1.<payload>.<mac>"; the payload is plain JSON).
     static func sessionSubject(_ token: String) -> String? {
         let parts = token.split(separator: ".")
         guard parts.count == 3, let data = Data(base64URL: String(parts[1])),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+              let object = try? OutsideJSON.object(with: data) as? [String: Any]
         else { return nil }
         return object["sub"] as? String
     }
 
-    static func call(_ path: String, method: String, body: Data?, token: String?, baseURL: String,
-                     session: URLSession) async throws -> [String: Any] {
+    static func call(_ path: String, method: String, body: Data?, carrying credential: String? = nil, token: String?,
+                     baseURL: String, session: URLSession) async throws -> [String: Any] {
         let base = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let url = URL(string: base + path), url.host != nil else { throw ProviderError.invalidBaseURL(baseURL) }
         var request = URLRequest(url: url, timeoutInterval: 15)
@@ -187,8 +169,12 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await HostedService.send(request, session: session)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw HTTPProviders.httpError(provider: .hosted, status: status, body: Array(data))
+        guard status == 200, let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
+            let raw = [token, credential].reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }
+            let error = CredentialMask.$capsLater.withValue(true) {
+                HTTPProviders.httpError(provider: .hosted, status: status, body: raw)
+            }
+            throw CredentialMask(token, credential).hiding(error)
         }
         return object
     }

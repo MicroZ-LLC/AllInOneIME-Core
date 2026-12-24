@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Settings → Assistant's checks: findings from the probes' facts (problems first), the config file's own checks, the
-/// fixes as a request's preview, the logs summarised, the question answered on the on-device model with the checks as tools, and the keys.
 struct DoctorTests {
     func facts(_ change: (inout Doctor.Facts) -> Void = { _ in }) -> Doctor.Facts {
         var facts = Doctor.Facts()
@@ -48,7 +46,6 @@ struct DoctorTests {
         let statuses = findings.map(\.status)
         #expect(statuses == statuses.sorted())
         #expect(Doctor.summary(findings, chinese: false).hasPrefix("4 problems, 2 warnings"))
-        // The key's row never holds a key; only whether one is saved.
         #expect(findings.first { $0.area == .provider }?.text(chinese: false)
                 == "✗ AI provider: Claude API — needs an API key: add it in Settings (never sent to the AI)")
     }
@@ -64,13 +61,12 @@ struct DoctorTests {
         let findings = Doctor.findings(facts {
             $0.accessibility = .denied
             $0.microphone = .denied
-            $0.config?.voiceInput = true  // turned on, as a trial is
+            $0.config?.voiceInput = true
             $0.automation = ["Notes": .denied, "Terminal": .granted]
         }, chinese: false)
         #expect(findings.map(\.fix).contains(.openPrivacy(.accessibility)) && findings.map(\.fix).contains(.openPrivacy(.microphone))
                 && findings.map(\.fix).contains(.openPrivacy(.automation)))
         #expect(findings.contains { $0.title == "Allowed to control: Terminal" })
-        // Voice off: the microphone isn't a problem.
         let quiet = Doctor.findings(facts {
             $0.microphone = .denied
             $0.config?.voiceInput = false
@@ -80,7 +76,7 @@ struct DoctorTests {
 
     @Test func theConfigFileIsChecked() throws {
         #expect(Doctor.configFindings(data: nil, error: "bad JSON", config: nil, chinese: false).first?.status == .problem)
-        #expect(Doctor.configFindings(data: nil, error: "bad JSON", config: nil, chinese: false).first?.fix == nil)  // never replaced
+        #expect(Doctor.configFindings(data: nil, error: "bad JSON", config: nil, chinese: false).first?.fix == nil)
         var config = Config.default
         config.typeOutRate = 100
         config.outputLanguages = ["en", "fr", "de", "es", "it", "ja"].map(OutputLanguage.init)
@@ -90,7 +86,6 @@ struct DoctorTests {
                                           "More than 5 translation languages", "A language is listed twice in config.json"])
         #expect(findings[0].detail == "fontSize (ignored)")
         #expect(findings[3].fix == .resaveConfig)
-        // The repairs go through `AIConfig`'s checks: the preview shows them old → new.
         let fixes = findings.compactMap(\.fix)
         let preview = try #require(Doctor.fixPreview(fixes, config: config, environment: AIConfig.Environment()))
         #expect(preview.edits == [.typeOutRate(16), .outputLanguages(["en", "fr", "de", "es", "it"].map(OutputLanguage.init))])
@@ -100,9 +95,6 @@ struct DoctorTests {
             .map(\.status) == [.ok])
     }
 
-    /// An upgraded user's file still holds `"voiceInput": true`, and `questionRounds` once set before 0.7.8 (saving keeps
-    /// the keys this version doesn't read): retired keys, not ones the doctor reports as unknown, every time. The
-    /// Assistant knows them too.
     @Test func aRetiredKeyIsNotReportedAsUnknown() throws {
         #expect(Config.retiredKeys == ["voiceInput", "questionRounds"])
         var file = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Config.default)) as? [String: Any])
@@ -116,7 +108,6 @@ struct DoctorTests {
     @Test func fixesPreviewAsActionsAndKeyRows() {
         let preview = Doctor.fixPreview([.downloadPack(.korean), .openKeyField(.gemini)], config: .default, environment: AIConfig.Environment())
         #expect(preview?.actions == [.downloadPack(.korean)] && preview?.needsKey == .gemini && preview?.edits.isEmpty == true)
-        // The key's row says it as a request's preview does (the provider is the one in use: nothing to choose).
         #expect(preview?.rows.last?.text(chinese: false) == "Gemini API needs an API key: ⏎ opens Settings to add it (never sent to the AI)")
         let zh = Doctor.fixPreview([.openKeyField(.anthropic)], config: .default, environment: AIConfig.Environment(chinese: true))
         #expect(zh?.rows.map { $0.text(chinese: true) } == ["Claude API 需要 API key：⏎ 打开设置去填（不会发给 AI）"])
@@ -135,7 +126,6 @@ struct DoctorTests {
         #expect(findings.contains { $0.area == .recentErrors && $0.status == .warning })
     }
 
-    /// The report as it came: librime's two lines for the missing lunar database were "error in Rime" three times.
     @Test func lunarLogsNameTheFileAndGroupRepeatedOldErrors() {
         let lines = [
             "E20261010 09:00:00.000 1234 mapped_file.cc:78] attempt to open non-existent file '/Users/alice/Library/Application Support/AllInOneIME/Rime/lua/lunar.db'",
@@ -149,21 +139,17 @@ struct DoctorTests {
                 == "⚠ 1 recent error in the logs — Rime: a file it needs is missing: lua/lunar.db (the lunar date), 3 times")
         let zh = Doctor.findings(facts { $0.recentErrors = missing }, chinese: true).first { $0.area == .recentErrors }
         #expect(zh?.detail == "Rime：缺少所需文件 lua/lunar.db（农历日期），3 次")
-        // The file is there now (this version puts it there): those runs were earlier ones, and nothing is wrong.
         let available = Doctor.summarizeLogLines(lines, home: "/Users/alice", lunarDatabaseAvailable: true)
         #expect(available == ["Earlier Rime run: lua/lunar.db was missing; this version provides it, 3 times"])
         let finding = Doctor.findings(facts { $0.recentErrors = available }, chinese: false).first { $0.area == .recentErrors }
         #expect(finding?.status == .ok && finding?.title == "An earlier Rime error is resolved")
         #expect(!(missing + available).joined().contains("alice"))
-        // With other lines beside it, those are still worth a look: the resolved one doesn't hide them.
         let both = available + ["2 other log lines"]
         let other = Doctor.findings(facts { $0.recentErrors = both }, chinese: false).first { $0.area == .recentErrors }
         #expect(other?.status == .warning && other?.title == "Other lines in the logs", "\(String(describing: other))")
         #expect(other?.detail == "Earlier Rime run: lua/lunar.db was missing; this version provides it, 3 times; 2 other log lines")
     }
 
-    /// The same event is named once, with how many times it came up in all the lines (not only the newest few), and the
-    /// newest events are the ones shown.
     @Test func repeatedLogEventsAreCountedOnce() {
         let lunar = "E20261010 09:00:00.000 1234 mapped_file.cc:78] attempt to open non-existent file '/Users/x/Rime/lua/lunar.db'"
         let lines = Array(repeating: lunar, count: 5) + [
@@ -183,9 +169,6 @@ struct DoctorTests {
         ])
     }
 
-    /// Accessibility not allowed: one warning, its detail what works less well without it, a line each, then (after an
-    /// update System Settings may show AllInOneIME allowed while this build isn't) where to turn it off and on; Fix opens
-    /// that pane. Not yet asked is the same.
     @Test func accessibilityDenialListsWhatItHoldsBack() {
         for permission in [Doctor.Facts.Permission.denied, .notDetermined] {
             let found = Doctor.findings(facts { $0.accessibility = permission }, chinese: false).filter { $0.area == .permissions && $0.status != .ok }
@@ -203,7 +186,7 @@ struct DoctorTests {
                 • @agent and @reply can't take the Chrome page along
                 • autocomplete's gray text can run past the field's edge
                 • English words aren't learned from what you type
-                • a few password fields aren't recognized: autocomplete may send what you type in them to your AI provider, \
+                • a few password fields aren't recognized: autocomplete may send what you type in them to AllInOneIME Cloud, \
                 and suggestions may show there
                 If AllInOneIME is already on in System Settings → Privacy & Security → Accessibility, turn it off and on again \
                 (macOS can keep the permission for the previous version)
@@ -223,14 +206,13 @@ struct DoctorTests {
             • @agent 和 @reply 带不上 Chrome 里的网页
             • 续写的灰字可能超出输入框
             • 不会从你打的字里学英文词
-            • 少数密码框认不出来：续写可能把你在里面打的字发给 AI 服务，建议也可能出现在里面
+            • 少数密码框认不出来：续写可能把你在里面打的字发给 AllInOneIME Cloud，建议也可能出现在里面
             如果系统设置 → 隐私与安全性 → 辅助功能里 AllInOneIME 已经打开，先关掉再打开（macOS 可能还留着上一个版本的权限）
             """)
         let allowed = Doctor.findings(facts { $0.accessibility = .granted }, chinese: false).first { $0.area == .permissions }
         #expect(allowed?.status == .ok && allowed?.detail == nil)
     }
 
-    /// The model reads a finding per line: the list of what Accessibility holds back is on its finding's line.
     @Test func theReportKeepsAListedDetailOnOneLine() {
         let findings = Doctor.findings(facts { $0.accessibility = .denied }, chinese: false)
         let report = Doctor.report(findings)
@@ -272,19 +254,14 @@ struct DoctorTests {
         let stub = Stub()
         let findings = Doctor.findings(facts { $0.packs = [.chinese: .missing] }, chinese: false)
         var config = Config.default
-        config.provider = .gemini  // not set up: never asked
+        config.provider = .gemini
         let answer = try await DoctorService(client: ChatClient(apple: stub)).ask("why can't I type Chinese", findings: findings, config: config)
         #expect(answer.onDevice && answer.fixes == [0] && answer.explanation.hasPrefix("Chinese can't be typed"))
         #expect(stub.tools.contains("check_languagePacks") && stub.tools.contains("check_inputMethod"))
-        // The findings aren't in its instructions: it asks for them.
         #expect(!stub.instructions.contains("[fix F1]") && stub.instructions.contains("languagePacks"))
         #expect(DoctorService.system(findings, tools: false).contains("[fix F1]"))
     }
 
-    // MARK: - The fixes in the Assistant's preview
-
-    /// A config fix is the preview a request gets (old → new, applied and undone through `AIConfig`); an action fix is an
-    /// action row that writes no setting (nothing to undo).
     @Test func fixPreviewsAreConfigPreviews() throws {
         var config = Config.default
         config.typeOutRate = 100
@@ -298,8 +275,6 @@ struct DoctorTests {
         #expect(resave.edits.isEmpty && resave.actions == [.resaveConfig])
     }
 
-    // MARK: - What must never show or go out
-
     @Test func repeatsAreRemovedKeepingUnknownKeys() throws {
         let url = TestScratch.temporary("doctor-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -309,10 +284,8 @@ struct DoctorTests {
         let object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         #expect(object["inputLanguages"] as? [String] == ["zh", "en"] && object["outputLanguages"] as? [String] == ["en", "fr"])
         #expect((object["futureKey"] as? [String: Any])?["keep"] as? [Int] == [1, 2] && object["temperature"] as? Double == 0.3)
-        // Only those lists are rewritten: every other key keeps its text as it was.
         let after = String(decoding: try Data(contentsOf: url), as: UTF8.self)
         #expect(after.contains(#""futureKey": {"keep": [1, 2]}"#) && after.contains(#""temperature": 0.3"#))
-        // Offered whenever a list repeats a language (not a list of strings: not repeats).
         var config = Config.default
         config.setOrder([OutputLanguage.english])
         let odd = Doctor.configFindings(data: Data(#"{"outputLanguages": ["en", "en", {"x": 1}]}"#.utf8), error: nil, config: config,
@@ -323,8 +296,6 @@ struct DoctorTests {
     }
 
     @Test func everyConfigKeyIsKnown() {
-        // Built from `Config.CodingKeys`: a key added there (questionContinueIn …) is never "unknown"; nor is one retired
-        // since (questionRounds, which stays among them: a key a file may hold).
         #expect(Set(Config.allKeys).isSubset(of: Doctor.knownConfigKeys))
         for key in Config.allKeys { #expect(AIConfig.Key.parse(key) != nil, "\(key)") }
         #expect(Config.allKeys.contains("questionRounds") && Config.allKeys.contains("questionContinueIn"))
@@ -334,7 +305,6 @@ struct DoctorTests {
     }
 
     @Test func absolutePathsAreMasked() {
-        // Folder names with spaces stay inside the path; the words after it don't.
         #expect(Doctor.maskingAbsolutePaths("couldn't move /Volumes/My Disk/secret project/a.zip to /tmp") == "couldn't move …/a.zip to …/tmp")
         #expect(Doctor.maskingAbsolutePaths("move /private/var/tmp/Report Q3 2026.zip (NSURLErrorDomain -1009) failed")
                 == "move …/Report Q3 2026.zip (NSURLErrorDomain -1009) failed")
@@ -363,7 +333,6 @@ struct DoctorTests {
             "Rime lookup failed",
             "1 other log line",
         ])
-        // Never a stray word of the line: a line no event matches is only counted.
         #expect(Doctor.summarizeLogLines(["commit failed: hunter2 was not sent"], home: "/Users/x") == ["1 other log line"])
         #expect(Doctor.summarizeLogLines(["update check failed: The request timed out. (NSURLErrorDomain -1001)"], home: "")
                 == ["update check failed (timed out)"])
@@ -374,7 +343,7 @@ struct DoctorTests {
         #expect(!Doctor.canTestConnection(claude))
         claude.keySaved[.anthropic] = true
         #expect(Doctor.canTestConnection(claude))
-        #expect(Doctor.canTestConnection(facts()))  // Bedrock with credentials found
+        #expect(Doctor.canTestConnection(facts()))
         #expect(!Doctor.canTestConnection(facts { $0.awsProfile = .failure(Doctor.ProbeError("no profile")) }))
         #expect(!Doctor.canTestConnection(facts { $0.config?.provider = .apple; $0.apple = .modelNotReady }))
         #expect(!Doctor.canTestConnection(facts { $0.config = nil }))
@@ -397,7 +366,6 @@ struct DoctorTests {
         let shown = findings.map { $0.text(chinese: false) }.joined(separator: "\n")
         #expect(!shown.contains(key) && !shown.contains(home) && shown.contains("~/Downloads/a.zip") && shown.contains("[KEY]"))
         #expect(!Doctor.report(findings).contains(key) && !Doctor.report(findings).contains(home))
-        // Even findings made elsewhere, as the report is sent.
         let raw = [Doctor.Finding(area: .extensions, status: .warning, title: "x", detail: "\(home)/a \(key)")]
         #expect(Doctor.report(raw) == "- extensions: ⚠ x — ~/a [KEY]")
     }

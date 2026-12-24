@@ -1,14 +1,15 @@
 #!/bin/sh
 # The tests GitHub's hosted runner is too slow for (hosted-runner-skips.txt, beside this script, says which and why):
-# Core/Scripts/test.sh skips them there (ALLINONEIME_CI_HOSTED=1) and `make test-mac` runs them on the Mac mini.
+# Scripts/test.sh skips them there (ALLINONEIME_CI_HOSTED=1) and the macOS shell's `make test-mac` runs them on the Mac
+# mini.
 #   hosted-runner-skips.sh               one regular expression of them all, for `swift test --skip` or `--filter`: each
 #                                        id escaped and anchored at its start, as retry-failed-tests.sh writes them
 #   hosted-runner-skips.sh --check [A…]  the same, once `swift test list A…` (--package-path P, --skip-build) shows that
 #                                        it picks exactly these tests: none missing (renamed or removed, its line would
 #                                        skip nothing, and a renamed one would fail on the hosted runner again) and
 #                                        none other (skipped there, and run on the Mac only by chance); fails otherwise
-#   hosted-runner-skips.sh --functions   their functions' names, one a line (Scripts/test-scope.sh: a change to a file
-#                                        that declares one runs mac-test)
+#   hosted-runner-skips.sh --functions   their functions' names, one a line (the macOS shell's Scripts/test-scope.sh: a
+#                                        change to a file that declares one runs mac-test)
 set -eu
 list=$(cd "$(dirname "$0")" && pwd)/hosted-runner-skips.txt
 ids=$(grep -v -e '^#' -e '^[[:space:]]*$' "$list") || { echo "hosted-runner-skips: no test in $list" >&2; exit 1; }

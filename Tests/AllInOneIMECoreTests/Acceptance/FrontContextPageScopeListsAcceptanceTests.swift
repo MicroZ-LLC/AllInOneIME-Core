@@ -3,21 +3,10 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: a navigation list (B8, B9)
-// beside a short thread is a pane (C14c); a list of other things (B7) before a new chat's heading makes the chat its
-// own pane (C18); a chat's own messages that are a list of short items stay its thread (C16, C17); a list after the box.
-// What makes no list (a bar of buttons, B10) and a short line before the box (C18's exception) are in
-// FrontContextPageScopeBarsAcceptanceTests.
-
 struct FrontContextPageScopeListsAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopeListsAcceptanceTests
 
-    // MARK: - C18: a list of other things before a new chat's heading: the box's own pane
-
-    /// A new chat's pane (its heading, the box) beside an AXList of eight chat titles of 15 characters, no landmark, no
-    /// link: 137 characters before the box in all, so no thread (C16) first. (With 200 or more in the titles, C16 and C17
-    /// would make the level the thread, the titles in it: not tested, see the report.)
     @Test func c18_aNewChatBesideAListOfChatTitlesSendsItsPane() {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         let page = Rig.web([.group([
@@ -29,8 +18,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
                          "a new chat beside an AXList of 8 chat titles")
     }
 
-    /// A new chat with nothing in its pane ("pane") but the box (holding "Hello"), beside `list`; `column` where the
-    /// pane is (out of view: scrolled away).
     static func bareChat(_ column: PageColumn = PageColumn(x: 500), list: (PageColumn) -> PageNode) -> PageNode {
         Rig.web([.group([
             list(PageColumn(x: 0)),
@@ -57,8 +44,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
         },
     ]
 
-    /// A bare composer beside a navigation list: the first level with a pane (C14), nothing before the branch: the
-    /// branch, the box's pane (C14c), the box's line alone after the title and URL.
     @Test(arguments: navigationLists)
     func b9_c14c_aBareComposerBesideANavigationListSendsItsPane(_ item: PageScopeCase) {
         let page = item.page()
@@ -69,8 +54,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
         }
     }
 
-    /// A3: the same page with the box scrolled out of view, or pinned to the window's edge 1 point high: scoped,
-    /// nothing goes.
     @Test(arguments: [false, true])
     func a3_theSamePageWithTheBoxOutOfViewSendsNothing(pinned: Bool) {
         let column = pinned ? PageColumn.pinned(x: 500) : PageColumn.above(x: 500)
@@ -78,8 +61,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
         Rig.expectNothing(page, not: [Rig.otherChat], pinned ? "the box pinned" : "the box scrolled away")
     }
 
-    /// A short mail ("mail", about 120 characters) beside plain groups of 8 short rows (`row`), no landmark, no list
-    /// role.
     static func shortMailBesideRows(_ row: (PageColumn, Int) -> PageNode) -> PageNode {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         return Rig.web([.group([
@@ -92,16 +73,11 @@ struct FrontContextPageScopeListsAcceptanceTests {
         ])])
     }
 
-    /// Rows of links, no list role: a list of other things by its run of items (B7), each a link (B8): a navigation list
-    /// (B9), a pane. (Rows each of a subject's link and a time, no list role, are left out: whether such a row is one of
-    /// B7's "links" the list doesn't say; see the report.)
     @Test func b7_b9_c14c_aShortMailBesideRowsOfLinksSendsItsPane() {
         let page = Self.shortMailBesideRows { $0.link("Folderword\(two($1)) Projects") }
         Rig.expectScoped(page, holds: ["Message01", Rig.body(1), Rig.draft], not: ["Folderword"], chip: .pane, node: "mail",
                          "a short mail beside rows of links")
     }
-
-    // MARK: - C16, C17: a composer under its own messages, a list of short items: the thread first
 
     struct ChatCase: Sendable, CustomTestStringConvertible {
         var name: String
@@ -118,8 +94,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
         .group([column.field("AXTextArea", "Message Bo", Rig.draft, focused: true)])
     }
 
-    /// A chat ("chat") whose messages are an AXList of six short ones (about 50 characters each, 300 in all, each
-    /// `item`) right before `composer`, a banner above; `others` beside the chat.
     static func shortMessagesChat(others: ((PageColumn) -> PageNode)? = nil,
                                   item: (PageColumn, Int) -> PageNode = { Suite.plainMessage($0, $1) },
                                   composer: (PageColumn) -> PageNode = { Suite.composer($0) }) -> PageNode {
@@ -167,8 +141,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
         Rig.expectScoped(item.page(), holds: item.holds, not: [Rig.banner, "Otherchat"], chip: .thread, node: "chat", item.name)
     }
 
-    /// A forum: main ("main") holding a heading, an AXList of posts and a form landmark (`help` characters of help, the
-    /// box, a button), beside a navigation.
     static func forumPage(help: Int) -> PageNode {
         let left = PageColumn(x: 0), right = PageColumn(x: 400)
         return Rig.web([
@@ -185,16 +157,12 @@ struct FrontContextPageScopeListsAcceptanceTests {
         ])
     }
 
-    /// The form's help counts toward the 200 (C16), the posts' list is no pane (B11: not navigation).
     @Test(arguments: [100, 300])
     func c16_aForumsMainGoesWithItsPostsAndForm(help: Int) {
         Rig.expectScoped(Self.forumPage(help: help), holds: ["Topicword", "Post01", "Post04", "Helpword", Rig.draft],
                          not: [Rig.navigation], chip: .thread, node: "main", "a forum, \(help) characters of help")
     }
 
-    /// An earlier mail mostly a table of 6 short rows (a receipt), then a short message, then a bare region reply form,
-    /// beside the inbox's tab panel: the thread with its subject, the receipt's rows included (B6: a table sharing its
-    /// node with other text is content).
     static func receiptPage() -> PageNode {
         Rig.mailApp(conversation: { column in
             Rig.conversation(column, messages: { column in [
@@ -210,8 +178,6 @@ struct FrontContextPageScopeListsAcceptanceTests {
                          chip: .thread, node: "conversation", "a receipt, a short message, a bare reply form")
     }
 
-    /// A post ("post", 300 characters), the box, then an AXList of comments after the box, beside a complementary
-    /// landmark: the post is the thread (C16), its comments after the box in it.
     static func commentsAfterPage() -> PageNode {
         let left = PageColumn(x: 400), right = PageColumn(x: 1100)
         return Rig.web([.group([

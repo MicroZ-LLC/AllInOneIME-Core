@@ -7,16 +7,12 @@ import ImageIO
 import Testing
 @testable import AllInOneIMECore
 
-/// A screenshot asked about (`PromptImage`, Composer+QuestionScreenshot.swift, Converter+Images.swift): who can see the
-/// image, how each provider and CLI is sent it, the composer's attachments by round.
 struct QuestionScreenshotTests {
     let image = PromptImage(data: Data([0xFF, 0xD8, 0xFF, 0x01, 0x02]), mediaType: "image/jpeg")
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
     let controlV = KeyEvent(keyCode: 0x09, characters: "\u{16}", charactersIgnoringModifiers: "v", modifiers: .control)
     let commandV = KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command)
-
-    // MARK: - Who sees it
 
     @Test(arguments: [
         (Provider.anthropic, "claude-haiku-5-5", "https://api.anthropic.com", true),
@@ -49,8 +45,6 @@ struct QuestionScreenshotTests {
     }
     #endif
 
-    // MARK: - How it's sent
-
     func body(_ provider: Provider, base: String, images: [PromptImage]) throws -> [String: Any] {
         var message = ConverseRequest.Message(role: "user", text: "what is this")
         message.images = images
@@ -69,7 +63,6 @@ struct QuestionScreenshotTests {
         #expect(content.count == 2 && content[0]["type"] as? String == "image" && content[1]["text"] as? String == "what is this")
         let source = try #require(content[0]["source"] as? [String: Any])
         #expect(source["media_type"] as? String == "image/jpeg" && source["data"] as? String == image.base64)
-        // None: the text as before.
         let none = try body(.anthropic, base: "https://api.anthropic.com", images: [])
         let plain = try #require(none["messages"] as? [[String: Any]])
         #expect(plain.first?["content"] as? String == "what is this")
@@ -122,7 +115,6 @@ struct QuestionScreenshotTests {
         #expect(Converter.images(conversation, hidden: 1).isEmpty)
         config.provider = .hosted
         #expect(Converter.attaching(Converter.images(conversation, hidden: 0), to: request, config: config) == request)
-        // A follow-up's screenshot text goes with it; the first question's is in it already.
         let turns = [Refinement.Turn(answer: .empty, instruction: "and this?")]
         #expect(Converter.withScreenshots(turns, conversation).first?.instruction == Prompt.withScreenshot("and this?", "b"))
     }
@@ -143,11 +135,10 @@ struct QuestionScreenshotTests {
 
     func line(_ object: [String: Any]) throws -> Data { try JSONSerialization.data(withJSONObject: object) }
 
-    /// An ACP agent that says whether it takes images, asked once its session is open: the prompt's blocks.
     func acpPrompt(takesImages: Bool) throws -> [[String: Any]] {
         let driver = ACPDriver(directory: FileManager.default.temporaryDirectory, agentSessionID: nil, mode: nil)
         _ = driver.opening()
-        #expect(driver.message("q", images: [image]).isEmpty)  // queued until the session is open
+        #expect(driver.message("q", images: [image]).isEmpty)
         let capabilities: [String: Any] = ["loadSession": true, "promptCapabilities": ["image": takesImages]]
         _ = driver.received(try line(["jsonrpc": "2.0", "id": 1, "result": ["agentCapabilities": capabilities]]))
         let replies = driver.received(try line(["jsonrpc": "2.0", "id": 2, "result": ["sessionId": "s1"]])).replies
@@ -156,7 +147,6 @@ struct QuestionScreenshotTests {
         return try #require((sent["params"] as? [String: Any])?["prompt"] as? [[String: Any]])
     }
 
-    /// Codex's `turn/start` input once its thread is open.
     func codexInput() throws -> [[String: Any]] {
         let driver = CodexDriver(directory: FileManager.default.temporaryDirectory, threadID: nil)
         _ = driver.opening()
@@ -168,8 +158,6 @@ struct QuestionScreenshotTests {
             .first { $0["method"] as? String == "turn/start" })
         return try #require((turn["params"] as? [String: Any])?["input"] as? [[String: Any]])
     }
-
-    // MARK: - The composer
 
     func type(_ text: String, _ c: Composer) {
         for ch in text { _ = c.handleKeyDown(ch == " " ? spaceKey : k(String(ch))) }
@@ -189,7 +177,6 @@ struct QuestionScreenshotTests {
         })
     }
 
-    /// ⌃V (or `key`) with an image, read as `text` (nil: no text in it) with `image`.
     @discardableResult
     func pasteScreenshot(_ c: Composer, text: ScreenText?, key: KeyEvent? = nil) -> [Composer.Effect] {
         guard case let .readClipboard(id)? = c.handleKeyDown(key ?? controlV).effects.last else { return [] }
@@ -263,7 +250,6 @@ struct QuestionScreenshotTests {
         #expect(out.contains { if case .startRefine = $0 { true } else { false } })
         #expect(c.questionConversation?.attachments[1] == .init(text: "fn main", image: image))
         #expect(c.followUpAttachment == nil)
-        // Answered, it isn't kept in the recent questions (the screenshot's text may be someone else's).
         #expect(c.receive(ConversionResult(versions: [CandidateLine("It's Rust.")]), isFinal: true, id: 2)
             .allSatisfy { if case .rememberQuestion = $0 { false } else { true } })
     }
@@ -279,7 +265,6 @@ struct QuestionScreenshotTests {
         #expect(c.followUpAttachment == nil && c.isQuestionChat)
     }
 
-    /// "@question what is rust" asked and answered, then a follow-up with a screenshot asked (request 2).
     func askedWithFollowUpScreenshot() -> Composer {
         let c = composer(sees: true)
         questionDraft(c, "what is rust")
@@ -295,7 +280,7 @@ struct QuestionScreenshotTests {
         let c = askedWithFollowUpScreenshot()
         _ = c.receive(ConversionResult(versions: [CandidateLine("It's Rust.")]), isFinal: true, id: 2)
         #expect(c.questionConversation?.attachments[1] != nil)
-        _ = c.handleKeyDown(backspaceKey)  // a round back
+        _ = c.handleKeyDown(backspaceKey)
         #expect(c.questionConversation?.attachments[1] == nil && c.followUpAttachment == nil)
         type("what else", c)
         _ = c.handleKeyDown(enterKey)
@@ -314,7 +299,6 @@ struct QuestionScreenshotTests {
         #expect(c.questionConversation?.attachments[1]?.image == image)
     }
 
-    /// 0.7.8: the conversation's line is a text field, ⌘V pastes on it in every app (it was the app's before).
     @Test func commandVInTheConversationPastesOnItsLine() {
         let c = composer(sees: true)
         questionDraft(c, "what is rust")

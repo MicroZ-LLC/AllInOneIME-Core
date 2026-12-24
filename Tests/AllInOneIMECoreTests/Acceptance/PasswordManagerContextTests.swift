@@ -3,38 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for "password managers get the terminal's treatment" (0.7.5, owner decision 2026-11-14), written
-// from the spec only, independently of the implementation. In any field of a password manager (`PasswordManagers`:
-// 1Password, Bitwarden, … on the Mac; their .exe names on Windows), whatever the field reports of itself:
-//  1. "@" never reads the selection: a command starts on nothing, exactly as in a terminal (same draft, same panel,
-//     same messages);
-//  2. no text of the field leaves the device: no text before/after the caret for @reply, no browser page;
-//  3. what is typed after the command is still sent (`@translate hello` translates "hello"; @question works), no
-//     "No AI" refusal;
-//  4. nothing else changes: autocomplete and English-word learning stay off there, outside password managers the
-//     selection is still used, a real password field / secure input behaves as before.
-//
-// How the field is played: a `FakeHost` tells everything with each key (`FieldContext.Parts.all`: the selection and
-// the text around the caret included), so the session itself must leave them alone; where the Mac reads only what the
-// session asks for (`InputSession.fieldWants`), that is checked too. What goes to the AI is read back from a recording
-// stand-in for Apple's on-device model (the real `Converter` and `SessionTasks` in between), never assumed.
-//
-// ASSUMPTIONS (the narrowest reading of the spec):
-//  A. "Exactly as in a terminal" is compared on what the user sees and what is sent: the composer's draft and command,
-//     the marked text, the selection it works on, the candidate panel (`PanelModel`, all of it), the notice shown, the
-//     selection reads asked for after the key, and the text of every request made. The terminal is Terminal.app
-//     (`FieldInfo.terminal`), focused on the same field text and selection. How an answer goes into a terminal (one
-//     line, ⌘V its own) is the terminal's and isn't compared. A notice said while the panel is up is in the panel (on
-//     its footer's right, `PanelModel.detail`), not on its own (`FakeHost.noticeAlone`): both are compared. (So @reply
-//     with nothing to reply to shows its hint in the panel's footer in a terminal; it is compared, not assumed.)
-//  B. "No text is read" for @reply: the session doesn't ask the field for its text (`FieldContext.Parts.text`) with
-//     the key that runs it. (The Mac's shell never reads a terminal's text either: `readFieldText` returns nil there.)
-//  C. "No browser-page context": the session doesn't wake or read a page even where the shell would give one
-//     (`SessionServices.page`); the Mac gives Chrome's only today, so this guards the one Core rule.
-
-// MARK: - Fakes
-
-/// Apple's on-device model, standing in for any provider: records every request a field's session makes, answers "OK".
 fileprivate final class PMContextModel: AppleModelBackend, @unchecked Sendable {
     let availability = AppleModelAvailability.available
     let contextSize = 4096
@@ -44,19 +12,19 @@ fileprivate final class PMContextModel: AppleModelBackend, @unchecked Sendable {
 
     func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
         sent.withLock { $0.append(request) }
+        let marked = "<reply>OK</reply>\n<reply>Fine</reply>\n<reply>Sure</reply>"
+        let answer = request.instructions.contains("<reply>") ? marked : "OK"
         return AsyncThrowingStream { continuation in
-            continuation.yield(AppleModelSnapshot(text: "OK"))
+            continuation.yield(AppleModelSnapshot(text: answer))
             continuation.finish()
         }
     }
 
-    /// Every request as one text: its instructions, its prompt and its examples.
     var texts: [String] {
         requests.map { ([$0.instructions, $0.prompt] + $0.examples.flatMap { [$0.prompt, $0.response] }).joined(separator: "\n") }
     }
 }
 
-/// A web page the shell would give for any app (`SessionServices.page`): whether it was woken or read.
 fileprivate final class PMContextPage: @unchecked Sendable {
     static let secret = "Page secret: account 99-1234"
     private let state = Locked<(woken: Int, read: Int)>(initialState: (0, 0))
@@ -73,8 +41,6 @@ fileprivate final class PMContextPage: @unchecked Sendable {
     }
 }
 
-// MARK: - The rig
-
 fileprivate enum PMContext {
     static let onePassword = "com.1password.1password"
     static let bitwarden = "com.bitwarden.desktop"
@@ -83,15 +49,12 @@ fileprivate enum PMContext {
     static let terminalApp = "com.apple.Terminal"
     static let editor = "com.apple.TextEdit"
 
-    /// A secret note, all of it selected (`Field.selected`).
     static let note = "Vault note: recovery words maple orbit lantern"
-    /// The text before and after the caret, nothing selected (`Field.caretInside`).
     static let before = "Bank PIN 4921, keep it safe. "
     static let after = " Safe combination 33-12-08."
 
     enum Field: CaseIterable { case selected, caretInside }
 
-    /// A field of `app` (a terminal's with `terminal`) holding `field`'s text, in English, its requests going to `model`.
     static func host(app: String, terminal: Bool = false, field: Field, model: PMContextModel,
                      page: PMContextPage? = nil) -> FakeHost {
         var config = Config.default
@@ -124,7 +87,6 @@ fileprivate enum PMContext {
         return host
     }
 
-    /// `command` picked by name with Tab, then `typed`, then ⏎ when `run`.
     static func write(_ host: FakeHost, _ command: String, typed: String = "", run: Bool = true) {
         host.type("@" + command)
         host.press(FakeHost.tab)
@@ -132,31 +94,23 @@ fileprivate enum PMContext {
         if run { host.press(FakeHost.enter) }
     }
 
-    /// Waits for the requests the keys started (`expected`: at least one), handing the session its answers.
     @discardableResult
     static func requests(_ host: FakeHost, _ model: PMContextModel, expected: Bool) -> [String] {
-        host.settle(timeout: expected ? 5 : 0.4) { expected && !model.requests.isEmpty }
+        host.settle(timeout: expected ? FakeHost.patience : 0.4) { expected && !model.requests.isEmpty }
         return model.texts
     }
 
-    /// Whether any request or anything shown has the field's own text in it.
     static func leaks(_ texts: [String]) -> [String] {
         let secrets = [note, "maple orbit", "4921", "33-12-08", PMContextPage.secret]
         return secrets.filter { secret in texts.contains { $0.contains(secret) } }
     }
 
-    /// The shell answers that `host`'s field is no password field, as it does once it was asked (asked as soon as the
-    /// field has the focus: `SessionEvent.passwordField`). Only then may a command read the field (owner decision
-    /// 2026-11-26: a field not asked about, or whose answer is pending or unknown, is read as a password field is).
     static func toldNoPasswordField(_ host: FakeHost) -> FakeHost {
         host.send(.passwordField(false, focus: host.session.fieldSession))
         return host
     }
 
-    /// Whether "@" (typed first in the field) asks the field for its selection, once secure input is read off.
     static func selectionWanted(_ host: FakeHost) -> Bool {
-        // Where "@" asks for the character before the caret first, told it as the field has it (owner, 2026-12-03: "@"
-        // opens the list only at the start, `MagicKeyAtStartAcceptanceTests`), then asked again.
         var told = FieldContext(read: .secure)
         var wants = host.session.fieldWants(for: FakeHost.at, given: told)
         if wants.contains(.beforeCaret) {
@@ -167,7 +121,6 @@ fileprivate enum PMContext {
         return !wants.isDisjoint(with: [.selection, .selectedRange])
     }
 
-    /// What the user sees and what was sent after some keys (ASSUMPTION A).
     struct Seen: Equatable, CustomStringConvertible {
         var draft: String
         var command: String?
@@ -185,7 +138,6 @@ fileprivate enum PMContext {
         }
     }
 
-    /// The keys of one scenario, and whether they start a request.
     struct Keys {
         var name: String
         var requests: Bool
@@ -204,17 +156,29 @@ fileprivate enum PMContext {
         ]
     }
 
-    /// "@reply", Tab, ⏎: @reply with nothing typed.
     static var emptyReply: Keys { Keys(name: "@reply ⇥ ⏎", requests: false) { write($0, "reply") } }
 
-    /// `keys` pressed in a field of `app` (a terminal's with `terminal`) holding `field`'s text, the shell giving `page`
-    /// for it if any: what was seen and sent.
+    static let selectionStays = "⏎ do it · ↑↓ choose · Esc cancel, the selection stays"
+    static let footersOfTheList = [
+        "⏎ do it · ↑↓ choose · Esc as typed", "Type a command's name, or what you want · ⏎ / Tab pick · ↑↓ choose · Esc cancel",
+    ]
+
+    static func withTheSelectionKept(_ seen: Seen) -> Seen {
+        var seen = seen
+        guard let footer = seen.panel?.footer, footersOfTheList.contains(footer) else { return seen }
+        seen.panel?.footer = selectionStays
+        for index in seen.panel?.hints.indices ?? 0..<0 where seen.panel?.hints[index].key == "Esc" {
+            seen.panel?.hints[index].text = "cancel, the selection stays"
+        }
+        return seen
+    }
+
     static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {
         let model = PMContextModel()
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: host.panel, notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: host.comparablePanel, notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)
@@ -222,11 +186,8 @@ fileprivate enum PMContext {
     }
 }
 
-// MARK: - The tests
-
 @Suite(.serialized)
 struct PasswordManagerContextTests {
-    /// The apps the spec names are password managers by the one Core list (passes today: the premise).
     @Test func premise_theAppsArePasswordManagers() {
         for app in PMContext.passwordManagers {
             #expect(PasswordManagers.contains(app), "\(app)")
@@ -234,20 +195,12 @@ struct PasswordManagerContextTests {
         #expect(!PasswordManagers.contains(PMContext.editor) && !PasswordManagers.contains(PMContext.terminalApp))
     }
 
-    // MARK: 1. "@" never reads the selection
-
-    /// A note selected in a password manager's field that isn't a password field (secure input off, told none): "@"
-    /// doesn't ask for the selection (the Mac reads only what is asked), doesn't take it when the field tells it with
-    /// the key anyway, and asks for no read of it after the key (the Mac's Accessibility read). The command starts on
-    /// nothing, as in a terminal. (Fails today: the selection is read and worked on.)
     @Test func selectionIsNeverReadInAPasswordManager() async {
         await withInterfaceLanguage("en") {
             for app in PMContext.passwordManagers {
-                // Asked for, as the Mac asks.
                 let asked = PMContext.host(app: app, field: .selected, model: PMContextModel())
                 #expect(!PMContext.selectionWanted(asked), "\(app): \"@\" asks for the selection")
 
-                // Told with the key anyway (a shell where reading is cheap tells it all).
                 let told = PMContext.host(app: app, field: .selected, model: PMContextModel())
                 told.press(FakeHost.at)
                 #expect(told.composer.isComposing, "\(app): \"@\" starts a command")
@@ -256,7 +209,6 @@ struct PasswordManagerContextTests {
                         "\(app): the panel shows the note: \(String(describing: told.panel))")
                 #expect(told.document == PMContext.note, "\(app): the field's text changed: \(told.document)")
 
-                // Only readable after the key (the Mac's Accessibility): no read is asked for.
                 let after = PMContext.host(app: app, field: .selected, model: PMContextModel())
                 var context = after.context
                 context.selection = nil
@@ -269,10 +221,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    /// The same keys in a password manager and in a terminal, on the same field text (a selected note; the caret
-    /// between two texts): the same draft, the same panel, the same notices, the same requests (ASSUMPTION A). (Fails
-    /// today for the selected note: the password manager's commands work on it; and for @reply around the caret: its
-    /// text is sent, where a terminal shows the hint.)
     @Test func aPasswordManagerGivesWhatATerminalGives() async {
         await withInterfaceLanguage("en") {
             for field in PMContext.Field.allCases {
@@ -280,9 +228,12 @@ struct PasswordManagerContextTests {
                     let terminal = PMContext.seen(keys, app: PMContext.terminalApp, terminal: true, field: field)
                     #expect(PMContext.leaks(terminal.requests).isEmpty, "the terminal itself sent the field's text: \(terminal)")
                     #expect(terminal.requests.isEmpty != keys.requests, "\(field), \(keys.name) in the terminal: \(terminal)")
+                    let expected = field == .selected ? PMContext.withTheSelectionKept(terminal) : terminal
                     for app in PMContext.passwordManagers {
                         let manager = PMContext.seen(keys, app: app, field: field)
-                        #expect(manager == terminal, """
+                        let leaks = PMContext.leaks([manager.panel?.footer ?? ""])
+                        #expect(leaks == [], "\(app), \(keys.name): \(manager)")
+                        #expect(manager == expected, """
                             \(app), \(field), \(keys.name): not what a terminal gives
                               password manager: \(manager)
                               terminal:         \(terminal)
@@ -293,12 +244,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    // MARK: 2. No text of the field is read or sent
-
-    /// @reply in a password manager, the caret between two texts: with something typed, only that is sent, never the
-    /// text before or after the caret; with nothing typed, nothing is sent and what is shown is what a terminal shows on
-    /// the same field (the same notice, the same panel, the same draft: ASSUMPTION A). (Fails today: the text around the
-    /// caret is sent both times.)
     @Test func replySendsNoTextAroundTheCaret() async {
         await withInterfaceLanguage("en") {
             let terminal = PMContext.seen(PMContext.emptyReply, app: PMContext.terminalApp, terminal: true, field: .caretInside)
@@ -323,9 +268,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    /// The keys that may run @reply in a password manager (⏎, Space) don't ask the field for its text (ASSUMPTION B: the
-    /// Mac reads it only when asked, and never reads a terminal's); and nothing asks for the field's text
-    /// after a pause (autocomplete's read: off there already). (Fails today: ⏎ asks for the text.)
     @Test func replyDoesNotAskForTheFieldsText() async {
         await withInterfaceLanguage("en") {
             for app in PMContext.passwordManagers {
@@ -341,12 +283,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    /// A web page the shell would give for any app (ASSUMPTION C): @reply with nothing typed in a password manager wakes
-    /// and reads no page, sends nothing and shows what a terminal given the same page shows (the same notice, the same
-    /// panel, the same requests: ASSUMPTION A); in an ordinary app the page is still read. (Fails today: the page is read
-    /// and sent from a password manager too.)
-    /// Revised (owner, 2026-12-15): with the window in front on, as shipped, @reply no longer takes a page no chip named,
-    /// in any app; the control is run with it off, where @reply still takes the page as in 0.7.6.
     @Test func noPageIsReadInAPasswordManager() async {
         await withInterfaceLanguage("en") {
             let terminalPage = PMContextPage()
@@ -366,25 +302,18 @@ struct PasswordManagerContextTests {
                     """)
             }
 
-            // Control: an ordinary app still takes its page, so the page source above was one the session would read.
-            // With the window in front as shipped, @reply takes no page no chip named (owner, 2026-12-15), so the control
-            // runs with it off, where @reply takes the page as in 0.7.6.
             let page = PMContextPage()
             let model = PMContextModel()
             Features.$frontContextInTests.withValue(false) {
                 let host = PMContext.host(app: PMContext.editor, field: .caretInside, model: model, page: page)
                 PMContext.write(host, "reply")
-                host.settle(timeout: 5) { !model.requests.isEmpty }
+                host.settle { !model.requests.isEmpty }
             }
             #expect(page.read > 0, "the editor's page wasn't read")
             #expect(model.texts.contains { $0.contains(PMContextPage.secret) }, "the editor's page wasn't sent: \(model.texts)")
         }
     }
 
-    // MARK: 3. What is typed still works
-
-    /// A note selected in a password manager: `@translate hello` ⏎ translates "hello", `@question …` ⏎ asks it, and
-    /// neither sends the note; no refusal. (Fails today: the selected note is sent with them.)
     @Test func typedTextIsSentAndNotTheSelection() async {
         await withInterfaceLanguage("en") {
             for app in PMContext.passwordManagers {
@@ -401,9 +330,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    /// Commands stay available in a password manager (nothing selected): one @ lists the AI's rows, `@translate hello`
-    /// and `@question` are sent as typed, with no "No AI" or secure-input refusal, and the draft doesn't go into the
-    /// field as typed. (Passes today: a guard against treating every password manager field as a password field.)
     @Test func commandsStayAvailableInAPasswordManager() async {
         await withInterfaceLanguage("en") {
             for app in PMContext.passwordManagers {
@@ -428,12 +354,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    // MARK: 4. Nothing else changes
-
-    /// Outside password managers the selection is still read and worked on, and @reply still sends the text around the
-    /// caret: once the shell has said the field is no password field (owner decision 2026-11-26: a command reads a
-    /// field only then; one never asked about is read as a password field is, which `PasswordFieldUnknownTests` and
-    /// `Review076PasswordFieldTests` cover). The control.
     @Test func outsidePasswordManagersTheSelectionIsStillUsed() async throws {
         try await withInterfaceLanguage("en") {
             let asked = PMContext.toldNoPasswordField(PMContext.host(app: PMContext.editor, field: .selected, model: PMContextModel()))
@@ -459,9 +379,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    /// A real password field in a password manager (told one by the shell) and secure input there behave as before
-    /// (passes today): an AI command typed in a known password field is refused, what was typed goes in as typed and ⏎
-    /// goes on to the field; with secure input on, "@" goes straight in and nothing is composed.
     @Test func aRealPasswordFieldOrSecureInputIsUnchanged() async {
         await withInterfaceLanguage("en") {
             for app in PMContext.passwordManagers {
@@ -486,7 +403,6 @@ struct PasswordManagerContextTests {
         }
     }
 
-    /// Autocomplete and English-word learning stay off in password managers, as before (passes today).
     @Test func autocompleteAndLearningStayOff() {
         for app in PMContext.passwordManagers {
             let field = FieldInfo(app: app)

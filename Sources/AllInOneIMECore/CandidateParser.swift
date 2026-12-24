@@ -2,7 +2,6 @@ import Foundation
 
 public struct CandidateLine: Equatable, Sendable {
     public var text: String
-    /// False while the line is still streaming in.
     public var isComplete: Bool
 
     public init(_ text: String, isComplete: Bool = true) {
@@ -11,9 +10,7 @@ public struct CandidateLine: Equatable, Sendable {
     }
 }
 
-/// One rewrite in a preset style ("简洁" concise, "正式" formal, …), in the language the sentence was typed in.
 public struct Rewrite: Equatable, Sendable {
-    /// `RewriteStyle.name`
     public var style: String
     public var line: CandidateLine
 
@@ -23,7 +20,6 @@ public struct Rewrite: Equatable, Sendable {
     }
 }
 
-/// The sentence in one of several translation languages.
 public struct Translation: Equatable, Sendable {
     public var language: OutputLanguage
     public var line: CandidateLine
@@ -34,14 +30,9 @@ public struct Translation: Equatable, Sendable {
     }
 }
 
-/// Level-two output for one confirmed sentence.
 public struct ConversionResult: Equatable, Sendable {
-    /// The three main versions in the output language (translations, or polished versions of a
-    /// sentence already in that language).
     public var versions: [CandidateLine]
-    /// One line per language when translating into several (`@translate`), in the user's order.
     public var translations: [Translation]
-    /// Rewrites in the original language, in the order the model sent them (one per style).
     public var rewrites: [Rewrite]
 
     public init(versions: [CandidateLine] = [], translations: [Translation] = [], rewrites: [Rewrite] = []) {
@@ -59,40 +50,26 @@ public struct ConversionResult: Equatable, Sendable {
     }
 }
 
-/// Parses model output of the form `EN: …` (x3, `ZH: …` for Chinese output) followed by one line
-/// per rewrite style (`POLISH: …`, `CONCISE: …`, …), tolerating partial streaming text, full-width
-/// colons, list markers, quotes and markdown emphasis.
 public enum CandidateParser {
     enum Tag: Equatable { case version, translation(OutputLanguage), rewrite(String), ignored }
 
-    /// `output`: the language of the three versions (nil: none); `translations`: the languages with a
-    /// line each.
     public static func parse(
         _ raw: String, isFinal: Bool, output: OutputLanguage? = .english, translations languages: [OutputLanguage] = [],
-        maxVersions: Int = 3
+        maxVersions: Int = 3, ofOneLine: Bool = true
     ) -> ConversionResult {
         let lines = raw.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
+        let (tagged, untagged) = read(lines, isFinal: isFinal, output: output, translations: languages, ofOneLine: ofOneLine)
         var versions: [CandidateLine] = []
         var rewrites: [Rewrite] = []
         var translations: [Translation] = []
-        var sawTag = false
-        var untagged: [String] = []
 
-        for (index, rawLine) in lines.enumerated() {
-            let isComplete = isFinal || index < lines.count - 1
-            let line = stripListMarker(rawLine.trimmingCharacters(in: .whitespaces))
-            guard !line.isEmpty else { continue }
-            guard let (tag, body) = splitTag(line, output: output, translations: languages) else {
-                // While streaming, "E" or "CON" may be the start of a tag; only keep finished lines.
-                if isComplete { untagged.append(line) }
-                continue
-            }
-            sawTag = true
-            let text = clean(body)
+        for (index, entry) in tagged.enumerated() {
+            let isComplete = isFinal || index < tagged.count - 1
+            let text = joined(entry.lines)
             guard !text.isEmpty || !isComplete else { continue }
-            switch tag {
+            switch entry.tag {
             case .version:
                 versions.append(CandidateLine(text, isComplete: isComplete))
             case let .translation(language):
@@ -108,8 +85,7 @@ public enum CandidateParser {
             }
         }
 
-        // Model ignored the format entirely: treat whatever it said as the main versions.
-        if isFinal, !sawTag {
+        if isFinal, tagged.isEmpty {
             versions = untagged.map { CandidateLine(clean($0)) }.filter { !$0.text.isEmpty }
         }
 
@@ -118,22 +94,45 @@ public enum CandidateParser {
             guard line.isComplete else { return true }
             return seen.insert(line.text.lowercased()).inserted
         }
-        // In the user's order, whatever order the model answered in.
         translations.sort { (languages.firstIndex(of: $0.language) ?? .max) < (languages.firstIndex(of: $1.language) ?? .max) }
         return ConversionResult(versions: Array(versions.prefix(maxVersions)), translations: translations, rewrites: rewrites)
     }
 
-    /// The tags of a line in Chinese, any variant, as `splitTag` reads them (letters only): "ZH", "ZH-HANT", "ZH-TW" ….
+    private static func read(_ lines: [String], isFinal: Bool, output: OutputLanguage?, translations: [OutputLanguage], ofOneLine: Bool)
+        -> (tagged: [(tag: Tag, lines: [String])], untagged: [String]) {
+        var tagged: [(tag: Tag, lines: [String])] = [], untagged: [String] = []
+        for (index, raw) in lines.enumerated() {
+            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            let line = stripListMarker(trimmed)
+            guard !line.isEmpty, !line.hasPrefix("```"), !AnswerLines.isSeparator(trimmed) else { continue }
+            if let (tag, body) = splitTag(line, output: output, translations: translations) {
+                tagged.append((tag, [body]))
+            } else if (isFinal || index < lines.count - 1) && !(ofOneLine && isUnknownTag(line) && holdsOneText(tagged.last?.lines)) {
+                if tagged.isEmpty { untagged.append(line) } else { tagged[tagged.count - 1].lines.append(trimmed) }
+            }
+        }
+        return (tagged, untagged)
+    }
+
+    private static func holdsOneText(_ lines: [String]?) -> Bool {
+        guard let lines, lines.count == 1 else { return false }
+        return !lines[0].trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private static func isUnknownTag(_ line: String) -> Bool {
+        let name = line.prefix { $0.isASCII && ($0.isUppercase || $0 == "_") }
+        let next = line.dropFirst(name.count).first
+        return name.count >= 4 && (next == ":" || next == "：")
+    }
+
     static let chineseTags: Set<String> = ["ZH", "CN", "中文", "CHINESE", "ZHHANT", "ZHTW", "ZHHK", "ZHHANTTW", "ZHHANTHK"]
 
-    /// Lines tagged with the output language are the main versions; another language's tag is ignored.
     static func splitTag(_ line: String, output: OutputLanguage? = .english, translations: [OutputLanguage] = []) -> (Tag, String)? {
         guard let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" }) else { return nil }
         let name = line[..<colon]
             .trimmingCharacters(in: CharacterSet(charactersIn: "*_` \t"))
             .uppercased()
         var body = String(line[line.index(after: colon)...])
-        // "**EN:** text" leaves the closing emphasis right after the colon.
         while let first = body.first, "*_".contains(first) { body.removeFirst() }
         let letters = name.filter(\.isLetter)
         var tagged: OutputLanguage?
@@ -141,13 +140,9 @@ public enum CandidateParser {
         case "EN", "ENGLISH", "英文": tagged = .english
         case "ZH", "CN", "中文", "CHINESE": tagged = .chinese
         default:
-            // "JA", "ZHHANT" (also written "ZH-HANT").
             tagged = OutputLanguage.catalog.first(where: { $0.tag == letters })
                 ?? (letters == output?.tag ? output : nil) ?? translations.first(where: { $0.tag == letters })
         }
-        // Traditional Chinese asked for (Taiwan's or Hong Kong's, "ZHHANTTW": Chinese typed in their characters; or plain
-        // "ZHHANT", a Traditional selection's): the model may tag it as any Chinese ("ZHHANT", "ZH-TW", "ZH-HK", "ZH"),
-        // which is that one unless the language tagged is asked for too.
         let asked = [output].compactMap { $0 } + translations
         if Self.chineseTags.contains(letters), !(tagged.map(asked.contains) ?? false),
            let variant = asked.first(where: \.isTraditionalChinese) {
@@ -177,11 +172,6 @@ public enum CandidateParser {
         return s.trimmingCharacters(in: .whitespaces)
     }
 
-    /// Model output is inserted into whatever app has focus (possibly a terminal), so characters that
-    /// could act as input rather than text are dropped: C0/C1 controls (ESC, DEL, tab, NEL…) and
-    /// Unicode line/paragraph separators become spaces; bidi embedding/override/isolate controls are removed.
-    /// `removing`: for a name shown in the panel (a file's), those characters are dropped, not made spaces, and so are
-    /// the bidi marks (LRM, RLM, ALM), so a name can't pass for another ("report\u{202E}txt.exe").
     static func stripControls(_ text: String, removing: Bool = false) -> String {
         var out = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
@@ -200,12 +190,19 @@ public enum CandidateParser {
     }
 
     static func clean(_ text: String) -> String {
-        var s = stripControls(text).trimmingCharacters(in: .whitespaces)
+        unquoted(stripControls(text).trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func joined(_ lines: [String]) -> String {
+        let kept = lines.map { stripControls($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return unquoted(kept.joined(separator: "\n"))
+    }
+
+    private static func unquoted(_ text: String) -> String {
+        var s = text
         for _ in 0..<2 {
             for (open, close) in [("\"", "\""), ("“", "”"), ("'", "'"), ("‘", "’"), ("「", "」"), ("**", "**"), ("`", "`")]
             where s.count >= open.count + close.count && s.hasPrefix(open) && s.hasSuffix(close) {
-                // Only marks around all of it: `“我不去，”他说，“你自己去吧。”` closes and opens again inside, and keeps them.
-                // An apostrophe between letters (I'm, don’t, John's) is no quote mark.
                 let inner = withoutApostrophes(s.dropFirst(open.count).dropLast(close.count))
                 guard !inner.contains(open), !inner.contains(close) else { continue }
                 s = String(s.dropFirst(open.count).dropLast(close.count)).trimmingCharacters(in: .whitespaces)
@@ -214,7 +211,6 @@ public enum CandidateParser {
         return s
     }
 
-    /// `text` without the apostrophes (' and ’) that stand between two letters: a contraction's or a possessive's.
     private static func withoutApostrophes(_ text: Substring) -> String {
         let chars = Array(text)
         return String(chars.indices.compactMap { i -> Character? in

@@ -1,11 +1,8 @@
 import Foundation
 
-/// An MCP server the user set up in an agent's own config (`MCPServers.found`), as that agent would start it.
 public struct MCPServer: Equatable, Sendable {
     public enum Transport: Equatable, Sendable {
-        /// A program spoken to on its standard input and output.
         case stdio(command: String, args: [String], env: [String: String])
-        /// One reached over HTTP (`sse`: the older server-sent events transport).
         case http(url: String, headers: [String: String], sse: Bool)
     }
 
@@ -17,15 +14,11 @@ public struct MCPServer: Equatable, Sendable {
         self.transport = transport
     }
 
-    /// A stdio server's program, arguments and environment; nil, none and none for one over HTTP.
     public var command: String? { if case let .stdio(command, _, _) = transport { command } else { nil } }
     public var args: [String] { if case let .stdio(_, args, _) = transport { args } else { [] } }
     public var env: [String: String] { if case let .stdio(_, _, env) = transport { env } else { [:] } }
-    /// An HTTP server's address; nil for a stdio one.
     public var url: String? { if case let .http(url, _, _) = transport { url } else { nil } }
 
-    /// The server as an `mcpServers` entry (Claude Code's `--mcp-config`, Kiro's agent config): `typed` adds Claude
-    /// Code's `type`.
     func entry(typed: Bool) -> [String: Any] {
         switch transport {
         case let .stdio(command, args, env):
@@ -42,14 +35,9 @@ public struct MCPServer: Equatable, Sendable {
     }
 }
 
-/// The MCP servers an agent's session may use (owner, 0.7.5): the ones checked in Settings → AI (`Config.sessionMCP`),
-/// each with its read-only tools only (`MCPTool.readOnly`), the only ones allowed. A server with none isn't started.
-/// Given only to a conversation whose web tools are open (`SessionWeb.open`): a question with text the user didn't type
-/// gets no tools at all.
 public struct SessionMCP: Equatable, Sendable {
     public struct Server: Equatable, Sendable {
         public var server: MCPServer
-        /// The tools the session may call: the read-only ones, by their MCP names.
         public var tools: [String]
 
         public init(server: MCPServer, tools: [String]) {
@@ -60,8 +48,6 @@ public struct SessionMCP: Equatable, Sendable {
 
     public var servers: [Server]
 
-    /// Each server's tools with a name MCP allows (letters, digits, `_`, `-`, `.`) only: one with a comma or a space
-    /// could add another tool to an agent's list of those allowed.
     public init(_ servers: [Server] = []) {
         self.servers = servers.map { Server(server: $0.server, tools: $0.tools.filter(Self.isToolName)) }.filter { !$0.tools.isEmpty }
     }
@@ -74,40 +60,29 @@ public struct SessionMCP: Equatable, Sendable {
 
     public var isEmpty: Bool { servers.isEmpty }
 
-    /// What `agent`'s session gets of `checked` (`Config.sessionMCP[agent]`: a server's name and its read-only tools),
-    /// with the servers as found in the agent's config now (`found`): one checked that isn't there any more is left out.
     public static func of(_ agent: SessionAgent, checked: [String: [String]], found: [MCPServer]) -> SessionMCP {
         SessionMCP(found.compactMap { server in checked[server.name].map { Server(server: server, tools: $0) } })
     }
 
-    // MARK: - Each agent's way
-
-    /// Claude Code's `--mcp-config` file: the servers, typed.
     public var claudeConfig: String {
         Self.json(["mcpServers": Dictionary(uniqueKeysWithValues: servers.map { ($0.server.name, $0.server.entry(typed: true)) })])
     }
 
-    /// Claude Code's names of the tools allowed (`mcp__<server>__<tool>`), for `--allowedTools`.
     public var claudeTools: [String] {
         servers.flatMap { server in
-            // Claude Code's name of a server: any character but a letter, digit, `_` or `-` as `_`.
             let name = String(server.server.name.unicodeScalars.map { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "-") ? Character($0) : "_" })
             return server.tools.map { "mcp__\(name)__\($0)" }
         }
     }
 
-    /// Kiro's names of the tools allowed (`@<server>/<tool>`), for its agent config's `tools` and `allowedTools`.
     public var kiroTools: [String] {
         servers.flatMap { server in server.tools.map { "@\(server.server.name)/\($0)" } }
     }
 
-    /// Kiro's agent config's `mcpServers`.
     var kiroServers: [String: Any] {
         Dictionary(uniqueKeysWithValues: servers.map { ($0.server.name, $0.server.entry(typed: false)) })
     }
 
-    /// The thread config Codex gets for the servers of its own config (`config/read`'s `mcp_servers`): each one checked
-    /// on, with only its read-only tools (`enabled_tools`); every other one off.
     func codexServers(_ configured: [String: Any]) -> [String: Any] {
         let kept = Dictionary(uniqueKeysWithValues: servers.map { ($0.server.name, $0.tools) })
         var result: [String: Any] = [:]
@@ -127,12 +102,7 @@ public struct SessionMCP: Equatable, Sendable {
     }
 }
 
-/// The MCP servers in each agent's own config, read, never written: Claude Code's `.claude.json` (in CLAUDE_CONFIG_DIR,
-/// else the home folder; its user-wide `mcpServers`), Kiro CLI's `~/.kiro/settings/mcp.json`, Codex's `config.toml`
-/// (in CODEX_HOME, else `~/.codex`; its `[mcp_servers.*]`). Antigravity's session can't have any (`supports`). One the
-/// config turns off (`disabled`, `enabled = false`) isn't listed.
 public enum MCPServers {
-    /// Whether `agent`'s session can use MCP servers.
     public static func supports(_ agent: SessionAgent) -> Bool { agent != .antigravity }
 
     public static func found(_ agent: SessionAgent, environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -156,9 +126,8 @@ public enum MCPServers {
         }
     }
 
-    /// The servers of a JSON config's `mcpServers` (Claude Code's, Kiro's), by name.
     static func fromJSON(_ data: Data?) -> [MCPServer] {
-        guard let data, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let data, let object = try? OutsideJSON.object(with: data) as? [String: Any],
               let servers = object["mcpServers"] as? [String: Any] else { return [] }
         return servers.compactMap { name, value in
             guard let entry = value as? [String: Any], entry["disabled"] as? Bool != true else { return nil }
@@ -178,9 +147,6 @@ public enum MCPServers {
         return nil
     }
 
-    /// The servers of Codex's `config.toml`: its `[mcp_servers.<name>]` tables (`command`, `args`, `url`, `enabled`) and
-    /// their `env` / `http_headers` tables or inline tables. Only what a server's entry is written with; anything else in
-    /// the file is skipped.
     static func fromTOML(_ text: String) -> [MCPServer] {
         var entries: [String: [String: Any]] = [:]
         var order: [String] = []
@@ -211,15 +177,10 @@ public enum MCPServers {
     }
 }
 
-/// The few TOML forms an MCP server's entry is written with: `key = "string"`, `key = 'literal'`, `key = true`,
-/// `key = ["a", "b"]` and `key = { a = "b" }` on one line.
 enum TOMLLine {
-    /// The file's lines without blanks and comment lines, a value whose `[` or `{` closes on a later line (an array
-    /// written one item a line) joined into one.
     static func logicalLines(_ text: String) -> [String] {
         var lines: [String] = [], pending = "", multiline: String?
         for raw in text.components(separatedBy: .newlines) {
-            // A multi-line string (`"""`, `'''`) is skipped, its key with it: no server's entry is written so.
             if let open = multiline { if raw.contains(open) { multiline = nil }; continue }
             if let open = ["\"\"\"", "'''"].first(where: { raw.components(separatedBy: $0).count == 2 }) { multiline = open; continue }
             let line = withoutComment(raw).trimmingCharacters(in: .whitespaces)
@@ -231,7 +192,6 @@ enum TOMLLine {
         return lines
     }
 
-    /// How many `[` and `{` outside quotes are still open in `text`.
     static func depth(_ text: String) -> Int {
         var depth = 0, quote: Character?
         for character in text {
@@ -246,7 +206,6 @@ enum TOMLLine {
         return depth
     }
 
-    /// `line` up to a `#` outside quotes.
     static func withoutComment(_ line: String) -> String {
         var quote: Character?
         for index in line.indices {
@@ -287,7 +246,6 @@ enum TOMLLine {
         while let first = text.first, first == " " || first == "\t" { text.removeFirst() }
     }
 
-    /// A quoted string from `text`, which starts with its `quote`: escapes only in a "basic" one.
     private static func string(_ text: inout Substring, quote first: Character) -> String? {
         text.removeFirst()
         var result = ""
@@ -347,15 +305,19 @@ enum TOMLLine {
 }
 
 extension ClaudeSessionStore {
-    /// The MCP servers' files (`SessionBackend.mcpFiles`): each written readable by the user only (a server's `env` may
-    /// hold a key), one with no content removed.
     public func writeMCP(_ files: [SessionFile]) throws {
         for file in files {
             let url = directory.appendingPathComponent(file.path)
             guard !file.content.isEmpty else { try? FileManager.default.removeItem(at: url); continue }
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            if (try? Data(contentsOf: url)) != Data(file.content.utf8) { try Data(file.content.utf8).write(to: url, options: .atomic) }
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            try SystemFileOps.writeCredential(Data(file.content.utf8), to: url)
         }
+    }
+
+    private static let mcpWriting = NSLock()
+
+    func writeMCP<T>(_ files: [SessionFile], while current: () -> Bool, then start: (Result<Void, any Error>) -> T) -> T {
+        Self.mcpWriting.lock()
+        defer { Self.mcpWriting.unlock() }
+        return start(current() ? Result { try writeMCP(files) } : .success(()))
     }
 }

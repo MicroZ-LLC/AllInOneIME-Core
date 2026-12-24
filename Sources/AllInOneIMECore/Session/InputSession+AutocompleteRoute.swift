@@ -1,50 +1,65 @@
 import Foundation
 
-/// What autocomplete's tasks hand the session (`TaskUpdate.suggested`).
 public enum AutocompleteUpdate: Sendable {
-    /// Request `request` answered (`Converter.autocomplete`), or failed.
     case answered(Result<Autocomplete.Answer, any Error>, request: Int)
-    /// With a CLI chosen as the AI, the model its fast fallback gives autocomplete (`Converter.fast`) by lookup `lookup`;
-    /// nil: none.
     case routed(Autocomplete.Route?, lookup: Int)
 }
 
 extension InputSession {
-    /// The model a pause asks in this field: with a provider chosen as the AI, its own (`Autocomplete.route`); with a CLI,
-    /// its fast fallback's (`Config.fastProvider`, as `Converter.autocomplete` goes by it), looked up as the field takes
-    /// the focus or the settings change (`autocompleteLookUpRoute`). Nil, and autocomplete doesn't run (nothing read,
-    /// nothing asked): a CLI with no faster AI (never the CLI itself, a second or more an answer), or not looked up yet.
     func autocompleteRoute(_ config: Config) -> Autocomplete.Route? {
-        guard case .cli = config.ai else { return Autocomplete.route(config) }
-        return autocomplete.fastRoute ?? nil
+        guard config.cloudAutocompleteAllowed, let route = autocomplete.fastRoute ?? nil,
+              services.autocomplete.cloudIsOpen(uptime: services.uptime()) else { return nil }
+        return route
     }
 
-    /// With a CLI chosen and autocomplete on in this field: its fast fallback looked up off the main thread (it reads the
-    /// keychain and the AWS profile's files). Until the answer comes the last one stands (none in a new field).
+    func autocompleteTakesMessages() -> Bool { autocompleteMessagesSource() != nil }
+
+    func autocompleteMessagesReader() -> Autocomplete.MessagesReader? {
+        guard autocompleteMayRun(), passwordField == .no, !fieldTextStaysHere, !secureInputActive(),
+              !caretMayHaveMoved(within: max(AutocompleteField.stillBeforeRead, services.uptime() - autocomplete.keyAt)) else { return nil }
+        return autocompleteMessagesSource()
+    }
+
+    private func autocompleteMessagesSource() -> Autocomplete.MessagesReader? {
+        let config = services.loadSettings()
+        guard config.autocomplete, config.agentPageContext, Features.frontContext, case .cloud = autocompleteRoute(config),
+              AppClass(app: app) == .chat, !currentField.tellsNoField, passwordField != .unknown else { return nil }
+        return services.recentMessages(app)
+    }
+
+    func autocompleteKept(for request: Autocomplete.Context) -> (rest: String, entry: Autocomplete.Cache.Entry)? {
+        guard let kept = services.autocomplete.kept(for: request, in: app), !autocompleteTakesMessages() else { return nil }
+        return kept
+    }
+
+    func autocompleteUserMoved(within seconds: TimeInterval) -> Bool {
+        caretMayHaveMoved(within: seconds) || services.keyPressedWithin(seconds)
+    }
+
     func autocompleteLookUpRoute(_ config: Config) {
         autocomplete.routeLookup += 1
-        guard autocomplete.active, case .cli = config.ai else {
+        guard autocomplete.active, config.cloudAutocompleteAllowed else {
             autocomplete.fastRoute = nil
             return
         }
         let (converter, app, lookup) = (services.converter, self.app, autocomplete.routeLookup)
         tasks.start(nil) { post in
-            let fast = try? converter.fastSettings(app: app)
-            post(.suggested(.routed(fast.flatMap { $0.slow ? nil : Autocomplete.route($0.config) }, lookup: lookup)))
+            post(.suggested(.routed(converter.autocompleteRoute(app: app), lookup: lookup)))
         }
     }
 
     func autocompleteUpdate(_ update: AutocompleteUpdate) {
         switch update {
         case let .answered(result, request):
+            if case let .failure(error) = result {
+                services.autocomplete.cloudFailed(error, uptime: services.uptime())
+            }
             autocompleteAnswered(result, request: request)
         case let .routed(route, lookup):
             guard lookup == autocomplete.routeLookup else { return }
             autocomplete.fastRoute = .some(route)
             if route == nil {
-                log.notice("autocomplete: no faster AI than the CLI chosen; off")
-            } else if route == .onDevice, autocompleteMayRun(), services.autocomplete.prewarmDue(at: services.uptime()) {
-                services.converter.prewarmOnDevice()
+                log.notice("autocomplete: not signed in to AllInOneIME; off")
             }
         }
     }

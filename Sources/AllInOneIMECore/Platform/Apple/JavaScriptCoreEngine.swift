@@ -2,7 +2,6 @@
 import Foundation
 import JavaScriptCore
 
-/// JavaScriptCore, part of macOS and iOS: the language and nothing else (no files, programs, network or timers).
 public struct JavaScriptCoreEngine: ScriptEngine {
     public init() {}
 
@@ -17,7 +16,6 @@ final class JavaScriptCoreContext: ScriptEngineContext {
 
     init(_ context: JSContext) {
         self.context = context
-        // Weak: the handler is the context's own, and would keep this alive along with it.
         context.exceptionHandler = { [weak self] _, exception in
             self?.exception = exception.map(JavaScriptCoreValue.init)
         }
@@ -43,8 +41,6 @@ final class JavaScriptCoreContext: ScriptEngineContext {
     }
 
     func function(_ body: @escaping ([any ScriptValue]) -> Any?) -> any ScriptValue {
-        // The context it's called in, and its arguments, are JavaScriptCore's to give: the block holds neither (the
-        // context holds the block).
         let block: @convention(block) () -> JSValue? = {
             guard let context = JSContext.current() else { return nil }
             let arguments = (JSContext.currentArguments() as? [JSValue] ?? []).map(JavaScriptCoreValue.init)
@@ -54,7 +50,6 @@ final class JavaScriptCoreContext: ScriptEngineContext {
         return JavaScriptCoreValue(JSValue(object: block, in: context))
     }
 
-    /// JavaScriptCore has no public way to stop a script: on the Mac scripts run in a child process, stopped from outside.
     func limitTime(to seconds: Double) -> Bool { false }
 }
 
@@ -63,7 +58,6 @@ final class JavaScriptCoreValue: ScriptValue {
 
     init(_ value: JSValue) { self.value = value }
 
-    /// `value` as JavaScriptCore takes it: a `ScriptValue` of this engine as its `JSValue`.
     static func unwrapped(_ value: Any) -> Any {
         (value as? JavaScriptCoreValue)?.value ?? value
     }

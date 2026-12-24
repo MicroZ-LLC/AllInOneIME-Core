@@ -2,21 +2,16 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Commands on the text selected in the field (`Composer.selection`): read when "@" starts the draft, written in the
-/// candidate panel with nothing marked in the field (which keeps the selection, untouched and selected), the command's
-/// text, and replaced by the result picked; anything else leaves the field as it is.
 struct SelectionTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
     let shiftEnter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
     let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
     let selected = "this sentance have a error"
-    /// Where it is in "Dear team, this sentance have a error. Thanks!".
     let range = 11..<37
 
     var selection: Composer.Selection { Composer.Selection(text: selected, range: range) }
 
-    /// A composer whose field has `text` selected (at `range`), ⏎ the action key, in English (letters typed as they are).
     func composer(selection text: String? = "this sentance have a error", engine: FakeEngine = FakeEngine()) -> Composer {
         let c = Composer(engine: engine, actionKey: .enter)
         c.setInputMode(.english)
@@ -29,13 +24,11 @@ struct SelectionTests {
         s.flatMap { c.handleKeyDown(k(String($0))).effects }
     }
 
-    /// "@", the first letters of a command and Tab: "@name ". What it did.
     @discardableResult
     func pick(_ letters: String, _ c: Composer) -> [Composer.Effect] {
         c.handleKeyDown(at).effects + type(letters, c) + c.handleKeyDown(tab).effects
     }
 
-    /// An AI command's answer (0.7.8): `versions` in the drafts block (`AICommand.round`).
     func drafts(_ versions: [String]) -> ConversionResult {
         ConversionResult(versions: [CandidateLine("```drafts\n" + versions.joined(separator: "\n---\n") + "\n```")])
     }
@@ -44,7 +37,6 @@ struct SelectionTests {
         effects.compactMap { if case let .replaceSelection(s, _) = $0 { return s } else { return nil } }
     }
 
-    /// Nothing goes into the field, nor is marked there.
     func leavesTheField(_ effects: [Composer.Effect]) -> Bool {
         !effects.contains { effect in
             switch effect {
@@ -59,14 +51,11 @@ struct SelectionTests {
         let c = composer()
         c.readSelection = { reads += 1; return Composer.Selection(text: "hello", range: 0..<5) }
         let r = c.handleKeyDown(at)
-        // Shown in the panel, nothing marked in the field.
         #expect(r.effects == [.showPanel] && c.draft == "@" && c.selection?.text == "hello" && c.draftInPanel && reads == 1)
-        // The command list as usual; no selection is in use until a command that takes one is picked.
         #expect(!c.paletteMatches.isEmpty && c.selectionInUse == nil)
         _ = type("i", c)
         _ = c.handleKeyDown(tab)
         #expect(c.draft == "@improve " && c.selectionInUse == "hello" && reads == 1)
-        // An "@" inside the text doesn't read it again.
         _ = c.handleKeyDown(at)
         #expect(reads == 1)
     }
@@ -77,7 +66,6 @@ struct SelectionTests {
         #expect(c.selection == nil && !c.draftInPanel && effects.contains(.updateMarkedText))
         let esc = c.handleKeyDown(escKey).effects
         #expect(esc.contains(.updateMarkedText) && replaced(esc).isEmpty && c.phase == .idle)
-        // An empty selection is none.
         let empty = composer(selection: "")
         _ = empty.handleKeyDown(at)
         #expect(empty.selection == nil && !empty.draftInPanel)
@@ -88,17 +76,14 @@ struct SelectionTests {
         let c = composer(engine: engine)
         c.setInputMode(.chinese)
         var effects = pick("i", c)
-        // Pinyin in its text: the panel shows it (`markedText` with the caret), the candidates pick.
         effects += type("nihao", c)
         #expect(c.markedText == "improve › nihao" && c.engineState.candidates.map(\.text) == ["你好", "拟好"])
         effects += c.handleKeyDown(spaceKey).effects
         #expect(c.draft == "@improve 你好")
-        // ⌫, ← and digits in the command's text, Tab: all in the panel.
         effects += c.handleKeyDown(backspaceKey).effects + c.handleKeyDown(left).effects + type("1", c)
         effects += c.handleKeyDown(tab).effects
         #expect(c.draft == "@improve 1你" && c.markedCursor == "improve › 1".count)
         #expect(leavesTheField(effects) && effects.contains(.showPanel) && c.draftInPanel)
-        // Clicking a candidate: the same.
         _ = type("wo", c)
         let click = c.choose(index: 0)
         #expect(leavesTheField(click) && c.draft == "@improve 1我你")
@@ -111,14 +96,10 @@ struct SelectionTests {
         #expect(run.first == .startConversion(input: selected, id: 1) && leavesTheField(run))
         let shown = c.receive(drafts(["This sentence has an error.", "This sentence has a mistake."]), isFinal: true, id: 1)
         #expect(leavesTheField(shown) && c.isAIChat)
-        // Row 0, after the versions, is the selection as it is.
         #expect(c.choices.last?.label == "0" && c.choices.last?.kind == .original && c.choices.last?.text == selected)
-        // ⏎ with nothing typed on the line puts version 1 in the selection's place, as ⇧⏎ does (owner, 0.7.8: a ⏎ the
-        // panel takes never reaches the app).
         let chosen = c.handleKeyDown(enterKey).effects
         #expect(chosen.contains(.replaceSelection("This sentence has an error.", selection)) && commits(chosen).isEmpty)
         #expect(!chosen.contains(.updateMarkedText) && c.selection == nil && c.phase == .idle)
-        // ⇧⏎, a digit or a click picks the same way.
         let s = composer()
         pick("i", s)
         _ = s.handleKeyDown(enterKey)
@@ -151,7 +132,6 @@ struct SelectionTests {
         _ = type("more", c)
         let esc = c.handleKeyDown(escKey).effects
         #expect(leavesTheField(esc) && esc.contains(.hidePanel) && c.phase == .idle && c.draft.isEmpty && c.selection == nil)
-        // In the command list, and ⌫ back to nothing, too.
         let d = composer()
         _ = d.handleKeyDown(at)
         _ = type("im", d)
@@ -167,7 +147,6 @@ struct SelectionTests {
     }
 
     @Test func escWhileItIsAskedClosesAndLeavesTheField() {
-        // An AI command's conversation (0.7.8): Esc closes it, the request stopped, never back to the draft.
         let c = composer()
         pick("i", c)
         _ = c.handleKeyDown(enterKey)
@@ -188,14 +167,11 @@ struct SelectionTests {
         let e = composer()
         pick("q", e)
         #expect(leavesTheField(e.commitAsTyped()))
-        // The field left while the request runs: it stops, nothing goes in.
         let f = composer()
         pick("i", f)
         _ = f.handleKeyDown(enterKey)
         let during = f.commitAll()
         #expect(during.contains(.cancelConversion) && leavesTheField(during))
-        // "@" and ⇧⏎ or Esc: as typed, which with a selection is nothing (one @: ⏎ does the first row for it), with
-        // something typed after the "@" too.
         for typed in ["", "x"] {
             for key in [shiftEnter, escKey] {
                 let g = Composer(engine: FakeEngine(), actionKey: .optionSpace)
@@ -214,7 +190,6 @@ struct SelectionTests {
         _ = type("abc", c)
         let moved = c.selectionMoved()
         #expect(leavesTheField(moved) && moved.contains(.hidePanel) && c.phase == .idle && !c.draftInPanel)
-        // Nothing to give up without one.
         #expect(composer(selection: nil).selectionMoved().isEmpty)
     }
 
@@ -247,14 +222,12 @@ struct SelectionTests {
     }
 
     @Test func aSelectionOfSeveralLinesIsWorkedOnAsOneText() {
-        // As one line is (0.7.8): the AI command's conversation on all of it, a version keeping its lines.
         let text = "First paragraph here.\n\nsecond one, it have errors"
         let c = composer(selection: text)
         pick("i", c)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: text, id: 1) && c.isAIChat)
         _ = c.receive(drafts(["First paragraph here.\n\nThe second one has errors."]), isFinal: true, id: 1)
         #expect(replaced(c.handleKeyDown(shiftEnter).effects) == ["First paragraph here.\n\nThe second one has errors."])
-        // @translate too.
         let d = composer(selection: text)
         d.outputLanguages = [.english, .chinese]
         pick("tr", d)
@@ -278,14 +251,12 @@ struct SelectionTests {
         _ = type("what does this mean", c)
         #expect(c.handleKeyDown(enterKey).effects.first
                 == .startCommand(.question, input: Prompt.question("what does this mean", about: selected), id: 1))
-        // Nothing typed: the selection is the question.
         let d = composer(selection: "What is 2 + 2?")
         pick("q", d)
         #expect(d.handleKeyDown(enterKey).effects.first == .startCommand(.question, input: "What is 2 + 2?", id: 1))
         _ = d.receive(ConversionResult(versions: [CandidateLine("4")]), isFinal: true, id: 1)
-        // An @question conversation (0.6.4): the selection is its first question, the answer its one row.
         #expect(d.chatRounds.first?.question == "What is 2 + 2?" && d.choices.map(\.text) == ["4"])
-        #expect(replaced(d.handleKeyDown(shiftEnterKey).effects) == ["4"])  // ⇧⏎ inserts an answer (0.7.3)
+        #expect(replaced(d.handleKeyDown(shiftEnterKey).effects) == ["4"])
     }
 
     @Test func noCommandRunsInsideTheSelection() {
@@ -309,13 +280,17 @@ struct SelectionTests {
                 && !Composer.usesSelection(.settings) && !Composer.usesSelection(.imessage) && !Composer.usesSelection(.reminder))
         #expect(Composer.usesSelection(.improve) && Composer.usesSelection(.question) && Composer.usesSelection(.js)
                 && Composer.usesSelection(.note))
-        // @settings: opened at once, the field left alone.
         let c = composer()
         _ = c.handleKeyDown(at)
         _ = type("sett", c)
-        let settings = c.handleKeyDown(tab).effects
+        let system = c.handleKeyDown(tab).effects
+        #expect(system.contains(.open(path: OneAt.systemSettingsPath)) && !system.contains(.openSettings) && leavesTheField(system))
+        let ours = composer()
+        _ = ours.handleKeyDown(at)
+        _ = type("sett", ours)
+        _ = ours.handleKeyDown(KeyEvent(keyCode: VirtualKey.down, characters: "\u{F701}"))
+        let settings = ours.handleKeyDown(tab).effects
         #expect(settings.contains(.openSettings) && leavesTheField(settings))
-        // @open: its text is what is typed; nothing typed, only a hint.
         let d = composer()
         pick("o", d)
         #expect(d.draftCommand == .open && d.selectionInUse == nil)
@@ -330,14 +305,12 @@ struct SelectionTests {
         #expect(c.selectionTooLong && c.selectionInUse == nil && c.draftInPanel)
         #expect(c.handleKeyDown(enterKey).effects == [.notice(c.messages.typeAfterCommand)])
         #expect(leavesTheField(c.handleKeyDown(escKey).effects))
-        // Just long enough is used.
         let fits = composer(selection: String(repeating: "b", count: Composer.maxSelectionLength))
         pick("i", fits)
         #expect(!fits.selectionTooLong && fits.selectionInUse != nil)
     }
 
     @Test func typingOnPastALoneAtReplacesIt() {
-        // "@" then a space: an at sign typed over the selection, as typing over a selection does; the space follows.
         let c = composer()
         _ = c.handleKeyDown(at)
         let r = c.handleKeyDown(spaceKey)
@@ -351,7 +324,6 @@ struct SelectionTests {
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("Fixed.")]), isFinal: true, id: 1)
         let effects = c.handleKeyDown(shiftEnter).effects
-        // The selection goes first (by its range), then the line is typed where it was.
         let cleared = effects.firstIndex(of: .replaceSelection("", selection)), typed = effects.firstIndex(of: .typeOut("Fixed."))
         #expect(cleared != nil && typed != nil && cleared! < typed!)
     }

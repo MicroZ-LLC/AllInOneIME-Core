@@ -2,13 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Reproduction (AGENTS.md rule 20) of a suspicion from a code read: the default Bedrock model is a US cross-region
-/// inference profile ("us.anthropic.claude-haiku-4-5-…"), and with no region set the request goes to the AWS profile's
-/// region; with a profile outside the US every request then fails, with an error that doesn't say why.
-///
-/// Bedrock is stubbed (rule 12) by `GeographyBedrock`, which answers as Bedrock does: an inference profile only in a
-/// region of its geography ("us." in us-*, "eu." in eu-*, …, "global." anywhere), else HTTP 400 ValidationException
-/// "The provided model identifier is invalid."; Claude Haiku 4.5 without a profile isn't served on demand.
 @Suite(.serialized)
 struct BedrockProfileRegionTests {
     func collect(_ stream: AsyncThrowingStream<ConversionUpdate, Error>) async throws -> [ConversionUpdate] {
@@ -17,8 +10,6 @@ struct BedrockProfileRegionTests {
         return updates
     }
 
-    /// The defaults (no region of their own) with `config` changed, credentials from a profile whose region is
-    /// `profileRegion`.
     func converter(profileRegion: String, _ change: (inout Config) -> Void = { _ in }) -> Converter {
         var config = Config.default
         config.awsProfile = "test"
@@ -34,7 +25,6 @@ struct BedrockProfileRegionTests {
             hasAWSProfile: { _ in true })
     }
 
-    /// A user whose AWS profile is in Europe (or Tokyo) sets up nothing but the profile: `@improve` answers.
     @Test(arguments: ["eu-west-1", "ap-northeast-1"])
     func theDefaultModelAnswersWithAProfileOutsideTheUS(region: String) async throws {
         #expect(Config.default.region == nil)
@@ -48,8 +38,6 @@ struct BedrockProfileRegionTests {
         }
     }
 
-    /// Region and model set by hand to a pair Bedrock refuses (eu-central-1 with a "us." profile): whatever the app does
-    /// about it, the error it shows says the region is the cause, not only "The provided model identifier is invalid."
     @Test func aModelOfAnotherGeographySaysTheRegionIsWhy() async throws {
         let region = "eu-central-1"
         GeographyBedrock.reset(region)
@@ -66,8 +54,6 @@ struct BedrockProfileRegionTests {
     }
 }
 
-/// bedrock-runtime as it answers a model ID in a region (see `BedrockProfileRegionTests`); the stream it answers with is
-/// the captured one the other Bedrock tests use. Each test resets the region it asks, and runs alone (`.serialized`).
 final class GeographyBedrock: URLProtocol, @unchecked Sendable {
     private static let asked = Locked<[String: [String]]>(initialState: [:])
 
@@ -79,11 +65,8 @@ final class GeographyBedrock: URLProtocol, @unchecked Sendable {
 
     static func reset(_ region: String) { asked.withLock { $0[region] = [] } }
 
-    /// The model IDs asked for in `region`, in order.
     static func models(_ region: String) -> [String] { asked.withLock { $0[region] ?? [] } }
 
-    /// Whether Bedrock serves `model` in `region`: a cross-region profile in its own geography's regions, a global one
-    /// anywhere, Claude Haiku 4.5 only through a profile.
     static func serves(_ model: String, in region: String) -> Bool {
         let geographies: [(prefix: String, regions: (String) -> Bool)] = [
             ("us.", { $0.hasPrefix("us-") && !$0.hasPrefix("us-gov-") }), ("us-gov.", { $0.hasPrefix("us-gov-") }),
@@ -106,7 +89,6 @@ final class GeographyBedrock: URLProtocol, @unchecked Sendable {
             return
         }
         let region = String(host.dropFirst("bedrock-runtime.".count).dropLast(".amazonaws.com".count))
-        // /model/<id>/converse-stream, the ID percent-encoded.
         let parts = url.path.split(separator: "/")
         let model = parts.count >= 2 ? String(parts[1]).removingPercentEncoding ?? String(parts[1]) : ""
         Self.asked.withLock { $0[region, default: []].append(model) }

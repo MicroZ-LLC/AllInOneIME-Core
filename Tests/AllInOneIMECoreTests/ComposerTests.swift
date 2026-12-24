@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 
 struct ComposerTests {
-    /// An AI command's answer as the model writes it (0.7.8): its versions in the `drafts` block of #290, the block not
-    /// closed yet while it comes in. The composer reads the rows out of it.
     static func answer(_ versions: [String], complete: Bool = true) -> ConversionResult {
         let block = "```drafts\n" + versions.joined(separator: "\n---\n") + (complete ? "\n```" : "")
         return ConversionResult(versions: [CandidateLine(block, isComplete: complete)])
@@ -12,22 +10,17 @@ struct ComposerTests {
 
     let final: ConversionResult = ComposerTests.answer(["Hi there.", "Hello.", "Hey."])
 
-    /// Most tests below use the original Space action key; the "Action key" section covers
-    /// ⌥Space (the default) and the Option tap.
     func composer(voice: Bool = true, key: ActionKey = .space) -> (Composer, FakeEngine) {
         let engine = FakeEngine()
         return (Composer(engine: engine, voiceEnabled: voice, actionKey: key), engine)
     }
 
-    /// Composer in English mode.
     func english(key: ActionKey = .space) -> (Composer, FakeEngine) {
         let (c, e) = composer(key: key)
         c.setInputMode(.english)
         return (c, e)
     }
 
-    /// "@improve " picked from the palette ("@i", Tab), in English mode with `english`: what is typed
-    /// next is the sentence to improve.
     func improveDraft(key: ActionKey = .space, english: Bool = false) -> (Composer, FakeEngine) {
         let (c, e) = composer(key: key)
         if english { c.setInputMode(.english) }
@@ -42,7 +35,6 @@ struct ComposerTests {
         for ch in s { _ = c.handleKeyDown(k(String(ch))) }
     }
 
-    /// Draft "@improve 你好" with a request in flight (id 1).
     func translating() -> (Composer, FakeEngine) {
         let (c, e) = improveDraft()
         type("nihao", c)
@@ -59,13 +51,11 @@ struct ComposerTests {
         _ = c.handleKeyDown(tab)
         #expect(c.draft == "@translate ")
         _ = c.handleKeyDown(at)
-        // Inside @translate: @improve is offered (with the commands that fetch something), and "i" stays a letter.
         #expect(c.paletteMatches.contains(.improve) && !c.paletteMatches.contains(.question))
         type("i", c)
         #expect(c.draft == "@translate @i" && c.paletteMatches == [.improve])
         _ = c.handleKeyDown(tab)
         #expect(c.draft == "@translate @improve ")
-        // Once there, it isn't offered again.
         _ = c.handleKeyDown(at)
         #expect(!c.paletteMatches.contains(.improve) && !c.paletteMatches.contains(.translate))
     }
@@ -75,7 +65,6 @@ struct ComposerTests {
         c.typesResults = true
         _ = c.receive(Self.answer(["Hello."]), isFinal: true, id: 1)
         let effects = c.handleKeyDown(shiftEnterKey).effects
-        // The draft goes (nothing inserted at once), then the version is typed out.
         #expect(effects.contains(.typeOut("Hello.")) && !effects.contains(.commit("Hello.")))
         #expect(c.phase == .idle && c.draft.isEmpty)
     }
@@ -107,7 +96,7 @@ struct ComposerTests {
         #expect(commits(confirm).isEmpty)
         #expect(c.draft == "@improve 你好")
         #expect(c.markedText == "improve › 你好")
-        #expect(confirm.effects.contains(.showPanel))  // hint: Space translates
+        #expect(confirm.effects.contains(.showPanel))
         let translate = c.handleKeyDown(spaceKey)
         #expect(translate.effects == [.startConversion(input: "你好", id: 1), .updateMarkedText, .showPanel,
                                                       .commandUsed("improve")])
@@ -122,13 +111,13 @@ struct ComposerTests {
         type("jintian", c)
         #expect(c.markedText == "improve › 我jintian")
         #expect(c.markedCursor == 18)
-        _ = c.handleKeyDown(k("2"))  // pick 金天 by digit
+        _ = c.handleKeyDown(k("2"))
         #expect(c.draft == "@improve 我金天")
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.draft == "@improve 我金")
         _ = c.handleKeyDown(k(","))
         #expect(c.draft == "@improve 我金，")
-        _ = c.handleKeyDown(k("3"))  // engine ignores digits when idle: stays in the sentence
+        _ = c.handleKeyDown(k("3"))
         #expect(c.draft == "@improve 我金，3")
         let r = c.handleKeyDown(spaceKey)
         #expect(r.effects.first == .startConversion(input: "我金，3", id: 1))
@@ -149,7 +138,7 @@ struct ComposerTests {
         type("rq", c)
         #expect(commits(c.handleKeyDown(spaceKey)) == ["2026-10-06"] && c.phase == .idle)
         type("hi", c)
-        #expect(commits(c.choose(index: 0)) == ["👋"] && c.draft.isEmpty)  // mouse click
+        #expect(commits(c.choose(index: 0)) == ["👋"] && c.draft.isEmpty)
     }
 
     @Test func escapeDiscardsTheDraft() {
@@ -161,7 +150,6 @@ struct ComposerTests {
         #expect(c.markedText.isEmpty)
     }
 
-    /// Before the first version is all in, Space and ⏎ insert nothing; the original is always ready (⇧⏎).
     @Test func theOriginalIsReadyBeforeTheFirstVersion() {
         let (c, _) = translating()
         #expect(c.receive(Self.answer(["Hi th"], complete: false), isFinal: false, id: 1) == [.showPanel])
@@ -170,8 +158,6 @@ struct ComposerTests {
         #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["你好"])
     }
 
-    /// An AI command's conversation (0.7.8), with `@question`'s keys: the versions 1…n then `0` the original; digits pick,
-    /// ⇧⏎ inserts version 1, and so does ⏎ with nothing typed on the line (Space then inserts nothing).
     @Test func levelTwoChoices() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
@@ -197,19 +183,15 @@ struct ComposerTests {
     @Test func shiftReturnInsertsTheHighlightedRow() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
-        // ↓ from the line onto version 1, then version 2.
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)
         #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Hello."])
-        // The last row is the sentence as typed.
         let (d, _) = translating()
         _ = d.receive(final, isFinal: true, id: 1)
         for _ in 0..<4 { _ = d.handleKeyDown(downKey) }
         #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["你好"])
     }
 
-    /// Once the answer is in the continue line is selected, no row; ↓ moves onto version 1 and down the rows, past the last
-    /// back to the line; ↑ stops at the first (no wrapping round, as in `@question`).
     @Test func arrowsMoveBetweenTheLineAndTheRows() {
         let (c, _) = translating()
         _ = c.receive(final, isFinal: true, id: 1)
@@ -227,8 +209,6 @@ struct ComposerTests {
         #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["Hi there."])
     }
 
-    /// Versions are shown as the answer streams in (spec rule 8): the last one, still coming in, can't be picked, and no
-    /// digit picks until it's all in.
     @Test func versionsAppearAsTheyComeIn() {
         let (c, _) = translating()
         _ = c.receive(Self.answer(["Hi.", "Hell"], complete: false), isFinal: false, id: 1)
@@ -239,8 +219,6 @@ struct ComposerTests {
         #expect(c.phase == .choosing)
     }
 
-    /// Esc closes the conversation and leaves nothing in the field (0.7.8), while the answer comes in or once it's in.
-    /// ⌫ with nothing typed on the line still goes back to the draft, as from an `@question`'s first round.
     @Test func escapeClosesAndBackspaceReturnsToTheDraft() {
         for answered in [false, true] {
             let (c, _) = translating()
@@ -258,15 +236,13 @@ struct ComposerTests {
         #expect(e.phase == .drafting && e.draft == "@improve 你好")
     }
 
-    /// What is typed while the answer comes in goes on the continue line, not into the text sent (0.7.8: the sentence is
-    /// no longer continued); once the answer is in, ⏎ sends it as the next round's instruction.
     @Test func typingWhileTheAnswerComesInIsTheNextInstruction() {
         let (c, _) = translating()
         #expect(c.handleKeyDown(k("w")).effects == [.showPanel])
         type("o", c)
         _ = c.handleKeyDown(spaceKey)
         #expect(c.refineLine == "我" && c.draft == "@improve 你好" && c.phase == .translating(id: 1))
-        #expect(commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .translating(id: 1))  // it waits for the answer
+        #expect(commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .translating(id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
         let sent = c.handleKeyDown(enterKey).effects
         #expect(sent.contains {
@@ -277,15 +253,13 @@ struct ComposerTests {
 
     @Test func staleUpdatesAreIgnored() {
         let (c, _) = translating()
-        _ = c.handleKeyDown(backspaceKey)  // back to the draft (Esc would close)
-        _ = c.handleKeyDown(spaceKey)  // id 2
+        _ = c.handleKeyDown(backspaceKey)
+        _ = c.handleKeyDown(spaceKey)
         #expect(c.receive(final, isFinal: true, id: 1).isEmpty)
         #expect(c.fail("boom", id: 1).isEmpty)
         #expect(c.phase == .translating(id: 2))
     }
 
-    /// Round 1 failing (or bringing nothing) leaves the conversation up with what went wrong and the original to insert
-    /// (`0`); ⏎ asks again.
     @Test func failureKeepsTheOriginalAndReturnAsksAgain() {
         let (c, _) = translating()
         #expect(c.fail("超时", id: 1) == [.showPanel])
@@ -313,29 +287,25 @@ struct ComposerTests {
         #expect(commits(r) == ["ni"])
         #expect(r.contains(.notice("英")))
         #expect(e.ascii)
-        #expect(c.handleKeyDown(k("a")) == .passThrough)  // Latin letters go to the app
+        #expect(c.handleKeyDown(k("a")) == .passThrough)
 
-        // Shift used for a capital letter is not a toggle.
         _ = c.handleFlagsChanged(keyCode: VirtualKey.rightShift, modifiers: .shift, timestamp: 11)
         _ = c.handleKeyDown(k("A", mods: .shift))
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.rightShift, modifiers: [], timestamp: 11.1).isEmpty)
         #expect(e.ascii)
-        // Shift together with another modifier (e.g. ⌘⇧4) is not a toggle either.
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 12)
         _ = c.handleFlagsChanged(keyCode: 0x37, modifiers: [.shift, .command], timestamp: 12.05)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .command, timestamp: 12.1).isEmpty)
         #expect(e.ascii)
-        // Holding Shift (e.g. for a Shift-click selection) is not a toggle.
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 13)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 14).isEmpty)
         #expect(e.ascii)
 
-        // Nor is a quick Shift-click (the click never reaches the input method; the app is asked).
         var asked: TimeInterval?
         c.pointerUsedWithin = { asked = $0; return true }
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 14.5)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 14.7).isEmpty)
-        #expect(e.ascii && abs((asked ?? 0) - 0.2) < 0.001)  // since Shift went down
+        #expect(e.ascii && abs((asked ?? 0) - 0.2) < 0.001)
         c.pointerUsedWithin = { _ in false }
 
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 15)
@@ -349,8 +319,7 @@ struct ComposerTests {
         type("ni", c)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 10)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 10.1).isEmpty)
-        #expect(!e.ascii && c.engineState.isComposing)  // still pinyin, the letters still being typed
-        // Both on again: Shift switches.
+        #expect(!e.ascii && c.engineState.isComposing)
         c.inputLanguages = [.chinese, .english]
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 11)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 11.1).contains(.notice("英")))
@@ -386,7 +355,6 @@ struct ComposerTests {
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
         type("nihao", c)
-        // A command not run yet goes, nothing typed in (the owner, 2026-11-15: CommandDraftKeysTests).
         #expect(commits(c.commitAll()).isEmpty && c.draft.isEmpty)
         #expect(c.phase == .idle)
         #expect(!c.engineState.isComposing)
@@ -395,13 +363,12 @@ struct ComposerTests {
         type("wo", d)
         _ = d.handleKeyDown(spaceKey)
         type("ni", d)
-        #expect(commits(d.commitAsTyped()) == ["@improve 我ni"])  // a request refused in a known password field
+        #expect(commits(d.commitAsTyped()) == ["@improve 我ni"])
         #expect(d.markedText.isEmpty)
 
-        // A command that ran stops, nothing typed in (the integrator, 2026-11-15).
         let (t, _) = translating()
         #expect(t.commitAll() == [.cancelConversion, .hidePanel, .updateMarkedText])
-        let (p, _) = composer()  // pinyin alone: converted
+        let (p, _) = composer()
         type("nihao", p)
         #expect(commits(p.commitAll()) == ["你好"])
         let (idle, _) = composer()
@@ -415,7 +382,7 @@ struct ComposerTests {
         #expect(c.draft == "@improve 拟好")
         _ = c.handleKeyDown(spaceKey)
         _ = c.receive(final, isFinal: true, id: 1)
-        #expect(commits(c.choose(index: 2)) == ["Hey."])  // the conversation's rows: versions 1…3, then the original
+        #expect(commits(c.choose(index: 2)) == ["Hey."])
     }
 
     @Test func notReadyEngineLetsKeysThroughWithOneNotice() {
@@ -429,11 +396,8 @@ struct ComposerTests {
         #expect(c.handleKeyDown(k("W", mods: .capsLock)) == .passThrough)
     }
 
-    // MARK: - English drafts
-
     @Test func englishInACommandAndDoubleSpaceSendsIt() {
         let (c, _) = english()
-        // Without a command, Space and letters are the app's.
         #expect(c.handleKeyDown(spaceKey) == .passThrough && c.handleKeyDown(k("o")) == .passThrough)
         _ = c.handleKeyDown(at)
         type("i", c)
@@ -451,8 +415,6 @@ struct ComposerTests {
     }
 
     @Test func shortcutsDropAnEnglishCommandAndReachTheApp() {
-        // A command not run yet isn't typed in (the owner, 2026-11-15: CommandDraftKeysTests): ⌘A drops it and is the
-        // app's; ⌘⏎ runs it, as ⏎.
         let (c, _) = improveDraft(english: true)
         type("ok", c)
         let r = c.handleKeyDown(KeyEvent(keyCode: 0x00, characters: "a", modifiers: .command))
@@ -462,7 +424,6 @@ struct ComposerTests {
         type("ok", d)
         let run = d.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command))
         #expect(run.handled && commits(run).isEmpty && d.isLevelTwo)
-        // Editing keys stay with the command (Return runs it, Esc clears it); ← moves the cursor in its text.
         let editingKeys = [upKey, downKey, KeyEvent(keyCode: VirtualKey.tab, characters: "\t"),
                            KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")]
         for key in editingKeys {
@@ -475,7 +436,6 @@ struct ComposerTests {
     @Test func englishDraftEditing() {
         let (c, _) = improveDraft(english: true)
         type("caf", c)
-        // ⌥E is a dead key (no characters); the next key then types é.
         let dead = c.handleKeyDown(KeyEvent(keyCode: 0x0E, characters: "", charactersIgnoringModifiers: "e", modifiers: .option))
         #expect(dead.handled && commits(dead).isEmpty && c.draft == "@improve caf")
         _ = c.handleKeyDown(k("é"))
@@ -487,12 +447,11 @@ struct ComposerTests {
         type("okk", c)
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.draft == "@improve ok")
-        _ = c.handleKeyDown(k("é"))  // no librime key for it: still part of the sentence
+        _ = c.handleKeyDown(k("é"))
         _ = c.handleKeyDown(k("!", mods: .shift))
         #expect(c.draft == "@improve oké!")
         for _ in 0..<4 { _ = c.handleKeyDown(backspaceKey) }
         #expect(c.draft == "@improve " && c.phase == .drafting)
-        // Deleting into the command's name brings the list back (one @); Esc then leaves it as typed.
         _ = c.handleKeyDown(backspaceKey)
         #expect(c.paletteQuery == "improve" && c.paletteMatches == [.improve])
         #expect(commits(c.handleKeyDown(escKey)) == ["@improve"] && c.phase == .idle)
@@ -518,13 +477,9 @@ struct ComposerTests {
         #expect(!e.ascii)
         type("ni", c)
         c.setInputMode(.english)
-        #expect(!e.ascii)  // composing: left alone
+        #expect(!e.ascii)
     }
 
-    // MARK: - Voice
-
-    /// The voice key, fn (`ModifierRoles.mac`), down / up as modifier changes report it (fn's key code, the function flag
-    /// while it is down).
     func voiceKeyDown(_ c: Composer, at time: TimeInterval = 0) -> [Composer.Effect] {
         c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: .function, timestamp: time)
     }
@@ -533,7 +488,6 @@ struct ComposerTests {
         c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [], timestamp: time)
     }
 
-    /// Press and hold past the arming delay: dictation starts.
     func startDictation(_ c: Composer) -> [Composer.Effect] {
         #expect(voiceKeyDown(c) == [.armVoice(delay: Composer.voiceArmDelay)])
         return c.voiceHoldElapsed()
@@ -542,7 +496,7 @@ struct ComposerTests {
     @Test func holdingFnDictatesIntoTheDraft() {
         let (c, _) = improveDraft()
         #expect(voiceKeyDown(c) == [.armVoice(delay: Composer.voiceArmDelay)])
-        #expect(c.voice == .off && c.draft == "@improve ")  // nothing happens until the hold is confirmed
+        #expect(c.voice == .off && c.draft == "@improve ")
         #expect(c.voiceHoldElapsed() == [.updateMarkedText, .showPanel, .startVoice(id: 1, language: .chinese)])
         #expect(c.voice == .listening(id: 1, text: "") && c.isComposing && c.wantsPanel)
         #expect(c.voiceText("我今天", id: 1) == [.updateMarkedText, .showPanel])
@@ -555,43 +509,33 @@ struct ComposerTests {
     }
 
     @Test(MacTerms()) func tapsAndFnShortcutsNeverStartDictation() {
-        // A tap: released before the hold is confirmed. It says how to talk where macOS does nothing on fn
-        // (VoiceFnReviewTests has the others).
         let (c, _) = composer()
         c.fnKeyAction = { .nothing }
         _ = voiceKeyDown(c)
         #expect(voiceKeyUp(c) == [.notice("按住 fn 说话")])
         #expect(c.voiceHoldElapsed().isEmpty && c.voice == .off)
-        // fn-↑ (Page Up) with pinyin pending: a key with fn, no dictation; the pinyin stays as it is.
         let (d, _) = composer()
         type("zhongguo", d)
         _ = voiceKeyDown(d)
         _ = d.handleKeyDown(KeyEvent(keyCode: VirtualKey.pageUp, characters: "\u{F72C}"))
         #expect(d.voiceHoldElapsed().isEmpty && d.voice == .off && d.engineState.isComposing && d.draft.isEmpty)
-        // Another modifier joining in (fn⇧, fn⌘) is no hold on its own.
         let (e, _) = composer()
         _ = voiceKeyDown(e)
         _ = e.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.function, .shift, .leftShift], timestamp: 0)
         #expect(e.voiceHoldElapsed().isEmpty)
-        // The key is no longer down when the timer fires (its release went unseen).
         let (f, _) = composer()
         _ = voiceKeyDown(f)
         #expect(f.voiceHoldElapsed(stillHeld: false).isEmpty && f.voice == .off)
-        // fn while ⌘ is held is not a hold on its own.
         let (g, _) = composer()
         _ = g.handleFlagsChanged(keyCode: VirtualKey.rightCommand, modifiers: [.command, .rightCommand], timestamp: 0)
         let both = g.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [.command, .rightCommand, .function], timestamp: 0)
         #expect(both.isEmpty && g.voiceHoldElapsed().isEmpty)
-        // ⌘, the right one too, is a plain ⌘ (the owner, 2026-12-01): held alone, it never dictates and its release says
-        // nothing.
         for (code, side) in [(VirtualKey.rightCommand, Modifiers.rightCommand), (VirtualKey.leftCommand, .leftCommand)] {
             let (h, _) = composer()
             #expect(h.handleFlagsChanged(keyCode: code, modifiers: [.command, side], timestamp: 0).isEmpty)
             #expect(h.voiceHoldElapsed().isEmpty && h.handleFlagsChanged(keyCode: code, modifiers: [], timestamp: 1).isEmpty)
             #expect(h.voice == .off)
         }
-        // A key the input method never saw (fn-F or fn-A taken by the system), or a click: no dictation when the hold is
-        // up, and no hint when the key is let go.
         for used in [(key: true, pointer: false), (key: false, pointer: true)] {
             let (m, _) = composer()
             (m.keyPressedWithin, m.pointerUsedWithin) = ({ _ in used.key }, { _ in used.pointer })
@@ -607,8 +551,6 @@ struct ComposerTests {
     }
 
     @Test func aShortcutOrAClickWhileRecordingDropsWhatWasRecorded() {
-        // A key the input method never saw (a fn shortcut the system took) or a click after dictation started: at the
-        // release nothing is recorded, nothing goes in.
         for used in [(key: true, pointer: false), (key: false, pointer: true)] {
             let (c, _) = composer()
             _ = voiceKeyDown(c, at: 1)
@@ -617,7 +559,6 @@ struct ComposerTests {
             #expect(voiceKeyUp(c, at: 3).first == .cancelVoice(id: 1))
             #expect(c.voice == .off && c.draft.isEmpty && c.markedText.isEmpty)
         }
-        // Held alone throughout: what was heard goes in.
         let (d, _) = composer()
         _ = voiceKeyDown(d, at: 1)
         _ = d.voiceHoldElapsed(now: 1.5)
@@ -625,24 +566,20 @@ struct ComposerTests {
     }
 
     @Test func thePointerMovedWhileTheKeyIsHeldStartsNoDictation() {
-        // Aiming a click: the pointer moves while fn is down.
         let (c, _) = composer()
         _ = voiceKeyDown(c, at: 1)
         var lookedBack: TimeInterval?
         #expect(c.voiceHoldElapsed(now: 1.5, pointerMoved: { lookedBack = $0; return true }).isEmpty && c.voice == .off)
         #expect(lookedBack == 0.5, "since the key went down")
-        // Long enough to aim a click or reach a key: dictation waits most of half a second.
         #expect(Composer.voiceArmDelay >= 0.4)
     }
 
     @Test func aMissedReleaseStillStopsTheRecording() {
-        // ⌘ goes down during dictation, fn is released, then ⌘.
         let (c, _) = composer()
         _ = startDictation(c)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.leftCommand, modifiers: [.command, .leftCommand, .function], timestamp: 0).isEmpty)
         #expect(c.handleFlagsChanged(keyCode: VirtualKey.function, modifiers: [.command, .leftCommand], timestamp: 0)
                 == [.stopVoice(id: 1), .showPanel])
-        // The release itself was never delivered: the next modifier change without fn ends it.
         let (d, _) = composer()
         _ = startDictation(d)
         #expect(d.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0)
@@ -660,7 +597,7 @@ struct ComposerTests {
         #expect(d.handleKeyDown(escKey) == .consumed([.cancelVoice(id: 1), .updateMarkedText, .hidePanel]))
         let (o, _) = composer()
         _ = startDictation(o)
-        let chord = o.handleKeyDown(k("c", mods: .command))  // a ⌘ shortcut with nothing pending reaches the app
+        let chord = o.handleKeyDown(k("c", mods: .command))
         #expect(!chord.handled && chord.effects.first == .cancelVoice(id: 1))
     }
 
@@ -690,7 +627,6 @@ struct ComposerTests {
         _ = c.voiceFinished("this is a blocker bug", id: 1)
         #expect(c.draft == "@improve ok this is a blocker bug" && c.isLatinDraft && c.spaceActs)
         #expect(c.handleKeyDown(spaceKey).effects.first == .startConversion(input: "ok this is a blocker bug", id: 1))
-        // Typing right after an English transcript gets a separating space.
         let (d, _) = improveDraft(english: true)
         _ = startDictation(d)
         _ = voiceKeyUp(d)
@@ -710,7 +646,6 @@ struct ComposerTests {
         let (t, _) = translating()
         #expect(startDictation(t).prefix(1) == [.cancelConversion])
         #expect(!t.isLevelTwo && t.draft == "@improve 你好" && t.voice == .listening(id: 1, text: ""))
-        // Without a command the pinyin goes in first, then what is said.
         let (p, _) = composer()
         type("nihao", p)
         #expect(commits(startDictation(p)) == ["你好"] && p.draft.isEmpty)
@@ -729,7 +664,7 @@ struct ComposerTests {
         #expect(voiceKeyDown(c).isEmpty && c.voiceHoldElapsed().isEmpty && c.voice == .off)
         let (n, _) = composer()
         n.engine = nil
-        #expect(voiceKeyDown(n).isEmpty)  // dictionaries not ready: no dictation either
+        #expect(voiceKeyDown(n).isEmpty)
         let (d, _) = composer()
         _ = startDictation(d)
         _ = voiceKeyUp(d)
@@ -751,7 +686,6 @@ struct ComposerTests {
         _ = c.voiceText("今天", id: 1)
         #expect(c.commitAll() == [.cancelVoice(id: 1), .hidePanel, .commit("今天")])
         #expect(c.voice == .off && c.phase == .idle)
-        // Heard into a command not run yet: it goes with the command, nothing typed in (the owner, 2026-11-15).
         let (d, _) = improveDraft()
         type("wo", d)
         _ = d.handleKeyDown(spaceKey)
@@ -764,17 +698,14 @@ struct ComposerTests {
     @Test func shiftSpaceInAnEnglishDraftIsASpace() {
         let (c, _) = improveDraft(english: true)
         _ = c.handleKeyDown(k("I", mods: .shift))
-        let r = c.handleKeyDown(shiftSpace)  // Shift still down from the capital
+        let r = c.handleKeyDown(shiftSpace)
         #expect(r.handled && c.draft == "@improve I ")
-        // Nothing pending: the app's space, in English and in Chinese mode.
         let (d, _) = english()
         #expect(d.handleKeyDown(shiftSpace) == .passThrough)
         let (z, _) = composer()
         #expect(z.handleKeyDown(shiftSpace) == .passThrough && z.phase == .idle)
     }
 
-    /// ⇧Space does exactly what Space does, whatever is pending and with every action key, and
-    /// librime never gets Shift+space (a schema may bind it, e.g. to full-width).
     @Test func shiftSpaceIsSpace() {
         func improve(_ c: Composer, _ text: String) {
             _ = c.handleKeyDown(at)
@@ -818,7 +749,6 @@ struct ComposerTests {
         }
     }
 
-    /// A version that only repeats the original, or another version, in other punctuation is hidden (spec rule 10).
     @Test func versionsRepeatingTheOriginalAreHidden() {
         let (c, _) = translating()
         _ = c.receive(Self.answer(["你好。", "你好呀！", "你好呀。"]), isFinal: true, id: 1)
@@ -826,18 +756,14 @@ struct ComposerTests {
         #expect(c.choices.map(\.label) == ["1", "0"])
         let (d, _) = translating()
         _ = d.receive(Self.answer(["你好。"]), isFinal: true, id: 1)
-        #expect(d.phase == .choosing && d.choices.map(\.kind) == [.original])  // the model said it's fine as typed
+        #expect(d.phase == .choosing && d.choices.map(\.kind) == [.original])
     }
 
-    // MARK: - Action key
-
-    /// Left or right Option going down or up, as modifier changes report it (device bit included).
     func option(_ c: Composer, right: Bool = false, down: Bool, at time: Double) -> [Composer.Effect] {
         c.handleFlagsChanged(keyCode: right ? VirtualKey.rightOption : VirtualKey.leftOption,
                              modifiers: down ? [.option, right ? .rightOption : .leftOption] : [], timestamp: time)
     }
 
-    /// An Option key pressed and released on its own; returns what the release does.
     func tapOption(_ c: Composer, right: Bool = false, at time: Double = 1) -> [Composer.Effect] {
         _ = option(c, right: right, down: true, at: time)
         return option(c, right: right, down: false, at: time + 0.1)
@@ -847,7 +773,6 @@ struct ComposerTests {
         effects.contains { if case .startConversion = $0 { return true } else { return false } }
     }
 
-    /// Presses the action key `c` is set to; returns what it does.
     @discardableResult
     func act(_ c: Composer) -> [Composer.Effect] {
         switch c.actionKey {
@@ -865,7 +790,6 @@ struct ComposerTests {
     }
 
     @Test func aRecordedActionKey() throws {
-        // ⌃⏎ recorded: it runs the command; plain letters need ⌃, ⌥ or ⌘; Return, Space, ⌥Space keep their own handling.
         let control = try #require(ActionKey.recorded(keyCode: VirtualKey.returnKey, modifiers: .control, name: "⌃⏎"))
         #expect(control == .shortcut(KeyShortcut(keyCode: VirtualKey.returnKey, modifiers: .control, name: "⌃⏎")))
         #expect(ActionKey.recorded(keyCode: 0x26, modifiers: [], name: "J") == nil)
@@ -875,11 +799,9 @@ struct ComposerTests {
         #expect(ActionKey.recorded(keyCode: VirtualKey.returnKey, modifiers: [], name: "⏎") == .enter)
         #expect(ActionKey.recorded(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space") == .optionSpace)
         #expect(ActionKey.recorded(keyCode: VirtualKey.escape, modifiers: [], name: "⎋") == nil)
-        // In the config: a name for the built-in keys, an object for a recorded one.
         let data = try JSONEncoder().encode(control)
         #expect(try JSONDecoder().decode(ActionKey.self, from: data) == control)
         #expect(try JSONDecoder().decode(ActionKey.self, from: Data(#""optionTap""#.utf8)) == .optionTap)
-        // It runs an @ command.
         let (c, _) = improveDraft()
         c.actionKey = control
         type("nihao", c)
@@ -891,15 +813,13 @@ struct ComposerTests {
         type("nihao", c)
         #expect(commits(c.handleKeyDown(spaceKey)) == ["你好"] && c.draft.isEmpty && c.phase == .idle)
         type("nihao", c)
-        let raw = c.handleKeyDown(enterKey)  // Return while composing: the letters as typed, no AI
+        let raw = c.handleKeyDown(enterKey)
         #expect(commits(raw) == ["nihao"] && !raw.effects.contains { if case .startConversion = $0 { return true } else { return false } })
-        #expect(c.handleKeyDown(enterKey) == .passThrough)  // nothing pending: the app's Return
+        #expect(c.handleKeyDown(enterKey) == .passThrough)
         #expect(tapOption(c).isEmpty)
-        // English letters and ⇧Space go straight to the app.
         e.ascii = true
         c.refreshEngineState()
         #expect(c.handleKeyDown(k("o")) == .passThrough && c.handleKeyDown(shiftSpace) == .passThrough)
-        // Dictation inserts what was said.
         let (d, _) = composer(key: .enter)
         _ = startDictation(d)
         _ = voiceKeyUp(d)
@@ -910,13 +830,12 @@ struct ComposerTests {
         let (c, _) = composer(key: .enter)
         _ = c.handleKeyDown(at)
         type("q", c)
-        _ = c.handleKeyDown(enterKey)  // picks @question
+        _ = c.handleKeyDown(enterKey)
         type("nihao", c)
-        #expect(c.markedText == "question › nihao" && c.draft == "@question ")  // shown without its "@"; nihao is pinyin
+        #expect(c.markedText == "question › nihao" && c.draft == "@question ")
         #expect(c.handleKeyDown(enterKey).effects.first == .startCommand(.question, input: "你好", id: 1))
         _ = c.receive(ConversionResult(versions: [CandidateLine("你好是问候语。")]), isFinal: true, id: 1)
-        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["你好是问候语。"])  // ⇧⏎ inserts an answer (0.7.3)
-        // @improve is the translation; dictation fills a command.
+        #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["你好是问候语。"])
         let (i, _) = composer(key: .enter)
         _ = i.handleKeyDown(at)
         type("i", i)
@@ -928,8 +847,6 @@ struct ComposerTests {
         #expect(i.handleKeyDown(enterKey).effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
     }
 
-    /// Without an @ command nothing is ever sent, whatever the action key: picks and Return go into
-    /// the text, the action key does nothing, and English and dictation go straight in.
     @Test func aPlainSentenceAndReturnNeverStartAConversion() {
         func sends(_ effects: [Composer.Effect]) -> Bool {
             effects.contains {
@@ -953,9 +870,9 @@ struct ComposerTests {
             }
             _ = press(k(","))
             type("nihao", c)
-            _ = press(enterKey)  // the letters as typed
-            #expect(press(enterKey) == .passThrough, "\(key)")  // nothing pending: the app's Return
-            #expect(act(c).isEmpty, "\(key)")  // nothing to run
+            _ = press(enterKey)
+            #expect(press(enterKey) == .passThrough, "\(key)")
+            #expect(act(c).isEmpty, "\(key)")
             e.ascii = true
             c.refreshEngineState()
             #expect(press(k("o")) == .passThrough && press(enterKey) == .passThrough, "\(key)")
@@ -973,12 +890,9 @@ struct ComposerTests {
     let shiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
 
     @Test func returnRunsTheAction() {
-        // On pinyin still being typed (converted first), and on a draft.
         let (c, _) = improveDraft(key: .enter)
         type("nihao", c)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 1))
-        // In the conversation it sends what is typed on the line (with nothing typed, it inserts version 1, as ⇧⏎
-        // does); after a failure it asks again.
         _ = c.receive(final, isFinal: true, id: 1)
         #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."] && c.phase == .idle)
         let (d, _) = improveDraft(key: .enter)
@@ -987,12 +901,10 @@ struct ComposerTests {
         _ = d.handleKeyDown(enterKey)
         _ = d.fail("超时", id: 1)
         #expect(d.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 2))
-        #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["你好"])  // still coming in: the original is always ready
-        // An English draft is polished too.
+        #expect(commits(d.handleKeyDown(shiftEnterKey)) == ["你好"])
         let (e, _) = improveDraft(key: .enter, english: true)
         type("ok", e)
         #expect(e.handleKeyDown(enterKey).effects.first == .startConversion(input: "ok", id: 1))
-        // Nothing pending: Return is the app's.
         let (idle, _) = composer(key: .enter)
         #expect(idle.handleKeyDown(enterKey) == .passThrough)
     }
@@ -1002,12 +914,10 @@ struct ComposerTests {
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         #expect(commits(c.handleKeyDown(shiftReturn)) == ["@improve 你好"] && c.phase == .idle)
-        // An English command too (the key itself is used up).
         let (e, _) = improveDraft(key: .enter, english: true)
         type("ok", e)
         let r = e.handleKeyDown(shiftReturn)
         #expect(r.handled && commits(r) == ["@improve ok"])
-        // With another action key, @ commands run on Return anyway.
         let (q, _) = composer(key: .optionTap)
         _ = q.handleKeyDown(at)
         type("q", q)
@@ -1017,8 +927,6 @@ struct ComposerTests {
     }
 
     @Test func returnWhileDictatingSendsOnceRecognized() {
-        // fn is still down: Return arrives with no modifier (a key down never carries fn), or as the keypad's Enter
-        // (fn-Return on a laptop).
         for code in [VirtualKey.returnKey, VirtualKey.keypadEnter] {
             let (c, _) = improveDraft(key: .enter)
             _ = startDictation(c)
@@ -1027,7 +935,6 @@ struct ComposerTests {
             #expect(c.handleKeyDown(fnReturn) == .consumed([.stopVoice(id: 1), .showPanel]) && c.actsAfterVoice)
             #expect(c.voiceFinished("你好吗", id: 1).first == .startConversion(input: "你好吗", id: 1))
         }
-        // ⌘⏎ on a command not run yet is ⏎ (Composer+CommandDraft.swift), fn held or not.
         let (d, _) = improveDraft(key: .enter)
         _ = startDictation(d)
         let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
@@ -1056,10 +963,10 @@ struct ComposerTests {
     @Test func optionSpaceActsAndSpaceStaysASpace() {
         let (c, _) = improveDraft(key: .optionSpace)
         type("nihao", c)
-        _ = c.handleKeyDown(spaceKey)  // picks 你好
+        _ = c.handleKeyDown(spaceKey)
         #expect(c.draft == "@improve 你好" && !c.spaceActs)
         let r = c.handleKeyDown(spaceKey)
-        #expect(r.handled && commits(r).isEmpty && c.draft == "@improve 你好 " && c.phase == .drafting)  // just a space
+        #expect(r.handled && commits(r).isEmpty && c.draft == "@improve 你好 " && c.phase == .drafting)
         #expect(c.handleKeyDown(optionSpace).effects == [.startConversion(input: "你好", id: 1), .updateMarkedText, .showPanel,
                                                       .commandUsed("improve")])
         #expect(c.phase == .translating(id: 1))
@@ -1070,12 +977,10 @@ struct ComposerTests {
         type("nihao", c)
         #expect(c.handleKeyDown(optionSpace).effects.first == .startConversion(input: "你好", id: 1))
         #expect(c.draft == "@improve 你好" && !c.engineState.isComposing)
-        // A long input can take several picks (我, then 今天), like pressing Space until it's done.
         let (d, _) = improveDraft(key: .optionSpace)
         type("wojintian", d)
         #expect(d.engineState.candidates.first?.text == "我")
         #expect(d.handleKeyDown(optionSpace).effects.first == .startConversion(input: "我今天", id: 1))
-        // Words already picked stay; the highlighted candidate is the one taken.
         let (e, _) = improveDraft(key: .optionSpace)
         type("wo", e)
         _ = e.handleKeyDown(spaceKey)
@@ -1089,13 +994,11 @@ struct ComposerTests {
         #expect(c.handleKeyDown(optionSpace) == .passThrough)
     }
 
-    /// In the conversation the action key is ⏎: it sends what is typed on the line (nothing typed: it inserts version 1,
-    /// as ⇧⏎ does), and after a failure asks again.
     @Test func optionSpaceInTheConversationIsReturn() {
         let (c, _) = improveDraft(key: .optionSpace)
         type("nihao", c)
         _ = c.handleKeyDown(optionSpace)
-        #expect(commits(c.handleKeyDown(optionSpace)).isEmpty && c.phase == .translating(id: 1))  // the answer goes on
+        #expect(commits(c.handleKeyDown(optionSpace)).isEmpty && c.phase == .translating(id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
@@ -1110,7 +1013,7 @@ struct ComposerTests {
         type("nihao", d)
         _ = d.handleKeyDown(optionSpace)
         _ = d.fail("超时", id: 1)
-        #expect(d.handleKeyDown(optionSpace).effects.first == .startConversion(input: "你好", id: 2))  // retry
+        #expect(d.handleKeyDown(optionSpace).effects.first == .startConversion(input: "你好", id: 2))
     }
 
     @Test func optionSpaceInAnEnglishDraft() {
@@ -1118,7 +1021,7 @@ struct ComposerTests {
         type("ok", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(spaceKey)
-        #expect(c.draft == "@improve ok  " && c.isLatinDraft && c.phase == .drafting)  // no double-Space trigger
+        #expect(c.draft == "@improve ok  " && c.isLatinDraft && c.phase == .drafting)
         #expect(c.handleKeyDown(optionSpace).effects.first == .startConversion(input: "ok", id: 1))
     }
 
@@ -1129,7 +1032,6 @@ struct ComposerTests {
             _ = c.handleKeyDown(spaceKey)
             #expect(c.spaceActs == (key == .space), "\(key)")
         }
-        // With the Space key, ⌥Space is an ordinary key (it types a no-break space).
         let (s, _) = improveDraft(key: .space)
         type("nihao", s)
         _ = s.handleKeyDown(spaceKey)
@@ -1138,12 +1040,10 @@ struct ComposerTests {
 
     @Test func optionTapActs() {
         let (c, _) = improveDraft(key: .optionTap)
-        type("nihao", c)  // pending pinyin is converted first
+        type("nihao", c)
         #expect(tapOption(c).first == .startConversion(input: "你好", id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
-        // In the conversation a tap is ⏎: with nothing typed on the line it inserts version 1, as ⇧⏎ does.
         #expect(commits(tapOption(c, at: 5)) == ["Hi there."] && c.phase == .idle)
-        // Space in the draft is a space, ⌥Space is not special; a tap of right ⌥ also sends (it never dictates).
         let (d, _) = improveDraft(key: .optionTap)
         type("nihao", d)
         _ = d.handleKeyDown(spaceKey)
@@ -1157,33 +1057,26 @@ struct ComposerTests {
     @Test(MacTerms()) func whatIsNotAnOptionTap() {
         let (c, _) = improveDraft(key: .optionTap)
         type("nihao", c)
-        // An ⌥-click or ⌥-drag.
         c.pointerUsedWithin = { _ in true }
         #expect(tapOption(c).isEmpty)
         c.pointerUsedWithin = { _ in false }
-        // Held too long.
         _ = option(c, down: true, at: 1)
         #expect(option(c, down: false, at: 2).isEmpty)
-        // An ⌥ shortcut: a key in between (⌥←).
         _ = option(c, down: true, at: 3)
         _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .option))
         #expect(option(c, down: false, at: 3.1).isEmpty)
-        // Another modifier in between (⌥⇧).
         _ = option(c, down: true, at: 4)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.option, .leftOption, .shift], timestamp: 4.03)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [.option, .leftOption], timestamp: 4.06)
         #expect(option(c, down: false, at: 4.1).isEmpty)
-        // Both Option keys.
         _ = option(c, down: true, at: 5)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .leftOption, .rightOption], timestamp: 5.03)
         _ = c.handleFlagsChanged(keyCode: VirtualKey.rightOption, modifiers: [.option, .leftOption], timestamp: 5.06)
         #expect(option(c, down: false, at: 5.1).isEmpty)
         #expect(c.phase == .drafting && c.engineState.isComposing)
-        // Nothing pending: neither ⌥ does anything (the voice hint is fn's).
         let (d, _) = composer(key: .optionTap)
         #expect(tapOption(d).isEmpty)
         #expect(tapOption(d, right: true).isEmpty)
-        // With the other action keys a tap does nothing.
         for key in [ActionKey.optionSpace, .space] {
             let (e, _) = improveDraft(key: key)
             type("nihao", e)
@@ -1192,8 +1085,6 @@ struct ComposerTests {
     }
 
     @Test func actionKeyDuringDictationSendsOnceTheTranscriptIsFinal() {
-        // The action key while still holding the voice key: the recording stops; the sentence goes with the final
-        // transcript. (⌥Space here as the composer takes it; on the Mac, fn held, Return is the one to press.)
         let (c, _) = improveDraft(key: .optionSpace)
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
@@ -1201,18 +1092,16 @@ struct ComposerTests {
         _ = c.voiceText("今天", id: 1)
         #expect(c.handleKeyDown(optionSpace) == .consumed([.stopVoice(id: 1), .showPanel]))
         #expect(c.voice == .finishing(id: 1, text: "今天") && c.actsAfterVoice)
-        #expect(voiceKeyUp(c).isEmpty)  // releasing the key afterwards changes nothing
+        #expect(voiceKeyUp(c).isEmpty)
         #expect(c.voiceFinished("今天有点不舒服", id: 1).first == .startConversion(input: "我今天有点不舒服", id: 1))
         #expect(c.phase == .translating(id: 1) && !c.actsAfterVoice)
 
-        // Released first, then an Option tap while the transcript is still being finished.
         let (d, _) = improveDraft(key: .optionTap)
         _ = startDictation(d)
         _ = voiceKeyUp(d)
         #expect(tapOption(d, at: 3) == [.showPanel] && d.actsAfterVoice)
         #expect(d.voiceFinished("你好", id: 1).first == .startConversion(input: "你好", id: 1))
 
-        // Another key before the transcript arrives: nothing is sent, the key continues the sentence.
         let (e, _) = improveDraft(key: .optionSpace)
         _ = startDictation(e)
         _ = e.voiceText("你好", id: 1)
@@ -1220,7 +1109,6 @@ struct ComposerTests {
         #expect(!startsConversion(e.handleKeyDown(k("m")).effects))
         #expect(e.draft == "@improve 你好" && e.markedText == "improve › 你好m" && !e.actsAfterVoice)
 
-        // Esc, a failure or nothing heard: nothing is sent.
         let (f, _) = improveDraft(key: .optionSpace)
         _ = startDictation(f)
         _ = f.handleKeyDown(optionSpace)
@@ -1234,12 +1122,9 @@ struct ComposerTests {
         #expect(f.voiceFinished(" ", id: 3).last == .notice("没听清，再说一次") && f.draft == "@improve ")
     }
 
-    // MARK: - @ commands
-
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
 
-    /// A composer (action key: a tap of ⌥) with "@" typed.
     func palette(_ query: String = "", english: Bool = false) -> (Composer, FakeEngine) {
         let (c, e) = composer(key: .optionTap)
         if english { c.setInputMode(.english) }
@@ -1253,17 +1138,14 @@ struct ComposerTests {
         #expect(c.handleKeyDown(at) == .consumed([.updateMarkedText, .showPanel]))
         #expect(c.draft == "@" && c.markedText == "@" && c.paletteQuery == "" && c.wantsPanel)
         #expect(Array(c.paletteVisible) == [.improve, .translate, .question, .agent, .open] && c.paletteMatches.count == 14)
-        // One @: the letters right after the key are composed as pinyin and searched as names at once.
         type("q", c)
         #expect(c.paletteMatches == [.question] && c.markedText == "q" && c.draft == "@" && c.engineState.preedit == "q")
         #expect(c.oneAtRows.first == .command(.question))
         #expect(c.handleKeyDown(tab).effects == [.updateMarkedText, .showPanel])
         #expect(c.draft == "@question " && c.paletteQuery == nil && c.draftCommand == .question)
-        // The action key picks too; the whole name and Space write it, as "@name "; ↑↓ move the highlight.
         let (s, _) = palette("agent")
         _ = s.handleKeyDown(spaceKey)
         #expect(s.draft == "@agent ")
-        // A space after a part of a name is a space, and a digit is text (one @): neither picks a command.
         let (p, _) = palette("ag", english: true)
         _ = p.handleKeyDown(spaceKey)
         #expect(p.draft == "@ag " && p.draftCommand == nil)
@@ -1278,7 +1160,7 @@ struct ComposerTests {
         #expect(a.oneAtHighlighted == 1)
         _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
-        #expect(a.oneAtHighlighted == 13 && a.oneAtFirstVisible == 7)  // around to the last, scrolled to it
+        #expect(a.oneAtHighlighted == 13 && a.oneAtFirstVisible == 7)
         _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
@@ -1288,27 +1170,22 @@ struct ComposerTests {
     }
 
     @Test func atMentionsStillReachTheApp() {
-        // A letter no command starts with is one @'s text (pinyin as usual); a mention is the name then Esc, which puts
-        // it in as typed, the "@" with it.
         let (c, e) = palette()
         let r = c.handleKeyDown(k("z"))
         #expect(commits(r).isEmpty && r.handled && e.input == "z" && c.draft == "@")
         #expect(commits(c.handleKeyDown(escKey)) == ["@z"] && c.draft.isEmpty && e.input.isEmpty)
-        // In English mode the letters stay in the text as typed, and go in with Esc.
         let (d, _) = palette("ag", english: true)
         let r2 = d.handleKeyDown(k("x"))
         #expect(commits(r2).isEmpty && r2.handled && d.draft == "@agx")
         #expect(commits(d.handleKeyDown(escKey)) == ["@agx"] && d.draft.isEmpty)
         let (o, _) = palette(english: true)
-        let r3 = o.handleKeyDown(k("w"))  // in no command's name ("j" is in @js, "k" in @tasks)
+        let r3 = o.handleKeyDown(k("w"))
         #expect(commits(r3).isEmpty && o.draft == "@w")
         #expect(commits(o.handleKeyDown(escKey)) == ["@w"])
-        // "@ " is just an at sign and a space; Return picks the highlighted command, after "@" alone too (the first); Esc
-        // leaves "@…" as typed; ⌫ removes it.
         let (s, _) = palette()
         #expect(commits(s.handleKeyDown(spaceKey)) == ["@"])
         let (n, _) = palette("que")
-        #expect(commits(n.handleKeyDown(enterKey)).isEmpty && n.draft == "@question ")  // Return picks, like Tab
+        #expect(commits(n.handleKeyDown(enterKey)).isEmpty && n.draft == "@question ")
         let (lone, _) = palette()
         let first = lone.oneAtRows.first?.command?.name ?? "-"
         #expect(commits(lone.handleKeyDown(enterKey)).isEmpty && lone.draft == "@\(first) ", "\(lone.draft)")
@@ -1318,8 +1195,6 @@ struct ComposerTests {
         _ = b.handleKeyDown(backspaceKey)
         #expect(b.draft == "@")
         #expect(b.handleKeyDown(backspaceKey).effects == [.updateMarkedText, .hidePanel] && b.phase == .idle)
-        // "@" inside a command offers the commands that run in a text (@js); a letter none of them
-        // starts with leaves the "@" as text (a mention). After words already inserted it opens the commands.
         let (m, me) = improveDraft(key: .optionTap)
         type("nihao", m)
         _ = m.handleKeyDown(spaceKey)
@@ -1327,8 +1202,6 @@ struct ComposerTests {
         #expect(m.draft == "@improve 你好@" && m.paletteQuery == "")
         type("x", m)
         #expect(m.draft == "@improve 你好@" && m.paletteQuery == nil && me.input == "x")
-        // A name after "@" in Chinese mode (「@lisi」 for @李四): the letters are pinyin after the "@"; picked, then Esc,
-        // the name goes in with the "@".
         let (name, ne) = palette("l")
         #expect(name.paletteQuery == "l")
         #expect(commits(name.handleKeyDown(k("i")).effects).isEmpty)
@@ -1337,7 +1210,6 @@ struct ComposerTests {
         ne.dictionary["lisi"] = ["李四"]
         _ = name.handleKeyDown(spaceKey)
         #expect(name.draft == "@李四" && commits(name.handleKeyDown(escKey)) == ["@李四"])
-        // In English mode it stays "@li…" as typed.
         let (en, _) = palette("l", english: true)
         #expect(commits(en.handleKeyDown(k("i")).effects).isEmpty && en.draft == "@li")
         #expect(commits(en.handleKeyDown(escKey)) == ["@li"])
@@ -1357,14 +1229,13 @@ struct ComposerTests {
         #expect(send("q", "nihao").1.first == .startCommand(.question, input: "你好", id: 1))
         let (claude, terminal) = send("ag", "nihao")
         #expect(terminal.contains(.runInTerminal(prompt: "你好")) && commits(terminal).isEmpty)
-        #expect(claude.phase == .idle && claude.markedText.isEmpty && !claude.isLevelTwo)  // the session has its own window
+        #expect(claude.phase == .idle && claude.markedText.isEmpty && !claude.isLevelTwo)
         let (open, search) = send("o", "nihao")
-        #expect(search.first == .search(query: "nihao", id: 1))  // @open takes letters as typed (file names, paths)
+        #expect(search.first == .search(query: "nihao", id: 1))
         #expect(open.engineState.isAsciiMode)
-        #expect(send("i", "nihao").1.first == .startConversion(input: "你好", id: 1))  // @improve: the default
+        #expect(send("i", "nihao").1.first == .startConversion(input: "你好", id: 1))
         let (marked, _) = send("q", "nihao")
         #expect(marked.markedText == "question › 你好" && marked.activeCommand == .question)
-        // Nothing after the command: a hint, no request, the clipboard not read.
         let (e, _) = palette("q")
         _ = e.handleKeyDown(tab)
         #expect(tapOption(e) == [.notice("在命令后面写上内容")] && !e.isLevelTwo)
@@ -1383,13 +1254,10 @@ struct ComposerTests {
             _ = c.handleKeyDown(tab)
             return c
         }
-        // The palette offers them after the built-in ones.
         let (p, _) = composer(key: .optionTap)
         p.commands = catalog
         _ = p.handleKeyDown(at)
-        // At most five: the first built-in ones (nothing used yet).
         #expect(p.paletteVisible.map(\.name) == ["improve", "translate", "question", "agent", "open"])
-        // @python: code is typed as letters, the program runs, and Chinese comes back after.
         let py = start("pyt")
         #expect(py.draft == "@python " && py.engineState.isAsciiMode)
         type("print(1)", py)
@@ -1398,13 +1266,11 @@ struct ComposerTests {
         #expect(py.receive(ConversionResult(versions: [CandidateLine("1")]), isFinal: true, id: 1) == [.showPanel])
         #expect(py.choices.map(\.kind) == [.original, .answer] && py.highlighted == 1)
         #expect(commits(py.handleKeyDown(spaceKey)) == ["1"] && !py.engineState.isAsciiMode)
-        // A prompt command goes to the model like @question, typed in pinyin.
-        let r = start("resp")  // "r" alone is @reply first, "res" @respond
+        let r = start("resp")
         #expect(!r.engineState.isAsciiMode)
         type("nihao", r)
         #expect(tapOption(r, at: 5).first == .startCommand(catalog.first { $0.name == "respond" }!, input: "你好", id: 1))
-        // A terminal command starts its window with the text as one argument; nothing is inserted.
-        let t = start("sh")  // "s" alone is @settings first
+        let t = start("sh")
         type("ls", t)
         let terminal = tapOption(t, at: 5)
         #expect(terminal.contains(.launchInTerminal(argv: ["zsh", "-c", "ls"])) && commits(terminal).isEmpty && !t.isLevelTwo)
@@ -1419,21 +1285,19 @@ struct ComposerTests {
         let respond = CustomCommand(name: "respond", type: .prompt, prompt: "Write a reply.")
         #expect(Command.catalog([python, respond]).map(\.program)
             == [nil, nil, nil, "claude", nil, nil, nil, nil, nil, nil, nil, "/System/Applications/Messages.app", nil, nil,
-                "python3", nil])  // a run command needs its argv[0] (Settings' example @py: python3)
+                "python3", nil])
     }
 
     @Test func theListPutsWhatIsRunMostFirst() {
         let catalog = Command.catalog(["respond", "sh"].map { CustomCommand(name: $0, type: .prompt, prompt: "x") })
         let (c, _) = composer(key: .optionTap)
         c.commands = catalog
-        // Running @js counts it, and says so to the controller (which keeps it).
         _ = c.handleKeyDown(at)
         type("js", c)
         _ = c.handleKeyDown(tab)
         type("nihao", c)
         #expect(tapOption(c, at: 5).contains(.commandUsed("js")))
         #expect(c.commandUsage.score("js") > 0)
-        // Next time "@" lists it first, highlighted: Tab picks it.
         let (d, _) = composer(key: .optionTap)
         d.commands = catalog
         d.commandUsage = c.commandUsage
@@ -1441,14 +1305,12 @@ struct ComposerTests {
         #expect(d.oneAtVisible.prefix(5).map { $0.command?.name } == ["js", "improve", "translate", "question", "agent"])
         _ = d.handleKeyDown(tab)
         #expect(d.draft == "@js ")
-        // A command beyond the five is found by its letters.
         let (e, _) = composer(key: .optionTap)
         e.commands = catalog
         _ = e.handleKeyDown(at)
         type("s", e)
         #expect(e.paletteMatches.map(\.name) == ["settings", "stats", "sh", "translate", "question", "js", "tasks", "imessage",
-                                              "reportissue", "respond"])  // names starting with s first
-        // Picking from the list doesn't count: only running does.
+                                              "reportissue", "respond"])
         _ = e.handleKeyDown(tab)
         #expect(e.commandUsage.score("sh") == 0)
     }
@@ -1469,20 +1331,19 @@ struct ComposerTests {
         }
         let (c, e) = started()
         #expect(c.draft == "@respond 你好@" && c.paletteQuery == "")
-        #expect(c.paletteMatches.map(\.name) == ["js", "stock"])  // only what runs inside a text
+        #expect(c.paletteMatches.map(\.name) == ["js", "stock"])
         type("st", c)
         #expect(c.draft == "@respond 你好@st" && c.paletteMatches.map(\.name) == ["stock"])
         _ = c.handleKeyDown(tab)
-        #expect(c.draft == "@respond 你好@stock " && e.ascii)  // letters for the symbol
+        #expect(c.draft == "@respond 你好@stock " && e.ascii)
         type("AAPL", c)
         _ = c.handleKeyDown(spaceKey)
-        #expect(c.draft == "@respond 你好@stock AAPL " && !e.ascii)  // Chinese again for the rest
+        #expect(c.draft == "@respond 你好@stock AAPL " && !e.ascii)
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         #expect(c.draft == "@respond 你好@stock AAPL 你好")
         #expect(c.paletteQuery == nil)
 
-        // Esc takes back only the "@…"; a letter no such command starts with is pinyin as usual.
         let (d, _) = started()
         type("s", d)
         _ = d.handleKeyDown(escKey)
@@ -1492,25 +1353,22 @@ struct ComposerTests {
         #expect(f.draft == "@respond 你好@" && g.input == "wo")
     }
 
-    /// Slack turns an "@…" being typed into a mention and takes the composition: the text shown while
-    /// typing has no command "@", and a taken composition starts over instead of showing up twice.
     @Test func noAtForSlackToTurnIntoAMention() {
         let catalog = Command.catalog([CustomCommand(name: "stock", type: .run, argv: ["stock", "{input}"])])
         let (c, _) = composer(key: .enter)
         c.commands = catalog
         _ = c.handleKeyDown(at)
-        #expect(c.markedText == "@")  // alone it may be a mention
+        #expect(c.markedText == "@")
         type("imp", c)
-        #expect(c.markedText == "imp" && c.markedCursor == 3)  // picking a command
+        #expect(c.markedText == "imp" && c.markedCursor == 3)
         _ = c.handleKeyDown(tab)
         #expect(c.markedText == "improve › " && c.markedCursor == 10)
-        _ = c.handleKeyDown(backspaceKey)  // back to the name: still no "@"
+        _ = c.handleKeyDown(backspaceKey)
         #expect(c.draft == "@improve" && c.markedText == "improve")
         _ = c.handleKeyDown(tab)
         type("nihao", c)
         #expect(c.markedText == "improve › nihao")
         _ = c.handleKeyDown(spaceKey)
-        // A command inside the text, and a mention there (full-width: no mention list, sent as typed).
         _ = c.handleKeyDown(at)
         type("st", c)
         #expect(c.markedText == "improve › 你好st")
@@ -1518,13 +1376,12 @@ struct ComposerTests {
         type("AAPL", c)
         _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(at)
-        type("bob", c)  // pinyin again after the symbol
+        type("bob", c)
         #expect(c.draft == "@improve 你好@stock AAPL @")
         #expect(c.markedText == "improve › 你好stock › AAPL ＠bob")
     }
 
     @Test func aCancelledCompositionStartsOver() {
-        // The app cancelled the composition: the composer forgets the draft, nothing inserted, nothing sent, the panel hidden.
         let (c, e) = composer(key: .enter)
         _ = c.handleKeyDown(at)
         type("q", c)
@@ -1533,12 +1390,10 @@ struct ComposerTests {
         let effects = c.appTookMarkedText()
         #expect(effects == [.hidePanel] && commits(effects).isEmpty)
         #expect(c.draft.isEmpty && c.markedText.isEmpty && c.phase == .idle && e.input.isEmpty)
-        // During a request it is cancelled.
         let (t, _) = translating()
         #expect(t.appTookMarkedText() == [.cancelConversion, .hidePanel] && t.phase == .idle)
     }
 
-    /// All the commands are in the list, seven shown at a time (one @): the highlight scrolls the rest into view.
     @Test func theListScrolls() {
         let catalog = Command.catalog(["alpha", "bravo", "charlie"].map { CustomCommand(name: $0, type: .prompt, prompt: "x") })
         func names(_ rows: some Sequence<OneAt.Action>) -> [String?] { rows.map { $0.command?.name } }
@@ -1546,22 +1401,21 @@ struct ComposerTests {
         c.commands = catalog
         _ = c.handleKeyDown(at)
         #expect(c.oneAtRows.count == 17 && c.oneAtVisible.count == 7 && c.oneAtFirstVisible == 0)
-        for _ in 0..<7 { _ = c.handleKeyDown(downKey) }  // past the seventh: scrolls by one
+        for _ in 0..<7 { _ = c.handleKeyDown(downKey) }
         #expect(c.oneAtHighlighted == 7 && c.oneAtFirstVisible == 1)
         #expect(names(c.oneAtVisible) == ["translate", "question", "agent", "open", "reply", "note", "reminder"])
-        _ = c.choose(index: 1)  // the second row shown, not the second command
+        _ = c.choose(index: 1)
         #expect(c.draft == "@question ")
-        // The wheel stops at the ends; a click picks among the rows shown.
         let (d, _) = composer(key: .optionTap)
         d.commands = catalog
         _ = d.handleKeyDown(at)
         #expect(d.scrollPalette(by: 100) == [.showPanel] && d.oneAtHighlighted == 16 && d.oneAtFirstVisible == 10)
-        #expect(names(d.oneAtVisible) == ["settings", "imessage", "reportissue", "stats", "alpha", "bravo", "charlie"])
+        #expect(d.oneAtVisible.first?.isSystemSettings == true)
+        #expect(names(d.oneAtVisible) == ["open", "imessage", "reportissue", "stats", "alpha", "bravo", "charlie"])
         _ = d.scrollPalette(by: -2)
-        #expect(d.oneAtHighlighted == 14 && d.oneAtFirstVisible == 10)  // still in view: no scrolling
+        #expect(d.oneAtHighlighted == 14 && d.oneAtFirstVisible == 10)
         _ = d.choose(index: 4)
         #expect(d.draft == "@alpha ")
-        // Typing letters starts again at the top.
         let (e, _) = composer(key: .optionTap)
         e.commands = catalog
         _ = e.handleKeyDown(at)
@@ -1575,7 +1429,6 @@ struct ComposerTests {
         _ = c.handleKeyDown(tab)
         type("nihao", c)
         c.secureInputActive = { true }
-        // Nothing goes to Claude Code; the text (pinyin converted) stays to be sent later or inserted.
         let refused = tapOption(c, at: 5)
         #expect(refused.contains(.notice("系统安全输入已开启（密码框或锁屏），没有打开 Claude Code")))
         #expect(refused.contains(.updateMarkedText) && !refused.contains(.runInTerminal(prompt: "你好")))
@@ -1589,17 +1442,13 @@ struct ComposerTests {
         _ = c.handleKeyDown(tab)
         type("nihao", c)
         _ = tapOption(c)
-        // An @question conversation (0.6.4): one row per round's answer; no row 0. While it comes in no digit picks it
-        // (review of 0.7.8).
         #expect(c.chatPicks.map(\.kind) == [.answer] && c.choices.isEmpty)
         _ = c.receive(ConversionResult(versions: [CandidateLine("你好的意思", isComplete: false)]), isFinal: false, id: 1)
-        // Still streaming: nothing inserted, the answer goes on (as at any round).
         #expect(commits(c.handleKeyDown(enterKey)).isEmpty && c.phase == .translating(id: 1))
         _ = c.receive(ConversionResult(versions: [CandidateLine("“你好”是问候语。")]), isFinal: true, id: 1)
         #expect(c.phase == .choosing && c.choices.map(\.kind) == [.answer])
-        #expect(c.chatRounds.first?.question == "你好")  // the question, without "@question"
+        #expect(c.chatRounds.first?.question == "你好")
         #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["“你好”是问候语。"])
-        // 0 inserts the question; without an answer the request failed.
         let (d, _) = palette("q")
         _ = d.handleKeyDown(tab)
         type("nihao", d)
@@ -1609,8 +1458,6 @@ struct ComposerTests {
         #expect(commits(d.handleKeyDown(enterKey)) == ["你好"])
     }
 
-    /// The next question typed while the first answer comes in goes with that answer when it fails (or brings nothing):
-    /// the failure shows as before, with no line and no pinyin left composing.
     @Test func aFirstAnswerFailingTakesTheQuestionTypedMeanwhile() {
         for failure in [true, false] {
             let (c, _) = palette("q")
@@ -1625,7 +1472,6 @@ struct ComposerTests {
             _ = failure ? c.fail("出错了", id: 1) : c.receive(.empty, isFinal: true, id: 1)
             #expect(c.phase == .failed(failure ? "出错了" : "没有得到结果"))
             #expect(c.refineText.isEmpty && !c.engineState.isComposing && c.refineLine == nil)
-            // ⏎ then inserts the question as before.
             #expect(commits(c.handleKeyDown(enterKey)) == ["你好"])
         }
     }
@@ -1641,7 +1487,6 @@ struct ComposerTests {
         let r = c.handleKeyDown(spaceKey)
         #expect(r.effects.last == .open(path: calculator.path) && commits(r).isEmpty)
         #expect(c.phase == .idle && c.draft.isEmpty && c.markedText.isEmpty)
-        // A digit picks; nothing found is a failure; stale results are ignored.
         let (d, _) = palette("o", english: true)
         _ = d.handleKeyDown(tab)
         type("calculate", d)
@@ -1676,21 +1521,18 @@ struct ComposerTests {
         _ = c.handleKeyDown(at)
         type("o", c)
         _ = c.handleKeyDown(tab)
-        #expect(c.engineState.isAsciiMode && c.liveQuery == nil)  // letters for the path, nothing typed yet
+        #expect(c.engineState.isAsciiMode && c.liveQuery == nil)
         type("~/Doc", c)
         #expect(c.liveQuery == "~/Doc" && c.currentLiveResults.isEmpty)
-        #expect(c.receiveLive([documents], for: "~/Do").isEmpty)  // stale: the text has changed since
+        #expect(c.receiveLive([documents], for: "~/Do").isEmpty)
         #expect(c.receiveLive([documents, report], for: "~/Doc") == [.showPanel])
         _ = c.handleKeyDown(downKey)
         #expect(c.liveHighlight == 1)
         _ = c.handleKeyDown(upKey)
-        // Tab: the highlighted path replaces what was typed; a folder's ends in "/", which lists it.
         #expect(c.handleKeyDown(tab).effects == [.updateMarkedText, .showPanel])
-        // The folder itself first, its entries below it as the search lists them.
         #expect(c.draft == "@open /Users/me/Documents/" && c.currentLiveResults == [documents])
         _ = c.receiveLive([report], for: "/Users/me/Documents/")
         #expect(c.currentLiveResults == [documents, report])
-        // ⌘C copies the highlighted path and keeps everything; ⏎ (the action key) opens it: the folder, as nothing moved.
         let copy = c.handleKeyDown(KeyEvent(keyCode: 0x08, characters: "c", modifiers: .command))
         #expect(copy.effects.first == .copy(documents.path) && copy.handled && c.draft == "@open /Users/me/Documents/")
         _ = c.handleKeyDown(downKey)
@@ -1698,16 +1540,13 @@ struct ComposerTests {
         _ = c.handleKeyDown(upKey)
         let open = c.handleKeyDown(enterKey)
         #expect(open.effects.last == .open(path: documents.path) && commits(open).isEmpty && c.phase == .idle)
-        #expect(!c.engineState.isAsciiMode)  // back to Chinese once @open is done
-        // Esc on the way also brings Chinese back.
+        #expect(!c.engineState.isAsciiMode)
         let (d, _) = palette("o")
         _ = d.handleKeyDown(tab)
         _ = d.handleKeyDown(escKey)
         #expect(!d.engineState.isAsciiMode && d.draft.isEmpty)
     }
 
-    /// The folder Tab went into is first for that text only while that draft lasts (review of PR #162): Esc and a new
-    /// `@open` with the same path typed lists what the search finds, no folder row left over.
     @Test func theFolderTabWentIntoIsForgottenWithItsDraft() {
         let documents = SearchResult(name: "Documents", path: "/Users/me/Documents", isFolder: true)
         let report = SearchResult(name: "report.pdf", path: "/Users/me/Documents/report.pdf")
@@ -1739,16 +1578,13 @@ struct ComposerTests {
         type("xyz", c)
         _ = c.receiveLive([notes, todo], for: "xyz")
         #expect(!c.opensLiveResult)
-        // Nothing is named like the text: ⏎ doesn't open the first, it searches and lists them to pick from.
         let listed = c.handleKeyDown(enterKey)
         #expect(listed.effects.first == .search(query: "xyz", id: 1) && !listed.effects.contains(.open(path: notes.path)))
         #expect(c.isLevelTwo && c.receiveSearch([notes, todo], id: 1) == [.showPanel] && c.choices.map(\.label) == ["1", "2"])
-        // Back to the text: one picked with ↓ opens right away.
         _ = c.handleKeyDown(escKey)
         _ = c.receiveLive([notes, todo], for: "xyz")
         _ = c.handleKeyDown(downKey)
         #expect(c.opensLiveResult && c.handleKeyDown(enterKey).effects.last == .open(path: todo.path))
-        // A name match first: ⏎ opens it, as before.
         let (d, _) = composer(key: .enter)
         _ = d.handleKeyDown(at)
         type("o", d)
@@ -1771,13 +1607,11 @@ struct ComposerTests {
             _ = c.receiveLive([notes, todo], for: "xyz")
             return c
         }
-        // ↓ then ↑: back on the first, picked with the arrows: ⏎ opens it (it listed them, and the footer said so).
         let c = contentMatches()
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(upKey)
         #expect(c.liveHighlight == 0 && c.opensLiveResult)
         #expect(c.handleKeyDown(enterKey).effects.last == .open(path: notes.path))
-        // Round from the last to the first, and from the first to the last.
         let d = contentMatches()
         _ = d.handleKeyDown(downKey)
         _ = d.handleKeyDown(downKey)
@@ -1785,8 +1619,6 @@ struct ComposerTests {
         let e = contentMatches()
         _ = e.handleKeyDown(upKey)
         #expect(e.liveHighlight == 1 && e.opensLiveResult && e.handleKeyDown(enterKey).effects.last == .open(path: todo.path))
-        // New results: the highlight stays on the result moved to while that is listed, else it starts again at the
-        // first, not picked. A change to the text: at the first too.
         let f = contentMatches()
         _ = f.handleKeyDown(downKey)
         _ = f.receiveLive([todo, notes], for: "xyz")
@@ -1796,7 +1628,7 @@ struct ComposerTests {
         _ = f.receiveLive([notes, todo], for: "xyz")
         _ = f.handleKeyDown(downKey)
         type("a", f)
-        _ = f.handleKeyDown(backspaceKey)  // the same text again: its results show, as they were before the "a"
+        _ = f.handleKeyDown(backspaceKey)
         #expect(f.draft == "@open xyz" && f.currentLiveResults == [notes, todo])
         #expect(f.liveHighlight == 0 && !f.opensLiveResult)
         #expect(f.handleKeyDown(enterKey).effects.first == .search(query: "xyz", id: 1))
@@ -1807,19 +1639,15 @@ struct ComposerTests {
         _ = c.receive(final, isFinal: true, id: 1)
         let copy = c.handleKeyDown(KeyEvent(keyCode: 0x08, characters: "c", modifiers: .command))
         #expect(copy == .consumed([.copy("Hi there."), .notice("已复制")]) && c.phase == .choosing)
-        // ↓ onto version 1, then version 2: what ⇧⏎ would insert.
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)
         #expect(c.handleKeyDown(KeyEvent(keyCode: 0x08, characters: "c", modifiers: .command)).effects.first == .copy("Hello."))
-        // With nothing to copy, ⌘C is the app's.
         let (d, _) = composer()
         #expect(d.handleKeyDown(KeyEvent(keyCode: 0x08, characters: "c", modifiers: .command)) == .passThrough)
     }
 }
 
 extension ComposerTests {
-    /// A held key goes no further than its first press: holding ⏎ runs the command, and the repeats (of ⏎, ⇧⏎ or a
-    /// digit) don't insert a version (or send a message shown to confirm).
     @Test func heldKeysDontConfirm() {
         let held = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", isRepeat: true)
         let (c, _) = improveDraft(key: .enter)
@@ -1831,8 +1659,7 @@ extension ComposerTests {
         let heldShift = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift, isRepeat: true)
         #expect(c.handleKeyDown(heldShift) == .consumed() && c.isLevelTwo)
         #expect(c.handleKeyDown(KeyEvent(keyCode: 0x12, characters: "1", isRepeat: true)) == .consumed() && c.isLevelTwo)
-        #expect(!commits(c.handleKeyDown(shiftEnterKey)).isEmpty)  // pressed again: inserted
-        // Other held keys still repeat (⌫ in a draft).
+        #expect(!commits(c.handleKeyDown(shiftEnterKey)).isEmpty)
         let (d, _) = improveDraft(key: .enter)
         type("nihao", d)
         _ = d.handleKeyDown(spaceKey)

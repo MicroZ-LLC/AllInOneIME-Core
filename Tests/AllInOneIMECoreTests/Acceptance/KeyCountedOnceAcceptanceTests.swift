@@ -3,38 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/*
- 0.7.7, "a key counted once" (owner, 2026-12-02), written from the spec by the tests' author, not from the
- implementation:
-
- 1. With suggestions rows showing the key tap answers a key down first; left to the app (handled false), the app hands
-    the same physical key to the input method again. That second delivery is dropped (answered as the first, nothing
-    else sees it) even when the two events differ in their time, their characters, or their flags' other bits (Caps
-    Lock, the numeric pad, fn, 0x100, a side), as long as the key and ⇧ ⌃ ⌥ ⌘ are the same and it comes within
-    `KeyEchoes.window`. A different key or different ⇧ ⌃ ⌥ ⌘ is never a copy; two quick presses ("--", "ll") are two
-    keys; a held key's repeats are keys; a key the tap took is never awaited; a key the tap never saw awaits no copy.
-    "CR" then "-", "3", "2", "6", "2" gives the token "CR-3262", and the row picked replaces 7 characters.
- 2. A row never silently puts in 0 characters or uses a negative token start: where the token isn't what is before the
-    caret nothing wrong goes in, and the log says why, without anything typed.
-
- `KeyEchoes` is driven as the Mac's shell drives it (`InputController+KeyCopies.swift`): a key at the tap is asked with
- `atTap: true`, then answered; the app's handing over is asked without; nil means new, to be handled and told.
- */
-
-// MARK: - How the app's event of a key differs from the tap's
-
-/// What the app's event of a key has that the tap's didn't (it is otherwise the same key, with the same ⇧ ⌃ ⌥ ⌘).
 enum KeyCopyDifference: String, CaseIterable, Sendable, CustomTestStringConvertible {
-    /// The bit a keyboard's key down carries and the tap's event lost (the owner's "CR-" in Slack).
     case bit0x100
-    /// A time of its own: later, earlier, none told.
     case laterTime, earlierTime, noTime
-    /// What it types: unknown, or other.
     case noCharacters, otherCharacters
     case capsLock, numericPad, function
-    /// A side's bit (the device-dependent ones), without the kind's.
     case sideBit
-    /// All of them at once.
     case everything
 
     var testDescription: String { rawValue }
@@ -61,7 +35,6 @@ enum KeyCopyDifference: String, CaseIterable, Sendable, CustomTestStringConverti
     }
 }
 
-/// ⇧ ⌃ ⌥ ⌘ as the Mac's `NSEvent.ModifierFlags` has them (what `KeyEchoes.Key.modifiers` takes).
 enum MacFlags {
     static let shift: UInt = 0x2_0000, control: UInt = 0x4_0000, option: UInt = 0x8_0000, command: UInt = 0x10_0000
 
@@ -75,16 +48,11 @@ enum MacFlags {
     }
 }
 
-// MARK: - KeyEchoes, as the shell asks it
-
-/// Spec 1 on `KeyEchoes` alone: which keys handed over by the app are the tap's key again, and which are keys.
 @Suite struct KeyCountedOnceAcceptanceTests {
-    /// The shell's side: every key asked, then answered if new; which keys reached the session (were new).
     struct Shell {
         var echoes = KeyEchoes()
         private(set) var keysHandled: [KeyEchoes.Key] = []
 
-        /// The key tap asks about `key` (rows show) at `now`: answered `handled` if new. What the key was answered.
         mutating func atTap(_ key: KeyEchoes.Key, now: TimeInterval, handled: Bool) -> Bool {
             if let first = echoes.copy(of: key, now: now, atTap: true) { return first }
             keysHandled.append(key)
@@ -92,7 +60,6 @@ enum MacFlags {
             return handled
         }
 
-        /// The app hands `key` over at `now`: answered `handled` if new. Whether it was new, and what it was answered.
         @discardableResult
         mutating func handedOver(_ key: KeyEchoes.Key, now: TimeInterval, handled: Bool = false) -> (new: Bool, handled: Bool) {
             if let first = echoes.copy(of: key, now: now) { return (false, first) }
@@ -109,11 +76,8 @@ enum MacFlags {
         KeyEchoes.Key(keyCode: code, characters: characters, modifiers: modifiers, isRepeat: isRepeat, timestamp: time)
     }
 
-    /// "-" (0x1B), "l" (0x25), "C" (0x08 with ⇧), ↓ (0x7D), Tab (0x30), ⌘V (0x09 with ⌘).
     static let minus: (UInt16, String) = (0x1B, "-"), letterL: (UInt16, String) = (0x25, "l")
 
-    /// The tap's key left to the app, then the app's event of it, however else it differs: dropped, answered as the tap
-    /// answered it (the app's), and the session had the key once. With ⇧ (the tap's "C") too.
     @Test(arguments: KeyCopyDifference.allCases)
     func aKeyLeftToTheAppIsDroppedWhenTheAppHandsItOver(_ difference: KeyCopyDifference) {
         for (code, characters, modifiers) in [(UInt16(0x1B), "-", UInt(0)), (0x08, "C", MacFlags.shift | 0x2),
@@ -130,7 +94,6 @@ enum MacFlags {
         }
     }
 
-    /// The app may hand it over late, anywhere within `KeyEchoes.window`: still the tap's key. Past it, a key of its own.
     @Test func withinTheWindowACopyPastItAKey() {
         let late = KeyEchoes.window * 0.9
         var shell = Shell()
@@ -147,7 +110,6 @@ enum MacFlags {
         #expect(past.new, "past the window: a key of its own")
     }
 
-    /// A different key handed over after the tap's: never its copy.
     @Test func aDifferentKeyIsNeverACopy() {
         for (code, characters) in [(UInt16(0x18), "="), (0x25, "l"), (0x1D, "0")] {
             var shell = Shell()
@@ -159,7 +121,6 @@ enum MacFlags {
         }
     }
 
-    /// The same key with ⇧, ⌃, ⌥ or ⌘ held on one and not on the other (either way round): never a copy.
     @Test(arguments: [MacFlags.shift, MacFlags.control, MacFlags.option, MacFlags.command])
     func differentShiftControlOptionOrCommandIsNeverACopy(_ flag: UInt) {
         for (tapFlags, appFlags) in [(UInt(0), flag), (flag, 0), (MacFlags.shift, MacFlags.shift | flag)] where tapFlags != appFlags {
@@ -173,8 +134,6 @@ enum MacFlags {
         }
     }
 
-    /// Two quick presses of one key ("--", "ll"), each at the tap and each handed over by the app, in turn or the app
-    /// behind: two keys, each copy dropped.
     @Test func twoQuickPressesOfOneKeyAreTwoKeys() {
         for (code, characters) in [Self.minus, Self.letterL] {
             for appBehind in [false, true] {
@@ -199,7 +158,6 @@ enum MacFlags {
             }
         }
 
-        // Without rows (no tap), two quick presses handed over: two keys.
         var shell = Shell()
         for (index, time) in [Self.start - 0.001, Self.start + 0.035].enumerated() {
             let press = Self.key(0x1B, "-", 0x100, at: time)
@@ -209,8 +167,6 @@ enum MacFlags {
         #expect(shell.keysHandled.count == 2)
     }
 
-    /// A held key's repeats are keys: with rows showing (each at the tap, then handed over: each counted once) and
-    /// without (handed over only: each a key).
     @Test func aHeldKeysRepeatsAreKeys() {
         var tapped = Shell()
         for index in 0..<5 {
@@ -232,8 +188,6 @@ enum MacFlags {
         #expect(untapped.keysHandled.count == 5)
     }
 
-    /// A key the tap took (handled: a row put in with Tab, ↓ moved) no app has: the next press of it, handed over by the
-    /// app (the rows gone), is a key, answered anew.
     @Test func aKeyTheTapTookIsNeverExpectedBack() {
         for (code, characters) in [(UInt16(0x30), "\t"), (0x7D, "\u{F701}"), (0x1B, "-")] {
             var shell = Shell()
@@ -247,8 +201,6 @@ enum MacFlags {
         }
     }
 
-    /// A key the tap never saw (no rows showing) awaits no copy: the app's event is a key, and the next press like it
-    /// too, whatever its bits.
     @Test func aKeyTheTapNeverSawAwaitsNoCopy() {
         var shell = Shell()
         let first = Self.key(0x1B, "-", 0x100, at: Self.start - 0.001)
@@ -261,22 +213,15 @@ enum MacFlags {
     }
 }
 
-// MARK: - The session, with rows showing
-
-/// Spec 1 and 2 through a text field's `InputSession`, its keys as the Mac's shell has them: while rows show, each key
-/// at the key tap first, then handed over by the app (its own event: `difference`), each asked of one `KeyEchoes`;
-/// what the session answers false the app types. The rig: SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct KeyCountedOnceSessionAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// A field whose keys reach the session as the Mac's do.
     final class TappedField {
         let field: SuggestionsField
         let difference: KeyCopyDifference
         private var echoes = KeyEchoes()
         private var clock: TimeInterval = 3_000
-        /// How many times the session was handed a key.
         private(set) var keysToSession = 0
 
         init(_ field: SuggestionsField, difference: KeyCopyDifference = .bit0x100) {
@@ -284,8 +229,6 @@ struct KeyCountedOnceSessionAcceptanceTests {
             self.difference = difference
         }
 
-        /// The user presses `key`, `apart` seconds after the last: at the tap first while rows show; then, unless the
-        /// session took it there, the app hands it over and types it unless taken. Whether the session took it.
         @discardableResult
         func press(_ key: KeyEvent, apart: TimeInterval = 0.15) -> Bool {
             clock += apart
@@ -322,10 +265,8 @@ struct KeyCountedOnceSessionAcceptanceTests {
     static let reviews = [review(3261, "Fix the login form"), review(3262, "Faster startup"), review(3270, "Docs"),
                           review(3311, "Dark mode")]
 
-    /// The link a row puts in, in place of the token.
     static func link(_ item: CompletionItem) -> String { "[\(item.title ?? "")](\(item.variables?["url"] ?? ""))" }
 
-    /// Code reviews after "CR" (from the prefix on), a Markdown link in place of the token.
     static let manifest = """
         { "name": "reviews", "version": "1.0.0", "type": "script", "script": "main.js", "hosts": ["reviews.example.com"],
           "completions": [
@@ -342,16 +283,12 @@ struct KeyCountedOnceSessionAcceptanceTests {
         return world
     }
 
-    /// The field's changes made by the session since output `start`.
     static func replacements(_ field: SuggestionsField, since start: Int) -> [(text: String, range: Range<Int>?)] {
         field.host.outputs.dropFirst(start).compactMap { output in
             if case let .replace(text, range) = output { (text, range) } else { nil }
         }
     }
 
-    /// "CR" typed, then "-", "3", "2", "6", "2" with the rows showing, each key handed over again by the app with its
-    /// own event (`difference`): the field and the token are "CR-3262", the session had each key once, and the row
-    /// picked (Tab) replaces the 7 characters with its link.
     @Test(arguments: KeyCopyDifference.allCases)
     func typingCR3262WithRowsShowingCountsEachKeyOnce(_ difference: KeyCopyDifference) async throws {
         try await inEnglish {
@@ -379,7 +316,6 @@ struct KeyCountedOnceSessionAcceptanceTests {
         }
     }
 
-    /// The same in Slack, where the owner saw "CR-" counted "CR--".
     @Test func inSlackToo() async throws {
         try await inEnglish {
             let world = try Self.world()
@@ -400,7 +336,6 @@ struct KeyCountedOnceSessionAcceptanceTests {
         }
     }
 
-    /// Two quick presses of one key while rows show ("33", "11" of "CR-3311", 40 ms apart): two keys, each once.
     @Test func twoQuickPressesWhileRowsShowAreTwoKeys() async throws {
         try await inEnglish {
             let world = try Self.world()
@@ -420,9 +355,6 @@ struct KeyCountedOnceSessionAcceptanceTests {
         }
     }
 
-    // MARK: - Spec 2: a row that can't go in
-
-    /// The lines logged while `body` runs.
     static func logged(_ body: () -> Void) -> [String] {
         let heard = Locked<[String]>(initialState: [])
         let stop = CoreLog.listen { line in heard.withLock { $0.append(line) } }
@@ -431,12 +363,8 @@ struct KeyCountedOnceSessionAcceptanceTests {
         return heard.withLock { $0 }
     }
 
-    /// What may never be in the log: anything typed or listed.
     static let typed = ["CR-", "3262", "326", "Faster startup", "reviews.example.com"]
 
-    /// The session's token "CR-3262" is longer than the text before the caret ("R-3262": a key the session had and the
-    /// field didn't): the row picked replaces nothing before the field's text (no negative start), nothing wrong goes in,
-    /// and the log says why, without the token.
     @Test func aTokenLongerThanTheTextBeforeTheCaretPutsNothingWrongIn() async throws {
         try await inEnglish {
             let world = try Self.world()
@@ -461,8 +389,6 @@ struct KeyCountedOnceSessionAcceptanceTests {
         }
     }
 
-    /// The token "CR-326" while the field has "CR-3262" before the caret (a key the field had and the session didn't):
-    /// the row picked doesn't take out the wrong characters (no "C" left before a link), and the log says why.
     @Test func aTokenThatIsNotBeforeTheCaretPutsNothingWrongIn() async throws {
         try await inEnglish {
             let world = try Self.world()
@@ -483,7 +409,6 @@ struct KeyCountedOnceSessionAcceptanceTests {
         }
     }
 
-    /// The log says why a row put nothing in (never "0 characters" alone), and nothing typed or listed is in it.
     static func expectSaysWhy(_ lines: [String], sourceLocation: SourceLocation = #_sourceLocation) {
         let suggestions = lines.filter { $0.localizedCaseInsensitiveContains("suggestions") }
         #expect(suggestions.contains { $0.localizedCaseInsensitiveContains("token") || $0.localizedCaseInsensitiveContains("caret") },

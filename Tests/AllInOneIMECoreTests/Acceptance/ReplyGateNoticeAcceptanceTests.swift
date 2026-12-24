@@ -3,19 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the `@reply` fix (0.7.8 RC, point 3 of 4), written from the spec by a separate agent (AGENTS.md
-// rule 11), with ReplyFixRig (ReplyReadElectronAcceptanceTests.swift). `@reply` in an ordinary app (neither Chromium nor
-// one whose tree the shell wakes), the window in front switched on, Accessibility allowed, a reader of the window there,
-// and the field's password check answering unknown (not a password field, but not told apart either): the window can't
-// be read there, and instead of skipping it in silence the session says so with the existing notice
-// (`FrontContext.nothingReadable`, in the composer's interface language). The request goes with the typed text only.
-// A field told to be a password field reads nothing either (no notice asserted there).
-
 @Suite(.serialized, FrontContextOn())
 struct ReplyGateNoticeAcceptanceTests {
     typealias Rig = ReplyFixRig
 
-    /// An ordinary app's field, the interface in `uiLanguage`; the password check unknown, or told `passwordField`.
     private func editorField(_ shell: Rig.Shell, english: Bool, uiLanguage: String = "en",
                              passwordField: Bool? = nil) -> Rig.Field {
         var config = Rig.Suite.config()
@@ -31,7 +22,6 @@ struct ReplyGateNoticeAcceptanceTests {
         }
     }
 
-    /// "@reply <text>", ⏎: the notice that nothing could be read, the reader never called, the typed text sent alone.
     @Test(arguments: ["en", "zh-Hans"], Rig.Typed.both)
     func passwordUnknownSaysNothingReadable(uiLanguage: String, typed: Rig.Typed) async {
         let shell = Rig.Shell(Rig.Suite.window)
@@ -50,7 +40,6 @@ struct ReplyGateNoticeAcceptanceTests {
         #expect(!Rig.sentTheWindow(field), "the window went: \(Rig.prompts(field))")
     }
 
-    /// The same field told to be a password field: the window is never read, nothing of it goes.
     @Test func passwordFieldReadsNothing() async {
         let shell = Rig.Shell(Rig.Suite.window)
         let field = editorField(shell, english: true, passwordField: true)

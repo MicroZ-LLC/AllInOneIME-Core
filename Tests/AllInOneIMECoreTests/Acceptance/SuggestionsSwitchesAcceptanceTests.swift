@@ -3,28 +3,18 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions v1, spec 1.5: where completions never run (secure input and password fields, the switches: the input
-/// menu's, the app's, the source's; a plugin changed since it was enabled; a prefix the command trigger has: spec 6.14),
-/// and what is never done with what is typed and listed (logged, learned as English words: spec 6.15). The rig:
-/// SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsSwitchesAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
     static let allRows = ["#7001", "#7002", "#7090", "#7100", "#789"]
 
-    // MARK: - Secure input
-
     enum Secure: String, CaseIterable, Sendable {
-        /// Secure input on in the field's app (the Mac tells it with each key).
         case secureInput
-        /// A password field (Windows tells it with the focus).
         case passwordField
-        /// Secure input on anywhere (a password prompt, the lock screen).
         case anywhere
     }
 
-    /// In secure input and password fields: no rows, no query (what is typed there goes nowhere), every key the app's.
     @Test(arguments: Secure.allCases)
     func neverInSecureInputOrPasswordFields(_ secure: Secure) async throws {
         try await inEnglish {
@@ -46,9 +36,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    // MARK: - The switches
-
-    /// The input menu's "Suggestions" off: no rows anywhere. On by default once a source is enabled.
     @Test func theMasterSwitchOffMeansNoRows() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -66,7 +53,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    /// An app's "Suggestions" off (Settings → Apps): no rows there; other apps as before.
     @Test func anAppsSwitchOffMeansNoRowsThere() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -83,7 +69,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    /// An app with no AI still has completions: no AI is involved.
     @Test func noAIInAnAppDoesntTurnCompletionsOff() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -95,9 +80,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    /// A source runs only once approved: without an approval its plugin's script isn't run at all, no rows; approved as
-    /// its plugin is installed (owner 2026-10-25, 0.6.7.2: on by default, `Config.approveNewPlugins`; before, off until
-    /// enabled), its rows.
     @Test func aSourceRunsOnceApprovedAsItsPluginIsInstalled() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -116,7 +98,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    /// A source disabled again: no rows, no more calls.
     @Test func aSourceDisabledAgainShowsNothing() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -138,8 +119,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         case hosts, query, script, versionOnly
     }
 
-    /// A plugin update that changes its hosts, the source's query or the script needs enabling again: until then, no rows
-    /// and nothing run. One that changes only its version keeps it on.
     @Test(arguments: Update.allCases)
     func aPluginChangedSinceItWasEnabledNeedsEnablingAgain(_ update: Update) async throws {
         try await inEnglish {
@@ -161,7 +140,7 @@ struct SuggestionsSwitchesAcceptanceTests {
             manifest = manifest.replacingOccurrences(of: #""version": "1.0.0""#, with: #""version": "1.1.0""#)
             let updated = try #require(try SuggestionsPlugins.install(manifest, script: script, in: world.folder))
             world.plugins = [updated]
-            world.switches.enabled = approved  // what the user enabled, before the update
+            world.switches.enabled = approved
             let calls = world.runtime.calls.count
 
             let field = world.field(app: "com.apple.TextEdit")
@@ -181,9 +160,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    // MARK: - Privacy
-
-    /// Nothing typed, listed or queried, nor a password preference, is ever in a log line (counts only).
     @Test func nothingTypedOrListedIsLogged() async throws {
         try await inEnglish {
             let heard = Locked<[String]>(initialState: [])
@@ -206,7 +182,7 @@ struct SuggestionsSwitchesAcceptanceTests {
             world.clock.advance(24 * 3600)
             field.fireTimers()
             field.type(" #qzxv")
-            field.settle(timeout: 1) { world.runtime.loads.count == 2 }
+            field.settle { world.runtime.loads.count == 2 }
             field.idle()
             let lines = heard.withLock { $0 }
             for secret in ["qzxv", "Quokka", "zebra", "Wombat", "lantern", "octo-org", "exampletoken", "ghp_"] {
@@ -215,9 +191,6 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    /// Never learned as English words (spec 6.15): what a row inserts, typed in pinyin mode or English mode; a token that
-    /// made rows appear (in Code, a word of the field's own, typed twice). Other words learn as before: one typed twice in
-    /// English mode, which made no rows.
     @Test func neitherRowsNorTokensThatShowedRowsAreLearnedAsEnglishWords() async throws {
         try await inEnglish {
             for input in [Language.chinese, .english] {
@@ -257,17 +230,13 @@ struct SuggestionsSwitchesAcceptanceTests {
         }
     }
 
-    // MARK: - The command trigger
-
-    /// The command trigger set to a source's prefix wins (spec 6.14): "#" opens the command list, the "#" source shows no
-    /// rows and isn't run; Settings says why it is inactive. Other sources as before.
     @Test func aSourceWhosePrefixIsTheCommandTriggerIsInactive() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
             let github = try world.github()
             try world.aws()
             world.config.commandTrigger = "#"
-            defer { UIText.commandTrigger = "@" }  // the process's, which the session sets: as other tests have it
+            defer { UIText.commandTrigger = "@" }
             let field = world.field()
             field.press(SuggestionKeys.key("#"))
             #expect(field.host.composer.draft == "#", "the command list opened (\(field.host.composer.draft))")

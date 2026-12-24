@@ -3,11 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// `InputSession.nothingLeavesDevice`: secure input on, or a field told to be a password field where it isn't, the one
-/// check for what may leave the device (GitHub #70, #71).
 @Suite(.serialized)
 struct NothingLeavesDeviceTests {
-    /// A field (English) whose secure input elsewhere is `secure`'s.
     private func field(secure: Locked<Bool> = Locked(initialState: false)) -> FakeHost {
         var services = SessionServices(loadSettings: { .default })
         services.levelOne = { .engine(FakeEngine()) }
@@ -40,7 +37,6 @@ struct NothingLeavesDeviceTests {
         tell(host, passwordField: true)
         #expect(host.session.nothingLeavesDevice() && !host.session.secureInputActive(), "a known password field")
         #expect(host.composer.secureInputActive(), "the composer goes by the same check")
-        // Told none after: it stays one until another field takes the focus.
         tell(host, passwordField: false)
         #expect(host.session.nothingLeavesDevice())
         host.focus()
@@ -48,7 +44,6 @@ struct NothingLeavesDeviceTests {
     }
 
     @Test func aKnownPasswordFieldIsNotReadForReply() {
-        // Whether ⏎ on "@reply ok" asks for the text around the caret, once secure input is read off.
         func textWanted(_ host: FakeHost) -> Bool {
             host.type("@reply")
             host.press(FakeHost.tab)
@@ -59,9 +54,8 @@ struct NothingLeavesDeviceTests {
         let known = field()
         tell(known, passwordField: true)
         #expect(!textWanted(known))
-        // One the shell couldn't tell is read no more than a password field (the owner's decision, 2026-11-26).
         let untold = field()
-        untold.cannotTellPasswordField = true  // each key's read can't tell either
+        untold.cannotTellPasswordField = true
         tell(untold, passwordField: nil)
         #expect(!textWanted(untold), "the shell couldn't tell: not read")
         let none = field()
@@ -82,8 +76,6 @@ struct NothingLeavesDeviceTests {
         #expect(mode.composer.draft.isEmpty && !mode.composer.modeCollects)
     }
 
-    /// An AI command typed by its name and run with ⏎: refused in either case; in a known password field what was typed
-    /// goes in as typed and ⏎ goes on to the field (where secure input is on elsewhere: refused in the panel, as before).
     @Test func aRefusedRequestInAKnownPasswordFieldGoesInAsTyped() async {
         await withInterfaceLanguage("en") {
             func run(_ host: FakeHost) -> Bool {

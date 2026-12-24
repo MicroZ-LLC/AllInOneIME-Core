@@ -3,25 +3,13 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Runs `body` in the interface language `choice` ("zh", "en"), then puts the one before back. In an interface of the
-/// task's own (`UIText.scopedInterface`, with @ as its command trigger): what `body`, the tasks it starts and the
-/// sessions it makes read and set (a session sets them as it reads its settings), and only there: no session of a test
-/// sets the process's (`FakeHost` gives one an interface of its own). The process's language is set too, for what is
-/// read off the task (a queue's work, a process's callback): the tests that set it take turns, whichever suite they
-/// are in, waiting for theirs suspended (`TestTurn`): in its turn a test may wait for its session's work
-/// (`FakeHost.settle`), which needs a thread.
 func withInterfaceLanguage<T>(_ choice: String, _ body: () throws -> T) async rethrows -> T {
     try await interfaceLanguageTurn.run { try inInterfaceLanguage(choice, body) }
 }
 
-/// In `withInterfaceLanguage`'s body (its turn): `body` in the interface language `choice`, then the one before back,
-/// the process's and the task's own.
 func inInterfaceLanguage<T>(_ choice: String, _ body: () throws -> T) rethrows -> T {
     if !interfaceLanguageTurn.isHeld { Issue.record("the interface language set outside its turn (withInterfaceLanguage)") }
-    let process = UIText.$scopedInterface.withValue(nil) { UIText.choice }
-    UIText.$scopedInterface.withValue(nil) { UIText.choice = choice }
-    defer { UIText.$scopedInterface.withValue(nil) { UIText.choice = process } }
-    if let scoped = UIText.scopedInterface {  // the task's own already
+    if let scoped = UIText.scopedInterface {
         let before = scoped.choice
         scoped.choice = choice
         defer { scoped.choice = before }
@@ -32,9 +20,6 @@ func inInterfaceLanguage<T>(_ choice: String, _ body: () throws -> T) rethrows -
 
 private let interfaceLanguageTurn = TestTurn()
 
-/// A test in the interface language `language` of its own task (`UIText.scopedLanguage`), the tasks it starts with it
-/// (a request's, as the converter makes it): what it gets and what it checks that against are in the same language,
-/// whatever the sessions of the tests running alongside set the process's to meanwhile.
 struct TaskLanguage: SuiteTrait, TestTrait, TestScoping {
     let language: String
 
@@ -51,8 +36,6 @@ struct TaskLanguage: SuiteTrait, TestTrait, TestScoping {
     }
 }
 
-/// What a text field's session says around the composer (`SessionText`), in Simplified Chinese and English: in the
-/// language each call is given.
 @Suite(MacTerms())
 struct SessionTextTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -68,7 +51,6 @@ struct SessionTextTests {
         for ch in s { _ = c.handleKeyDown(k(String(ch))) }
     }
 
-    /// "@improve " picked from the palette ("@i", Tab).
     func improveDraft(_ c: Composer) {
         _ = c.handleKeyDown(at)
         type("i", c)
@@ -91,7 +73,6 @@ struct SessionTextTests {
         #expect(SessionText.openRow(SearchResult(name: "a.txt", path: home + "/a.txt", matchedContent: true),
                                     language: "zh-Hans").comment == "内容 · ~")
         #expect(SessionText.openRow(calculator, language: "en") == ("Calculator", "app"))
-        // Traditional Chinese has Finder's name, as the other languages.
         #expect(SessionText.openRow(calculator, language: "zh-Hant").text == "Calculator")
     }
 
@@ -113,7 +94,6 @@ struct SessionTextTests {
         #expect(SessionText.draftHint(composer(), config: .default, language: "en") == "")
     }
 
-    /// The text is in the language given, whatever the process's is.
     @Test func theLanguageGivenWhateverTheProcesssIs() async {
         let c = composer(key: .optionTap)
         c.setInputMode(.english)
@@ -127,6 +107,15 @@ struct SessionTextTests {
         #expect(english.hasPrefix("Tap ⌥ → ") && chinese == "Chinese")
     }
 
+    @Test func aTestsOwnLanguageIsNotTheProcesss() async {
+        let process = { UIText.$scopedInterface.withValue(nil) { (UIText.choice, UIText.language) } }
+        let before = process()
+        for language in ["zh", "en", "fr"] {
+            let (own, meanwhile) = await withInterfaceLanguage(language) { (UIText.choice, process()) }
+            #expect(own == language && meanwhile == before, "\(language): \(String(describing: own)), the process's \(meanwhile), before \(before)")
+        }
+    }
+
     @Test func menuAndSettingsRules() {
         #expect(SessionText.toggled("口语", in: ["正式", "润色"]).last == "口语")
         #expect(!SessionText.toggled("润色", in: ["正式", "润色"]).contains("润色"))
@@ -137,8 +126,6 @@ struct SessionTextTests {
         #expect(SessionText.inputName(.english, language: "en") == "English")
         #expect(SessionText.noticeDuration("x", long: true) == 12 && SessionText.noticeDuration("", long: false) == 1.2)
         #expect(SessionText.noticeDuration(String(repeating: "x", count: 200), long: false) == 5)
-        // With @ as the command trigger: the process's is the one of whichever session read its settings last (a test's
-        // alongside, with "~", say).
         UIText.$scopedCommandTrigger.withValue("@") {
             #expect(SessionText.shortName(.atAgent, picked: .claude, language: "en") == "@agent's agent (Claude Code)")
         }

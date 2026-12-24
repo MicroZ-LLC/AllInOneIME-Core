@@ -1,8 +1,6 @@
 import Foundation
 
 extension BedrockError {
-    /// Whether Bedrock refused the credentials as expired or no longer known: `ExpiredTokenException`,
-    /// `UnrecognizedClientException`, `InvalidSignatureException` saying the token expired, or a 403 saying so.
     public var isExpiredCredentials: Bool {
         let type: String?, message: String, status: Int?
         switch self {
@@ -21,48 +19,55 @@ extension BedrockError {
 }
 
 extension ChatClient {
-    /// Bedrock with the profile's credentials (`loadCredentials`); refused as expired before any answer came, the
-    /// credentials are refreshed (`Resolved.refresh`, else loaded again) and the request sent again, once. The model ID
-    /// goes out as the region can call it (`Config.bedrockModelId`); refused as one Bedrock doesn't serve there, the
-    /// error names the two (`BedrockError.modelNotInRegion`), not only "The provided model identifier is invalid."
     func bedrockStream(_ body: ConverseRequest, config: Config,
                        loadCredentials: @escaping CredentialLoader) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let bedrock = self.bedrock
-        return AsyncThrowingStream { continuation in
-            let task = Task {
+        return taskStream { continuation in
+            var resolved = try await loadCredentials(config.awsProfile)
+            var retried = false
+            while true {
+                var answered = false
+                let region = config.bedrockRegion(profileRegion: resolved.region)
+                let modelId = config.bedrockModelId(in: region)
                 do {
-                    var resolved = try await loadCredentials(config.awsProfile)
-                    var retried = false
-                    while true {
-                        var answered = false
-                        let region = config.bedrockRegion(profileRegion: resolved.region)
-                        let modelId = config.bedrockModelId(in: region)
-                        do {
-                            let stream = bedrock.converseStream(body, modelId: modelId, region: region,
-                                                                credentials: resolved.credentials, timeout: config.timeoutSeconds)
-                            for try await event in stream {
-                                answered = true
-                                continuation.yield(event)
-                            }
-                            continuation.finish()
-                            return
-                        } catch let error as BedrockError where error.isExpiredCredentials && !answered && !retried {
-                            retried = true
-                            try Task.checkCancellation()
-                            if let refresh = resolved.refresh {
-                                resolved = try await refresh()
-                            } else {
-                                resolved = try await loadCredentials(config.awsProfile)
-                            }
-                        } catch let error as BedrockError where error.isInvalidModel {
-                            throw BedrockError.modelNotInRegion(model: modelId, region: region)
-                        }
+                    let stream = bedrock.converseStream(body, modelId: modelId, region: region, credentials: resolved.credentials,
+                                                        timeout: config.timeoutSeconds, masking: false)
+                    for try await event in stream {
+                        answered = true
+                        continuation.yield(event)
                     }
+                    return
+                } catch let error as BedrockError where error.isExpiredCredentials && !answered && !retried {
+                    retried = true
+                    try Task.checkCancellation()
+                    if let refresh = resolved.refresh {
+                        resolved = try await refresh()
+                    } else {
+                        resolved = try await loadCredentials(config.awsProfile)
+                    }
+                    try Task.checkCancellation()
+                } catch let error as BedrockError where error.isInvalidModel {
+                    throw BedrockError.modelNotInRegion(model: modelId, region: region)
                 } catch {
-                    continuation.finish(throwing: error)
+                    throw CredentialMask(resolved.credentials.accessKeyId, resolved.credentials.sessionToken).hiding(error)
                 }
             }
-            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+extension Converter {
+    func credentialsReady(for fast: FastRoute) async throws -> CredentialLoader {
+        guard !fast.slow, fast.config.provider == .bedrock else { return loadCredentials }
+        let (load, profile) = (loadCredentials, fast.config.awsProfile)
+        let ready = Locked(initialState: Optional(try await load(profile)))
+        return { asked in
+            let kept = asked == profile ? ready.withLock { held in
+                defer { held = nil }
+                return held
+            } : nil
+            if let kept { return kept }
+            return try await load(asked)
         }
     }
 }

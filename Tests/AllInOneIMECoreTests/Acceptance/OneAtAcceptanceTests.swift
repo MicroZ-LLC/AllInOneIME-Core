@@ -3,38 +3,13 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// One @ (0.7.0): the magic key, then whatever the user wants; the panel lists what can be done with it, the likeliest
-/// first, each row saying what ⏎ does, its command's name dimmed. The order ("The order, exactly"): 1 the commands whose
-/// name the letters start, 2 an arithmetic text's value, 3 a web address, 4 an app named so (a word's start, the pinyin or
-/// initials of its Chinese name), 5 a reminder for a time in the text, 6 Ask AI for a question; Ask AI last after one of
-/// these (the instant rules). 0.7.8 ("@question conversation: pickable drafts", point 0, the owner's, 2026-12-10, which
-/// replaces 0.7.0's 7 Translate for another language and 8 otherwise Improve): free text that none of them matches, a
-/// sentence in another language included, puts Ask AI first (it opens the @question conversation), then Translate and
-/// Improve; for another language Translate before Improve, as before (both readings of the spec agree there). No AI rows in
-/// an app with No AI, no Reply outside chat apps. With a selection and the magic key alone: Reply first in a chat app, else
-/// Translate or Improve by the text, Ask AI about it last; text typed then is an instruction for it. What is picked rises,
-/// in its app first. Pinyin right after the magic key is composed while names are searched. Nothing is sent, run or read
-/// before ⏎; `@name text`, `user@host` and another magic key work as before.
-///
-/// Through a field's session (`FakeHost`), typed as the user types it: Chinese as pinyin (the stand-in engine knows the
-/// sentences), English with the input on English. What ⏎ did is what the user sees happen: a path opened, text inserted,
-/// a reminder added, a note saved, a program run, or what reached the AI (a stand-in for the on-device model keeps each
-/// request), set against what the command typed by name sends (`@translate text`, `@question text` …): a row does "what
-/// `@question` does". A row is told by the command name it shows (`@translate`, dimmed; a command list's row is the name
-/// itself), a value by its "=" (`= 23`); its wording is otherwise free. While pinyin is composed, its candidates are left
-/// out of the rows looked at. What is in memory (`SessionServices.instantResults`), the reminder's reading of a time, and
-/// everything that reaches outside the field are stand-ins that keep what they were asked.
 @Suite(.serialized)
 struct OneAtAcceptanceTests {
     typealias Suite = OneAtAcceptanceTests
 
-    // MARK: - Apps and texts
-
     static let editor = "com.example.editor"
-    /// Chat apps (`AppClass.chat`): Slack, WeChat.
     static let slackApp = "com.tinyspeck.slackmacgap"
     static let wechatApp = "com.tencent.xinwechat"
-    /// An app with No AI (`AppProfile.noAI`).
     static let bankApp = "com.example.bank"
 
     static let safari = SearchResult(name: "Safari", path: "/Applications/Safari.app")
@@ -44,24 +19,19 @@ struct OneAtAcceptanceTests {
                                              chineseName: "系统设置")
     static let documents = SearchResult(name: "Documents", path: "/Users/me/Documents", isFolder: true, chineseName: "文稿")
 
-    /// A custom `run` command.
     static let shout = CustomCommand(name: "shout", type: .run, summary: "Upper case", argv: ["/usr/bin/tr", "a-z", "A-Z"])
 
-    /// The pinyin the stand-in engine composes, and its candidates (the first is what Space picks).
     static let pinyin: [String: [String]] = [
-        "zhejiadiandecaihenhaochi": ["这家店的菜很好吃"],  // a statement in the user's language: Improve
-        "hongshaorouzenmezuo": ["红烧肉怎么做"],  // a question (怎么)
-        "nichifanlema": ["你吃饭了吗", "你吃饭了"],  // a question (吗)
-        "mingtianxiawusandiankaihui": ["明天下午3点开会"],  // a time: a reminder
-        "gaizhengshiyidian": ["改正式一点"],  // an instruction for a selection
+        "zhejiadiandecaihenhaochi": ["这家店的菜很好吃"],
+        "hongshaorouzenmezuo": ["红烧肉怎么做"],
+        "nichifanlema": ["你吃饭了吗", "你吃饭了"],
+        "mingtianxiawusandiankaihui": ["明天下午3点开会"],
+        "gaizhengshiyidian": ["改正式一点"],
         "nihao": ["你好", "拟好"],
-        "wx": ["我想", "无线"],  // initials: Rime's first candidates aren't the app's name
+        "wx": ["我想", "无线"],
         "xtsz": ["系统设置"],
     ]
 
-    // MARK: - Stand-ins
-
-    /// The on-device model (`Provider.apple`): keeps each request, answers it with one line.
     final class Model: AppleModelBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
         let contextSize = 4096
@@ -79,9 +49,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// What is in memory (`SessionServices.instantResults`): an app index's apps and folders, found when each word typed
-    /// starts a word of a name (its own or its Chinese one), or the letters start the pinyin or the initials of its
-    /// Chinese name, as the Mac's index finds them. What it was asked is kept.
     final class Memory: @unchecked Sendable {
         static let index: [(result: SearchResult, spelled: [String])] = [
             (Suite.safari, []), (Suite.slack, []), (Suite.wechat, ["weixin", "wx"]),
@@ -104,8 +71,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// `@reminder`'s reading of a text (`SessionServices.parseReminder`): "明天下午3点" is tomorrow at 15:00 by the clock
-    /// now (what the system's detector finds), the rest is the parser's own.
     static func reminder(in text: String) -> ReminderDraft {
         let (calendar, now) = (ReminderParser.localCalendar, Date())
         let parser = ReminderParser(calendar: calendar) { written in
@@ -117,7 +82,6 @@ struct OneAtAcceptanceTests {
         return parser.parse(text, now: now)
     }
 
-    /// Where `@note` saves: the texts saved, kept by the world.
     struct Notes: NoteDestination {
         let world: World
         var name: String { "Notes" }
@@ -131,7 +95,6 @@ struct OneAtAcceptanceTests {
         func check() async throws -> String { "" }
     }
 
-    /// A program's output: `text`, at once.
     static func printing(_ text: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             continuation.yield(ConversionUpdate(result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,
@@ -140,19 +103,13 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// The settings, what is kept between fields, and what reached outside them, for the fields made from it (`field`):
-    /// Chinese the main input language, then English; English, then Chinese, the output languages; the AI on the device;
-    /// an app with No AI; a custom command.
     final class World: @unchecked Sendable {
         var config: Config
         let memory = Memory()
-        /// The command usage as kept (`SessionServices.loadCommandUsage`, `saveCommandUsage`).
         let usage = Locked(initialState: CommandUsage())
-        /// What reached outside the fields but the AI: a page read, a script, an agent, a terminal, the contacts.
         let outside = Locked<[String]>(initialState: [])
         let reminders = Locked<[ReminderDraft]>(initialState: [])
         let notes = Locked<[String]>(initialState: [])
-        /// The texts custom commands' programs were given.
         let programs = Locked<[String]>(initialState: [])
         private let models = Locked<[Model]>(initialState: [])
 
@@ -169,17 +126,14 @@ struct OneAtAcceptanceTests {
         }
 
         var trigger: String { config.commandTrigger }
-        /// What every field's model was sent.
         var requests: [AppleModelRequest] { models.withLock { $0.flatMap(\.requests) } }
 
-        /// A new field of `app` that has the focus, the input on English or Chinese, `selected` its text, all selected.
         func field(app: String = Suite.editor, english: Bool = false, selected: String? = nil) -> Field {
             let field = Field(self, app: app, english: english, selected: selected)
             models.withLock { $0.append(field.model) }
             return field
         }
 
-        /// What reached the AI when `keys` were typed in a new field, then ⏎ (nil: nothing).
         func sent(app: String = Suite.editor, english: Bool = false, selected: String? = nil,
                   _ keys: (Field) -> Void) -> AppleModelRequest? {
             let field = self.field(app: app, english: english, selected: selected)
@@ -202,7 +156,6 @@ struct OneAtAcceptanceTests {
             services.levelOne = { .engine(engine) }
             services.programInstalled = { _ in true }
             services.instantResults = { world.memory.results($0, $1) }
-            // Spotlight, as the Mac's search lists a web address typed after @open: nothing else.
             services.searchFiles = { query, _ in SearchResult.web(query).map { [$0] } ?? [] }
             services.loadCommandUsage = { world.usage.withLock { $0 } }
             services.saveCommandUsage = { usage in world.usage.withLock { $0 = usage } }
@@ -245,20 +198,16 @@ struct OneAtAcceptanceTests {
             if english { host.composer.setInputMode(.english) }
         }
 
-        /// The rows for the text: the panel's, without the pinyin candidates shown with them while composing.
         var rows: [PanelModel.Row] {
             let candidates = Set(host.composer.engineState.isComposing ? host.composer.engineState.candidates.map(\.text) : [])
             return (host.panel?.rows ?? []).filter { !candidates.contains($0.text) }
         }
-        /// What each row is (`Suite.kind`).
         var kinds: [String] { rows.map(Suite.kind) }
         var texts: [String] { rows.map { $0.comment.isEmpty ? $0.text : "\($0.text) | \($0.comment)" } }
-        /// The first row is the one highlighted.
         var firstIsHighlighted: Bool {
             guard let panel = host.panel, let index = panel.highlighted, panel.rows.indices.contains(index) else { return false }
             return panel.rows[index] == rows.first
         }
-        /// All the panel says.
         var panelText: String {
             guard let panel = host.panel else { return "" }
             return (panel.rows.flatMap { [$0.text, $0.comment] } + panel.header
@@ -268,34 +217,29 @@ struct OneAtAcceptanceTests {
         func type(_ text: String) { host.type(text) }
         func press(_ key: KeyEvent) { host.press(key) }
 
-        /// Pinyin, then Space: its first candidate.
         func write(pinyin letters: String) {
             host.type(letters)
             host.press(FakeHost.space)
         }
 
-        /// The magic key, a command's full name and Tab: "@name ", as the command list picks it.
         func pick(_ name: String) {
             host.type(world.trigger + name)
             host.press(FakeHost.tab)
         }
 
-        /// ⏎, then ⏎ again if what was found is listed to pick from (`@open` today): what was opened.
         func returnOpens() -> [String] {
             host.press(FakeHost.enter)
-            host.settle(timeout: 5) { host.composer.phase == .choosing || !host.opened.isEmpty }
+            host.settle { host.composer.phase == .choosing || !host.opened.isEmpty }
             if host.opened.isEmpty { host.press(FakeHost.enter) }
             return host.opened
         }
 
-        /// ⏎, and what reached the AI for it (nil: nothing within five seconds).
         func returnSends() -> AppleModelRequest? {
             host.press(FakeHost.enter)
-            host.settle(timeout: 5) { !model.requests.isEmpty }
+            host.settle { !model.requests.isEmpty }
             return model.requests.first
         }
 
-        /// ↓ from the row highlighted to the first one of `kind`: whether it is highlighted (false: there's none).
         @discardableResult
         func highlight(_ kind: String) -> Bool {
             guard let index = host.panel?.rows.firstIndex(where: { Suite.kind(of: $0) == kind }) else { return false }
@@ -304,11 +248,8 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// The names a row can show: the built-in commands', `@edit`'s and the custom one's.
     static let names = Command.builtins.map(\.name) + [Command.edit.name, Suite.shout.name]
 
-    /// What a row is: "=" for a value ("= 23"); else the command whose name it shows: the name itself (a command list's
-    /// row), or the name after a magic key, in its text or else its comment ("@translate"); else its text.
     static func kind(of row: PanelModel.Row) -> String {
         if row.text.trimmingCharacters(in: .whitespaces).hasPrefix("=") { return "=" }
         for part in [row.text, row.comment] {
@@ -327,10 +268,6 @@ struct OneAtAcceptanceTests {
 
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    // MARK: - The magic key alone
-
-    /// The command list is ranked by use. Return picks its first row, and Down then Return picks its second,
-    /// whether the field is composing Chinese or typing English and whether the key is @ or ~.
     @Test func loneMagicKeyReturnPicksTheMostUsedCommandAndDownPicksTheSecond() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -352,7 +289,7 @@ struct OneAtAcceptanceTests {
                         if english { first.type("hello") } else { first.write(pinyin: "nihao") }
                         first.press(FakeHost.enter)
                         let input = english ? "hello" : "nihao"
-                        #expect(first.host.settle(timeout: 5) { world.programs.withLock { $0 } == [input] },
+                        #expect(first.host.settle { world.programs.withLock { $0 } == [input] },
                                 "\(trigger), English \(english): \(world.programs.withLock { $0 })")
                     }
 
@@ -368,7 +305,7 @@ struct OneAtAcceptanceTests {
                         if english { second.type("buy milk") } else { second.write(pinyin: "nihao") }
                         second.press(FakeHost.enter)
                         let note = english ? "buy milk" : "你好"
-                        #expect(second.host.settle(timeout: 5) { world.notes.withLock { $0 } == [note] },
+                        #expect(second.host.settle { world.notes.withLock { $0 } == [note] },
                                 "\(trigger), English \(english): \(world.notes.withLock { $0 })")
                     }
                 }
@@ -376,7 +313,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// A different action key has the same effect as Return on the lone key's highlighted command.
     @Test func loneMagicKeyActionKeyPicksItsHighlightedCommand() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -394,7 +330,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// Tab picks a command; a digit starts text, so arithmetic after the key still inserts its value.
     @Test func loneMagicKeyTabPicksCommandAndDigitsStartText() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -425,7 +360,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// A selection keeps its own rows with either magic key in either input mode.
     @Test func loneMagicKeyWithSelectionKeepsTheSelectionsRows() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -445,8 +379,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// With no command row at all, Return still types the key. Space, a mark, Right and Esc retain their
-    /// existing ways of giving up the lone key.
     @Test func loneMagicKeyWithoutRowsAndItsLiteralExits() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -487,8 +419,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// A slow selection read leaves Return parked. If it answers none, the command highlighted when Return
-    /// was pressed is the one picked, even if the highlight changed while the read was outstanding.
     @Test func loneMagicKeyParkedReturnKeepsItsHighlightedRowWhenSelectionReadGivesNone() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -521,9 +451,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 1. Command names first
-
-    /// `@no` → note, `@tr` → translate (a power user's shortcut); ⏎ picks the command, as the list does today.
     @Test func lettersThatStartACommandsNameListThoseCommandsFirst() async {
         await inEnglish {
             let world = World()
@@ -539,8 +466,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 2. Arithmetic
-
     @Test func arithmeticShowsItsValueFirstAndReturnInsertsIt() async {
         await inEnglish {
             let field = World().field()
@@ -553,7 +478,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// Numbers and `+ - * / × ÷ ( ) ^ .`: ⏎ inserts the value.
     @Test func theEvaluatorTakesNumbersAndItsOperators() async {
         await inEnglish {
             let world = World()
@@ -569,8 +493,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// Never a script engine on the text: anything but numbers and the operators, or not all of it a sum, has no value
-    /// row (the list is there: free text, so Ask AI first, once: 0.7.8).
     @Test func theEvaluatorRefusesAnythingButNumbersAndTheOperators() async {
         await inEnglish {
             let world = World()
@@ -584,8 +506,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 3. A web address
-
     @Test func aWebAddressIsOpenedInTheBrowser() async {
         await inEnglish {
             let field = World().field(english: true)
@@ -598,8 +518,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 4. An app
-
     @Test func anAppIsFoundByTheStartOfAWordOfItsName() async {
         await inEnglish {
             let field = World().field(english: true)
@@ -610,8 +528,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// With the input on Chinese, as the user types: the letters are composed as pinyin ("wx" → 我想 …) while they find
-    /// the app whose Chinese name they spell; ⏎ opens it.
     @Test func anAppIsFoundByThePinyinInitialsOfItsChineseName() async {
         await inEnglish {
             let world = World()
@@ -626,10 +542,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 5. A time
-
-    /// "明天下午3点开会": "Reminder: tomorrow 3:00 PM 开会" ("tomorrow 15:00" with the 24-hour clock: the time as the system
-    /// shows times, as `@reminder` shows it); ⏎ adds it, the rest of the text its title.
     @Test func aTimeInTheTextMakesAReminderFirst() async {
         await inEnglish {
             let world = World()
@@ -637,22 +549,18 @@ struct OneAtAcceptanceTests {
             field.type("@")
             field.write(pinyin: "mingtianxiawusandiankaihui")
             let expected = Suite.reminder(in: "明天下午3点开会")
-            // When, as `@reminder`'s confirmation says it (`UIText.when`): the system's clock, in the locale the test runs in.
             let when = UIText.when(expected)
             let row = field.rows.first.map { $0.text + " " + $0.comment } ?? ""
             #expect(field.kinds.first == "reminder" && row.contains(when) && row.contains("开会"), "\(when): \(field.texts)")
             #expect(field.firstIsHighlighted)
             field.press(FakeHost.enter)
             #expect(expected.title == "开会" && expected.hasTime)
-            #expect(field.host.settle(timeout: 5) { !world.reminders.withLock { $0 }.isEmpty })
+            #expect(field.host.settle { !world.reminders.withLock { $0 }.isEmpty })
             #expect(world.reminders.withLock { $0 } == [expected], "\(world.reminders.withLock { $0 })")
             #expect(field.model.requests.isEmpty)
         }
     }
 
-    // MARK: - 6. A question
-
-    /// 怎么, 吗: Ask AI first (and only there); ⏎ asks what `@question` asks.
     @Test func aQuestionInChinesePutsAskAIFirst() async {
         await inEnglish {
             let world = World()
@@ -669,7 +577,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// "how …", a question mark: Ask AI first, though the text is in another language.
     @Test func aQuestionInEnglishPutsAskAIFirst() async {
         await inEnglish {
             let world = World()
@@ -684,11 +591,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 7. Another language (0.7.8: after Ask AI)
-
-    /// English, the main input language Chinese: free text, so Ask AI first, highlighted (0.7.8, point 0: this replaces
-    /// 0.7.0's Translate first); Translate right after it, named by the language `@translate` would translate it into
-    /// (Chinese); ↓ to it and ⏎ sends what `@translate` sends.
     @Test func anotherLanguagePutsAskAIFirstThenTranslate() async {
         await inEnglish {
             let world = World()
@@ -704,11 +606,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - 8. Otherwise Improve (0.7.8: after Ask AI)
-
-    /// A statement in the main input language: free text, so Ask AI first, highlighted (0.7.8, point 0: this replaces
-    /// 0.7.0's Improve first), Translate and Improve the next two (their order there isn't pinned); ↓ to Improve and ⏎
-    /// sends what `@improve` sends.
     @Test func aStatementPutsAskAIFirstThenTranslateAndImprove() async {
         await inEnglish {
             let world = World()
@@ -724,11 +621,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - Ask AI first for free text, last after an instant rule
-
-    /// Ask AI is always there, once: nothing is a dead end. Free text (a statement, another language) has it first (0.7.8,
-    /// point 0: this replaces 0.7.0's Ask AI last there), and ⏎ asks what `@question` asks; after an instant rule's row
-    /// (a reminder, a sum, an app: their first row as before) it is the last, and ↓ to it then ⏎ asks the same.
     @Test func askAIIsFirstForFreeTextAndLastAfterAnInstantRow() async {
         await inEnglish {
             let world = World()
@@ -769,9 +661,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - Rows never offered
-
-    /// No AI in the app: no AI row, for a text or a selection; the local answers stay.
     @Test func anAppWithNoAIOffersNoAIRows() async {
         await inEnglish {
             let world = World()
@@ -807,8 +696,6 @@ struct OneAtAcceptanceTests {
             #expect(!typed.rows.isEmpty && !typed.kinds.contains("reply"), "\(typed.texts)")
         }
     }
-
-    // MARK: - A selection, then the magic key alone
 
     @Test func aSelectionInAChatAppPutsReplyFirstAndAskAILast() async {
         await inEnglish {
@@ -850,7 +737,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// The last row, picked with ↓: what `@question` asks about the selection.
     @Test func askAIAboutTheSelectionIsTheLastRow() async {
         await inEnglish {
             let world = World()
@@ -865,8 +751,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// "改正式一点" typed with a selection: first, the selection rewritten as it says (`Command.edit`: what a writing command
-    /// with an instruction sends, with this instruction and the selected text).
     @Test func textTypedWithASelectionIsAnInstructionForIt() async {
         await inEnglish {
             let world = World()
@@ -883,11 +767,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - It learns
-
-    /// Improve picked in Slack rises there; Translate picked in the editor rises there; elsewhere, use overall (the
-    /// writing actions after a question's Ask AI). Picked as a user picks them now that free text has Ask AI first
-    /// (0.7.8): ↓ to the row, ⏎.
     @Test func thePickedWritingActionRisesInItsAppFirst() async {
         await inEnglish {
             let world = World()
@@ -917,8 +796,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// `@re`: @reminder used twice in the editor, @reply once in Slack. In Slack @reply comes first, in the editor
-    /// @reminder.
     @Test func theCommandsTheLettersStartAreOrderedByUseInThisAppFirst() async {
         await inEnglish {
             let world = World()
@@ -927,9 +804,9 @@ struct OneAtAcceptanceTests {
                 field.pick("reminder")
                 field.write(pinyin: "mingtianxiawusandiankaihui")
                 field.press(FakeHost.enter)
-                field.host.settle(timeout: 1) { field.host.composer.pendingReminder != nil }
+                field.host.settle { field.host.composer.pendingReminder != nil }
                 field.press(FakeHost.enter)
-                #expect(field.host.settle(timeout: 5) { world.reminders.withLock { $0 }.count == added })
+                #expect(field.host.settle { world.reminders.withLock { $0 }.count == added })
             }
             let replied = world.field(app: Suite.slackApp, selected: "会议室在哪里？")
             replied.pick("reply")
@@ -945,10 +822,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - Pinyin right after the magic key
-
-    /// While "nichifanlema" is composed: its candidates in the panel, and the rows for the first one (你吃饭了吗, a
-    /// question: Ask AI), not for the letters; Space picks it, and the rows are the sentence's.
     @Test func pinyinIsComposedRightAfterTheMagicKeyAndTheRowsFollowTheFirstCandidate() async {
         await inEnglish {
             let field = World().field()
@@ -963,7 +836,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// With either magic key, one @'s action rows stay above a separate pinyin line; plain pinyin has no such line.
     @Test func pinyinCandidatesHaveTheirOwnLineOnlyWithMagicKeyRows() async {
         await inEnglish {
             for trigger in ["@", "~"] {
@@ -987,7 +859,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// A digit picks a candidate while composing: "@nihao" 2 → 拟好 (free text: Ask AI first, 0.7.8).
     @Test func aDigitPicksACandidateWhileComposing() async {
         await inEnglish {
             let field = World().field()
@@ -999,10 +870,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - Never automatic
-
-    /// Typed, the rows up, nothing pressed: nothing reached the AI, no page, program, script, agent, terminal or contact
-    /// was asked, the clipboard wasn't read, nothing was opened, added, saved or inserted. ⏎ then sends one request.
     @Test func nothingIsSentRunOrReadBeforeReturn() async {
         await inEnglish {
             let world = World()
@@ -1022,7 +889,7 @@ struct OneAtAcceptanceTests {
             typed(english: true) { $0.type("@saf") }
             typed(app: Suite.slackApp, selected: "会议室在哪里？") { $0.type("@") }
             typed(selected: "this sentance have a error") { $0.type("@"); $0.write(pinyin: "gaizhengshiyidian") }
-            let shout = world.field(english: true)  // a command by name, its text written: run only by ⏎
+            let shout = world.field(english: true)
             shout.type("@shout hello")
             #expect(world.requests.isEmpty, "\(world.requests.map(\.prompt))")
             #expect(world.outside.withLock { $0 }.isEmpty, "\(world.outside.withLock { $0 })")
@@ -1040,10 +907,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    // MARK: - What doesn't change
-
-    /// A command's name, a space, its text, ⏎, as today: @translate, @note, a custom command, @open with an address,
-    /// @question with pinyin.
     @Test func aCommandsNameThenItsTextWorksAsToday() async {
         await inEnglish {
             let world = World()
@@ -1055,11 +918,11 @@ struct OneAtAcceptanceTests {
             let note = world.field(english: true)
             note.type("@note buy milk")
             note.press(FakeHost.enter)
-            #expect(note.host.settle(timeout: 5) { world.notes.withLock { $0 } == ["buy milk"] }, "\(world.notes.withLock { $0 })")
+            #expect(note.host.settle { world.notes.withLock { $0 } == ["buy milk"] }, "\(world.notes.withLock { $0 })")
             let shout = world.field(english: true)
             shout.type("@shout hello")
             shout.press(FakeHost.enter)
-            #expect(shout.host.settle(timeout: 5) { world.programs.withLock { $0 } == ["hello"] }, "\(world.programs.withLock { $0 })")
+            #expect(shout.host.settle { world.programs.withLock { $0 } == ["hello"] }, "\(world.programs.withLock { $0 })")
             let open = world.field(english: true)
             open.type("@open github.com")
             let opened = open.returnOpens()
@@ -1084,7 +947,6 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// `~` the magic key: the same list (a value; for free text Ask AI then Translate, 0.7.8; a command), and "@" is text.
     @Test func anotherMagicKeyWorksTheSameWay() async {
         await inEnglish {
             let world = World(trigger: "~")
@@ -1106,14 +968,12 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    /// Esc: the rows go, the text stays as typed, nothing sent.
     @Test func escLeavesTheTextAsTyped() async {
         await inEnglish {
             let field = World().field(english: true)
             field.type("@hello world")
             #expect(!field.rows.isEmpty, "\(field.host.composer.draft)")
             field.press(FakeHost.escape)
-            // The field gets the text only on commit (owner decision 2026-11-15): put in as typed, nothing marked.
             #expect(field.host.document == "@hello world" && field.host.marked.isEmpty, "\(field.host.document)|\(field.host.marked)")
             #expect(field.rows.isEmpty && field.model.requests.isEmpty, "\(field.texts)")
         }

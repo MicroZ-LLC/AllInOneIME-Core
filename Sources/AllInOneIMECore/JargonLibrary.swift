@@ -1,9 +1,7 @@
 import Foundation
 
-/// One entry of the user's jargon list.
 public struct JargonEntry: Equatable, Sendable {
     public var term: String
-    /// What it means in plain words (may be empty).
     public var meaning: String
 
     public init(term: String, meaning: String = "") {
@@ -12,35 +10,34 @@ public struct JargonEntry: Equatable, Sendable {
     }
 }
 
-/// The user's own jargon list for the jargon (黑话) style ("bring your own"; nothing is built in): a plain
-/// text file with one term per line, optionally followed by its meaning after "：", ":", "=", a tab
-/// or " - ". Lines starting with # are comments. With a list, the model prefers its terms, and the
-/// candidate panel explains the ones a jargon (黑话) line uses.
 public enum JargonLibrary {
-    /// At most this many entries are read (and sent with a request).
     public static let maxEntries = 150
     static let maxTermLength = 60
     static let maxMeaningLength = 120
     static let maxFileBytes = 256 * 1024
-    /// Size budget of the list in the prompt, in characters.
     static let promptBudget = 4000
 
-    /// Where the list is read from unless `Config.jargonFile` names another file.
     public static var defaultURL: URL {
-        // A file's name, never looked up (`appendingPathComponent(_:)` asks the file system whether it is a folder), as
-        // `Config.jargonURL` is: asked on every key.
         CorePaths.configDir.appendingPathComponent("jargon.txt", isDirectory: false)
     }
 
-    /// Written when the user creates a list from the settings window: comments only, no entries.
-    public static let template = """
-        # AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。
-        # 打开「黑话」改写风格后，模型会优先用这里的词；候选里会注明用到的词是什么意思。
-        # 例：
-        # bandwidth：精力、时间
-        # 抓手：着力点
+    public static var template: String {
+        let header = tr("# AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。",
+                        "# AllInOneIME jargon list: one term per line, optionally followed by its meaning after \":\", \"=\" or Tab. Lines starting with # are ignored.")
+        let instruction = UIText.triggered(tr("# @improve 的提示词里提到「黑话」时，模型会优先用这里的词。",
+                                              "# When @improve's prompt mentions jargon, the model prefers the terms in this list."))
+        let heading = tr("# 例：", "# Examples:")
+        let first = tr("# bandwidth：精力、时间", "# bandwidth: time and energy")
+        let second = tr("# 抓手：着力点", "# low-hanging fruit: the easy wins")
+        return """
+        \(header)
+        \(instruction)
+        \(heading)
+        \(first)
+        \(second)
 
         """
+    }
 
     static let separators = ["：", ":", "=", "\t", " - ", " — ", " – "]
 
@@ -59,7 +56,6 @@ public enum JargonLibrary {
         return entries
     }
 
-    /// The list in `url`; a missing or unreadable file is an empty list.
     public static func load(from url: URL) -> [JargonEntry] {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
         defer { try? handle.close() }
@@ -67,7 +63,6 @@ public enum JargonLibrary {
         return parse(String(decoding: data, as: UTF8.self))
     }
 
-    /// Splits at the earliest separator: term, meaning.
     static func split(_ line: String) -> (String, String) {
         var best: Range<String.Index>?
         for separator in separators {
@@ -79,13 +74,11 @@ public enum JargonLibrary {
         return (String(line[..<best.lowerBound]), String(line[best.upperBound...]))
     }
 
-    /// Control characters out (the list goes into the prompt and the candidate panel), length capped.
     static func clean(_ text: String, limit: Int) -> String {
         String(CandidateParser.stripControls(text).trimmingCharacters(in: .whitespaces).prefix(limit))
             .trimmingCharacters(in: .whitespaces)
     }
 
-    /// The list as prompt lines ("  - term (meaning)"), within the size budget.
     static func promptList(_ entries: [JargonEntry]) -> String {
         var lines: [String] = []
         var size = 0
@@ -98,7 +91,6 @@ public enum JargonLibrary {
         return lines.joined(separator: "\n")
     }
 
-    /// Identifies a list's content (for the conversion cache; stable within the process).
     static func fingerprint(_ entries: [JargonEntry]) -> String {
         var hasher = Hasher()
         for entry in entries {
@@ -108,15 +100,13 @@ public enum JargonLibrary {
         return String(UInt(bitPattern: hasher.finalize()), radix: 36)
     }
 
-    /// Entries with a meaning whose term appears in `text`, in order of appearance. Terms in Latin
-    /// letters match whole words only ("own" doesn't match "download"), ignoring case.
     public static func used(in text: String, entries: [JargonEntry], limit: Int = 2) -> [JargonEntry] {
         let hits = entries.filter { !$0.meaning.isEmpty }
             .compactMap { entry in match(entry.term, in: text).map { (range: $0, entry: entry) } }
             .sorted {
                 $0.range.lowerBound != $1.range.lowerBound
                     ? $0.range.lowerBound < $1.range.lowerBound
-                    : $0.entry.term.count > $1.entry.term.count  // "circle back" before "circle"
+                    : $0.entry.term.count > $1.entry.term.count
             }
         var out: [JargonEntry] = []
         var covered = text.startIndex
@@ -128,8 +118,6 @@ public enum JargonLibrary {
         return out
     }
 
-    /// "bandwidth＝精力、时间，抓手＝着力点" for the terms `text` uses (meanings shortened), or nil; in an
-    /// English interface "bandwidth = time and energy, LP = Leadership Principles".
     public static func annotation(for text: String, entries: [JargonEntry], chinese: Bool = true) -> String? {
         let terms = used(in: text, entries: entries)
         guard !terms.isEmpty else { return nil }

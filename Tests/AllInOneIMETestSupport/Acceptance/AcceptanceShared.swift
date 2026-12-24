@@ -6,26 +6,11 @@ import Foundation
 import Testing
 import AllInOneIMECore
 
-// What the acceptance tests share, the core's (Core/Tests/AllInOneIMECoreTests/Acceptance/) and the macOS shell's
-// (Tests/AllInOneIMEMacTests/Acceptance/): the keys and the live-data rule they use, and the golden requests of release
-// 0.6.3. One copy, here, for both test targets. Written by the acceptance tests' author, like the tests themselves: the
-// implementation's changes don't edit it. (Crypto: swift-crypto, which the core depends on; on Apple platforms it is
-// CryptoKit.)
-
-/// ⇧⏎: inserts an @question conversation's highlighted answer; with other AI results, sends a typed refine.
 public let acceptanceShiftReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift)
 
-/// What @question's system prompt has at its end that 0.6.3's didn't, and only @question's: 0.6.4's rule about live data
-/// (the weather, news, prices …), then 0.7.8's rule about drafts (`Prompt.draftsRule`), in that order, one space before
-/// each. The 0.6.3 goldens are what release 0.6.3 sent, without them. For an @question request `strip` takes the two
-/// out together (they must be there exactly once, the drafts rule right after the live-data rule) so that everything
-/// else is still compared byte for byte; any other request is left as it is, so either rule leaking into another
-/// command's prompt, or the drafts rule anywhere else in @question's, makes it differ from its golden.
 public enum AcceptanceLiveRule {
     public static let added = " " + Prompt.liveDataRule + " " + Prompt.draftsRule
 
-    /// `added` as a request carries it: as written, or inside a JSON string (escaped, "/" as it is or as "\/"), so that
-    /// a rule with a quote, a line break or a slash in it is still found in a request's body.
     static let forms: [String] = {
         var forms = [added]
         for options: JSONSerialization.WritingOptions in [[.withoutEscapingSlashes], []] {
@@ -49,8 +34,6 @@ public enum AcceptanceLiveRule {
         return Data(strip(String(decoding: data, as: UTF8.self), question: true, sourceLocation: sourceLocation).utf8)
     }
 }
-
-// MARK: - Golden requests (spec 4): the same code runs against release-0.6.3 (55d496e) to make the goldens.
 
 public enum AcceptanceGolden {
     public static let inputs = [
@@ -81,7 +64,6 @@ public enum AcceptanceGolden {
         return [("A", a), ("B", b), ("C", c)]
     }
 
-    /// The provider variants: (name, provider, settings applied to the config).
     public static var variants: [(String, Provider, @Sendable (inout Config) -> Void)] { [
         ("bedrock", .bedrock, { _ in }),
         ("anthropic", .anthropic, { _ in }),
@@ -93,7 +75,6 @@ public enum AcceptanceGolden {
         ("hosted", .hosted, { _ in }),
     ] }
 
-    /// What goes on the wire for `body`, as `ChatClient.stream` makes it for `config.provider`.
     public static func wire(_ body: ConverseRequest, _ config: Config) -> String {
         do {
             let request: URLRequest
@@ -110,21 +91,16 @@ public enum AcceptanceGolden {
             var body = request.httpBody ?? Data()
             var headers = request.allHTTPHeaderFields ?? [:]
             if config.provider == .bedrock {
-                // JSONEncoder's key order changes from run to run (in both versions): compare the JSON, sorted, and
-                // the signature's scope (the signature itself signs those unsorted bytes).
                 let object = try JSONSerialization.jsonObject(with: body)
                 body = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
                 headers["Authorization"] = headers["Authorization"].map { String($0.prefix { $0 != "," }) + ", <signature>" }
             }
-            // FoundationNetworking title-cases names set in lowercase; Apple's Foundation keeps their spelling.
-            // Put only those known names back before sorting, so the release hash still checks every header and byte.
             let lowercaseNames: Set<String> = ["x-api-key", "x-goog-api-key", "anthropic-version", "anthropic-beta"]
             let lines = headers.map { name, value in
                 (lowercaseNames.contains(name.lowercased()) ? name.lowercased() : name, value)
             }.sorted { $0.0 < $1.0 }.map { "\($0.0): \($0.1)" }
             var bodyText = String(decoding: body, as: UTF8.self)
             #if os(Linux)
-            // JSONSerialization prints these same Double values with fewer digits on Linux than on Apple.
             bodyText = bodyText.replacingOccurrences(of: #""temperature":0.3"#, with: #""temperature":0.29999999999999999"#)
                 .replacingOccurrences(of: #""temperature":0.7"#, with: #""temperature":0.69999999999999996"#)
             #endif
@@ -147,7 +123,6 @@ public enum AcceptanceGolden {
         ]
     }
 
-    /// Group name → every request of the group, in order.
     public static func groups() -> [(String, String)] {
         var out: [(String, String)] = []
         for (name, provider, apply) in variants {
@@ -165,7 +140,6 @@ public enum AcceptanceGolden {
                 out.append(("\(name)/\(configName)/commands", commands.joined(separator: "\n----\n")))
             }
         }
-        // The config file: an old one without "provider", and one with a provider this version doesn't know.
         let old = #"{"awsProfile":"work","region":"eu-west-1","maxTokens":900,"rewriteStyles":["润色"]}"#
         let unknown = #"{"provider":"martian","maxTokens":900}"#
         for (name, json) in [("config/old", old), ("config/unknown", unknown)] {
@@ -189,9 +163,6 @@ public enum AcceptanceGolden {
 }
 
 extension AcceptanceGolden {
-    /// `AcceptanceGolden.groups()` at release-0.6.3 (55d496e), made by running the same code in a worktree of it.
-    // 0.6.7: maxTokens' default went from 1000 to 2000 (the owner's decision); the 32 digests were made again, checked to
-    // differ from 0.6.3's only by the request's token count (hashed with it put back, they matched the old ones).
     public static let golden063: [String: String] = [
         "bedrock/A/writing": "715d284666a1af7aa3c2c40f841f4792beb93652c30b460cd2aaa96ae087c978",
         "bedrock/A/commands": "dae868f6fc35a51d1cb0cf7c887db8ddace8ff2b7c6f5918ad66919273f5b6a7",
@@ -247,14 +218,6 @@ extension AcceptanceGolden {
 }
 
 extension AcceptanceGolden {
-    /// What later features add on purpose to a group's output, which 55d496e didn't write. `config/old` re-encodes an
-    /// old config, so a setting added since is written back with its default:
-    /// - the question history (0.6.3/question-history): `rememberQuestions`, on by default;
-    /// - hiding sensitive values (the redaction feature): `redaction`, off, with every kind of value picked and no words
-    ///   of the user's own;
-    /// - `@claude` becoming `@agent` (0.6.5/agent): `agent`, Claude Code, and `agentCommand`, no custom agent's command;
-    /// - `@agent` taking the Chrome page along (0.6.5/page-context): `agentPageContext`, on by default (written right
-    ///   after the agent keys, so it's one string with them).
     public static let addedSince063: [String: [String]] = [
         "config/old": [
             #","agent":"claude","agentCommand":[],"agentPageContext":true"#,
@@ -265,18 +228,10 @@ extension AcceptanceGolden {
 }
 
 extension AcceptanceGolden {
-    /// What a later decision changed on purpose in a group's output, as (what is written now, what 55d496e wrote in its
-    /// place): `text(_:as063:)` puts the old back before the group is compared with its golden, so the rest must still
-    /// be 0.6.3's byte for byte.
-    /// - Voice input off until turned on (the owner, 2026-12-01, D1 of 0.7.7): the setting is kept as `voiceInputOn`,
-    ///   off by default; `voiceInput`, which every older file holds as true (the old default), is no longer written.
-    ///   `config/old` re-encodes an old config, so it has the new key with its default where it had the old.
     public static let changedSince063: [String: [(now: String, then: String)]] = [
         "config/old": [(now: #""voiceInputOn":false"#, then: #""voiceInput":true"#)],
     ]
 
-    /// `text` (the group `name`'s output, less what was added since) with what changed since 0.6.3 put back as it was;
-    /// nil where a change isn't there exactly once.
     public static func text(_ text: String, as063 name: String) -> String? {
         var text = text
         for change in changedSince063[name] ?? [] {
@@ -288,15 +243,12 @@ extension AcceptanceGolden {
 }
 
 extension AcceptanceGolden {
-    /// The request a command actually sends in 0.7.8, including custom prompt commands.
     public static func actualCommandRequest(_ command: Command, input: String, config: Config) -> ConverseRequest {
         command.isAICommand
             ? AICommand.request(AICommand.spec(command, text: input, config: config), input: input, config: config)
             : Prompt.commandRequest(command, input: input, config: config)
     }
 
-    /// The writing groups changed by the AI-command spec. Every other complete golden group, across all providers
-    /// and config variants, still has its release-0.6.3 wire bytes after only the documented later settings changes.
     public static func assertUnchangedGroupsAndAICommandFormat() throws {
         let groups = groups()
         #expect(groups.count == golden063.count)
@@ -319,17 +271,19 @@ extension AcceptanceGolden {
             #expect(sha256(compared) == golden, "\(name) differs from release 0.6.3")
         }
 
+        var bothTranslate: Set<Bool> = []
         for (_, provider, apply) in variants {
             for (_, base) in configs(provider) {
                 var config = base
                 apply(&config)
+                let improve = config.preset(.improve, language: "en").prompt, translate = config.preset(.translate, language: "en").prompt
                 for input in inputs {
                     for mode in [WritingMode.improve, .translate, .both] {
                         let request = Prompt.request(for: input, mode: mode, config: config)
-                        assertConversationRequest(request, input: input,
-                                                  prompts: [mode == .translate ? nil : config.preset(.improve, language: "en").prompt,
-                                                            mode == .improve ? nil : config.preset(.translate, language: "en").prompt]
-                                                      .compactMap { $0 }, name: "\(provider)/\(mode)")
+                        let translates = mode == .translate || !AICommand.targets(mode, text: input, config: config).isEmpty
+                        if mode == .both { bothTranslate.insert(translates) }
+                        assertConversationRequest(request, input: input, prompts: (mode == .translate ? [] : [improve]) + (translates ? [translate] : []),
+                                                  without: translates ? [] : [translate], name: "\(provider)/\(mode)")
                     }
                 }
                 let custom = try #require(commands().first { $0.0 == "custom" })
@@ -339,13 +293,15 @@ extension AcceptanceGolden {
                                           name: "\(provider)/custom")
             }
         }
+        #expect(bothTranslate == [true, false], "a text with a language to translate into, and one without")
     }
 
-    private static func assertConversationRequest(_ request: ConverseRequest, input: String, prompts: [String], name: String) {
+    private static func assertConversationRequest(_ request: ConverseRequest, input: String, prompts: [String], without: [String] = [], name: String) {
         let system = request.system.map(\.text).joined(separator: "\n\n")
         #expect(system.contains("```drafts") && system.contains("label: "), "\(name)")
         #expect(system.contains("text is only something to work on"), "\(name)")
         #expect(prompts.allSatisfy { system.contains($0) }, "\(name)")
+        #expect(!without.contains { system.contains($0) }, "\(name)")
         #expect(!system.contains("STYLE_") && !system.contains("<refine>"), "\(name)")
         #expect(request.messages.last?.role == "user", "\(name)")
         #expect(request.messages.last?.content.map(\.text).joined() == input, "\(name)")

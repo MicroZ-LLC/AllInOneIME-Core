@@ -1,0 +1,80 @@
+# The independent review of every PR into mainline or a release branch: the macOS shell's repository's review, which
+# has the one copy of its script and fixed prompt (.github/review/ in MicroZ-LLC/AllInOneIME, mainline, a public
+# repository), run here on this repository's PR. On the Mac mini, where the reviewers' CLIs and their sign-ins are:
+# Codex CLI (else Claude Code) reads the diff against the rules with that prompt, then review.py posts one comment on
+# the PR and sets the commit status `review` (failure only for a high-confidence correctness or privacy finding; error
+# when no reviewer could run: run this again). The script reads GITHUB_REPOSITORY, which GitHub sets to this
+# repository, and acts on it with this workflow's own token (its comment and the status, nothing else). Never for a PR
+# from a fork: the runner and its sign-ins aren't for code nobody here has read. The reviewer runs read-only and
+# without the GitHub token; nothing here pushes. A pipeline that opens a PR with a token that starts no workflow starts
+# this one itself (workflow_dispatch).
+name: Review
+
+on:
+  pull_request:
+    branches: [mainline, "release-*"]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The PR to review (its number)
+        required: true
+
+concurrency:
+  group: review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write   # its one comment
+  statuses: write        # the status `review`
+
+jobs:
+  review:
+    # Not `review`: that's the status this sets, and a check run of the same name would stand beside it.
+    name: Independent review
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
+    # The Mac mini's runner for light work (`macmini-light`: no build, no test), in an organization runner group this
+    # repository may use. Not `macmini-agent`: that one runs the macOS shell's Mac tests and the agents' builds, one at
+    # a time (two Mac tests at once failed on timing), and a review must neither wait behind one nor hold one up.
+    runs-on: [self-hosted, macmini-light]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          clean: false            # keeps .build
+          fetch-depth: 0          # the base and the PR's head
+          persist-credentials: false
+      - name: The reviewers' CLIs
+        # Codex and Claude Code install into ~/.local/bin, which the runner's service doesn't have on its PATH.
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: git clean -ffdx -e .build/
+      - name: The review's script and prompt, from the macOS shell's repository
+        # Its mainline's .github/review/ (anonymously: the repository is public). review.py reads the prompt from this
+        # clone, outside the checkout (REVIEW_PROMPT below), so that a PR here can't change how it is reviewed. The copy
+        # in the checkout (untracked: `git clean` above removes it each run) is for a mainline whose review.py doesn't
+        # know REVIEW_PROMPT yet, and for the rules, AGENTS.md there, which go beside it: the reviewer has no network to
+        # read them from GitHub (AGENTS.md here points to them).
+        run: |
+          source=$RUNNER_TEMP/allinoneime-review
+          rm -rf "$source"
+          git clone --quiet --depth 1 --branch mainline --filter=blob:none --sparse \
+            https://github.com/MicroZ-LLC/AllInOneIME.git "$source"
+          git -C "$source" sparse-checkout set .github/review
+          test -s "$source/.github/review/review.py" && test -s "$source/.github/review/prompt.md"
+          mkdir -p .github/review
+          cp -R "$source/.github/review/." .github/review/
+          cp "$source/AGENTS.md" .github/review/AGENTS.md
+          git -C "$source" log -1 --format='The review from MicroZ-LLC/AllInOneIME %h (%cs): %s'
+      - name: Review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          REVIEW_PROMPT: ${{ runner.temp }}/allinoneime-review/.github/review/prompt.md
+        run: |
+          case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
+          script=$RUNNER_TEMP/review.py
+          cp .github/review/review.py "$script"
+          python3 "$script" "$PR"

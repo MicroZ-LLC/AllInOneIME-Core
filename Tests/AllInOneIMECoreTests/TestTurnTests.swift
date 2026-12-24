@@ -3,11 +3,7 @@ import Testing
 import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// The turn tests take at the process's state (`TestTurn`, the interface language's in `withInterfaceLanguage`).
 struct TestTurnTests {
-    /// Many more tests than the pool has threads wait for the turn while the one whose turn it is blocks its thread on
-    /// work that runs on the pool, as `FakeHost.settle` does: that work still gets a thread, since none of them waits
-    /// blocked. One holds the turn at a time.
     @Test func waitingForTheTurnHoldsNoThread() async {
         let turn = TestTurn()
         let tests = ProcessInfo.processInfo.activeProcessorCount * 4
@@ -22,7 +18,7 @@ struct TestTurnTests {
                             return state.stuck
                         }
                         defer { state.withLock { $0.inside -= 1; $0.done += 1 } }
-                        guard !stuck else { return }  // the others would be too: once is enough
+                        guard !stuck else { return }
                         let ran = DispatchSemaphore(value: 0)
                         Task { ran.signal() }
                         if ran.wait(timeout: .now() + 20) == .timedOut {

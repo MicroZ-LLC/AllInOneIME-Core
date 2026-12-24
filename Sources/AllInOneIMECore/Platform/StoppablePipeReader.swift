@@ -1,23 +1,39 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
-/// A program's output (or standard error) read as it comes, on a queue of its own, with no thread waiting in a read:
-/// each piece to `read`, in order, then `ended`, once, at its end or once stopped (`stop`). Stopped, nothing more is read
-/// and our end of the pipe is closed, after a read under way if there is one (never under it: the descriptor could be
-/// another file's by then): something the program started that left its group, holding the pipe open for as long as it
-/// runs (`ProcessClaudeSessionLauncher`'s `PipedEnd`), holds neither a thread nor a descriptor of ours meanwhile.
 final class StoppablePipeReader: @unchecked Sendable {
+    #if os(Windows)
+    private static let pollInterval = DispatchTimeInterval.milliseconds(10)
+    private let source: any DispatchSourceTimer
+    #else
     private let source: any DispatchSourceRead
+    #endif
 
     init(_ handle: FileHandle, read: @escaping @Sendable (Data) -> Void, ended: @escaping @Sendable () -> Void) {
-        let source = DispatchSource.makeReadSource(fileDescriptor: handle.fileDescriptor,
-                                                   queue: DispatchQueue(label: "com.allinoneime.pipe-reader"))
-        // The source keeps itself (in its handler) until it is cancelled, which lets go of its handlers.
+        let queue = DispatchQueue(label: "com.allinoneime.pipe-reader")
+        #if os(Windows)
+        let source = DispatchSource.makeTimerSource(queue: queue)
+        source.schedule(deadline: .now(), repeating: Self.pollInterval, leeway: .milliseconds(5))
         source.setEventHandler {
-            // Readable: what is there now, none at its end; never a wait.
-            let chunk = handle.availableData
-            if chunk.isEmpty { source.cancel() } else { read(chunk) }
+            while !source.isCancelled {
+                guard let waiting = Self.bytesWaiting(in: handle) else { return source.cancel() }
+                guard waiting > 0 else { return }
+                guard let chunk = try? handle.read(upToCount: waiting), !chunk.isEmpty else { return source.cancel() }
+                read(chunk)
+            }
         }
-        // After the last event handler has returned, never during one.
+        #else
+        let source = DispatchSource.makeReadSource(fileDescriptor: handle.fileDescriptor, queue: queue)
+        source.setEventHandler {
+            repeat {
+                let chunk = handle.availableData
+                if chunk.isEmpty { return source.cancel() }
+                read(chunk)
+            } while !source.isCancelled && handle.hasMoreToRead
+        }
+        #endif
         source.setCancelHandler {
             try? handle.close()
             ended()
@@ -26,6 +42,13 @@ final class StoppablePipeReader: @unchecked Sendable {
         source.resume()
     }
 
-    /// Nothing more is read, our end is closed and `ended` told (at once, or as the read under way returns).
     func stop() { source.cancel() }
+
+    #if os(Windows)
+    private static func bytesWaiting(in handle: FileHandle) -> Int? {
+        var waiting: DWORD = 0
+        guard PeekNamedPipe(handle._handle, nil, 0, nil, &waiting, nil) else { return nil }
+        return Int(waiting)
+    }
+    #endif
 }

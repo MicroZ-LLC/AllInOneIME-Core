@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// What an `@question`'s answer tells its footer (`ConversionUpdate.answeredBy`, `newConversation`, `tokens`): which
-/// session's CLI answered, or the provider; whether the agent's conversation is new with it (the first question, or one
-/// whose conversation couldn't be resumed: the agent doesn't have the rounds before); the tokens the CLI says it used.
 struct QuestionAnswerFooterTests {
     let folder = TestScratch.temporary("answer-footer-\(UUID().uuidString)")
 
@@ -18,7 +15,6 @@ struct QuestionAnswerFooterTests {
                          questionSessions: sessions)
     }
 
-    /// The last update of `stream`, the fake's latest process answering with `answer` once the question is in.
     func last(_ stream: AsyncThrowingStream<ConversionUpdate, Error>, _ fake: FakeClaude,
               messages: Int, _ answer: (FakeClaude.Process) throws -> Void) async throws -> ConversionUpdate? {
         let task = Task {
@@ -26,7 +22,7 @@ struct QuestionAnswerFooterTests {
             for try await update in stream { last = update }
             return last
         }
-        #expect(await Timing.eventually(within: 10) { fake.last?.messages.count == messages })
+        #expect(await Timing.eventually { fake.last?.messages.count == messages })
         try answer(try #require(fake.last))
         return try await task.value
     }
@@ -69,7 +65,6 @@ struct QuestionAnswerFooterTests {
             $0.done("1")
         }
         session.stop()
-        // Its transcript gone: --resume ends before the session starts, the retry begins it afresh.
         let turns = [Refinement.Turn(answer: ConversionResult(versions: [CandidateLine("1", isComplete: true)]), instruction: "two")]
         let stream = converter.generate(.question, input: "one", turns: turns, conversation: conversation)
         let task = Task {
@@ -77,11 +72,11 @@ struct QuestionAnswerFooterTests {
             for try await update in stream { last = update }
             return last
         }
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 2 && fake.last?.messages.count == 1 })
+        #expect(await Timing.eventually { fake.processes.count == 2 && fake.last?.messages.count == 1 })
         let resumed = try #require(fake.last)
         #expect(resumed.arguments.contains("--resume"))
         resumed.exit(1, "No conversation found with session ID")
-        #expect(await Timing.eventually(within: 10) { fake.processes.count == 3 && fake.last?.messages.count == 1 })
+        #expect(await Timing.eventually { fake.processes.count == 3 && fake.last?.messages.count == 1 })
         let again = try #require(fake.last)
         #expect(again.arguments.contains("--session-id"))
         again.started()
@@ -110,12 +105,10 @@ struct QuestionAnswerFooterTests {
         }
         try respond("initialize", ["userAgent": "test"])
         try respond("config/read", ["config": ["model": "gpt"]])
-        // The thread kept is gone: a new one.
         try respond("thread/resume", error: ["code": -32600, "message": "thread not found"])
         try respond("thread/start", ["thread": ["id": "t2", "name": NSNull()]])
         try respond("turn/start", ["turn": ["id": "turn_1"]])
         process.say(["method": "item/agentMessage/delta", "params": ["threadId": "t2", "itemId": "m", "delta": "1"]])
-        // The thread had 5000 before the turn; its first response used 1200, its second 300 (said twice).
         usage(total: 6200, last: 1200)
         usage(total: 6500, last: 300)
         usage(total: 6500, last: 300)
@@ -140,7 +133,7 @@ struct QuestionAnswerFooterTests {
         let modes: [String: Any] = ["currentModeId": ACPBackend.kiroMode, "availableModes": [["id": ACPBackend.kiroMode]]]
         try respond("initialize", ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]])
         try respond("session/new", ["sessionId": "sess_1", "modes": modes])
-        #expect(await Timing.eventually(within: 10) { process.lines.contains { $0["method"] as? String == "session/prompt" } })
+        #expect(await Timing.eventually { process.lines.contains { $0["method"] as? String == "session/prompt" } })
         process.say(["jsonrpc": "2.0", "method": "session/update",
                      "params": ["sessionId": "sess_1", "update": ["sessionUpdate": "agent_message_chunk",
                                                                   "content": ["type": "text", "text": "1"]]]])

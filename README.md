@@ -1,5 +1,7 @@
 # AllInOneIME Core
 
+This repository is the source of the core, used by the macOS and Windows shells.
+
 The part of [AllInOneIME](https://github.com/MicroZ-LLC/AllInOneIME) that every platform shares: the two-level input
 state machine (`Composer`), the `@` commands, the AI providers and their prompts, the config, the extensions and
 plugins, the language packs' engines, the interface text. A Swift package with no user interface and no system code of
@@ -43,9 +45,26 @@ text, the panel, a notice, open, copy …); the session's async work answers thr
 the session's thread. What the shell provides is `SessionServices`. How a shell drives it, and what the Windows engine
 needs to: [docs/input-session.md](docs/input-session.md).
 
+## Privacy: iCloud sync
+
+The core's iCloud sync (`ICloudSync`, `ICloudSyncEngine`) puts data in the user's own iCloud Drive (`AllInOneIME/`) and
+nowhere else; there is no server of ours. `settings.json` holds each synced setting with when it changed and a random id
+per Mac. A synced list also carries when each of its items last changed (each custom command by its name, each word by its
+text, the hidden words only while their sync is on) and when that change reached iCloud if it was later, when its order
+last changed, when and by which Mac's random id its last 16 uploads were made, when each Mac last uploaded it with 0.7.8
+or an older version, and its removals: a hash of each removed item (never its text) with the time, at most the newest
+5,000 of a list; one older than 180 days is ignored, and leaves the file when that list next changes. A hash hides the
+word from a reader, but whoever can read the file could test a guess against it. The jargon list and the recent questions are files
+beside it; the jargon list's entry also says when each Mac's last upload in it was made. While the jargon list syncs, each
+Mac keeps the last texts it agreed on with iCloud in a private file beside its sync state (`jargon-base.json`, at most 64), to
+tell a removed line from one the other Mac never saw. The app's README (its Privacy section) is the description users read.
+
 ## Building and testing
 
 ```
+make lint                     # the static checks (SwiftLint, the size ratchet, the guards below, the String Catalog)
+make test                     # the core's build for iOS and in release, then Scripts/test.sh (macOS)
+make check                    # both: what every change passes (CI's "Quality gate")
 swift build --build-tests     # macOS, Linux, Windows
 swift test                    # the core's tests (the end-to-end ones run the input method: ALLINONEIME_TEST_BINARY)
 Scripts/test.sh               # the same, offline, as CI runs them on Linux and macOS (off macOS it skips the few of what only Apple's Foundation does)

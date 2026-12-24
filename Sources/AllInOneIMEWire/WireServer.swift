@@ -1,19 +1,13 @@
 import AllInOneIMECore
 import Foundation
 
-/// A connection's number, the server's own.
 public typealias ConnectionID = UInt64
 
-/// What a `WireServer` needs of the engine around it.
 public struct WireEnvironment: Sendable {
-    /// What the engine does itself (§6): level two, its panel, opening things.
     public var host: WireHost
     public var clock: WireClock
-    /// A serial queue for each connection.
     public var makeQueue: @Sendable (_ label: String) -> WireQueue
-    /// A field's Composer, made when the field first takes the focus (§4): its level-one engine, languages, commands.
     public var makeComposer: @Sendable (_ field: WireField, _ peer: WirePeer) -> Composer
-    /// Sizes and kinds only, never a payload (§8).
     public var log: @Sendable (String) -> Void
 
     public init(host: WireHost, clock: WireClock = SystemClock(),
@@ -27,7 +21,6 @@ public struct WireEnvironment: Sendable {
         self.log = log
     }
 
-    /// A Composer typing Latin letters (`LatinEngine`: no language pack, as on Windows until librime comes), in English.
     public static let latinComposer: @Sendable (WireField, WirePeer) -> Composer = { _, _ in
         let composer = Composer(engine: LatinEngine())
         composer.setInputMode(.english)
@@ -35,32 +28,20 @@ public struct WireEnvironment: Sendable {
     }
 }
 
-/// The engine's side of the protocol, whatever carries it (a Windows pipe, a byte stream in a test, JNI later): the
-/// connections, their sessions, trust, the rate limits and one serial queue per connection (§11). The transport hands
-/// it each frame's body (`receive`, which answers) and writes what it pushes on its own (`push`).
 public final class WireServer: @unchecked Sendable {
     public struct Configuration: Sendable {
-        /// `welcome.engine`.
         public var engineVersion = AppVersion.string
         public var enginePid: UInt32 = 0
-        /// `welcome.capabilities`.
         public var capabilities: [String] = []
         public var limits = WireLimits()
         public var sessionsPerConnection = 64
         public var connectionsPerProcess = 64
         public var connections = 256
-        /// New connections a process may open per second.
         public var connectsPerProcessPerSecond = 32
-        /// Key-downs and key-ups per connection per second.
         public var keysPerSecond = 200
-        /// A connection whose unacknowledged pushes pass these is dropped (§7).
         public var unackedFrames = 256
         public var unackedBytes = 4 * 1024 * 1024
-        /// Accept `x-test` frames (the goldens' directives over a real transport): the engine's test mode only.
         public var testControl = false
-        /// `receive` hands its answers to `push`, on the connection's queue, instead of returning them: for a transport
-        /// that writes the answers on another thread than the pushes (a pipe's reader thread), where a push made on
-        /// the queue between the answer and its write would otherwise reach the client first.
         public var answersThroughPush = false
 
         public init() {}
@@ -68,13 +49,8 @@ public final class WireServer: @unchecked Sendable {
 
     public let configuration: Configuration
     public let environment: WireEnvironment
-    /// Writes a frame the engine sends on its own (`apply`, `bye`) to a connection: set by the transport. Called on the
-    /// connection's queue.
     public var push: @Sendable (ConnectionID, Data) -> Void = { _, _ in }
-    /// Asks the transport to close a connection the engine dropped on its own (too much unacknowledged data).
     public var drop: @Sendable (ConnectionID) -> Void = { _ in }
-    /// In test mode, the `x-test` directives `perform` doesn't know (the engine's: `provider`, `inputLanguage`): true if
-    /// done.
     public var testDirective: @Sendable (_ directive: String, _ frame: TestFrame) -> Bool = { _, _ in false }
 
     private let lock = NSLock()
@@ -82,16 +58,10 @@ public final class WireServer: @unchecked Sendable {
     private var lastID: ConnectionID = 0
     private var connects: [UInt32: [Double]] = [:]
     private var settingsService: SettingsService?
-    /// A test's settings (`#! settings`): their folder, removed when they are replaced and when the server ends.
     private var testSettingsFolder: RemovedWhenReleased?
-    /// Where the settings' work is done (§12): made when first needed (`settingsQueue`).
     private var settingsQueueMade: WireQueue?
-    /// A check of the settings file is queued (`checkSettings`).
     private var settingsCheckQueued = false
 
-    /// The settings a settings window may read and change over the wire (§12); nil (the default): none, and a client
-    /// that asks for them gets no `settings` capability. Setting it makes the server tell the clients that have them of
-    /// every change (`settingsChanged`).
     public var settings: SettingsService? {
         get { lock.guarded { settingsService } }
         set {
@@ -105,9 +75,6 @@ public final class WireServer: @unchecked Sendable {
         self.environment = environment
     }
 
-    // MARK: - Connections
-
-    /// A client connected (its checks passed, §2.1): its number, or nil when a limit refuses it (§8).
     public func connect(_ peer: WirePeer) -> ConnectionID? {
         lock.guarded {
             guard connections.count < configuration.connections else {
@@ -135,27 +102,21 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// The client is gone (a broken pipe, the transport closed): its sessions close and their tasks stop, with no
-    /// outputs (§4 "Disconnects").
     public func disconnect(_ id: ConnectionID) {
         guard let connection = lock.guarded({ connections.removeValue(forKey: id) }) else { return }
         connection.queue.sync { shut(connection) }
     }
 
-    /// Whether the connection is still open: false after a fatal error (§3), when the transport closes it.
     public func isOpen(_ id: ConnectionID) -> Bool {
         lock.guarded { connections[id] }?.isOpen ?? false
     }
 
     public var connectionCount: Int { lock.guarded { connections.count } }
 
-    /// The longest any connection's queue has been busy with one piece of work: the watchdog's (§2.5). The settings'
-    /// queue isn't one: a settings window's work (the secret store, a file) never stops the engine (§12).
     public var longestBusy: Double {
         lock.guarded { Array(connections.values) }.map(\.queue.busyFor).max() ?? 0
     }
 
-    /// Before the engine exits: `bye` to every client (§2.5).
     public func bye(reason: String = "update", retryMs: Int = 500) {
         for connection in lock.guarded({ Array(connections.values) }) {
             connection.queue.sync {
@@ -165,10 +126,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    // MARK: - Frames
-
-    /// A frame's body from the client: the engine's answers, to write in order. Then, if `isOpen` is false, the
-    /// transport closes the connection.
     public func receive(_ body: Data, on id: ConnectionID) -> [Data] {
         guard let connection = lock.guarded({ connections[id] }), connection.isOpen else { return [] }
         do {
@@ -205,8 +162,6 @@ public final class WireServer: @unchecked Sendable {
         return connection.queue.sync { deliver(handle(frame, on: connection), on: connection) }
     }
 
-    /// The largest body connection `id` may send now (§2.2): a settings window's once it has the settings
-    /// (`WireFrame.settingsClientLimit`), else a DLL's (`clientLimit`). The transport reads its next frame up to it.
     public func clientLimit(on id: ConnectionID) -> Int {
         lock.guarded({ connections[id] }).map(Self.clientLimit) ?? WireFrame.clientLimit
     }
@@ -215,8 +170,6 @@ public final class WireServer: @unchecked Sendable {
         connection.settings ? WireFrame.settingsClientLimit : WireFrame.clientLimit
     }
 
-    /// A frame the transport refused before reading it (§2.2: its length, its size): the error, and the connection
-    /// closes.
     public func refuse(_ failure: WireFrame.Failure, on id: ConnectionID) -> [Data] {
         guard let connection = lock.guarded({ connections[id] }), connection.isOpen else { return [] }
         return refusing(failure, on: connection)
@@ -227,14 +180,12 @@ public final class WireServer: @unchecked Sendable {
         return connection.queue.sync { deliver(closing(connection, re: nil, failure.code, failure.message), on: connection) }
     }
 
-    /// The answers to return, or with `answersThroughPush` pushed now (on the queue, in order with the pushes).
     private func deliver(_ answers: [Data], on connection: Connection) -> [Data] {
         guard configuration.answersThroughPush else { return answers }
         for answer in answers { push(connection.id, answer) }
         return []
     }
 
-    /// A fatal error: the frame, then the connection closes.
     private func closing(_ connection: Connection, re: UInt32?, _ code: WireErrorCode, _ message: String,
                          versions: [Int]? = nil) -> [Data] {
         environment.log("connection \(connection.id): \(code): \(message): closing")
@@ -255,7 +206,6 @@ public final class WireServer: @unchecked Sendable {
             if let problem = Self.check(hello) { return closing(connection, re: id, .badMessage, problem) }
             connection.version = common
             connection.capabilities = Set(hello.capabilities)
-            // The settings only for a client that asks for them and may have them (§12, §8), when there are any.
             connection.settings = hello.capabilities.contains(Hello.settings) && connection.peer.trusted && settings != nil
             environment.log("connection \(connection.id): hello from \(hello.client.prefix(32)), v\(common)"
                 + (connection.settings ? ", settings" : ""))
@@ -282,7 +232,7 @@ public final class WireServer: @unchecked Sendable {
         case let .open(sid, field):
             if let problem = Self.check(field) { return error(.badMessage, problem) }
             if let record = connection.sessions[sid] {
-                record.field = field  // opened again: the field as it is now
+                record.field = field
                 return []
             }
             guard connection.sessions.count < configuration.sessionsPerConnection else {
@@ -298,7 +248,6 @@ public final class WireServer: @unchecked Sendable {
                 record.field = field
             }
             if let other = connection.focused, other != sid, let session = connection.sessions[other]?.session {
-                // Focused elsewhere without a blur first: the other field is left as it is, what it had pending dropped.
                 environment.log("connection \(connection.id): session \(sid) focused without a blur of \(other)")
                 _ = session.blur()
                 connection.held[other] = nil
@@ -368,10 +317,7 @@ public final class WireServer: @unchecked Sendable {
             return []
 
         case .settingsGet, .settingsSet, .settingsAction:
-            // A client that has the settings is answered on the settings' queue (`receiveSettings`); here only when
-            // it doesn't (or they were replaced meanwhile).
             guard connection.settings, let service = settings else {
-                // Not asked for: the type is unknown to this client, as before §12. Asked for and refused: not allowed.
                 guard connection.capabilities.contains(Hello.settings) else { return error(.unknownType, "unknown type") }
                 return error(.notAllowed, "the settings are for a trusted client only")
             }
@@ -383,11 +329,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    // MARK: - Settings (§12)
-
-    /// Where the settings' work is done: the config file, the secret store, plugins' folders, the document. One queue
-    /// for every settings window, not a connection's: the watchdog doesn't count it (`longestBusy`), so a secret store
-    /// that takes its time (a virus scan) never stops the engine; and the keys' queues never wait for it.
     private var settingsQueue: WireQueue {
         lock.guarded {
             if let queue = settingsQueueMade { return queue }
@@ -397,8 +338,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// A settings request from a client that has the settings: worked out on the settings' queue, its answers sent on
-    /// the connection's, in order with its notices (a change's `settingsChanged` goes out after its answer: §12.7).
     private func receiveSettings(_ frame: ClientFrame, service: SettingsService, on connection: Connection) -> [Data] {
         settingsQueue.sync {
             let messages = settingsAnswers(frame.message, id: frame.id, service: service, on: connection)
@@ -409,9 +348,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// A settings request's answers: the settings as they now are, and what was refused or said. An action that takes a
-    /// while (a test, a download) is answered when it is done, through `push`; meanwhile the connection goes on, and
-    /// the document shows it `running`.
     private func settingsAnswers(_ message: ClientMessage, id: UInt32, service: SettingsService,
                                  on connection: Connection) -> [EngineMessage] {
         func answer(_ problem: SettingsProblem? = nil, message: String? = nil) -> EngineMessage {
@@ -430,7 +366,6 @@ public final class WireServer: @unchecked Sendable {
             guard action.field.utf16.count <= FieldLimits.app, action.name.utf16.count <= FieldLimits.app else {
                 return error("field or action over its limit")
             }
-            // The field and the action, never the key or a value.
             environment.log("connection \(connection.id): settingsAction \(action.name.prefix(16)) on \(action.field.prefix(64))")
             guard SettingsService.takesAWhile(action) else {
                 switch service.performNow(action) {
@@ -440,7 +375,6 @@ public final class WireServer: @unchecked Sendable {
             }
             Task {
                 let result = await service.perform(action)
-                // Made on the settings' queue, after the notices of what it changed; sent on the connection's.
                 self.settingsQueue.async {
                     guard connection.isOpen else { return }
                     let message: EngineMessage
@@ -460,15 +394,12 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// The answer to the settings request `re`: the settings now, and what was refused or said.
     private static func settingsAnswer(_ service: SettingsService, re: UInt32, problem: SettingsProblem? = nil,
                                        message: String? = nil) -> EngineMessage {
         let (revision, document) = service.current()
         return .settings(re: re, SettingsAnswer(revision: revision, document: document, problem: problem, message: message))
     }
 
-    /// Tells every client that has the settings that they changed (`settingsChanged`): from the settings' queue, after
-    /// the answer of the request that changed them, on each one's queue.
     private func settingsChanged(_ revision: UInt64) {
         settingsQueue.async { [weak self] in
             guard let self else { return }
@@ -481,8 +412,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// Reads the settings file again if something else changed it (`SettingsService.checkForChanges`: the windows are
-    /// told), on the settings' queue: the engine's watchdog asks about once a second, and never waits on a window's work.
     public func checkSettings() {
         guard let service = settings else { return }
         let queued = lock.guarded { () -> Bool in
@@ -496,8 +425,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// Test mode (`#! settings <file>`): settings of their own, from `config` (a config file's text) in a folder of their
-    /// own, with their keys in memory and their plugins in that folder: never the user's.
     public func useTestSettings(config: String) -> Bool {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("allinoneime-wire-settings-\(UUID().uuidString)", isDirectory: true)
@@ -508,22 +435,19 @@ public final class WireServer: @unchecked Sendable {
             let library = PluginLibrary(directory: folder.appendingPathComponent("plugins", isDirectory: true))
             let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library,
                                           secrets: .inMemory())
-            // Keys from the test's store only, never the environment's.
             service.keySource = { APIKeys.hasKeychainKey(account: $0.rawValue) ? .keychain : .none }
             let previous = lock.guarded { () -> RemovedWhenReleased? in
                 defer { testSettingsFolder = RemovedWhenReleased(folder) }
                 return testSettingsFolder
             }
-            withExtendedLifetime(previous) {}  // removed here, outside the lock
+            withExtendedLifetime(previous) {}
             settings = service
             return true
         } catch {
-            environment.log("test settings: \(error)")
+            environment.log("test settings: \(type(of: error))")
             return false
         }
     }
-
-    // MARK: - Sessions
 
     private func makeSession(_ sid: UInt32, _ record: SessionRecord, on connection: Connection) -> ComposerSession {
         let composer = environment.makeComposer(record.field, connection.peer)
@@ -538,8 +462,6 @@ public final class WireServer: @unchecked Sendable {
         return session
     }
 
-    /// Outputs for a session the engine sends on its own (§7): only to the focused session, with its focus serial.
-    /// While an earlier push to it is unacknowledged, a push of compositions only waits, and a later one replaces it.
     private func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
         guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return }
         let compositionsOnly = outputs.allSatisfy { if case .composition = $0 { return true } else { return false } }
@@ -566,7 +488,6 @@ public final class WireServer: @unchecked Sendable {
         push(connection.id, data)
     }
 
-    /// Closes the connection's sessions, with no outputs; the transport closes the connection.
     private func shut(_ connection: Connection) {
         connection.isOpen = false
         for record in connection.sessions.values { record.session?.close() }
@@ -574,8 +495,6 @@ public final class WireServer: @unchecked Sendable {
         connection.focused = nil
         connection.held = [:]
     }
-
-    // MARK: - Checks (§8)
 
     static func check(_ hello: Hello) -> String? {
         if hello.client.utf16.count > FieldLimits.app || hello.capabilities.count > FieldLimits.scopes {
@@ -609,7 +528,6 @@ public final class WireServer: @unchecked Sendable {
         return nil
     }
 
-    /// A decoding error, for the error's message: where and what, never a value.
     static func describe(_ error: DecodingError) -> String {
         func path(_ context: DecodingError.Context) -> String {
             context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
@@ -625,14 +543,10 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    // MARK: - Encoding
-
     private func encodeAll(_ connection: Connection, _ frames: [EngineFrame]) -> [Data] {
         frames.compactMap(encode)
     }
 
-    /// The frame's bytes; nil when it can't be sent. An answer over the limit (a settings document of 1 MiB) is replaced
-    /// by an `error` with its `re` and id, so that the client isn't left waiting (§2.2).
     private func encode(_ frame: EngineFrame) -> Data? {
         do {
             let data = try WireJSON.encode(frame)
@@ -649,11 +563,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    // MARK: - Test control
-
-    /// Runs one of the goldens' directives (§10, "Spec notes"): "advance <ms>" and "run tasks" (the clock must be a
-    /// `ManualClock`), "click row <n>" (the focused session's panel), "idle" (only waits until every queue is idle).
-    /// False for one it doesn't know.
     @discardableResult
     public func perform(_ directive: String, on id: ConnectionID) -> Bool {
         let words = directive.split(separator: " ").map(String.init)
@@ -692,7 +601,6 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    /// Every queue until idle: the settings' (its notices go to the connections' queues), then the connections'.
     private func drainAll() {
         for _ in 0..<2 {
             lock.guarded { settingsQueueMade }?.drain()
@@ -714,8 +622,6 @@ public final class WireServer: @unchecked Sendable {
     }
 }
 
-/// `x-test`: a golden's directive over a real transport, in the engine's test mode only. Outside the ids' count on
-/// both sides (its `id` is 0). `#! provider <file>` carries the file's fixture.
 public struct TestFrame: Codable, Sendable {
     public static let type = "x-test"
     public var v: Int?
@@ -724,7 +630,6 @@ public struct TestFrame: Codable, Sendable {
     public var type: String
     public var directive: String?
     public var fixture: ScriptedProvider.Fixture?
-    /// `#! settings <file>`: the file's text, the test's config (§12).
     public var config: String?
     public var ok: Bool?
 
@@ -741,12 +646,10 @@ public struct TestFrame: Codable, Sendable {
     }
 }
 
-/// Just enough of a frame to answer it when the rest can't be read.
 struct Envelope: Decodable {
     var id: UInt32?
 }
 
-/// A session the client opened: its field, and its Composer once it has had the focus.
 final class SessionRecord {
     var field: WireField
     var session: ComposerSession?
@@ -754,29 +657,21 @@ final class SessionRecord {
     init(field: WireField) { self.field = field }
 }
 
-/// One client connection. Its state is only touched on its queue (`isOpen` also from the transport's thread, `settings`
-/// from any).
 final class Connection: @unchecked Sendable {
     let id: ConnectionID
     let peer: WirePeer
     let queue: WireQueue
-    /// The version agreed in `hello`; nil before it.
     var version: Int?
     var capabilities: Set<String> = []
-    /// It has the settings (§12): it asked for them, may have them, and the engine has some. Set on its queue (`hello`),
-    /// read on any thread (a change's notice, from the thread that made it).
     var settings: Bool {
         get { lock.guarded { hasSettings } }
         set { lock.guarded { hasSettings = newValue } }
     }
     var sessions: [UInt32: SessionRecord] = [:]
     var focused: UInt32?
-    /// When the keys of the last second came.
     var keyTimes: [Double] = []
-    /// Pushes not acknowledged yet: their session and size.
     var unacked: [UInt32: (sid: UInt32, bytes: Int)] = [:]
     var unackedBytes = 0
-    /// Composition pushes waiting for the session's last push to be acknowledged: only the latest.
     var held: [UInt32: [Output]] = [:]
     private var lastID: UInt32 = 0
     private let lock = NSLock()
@@ -794,7 +689,6 @@ final class Connection: @unchecked Sendable {
         set { lock.guarded { open = newValue } }
     }
 
-    /// A frame with the connection's next id (each side counts its own from 1, §3).
     func frame(_ message: EngineMessage) -> EngineFrame {
         lastID += 1
         return EngineFrame(v: version ?? WireVersion.current, id: lastID, message)

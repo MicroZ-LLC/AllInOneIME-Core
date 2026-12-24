@@ -1,16 +1,6 @@
 import Foundation
 
-/// The pinyin line in the panel as Apple's Pinyin – Simplified shows it (owner, 2026-12-03), typing `zheshixitongpinyin`:
-/// always in syllables, `zhe shi xi tong pin yin`; the caret at a syllable boundary right after the syllable before it
-/// (`zhe shi xi| tong pin yin`); inside a syllable that syllable's letters apart, the caret in place of the space between
-/// the two it falls between (`zhe shi xi t|o n g pin yin`; double pinyin and Zhuyin, whose keys may spell more than a
-/// letter, cut it at the caret only: `ㄋㄧˇ ㄏㄠ|ˇ`). librime writes only what is before its caret in syllables, as
-/// those letters alone read (`z he shi x|`), and the rest as typed, run together (`zhe shi xi t|ongpinyin`): the syllables
-/// here are the whole pinyin's, as the engine writes it with its caret at either end (`Composer.pinyinLine`). What is picked
-/// of it (its Chinese, at the start) is shown as it is. Double pinyin and Zhuyin the same, a syllable what the engine's line
-/// groups; Wubi's codes have none (its line is the engine's own).
 public enum PinyinLine {
-    /// A syllable of the line, and what the engine writes before it (" ", "'"; nothing for the first).
     public struct Syllable: Equatable, Sendable {
         public var text: String
         public var before: String
@@ -21,16 +11,13 @@ public enum PinyinLine {
         }
     }
 
-    /// The whole pinyin: what is picked of it, its syllables, and the delimiters the engine wrote after the last one.
     public struct Whole: Equatable, Sendable {
         public var picked: String
         public var syllables: [Syllable]
         public var end: String
 
-        /// The letters of it all (`PinyinCaret.letters`: what is picked a letter a character).
         public var letters: Int { picked.count + syllables.reduce(0) { $0 + $1.text.count } }
 
-        /// `preedit`, the engine's line with its caret at either end (`zhe shi xi tong pin yin`, `但我知道w da`).
         public init(_ preedit: String) {
             picked = String(preedit.prefix { $0.unicodeScalars.contains { $0.properties.isIdeographic } })
             syllables = []
@@ -48,10 +35,6 @@ public enum PinyinLine {
             (self.picked, self.syllables, self.end) = (picked, syllables, end)
         }
 
-        /// The line with the caret after `letters` letters: at a syllable boundary every syllable whole, the caret after the
-        /// one before it; inside a syllable its letters apart (`apart`: full pinyin's, a letter a key), the caret where the
-        /// space between two of them would be, or else (double pinyin's, Zhuyin's: a key may spell more than one) the
-        /// syllable cut at the caret only, the keys before it as the engine spells them (`zhe shi xi t|ong`, `ㄏㄠ|ˇ`).
         public func line(caretAfter letters: Int, apart: Bool = true) -> (text: String, caret: Int) {
             var text = picked, caret = min(max(letters, 0), picked.count), seen = picked.count
             for syllable in syllables {
@@ -72,8 +55,6 @@ public enum PinyinLine {
             return (text, letters >= seen ? text.count : caret)
         }
 
-        /// Where ← takes the caret from after `letters` letters (owner, 2026-12-03): inside a syllable to its start, at a
-        /// boundary to the start of the syllable before it. Nil at the start, or where what is picked ends.
         public func syllableStart(before letters: Int) -> Int? {
             var starts = [picked.count], seen = picked.count
             for syllable in syllables.dropLast() {
@@ -84,14 +65,9 @@ public enum PinyinLine {
         }
     }
 
-    /// Full pinyin's letters in syllables where the engine's own aren't known (letters typed or deleted with the caret
-    /// inside: the engine writes the line in syllables again only with its caret at an end): the fewest syllables of
-    /// pinyin's (`syllables`), a letter or zh ch sh that starts none (an initial, as librime reads "dwz") counting as two,
-    /// the longest first on a tie (`fang an`, as librime). Nil where `letters` isn't lowercase pinyin letters.
     public static func split(_ letters: String) -> [String]? {
         let typed = Array(letters)
         guard !typed.isEmpty, typed.allSatisfy({ $0.isASCII && $0.isLowercase }) else { return nil }
-        // best[i]: the cost of the letters from i on, and the length of the first piece.
         var best = Array(repeating: (cost: Int.max, length: 1), count: typed.count + 1)
         best[typed.count] = (0, 0)
         for start in stride(from: typed.count - 1, through: 0, by: -1) {
@@ -110,8 +86,6 @@ public enum PinyinLine {
         return pieces
     }
 
-    /// Full pinyin's syllables, as rime-ice's character dictionary spells them (`lv` `nv` also as `lue` `nue`), but the
-    /// interjections that are only consonants (m n ng hm hng), which would take an initial typed alone for a syllable.
     static let syllables: Set<String> = Set("""
         a ai an ang ao ba bai ban bang bao bei ben beng bi bian biang biao bie bin bing bo bu ca cai can cang cao ce cei cen \
         ceng cha chai chan chang chao che chen cheng chi chong chou chu chua chuai chuan chuang chui chun chuo ci cong cou cu \

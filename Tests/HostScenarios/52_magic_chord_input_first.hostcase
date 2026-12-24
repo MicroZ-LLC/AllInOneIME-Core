@@ -1,0 +1,20 @@
+# After the key combination every key is the input method's until the panel closes (the keys-back rules of the list).
+NAME after the key combination every key is the input method's until Esc
+PROFILES all
+LANG english
+SET magicChord {"keyCode":49,"usage":44,"modifiers":4,"name":"⌥Space"}
+TEXT "ab|"
+KEY option+space
+EXPECT doc "ab|"
+TYPE x
+EXPECT doc "ab|"
+KEY backspace
+EXPECT doc "ab|"
+KEY down
+EXPECT doc "ab|"
+KEY up
+EXPECT doc "ab|"
+KEY esc
+EXPECT doc "ab|"
+EXPECT panel hidden
+EXPECT nolost

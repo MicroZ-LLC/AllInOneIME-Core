@@ -3,10 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The platform seams (`Platform`) as they behave where a system has nothing to offer, and the system file operations.
-/// Nothing here changes `Platform.current`: the stand-ins are used directly, or scoped to a task (`Platform.override`).
 struct PlatformTests {
-    /// A stand-in scoped to a task: what it runs, and the tasks it starts, see it; the installed platform doesn't change.
     @Test func aStandInForOneTask() async {
         var fake = Platform.current
         fake.processes = NoProcessLauncher()
@@ -15,7 +12,6 @@ struct PlatformTests {
         let installed = Platform.current.processes.canLaunch
         await Platform.$override.withValue(fake) {
             #expect(!Platform.current.processes.canLaunch && !CommandRunner.isInstalled("sh", path: "/bin"))
-            // The keys are read through it too (`APIKeys.keychain` keeps no copy).
             #expect(APIKeys.keychain.message(0) == "the test's")
             await Task { #expect(!Platform.current.processes.canLaunch) }.value
         }
@@ -26,13 +22,13 @@ struct PlatformTests {
         let guess = HeuristicLanguageIdentifier()
         #expect(guess.dominantLanguage(of: "je me sens pas très bien", among: ["en", "fr"])?.code == "fr")
         #expect(guess.dominantLanguage(of: "this bug is blocker, your team need fix it asap", among: ["en", "fr"])?.code == "en")
-        #expect(guess.dominantLanguage(of: "check it", among: ["en", "fr"])?.code == "en")  // nothing to go by: English
+        #expect(guess.dominantLanguage(of: "check it", among: ["en", "fr"])?.code == "en")
         #expect(guess.dominantLanguage(of: "Сегодня я плохо себя чувствую", among: [])?.code == "ru")
         #expect(guess.dominantLanguage(of: "我今天有点不舒服", among: [])?.code == "zh")
         #expect(guess.dominantLanguage(of: "今日はちょっと体調が悪いです", among: [])?.code == "ja")
         #expect(guess.dominantLanguage(of: "आज मेरी तबीयत ठीक नहीं है", among: [])?.code == "hi")
         #expect((guess.dominantLanguage(of: "Сегодня я плохо себя чувствую", among: [])?.confidence ?? 0) >= 0.8)
-        #expect(guess.dominantLanguage(of: "Сегодня", among: ["en", "fr"]) == nil)  // not one of those
+        #expect(guess.dominantLanguage(of: "Сегодня", among: ["en", "fr"]) == nil)
         #expect(guess.dominantLanguage(of: "123 !?", among: []) == nil)
     }
 
@@ -45,7 +41,6 @@ struct PlatformTests {
             try PluginScript.evaluate(source: "function run(t) { return t }", input: "x", fetcher: NoFetcher(),
                                       engine: UnsupportedScriptEngine())
         }
-        // No secret store: nothing is kept, and a save says why.
         let store = APIKeys.Keychain.unavailable
         #expect(throws: APIKeys.KeychainError.self) { try APIKeys.save("sk-123456789012", account: "test", label: "Test", in: store) }
         #expect(!APIKeys.hasKeychainKey(account: "test", in: store))
@@ -56,7 +51,6 @@ struct PlatformTests {
         let none = NoProcessLauncher()
         #expect(!none.canLaunch && !none.isRunnable(URL(fileURLWithPath: "/bin/sh")))
         #expect(throws: ProcessLaunchError.unsupported) { try none.launch(LaunchSpec(executable: URL(fileURLWithPath: "/bin/sh"))) }
-        // The commands that run a program are the ones left out there (`Command.catalog`).
         let commands = Command.catalog([CustomCommand(name: "upper", type: .run, argv: ["tr", "a-z", "A-Z"]),
                                         CustomCommand(name: "tweet", type: .prompt, prompt: "Rewrite this as a tweet."),
                                         CommandExamples.python])
@@ -77,18 +71,15 @@ struct PlatformTests {
         }
         func marker(_ url: URL) -> String? { try? String(contentsOf: url.appendingPathComponent("marker"), encoding: .utf8) }
 
-        // Renamed into place where nothing is; never over something there.
         let new = try folderHolding("new", "new"), place = folder.appendingPathComponent("place", isDirectory: true)
         try files.swap(new, into: place, exists: false)
         #expect(marker(place) == "new" && !FileManager.default.fileExists(atPath: new.path))
         let other = try folderHolding("other", "other")
         #expect(throws: (any Error).self) { try files.swap(other, into: place, exists: false) }
         #expect(marker(place) == "new")
-        // Swapped with what's there: the source then holds the old.
         try files.swap(other, into: place, exists: true)
         #expect(marker(place) == "other" && marker(other) == "new")
 
-        // A private write: the user's alone, replacing the file, its date kept to the nanosecond the system has.
         let file = folder.appendingPathComponent("private.json")
         try Data("old".utf8).write(to: file)
         try files.writePrivate(Data("new".utf8), to: file)

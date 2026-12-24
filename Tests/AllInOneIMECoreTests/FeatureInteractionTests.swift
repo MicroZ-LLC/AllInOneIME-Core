@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The 0.6.3 features together: refining the results in an app with its own settings (No AI),
-/// refining with Apple's on-device model (its context, its language check, its revised answers), and the recent
-/// @questions in an app with no AI.
 struct FeatureInteractionTests {
     let quiet = "com.example.quiet"
     let shown = ConversionResult(versions: [CandidateLine("Hello there, nice to meet you.")])
@@ -33,8 +30,6 @@ struct FeatureInteractionTests {
         return all
     }
 
-    // MARK: Refine × per-app settings
-
     @Test func aRefineInAnAppWithNoAISendsNothing() async throws {
         let stub = StubAppleModel(answer: ["EN: Hi."])
         await #expect(throws: AppProfile.Refusal.noAI) {
@@ -45,8 +40,6 @@ struct FeatureInteractionTests {
         }
         #expect(stub.requests.isEmpty)
     }
-
-    // MARK: Refine × Apple's on-device model
 
     @Test func aRefineIsAConversationOnTheOnDeviceModel() throws {
         let body = Prompt.refineRequest(for: "hello", mode: .improve, config: config, turns: turns())
@@ -63,16 +56,13 @@ struct FeatureInteractionTests {
         let twice = [Refinement.Turn(answer: long2, instruction: "shorter"), Refinement.Turn(answer: shown, instruction: "warmer")]
         let body = Prompt.refineRequest(for: long, mode: .improve, config: config, turns: twice)
         let request = AppleModel.request(from: body, maxTokens: 1000, contextSize: 4096)
-        // The few-shot examples go, the text, both answers and the first instruction stay: the last is the prompt.
         #expect(request.examples.map(\.prompt) == [long, Prompt.refineMessage("shorter")])
         #expect(request.prompt == Prompt.refineMessage("warmer"))
-        // Too long even so: sent as it is (the model says it doesn't fit), never as an instruction with nothing to apply it to.
         let longer = String(repeating: long, count: 3)
         let tooLong = [Refinement.Turn(answer: ConversionResult(versions: [CandidateLine(longer)]), instruction: "shorter")]
         let whole = AppleModel.request(from: Prompt.refineRequest(for: longer, mode: .improve, config: config, turns: tooLong),
                                        maxTokens: 1000, contextSize: 4096)
         #expect(whole.examples.map(\.prompt) == [longer] && whole.prompt == Prompt.refineMessage("shorter"))
-        // A request that isn't a refine drops all its examples then, as before.
         let plain = AppleModel.request(from: Prompt.request(for: longer, mode: .improve, config: config), maxTokens: 1000,
                                        contextSize: 4096)
         #expect(plain.examples.isEmpty)
@@ -86,7 +76,6 @@ struct FeatureInteractionTests {
                                                              turns: turns("сделай это покороче, пожалуйста")))
         }
         #expect(russian.requests.isEmpty)
-        // @improve's next round (0.7.8: its conversation's, no refine): the instruction goes as typed.
         let chinese = StubAppleModel(answer: ["```drafts\nHi.\n```"])
         let done = try await updates(converter(chinese).convert("hello", mode: .improve, turns: turns("用更口语的说法再短一点")))
         #expect(chinese.requests.first?.prompt == "用更口语的说法再短一点")
@@ -105,8 +94,6 @@ struct FeatureInteractionTests {
     }
 }
 
-/// The recent @questions in an app with no AI: listed, and a saved answer shown (nothing is sent), but neither asked
-/// again (R) nor a new question asked.
 extension ComposerTests {
     @Test func savedAnswersShowButAreNotAskedAgainInAnAppWithNoAI() {
         let c = questionDraft()
@@ -124,8 +111,6 @@ extension ComposerTests {
     }
 }
 
-/// Hiding sensitive values (`Redaction`) with the other 0.6.3 features: refining, revised answers from the on-device
-/// model, its language check, the recent @questions.
 extension FeatureInteractionTests {
     var hiding: Config {
         var config = config
@@ -139,7 +124,6 @@ extension FeatureInteractionTests {
                          loadKey: { _, _ in nil }, loadJargon: { _ in [] }, appleModel: stub)
     }
 
-    /// Everything a request to the on-device model holds.
     func body(_ request: AppleModelRequest) -> String {
         ([request.instructions, request.prompt] + request.examples.flatMap { [$0.prompt, $0.response] }).joined(separator: "\n")
     }
@@ -152,8 +136,6 @@ extension FeatureInteractionTests {
         #expect(shown.result.aiCommandVersions() == ["Please email bob@example.com and call me."])
         #expect(first.requests.first?.prompt == "please email [EMAIL_1] and call me")
 
-        // @improve's next round (0.7.8: its conversation's, no refine): the answer shown, and an instruction with a value of
-        // its own: the first keeps [EMAIL_1], the new one is next.
         let turns = [Refinement.Turn(answer: shown.result, instruction: "also cc alice@corp.example")]
         let refine = StubAppleModel(answer: ["```drafts\nPlease email [EMAIL_1], cc [EMAIL_2].\n```"])
         let refined = try #require(try await updates(hidingConverter(refine).convert(input, mode: .improve, turns: turns)).last)
@@ -167,7 +149,6 @@ extension FeatureInteractionTests {
         #expect(refined.result.aiCommandVersions() == ["Please email bob@example.com, cc alice@corp.example."])
         #expect(refined.hidden == 2)
 
-        // An @question conversation's next question the same way (sent as it is: 0.6.4's conversations aren't refines).
         let answer = ConversionResult(versions: [CandidateLine("Write to bob@example.com.")])
         let command = StubAppleModel(answer: ["Write to [EMAIL_1] today."])
         let again = try #require(try await updates(hidingConverter(command).generate(
@@ -183,7 +164,6 @@ extension FeatureInteractionTests {
                          "```drafts\nWrite to [EMAIL_1].\n```"]
         let stub = StubAppleModel(answer: snapshots)
         let all = try await updates(hidingConverter(stub).convert("write to bob@example.com", mode: .improve))
-        // The answer as it came in and the versions the conversation shows of it.
         let texts = all.flatMap { $0.result.versions.map(\.text) }
         let shown = all.flatMap { $0.result.aiCommandVersions(complete: $0.isFinal) }
         #expect(!texts.isEmpty && (texts + shown).allSatisfy { !$0.contains("[") && !$0.uppercased().contains("EMAIL") }, "\(texts)")
@@ -202,7 +182,6 @@ extension FeatureInteractionTests {
         #expect(stub.requests.first?.prompt == "mail [EMAIL_1] and [EMAIL_2]")
         #expect(AppleModel.usersText("नमस्ते [EMAIL_1] [PHONE_12]") == "नमस्ते  ")
         #expect(AppleModel.usersText(Prompt.refineMessage("cc [EMAIL_2]")) == "cc ")
-        // Text in a script the model doesn't speak is told up front, however many placeholders it holds.
         let hindi = "आज मेरी तबीयत ठीक नहीं है a@b.example c@d.example e@f.example g@h.example"
         let refused = StubAppleModel(answer: ["ok"])
         await #expect(throws: AppleModelError.unsupportedLanguage) {
@@ -216,7 +195,6 @@ extension FeatureInteractionTests {
         let stub = StubAppleModel(answer: ["The domain of [EMAIL_1] is example.com."])
         let answered = try #require(try await updates(hidingConverter(stub).generate(.question, input: question)).last)
         #expect(stub.requests.first?.prompt == "what is the domain of [EMAIL_1]")
-        // What the composer keeps is what it was given: the answer restored, the question as typed.
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
         c.questionHistory = QuestionHistory()
@@ -231,7 +209,6 @@ extension FeatureInteractionTests {
         }
         #expect(kept == [QuestionHistory.Entry(question: question, answer: "The domain of bob@example.com is example.com.",
                                                date: Date(timeIntervalSince1970: 7))])
-        // R: asked again past the cache, hidden as the first time.
         let again = StubAppleModel(answer: ["[EMAIL_1] is at example.com."])
         let fresh = try #require(try await updates(hidingConverter(again).generate(.question, input: question, fresh: true)).last)
         #expect(again.requests.first?.prompt == "what is the domain of [EMAIL_1]" && !body(again.requests[0]).contains("bob@"))
@@ -239,8 +216,6 @@ extension FeatureInteractionTests {
     }
 }
 
-/// Refining × the recent @questions: a refined answer replaces the one saved for its question (the decided behaviour),
-/// as asking the same question again does; the other questions stay.
 extension RefineTests {
     @Test func aRefinedQuestionsAnswerReplacesItsSavedAnswer() {
         let older = QuestionHistory.Entry(question: "why is the sky blue", answer: "Rayleigh scattering.",
@@ -263,8 +238,6 @@ extension RefineTests {
         c.now = { Date(timeIntervalSince1970: 9) }
         _ = type("shorter", c)
         #expect(started(c.handleKeyDown(enterKey).effects)?.1 == 2)
-        // Nothing is kept while the next answer streams in; once it's complete, the conversation takes the saved one's
-        // place, whole (0.6.4: a follow-up is the next round of a conversation, kept by its first question).
         let partial = ConversionResult(versions: [CandidateLine("A systems", isComplete: false)])
         #expect(!c.receive(partial, isFinal: false, id: 2).contains { if case .rememberQuestion = $0 { true } else { false } })
         let refined = QuestionHistory.Entry(rounds: [

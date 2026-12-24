@@ -1,0 +1,11 @@
+# Owner decision 2026-12-20: the magic key opens the commands only at the start of a line; after a space, as after any
+# other text, it is typed as it is. Only the profiles that tell the character before the caret: where the field tells
+# nothing, the list opens.
+NAME the magic key after a space is typed as it is
+PROFILES nstextview chromium electron webkit qt
+LANG english
+TEXT "Hi |"
+TYPE "@"
+EXPECT doc "Hi @|"
+EXPECT panel hidden
+EXPECT nolost

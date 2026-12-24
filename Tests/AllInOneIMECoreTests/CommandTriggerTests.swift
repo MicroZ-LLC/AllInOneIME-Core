@@ -3,16 +3,9 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The symbols the command trigger can't be: what isn't one symbol, and the symbols typing needs where a trigger opens
-/// the command list (a sentence's start, after a space, after Chinese). Refused in the config, in Settings (with what
-/// works instead), and typing goes on as before.
 @Suite(.serialized, MemorySecrets())
 struct CommandTriggerTests {
-    /// Not one ASCII symbol: letters, digits, whitespace, nothing, two symbols, another script's (the full-width ＠).
     static let notSymbols = ["a", "Z", "q", "0", "7", " ", "\t", "\n", "\u{3000}", "", "~~", "@@", "＠", "～", "é", "中", "~\u{301}"]
-    /// pinyin's (rime-ice's) keys, its punctuation held after a digit, and every symbol it types as Chinese punctuation
-    /// but ! $ ^ (`punctuationTriggers`), which can be the magic key; those that aren't it are still pinyin's punctuation
-    /// (`punctuationThatIsNotTheMagicKeyIsTheEngines`).
     static let typing = ["'", ";", "=", "-", ",", ".", "/", "[", "]", "\\", "`", ":", "?", "\"", "(", ")", "<", ">",
                          "{", "}", "_"]
 
@@ -30,8 +23,6 @@ struct CommandTriggerTests {
         try expectFallsBackToAtSign(symbol)
     }
 
-    /// Every ASCII symbol is one or the other: what is left is the symbols offered, as the Mac keyboard's number row has
-    /// them left to right, and |, offered before and kept.
     @Test func whatIsLeftIsTheNumberRowsSymbolsAndTheBar() {
         #expect(Config.commandTriggers == ["~", "!", "@", "#", "$", "%", "^", "&", "*", "+"])
         let symbols = (33...126).compactMap(UnicodeScalar.init).map(String.init).filter { !$0.first!.isLetter && !$0.first!.isNumber }
@@ -40,8 +31,6 @@ struct CommandTriggerTests {
         #expect(Config.punctuationTriggers.allSatisfy { Config.commandTriggers.contains(String($0)) })
     }
 
-    /// ! $ ^ (which pinyin types as ！ ¥ ……) are taken, read from a file and set in the code; a file with |, no longer
-    /// offered, keeps it.
     @Test(arguments: ["!", "$", "^", "|"])
     func theNewSymbolsAndTheBarAreKept(_ symbol: String) throws {
         let data = try JSONEncoder().encode(["commandTrigger": symbol])
@@ -54,7 +43,6 @@ struct CommandTriggerTests {
         #expect(config.commandTrigger == symbol)
     }
 
-    /// Read from a file or set in the code, a refused value is @.
     func expectFallsBackToAtSign(_ value: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
         let data = try JSONEncoder().encode(["commandTrigger": value])
         #expect(try JSONDecoder().decode(Config.self, from: data).commandTrigger == "@", sourceLocation: sourceLocation)
@@ -63,8 +51,6 @@ struct CommandTriggerTests {
         config.commandTrigger = value
         #expect(config.commandTrigger == "@", sourceLocation: sourceLocation)
     }
-
-    // MARK: Settings says why
 
     func service(_ text: String = "{}") throws -> (SettingsService, URL) {
         let folder = TestScratch.temporary("command-trigger-\(UUID().uuidString)", isDirectory: true)
@@ -75,7 +61,6 @@ struct CommandTriggerTests {
         return (SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library), url)
     }
 
-    /// A refused value changes nothing, and the problem says which symbol and what works instead; a good one is saved.
     @Test func settingsRefusesWithWhatWorksInstead() throws {
         let (service, url) = try service(#"{"commandTrigger": "~"}"#)
         for value in ["-", ",", "a", " "] {
@@ -95,16 +80,15 @@ struct CommandTriggerTests {
         #expect(try Config.load(from: url).commandTrigger == "!")
     }
 
-    /// In Simplified Chinese and English from the code, and translated in every other language the catalog has.
     @Test func theMessagesAreInEveryLanguage() throws {
         #expect(Config.CommandTriggerProblem.typingSymbol(",").message(language: "zh-Hans")
             == ", 打字时要用（拼音或中文标点），不能用来打开命令。可以用：~ ! @ # $ % ^ & * +")
         #expect(Config.CommandTriggerProblem.notASymbol.message(language: "en")
-            == "The magic key must be one symbol, not a letter, digit or space. These work: ~ ! @ # $ % ^ & * +")
+            == "The magic key's character must be one symbol, not a letter, digit or space. These work: ~ ! @ # $ % ^ & * +")
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Resources/Localizable.xcstrings"))
         let tables = try StringCatalog.tables(from: data)
-        let keys = ["The magic key must be one symbol, not a letter, digit or space. These work: %@",
+        let keys = ["The magic key's character must be one symbol, not a letter, digit or space. These work: %@",
                     "%@ is needed for typing (pinyin or Chinese punctuation), so it can't open commands. These work: %@"]
         for language in StringCatalogCheck.languages {
             for key in keys {
@@ -115,11 +99,6 @@ struct CommandTriggerTests {
         }
     }
 
-    // MARK: Typing goes on
-
-    /// With a trigger that types as itself, pinyin's own keys and the punctuation after a space or Chinese reach the engine
-    /// as before: only the trigger opens the list, at the start (after a line break here: anywhere else it is the key it is,
-    /// MagicKeyAtStartAcceptanceTests).
     @Test func otherSymbolsStillTypeWithAnAllowedTrigger() {
         for trigger in Config.commandTriggers + ["|"] {
             let composer = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -136,8 +115,6 @@ struct CommandTriggerTests {
         }
     }
 
-    /// ! $ ^ that aren't the magic key are pinyin's punctuation (！ ¥ ……) as before, at a sentence's start, after a space
-    /// or after Chinese: with ! the magic key, $ and ^ go to the engine and open nothing, and so with any other one.
     @Test(arguments: Config.commandTriggers + ["|"])
     func punctuationThatIsNotTheMagicKeyIsTheEngines(_ trigger: String) throws {
         for symbol in Config.punctuationTriggers.map(String.init).sorted() where symbol != trigger {
@@ -156,8 +133,6 @@ struct CommandTriggerTests {
         }
     }
 
-    /// ! $ ^ typed while pinyin is composed are the engine's, its punctuation (！ ¥ ……) as before: only with nothing
-    /// composed do they open the list.
     @Test(arguments: ["!", "$", "^"])
     func aPunctuationTriggerWhilePinyinIsComposedIsTheEngines(_ trigger: String) throws {
         let engine = FakeEngine()

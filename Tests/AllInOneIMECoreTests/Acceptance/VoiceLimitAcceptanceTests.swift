@@ -3,35 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance tests for the total length limit of a hands-free recording (the owner, 2026-12-05), written
-// from the specification only (the rig and its clock: VoiceRig.swift). A recording started by a tap of fn ⌃ goes on at
-// most `voiceLimitMinutes` minutes in all (the config's key: 10 by default, 1 to 60), new words heard or not. The
-// points, as each test names them:
-// M1. With new words heard every 20 s: still recording 0.5 s before the limit; exactly one stop at the limit; the final
-//     text goes in as on the user's own second tap of fn ⌃; nothing is run or sent; no notice.
-// M2. No key in the config: 10 minutes. 1, 5, 30 and 60 are used as they are; 0 and -3 act as 1; 61 and 1000 as 60;
-//     "ten", 2.5 and null as 10.
-// M3. At the limit with nothing heard (the text empty or only spaces): cancelled, nothing in, no "didn't catch that"
-//     notice.
-// M4. A hold of fn (push-to-talk) has no limit: an hour held doesn't stop it.
-// M5. With a command typed, the words go into the command's draft and the command doesn't run.
-// (M6 to M9, an earlier recording's limit, a recording ended otherwise, the 30 s of silence, the log:
-// VoiceLimitEdgesAcceptanceTests.swift. M10 to M12, Settings, the config file, sync and the AI assistant:
-// VoiceLimitSettingsAcceptanceTests.swift.)
-// The limit is read from the settings the session is given (`SessionServices.loadSettings`, the rig's `settings`). The
-// session is told of time as the Mac tells it (`VoiceRig.Clock`): each timer fires once its own delay has gone by.
-
 @Suite("Voice input hands-free: a recording stops at its length limit")
 struct VoiceLimitAcceptanceTests {
-    /// A rig whose settings set the limit to `minutes` (nil: the config's default, the key not set).
     static func rig(minutes: Int?, ui: String = "en") -> VoiceRig {
         var config = Config.default
         if let minutes { config.voiceLimitMinutes = minutes }
         return VoiceRig(settings: config, ui: ui)
     }
 
-    /// New words for dictation `id` every 20 s from now, for `seconds` (none at the moment `seconds` ends), each a text
-    /// not told before (the clock's time in it): the last told, or `heard` when none was.
     @discardableResult
     static func talk(_ clock: VoiceRig.Clock, _ id: Int, for seconds: TimeInterval, heard: String = "") -> String {
         var said = heard, elapsed: TimeInterval = 0
@@ -46,10 +25,7 @@ struct VoiceLimitAcceptanceTests {
     }
 }
 
-// MARK: - M1, M5 — at the limit: one stop, as the pair's tap again
-
 extension VoiceLimitAcceptanceTests {
-    /// The default limit, 10 minutes, new words every 20 s: recording at 9:59.5, one stop at 10:00, the final text in.
     @Test(arguments: ["en", "zh"])
     func atTheDefaultTenMinutesItStopsOnceAndTheFinalTextGoesIn(_ ui: String) throws {
         let rig = Self.rig(minutes: nil, ui: ui), clock = VoiceRig.Clock(rig)
@@ -64,12 +40,10 @@ extension VoiceLimitAcceptanceTests {
         #expect(rig.host.platformActions.last == .stopVoice(id: id), "\(rig.host.platformActions)")
         #expect(rig.host.composer.voice == .finishing(id: id, text: heard), "\(rig.host.composer.voice)")
         #expect(!rig.host.composer.actsAfterVoice, "set to send once recognized")
-        // The recognizer's final text goes in, all of it.
         clock.advance(0.5)
         rig.host.send(.voice(.finished("Final words, all of them.", id: id)))
         #expect(rig.host.document == "Final words, all of them." && rig.host.composer.voice == .off,
                 "\(rig.host.document)")
-        // Nothing more, however long: no second stop, nothing run or sent, nothing said.
         clock.advance(3600)
         #expect(rig.starts == 1 && rig.stops == 1 && rig.cancels == 0, "\(rig.host.platformActions)")
         #expect(rig.host.document == "Final words, all of them.", "\(rig.host.document)")
@@ -79,9 +53,6 @@ extension VoiceLimitAcceptanceTests {
         #expect(!rig.said(VoiceSilenceAcceptanceTests.didNotHear[ui] ?? "", since: start))
     }
 
-    /// M1, M5: the stop at the limit is the pair's tap again (0.5 s before the limit, in a twin field): the same asked of
-    /// the recognizer, the same state and panel, the same text in, in the field or in a command's draft; nothing run,
-    /// nothing said.
     @Test(arguments: [1, 10], [false, true])
     func theStopAtTheLimitIsThePairsTapAgain(_ minutes: Int, _ withCommand: Bool) throws {
         let limit = TimeInterval(minutes * 60)
@@ -93,7 +64,7 @@ extension VoiceLimitAcceptanceTests {
         #expect(try tappedClock.listenHandsFree(heard: "hello") == id)
         let heard = Self.talk(endedClock, id, for: limit, heard: "hello")
         #expect(Self.talk(tappedClock, id, for: limit - 0.5, heard: "hello") == heard)
-        tappedClock.tapPair()  // the first let go 3/16 s after: before the limit
+        tappedClock.tapPair()
         tappedClock.advance(0.5 - 3 / 16)
         #expect(ended.world.now == tapped.world.now)
         #expect(ended.stops == 1 && ended.cancels == 0, "\(minutes) min: \(ended.host.platformActions)")
@@ -103,7 +74,7 @@ extension VoiceLimitAcceptanceTests {
                     && ended.host.composer.voice == .finishing(id: id, text: heard), "\(ended.host.composer.voice)")
         #expect(ended.host.composer.actsAfterVoice == tapped.host.composer.actsAfterVoice
                     && !ended.host.composer.actsAfterVoice, "set to send once recognized")
-        #expect(ended.host.panel == tapped.host.panel, "the panels differ")
+        #expect(ended.host.comparablePanel == tapped.host.comparablePanel, "the panels differ")
         for (rig, clock) in [(ended, endedClock), (tapped, tappedClock)] {
             clock.advance(1)
             rig.host.send(.voice(.finished(heard, id: id)))
@@ -112,7 +83,6 @@ extension VoiceLimitAcceptanceTests {
         #expect(ended.host.document == tapped.host.document && ended.host.composer.draft == tapped.host.composer.draft,
                 "limit \(ended.host.document) \(ended.host.composer.draft), tapped \(tapped.host.document)")
         if withCommand {
-            // M5: into the command's draft; the command doesn't run.
             #expect(ended.host.composer.draftCommand != nil && ended.host.composer.draft.contains(heard),
                     "\(ended.host.composer.draft)")
             #expect(ended.host.document.isEmpty, "\(ended.host.document)")
@@ -129,14 +99,10 @@ extension VoiceLimitAcceptanceTests {
     }
 }
 
-// MARK: - M2 — the limit is the config's minutes, within 1 to 60
-
 extension VoiceLimitAcceptanceTests {
-    /// What the config file says of the limit, and the minutes it acts as.
     enum FileValue: String, CaseIterable, Sendable {
         case noKey, one, five, thirty, sixty, zero, minusThree, sixtyOne, thousand, word, twoAndAHalf, null
 
-        /// The key's value as JSON (nil: no key).
         var json: String? {
             switch self {
             case .noKey: nil
@@ -165,7 +131,6 @@ extension VoiceLimitAcceptanceTests {
         }
     }
 
-    /// The config read from a file of its own holding `value` (voice input on, and another setting beside it).
     static func config(_ value: FileValue) throws -> Config {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("voice-limit-\(UUID().uuidString)", isDirectory: true)
@@ -194,18 +159,13 @@ extension VoiceLimitAcceptanceTests {
     }
 }
 
-// MARK: - M3 — nothing heard at the limit: cancelled
-
 extension VoiceLimitAcceptanceTests {
-    /// What the recognized text is when the limit comes: revised to nothing, or to spaces only.
     enum Blank: String, CaseIterable, Sendable {
         case empty, spaces
 
         var text: String { self == .empty ? "" : "   " }
     }
 
-    /// Limit 1 minute. Words at 10 and 35 s (so that silence can't end it before the minute), then at 50 s the text
-    /// revised to `blank`: at the minute it is cancelled, nothing in; the recognizer's late words and final text ignored.
     @Test(arguments: Blank.allCases, [false, true])
     func atTheLimitWithNothingHeardItIsCancelled(_ blank: Blank, _ withCommand: Bool) throws {
         for ui in ["en", "zh"] {
@@ -226,7 +186,6 @@ extension VoiceLimitAcceptanceTests {
             #expect(rig.host.composer.voice == .off && !rig.host.composer.listensHandsFree, "\(rig.host.composer.voice)")
             #expect(rig.host.document.isEmpty && rig.host.composer.draft == draft,
                     "\(blank), \(ui): \(rig.host.document) \(rig.host.composer.draft)")
-            // The recognizer's late words and final text: ignored.
             clock.advance(0.5)
             rig.host.send(.voice(.text("hello world", id: id)))
             rig.host.send(.voice(.finished("hello world", id: id)))
@@ -244,11 +203,7 @@ extension VoiceLimitAcceptanceTests {
     }
 }
 
-// MARK: - M4 — a hold of fn has no limit
-
 extension VoiceLimitAcceptanceTests {
-    /// fn held over an hour, whatever the limit set, new words every 20 s or nothing heard at all: it records all along;
-    /// fn let go stops it once and the words go in.
     @Test(arguments: [1, 10, 60], [false, true])
     func aHoldOfFnHasNoLimit(_ minutes: Int, _ heardSomething: Bool) throws {
         let rig = Self.rig(minutes: minutes), clock = VoiceRig.Clock(rig)

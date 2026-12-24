@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Settings → Input → Show key hints off (`Config.keyHints`) applies to the session's own panels too, not only the
-/// composer's (review of #99): clipboard history's and suggestion rows' footers lose their keys, their detail stays.
 extension ClipboardHistorySessionTests {
     @Test func showKeyHintsOffAlsoLeavesClipboardHistorysKeysOut() async {
         await inEnglish {

@@ -3,17 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A row that opens an app, a folder or a file carries that thing's own icon, by its path (`IconToken.Glyph.item`, the
-/// shell draws it; `@open`'s symbol where it can't): one @'s rows for what is known at once and Spotlight's files, and
-/// `@open`'s as its text is typed. A web address keeps `@open`'s symbol in one @ and no icon in `@open`, as before;
-/// every other row keeps its command's.
 struct OpenRowIconTests {
     static let safari = SearchResult(name: "Safari", path: "/Applications/Safari.app")
     static let sales = SearchResult(name: "Sales", path: "/Users/me/Documents/Sales", isFolder: true)
     static let report = SearchResult(name: "Sales report.pdf", path: "/Users/me/Documents/Sales report.pdf")
     static let found = SearchResult(name: "Sales 2026.numbers", path: "/Users/me/Desktop/Sales 2026.numbers")
 
-    /// A field (English) whose instant results are `instant` for every text, and whose Spotlight finds `files`.
     func field(instant: [SearchResult], files: [SearchResult] = []) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
@@ -37,14 +32,11 @@ struct OpenRowIconTests {
         #expect(IconToken.item(SearchResult.web("github.com/apple/swift")!) == nil, "a web address has none of its own")
     }
 
-    /// One @: the app, the folder and the file it knows at once each with its own icon, then the file Spotlight found
-    /// below; the writing actions keep their commands' icons.
     @Test func oneAtsOpenRowsCarryTheirItemsIcon() async {
         await withInterfaceLanguage("en") {
             let host = field(instant: [Self.safari, Self.sales, Self.report], files: [Self.found])
             host.type("@sales")
-            #expect(host.settle(timeout: 5) { host.composer.oneAtRows.contains(.open(Self.found)) }, "\(host.composer.oneAtRows.map(\.id))")
-            // The rows shown first, then the last ones (↑ from the first goes round to the last): each drawn as it is.
+            #expect(host.settle { host.composer.oneAtRows.contains(.open(Self.found)) }, "\(host.composer.oneAtRows.map(\.id))")
             var opened: Set<String> = []
             for key in [nil, FakeHost.up] {
                 if let key { host.press(key) }
@@ -66,7 +58,6 @@ struct OpenRowIconTests {
         }
     }
 
-    /// One @ with a web address: its row keeps `@open`'s symbol.
     @Test func aWebAddressKeepsOpensSymbol() async {
         await withInterfaceLanguage("en") {
             let host = field(instant: [])
@@ -76,7 +67,6 @@ struct OpenRowIconTests {
         }
     }
 
-    /// `@open` as its text is typed: each app, folder and file with its own icon; a web address with none, as before.
     @Test func opensRowsCarryTheirItemsIcon() async {
         await withInterfaceLanguage("en") {
             let web = SearchResult.web("sales.example.com")!

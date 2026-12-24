@@ -24,7 +24,7 @@ struct EscapedLayersTests {
     }
 
     @Test func replyHidesAnAmpersandConfiguredInFullWidth() async throws {
-        let stub = StubAppleModel(answer: ["Call [ITEM_1].\n---\nYes.\n---\nNo."])
+        let stub = StubAppleModel(answer: ["<reply>Call [ITEM_1].</reply>\n<reply>Yes.</reply>\n<reply>No.</reply>"])
         let converter = converter(stub, word: "AT＆T")
         let prompt = Prompt.replyMessageWithLayers(ReplyContext(intent: "confirm", message: "Call AT&T"))
         let reply = try await final(converter.generate(.reply, input: prompt.text, escapedLayers: prompt.escapedLayers))
@@ -68,7 +68,7 @@ struct EscapedLayersTests {
     }
 
     @Test func replyCacheDistinguishesEscapedAndLiteralMessages() async throws {
-        let converter = converter(StubAppleModel(answer: ["Call [ITEM_1].\n---\nYes.\n---\nNo."]))
+        let converter = converter(StubAppleModel(answer: ["<reply>Call [ITEM_1].</reply>\n<reply>Yes.</reply>\n<reply>No.</reply>"]))
         let prompt = Prompt.replyMessageWithLayers(ReplyContext(intent: "confirm", message: "Call AT&T"))
         let reply = try await final(converter.generate(.reply, input: prompt.text, escapedLayers: prompt.escapedLayers))
         let raw = try await final(converter.generate(.reply, input: prompt.text))

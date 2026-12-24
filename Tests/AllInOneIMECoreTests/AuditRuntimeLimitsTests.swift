@@ -4,7 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Regression tests for CommandRunner maxOutput capping and QuickJS DAG / Proxy loop bounds.
 struct AuditRuntimeLimitsTests {
     #if !os(Windows)
     @Test func commandRunnerCapsOutputAtMaxOutputDuringStopGrace() async throws {
@@ -27,7 +26,7 @@ struct AuditRuntimeLimitsTests {
         done
         """
         try Data(body.utf8).write(to: scriptURL)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+        try RunnableFile.make(scriptURL)
         let script = try #require(try ScriptCommand.read(body, file: scriptURL, executable: true)?.get())
         var maxStreamedChars = 0
         var caughtError: CommandRunner.RunError?
@@ -42,8 +41,6 @@ struct AuditRuntimeLimitsTests {
         #expect(maxStreamedChars <= CommandRunner.maxOutputBytes)
     }
 
-    /// Fake launcher that overflows stdout before `launch(_:)` returns, forcing `stop(.tooMuchOutput)` to run while
-    /// `CommandRunner.Run.process` is still nil and verifying that `start` still terminates the process once stored.
     private final class EarlyFloodLauncher: ProcessLauncher, @unchecked Sendable {
         final class HangingProcess: LaunchedProcess, @unchecked Sendable {
             private let lock = NSLock()
@@ -114,10 +111,7 @@ struct AuditRuntimeLimitsTests {
                                          stderrWrite: stderr.fileHandleForWriting,
                                          onExit: spec.onExit)
             launched.withLock { $0 = process }
-            // Overflow `maxOutput` (128 bytes) before returning so `capture` calls `stop(.tooMuchOutput)` while
-            // `Run.process` is still nil.
             try stdout.fileHandleForWriting.write(contentsOf: Data(repeating: 0x41, count: 256))
-            // Give the pipe readabilityHandler time to observe the overflow before `start` stores `self.process`.
             Thread.sleep(forTimeInterval: 0.15)
             return process
         }
@@ -139,7 +133,6 @@ struct AuditRuntimeLimitsTests {
             }
         }
 
-        // Wait up to 1.5s for the process to be launched and terminated; clean up if it hung so the test fails fast.
         let deadline = Date().addingTimeInterval(1.5)
         while Date() < deadline {
             if let proc = launcher.launched.withLock({ $0 }), proc.wasTerminated { break }
@@ -162,7 +155,6 @@ struct AuditRuntimeLimitsTests {
     }
 
     @Test func quickJSToArrayRespectsBudgetAndTimeLimitOnDAGAndProxyLoop() throws {
-        // Use a generous time limit (5s) so the node budget itself (65,536 nodes) — not the clock — bounds conversion.
         let ctx = try #require(QuickJSEngine(memoryLimit: 8 * 1024 * 1024).makeContext() as? QuickJSContext)
         _ = ctx.limitTime(to: 5.0)
         let wideVal = try #require(ctx.evaluate("let w = []; for (let i = 0; i < 70000; i++) w.push(i); w"))

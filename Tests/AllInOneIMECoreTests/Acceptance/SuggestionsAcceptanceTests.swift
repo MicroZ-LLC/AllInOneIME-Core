@@ -4,50 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Suggestions v1 (.spec/spec-suggestions-v1.md, 2026-10-22, with its section 6: the decisions on the tests' questions):
-// the acceptance tests, written from the spec before the implementation by an author other than the implementation's
-// (whose changes don't edit them). They drive a text field's `InputSession` as a shell does (`FakeHost`): keys in, what
-// the user sees (the candidate panel's rows, its footer) and what goes into the field out. The plugin's side is a fake
-// runtime that answers `load` and `query` with what a script would return (the fixtures in Fixtures/Suggestions/); the
-// time is a clock the test moves (and that moves on while a test waits), the session's timers fire once due on it; what
-// the shell keeps (the switches, the picks, the coding packs installed, Translate as You Type, the cache's folder) is the
-// test's.
-// Declarations they use: Sources/AllInOneIMECore/Suggestions/SuggestionsContract.swift.
-//
-// Spec 4, bullet by bullet:
-// - token tracking (English and pinyin, boundaries, `@`, `＃`), applicability (prefix, minChars, exact):
-//   SuggestionsTokenAcceptanceTests
-// - list and query merged, a query cancelled, the cache per prefix, refreshes, failures, the script's ctx, the plugin's
-//   outputs (good, bad, oversized, control and bidi characters, duplicates): SuggestionsSourcesAcceptanceTests
-// - 5 rows shown of up to 100 (↓ scrolls), their order (picked before first), the keys per app class, what is inserted
-//   with the templates per class: SuggestionsRowsAcceptanceTests
-// - never-run rules (secure fields, remote apps, the master, app and source switches, a plugin changed since it was
-//   enabled), privacy (nothing logged, nothing learned as English words): SuggestionsSwitchesAcceptanceTests
-// - Code, the input (decision 22, which replaced coding mode and decision 13's chooser): a tap of Shift through the
-//   inputs, the long press toggling Translate as You Type with no chooser, an app starting in Code, the coding language's
-//   pack alone, its keywords and snippets, document words, `$0`, no Translate as You Type and no English words in Code:
-//   SuggestionsCodingAcceptanceTests
-// - plugin.json's `completions` and `preferences` read and refused, a coding pack's format:
-//   SuggestionsManifestAcceptanceTests
-// - rows over ghost text (Autocomplete), none in Code: SuggestionsGhostTextAcceptanceTests
-//
-// Spec 6, decision by decision: 1 (digits never pick rows) Rows, Coding; 2 (the long press in the session) Coding; 3
-// GhostText; 4 (when a query is asked again) Sources; 5, 6 (bad items dropped one by one, stripped first) Sources; 7
-// (case, the prefix's too) Token, Rows; 8 (without prefix: digits, exact) Token, Manifest; 9 (an entry refused, the
-// plugin loaded) Manifest, Sources; 10, 11 (the terminal and code editor class, the app classes) Rows, Coding; 12 (Esc
-// for the token) Rows; 13 (what is offered) Rows, Coding; 14 (the command trigger) Switches; 15 (English words) Switches;
-// 16 (no field text) Coding; 17 (picked order, pauses and back-off, the cache on disk) Rows, Sources, Switches; 19, 21,
-// 23 (a snippet's later lines indented, its caret at its first tab stop in reading order) Coding; 20 (Return picks Code's
-// rows as in an IDE) Coding; 22 (Code, an input) Coding, GhostText, Switches.
-//
-// This file: what they share.
-
-// MARK: - One at a time
-
-/// The Suggestions suites' session tests run one at a time, a test waiting its turn without holding a thread. Each holds
-/// the interface language's turn (`withInterfaceLanguage`) while it waits for its session's work (the runtime's calls,
-/// Autocomplete's request), which needs a thread of the concurrency pool (as many as the cores): tests that held a
-/// thread while they waited for their turn could take them all, and the work waited for would never run.
 struct SuggestionsOneAtATime: SuiteTrait, TestTrait, TestScoping {
     var isRecursive: Bool { true }
 
@@ -67,7 +23,6 @@ struct SuggestionsOneAtATime: SuiteTrait, TestTrait, TestScoping {
     }
 }
 
-/// Whose turn it is: one test's at a time, the others waiting (suspended) in order.
 actor SuggestionsTurn {
     static let shared = SuggestionsTurn()
     private var taken = false
@@ -86,24 +41,15 @@ actor SuggestionsTurn {
     }
 }
 
-// MARK: - The time
-
-/// The session's time (`SuggestionsServices.now`), moved by the test.
 final class SuggestionsClock: @unchecked Sendable {
     private let value = Locked(initialState: Date(timeIntervalSince1970: 1_790_000_000))
 
     var now: Date { value.withLock { $0 } }
-    /// The time as a modifier change's timestamp.
     var timestamp: TimeInterval { now.timeIntervalSinceReferenceDate }
 
     func advance(_ seconds: TimeInterval) { value.withLock { $0 = $0.addingTimeInterval(seconds) } }
 }
 
-// MARK: - The plugin's side
-
-/// Stands in for the plugins' runtime: answers `load` and `query` with what a script would return (JSON), by source and
-/// by query text; or holds a call until the test answers it (`holdQueries`, `holdLoads`); records every call, and
-/// those cancelled.
 final class FakeCompletionRuntime: CompletionRuntime, @unchecked Sendable {
     enum Answer: Sendable {
         case output(Data)
@@ -130,7 +76,6 @@ final class FakeCompletionRuntime: CompletionRuntime, @unchecked Sendable {
         var cancelledBeforeHeld: Set<Int> = []
         var cancelled: [String] = []
         var finished: [Int] = []
-        /// The calls running, by id (a call cancelled stops running then, whenever its task ends).
         var running: [Int: Kind] = [:]
         var mostInFlight = 0
         var mostQueriesInFlight = 0
@@ -139,12 +84,10 @@ final class FakeCompletionRuntime: CompletionRuntime, @unchecked Sendable {
 
     private let state = Locked(initialState: State())
 
-    /// What `load` returns for source `source` (its name).
     func list(_ source: String, _ answer: Answer) { state.withLock { $0.lists[source] = answer } }
     func list(_ source: String, items: [CompletionItem], fetchedAt: Date? = nil) {
         list(source, .output(SuggestionsJSON.list(items, fetchedAt: fetchedAt)))
     }
-    /// What `query(text)` returns (any source); others return no items.
     func query(_ text: String, _ answer: Answer) { state.withLock { $0.queryAnswers[text] = answer } }
     func query(_ text: String, items: [CompletionItem]) { query(text, .output(SuggestionsJSON.list(items))) }
 
@@ -159,18 +102,13 @@ final class FakeCompletionRuntime: CompletionRuntime, @unchecked Sendable {
 
     var calls: [Call] { state.withLock { $0.calls } }
     var loads: [CompletionCall] { calls.filter { $0.kind == .load }.map(\.call) }
-    /// The query texts asked, in order.
     var queries: [String] { calls.filter { $0.kind == .query }.compactMap(\.text) }
     var queryCalls: [CompletionCall] { calls.filter { $0.kind == .query }.map(\.call) }
-    /// The calls cancelled while they were held, by their query text ("load:<source>" for a load).
     var cancelled: [String] { state.withLock { $0.cancelled } }
-    /// The most calls running at once, and of them queries.
     var mostInFlight: Int { state.withLock { $0.mostInFlight } }
     var mostQueriesInFlight: Int { state.withLock { $0.mostQueriesInFlight } }
-    /// The calls held now, by their query text ("load:<source>" for a load).
     var waiting: [String] { state.withLock { state in state.held.keys.sorted().compactMap { state.heldKeys[$0] } } }
 
-    /// Lets the held calls for `key` (a query's text, or "load:<source>") go on, to answer what they're set to answer now.
     func release(_ key: String) {
         let continuations = state.withLock { state -> [CheckedContinuation<Void, Error>] in
             let ids = state.heldKeys.filter { $0.value == key }.map(\.key)
@@ -179,7 +117,6 @@ final class FakeCompletionRuntime: CompletionRuntime, @unchecked Sendable {
         for continuation in continuations { continuation.resume() }
     }
 
-    /// Lets every held call go on (the end of a test that held some).
     func releaseAll() {
         let continuations = state.withLock { state -> [CheckedContinuation<Void, Error>] in
             defer { state.held = [:] }
@@ -248,7 +185,6 @@ enum SuggestionsTestError: Error, Equatable {
     case scriptFailed(String)
 }
 
-/// What a script returns, as JSON.
 enum SuggestionsJSON {
     static func list(_ items: [CompletionItem], fetchedAt: Date? = nil) -> Data {
         let list = CompletionList(items: items, fetchedAt: fetchedAt.map { $0.timeIntervalSince1970.rounded() })
@@ -258,9 +194,6 @@ enum SuggestionsJSON {
     }
 }
 
-// MARK: - Fixtures
-
-/// Fixtures/Suggestions/: plugin outputs and coding packs.
 enum SuggestionsFixtures {
     static func url(_ name: String, _ ext: String = "json", in folder: String = "") throws -> URL {
         try #require(Bundle.module.url(forResource: name, withExtension: ext,
@@ -271,34 +204,24 @@ enum SuggestionsFixtures {
         try Data(contentsOf: url(name, ext, in: folder))
     }
 
-    /// A plugin output in Fixtures/Suggestions/outputs/.
     static func output(_ name: String) throws -> Data { try data(name, in: "outputs") }
 
-    /// More items than a list may have (20,001), each well formed.
     static func tooManyItems() -> Data {
         SuggestionsJSON.list((1...CompletionList.maxItems + 1).map { CompletionItem(match: "#\($0)") })
     }
 
-    /// Fewer items than the most a list may have, but more than 4 MiB of them.
     static func tooManyBytes() -> Data {
         let title = String(repeating: "x", count: 1000)
         return SuggestionsJSON.list((1...4500).map { CompletionItem(match: "#\($0)", title: title) })
     }
 }
 
-// MARK: - Plugins on disk
-
-/// Plugin folders written for a test (plugin.json and main.js), read as the app reads them (`PluginStore.load`).
 enum SuggestionsPlugins {
-    /// A script that exports what a completion source needs (the fake runtime answers for it in the tests).
     static let script = """
         function load(ctx) { return { items: [] }; }
         function query(text, ctx) { return { items: [] }; }
         """
 
-    /// The spec's example, as the tests use it: GitHub issues after "#" (from `minChars` digits on), a list refreshed every
-    /// 15 minutes and a live query from 2 characters on, `{arg}` inserted (with the issue's address in chat apps); `extra`:
-    /// more sources after it.
     static func githubManifest(hosts: [String] = ["api.github.com"], minChars: Int = 1, query: Bool = true,
                                insert: String = #"{ "default": "{arg}", "chat": ["{arg} {url}", "{arg}"], "terminal": "{match}" }"#,
                                extra: String = "") -> String {
@@ -318,14 +241,12 @@ enum SuggestionsPlugins {
         """
     }
 
-    /// Tickets of an issue tracker after "PROJ-" (a list only), `{match}` inserted.
     static let trackerManifest = """
         { "name": "tracker", "version": "1.0.0", "type": "script", "script": "main.js", "hosts": ["tracker.example.com"],
           "completions": [
             { "name": "tickets", "title": "Tickets", "prefix": "PROJ-", "list": true, "insert": { "default": "{match}" } } ] }
         """
 
-    /// AWS accounts by their 12-digit ids: no prefix, so only an id typed in full shows its row.
     static let awsManifest = """
         { "name": "aws", "version": "1.0.0", "type": "script", "script": "main.js", "hosts": [],
           "completions": [
@@ -337,7 +258,6 @@ enum SuggestionsPlugins {
         "[" + strings.map { "\"\($0)\"" }.joined(separator: ", ") + "]"
     }
 
-    /// Writes the plugin into `folder`/plugins/<name>/ and reads it back as the app does; nil: it wasn't usable.
     static func install(_ manifest: String, script: String = script, in folder: URL) throws -> InstalledPlugin? {
         let data = Data(manifest.utf8)
         let name = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["name"] as? String)
@@ -349,8 +269,6 @@ enum SuggestionsPlugins {
         return PluginStore.load(from: plugins).plugins.first { $0.name == name }
     }
 
-    /// What the user enables in Settings → Plugins: the source, with the plugin's hosts, whether it queries, its script's
-    /// SHA-256 and the terms it is looked up by (prefix, queryMinChars, compare), as they are now.
     static func approval(_ plugin: InstalledPlugin, _ source: String) -> CompletionSourceApproval {
         let script = (plugin.scriptURL.flatMap { try? Data(contentsOf: $0) }) ?? Data()
         let sha = SHA256.hash(data: script).map { String(format: "%02x", $0) }.joined()
@@ -361,16 +279,12 @@ enum SuggestionsPlugins {
     }
 }
 
-// MARK: - Items
-
-/// The items the tests' lists have: GitHub issues (generic titles), AWS accounts (AWS's documentation ids).
 enum SuggestionsItems {
     static func issue(_ number: Int, _ title: String) -> CompletionItem {
         CompletionItem(match: "#\(number)", title: title, arg: "#\(number)",
                        variables: ["url": "https://github.com/octo-org/octo-repo/issues/\(number)"])
     }
 
-    /// Issues whose numbers start with 7 or 8 (so that typing on after "#7" uses 6–9 and 0, never a row's number).
     static let issues = [
         issue(7001, "Crash when the panel opens at the screen's edge"),
         issue(7002, "Settings: a switch per app"),
@@ -388,36 +302,27 @@ enum SuggestionsItems {
 
 }
 
-// MARK: - The world a field is in
-
-/// Everything around the fields of a test: the settings, what the shell keeps (switches, picks, the coding packs
-/// installed, Translate as You Type, the English words learned), the plugins installed, the runtime, the clock. Fields made
-/// of the same world share it, as fields of one launch do.
 final class SuggestionsWorld: @unchecked Sendable {
     var config: Config
     var switches = SuggestionsSettings()
     var translateAsYouType = false
     var picks: [SuggestionPick] = []
     private(set) var recordedPicks: [SuggestionPick] = []
-    /// The coding language packs installed (the Code input's rows are its coding language's: `Config.codingLanguage`).
     var packs: [CodingLanguagePack] = []
     var plugins: [InstalledPlugin] = []
     var englishDictionary: EnglishDictionary?
     private(set) var learned: [String] = []
     var pointerUsed = false
     var secureInputAnywhere = false
-    /// Where the lists are cached on disk (`SuggestionsServices.cacheFolder`; nil: nowhere).
     var cacheFolder: URL?
     let runtime = FakeCompletionRuntime()
     let clock = SuggestionsClock()
-    /// What the core keeps for the fields of this launch: one for all of them.
     let store = SuggestionsStore()
     let preferenceValues = Locked<[String: [String: String]]>(initialState: [:])
     let statuses = Locked<[CompletionSourceStatus]>(initialState: [])
     let typedOnce = EnglishWords.TypedOnce()
     let folder: URL
 
-    /// `input`: the language fields start in (the other one a tap of Shift away).
     init(input: Language = .english) {
         config = .default
         config.uiLanguage = "en"
@@ -430,7 +335,6 @@ final class SuggestionsWorld: @unchecked Sendable {
 
     deinit { try? FileManager.default.removeItem(at: folder) }
 
-    /// The spec's GitHub plugin installed, its issues listed (`items`) and `issues` enabled.
     @discardableResult
     func github(items: [CompletionItem] = SuggestionsItems.issues, fetchedAt: Date? = nil, enable: Bool = true,
                 manifest: String = SuggestionsPlugins.githubManifest()) throws -> InstalledPlugin {
@@ -442,7 +346,6 @@ final class SuggestionsWorld: @unchecked Sendable {
         return plugin
     }
 
-    /// The AWS accounts plugin installed, listed and enabled.
     @discardableResult
     func aws() throws -> InstalledPlugin {
         let plugin = try #require(try SuggestionsPlugins.install(SuggestionsPlugins.awsManifest, in: folder))
@@ -495,25 +398,17 @@ final class SuggestionsWorld: @unchecked Sendable {
         return services
     }
 
-    /// This world with the Code input (decision 22) in coding language `language` ("python": `Config.codingLanguage`, as
-    /// Settings → Input or the input menu sets it) and `packs` installed. Code is an input once `language`'s pack is
-    /// among them.
     func addCode(_ language: String, packs: [CodingLanguagePack]) {
         config.codingLanguage = language
         self.packs = packs
     }
 
-    /// A field of `app` that starts in Code: the app's starting input set to Code (Settings → Apps, the input menu's This
-    /// App: `"inputLanguage": "code"` in its profile), as a user sets it; with `adjust`'s services. Other fields of `app`
-    /// made after it start in Code too.
     func codeField(app: String = "com.example.editor", terminal: Bool = false,
                    _ adjust: (inout SessionServices) -> Void = { _ in }) -> SuggestionsField {
         config.changeProfile(for: app) { $0.startingInput = .code }
         return field(app: app, terminal: terminal, adjust)
     }
 
-    /// A text field of `app` that has the focus (`terminal`: a terminal's, `passwordField`: a password field as Windows
-    /// tells it), with `adjust`'s services.
     func field(app: String = "com.example.editor", terminal: Bool = false, passwordField: Bool = false,
                engine: PinyinEngine = PunctuatingEngine(), _ adjust: (inout SessionServices) -> Void = { _ in }) -> SuggestionsField {
         var services = services(engine: engine)
@@ -530,18 +425,11 @@ final class SuggestionsWorld: @unchecked Sendable {
     }
 }
 
-// MARK: - A field
-
-/// The session's timers on the test's clock: when each was started (as the test saw it start), so that it fires once its
-/// time has come on that clock.
 final class SuggestionsTimers {
     var started: [TimerID: Date] = [:]
-    /// The outputs looked through so far.
     var seen = 0
 }
 
-/// A text field as the user types in it: the app types the keys the session lets through (at the caret, the end), as the
-/// app would; the session's outputs go in as FakeHost applies them. Its timers fire once due on the world's clock.
 struct SuggestionsField {
     let host: FakeHost
     let world: SuggestionsWorld
@@ -549,7 +437,6 @@ struct SuggestionsField {
 
     var document: String { host.document }
 
-    /// A key: whether the session took it (false: the app got it, and typed it if it types).
     @discardableResult
     func press(_ key: KeyEvent) -> Bool {
         let handled = host.press(key)
@@ -560,29 +447,21 @@ struct SuggestionsField {
         return handled
     }
 
-    /// Picks the row at `index` as the keys do in every app (digits never do): ↓ until that row is the one chosen, then
-    /// Return. The first row that puts something in is chosen from the start (spec decision 31), so the first row is
-    /// most often Return alone. Whether the session took every key.
     @discardableResult
     func pick(at index: Int) -> Bool {
         var handled = true
-        // Decision 31: the first row (that puts something in) is chosen and drawn selected from the start; ↓ moves on.
         for _ in 0..<max(rows.count, 1) where host.panel?.highlighted != index {
             handled = press(SuggestionKeys.down) && handled
         }
         return press(SuggestionKeys.enter) && handled
     }
 
-    /// Types `text`, key by key (`SuggestionKeys.key`).
     func type(_ text: String) {
         for character in text { press(SuggestionKeys.key(character)) }
     }
 
-    /// The candidate panel's rows now.
     var rows: [PanelModel.Row] { host.panel?.rows ?? [] }
 
-    /// The rows shown, each as the longest of `candidates` it shows (as a whole token, in its text or its comment); "?"
-    /// for a row that shows none of them.
     func shown(_ candidates: [String]) -> [String] {
         rows.map { row in
             let haystack = row.text + "\u{1}" + row.comment
@@ -590,11 +469,8 @@ struct SuggestionsField {
         }
     }
 
-    /// The issues shown in the rows, in order: each row's first "#" and digits (a whole token, in its text or its
-    /// comment); a row without one isn't counted.
     var issuesShown: [String] { rows.compactMap { SuggestionsField.firstIssue(in: $0.text + "\u{1}" + $0.comment) } }
 
-    /// The first "#" followed by digits in `text`, as a whole token.
     static func firstIssue(in text: String) -> String? {
         let characters = Array(text)
         for (index, character) in characters.enumerated() where character == "#" {
@@ -607,7 +483,6 @@ struct SuggestionsField {
         return nil
     }
 
-    /// Whether `text` holds `token` with no token character right before or after it.
     static func contains(_ text: String, token: String) -> Bool {
         var searchStart = text.startIndex
         while let range = text.range(of: token, range: searchStart..<text.endIndex) {
@@ -623,13 +498,10 @@ struct SuggestionsField {
         character.isLetter || character.isNumber || "._-@#".contains(character)
     }
 
-    /// The footer and what is on its right.
     var footer: String { (host.panel?.footer ?? "") + " " + (host.panel?.detail ?? "") }
 
-    /// Hands the session its work's answers until `condition` holds (true) or `timeout` seconds have gone by (false). The
-    /// world's clock goes on meanwhile as time does, and the timers due on it fire.
     @discardableResult
-    func settle(timeout: TimeInterval = 3, until condition: () -> Bool) -> Bool {
+    func settle(timeout: TimeInterval = FakeHost.patience, until condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         var last = Date()
         while true {
@@ -645,20 +517,15 @@ struct SuggestionsField {
         }
     }
 
-    /// Hands the session what its work answers for a while (the clock going on): for what shouldn't come.
     func idle(_ seconds: TimeInterval = 0.3) { settle(timeout: seconds) { false } }
 
-    /// Hands the session what its work answers for a while with the clock standing still: what it does at once, before
-    /// any of its timers.
     func idleWithoutTime(_ seconds: TimeInterval = 0.2) { host.settle(timeout: seconds) { false } }
 
-    /// Waits for the issues `expected` to be the rows (true), handing the session its work's answers meanwhile.
     @discardableResult
-    func waitForIssues(_ expected: [String], timeout: TimeInterval = 3) -> Bool {
+    func waitForIssues(_ expected: [String], timeout: TimeInterval = FakeHost.patience) -> Bool {
         settle(timeout: timeout) { issuesShown == expected }
     }
 
-    /// Notes when the timers the session started since the last look started: now, on the world's clock.
     func noteTimers() {
         let outputs = host.outputs
         guard outputs.count > timers.seen else { return }
@@ -668,7 +535,6 @@ struct SuggestionsField {
         timers.seen = outputs.count
     }
 
-    /// Fires the session's timers due on the world's clock (and those they start that are due too).
     func fireTimers() {
         for _ in 0..<10 {
             noteTimers()
@@ -682,8 +548,6 @@ struct SuggestionsField {
         noteTimers()
     }
 
-    /// `seconds` go by on the world's clock (the user pauses), the timers due then fire, and the session gets its work's
-    /// answers for a moment.
     func pause(_ seconds: TimeInterval) {
         noteTimers()
         world.clock.advance(seconds)
@@ -692,8 +556,6 @@ struct SuggestionsField {
         fireTimers()
     }
 
-    /// A long press of Shift on its own: down, held `seconds` on the session's clock (the timers due by then fired), then
-    /// let go.
     func holdShift(for seconds: TimeInterval = 1.2) {
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: world.clock.timestamp))
         noteTimers()
@@ -703,7 +565,6 @@ struct SuggestionsField {
         noteTimers()
     }
 
-    /// A tap of Shift (the next input: the input languages, then Code).
     func tapShift() {
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: world.clock.timestamp))
         noteTimers()
@@ -712,11 +573,6 @@ struct SuggestionsField {
         noteTimers()
     }
 }
-
-// MARK: - What a failed expectation shows of them
-
-// A failed `#expect` shows the values in its expression, and what they hold: the field's text and rows, not the whole
-// session and world behind them.
 
 extension SuggestionsField: CustomReflectable {
     var customMirror: Mirror {
@@ -746,9 +602,6 @@ extension FakeHost: CustomReflectable {
     }
 }
 
-// MARK: - Keys
-
-/// Keys as a US keyboard on the Mac sends them: their key codes, Shift where the character needs it.
 enum SuggestionKeys {
     private static let codes: [Character: UInt16] = [
         "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07, "c": 0x08, "v": 0x09,
@@ -794,16 +647,9 @@ enum SuggestionKeys {
     static let end = KeyEvent(keyCode: 0x77, characters: "\u{F72B}")
     static let commandV = KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command)
 
-    /// The digit key `n` (1–9).
     static func digit(_ n: Int) -> KeyEvent { key(Character(String(n))) }
 }
 
-// MARK: - Pinyin
-
-/// Level one as librime (rime-ice) acts for these tests: letters compose pinyin, Space picks the first candidate, 1–5
-/// pick one, ⏎ puts the letters in as typed; "#" (its keysym) ends the composition with the first candidate and goes in
-/// after it, as "#" or, with `fullWidth`, as "＃"; with nothing composed it goes in on its own. In ASCII mode (English)
-/// every key goes to the app.
 final class PunctuatingEngine: PinyinEngine {
     var dictionary = ["nihao": ["你好", "拟好"], "wo": ["我", "窝"], "zai": ["在", "再"]]
     var fullWidth = false
@@ -843,7 +689,7 @@ final class PunctuatingEngine: PinyinEngine {
         case RimeKey.escape where composing:
             input = ""
             return true
-        case 0x23:  // '#'
+        case 0x23:
             if composing { emit(words[0]) }
             input = ""
             emit(fullWidth ? "＃" : "#")
@@ -885,38 +731,23 @@ final class PunctuatingEngine: PinyinEngine {
     func setAsciiMode(_ on: Bool) { ascii = on }
 }
 
-// MARK: - Apps
-
-/// App ids the tests type in, by the class the spec puts them in (spec 1.4, 6.11): the Mac's bundle ids, Windows' app ids
-/// ("win:" and the program's file name).
 enum SuggestionsApps {
-    /// Ordinary.
     static let editor = "com.example.editor"
-    /// Chat: Slack, WeChat, and a Chromium app (Chrome).
     static let slack = "com.tinyspeck.slackmacgap"
     static let weChat = "com.tencent.xinWeChat"
     static let chrome = "com.google.Chrome"
-    /// No rows: a remote desktop, a virtual machine, an SSH client.
     static let remoteDesktop = "com.microsoft.rdc.macos"
     static let virtualMachine = "com.parallels.desktop.console"
     static let sshClient = "com.termius-dmg.mac"
-    /// A code editor (VS Code).
     static let vsCode = "com.microsoft.VSCode"
 
-    /// Spec 6.11's classes. Chat: the chat apps' list (AppTone's: Slack, WeChat, Teams, Discord), the Chromium browsers
-    /// (Chrome, Edge, Brave, Arc, Vivaldi, Opera), and on Windows by program.
     static let chat = [slack, weChat, "com.microsoft.teams2", "com.hnc.Discord", chrome, "com.microsoft.edgemac",
                        "com.brave.Browser", "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
                        "win:chrome.exe", "win:msedge.exe", "win:slack.exe"]
-    /// Code editors: Xcode, VS Code, Cursor, Windsurf, Zed, Nova, Sublime Text, JetBrains' (any of com.jetbrains.), and
-    /// on Windows VS Code by program. (Terminals are the field's: `FieldInfo.terminal`.)
     static let codeEditors = ["com.apple.dt.Xcode", vsCode, "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf",
                               "dev.zed.Zed", "com.panic.Nova", "com.sublimetext.4", "com.jetbrains.intellij",
                               "com.jetbrains.pycharm", "win:Code.exe"]
-    /// No rows: the launchers (Raycast, Alfred, Spotlight, LaunchBar), and the remote desktops, virtual machines and SSH
-    /// clients (Windows' Remote Desktop Connection too).
     static let noRows = ["com.raycast.macos", "com.runningwithcrayons.Alfred", "com.apple.Spotlight", "at.obdev.LaunchBar",
                          remoteDesktop, virtualMachine, sshClient, "win:mstsc.exe"]
-    /// Everything else: ordinary (Mail and Notes too; Windows' Notepad).
     static let ordinary = [editor, "com.apple.TextEdit", "com.apple.mail", "com.apple.Notes", "win:notepad.exe"]
 }

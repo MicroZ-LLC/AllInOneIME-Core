@@ -3,19 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// What the @ command list offers (0.6.8, the owner's subtraction): a Suggestions command (a custom command of type
-/// `suggestions`) is no @ command, used by its prefix alone; a plugin or script extension command with suggestions can be
-/// taken out of the list too (Show in the @ list off, `Config.hiddenFromCommandList`, this Mac's own), its suggestions as
-/// they were. Out of the list, its name after the magic key is a word like any name no command has; names are taken as
-/// before. Its rows through a session: CommandSuggestionsSessionTests (a Suggestions command's), and here (a plugin's and an
-/// extension's taken out of the list).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct CommandListTests {
     static func jira() -> CustomCommand {
         CustomCommand(name: "Jira", type: .suggestions, summary: "Jira issues", argv: ["/usr/local/bin/jira-list"], prefix: "JIRA-")
     }
 
-    /// A temporary folder the test removes.
     final class Folder: @unchecked Sendable {
         let url = TestScratch.temporary("command-list-\(UUID().uuidString)", isDirectory: true)
 
@@ -24,15 +17,10 @@ struct CommandListTests {
         deinit { try? FileManager.default.removeItem(at: url) }
     }
 
-    /// A plugin with no completions: an @ command only.
     static let linkManifest = #"""
         { "name": "post", "version": "1.0.0", "type": "link", "url": "https://example.com/post?text={input}" }
         """#
 
-    /// What the magic key, then `name`'s letters, then `last` (Esc, else the action key: ⏎) do in a composer offering
-    /// `commands` (English or Chinese): each key's answer, the field's text as the app has it then (what goes in, and the
-    /// keys it gets), whether the command list ever offered a command named `listed`, and the command the draft is then
-    /// (running, or picked; nil: none).
     static func typed(_ name: String, with commands: [Command], english: Bool = true, then last: KeyEvent = escKey,
                       listed: String) -> (responses: [Composer.Response], text: String, offered: Bool, command: Command?) {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
@@ -49,15 +37,10 @@ struct CommandListTests {
         }
         press(KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift))
         for letter in name { press(k(String(letter))) }
-        // One @: ⏎ does the first row (a writing action for a word); Esc leaves it as typed.
         press(last)
         return (responses, field.text, offered, composer.activeCommand ?? composer.draftCommand)
     }
 
-    // MARK: - A Suggestions command
-
-    /// Never in the list: not with the magic key alone, not for a query it would match, not for its exact name; its name
-    /// is no command's (`Command.parse`). The other custom commands are offered as before.
     @Test func aSuggestionsCommandIsNeverInTheList() {
         let catalog = Command.catalog([Self.jira(), CustomCommand(name: "python", type: .run, argv: ["python3", "-c", "{input}"])])
         #expect(!catalog.contains { $0.name == "jira" } && catalog.contains { $0.name == "python" })
@@ -74,9 +57,6 @@ struct CommandListTests {
         }
     }
 
-    /// "@jira" then the action key (⏎) does what it does where no command has that name (no Suggestions command at all):
-    /// each key answers the same, the same text goes in, the same row is done (Ask AI, as for any free text since 0.7.8),
-    /// nothing is said; and so does Esc, which leaves "@jira" as typed; in English and in Chinese.
     @Test func atItsNameTheActionKeyDoesWhatAnUnknownNameDoes() {
         let with = Command.catalog([Self.jira()])
         let without = Command.catalog([])
@@ -100,9 +80,6 @@ struct CommandListTests {
         }
     }
 
-    /// Names as before (owner): it is a custom command, its name unique among them, the built-ins and the plugins, and
-    /// still taken: a script extension of its name stays left out (Settings says by which), so no command changes name.
-    /// Settings shows it by its name alone: it is no @ command. Other custom commands keep the magic key before theirs.
     @Test func settingsShowsItWithoutTheMagicKey() {
         #expect(Self.jira().shownName(trigger: "@") == "Jira")
         #expect(CustomCommand(name: "python", type: .run, argv: ["python3"]).shownName(trigger: "~") == "~python")
@@ -123,11 +100,6 @@ struct CommandListTests {
         #expect(Command.catalog([], scripts: [script]).contains { $0.name == "jira" && $0.script == script }, "without it: the script's")
     }
 
-    // MARK: - Show in the @ list
-
-    /// A plugin with suggestions whose name is in `hiddenFromCommandList` is out of the list, its name still taken (a
-    /// custom command of its name isn't offered in its place); one with no suggestion source is in it whatever the list
-    /// says, as are the built-ins and the custom commands.
     @Test func aPluginWithSuggestionsCanBeTakenOutOfTheList() throws {
         let folder = try Folder()
         let tracker = try #require(try SuggestionsPlugins.install(SuggestionsPlugins.trackerManifest, in: folder.url))
@@ -140,15 +112,11 @@ struct CommandListTests {
         let names = Command.catalog([mine], plugins: plugins, hidden: hidden).map(\.name)
         #expect(!names.contains("tracker"), "\(names)")
         #expect(names.contains("post") && names.contains("python") && names.contains("question"), "no suggestion source: listed (\(names))")
-        // Its name stays the plugin's: a custom command of that name (from a config edited by hand) doesn't take its place.
         let clash = CustomCommand(name: "tracker", type: .run, argv: ["tracker"])
         #expect(!Command.catalog([clash], plugins: plugins, hidden: hidden).contains { $0.name == "tracker" })
-        // A Suggestions command is out whatever the list says.
         #expect(!Command.catalog([Self.jira()], hidden: []).contains { $0.name == "jira" })
     }
 
-    /// "@tracker" then the action key, the plugin out of the list, does what it does with no such plugin; in the list, it
-    /// is offered.
     @Test func atTheNameOfOneTakenOutTheActionKeyDoesWhatAnUnknownNameDoes() throws {
         let folder = try Folder()
         let tracker = try #require(try SuggestionsPlugins.install(SuggestionsPlugins.trackerManifest, in: folder.url))
@@ -161,8 +129,6 @@ struct CommandListTests {
         #expect(Self.typed("tr", with: Command.catalog([], plugins: [tracker]), listed: "tracker").offered, "shown: offered")
     }
 
-    /// A script extension command with suggestions whose id is in the list is out of it, its name still taken; one with
-    /// none, or whose declaration was refused, is in it whatever the list says.
     @Test func aScriptExtensionWithSuggestionsCanBeTakenOutOfTheList() throws {
         let extensions = try ExtensionCompletionsTests.Extensions()
         let tickets = try ExtensionCompletionsTests.tickets(in: extensions)
@@ -175,7 +141,6 @@ struct CommandListTests {
         #expect(Set(Command.catalog([], scripts: scripts).map(\.name)).isSuperset(of: ["tickets", "hello", "bad"]))
         let names = Command.catalog([], scripts: scripts, hidden: hidden).map(\.name)
         #expect(!names.contains("tickets") && names.contains("hello") && names.contains("bad"), "\(names)")
-        // Its name stays its own: a later extension of that name isn't offered in its place, as when it is listed.
         var other = hello
         (other.id, other.name) = ("~/elsewhere/tickets.sh", "tickets")
         #expect(Command.catalog([], scripts: [tickets, other]).filter { $0.name == "tickets" }.map(\.script) == [tickets])
@@ -183,8 +148,6 @@ struct CommandListTests {
         #expect(Command.hiddenScripts([tickets, other], custom: []).map(\.script) == [other], "Settings: left out, as before")
     }
 
-    /// Out of the list, a plugin's suggestions are as they were: its rows show as its prefix is typed, as when it is listed,
-    /// and the field's command list hasn't it.
     @Test func aPluginsSuggestionsStayWhenItIsOutOfTheList() async throws {
         try await withInterfaceLanguage("en") {
             func rows(hidden: [String]) throws -> (issues: [String], offered: Bool) {
@@ -194,7 +157,7 @@ struct CommandListTests {
                 let field = world.field()
                 let offered = field.host.session.composer.commands.contains { $0.name == "github" }
                 field.type("#70")
-                field.settle(timeout: 3) { field.issuesShown.count > 1 }
+                field.settle { field.issuesShown.count > 1 }
                 return (field.issuesShown, offered)
             }
             let listed = try rows(hidden: []), hidden = try rows(hidden: ["github"])
@@ -203,8 +166,6 @@ struct CommandListTests {
         }
     }
 
-    /// Out of the list, a script extension's suggestions are as they were: its rows show as its prefix is typed, its list
-    /// run by its script.
     @Test func anExtensionsSuggestionsStayWhenItIsOutOfTheList() async throws {
         try await withInterfaceLanguage("en") {
             let extensions = try ExtensionCompletionsTests.Extensions()
@@ -214,20 +175,14 @@ struct CommandListTests {
             let field = world.field(adjust)
             #expect(!field.host.session.composer.commands.contains { $0.name == "tickets" })
             field.type("TCK-1")
-            #expect(field.settle(timeout: 15) { field.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(field.rows.map(\.text))")
+            #expect(field.settle { field.rows.map(\.text) == ["TCK-12", "TCK-17"] }, "\(field.rows.map(\.text))")
         }
     }
 
-    // MARK: - Settings
-
-    /// The item `id` of the settings list `list` ("plugins.installed", "extensions.installed").
     static func item(_ document: SettingsDocument, _ list: String, _ id: String) -> SettingsDocument.Item? {
         document.field(list)?.items?.first { $0.id == id }
     }
 
-    /// Settings → Commands: under a plugin with suggestions, right after its suggestions' switch, Show in the @ list (on by
-    /// default, the magic key in its name); off, its name is kept in `hiddenFromCommandList` (and nothing else changes),
-    /// on again it's taken off. None under a plugin without suggestions.
     @Test func underAPluginItIsNextToItsSuggestionsSwitch() async throws {
         let folder = try Folder()
         _ = try SuggestionsPlugins.install(SuggestionsPlugins.trackerManifest, in: folder.url)
@@ -258,9 +213,6 @@ struct CommandListTests {
         }
     }
 
-    /// Under a script extension command with suggestions, right after its suggestions' switch; none under one without, or
-    /// one whose declaration was refused; never among the custom commands (a Suggestions command is always out) or for a
-    /// built-in.
     @Test func underAnExtensionCommandItIsNextToItsSuggestionsSwitch() async throws {
         let extensions = try ExtensionCompletionsTests.Extensions()
         let tickets = try ExtensionCompletionsTests.tickets(in: extensions)
@@ -273,7 +225,7 @@ struct CommandListTests {
         config.extensionFolders = [extensions.folder.path]
         config.findRaycastScripts = false
         config.customCommands = [Self.jira()]
-        config.uiLanguage = "zh"  // the document's language
+        config.uiLanguage = "zh"
         try config.write(to: url)
         let service = SettingsService(store: SettingsStore(configURL: url), platform: .mac,
                                       library: PluginLibrary(directory: folder.url.appendingPathComponent("plugins", isDirectory: true)),
@@ -297,11 +249,6 @@ struct CommandListTests {
         }
     }
 
-    // MARK: - The config
-
-    /// `hiddenFromCommandList` stays on this Mac, as `disabledExtensions` does: never synced through iCloud. It is a config
-    /// key, read back as written, not written while empty, a value of the wrong type read as none; turned on again, a
-    /// name is taken off it once.
     @Test func theListIsKeptOnThisMacOnly() throws {
         #expect(ICloudSync.category(of: "disabledExtensions") == nil && ICloudSync.neverSynced.contains("disabledExtensions"))
         #expect(ICloudSync.category(of: "hiddenFromCommandList") == nil && ICloudSync.neverSynced.contains("hiddenFromCommandList"))

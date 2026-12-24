@@ -3,21 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// How a script extension from an extension source is told and read for its completion source's pin (0.6.7.1 §2, the
-/// second review): where it comes from is where it was loaded from, never where links lead, and a source's bundle folder
-/// that leads out of its clone loads nothing; a file's hash is kept by what can't be set back (its inode and status-change
-/// time), not only its size and date; what can't be read all is never pinned; the walk stops past 10,000 items of any
-/// kind, going down folders without recursion; and what Settings reads off the main thread, applied after, is what
-/// reading at once would do. The places are those of ExtensionCompletionsTrustTests (a temporary folder with the user's
-/// folder, the sources' clones, the program's notes).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct ExtensionCompletionsReadingTests {
     typealias Place = ExtensionCompletionsTrustTests.Place
     typealias Reads = ExtensionCompletionsTrustTests.Reads
     typealias Origin = ExtensionCompletionsTrustTests.Origin
 
-    /// `place`'s bundle folder moved out of the sources folder, a link to it left in its place (as an update could leave
-    /// it): where it is now.
     @discardableResult
     static func leadOut(_ place: Place) throws -> URL {
         let fm = FileManager.default
@@ -28,29 +19,20 @@ struct ExtensionCompletionsReadingTests {
         return elsewhere
     }
 
-    /// The bundle "desk" written in `folder`.
     static func desk(in folder: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(ExtensionCompletionsTrustTests.manifest(ExtensionCompletionsTrustTests.tickets()).utf8)
             .write(to: folder.appendingPathComponent("extension.json"))
         try Data("#!/bin/sh\n".utf8).write(to: folder.appendingPathComponent("tickets.sh"))
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.appendingPathComponent("tickets.sh").path)
+        try RunnableFile.make(folder.appendingPathComponent("tickets.sh"))
     }
 
-    /// The command "tickets" of the bundle in `folder`, loaded as a source's bundle is (only ever that bundle).
     static func tickets(in folder: URL) throws -> ScriptCommand {
         let index = ExtensionStore.load([ExtensionStore.Folder(path: folder.path, found: false, bundleOnly: true)])
         return try #require(index.commands.first { $0.name == "tickets" }, "\(index.skipped)")
     }
 
-    // MARK: - Where it was loaded from
-
-    /// A source's bundle folder is that source's wherever it leads, asked before anything else: one that is (or becomes,
-    /// after an update) a link out of the sources folder is still its source's, judged by its switch (before, the user's
-    /// own: never read, always on), pinned by its source's clone; a folder of the user's that is a link to a source's
-    /// bundle folder is that source's too. A folder written in the sources folder that is no source's bundle, its clone a
-    /// link out of it, is no source's (not trusted). Only a folder of the user's elsewhere is theirs.
     @Test(arguments: [Origin.trusted, .untrusted])
     func aSourcesFolderIsItsSourcesWhereverItLeads(_ origin: Origin) throws {
         let place = try Place(origin)
@@ -65,7 +47,6 @@ struct ExtensionCompletionsReadingTests {
         #expect(ExtensionDigest.repositoryFolder(of: command, root: place.sources)?.standardizedFileURL.path
                 == place.clone?.standardizedFileURL.path, "pinned by its clone")
 
-        // A folder of the user's, a link to a source's bundle folder (in its clone): that source's.
         let other = try Place(origin)
         try other.desk()
         try FileManager.default.createSymbolicLink(at: other.own.appendingPathComponent("desk"), withDestinationURL: other.bundle)
@@ -74,7 +55,6 @@ struct ExtensionCompletionsReadingTests {
         #expect(mine.extensionDirectory.standardizedFileURL.path.hasPrefix(other.own.standardizedFileURL.path))
         #expect(other.config.extensionOrigin(of: mine, root: other.sources) == .source(try #require(other.config.extensionSources.first)))
 
-        // Written in the sources folder, no source's, its clone a link out of it: no source's.
         let target = place.root.appendingPathComponent("stray-target", isDirectory: true)
         try Self.desk(in: target.appendingPathComponent("desk", isDirectory: true))
         let stray = place.sources.appendingPathComponent("stray-1a2b3c4d", isDirectory: true)
@@ -86,15 +66,10 @@ struct ExtensionCompletionsReadingTests {
                                                   statuses: [source.url: ExtensionSourceStatus(url: source.url, trusted: true)],
                                                   root: place.sources) == [stray.path + "/desk"], "kept out of the load list")
 
-        // The same bundle in a folder of the user's own: theirs.
         let own = try Self.tickets(in: target.appendingPathComponent("desk", isDirectory: true))
         #expect(place.config.extensionOrigin(of: own, root: place.sources) == .own)
     }
 
-    /// A source's bundle folder that leads out of its clone loads nothing, whatever it holds: one an update turned into a
-    /// link out of the sources folder, one that leads into another source's clone, one whose path climbs out. One that
-    /// links elsewhere in its own clone loads. Its source stays enabled and in the load list, not taken out (a Re-clone
-    /// puts it right).
     @Test func aBundleThatLeadsOutOfItsCloneLoadsNothing() throws {
         let place = try Place(.trusted)
         try place.desk()
@@ -107,7 +82,6 @@ struct ExtensionCompletionsReadingTests {
         func leaves() -> Bool { ExtensionSources.leavesClone(source, root: place.sources) }
         #expect(loaded() == ["tickets"] && !leaves())
 
-        // Elsewhere in its own clone: loads.
         let fm = FileManager.default
         let inside = clone.appendingPathComponent("moved/desk", isDirectory: true)
         try fm.createDirectory(at: inside.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -117,36 +91,24 @@ struct ExtensionCompletionsReadingTests {
         try fm.removeItem(at: place.bundle)
         try fm.moveItem(at: inside, to: place.bundle)
 
-        // An update leaves a link out of the sources folder in its place: nothing loads.
         let elsewhere = try Self.leadOut(place)
         #expect(leaves() && loaded().isEmpty, "a link out: \(loaded())")
         #expect(ExtensionSources.isEnabled(source, in: place.config, root: place.sources), "still enabled")
         #expect(ExtensionSources.untrustedFolders(in: place.config, statuses: statuses, root: place.sources).isEmpty, "not taken out")
-        // Into another source's clone: out of its own all the same.
         try fm.removeItem(at: place.bundle)
         let another = place.sources.appendingPathComponent("tools-0a1b2c3d/desk", isDirectory: true)
         try fm.createDirectory(at: another.deletingLastPathComponent(), withIntermediateDirectories: true)
         try fm.moveItem(at: elsewhere, to: another)
         try fm.createSymbolicLink(at: place.bundle, withDestinationURL: another)
         #expect(leaves() && loaded().isEmpty, "into another clone: \(loaded())")
-        // Put back: loads again, nothing to undo.
         try fm.removeItem(at: place.bundle)
         try fm.moveItem(at: another, to: place.bundle)
         #expect(loaded() == ["tickets"] && !leaves())
 
-        // A path that climbs out leads out as much.
         #expect(ExtensionSources.leavesClone(ExtensionSource(url: source.url, path: "extensions/../../elsewhere"), root: place.sources))
-        // A clone that isn't there doesn't lead out (it says it is missing).
         #expect(!ExtensionSources.leavesClone(ExtensionSource(url: "https://git.example.com/none.git", path: "ext"), root: place.sources))
     }
 
-    // MARK: - What a hash is kept by
-
-    /// A file's hash is kept by more than its size and date, which a program can set back after changing it: by its inode
-    /// (another file put in its place) and the time its status changed (set by every write, never back). Changed with its
-    /// size and date set back, or replaced by another of the same size and date, it is read again, by the one store a
-    /// plugin's script and an extension's files are hashed by (`SuggestionsStore.sha256`), and so its repository's digest
-    /// changes. Unchanged, the same stamp: kept.
     @Test func aFileChangedWithItsSizeAndDateSetBackIsReadAgain() throws {
         let place = try Place(.untrusted)
         try place.desk()
@@ -161,10 +123,8 @@ struct ExtensionCompletionsReadingTests {
         let digest = try #require(ExtensionDigest.of(command, root: place.sources, sha256: store.sha256(of:)))
         #expect(FileHashes.stamp(file.path) == before, "unchanged: the same stamp")
 
-        // Changed later than the stamp was read: Linux sets a file's times by a clock that moves every few milliseconds,
-        // so a change within the same few milliseconds as the date set before it would get the same status-change time.
         Thread.sleep(forTimeInterval: 0.05)
-        try Data("farewell=cya\n".utf8).write(to: file)  // as many bytes as "farewell=bye\n"
+        try Data("farewell=cya\n".utf8).write(to: file)
         try dated(file)
         let after = try #require(FileHashes.stamp(file.path))
         #expect(after.size == before.size && after.seconds == before.seconds && after.nanoseconds == before.nanoseconds,
@@ -173,7 +133,6 @@ struct ExtensionCompletionsReadingTests {
         #expect(store.sha256(of: file) == PluginStore.sha256(of: file) && store.sha256(of: file) != sha, "read again")
         #expect(ExtensionDigest.of(command, root: place.sources, sha256: store.sha256(of:)) != digest, "the digest changed")
 
-        // Another file of the same size and date put in its place.
         let now = try #require(store.sha256(of: file))
         let other = file.deletingLastPathComponent().appendingPathComponent("common.sh.new")
         try Data("farewell=bye\n".utf8).write(to: other)
@@ -186,13 +145,6 @@ struct ExtensionCompletionsReadingTests {
         #expect(ExtensionDigest.of(command, root: place.sources, sha256: store.sha256(of:)) == digest, "the files it was turned on with")
     }
 
-    // MARK: - What can't be read
-
-    /// What can't be read all is never pinned: a folder of the repository that can't be listed, an item whose kind can't
-    /// be told (in a folder that can be listed but not searched), a file that can't be read; the user's own bundle's
-    /// digest as much. Such an extension can't be turned on (Settings and the settings document say its files can't be
-    /// read; the document refuses), and one approved is turned off as on a change (found lapsed, its program not run).
-    /// Readable again, it is what it was.
     @Test(.enabled(if: Available.permissionsApply, "as root, what its mode keeps out is read"))
     func whatCantBeReadIsNeverPinned() async throws {
         let place = try Place(.untrusted)
@@ -230,7 +182,6 @@ struct ExtensionCompletionsReadingTests {
         }
         #expect(place.digest(command) == readable, "readable again: what it was")
 
-        // One turned on, then not all of it readable: off, as on a change, and its program not run.
         place.enable(source, of: command)
         let approval = try #require(place.config.completionSources.first)
         #expect(approval.scriptSHA256 == readable && place.lapsed(command).isEmpty)
@@ -242,7 +193,6 @@ struct ExtensionCompletionsReadingTests {
         await #expect(throws: ExtensionCompletionError.scriptChanged) { try await ExtensionCompletionRunner().load(call) }
         #expect(place.calls.isEmpty, "not run: \(place.calls)")
 
-        // The settings document says so under the command, and won't turn it on.
         var config = place.config
         config.completionSources = []
         let url = place.root.appendingPathComponent("config.json")
@@ -263,9 +213,6 @@ struct ExtensionCompletionsReadingTests {
         await withInterfaceLanguage("zh") { #expect(CompletionSource.repositoryUnreadable == "它有些文件读不了，没法检查改动。") }
     }
 
-    // MARK: - How far the walk goes
-
-    /// The items a walk of `folder` lists: every name in it and in its folders, `.git` once but nothing in it.
     static func items(in folder: URL) -> Int {
         var count = 0
         var folders = [folder.path]
@@ -279,10 +226,6 @@ struct ExtensionCompletionsReadingTests {
         return count
     }
 
-    /// The walk counts every item it lists, whatever its kind: past 10,000 (empty folders, `.DS_Store`s, any name) it
-    /// stops, nothing read, as past 2,000 files, and the repository is too large (the same message in Settings); what is
-    /// in `.git` is never listed, however much. It goes down folders one after another, never by recursion: a file 300
-    /// folders down is pinned like any other.
     @Test func theWalkStopsPastTenThousandItemsOfAnyKind() throws {
         let place = try Place(.untrusted)
         try place.desk()
@@ -292,14 +235,12 @@ struct ExtensionCompletionsReadingTests {
         let fm = FileManager.default
         #expect(ExtensionDigest.maxEntries == 10_000)
 
-        // In .git: more than 10,000 items, never listed.
         let objects = clone.appendingPathComponent(".git/objects", isDirectory: true)
         try fm.createDirectory(at: objects, withIntermediateDirectories: true)
         for index in 0...ExtensionDigest.maxEntries { #expect(fm.createFile(atPath: objects.appendingPathComponent("\(index)").path, contents: nil)) }
         let pinned = try #require(place.digest(command))
         #expect(pinned != ExtensionDigest.tooLarge, ".git isn't walked")
 
-        // Empty folders and the Finder's files up to 10,000 items in all: pinned; one more: too large, nothing read.
         let many = clone.appendingPathComponent("many", isDirectory: true)
         try fm.createDirectory(at: many, withIntermediateDirectories: true)
         let room = ExtensionDigest.maxEntries - Self.items(in: clone)
@@ -319,7 +260,6 @@ struct ExtensionCompletionsReadingTests {
         #expect(config.completionSources.isEmpty && state.tooLarge && state.cantTurnOn == CompletionSource.repositoryTooLarge)
         try fm.removeItem(at: many)
 
-        // 300 folders down.
         var deep = clone
         for _ in 0..<300 { deep.appendPathComponent("d", isDirectory: true) }
         try fm.createDirectory(at: deep, withIntermediateDirectories: true)
@@ -331,11 +271,6 @@ struct ExtensionCompletionsReadingTests {
         #expect(one != pinned && two != one && two != ExtensionDigest.tooLarge, "a file 300 folders down is pinned")
     }
 
-    // MARK: - Read off the main thread, applied after
-
-    /// What Settings reads off the main thread and applies after is what reading and applying at once does, and applying
-    /// reads nothing: a switch's state from a digest read already, turning on with it (none for one that follows; nothing
-    /// with no digest or one too large), "Trust its updates" off with what `pinsWithoutTrust` read.
     @Test(arguments: Origin.allCases)
     func readingThenApplyingIsReadingAtOnce(_ origin: Origin) throws {
         let place = try Place(origin)
@@ -358,7 +293,6 @@ struct ExtensionCompletionsReadingTests {
             }
         }
         guard origin == .trusted, let url = place.config.extensionSources.first?.url else { return }
-        // "Trust its updates" off: what it pins read first, then applied.
         let reads = Reads()
         let pins = atOnce.pinsWithoutTrust(of: url, extensions: [command], root: place.sources, sha256: reads.sha256)
         #expect(reads.count > 0 && pins.first?.scriptSHA256 == ExtensionDigest.of(command, root: place.sources))

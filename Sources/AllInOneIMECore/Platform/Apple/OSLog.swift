@@ -1,18 +1,24 @@
-#if canImport(Darwin)  // not canImport(os): the Linux tests' shim of os (Tests/LinuxShims) would count
+#if canImport(Darwin)
 import Foundation
 import os
 
 extension CoreLog {
-    /// `os.Logger`.
-    static func writer(subsystem: String, category: String) -> @Sendable (Level, String) -> Void {
+    static func writer(subsystem: String, category: String) -> @Sendable (Level, Message) -> Void {
         let logger = Logger(subsystem: subsystem, category: category)
         return { level, message in
-            switch level {
-            case .debug: logger.debug("\(message, privacy: .public)")
-            case .info: logger.info("\(message, privacy: .public)")
-            case .notice: logger.notice("\(message, privacy: .public)")
-            case .error: logger.error("\(message, privacy: .public)")
+            let type: OSLogType = switch level {
+            case .debug: .debug
+            case .info: .info
+            case .notice: .default
+            case .error: .error
             }
+            let runs = message.runs
+            guard runs.count > 1 else { return logger.log(level: type, "\(runs[0], privacy: .public)") }
+            guard runs.count > 3 else {
+                return logger.log(level: type, "\(runs[0], privacy: .public)\(runs[1], privacy: .private)\(runs[2], privacy: .public)")
+            }
+            let rest = runs[3...].joined()
+            logger.log(level: type, "\(runs[0], privacy: .public)\(runs[1], privacy: .private)\(runs[2], privacy: .public)\(rest, privacy: .private)")
         }
     }
 }

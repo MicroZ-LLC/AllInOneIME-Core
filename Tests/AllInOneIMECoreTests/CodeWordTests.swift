@@ -3,39 +3,24 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Code holds the word being typed as marked text (decision 33), as the command list holds what is typed after its
-/// trigger: Chromium's pages and Electron's apps (Google Docs, Slack, VS Code) hand a key the input method took to the page
-/// too when nothing is marked before or after it, and ↑ on Code's rows moved their caret as well. The word's characters
-/// are marked text and the rows follow it; ↑↓ move the chosen row with it still marked; Tab and Return put the chosen row
-/// in its place; → and Esc put it in as typed and hide the rows; any other key puts it in as typed, then is the app's;
-/// ⌫ takes its last character back; another field, a click, the app's commit and a tap of Shift put it in as typed.
-/// Where Code's rows may not show (a terminal, secure input, a password field, an app with none, the switches off) its
-/// letters go straight in as before. The rig: Acceptance/SuggestionsAcceptanceTests.swift (`addCode`, `codeField`).
 @Suite(.serialized, SuggestionsOneAtATime())
 struct CodeWordTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
 
-    /// A world with the Code input in Python, the tests' pack its only one (keywords, `print($0)`, `def`, `if`, `class`).
     static func coding() throws -> SuggestionsWorld {
         let world = SuggestionsWorld()
         world.addCode("python", packs: [try SuggestionsCodingAcceptanceTests.pack("python")])
         return world
     }
 
-    /// The rows' texts.
     static func texts(_ field: SuggestionsField) -> [String] { field.rows.map(\.text) }
 
-    /// What the session put in since output `start`.
     static func committed(_ field: SuggestionsField, since start: Int = 0) -> [String] {
         field.host.outputs.dropFirst(start).compactMap { if case let .commit(text) = $0 { text } else { nil } }
     }
 
     static let commandS = KeyEvent(keyCode: 0x01, characters: "s", charactersIgnoringModifiers: "s", modifiers: .command)
 
-    // MARK: - Held
-
-    /// Each character of the word is the input method's, marked as typed (not converted) with the caret at its end, and
-    /// nothing goes into the field; the rows follow it. Capitals, digits and "_" go on with it.
     @Test func theWordIsHeldAsMarkedTextAndTheRowsFollowIt() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -52,7 +37,6 @@ struct CodeWordTests {
         }
     }
 
-    /// A word starts with a letter or "_", as an identifier does: a number, and a plugin's "#123", go straight in as before.
     @Test func aDigitGoesOnWithAWordButStartsNone() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -67,10 +51,6 @@ struct CodeWordTests {
         }
     }
 
-    // MARK: - The rows' keys
-
-    /// ↓ and ↑ move the chosen row (the first chosen from the start) and are the input method's, the word still marked:
-    /// with marked text there, the page never has them too. Return then puts the row chosen in.
     @Test func upAndDownMoveTheChosenRowWithTheWordStillMarked() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -85,9 +65,6 @@ struct CodeWordTests {
         }
     }
 
-    /// Tab and Return put the chosen row in, in one piece in place of the word held, the snippet's caret where it goes
-    /// (`print($0)`: between its parentheses); its later lines get the caret's line's indentation, the word on that line
-    /// not in the field yet.
     @Test func tabAndReturnPutTheChosenRowInInPlaceOfTheWord() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -112,8 +89,6 @@ struct CodeWordTests {
         }
     }
 
-    /// After a mark the token goes on (`x.`), and the word held is what comes after it: the row puts in what the word
-    /// lacks, after what is in the field.
     @Test func afterAMarkTheWordIsWhatFollowsIt() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -125,9 +100,6 @@ struct CodeWordTests {
         }
     }
 
-    /// Code's words read from the field while a word is held: the field's own (the held word isn't in it yet, or, where
-    /// the field tells its marked text with it, is the word at the caret, left out), its rows putting in what the word
-    /// lacks.
     @Test func theFieldsWordsWhileAWordIsHeld() async throws {
         try await inEnglish {
             #expect(CodingRows.words(FieldText(before: "counter = 1\ncount", after: "")) == ["counter"])
@@ -141,8 +113,6 @@ struct CodeWordTests {
         }
     }
 
-    /// → and Esc put the word in as typed and hide the rows; the next → or Esc is the app's. Typed on from there, the word
-    /// held is what follows, and the rows for the token put in what it lacks.
     @Test func rightAndEscPutTheWordInAsTypedAndHideTheRows() async throws {
         try await inEnglish {
             for key in [SuggestionKeys.right, SuggestionKeys.escape] {
@@ -164,8 +134,6 @@ struct CodeWordTests {
         }
     }
 
-    /// The command trigger right after the word is text, as after a word typed straight in ("user@host"): the word goes
-    /// in, then the trigger, no command list; after the word Esc put in from its rows too.
     @Test func theTriggerRightAfterTheWordIsText() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -179,11 +147,6 @@ struct CodeWordTests {
         }
     }
 
-    // MARK: - Ending the word
-
-    /// Any other key puts the word in as typed, then is the app's, exactly as with nothing held: a space, marks, brackets
-    /// and quotes (the editor closes them), an arrow, Home, Return and Tab where no row is chosen (the editor indents), a
-    /// shortcut. One insert each, before the key.
     @Test func aKeyThatEndsTheWordPutsItInThenIsTheApps() async throws {
         try await inEnglish {
             let keys: [(KeyEvent, String)] = [
@@ -201,7 +164,6 @@ struct CodeWordTests {
                 #expect(Self.committed(field, since: before) == ["xq"] && field.document == "xq" + typed && field.host.preedit.isEmpty,
                         "\(key.key) \(key.characters.debugDescription): \(field)")
             }
-            // With rows up: a mark ends the word and the token, the rows go.
             let field = try Self.coding().codeField()
             field.type("pr")
             #expect(field.settle { !field.rows.isEmpty })
@@ -209,8 +171,6 @@ struct CodeWordTests {
         }
     }
 
-    /// ⌫ takes the word's last character back, the rows following; with none left nothing is held, and the next ⌫ is the
-    /// app's. Nothing went into the field.
     @Test func backspaceTakesTheWordsLastCharacterBack() async throws {
         try await inEnglish {
             let field = try Self.coding().codeField()
@@ -226,8 +186,6 @@ struct CodeWordTests {
         }
     }
 
-    /// Another field (another app), a click in the field (the app's commit), a tap of Shift out of Code, Code removed:
-    /// the word goes in as typed, nothing lost, and Code's rows go.
     @Test func theWordGoesInAsTypedWhenTheFieldIsLeft() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -259,7 +217,6 @@ struct CodeWordTests {
         }
     }
 
-    /// Secure input coming on (in the field's app, or anywhere) puts the word in as typed; nothing is held while it's on.
     @Test func secureInputPutsTheWordIn() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -277,10 +234,6 @@ struct CodeWordTests {
         }
     }
 
-    // MARK: - Where it holds none
-
-    /// Where Code's rows may not show its letters go straight in, as before: a terminal, a password field (told by the
-    /// field, secure input off), secure input, an app with no rows (a remote desktop), Suggestions off in the app.
     @Test func whereRowsMayNotShowTheLettersGoStraightIn() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -311,7 +264,6 @@ struct CodeWordTests {
         }
     }
 
-    /// The languages type as before: English's letters straight in, pinyin composed.
     @Test func theLanguagesTypeAsBefore() async throws {
         try await inEnglish {
             let world = try Self.coding()
@@ -322,8 +274,6 @@ struct CodeWordTests {
         }
     }
 
-    /// A composer on its own holds no word (its session says where Code holds one): Code's letters go to the app; told it
-    /// holds one, a letter starts it, marked.
     @Test func aComposerOnItsOwnHoldsNone() {
         let composer = Composer(engine: LatinEngine())
         composer.hasCode = true

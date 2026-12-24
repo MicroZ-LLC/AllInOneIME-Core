@@ -1,8 +1,6 @@
 import Foundation
 
 extension ClaudeSession {
-    /// The user's Claude Code settings file: settings.json in `CLAUDE_CONFIG_DIR` when the environment the session runs
-    /// with sets it, else in ~/.claude.
     public static func userSettingsFile(environment: [String: String] = ProcessInfo.processInfo.environment,
                                         home: URL = CorePaths.home) -> URL {
         let configured = environment["CLAUDE_CONFIG_DIR"].map { ($0 as NSString).expandingTildeInPath } ?? ""
@@ -10,28 +8,48 @@ extension ClaudeSession {
             : URL(fileURLWithPath: configured, isDirectory: true)
         return directory.appendingPathComponent("settings.json")
     }
+
+    static func keptProviderSettings(_ settings: Data) throws -> Data? {
+        if settings.allSatisfy({ [0x20, 0x09, 0x0A, 0x0D].contains($0) }) { return nil }
+        guard let object = try? OutsideJSON.object(with: settings) as? [String: Any] else {
+            throw ClaudeSessionError.settingsUnreadable
+        }
+        var kept: [String: Any] = [:]
+        for key in providerSettingKeys {
+            guard let value = object[key], !(value is NSNull) else { continue }
+            if let env = value as? [String: Any], env.isEmpty { continue }
+            kept[key] = value
+        }
+        guard !kept.isEmpty else { return nil }
+        return try JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys, .prettyPrinted])
+    }
 }
 
 extension ClaudeSessionStore {
-    /// One write of the provider settings at a time in the process (`writeProviderSettings`).
     private static let writing = NSLock()
 
-    /// The provider settings in `user` (the user's settings.json) written for `--settings`, readable by the user only
-    /// (an `env` may hold a key); nil, and no file, when there are none or `user` can't be read. One at a time, from the
-    /// read of `user` to the write: two starts at once (a prewarm's and a question's) each wrote it, and one that read
-    /// `user` before the user changed it and wrote last left the settings from before the change for every start after.
-    public func writeProviderSettings(from user: URL) -> URL? {
-        Self.writing.withLock {
-            guard let settings = (try? Data(contentsOf: user)).flatMap(ClaudeSession.providerSettings),
-                  (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else {
+    func copyProviderSettings(from user: URL) throws -> URL? {
+        try Self.writing.withLock {
+            let settings: Data?
+            switch StoreFile.read(user) {
+            case .missing: settings = nil
+            case .unreadable, .undecodable: throw ClaudeSessionError.settingsUnreadable
+            case let .value(data): settings = try ClaudeSession.keptProviderSettings(data)
+            }
+            guard let settings else {
                 try? FileManager.default.removeItem(at: providerSettingsFile)
                 return nil
             }
-            if (try? Data(contentsOf: providerSettingsFile)) != settings {
-                guard (try? settings.write(to: providerSettingsFile, options: .atomic)) != nil else { return nil }
+            do {
+                try SystemFileOps.writeCredential(settings, to: providerSettingsFile)
+            } catch {
+                throw ClaudeSessionError.settingsUnreadable
             }
-            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: providerSettingsFile.path)
             return providerSettingsFile
         }
+    }
+
+    func writeProviderSettings(from user: URL) -> URL? {
+        try? copyProviderSettings(from: user)
     }
 }

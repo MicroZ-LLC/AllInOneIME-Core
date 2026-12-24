@@ -3,10 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// What Windows' Settings app needed of the settings document besides the Mac window's pages: the per-app settings
-/// (an app added by its program, its own fields, removed), the script extensions' folders and what is in them (a
-/// bundle's switch, preferences and password), the lists typed as one line, the command editor's form and the window's
-/// own words. A config file of its own for each test, keys only in an in-memory store.
 @Suite(.serialized)
 struct SettingsAppsExtensionsTests {
     typealias JSON = AIConfig.JSONValue
@@ -27,10 +23,6 @@ struct SettingsAppsExtensionsTests {
         return false
     }
 
-    // MARK: Apps
-
-    /// An app added by its program (as Windows names it), listed with its own fields while it sets nothing, its settings
-    /// saved in its profile, and removed.
     @Test func perAppSettings() throws {
         let (service, url) = try service()
         service.recentApps = { ["win:slack.exe", "win:notepad.exe"] }
@@ -45,8 +37,6 @@ struct SettingsAppsExtensionsTests {
         let item = try #require(list.items?.first)
         #expect(item.id == "win:notepad.exe" && item.title == "notepad.exe" && item.actions == ["remove"])
         #expect(list.choices?.map(\.value) == [.string("win:slack.exe")])
-        // Windows' own fields: where it starts, AI off, suggestions and what their rows insert; the Mac's (typed
-        // out, always translate) left out.
         let ids = item.fields?.map(\.id) ?? []
         #expect(ids == ["apps.win:notepad.exe.inputLanguage", "apps.win:notepad.exe.noAI",
                         "apps.win:notepad.exe.suggestions", "apps.win:notepad.exe.suggestionsInsert"])
@@ -56,14 +46,12 @@ struct SettingsAppsExtensionsTests {
         #expect(service.document().field("apps.profiles")?.items?.first?.detail?.isEmpty == false)
         #expect(service.document().field("apps.win:notepad.exe.ownStyles") == nil)
         #expect(service.document().field("apps.win:notepad.exe.rewriteStyles") == nil)
-        // Nothing set any more: not saved, still listed.
         _ = service.set("apps.win:notepad.exe.noAI", to: .bool(false))
         #expect(try Config.load(from: url).appProfiles.isEmpty)
         #expect(service.document().field("apps.profiles")?.items?.map(\.id) == ["win:notepad.exe"])
 
         #expect(succeeded(service.performNow(SettingsAction(field: "apps.profiles", name: "remove", item: "win:notepad.exe"))))
         #expect(service.document().field("apps.profiles")?.items?.isEmpty == true)
-        // An app's program has no spaces.
         if case let .failure(problem) = service.performNow(SettingsAction(field: "apps.profiles", name: "add", value: .string("my app"))) {
             #expect(problem.code == .badValue)
         } else {
@@ -81,8 +69,6 @@ struct SettingsAppsExtensionsTests {
         #expect(SettingsSchema.appID("  ", platform: .windows) == nil)
     }
 
-    // MARK: Script extensions
-
     static let manifest = #"""
         {"schemaVersion": 1, "name": "tools", "title": "Team Tools", "version": "1.2.0", "author": "Someone",
          "preferences": [
@@ -95,8 +81,6 @@ struct SettingsAppsExtensionsTests {
          "commands": [{"script": "find.sh", "name": "find", "title": "Find someone"}]}
         """#
 
-    /// The folders, a bundle with its switch, preferences and password (kept in the secret store, shown by its ending),
-    /// and a loose script's switch.
     @Test func scriptExtensions() throws {
         let extensions = TestScratch.temporary("settings-ext-\(UUID().uuidString)", isDirectory: true)
         let bundle = extensions.appendingPathComponent("tools", isDirectory: true)
@@ -107,7 +91,7 @@ struct SettingsAppsExtensionsTests {
         try Data("#!/bin/sh\n# @allinoneime.schemaVersion 1\n# @allinoneime.title Say hi\necho hi\n".utf8)
             .write(to: extensions.appendingPathComponent("hello.sh"))
         for script in [bundle.appendingPathComponent("find.sh"), extensions.appendingPathComponent("hello.sh")] {
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+            try RunnableFile.make(script)
         }
 
         let (service, url) = try service()
@@ -131,7 +115,6 @@ struct SettingsAppsExtensionsTests {
         #expect((try? service.set("extensions.preference.tools.host", to: .string("example.org")).get()) != nil)
         #expect(try Config.load(from: url).extensionPreferences["tools"] == ["region": "asia", "host": "example.org"])
 
-        // The password: once to the store, never in the file nor the document; shown by its ending.
         #expect(succeeded(service.performNow(SettingsAction(field: "extensions.preference.tools.apiToken", name: "setKey",
                                                             key: "token-secret-9z8y"))))
         let token = try #require(service.document().field("extensions.preference.tools.apiToken"))
@@ -140,7 +123,6 @@ struct SettingsAppsExtensionsTests {
         #expect(succeeded(service.performNow(SettingsAction(field: "extensions.preference.tools.apiToken", name: "removeKey"))))
         #expect(service.document().field("extensions.preference.tools.apiToken")?.isSet == false)
 
-        // The bundle off: its commands' switches go, and its name is in the disabled list.
         #expect((try? service.set("extensions.on.tools", to: .bool(false)).get()) != nil)
         #expect(try Config.load(from: url).disabledExtensions == ["tools"])
         #expect(service.document().field("extensions.on.tools/find") == nil)
@@ -149,10 +131,6 @@ struct SettingsAppsExtensionsTests {
         #expect(try Config.load(from: url).extensionFolders.isEmpty)
     }
 
-    // MARK: Lists as a line, the command editor, the window's words
-
-    /// A list of words set as the line its field shows: the hidden words split at commas, a custom agent's command as a
-    /// command line (a quote not closed refused).
     @Test func wordsAsALine() throws {
         let (service, url) = try service(#"{"redaction": {"enabled": true}, "agent": "custom", "extensionFolders": []}"#)
         #expect((try? service.set("redaction.customWords", to: .string("Project X, Jane，Doe")).get()) != nil)
@@ -167,7 +145,6 @@ struct SettingsAppsExtensionsTests {
         }
     }
 
-    /// The command editor's fields (`schema`), and a command saved from it with its command line typed.
     @Test func commandForm() throws {
         let (service, url) = try service()
         let field = try #require(service.document().field("commands.custom"))
@@ -189,7 +166,6 @@ struct SettingsAppsExtensionsTests {
             #expect(strings[name]?.isEmpty == false, "\(name)")
         }
         #expect(strings["confirm.delete"]?.contains("{name}") == true)
-        // The confirmations by the names §12.3 gives them (a client looks an item's `remove` up as confirm.removeItem).
         for name in ["confirm.removeKey", "confirm.delete", "confirm.removeItem"] {
             #expect(strings[name]?.contains("{name}") == true, "\(name)")
         }

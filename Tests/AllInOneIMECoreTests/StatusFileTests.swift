@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The status lines' last values kept across launches (`StatusFile`, `StatusSchedule.kept`): shown at once after a launch,
-/// until they're refreshed as their refresh time says.
 struct StatusFileTests {
     func command(_ name: String, refresh: TimeInterval = 60) -> ScriptCommand {
         ScriptCommand(id: name, file: URL(fileURLWithPath: "/x/\(name).sh"), name: name,
@@ -22,12 +20,10 @@ struct StatusFileTests {
         let failed = schedule.finished("build", line: nil, now: now)
         #expect(changed && !failed)
         file.write(schedule.kept)
-        // Readable by the user only; a failed status with no value isn't kept.
         let attributes = try FileManager.default.attributesOfItem(atPath: file.url.path)
         #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
         #expect(file.read() == ["mail": StatusSchedule.Kept(text: "3 unread", at: now)])
 
-        // The next launch: shown at once, run again only once its refresh time is up.
         var next = StatusSchedule(kept: file.read())
         #expect(next.text(for: "mail") == "3 unread")
         let early = next.due([command("mail")], now: now.addingTimeInterval(30))
@@ -37,7 +33,6 @@ struct StatusFileTests {
         let refreshed = next.finished("mail", line: "5 unread", now: now.addingTimeInterval(62))
         #expect(refreshed && next.text(for: "mail") == "5 unread")
 
-        // None left: the file goes; one that doesn't read is none.
         file.write([:])
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Keeps the core standalone: this folder (the package) builds and tests as it is, alone, as its own repository will
-# (and as the macOS repository's quality.yml, core-test, checks it: on an export of it). It fails when
+# Keeps the core standalone: this repository (the package) builds and tests as it is, alone, and a shell can depend on
+# it by URL. It fails when
 #   - Package.swift depends on a package by path (`.package(path:)`), or names a path with ".." in it;
 #   - a C header or module map includes a file outside the package, or one it doesn't have (`#include "…"`,
 #     `header "…"`): something `make deps` puts in place, say;
@@ -12,9 +12,9 @@
 #   - a symbolic link points outside it.
 # Test data that merely mentions "..", say a path a check must refuse, isn't a way out and doesn't count.
 #
-#   Scripts/check-core-standalone.sh            check (run by the macOS shell's `make test`, and in CI)
+#   Scripts/check-core-standalone.sh            check (run by `make lint`, and in CI)
 #   Scripts/check-core-standalone.sh --list     print every offence, one a line
-#   Scripts/check-core-standalone.sh --release  build the package in release (`make test`, and CI on macOS and Linux)
+#   Scripts/check-core-standalone.sh --release  build the package in release (`make test`, and CI on macOS)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 

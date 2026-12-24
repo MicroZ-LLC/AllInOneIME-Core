@@ -2,9 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A test of the Mac's own text (its key symbols, "this Mac", Terminal, `.app` bundles: `PlatformTerms.mac`), whatever
-/// the system the tests run on: `Platform.current.terms` is the Mac's while it runs (through `Platform.override`), as
-/// the Mac's shell has it. On Windows the core's defaults are Windows' terms, which a test pins with `terms: .windows`.
 struct MacTerms: SuiteTrait, TestTrait, TestScoping {
     var isRecursive: Bool { true }
 

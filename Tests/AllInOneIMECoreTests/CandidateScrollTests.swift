@@ -3,10 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// A list taller than the panel can be (`CandidateLayout.scrollOffset`): its rows move up as little as brings the
-/// highlighted one into view, never past either end.
 struct CandidateScrollTests {
-    /// Rows 30 points high from y 10, shown in 100 points from there: 10 rows, 200 points more than the room.
     let top: CGFloat = 10, visible: CGFloat = 100, overflow: CGFloat = 200
     func row(_ index: Int) -> CGRect { CGRect(x: 0, y: top + CGFloat(index) * 30, width: 300, height: 30) }
     func offset(from current: CGFloat, showing index: Int?) -> CGFloat {
@@ -20,17 +17,14 @@ struct CandidateScrollTests {
     }
 
     @Test func downPastTheBottomMovesTheRowsUpByAsLittleAsItTakes() {
-        // Row 3 ends at 130 (relative 120): 20 more than the room.
         #expect(offset(from: 0, showing: 3) == 20)
         #expect(offset(from: 20, showing: 4) == 50)
-        // The last row: as far as they go.
         #expect(offset(from: 50, showing: 9) == 200)
     }
 
     @Test func upPastTheTopBringsTheRowDownToIt() {
         #expect(offset(from: 200, showing: 5) == 150)
         #expect(offset(from: 150, showing: 0) == 0)
-        // Up one from what shows: the rows move by a row, not back to the top.
         #expect(offset(from: 200, showing: 8) == 200 && offset(from: 200, showing: 6) == 180)
     }
 

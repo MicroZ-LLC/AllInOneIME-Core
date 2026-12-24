@@ -1,10 +1,6 @@
 import Foundation
 
 extension InputSession {
-    /// `typed` offered in this field at once, kept for every field (`SessionServices.learnEnglishWord`). While the
-    /// settings are only the defaults (their file doesn't parse, `SuggestionsServices.settingsValid`), neither: held with
-    /// its app (`SessionServices.englishWordsHeld`) until the user's are read again (`learnHeldEnglishWords`). Whether
-    /// it was learned now.
     func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
         guard services.suggestions.settingsValid() else {
             services.englishWordsHeld.hold(typed, in: app)
@@ -16,9 +12,15 @@ extension InputSession {
         return true
     }
 
-    /// The words held while the settings were only the defaults (`learned`), now that the user's are read (`config`):
-    /// learned if they allow it in the app each was typed in (`EnglishWords.allows`), else forgotten. Kept held where
-    /// there are no English words to tell them by.
+    func makeEnglishWords(_ englishWords: EnglishWordsEngine, _ config: Config) {
+        englishWords.fuzzyPinyin = config.fuzzyPinyin
+        let jargon = services.jargon(config)
+        let madeOf = EnglishWordsEngine.Words.madeOf(config, jargon: jargon)
+        guard madeOf != englishWordsMadeOf else { return }
+        englishWordsMadeOf = madeOf
+        englishWords.made = EnglishWordsEngine.Words.ahead(for: madeOf) ?? EnglishWordsEngine.Words(EnglishWords.offered(config, jargon: jargon))
+    }
+
     func learnHeldEnglishWords(_ config: Config) {
         guard let englishWords, !services.englishWordsHeld.isEmpty else { return }
         for (typed, app) in services.englishWordsHeld.take()

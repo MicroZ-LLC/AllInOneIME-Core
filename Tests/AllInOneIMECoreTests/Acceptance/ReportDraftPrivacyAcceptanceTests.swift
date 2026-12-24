@@ -3,24 +3,11 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the auto-drafted issue report (0.7.8, PR #307), written from its spec, not from the code.
-//
-// S6 Privacy rules:
-// - No typed characters, candidate text or clipboard text in the trace, the AI request or the URL.
-// - The trace is memory only and is cleared when the app quits (the process's end: ReportDraftMacAcceptanceTests).
-// - With secure input or No AI, the trace records only "paused" (one entry for the span).
-// - The AI request goes only to the user's own provider, and only when AI is allowed for that app.
 @Suite(.serialized)
 struct ReportDraftPrivacyAcceptanceTests {
-    /// What the user typed, the candidates they saw, and what was on the clipboard: none of it may leave in a report.
     static let secrets = ["secretword123", "secretword", "nihao", "你好", "拟好", "jintian", "今天", "金天",
                           "clipsecret456", "olderclip789", "zebra"]
 
-    /// A field where "secretword123" was typed, pinyin picked (你好, then 金天), the clipboard's text pasted from clipboard
-    /// history, and a custom command named "zebra" run; then the report, written by the AI (or not: `answers`). `before`:
-    /// how many requests went to the AI before the report (the command's own, which is the user's to send); `trace` the
-    /// report's trace (read before ⏎, which ends the report), and the trace as it was right after the typing (the last 50
-    /// events: the report's own typing pushes the oldest out).
     private func typedSecrets(answers: [ReportDraftAnswer], app: String = ReportDraftRig.app,
                               change: @escaping (inout Config) -> Void = { _ in })
         -> (rig: ReportDraftRig, before: Int, trace: [String]) {
@@ -62,8 +49,6 @@ struct ReportDraftPrivacyAcceptanceTests {
         return (rig, before, trace + ["(the trace after the typing:)"] + typing)
     }
 
-    /// Every place a report's content went: the trace, the report's requests to the AI (those from the `before`th on, as
-    /// sent and as read), the page opened (as sent and decoded).
     private func places(_ rig: ReportDraftRig, before: Int, trace: [String]) -> [(String, String)] {
         var places = [("trace", rig.traceLines.joined(separator: "\n")),
                       ("trace's entries", rig.traceEntries.map(\.event.name).joined(separator: "\n"))]
@@ -84,17 +69,13 @@ struct ReportDraftPrivacyAcceptanceTests {
 
     @Test func s6_typedTextCandidatesAndClipboardNeverLeaveInTheTraceTheRequestOrThePage() async throws {
         try await withInterfaceLanguage("en") {
-            // The report and the command before it each asked the AI; its draft is "Title: …" whatever it is asked.
             let (rig, before, trace) = typedSecrets(answers: [.draft("A polite line."), .draft(ReportDraftRig.draft)])
-            // What was typed went in (it isn't a report of nothing) …
             #expect(rig.host.document.contains("secretword") && rig.host.document.contains("你好")
                     && rig.host.document.contains("金天") && rig.host.document.contains("clipsecret456"), "\(rig.host.document)")
             #expect(rig.requests.count == 2 && rig.issuePages.count == 1, "\(rig.requests.count) requests, \(rig.host.opened)")
-            // … and was kept by its kind only (`typedSecrets` checks the kinds).
             #expect(trace.contains { $0.localizedCaseInsensitiveContains("letter") }, "\(trace)")
             #expect(before == 1 && rig.requests.count == 2, "the report didn't ask the AI once: \(before), \(rig.requests.count)")
             expectNoSecrets(rig, before: before, trace: trace, "the AI's draft")
-            // The report's own request: the sentence is the only text of the user's in it.
             #expect(rig.requestTexts.last?.contains("it broke") == true)
         }
     }
@@ -124,15 +105,11 @@ struct ReportDraftPrivacyAcceptanceTests {
         }
     }
 
-    // MARK: Memory only
-
     @Test func s6_theTraceIsKeptInMemoryOnlyAndNeverPutAnywhere() async throws {
         try await withInterfaceLanguage("en") {
-            // Nothing can write it as data: none of it is Codable.
             #expect(!(ReportTrace() as Any is any Encodable), "the trace can be encoded")
             #expect(!(ReportTraceRecorder() as Any is any Encodable), "the trace's recorder can be encoded")
             #expect(!(ReportTrace.Entry(.paused, at: 0) as Any is any Encodable), "the trace's entries can be encoded")
-            // The session puts it nowhere but in the report: not copied, typed or put in the field, not told elsewhere.
             let rig = ReportDraftRig()
             rig.type("ab")
             rig.press(FakeHost.escape)
@@ -145,14 +122,11 @@ struct ReportDraftPrivacyAcceptanceTests {
             for line in trace {
                 #expect(!elsewhere.contains { $0.contains(line) }, "\(line) went somewhere: \(elsewhere)")
             }
-            // A new process's recorder (the app started again) has nothing of it.
             #expect(ReportTraceRecorder().trace.entries.isEmpty)
             rig.host.session.services.reportTrace.clear()
             #expect(rig.traceEntries.isEmpty, "clear left \(rig.traceEntries)")
         }
     }
-
-    // MARK: Secure input and No AI: "paused"
 
     @Test func s6_secureInputIsKeptAsOnePausedEntry() async throws {
         try await withInterfaceLanguage("en") {
@@ -205,10 +179,9 @@ struct ReportDraftPrivacyAcceptanceTests {
             let span = rig.traceEntries.filter { $0.time > start }.map(\.event.name)
             #expect(span == ["paused"], "the No AI app's span in the trace: \(span)")
             #expect(rig.requests.isEmpty, "the AI was asked from an app with No AI")
-            #expect(StubURLProtocol.requests(host: HostedService.host ?? "hosted.invalid").isEmpty)
+            #expect(rig.http.allRequests.isEmpty, "sent from an app with No AI: \(rig.http.allRequests.map { $0.url?.absoluteString ?? "-" })")
             let (_, body) = try #require(rig.openedIssue, "no page opened in the No AI app: \(rig.host.opened)")
             #expect(body.contains("paused") && !body.contains("secretword") && !body.contains("你好"), "\(body)")
-            // Back in an app with AI, events are kept again.
             rig.clock.advance(1)
             let back = rig.clock.now
             rig.host.app = ReportDraftRig.app
@@ -219,8 +192,6 @@ struct ReportDraftPrivacyAcceptanceTests {
         }
     }
 
-    // MARK: Only the user's own provider
-
     @Test func s6_theRequestGoesOnlyToTheUsersOwnProvider() async throws {
         try await withInterfaceLanguage("en") {
             let rig = ReportDraftRig()
@@ -229,8 +200,10 @@ struct ReportDraftPrivacyAcceptanceTests {
             rig.open()
             #expect(rig.requests.count == 1)
             #expect(rig.requests.allSatisfy { $0.url?.host == rig.providerHost }, "\(rig.requests.map { $0.url?.absoluteString ?? "-" })")
+            #expect(rig.http.allRequests.map { $0.url?.host } == [rig.providerHost],
+                    "\(rig.http.allRequests.map { $0.url?.absoluteString ?? "-" })")
             for other in [HostedService.host ?? "hosted.invalid", "api.anthropic.com", "github.com", "api.github.com"] {
-                #expect(StubURLProtocol.requests(host: other).isEmpty, "a request to \(other)")
+                #expect(rig.http.requests(host: other).isEmpty, "a request to \(other)")
             }
         }
     }

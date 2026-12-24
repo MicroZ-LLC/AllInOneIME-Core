@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A command's result rows turn in five-row pages with ← →. The command chooser and pinyin
-/// candidates keep their own arrow keys. All keys go through a focused FakeHost field.
 @Suite(.serialized)
 struct ListPagingTests {
     private let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -32,7 +30,7 @@ struct ListPagingTests {
         #expect(host.press(FakeHost.tab))
         #expect(host.composer.draftCommand?.name == "pages", "\(folder.load().commands.map(\.name)) / \(host.composer.draft)")
         #expect(host.composer.listQuery != nil, "\(String(describing: host.composer.draftCommand?.script?.output))")
-        #expect(host.settle(timeout: 15) { host.composer.currentList?.items.count == count },
+        #expect(host.settle { host.composer.currentList?.items.count == count },
                 "\(String(describing: host.composer.currentList?.items.map(\.title))) / \(output)")
         return host
     }
@@ -67,7 +65,7 @@ struct ListPagingTests {
 
             #expect(host.press(FakeHost.right))
             #expect(host.panel?.rows.map(\.text) == texts("Row", 6...10))
-            #expect(host.panel?.highlighted == 0)  // Row 06 is the choice.
+            #expect(host.panel?.highlighted == 0)
             #expect(host.composer.listItem?.title == "Row 06")
             #expect(host.panel?.detail?.contains("6–10 / 12") == true)
 

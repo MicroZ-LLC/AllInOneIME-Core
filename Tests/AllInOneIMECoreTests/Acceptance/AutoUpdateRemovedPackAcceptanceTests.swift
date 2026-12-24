@@ -3,25 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance contract for "a pack the user removes while its automatic update downloads stays removed"
-// (AllInOneIME 0.7.7, the review of 0.7.7/gpl-out-of-app, its blocker B2; the spec's A4: "A user who removed the pack
-// gets no download (the pack is not installed)"), written from the review's text by a separate agent; the implementer
-// doesn't edit it (AGENTS.md rule 11).
-//
-// The review: the silent update of the Chinese pack (installed 1.0.0, the signed index offering 1.1.0) is under way, its
-// archive downloading, when the user removes the pack (Settings' Remove: `LanguagePackStore.remove`). When the update's
-// run ends, the pack must not be installed: the update may only swap a newer version in for the installed one, never put
-// one where there is none any more. That ending is no failed attempt of the update (no failure counted: the Doctor's
-// "needs an update", shown after `LanguagePackAutoUpdate.failuresShown` failures in a row, never comes of removals). The
-// shell's own half (cancelling its silent update on Remove) no test target reaches.
-//
-// How it is checked, offline: LanguagePackTests' library (`TestPackLibrary`: an index signed with a key made for the
-// test, the archives the system's tar packs), served by a stub of this file's own that, when the newer archive is asked
-// for, first does what the user does: removes the pack. The trigger is AutomaticPackUpdateAcceptanceTests'
-// `AutoUpdateSeam.trigger` (the one place the automatic update's entry point is named).
-
-/// Serves canned responses by full URL, per host (each test has its own), and runs a host's `onArchive` once, on the
-/// first request for an archive (`/assets/`), before it answers: the user's Remove while the download is on its way.
 final class PackRemovedMidUpdateStub: URLProtocol, @unchecked Sendable {
     struct Host {
         var responses: [String: Data] = [:]
@@ -36,7 +17,6 @@ final class PackRemovedMidUpdateStub: URLProtocol, @unchecked Sendable {
         hosts.withLock { $0[host, default: Host()].responses[url] = body }
     }
 
-    /// `action` runs once, on the next request for an archive of `host`.
     static func onNextArchive(host: String, _ action: @escaping @Sendable () -> Void) {
         hosts.withLock { $0[host, default: Host()].onArchive = action }
     }
@@ -76,23 +56,19 @@ final class PackRemovedMidUpdateStub: URLProtocol, @unchecked Sendable {
 struct AutoUpdateRemovedPackAcceptanceTests {
     static let appVersion = "0.7.7"
     static let start = Date(timeIntervalSince1970: 1_796_000_000)
-    /// More than the 6 hours an attempt waits after a failed one: each trigger here may try.
     static let later: TimeInterval = 6 * 3600 + 60
 
-    /// A user who types Chinese (pinyin, no shape code), the update check on.
     static var config: Config {
         var config = Config.fresh
         config.setOrder([Language.chinese, .english])
         return config
     }
 
-    /// The pack's data, its dictionary saying which version it is.
     static func data(_ version: String) -> [String: String] {
         ["default.yaml": "config_version: \(version)", "rime_ice.schema.yaml": "schema: {}", "build/rime_ice.table.bin": "table \(version)",
          "cn_dicts/8105.dict.yaml": "dictionary \(version)"]
     }
 
-    /// The newer pack as 0.7.7's spec has it: also Quick's data, the Cangjie table and rime-ice's `lua/`.
     static func newPack(_ version: String) -> [String: String] {
         var files = data(version)
         for name in PinyinScheme.quickData { files[name] = "# \(name)" }
@@ -103,7 +79,6 @@ struct AutoUpdateRemovedPackAcceptanceTests {
         return files
     }
 
-    /// The library of `lib` (its key, its packs folder), its server this file's stub.
     static func library(_ lib: TestPackLibrary) throws -> LanguagePackLibrary {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [PackRemovedMidUpdateStub.self]
@@ -111,7 +86,6 @@ struct AutoUpdateRemovedPackAcceptanceTests {
                                    configuration: configuration, appVersion: appVersion, store: lib.store)
     }
 
-    /// Serves `archive` and returns its index entry.
     static func publish(_ lib: TestPackLibrary, _ archive: Data, version: String, minAppVersion: String) -> [String: Any] {
         let name = "zh-pinyin-\(version)-\(UUID().uuidString.prefix(4)).tar.xz"
         PackRemovedMidUpdateStub.serve(lib.base + "assets/" + name, archive)
@@ -119,22 +93,18 @@ struct AutoUpdateRemovedPackAcceptanceTests {
                 "sha256": PluginLibrary.sha256(archive), "size": archive.count, "installedSize": 100]
     }
 
-    /// Serves the signed index of `packs`.
     static func serveIndex(_ lib: TestPackLibrary, _ packs: [[String: Any]]) throws {
         let data = try JSONSerialization.data(withJSONObject: ["schema": 1, "packs": packs], options: [.sortedKeys])
         PackRemovedMidUpdateStub.serve(lib.base + "packs.json", data)
         PackRemovedMidUpdateStub.serve(lib.base + "packs.json.sig", Data(try lib.key.signature(for: data).base64EncodedString().utf8))
     }
 
-    /// The user installs 1.0.0 (Settings' Download, the index offering only it), as a user of 0.7.6 has it.
     static func userInstallsOld(_ lib: TestPackLibrary, _ old: [String: Any]) async throws {
         try serveIndex(lib, [old])
         let record = try await library(lib).install(.chinesePinyin)
         try #require(record.version == "1.0.0" && lib.store.installed(.chinesePinyin)?.version == "1.0.0")
     }
 
-    /// One trigger of the automatic update at `time`, the index offering `old` and `newer`, the user removing the pack
-    /// as the newer archive is asked for. Returns whether the removal happened during the run.
     static func triggerWhileTheUserRemoves(_ lib: TestPackLibrary, old: [String: Any], newer: [String: Any], at time: Date) async throws -> Bool {
         try serveIndex(lib, [old, newer])
         let removal = Locked<Result<Void, Error>?>(initialState: nil)
@@ -145,7 +115,7 @@ struct AutoUpdateRemovedPackAcceptanceTests {
         }
         await AutoUpdateSeam.trigger(try library(lib), config: config, now: time)
         guard let result = removal.withLock({ $0 }) else { return false }
-        try result.get()  // the user's Remove itself must work
+        try result.get()
         return true
     }
 
@@ -153,9 +123,6 @@ struct AutoUpdateRemovedPackAcceptanceTests {
         ((try? FileManager.default.contentsOfDirectory(atPath: lib.store.directory.path)) ?? []).filter { $0.contains(".tmp-") }
     }
 
-    /// 1.0.0 installed, the index offering 1.1.0 for this app; the user removes the pack while the automatic update
-    /// downloads 1.1.0. When the run ends the pack is not installed: no record, no folder, no 1.1.0 data, nothing left
-    /// aside.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func aPackRemovedWhileItsUpdateDownloadsStaysRemoved() async throws {
         let lib = TestPackLibrary()
@@ -174,9 +141,6 @@ struct AutoUpdateRemovedPackAcceptanceTests {
         #expect(Self.leftovers(lib).isEmpty, "nothing left aside: \(Self.leftovers(lib))")
     }
 
-    /// Removals during the update are no failed attempts: after three of them in a row (each more than 6 hours after the
-    /// last, the user installing 1.0.0 again in between), 1.0.0 installed again shows no "needs an update" (the Doctor's
-    /// row comes after three failures in a row); the next trigger, nobody removing anything, updates it to 1.1.0.
     @Test(.enabled(if: Available.packArchives, "no language packs on Linux yet"))
     func removalsDuringTheUpdateAreNoFailures() async throws {
         let lib = TestPackLibrary()

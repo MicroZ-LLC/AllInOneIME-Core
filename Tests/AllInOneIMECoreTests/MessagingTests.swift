@@ -17,34 +17,32 @@ struct MessagingTests {
     @Test func findsByNamePinyinAndInitials() {
         #expect(Contact.pinyin(of: "张三") == ("zhangsan", "zs"))
         #expect(Contact.pinyin(of: "John") == ("", ""))
-        #expect(handles("张") == ["+1 (555) 010-0100", "zhangsan@example.com", "13800001111"])  // one row per handle
-        #expect(handles("zs") == ["+1 (555) 010-0100", "zhangsan@example.com", "13800001111"])  // initials
-        #expect(handles("zhangsan") == ["+1 (555) 010-0100", "zhangsan@example.com"])  // full pinyin
+        #expect(handles("张") == ["+1 (555) 010-0100", "zhangsan@example.com", "13800001111"])
+        #expect(handles("zs") == ["+1 (555) 010-0100", "zhangsan@example.com", "13800001111"])
+        #expect(handles("zhangsan") == ["+1 (555) 010-0100", "zhangsan@example.com"])
         #expect(handles("zhangsi") == ["13800001111"])
         #expect(handles("li") == ["+86 139 0000 2222"])
-        #expect(handles("app") == ["john@apple.com"])  // a word of the name
-        #expect(handles("JOHNNY") == ["john@apple.com"])  // the nickname, any case
-        #expect(handles("acme") == ["+86 139 0000 2222"])  // the company
+        #expect(handles("app") == ["john@apple.com"])
+        #expect(handles("JOHNNY") == ["john@apple.com"])
+        #expect(handles("acme") == ["+86 139 0000 2222"])
         #expect(RecipientSearch.results("三", contacts: contacts, recent: []).first == Recipient(name: "张三", handle: "+1 (555) 010-0100"))
         #expect(handles("nobody").isEmpty)
     }
 
     @Test func findsByDigitsAndEmail() {
-        #expect(handles("1555") == ["+1 (555) 010-0100"])  // the digits, whatever the punctuation
+        #expect(handles("1555") == ["+1 (555) 010-0100"])
         #expect(handles("0000") == ["13800001111", "+86 139 0000 2222"])
         #expect(handles("example") == ["zhangsan@example.com"])
         #expect(handles("john@") == ["john@apple.com"])
-        // A whole number or address no contact has is offered as it is, last.
         #expect(RecipientSearch.results("+1 555 999 0000", contacts: contacts, recent: []) == [Recipient(name: "", handle: "+1 555 999 0000")])
         #expect(handles("bob@example.org") == ["bob@example.org"])
-        #expect(handles("13800001111") == ["13800001111"])  // a contact's: not twice
+        #expect(handles("13800001111") == ["13800001111"])
         #expect(RecipientSearch.typedHandle("1234") == nil && RecipientSearch.typedHandle("a@b") == nil
                 && RecipientSearch.typedHandle("zs") == nil)
     }
 
     @Test func recentRecipientsComeFirst() {
         #expect(handles("zs", recent: ["13800001111"]) == ["13800001111", "+1 (555) 010-0100", "zhangsan@example.com"])
-        // Nothing typed: the recent ones, with the contact's name (another way of writing the number too).
         #expect(RecipientSearch.results("", contacts: contacts, recent: ["13900002222", "+44 20 7946 0000"])
             == [Recipient(name: "李四", handle: "+86 139 0000 2222"), Recipient(name: "", handle: "+44 20 7946 0000")])
         #expect(RecipientSearch.results("", contacts: contacts, recent: []).isEmpty)
@@ -79,7 +77,6 @@ struct MessagingTests {
     }
 }
 
-/// `@imessage`: pick the recipient in the panel, write, ⏎ shows the message to confirm, ⏎ sends.
 extension ComposerTests {
     var zhang: Recipient { Recipient(name: "张三", handle: "+1 555 0100") }
     var si: Recipient { Recipient(name: "张思", handle: "zs@example.com") }
@@ -88,7 +85,6 @@ extension ComposerTests {
         effects.filter { if case .sendMessage = $0 { return true } else { return false } }
     }
 
-    /// "@imessage " picked from the list, "zs" typed, two contacts found.
     func imessage(key: ActionKey = .enter) -> (Composer, FakeEngine) {
         let (c, e) = composer(key: key)
         _ = c.handleKeyDown(at)
@@ -104,30 +100,25 @@ extension ComposerTests {
         _ = c.handleKeyDown(at)
         type("ime", c)
         _ = c.handleKeyDown(tab)
-        // Names, pinyin, numbers: typed as letters, and the recent recipients are asked for at once.
         #expect(c.draft == "@imessage " && e.ascii && c.recipientQuery == "")
         type("zs", c)
         #expect(c.recipientQuery == "zs" && c.draft == "@imessage zs" && c.currentRecipients.isEmpty)
-        #expect(c.receiveRecipients([zhang], for: "z").isEmpty)  // stale: the text has changed since
+        #expect(c.receiveRecipients([zhang], for: "z").isEmpty)
         #expect(c.receiveRecipients([zhang, si], for: "zs") == [.showPanel])
         _ = c.handleKeyDown(downKey)
         #expect(c.recipientHighlight == 1)
         _ = c.handleKeyDown(upKey)
         #expect(c.handleKeyDown(tab).effects == [.updateMarkedText, .showPanel])
-        // Picked: shown like a chip, the search text gone, Chinese back for the message.
         #expect(c.messageRecipient == zhang && c.draft == "@imessage " && !e.ascii && c.recipientQuery == nil)
         #expect(c.markedText == "imessage › 张三 › ")
         type("nihao", c)
         _ = c.handleKeyDown(spaceKey)
         #expect(c.markedText == "imessage › 张三 › 你好")
-        // ⏎: the message to confirm; nothing sent or inserted.
         let confirm = c.handleKeyDown(enterKey)
         #expect(sends(confirm.effects).isEmpty && commits(confirm).isEmpty && c.phase == .choosing)
         #expect(c.choices == [Composer.Choice(label: "⏎", kind: .send, text: "你好", isComplete: true)] && c.highlighted == 0)
         #expect(c.markedText == "imessage › 张三 › 你好")
-        // Space or a digit don't send it.
         #expect(sends(c.handleKeyDown(spaceKey).effects).isEmpty && sends(c.handleKeyDown(k("1")).effects).isEmpty && c.phase == .choosing)
-        // Esc: back to writing it, the recipient kept.
         _ = c.handleKeyDown(escKey)
         #expect(c.phase == .drafting && c.draft == "@imessage 你好" && c.messageRecipient == zhang)
         _ = c.handleKeyDown(enterKey)
@@ -138,22 +129,17 @@ extension ComposerTests {
     }
 
     @Test func imessageRecipientByDigitClickOrReturn() {
-        // A digit after a name picks that row.
         let (d, _) = imessage()
         _ = d.handleKeyDown(k("2"))
         #expect(d.messageRecipient == si && d.draft == "@imessage ")
-        // A click.
         let (c, _) = imessage()
         _ = c.choose(index: 1)
         #expect(c.messageRecipient == si)
-        // ⏎ picks the highlighted one (it doesn't send).
         let (r, _) = imessage()
         let picked = r.handleKeyDown(enterKey)
         #expect(r.messageRecipient == zhang && sends(picked.effects).isEmpty && r.phase == .drafting)
-        // ⌫ right after the recipient: back to picking one.
         _ = r.handleKeyDown(backspaceKey)
         #expect(r.messageRecipient == nil && r.draft == "@imessage " && r.recipientQuery == "")
-        // While a number is typed, digits are part of it.
         let (n, _) = composer(key: .enter)
         _ = n.handleKeyDown(at)
         type("ime", n)
@@ -165,8 +151,6 @@ extension ComposerTests {
     }
 
     @Test func imessageNumberTypedOverTheRecentOnesKeepsItsDigits() {
-        // The recent recipients, listed with nothing typed, stay listed while "+1…" is typed, until the search for it
-        // answers (a list never goes blank): "+" starts a number, so the digit after it is part of it, not a pick.
         let (c, _) = composer(key: .enter)
         _ = c.handleKeyDown(at)
         type("ime", c)
@@ -176,7 +160,6 @@ extension ComposerTests {
         #expect(c.messageRecipient == nil && c.recipientQuery == "+1", "\(c.messageRecipient?.name ?? "-") \(c.recipientQuery ?? "-")")
         type("5550199", c)
         #expect(c.messageRecipient == nil && c.recipientQuery == "+15550199")
-        // "(" starts one too.
         let (p, _) = composer(key: .enter)
         _ = p.handleKeyDown(at)
         type("ime", p)
@@ -192,10 +175,9 @@ extension ComposerTests {
         type("ime", c)
         _ = c.handleKeyDown(tab)
         type("bob", c)
-        let response = c.handleKeyDown(enterKey)  // nothing found (yet)
+        let response = c.handleKeyDown(enterKey)
         #expect(response.effects.contains(.notice(c.messages.pickRecipient)) && sends(response.effects).isEmpty)
         #expect(c.phase == .drafting && c.draft == "@imessage bob")
-        // Esc clears it all.
         _ = c.handleKeyDown(escKey)
         #expect(c.draft.isEmpty && c.messageRecipient == nil && c.phase == .idle)
     }
@@ -226,7 +208,6 @@ extension ComposerTests {
     }
 
     @Test func imessagePastedCodeCommandsStayText() {
-        // As everywhere else: in pasted text, commands that run code don't run; a plugin's (@calculator) does.
         let (c, _) = imessage()
         c.commands = Command.catalog([CustomCommand(name: "stock", type: .run, argv: ["stock", "{input}"])], plugins: [calculatorPlugin])
         _ = c.handleKeyDown(tab)
@@ -238,7 +219,6 @@ extension ComposerTests {
         }
         #expect(outer == .imessage && plan.inner.map(\.command.name) == ["calculator"])
         #expect(run.effects.contains(.notice(c.messages.codeNotRun)) && sends(run.effects).isEmpty)
-        // Nothing else to run: the message is shown as it is, to confirm, with the notice.
         let (d, _) = imessage()
         _ = d.handleKeyDown(tab)
         paste("@js 1+1", into: d)
@@ -255,7 +235,7 @@ extension ComposerTests {
         type("@stock X", c)
         _ = tapOption(c)
         _ = c.fail("@stock: failed", id: 1)
-        let retry = c.handleKeyDown(enterKey)  // Return isn't the action key here: it tries again, inserting nothing
+        let retry = c.handleKeyDown(enterKey)
         #expect(commits(retry).isEmpty && sends(retry.effects).isEmpty && retry.effects.contains { if case .startPlan = $0 { return true } else { return false } })
     }
 

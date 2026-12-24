@@ -10,17 +10,14 @@ struct LinkTests {
                         directory: URL(fileURLWithPath: "/tmp/\(name)"), isLocal: true)
     }
 
-    // MARK: Template
-
     @Test func templatesAreChecked() {
         #expect(LinkTemplate.problem(Self.x) == nil)
-        #expect(LinkTemplate.problem("https://example.com/#compose={input}") == nil)  // in the fragment
+        #expect(LinkTemplate.problem("https://example.com/#compose={input}") == nil)
         #expect(LinkTemplate.problem(nil) == .empty && LinkTemplate.problem("  ") == .empty)
         #expect(LinkTemplate.problem("http://x.com/post?text={input}") == .notHTTPS)
         #expect(LinkTemplate.problem("javascript:alert('{input}')") == .notHTTPS)
         #expect(LinkTemplate.problem("https://x.com/post?text=") == .placeholderCount)
         #expect(LinkTemplate.problem("https://x.com/post?a={input}&b={input}") == .placeholderCount)
-        // The text never picks the host or the path.
         #expect(LinkTemplate.problem("https://{input}.example.com/?q=1") == .placeholderNotInQuery)
         #expect(LinkTemplate.problem("https://example.com/{input}") == .placeholderNotInQuery)
         #expect(LinkTemplate.problem("https:///?q={input}") == .invalid)
@@ -32,21 +29,16 @@ struct LinkTests {
         #expect(LinkTemplate.encode("abc-XYZ_0.9~") == "abc-XYZ_0.9~")
         #expect(LinkTemplate.encode("今天 天气") == "%E4%BB%8A%E5%A4%A9%20%E5%A4%A9%E6%B0%94")
         #expect(LinkTemplate.encode("🎉") == "%F0%9F%8E%89")
-        // Nothing can end the value or change its meaning; a space is %20, a newline %0A.
         #expect(LinkTemplate.encode("a&b=c#d+e f/g?h%") == "a%26b%3Dc%23d%2Be%20f%2Fg%3Fh%25")
         #expect(LinkTemplate.encode("line 1\nline 2") == "line%201%0Aline%202")
         let url = LinkTemplate.url(Self.x, input: "买了 AAPL & TSLA #美股 1+1")
         #expect(url?.absoluteString == "https://x.com/intent/post?text=%E4%B9%B0%E4%BA%86%20AAPL%20%26%20TSLA%20%23%E7%BE%8E%E8%82%A1%201%2B1")
         #expect(url?.host == "x.com")
-        // What the site reads back is the text as typed.
         let value = URLComponents(url: url!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value
         #expect(value == "买了 AAPL & TSLA #美股 1+1")
-        // Empty text opens the page with an empty value (the composer opens empty).
         #expect(LinkTemplate.url(Self.x, input: "")?.absoluteString == "https://x.com/intent/post?text=")
         #expect(LinkTemplate.url("http://x.com/?t={input}", input: "a") == nil)
     }
-
-    // MARK: Manifests
 
     @Test func linkManifests() throws {
         let json = #"""
@@ -69,7 +61,6 @@ struct LinkTests {
         #expect(bad.problem(appVersion: "1.0")?.contains("query") == true)
     }
 
-    /// The plugins shipped in Plugins/ (published by the library, not installed with the app).
     @Test func shippedPluginsAreValid() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Plugins")
@@ -79,11 +70,12 @@ struct LinkTests {
             "weibo": "https://service.weibo.com/share/share.php?title={input}",
             "x": "https://x.com/intent/post?text={input}",
         ]
-        let (all, skipped) = PluginStore.load(from: root, appVersion: "0.6.7")
+        let tools = ["base64", "json", "timestamp", "uuid", "zone"]
+        let (all, skipped) = PluginStore.load(from: root, appVersion: "0.7.9")
         #expect(skipped.isEmpty, "\(skipped)")
-        // XEPluginTests; @github's completions: SuggestionsTests (it needs 0.6.7, the others 0.5.0).
-        #expect(all.filter { $0.manifest.type == .script }.map(\.name) == ["github", "xe"])
-        #expect(PluginStore.load(from: root, appVersion: "0.5.0").skipped.map(\.folder) == ["github"])
+        #expect(all.filter { $0.manifest.type == .script }.map(\.name) == (tools + ["github", "xe"]).sorted())
+        #expect(PluginStore.load(from: root, appVersion: "0.6.7").skipped.map(\.folder) == tools)
+        #expect(PluginStore.load(from: root, appVersion: "0.5.0").skipped.map(\.folder) == (tools + ["github"]).sorted())
         let plugins = all.filter { $0.manifest.type == .link }
         #expect(Dictionary(uniqueKeysWithValues: plugins.map { ($0.name, $0.manifest.url ?? "") }) == expected)
         for plugin in all {
@@ -91,8 +83,6 @@ struct LinkTests {
             #expect(plugin.manifest.summary?.zh != nil && plugin.manifest.author != nil)
         }
     }
-
-    // MARK: Commands
 
     @Test func linkCommandsInTheCatalog() {
         let google = CustomCommand(name: "google", type: .link, url: "https://www.google.com/search?q={input}")
@@ -103,7 +93,6 @@ struct LinkTests {
         #expect(catalog.suffix(2).map(\.kind) == [.link, .link])
         #expect(catalog.suffix(2).map(\.linkTemplate) == [Self.x, "https://www.google.com/search?q={input}"])
         #expect(catalog.suffix(2).allSatisfy { $0.program == nil && !$0.typesLatin })
-        // Not a command that runs inside a text.
         #expect(!catalog.suffix(2).contains(where: CommandPlan.canBeInner))
         #expect(Command.improve.linkTemplate == nil)
     }
@@ -116,14 +105,11 @@ struct LinkTests {
         c.url = "https://www.google.com/search?q={input}"
         #expect(c.problem(among: []) == nil && c.isValid && !c.typesLatin)
         #expect(c.problem(among: [], plugins: ["google"]) == .nameTaken)
-        // Saved in the config like the other types.
         let saved = try JSONDecoder().decode(CustomCommand.self, from: JSONEncoder().encode(c))
         #expect(saved == c)
         let typed = try JSONDecoder().decode(CustomCommand.self, from: Data(#"{"name":"g","type":"link","url":"https://g.co/?q={input}"}"#.utf8))
         #expect(typed.type == .link && typed.isValid)
     }
-
-    // MARK: Composer
 
     let space = KeyEvent(keyCode: VirtualKey.space, characters: " ")
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -153,7 +139,6 @@ struct LinkTests {
     @Test func aLinkCommandWithNothingAfterItOnlyHints() {
         let c = composer(Command.catalog([], plugins: [linkPlugin()]))
         type("@x ", c)
-        // Like any command: a hint; nothing opens empty, and the clipboard isn't read.
         #expect(c.handleKeyDown(enterKey).effects == [.notice("在命令后面写上内容")] && c.draft == "@x ")
     }
 
@@ -171,7 +156,7 @@ struct LinkTests {
         long.messages = .english
         type("@x " + String(repeating: "a", count: LinkTemplate.maxInputLength + 1), long)
         #expect(long.handleKeyDown(enterKey).effects == [.updateMarkedText, .notice("Too long for a link: 4000 characters at most")])
-        #expect(long.draft.count == LinkTemplate.maxInputLength + 4)  // kept, to shorten
+        #expect(long.draft.count == LinkTemplate.maxInputLength + 4)
         #expect(Composer.Messages.chinese.linkTooLong == "文字太长，放不进链接：最多 4000 字")
     }
 
@@ -187,7 +172,6 @@ struct LinkTests {
         }
         #expect(outer?.kind == .link && plan.inner.map(\.argument) == ["AAPL"] && id == 1)
         #expect(effects.contains(.commandUsed("x")) && effects.contains(.commandUsed("stock")))
-        // The outer step passes the text on; the composer then opens the link with it.
         let stream = CommandPipeline.run(plan, inner: { _, _ in LinkTemplate.passThrough("AAPL 336.64 USD") },
                                          outer: LinkTemplate.passThrough)
         var final = ""
@@ -195,10 +179,9 @@ struct LinkTests {
         #expect(final == "今天 AAPL 336.64 USD 涨了")
         let opened = c.receive(ConversionResult(versions: [CandidateLine(final)]), isFinal: true, id: 1)
         #expect(opened.contains(.openLink(LinkTemplate.url(LinkTests.x, input: final)!)))
-        #expect(!opened.contains(.commandUsed("x")))  // counted once, when it started
+        #expect(!opened.contains(.commandUsed("x")))
         #expect(commits(opened).isEmpty && c.phase == .idle && c.draft.isEmpty)
 
-        // Too long once the outputs are in: the request fails, the draft stays to edit.
         let d = composer(catalog)
         type("@x @stock AAPL", d)
         _ = d.handleKeyDown(enterKey)

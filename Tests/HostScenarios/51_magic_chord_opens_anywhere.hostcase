@@ -1,0 +1,17 @@
+# The magic key as a key combination (0.7.9): pressed anywhere, even right after a word, it opens the commands; nothing
+# reaches the field, and what is typed after it goes in without the trigger.
+NAME the key combination opens the commands right after a word, nothing reaching the field
+PROFILES all
+LANG english
+SET magicChord {"keyCode":49,"usage":44,"modifiers":4,"name":"⌥Space"}
+TEXT "Hi Bob|"
+KEY option+space
+EXPECT doc "Hi Bob|"
+EXPECT panel shown
+EXPECT preedit none
+TYPE tr
+EXPECT doc "Hi Bob|"
+KEY esc
+EXPECT doc "Hi Bobtr|"
+EXPECT panel hidden
+EXPECT nolost

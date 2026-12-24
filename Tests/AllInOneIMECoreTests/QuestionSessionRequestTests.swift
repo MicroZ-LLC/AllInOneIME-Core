@@ -3,10 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Each request to a question session (`ClaudeSessionManager.Request`) carries the conversation it is of and what its web
-/// tools may reach, as it was made: one waiting behind a question being answered is sent with exactly those, whatever
-/// another field asked meanwhile. A writing task never goes into an `@question` conversation and never has web tools.
-/// And a CLI found signed in again after it wasn't is started again by the next question.
 struct QuestionSessionRequestTests {
     let folder = TestScratch.temporary("session-request-\(UUID().uuidString)")
     var store: ClaudeSessionStore { ClaudeSessionStore(directory: folder) }
@@ -19,7 +15,6 @@ struct QuestionSessionRequestTests {
         arguments.firstIndex(of: flag).map { arguments[$0 + 1] }
     }
 
-    /// The conversation a Claude Code process is on.
     func conversation(_ process: FakeClaude.Process) -> String? {
         value("--session-id", process.arguments) ?? value("--resume", process.arguments)
     }
@@ -34,11 +29,6 @@ struct QuestionSessionRequestTests {
         }
     }
 
-    // MARK: - Claude Code
-
-    /// A writing task asked while a question is answered, then another field's @question: the writing task goes into a
-    /// conversation of its own with no web tools, the question into another of its own with them, never the writing
-    /// task's.
     @Test func aWritingTaskWaitingBehindAQuestionGoesAloneWithoutTheWeb() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -69,8 +59,6 @@ struct QuestionSessionRequestTests {
         withExtendedLifetime(second) {}
     }
 
-    /// A question with text the user didn't type (web kept to what was typed: nothing) waiting behind another: an
-    /// @question with the web open made meanwhile doesn't open it for it.
     @Test func aQuestionWithTextNotTypedWaitingKeepsItsWebOff() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -80,7 +68,7 @@ struct QuestionSessionRequestTests {
         one.started()
         one.text("Part")
         let selected = session.ask("summarize the selection", in: QuestionConversation(web: .only([])))
-        let third = session.request(QuestionConversation())  // made meanwhile, asked later
+        let third = session.request(QuestionConversation())
         one.done("Done.")
         _ = await collect(first)
         let two = try #require(fake.last)
@@ -94,7 +82,6 @@ struct QuestionSessionRequestTests {
         withExtendedLifetime(asked) {}
     }
 
-    /// A follow-up in the same panel conversation goes on in its agent conversation, with the web it may have now.
     @Test func aFollowUpGoesOnInItsConversation() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -113,8 +100,6 @@ struct QuestionSessionRequestTests {
         #expect(fake.processes.count == 1 && process.messages == ["one", "two"])
     }
 
-    /// A request takes its place in the queue as it is made: another field's question asked before its message comes
-    /// waits behind it, and it goes on in its conversation as `continues` said when it was made.
     @Test func aRequestKeepsItsPlaceUntilItsMessageComes() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -134,7 +119,6 @@ struct QuestionSessionRequestTests {
         withExtendedLifetime(other) {}
     }
 
-    /// Let go of without its message (the question given up before it was asked), a request's place goes.
     @Test func aRequestLetGoOfGivesUpItsPlace() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -147,7 +131,6 @@ struct QuestionSessionRequestTests {
         #expect(fake.last?.messages == ["asked"])
     }
 
-    /// Ended before its message came (the session stopped): asked then, it ends so at once and nothing is sent.
     @Test func aRequestEndedBeforeItsMessageEndsWhenAsked() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -158,8 +141,6 @@ struct QuestionSessionRequestTests {
         #expect(fake.processes.isEmpty)
     }
 
-    /// A request of another conversation behind one being answered goes into a new agent conversation: every round of
-    /// its conversation is told with it; one going on in its own isn't told what it saw.
     @Test func whatARequestMissedGoesByTheConversationItGoesInto() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -173,15 +154,12 @@ struct QuestionSessionRequestTests {
         _ = await collect(answering)
         session.remember(rounds: rounds)
         #expect(session.missing(rounds, for: session.request(panel)).isEmpty)
-        // Another conversation's request made first: this one goes into a new agent conversation.
         let other = session.request(QuestionConversation())
         let after = session.request(panel)
         #expect(!after.continues && session.missing(rounds, for: after) == rounds)
         withExtendedLifetime(other) {}
     }
 
-    /// What a question going into a new agent conversation hid is kept for that conversation: a follow-up there never
-    /// gives one of its placeholders to another value.
     @Test func aNewConversationKeepsWhatItsFirstQuestionHid() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -196,7 +174,6 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         one.started()
         one.text("Sent")
-        // Another conversation starts numbering afresh; its follow-up continues from that map.
         let panel = QuestionConversation()
         let second = session.request(panel)
         #expect(!second.continues)
@@ -214,9 +191,6 @@ struct QuestionSessionRequestTests {
         #expect(hide("now c@three.com", followUp) == "now [EMAIL_2]", "a placeholder of the conversation given to another value")
     }
 
-    /// A new conversation's question that failed before it was asked (no CLI to start) leaves its agent conversation
-    /// unasked, and the next conversation goes into that one: none of the first one's hidden values or numbers go with
-    /// it, so the next one's follow-up puts back its own value, never the first one's under the same placeholder.
     @Test func aConversationThatFailedBeforeItWasAskedLeavesNothingHiddenToTheNext() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -270,8 +244,6 @@ struct QuestionSessionRequestTests {
         #expect(fresh.redaction?.restore("[EMAIL_1]") == "[EMAIL_1]")
     }
 
-    /// A follow-up's answer puts back what its own conversation hid before, though the follow-up itself hid nothing
-    /// (only it goes in: the agent has the earlier rounds with their placeholders).
     @Test func aFollowUpPutsBackWhatItsConversationHidBefore() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -302,8 +274,6 @@ struct QuestionSessionRequestTests {
         #expect(session.missing([second]) == [second])
     }
 
-    // MARK: - Codex and ACP agents
-
     func requests(_ process: FakeClaude.Process, _ method: String) -> [[String: Any]] {
         process.lines.filter { $0["method"] as? String == method }
     }
@@ -313,7 +283,6 @@ struct QuestionSessionRequestTests {
         process.say((jsonrpc ? ["jsonrpc": "2.0"] : [:]).merging(["id": id, "result": result]) { $1 })
     }
 
-    /// Codex: the process is opened (its thread started), as `web` says.
     func openCodex(_ process: FakeClaude.Process, thread: String) throws {
         try respond(process, "initialize", ["userAgent": "test"], jsonrpc: false)
         try respond(process, "config/read", ["config": ["model": "gpt"]], jsonrpc: false)
@@ -339,7 +308,7 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         #expect(one.arguments.contains(#"web_search="live""#))
         try openCodex(one, thread: "t1")
-        #expect(await Timing.eventually(within: 10) { codexTurns(one) == ["first question"] })
+        #expect(await Timing.eventually { codexTurns(one) == ["first question"] })
         let writing = session.ask("rewrite this", in: .oneOff)
         let second = session.ask("second question", in: QuestionConversation())
         try endCodexTurn(one, thread: "t1")
@@ -348,13 +317,13 @@ struct QuestionSessionRequestTests {
         #expect(fake.processes.count == 2 && one.terminated && codexTurns(one) == ["first question"])
         #expect(two.arguments.contains(#"web_search="disabled""#) && !two.arguments.contains(#"web_search="live""#))
         try openCodex(two, thread: "t2")
-        #expect(await Timing.eventually(within: 10) { codexTurns(two) == ["rewrite this"] })
+        #expect(await Timing.eventually { codexTurns(two) == ["rewrite this"] })
         try endCodexTurn(two, thread: "t2")
         _ = await collect(writing)
         let three = try #require(fake.last)
         #expect(fake.processes.count == 3 && three.arguments.contains(#"web_search="live""#))
         try openCodex(three, thread: "t3")
-        #expect(await Timing.eventually(within: 10) { codexTurns(three) == ["second question"] })
+        #expect(await Timing.eventually { codexTurns(three) == ["second question"] })
         withExtendedLifetime(second) {}
     }
 
@@ -364,7 +333,6 @@ struct QuestionSessionRequestTests {
         }
     }
 
-    /// Kiro: the process is opened, its session in `mode`.
     func openKiro(_ process: FakeClaude.Process, session id: String) throws {
         let modes: [String: Any] = ["currentModeId": "vibe", "availableModes": [
             ["id": "vibe"], ["id": ACPBackend.kiroMode], ["id": ACPBackend.kiroOfflineMode]]]
@@ -387,7 +355,7 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         try openKiro(one, session: "s1")
         #expect(mode(one) == ACPBackend.kiroMode)
-        #expect(await Timing.eventually(within: 10) { prompts(one) == ["first question"] })
+        #expect(await Timing.eventually { prompts(one) == ["first question"] })
         let writing = session.ask("rewrite this", in: .oneOff)
         let second = session.ask("second question", in: QuestionConversation())
         try respond(one, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
@@ -396,13 +364,13 @@ struct QuestionSessionRequestTests {
         #expect(fake.processes.count == 2 && one.terminated && prompts(one) == ["first question"])
         try openKiro(two, session: "s2")
         #expect(mode(two) == ACPBackend.kiroOfflineMode)
-        #expect(await Timing.eventually(within: 10) { prompts(two) == ["rewrite this"] })
+        #expect(await Timing.eventually { prompts(two) == ["rewrite this"] })
         try respond(two, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
         _ = await collect(writing)
         let three = try #require(fake.last)
         try openKiro(three, session: "s3")
         #expect(mode(three) == ACPBackend.kiroMode)
-        #expect(await Timing.eventually(within: 10) { prompts(three) == ["second question"] })
+        #expect(await Timing.eventually { prompts(three) == ["second question"] })
         withExtendedLifetime(second) {}
     }
 
@@ -411,7 +379,6 @@ struct QuestionSessionRequestTests {
         let session = ClaudeSessionManager(backend: AntigravityBackend(base: folder), launcher: fake)
         defer { session.stop() }
         func agent(_ process: FakeClaude.Process) -> String? { value("--agent", process.arguments) }
-        /// agy's handshake: `initialize`, `session/new`, then the fast model set (`AntigravityDriver`).
         func open(_ process: FakeClaude.Process, session id: String) throws {
             try respond(process, "initialize", ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]], jsonrpc: true)
             try respond(process, "session/new", ["sessionId": id], jsonrpc: true)
@@ -421,7 +388,7 @@ struct QuestionSessionRequestTests {
         let one = try #require(fake.last)
         #expect(agent(one) == AntigravityBackend.agentName)
         try open(one, session: "g1")
-        #expect(await Timing.eventually(within: 10) { prompts(one) == ["first question"] })
+        #expect(await Timing.eventually { prompts(one) == ["first question"] })
         let writing = session.ask("rewrite this", in: .oneOff)
         let second = session.ask("second question", in: QuestionConversation())
         try respond(one, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
@@ -429,19 +396,17 @@ struct QuestionSessionRequestTests {
         let two = try #require(fake.last)
         #expect(fake.processes.count == 2 && one.terminated && agent(two) == AntigravityBackend.offlineAgentName)
         try open(two, session: "g2")
-        #expect(await Timing.eventually(within: 10) { prompts(two) == ["rewrite this"] })
+        #expect(await Timing.eventually { prompts(two) == ["rewrite this"] })
         #expect(prompts(one) == ["first question"])
         try respond(two, "session/prompt", ["stopReason": "end_turn"], jsonrpc: true)
         _ = await collect(writing)
         let three = try #require(fake.last)
         #expect(fake.processes.count == 3 && two.terminated && agent(three) == AntigravityBackend.agentName)
         try open(three, session: "g3")
-        #expect(await Timing.eventually(within: 10) { prompts(three) == ["second question"] })
+        #expect(await Timing.eventually { prompts(three) == ["second question"] })
         withExtendedLifetime(second) {}
     }
 
-    /// An agent that can't have its web tools off isn't asked a writing task; a question behind it, with the web it may
-    /// have, still is.
     @Test func aRequestItsAgentCantKeepToTheWebFailsAloneTheNextGoesOn() async throws {
         let fake = FakeClaude()
         let plain = ACPBackend(agent: .kiro, folderName: "plain", launch: ["acp"], availability: [], resume: [], start: [],
@@ -451,7 +416,7 @@ struct QuestionSessionRequestTests {
         var writing: AsyncThrowingStream<String, Error>?
         var question: AsyncThrowingStream<String, Error>?
         do {
-            let first = session.request(QuestionConversation())  // holds the queue until it goes
+            let first = session.request(QuestionConversation())
             writing = session.ask("rewrite this", in: .oneOff)
             question = session.ask("a question", in: QuestionConversation())
             #expect(fake.processes.isEmpty)
@@ -461,23 +426,18 @@ struct QuestionSessionRequestTests {
         let process = try #require(fake.last)
         try respond(process, "initialize", ["protocolVersion": 1, "agentCapabilities": ["loadSession": true]], jsonrpc: true)
         try respond(process, "session/new", ["sessionId": "s1"], jsonrpc: true)
-        #expect(await Timing.eventually(within: 10) { prompts(process) == ["a question"] })
+        #expect(await Timing.eventually { prompts(process) == ["a question"] })
         #expect(fake.processes.count == 1)
         withExtendedLifetime(question) {}
     }
 
-    // MARK: - Signed in again
-
-    /// `claude auth status` (the sign-in check) run by `fake`: answered `signedIn`.
     func answerCheck(_ fake: FakeClaude, signedIn: Bool) async throws {
-        #expect(await Timing.eventually(within: 10) { fake.processes.contains { $0.arguments.contains("auth") && !$0.terminated } })
+        #expect(await Timing.eventually { fake.processes.contains { $0.arguments.contains("auth") && !$0.terminated } })
         let check = try #require(fake.processes.last { $0.arguments.contains("auth") })
         check.say(["loggedIn": signedIn])
         check.exit(signedIn ? 0 : 1)
     }
 
-    /// Signed out when the process started (a question failed so), then found signed in (Settings → AI looked): the next
-    /// question starts the process again, on the same conversation, never asking the one with the old sign-in.
     @Test func aCLISignedInAgainIsStartedAgainByTheNextQuestion() async throws {
         let fake = FakeClaude()
         let session = claude(fake)
@@ -500,7 +460,6 @@ struct QuestionSessionRequestTests {
         #expect(conversation(again) == conversation(process))
     }
 
-    /// Found still signed in: the process stays.
     @Test func aCLIFoundStillSignedInKeepsItsProcess() async throws {
         let fake = FakeClaude()
         let session = claude(fake)

@@ -36,8 +36,10 @@ struct OneAtNumbersAndKeyHintsTests {
         PanelPresenter(config: config, language: "en", terms: terms).model(for: composer)
     }
 
-    /// 0.7.5 (owner, replaces "no labels"): each row shown carries its plain number "1", "2" … (from 1 again after
-    /// scrolling); one key hint "⌥+number" "pick" (Windows "Alt+number") says ⌥digit picks the n-th row. All key hints.
+    private func modelWithoutProcessWideNames(_ composer: Composer, config: Config = .default) -> PanelModel {
+        ProcessWideNames.leftOut(of: model(composer, config: config))
+    }
+
     @Test func oneAtRowsArePlainNumberedAndOnePickHintSaysOptionNumber() throws {
         let composer = composer()
         type("@", into: composer)
@@ -55,7 +57,7 @@ struct OneAtNumbersAndKeyHintsTests {
             #expect(first.rows.map(\.choice) == first.rows.indices.map { Optional($0) })
             let chinese = PanelPresenter(config: .default, language: "zh-Hans", terms: terms).model(for: composer)
             #expect(chinese.rows.map(\.label) == chinese.rows.indices.map { String($0 + 1) })
-            #expect(chinese.hints.filter { $0 == PanelModel.Hint(chineseKey, "直接选") }.count == 1)
+            #expect(chinese.hints.filter { $0 == PanelModel.Hint(chineseKey, "选") }.count == 1)
             let quiet = model(composer, config: noHints, terms: terms)
             #expect(!quiet.hints.contains { $0.key == key })
             #expect(quiet.rows.allSatisfy { $0.label.isEmpty })
@@ -118,11 +120,11 @@ struct OneAtNumbersAndKeyHintsTests {
 
         let zero = composer()
         type("@", into: zero)
-        let before = model(zero)
+        let before = modelWithoutProcessWideNames(zero)
         let padZero = shortcut(0, keypad: true)
         #expect(padZero.usage == 0x62 && padZero.placeDigit == 0)
         let response = zero.handleKeyDown(padZero)
-        #expect(response.handled && response.effects.isEmpty && model(zero) == before)
+        #expect(response.handled && response.effects.isEmpty && modelWithoutProcessWideNames(zero) == before)
     }
 
     @Test func optionDigitInsertsASumsValueAsItsClickDoes() throws {
@@ -140,20 +142,20 @@ struct OneAtNumbersAndKeyHintsTests {
         for (text, digit) in [("@", 9), ("@", 0)] {
             let composer = composer()
             type(text, into: composer)
-            let before = model(composer)
+            let before = modelWithoutProcessWideNames(composer)
             let draft = composer.draft
             let response = composer.handleKeyDown(shortcut(digit))
             #expect(response.handled && response.effects.isEmpty, "\(text), ⌥\(digit)")
-            #expect(composer.draft == draft && model(composer) == before)
+            #expect(composer.draft == draft && modelWithoutProcessWideNames(composer) == before)
         }
         let three = composer()
         three.commands = Array(Command.builtins.prefix(3))
         type("@", into: three)
         #expect(model(three).rows.count == 3)
-        let before = model(three)
+        let before = modelWithoutProcessWideNames(three)
         let response = three.handleKeyDown(shortcut(5))
         #expect(response.handled && response.effects.isEmpty)
-        #expect(three.draft == "@" && model(three) == before)
+        #expect(three.draft == "@" && modelWithoutProcessWideNames(three) == before)
     }
 
     @Test func plainDigitsRemainTextForEitherCommandTrigger() {
@@ -189,8 +191,6 @@ struct OneAtNumbersAndKeyHintsTests {
         _ = rewrite.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         type("hello", into: rewrite)
         _ = rewrite.handleKeyDown(enterKey)
-        // 0.7.8: `@improve` is an AI command, its versions in the answer's `drafts` block, shown in the conversation:
-        // 1…n, then 0 the original (spec rule 10), plain digits that pick.
         _ = rewrite.receive(ConversionResult(versions: [CandidateLine(AIDrafts.block(["Better.", "Best."]))]),
                             isFinal: true, id: 1)
         #expect(model(rewrite).rows.map(\.label).filter { !$0.isEmpty } == ["1", "2", "0"])
@@ -274,15 +274,20 @@ struct OneAtNumbersAndKeyHintsTests {
         #expect(digit.draftCommand == nil && letter.draftCommand == nil)
     }
 
-    @Test func anotherPrimaryShortcutAfterTriggerPassesThroughTheTypedTrigger() {
+    @Test func primaryPasteAfterTheTriggerAlonePastesIntoTheRequestWithoutCommittingTheTrigger() {
         for trigger in ["@", "~"] {
             let composer = composer(trigger: trigger)
             type(trigger, into: composer)
             let response = composer.handleKeyDown(
                 KeyEvent(keyCode: 0x09, characters: "v", charactersIgnoringModifiers: "v", modifiers: .command))
-            #expect(!response.handled)
-            #expect(commits(response) == [trigger])
-            #expect(composer.draft.isEmpty)
+            #expect(response.handled)
+            #expect(commits(response).isEmpty)
+            guard case let .readClipboard(id)? = response.effects.last else {
+                Issue.record("\(trigger): the clipboard isn't asked for: \(response)")
+                continue
+            }
+            _ = composer.pasted(.text("clipboard text"), id: id)
+            #expect(composer.draft == trigger + "clipboard text", "\(composer.draft.debugDescription)")
         }
     }
 
@@ -326,7 +331,7 @@ struct OneAtNumbersAndKeyHintsTests {
         host.app = "com.example.editor"
         host.focus()
         host.type("@")
-        try #require(!host.preedit.isEmpty && host.panel != nil)  // in the panel's input line, not marked (#128)
+        try #require(!host.preedit.isEmpty && host.panel != nil)
         let first = try #require(host.composer.oneAtVisible.first?.command)
         let appReceivedKey = !host.press(shortcut(1))
         #expect(!appReceivedKey)
@@ -368,15 +373,14 @@ struct OneAtNumbersAndKeyHintsTests {
             return [at, sum, pinyin, composingAt, command]
         }()
         for composer in examples {
-            let shown = model(composer, config: on)
-            let hidden = model(composer, config: off)
+            let shown = modelWithoutProcessWideNames(composer, config: on)
+            let hidden = modelWithoutProcessWideNames(composer, config: off)
             #expect(!shown.footer.isEmpty)
             #expect(hidden.footer.isEmpty && hidden.hints.isEmpty)
             #expect(hidden.footerHints.hints.isEmpty)
             #expect(hidden.footerHints.note == shown.footerHints.note)
             #expect(hidden.note == shown.note && hidden.detail == shown.detail)
             #expect(hidden.candidatesHint == nil)
-            // The @ list's row numbers are key hints too: gone with them, the rows otherwise unchanged.
             if composer.oneAtVisible.isEmpty {
                 #expect(hidden.rows == shown.rows)
             } else {
@@ -397,8 +401,8 @@ struct OneAtNumbersAndKeyHintsTests {
         config.keyHints = true
         let composer = composer()
         type("@", into: composer)
-        let shown = model(composer, config: config)
-        #expect(shown == model(composer, config: .default))
+        let shown = modelWithoutProcessWideNames(composer, config: config)
+        #expect(shown == modelWithoutProcessWideNames(composer))
         #expect(!shown.footer.isEmpty && !shown.footerHints.hints.isEmpty)
         #expect(shown.rows.first?.action == model(composer).rows.first?.action)
     }
@@ -415,8 +419,6 @@ struct OneAtNumbersAndKeyHintsTests {
         off.keyHints = false
         let writing = PanelPresenter(config: on, language: "en", notice: "Saved").model(for: composer)
         let quiet = PanelPresenter(config: off, language: "en", notice: "Saved").model(for: composer)
-        // 0.7.8: `@improve` writes its versions in the conversation; the status says so ("Polishing…"), and the footer's
-        // note doesn't say it again (owner, 0.7.8: the waiting said once), with the hints on or off.
         #expect({ if case .loading = writing.status { true } else { false } }(), "\(writing.status)")
         #expect(writing.footerHints.note == nil)
         #expect(quiet.footer.isEmpty && quiet.hints.isEmpty && quiet.footerHints.hints.isEmpty)

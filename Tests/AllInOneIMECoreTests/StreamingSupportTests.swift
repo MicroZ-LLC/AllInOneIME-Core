@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The edges of `StreamingSupport` (an OpenAI-compatible request asked again without streaming) and of what a stream's
-/// errors say, beyond #248's acceptance tests.
 struct StreamingSupportTests {
     static let key = "sk-test-streaming-NOT-A-REAL-KEY-0000"
 
@@ -38,8 +36,6 @@ struct StreamingSupportTests {
     static let whole = StubURLProtocol.Response(status: 200, headers: ["Content-Type": "application/json"], chunks: [Data(
         #"{"choices":[{"index":0,"message":{"role":"assistant","content":[{"type":"text","text":"EN: "},{"type":"text","text":"Hi."}]},"finish_reason":"stop"}]}"#.utf8)])
 
-    /// A stream cut off before any text (a reasoning model that spent its tokens thinking) is the answer as it is: one
-    /// request, the stop said.
     @Test func aCutOffStreamIsNotSentAgain() async {
         let host = "streaming-cut-off.test"
         StubURLProtocol.register(host: host, [Self.sse(#"data: {"choices":[{"index":0,"delta":{"reasoning_content":"Hmm"},"finish_reason":null}]}"#
@@ -49,7 +45,6 @@ struct StreamingSupportTests {
         #expect(StubURLProtocol.requests(host: host).count == 1)
     }
 
-    /// A stream with no Chat Completions chunk in it (only `[DONE]`) is as before: nothing, one request.
     @Test func aStreamWithNoChunkIsNotSentAgain() async {
         let host = "streaming-no-chunk.test"
         StubURLProtocol.register(host: host, [Self.sse("data: [DONE]\n\n"), Self.whole])
@@ -58,7 +53,6 @@ struct StreamingSupportTests {
         #expect(StubURLProtocol.requests(host: host).count == 1)
     }
 
-    /// The answer without streaming may be a list of parts: their text, in order.
     @Test func anAnswerInPartsIsReadWhole() async {
         let host = "streaming-parts.test"
         StubURLProtocol.register(host: host, [Self.sse(#"data: {"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}"#
@@ -72,8 +66,6 @@ struct StreamingSupportTests {
         #expect(StubURLProtocol.requests(host: host).last?.value(forHTTPHeaderField: "Accept") == "application/json")
     }
 
-    /// The request without streaming waits at least a minute (nothing comes until the whole answer is written); the
-    /// streamed one keeps the configured 15 s.
     @Test func theWholeAnswerWaitsLonger() async {
         let host = "streaming-timeout.test"
         #expect(config(host).timeoutSeconds == 15)
@@ -85,7 +77,6 @@ struct StreamingSupportTests {
         #expect(timeouts.count == 2 && timeouts.first == 15 && (timeouts.last ?? 0) >= 60, "\(timeouts)")
     }
 
-    /// An HTTP error whose body echoes the key: the error has the rest, never the key; for every provider.
     @Test func theKeyInAnHTTPErrorIsMasked() async {
         let host = "streaming-http-key.test"
         let refusal = #"{"error":{"message":"Incorrect API key provided: \#(Self.key)","type":"invalid_request_error"}}"#
@@ -97,12 +88,13 @@ struct StreamingSupportTests {
         #expect(StubURLProtocol.requests(host: host).count == 1)
     }
 
-    /// A short key (a local server's "ollama") isn't masked: it would cut words apart.
-    @Test func aShortKeyIsNotASecret() throws {
+    @Test func aShortKeyIsASecretToo() throws {
         var request = URLRequest(url: try #require(URL(string: "http://localhost:11434/v1/chat/completions")))
         request.setValue("Bearer ollama", forHTTPHeaderField: "Authorization")
-        #expect(HTTPProviders.secret(of: request) == nil)
+        #expect(HTTPProviders.secret(of: request) == "ollama")
         request.setValue("Bearer \(Self.key)", forHTTPHeaderField: "Authorization")
         #expect(HTTPProviders.secret(of: request) == Self.key)
+        request.setValue(nil, forHTTPHeaderField: "Authorization")
+        #expect(HTTPProviders.secret(of: request) == nil)
     }
 }

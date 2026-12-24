@@ -2,8 +2,6 @@ import AllInOneIMECore
 @testable import AllInOneIMEWire
 import Foundation
 
-/// The goldens (§10), as scenarios: what the client does. `GoldenWriter` runs each against the engine to write its
-/// file (WIRE_WRITE_GOLDENS=1 `swift test --filter AllInOneIMEWireTests`); `WireGoldenTests` replays the files.
 enum GoldenScenarios {
     static let fixture = "fixtures/improve-hello.json"
 
@@ -23,7 +21,6 @@ enum GoldenScenarios {
         ("settings", settings),
     ]
 
-    /// Notepad, the handshake, "hi", a new line and "@improve hello" up to its conversation.
     static func improveHello(_ w: GoldenWriter) {
         w.hello()
         w.open(1)
@@ -287,8 +284,6 @@ enum GoldenScenarios {
         return w.text
     }
 
-    /// A settings window (§12): the document, a change, one refused, a key (sent once, never back), a custom command; a
-    /// client that didn't ask for the settings doesn't have them.
     static func settings(_ directory: URL) throws -> String {
         let w = try GoldenWriter(fixture: nil, directory: directory, header: [
             "A settings window (§12), Windows' Settings app: the settings as a document, one change at a time, a key and a",
@@ -337,8 +332,6 @@ enum GoldenScenarios {
         return w.text
     }
 
-    /// A settings document with what is the engine's own left out ("$any"): the config file's path, the jargon list's
-    /// default path, the interface languages it ships.
     static func enginesOwn(_ document: JSONValue) -> JSONValue {
         let own = ["configFile": "value", "jargonFile": "placeholder", "uiLanguage": "choices"]
         guard case let .array(sections)? = document["sections"] else { return document }

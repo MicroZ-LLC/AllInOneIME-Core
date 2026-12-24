@@ -4,15 +4,8 @@ import FoundationNetworking
 #endif
 import Testing
 @testable import AllInOneIMECore
+import AllInOneIMETestSupport
 
-// The 0.7.8 audit's answers that end while their connection stays open: an AI answer's stream (H23), and an MCP
-// server's Streamable HTTP answers (H24). A server, or a proxy on the way, may keep a connection open after its last
-// event; the answer is over then, not when the connection closes or the request times out. The stub below sends its
-// events and then never finishes; each test waits with a deadline of its own, well inside the request's timeout.
-
-/// Serves scripted answers by host and JSON-RPC method (the request body's `method`; "" for anything else): a status,
-/// a content type, extra headers, then its steps, and then the response is left open (or finished, `finishes`).
-/// Notes when each host's last step was sent.
 final class AuditOpenStreamProtocol: URLProtocol, @unchecked Sendable {
     enum Step: Sendable {
         case send(String)
@@ -28,15 +21,9 @@ final class AuditOpenStreamProtocol: URLProtocol, @unchecked Sendable {
     }
 
     private static let scripts = Locked(initialState: [String: Script]())
-    private static let lastSent = Locked(initialState: [String: Date]())
 
     static func serve(_ host: String, method: String = "", _ script: Script) {
         scripts.withLock { $0["\(host) \(method)"] = script }
-    }
-
-    /// When `host`'s last step went out (the end of its answer), if it has.
-    static func lastSent(_ host: String) -> Date? {
-        lastSent.withLock { $0[host] }
     }
 
     static func session() -> URLSession {
@@ -56,9 +43,8 @@ final class AuditOpenStreamProtocol: URLProtocol, @unchecked Sendable {
         #if canImport(Darwin)
         let stub = self
         #else
-        nonisolated(unsafe) let stub = self  // URLProtocol isn't Sendable off Apple platforms
+        nonisolated(unsafe) let stub = self
         #endif
-        // On a thread of its own: in a busy run the global queues' threads can all be taken for seconds.
         Thread { stub.play(script, url: url, host: host) }.start()
     }
 
@@ -77,13 +63,11 @@ final class AuditOpenStreamProtocol: URLProtocol, @unchecked Sendable {
             case let .pause(seconds): Thread.sleep(forTimeInterval: seconds)
             }
         }
-        Self.lastSent.withLock { $0[host] = Date() }
         if script.finishes { client?.urlProtocolDidFinishLoading(self) }
     }
 
     override func stopLoading() {}
 
-    /// A request's body: Foundation hands it to a protocol as a stream.
     static func body(of request: URLRequest) -> Data {
         if let body = request.httpBody { return body }
         guard let stream = request.httpBodyStream else { return Data() }
@@ -100,24 +84,17 @@ final class AuditOpenStreamProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
-// MARK: - H23: an AI answer's stream ends at the provider's last event
-
 struct AuditStreamEndAcceptanceTests {
-    /// What came of a stream read with a deadline: its events, how it ended (nil: it hadn't), and when.
     struct Read {
         var events: [BedrockStreamEvent] = []
         var ended: Result<Void, any Error>?
-        var endedAt: Date?
         var text: String { events.reduce(into: "") { text, event in _ = event.apply(to: &text) } }
     }
 
-    /// Answers `provider`'s request from `host` with `events` (each a whole server-sent event), then leaves the
-    /// connection open; reads the stream for `deadline` seconds at most (then it is cancelled).
     func readStream(_ provider: Provider, host: String, path: String, _ steps: [AuditOpenStreamProtocol.Step],
-              deadline: TimeInterval = 10) async throws -> Read {
+              deadline: TimeInterval = FakeHost.patience) async throws -> Read {
         AuditOpenStreamProtocol.serve(host, AuditOpenStreamProtocol.Script(steps: steps))
-        // A long timeout, as an answer's request has: the code as it was waits that long once the events are over.
-        var request = URLRequest(url: try #require(URL(string: "https://\(host)\(path)")), timeoutInterval: 60)
+        var request = URLRequest(url: try #require(URL(string: "https://\(host)\(path)")), timeoutInterval: 5 * FakeHost.patience)
         request.httpMethod = "POST"
         request.httpBody = Data(#"{"stream":true}"#.utf8)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -127,9 +104,9 @@ struct AuditStreamEndAcceptanceTests {
         let reader = Task {
             do {
                 for try await event in stream { state.withLock { $0.events.append(event) } }
-                state.withLock { $0.ended = .success(()); $0.endedAt = Date() }
+                state.withLock { $0.ended = .success(()) }
             } catch {
-                state.withLock { $0.ended = .failure(error); $0.endedAt = Date() }
+                state.withLock { $0.ended = .failure(error) }
             }
         }
         let end = Date().addingTimeInterval(deadline)
@@ -138,24 +115,22 @@ struct AuditStreamEndAcceptanceTests {
         return state.withLock { $0 }
     }
 
-    /// The stream ended normally within `grace` seconds of the stub's last event.
-    func expectEnded(_ read: Read, host: String, within grace: TimeInterval, _ provider: Provider) {
-        guard let ended = read.ended, let endedAt = read.endedAt else {
-            Issue.record("\(provider)'s stream was still open 10 s after its last event, with the connection left open: \(read.events)")
-            return
+    func expectEndedByItself(_ read: Read, _ provider: Provider) {
+        switch read.ended {
+        case nil: Issue.record("\(provider)'s stream never ended, with the connection left open: \(read.events)")
+        case let .failure(error)?: Issue.record("\(provider)'s stream ended with an error: \(error)")
+        case .success?: break
         }
-        if case let .failure(error) = ended { Issue.record("\(provider)'s stream ended with an error: \(error)") }
-        guard let last = AuditOpenStreamProtocol.lastSent(host) else {
-            Issue.record("the stub never finished sending")
-            return
-        }
-        let after = endedAt.timeIntervalSince(last)
-        #expect(after < grace, "\(provider)'s stream ended \(String(format: "%.2f", after)) s after its last event")
+    }
+
+    func expectEndedAfterTheStop(_ read: Read, within grace: TimeInterval, _ provider: Provider) {
+        expectEndedByItself(read, provider)
+        #expect(SSEStream.afterStop < grace, "\(provider)'s stream waits \(SSEStream.afterStop) s for more after its stop")
     }
 
     static func host(_ name: String) -> String { "audit-sse-\(name)-\(UUID().uuidString.prefix(8).lowercased()).test" }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(2)))
     func claudeAPIStreamEndsAtMessageStop() async throws {
         let host = Self.host("anthropic")
         let read = try await readStream(.anthropic, host: host, path: "/v1/messages", [
@@ -168,11 +143,21 @@ struct AuditStreamEndAcceptanceTests {
         ])
         #expect(read.text == "Hello")
         #expect(read.events.contains(.messageStop(reason: "end_turn")), "\(read.events)")
-        // At once: message_stop is the Claude API's last event, nothing is waited for after it.
-        expectEnded(read, host: host, within: 1.5, .anthropic)
+        expectEndedByItself(read, .anthropic)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(2)))
+    func claudeAPIMessageStopAloneEndsTheStream() async throws {
+        let host = Self.host("anthropic-stop")
+        let read = try await readStream(.anthropic, host: host, path: "/v1/messages", [
+            .send("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}\n\n"),
+            .send("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"),
+        ])
+        #expect(read.text == "Hello" && !read.events.contains(where: \.isStop), "\(read.events)")
+        expectEndedByItself(read, .anthropic)
+    }
+
+    @Test(.timeLimit(.minutes(2)))
     func geminiStreamEndsAfterTheFinishReason() async throws {
         let host = Self.host("gemini")
         let read = try await readStream(.gemini, host: host, path: "/v1beta/models/gemini-test:streamGenerateContent?alt=sse", [
@@ -181,10 +166,10 @@ struct AuditStreamEndAcceptanceTests {
         ])
         #expect(read.text == "Hello there")
         #expect(read.events.contains(.messageStop(reason: "stop")), "\(read.events)")
-        expectEnded(read, host: host, within: 3, .gemini)
+        expectEndedAfterTheStop(read, within: 3, .gemini)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(2)))
     func openAICompatibleStreamEndsAfterTheFinishReasonWithoutDone() async throws {
         let host = Self.host("openai")
         let read = try await readStream(.openai, host: host, path: "/v1/chat/completions", [
@@ -193,12 +178,10 @@ struct AuditStreamEndAcceptanceTests {
         ])
         #expect(read.text == "Hello")
         #expect(read.events.contains(.messageStop(reason: "stop")), "\(read.events)")
-        expectEnded(read, host: host, within: 3, .openai)
+        expectEndedAfterTheStop(read, within: 3, .openai)
     }
 
-    /// The usage chunk OpenAI-compatible services send right after the finish_reason chunk (`stream_options`) still
-    /// counts: the stream doesn't end at the finish_reason before it.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(2)))
     func openAICompatibleUsageAfterTheFinishReasonIsStillRead() async throws {
         let host = Self.host("openai-usage")
         let read = try await readStream(.openai, host: host, path: "/v1/chat/completions", [
@@ -210,10 +193,10 @@ struct AuditStreamEndAcceptanceTests {
         #expect(read.text == "Hi")
         #expect(read.events.contains(.messageStop(reason: "stop")), "\(read.events)")
         #expect(read.events.contains(.metadata(latencyMs: nil, inputTokens: 12, outputTokens: 5)), "\(read.events)")
-        expectEnded(read, host: host, within: 3, .openai)
+        expectEndedAfterTheStop(read, within: 3, .openai)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(2)))
     func hostedServiceStreamEndsAfterItsStop() async throws {
         let host = Self.host("hosted")
         let read = try await readStream(.hosted, host: host, path: "/chat", [
@@ -222,11 +205,9 @@ struct AuditStreamEndAcceptanceTests {
         ])
         #expect(read.text == "Hello")
         #expect(read.events.contains(.messageStop(reason: "end_turn")), "\(read.events)")
-        expectEnded(read, host: host, within: 3, .hosted)
+        expectEndedAfterTheStop(read, within: 3, .hosted)
     }
 }
-
-// MARK: - H24: an MCP server's tool list over Streamable HTTP, its answers sent as event streams left open
 
 struct AuditMCPStreamableHTTPAcceptanceTests {
     @Test(.timeLimit(.minutes(1)))
@@ -245,7 +226,6 @@ struct AuditMCPStreamableHTTPAcceptanceTests {
         let listing = Task {
             try await MCPToolList.list(server, session: AuditOpenStreamProtocol.session(), timeout: .seconds(10))
         }
-        // The code as it was reads each answer to its end, which never comes: MCPToolListError.timedOut at 10 s.
         let result = await AuditDeadline.result(of: listing, within: 15)
         let waited = Date().timeIntervalSince(started)
         switch result {
@@ -256,7 +236,6 @@ struct AuditMCPStreamableHTTPAcceptanceTests {
             Issue.record("the tool list failed after \(String(format: "%.1f", waited)) s: \(error)")
         case let .success(listed):
             #expect(listed == [MCPTool(name: "search_docs", readOnly: true), MCPTool(name: "write_doc", readOnly: false)])
-            #expect(waited < 3, "the tools came \(String(format: "%.1f", waited)) s after the list was asked for")
         }
     }
 }

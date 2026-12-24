@@ -3,38 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for where the conversation's "continue in" button goes after a provider's answer (the owner's decision
-// of 2026-12-15): always a CLI session of the matching provider, never a website first. The input method's own session's
-// answers go on in that session, as before; a provider's, by its model's maker: a Claude model to Claude Code, a GPT
-// model to Codex CLI, a Gemini model to Gemini CLI, each in Terminal, interactive, with the whole conversation as its
-// first message; without that CLI the maker's coding desktop app (found by bundle id), by its documented link; without
-// either, the maker's web chat as ⌘⏎'s web entries; other models, ⌘⏎'s first as today. ⌘⏎'s list is unchanged. Written
-// from the spec by a separate agent (AGENTS.md rule 11), with ContinueButtonAcceptanceTests' readings C1-C6. How the
-// spec's words are read here:
-//  M1. "The model's maker" is `ChatHandoff.maker(of:)` of the settings: the Claude API and AllInOneIME Cloud are Claude's;
-//      Apple's on-device model is no maker's; Bedrock, the Gemini API and an OpenAI-compatible API by the model's name
-//      (Bedrock's `modelId`, the others' model, their default where none is set), in any case: "claude" Anthropic's,
-//      "gemini" Google's, GPT and OpenAI's o-models OpenAI's (OpenRouter's "maker/model" names too), anything else none.
-//  M2. "That CLI is installed" is a program by its name ("claude", "codex", "gemini"); "the app" is found by its bundle id
-//      (`ChatHandoff.claudeAppID`, `.codexAppID`), never by a name (`ChatHandoff.continueDestination`).
-//  M3. A composer is set up as a field's session sets it up (`InputSession.applyChatSettings`, C3), its
-//      `providerContinue` too: nil where the questions go to the input method's session, else the maker's destination.
-//      Where it matters, ⌘⏎'s first is set to be somewhere else (another agent picked for @agent, or copying first), so
-//      that going there isn't taken for going to the maker's.
-//  M4. "As the ⌘⏎ agent entries start them": the same first message the list's Claude Code entry starts with
-//      (`Composer.handOff(to:)`); Claude Code and Gemini CLI by the very effects their entries have. "Interactive, no
-//      --model": what runs in Terminal is `claude --`, `codex --`, `gemini -i`, then the prompt; no "-p", "exec" or model.
-//  M5. "The app gets the text in the link": `claude://code/new?q=<conversation>`, `codex://threads/new?prompt=<conversation>`
-//      (the conversation as the web entries carry it), nothing on the clipboard; too long for a link
-//      (`ChatHandoff.maxURLLength`, as the web entries): the link without it, the conversation on the clipboard, the
-//      paste notice, as a web entry does then.
-//  M6. "The label names the real target": "↗ Continue in Claude Code" ("↗ 在 Claude Code 中继续") for Claude Code and the
-//      Claude app's Claude Code; "Codex" for Codex CLI and the Codex app; "Gemini CLI"; the web ones as ⌘⏎ names them
-//      ("Claude", "ChatGPT", "Gemini"). The hint still names ⌘⏎.
-//  M7. "In a field": `FakeHost` with the provider answering through a stubbed HTTP API (QHAcceptanceURLProtocol, no
-//      network, an obviously fake key); the CLIs as `SessionServices.agentInstalled` finds programs, the apps as
-//      `appInstalled`; what Terminal ran is `continueInAgent`'s arguments, a link is what the host opened.
-
 struct ContinueByMakerAcceptanceTests {
     typealias Effect = Composer.Effect
     typealias Destination = ChatHandoff.Destination
@@ -48,23 +16,16 @@ struct ContinueByMakerAcceptanceTests {
     static let everyCLI: Set<String> = ["claude", "codex", "gemini"]
     static let bothApps: Set<String> = [ChatHandoff.claudeAppID, ChatHandoff.codexAppID]
     static let openRouter = "https://openrouter.ai/api/v1"
-    /// What would pick a model or run the CLI once and quit, instead of its interactive session.
     static let notInteractive: Set<String> = ["--model", "-m", "-p", "--print", "exec", "e", "--prompt", "--yolo"]
 
     static func answer(_ word: String) -> String { "Answer \(word)." }
 
-    // MARK: - The rig (M3)
-
-    /// The settings a conversation's composer is set up from, and what is on this Mac.
     struct Setup: Sendable {
         var provider: Provider = .bedrock
-        /// The provider's model (Bedrock's `modelId`); nil: its default.
         var model: String?
         var baseURL: String?
-        /// The agent whose session answers the questions; nil: the provider does.
         var session: SessionAgent?
         var continueIn: [Destination]?
-        /// The programs on this Mac, and the apps by bundle id.
         var programs: Set<String> = ["claude"]
         var apps: Set<String> = []
         var agent: AgentKind = .claude
@@ -118,7 +79,6 @@ struct ContinueByMakerAcceptanceTests {
         return nil
     }
 
-    /// "@question alpha" ⏎, answered `answer` (or "Answer alpha."); then "beta" the same way, `rounds` rounds in all.
     static func conversation(_ setup: Setup, rounds: Int = 1, answer: String? = nil) throws -> Composer {
         let c = composer(setup)
         for (round, word) in words.prefix(rounds).enumerated() {
@@ -142,7 +102,6 @@ struct ContinueByMakerAcceptanceTests {
                               agentCommand: config.agentCommand).model(for: c)
     }
 
-    /// The button says "↗ Continue in `name`" ("↗ 在 `name` 中继续"), VoiceOver without the arrow; its hint names ⌘⏎ (M6).
     static func expectButton(on c: Composer, _ setup: Setup, naming name: String, sourceLocation: SourceLocation = #_sourceLocation) {
         for language in ["en", "zh-Hans"] {
             let said = language == "en" ? "Continue in \(name)" : "在 \(name) 中继续"
@@ -156,22 +115,16 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    // MARK: - What left
-
-    /// A link without its query: "claude://code/new", "https://chatgpt.com/".
     static func base(_ url: URL) -> String {
         let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         return "\(parts?.scheme ?? "")://\(parts?.host ?? "")\(parts?.path ?? "")"
     }
 
-    /// The conversation a link carries: its `q` (the web's, the Claude app's) or `prompt` (the Codex app's).
     static func linkText(_ url: URL, _ name: String? = nil) -> String? {
         URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
             .first { item in name.map { item.name == $0 } ?? (item.name == "q" || item.name == "prompt") }?.value
     }
 
-    /// What `effects` hand the conversation over to, in order: "copy", "open <link>" (" with the text" when the link carries
-    /// it), "Claude Code", "Codex", "agent <kind>", "session" (": <follow-up>").
     static func handedOver(_ effects: [Effect]) -> [String] {
         effects.compactMap { effect -> String? in
             switch effect {
@@ -186,7 +139,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    /// The first messages CLIs were started with.
     static func prompts(_ effects: [Effect]) -> [String] {
         effects.compactMap { effect -> String? in
             switch effect {
@@ -196,7 +148,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    /// The text handed over: the clipboard's, a link's, a CLI's first message.
     static func handedText(_ effects: [Effect]) -> String {
         (effects.compactMap { effect -> String? in
             switch effect {
@@ -220,8 +171,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    // MARK: - The maker (M1)
-
     struct MakerCase: Sendable, CustomTestStringConvertible {
         var name: String
         var setup: Setup
@@ -232,7 +181,7 @@ struct ContinueByMakerAcceptanceTests {
     static let makerCases = [
         MakerCase(name: "Claude API, its default model", setup: Setup(provider: .anthropic), maker: .anthropic),
         MakerCase(name: "Claude API, claude-opus-4-1", setup: Setup(provider: .anthropic, model: "claude-opus-4-1"), maker: .anthropic),
-        MakerCase(name: "AllInOneIME Cloud", setup: Setup(provider: .hosted), maker: .anthropic),
+        MakerCase(name: "AllInOneIME Cloud", setup: Setup(provider: .hosted), maker: nil),
         MakerCase(name: "Apple's on-device model", setup: Setup(provider: .apple), maker: nil),
         MakerCase(name: "Bedrock, the default Claude", setup: Setup(provider: .bedrock), maker: .anthropic),
         MakerCase(name: "Bedrock, anthropic.claude-3-5-sonnet",
@@ -271,14 +220,11 @@ struct ContinueByMakerAcceptanceTests {
                 "\(config.provider): \(config.settings(for: config.provider).model ?? "-") → \(String(describing: ChatHandoff.maker(of: config)))")
     }
 
-    /// The premises of the defaults the cases above lean on.
     @Test func maker_theDefaultModelsAreWhatTheCasesSay() {
         #expect(Setup(provider: .openai).config.settings(for: .openai).model == "gpt-6-luna")
         #expect(Setup(provider: .gemini).config.settings(for: .gemini).model?.lowercased().contains("gemini") == true)
         #expect(Setup(provider: .bedrock).config.modelId.contains("anthropic.claude"))
     }
-
-    // MARK: - Where it goes (M2)
 
     struct WhereCase: Sendable, CustomTestStringConvertible {
         var maker: Maker
@@ -307,7 +253,6 @@ struct ContinueByMakerAcceptanceTests {
         WhereCase(maker: .google, programs: [], apps: [], destination: .gemini),
     ]
 
-    /// Its CLI, else its coding app (by bundle id), else its web chat; never another maker's.
     @Test(arguments: whereCases)
     func where_theMakersCLIElseItsAppElseItsWebChat(item: WhereCase) {
         let found = ChatHandoff.continueDestination(item.maker, program: item.programs.contains, app: item.apps.contains)
@@ -319,14 +264,11 @@ struct ContinueByMakerAcceptanceTests {
         #expect(ChatHandoff.codexAppID == "com.openai.codex")
     }
 
-    // MARK: - The button after a provider's answer, its CLI here (M3, M4, M6)
-
     struct ButtonCase: Sendable, CustomTestStringConvertible {
         var name: String
         var setup: Setup
         var target: Destination
         var says: String
-        /// What the click hands over (`handedOver`).
         var handed: String
         var testDescription: String { name }
     }
@@ -335,8 +277,6 @@ struct ContinueByMakerAcceptanceTests {
         ButtonCase(name: "Claude API: Claude Code", setup: Setup(provider: .anthropic, programs: Self.everyCLI, agent: .gemini),
                    target: .claudeCode, says: "Claude Code", handed: "Claude Code"),
         ButtonCase(name: "Bedrock's Claude: Claude Code", setup: Setup(provider: .bedrock, programs: Self.everyCLI, agent: .gemini),
-                   target: .claudeCode, says: "Claude Code", handed: "Claude Code"),
-        ButtonCase(name: "AllInOneIME Cloud: Claude Code", setup: Setup(provider: .hosted, programs: Self.everyCLI, agent: .gemini),
                    target: .claudeCode, says: "Claude Code", handed: "Claude Code"),
         ButtonCase(name: "OpenAI's GPT: Codex", setup: Setup(provider: .openai, model: "gpt-5", programs: Self.everyCLI),
                    target: .codexCLI, says: "Codex", handed: "Codex"),
@@ -352,8 +292,6 @@ struct ContinueByMakerAcceptanceTests {
                    target: .geminiCLI, says: "Gemini CLI", handed: "agent gemini"),
     ]
 
-    /// The maker's CLI, by its name, started as ⌘⏎'s agent entries start theirs, with the whole conversation; the panel
-    /// closes and nothing goes into the field.
     @Test(arguments: buttonCases)
     func button_aProvidersAnswerGoesOnInItsMakersCLI(item: ButtonCase) throws {
         let button = try Self.conversation(item.setup), twin = try Self.conversation(item.setup)
@@ -363,7 +301,6 @@ struct ContinueByMakerAcceptanceTests {
         let codexNotice = button.messages.opened(named: "Codex")
         let clicked = button.handOff(digit: 0)
         #expect(Self.handedOver(clicked) == [item.handed], "\(clicked)")
-        // The first message ⌘⏎'s Claude Code entry starts with; Claude Code and Gemini CLI by their entries' own effects.
         let entry = twin.handOff(to: item.target == .codexCLI ? .claudeCode : item.target)
         #expect(!Self.prompts(clicked).isEmpty && Self.prompts(clicked) == Self.prompts(entry), "\(clicked)\n⌘⏎'s entry: \(entry)")
         if item.target == .codexCLI {
@@ -376,7 +313,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(!button.isQuestionChat && Self.inserted(clicked).isEmpty, "the panel closes, nothing inserted: \(clicked)")
     }
 
-    /// Each CLI opens as its interactive session, the prompt its first message, and with no model of ours (M4).
     @Test func cli_eachStartsInteractiveWithNoModel() {
         let started: [(String, [String]?)] = [("Claude Code", AgentKind.claude.terminalArguments()),
                                               ("Codex", ChatHandoff.codexArguments),
@@ -387,7 +323,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    /// What is typed on the next question's line goes along, after the conversation, wherever the button goes.
     @Test func click_whatIsTypedOnTheLineGoesAlong() throws {
         let cases: [(Setup, String)] = [
             (Setup(provider: .anthropic, programs: Self.everyCLI, agent: .gemini), "Claude Code"),
@@ -407,7 +342,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    /// Only with an answer in, as before: not before a question is asked, not while its answer comes in, not once closed.
     @Test func button_onlyOnceTheAnswerIsIn() throws {
         let setup = Setup(provider: .openai, model: "gpt-5", programs: Self.everyCLI)
         let c = Self.composer(setup)
@@ -425,14 +359,11 @@ struct ContinueByMakerAcceptanceTests {
         #expect(c.continueTarget == nil && c.handOff(digit: 0).isEmpty, "closed")
     }
 
-    // MARK: - No CLI: the maker's app (M5)
-
     struct AppCase: Sendable, CustomTestStringConvertible {
         var name: String
         var setup: Setup
         var target: Destination
         var says: String
-        /// The app's link, and its parameter that carries the conversation.
         var link: String
         var parameter: String
         var testDescription: String { name }
@@ -447,7 +378,6 @@ struct ContinueByMakerAcceptanceTests {
                 target: .codexApp, says: "Codex", link: "codex://threads/new", parameter: "prompt"),
     ]
 
-    /// The documented link with the whole conversation in it (as the web entries carry it); nothing on the clipboard.
     @Test(arguments: appCases)
     func app_theAppsLinkCarriesTheConversation(item: AppCase) throws {
         let button = try Self.conversation(item.setup), twin = try Self.conversation(item.setup)
@@ -464,8 +394,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(!button.isQuestionChat && Self.inserted(clicked).isEmpty, "the panel closes, nothing inserted: \(clicked)")
     }
 
-    /// Too long for a link: the link without it, the conversation on the clipboard first, the paste notice, as a web
-    /// entry then.
     @Test(arguments: appCases)
     func app_tooLongForALinkGoesOnTheClipboard(item: AppCase) throws {
         let long = String(repeating: "lorem ipsum ", count: 700) + "the end."
@@ -481,8 +409,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(!button.isQuestionChat && Self.inserted(clicked).isEmpty, "\(clicked)")
     }
 
-    // MARK: - Neither: the maker's web chat
-
     struct WebCase: Sendable, CustomTestStringConvertible {
         var name: String
         var setup: Setup
@@ -491,7 +417,6 @@ struct ContinueByMakerAcceptanceTests {
         var testDescription: String { name }
     }
 
-    /// Copying first in ⌘⏎'s list, so that going there isn't taken for the web chat (M3).
     static let copyFirst: [Destination] = [.copy, .claudeWeb, .chatgpt, .gemini]
     static let webCases = [
         WebCase(name: "Claude API: Claude on the web",
@@ -517,9 +442,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(Self.handedText(clicked).contains(Self.answer("alpha")), "\(clicked)")
     }
 
-    // MARK: - Unchanged
-
-    /// The input method's own session's answers go on in that session, whatever provider is set.
     @Test func unchanged_aSessionsAnswerGoesOnInThatSession() throws {
         let cases: [(SessionAgent, Setup, String)] = [
             (.claude, Setup(provider: .anthropic, session: .claude, programs: Self.everyCLI, apps: Self.bothApps), "Claude"),
@@ -533,7 +455,6 @@ struct ContinueByMakerAcceptanceTests {
             Self.expectButton(on: c, setup, naming: name)
             let clicked = c.handOff(digit: 0)
             if agent == .kiro {
-                // Kiro: starts afresh with the conversation (owner 2026-12-15: its chat resumes without showing the rounds)
                 #expect(Self.handedOver(clicked) == ["agent kiro"], "\(agent): \(clicked)")
                 continue
             }
@@ -542,15 +463,16 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    /// Another maker's model (or Apple's): ⌘⏎'s first, as today.
-    @Test func unchanged_otherMakersGoWhereCommandReturnsFirstGoes() throws {
+    @Test func order_theCloudAndOtherMakersGoWhereTheUsersListStarts() throws {
+        let order: [Destination] = [.geminiCLI, .claudeWeb, .copy]
         let cases: [(String, Setup)] = [
-            ("DeepSeek", Setup(provider: .openai, model: "deepseek-chat", baseURL: "https://api.deepseek.com/v1",
-                               programs: Self.everyCLI, apps: Self.bothApps, agent: .gemini)),
-            ("Qwen", Setup(provider: .openai, model: "qwen-max", programs: Self.everyCLI, apps: Self.bothApps, agent: .gemini)),
-            ("Bedrock's Nova", Setup(provider: .bedrock, model: "amazon.nova-pro-v1:0", programs: Self.everyCLI, apps: Self.bothApps,
-                                     agent: .gemini)),
-            ("Apple's", Setup(provider: .apple, programs: Self.everyCLI, apps: Self.bothApps, agent: .gemini)),
+            ("AllInOneIME Cloud", Setup(provider: .hosted, continueIn: order, programs: Self.everyCLI, apps: Self.bothApps)),
+            ("DeepSeek", Setup(provider: .openai, model: "deepseek-chat", baseURL: "https://api.deepseek.com/v1", continueIn: order,
+                               programs: Self.everyCLI, apps: Self.bothApps)),
+            ("Qwen", Setup(provider: .openai, model: "qwen-max", continueIn: order, programs: Self.everyCLI, apps: Self.bothApps)),
+            ("Bedrock's Nova", Setup(provider: .bedrock, model: "amazon.nova-pro-v1:0", continueIn: order, programs: Self.everyCLI,
+                                     apps: Self.bothApps)),
+            ("Apple's", Setup(provider: .apple, continueIn: order, programs: Self.everyCLI, apps: Self.bothApps)),
         ]
         for (name, setup) in cases {
             let button = try Self.conversation(setup), list = try Self.conversation(setup)
@@ -563,8 +485,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    /// ⌘⏎ shows the same list as without the maker's destination, its web entries in it and none of the button's own;
-    /// its first entry still goes where it went.
     @Test func unchanged_commandReturnsListIsTheSame() throws {
         let cases: [(Setup, [Destination])] = [
             (Setup(provider: .openai, model: "gpt-5", programs: Self.everyCLI, apps: Self.bothApps),
@@ -590,8 +510,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(ChatHandoff.defaultList == [.atAgent, .claudeCode, .geminiCLI, .kiroCLI, .customAgent, .claudeWeb, .chatgpt, .copy])
     }
 
-    /// The button's own destinations are never offered by ⌘⏎ (or the settings' chips, `shownIndices`), even when a
-    /// config lists them.
     @Test func unchanged_theButtonsOwnAreNeverInCommandReturnsList() throws {
         #expect(Destination.buttonOnly == [.codexCLI, .claudeApp, .codexApp])
         let listed: [Destination] = [.codexCLI, .claudeApp, .chatgpt, .codexApp, .copy]
@@ -606,7 +524,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(gpt.handoffShown == [.chatgpt, .copy] && gpt.continueTarget == .codexCLI, "\(gpt.handoffShown)")
     }
 
-    /// Secure input on, or an app with no AI: the click is refused with the same notice as ⌘⏎'s entries; nothing leaves.
     @Test func unchanged_clickRefusedAsCommandReturnsEntriesAre() throws {
         let setups = [Setup(provider: .openai, model: "gpt-5", programs: Self.everyCLI),
                       Setup(provider: .anthropic, programs: [], apps: Self.bothApps)]
@@ -624,10 +541,6 @@ struct ContinueByMakerAcceptanceTests {
         }
     }
 
-    // MARK: - An AI command's conversation, the shell, a field
-
-    /// An AI command's conversation (`@improve`, answered by the Claude API) goes on in Claude Code too, not in the
-    /// @agent's agent ⌘⏎ starts with.
     @Test func aiCommand_anAICommandsConversationGoesOnInItsMakersCLI() async throws {
         let rig = QCRig(programs: ["claude", "gemini"]) { $0.agent = .gemini }
         let programs = rig.programs
@@ -647,7 +560,6 @@ struct ContinueByMakerAcceptanceTests {
         #expect(Self.handedOver(clicked) == ["Claude Code"] && Self.handedText(clicked).contains("helo wrld"), "\(clicked)")
     }
 
-    /// The shell opens the apps' links as links (as it does a web address), never as files.
     @Test func shell_theAppsLinksOpenAsLinks() {
         for link in ["claude://code/new?q=hello%20there", "codex://threads/new?prompt=hello%20there"] {
             #expect(SearchResult(name: "", path: link).webURL?.absoluteString == link, "\(link)")
@@ -670,9 +582,7 @@ struct ContinueByMakerAcceptanceTests {
         var agent: AgentKind = .claude
         var target: Destination
         var says: String
-        /// What Terminal runs, the prompt after it; nil: a link opens instead.
         var arguments: [String]?
-        /// The link's start and its parameter that carries the conversation.
         var link: String?
         var parameter: String?
         var testDescription: String { name }
@@ -690,8 +600,6 @@ struct ContinueByMakerAcceptanceTests {
                   apps: [ChatHandoff.codexAppID], target: .codexApp, says: "Codex", link: "codex://threads/new", parameter: "prompt"),
     ]
 
-    /// In a field (M7): asked, answered by the provider (stubbed), the shell's click (`SessionEvent.handoff(0)`) starts
-    /// the maker's CLI in Terminal with the conversation, or opens its app's link with it.
     @Test(arguments: fieldCases)
     func field_theButtonClickedInAFieldGoesOnWithTheMaker(item: FieldCase) async throws {
         try await withInterfaceLanguage("en") {
@@ -722,7 +630,7 @@ struct ContinueByMakerAcceptanceTests {
             host.press(FakeHost.tab)
             host.type("what is rust")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 10) { host.composer.isQuestionChat && host.composer.phase == .choosing },
+            try #require(host.settle { host.composer.isQuestionChat && host.composer.phase == .choosing },
                          "the premise: answered, \(host.composer.phase)")
             #expect(host.composer.continueTarget == item.target, "\(String(describing: host.composer.continueTarget))")
             #expect(!host.composer.handoffChoices.contains { Destination.buttonOnly.contains($0) }, "\(host.composer.handoffChoices)")

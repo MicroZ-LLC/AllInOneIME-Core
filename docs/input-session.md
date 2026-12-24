@@ -45,11 +45,46 @@ it on. A shell where reading is cheap (or that has to send it all across a pipe)
 where it isn't asks `fieldWants(for:given:)` and reads what it says, asking again until it says nothing more (three
 times at most): first whether secure input is on (nothing else is read in a password field), then the marked text's
 length when something is composed, where the selection is while a command is written on it, the selection and the
-character before the caret when "@" may start a command, the text around the caret when `@reply` may run, and once a
-field where suggestions may show, whether it's a password field all the same (`passwordField`, told in `field`'s
-`secure`: rows show only once it's known to be none, and autocomplete goes by the same answer). The Mac reads so: the
-selection with Accessibility, where the field doesn't tell it, only when "@" may use it; a password field where secure
-input isn't on with Accessibility (`AXSecureTextField`), only when asked, and with each read autocomplete's pause makes.
+character before the caret when "@" may start a command, the character before the caret for `.` `,` `:` in pinyin, the
+text around the caret when `@reply` may run, and once a field where suggestions may show, whether it's a password field
+all the same (`passwordField`, told in `field`'s `secure`: rows show only once it's known to be none, and autocomplete
+goes by the same answer). The Mac reads so: the selection with Accessibility, where the field doesn't tell it, only when
+"@" may use it; a password field where secure input isn't on with Accessibility (`AXSecureTextField`), only when asked,
+and with each read autocomplete's pause makes.
+
+The magic key opens the commands at the start of a line (`Composer.opensList(after:)`: the start of the text, a line
+break, or a zero-width filler); after a space or any other text it is typed as it is. There is only one
+magic key: while a key combination is set (`Config.commandTriggerOn` false, `Composer.commandTriggerOn`) the character
+never opens the commands, `magicKeyWants` asks nothing for it, and it is typed as any other symbol, in a command's text
+too: it names no second command there (`triggerWhileOn` nil). Choosing a character removes the key combination.
+A key combination, `Config.magicChord` (`Composer.magicChord`, matched in `handleOtherKeyDown` by `KeyShortcut.matches`), opens
+the same panel anywhere: with nothing of the input method open it puts in what is being composed, then opens, never
+reading the character before the caret (`magicKeyWants` asks only for the selection and where it is) and never putting
+the trigger character into the field; with a panel open it is consumed, and a selection still being read goes on being
+read, so holding the combination changes nothing. In a password field it goes to the app, as the character does.
+
+What is before a run of characters typed straight in (`LastTyped.beforeRun`: what the magic key and `.` `,` `:` go by
+should ⌫ take the whole run out again) is never read with a key. Where the run's first key didn't tell it, the session
+asks for it once that key is answered (`readBeforeRun`, as `readPasswordField` is asked): the shell reads the two
+characters before the caret off the main thread (the run's first one is in the field by then) and hands them back with
+`SessionEvent.beforeRun` (nil: not read). Only in a field told to be no password field, never during secure input, in a
+terminal or a password manager, nor where the field may still be behind an earlier ⌫. An answer that comes after the
+field's next key is dropped; without one the keys do what they did before it was read.
+
+A page can take the text out of its field by itself (a chat that has just sent the message), and the field then goes on
+telling the old text before the caret. In an app of that kind (`SessionServices.emptiedUnseen`: browsers and Electron
+apps) the session asks after Return, after a click and at the focus (`readCaretOffset`), and the shell answers with
+`SessionEvent.caretOffset`: 0 when the field is empty now, nil when it is not, and it may answer more than once. The magic
+key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used.
+
+Such an app may give no answer at all (Chrome with its accessibility tree off), so the session also remembers what a
+Return may have sent (`InputSession+SentText.swift`): the last character and where the caret was. While the field still
+tells that same character at that same place, the text is taken as sent and the magic key opens its list. ← → ⌫ and Esc
+keep the memory as long as the field still tells the sent text; any other key ends it, ↑ and ↓ only in the same app. An
+answer of nil or more than 0 ends it too, so a shell sends one only when it has really read the field: nil because
+nothing could be read turns this off. For it `fieldWants` asks for `.selectedRange` and `.beforeCaret` on Return, and
+while something is remembered on ← → ⌫ and Esc, and for `.selectedRange` on the other keys; never in a password field
+or during secure input. It asks for `.selectedRange` on an Option key as well, while `@reply` is being written.
 
 `FieldInfo` comes with the focus: the app (its own settings: `AppProfile`), whether it's a terminal (it runs every line
 it is given and pastes on ⌘V itself), whether it's a password field. Once the shell has said what it says of the focus
@@ -93,6 +128,65 @@ composer has a key, Tab takes the suggestion (`commit`) and Esc takes it down; a
 its start. What is kept across fields and launches (the suggestions, what is learned per app, the counts) is
 `SessionServices.autocomplete` (`AutocompleteStore`); the time it goes by, `SessionServices.uptime`. The shell draws the
 suggestion and reads the field; the Windows engine, which doesn't run the session yet, has neither.
+
+In a chat app a request may carry the last messages above the field. The shell gives them with
+`SessionServices.recentMessages`: called on the main thread with the app, it answers at once, with a reader
+(`Autocomplete.MessagesReader`) or nil for an app it can't read without waking it (the default: no messages anywhere).
+The session runs a reader only when a request is about to go, never for a key, a kept suggestion, an inline answer
+or a reminder's offer. It may ask whether there is one on a key too, to know which kept suggestions fit, so giving it
+must be cheap and read nothing. It asks only where `autocompleteMessagesReader` allows it: the autocomplete switch on, a cloud
+provider, a chat app that tells its fields, `Config.agentPageContext` on, a field told to be no password field, no
+secure input, no click or scroll in the last second. A key that only the app saw (`keyPressedWithin`, more than 0.05 s
+after the session's last key) may have changed the chat or the text: then nothing is asked for at all.
+`SessionTasks.autocomplete` runs the reader off the main thread and waits for it for `Autocomplete.messagesWait` (0.3 s)
+at most; then the request goes without messages and a later answer is thrown away.
+
+What a reader does, in any shell:
+
+- It returns whole messages, oldest first, `Autocomplete.messagesRead` (700) characters at most, each with its `speaker`
+  where the app shows the sides (`.me`, `.them`), else `.unknown`; `time` stays nil. Only rows of the chat the field is in;
+  a message it couldn't read to its end is left out, except one longer than the limit, which keeps its end.
+- It asks `stopped()` before each call to the system and ends once it is true: a key, another field, a password field or
+  the end of the wait set it. It ends by itself after `Autocomplete.messagesBudget` (0.2 s), and no single call may take
+  long: Core can stop waiting for a reader, but it can't end one.
+- It returns nothing when a key or a mouse button was used since it was made, or when it isn't sure of the field.
+- It only reads: it wakes nothing, sets nothing, moves no focus, and logs no text.
+
+Core does the rest (`Autocomplete.outgoing`): the settings are checked again (with Amazon Bedrock after the wait for the
+credentials), the user's own messages are found by "Your name", the messages go through `Egress.check` in one call with
+the text around the caret, and the newest whole ones that fit in `Autocomplete.messagesSent` (600) characters are sent
+as data in a `<conversation>` block. They live only in the request's task: never in the session, `AutocompleteStore`, a
+file or the log, which gets their count, their length and the time. Without messages the request is the one of any other
+app. An answer that repeats a message or brings a link shows nothing. Where messages can go along
+(`autocompleteTakesMessages`), no suggestion is kept for later and no kept one is shown; only one that Esc took down is
+remembered. In every app, an answer isn't shown when the user clicked, scrolled or pressed a key since it was asked for
+(`buttonUsedWithin`, `pointerUsedWithin`, `keyPressedWithin`: a shell gives the last one too, for shortcuts the session
+never sees).
+
+A switch that turns autocomplete on says what goes and where: `Autocomplete.Words.destination`, or `destinationLines`, one
+line for each sentence, where only one line fits.
+
+Inline answers (`InlineAnswer`, InlineAnswer/, `InputSession+InlineAnswer.swift`) come first where autocomplete is on, with
+no AI needed: a sum after its `=`, a day, a time in another zone, a measure or a Unix time that ends the caret's line gets
+its answer as the same `ghost`, on the key that completes it, and nothing is asked for that text. They go by the text the
+key's `FieldContext` told (`inlineAnswerWants` asks for `text` only with a key that would complete one), else by what the
+last read knew; where neither tells it (a composition put in), the field is read at once (`readField`), not after the
+pause. Any key but Tab takes an answer down. A kind not taken 10 times in a row in an app stops there
+(`Autocomplete.Learning.answersNotTaken`); none of it is in the counts. The time zone and region are the system's
+(`SessionServices.inlineAnswerPlace`), the time `Platform.current.clock`'s. Each kind is a `Finder` in
+`InlineAnswer.finders`, its units, zones and phrases rows of a table. Where the system answers sums in the field itself
+(`SessionServices.systemAnswersSums`: macOS in its own text fields), none is shown and nothing is asked: two answers at one
+place replaced the sum.
+
+A promise with a time (`PromiseReminder`, PromiseReminder/, `InputSession+Promise.swift`) offers a reminder in the same
+places, after inline answers and before a request: 0.6 s after the last key, or at once on closing punctuation. It comes
+as `.offer(SessionOffer)`, not as a `ghost`: its `text` is a label for the shell to draw apart from the sentence, never
+text to insert. Tab adds the reminder (`SessionServices.addReminder`) and leaves the text as it is; any other key takes
+the label down. Offers not taken 5 times in a row in an app stop there (`Autocomplete.Learning.promisesInARow`). What
+counts as a promise is told by word lists, one `PromiseLanguage` for each language.
+
+Rules made for a language act only on a line in it (`TextLanguage`): a line with kana or Hangul gets sums and Unix times,
+which have no language, and no date, zone, unit or reminder.
 
 ## Suggestions
 
@@ -140,12 +234,18 @@ two. What is structure is data, for each shell to lay out and draw its own way:
 | `status` | `none`, `loading`, `hint`, `list` (a hint and its items), `error` | under the rows; a list's items after "· " |
 | `candidates`, `candidatesHighlighted` | the pinyin candidates on one line while they are composed with rows that aren't them (one @'s, after the magic key; the results, or a conversation, a follow-up is typed after), and the one highlighted on it (what Space picks; ← → move it, the line a row in either layout) | on the side nearest the caret, the rows on the far side: below the caret at the top, under the input line (the header still just above the rows); above it under the rows and the status, just above the footer; as small as the header; pills, the highlighted one tinted |
 | `footer`, `detail` | what the keys do; on its right the page, the time a result took, a notice | |
+| `showsSettings` | the command panel's way to the settings, never a row | a small gear at the right end of the footer line |
 
 A click on a row: the shell sends `.pick` with the row's index, and the session picks its `choice` (what
 `Composer.pickClicked` takes: the row's own index, a conversation's answer by its round, none for its question; while a
 follow-up's pinyin is composed after results, the result, not a candidate). A click on one of `handoff`'s choices: the
 shell sends `.handoff` with its place (one-based), and the session goes on there as its shortcut does
-(`Composer.handOff(digit:)`).
+(`Composer.handOff(digit:)`). A click on the gear: the shell sends `.openSettings`, and the session does what the settings
+command does; a sentence typed after the magic key (it has a space, or more than 8 characters) goes into the field as
+typed first, as Esc leaves it, when nothing is selected. That has to be known: the app told with the magic key an empty
+selection (a terminal needs none), only blanks, or the range 0..<1 (the line end of an empty box in Slack), and a read
+after the key, which the click waits for, found nothing or only blanks; after an empty selection the read must not have
+been ended by another key either. Otherwise nothing goes in.
 
 An icon (`IconToken`) is a `color` and one `glyph`: `.builtin`, one of the core's own icons named for what it stands
 for (`IconToken.Builtin`: its names are the list a shell maps to its icon set; `appleSymbol` is each one's SF Symbol),

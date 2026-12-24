@@ -3,30 +3,22 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for the page scope (0.7.7/page-scope), see FrontContextPageScopeRig.swift: a dialog around the box
-// (C13), taken whole, never the page behind it; web areas (C15): the page's own with nothing found, a frame's.
-
 struct FrontContextPageScopeDialogFrameAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopeDialogFrameAcceptanceTests
 
-    // MARK: - C13: a dialog
-
-    /// A compose window over the inbox and a thread.
     static func composeOverMail() -> PageNode {
         Rig.mailApp(conversation: {
             Rig.conversation($0, form: { Rig.replyForm($0, box: { Rig.box($0, focused: false) }) })
         }, overlay: { [.group([Rig.compose($0)])] })
     }
 
-    /// The dialog only, the box's own pane (under 200 before the box in it).
     @Test func c13_aComposeWindowSendsTheDialogNotTheMailBehindIt() {
         Rig.expectScoped(Self.composeOverMail(), holds: ["Dialogword", "team@example.com", "Hi all,"],
                          not: Rig.notTheThread + [Rig.subject] + (1...4).map(Rig.body), chip: .pane, node: "dialog",
                          "a compose window over the inbox and a thread")
     }
 
-    /// The page behind adds only a line of plain text (no landmark, no table): still never sent.
     @Test func c13_neverThePageBehindEvenWhenItAddsLittle() {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300)
         let page = Rig.web([.group([behind.text("Behindword Inbox (3 unread)"), .group([Rig.compose(front)])])])
@@ -34,20 +26,17 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          "a dialog over a plain page")
     }
 
-    /// A reply window quoting three messages before its box, over a page adding a line.
     static func replyWindowPage() -> PageNode {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300)
         let dialog = Rig.compose(front, thread: { [.group(Rig.messages(3, $0, body: 140))] })
         return Rig.web([.group([behind.text("Behindword Inbox (3 unread)"), .group([dialog])])])
     }
 
-    /// 200 or more before the box, a thread; never the page behind.
     @Test func c13_aDialogWithAThreadNeverSendsThePageBehind() {
         Rig.expectScoped(Self.replyWindowPage(), holds: ["Dialogword", "Hi all,"] + (1...3).map(Rig.body), not: ["Behindword"], chip: .thread,
                          node: "dialog", "a dialog with a thread")
     }
 
-    /// A share dialog over a page: its heading, `beside` (a pane, a list), then the message box under a label.
     static func shareDialogPage(_ beside: (PageColumn) -> PageNode) -> PageNode {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300), side = PageColumn(x: 1000, y: 300)
         let dialog = PageNode.landmark("AXApplicationDialog", label: "Share", id: "dialog", [
@@ -58,8 +47,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
         return Rig.web([.group([behind.text("Behindword Project notes"), .group([dialog])])])
     }
 
-    /// A pane inside the dialog, beside the box's branch, is left out; its text doesn't count toward the 200 (250 in it):
-    /// the box's own pane.
     @Test(arguments: ["AXLandmarkComplementary", "AXTabPanel"])
     func c13_aPaneInsideTheDialogIsLeftOut(subrole: String) {
         let page = Self.shareDialogPage { .landmark(subrole, label: "Recent", [$0.text(about("Dialogside recent people", 250))]) }
@@ -67,15 +54,12 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          chip: .pane, node: "dialog", "a dialog with a \(subrole) beside the box")
     }
 
-    /// A navigation list inside the dialog (people as links) is cut, and narrows nothing: the dialog.
     @Test func c13_aNavigationListInsideTheDialogIsCutAndNarrowsNothing() {
         let page = Self.shareDialogPage { column in column.links((1...8).map { "Dialogside\(two($0)) Person" }) }
         Rig.expectScoped(page, holds: ["Dialogword", "Add a message", "Have a look"], not: ["Behindword", "Dialogside"],
                          chip: .pane, node: "dialog", "a dialog with a navigation list beside the box")
     }
 
-    /// A list of other things before a branch with a heading of its own, inside the dialog: anywhere else the branch
-    /// would be the scope (C18); in a dialog no list narrows it: the dialog, the list in it (no pane: not navigation).
     @Test func c13_aListInsideTheDialogNarrowsNothing() {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300)
         let dialog = PageNode.landmark("AXApplicationDialog", label: "New chat", id: "dialog", [
@@ -90,7 +74,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          chip: .pane, node: "dialog", "a dialog with a list before a branch with a heading")
     }
 
-    /// A dialog inside a dialog: the nearest.
     @Test func c13_theNearestDialogIsTaken() {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300)
         let page = Rig.web([.group([behind.text("Behindword Project notes"), .landmark("AXApplicationDialog", [
@@ -101,8 +84,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          "a compose dialog inside a settings dialog")
     }
 
-    /// A frame between the dialog and the box: the dialog's rule doesn't apply; the frame is reached with no pane and no
-    /// thread (C15): the frame, never the dialog's text around it.
     @Test func c13_c15_aFrameBetweenTheDialogAndTheBoxSendsTheFrame() {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300), inner = PageColumn(x: 500, y: 600)
         let page = Rig.web([.group([behind.text("Behindword Project notes"), .landmark("AXApplicationDialog", [
@@ -115,7 +96,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          "a frame in a dialog")
     }
 
-    /// A thread inside a dialog, the dialog adding only its heading, the page behind it only a label: the dialog.
     @Test func c13_aThreadInADialogTakesTheDialog() {
         let behind = PageColumn(x: 0), front = PageColumn(x: 500, y: 300)
         let dialog = PageNode.landmark("AXApplicationDialog", label: "Reply", id: "dialog", [
@@ -131,9 +111,7 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
 
     struct DialogCase: Sendable, CustomTestStringConvertible {
         var name: String
-        /// Sent: the dialog's own text beside the thread (C13: the dialog whole; D20: a wrapper's own heading).
         var holds: [String]
-        /// Never sent: the page behind, a pane in the dialog.
         var not: [String]
         var beside: @Sendable (PageColumn) -> PageNode
         var testDescription: String { name }
@@ -162,17 +140,12 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
         return Rig.web([.group([behind.text("Behindword Inbox (3 unread)"), .group([dialog])])])
     }
 
-    /// A thread inside a dialog whose other content would stop the climb below the dialog anywhere else: the dialog
-    /// whole, its panes cut, never the page behind (C13).
     @Test(arguments: dialogsAroundAThread)
     func c13_aThreadInADialogTakesTheDialogWhole(_ item: DialogCase) {
         Rig.expectScoped(Self.dialogAroundAThread(item), holds: [Rig.draft, "Replyword"] + (1...3).map(Rig.body) + item.holds,
                          not: item.not, chip: .thread, node: "dialog", item.name)
     }
 
-    // MARK: - C15: web areas
-
-    /// The page's own web area with no pane beside the branch, no list and no thread: nothing is scoped.
     static let wholePages: [PageScopeCase] = [
         PageScopeCase("a page with no panes and too little text") {
             let column = PageColumn(x: 400)
@@ -201,8 +174,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
         Rig.expectAsBefore(item.page(), first: first, item.name)
     }
 
-    /// A frame 1 px wide around the box is treated as absent: the page's own web area is reached with no pane and no
-    /// thread, the visible page as before.
     @Test func c15_aFrameOnePixelWideIsNoFrame() {
         let column = PageColumn(x: 400), sheet = PageColumn(x: 400, y: 400)
         let page = Rig.web([.group([
@@ -214,7 +185,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
         Rig.expectAsBefore(page, first: ["Formword", "Formintro"], "a frame 1 px wide")
     }
 
-    /// A frame holding 200 or more before the box, with no level inside it adding text of its own: the frame, a thread.
     @Test func c15_aFrameWithTwoHundredBeforeTheBoxIsAThread() {
         let column = PageColumn(x: 300), widget = PageColumn(x: 300, y: 900)
         let page = Rig.web([
@@ -230,8 +200,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          node: "frame", "a frame with 260 characters before its box")
     }
 
-    /// A comment widget in a frame ("frame": a heading, two comments of 60 characters, the box) below an article in the
-    /// page: the widget, never the article, "this pane".
     @Test func c15_aCommentWidgetInAFrameSendsTheFrame() {
         let column = PageColumn(x: 300), widget = PageColumn(x: 300, y: 900)
         let page = Rig.web([
@@ -248,9 +216,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
                          chip: .pane, node: "frame", "a comment widget in a frame")
     }
 
-    /// A document editor whose box is alone in a frame of its own: the box's line alone after the title and the URL,
-    /// "this pane"; the editor's menus, toolbar and ruler outside the frame are not sent. The line (D20): the box's label
-    /// and its value (or the start of it: whether and where the value is clipped the list doesn't say).
     @Test func c15_aDocumentEditorInAFrameOfItsOwnSendsTheBoxsLineAlone() {
         let top = PageColumn(x: 0, y: 50), sheet = PageColumn(x: 300, y: 300)
         let page = Rig.web([
@@ -273,8 +238,6 @@ struct FrontContextPageScopeDialogFrameAcceptanceTests {
         }
     }
 
-    /// A thread found inside a frame never grows past it: neither the page around the frame (a label) nor the frame's
-    /// own level (a web area: C19) is added.
     @Test func c19_aThreadInAFrameNeverGrowsPastTheFrame() {
         let outside = PageColumn(x: 0, y: 50), column = PageColumn(x: 300, y: 300)
         let page = Rig.web([

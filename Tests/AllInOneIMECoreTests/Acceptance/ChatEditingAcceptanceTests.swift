@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for "AI conversation panel: copy and paste like a normal text box (0.7.8)".
-// The provider is represented by Composer.receive; clipboard reads are answered with Composer.pasted.
-// The selection and caret API below is the agreed test seam and is expected to be absent before implementation.
 struct ChatEditingAcceptanceTests {
     private let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
     private let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -37,7 +34,6 @@ struct ChatEditingAcceptanceTests {
         return composer
     }
 
-    /// `@name made up source` asked in `composer`, and answered.
     private func ask(_ name: String = "question", in composer: Composer) {
         _ = composer.handleKeyDown(at)
         type(name, in: composer)
@@ -247,9 +243,8 @@ struct ChatEditingAcceptanceTests {
         let closed = chat()
         type("private draft", in: closed)
         _ = closed.handleKeyDown(escKey)
+        _ = closed.handleKeyDown(escKey)
         #expect(!closed.isQuestionChat)
-        // The next conversation in the same field: nothing of the closed one's line comes back with ⌘Z or ⌘⇧Z. (Was: a
-        // new composer, whose history is empty whatever closing does.)
         ask(in: closed)
         #expect(closed.refineText.isEmpty)
         #expect(closed.handleKeyDown(shortcut("z")).handled && closed.refineText.isEmpty, "\(closed.refineText)")
@@ -266,7 +261,6 @@ struct ChatEditingAcceptanceTests {
         let oldCaret = composer.refineCaret
         _ = composer.handleKeyDown(arrow(VirtualKey.right))
         #expect(engine.input == "nihao" && composer.refineCaret == oldCaret)
-        // R2: → moved along the candidates; R10 converts the highlighted one, as Space does.
         let highlightedWord = engine.candidates()[engine.highlighted]
         let select = composer.handleKeyDown(shortcut("a"))
         #expect(select.handled && engine.input.isEmpty && composer.refineText == highlightedWord)
@@ -306,6 +300,7 @@ struct ChatEditingAcceptanceTests {
         let another = chat()
         type("line", in: another)
         _ = another.handleKeyDown(shortcut("a"))
+        _ = another.handleKeyDown(escKey)
         _ = another.handleKeyDown(escKey)
         _ = another.handleKeyDown(escKey)
         #expect(!another.isQuestionChat)
@@ -383,7 +378,6 @@ struct ChatEditingAcceptanceTests {
             #expect(composer.handleKeyDown(key).handled, "\(key)")
             #expect(composer.chatSelection == nil, "\(key)")
         }
-        // ⌘R removes the selection and then acts as it does today: compare with no selection.
         let plain = chat()
         let plainResponse = plain.handleKeyDown(shortcut("r"))
         let selected = chat()
@@ -394,8 +388,6 @@ struct ChatEditingAcceptanceTests {
         #expect(String(describing: selectedResponse.effects) == String(describing: plainResponse.effects))
         #expect(selected.isQuestionChat == plain.isQuestionChat && selected.phase == plain.phase)
     }
-
-    // MARK: R12 and R13 (added 2026-12-12)
 
     private func deleteKey(_ modifiers: KeyModifiers) -> KeyEvent {
         KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers)
@@ -479,7 +471,6 @@ struct ChatEditingAcceptanceTests {
         #expect(composer.refineText.isEmpty)
         _ = composer.handleKeyDown(shortcut("z"))
         #expect(composer.refineText == "abc def " && composer.refineCaret == 8)
-        // A plain ⌫ run is not merged with a ⌥⌫ before it.
         _ = composer.handleKeyDown(deleteKey(.option))
         _ = composer.handleKeyDown(backspaceKey)
         _ = composer.handleKeyDown(backspaceKey)
@@ -494,7 +485,6 @@ struct ChatEditingAcceptanceTests {
             let response = composer.handleKeyDown(deleteKey(.command))
             #expect(response.handled && composer.isQuestionChat && composer.refineText.isEmpty, "\(name)")
             #expect(response.effects.isEmpty, "\(name)")
-            // Nothing was deleted, so there is nothing to undo.
             #expect(composer.handleKeyDown(shortcut("z")).handled && composer.refineText.isEmpty, "\(name)")
         }
     }
@@ -520,7 +510,6 @@ struct ChatEditingAcceptanceTests {
             #expect(caretIsValid(composer) && composer.refineCaret == composer.refineText.count, "\(label)")
             #expect(panel(composer).input?.caret == composer.refineCaret, "\(label)")
 
-            // ⇧← selects the joined character, ⌘C copies it.
             _ = composer.handleKeyDown(arrow(VirtualKey.left, .shift))
             #expect(caretIsValid(composer) && composer.refineSelection == 1..<2, "\(label)")
             let copy = composer.handleKeyDown(shortcut("c"))
@@ -528,18 +517,15 @@ struct ChatEditingAcceptanceTests {
             _ = composer.handleKeyDown(arrow(VirtualKey.right))
             #expect(caretIsValid(composer) && composer.refineCaret == 2, "\(label)")
 
-            // Typing continues after the joined character.
             _ = composer.handleKeyDown(k("Z"))
             #expect(composer.refineText.hasSuffix("Z") && composer.refineText.count == 3, "\(label)")
             #expect(caretIsValid(composer) && composer.refineCaret == 3, "\(label)")
             _ = composer.handleKeyDown(backspaceKey)
             #expect(composer.refineText == joined && composer.refineCaret == 2, "\(label)")
 
-            // ⌫ removes the joined character as one.
             _ = composer.handleKeyDown(backspaceKey)
             #expect(composer.refineText == "x" && caretIsValid(composer) && composer.refineCaret == 1, "\(label)")
 
-            // The two ⌫ are one undo step (R9): ⌘Z brings both back, the next ⌘Z removes the typed Z.
             _ = composer.handleKeyDown(shortcut("z"))
             #expect(composer.refineText == joined + "Z" && caretIsValid(composer), "\(label)")
             _ = composer.handleKeyDown(shortcut("z"))
@@ -580,7 +566,6 @@ struct ChatEditingAcceptanceTests {
 
     @Test func r13_pasteJoiningTheCharacterAfterTheCaret() {
         let composer = chat()
-        // The line already has text, so the regional indicator is typed into it.
         type("x\u{1F1E6}", in: composer)
         _ = composer.handleKeyDown(arrow(VirtualKey.left))
         #expect(composer.refineCaret == 1)

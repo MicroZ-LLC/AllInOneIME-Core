@@ -3,11 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Settings' Chinese typing as two menus (`TypingWay`, and the Shuangpin scheme below it): the way each scheme types, the
-/// ways' names, and the Shuangpin scheme the store picks for Shuangpin (`SettingsStore.shuangpinScheme`), all kept in the
-/// one `Config.pinyinScheme`.
 struct TypingWayTests {
-    /// A config file of its own in a temporary folder, with `scheme` saved (none: full pinyin).
     func file(_ scheme: PinyinScheme? = nil) throws -> URL {
         let folder = TestScratch.temporary("typing-way-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -25,7 +21,6 @@ struct TypingWayTests {
         #expect(TypingWay(.quick) == .quick)
         #expect(PinyinScheme.shuangpin.allSatisfy { TypingWay($0) == .shuangpin })
         #expect(PinyinScheme.shuangpin.count == 7)
-        // Back to a scheme: Shuangpin's is the one given; each other way has its own.
         for scheme in PinyinScheme.allCases {
             #expect(TypingWay(scheme).scheme(shuangpin: scheme.isShuangpin ? scheme : .xiaohe) == scheme)
         }
@@ -36,7 +31,6 @@ struct TypingWayTests {
         #expect(TypingWay.allCases.map { $0.name(in: "zh-Hans") } == ["全拼", "双拼", "注音", "五笔 86", "速成"])
         #expect(TypingWay.allCases.map { $0.name(in: "zh") } == ["全拼", "双拼", "注音", "五笔 86", "速成"])
         #expect(TypingWay.allCases.map { $0.name(in: "en") } == ["Full pinyin", "Shuangpin", "Zhuyin", "Wubi 86", "Quick (Sucheng)"])
-        // The schemes' own names stay what the flat list (the settings document, the search) has.
         #expect(PinyinScheme.xiaohe.name(in: "zh-Hans") == "双拼 – 小鹤")
     }
 
@@ -50,8 +44,6 @@ struct TypingWayTests {
         }
     }
 
-    /// Shuangpin picks Xiaohe until a scheme is used; after one, that one, also after full pinyin, Zhuyin or Wubi in
-    /// between. Each pick is saved as the scheme, nothing else.
     @Test func shuangpinPicksTheSchemeUsedLast() throws {
         let url = try file()
         let store = SettingsStore(configURL: url)
@@ -73,12 +65,10 @@ struct TypingWayTests {
         #expect(try saved(url) == nil)
         store.setTypingWay(.wubi)
         #expect(try saved(url) == "wubi86")
-        // In memory only: Settings opened again on full pinyin starts at Xiaohe.
         store.setTypingWay(.fullPinyin)
         #expect(SettingsStore(configURL: url).shuangpinScheme == .xiaohe)
     }
 
-    /// The scheme saved when Settings opens is the one remembered; Shuangpin picked again while it is typed keeps it.
     @Test func theSchemeSavedIsRemembered() throws {
         let url = try file(.microsoft)
         let store = SettingsStore(configURL: url)
@@ -92,8 +82,6 @@ struct TypingWayTests {
         #expect(try saved(url) == "double_pinyin_mspy")
     }
 
-    /// A scheme the config leaves by another way (the file changed by the input menu's Settings, sync or by hand, read
-    /// again) is remembered as one picked here is.
     @Test func aSchemeLeftInTheFileIsRemembered() throws {
         let url = try file(.ziguang)
         let store = SettingsStore(configURL: url)
@@ -105,7 +93,6 @@ struct TypingWayTests {
         #expect(try saved(url) == "double_pinyin_ziguang")
     }
 
-    /// Zhuyin picked as a way still picks Taiwan's characters for one who never picked any (`setPinyinScheme`'s rule).
     @Test func zhuyinAsAWayFollowsTheSchemesRules() throws {
         let url = try file()
         let store = SettingsStore(configURL: url)

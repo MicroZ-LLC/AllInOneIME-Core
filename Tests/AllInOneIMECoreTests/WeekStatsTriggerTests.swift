@@ -3,12 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Written from the spec by a separate agent (AGENTS.md rules 11, 20). Reproduces a bug seen on the owner's iMac
-// (release candidate 0.7.8, aio-notes/layout078/LAYOUT-REVIEW.md issue 3): with the magic key `~`
-// (`Config.commandTrigger`, which the session puts in `UIText.commandTrigger`), Settings → This Week still named the
-// commands "@question", "@reply", showed "@sig" in the hide-names note and said "Type @ at the start…". Spec: the
-// week's presentation (`WeekStats.Snapshot.shareCommands`, `WeekStatsText`: names, the hide-names example, the hint,
-// the spoken card) writes the trigger in use, never "@" in its place; the stored ids and counts stay as they are.
 @Suite(.serialized)
 struct WeekStatsTriggerTests {
     static func snapshot(own: Bool = true) -> WeekStats.Snapshot {
@@ -23,7 +17,6 @@ struct WeekStatsTriggerTests {
         return stats.snapshot(for: .current)
     }
 
-    /// `body` with the magic key `trigger`, as a session with that config sets it.
     func with<T>(_ trigger: String, _ body: () throws -> T) rethrows -> T {
         try UIText.$scopedCommandTrigger.withValue(trigger, operation: body)
     }
@@ -72,8 +65,6 @@ struct WeekStatsTriggerTests {
         }
     }
 
-    // MARK: - Pinned: the default trigger, as before
-
     @Test func theDefaultTriggerStillSaysAt() {
         with("@") {
             let snapshot = Self.snapshot()
@@ -81,7 +72,7 @@ struct WeekStatsTriggerTests {
             #expect(names.contains("@question") && names.contains("@sig"), "\(names)")
             #expect(WeekStatsText(snapshot, language: "en").hideNamesNote.contains("@sig"))
             let hint = WeekStatsText(Self.snapshot(own: false), language: "en").commandHint
-            #expect(hint == "Type @ at the start of a text field to see every command", "\(String(describing: hint))")
+            #expect(hint == "Type @ at the start of a line to see every command", "\(String(describing: hint))")
         }
     }
 }

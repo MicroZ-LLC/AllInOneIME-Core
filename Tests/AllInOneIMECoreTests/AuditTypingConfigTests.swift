@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Regression tests for typing, config patching, and KeySync read-migration fixes.
 struct AuditTypingConfigTests {
     private final class RecordingEngine: PinyinEngine {
         let base = FakeEngine()
@@ -32,12 +31,10 @@ struct AuditTypingConfigTests {
         _ = engine.processKey(Int32(UInt8(ascii: "o")), mask: 0)
         #expect(engine.snapshot().candidates.map { $0.text } == ["我", "World", "握"])
 
-        // Digit '3' (after replacement at 1) maps to base's '2'.
         rec.receivedKeycodes.removeAll()
         _ = engine.processKey(0x33, mask: 0)
         #expect(rec.receivedKeycodes == [0x32])
 
-        // Out-of-range digit '7' (0x37) passes through untouched rather than becoming '6' (0x36).
         engine.clearComposition()
         _ = engine.processKey(Int32(UInt8(ascii: "w")), mask: 0)
         _ = engine.processKey(Int32(UInt8(ascii: "o")), mask: 0)
@@ -46,14 +43,11 @@ struct AuditTypingConfigTests {
         #expect(rec.receivedKeycodes == [0x37])
     }
 
-    /// Defensive check: text the member scan accepts but JSON doesn't (`tru`) is never returned patched; nil has the
-    /// caller write the file whole.
     @Test func jsonFileTextPatchedDefensivelyReturnsNilRatherThanInvalidJSON() {
         let input = #"{"a" : tru, "b" : 1}"#
         #expect(JSONFileText.patched(input, setting: ["b": .number(2)], keys: ["b"]) == nil)
     }
 
-    /// Pauses a keychain write once armed until released, so a concurrent Remove… can race with it.
     private final class WriteGate: @unchecked Sendable {
         let reached = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         private let armed = Locked(initialState: false)
@@ -99,7 +93,6 @@ struct AuditTypingConfigTests {
         #expect(synced.read("anthropic") == nil)
         #expect(replaced.read("anthropic") == nil)
 
-        // turnOff() called while login.read is waiting must not upload to synced or delete from login.
         var login2 = APIKeys.Keychain.inMemory()
         login2.kind = .legacy
         var synced2 = APIKeys.Keychain.inMemory()
@@ -144,7 +137,6 @@ struct AuditTypingConfigTests {
         let readDone = Self.onThread { _ = stores.store.read("anthropic") }
         try #require(gate.reached.wait(timeout: .now() + 10) == .success)
 
-        // Remove… while the lazy move is paused in setAside: must return without waiting and win over the move.
         let removeDone = Self.onThread { _ = stores.store.delete("anthropic") }
         #expect(removeDone.wait(timeout: .now() + 2) == .success)
 
@@ -172,7 +164,6 @@ struct AuditTypingConfigTests {
         let readDone = Self.onThread { _ = stores.store.read("openai") }
         try #require(gate.reached.wait(timeout: .now() + 10) == .success)
 
-        // Remove… while the lazy move is paused in synced.adding: must return without waiting and leave all stores empty.
         let removeDone = Self.onThread { _ = stores.store.delete("openai") }
         #expect(removeDone.wait(timeout: .now() + 2) == .success)
 
@@ -200,7 +191,6 @@ struct AuditTypingConfigTests {
         let readDone = Self.onThread { _ = stores.store.read("openai") }
         try #require(gate.reached.wait(timeout: .now() + 10) == .success)
 
-        // Remove… completes while key sync is still on, then key sync is turned off before synced.adding resumes.
         let removeDone = Self.onThread { _ = stores.store.delete("openai") }
         #expect(removeDone.wait(timeout: .now() + 2) == .success)
         stores.turnOff()

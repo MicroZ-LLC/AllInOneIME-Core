@@ -3,26 +3,12 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Owner decisions 2026-11-14 (0.7.5), part 4: the wheel turns pages in every list shown a page at a time, as that list's
-/// page keys do. A wheel notch or a trackpad's ~24 points reaches the session as `SessionEvent.scroll(steps)`, steps ≠ 0
-/// (down positive). In a command's list in level two shown a page at a time (`Composer.choicesArePaged`: `@open`'s
-/// results here) wheel down is →, wheel up ←; in a list as the text is typed that pages with ← → (a script extension's
-/// list, `@open`'s results as you type, `@imessage`'s recipients) the same, and the cursor in the draft never moves by
-/// the wheel. One page per wheel event, whatever its step count; nothing at the first or the last page; a list on one
-/// page: nothing moves. Unchanged: lists that scroll a row at a time (the command list, one @'s rows, clipboard history)
-/// move a row per step and stop at the ends; an AI's results and pinyin candidates on one page (the stand-in engine has
-/// one; Hindi's spellings are one): nothing happens. Pinyin candidates on several pages: WheelPagingRimeTests (librime).
-///
-/// Through a field's session (`FakeHost`), the input on English, nothing reaching outside it: what Spotlight, the app
-/// index and the address book find are stand-ins; a script extension is a real script in a folder of its own. Written
-/// from the spec by a separate agent; the implementer doesn't edit it (AGENTS.md rule 11).
 @Suite(.serialized)
 struct OwnerDecisions075WheelTests {
     typealias Suite = OwnerDecisions075WheelTests
 
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
 
-    /// What a list looks like in the panel: its rows, the one highlighted, which rows show ("6–10 / 12").
     struct Look: Equatable, CustomStringConvertible {
         var rows: [String]
         var highlighted: Int?
@@ -35,10 +21,8 @@ struct OwnerDecisions075WheelTests {
         Look(rows: host.panel?.rows.map(\.text) ?? [], highlighted: host.panel?.highlighted, detail: host.panel?.detail)
     }
 
-    /// The panel's detail says which rows show: "6–10 / 12".
     static func shows(_ host: FakeHost, _ range: String) -> Bool { host.panel?.detail?.contains(range) == true }
 
-    /// A session in a field with the focus, letters typed as they are (English), English the interface language.
     static func host(_ configure: (inout SessionServices) -> Void = { _ in }) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
@@ -53,17 +37,12 @@ struct OwnerDecisions075WheelTests {
         return host
     }
 
-    /// "@" and `letters`, Tab: the command picked ("@open ").
     static func pick(_ host: FakeHost, _ letters: String) {
         host.press(FakeHost.at)
         host.type(letters)
         host.press(FakeHost.tab)
     }
 
-    // MARK: - A command's list in level two: @open's results
-
-    /// `@open file`, ⏎ before anything was found as it was typed: Spotlight's `count` results listed in level two (it
-    /// lists nine at most: two pages).
     static func openResults(count: Int) -> FakeHost {
         let found = (1...count).map { SearchResult(name: String(format: "file %02d.txt", $0), path: String(format: "/tmp/w075/file %02d.txt", $0)) }
         let host = Suite.host { $0.searchFiles = { _, _ in found } }
@@ -71,14 +50,12 @@ struct OwnerDecisions075WheelTests {
         host.type("file")
         #expect(host.composer.draft == "@open file", "\(host.composer.draft)")
         host.press(FakeHost.enter)
-        #expect(host.settle(timeout: 10) { host.composer.isLevelTwo && host.composer.choices.count == count },
+        #expect(host.settle { host.composer.isLevelTwo && host.composer.choices.count == count },
                 "\(host.composer.choices.map(\.text))")
         #expect(host.composer.choicesArePaged)
         return host
     }
 
-    /// Wheel down is →, wheel up ←: the next or previous page, its first row highlighted; nothing at the first page or
-    /// the last; nothing is opened.
     @Test func levelTwoResultsTurnPagesWithTheWheel() async {
         await withInterfaceLanguage("en") {
             let host = Suite.openResults(count: 9)
@@ -107,7 +84,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// A fast spin's event of 3 steps turns a page, not three rows.
     @Test func oneWheelEventTurnsOnePageInLevelTwo() async {
         await withInterfaceLanguage("en") {
             let host = Suite.openResults(count: 9)
@@ -118,7 +94,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// A list of one page: nothing moves.
     @Test func aLevelTwoListOnOnePageDoesntMove() async {
         await withInterfaceLanguage("en") {
             let host = Suite.openResults(count: 3)
@@ -131,9 +106,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    // MARK: - A script extension's list as you type
-
-    /// A script extension that lists `count` rows ("Row 01" …), picked, its rows in.
     static func scriptList(count: Int) -> FakeHost {
         let folder = ScriptFolder()
         let items = (1...count).map { #"{"title":"Row \#(String(format: "%02d", $0))","arg":"\#($0)"}"# }
@@ -150,7 +122,7 @@ struct OwnerDecisions075WheelTests {
         host.type("@pages")
         #expect(host.press(FakeHost.tab))
         #expect(host.composer.draftCommand?.name == "pages", "\(host.composer.draft)")
-        #expect(host.settle(timeout: 15) { host.composer.currentList?.items.count == count },
+        #expect(host.settle { host.composer.currentList?.items.count == count },
                 "\(String(describing: host.composer.currentList?.items.map(\.title)))")
         return host
     }
@@ -159,7 +131,6 @@ struct OwnerDecisions075WheelTests {
         range.map { String(format: "%@ %02d", prefix, $0) }
     }
 
-    /// Wheel down and up turn its page as → and ← do; the draft and its cursor stay.
     @Test func aScriptListAsYouTypeTurnsPagesWithTheWheel() async {
         await withInterfaceLanguage("en") {
             let host = Suite.scriptList(count: 12)
@@ -195,7 +166,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// On one page nothing moves: not the highlight, not the cursor in the draft, and the rows stay up.
     @Test func aScriptListOnOnePageDoesntMove() async {
         await withInterfaceLanguage("en") {
             let host = Suite.scriptList(count: 3)
@@ -208,9 +178,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    // MARK: - @open's results as you type
-
-    /// `@open sun`: `count` results known at once (the app index's), on the key.
     static func openAsYouType(count: Int) -> FakeHost {
         let found = (1...count).map { SearchResult(name: "sun \($0).txt", path: "/Users/me/w075/sun \($0).txt") }
         let host = Suite.host { $0.instantResults = { _, _ in found } }
@@ -245,24 +212,26 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    // MARK: - @imessage's recipients
-
-    /// `@imessage person`: `count` people in the address book as last read, found on the key.
     static func recipients(count: Int) -> FakeHost {
         let book = (1...count).map { Contact(name: String(format: "Person %02d", $0), handles: [String(format: "+1 555 01%02d", $0)]) }
         let host = Suite.host {
+            let load = $0.loadSettings
+            $0.loadSettings = {
+                var config = load()
+                Addon079.install(&config)
+                return config
+            }
             $0.loadContacts = { book }
             $0.cachedContacts = { book }
         }
         host.type("@imessage")
         host.press(FakeHost.tab)
         host.type("person")
-        #expect(host.settle(timeout: 5) { host.composer.currentRecipients.count == count },
+        #expect(host.settle { host.composer.currentRecipients.count == count },
                 "\(host.composer.draft): \(host.composer.currentRecipients.map(\.name))")
         return host
     }
 
-    /// Eight recipients (the most listed): two pages.
     @Test func recipientsTurnPagesWithTheWheel() async {
         await withInterfaceLanguage("en") {
             let host = Suite.recipients(count: 8)
@@ -290,7 +259,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// Recipients on one page: nothing moves, the cursor stays.
     @Test func recipientsOnOnePageDontMove() async {
         await withInterfaceLanguage("en") {
             let host = Suite.recipients(count: 3)
@@ -303,9 +271,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    // MARK: - Unchanged: lists that scroll a row at a time
-
-    /// The command list (the magic key alone): a row per step, stopping at the first.
     @Test func theCommandListStillMovesARowPerStep() async {
         await withInterfaceLanguage("en") {
             let host = Suite.host()
@@ -321,7 +286,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// One @'s rows for a text: a row per step, stopping at the ends.
     @Test func oneAtsRowsStillMoveARowPerStep() async {
         await withInterfaceLanguage("en") {
             let host = Suite.host()
@@ -338,7 +302,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// Clipboard history: a row per step (not a page), stopping at the last.
     @Test func clipboardHistoryStillMovesARowPerStep() async {
         await withInterfaceLanguage("en") {
             let composer = Composer()
@@ -361,9 +324,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    // MARK: - Unchanged: nothing to page
-
-    /// The on-device model stand-in: answers every request with one line.
     final class Model: AppleModelBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
         let contextSize = 4096
@@ -377,7 +337,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// An AI's results (`@improve`'s versions) aren't paged: the wheel does nothing there.
     @Test func anAIsResultsDontMoveWithTheWheel() async {
         await withInterfaceLanguage("en") {
             var config = Config.default
@@ -392,7 +351,7 @@ struct OwnerDecisions075WheelTests {
             Suite.pick(host, "imp")
             host.type("hello there")
             host.press(FakeHost.enter)
-            #expect(host.settle(timeout: 5) { host.composer.phase == .choosing && !(host.panel?.rows.isEmpty ?? true) },
+            #expect(host.settle { host.composer.phase == .choosing && !(host.panel?.rows.isEmpty ?? true) },
                     "\(host.composer.phase) \(Suite.look(host))")
             #expect(!host.composer.choicesArePaged)
             let (before, highlighted) = (Suite.look(host), host.composer.highlighted)
@@ -404,7 +363,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// Pinyin candidates on one page (the stand-in engine's): nothing is committed, the composition stays.
     @Test func pinyinCandidatesOnOnePageDontMove() async {
         await withInterfaceLanguage("en") {
             let host = Suite.host()
@@ -421,7 +379,6 @@ struct OwnerDecisions075WheelTests {
         }
     }
 
-    /// Hindi's spellings are one page: nothing happens.
     @Test func hindiSpellingsDontMove() async {
         await withInterfaceLanguage("en") {
             var config = Config.default

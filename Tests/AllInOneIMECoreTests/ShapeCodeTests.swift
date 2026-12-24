@@ -3,19 +3,14 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Shape codes (`ShapeCode`): the setting read, a schema's filters, the patch's lines, and the patch writer putting them in
-/// each pinyin schema's patch, never Zhuyin's. librime on rime-ice's schemas and the real tables: `ShapeCodeRimeTests` in
-/// the shell's Rime tests.
 struct ShapeCodeTests {
     @Test func theSettingNamesATableTheAppCarriesOrIsOff() {
         #expect(ShapeCode.allCases.map(\.rawValue) == ["moqi", "flypy", "wubi86", "cangjie"])
         #expect(ShapeCode.allCases.map(\.table) == ["moqi_aux_code", "flypy_full", "wubi86-code", "cangjie5_quick_code"])
-        // 自然码's table isn't carried (its license), and a later version's table is off here too.
         for off in [nil, "", "off", "ziranma", "zhengma"] { #expect(ShapeCode(setting: off) == nil, "\(off ?? "nil")") }
         #expect(ShapeCode(setting: "wubi86") == .wubi86)
     }
 
-    /// As much of rime-ice's schema as the patch reads: its filters, rime-ice's own on "`" among them.
     static let schema = """
         schema:
           schema_id: rime_ice
@@ -36,8 +31,6 @@ struct ShapeCodeTests {
         #expect(ShapeCode.filters(ofSchema: "schema:\n  schema_id: bopomofo\n").isEmpty)
     }
 
-    /// A shared data folder with the filter's script (unless `script` is false), the `tables` in `aux_code/`, and the
-    /// schemas: rime-ice's, Microsoft Shuangpin's (the same filters) and Zhuyin's (none of them).
     private func shared(tables: [ShapeCode], script: Bool = true) throws -> URL {
         let shared = TestScratch.temporary("shape-code-\(UUID().uuidString)").appendingPathComponent("shared")
         let fm = FileManager.default
@@ -61,11 +54,9 @@ struct ShapeCodeTests {
         #expect(patch.contains("  engine/filters/@2: lua_filter@*aux_code\n"), "\(patch)")
         #expect(patch.contains("  aux_code/dictionary: moqi_aux_code\n  aux_code/learn_trigger: \"`\"\n"), "\(patch)")
         #expect(!patch.contains("no_learn_trigger") && !patch.contains("update"), "\(patch)")
-        // A schema without rime-ice's filter on "`": after the others.
         let other = Self.schema.replacingOccurrences(of: "    - lua_filter@*search@radical_pinyin\n", with: "")
         #expect(ShapeCode.moqi.patch(schema: other, sharedData: shared, characters: .simplified)?
             .contains("  engine/filters/@next: lua_filter@*aux_code\n") == true)
-        // Without its table, or without the script: nothing (typing stays as it was).
         #expect(ShapeCode.cangjie.patch(schema: Self.schema, sharedData: shared, characters: .simplified) == nil)
         let noScript = try self.shared(tables: [.moqi], script: false)
         defer { try? FileManager.default.removeItem(at: noScript.deletingLastPathComponent()) }
@@ -87,15 +78,12 @@ struct ShapeCodeTests {
             #expect(text.hasPrefix(FuzzyPinyin.marker + "\n"))
             #expect(text.contains("  engine/filters/@2: lua_filter@*aux_code\n  aux_code/dictionary: wubi86-code\n"), "\(id): \(text)")
         }
-        // The same again: nothing to deploy; another table: written.
         #expect(try apply(.wubi86, .microsoft) == .unchanged)
         #expect(try apply(.cangjie, .microsoft) == .written)
         #expect(patch("double_pinyin_mspy")?.contains("aux_code/dictionary: cangjie5_quick_code") == true)
-        // Zhuyin: its patch has none of it, full pinyin's still has.
         #expect(try apply(.cangjie, .zhuyin) == .written)
         #expect(patch("bopomofo").map { !$0.contains("aux_code") } ?? true, "\(patch("bopomofo") ?? "")")
         #expect(patch("rime_ice")?.contains("lua_filter@*aux_code") == true)
-        // Off: gone.
         #expect(try apply(nil, .full) != .unchanged)
         #expect(patch("rime_ice").map { !$0.contains("aux_code") } ?? true)
         #expect(try apply(nil, .full) == .unchanged)

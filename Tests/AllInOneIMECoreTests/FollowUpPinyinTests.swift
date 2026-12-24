@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// A follow-up typed in pinyin after results (the next question of an @question conversation, or of an AI command's, such
-/// as @improve's, since 0.7.8): the panel keeps its rows, the pinyin's candidates on a line of their own as one @'s
-/// (`PanelModel.candidates`); digits and Space pick a candidate, ⏎ / ⇧⏎ / Esc as before, ↑↓ move among the results, a
-/// click picks a result.
 @Suite(MacTerms())
 struct FollowUpPinyinTests {
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -30,7 +26,6 @@ struct FollowUpPinyinTests {
 
     func answer(_ text: String) -> ConversionResult { ConversionResult(versions: [CandidateLine(text)]) }
 
-    /// "@question what is rust" ⏎ and "who made it" ⏎, both answered: two rounds, the latest selected; Chinese input on.
     func conversation(horizontal: Bool = false) throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.remembersQuestions = false
@@ -50,7 +45,6 @@ struct FollowUpPinyinTests {
         return c
     }
 
-    /// "@improve hello" ⏎ with three versions in (its conversation: the versions, then the original); Chinese input on.
     func improved() throws -> Composer {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.setInputMode(.english)
@@ -64,8 +58,6 @@ struct FollowUpPinyinTests {
         toChinese(c)
         return c
     }
-
-    // MARK: - A conversation
 
     @Test func theConversationStaysWithThePinyinOnALineOfItsOwn() throws {
         let c = try conversation()
@@ -81,19 +73,16 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.chat?.title.hasSuffix(" · Round 2") == true)
         #expect(model.candidatesHint == PanelModel.Hint("Space", "picks a word"))
-        // The footer says it all; its keys leave Space to the candidates' line.
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc close")
+        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc clear")
         #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
         #expect(zh.model(for: c).footerHints.hints == [PanelModel.Hint("⏎", "追问"), PanelModel.Hint("⇧⏎", "上屏")])
-        // A digit picks a candidate into the line, not an answer; the line goes on.
         _ = c.handleKeyDown(k("2"))
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
         let picked = en.model(for: c)
         #expect(picked.rows == before.rows && picked.candidates == nil && picked.candidatesHint == nil)
-        #expect(picked.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc close")
+        #expect(picked.footer == "⏎ ask · ⇧⏎ insert · 1–2 pick · Esc clear")
     }
 
-    /// Before any answer, pinyin in the question is the draft's: its candidates are the rows, as in any command's text.
     @Test func noConversationYetTheCandidatesAreTheRows() {
         let c = Composer(engine: FakeEngine(), actionKey: .enter)
         c.remembersQuestions = false
@@ -111,7 +100,6 @@ struct FollowUpPinyinTests {
     @Test func shiftReturnWhileComposingInsertsTheAnswerSelectedAndDropsThePinyin() throws {
         let c = try conversation()
         type("nihao", c)
-        // ↑ moves onto the latest answer, ↑ again the first; the pinyin stays.
         _ = c.handleKeyDown(upKey)
         _ = c.handleKeyDown(upKey)
         #expect(c.refineIsComposing && c.refineLine == "nihao" && en.model(for: c).highlighted == 1)
@@ -125,7 +113,6 @@ struct FollowUpPinyinTests {
         type("nihao", c)
         let run = try #require(started(c.handleKeyDown(enterKey).effects))
         #expect(run.0.turns.last?.instruction == "你好" && !c.engineState.isComposing)
-        // While it's answered the conversation shows, the next question typed meanwhile on its line.
         let answering = en.model(for: c)
         #expect(answering.transcript && answering.status == .loading("Answering…") && answering.candidates == nil)
         type("wo", c)
@@ -134,20 +121,18 @@ struct FollowUpPinyinTests {
         #expect(meanwhile.candidates == "1 我   2 窝" && meanwhile.input?.text == "wo")
     }
 
-    @Test func escWhileComposingCloses() throws {
-        // Owner 2026-11-15: Esc closes the conversation, pinyin and all; ⌫ still takes the pinyin back a letter at a time.
+    @Test func escWhileComposingClearsThenCloses() throws {
         let c = try conversation()
         type("wo", c)
         _ = c.handleKeyDown(spaceKey)
         type("nihao", c)
+        _ = c.handleKeyDown(escKey)
+        #expect(c.isQuestionChat && !c.engineState.isComposing && c.refineText.isEmpty)
         let effects = c.handleKeyDown(escKey).effects
         #expect(effects.contains(.hidePanel) && !c.isLevelTwo && !c.engineState.isComposing && c.refineText.isEmpty)
         #expect(!effects.contains { if case .commit = $0 { return true } else { return false } })
     }
 
-    /// The candidates' layout (in a row or a column) is that of plain typing's candidates: here they are a line of their
-    /// own either way, the conversation a column, ↑↓ moving among its answers (the first ↑ onto the latest) and Space
-    /// picking the first candidate.
     @Test(arguments: [false, true])
     func theCandidatesAreALineInEitherLayout(horizontal: Bool) throws {
         let c = try conversation(horizontal: horizontal)
@@ -168,9 +153,7 @@ struct FollowUpPinyinTests {
     @Test func aClickedRowIsAnAnswerNotACandidate() throws {
         let c = try conversation()
         type("nihao", c)
-        // A right-click on an answer removes no candidate.
         #expect(c.deleteClicked(1).isEmpty && c.removedCandidates.isEmpty && c.engineState.candidates.map(\.text) == ["你好", "拟好"])
-        // A click on the first answer inserts it, the pinyin dropped with the line.
         let effects = c.pickClicked(0)
         #expect(commits(effects) == ["A language."] && !c.engineState.isComposing && c.phase == .idle)
     }
@@ -186,8 +169,6 @@ struct FollowUpPinyinTests {
         #expect(!model.footer.contains("ask"))
     }
 
-    // MARK: - An AI command's conversation
-
     @Test func anAICommandsRowsStayWhileItsPinyinIsComposed() throws {
         let c = try improved()
         let before = en.model(for: c)
@@ -195,9 +176,8 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(model.rows == before.rows && model.highlighted == nil && !model.horizontal)
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.candidates == "1 你好   2 拟好")
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc close")
+        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc clear")
         #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
-        // ↓ moves among the versions; ⇧⏎ inserts the one selected, the pinyin dropped.
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)
         #expect(en.model(for: c).highlighted == 2 && c.refineLine == "nihao")
@@ -218,8 +198,6 @@ struct FollowUpPinyinTests {
         #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
     }
 
-    // MARK: - Through a field's session
-
     private final class CannedModel: AppleModelBackend, @unchecked Sendable {
         let availability = AppleModelAvailability.available
         let contextSize = 4096
@@ -233,8 +211,6 @@ struct FollowUpPinyinTests {
         }
     }
 
-    /// A click on a conversation's answer row while its next question's pinyin is composed inserts that answer (what
-    /// the row shows), a right-click removes nothing.
     @Test func aClickInTheFieldsPanelPicksTheAnswer() async throws {
         try await withInterfaceLanguage("en") {
             var config = Config.default
@@ -253,7 +229,7 @@ struct FollowUpPinyinTests {
             host.press(FakeHost.tab)
             host.type("what is rust")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
+            try #require(host.settle { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
             host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: 100))
             host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: 100.1))
             host.type("nihao")

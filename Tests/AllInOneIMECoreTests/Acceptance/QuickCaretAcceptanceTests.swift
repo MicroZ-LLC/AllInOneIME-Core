@@ -3,33 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// 速成 (Quick) moves its caret as Wubi 86 does (issue #234, owner approved 2026-12-04: "Keys and panel exactly as Wubi
-// (#242/#245/#250)"; AGENTS.md rule 1). Written from that spec by a separate agent; the implementer doesn't edit it
-// (AGENTS.md rule 11). Mirrors WubiCaretAcceptanceTests.
-//
-// A Quick code is letters (a–y as code, z as the data says), never syllables: in a row (the default layout), the
-// highlight on the first candidate of the first page, ← moves the caret one letter back in the code, nothing at its start
-// (the key still taken); → one letter on while the caret is inside the code; the candidates are those for the letters
-// before the caret. → with the caret at the end, and ← → while the candidates are browsed, move the highlight (across
-// pages); the caret isn't drawn while browsing (`Composer.hidesPinyinCaret`) and is again back on the first candidate.
-// ⌘← ⌘→ go to the code's start and end. A click on the panel's line (`Composer.placeCaret(atIndex:)`) puts the caret
-// between letters. In a column ← → turn the page and ↑↓ move. Space and digits pick; Return puts the code in as typed;
-// ⌫, Esc as before; a code with one candidate waits for a pick; no shape codes (a tap of the right ⌥ types no "`", which
-// would start Quick's lookup); at level two, in one @'s text, Hindi and voice: no caret. The panel's line shows the Latin
-// letters typed, as Wubi's (not Rime's radicals 人火).
-//
-// Assumed (the spec's names): `PinyinScheme.quick`, the composer's `pinyinScheme`, "quick5" the schema selected.
-// `QuickCaretEngine` stands in for librime on rime-quick's quick5 schema as the app patches it, moving its caret a letter
-// at a time as librime does there (seen on this Mac with librime 1.16.1: ← → a letter, Home End to either end, the
-// candidates those of the letters before the caret, at either end those of all of them); its line is the letters alone
-// (librime's puts a space between the parts it reads, "of hi": the real librime is in Tests/AllInOneIMERimeTests/
-// Acceptance/QuickCaretRimeAcceptanceTests.swift).
-
-/// A stand-in for librime typing Quick (rime-quick's quick5 table as librime gave it, Hong Kong's characters, cut short;
-/// five candidates a page, as the app shows them).
 private final class QuickCaretEngine: PinyinEngine {
     static let pageSize = 5
-    /// The candidates of each code used here, as librime gave them for quick5 (Hong Kong's characters).
     static let table: [String: [String]] = [
         "o": ["人"],
         "of": ["你", "無", "係", "焦", "偽", "鶴", "繁"],
@@ -41,7 +16,6 @@ private final class QuickCaretEngine: PinyinEngine {
         "z": ["我"],
     ]
 
-    /// The letters still typed (after what is picked), the caret among them, and what is picked of those before.
     private(set) var raw = ""
     private(set) var caret = 0
     private var picked = "", pickedLetters = ""
@@ -49,11 +23,9 @@ private final class QuickCaretEngine: PinyinEngine {
     private(set) var page = 0
     private var ascii = false
     private var pendingCommit: String?
-    /// Every key given, in order.
     var keys: [(keycode: Int32, mask: Int32)] = []
     private(set) var selected: [String] = []
 
-    /// What the candidates are for: the letters before the caret, all of them with the caret at either end.
     private var active: String { caret == 0 || caret == raw.count ? raw : String(raw.prefix(caret)) }
     private var all: [String] { raw.isEmpty ? [] : Self.table[active] ?? [active] }
     private var lastPage: Int { max((all.count - 1) / Self.pageSize, 0) }
@@ -101,8 +73,6 @@ private final class QuickCaretEngine: PinyinEngine {
         return true
     }
 
-    /// Picks candidate `index` of the page for the letters it is for; the letters after it go on being typed, the caret
-    /// at their end; all of it goes in once nothing is left.
     private func pick(_ index: Int) -> Bool {
         guard onPage.indices.contains(index) else { return true }
         let letters = active.count
@@ -156,7 +126,6 @@ private final class QuickCaretEngine: PinyinEngine {
         return true
     }
 
-    /// As librime's session places its caret (a letter at a time with its ← →), never into what is picked.
     func placeCaret(atLetter letter: Int) -> Bool { PinyinCaret.place(self, atLetter: letter, start: picked.count) }
 }
 
@@ -169,12 +138,8 @@ struct QuickCaretAcceptanceTests {
     static let home = KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")
     static let end = KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")
     static let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
-    /// Each code's candidates on the first page (`QuickCaretEngine.pageSize` of them), what the panel shows before any
-    /// browsing: the candidates compared below.
     static let table = QuickCaretEngine.table.mapValues { Array($0.prefix(QuickCaretEngine.pageSize)) }
 
-    /// A composer typing Quick (`pinyinScheme` `.quick`) over `QuickCaretEngine`, `code` typed, the candidates in a row or
-    /// a column; the engine's keys so far forgotten.
     private func quick(_ code: String = "ofhi", horizontal: Bool = true) -> (Composer, QuickCaretEngine) {
         let engine = QuickCaretEngine()
         let composer = Composer(engine: engine, actionKey: .enter)
@@ -185,7 +150,6 @@ struct QuickCaretAcceptanceTests {
         return (composer, engine)
     }
 
-    /// The code with its caret ("of|hi").
     private func line(_ composer: Composer) -> String {
         let state = composer.engineState
         return String(state.preedit.prefix(state.cursor)) + "|" + String(state.preedit.dropFirst(state.cursor))
@@ -193,7 +157,6 @@ struct QuickCaretAcceptanceTests {
 
     private func words(_ composer: Composer) -> [String] { composer.engineState.candidates.map(\.text) }
 
-    /// `key` is taken: nothing goes to the app, nothing is put in, the code is still being typed.
     private func pressTaken(_ composer: Composer, _ key: KeyEvent, _ what: String,
                             sourceLocation: SourceLocation = #_sourceLocation) {
         let response = composer.handleKeyDown(key)
@@ -202,9 +165,6 @@ struct QuickCaretAcceptanceTests {
                 "\(what): nothing put in (\(commits(response.effects)), \(line(composer)))", sourceLocation: sourceLocation)
     }
 
-    // MARK: The line
-
-    /// The panel's line is the Latin letters typed, the caret after them (not radicals, not in the field).
     @Test func thePanelShowsTheLettersTyped() {
         let (composer, _) = quick()
         let input = SessionText.panelInput(composer)
@@ -212,10 +172,6 @@ struct QuickCaretAcceptanceTests {
         #expect(input?.text.allSatisfy { $0.isASCII && $0.isLetter } == true, "Latin letters only: \(String(describing: input))")
     }
 
-    // MARK: ← and → on the first candidate
-
-    /// ← moves the caret one letter back, the candidates those of the letters before it, the first highlighted; the code
-    /// stays as typed.
     @Test func leftMovesTheCaretOneLetterBack() {
         let (composer, engine) = quick()
         #expect(line(composer) == "ofhi|" && words(composer) == Self.table["ofhi"], "the caret starts at the end")
@@ -228,8 +184,6 @@ struct QuickCaretAcceptanceTests {
         #expect(engine.rawInput == "ofhi", "the code as typed (\(engine.rawInput))")
     }
 
-    /// ← step by step to the start of the code; there ← does nothing, and is still taken (never the app's). → from the
-    /// start moves the caret one letter on.
     @Test func leftAtTheStartDoesNothing() {
         let (composer, engine) = quick()
         for expected in ["ofh|i", "of|hi", "o|fhi", "|ofhi"] {
@@ -246,8 +200,6 @@ struct QuickCaretAcceptanceTests {
         #expect(engine.rawInput == "ofhi")
     }
 
-    /// → with the caret inside the code moves it one letter on, back to the end, where the candidates are those of the
-    /// whole code again; the next → browses: candidate 2, the caret staying at the end.
     @Test func rightInsideTheCodeMovesOneLetterOn() {
         let (composer, _) = quick()
         for _ in 0..<3 { pressTaken(composer, Self.left, "←") }
@@ -262,10 +214,6 @@ struct QuickCaretAcceptanceTests {
         #expect(words(composer) == Self.table["ofhi"])
     }
 
-    // MARK: Browsing the candidates
-
-    /// With the caret at the end → highlights candidate 2 and the caret isn't drawn; ← goes back to candidate 1, the caret
-    /// drawn again; the next ← moves the caret a letter back.
     @Test func rightAtTheEndBrowsesThenLeftComesBackThenMovesTheCaret() {
         let (composer, _) = quick()
         #expect(!composer.hidesPinyinCaret && SessionText.panelInput(composer)?.caret == 4, "the caret drawn at the end")
@@ -281,8 +229,6 @@ struct QuickCaretAcceptanceTests {
         #expect(line(composer) == "ofh|i" && words(composer) == Self.table["ofh"], "← on candidate 1: the caret back (\(line(composer)))")
     }
 
-    /// Another page is browsing too: → goes on from a page's last to the next page's first, ← back to the previous page's
-    /// last; back on candidate 1 of the first page, ← moves the caret.
     @Test func browsingGoesAcrossPages() {
         let (composer, _) = quick("of")
         let size = QuickCaretEngine.pageSize
@@ -299,7 +245,6 @@ struct QuickCaretAcceptanceTests {
         #expect(line(composer) == "o|f" && words(composer) == Self.table["o"], "← on candidate 1: the caret back (\(line(composer)))")
     }
 
-    /// ↓ (in a row, the next page) is browsing too: ← there goes back to the previous page's last, not the caret.
     @Test func leftOnAPageTurnedIsStillBrowsing() {
         let (composer, _) = quick("of")
         pressTaken(composer, downKey, "↓")
@@ -309,10 +254,6 @@ struct QuickCaretAcceptanceTests {
                 && line(composer) == "of|", "← on the next page: the previous page's last (\(composer.engineState))")
     }
 
-    // MARK: ⌘← ⌘→ and Home End
-
-    /// ⌘← goes to the start of the code, ⌘→ to its end (candidate 1, the whole code's candidates), from anywhere, browsing
-    /// too; Home and End the same.
     @Test func commandArrowsGoToTheStartAndTheEnd() {
         let (composer, engine) = quick()
         pressTaken(composer, Self.commandLeft, "⌘←")
@@ -335,10 +276,6 @@ struct QuickCaretAcceptanceTests {
         #expect(engine.rawInput == "ofhi")
     }
 
-    // MARK: A click on the panel's line
-
-    /// A click on the code in the panel's line puts the caret between the letters there: the candidates those of the
-    /// letters before it, the first highlighted; before the code its start, past it its end.
     @Test func aClickPutsTheCaretBetweenLetters() throws {
         let (probe, _) = quick()
         let text = probe.markedText, preedit = probe.engineState.preedit
@@ -359,7 +296,6 @@ struct QuickCaretAcceptanceTests {
         }
     }
 
-    /// A click while the candidates are browsed: the caret placed, the highlight back on candidate 1, the caret drawn.
     @Test func aClickWhileBrowsingHighlightsTheFirst() {
         let (composer, _) = quick()
         pressTaken(composer, Self.right, "→ at the end")
@@ -370,11 +306,6 @@ struct QuickCaretAcceptanceTests {
         #expect(SessionText.panelInput(composer)?.caret == composer.markedText.count - 2 && effects.contains(.updateMarkedText))
     }
 
-    // MARK: Through a field's session
-
-    /// Through a field's session, Quick picked in the settings, in a row: the panel shows the letters and the caret where
-    /// it is, none while browsing; a click on its line (`SessionEvent.placeCaret`) places it; no key of the code's line
-    /// reaches the app.
     @Test func throughASession() throws {
         let engine = QuickCaretEngine()
         var config = Config.default
@@ -410,10 +341,6 @@ struct QuickCaretAcceptanceTests {
         }
     }
 
-    // MARK: A column
-
-    /// In a column ↑↓ move the highlight and ← → turn the page, as before (AGENTS.md rule 1); ← on the first page does
-    /// nothing; the caret stays at the end.
     @Test func aColumnKeepsItsKeys() {
         let (composer, engine) = quick("of", horizontal: false)
         pressTaken(composer, Self.right, "→ in a column")
@@ -431,10 +358,6 @@ struct QuickCaretAcceptanceTests {
                 "in a column: ← → turn the page, ↑↓ move (\(engine.keys.map(\.keycode)))")
     }
 
-    // MARK: What stays as Wubi's
-
-    /// Space and the digits pick; Space with the caret moved picks the candidate of the letters before it, the rest going
-    /// on being typed.
     @Test func spaceAndDigitsPick() {
         let (space, _) = quick()
         #expect(commits(space.handleKeyDown(spaceKey)) == ["你的"] && !space.engineState.isComposing)
@@ -450,7 +373,6 @@ struct QuickCaretAcceptanceTests {
         #expect(put.joined() == "你的" && !moved.engineState.isComposing, "then Space: all of it (\(put))")
     }
 
-    /// Return with the caret at the end puts the code in as typed.
     @Test func returnPutsTheCodeInAsTyped() {
         let (composer, _) = quick()
         let response = composer.handleKeyDown(enterKey)
@@ -458,7 +380,6 @@ struct QuickCaretAcceptanceTests {
                 "Return: \(commits(response)), \(composer.draft)")
     }
 
-    /// ⌫ takes the last letter back, Esc clears (nothing put in); browsing too.
     @Test func backspaceAndEscape() {
         let (composer, engine) = quick()
         let response = composer.handleKeyDown(backspaceKey)
@@ -472,7 +393,6 @@ struct QuickCaretAcceptanceTests {
         }
     }
 
-    /// A code with one candidate (x 的, z 我) waits for a pick: nothing goes in by itself.
     @Test(arguments: [("x", "的"), ("z", "我")])
     func oneCandidateWaitsForAPick(_ code: String, _ word: String) {
         let (composer, engine) = quick(code)
@@ -480,7 +400,6 @@ struct QuickCaretAcceptanceTests {
         #expect(commits(composer.handleKeyDown(spaceKey)) == [word])
     }
 
-    /// Quick has no shape codes: a tap of the right Option types no "`" (Quick's lookup key) into the code.
     @Test func noShapeCodeTapInQuick() {
         let (composer, engine) = quick()
         composer.shapeCode = .moqi
@@ -489,9 +408,6 @@ struct QuickCaretAcceptanceTests {
         #expect(engine.rawInput == "ofhi" && !engine.keys.contains { $0.keycode == 0x60 }, "\(engine.keys.map(\.keycode))")
     }
 
-    // MARK: Where there is no caret
-
-    /// One @'s line of pills with Quick picked is unchanged: ← → move along it in either layout, never a caret.
     @Test(arguments: [true, false])
     func oneAtsLineOfPillsIsUnchanged(horizontal: Bool) throws {
         let engine = QuickCaretEngine()
@@ -510,7 +426,6 @@ struct QuickCaretAcceptanceTests {
         #expect(composer.placeCaret(atIndex: 0).isEmpty && engine.caret == 4, "one @'s text: no caret to place")
     }
 
-    /// A follow-up's Quick after results (level two) is unchanged: its line of pills, ← → moving along it.
     @Test(arguments: [true, false])
     func aFollowUpsCodeIsUnchanged(horizontal: Bool) throws {
         let engine = QuickCaretEngine()
@@ -536,7 +451,6 @@ struct QuickCaretAcceptanceTests {
         #expect(engine.caret == 4 && composer.refineLine == "ofhi" && composer.placeCaret(atIndex: 0).isEmpty)
     }
 
-    /// Hindi with Quick picked for Chinese is unchanged: its spellings, no caret; ← → move the highlight in a row.
     @Test func hindiIsUnchanged() {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.pinyinScheme = .quick
@@ -555,8 +469,6 @@ struct QuickCaretAcceptanceTests {
         #expect(composer.engineState == before, "Hindi: ← does nothing more")
     }
 
-    /// Voice: holding the voice key while a code is typed puts the code's candidate in first, as before; while listening
-    /// there is no caret to hide or place.
     @Test func voiceHasNoCaret() {
         let (composer, _) = quick()
         let effects = composer.startVoice()

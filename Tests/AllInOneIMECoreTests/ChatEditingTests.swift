@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The conversation's line as a text field and text selected in its messages with the mouse (0.7.8), beyond the
-/// acceptance tests: pinyin over a selection, keys that never reach the app, the panel's line and footer, what a row on
-/// one line copies, and the session's part (a drag's event, a selection an answer changed).
 @Suite(.serialized)
 struct ChatEditingTests {
     private let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -28,7 +25,6 @@ struct ChatEditingTests {
         PanelPresenter(config: .default, language: language, terms: .mac).model(for: composer)
     }
 
-    /// An `@question` answered "First line\nSecond line", the line empty.
     private func chat(engine: FakeEngine = FakeEngine()) -> Composer {
         let composer = Composer(engine: engine, actionKey: .enter)
         composer.setInputMode(.english)
@@ -73,7 +69,9 @@ struct ChatEditingTests {
         #expect(composer.handleKeyDown(escKey).handled && composer.isQuestionChat && engine.input == "ni")
         #expect(composer.refineSelection == nil && panel(composer).input?.text == "abnic", "the pinyin at the caret, c back")
         _ = composer.handleKeyDown(escKey)
-        #expect(!composer.isQuestionChat, "the next Esc closes, as Esc on pinyin always did in a conversation")
+        #expect(composer.isQuestionChat && composer.refineText.isEmpty && engine.input.isEmpty, "the next Esc clears the line")
+        _ = composer.handleKeyDown(escKey)
+        #expect(!composer.isQuestionChat, "and the one after closes")
     }
 
     @Test func modifiedArrowsAndUndoNeverReachTheAppOnAnEmptyLine() {
@@ -86,9 +84,6 @@ struct ChatEditingTests {
         #expect(!composer.handleKeyDown(shortcut("s")).handled && composer.isQuestionChat, "⌘S is still the app's")
     }
 
-    /// M6 (review of 0.7.8): ⌘R with text selected with the mouse takes the selection away and does what it does without
-    /// one, with the same effects: on an answer just given it is the app's (QuestionHistoryTests). The session draws
-    /// the selection gone (`sessionDrawsAMouseSelectionAKeyTookAway`).
     @Test func commandRWithAMouseSelectionDoesWhatItDoesWithout() {
         let composer = chat()
         let without = composer.handleKeyDown(shortcut("r"))
@@ -97,12 +92,10 @@ struct ChatEditingTests {
         let with = composer.handleKeyDown(shortcut("r"))
         #expect(!with.handled && with.effects.isEmpty, "\(with)")
         #expect(composer.chatSelection == nil && composer.isQuestionChat)
-        // ⌘⇧R the same.
         _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
         #expect(!composer.handleKeyDown(shortcut("r", [.command, .shift])).handled && composer.chatSelection == nil)
     }
 
-    /// R12 with text selected with the mouse: ⌥⌫ and ⌘⌫ only take it away, as ⌫ does; the line stays.
     @Test func wordAndLineDeletionWithAMouseSelectionOnlyTakeItAway() {
         for modifiers in [KeyModifiers.option, .command] {
             let composer = chat()
@@ -117,7 +110,6 @@ struct ChatEditingTests {
         KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}", modifiers: modifiers)
     }
 
-    /// Every ⌫ chord with a modifier but ⌥⌫ and ⌘⌫ (the acceptance tests'), and what each leaves of "one two three".
     private let backspaceChords: [(modifiers: KeyModifiers, left: String)] = [
         (.shift, "one two thre"), ([.option, .shift], "one two "), ([.command, .shift], ""), ([.command, .option], ""),
         ([.command, .option, .shift], ""), (.control, "one two three"), ([.control, .shift], "one two three"),
@@ -125,9 +117,6 @@ struct ChatEditingTests {
         ([.control, .option, .command, .shift], "one two three"),
     ]
 
-    /// R12 (2026-12-12): on a line with text no ⌫ chord leaves the conversation or reaches the app. ⇧ adds nothing (⇧⌫
-    /// is ⌫, ⌥⇧⌫ ⌥⌫, ⌘⇧⌫ ⌘⌫), ⌘ with ⌥ is ⌘⌫, and ⌃ with any of them is taken and does nothing; each deletion its own
-    /// undo step.
     @Test func everyBackspaceChordOnALineWithTextStaysInTheConversation() {
         for (modifiers, left) in backspaceChords {
             let composer = chat()
@@ -144,7 +133,6 @@ struct ChatEditingTests {
         }
     }
 
-    /// The same chords with the line's own selection: those that delete take the selection, ⌃'s leave it as it is.
     @Test func backspaceChordsWithTheLinesSelection() {
         for (modifiers, left) in backspaceChords {
             let composer = chat()
@@ -158,8 +146,6 @@ struct ChatEditingTests {
         }
     }
 
-    /// G1 for ⌫'s chords, a mouse selection or not: with one every chord only takes it away (M6), so none may reach the
-    /// app without one either, the line's text kept.
     @Test func noBackspaceChordReachesTheAppWithAMouseSelectionOrWithout() {
         for modifiers in backspaceChords.map(\.modifiers) + [.option, .command] {
             let selected = chat()
@@ -173,7 +159,6 @@ struct ChatEditingTests {
         }
     }
 
-    /// R12 on an empty line: ⌘⇧⌫ and ⌘⌥⌫ are ⌘⌫ there too (nothing, not the app's); ⌥⇧⌫ is ⌥⌫ (what it did).
     @Test func backspaceChordsOnAnEmptyLineAreTheirPlainChords() {
         let lineChords: [KeyModifiers] = [[.command, .shift], [.command, .option], [.command, .option, .shift]]
         for modifiers in lineChords {
@@ -187,8 +172,6 @@ struct ChatEditingTests {
         #expect(plain.isQuestionChat == shifted.isQuestionChat && plain.phase == shifted.phase)
     }
 
-    /// R12 while pinyin is composed on the line: ⌥⌫ and ⌘⌫ take only the pinyin away (as ⌘Z does there), never the
-    /// line's text nor the conversation.
     @Test func wordAndLineDeletionWhilePinyinIsComposedTakeOnlyThePinyin() {
         for modifiers in [KeyModifiers.option, .command] {
             let engine = FakeEngine()
@@ -201,9 +184,6 @@ struct ChatEditingTests {
         }
     }
 
-    /// G1 for dictation (review of 0.7.8): it never runs inside a conversation, so the line's keys are never left to the
-    /// app for it. Holding the voice key there goes back to the draft first (`startVoice`), and a conversation starts only
-    /// once dictation is over (the action key during it waits for the final transcript).
     @Test func dictationNeverRunsInsideAConversation() {
         Features.$voiceInputInTests.withValue(true) {
             let composer = chat()
@@ -259,7 +239,6 @@ struct ChatEditingTests {
         let selected = panel(composer, language: "en")
         #expect(selected.chat?.selection == ChatTextSelection(row: row, range: 0..<5, text: "First") && selected.input?.selection == nil)
         #expect(selected.footer.hasPrefix("⌘C copy · ⇧⏎ insert the selection"), "\(selected.footer)")
-        // Not what the row reads there (an answer that changed): not drawn.
         _ = composer.selectChatText(row: row, range: 0..<5, text: "Other")
         #expect(panel(composer).chat?.selection == nil && composer.chatSelection == "Other")
     }
@@ -294,9 +273,6 @@ struct ChatEditingTests {
         #expect(composer.handleKeyDown(shortcut("z")).handled && composer.chatSelection == nil && composer.refineText.isEmpty)
     }
 
-    /// Esc closes a conversation with an edit on its line to undo and one to redo: at once, before another question is
-    /// asked (asking one empties the line whatever closing did, so `ChatEditingAcceptanceTests`' r9 can't tell), the line
-    /// is empty with nothing to undo or redo.
     @Test func closingAConversationLeavesNothingOnItsLineToUndoOrRedo() throws {
         let composer = chat()
         type("ab", in: composer)
@@ -305,15 +281,12 @@ struct ChatEditingTests {
         _ = composer.handleKeyDown(shortcut("z"))
         try #require(composer.refineText == "ab" && composer.refineEditor.canUndo && composer.refineEditor.canRedo)
         _ = composer.handleKeyDown(escKey)
+        _ = composer.handleKeyDown(escKey)
         try #require(!composer.isQuestionChat, "Esc didn't close the conversation")
         #expect(composer.refineText.isEmpty, "the line: \(composer.refineText)")
         #expect(!composer.refineEditor.canUndo && !composer.refineEditor.canRedo, "the closed line's history is kept")
     }
 
-    // MARK: - The session
-
-    /// R12, G1: ⌥⌫ and ⌘⌫ in a conversation are the session's (what the Mac's key tap asks for every key while the panel
-    /// shows, `keyAtTap`: taken, they never reach the app), with text on the line and ⌘⌫ on an empty one.
     @Test func wordAndLineDeletionAreTakenByTheSession() async {
         await withInterfaceLanguage("en") {
             let settings = Settings()
@@ -343,9 +316,6 @@ struct ChatEditingTests {
         }
     }
 
-    /// M6 in the session: ⌘R on an answer just given is the app's, with a mouse selection too, and the panel is drawn
-    /// with the selection gone (`InputSession.handleKeyDownDrawingChatSelection`); a ⌃⌫ on the line is taken, the
-    /// selection gone too, and without one it is taken as well (R12).
     @Test func sessionDrawsAMouseSelectionAKeyTookAway() async {
         await withInterfaceLanguage("en") {
             let settings = Settings()
@@ -382,7 +352,6 @@ struct ChatEditingTests {
         }
     }
 
-    /// The settings the session reads: the on-device model's stand-in, the interface in English.
     final class Settings: @unchecked Sendable {
         var config: Config = .default
     }
@@ -415,7 +384,6 @@ struct ChatEditingTests {
             #expect(host.copied.last == "Canberra" && host.composer.isQuestionChat)
             host.send(.selectText(nil))
             #expect(host.composer.chatSelection == nil && host.panel?.chat?.selection == nil)
-            // What the row doesn't read there (an answer that came in since changed it): dropped as the panel shows again.
             host.send(.selectText(ChatTextSelection(row: row, range: 0..<8, text: "Sydney!!")))
             #expect(host.composer.chatSelection == nil, "a selection the row doesn't show is dropped")
         }

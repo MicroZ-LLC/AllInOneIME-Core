@@ -2,11 +2,8 @@ import Foundation
 import AllInOneIMEScriptEngine
 internal import CQuickJS
 
-/// A value of a `QuickJSContext`, converted as JavaScriptCore converts its own (`JSValue`): what a script sees of
-/// Swift's values and Swift of a script's is the same with either engine.
 final class QuickJSValue: ScriptValue {
     let runtime: QuickJSRuntime
-    /// QuickJS's value, this one's to free.
     let value: JSValue
 
     init(_ runtime: QuickJSRuntime, _ value: JSValue) {
@@ -37,8 +34,6 @@ final class QuickJSValue: ScriptValue {
         }
     }
 
-    /// As JavaScriptCore's `toArray`: any object by its `length`, nil for null and undefined, and for anything else nil
-    /// with a TypeError for the exception.
     func toArray() -> [Any]? {
         runtime.enter {
             if JS_IsObject(value) {
@@ -51,8 +46,6 @@ final class QuickJSValue: ScriptValue {
         }
     }
 
-    /// As JavaScriptCore's `toDictionary`: any object's enumerable properties, its prototypes' too (as `for … in` has
-    /// them); nil for null and undefined, and for anything else nil with a TypeError for the exception.
     func toDictionary() -> [String: Any]? {
         runtime.enter {
             if JS_IsObject(value) {
@@ -78,27 +71,16 @@ final class QuickJSValue: ScriptValue {
     }
 }
 
-// MARK: - Swift's values to a script's
-
 extension QuickJSRuntime {
-    /// How deep a value is converted, either way, at most: a container nested deeper (or one inside itself, or one past
-    /// the thread's `stackFloor`) converts empty.
     static let maxDepth = 256
-    /// The most items `toArray` reads of an object's `length`, so that `{length: 4e9}` doesn't take all memory.
     static let maxItems = 1 << 20
-    /// Total converted nodes across one `toArray`/`toDictionary`/`object(of:)` walk, preventing DAG exponential blowup.
     static let maxNodes = 65_536
-    /// A property as an assignment makes it (JS_PROP_C_W_E, a macro Swift can't read).
     static let field = Int32(JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE | JS_PROP_ENUMERABLE)
 
-    /// `value` as a new value of this runtime (the caller's to free), as JavaScriptCore converts an object
-    /// (`JSValue(object:in:)`): text, numbers, Bools (Foundation's true and false too), arrays, dictionaries, NSNull and
-    /// nil in them (null), dates, and this engine's `ScriptValue`s; nil itself, and anything else, is undefined.
     func makeValue(_ value: Any?, depth: Int = 0) -> JSValue {
         guard let value else { return QJS_Undefined() }
         if let value = value as? QuickJSValue {
             if value.runtime === self { return JS_DupValue(ctx, value.value) }
-            // Another context's (each has a runtime of its own): what Swift makes of it.
             return makeValue(value.runtime.enter { value.runtime.object(of: value.value) }, depth: depth)
         }
         guard depth < Self.maxDepth, ThreadStack.here() > stackFloor else { return QJS_Undefined() }
@@ -134,14 +116,12 @@ extension QuickJSRuntime {
             let made = JS_NewDate(ctx, date.timeIntervalSince1970 * 1000)
             return JS_IsException(made) ? failed() : made
         default:
-            // nil in an array or a dictionary (an Optional's none) is null there, as Foundation bridges it.
             let mirror = Mirror(reflecting: value)
             guard mirror.displayStyle == .optional else { return QJS_Undefined() }
             return mirror.children.first.map { makeValue($0.value, depth: depth) } ?? QJS_Null()
         }
     }
 
-    /// An object of `fields`, each its own property (a "__proto__" key too: defined, not set).
     private func makeObject(_ fields: [(String, Any)], depth: Int) -> JSValue {
         let object = JS_NewObject(ctx)
         guard !JS_IsException(object) else { return failed() }
@@ -159,20 +139,15 @@ extension QuickJSRuntime {
         return JS_IsException(made) ? failed() : made
     }
 
-    /// Out of memory on the way: the exception taken, undefined in the value's place.
     private func failed() -> JSValue {
         takeException()
         return QJS_Undefined()
     }
 
-    /// The errors Swift throws: a TypeError, as JavaScriptCore reports one of its own conversions, or the InternalError
-    /// of a script stopped (`run`).
     enum ErrorKind {
         case type, `internal`
     }
 
-    /// An error of `kind` for the exception, made by QuickJS from the realm's own prototype (quickjs-swift.h), never by
-    /// calling what a script left in `TypeError` or `InternalError`; null when even that fails (out of memory).
     func throwError(_ kind: ErrorKind, _ message: String) {
         switch kind {
         case .type: _ = QJS_ThrowTypeError(ctx, message)
@@ -182,12 +157,7 @@ extension QuickJSRuntime {
     }
 }
 
-// MARK: - A script's values to Swift's
-
 extension QuickJSRuntime {
-    /// `value` as JavaScriptCore converts it in an array or a dictionary: text, numbers and Bools as Foundation's
-    /// (NSNumber), null as NSNull, dates, arrays and other objects as arrays and dictionaries; nil for undefined, symbols
-    /// and BigInts.
     func object(of value: JSValue) -> Any? {
         var ancestors: [JSValue] = []
         var budget = Self.maxNodes
@@ -207,9 +177,6 @@ extension QuickJSRuntime {
         if JS_IsNull(value) { return NSNull() }
         guard JS_IsObject(value) else { return nil }
         if JS_IsDate(value) {
-            // Its time, by the realm's getTime (`dateTime`): not by what the script made its valueOf or
-            // Symbol.toPrimitive, which a conversion to a number would call. (JavaScriptCore calls them; the date's
-            // own time is what it holds.)
             var time = Double.nan
             let got = JS_Call(ctx, dateTime, value, 0, nil)
             if JS_IsException(got) || JS_ToFloat64(ctx, &time, got) < 0 { dropException() }
@@ -227,7 +194,6 @@ extension QuickJSRuntime {
                      : properties(of: value, ancestors: &ancestors, budget: &budget)
     }
 
-    /// Items 0 up to the object's `length`, undefined ones as NSNull.
     func items(of value: JSValue, ancestors: inout [JSValue], budget: inout Int) -> [Any] {
         var count: UInt32 = 0
         let length = JS_GetPropertyStr(ctx, value, "length")
@@ -244,8 +210,6 @@ extension QuickJSRuntime {
         return items
     }
 
-    /// The enumerable properties with text for names, its own and then its prototypes' (one a prototype shadows left
-    /// out), those that are undefined left out.
     func properties(of value: JSValue, ancestors: inout [JSValue], budget: inout Int) -> [String: Any] {
         var names: [(String, JSAtom)] = []
         var seen = Set<String>()
@@ -286,7 +250,6 @@ extension QuickJSRuntime {
         return fields
     }
 
-    /// A property's name, all of it: as a string, with its length, since a C string would end at a NUL in it.
     private func atomName(_ atom: JSAtom) -> String? {
         let name = JS_AtomToString(ctx, atom)
         defer { JS_FreeValue(ctx, name) }
@@ -297,8 +260,6 @@ extension QuickJSRuntime {
         return text
     }
 
-    /// A string's text (or what `String(value)` makes of anything else); nil when that throws (the exception is left
-    /// pending for the caller).
     func string(_ value: JSValue) -> String? {
         var length = 0
         guard let text = JS_ToCStringLen(ctx, &length, value) else { return nil }
@@ -306,8 +267,6 @@ extension QuickJSRuntime {
         return String(decoding: UnsafeRawBufferPointer(start: text, count: length), as: UTF8.self)
     }
 
-    /// A number as JavaScriptCore gives it (NSNumber); a whole one as an integer, which prints as JavaScript prints it
-    /// with every Foundation ("1"; swift-corelibs-foundation prints a double's "1.0").
     static func number(_ value: Double) -> NSNumber {
         if value.rounded() == value, abs(value) <= 9_007_199_254_740_992 { return NSNumber(value: Int64(value)) }
         return NSNumber(value: value)
@@ -315,8 +274,6 @@ extension QuickJSRuntime {
 }
 
 extension NSNumber {
-    /// Foundation's true or false (CFBoolean on Apple platforms), not the numbers 1 and 0: the two instances
-    /// `NSNumber(value:)` gives back for a Bool (as AllInOneIMECore's own `isBoolean`).
     var isBoolean: Bool {
         self === NSNumber(value: true) || self === NSNumber(value: false)
     }

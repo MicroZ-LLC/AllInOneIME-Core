@@ -1,29 +1,21 @@
 import Foundation
 
-/// A plugin.json's `completions` and `preferences` read (spec 1.1, 6.8, 6.9): each completion entry on its own, one that
-/// breaks the rules refused with a reason Settings shows (the plugin and its command still load); the defaults filled in.
 enum CompletionDeclaration {
     typealias JSON = AIConfig.JSONValue
 
-    /// The longest a prefix may be ("PROJ-", "#").
     static let maxPrefix = 16
-    /// The most characters a token may need after its prefix (`minChars`, `queryMinChars`).
     static let maxChars = 32
-    /// `refresh`: 5 minutes to 7 days.
     static let refreshRange: ClosedRange<TimeInterval> = 300...604_800
 
-    /// The sources `value` declares and the entries refused, for a plugin of `type` with `timeoutSeconds`.
     static func read(_ value: JSON?, type: PluginManifest.PluginType, timeoutSeconds: Double?)
         -> (sources: [CompletionSource], refused: [CompletionRefusal]) {
         guard let value, value != .null else { return ([], []) }
         guard case let .array(entries) = value else {
             return ([], [CompletionRefusal(name: nil, reason: "completions must be a list")])
         }
-        // A completion's script exports load and query: only a script plugin has one.
         if type != .script {
             return ([], entries.map { CompletionRefusal(name: declaredName($0), reason: "only a script plugin can have completions") })
         }
-        // A load may take 20 s at most: a plugin that needs more has none.
         if let timeoutSeconds, timeoutSeconds > PluginManifest.maxTimeout {
             return ([], entries.map {
                 CompletionRefusal(name: declaredName($0), reason: "timeoutSeconds is over \(Int(PluginManifest.maxTimeout)): a list must load within that")
@@ -46,13 +38,11 @@ enum CompletionDeclaration {
         return (sources, refused)
     }
 
-    /// The entry's `name` as declared, when it is text.
     static func declaredName(_ entry: JSON) -> String? {
         guard case let .object(fields) = entry, case let .string(name)? = fields["name"] else { return nil }
         return name
     }
 
-    /// One entry, or why it is refused.
     static func source(_ entry: JSON) -> Result<CompletionSource, CompletionRefusal> {
         guard case let .object(fields) = entry else {
             return .failure(CompletionRefusal(name: nil, reason: "a completion must be an object"))
@@ -92,7 +82,6 @@ enum CompletionDeclaration {
         guard let list = flag(fields["list"]), let query = flag(fields["query"]) else {
             return refuse("list and query must be true or false")
         }
-        // Every number typed anywhere (a card's, in a browser) would be sent as it grows: v1 looks up only after a prefix.
         if prefix == nil, query { return refuse("a completion without a prefix can't query: give it a prefix, or a list only") }
         var refresh: TimeInterval = 3600
         switch fields["refresh"] {
@@ -117,8 +106,6 @@ enum CompletionDeclaration {
                                          insert: insert))
     }
 
-    /// `text` as a prefix: its full-width forms as ASCII (`＃` `#`), 1 to `maxPrefix` token characters (letters, digits,
-    /// `. _ - #`), not starting with `@` (the command list's). Nil: it can't be one.
     static func prefix(_ text: String) -> String? {
         let normalized = SuggestionsToken.normalized(text)
         guard !normalized.isEmpty, normalized.count <= maxPrefix, normalized.allSatisfy(SuggestionsToken.isTokenCharacter),
@@ -126,12 +113,10 @@ enum CompletionDeclaration {
         return normalized
     }
 
-    /// `[a-z0-9]{1,24}`.
     static func isName(_ name: String) -> Bool {
         (1...24).contains(name.count) && name.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber) }
     }
 
-    /// `"…"` or `{"en": "…", "zh": "…"}`, not empty.
     static func localized(_ value: JSON) -> LocalizedText? {
         switch value {
         case let .string(text):
@@ -145,7 +130,6 @@ enum CompletionDeclaration {
         }
     }
 
-    /// A whole number in `range`, `fallback` when left out; nil when it is anything else.
     static func integer(_ value: JSON?, in range: ClosedRange<Int>, or fallback: Int) -> Int? {
         switch value {
         case nil, .null?: return fallback
@@ -164,8 +148,11 @@ enum CompletionDeclaration {
         }
     }
 
-    /// "90s", "15m", "1h", "7d" in seconds; nil for anything else.
     static func duration(_ text: String) -> TimeInterval? {
+        duration(unbounded: text).map { min($0, .longestOutsideTime) }
+    }
+
+    private static func duration(unbounded text: String) -> TimeInterval? {
         guard let unit = text.last, let count = Int(text.dropLast()), count > 0, text.dropLast().allSatisfy(\.isASCII) else { return nil }
         switch unit {
         case "s": return TimeInterval(count)
@@ -176,9 +163,8 @@ enum CompletionDeclaration {
         }
     }
 
-    /// `seconds` as `duration` reads it, in the largest unit that fits whole.
     static func durationText(_ seconds: TimeInterval) -> String {
-        let whole = Int(seconds)
+        let whole = Int(clamping: seconds, rounding: .towardZero)
         if whole % 86400 == 0 { return "\(whole / 86400)d" }
         if whole % 3600 == 0 { return "\(whole / 3600)h" }
         if whole % 60 == 0 { return "\(whole / 60)m" }
@@ -189,7 +175,6 @@ enum CompletionDeclaration {
         var reason: String
     }
 
-    /// `insert`: an object of `default`, `chat` and `terminal`, each a template, a list of them or null.
     static func insert(_ value: JSON?) -> Result<CompletionInsert, Problem> {
         guard let value, value != .null else { return .success(.standard) }
         guard case let .object(fields) = value else { return .failure(Problem(reason: "insert must be an object of templates")) }
@@ -219,15 +204,12 @@ enum CompletionDeclaration {
         return .success(CompletionInsert(default: read["default"] ?? .templates(["{arg}"]), chat: read["chat"], terminal: read["terminal"]))
     }
 
-    /// Text with each `{` opening a variable's name (letters, digits, `_`) closed by `}`, and no `}` on its own; not empty,
-    /// no line breaks or other control characters.
     static func isTemplate(_ text: String) -> Bool {
         guard !text.isEmpty, text.count <= 256, !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
         else { return false }
         return CompletionTemplate.parts(text) != nil
     }
 
-    /// `source` as plugin.json writes it.
     static func json(_ source: CompletionSource) -> JSON {
         var fields: [String: JSON] = [
             "name": .string(source.name), "title": title(source.title), "minChars": .number(Double(source.minChars)),
@@ -254,8 +236,6 @@ enum CompletionDeclaration {
 }
 
 extension PluginPreference {
-    /// `preferences` read: each a `text` or `password` with a name (letters, digits, `_`, `-`) and a title; another type,
-    /// one without a name or a title, or a name twice is the plugin's problem.
     static func read(_ value: AIConfig.JSONValue?) -> Result<[PluginPreference], CompletionDeclaration.Problem> {
         typealias Problem = CompletionDeclaration.Problem
         guard let value, value != .null else { return .success([]) }
@@ -283,7 +263,6 @@ extension PluginPreference {
         return .success(read)
     }
 
-    /// As plugin.json writes it.
     var json: AIConfig.JSONValue {
         var fields: [String: AIConfig.JSONValue] = ["name": .string(name), "type": .string(kind.rawValue),
                                                     "title": CompletionDeclaration.title(title)]
@@ -293,5 +272,4 @@ extension PluginPreference {
     }
 }
 
-/// An entry refused is what reading it failed with.
 extension CompletionRefusal: Error {}

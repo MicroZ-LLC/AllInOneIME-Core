@@ -1,14 +1,12 @@
 import Foundation
 
-/// How the candidate panel looks, in Input: how a word's candidates are laid out (`Config.candidateLayout`), and whether
-/// the keys are explained at its bottom (`Config.keyHints`).
 extension SettingsSchema {
     mutating func panel(_ fields: inout [Field]) {
         let store = store
         add(choice("candidateLayout", tr("候选排列", "Candidate layout"),
                    config.candidateLayout == .horizontal
-                       ? tr("候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↑↓ 或 - = 翻页。",
-                            "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↑↓ or - = turn the page.")
+                       ? tr("候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↓ 展开五行，- = 翻页。",
+                            "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↓ opens five rows, - = turn the page.")
                        : tr("选词（拼音、印地语）的候选一个一个往下排：↑↓ 选词，← → 或 - = 翻页。",
                             "Word candidates (pinyin, Hindi) one under the other: ↑↓ choose, ← → or - = turn the page."),
                    value: .string(config.candidateLayout.rawValue),

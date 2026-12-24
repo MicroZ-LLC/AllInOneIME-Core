@@ -2,28 +2,12 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for interface localization, step 1 (0.6.5/localization), written from the spec only, independently
-// of the implementation's own tests; the implementer may not edit them. They cover the public AllInOneIMECore API the
-// spec gives: `UIString` (an interface literal as a printf format plus its arguments), `InterfaceText.translate` (a
-// lookup in a `<code>.lproj` bundle, built per test in a fresh temporary folder) and `InterfaceLanguage` (`builtIn`,
-// `pick` and `code(forSetting:)`). What the apps do with them (`tr`, the settings picker, the catalog, `make strings`)
-// lives outside this module and isn't checked here.
-
-// MARK: - Fixtures
-
 enum L10nAcc {
-    /// What step 1 ships.
     static let step1 = ["en", "zh-Hans"]
-    /// Step 1 plus Traditional Chinese.
     static let hant = ["en", "zh-Hans", "zh-Hant"]
-    /// Step 1 plus French.
     static let french = ["en", "zh-Hans", "fr"]
-    /// Step 1 plus Traditional Chinese, French, Japanese, Portuguese and Brazilian Portuguese.
     static let wide = ["en", "zh-Hans", "zh-Hant", "fr", "ja", "pt", "pt-BR"]
 
-    /// Writes `entries` as `<fresh temporary folder>/fr.lproj/Localizable.strings` ("key" = "value";), hands
-    /// `Bundle(path: <folder>/fr.lproj)` to `body`, then deletes the folder. Bundle caches bundles by path, so every
-    /// call gets a folder of its own.
     static func withFrenchBundle(_ entries: KeyValuePairs<String, String>,
                                  sourceLocation: SourceLocation = #_sourceLocation,
                                  _ body: (Bundle) throws -> Void) throws {
@@ -41,15 +25,11 @@ enum L10nAcc {
     }
 }
 
-/// A value whose text is its description.
 struct L10nAccVersion: CustomStringConvertible {
     var description: String { "0.6.5" }
 }
 
-// MARK: - The tests
-
 struct InterfaceLocalizationAcceptanceTests {
-    // MARK: UIString
 
     @Test("UIString: a literal without interpolations is its own format, with no arguments")
     func uiStringPlainLiteral() {
@@ -95,7 +75,6 @@ struct InterfaceLocalizationAcceptanceTests {
         #expect(saved.arguments == ["40"])
         #expect(saved.text == "40% saved")
 
-        // Placeholders written in the literal are text, not placeholders.
         let literal: UIString = "Type %@, %1$@ or %d"
         #expect(literal.format == "Type %%@, %%1$@ or %%d")
         #expect(literal.arguments == [])
@@ -143,8 +122,6 @@ struct InterfaceLocalizationAcceptanceTests {
         func conforms<T: ExpressibleByStringInterpolation & Equatable & Sendable>(_: T.Type) -> Bool { true }
         #expect(conforms(UIString.self))
     }
-
-    // MARK: InterfaceText.translate
 
     @Test("translate: a plain entry gives its translation")
     func translatePlain() throws {
@@ -196,7 +173,6 @@ struct InterfaceLocalizationAcceptanceTests {
     func translateMissing() throws {
         try L10nAcc.withFrenchBundle(["Settings": "Réglages", "3 items": "trois éléments"]) { bundle in
             #expect(InterfaceText.translate("General", in: bundle) == nil)
-            // The key is the format, "%@ items", not the text filled in.
             let n = 3
             #expect(InterfaceText.translate("\(n) items", in: bundle) == nil)
         }
@@ -237,21 +213,16 @@ struct InterfaceLocalizationAcceptanceTests {
             #expect(InterfaceText.translate("\(n) files", in: bundle) == nil)
             #expect(InterfaceText.translate("\(n) bytes", in: bundle) == nil)
             #expect(InterfaceText.translate("Name: \(name)", in: bundle) == nil)
-            // "% f" is a printf conversion, not a percent sign.
             #expect(InterfaceText.translate("100% done", in: bundle) == nil)
             #expect(InterfaceText.translate("Settings", in: bundle) == nil)
         }
     }
-
-    // MARK: InterfaceLanguage.builtIn
 
     @Test("builtIn: en and zh-Hans always ship")
     func builtIn() {
         #expect(InterfaceLanguage.builtIn.count == 2)
         #expect(Set(InterfaceLanguage.builtIn) == ["en", "zh-Hans"])
     }
-
-    // MARK: InterfaceLanguage.pick
 
     @Test("pick: the first preferred language that matches a shipped one wins")
     func pickFirstMatch() {
@@ -342,8 +313,6 @@ struct InterfaceLocalizationAcceptanceTests {
         #expect(InterfaceLanguage.pick(preferred: preferred, shipped: shipped) == expected)
     }
 
-    // MARK: InterfaceLanguage.code(forSetting:)
-
     @Test("code(forSetting:): today's \"zh\" and \"en\" are zh-Hans and en")
     func settingZhEn() {
         for shipped in [L10nAcc.step1, L10nAcc.hant, L10nAcc.wide] {
@@ -377,7 +346,6 @@ struct InterfaceLocalizationAcceptanceTests {
         #expect(InterfaceLanguage.code(forSetting: "ja", shipped: L10nAcc.step1) == nil)
         #expect(InterfaceLanguage.code(forSetting: "fr", shipped: L10nAcc.step1) == nil)
         #expect(InterfaceLanguage.code(forSetting: "xx", shipped: L10nAcc.wide) == nil)
-        // Not shipped is nil, not the nearest shipped language as `pick` would choose.
         #expect(InterfaceLanguage.code(forSetting: "zh-Hant", shipped: L10nAcc.step1) == nil)
     }
 }

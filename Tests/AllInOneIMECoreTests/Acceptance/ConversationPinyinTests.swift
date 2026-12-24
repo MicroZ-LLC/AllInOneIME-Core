@@ -3,7 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Acceptance at the field's panel boundary: a canned on-device answer, real session keys, and FakeHost's PanelModel.
 @Suite("Conversation pinyin", MacTerms())
 struct ConversationPinyinTests {
     private final class CannedModel: AppleModelBackend, @unchecked Sendable {
@@ -51,15 +50,13 @@ struct ConversationPinyinTests {
         #expect(host.composer.inputLanguage == .chinese)
     }
 
-    /// 0.7.8 ("@question conversation: pickable drafts", the owner's, 2026-12-10): after the answer the "continue" line
-    /// is selected, no row (point 3: it was the answer), and the line's round has no maximum (point 8: it was "2/5").
     @Test func questionKeepsItsFirstRoundWhileTheNextQuestionIsComposed() async throws {
         try await withInterfaceLanguage("en") {
             let host = field(answer: "OK")
             pick("q", in: host)
             host.type("what is rust")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
+            try #require(host.settle { host.composer.canRefine && host.composer.chatRounds.first?.answer == "OK" })
             let before = try #require(host.panel)
             #expect(before.transcript)
             #expect(before.rows.map(\.text) == ["Q: what is rust", "A: OK"])
@@ -85,23 +82,20 @@ struct ConversationPinyinTests {
             #expect(picked.input?.text == "你好" && picked.candidates == nil && picked.candidatesHint == nil)
 
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.chatRounds.count == 2 && host.composer.canRefine })
+            try #require(host.settle { host.composer.chatRounds.count == 2 && host.composer.canRefine })
             #expect(host.composer.chatRounds.map(\.question) == ["what is rust", "你好"])
             #expect(host.panel?.transcript == true)
             #expect(host.panel?.rows.map(\.text) == ["Q: what is rust", "A: OK", "Q: 你好", "A: OK"])
         }
     }
 
-    /// 0.7.8 (AI commands, the owner's, 2026-12-11): `@improve` runs in the conversation, with `@question`'s keys: pinyin
-    /// typed on its continue line keeps the versions and the original in place, and ⏎ sends the line as the next round's
-    /// instruction (it was a refine line with its own prompt).
     @Test func improveKeepsItsVersionsWhileTheNextInstructionIsComposed() async throws {
         try await withInterfaceLanguage("en") {
             let host = field(answer: AIDrafts.block(["Hello.", "Hi there."]))
             pick("i", in: host)
             host.type("helo")
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.canRefine && host.composer.choices.count > 1 })
+            try #require(host.settle { host.composer.canRefine && host.composer.choices.count > 1 })
             let before = try #require(host.panel)
             #expect(before.rows.contains { $0.label == "1" && $0.text.contains("Hello.") }, "\(before.rows)")
             #expect(before.rows.contains { $0.label == "0" && $0.text.contains("helo") }, "\(before.rows)")
@@ -126,7 +120,7 @@ struct ConversationPinyinTests {
             #expect(picked.candidates == nil && picked.candidatesHint == nil)
 
             host.press(FakeHost.enter)
-            try #require(host.settle(timeout: 5) { host.composer.chatRounds.count == 2 && host.composer.canRefine })
+            try #require(host.settle { host.composer.chatRounds.count == 2 && host.composer.canRefine })
             #expect(host.composer.chatRounds.last?.question == "你好")
             #expect(host.document.isEmpty)
         }

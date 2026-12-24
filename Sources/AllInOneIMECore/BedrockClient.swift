@@ -3,7 +3,6 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Request body for the Bedrock Converse / ConverseStream APIs (the subset we use).
 public struct ConverseRequest: Encodable, Equatable, Sendable {
     public struct Text: Encodable, Equatable, Sendable {
         public var text: String
@@ -13,8 +12,6 @@ public struct ConverseRequest: Encodable, Equatable, Sendable {
     public struct Message: Encodable, Equatable, Sendable {
         public var role: String
         public var content: [Text]
-        /// A screenshot sent with the text (`PromptImage`), only to a model that can see it (`Provider.seesImages`):
-        /// before the text, as `{"image": {"format": …, "source": {"bytes": base64}}}` blocks.
         public var images: [PromptImage] = []
 
         public init(role: String, text: String) {
@@ -50,12 +47,8 @@ public struct ConverseRequest: Encodable, Equatable, Sendable {
         public var temperature: Double?
     }
 
-    /// What the model is asked beyond the Converse API's own fields (Bedrock's `additionalModelRequestFields`; the Claude
-    /// API's request has them at its top level): only autocomplete's request has some, to ask a Claude model not to think
-    /// (`Autocomplete.Thinking`). Nil: none.
     public struct ModelFields: Encodable, Equatable, Sendable {
         public struct Thinking: Encodable, Equatable, Sendable {
-            /// "disabled", or "between_tools" (Claude Sonnet 5.5's no thinking).
             public var type: String
         }
 
@@ -70,13 +63,10 @@ public struct ConverseRequest: Encodable, Equatable, Sendable {
 
 public enum BedrockStreamEvent: Equatable, Sendable {
     case textDelta(String)
-    /// The whole answer so far, in place of the text before it: Apple's on-device model revised what it had sent.
     case textReplaced(String)
     case messageStop(reason: String?)
     case metadata(latencyMs: Int?, inputTokens: Int?, outputTokens: Int?)
 
-    /// `text`, the answer so far, with this event's text in it: a delta added, a replacement in its place. False for the
-    /// other events, which leave it as it is.
     func apply(to text: inout String) -> Bool {
         switch self {
         case let .textDelta(delta): text += delta
@@ -92,7 +82,6 @@ public enum BedrockError: Error, LocalizedError, Equatable {
     case http(status: Int, type: String?, message: String)
     case stream(type: String, message: String)
     case invalidResponse(String)
-    /// Bedrock doesn't serve `model` in `region` (`isInvalidModel`): the model ID and the region as they were sent.
     case modelNotInRegion(model: String, region: String)
 
     public var errorDescription: String? {
@@ -111,60 +100,58 @@ public enum BedrockError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Minimal client for `POST /model/{modelId}/converse-stream` on bedrock-runtime.
 public struct BedrockClient: Sendable {
-    public let session: URLSession
-    /// The models that refused a temperature, here and for the other providers of `ChatClient`.
+    public var session: URLSession { sessions.current }
+    private let sessions: RenewingSession
     let temperatureSupport: TemperatureSupport
-    /// When something last went to each service on `session`, the origins a request succeeded at, and the HEADs that open
-    /// a connection ahead of a request (`Converter.warmConnection`), here and for the other providers of `ChatClient`.
     let warmth: ConnectionWarmth
-    /// The OpenAI-compatible backends asked without streaming, for `ChatClient`.
     let streaming: StreamingSupport
 
-    /// The app's own client: a session of its own (`makeSession`), the models that refuse a temperature and the origins a
-    /// request succeeded at kept in the caches (`TemperatureSupport.shared`, `WarmOrigins.shared`), the backends that
-    /// can't stream the process's (`StreamingSupport.shared`).
     public init() {
-        self.init(session: Self.makeSession(), temperatureSupport: .shared, warmOrigins: .shared, streaming: .shared)
+        #if canImport(FoundationNetworking)
+        let sessions = Self.ownSessions
+        #else
+        let sessions = RenewingSession { Self.makeSession(delegate: $0) }
+        #endif
+        self.init(sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
     }
 
-    /// A client on `session`, one of the caller's own (a stub's: the tests', the self-test's): the models that refuse a
-    /// temperature, the origins a request succeeded at and the backends that can't stream it keeps for itself, in memory,
-    /// never in the user's caches.
     public init(session: URLSession) {
         self.init(session: session, temperatureSupport: TemperatureSupport(file: nil))
     }
 
     init(session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil),
          streaming: StreamingSupport = StreamingSupport()) {
-        self.init(session: session, temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
+        self.init(sessions: RenewingSession(session), temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
                   streaming: streaming)
     }
 
-    /// A client on `session` whose connections `warmth` opens ahead (a test's), the rest as `init(session:)`'s.
     init(session: URLSession, warmth: ConnectionWarmth) {
-        self.init(session: session, temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
+        self.init(sessions: RenewingSession(session), temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
     }
 
-    private init(session: URLSession, temperatureSupport: TemperatureSupport, warmth: ConnectionWarmth, streaming: StreamingSupport) {
-        self.session = session
+    init(sessions: RenewingSession, temperatureSupport: TemperatureSupport = TemperatureSupport(file: nil),
+         warmth: ConnectionWarmth = ConnectionWarmth(), streaming: StreamingSupport = StreamingSupport()) {
+        self.sessions = sessions
         self.temperatureSupport = temperatureSupport
         self.warmth = warmth
         self.streaming = streaming
     }
 
-    /// One long-lived session so the TLS connection is reused between conversions.
-    public static func makeSession() -> URLSession {
+    #if canImport(FoundationNetworking)
+    private static let ownSessions = RenewingSession { makeSession(delegate: $0) }
+    #endif
+
+    public static func makeSession(delegate: URLSessionDelegate? = nil) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         #if canImport(Darwin)
-        configuration.waitsForConnectivity = false  // read-only elsewhere (and false there)
+        configuration.waitsForConnectivity = false
         #endif
         configuration.timeoutIntervalForResource = 120
-        return URLSession(configuration: configuration)
+        return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 
     public static func endpoint(region: String, modelId: String) throws -> URL {
@@ -175,20 +162,13 @@ public struct BedrockClient: Sendable {
         return url
     }
 
-    /// bedrock-runtime's address in `region`, without a path: what the requests there go to.
     public static func origin(region: String) throws -> URL {
-        guard !region.isEmpty,
-              region.unicodeScalars.allSatisfy({ CharacterSet.lowercaseLetters.contains($0) && $0.isASCII
-                  || CharacterSet.decimalDigits.contains($0) && $0.isASCII || $0 == "-" }),
-              let url = URL(string: "https://bedrock-runtime.\(region).amazonaws.com")
-        else {
+        guard AWSRegion.isValid(region), let url = URL(string: "https://bedrock-runtime.\(region).amazonaws.com") else {
             throw BedrockError.invalidRegion(region)
         }
         return url
     }
 
-    /// Builds the signed HTTP request, signed at the real time (`SigV4Signer.sign`). Exposed so tools can capture raw
-    /// responses.
     public static func makeRequest(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval, date: Date = Date()
@@ -207,75 +187,72 @@ public struct BedrockClient: Sendable {
         return request
     }
 
-    /// The answer to `body`, without its temperature for a model that refuses one (`TemperatureSupport`).
     public func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
         credentials: AWSCredentials, timeout: TimeInterval
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+        converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout, masking: true)
+    }
+
+    func converseStream(
+        _ body: ConverseRequest, modelId: String, region: String,
+        credentials: AWSCredentials, timeout: TimeInterval, masking: Bool
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let (session, warmth) = (session, warmth)
         warmth.sending(to: try? Self.origin(region: region))
         guard body.inferenceConfig.temperature != nil else {
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth)
+                                       session: session, warmth: warmth, masking: masking)
         }
-        return temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
+        let adapted = temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
             var body = body
             if withoutTemperature { body.inferenceConfig.temperature = nil }
             return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth)
+                                       session: session, warmth: warmth, masking: false)
         }
+        return masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken).hiding(adapted) : adapted
     }
 
-    /// One request, `body` as it is.
-    /// `warmth` told of an answer (`ConnectionWarmth.answered`).
     static func converseStream(
         _ body: ConverseRequest, modelId: String, region: String,
-        credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil
+        credentials: AWSCredentials, timeout: TimeInterval, session: URLSession, warmth: ConnectionWarmth? = nil,
+        masking: Bool = true
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    let request = try Self.makeRequest(
-                        body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
-                    let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
-                                                           redirect: { _ in nil }, refusesAuthentication: true)
-                    guard let http = response as? HTTPURLResponse else {
-                        throw BedrockError.invalidResponse("not an HTTP response")
+        let carried = masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken) : nil
+        return taskStream(hiding: carried, cappingLater: true) { continuation in
+            let request = try Self.makeRequest(
+                body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
+            let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
+                                                   redirect: { _ in nil }, refusesAuthentication: true)
+            guard let http = response as? HTTPURLResponse else {
+                throw BedrockError.invalidResponse("not an HTTP response")
+            }
+            guard http.statusCode == 200 else {
+                var errorBody = [UInt8]()
+                for try await byte in bytes {
+                    errorBody.append(byte)
+                    if errorBody.count >= 64 * 1024 { break }
+                }
+                throw Self.httpError(
+                    status: http.statusCode,
+                    typeHeader: http.value(forHTTPHeaderField: "x-amzn-ErrorType"),
+                    body: errorBody)
+            }
+            warmth?.answered(request.url)
+            var decoder = EventStreamDecoder()
+            for try await byte in bytes {
+                decoder.append(byte)
+                while let message = try decoder.next() {
+                    if let event = try Self.event(from: message) {
+                        continuation.yield(event)
                     }
-                    guard http.statusCode == 200 else {
-                        var errorBody = [UInt8]()
-                        for try await byte in bytes {
-                            errorBody.append(byte)
-                            if errorBody.count >= 64 * 1024 { break }
-                        }
-                        throw Self.httpError(
-                            status: http.statusCode,
-                            typeHeader: http.value(forHTTPHeaderField: "x-amzn-ErrorType"),
-                            body: errorBody)
-                    }
-                    warmth?.answered(request.url)
-                    var decoder = EventStreamDecoder()
-                    for try await byte in bytes {
-                        decoder.append(byte)
-                        while let message = try decoder.next() {
-                            if let event = try Self.event(from: message) {
-                                continuation.yield(event)
-                            }
-                        }
-                    }
-                    if decoder.pendingByteCount > 0 {
-                        throw BedrockError.invalidResponse("stream ended mid-message")
-                    }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
                 }
             }
-            continuation.onTermination = { _ in task.cancel() }
+            if decoder.pendingByteCount > 0 {
+                throw BedrockError.invalidResponse("stream ended mid-message")
+            }
         }
     }
-
-    // MARK: - Decoding
 
     private struct DeltaPayload: Decodable {
         struct Delta: Decodable { var text: String? }
@@ -297,8 +274,6 @@ public struct BedrockClient: Sendable {
         var __type: String?
     }
 
-    /// Maps one event-stream message to an event; returns nil for events we ignore
-    /// (messageStart, contentBlockStart/Stop). Exception messages are thrown.
     public static func event(from message: EventStreamMessage) throws -> BedrockStreamEvent? {
         let decoder = JSONDecoder()
         let payload = Data(message.payload)
@@ -333,18 +308,22 @@ public struct BedrockClient: Sendable {
         }
     }
 
-    /// Server-provided text ends up in the candidate panel; keep it short.
     static func capped(_ s: String, _ limit: Int = 300) -> String {
+        CredentialMask.capsLater ? s : cut(s, limit)
+    }
+
+    static func cut(_ s: String, _ limit: Int) -> String {
         s.count <= limit ? s : String(s.prefix(limit)) + "…"
     }
 
+    static let rawBytes = 2048
+
     static func httpError(status: Int, typeHeader: String?, body: [UInt8]) -> BedrockError {
         let parsed = try? JSONDecoder().decode(ErrorPayload.self, from: Data(body))
-        // x-amzn-ErrorType looks like "AccessDeniedException:http://internal.amazon.com/..."
         let type = (typeHeader?.split(separator: ":").first.map(String.init))
             ?? parsed?.__type.flatMap { $0.split(separator: "#").last.map(String.init) }
         let message = parsed?.message ?? parsed?.Message
-            ?? String(decoding: body.prefix(500), as: UTF8.self)
+            ?? String(decoding: body.prefix(rawBytes), as: UTF8.self)
         return .http(status: status, type: type.map { capped($0, 100) }, message: capped(message))
     }
 }

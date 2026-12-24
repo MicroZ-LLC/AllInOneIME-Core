@@ -1,16 +1,11 @@
 import Foundation
 
 extension PluginScript {
-    /// A completion script's function (spec 1.2).
     public enum CompletionFunction: String, Sendable {
-        /// `load(ctx)`: the whole list.
         case load
-        /// `query(text, ctx)`: a live lookup of what follows the prefix.
         case query
     }
 
-    /// Runs `function` of a plugin's script `source` (`load(ctx)` or `query(text, ctx)`) with nothing but `fetch`, as
-    /// `run` runs (`evaluate`): what it returned, as JSON (`JSON.stringify`), unchecked (the core checks it).
     public static func evaluateCompletion(source: String, function: CompletionFunction, text: String = "",
                                           context: CompletionContext, fetcher: PluginFetcher,
                                           engine: any ScriptEngine = Platform.current.scripts) throws -> String {
@@ -36,10 +31,6 @@ extension PluginScript {
 }
 
 extension PluginHost {
-    /// `--run-plugin <folder> --completion load|query`: `function` of the plugin's completion script, its `ctx`, a
-    /// query's text, the hosts and the script the user approved as JSON on standard input (`CompletionInput`, so that no
-    /// password is on a command line); what it returned as JSON on standard output, an error message on standard error
-    /// (exit 1).
     public static func runCompletion(directory path: String, function: PluginScript.CompletionFunction,
                                      appVersion: String = AppVersion.string) -> Int32 {
         switch completion(directory: path, function: function, input: FileHandle.standardInput.readDataToEndOfFile(),
@@ -53,20 +44,14 @@ extension PluginHost {
         }
     }
 
-    /// Why a completion call didn't run the script: it isn't the one the user approved.
     static func scriptChanged(_ plugin: String) -> String { "Plugin \(plugin): its script changed since it was approved" }
 
-    /// Why a completion call failed, as the child process prints it.
     public struct CompletionFailure: Error, Equatable, ExpressibleByStringLiteral {
         public var message: String
         public init(_ message: String) { self.message = message }
         public init(stringLiteral message: String) { self.message = message }
     }
 
-    /// `runCompletion` with `input` (standard input's): the plugin.json in `path` read again, `fetch` allowed to the hosts
-    /// it lists that the user approved (`CompletionInput.hosts`, in any case: an update may have added one since), by
-    /// way of `fetcher` (the network's, `URLSessionFetcher`); the script run only if it is the one approved
-    /// (`CompletionInput.scriptSHA256`: an update may have come between the session's check and this read).
     public static func completion(directory path: String, function: PluginScript.CompletionFunction, input: Data,
                                   appVersion: String = AppVersion.string,
                                   fetcher: ([String]) -> PluginFetcher = { URLSessionFetcher(hosts: $0) }) -> Result<String, CompletionFailure> {
@@ -91,9 +76,6 @@ extension PluginHost {
         }
     }
 
-    /// What `--completion` reads on standard input: the script's `ctx`, a query's text, the hosts the user approved
-    /// (`CompletionCall.hosts`) and the SHA-256 of the script they approved (`CompletionCall.scriptSHA256`; none: nothing
-    /// runs).
     public struct CompletionInput: Codable, Equatable, Sendable {
         public var source: String
         public var preferences: [String: String]
@@ -112,19 +94,12 @@ extension PluginHost {
         }
     }
 
-    /// The completion function after `--completion` in the arguments after `--run-plugin`; nil without one.
     public static func completionFunction(_ arguments: [String]) -> PluginScript.CompletionFunction? {
         guard let index = arguments.firstIndex(of: "--completion"), index + 1 < arguments.count else { return nil }
         return PluginScript.CompletionFunction(rawValue: arguments[index + 1])
     }
 }
 
-/// Runs plugins' completion scripts (spec 1.2) as script plugins run: in a child process of the input method
-/// (`<executable> --run-plugin <folder> --completion load|query`, `PluginHost.runCompletion`), `fetch` to the plugin's
-/// hosts the user approved only (`CompletionCall.hosts`), the script they approved only (`CompletionCall.scriptSHA256`),
-/// stopped after the call's timeout (or when the task is cancelled); what it printed, as it is (the core checks it).
-/// `inProcess`: the script runs here, on a thread of its own, with the `fetcher` given (the self-test's stand-in for the
-/// network); stopped at its timeout where the engine can.
 public struct PluginCompletionRuntime: CompletionRuntime {
     public enum Mode: Sendable {
         case childProcess(executable: String)
@@ -135,12 +110,10 @@ public struct PluginCompletionRuntime: CompletionRuntime {
 
     public init(mode: Mode) { self.mode = mode }
 
-    /// The child process of this program.
     public init(executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]) {
         mode = .childProcess(executable: executable)
     }
 
-    /// The most a script may print: a list's 4 MiB, with room for its JSON.
     static let maxOutput = CompletionList.maxBytes + 64 * 1024
 
     public func load(_ call: CompletionCall) async throws -> Data {

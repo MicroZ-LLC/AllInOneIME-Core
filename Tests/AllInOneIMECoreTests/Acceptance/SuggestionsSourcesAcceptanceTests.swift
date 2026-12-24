@@ -3,12 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// Suggestions v1, spec 1.2 and 1.3: a source's list and its live query (merged, the query cancelled by a newer token,
-/// its answers cached per prefix, asked again only as spec 6.4 says), the list refreshed (its age in the footer, a source
-/// unused for 7 days, failures keeping the old list, backing off and pausing the source, what resumes it: spec 6.17;
-/// "Refresh now"), the list cached on disk (6.17), what the script is told (`ctx`, the timeouts), and what the core makes
-/// of the plugin's outputs (Fixtures/Suggestions/outputs/: good, oversized, not an object with items, control and bidi
-/// characters, bad items dropped one by one, duplicates; spec 6.5, 6.6). The rig: SuggestionsAcceptanceTests.swift.
 @Suite(.serialized, SuggestionsOneAtATime())
 struct SuggestionsSourcesAcceptanceTests {
     func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en", body) }
@@ -16,10 +10,6 @@ struct SuggestionsSourcesAcceptanceTests {
     static let fixtureMatches = ["#6001", "#6002", "#6003", "#6004", "#6005", "#6007", "#6090", "#6800", "#9001", "#6066", "#6070"]
     static let allRows = ["#7001", "#7002", "#7090", "#7100", "#789"]
 
-    // MARK: - List and query
-
-    /// The query is called once the part after the prefix has `queryMinChars` characters, with that part only; its
-    /// items come after the list's, one row per match (the list's first).
     @Test func theListAndTheQueryMerge() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -39,8 +29,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// A newer token's query takes the place of one still running: the older call is cancelled, what it would have
-    /// answered never shows.
     @Test func aNewerTokenCancelsTheQueryInFlight() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -62,8 +50,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// A query's answer is kept for its text: more characters typed filter it at once, and the same text typed again
-    /// later asks nothing.
     @Test func queryAnswersAreCachedPerPrefixAndFilteredAsYouType() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -88,7 +74,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// A source without `query` is never queried, however much is typed.
     @Test func aSourceWithoutQueryIsNeverQueried() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -101,12 +86,8 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Issues numbered `numbers`, as a query finds them.
     static func found(_ numbers: [Int]) -> [CompletionItem] { numbers.map { SuggestionsItems.issue($0, "Found \($0)") } }
 
-    /// After the first query, another is asked only when what is kept of the answers (for the longest text asked) leaves
-    /// fewer than 5 rows (spec 6.4): "#700" still has 8 of the answers for "70", nothing is asked; "#7001" has one, "7001"
-    /// is asked.
     @Test func aQueryIsAskedAgainOnlyWhenTheKeptAnswersLeaveFewerThanFiveRows() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -129,8 +110,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// A query asked again waits for a pause of 150 ms in typing (spec 6.4): nothing is asked while the keys come, then
-    /// once, for the text they made.
     @Test func aQueryAskedAgainWaitsForAPauseInTyping() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -148,13 +127,12 @@ struct SuggestionsSourcesAcceptanceTests {
             field.idleWithoutTime(0.3)
             #expect(world.runtime.queries == ["70"], "\(world.runtime.queries)")
             field.pause(0.2)
-            #expect(field.settle { world.runtime.queries == ["70", "7001"] }, "after the pause, once: \(world.runtime.queries)")
+            #expect(settleWithoutTime(field) { world.runtime.queries == ["70", "7001"] }, "after the pause, once: \(world.runtime.queries)")
             field.idle(0.5)
             #expect(world.runtime.queries == ["70", "7001"], "\(world.runtime.queries)")
         }
     }
 
-    /// One query at a time for a source (spec 6.4): one asked while another is out waits for it, or takes its place.
     @Test func oneQueryAtATimeForASource() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -178,9 +156,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    // MARK: - The list in memory, refreshed
-
-    /// The list is kept in memory for every field: another field (another app) shows its rows without loading it again.
     @Test func theListIsKeptForEveryField() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -196,7 +171,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Past its `refresh` (15 minutes), the list is loaded again; meanwhile the old one shows.
     @Test func theListIsLoadedAgainOnceItsRefreshIsDue() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -216,7 +190,7 @@ struct SuggestionsSourcesAcceptanceTests {
             world.clock.advance(6 * 60)
             field.fireTimers()
             field.type(" #7")
-            #expect(field.settle { world.runtime.loads.count == 2 }, "due: \(world.runtime.loads.count) loads")
+            #expect(settleWithoutTime(field) { world.runtime.loads.count == 2 }, "due: \(world.runtime.loads.count) loads")
             #expect(field.issuesShown == ["#7001", "#7002", "#7090", "#7100", "#789"], "the old list meanwhile: \(field.issuesShown)")
             world.runtime.release("load:issues")
             field.type("0")
@@ -224,7 +198,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// The footer says the list's age once it is older than 10 minutes ("2 h ago"), counted from its `fetchedAt`.
     @Test func theFooterSaysTheListsAgeOnceOlderThanTenMinutes() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -233,7 +206,7 @@ struct SuggestionsSourcesAcceptanceTests {
             let field = world.field()
             field.type("#7")
             #expect(field.waitForIssues(["#7001", "#7002", "#7090", "#7100", "#789"]))
-            #expect(field.footer.contains("GitHub issues") && field.footer.contains("2 h ago"), "\(field.footer)")
+            #expect(field.footer.contains("GitHub issues") && field.footer.contains("2 hr ago"), "\(field.footer)")
 
             let fresh = SuggestionsWorld()
             try fresh.github(fetchedAt: fresh.clock.now.addingTimeInterval(-5 * 60))
@@ -244,7 +217,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// A list without `fetchedAt` is as old as its load: shown while it loads again, the footer says so.
     @Test func aListWithoutFetchedAtIsAsOldAsItsLoad() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -256,13 +228,11 @@ struct SuggestionsSourcesAcceptanceTests {
             world.clock.advance(3 * 3600)
             field.type(" #7")
             #expect(field.waitForIssues(["#7001", "#7002", "#7090", "#7100", "#789"]))
-            #expect(field.footer.contains("3 h ago"), "\(field.footer)")
+            #expect(field.footer.contains("3 hr ago"), "\(field.footer)")
             world.runtime.releaseAll()
         }
     }
 
-    /// A source unused for 7 days stops refreshing; when it's used again, its old list shows (the footer says how old)
-    /// while it loads again.
     @Test func aSourceUnusedForSevenDaysStopsRefreshing() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -290,18 +260,14 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Uses the source in `field` as the user would after a while: the timers due fire, " #7" is typed; then waits for the
-    /// loads to number `loads` (true), or `timeout` seconds (false).
     @discardableResult
-    func use(_ field: SuggestionsField, untilLoads loads: Int, timeout: TimeInterval = 1) -> Bool {
+    func use(_ field: SuggestionsField, untilLoads loads: Int, timeout: TimeInterval? = nil) -> Bool {
         field.fireTimers()
         field.type(" #7")
-        return field.settle(timeout: timeout) { field.world.runtime.loads.count >= loads }
+        let loaded = { field.world.runtime.loads.count >= loads }
+        return timeout.map { field.settle(timeout: $0, until: loaded) } ?? settleWithoutTime(field, until: loaded)
     }
 
-    /// A load that fails (an error, a timeout, a bad output) keeps the old list, and Settings hears why. Failures back off
-    /// (spec 6.17): after each, no load for 1 min, 5 min, 30 min, 2 h, one after; the fifth in a row pauses the source: no
-    /// more loads (a day later still none), the old list still shown, Settings says it's paused and why.
     @Test func failuresBackOffAndTheFifthInARowPausesTheSource() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -319,8 +285,10 @@ struct SuggestionsSourcesAcceptanceTests {
                 world.clock.advance(backOff - 20)
                 use(field, untilLoads: loads + 1, timeout: 0.5)
                 #expect(world.runtime.loads.count == loads, "failure \(failure): no load within \(Int(backOff)) s")
+                let told = world.statuses.withLock { $0.count }
                 world.clock.advance(40)
                 #expect(use(field, untilLoads: loads + 1), "failure \(failure): a load after \(Int(backOff)) s (\(world.runtime.loads.count))")
+                #expect(settleWithoutTime(field) { world.statuses.withLock { $0.count } > told }, "failure \(failure): the next failure is taken in")
                 #expect(field.waitForIssues(Self.allRows), "failure \(failure): the old list (\(field.issuesShown))")
             }
             #expect(world.runtime.loads.count == 6, "1 load and 5 failures: \(world.runtime.loads.count)")
@@ -339,27 +307,18 @@ struct SuggestionsSourcesAcceptanceTests {
 
     static let issuesSource = CompletionSourceKey(plugin: "github", source: "issues")
 
-    /// Hands the session its work's answers until `condition` holds (true), the clock standing still: it moves only when
-    /// the test moves it, however long the wait. False: it never held (30 s, room for a busy machine). The timers the
-    /// session started meanwhile are noted as started now.
     @discardableResult
     func settleWithoutTime(_ field: SuggestionsField, until condition: () -> Bool) -> Bool {
         defer { field.noteTimers() }
-        return field.host.settle(timeout: 30, until: condition)
+        return field.host.settle(until: condition)
     }
 
-    /// Uses the source in `field` as the user would after a while (the timers due fire, " #7" is typed), the clock
-    /// standing still: whether its list is loading now, a load started since the test last moved the clock (on this use,
-    /// or on what the test did before it). The session starts a load as it handles an event or not then: a "no" needs no
-    /// waiting.
     func useWithoutTime(_ field: SuggestionsField) -> Bool {
         field.fireTimers()
         field.type(" #7")
         return field.world.store.lastLoadStarted(Self.issuesSource) == field.world.clock.now
     }
 
-    /// Fails the source's loads until it pauses: five in a row, each once its back-off is over (2 h at most), each failure
-    /// taken in (Settings told) before the clock moves on.
     func failUntilPaused(_ field: SuggestionsField) {
         let world = field.world
         world.runtime.list("issues", .failure("GitHub said 503"))
@@ -379,9 +338,6 @@ struct SuggestionsSourcesAcceptanceTests {
         case refreshNow, pluginUpdate, aDayLater
     }
 
-    /// A paused source loads again (spec 6.17) on "Refresh now", an update of its plugin, or 24 hours later; a good load
-    /// then unpauses it, its new list shows. The clock moves only when the test moves it: each load is answered and taken
-    /// in before it does.
     @Test(arguments: Resume.allCases)
     func aPausedSourceResumes(_ resume: Resume) async throws {
         try await inEnglish {
@@ -419,8 +375,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// "Refresh now" loads a source again before its refresh is due, once: a request no newer than the last load asks
-    /// nothing more.
     @Test func refreshNowLoadsTheListAgainOnce() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -443,16 +397,11 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    // MARK: - The list on disk
-
-    /// The regular files in `folder` and below.
     static func files(in folder: URL) -> [URL] {
         guard let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
         return all.compactMap { $0 as? URL }.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
     }
 
-    /// The list is cached on disk, readable by the user only (0600); the next launch shows it while it loads again; the
-    /// source disabled, its file is deleted (spec 1.5, 6.17).
     @Test func theListIsCachedOnDiskForTheUserOnlyAndDeletedWhenDisabled() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -472,13 +421,17 @@ struct SuggestionsSourcesAcceptanceTests {
             next.cacheFolder = cache
             next.plugins = world.plugins
             next.switches = world.switches
-            next.runtime.list("issues", .failure("offline"))  // nothing new to cache: the file stays the first launch's
+            next.runtime.list("issues", .failure("offline"))
             next.runtime.holdLoads = true
+            next.clock.advance(20 * 60)
             let launched = next.field()
             launched.type("#7")
-            #expect(launched.waitForIssues(Self.allRows), "the next launch, while it loads: \(launched.issuesShown)")
+            #expect(launched.waitForIssues(Self.allRows), "the next launch: \(launched.issuesShown)")
+            #expect(launched.settle { next.runtime.waiting == ["load:issues"] }, "the list is old, so it loads: \(next.runtime.waiting)")
+            #expect(launched.issuesShown == Self.allRows, "while it loads: \(launched.issuesShown)")
             next.runtime.releaseAll()
-            launched.settle(timeout: 1) { next.lastStatus?.error != nil }
+            #expect(settleWithoutTime(launched) { next.lastStatus?.error != nil }, "the failed load: \(String(describing: next.lastStatus))")
+            #expect(launched.issuesShown == Self.allRows, "once the load failed: \(launched.issuesShown)")
 
             world.disable("github", "issues")
             field.host.send(.configChanged)
@@ -487,7 +440,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// One failure is told to Settings, and the next good load clears it.
     @Test func aFailureIsToldAndTheNextGoodLoadClearsIt() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -508,10 +460,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    // MARK: - What the script is told
-
-    /// `load` may take the plugin's `timeoutSeconds` (20 s at most: over it, spec 6.9 refuses the plugin's completions,
-    /// SuggestionsManifestAcceptanceTests), `query` 3 s at most.
     @Test func theLoadAndTheQueryHaveTheirTimeouts() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -534,8 +482,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// `ctx` is the source's name, the plugin's preferences (the password too, a preference not set its default) and
-    /// the interface language; nothing else.
     @Test func theScriptIsToldItsSourceItsPreferencesAndTheLanguage() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -561,10 +507,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    // MARK: - The plugin's outputs
-
-    /// A good list (Fixtures/Suggestions/outputs/good-list.json): its items in its order, its age from `fetchedAt`; a
-    /// good query's answer merged after it (good-query.json).
     @Test func aGoodListAndQueryFromThePluginShowAsRows() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -575,7 +517,7 @@ struct SuggestionsSourcesAcceptanceTests {
             field.type("#6")
             #expect(field.settle { field.shown(Self.fixtureMatches) == ["#6001", "#6007", "#6090", "#6800"] },
                     "\(field.rows.map(\.text))")
-            #expect(field.footer.contains("2 h ago"), "fetchedAt was 2 hours ago: \(field.footer)")
+            #expect(field.footer.contains("2 hr ago"), "fetchedAt was 2 hours ago: \(field.footer)")
             #expect(field.rows.contains { ($0.text + $0.comment).contains("Settings: a switch per app") }, "titles are shown")
             field.type("0")
             #expect(field.settle { field.shown(Self.fixtureMatches) == ["#6001", "#6007", "#6090", "#6066"] },
@@ -583,7 +525,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// More than 20,000 items, or more than 4 MiB: refused, the old list kept, Settings told why.
     @Test(arguments: ["items", "bytes"])
     func anOversizedListIsRefusedAndTheOldOneKept(_ what: String) async throws {
         try await inEnglish {
@@ -617,7 +558,6 @@ struct SuggestionsSourcesAcceptanceTests {
         case itemsNotAList, anArray, noItems, null, notJSON
     }
 
-    /// An output that isn't a JSON object with an `items` array (spec 6.5) is a failure: the old list kept, Settings told.
     @Test(arguments: NotAnObjectWithItems.allCases)
     func anOutputThatIsntAnObjectWithAnItemsArrayIsAFailure(_ output: NotAnObjectWithItems) async throws {
         try await inEnglish {
@@ -645,7 +585,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Control, bidi and zero-width characters (control-characters.json) are never shown, nor inserted.
     @Test func controlBidiAndZeroWidthCharactersAreNeverShownOrInserted() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -666,8 +605,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Characters that would change what the user sees or a terminal does: control (Cc), format (Cf: bidi controls,
-    /// zero-width, BOM), line and paragraph separators.
     static func hasHiddenCharacters(_ text: String) -> Bool {
         text.unicodeScalars.contains {
             switch $0.properties.generalCategory {
@@ -677,8 +614,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Bad items (bad-matches.json: a `match` that breaks the rules, an item that isn't an object) are dropped one by one
-    /// (spec 6.5): they never show, the good ones around them do, and the list is a good one (no error, its good items).
     @Test func badItemsAreDroppedOneByOne() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -698,9 +633,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// Control, bidi and zero-width characters are taken out first, then the `match` is checked (spec 6.6,
-    /// stripped-matches.json): "#60\u{200B}02" is #6002, shown and inserted so; one with nothing left, or a space left, is
-    /// dropped.
     @Test func hiddenCharactersAreTakenOutBeforeTheMatchIsChecked() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()
@@ -715,7 +647,6 @@ struct SuggestionsSourcesAcceptanceTests {
         }
     }
 
-    /// The same `match` twice in a list (duplicates.json): one row, the first item's.
     @Test func aMatchListedTwiceShowsOnce() async throws {
         try await inEnglish {
             let world = SuggestionsWorld()

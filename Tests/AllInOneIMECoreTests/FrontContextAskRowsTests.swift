@@ -3,15 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Ask AI's two rows (0.7.8, revision 10; built for 0.7.7's revision 8): wherever a typed request offers Ask AI (one @
-/// with text, `@question`), the window in front is read on the device once typing pauses, and the list offers "Ask AI"
-/// (what was typed) and "Ask AI · with what's in front" (its comment the chip's text), next to each other. In one @ Ask
-/// AI keeps its place (first for free text since release-0.7.8's #290, after an instant rule's row) and the second row
-/// comes right after it; where the text points at what is in front, the second row leads and is highlighted, Ask AI
-/// right after it. A row picked sends at once; one whose read isn't in waits for it. A read stands for the window for 10
-/// seconds in the same app, whatever is typed meanwhile. Nothing readable dims the row in its place
-/// (FrontContextAskRowsRevision10Tests.swift has revision 10's own cases; FrontContextQuestionChatTests.swift, the two
-/// rows with #290's conversation).
 struct FrontContextAskRowsTests {
     typealias Effect = Composer.Effect
     let at = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
@@ -24,8 +15,6 @@ struct FrontContextAskRowsTests {
     let withFront = OneAt.Action.askFront
     let improve = OneAt.Action.write(.improve)
     let translate = OneAt.Action.write(.translate)
-
-    // MARK: - Helpers
 
     func composer(reads: Bool = true, mode: Language = .english) -> Composer {
         let engine = FakeEngine()
@@ -47,7 +36,6 @@ struct FrontContextAskRowsTests {
         text.flatMap { c.handleKeyDown($0 == " " ? spaceKey : k(String($0))).effects }
     }
 
-    /// Pinyin `letters` typed, its first candidate picked with Space.
     @discardableResult
     func write(pinyin letters: String, _ c: Composer) -> [Effect] {
         type(letters, c) + c.handleKeyDown(spaceKey).effects
@@ -72,7 +60,6 @@ struct FrontContextAskRowsTests {
         return nil
     }
 
-    /// Typing paused on what `effects` left: the read it asks for (its id).
     func pause(after effects: [Effect], _ c: Composer) throws -> Int {
         let id = try #require(pauses(effects).last, "no pause waited for: \(effects)")
         return try #require(asks(c.frontPaused(id: id)).first, "no read after the pause")
@@ -88,19 +75,16 @@ struct FrontContextAskRowsTests {
 
     func row(_ text: String, in model: PanelModel) -> PanelModel.Row? { model.rows.first { $0.text == text } }
 
-    /// ⌥ and digit `n` (1…9): picks the list's row `n`.
     func optionDigit(_ n: Int) -> KeyEvent {
         let codes: [UInt16] = [0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19]
         return KeyEvent(keyCode: codes[n - 1], characters: String(n), charactersIgnoringModifiers: String(n), modifiers: .option)
     }
 
-    /// ↓ until `action`'s row is highlighted (one @).
     func highlight(_ action: OneAt.Action, _ c: Composer) throws {
         let index = try #require(c.oneAtRows.firstIndex(of: action), "\(c.oneAtRows)")
         while c.oneAtHighlighted < index { _ = c.handleKeyDown(downKey) }
     }
 
-    /// A clock the composer reads (`Composer.now`), moved on by hand.
     final class Clock {
         var now = Date(timeIntervalSince1970: 1_800_000_000)
     }
@@ -111,11 +95,6 @@ struct FrontContextAskRowsTests {
         return clock
     }
 
-    // MARK: - The two rows and their order
-
-    /// "@ 总结下" in a readable window (no pointer): free text has Ask AI first and highlighted (release-0.7.8, #290),
-    /// "Ask AI · with what's in front" right after it, then Translate and Improve; once read, its comment names what would
-    /// go, as the chip did; the plain row's says only what was typed goes.
     @Test func noPointerTheRowsKeepTheirOrderTheSecondRightAfterAskAI() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -132,12 +111,9 @@ struct FrontContextAskRowsTests {
         let zh = panel(c, "zh-Hans")
         #expect(row("问 AI · 带上眼前的内容", in: zh)?.comment == "Slack：对话，2 条消息", "\(zh.rows)")
         #expect(zh.highlighted == 0 && zh.rows.map(\.text).prefix(2) == ["问 AI", "问 AI · 带上眼前的内容"], "\(zh.rows)")
-        // Nothing of the window is in the header: the row's comment says it.
         #expect(model.header.isEmpty && c.attachment == nil)
     }
 
-    /// "@ 总结这个" (points): the row with what's in front is first and highlighted, from the first key on, Ask AI right
-    /// after it, then the rest in their order.
     @Test func aPointerPutsTheRowWithWhatIsInFrontFirst() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -148,9 +124,6 @@ struct FrontContextAskRowsTests {
         #expect(panel(c).rows.first?.text == "Ask AI · with what's in front" && panel(c).highlighted == 0)
     }
 
-    /// The owner's "@ 总结下这个", typed through the Chinese input (the bare 下 as 一下): it points at once, the row with
-    /// what's in front first and highlighted, Ask AI second, then the rest; one key asks the AI with the window, not with the
-    /// five characters alone.
     @Test func theOwnersRequestTakesTheWindowWithOneKey() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -162,8 +135,6 @@ struct FrontContextAskRowsTests {
         #expect(command == .question && input == withContext("总结下这个", slack, c))
     }
 
-    /// A spaced pointer that ends the text ("summarize this") counts once typing pauses on it, or at the action key:
-    /// until then Ask AI is where free text has it (first: release-0.7.8, #290), the second row after it.
     @Test func aSpacedPointerCountsAfterThePause() throws {
         let c = composer()
         _ = c.handleKeyDown(at)
@@ -173,21 +144,17 @@ struct FrontContextAskRowsTests {
         #expect(c.oneAtRows == [withFront, ask, translate, improve], "after the pause: \(c.oneAtRows)")
     }
 
-    /// A question puts Ask AI first, as it did: the second row right after it, then the rest.
     @Test func aQuestionPutsAskAIFirstTheSecondRowNext() {
         let c = composer()
         _ = c.handleKeyDown(at)
         type("what is the capital of France", c)
         #expect(c.oneAtRows == [ask, withFront, translate, improve] && c.oneAtHighlighted == 0, "\(c.oneAtRows)")
-        // "这个是什么" asks about what is in front: the second row leads.
         let pointed = composer(mode: .chinese)
         _ = pointed.handleKeyDown(at)
         write(pinyin: "zhegeshishenme", pointed)
         #expect(pointed.oneAtRows.prefix(2) == [withFront, ask], "\(pointed.oneAtRows)")
     }
 
-    /// Text in another language (Japanese) is free text: Ask AI first (release-0.7.8, #290), the second row after it, then
-    /// Translate before Improve.
     @Test func japaneseTextPutsAskAIFirstThenTranslate() {
         let c = composer()
         _ = c.handleKeyDown(at)
@@ -196,8 +163,6 @@ struct FrontContextAskRowsTests {
         #expect(c.oneAtHighlighted == 0)
     }
 
-    /// An ordinary sentence is free text: Ask AI first (release-0.7.8, #290), the second row right after it, then the
-    /// writing actions, the user's own learned in this app before Translate and Improve (learned use orders them).
     @Test func anOrdinarySentencePutsAskAIFirstThenTheWritingActions() {
         let statement = composer(mode: .chinese)
         _ = statement.handleKeyDown(at)
@@ -215,8 +180,6 @@ struct FrontContextAskRowsTests {
                 "\(learned.oneAtRows.map(\.id))")
     }
 
-    /// "@3 * 7": the sum's value first, as before; Ask AI and the second row last ("@3*7", one token, has no second row:
-    /// revision 10's R10.7). A command's letters keep its row first.
     @Test func aSumOrACommandsLettersKeepTheirRowFirst() {
         let sum = composer()
         _ = sum.handleKeyDown(at)
@@ -229,8 +192,6 @@ struct FrontContextAskRowsTests {
         #expect(name.oneAtRows.first == .command(.translate), "\(name.oneAtRows)")
     }
 
-    /// A page read with the caret in a message box: the row's comment is the page scope's chip as it is, "· this thread"
-    /// or "· this pane" (这段对话 / 这一栏), and the thread is what goes.
     @Test func aScopedPageNamesItsThreadOrPane() throws {
         for pane in [false, true] {
             let page = FrontContext(app: "Chrome", source: .page(PageContext(url: "https://mail.example.com", title: "Inbox",
@@ -247,10 +208,6 @@ struct FrontContextAskRowsTests {
         }
     }
 
-    // MARK: - One key sends
-
-    /// The action key on the row with what's in front, read: the request goes at once with the window's text; nothing
-    /// more to press, no notice that a second key sends.
     @Test func oneKeySendsWithTheWindow() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -263,7 +220,6 @@ struct FrontContextAskRowsTests {
         #expect(!sent.contains(.notice(FrontContext.sendAgain(InterfaceWords(language: c.messages.language)))))
     }
 
-    /// The plain row sends only what was typed: nothing of the window, read or not.
     @Test func thePlainRowSendsOnlyWhatWasTyped() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -277,7 +233,6 @@ struct FrontContextAskRowsTests {
         #expect(sent.contains(.commandUsed("question")))
     }
 
-    /// Its digit (⌥ and its place: 2, right after Ask AI) and a click pick it as the action key does.
     @Test func theRowsDigitAndAClickPickIt() throws {
         for click in [false, true] {
             let c = composer(mode: .chinese)
@@ -292,7 +247,6 @@ struct FrontContextAskRowsTests {
         }
     }
 
-    /// Tab does the row too, as it does any writing action's.
     @Test func tabDoesTheRow() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -302,10 +256,6 @@ struct FrontContextAskRowsTests {
         #expect(input == withContext("总结这个", slack, c))
     }
 
-    // MARK: - While it is read
-
-    /// Picked while "Reading…" shows (no pause yet): the read starts at once, nothing is sent; once read, the request
-    /// goes with it, no further key.
     @Test func pickedWhileReadingItWaitsThenSends() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -319,7 +269,6 @@ struct FrontContextAskRowsTests {
         #expect(command == .question && input == withContext("总结这个", slack, c))
     }
 
-    /// The same once the pause asked for it: the key doesn't ask again, it waits for that read.
     @Test func pickedWhileThePausesReadRunsItWaitsForIt() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -329,8 +278,6 @@ struct FrontContextAskRowsTests {
         #expect(started(c.frontContextRead(slack, id: id)) != nil)
     }
 
-    /// Text edited within 10 seconds of the read, in the same app: not read again (no flicker, no cost: one read a
-    /// request); the row still names the window, and a pick sends the text as it is now with that read, at once.
     @Test func anEditWithinTenSecondsKeepsTheRead() throws {
         let c = composer(mode: .chinese)
         let clock = clocked(c)
@@ -347,7 +294,6 @@ struct FrontContextAskRowsTests {
         #expect(input == withContext("总结这个的要点", slack, c) && asks(pressed).isEmpty)
     }
 
-    /// Typing on once the read is older than 10 seconds: the pause reads again, and the row names the new read.
     @Test func typingOnAfterTenSecondsReadsAgainOnThePause() throws {
         let c = composer(mode: .chinese)
         let clock = clocked(c)
@@ -362,8 +308,6 @@ struct FrontContextAskRowsTests {
         #expect(input == withContext("总结这个的要点", later, c) && input.contains("Carol: me too"))
     }
 
-    /// The action key on the row with what's in front once the read is older than 10 seconds (the text as it was): read
-    /// again first ("Reading…", nothing sent), then sent with the new read; within 10 seconds it sends at once.
     @Test func theActionKeyReadsAgainOnlyAfterTenSeconds() throws {
         let c = composer(mode: .chinese)
         let clock = clocked(c)
@@ -377,7 +321,6 @@ struct FrontContextAskRowsTests {
         #expect(input == withContext("总结这个", later, c))
     }
 
-    /// Another app in front (the read was for another window): read again at the key, never the other app's read sent.
     @Test func anotherAppReadsAgain() throws {
         let c = composer(mode: .chinese)
         var app = "com.tinyspeck.slackmacgap"
@@ -392,8 +335,6 @@ struct FrontContextAskRowsTests {
         #expect(input == withContext("总结这个", later, c))
     }
 
-    /// Picked while it is read, then the text edited: the read that comes was the key's draft's, not this one's: nothing
-    /// is sent.
     @Test func pickedThenEditedSendsNothing() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -404,7 +345,6 @@ struct FrontContextAskRowsTests {
         #expect(started(read) == nil && c.oneAt != nil && c.draft == "@总结这", "\(read)")
     }
 
-    /// ↓ moved after the pick: that pick is no longer the key's; the read that comes sends nothing.
     @Test func pickedThenMovedSendsNothing() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -414,10 +354,6 @@ struct FrontContextAskRowsTests {
         #expect(started(c.frontContextRead(slack, id: id)) == nil)
     }
 
-    /// The read timed out: nothing readable (revision 10, R10.4): the row stays in its place, dimmed, for the draft (it
-    /// isn't read again); a pick waiting for it sends nothing, and nothing moves: the row it was on stays first and
-    /// highlighted, its key sends nothing; Ask AI (↓) sends the typed words. Where the row didn't lead, the order is as it
-    /// was.
     @Test func aTimeoutDimsTheRow() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -437,11 +373,6 @@ struct FrontContextAskRowsTests {
         #expect(quiet.oneAtRows == [ask, withFront, translate, improve] && quiet.aheadUnreadable, "\(quiet.oneAtRows)")
     }
 
-    // MARK: - Nothing readable
-
-    /// Nothing readable (WeChat; a window with a title and no text): the row stays where it was, dimmed with "Can't read
-    /// this app" (revision 10, R10.4; the review's F3), never read again in the draft; the line says how (a screenshot,
-    /// ⌃V) where the text points, not where it doesn't.
     @Test func nothingReadableDimsTheRowInItsPlace() throws {
         let line = FrontContext.cantRead(InterfaceWords(language: "en"))
         for (letters, pointed) in [("zongjiexia", false), ("zongjiezhege", true)] {
@@ -451,19 +382,16 @@ struct FrontContextAskRowsTests {
                 let id = try pause(after: write(pinyin: letters, c), c)
                 let rows = c.oneAtRows
                 _ = c.frontContextRead(answer, id: id)
+                let shown = answer == nil ? "Can't read this app" : "Nothing in this window"
                 #expect(c.oneAtRows == rows && c.oneAtRows.contains(withFront) && c.aheadUnreadable, "\(c.oneAtRows)")
                 let model = panel(c)
-                #expect(row("Ask AI · with what's in front", in: model)?.comment == "Can't read this app", "\(model.rows)")
-                #expect((model.statusText?.contains(line) ?? false) == pointed, "\(String(describing: model.statusText))")
-                // Not read again in the draft: no flicker, no cost.
+                #expect(row("Ask AI · with what's in front", in: model)?.comment == shown, "\(model.rows)")
+                #expect((model.statusText?.contains(answer == nil ? line : shown) ?? false) == pointed, "\(String(describing: model.statusText))")
                 #expect(pauses(type("a", c)).isEmpty && c.oneAtRows.contains(withFront))
             }
         }
     }
 
-    // MARK: - When it is never read
-
-    /// A selection or an attachment is the context: no second row, nothing read.
     @Test func aSelectionOrAnAttachmentHasNoSecondRow() throws {
         let selected = composer()
         selected.readSelection = { .init(text: "hello there") }
@@ -484,8 +412,6 @@ struct FrontContextAskRowsTests {
         #expect(!pasted.oneAtRows.contains(withFront) && pasted.oneAtRows.first == ask && asks(more).isEmpty)
     }
 
-    /// The switch off (or a field that may not be read: the session's `frontMayBeRead`), secure input, No AI: nothing is
-    /// read, no second row.
     @Test func theSwitchOffSecureInputOrNoAIReadNothing() {
         let off = composer(reads: false)
         let secure = composer()
@@ -507,10 +433,6 @@ struct FrontContextAskRowsTests {
         }
     }
 
-    // MARK: - Once per pause
-
-    /// Each key waits for a pause; only the pause typing ended on reads, once; a read in flight isn't asked again, and the
-    /// text typed on isn't read again once it is in (the read stands for 10 seconds).
     @Test func readOncePerPauseNotPerKey() throws {
         let c = composer()
         _ = c.handleKeyDown(at)
@@ -530,9 +452,6 @@ struct FrontContextAskRowsTests {
         #expect(asks(more).isEmpty && asks(c.frontPaused(id: next)).isEmpty)
     }
 
-    // MARK: - @question
-
-    /// `@question` offers the same two rows; ↓ and the action key send with the window.
     @Test func atQuestionOffersTheTwoRows() throws {
         let c = composer()
         var effects = c.handleKeyDown(at).effects
@@ -549,7 +468,6 @@ struct FrontContextAskRowsTests {
         #expect(command == .question && input == withContext("summarize briefly", slack, c))
     }
 
-    /// `@question` with a pointer: the row with what's in front first; one key sends it.
     @Test func atQuestionWithAPointerSendsWithTheWindowAtOnce() throws {
         let c = composer(mode: .chinese)
         var effects = c.handleKeyDown(at).effects
@@ -561,17 +479,12 @@ struct FrontContextAskRowsTests {
         #expect(input == withContext("总结这个", slack, c))
     }
 
-    /// Nothing typed after `@question`: no rows of its own (the recent questions, if any, as before).
     @Test func atQuestionWithNothingTypedHasNoRows() {
         let c = composer()
         let effects = c.handleKeyDown(at).effects + type("question", c) + c.handleKeyDown(tab).effects
         #expect(panel(c).rows.isEmpty && pauses(effects).isEmpty)
     }
 
-    // MARK: - Other commands as before
-
-    /// `@translate`, `@improve` and `@reply` keep the chip (no second row there yet); `@translate` and `@improve` the
-    /// pointer's rule, `@reply` takes the window whatever is typed (the owner, 2026-12-14).
     @Test func translateImproveAndReplyAreAsBefore() {
         for command in ["translate", "improve", "reply"] {
             let c = composer()
@@ -592,7 +505,6 @@ struct FrontContextAskRowsTests {
         }
     }
 
-    /// A One @ row other than Ask AI's never takes the window, nor waits for it: Translate on "这个" translates "这个".
     @Test func otherRowsNeverTakeTheWindow() throws {
         let c = composer(mode: .chinese)
         _ = c.handleKeyDown(at)
@@ -606,9 +518,6 @@ struct FrontContextAskRowsTests {
         #expect(command == .translate && input == "总结这个" && asks(sent).isEmpty)
     }
 
-    // MARK: - VoiceOver
-
-    /// VoiceOver says the row with its comment: what would go.
     @MainActor
     @Test func voiceOverSaysTheRowWithItsComment() throws {
         let c = composer(mode: .chinese)
@@ -622,9 +531,6 @@ struct FrontContextAskRowsTests {
         #expect(first.comment == "Slack: conversation, 2 messages")
     }
 
-    // MARK: - The session
-
-    /// The session reads once typing pauses, never in a password field; a pick sends with what it read.
     @Test func theSessionReadsOnThePauseNeverInAPasswordField() throws {
         for password in [false, true] {
             let asked = Locked(initialState: 0)
@@ -632,7 +538,7 @@ struct FrontContextAskRowsTests {
             let read = slack
             services.frontContext = { _ in
                 { @Sendable in
-                    asked.withLock { $0 += 1 }  // a read: the reader run (asking for one reads nothing)
+                    asked.withLock { $0 += 1 }
                     return read
                 }
             }
@@ -654,8 +560,6 @@ struct FrontContextAskRowsTests {
         }
     }
 
-    /// A shell that reads no window in the app (no reader: another platform, no Accessibility): the second row is never
-    /// listed, not even before the first pause; the rows are as with the switch off.
     @Test func aShellWithNoReaderListsNoSecondRow() {
         let host = FakeHost(services: SessionServices(loadSettings: { Config.default }))
         host.focus()
@@ -665,33 +569,35 @@ struct FrontContextAskRowsTests {
         #expect(!(host.panel?.rows.contains { $0.text == "Ask AI · with what's in front" } ?? true))
     }
 
-    /// The read's cost: a request typed with several pauses within 10 seconds is read once, however often typing pauses,
-    /// and the with-context row picked sends with that read without reading again.
-    @Test func theSessionReadsOnceARequestWithinTenSeconds() throws {
+    @Test func theSessionReadsOnceARequestWithinTenSeconds() async throws {
         let asked = Locked(initialState: 0)
         var services = SessionServices(loadSettings: { Config.default })
         let read = slack
         services.frontContext = { _ in
             { @Sendable in
-                asked.withLock { $0 += 1 }  // a read: the reader run
+                asked.withLock { $0 += 1 }
                 return read
             }
         }
         services.frontPause = 0.05
         let host = FakeHost(services: services)
+        _ = clocked(host.composer)
         host.focus()
         host.composer.setInputMode(.english)
         host.type("@summarize it")
-        #expect(host.settle { host.composer.aheadContext != nil })
+        #expect(await host.settled { host.composer.aheadContext != nil })
+        host.composer.replyState.ahead.read?.id = -1
         for word in [" the", " thread", " briefly"] {
             host.type(word)
-            _ = host.settle(timeout: 0.3) { false }  // typing pauses on each
+            #expect(await host.settled {
+                host.composer.replyState.ahead.paused == host.composer.askText && host.composer.replyState.ahead.reading == nil
+            }, "the pause after \(word) wasn't handled")
         }
         #expect(asked.withLock { $0 } == 1, "read once: \(asked.withLock { $0 })")
         let index = try #require(host.composer.oneAtRows.firstIndex(of: withFront))
         while host.composer.oneAtHighlighted < index { host.press(FakeHost.down) }
         host.press(FakeHost.enter)
-        #expect(host.settle { host.composer.isLevelTwo })
+        #expect(await host.settled { host.composer.isLevelTwo })
         #expect(asked.withLock { $0 } == 1)
     }
 }

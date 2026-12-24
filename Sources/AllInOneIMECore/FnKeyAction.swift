@@ -1,24 +1,13 @@
 import Foundation
 
-/// What macOS itself does on a press of fn (🌐), voice input's key on the Mac (`ModifierRoles.mac`): System Settings →
-/// Keyboard, 「按下🌐︎键时」 / "Press 🌐 key to" (「按下fn键时」 / "Press fn key to" for a keyboard without 🌐), kept as
-/// `AppleFnUsageType` in com.apple.HIToolbox, which the Mac shell reads and never writes. An input method is handed the
-/// key's changes after the system has seen them (and Siri's event tap), and nothing public keeps the system from acting
-/// on them too: where it acts, the voice setting's note and the doctor say to choose 「不执行任何操作」 / "Do Nothing"
-/// (`voiceAdvice`).
 public enum FnKeyAction: Equatable, Sendable {
     case nothing
     case changeInputSource
     case emojiAndSymbols
-    /// 「开始听写（连按两下🌐︎键）」 / "Start Dictation (Press 🌐 Twice)".
     case dictation
-    /// Never chosen: macOS's default, which isn't "Do Nothing".
     case systemDefault
-    /// A value this version doesn't know.
     case other(Int)
 
-    /// From `AppleFnUsageType` (nil: not set): 0 Do Nothing, 1 Change Input Source, 2 Show Emoji & Symbols, 3 Start
-    /// Dictation, as System Settings writes it.
     public init(usageType: Int?) {
         switch usageType {
         case nil: self = .systemDefault
@@ -30,7 +19,6 @@ public enum FnKeyAction: Equatable, Sendable {
         }
     }
 
-    /// The action as System Settings names it; nil where it can't be named (none, the default, one unknown).
     func name(_ t: InterfaceWords) -> String? {
         switch self {
         case .changeInputSource: return t.tr("更改输入法", "Change Input Source", key: "fnKey.changeInputSource")
@@ -40,9 +28,6 @@ public enum FnKeyAction: Equatable, Sendable {
         }
     }
 
-    /// What to change, where macOS acts on fn too (holding fn to talk may set that off when it is let go): nil where it
-    /// does nothing. Where fn changes the input source, also what changes it then: ⌃Space, named as System Settings names
-    /// its shortcut (Keyboard Shortcuts → Input Sources: 「选择上一个输入法」 / "Select the previous input source").
     public func voiceAdvice(in t: InterfaceWords = InterfaceWords(language: UIText.language)) -> String? {
         guard self != .nothing else { return nil }
         if self == .changeInputSource {

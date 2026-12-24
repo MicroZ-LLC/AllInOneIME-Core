@@ -6,9 +6,15 @@ import FoundationNetworking
 import Testing
 @testable import AllInOneIMECore
 
-/// Regression tests for AI privacy and security fixes: isolated CLI writing redaction, XML-escaped custom redaction
-/// words, Antigravity offline PreToolUse hook, same-origin MCP redirects, and Bedrock redirect/auth refusal.
 struct AuditAIPrivacyTests {
+    private func drainUntilTheStubProcessEnds(_ stream: AsyncThrowingStream<String, Error>) async {
+        do {
+            for try await _ in stream {}
+        } catch {
+            return
+        }
+    }
+
     @Test func cliWritingCommandUsesIsolatedRedaction() async throws {
         let root = TestScratch.temporary("audit-ai-02-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -46,8 +52,6 @@ struct AuditAIPrivacyTests {
         #expect(writingRedaction?.restore("Sure, contact [EMAIL_1]") == "Sure, contact [EMAIL_1]")
     }
 
-    /// Captures the `LaunchSpec` passed by `ClaudeSessionManager` through `ProcessClaudeSessionLauncher` so tests can
-    /// verify the exact process environment and arguments handed off at launch.
     final class CapturingProcessLauncher: ProcessLauncher, @unchecked Sendable {
         final class StubProcess: LaunchedProcess, @unchecked Sendable {
             var processIdentifier: Int32 { 0 }
@@ -93,14 +97,14 @@ struct AuditAIPrivacyTests {
         defer { session.stop() }
 
         let offlineStream = session.ask("summarize this", in: QuestionConversation(web: .only([])))
-        do { for try await _ in offlineStream {} } catch { /* stub process exits immediately */ }
+        await drainUntilTheStubProcessEnds(offlineStream)
         let offlineSpec = try #require(platform.lastSpec)
         let offlineEnv = try #require(offlineSpec.environment)
         #expect(offlineEnv[AntigravityBackend.sessionVariable] == AntigravityBackend.offlineSessionValue)
         #expect(offlineSpec.arguments.contains(AntigravityBackend.offlineAgentName))
 
         let onlineStream = session.ask("search news", in: QuestionConversation(web: .open))
-        do { for try await _ in onlineStream {} } catch { /* stub process exits immediately */ }
+        await drainUntilTheStubProcessEnds(onlineStream)
         let onlineSpec = try #require(platform.lastSpec)
         let onlineEnv = try #require(onlineSpec.environment)
         #expect(onlineEnv[AntigravityBackend.sessionVariable] == "antigravity")
@@ -108,7 +112,7 @@ struct AuditAIPrivacyTests {
 
         let script = dir.appendingPathComponent("gate.sh")
         try AntigravityBackend.gate.write(to: script, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        try RunnableFile.make(script)
 
         #if os(macOS)
         func runGate(env extra: [String: String]) throws -> String {
@@ -145,7 +149,6 @@ struct AuditAIPrivacyTests {
         let restored = redaction.restore("Sure, I'll meet [ITEM_1] [ITEM_2] [ITEM_3]!")
         #expect(restored == "Sure, I'll meet AT&T R&D <Alpha>!")
 
-        // Appending a Chrome page layer preserves escaped-layer ranges across both parts.
         let page = PageContext(url: "https://example.com/?a=1&b=2", title: "AT&T News", visible: "Update from R&D")
         let withPage = Prompt.replyMessageWithLayers(prompt, page: page)
         var pageRedaction = try #require(Redaction(RedactionSettings(enabled: true, customWords: ["AT&T", "R&D", "<Alpha>"])))
@@ -157,19 +160,16 @@ struct AuditAIPrivacyTests {
     @Test func redactionPreservesRawHTMLSpellingAndDistinguishesEscapedLayers() throws {
         let settings = RedactionSettings(enabled: true, customWords: ["AT&T"])
 
-        // Raw HTML source: matched spelling AT&amp;T is hidden and restored verbatim as AT&amp;T.
         var raw = try #require(Redaction(settings))
         let hiddenRaw = raw.hide("Edit <p>AT&amp;T</p>")
         #expect(hiddenRaw == "Edit <p>[ITEM_1]</p>")
         #expect(raw.restore("Edited <p>[ITEM_1]</p>") == "Edited <p>AT&amp;T</p>")
 
-        // Unescaped selection wrapper (Prompt.question(_:about:)): also raw input, spelling preserved.
         var selection = try #require(Redaction(settings))
         let hiddenSelection = selection.hide(Prompt.question("Fix HTML", about: "<p>AT&amp;T</p>"))
         #expect(!hiddenSelection.contains("AT&amp;T"))
         #expect(selection.restore("<p>[ITEM_1]</p>") == "<p>AT&amp;T</p>")
 
-        // Mixed raw HTML input + XML-escaped front context layer: raw keeps AT&amp;T, escaped layer restores AT&T.
         let front = FrontContext(app: "Notes", source: .window(title: "Plan", lines: ["Call AT&T today"]))
         let mixedPrompt = Prompt.withFrontContextWithLayers("Keep <p>AT&amp;T</p>", front, limit: 1000)
         var mixed = try #require(Redaction(settings))
@@ -177,7 +177,6 @@ struct AuditAIPrivacyTests {
         #expect(!hiddenMixed.contains("AT&amp;T") && !hiddenMixed.contains("AT&T"))
         #expect(mixed.restore("HTML: [ITEM_1], Note: [ITEM_2]") == "HTML: AT&amp;T, Note: AT&T")
 
-        // XML-escaped screenshot layer also restores unescaped.
         var shot = try #require(Redaction(settings))
         let hiddenShot = shot.hide(Prompt.withScreenshotWithLayers("Summarize", "AT&T memo"))
         #expect(!hiddenShot.contains("AT&amp;T") && !hiddenShot.contains("AT&T"))
@@ -193,14 +192,12 @@ struct AuditAIPrivacyTests {
         #expect(hidden == "<intent>[ITEM_1]</intent>")
         #expect(redaction.restore("<intent>[ITEM_1]</intent>") == rawIntent)
 
-        // Raw user input shaped like a screenshot layer is also raw text when no escaped layer was constructed.
         let fakeShot = Prompt.screenshotRule + "\n<screenshot_text>\nAT&amp;T\n</screenshot_text>"
         var rawShot = try #require(Redaction(settings))
         let hiddenFakeShot = rawShot.hide(fakeShot)
         #expect(!hiddenFakeShot.contains("AT&amp;T"))
         #expect(rawShot.restore("[ITEM_1]") == "AT&amp;T")
 
-        // End-to-end @improve on literal "<intent>AT&amp;T</intent>": redaction restores AT&amp;T verbatim.
         var cfg = Config.default
         cfg.provider = .apple
         cfg.redaction = settings
@@ -215,8 +212,7 @@ struct AuditAIPrivacyTests {
         #expect(!stub.requests.isEmpty)
         #expect(stub.requests.allSatisfy { !$0.prompt.contains("AT&amp;T") && !$0.prompt.contains("AT&T") })
 
-        // End-to-end @reply with prompt-constructed escapedLayers restores AT&T unescaped.
-        let replyStub = StubAppleModel(answer: ["Sure, calling [ITEM_1] now.\n---\nWill reach [ITEM_1].\n---\nOn it with [ITEM_1]."])
+        let replyStub = StubAppleModel(answer: ["<reply>Sure, calling [ITEM_1] now.</reply>\n<reply>Will reach [ITEM_1].</reply>\n<reply>On it with [ITEM_1].</reply>"])
         let replyConverter = Converter(loadConfig: { config }, appleModel: replyStub)
         let replyPrompt = Prompt.replyMessageWithLayers(ReplyContext(intent: "confirm", message: "Call AT&T"))
         var replyFinal: ConversionResult = .empty
@@ -259,7 +255,6 @@ struct AuditAIPrivacyTests {
     }
 
     #if canImport(Darwin)
-    /// Offline `URLProtocol` stub for `BedrockClient.converseStream` redirect and authentication refusal tests.
     final class BedrockAuditStub: URLProtocol, @unchecked Sendable {
         enum Mode: Sendable {
             case redirect(to: String)
@@ -283,8 +278,6 @@ struct AuditAIPrivacyTests {
         }
 
         private static let state = Locked(initialState: State())
-        /// Retains the `URLAuthenticationChallengeSender` while the challenge is in flight (`URLAuthenticationChallenge`
-        /// does not strongly retain its sender).
         private var heldSender: RecordingSender?
 
         static func serve(_ host: String, mode: Mode) {
@@ -373,7 +366,6 @@ struct AuditAIPrivacyTests {
         let body = ConverseRequest(system: [.init("Be brief.")], messages: [.init(role: "user", text: "Hi")],
                                    inferenceConfig: .init(maxTokens: 32, temperature: nil))
 
-        // 1. Redirect is refused: 302 surfaces as BedrockError.http and target host is never contacted.
         let redirectHost = "bedrock-runtime.audit-redir.amazonaws.com"
         let targetHost = "evil-audit-bedrock.test"
         BedrockAuditStub.serve(redirectHost, mode: .redirect(to: "https://\(targetHost)/steal"))
@@ -393,7 +385,6 @@ struct AuditAIPrivacyTests {
         #expect(BedrockAuditStub.hits(redirectHost) == 1)
         #expect(BedrockAuditStub.hits(targetHost) == 0)
 
-        // 2. Non-server-trust authentication challenge is cancelled rather than answered with system credentials.
         let authHost = "bedrock-runtime.audit-auth.amazonaws.com"
         BedrockAuditStub.serve(authHost, mode: .authChallenge)
         let authSession = BedrockAuditStub.session()

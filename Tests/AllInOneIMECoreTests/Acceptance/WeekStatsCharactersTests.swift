@@ -3,10 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// New API assumed for this acceptance contract: WeekStats.recordTypedCharacters(_:) adds an
-// already classified, nonnegative count without receiving text; Snapshot.charactersTyped is
-// the week's sum; WeekStatsText.charactersTyped is the optional card/share line. The daily
-// usage.json integer is named "charactersTyped". FakeHost exercises the actual commit path.
 @Suite(.serialized)
 struct WeekStatsCharactersTests {
     private final class Clock: @unchecked Sendable {
@@ -33,25 +29,26 @@ struct WeekStatsCharactersTests {
     }
 
     private func host(_ stats: WeekStats, english: Bool = false, custom: [CustomCommand] = [],
-                      autocomplete: Bool = false, model: AppleModelBackend? = nil,
+                      model: CloudModel? = nil,
                       uptime: @escaping () -> TimeInterval = { 1000 }) -> FakeHost {
         var config = Config.default
-        config.uiLanguage = nil // withInterfaceLanguage owns the process-wide choice
+        config.uiLanguage = nil
         config.provider = .apple
         config.customCommands = custom
-        config.autocomplete = autocomplete
+        if model != nil { config.autocompleteOnHere() }
         config.setOrder(english ? [Language.english] : [Language.chinese, .english])
         let fixed = config
         let engine = FakeEngine()
         var services = SessionServices(
-            converter: Converter(loadConfig: { fixed }, loadJargon: { _ in [] },
-                                 appleModel: model ?? OneAtAcceptanceTests.Model()),
+            converter: model?.converter { fixed } ?? Converter(loadConfig: { fixed }, loadJargon: { _ in [] },
+                                                               appleModel: OneAtAcceptanceTests.Model()),
             loadSettings: { fixed })
         services.levelOne = { .engine(engine) }
         services.weekStats = stats
         services.uptime = uptime
         let field = FakeHost(services: services)
         field.appTypesKeys = true
+        field.waitsForTheCloud()
         field.focus()
         if english { field.composer.setInputMode(.english) }
         return field
@@ -93,12 +90,10 @@ struct WeekStatsCharactersTests {
             command.press(FakeHost.enter)
             #expect(command.document.contains("Private signature 71382"))
 
-            // Free text: ⏎ asks AI (0.7.8, "pickable drafts" point 0: Ask AI first), the conversation opens; ⇧⏎ on its
-            // empty line inserts the answer (point 4), which isn't typed.
             let ai = host(stats, english: true)
             ai.type("@please improve this sentence")
             ai.press(FakeHost.enter)
-            #expect(ai.settle(timeout: 5) { stats.snapshot(for: .current).commandCount >= 2 && ai.composer.phase == .choosing })
+            #expect(ai.settle { stats.snapshot(for: .current).commandCount >= 2 && ai.composer.phase == .choosing })
             ai.press(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .shift))
             #expect(!ai.document.isEmpty)
 
@@ -118,13 +113,12 @@ struct WeekStatsCharactersTests {
         await withInterfaceLanguage("en") {
             let stats = Clock().stats()
             let clock = Uptime()
-            let field = host(stats, english: true, autocomplete: true,
-                             model: ContinuingModel { _ in "ld, how are you? Fine." }, uptime: { clock.now })
+            let field = host(stats, english: true, model: CloudModel { _ in "ld, how are you? Fine." }, uptime: { clock.now })
             field.type("Hello wor")
             #expect(stats.snapshot(for: .current).charactersTyped == 8)
             clock.advance(0.2)
             field.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            #expect(field.settle(timeout: 5) { field.ghost == "ld, how are you?" })
+            #expect(field.settle { field.ghost == "ld, how are you?" })
             clock.advance(0.5)
             #expect(field.press(FakeHost.tab))
             #expect(field.document == "Hello world, how are you?")

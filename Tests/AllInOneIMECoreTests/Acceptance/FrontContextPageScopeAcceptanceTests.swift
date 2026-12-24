@@ -4,20 +4,11 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for "front context on a web page: the box's thread or pane" (0.7.7/page-scope): when it applies
-// (A1), the mail page with its thread, what `@agent` and `@reply` carry and the chip (A2). The pages and the checks are
-// in FrontContextPageScopeRig.swift, which says how the list is read; the other parts of the list are in the
-// FrontContextPageScope*AcceptanceTests suites beside this one.
-
 @Suite(FrontContextOn())
 struct FrontContextPageScopeAcceptanceTests {
     typealias Rig = PageScopeRig
     typealias Suite = FrontContextPageScopeAcceptanceTests
 
-    // MARK: - A2: a message box takes its thread
-
-    /// Eight messages, the first five scrolled above the window (B4: off screen, no text): the thread level that also
-    /// holds the subject's heading (C19), its visible messages, the reply form and the box.
     static func measuredMailPage() -> PageNode {
         Rig.mailApp(conversation: { column in
             Rig.conversation(column, messages: { column in
@@ -27,8 +18,6 @@ struct FrontContextPageScopeAcceptanceTests {
         })
     }
 
-    /// The messages out of view are no visible text: not in the window-in-front text nor in `<thread>`. (`@agent`'s
-    /// `<surrounding>`, the box's section read whole as before, may hold them: A2 only keeps it inside the scope.)
     @Test func a2_b4_theMailSendsTheThreadLevelWithItsSubjectNotTheMessagesOutOfView() {
         let page = Self.measuredMailPage(), hidden = (1...5).map(Rig.body)
         Rig.expectScoped(page, holds: [Rig.subject, "Replyword", Rig.draft] + (6...8).map(Rig.body), cut: hidden,
@@ -42,8 +31,6 @@ struct FrontContextPageScopeAcceptanceTests {
                          chip: .thread, node: "conversation", "a thread of four messages in the mail page")
     }
 
-    // MARK: - A1: no message box, the visible page as before
-
     struct AsBeforeCase: Sendable, CustomTestStringConvertible {
         var name: String
         var first: [String]
@@ -53,7 +40,6 @@ struct FrontContextPageScopeAcceptanceTests {
 
     static let mailFirst = [Rig.banner, Rig.search, Rig.navigation, Rig.tabs, "\(Rig.inbox)01"]
 
-    /// A help article with a search landmark after it holding `box`, the caret in it.
     static func helpCenter(_ box: @escaping (PageColumn) -> PageNode) -> PageNode {
         let top = PageColumn(x: 0, y: 50), left = PageColumn(x: 0), right = PageColumn(x: 400)
         return Rig.web([
@@ -115,8 +101,6 @@ struct FrontContextPageScopeAcceptanceTests {
         Rig.expectAsBefore(item.page(), first: item.first, item.name)
     }
 
-    // MARK: - A2: @agent and @reply carry <thread> in place of <visible>, <surrounding> within the scope
-
     @Test func a2_agentAndReplyCarryTheThreadNotTheVisiblePage() {
         let context = Rig.context(Rig.measuredMailPage())
         #expect(context.visible == nil, "\(context.visible ?? "")")
@@ -139,7 +123,6 @@ struct FrontContextPageScopeAcceptanceTests {
         }
     }
 
-    /// A new chat beside a long navigation: the box's section is looked for within its pane only, never the navigation.
     @Test func a2_theSurroundingIsChosenWithinTheScope() {
         let left = PageColumn(x: 0), right = PageColumn(x: 500)
         let page = Rig.web([.group([
@@ -153,7 +136,6 @@ struct FrontContextPageScopeAcceptanceTests {
         #expect(!reply.contains(Rig.navigation), "\(reply)")
     }
 
-    /// No scope: <visible> as before, the panes in it.
     @Test func a1_noScopeCarriesTheVisiblePageAsBefore() {
         let context = Rig.context(Rig.mailWith { $0.field("AXTextField", "Quick reply", Rig.draft, focused: true) })
         let prompt = context.prompt(request: "@agent summarize this")
@@ -166,8 +148,6 @@ struct FrontContextPageScopeAcceptanceTests {
         #expect(reply.contains("<visible>") && !reply.contains("<thread>"), "\(reply)")
     }
 
-    // MARK: - A2: the chip
-
     @Test func a2_theChipNamesTheThreadThePaneOrJustThePage() {
         let thread = Rig.front(Rig.measuredMailPage()), pane = Rig.front(Rig.shortMailPage())
         let page = Rig.front(Rig.mailWith { $0.field("AXTextField", "Quick reply", Rig.draft, focused: true) })
@@ -179,7 +159,6 @@ struct FrontContextPageScopeAcceptanceTests {
         #expect(page.chip(Rig.chinese) == "网页：\(Rig.title)", "\(page.chip(Rig.chinese))")
     }
 
-    /// A long title is previewed as before, the same in all three chips.
     @Test func a2_aLongTitleIsPreviewedAsBefore() {
         let long = "Re: Re: Fwd: Spring offsite venue shortlist, catering options and the bus timetable - Example Mail"
         let thread = Rig.front(Rig.measuredMailPage(), title: long), pane = Rig.front(Rig.shortMailPage(), title: long)
@@ -193,7 +172,6 @@ struct FrontContextPageScopeAcceptanceTests {
         }
     }
 
-    /// Every interface language the catalogs list has the two new strings.
     @Test func a2_everyInterfaceLanguageHasTheTwoStrings() throws {
         let core = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -214,8 +192,6 @@ struct FrontContextPageScopeAcceptanceTests {
         }
     }
 
-    /// Rewritten (revision 10; was: the chip in the header naming the thread, then Return). Through a field's session:
-    /// "@" and 总结这个: the second row first, its comment naming the thread; Return. The AI gets the thread only.
     @Test func a2_oneAtSummarizeThisShowsTheThreadsChipAndSendsTheThread() async {
         typealias Ask = AskRowsRig
         let chip = "Page: \(Rig.title) · this thread"

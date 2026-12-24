@@ -3,39 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Acceptance tests for the owner's decision of 2026-11-26 (0.7.6), written from the decision only, independently of
-// the implementation: where the shell answers that it does NOT KNOW whether the focused field is a password field
-// (`InputSession.PasswordField.unknown`: the Mac without Accessibility, nothing focused, no answer in time, the read
-// failed), a command doesn't read the field's text: neither the selection ("@" on a selection) nor the text around
-// the caret (@reply), exactly as in a known password field, and as in a field whose answer hasn't come back yet
-// (asked, not answered: `passwordField == nil`).
-//  1. @reply in a field answered unknown: the text around the caret isn't asked for, and isn't used where the shell
-//     tells it anyway;
-//  2. "@" on a selection in a field answered unknown: the selection isn't asked for, taken or read after the key;
-//  3. the same while the answer is pending;
-//  4. control: a field answered "not a password field" is read as before (passes today).
-// Unchanged, and so only checked not to break: what the user typed into the draft of an AI command they ran is still
-// sent (an unknown field isn't refused as a known password field is).
-//
-// How the field is played: a `FakeHost` tells everything with each key (`FieldContext.Parts.all`), so the session
-// itself must leave the selection and the text alone; where the Mac reads only what the session asks for
-// (`InputSession.fieldWants`), that is checked too. What goes to the AI is read back from a recording stand-in for
-// Apple's on-device model, never assumed.
-//
-// ASSUMPTIONS (the narrowest reading of the decision):
-//  A. "As in a password field, for reads": the reads a known password field doesn't get today, which are
-//     `fieldWants` without `.text` for the key that runs @reply and without `.selection`/`.selectedRange` for "@", no
-//     `SessionOutput.readSelection` after the key, no selection in the draft, and none of the field's text in any
-//     request. A known password field also refuses the AI command outright; the decision doesn't ask that of an
-//     unknown field (what was typed is still sent), so that isn't asserted the same.
-//  B. @reply with nothing typed and no text read has nothing to reply to: it shows what it shows in a field told
-//     "not a password field" that has no text at all (same draft, panel and notice), and sends nothing.
-//  C. "Pending" is a field the shell was asked about off the key's thread (`passwordFieldFollows`,
-//     `SessionOutput.readPasswordField`) whose answer hasn't come. A field never asked about at all isn't tested.
-
-// MARK: - Fakes
-
-/// Apple's on-device model, standing in for any provider: records every request a field's session makes, answers "OK".
 fileprivate final class PWUnknownModel: AppleModelBackend, @unchecked Sendable {
     let availability = AppleModelAvailability.available
     let contextSize = 4096
@@ -51,33 +18,22 @@ fileprivate final class PWUnknownModel: AppleModelBackend, @unchecked Sendable {
         }
     }
 
-    /// Every request as one text: its instructions, its prompt and its examples.
     var texts: [String] {
         requests.map { ([$0.instructions, $0.prompt] + $0.examples.flatMap { [$0.prompt, $0.response] }).joined(separator: "\n") }
     }
 }
 
-// MARK: - The rig
-
-/// A field of an ordinary editor, and what the shell says of its being a password field.
 fileprivate struct PWUnknownField {
-    /// What the shell told of the field.
     enum Told: CaseIterable {
-        /// Answered: it can't tell (`PasswordField.unknown`).
         case unknown
-        /// Asked off the key's thread, not answered yet (`passwordField == nil`).
         case pending
-        /// Answered: not a password field.
         case no
     }
 
-    /// What the field holds.
     enum Text { case selected, caretInside, empty }
 
     static let editor = "com.apple.TextEdit"
-    /// A note, all of it selected (`Text.selected`).
     static let note = "Private note: recovery words maple orbit lantern"
-    /// The text before and after the caret, nothing selected (`Text.caretInside`).
     static let before = "Bank PIN 4921, keep it safe. "
     static let after = " Safe combination 33-12-08."
 
@@ -112,8 +68,6 @@ fileprivate struct PWUnknownField {
         case .empty:
             break
         }
-        // The answers asked for off the key's thread are held back while pending; every read answers "can't tell" where
-        // the shell can't.
         host.fieldReadsWait = told == .pending
         host.cannotTellPasswordField = told == .unknown
         host.focus()
@@ -121,11 +75,10 @@ fileprivate struct PWUnknownField {
         switch told {
         case .unknown: host.send(.passwordField(nil, focus: host.session.fieldSession))
         case .no: host.send(.passwordField(false, focus: host.session.fieldSession))
-        case .pending: break  // asked with the first key (`context`)
+        case .pending: break
         }
     }
 
-    /// What the field says with a key: all of it; while pending, that whether it is a password field follows the key.
     var context: FieldContext {
         var context = host.context
         if told == .pending { (context.passwordFieldUnknown, context.passwordFieldFollows) = (true, true) }
@@ -135,14 +88,12 @@ fileprivate struct PWUnknownField {
     @discardableResult
     func press(_ key: KeyEvent) -> Bool { host.press(key, with: context) }
 
-    /// Types `text`, a key a character.
     func type(_ text: String) {
         for character in text {
             press(character == "@" ? FakeHost.at : character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character)))
         }
     }
 
-    /// `command` picked by name with Tab, then `typed`, then ⏎ when `run`.
     func write(_ command: String, typed: String = "", run: Bool = true) {
         type("@" + command)
         press(FakeHost.tab)
@@ -150,15 +101,12 @@ fileprivate struct PWUnknownField {
         if run { press(FakeHost.enter) }
     }
 
-    /// Waits for the requests the keys started (`expected`: at least one), handing the session its answers.
     @discardableResult
     func requests(expected: Bool) -> [String] {
-        host.settle(timeout: expected ? 5 : 0.4) { expected && !model.requests.isEmpty }
+        host.settle(timeout: expected ? FakeHost.patience : 0.4) { expected && !model.requests.isEmpty }
         return model.texts
     }
 
-    /// The field is told as the test means it (the premise of each case): unknown, not told yet with the shell asked
-    /// once, or none. Secure input is off throughout.
     func expectTold(_ comment: Comment, sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(!host.session.secureInputActive(), comment, sourceLocation: sourceLocation)
         switch told {
@@ -171,15 +119,10 @@ fileprivate struct PWUnknownField {
         }
     }
 
-    /// Whether ⏎ (the key that runs the draft) asks the field for its text, once secure input is read off: what the Mac
-    /// then reads.
     var textWanted: Bool {
         host.session.fieldWants(for: FakeHost.enter, given: FieldContext(read: .secure)).contains(.text)
     }
 
-    /// Whether "@" asks the field for its selection, once secure input is read off and, where it asks for it first, the
-    /// character before the caret is told (owner, 2026-12-03: "@" opens the list only at the start, so a session may ask
-    /// for the selection once that character is known, `MagicKeyAtStartAcceptanceTests`).
     var selectionWanted: Bool {
         var told = FieldContext(read: .secure)
         var wants = host.session.fieldWants(for: FakeHost.at, given: told)
@@ -191,12 +134,10 @@ fileprivate struct PWUnknownField {
         return !wants.isDisjoint(with: [.selection, .selectedRange])
     }
 
-    /// The parts of the field's own text found in `texts` (requests, or what is shown).
     static func leaks(_ texts: [String]) -> [String] {
         [note, "maple orbit", "4921", "33-12-08"].filter { secret in texts.contains { $0.contains(secret) } }
     }
 
-    /// What the user sees and what was sent.
     struct Seen: Equatable, CustomStringConvertible {
         var draft: String
         var command: String?
@@ -213,26 +154,18 @@ fileprivate struct PWUnknownField {
         }
     }
 
-    /// What is seen now, and what was sent (`expected`: a request is waited for).
     func seen(requests expected: Bool) -> Seen {
         var seen = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, composing: host.composer.isComposing,
-                        panel: host.panel, notice: host.noticeAlone, document: host.document, requests: [])
+                        panel: host.comparablePanel, notice: host.noticeAlone, document: host.document, requests: [])
         seen.requests = requests(expected: expected)
         return seen
     }
 }
 
-// MARK: - The tests
-
 @Suite(.serialized)
 struct PasswordFieldUnknownTests {
     fileprivate typealias Field = PWUnknownField
 
-    // MARK: 1. @reply in a field answered unknown
-
-    /// @reply in a field the shell couldn't tell, the caret between two texts: ⏎ doesn't ask the field for its text (the
-    /// Mac reads only what is asked), and where the shell tells it with the key anyway none of it is sent; what was
-    /// typed after the command still is. (Fails today: the text is asked for and sent.)
     @Test func replyReadsNoTextWhereTheShellCouldNotTell() async {
         await withInterfaceLanguage("en") {
             let field = Field(.unknown, text: .caretInside)
@@ -243,16 +176,12 @@ struct PasswordFieldUnknownTests {
             field.press(FakeHost.enter)
             let sent = field.requests(expected: true)
             #expect(Field.leaks(sent).isEmpty, "the text around the caret was sent: \(Field.leaks(sent))")
-            // Unchanged: an unknown field isn't refused as a known password field is; what was typed is sent.
             #expect(sent.contains { $0.contains("ok") }, "what was typed isn't sent: \(sent)")
             #expect(field.host.noticeAlone?.hasPrefix("Secure input is on") != true,
                     "refused as a known password field: \(String(describing: field.host.noticeAlone))")
         }
     }
 
-    /// @reply with nothing typed there: no text read, so nothing to reply to. Nothing is sent, and what shows is what
-    /// shows in a field told "not a password field" that has no text at all (ASSUMPTION B). (Fails today: the text
-    /// around the caret is sent.)
     @Test func replyWithNothingTypedHasNothingToReplyToWhereTheShellCouldNotTell() async {
         await withInterfaceLanguage("en") {
             let empty = Field(.no, text: .empty)
@@ -275,19 +204,12 @@ struct PasswordFieldUnknownTests {
         }
     }
 
-    // MARK: 2. The selection in a field answered unknown
-
-    /// A note selected in a field the shell couldn't tell: "@" doesn't ask for the selection, doesn't take it when the
-    /// field tells it with the key anyway, and asks for no read of it after the key (the Mac's Accessibility read). The
-    /// command starts on nothing and the field's text stays. (Fails today: the selection is read and worked on.)
     @Test func theSelectionIsNotReadWhereTheShellCouldNotTell() async {
         await withInterfaceLanguage("en") {
-            // Asked for, as the Mac asks.
             let asked = Field(.unknown, text: .selected)
             asked.expectTold("the test field must be one the shell couldn't tell")
             #expect(!asked.selectionWanted, "\"@\" asks for the selection")
 
-            // Told with the key anyway (a shell where reading is cheap tells it all).
             let told = Field(.unknown, text: .selected)
             told.press(FakeHost.at)
             told.expectTold("the test field must be one the shell couldn't tell")
@@ -298,7 +220,6 @@ struct PasswordFieldUnknownTests {
                     "the panel shows the note: \(String(describing: told.host.panel))")
             #expect(told.host.document == Field.note, "the field's text changed: \(told.host.document)")
 
-            // Only readable after the key (the Mac's Accessibility): no read is asked for.
             let after = Field(.unknown, text: .selected)
             var context = after.context
             context.selection = nil
@@ -310,8 +231,6 @@ struct PasswordFieldUnknownTests {
         }
     }
 
-    /// A command run on that selection sends none of it: @translate there, with nothing typed, has nothing of the field
-    /// to translate. (Fails today: the note is translated.)
     @Test func aCommandSendsNoSelectionWhereTheShellCouldNotTell() async {
         await withInterfaceLanguage("en") {
             let field = Field(.unknown, text: .selected)
@@ -321,7 +240,6 @@ struct PasswordFieldUnknownTests {
             #expect(Field.leaks(sent).isEmpty, "the selection was sent: \(sent)")
             #expect(field.host.document == Field.note, "the field's text changed: \(field.host.document)")
 
-            // Unchanged: what is typed after the command is sent, and only that.
             let typed = Field(.unknown, text: .selected)
             typed.write("translate", typed: "hello")
             let texts = typed.requests(expected: true)
@@ -330,11 +248,6 @@ struct PasswordFieldUnknownTests {
         }
     }
 
-    // MARK: 3. Pending: asked, not answered yet
-
-    /// While the shell's answer hasn't come (asked off the key's thread with the first key), the field is read no more
-    /// than one it couldn't tell: @reply's ⏎ doesn't ask for the text around the caret and none of it is sent; "@"
-    /// takes no selection and asks for no read of it after the key. (Fails today: both are read.)
     @Test func nothingIsReadWhileTheAnswerIsPending() async {
         await withInterfaceLanguage("en") {
             let reply = Field(.pending, text: .caretInside)
@@ -368,10 +281,6 @@ struct PasswordFieldUnknownTests {
         }
     }
 
-    // MARK: 4. Control: answered "not a password field"
-
-    /// A field the shell told is no password field is read as before (passes today): "@" asks for the selection and
-    /// works on it, a command on it sends it, and @reply asks for the text around the caret and sends it.
     @Test func aFieldToldNoPasswordFieldIsReadAsBefore() async {
         await withInterfaceLanguage("en") {
             let asked = Field(.no, text: .selected)

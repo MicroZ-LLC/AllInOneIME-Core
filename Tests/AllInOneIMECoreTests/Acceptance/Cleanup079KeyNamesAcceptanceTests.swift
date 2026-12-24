@@ -1,0 +1,197 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+
+@Suite(.serialized)
+struct Cleanup079KeyNamesAcceptanceTests {
+    static let core = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    static let script = "Scripts/key-names.py"
+    static let catalog = "Resources/Localizable.xcstrings"
+    static let model = "Sources/AllInOneIMECore/Session/PanelModel.swift"
+    static let generated = "Sources/AllInOneIMECore/Session/PanelModel+KeyNames.swift"
+
+    static let python3: Bool = {
+        let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"
+        return path.split(separator: ":").contains {
+            FileManager.default.isExecutableFile(atPath: URL(fileURLWithPath: String($0)).appendingPathComponent("python3").path)
+        }
+    }()
+    static let noPython = "python3 isn't on the PATH (the Linux test image has none): key-names.py is checked by the lint job's make strings-check"
+
+    struct Run {
+        var status: Int32
+        var output: String
+    }
+
+    static func layout(catalog: Data) throws -> URL {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("cleanup079-keynames-\(UUID().uuidString)", isDirectory: true)
+        let copy = root.appendingPathComponent("Core", isDirectory: true)
+        for path in [script, model, generated] {
+            let target = copy.appendingPathComponent(path)
+            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: core.appendingPathComponent(path), to: target)
+        }
+        let catalogCopy = copy.appendingPathComponent(Self.catalog)
+        try fm.createDirectory(at: catalogCopy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try catalog.write(to: catalogCopy)
+        return root
+    }
+
+    static func run(_ root: URL, _ arguments: [String]) throws -> Run {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["python3", root.appendingPathComponent("Core").appendingPathComponent(script).path] + arguments
+        process.currentDirectoryURL = root
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return Run(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
+    }
+
+    static func realCatalog() throws -> Data { try Data(contentsOf: core.appendingPathComponent(catalog)) }
+
+    static func writeFresh(_ root: URL) throws -> String {
+        let file = root.appendingPathComponent("Core").appendingPathComponent(generated)
+        try FileManager.default.removeItem(at: file)
+        let write = try run(root, [])
+        try #require(write.status == 0, "the write failed: \(write.output)")
+        try #require(FileManager.default.fileExists(atPath: file.path), "the write wrote no file: \(write.output)")
+        return try String(contentsOf: file, encoding: .utf8)
+    }
+
+    static func wordsAfterBackspace() throws -> [String: String] {
+        let root = try #require(try JSONSerialization.jsonObject(with: realCatalog()) as? [String: Any])
+        let strings = try #require(root["strings"] as? [String: Any])
+        let entry = try #require(strings["%@ delete · Esc close"] as? [String: Any], "the premise: the footer \"⌫ delete · Esc close\"")
+        var words: [String: String] = [:]
+        for (language, value) in entry["localizations"] as? [String: Any] ?? [:] {
+            guard let text = ((value as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String else { continue }
+            let first = text.components(separatedBy: " · ")[0].split(separator: " ").map(String.init)
+            if first.count == 2 { words[language] = first[1] }
+        }
+        return words
+    }
+
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func withTodaysCatalogTheScriptWritesTheSameFileAndItsCheckPasses() throws {
+        let root = try Self.layout(catalog: Self.realCatalog())
+        defer { try? FileManager.default.removeItem(at: root) }
+        let check = try Self.run(root, ["--check"])
+        #expect(check.status == 0, "--check on today's catalog: \(check.output)")
+        let written = try Self.writeFresh(root)
+        let repository = try String(contentsOf: Self.core.appendingPathComponent(Self.generated), encoding: .utf8)
+        #expect(written == repository, "written:\n\(written)")
+    }
+
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func aKeyNameThatIsAFootersWordFailsTheCheckAndIsNotGenerated() throws {
+        let words = try Self.wordsAfterBackspace()
+        try #require(words.count >= 5, "the premise: the languages' words after ⌫: \(words)")
+        var root = try #require(try JSONSerialization.jsonObject(with: Self.realCatalog()) as? [String: Any])
+        var strings = try #require(root["strings"] as? [String: Any])
+        try #require(strings["Delete"] == nil, "the premise: the core's catalog has no entry \"Delete\" today")
+        strings["Delete"] = [
+            "comment": "删除",
+            "localizations": words.mapValues { ["stringUnit": ["state": "translated", "value": $0]] },
+        ] as [String: Any]
+        root["strings"] = strings
+        let catalog = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        let folder = try Self.layout(catalog: catalog)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let check = try Self.run(folder, ["--check"])
+        #expect(check.status != 0, "--check passes with \"Delete\" translated as footers' words: \(check.output)")
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            #expect(check.output.contains(word), "--check doesn't name \(language)'s \"\(word)\": \(check.output)")
+        }
+        let written = try Self.writeFresh(folder)
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            #expect(!written.contains("\"\(word)\""), "\(language)'s \"\(word)\" generated as a key name:\n\(written)")
+        }
+        for name in ["Espace", "スペース", "空白鍵"] { #expect(written.contains("\"\(name)\""), "\(name) not generated:\n\(written)") }
+    }
+
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func aClashInAFooterWithoutEscIsCaughtToo() throws {
+        let languages = ["de", "es", "fr", "ja", "ko", "pt-BR", "zh-Hant"]
+        let words = Dictionary(uniqueKeysWithValues: languages.map { ($0, "qqerase" + $0.replacingOccurrences(of: "-", with: "").lowercased()) })
+        var root = try #require(try JSONSerialization.jsonObject(with: Self.realCatalog()) as? [String: Any])
+        var strings = try #require(root["strings"] as? [String: Any])
+        try #require(strings["Delete"] == nil && strings["Space pick · ⌫ erase"] == nil, "the premise: neither entry is in the core's catalog")
+        for word in words.values {
+            try #require(!String(decoding: try Self.realCatalog(), as: UTF8.self).contains(word), "the premise: \(word) is new")
+        }
+        func unit(_ value: String) -> [String: Any] { ["stringUnit": ["state": "translated", "value": value]] }
+        strings["Delete"] = ["comment": "删除", "localizations": words.mapValues(unit)] as [String: Any]
+        strings["Space pick · ⌫ erase"] = [
+            "comment": "空格 选 · ⌫ 擦掉",
+            "localizations": words.mapValues { unit("Space pick · ⌫ " + $0) },
+        ] as [String: Any]
+        root["strings"] = strings
+        let catalog = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        let folder = try Self.layout(catalog: catalog)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let check = try Self.run(folder, ["--check"])
+        #expect(check.status != 0, "--check passes with \"Delete\" translated as a word of a footer without Esc: \(check.output)")
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            #expect(check.output.contains(word), "--check doesn't name \(language)'s \"\(word)\": \(check.output)")
+        }
+        let written = try Self.writeFresh(folder)
+        for (language, word) in words.sorted(by: { $0.key < $1.key }) {
+            #expect(!written.contains("\"\(word)\""), "\(language)'s \"\(word)\" generated as a key name:\n\(written)")
+        }
+    }
+
+    @Test(.enabled(if: Self.python3, Comment(rawValue: Self.noPython)))
+    func aKeyNameInAnotherUnicodeFormOfAFootersWordIsCaught() throws {
+        let precomposed = "l\u{00F6}schen", decomposed = "lo\u{0308}schen"
+        try #require(Array(precomposed.unicodeScalars) != Array(decomposed.unicodeScalars) && precomposed == decomposed,
+                     "the premise: two spellings Swift takes as one")
+        try #require(try Self.wordsAfterBackspace()["de"].map { Array($0.unicodeScalars) } == Array(precomposed.unicodeScalars),
+                     "the premise: the German footer says the precomposed \"löschen\" after ⌫")
+        var root = try #require(try JSONSerialization.jsonObject(with: Self.realCatalog()) as? [String: Any])
+        var strings = try #require(root["strings"] as? [String: Any])
+        try #require(strings["Delete"] == nil, "the premise: the core's catalog has no entry \"Delete\" today")
+        strings["Delete"] = ["comment": "删除", "localizations": ["de": ["stringUnit": ["state": "translated", "value": decomposed]]]] as [String: Any]
+        root["strings"] = strings
+        let catalog = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])
+        try #require(String(decoding: catalog, as: UTF8.self).unicodeScalars.contains("\u{0308}"), "the premise: the copy keeps the decomposed form")
+        let folder = try Self.layout(catalog: catalog)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let check = try Self.run(folder, ["--check"])
+        let named = check.output.precomposedStringWithCanonicalMapping
+        #expect(check.status != 0 && named.range(of: precomposed, options: .literal) != nil,
+                "--check doesn't name \"löschen\" written decomposed: \(check.output)")
+        let written = try Self.writeFresh(folder).precomposedStringWithCanonicalMapping
+        #expect(written.range(of: "\"\(precomposed)\"", options: .literal) == nil, "\"löschen\" generated as a key name:\n\(written)")
+    }
+
+    @Test func noGeneratedKeyNameIsAWordAfterAKeyInAFooter() throws {
+        let footers = try Cleanup079ReviewAcceptanceTests.footers()
+        try #require(footers.count > 30, "the premise: the catalog's footers")
+        try #require(!PanelModel.translatedKeyNames.isEmpty)
+        var clashes: [String] = []
+        for footer in footers {
+            let english = Cleanup079ReviewAcceptanceTests.parts(footer.english)
+            for (language, text) in footer.languages {
+                let translated = Cleanup079ReviewAcceptanceTests.parts(text)
+                guard translated.count == english.count else { continue }
+                for (index, part) in english.enumerated() {
+                    let length = Cleanup079ReviewAcceptanceTests.englishKeys(part).length
+                    let tokens = translated[index].split(separator: " ")
+                    for token in tokens.dropFirst(min(length, tokens.count)) where PanelModel.translatedKeyNames.contains(token) {
+                        clashes.append("\(language): \"\(token)\" is a word after a key in \"\(text)\"")
+                    }
+                }
+            }
+        }
+        #expect(clashes.isEmpty, "\(clashes.joined(separator: "\n"))")
+    }
+}

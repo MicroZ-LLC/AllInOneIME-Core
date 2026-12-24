@@ -1,11 +1,6 @@
 import Foundation
 
-/// The text of a screenshot pasted into a draft (⌃V with an image on the clipboard), read on the device
-/// (`Platform.current.text`): the image never leaves it, and isn't kept once read. `@reply` takes it as the conversation
-/// it answers (`transcript`: who said what); every other command takes its text (`text`): the AI's as context or as the
-/// text to work on, the others pasted, as clipboard text would be.
 public struct ScreenText: Equatable, Sendable {
-    /// What was read, as a conversation: the lines top to bottom, a message's lines joined, times dropped.
     public var transcript: ChatTranscript
 
     public init(transcript: ChatTranscript) {
@@ -16,30 +11,20 @@ public struct ScreenText: Equatable, Sendable {
         transcript = ChatTranscript.make(lines: lines)
     }
 
-    /// Its text, a message a line, without speakers.
     public var text: String { transcript.plainText }
 
-    /// How many lines it has (`text`'s).
     public var lineCount: Int { transcript.messages.count }
 
-    /// Why nothing was read.
     public enum Problem: Error, Equatable, Sendable {
-        /// This device can't read text in images (`UnsupportedTextRecognizer`).
         case unsupported
-        /// None was found in it.
         case noText
-        /// The recognizer took longer than `ScreenText.timeout`.
         case timedOut
     }
 
-    /// The longest a screenshot is read for (Vision's first load takes ~17 s).
     public static let timeout: TimeInterval = 20
 
-    /// The lines read with too little confidence to be text (an icon, a photo's texture).
     static let minimumConfidence = 0.2
 
-    /// The text of `image` (PNG or TIFF data), read by `recognizer` in `languages` (`languages(_:)`), for at most
-    /// `timeout` seconds. Throws `Problem` (or the recognizer's own error).
     public static func recognize(_ image: Data, with recognizer: any TextRecognizer, languages: [String],
                                  timeout: TimeInterval = ScreenText.timeout) async throws -> ScreenText {
         let lines = try await firstOf(seconds: timeout) { try await recognizer.recognize(image: image, languages: languages) }
@@ -50,8 +35,6 @@ public struct ScreenText: Equatable, Sendable {
         return text
     }
 
-    /// `work`'s result, or `Problem.timedOut` once `seconds` have gone by first (the work, which may not stop when
-    /// cancelled, is then left to end on its own).
     static func firstOf<T: Sendable>(seconds: TimeInterval, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
         let resumed = Locked(initialState: false)
         let timer = Locked<Task<Void, Never>?>(initialState: nil)
@@ -79,9 +62,6 @@ public struct ScreenText: Equatable, Sendable {
         }
     }
 
-    /// The recognizer's languages for `config`, the likeliest first: Chinese first when it is typed or written into,
-    /// in the characters typed (`Config.typedChinese`: Traditional ones, then Simplified), then the input and output
-    /// languages, and English always.
     public static func languages(_ config: Config) -> [String] {
         let chinese = config.inputLanguages.contains(.chinese) || config.outputLanguages.contains { $0.code.hasPrefix("zh") }
         var codes: [String] = chinese ? (config.typedChinese.isTraditional ? ["zh-Hant", "zh-Hans"] : ["zh-Hans"]) : []
@@ -92,8 +72,6 @@ public struct ScreenText: Equatable, Sendable {
         return codes.filter { seen.insert($0).inserted }
     }
 
-    /// An output language's code as a BCP-47 code with its usual region or script ("en" → "en-US", "ja" → "ja-JP"): each
-    /// recognizer maps it to its own (`VisionTextRecognizer.visionCodes`).
     static func recognizerCode(_ language: OutputLanguage) -> String {
         let table = ["en": "en-US", "zh": "zh-Hans", "zh-Hant": "zh-Hant", "zh-Hant-TW": "zh-Hant", "zh-Hant-HK": "zh-Hant",
                      "ja": "ja-JP", "ko": "ko-KR", "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT", "ru": "ru-RU", "vi": "vi-VN", "th": "th-TH",
@@ -102,9 +80,6 @@ public struct ScreenText: Equatable, Sendable {
     }
 }
 
-/// A screenshot's lines as a conversation (`make`): top to bottom, a message's lines joined, the times between messages
-/// dropped, and the speakers told apart by side where both are there: the other party's bubbles on the left (`them`),
-/// the user's own on the right (`me`), as chat apps lay them out.
 public struct ChatTranscript: Equatable, Sendable {
     public enum Speaker: String, Equatable, Sendable {
         case them, me, unknown
@@ -113,16 +88,18 @@ public struct ChatTranscript: Equatable, Sendable {
     public struct Message: Equatable, Sendable {
         public var speaker: Speaker
         public var text: String
+        public var time: String?
 
-        public init(speaker: Speaker, text: String) {
+        public init(speaker: Speaker, text: String, time: String? = nil) {
             self.speaker = speaker
             self.text = text
+            self.time = time
         }
+
+        var withTime: String { time.map { ChatTranscript.prefix($0) + text } ?? text }
     }
 
     public var messages: [Message]
-    /// Both sides have a message: the speakers are named (`text`). Otherwise all is one side, which can't be told from
-    /// the other (a document, Slack's layout), and nothing is labelled.
     public var labelled: Bool
 
     public init(messages: [Message], labelled: Bool) {
@@ -130,62 +107,69 @@ public struct ChatTranscript: Equatable, Sendable {
         self.labelled = labelled
     }
 
-    /// Each message on a line, "them: …" or "me: …" when `labelled`.
     public var text: String { render(messages) }
 
-    /// Each message on a line, without speakers.
-    public var plainText: String { messages.map(\.text).joined(separator: "\n") }
+    public var plainText: String { messages.map(\.withTime).joined(separator: "\n") }
 
-    /// The last messages of the other party, oldest first (all of them when the transcript isn't labelled).
     public func last(_ count: Int, of speaker: Speaker = .them) -> [String] {
         Array(messages.filter { !labelled || $0.speaker == speaker }.suffix(count).map(\.text))
     }
 
-    /// `text`, keeping the last messages that fit in `limit` characters (a single message too long for it: its end).
     public func text(limit: Int) -> String {
-        var kept: [Message] = []
-        var total = 0
-        for message in messages.reversed() {
-            let line = render([message])
-            let added = line.count + (kept.isEmpty ? 0 : 1)
-            if total + added > limit {
-                if kept.isEmpty { return String(line.suffix(limit)) }
-                break
-            }
-            kept.insert(message, at: 0)
-            total += added
-        }
-        return render(kept)
+        ConversationSpan.latest(messages.map { render([$0]) }, limit: limit)
     }
 
     private func render(_ messages: [Message]) -> String {
         messages.map { message in
-            labelled && message.speaker != .unknown ? message.speaker.rawValue + ": " + message.text : message.text
+            labelled && message.speaker != .unknown ? message.speaker.rawValue + ": " + message.withTime : message.withTime
         }.joined(separator: "\n")
     }
 
-    /// The conversation in `lines` (boxes 0…1, top-left origin): sorted top to bottom; a line on the left (`minX` < 0.30,
-    /// `midX` < 0.5) is the other party's, one on the right (`maxX` > 0.70, `midX` > 0.5) the user's; lines of a side
-    /// less than 1.2 line heights apart are one message; short centred lines that are times ("14:32", "昨天 09:10",
-    /// "Yesterday") are dropped. Speakers are named only when both sides have a message.
+    static func prefix(_ time: String) -> String { "[" + time + "] " }
+
+    static func timeContent(_ prefix: NSRange) -> NSRange { NSRange(location: prefix.location + 1, length: prefix.length - 3) }
+
+    private static let bracketedPrefix = try? NSRegularExpression(pattern: #"\[[^\[\]\r\n]+\] "#)
+
+    static func times(in text: String) -> [NSRange] {
+        guard text.utf8.contains(UInt8(ascii: "[")), let bracketedPrefix else { return [] }
+        let ns = text as NSString
+        return bracketedPrefix.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+            .filter { isTimePrefix(ns.substring(with: $0)) }
+    }
+
+    static func isTimePrefix(_ prefix: String) -> Bool {
+        let content = String(prefix.dropFirst().dropLast(2))
+        return isTimeShaped(content) && MessageDates.hasOnlyDateNumbers(content)
+    }
+
     public static func make(lines: [RecognizedLine]) -> ChatTranscript {
         let sorted = lines.sorted { $0.box.minY != $1.box.minY ? $0.box.minY < $1.box.minY : $0.box.minX < $1.box.minX }
-        var messages: [(speaker: Speaker, text: String, bottom: CGFloat, height: CGFloat)] = []
+        var messages: [(message: Message, bottom: CGFloat, height: CGFloat)] = []
+        var times: [String] = []
         for line in sorted {
             let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let speaker = side(of: line.box)
-            if speaker == .unknown, isTime(text) { continue }
-            if let last = messages.last, last.speaker == speaker, speaker != .unknown,
+            if speaker == .unknown, isTime(text), MessageDates.hasOnlyDateNumbers(text) {
+                times.append(text)
+                continue
+            }
+            if times.isEmpty, let last = messages.last, last.message.speaker == speaker, speaker != .unknown,
                line.box.minY - last.bottom < 1.2 * (last.height + line.box.height) / 2 {
-                messages[messages.count - 1].text = join(last.text, text)
+                messages[messages.count - 1].message.text = join(last.message.text, text)
                 messages[messages.count - 1].bottom = max(last.bottom, line.box.maxY)
                 continue
             }
-            messages.append((speaker, text, line.box.maxY, line.box.height))
+            let time = times.isEmpty ? nil : times.joined(separator: " ")
+            messages.append((Message(speaker: speaker, text: text, time: time), line.box.maxY, line.box.height))
+            times = []
         }
-        let them = messages.contains { $0.speaker == .them }, me = messages.contains { $0.speaker == .me }
-        return ChatTranscript(messages: messages.map { Message(speaker: $0.speaker, text: $0.text) }, labelled: them && me)
+        if !times.isEmpty, !messages.isEmpty, messages[messages.count - 1].message.time == nil {
+            messages[messages.count - 1].message.time = times.joined(separator: " ")
+        }
+        let them = messages.contains { $0.message.speaker == .them }, me = messages.contains { $0.message.speaker == .me }
+        return ChatTranscript(messages: messages.map(\.message), labelled: them && me)
     }
 
     static func side(of box: CGRect) -> Speaker {
@@ -194,28 +178,30 @@ public struct ChatTranscript: Equatable, Sendable {
         return .unknown
     }
 
-    /// Two lines of a message: no space between Chinese or Japanese; Korean gets one, as English (`Composer.joinsLines`).
     static func join(_ first: String, _ second: String) -> String {
         guard let last = first.last, let next = second.first else { return first + second }
         return Composer.joinsLines(last) && Composer.joinsLines(next) ? first + second : first + " " + second
     }
 
-    /// A time or day between messages: "14:32", "下午 3:20", "昨天 09:10", "Yesterday 9:10 PM", "星期一", "10月17日 14:32",
-    /// "2026/10/17". Short: a message that mentions a time is longer.
-    static func isTime(_ text: String) -> Bool {
-        guard text.count <= 24 else { return false }
-        var rest = text.lowercased()
-        let hasClock = rest.range(of: #"\d{1,2}[:：]\d{2}"#, options: .regularExpression) != nil
-        let hasDate = rest.range(of: #"\d{1,4}[/.\-年月]\d{1,2}"#, options: .regularExpression) != nil
-        for word in dayWords.sorted(by: { $0.count > $1.count }) { rest = rest.replacingOccurrences(of: word, with: " ") }
-        let wordOnly = rest.trimmingCharacters(in: .whitespaces).isEmpty
-        rest = rest.replacingOccurrences(of: #"[\d:：/.\-,年月日号\s]"#, with: "", options: .regularExpression)
-        return rest.isEmpty && (hasClock || hasDate || wordOnly && text.count >= 2)
+    static func isTime(_ text: String) -> Bool { text.count <= 24 && isTimeShaped(text) }
+
+    private static let clockOrDate = LinePattern(#"\d{1,2}[:：]\d{2}|\d{1,4}[/.\-年月]\d{1,2}"#)
+    private static let dayWord = LinePattern(
+        dayWords.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|"))
+    private static let onlyTimeMarks = LinePattern(#"\A[\d:：/.\-,年月日号\s]*\z"#)
+
+    private static func isTimeShaped(_ text: String) -> Bool {
+        let lowered = text.lowercased()
+        let rest = dayWord.blanked(in: lowered)
+        guard onlyTimeMarks.isIn(rest) else { return false }
+        return clockOrDate.isIn(lowered) || rest.trimmingCharacters(in: .whitespaces).isEmpty && text.count >= 2
     }
 
     static let dayWords: [String] = [
         "今天", "昨天", "前天", "上午", "下午", "中午", "晚上", "凌晨", "早上", "傍晚", "星期一", "星期二", "星期三", "星期四",
         "星期五", "星期六", "星期日", "星期天", "周一", "周二", "周三", "周四", "周五", "周六", "周日", "周天",
+        "午前", "午後", "昨日", "今日", "週一", "週二", "週三", "週四", "週五", "週六", "週日", "週天",
+        "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日",
         "today", "yesterday", "am", "pm", "a.m.", "p.m.", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
         "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
         "sep", "oct", "nov", "dec",

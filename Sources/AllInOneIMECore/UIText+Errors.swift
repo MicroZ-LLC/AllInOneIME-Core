@@ -3,29 +3,18 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// An error of a shell's own (the Mac's Notes and Reminders bridges, its voice input) that says what it is in the
-/// interface language: `UIText.describe` asks it before anything else it doesn't know.
 public protocol InterfaceDescribedError: Error {
-    /// What it is in the interface language (`tr`); nil: described as any other error (in English, its
-    /// `LocalizedError` text, or in Chinese that one, which is Chinese, through `UIText.chineseOnly`).
     var interfaceDescription: String? { get }
 }
 
-// Errors in the interface language: what the candidate panel, the notices and the settings say when something fails.
 extension UIText {
-    /// An error as the settings window shows it.
     public static func describe(_ error: Error) -> String {
-        // One line that says what to do ("SSO sign-in expired: run aws sso login --profile X").
         if let error = error as? AWSCredentialError { return error.shortMessage(language: language) }
-        // Settings → Assistant's request too long for Apple Intelligence on this Mac: a shorter one, or the provider to set up.
         if let error = error as? AIConfigService.TooLong { return error.line(language: language, describe: { describe($0) }) }
-        // A command inside a text that failed (`@question x @js 1`): its name, then what it says on its own; the same for
-        // every command, built in or the user's own (`@py`, Settings' example).
         if let error = error as? CommandPipelineError, case let .inner(name, underlying) = error {
-            return commandTrigger + name + tr("：", ": ") + underlying
+            return commandPrefix + name + tr("：", ": ") + underlying
         }
         if let error = error as? NoteError { return error.message(language: language) }
-        // A shell's own (the Mac's Notes and Reminders, its voice input): as it says itself.
         if let error = error as? InterfaceDescribedError, let text = error.interfaceDescription { return text }
         if let error = error as? MessageSendError {
             switch error {
@@ -44,33 +33,31 @@ extension UIText {
             case let .failed(status, message):
                 return message.isEmpty ? tr("程序出错（退出码 \(status)）", "The program failed (exit status \(status))") : message
             case let .timedOut(seconds):
-                let n = Int(seconds.rounded())
+                let n = Int(clamping: seconds)
                 return tr("运行超过 \(n) 秒，已停止", "Stopped after \(n) seconds")
             case .tooMuchOutput: return tr("输出太多，已停止", "Stopped: too much output")
             }
         }
         if let error = error as? ProviderError {
             switch error {
-            case let .missingKey(p): return tr("\(name(p)) 还没有 API key：在设置里添上", "No API key for the \(name(p)): add one in the settings")
-            case let .missingModel(p): return tr("\(name(p)) 还没有设置模型", "No model set for the \(name(p))")
+            case let .missingKey(p): return tr("\(nameInErrors(p)) 还没有 API key：在设置里添上", "No API key for the \(nameInErrors(p)): add one in the settings")
+            case let .missingModel(p): return tr("\(nameInErrors(p)) 还没有设置模型", "No model set for the \(nameInErrors(p))")
             case let .invalidBaseURL(url): return tr("Base URL 无效：\(url)", "Invalid base URL: \(url)")
             case let .insecureBaseURL(url):
                 return tr("不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
                           "Not sent over http:// to the internet (only to this Mac or the local network): \(url)")
             case let .keyForAnotherHost(p, saved):
-                return tr("\(name(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
-                          "The \(name(p)) API key was saved for \(saved), not this base URL: save the key again for it")
+                return tr("\(nameInErrors(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
+                          "The \(nameInErrors(p)) API key was saved for \(saved), not this base URL: save the key again for it")
             case let .shellKeyForAnotherHost(p, variable):
                 return tr("$\(variable) 只发给 \(p.ownHost)，不会发给现在的 Base URL：请在设置里为这个服务保存 key",
                           "$\(variable) is sent only to \(p.ownHost), not this base URL: save a key for this service in the settings")
-            case let .http(p, status, type, message): return "\(name(p)) \(type ?? "HTTP \(status)")" + tr("：", ": ") + message
-            case let .stream(p, type, message): return "\(name(p)) \(type)" + tr("：", ": ") + message
+            case let .http(p, status, type, message): return "\(nameInErrors(p)) \(type ?? "HTTP \(status)")" + tr("：", ": ") + message
+            case let .stream(p, type, message): return "\(nameInErrors(p)) \(type)" + tr("：", ": ") + message
             case .refused(.apple): return tr("Apple Intelligence 拒绝了这个请求", "Apple Intelligence declined this request")
-            // The service's name says "sign in", which isn't why: its model's content filter refused it.
             case .refused(.hosted): return tr("AI 拒绝了这个请求", "The AI declined this request")
-            case let .refused(p): return tr("\(name(p)) 拒绝了这个请求", "The \(name(p)) declined this request")
-            case let .invalidResponse(p, detail): return tr("\(name(p)) 的响应无法解析：\(detail)", "Couldn't read the \(name(p)) response: \(detail)")
-            // With Apple Intelligence here, Settings → AI can switch to it; without, it would fail the same way.
+            case let .refused(p): return tr("\(nameInErrors(p)) 拒绝了这个请求", "The \(nameInErrors(p)) declined this request")
+            case let .invalidResponse(p, detail): return tr("\(nameInErrors(p)) 的响应无法解析：\(detail)", "Couldn't read the \(nameInErrors(p)) response: \(detail)")
             case .signedOut:
                 return AppleModel.system.availability == .available
                     ? tr("请先在设置里登录 AllInOneIME 云，或者在设置 → AI 里改用 Apple 智能",
@@ -111,7 +98,10 @@ extension UIText {
         }
     }
 
-    /// A plugin library's error in Simplified Chinese (`describe`).
+    private static func nameInErrors(_ provider: Provider) -> String {
+        provider == .hosted ? provider.displayName : name(provider)
+    }
+
     private static func describeInChinese(_ error: PluginLibraryError) -> String {
         switch error {
         case let .unreachable(host): return "连不上 \(host)"
@@ -130,9 +120,6 @@ extension UIText {
         }
     }
 
-    /// An error of Apple Intelligence on this Mac: what to do about it. Too long for its context (@improve on a long text,
-    /// say): in every interface language, as Settings → Assistant says it (`AIConfigService.TooLong`); the others in
-    /// Chinese and English.
     public static func describe(_ error: AppleModelError) -> String {
         if error == .contextExceeded {
             return tr("内容太长，本机的 Apple Intelligence 处理不了（它的上下文很小）：缩短一些，或换一个 AI 服务",
@@ -142,7 +129,6 @@ extension UIText {
         return chineseOnly(describeInChinese(error))
     }
 
-    /// An error of Apple Intelligence in Simplified Chinese (`describe`).
     private static func describeInChinese(_ error: AppleModelError) -> String {
         switch error {
         case let .unavailable(reason):
@@ -156,13 +142,11 @@ extension UIText {
         case .contextExceeded: return describe(error)
         case .unsupportedLanguage: return "本机的 Apple Intelligence 不支持这种语言：这种语言请换一个 AI 服务"
         case .busy: return "Apple Intelligence 正忙：稍后再试"
-        case let .timedOut(seconds): return "Apple Intelligence \(Int(seconds)) 秒内没有回应"
+        case let .timedOut(seconds): return "Apple Intelligence \(Int(clamping: seconds, rounding: .towardZero)) 秒内没有回应"
         case let .failed(detail): return "Apple Intelligence：\(detail)"
         }
     }
 
-    /// An error in Simplified Chinese, for what has no words of its own here: a network failure's, or its
-    /// `LocalizedError` text (the core's are Chinese), or how Swift prints it.
     public static func chineseDescription(_ error: Error) -> String {
         if let urlError = error as? URLError {
             switch urlError.code {

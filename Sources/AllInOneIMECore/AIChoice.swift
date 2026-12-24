@@ -1,18 +1,9 @@
 import Foundation
 
-/// The AI (Settings → AI): one choice among every way the input method reaches a model, grouped by how it connects
-/// (`Group`): a coding agent's CLI on this Mac with the user's own subscription (`cli`: its session answers `@question`,
-/// `ClaudeSessionManager`), an API key, a cloud service, or Apple's on-device model (`provider`). In the config it is
-/// two keys (`Config.ai`): `questionBackend` names the CLI (this Mac's own, never synced: whether one is installed and
-/// signed in is this Mac's), else the AI is `provider`. With a CLI chosen `provider` stays as it was: what has to be
-/// fast goes there (`Config.fastProvider`).
 public enum AIChoice: Hashable, Sendable {
-    /// A CLI on this Mac (Claude Code, Codex, Antigravity, Kiro CLI), signed in with its own account.
     case cli(SessionAgent)
-    /// An API-key provider, a cloud service, or Apple's on-device model.
     case provider(Provider)
 
-    /// How a choice connects: the groups of Settings → AI, in this order.
     public enum Group: String, CaseIterable, Sendable {
         case subscription, apiKey, cloud, onDevice
 
@@ -25,7 +16,6 @@ public enum AIChoice: Hashable, Sendable {
             }
         }
 
-        /// What the group's choices have in common, after its title.
         public var note: String {
             switch self {
             case .subscription: return tr("本机装的 CLI，不用 API Key", "A CLI installed on this Mac, no API key")
@@ -36,13 +26,9 @@ public enum AIChoice: Hashable, Sendable {
         }
     }
 
-    /// Every choice, in the order Settings lists them: each group's, the groups in order.
     public static let all: [AIChoice] = QuestionBackend.sessionAgents.map(AIChoice.cli)
         + [Provider.anthropic, .openai, .gemini, .bedrock, .hosted, .apple].map(AIChoice.provider)
 
-    /// The choices Settings offers, by group (a group with none left out): AllInOneIME Cloud once the service is set up
-    /// (`hosted`), Apple's model on a system that has it (`apple`), and `current` whatever they say, so that the one in
-    /// use is always there.
     public static func groups(hosted: Bool = HostedService.isConfigured, apple: AppleModelAvailability,
                               keeping current: AIChoice? = nil) -> [(group: Group, choices: [AIChoice])] {
         let offered = all.filter { choice in
@@ -59,8 +45,6 @@ public enum AIChoice: Hashable, Sendable {
         }
     }
 
-    /// Its value where a choice is written as text (the settings document): the CLI's `QuestionBackend` ("claudeSession"),
-    /// the provider's own ("bedrock"), as the config file has them.
     public var id: String {
         switch self {
         case let .cli(agent): return QuestionBackend(agent).rawValue
@@ -68,7 +52,6 @@ public enum AIChoice: Hashable, Sendable {
         }
     }
 
-    /// The choice an `id` names, nil for none (and for "provider", which names no choice: `QuestionBackend.provider`).
     public init?(id: String) {
         if let agent = QuestionBackend(rawValue: id)?.agent {
             self = .cli(agent)
@@ -88,19 +71,16 @@ public enum AIChoice: Hashable, Sendable {
         }
     }
 
-    /// The CLI, nil for a provider.
     public var agent: SessionAgent? {
         if case let .cli(agent) = self { return agent }
         return nil
     }
 
-    /// The provider, nil for a CLI.
     public var provider: Provider? {
         if case let .provider(provider) = self { return provider }
         return nil
     }
 
-    /// Its name on its card: "Claude Code", "Claude API", "Apple on-device".
     public var name: String {
         switch self {
         case let .cli(agent): return agent.displayName
@@ -110,36 +90,22 @@ public enum AIChoice: Hashable, Sendable {
         }
     }
 
-    /// The line under the chosen one's name (Settings → AI, collapsed): how a CLI connects, then its `status`.
     public func detail(_ status: AIStatus) -> String {
         guard case .cli = self else { return status.text }
         return tr("通过本机 CLI，用你自己的订阅", "Through the CLI on this Mac, with your own subscription") + " · " + status.text
     }
 }
 
-/// What a choice's card says of it (Settings → AI), from what this Mac has (`AIFacts`): a CLI signed in, signed out, not
-/// installed or unable to start; an API key added or not; Bedrock's AWS profile and region; AllInOneIME Cloud signed in
-/// or not; Apple's model available or why not. `isReady`: it has what it needs to answer (a request may still fail: the
-/// network, a model the account can't use); the fast fallback goes by it (`Config.fastProvider`).
 public enum AIStatus: Equatable, Sendable {
-    /// Not looked at yet (a CLI's sign-in is looked at as Settings shows it).
     case unknown
     case signedIn
     case signedOut
-    /// The CLI's `program` isn't on this Mac.
     case notInstalled(program: String)
-    /// The CLI's session couldn't be used when a question was asked (`ClaudeSession.Availability.cannotStart`): it
-    /// ended before it started, it couldn't be kept to the web, or its program couldn't be launched.
     case cannotStart
-    /// An API key: saved, in the shell, or none (`KeyState`).
     case key(KeyState)
-    /// Bedrock: the AWS profile, and the region requests go to.
     case aws(profile: String, region: String)
-    /// Bedrock: no such AWS profile on this Mac.
     case noAWSProfile(String)
-    /// Bedrock: the AWS profile has nothing to sign a request with (`AWSProfileKind.noCredentials`).
     case noAWSCredentials(String)
-    /// Apple's on-device model.
     case apple(AppleModelAvailability)
 
     public var isReady: Bool {
@@ -151,7 +117,6 @@ public enum AIStatus: Equatable, Sendable {
         }
     }
 
-    /// Not ready for a reason the user can do something about (drawn in orange): neither ready nor still to be looked at.
     public var isProblem: Bool {
         switch self {
         case .unknown, .key(.loading): return false
@@ -159,7 +124,6 @@ public enum AIStatus: Equatable, Sendable {
         }
     }
 
-    /// The line on the card: "已登录", "没装", "没填 Key", "default · us-west-2", "可用".
     public var text: String {
         switch self {
         case .unknown, .key(.loading): return tr("正在查看…", "Checking…")
@@ -179,14 +143,10 @@ public enum AIStatus: Equatable, Sendable {
     }
 }
 
-/// What this Mac has, for each choice's status (`status`): each CLI's sign-in (`ClaudeSessionManager.availability`),
-/// the API keys (`KeyState`, by provider: never the keys themselves), whether AllInOneIME Cloud is signed in to, the AWS
-/// profiles with their regions and kinds (`AWSCredentialResolver.requestProfiles`), and Apple's model.
 public struct AIFacts: Equatable, Sendable {
     public var sessions: [SessionAgent: ClaudeSession.Availability]
     public var keys: [Provider: KeyState]
     public var hostedSignedIn: Bool
-    /// The AWS profiles, each with its region and kind (`AWSCredentialResolver.requestProfiles`); nil: not read yet.
     public var awsProfiles: [AWSProfileSummary]?
     public var apple: AppleModelAvailability
 
@@ -200,7 +160,6 @@ public struct AIFacts: Equatable, Sendable {
         self.apple = apple
     }
 
-    /// What `choice`'s card says with `config` (its AWS profile and region).
     public func status(_ choice: AIChoice, config: Config) -> AIStatus {
         switch choice {
         case let .cli(agent):
@@ -216,7 +175,6 @@ public struct AIFacts: Equatable, Sendable {
         case .provider(.hosted):
             return hostedSignedIn ? .signedIn : .signedOut
         case .provider(.bedrock):
-            // Ready only with credentials a request can be signed with, as the client finds them (not just a region).
             guard let awsProfiles else { return .unknown }
             guard let profile = awsProfiles.first(where: { $0.name == config.awsProfile }) else { return .noAWSProfile(config.awsProfile) }
             guard profile.kind.canAuthenticate else { return .noAWSCredentials(config.awsProfile) }
@@ -226,10 +184,8 @@ public struct AIFacts: Equatable, Sendable {
         }
     }
 
-    /// Whether `provider` has what it needs to answer (`AIStatus.isReady`).
     public func isReady(_ provider: Provider, config: Config) -> Bool { status(.provider(provider), config: config).isReady }
 
-    /// A region set in the settings, nil for none (or blank).
     static func region(_ region: String?) -> String? {
         guard let region = region?.trimmingCharacters(in: .whitespaces), !region.isEmpty else { return nil }
         return region
@@ -237,10 +193,6 @@ public struct AIFacts: Equatable, Sendable {
 }
 
 extension Config {
-    /// The AI chosen (Settings → AI, `AIChoice`): the CLI `questionBackend` names, else `provider`. Choosing a CLI keeps
-    /// `provider` as it is (the fast fallback, `fastProvider`); choosing a provider sets it and forgets the CLI. Every
-    /// provider's settings and keys stay whatever is chosen. A file from before (no `questionBackend`, or "provider", the
-    /// earlier choice of the provider) is on its provider, as it always was.
     public var ai: AIChoice {
         get { questionSessionAgent.map(AIChoice.cli) ?? .provider(provider) }
         set {
@@ -254,53 +206,34 @@ extension Config {
         }
     }
 
-    /// Where what has to be fast goes (rewriting, translating, replies, custom prompt commands, autocomplete: a CLI
-    /// takes a second or more to answer): with a provider chosen, that provider. With a CLI chosen, the provider set up
-    /// before (`provider`, when `ready` says it has what it needs: a key, an AWS profile with credentials, a sign-in),
-    /// else Apple's on-device model when it is `available`; nil when neither can: autocomplete is off then, and the rest
-    /// goes to the CLI's session.
-    public func fastProvider(ready: (Provider) -> Bool, apple: AppleModelAvailability) -> Provider? {
+    public func fastProvider(ready: (Provider) -> Bool, apple: @autoclosure () -> AppleModelAvailability) -> Provider? {
         guard case .cli = ai else { return provider }
         if provider != .apple, ready(provider) { return provider }
-        return apple == .available ? .apple : nil
+        return apple() == .available ? .apple : nil
     }
 
-    /// `fastProvider` by what `facts` say.
     public func fastProvider(_ facts: AIFacts) -> Provider? {
         fastProvider(ready: { facts.isReady($0, config: self) }, apple: facts.apple)
     }
 
-    /// The settings what has to be fast is asked with (`fastProvider`): with a provider chosen, these; with a CLI, these
-    /// with its fast fallback put in as the provider; nil with a CLI and no faster AI (autocomplete doesn't run, the rest
-    /// goes to the CLI's session). What a request goes by (`Converter.fast`), and what autocomplete's switch shows in
-    /// Settings, the input menu and the menu-bar panel alike: whether it can run, the model it asks, where the text goes.
-    public func fastConfig(ready: (Provider) -> Bool, apple: AppleModelAvailability) -> Config? {
+    public func fastConfig(ready: (Provider) -> Bool, apple: @autoclosure () -> AppleModelAvailability) -> Config? {
         guard case .cli = ai else { return self }
-        guard let provider = fastProvider(ready: ready, apple: apple) else { return nil }
+        guard let provider = fastProvider(ready: ready, apple: apple()) else { return nil }
         var fast = self
         fast.provider = provider
         return fast
     }
 
-    /// `fastConfig` by what `facts` say (Settings').
     public func fastConfig(_ facts: AIFacts) -> Config? {
         fastConfig(ready: { facts.isReady($0, config: self) }, apple: facts.apple)
     }
 }
 
 extension AIChoice {
-    /// What Settings says under a CLI chosen (`cli`), with its fast fallback (`Config.fastProvider`): what goes elsewhere
-    /// (that the questions go to it the page's header says: `SettingsSpot.providerNote`; owner, 0.7.8: said twice).
     public static func fallbackNote(_ fast: Provider?) -> String {
-        let note: String
-        if let fast {
-            let name = AIChoice.provider(fast).name
-            note = tr("改写、翻译、续写这些要快的，自动用「\(name)」。",
-                      "What has to be fast (rewriting, translating, autocomplete) uses \(name).")
-        } else {
-            note = tr("没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。",
-                      "With no faster AI, autocomplete is off, and rewriting and translating go to the CLI too, more slowly.")
-        }
-        return UIText.triggered(note)
+        UIText.triggered(fast.map { provider in
+            let name = AIChoice.provider(provider).name
+            return tr("改写、翻译这些要快的，自动用「\(name)」。", "What has to be fast (rewriting, translating) uses \(name).")
+        } ?? tr("没有更快的 AI：改写、翻译走 CLI，会慢一些。", "With no faster AI, rewriting and translating go to the CLI, more slowly."))
     }
 }

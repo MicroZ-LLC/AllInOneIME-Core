@@ -1,20 +1,13 @@
 import Dispatch
 import Foundation
 
-/// A serial queue: one connection's work runs on one, in order (§11). The server's state for the connection, and its
-/// sessions' Composers, are only touched there.
 public protocol WireQueue: AnyObject, Sendable {
-    /// Runs `work` on the queue, after what is queued already, and waits for it.
     func sync<T>(_ work: () throws -> T) rethrows -> T
-    /// Queues `work`.
     func async(_ work: @escaping @Sendable () -> Void)
-    /// Waits until nothing is queued, also what queued work queues in turn.
     func drain()
-    /// How long the work running now has been running, in seconds (0: none): the engine's watchdog (§2.5).
     var busyFor: Double { get }
 }
 
-/// A timer `WireClock.after` started.
 public final class WireTimer: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
@@ -25,18 +18,12 @@ public final class WireTimer: @unchecked Sendable {
     public var isCancelled: Bool { lock.guarded { cancelled } }
 }
 
-/// The engine's time: the system's, or a manual one that tests (and the engine's test mode) move on.
 public protocol WireClock: AnyObject, Sendable {
-    /// Seconds, monotonic.
     var now: Double { get }
-    /// Calls `work`, on any thread, `seconds` from now, unless the timer is cancelled first.
     @discardableResult
     func after(_ seconds: Double, _ work: @escaping @Sendable () -> Void) -> WireTimer
 }
 
-// MARK: - The system's
-
-/// A `DispatchQueue`, timed for the watchdog.
 public final class DispatchWireQueue: WireQueue, @unchecked Sendable {
     private let queue: DispatchQueue
     private let lock = NSLock()
@@ -72,7 +59,6 @@ public final class DispatchWireQueue: WireQueue, @unchecked Sendable {
     }
 }
 
-/// The system's monotonic time.
 public final class SystemClock: WireClock, @unchecked Sendable {
     public init() {}
 
@@ -88,10 +74,6 @@ public final class SystemClock: WireClock, @unchecked Sendable {
     }
 }
 
-// MARK: - A manual clock
-
-/// Time that only moves when told (`advance`): the goldens' clock, in the tests and in the engine's test mode, so a
-/// scripted stream is exactly as far along as a transcript says.
 public final class ManualClock: WireClock, @unchecked Sendable {
     private struct Entry {
         var due: Double
@@ -119,12 +101,10 @@ public final class ManualClock: WireClock, @unchecked Sendable {
         return timer
     }
 
-    /// When the next timer that isn't cancelled is due, if any.
     public var nextDue: Double? {
         lock.guarded { entries.filter { !$0.timer.isCancelled }.map(\.due).min() }
     }
 
-    /// Moves the time to `target` (never back), calling each timer due by then in order, on this thread.
     public func advance(to target: Double) {
         while let entry = takeNext(dueBy: target) {
             if !entry.timer.isCancelled { entry.work() }
@@ -148,7 +128,6 @@ public final class ManualClock: WireClock, @unchecked Sendable {
 }
 
 extension NSLock {
-    /// `body` with the lock held (`NSLocking.withLock` isn't in every Foundation this builds with).
     func guarded<T>(_ body: () throws -> T) rethrows -> T {
         lock()
         defer { unlock() }

@@ -9,16 +9,13 @@ extension RimeService {
         var prewarms = false
         var prepared: RimeSession?
         var shuttingDown = false
-        /// Sessions' calls into librime under way (`enterSession`).
         var calls = 0
     }
 
     private static let prewarmQueue = DispatchQueue(label: "AllInOneIME.rimePrewarm", qos: .utility)
 
-    /// Bumped by redeploy and sync so older sessions are marked stale and prewarming runs for the new generation.
     public var generation: Int { sessionState.withLock { $0.generation } }
 
-    /// Time spent creating the last session, including the first after a sync or redeploy.
     var lastSessionDuration: TimeInterval { sessionState.withLock { $0.lastDuration } }
 
     var isShuttingDown: Bool { sessionState.withLock { $0.shuttingDown } }
@@ -34,8 +31,6 @@ extension RimeService {
         if let requested { schedulePrepare(requested) }
     }
 
-    /// Every session dropped, as a redeploy or a sync of the learned words starts: never while the prewarm queue makes
-    /// one (`sessionCreateLock`), which librime's cleanup would race.
     func dropSessions() {
         sessionCreateLock.lock()
         defer { sessionCreateLock.unlock() }
@@ -43,15 +38,24 @@ extension RimeService {
         api.pointee.cleanup_all_sessions()
     }
 
-    /// Stops future prewarming and blocks new session creation while librime is shutting down.
+    func withLibrimeStartedAgain(_ deploy: () -> Void) {
+        guard !isShuttingDown, startLock.try() else { return }
+        defer { startLock.unlock() }
+        guard !isShuttingDown else { return }
+        dropSessions()
+        sessionCreateLock.lock()
+        Self.trail.step("finalize, initialize")
+        api.pointee.finalize()
+        api.pointee.initialize(nil)
+        sessionCreateLock.unlock()
+        deploy()
+        Self.trail.step("started")
+    }
+
     func beginShutdown() {
         sessionState.withLock { $0.shuttingDown = true }
     }
 
-    /// A call into librime for a session of `generation` begun (`RimeSession`'s check and its call, both): false, none
-    /// made, for one of an older generation (librime dropped it) or once librime is ending. librime ends only once every
-    /// call begun has ended (`leaveSession`, `sessionCalls`): a key on the main thread never runs into librime while a
-    /// quit (SIGTERM's) finalizes it on a worker.
     func enterSession(_ generation: Int) -> Bool {
         sessionState.withLock { state in
             guard !state.shuttingDown, generation == state.generation else { return false }
@@ -60,21 +64,17 @@ extension RimeService {
         }
     }
 
-    /// The call `enterSession` began is over.
     func leaveSession() {
         sessionState.withLock { $0.calls -= 1 }
     }
 
-    /// Sessions' calls into librime under way.
     var sessionCalls: Int { sessionState.withLock { $0.calls } }
 
-    /// Waits on the shutdown worker for any in-flight off-main `create_session()` before finalizing librime.
     func waitForSessionCreation() {
         sessionCreateLock.lock()
         sessionCreateLock.unlock()
     }
 
-    /// Called once by the input method on readiness. Helpers that only deploy need no session.
     public func prewarmSession() {
         guard isStarted else { return }
         let requested: Int? = sessionState.withLock { state in
@@ -94,7 +94,6 @@ extension RimeService {
         }
     }
 
-    /// Create one session per generation off the main thread. If a key got there first, it already made one.
     func prepareIfNeeded(_ requested: Int) {
         guard shouldPrepare(requested) else { return }
         guard isReady else { return schedulePrepare(requested, after: 0.05) }
@@ -137,6 +136,17 @@ extension RimeService {
         return createSession(for: generation)
     }
 
+    public func handBack(_ session: RimeSession) {
+        session.clearComposition()
+        _ = session.takeCommit()
+        session.learns = true
+        guard session.isValid else { return }
+        sessionState.withLock { state in
+            guard !state.shuttingDown, session.generation == state.generation, state.prepared == nil else { return }
+            state.prepared = session
+        }
+    }
+
     private func createSession(for requested: Int) -> RimeSession? {
         let start = DispatchTime.now().uptimeNanoseconds
         let session = RimeSession(api: api, generation: requested)
@@ -149,12 +159,9 @@ extension RimeService {
         return session
     }
 
-    /// Schema in use for new sessions (for status output).
     public func currentSchemaName() -> String? {
         guard let session = makeSession() else { return nil }
         var buffer = [CChar](repeating: 0, count: 256)
-        // One byte short: librime copies the id with strncpy, which leaves no NUL after one that fills what it is told
-        // (String(cString:) of the buffer would trap); the last byte stays 0, and a longer id comes back cut.
         guard api.pointee.get_current_schema(session.id, &buffer, buffer.count - 1) != 0 else { return nil }
         return String(cString: buffer)
     }

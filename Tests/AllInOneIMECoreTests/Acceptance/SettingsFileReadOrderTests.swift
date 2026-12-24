@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// 0.7.6 regress finding 1 (aio-notes/regress076.md): a `FileRead` started at an older file date must not replace what
-/// the store has read or written since. Offline: a config file of its own in a temporary folder.
 @Suite(.serialized)
 struct SettingsFileReadOrderTests {
     private func tempURL() -> URL {
@@ -12,13 +10,11 @@ struct SettingsFileReadOrderTests {
             .appendingPathComponent("config.json")
     }
 
-    /// Writes `config` to `url` with the file dated `age` seconds ago (distinct, past dates).
     private func put(_ config: Config, at url: URL, age: TimeInterval) throws {
         try config.write(to: url)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: url.path)
     }
 
-    /// Scenario A: two reads of two writes arrive out of order; the older read (D2) arrives after the newer (D3).
     @Test func anOlderReadArrivingAfterANewerOneIsDropped() throws {
         let url = tempURL()
         var c1 = Config.default
@@ -48,7 +44,6 @@ struct SettingsFileReadOrderTests {
         #expect(store.fileDate == dateAfterNewer)
     }
 
-    /// Scenario B: a read starts at D1, the user saves a change (the file is now D2), then the read arrives.
     @Test func aReadStartedBeforeASaveDoesNotUndoTheSave() throws {
         let url = tempURL()
         var c1 = Config.default
@@ -57,13 +52,11 @@ struct SettingsFileReadOrderTests {
         try put(c1, at: url, age: 300)
         let store = SettingsStore(configURL: url, persists: true)
 
-        // Something else changed the file; its read starts (off the store's thread) but has not arrived.
         var external = c1
         external.voiceInput = true
         try put(external, at: url, age: 200)
         let read = try #require(SettingsStore.FileRead(url, since: store.fileDate))
 
-        // Meanwhile the user flips a switch and the store saves it.
         store.config.rememberQuestions = true
         store.save()
         #expect(store.canSave)

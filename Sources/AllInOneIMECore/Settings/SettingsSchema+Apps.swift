@@ -1,8 +1,5 @@
 import Foundation
 
-/// Per-app settings (`Config.appProfiles`) in the settings document: the apps with settings of their own, each with
-/// them as its own fields, and an app added by its id (the apps typed in lately offered). What only the Mac's input
-/// method does yet (results typed out, Translate as You Type always on) is the Mac's.
 extension SettingsSchema {
     mutating func apps() -> [Field] {
         var fields: [Field] = []
@@ -50,13 +47,11 @@ extension SettingsSchema {
         return fields
     }
 
-    /// An app's own settings: where it starts, AI off; results typed out and Translate as You Type always on are the Mac's.
     mutating func appFields(_ app: String) -> [Field] {
         var fields: [Field] = []
         let store = store
         let added = addedApps
         let profile = config.profile(for: app) ?? AppProfile()
-        /// A change of the app's profile; an app whose profile ends up setting nothing stays listed.
         func change(_ body: @escaping (inout AppProfile, JSON) -> Void) -> (JSON) throws -> Void {
             { value in
                 if !added.apps.contains(where: { $0.lowercased() == app.lowercased() }) { added.apps.append(app) }
@@ -65,7 +60,6 @@ extension SettingsSchema {
         }
         let prefix = "apps." + app + "."
         let everywhere = Self.inputName(.language(config.defaultInput), config)
-        // The inputs: the languages, then Code where it's among them (decision 22).
         var starts = choice(prefix + "inputLanguage", tr("开始的输入语言", "Starts in"),
                             value: profile.startingInput.map { .string($0.rawValue) } ?? .null,
                             choices: [(Choice(nil, tr("跟全局一样（\(everywhere)）", "Same as everywhere (\(everywhere))")), nil)]
@@ -81,21 +75,17 @@ extension SettingsSchema {
                    platforms: [.mac]),
             to: &fields, set: change { $0.typeOut = $1.bool })
         add(toggle(prefix + "noAI", tr("这个 App 里不用 AI", "No AI in this app"),
-                   UIText.triggered(tr("@improve、@translate、@question、@agent 等不会发给 AI，打字和别的命令照常。",
+                   triggered(tr("@improve、@translate、@question、@agent 等不会发给 AI，打字和别的命令照常。",
                       "@improve, @translate, @question, @agent and the like send nothing to the AI; typing and the other commands work.")),
                    profile.noAI == true),
             to: &fields, set: change { $0.noAI = Self.bool($1) ? true : nil })
         add(toggle(prefix + "translateAlways", tr("总是边打边译", "Always Translate as You Type"), nil, profile.translateAlways == true,
                    platforms: [.mac]),
             to: &fields, set: change { $0.translateAlways = Self.bool($1) ? true : nil })
-        // Suggestions (plugins' completions, Code's rows): off here, or as everywhere.
         let suggestions = config.suggestions != false ? tr("跟全局一样（开）", "Same as everywhere (on)") : tr("跟全局一样（关）", "Same as everywhere (off)")
         add(choice(prefix + "suggestions", tr("建议", "Suggestions"), value: profile.suggestions == false ? .bool(false) : .null,
                    choices: [(Choice(value: .null, label: suggestions), nil), (Choice(value: .bool(false), label: tr("关", "Off")), nil)]),
             to: &fields, set: change { $0.suggestions = $1.bool == false ? false : nil })
-        // What a suggestion row inserts here (decision 28): as everywhere, one of those Settings offers (Settings v2 §4), or
-        // Off, no suggestions here (`AppProfile.insertChoice`); an old one (ID only, the source's own) shown as it is until
-        // restored.
         let inserted = (config.suggestionsInsert ?? .source).label
         add(choice(prefix + "suggestionsInsert", tr("插入", "Insert"), SuggestionsInsert.help,
                    value: profile.insertChoice.map { .string($0.rawValue) } ?? .null,
@@ -105,7 +95,6 @@ extension SettingsSchema {
         return fields
     }
 
-    /// What an app's settings change, in a line: "Starts in English · No AI".
     func summary(_ profile: AppProfile) -> String {
         var parts: [String] = []
         if let input = profile.startingInput {
@@ -121,7 +110,6 @@ extension SettingsSchema {
         }
         if profile.noAI == true { parts.append(tr("不用 AI", "No AI")) }
         if platform == .mac, profile.translateAlways == true { parts.append(tr("总是边打边译", "Always Translate as You Type")) }
-        // With no suggestions, what its rows would insert isn't said: its Insert is Off.
         if profile.suggestions == false {
             parts.append(tr("不显示建议", "No suggestions"))
         } else if let insert = profile.suggestionsInsert {
@@ -130,23 +118,17 @@ extension SettingsSchema {
         return parts.isEmpty ? tr("和全局设置一样", "Same as everywhere", key: "appProfile.sameAsEverywhere") : parts.joined(separator: " · ")
     }
 
-    /// An input as the settings name it, in the document's language: a language's name, Chinese with `config`'s characters
-    /// ("中文（繁體）"), or Code with `config`'s coding language ("Code (Python)").
     static func inputName(_ input: Input, _ config: Config) -> String {
         SessionText.inputName(input, language: UIText.language, coding: config.codingLanguage.map { CodingLanguagePack.title(of: $0) },
                               chinese: config.typedChinese)
     }
 
-    /// An app as a person reads it: Windows' program name ("notepad.exe") or packaged app, a Mac app's bundle id.
     static func appName(_ app: String) -> String {
         app.lowercased().hasPrefix(windowsPrefix) ? String(app.dropFirst(windowsPrefix.count)) : app
     }
 
     static let windowsPrefix = "win:"
 
-    /// The id an app typed in the window has, as the input method names it (wire protocol §4): on Windows "win:" and the
-    /// program's file name in lower case ("Notepad.exe", or its path, → "win:notepad.exe"), or a packaged app's id; a
-    /// Mac app's bundle id as it is. Nil when it can't be one (empty, or with spaces).
     static func appID(_ typed: String, platform: SettingsPlatform) -> String? {
         var app = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard platform == .windows else { return AppProfile.isBundleID(app) ? app : nil }

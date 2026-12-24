@@ -1,29 +1,16 @@
 import Foundation
 
-/// The request of Settings → Assistant (`AIConfig`): its own instructions, separate from every other prompt (those stay as they
-/// were). They hold the allowlist with each setting's type and allowed values, the current values of those settings
-/// only (never a key, a word hidden from the AI, or any other part of the config), and the rules of the answer; the
-/// user's sentence is the message. Bump `version` when the wording changes (it is part of the cache key).
 public enum AIConfigPrompt {
     public static let version = 6
 
-    /// What the instructions say about this Mac besides the config: the models the app knows, the AWS profiles (names
-    /// only), the providers offered, the language packs installed.
     public struct Context: Equatable, Sendable {
         public var config: Config
         public var knownModels: [Provider: [String]]
         public var awsProfiles: [String]
         public var offeredProviders: [Provider]
         public var installedPacks: Set<Language>
-        /// The AWS profile in use may be named (false for a cloud provider when the sentence isn't about AWS or Bedrock:
-        /// `mentionsAWS`).
         public var showsAWSProfile: Bool
-        /// Bedrock's model in use may be shown when it names the AWS account (an ARN, an account ID: `namesAWSAccount`),
-        /// and the AWS profiles' names with the account IDs in them; false when the request goes to a provider other than
-        /// Amazon Bedrock (`AIConfigService` sees to it).
         public var showsAWSAccount = true
-        /// The apps on this Mac and their names, never sent: which apps with settings of their own the sentence names, for
-        /// the on-device model's small context (`AIConfigFit`).
         public var apps: AIConfig.AppCatalog
 
         public init(config: Config, knownModels: [Provider: [String]] = [:], awsProfiles: [String] = [],
@@ -39,20 +26,15 @@ public enum AIConfigPrompt {
             self.apps = apps
         }
 
-        /// The account IDs hidden in the AWS profiles' names (`AIConfig.AWSAccounts`): none when `showsAWSAccount`.
         public var hiddenAWSAccounts: AIConfig.AWSAccounts {
             AIConfig.AWSAccounts(showsAWSAccount ? [] : awsProfiles + [config.awsProfile])
         }
     }
 
-    /// A part of the settings a sentence can be about: its lines in the instructions, its choices in the schema and the
-    /// tools it needs. The on-device model gets the parts that fit in its context, those the sentence is about first
-    /// (`AIConfigFit`); the others get them all.
     public enum Part: String, CaseIterable, Sendable {
         case outputLanguages, inputLanguages, candidateLayout, magicKey, typing, selection, questions, privacy
         case updates, iCloudSync, provider, aws, apps
 
-        /// The part a setting is in.
         public static func of(_ setting: AIConfig.Setting) -> Part {
             switch setting {
             case .outputLanguages: return .outputLanguages
@@ -71,8 +53,6 @@ public enum AIConfigPrompt {
         }
     }
 
-    /// What a request lists of the settings: some of the parts, and of the apps with settings of their own, those whose
-    /// current values it shows (by their key in `Config.appProfiles`; nil: all).
     public struct Scope: Equatable, Sendable {
         public var parts: Set<Part>
         public var apps: Set<String>?
@@ -82,17 +62,12 @@ public enum AIConfigPrompt {
             self.apps = apps
         }
 
-        /// Every setting, every app: the request as the providers get it.
         public static let everything = Scope(parts: Set(Part.allCases))
 
         func has(_ part: Part) -> Bool { parts.contains(part) }
         func has(_ setting: AIConfig.Setting) -> Bool { parts.contains(.of(setting)) }
     }
 
-    /// The request for `sentence` (already without keys, `AIConfig.droppingKeys`), with a refine's turns after it: each
-    /// answer as the model wrote it, then the instruction. `compact`: for the on-device model, whose small context gets
-    /// the allowed values from the schema it is held to (`schema`) and its tools rather than the instructions, and only
-    /// the settings in `scope` (the parts that fit, `AIConfigFit`).
     public static func request(_ sentence: String, context: Context, turns: [Refinement.Turn] = [], compact: Bool = false,
                                scope: Scope = .everything) -> ConverseRequest {
         var messages: [ConverseRequest.Message] = [.init(role: "user", text: sentence)]
@@ -100,14 +75,11 @@ public enum AIConfigPrompt {
             messages.append(.init(role: "assistant", text: turn.answer.versions.first?.text ?? ""))
             messages.append(.init(role: "user", text: Prompt.refineMessage(turn.instruction)))
         }
-        // At least 1000 tokens whatever limit the user set: room for the changes and their explanation. A floor of this
-        // answer's own, below the default (2000), which goes as it is.
         return ConverseRequest(system: [.init(system(context, compact: compact, refining: !turns.isEmpty, scope: scope))], messages: messages,
                                inferenceConfig: .init(maxTokens: max(context.config.maxTokens, 1000), temperature: 0))
     }
 
     static func system(_ context: Context, compact: Bool, refining: Bool, scope: Scope = .everything) -> String {
-        // The key that switches the input language (`Config.switchKey`), as the note names it.
         let switchKey = context.config.switchKey == .capsLock ? "Caps Lock" : "Shift"
         var text = """
             You change the settings of AllInOneIME, an input method on a Mac, as the user describes them. Reply with JSON \
@@ -156,13 +128,10 @@ public enum AIConfigPrompt {
         return text
     }
 
-    /// A line per setting on the allowlist, of the parts in `scope`.
     static func settings(_ context: Context, compact: Bool, scope: Scope = .everything) -> [String] {
         lines(context, compact: compact, apps: scope.apps).filter { scope.has($0.part) }.map(\.text)
     }
 
-    /// A line per setting on the allowlist, with its part; of the apps with settings of their own, the current values of
-    /// those in `apps` (nil: all).
     static func lines(_ context: Context, compact: Bool, apps: Set<String>? = nil) -> [(part: Part, text: String)] {
         let config = context.config
         func json(_ value: Any?) -> String { AIConfig.JSONValue(value ?? NSNull())?.json ?? "null" }
@@ -180,7 +149,6 @@ public enum AIConfigPrompt {
             (.inputLanguages, line("inputLanguages", "a list of 1–\(Config.maxInputLanguages) language codes the user types in; the first is the default",
                                    inputCodes, json(config.inputLanguages.map(\.rawValue)))),
             (.inputLanguages, line("defaultInput", "one of the input languages: new text fields start in it", nil, json(config.defaultInput.rawValue))),
-            // What the two values mean is said even to the on-device model: its schema has the words, not their meaning.
             (.candidateLayout, line("candidateLayout", "how the candidates of a word being typed are laid out: \"horizontal\" in a row (side by side, 横排), "
                                         + "\"vertical\" in a column (one under the other, 竖排)", "\"vertical\" (a column), \"horizontal\" (a row)",
                                     json(config.candidateLayout.rawValue))),
@@ -190,7 +158,7 @@ public enum AIConfigPrompt {
             (.typing, line("typeOutVaries", "true or false: typing out speeds up and slows down like a person", nil, json(config.typeOutVaries))),
             (.typing, line("typeOutMistakes", "true or false: typing out makes occasional typos and fixes them", nil, json(config.typeOutMistakes))),
             (.typing, line(AIConfig.Key.autocomplete.path, "true or false: Autocomplete (auto complete, 续写, 自动补全, 自动联想): after a pause in typing, the rest of the sentence in gray after the caret, Tab inserts it",
-                           nil, json(config.autocomplete))),
+                           nil, json(config.autocompleteAgreed))),
             (.selection, line("useSelection", "true or false: commands work on the selected text", nil, json(config.useSelection))),
             (.questions, line("rememberQuestions", "true or false: @question keeps recent questions on this Mac", nil, json(config.rememberQuestions))),
             (.privacy, line("redaction.enabled", "true or false: hide sensitive information from the AI before sending", nil, json(config.redaction.enabled))),
@@ -201,7 +169,6 @@ public enum AIConfigPrompt {
             ("ips", config.redaction.ips, "IP addresses"),
         ]
         lines += detectors.map { (.privacy, line("redaction.\($0.0)", "true or false: hide \($0.2)", nil, json($0.1))) }
-        // The words themselves are what the user hides from the AI: only how many there are.
         lines.append((.privacy, line("redaction.customWords.add", "a list of words to hide as well (added; never removed here)", nil,
                                      "\(config.redaction.customWords.count) words (not shown)")))
         lines.append((.updates, line("checkForUpdates", "true or false: look for a new version once a day", nil, json(config.checkForUpdates))))
@@ -230,7 +197,6 @@ public enum AIConfigPrompt {
         }
         lines.append((.provider, line("openai.baseURL", "the base URL of an OpenAI-compatible service, or null for OpenAI's", "an https:// URL",
                                       json(config.openai.baseURL.map(shownURL)))))
-        // Of each app, only the fields this can set (`AIConfig.AppField`): what else its profile holds isn't shown.
         var profiles: [String: Any] = [:]
         var others = 0
         for (app, profile) in config.appProfiles where profile.noAI == true || profile.suggestionsInsert != nil {
@@ -243,7 +209,6 @@ public enum AIConfigPrompt {
             if let insert = profile.suggestionsInsert { fields["suggestionsInsert"] = insert.rawValue }
             profiles[app] = fields
         }
-        // Left out to fit the on-device model's context: how many, so it doesn't take them for none.
         let shown = json(profiles) + (others == 0 ? "" : others == 1 ? " (and 1 other app, not shown)" : " (and \(others) other apps, not shown)")
         lines.append((.apps, line("appProfiles.<app>.noAI", "true or null: no AI in the app", nil, shown)))
         let inserts = SuggestionsInsert.offered.map { "\"\($0.rawValue)\"" }.joined(separator: ", ") + ", null"
@@ -254,8 +219,6 @@ public enum AIConfigPrompt {
         return lines + [magicKeyLine(config, compact: compact)]
     }
 
-    /// A base URL as the instructions (and the preview) show it: no user name or password, no query or fragment, and
-    /// anything left that looks like a key masked.
     public static func shownURL(_ url: String) -> String {
         guard var components = URLComponents(string: url) else { return AIConfig.maskingKeys(url) }
         components.user = nil
@@ -265,19 +228,10 @@ public enum AIConfigPrompt {
         return AIConfig.maskingKeys(components.string ?? "")
     }
 
-    // MARK: - The on-device model's schema
-
-    /// What the candidate layout's two values stand for, with the ways people ask for each.
     static let candidateLayoutMeaning = "horizontal: the candidates in a row, side by side, horizontal (横排); "
         + "vertical: in a column, one under the other, vertical (竖排)"
 
-    /// What the on-device model's answer is held to (guided generation): the same JSON as the others write, each change
-    /// one of the allowed settings with its allowed values. An app's setting is written with the app on its own
-    /// (`{"key": "appProfiles.*.noAI", "app": "WeChat", "value": true}`, the framework takes no pattern for a key), put
-    /// back into the usual key by `canonical` before it is read like any answer (`AIConfig.parse`).
-    /// Only the settings in `scope`'s parts (the on-device model's small context, `AIConfigFit`).
     public static func schema(_ context: Context, scope: Scope = .everything) -> GuidedSchema {
-        /// `meaning`: what the values stand for, as the model reads them while it writes the value (guided generation).
         func change(_ name: String, _ keys: [String], _ value: GuidedSchema, app: Bool = false, meaning: String? = nil) -> GuidedSchema {
             var properties = [GuidedSchema.Property(name: "key", schema: .strings(name: name + "Key", keys))]
             if app { properties.append(.init(name: "app", schema: .string, description: "the app's name as the user wrote it, or its bundle ID")) }
@@ -296,7 +250,6 @@ public enum AIConfigPrompt {
         add(.outputLanguages, change("OutputLanguages", ["outputLanguages"], .array(outputs, min: 1, max: AIConfig.maxOutputLanguages)))
         add(.inputLanguages, change("InputLanguages", ["inputLanguages"], .array(inputs, min: 1, max: Config.maxInputLanguages)))
         add(.inputLanguages, change("DefaultInput", ["defaultInput"], inputs))
-        // Said here too: the small model has made nothing of "candidates in a row" now and then.
         add(.candidateLayout, change("CandidateLayout", ["candidateLayout"], .strings(name: "Layout", ["vertical", "horizontal"]),
                                      meaning: Self.candidateLayoutMeaning))
         add(.magicKey, change("MagicKey", ["commandTrigger"], .strings(name: "MagicKeySymbol", Config.commandTriggers)))
@@ -323,12 +276,9 @@ public enum AIConfigPrompt {
         ])
     }
 
-    /// An answer written under `schema` as the strict reader takes it: an app's setting with its app in its key
-    /// (`appProfiles.<app>.<field>`) and no "app" of its own; everything else as it is. Text that isn't such an answer
-    /// is returned as it is (and refused by `AIConfig.parse`).
     public static func canonical(_ text: String) -> String {
         guard let data = AIConfig.unfenced(text).data(using: .utf8),
-              var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              var object = (try? OutsideJSON.object(with: data)) as? [String: Any],
               let changes = object["changes"] as? [Any] else { return text }
         object["changes"] = changes.map { item -> Any in
             guard var change = item as? [String: Any], let key = change["key"] as? String, key.contains(".*.") else { return item }
@@ -342,8 +292,6 @@ public enum AIConfigPrompt {
     }
 }
 
-/// A JSON schema as the on-device model's guided generation takes it (`DynamicGenerationSchema`), written without the
-/// framework so it can be built and tested anywhere.
 public indirect enum GuidedSchema: Equatable, Sendable {
     public struct Property: Equatable, Sendable {
         public var name: String
@@ -360,14 +308,11 @@ public indirect enum GuidedSchema: Equatable, Sendable {
     }
 
     case object(name: String, properties: [Property])
-    /// One of these schemas.
     case choice(name: String, [GuidedSchema])
-    /// One of these strings.
     case strings(name: String, [String])
     case array(GuidedSchema, min: Int?, max: Int?)
     case string
     case bool
     case number(min: Double, max: Double)
-    /// The schema, or null (where the system can write null: macOS 26.4 and later; before, the schema alone).
     case optional(GuidedSchema)
 }

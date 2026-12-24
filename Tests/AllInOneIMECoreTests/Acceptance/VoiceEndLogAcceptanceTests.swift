@@ -3,27 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-// Independent acceptance tests for what the core's log says when a recording ends (the owner, 2026-12-05), written from
-// the specification only (the rig and its clock: VoiceRig.swift). The points, as each test names them:
-// L1. Each recording the user did not end themselves writes exactly one core log line "voice N <verb> (<reason>, C
-//     chars)": N the recording's id (as told to the shell, `PlatformAction.startVoice`), C how many characters it heard;
-//     verbs cancelled (nothing of it in), finished (what was heard put in at once), stopped (its final text to come);
-//     reasons esc, another key, pointer, focus lost, away, silence, next recording, app, secure input, other.
-// L2. The line never holds the heard words (nor does any other line logged meanwhile).
-// L3. The user's own stop (fn let go, fn ⌃ tapped again, the action key) writes no such core line: the shell says the
-//     final transcript's.
-// Covered: Esc; another key while fn is held (cancelled) and during hands-free (finished, the heard words in first); a
-// click in the field (pointer); the focus lost; the user away (lock, sleep); silence with words (stopped) and without
-// (cancelled, 0 chars); a new recording while the last one is still recognizing (finished, next recording).
-// The log is heard as the core writes it (`CoreLog.listen`); it is the process's, so the suites running alongside log
-// into it too: the recordings here hear `heard`, a length no other suite's do, and this suite runs one test at a time.
-
 @Suite("Voice input: the log says how a recording ended", .serialized)
 struct VoiceEndLogAcceptanceTests {
-    /// What the recordings here hear: 37 characters.
     static let heard = "zephyr quokkas munch marmalade toasts"
 
-    /// Every line the core logs while `body` runs.
     static func logged(_ body: () throws -> Void) rethrows -> [String] {
         let lines = Locked<[String]>(initialState: [])
         let stop = CoreLog.listen { line in lines.withLock { $0.append(line) } }
@@ -32,18 +15,15 @@ struct VoiceEndLogAcceptanceTests {
         return lines.withLock { $0 }
     }
 
-    /// The lines about a recording that heard `heard` ("voice …, 37 chars)"), whatever their form.
     static func aboutHeard(_ lines: [String]) -> [String] {
         lines.filter { $0.hasPrefix("voice ") && $0.hasSuffix(" \(heard.count) chars)") }
     }
 
-    /// The lines holding any of the heard words.
     static func leaks(_ lines: [String]) -> [String] {
         let words = heard.split(separator: " ")
         return lines.filter { line in words.contains { line.contains($0) } }
     }
 
-    /// A recording that hears `heard`: hands-free (the pair tapped) or a hold (fn held, still held). Its id.
     static func record(_ clock: VoiceRig.Clock, handsFree: Bool) throws -> Int {
         let id = try handsFree ? clock.listenHandsFree() : clock.listen()
         clock.rig.host.send(.voice(.text(heard, id: id)))
@@ -51,22 +31,15 @@ struct VoiceEndLogAcceptanceTests {
     }
 }
 
-// MARK: - L1, L2 — an end the user didn't choose: one line
-
 extension VoiceEndLogAcceptanceTests {
-    /// How a recording that heard `heard` ends, not by the user's own stop.
     enum End: String, CaseIterable, Sendable {
         case escHeld, escHandsFree
-        /// fn-Home, a key handed to the input method, while fn is held; fn let go after.
         case keyWithFnHeld
-        /// A key the app or the system took (only the shell can tell) while fn is held; fn let go after.
         case keyOnlyTheSystemSawWithFnHeld
-        /// ← during hands-free: what was heard goes in first, then the key is the app's.
         case keyHandsFree
         case clickInTheFieldHeld, clickInTheFieldHandsFree
         case focusLostHeld, focusLostHandsFree
         case awayHeld, awayHandsFree
-        /// Hands-free, 30 s with no new words.
         case silence
 
         var handsFree: Bool {
@@ -76,7 +49,6 @@ extension VoiceEndLogAcceptanceTests {
             }
         }
 
-        /// The line's verb and reason.
         var said: (verb: String, reason: String) {
             switch self {
             case .escHeld, .escHandsFree: ("cancelled", "esc")
@@ -114,7 +86,6 @@ extension VoiceEndLogAcceptanceTests {
             id = try Self.record(clock, handsFree: end.handsFree)
             clock.advance(2)
             end.happen(clock)
-            // Afterwards fn let go (a hold's), the recognizer's final text, a long while with every timer due: no more.
             clock.advance(0.5)
             if rig.world.held.contains(.function) { rig.releaseFn() }
             clock.advance(0.5)
@@ -124,12 +95,10 @@ extension VoiceEndLogAcceptanceTests {
         let (verb, reason) = end.said
         #expect(Self.aboutHeard(lines) == ["voice \(id) \(verb) (\(reason), 37 chars)"], "\(end): \(Self.aboutHeard(lines))")
         #expect(Self.leaks(lines).isEmpty, "\(end): the words heard logged: \(Self.leaks(lines))")
-        // As the line says: nothing of it in, or what was heard in.
         #expect(rig.host.document == (verb == "cancelled" ? "" : Self.heard), "\(end): \(rig.host.document)")
         #expect(rig.host.composer.voice == .off, "\(end): \(rig.host.composer.voice)")
     }
 
-    /// The line comes as the recording ends, not later (the hands-free ones, which end at once).
     @Test(arguments: End.allCases.filter { $0.handsFree })
     func theLineIsWrittenAsTheRecordingEnds(_ end: End) throws {
         let rig = VoiceRig(), clock = VoiceRig.Clock(rig)
@@ -147,11 +116,8 @@ extension VoiceEndLogAcceptanceTests {
         #expect(Self.aboutHeard(before) == ["voice \(id) \(verb) (\(reason), 37 chars)"], "\(end): \(Self.aboutHeard(lines))")
     }
 
-    /// Silence with nothing heard at all: cancelled, 0 characters.
     @Test func silenceWithNothingHeardWritesCancelledWithNoCharacters() throws {
         let rig = VoiceRig(), clock = VoiceRig.Clock(rig)
-        // Twenty recordings the user ended first, so that this one's id is one no other suite's recording has as it logs
-        // alongside (an id's lines with 0 characters can't be told apart otherwise).
         for _ in 1...20 {
             let id = try clock.listen()
             rig.host.send(.voice(.text("ok", id: id)))
@@ -176,11 +142,7 @@ extension VoiceEndLogAcceptanceTests {
     }
 }
 
-// MARK: - L1 — a new recording while the last is being recognized; L3 — the user's own stop
-
 extension VoiceEndLogAcceptanceTests {
-    /// The last recording stopped by the user (the pair tapped again, fn let go), its final text not in yet, when the next
-    /// starts (the pair tapped, fn held): the last one's words go in at once, its line "finished (next recording, …)".
     @Test(arguments: VoiceStart.allCases, VoiceStart.allCases)
     func aNewRecordingWhileTheLastIsRecognizedWritesFinishedNextRecording(_ last: VoiceStart, _ next: VoiceStart) throws {
         let rig = VoiceRig(), clock = VoiceRig.Clock(rig)
@@ -193,7 +155,6 @@ extension VoiceEndLogAcceptanceTests {
             clock.advance(0.5)
             let second = try next == .pair ? clock.listenHandsFree() : clock.listen()
             #expect(second != id && rig.host.document == Self.heard, "\(last), \(next): \(rig.host.document)")
-            // The last one's late final text, and the next one ended by the user: nothing more about the last.
             rig.host.send(.voice(.finished(Self.heard + " more", id: id)))
             rig.host.send(.voice(.text("again", id: second)))
             clock.advance(2)
@@ -207,10 +168,8 @@ extension VoiceEndLogAcceptanceTests {
         #expect(rig.host.document.hasPrefix(Self.heard) && !rig.host.document.contains("more"), "\(rig.host.document)")
     }
 
-    /// How the user ends a recording themselves.
     enum OwnStop: String, CaseIterable, Sendable {
         case fnLetGo, pairAgain
-        /// ⏎ with a command's draft (the action key): during a hold (fn let go after), or hands-free.
         case actionKeyHeld, actionKeyHandsFree
 
         var handsFree: Bool { self == .pairAgain || self == .actionKeyHandsFree }
@@ -236,7 +195,7 @@ extension VoiceEndLogAcceptanceTests {
             #expect(rig.stops == 1 && rig.cancels == 0, "\(stop): \(rig.host.platformActions)")
             clock.advance(1)
             rig.host.send(.voice(.finished(Self.heard, id: id)))
-            if stop.command { rig.host.settle(timeout: 15) { !rig.model.requests.isEmpty } }
+            if stop.command { rig.host.settle { !rig.model.requests.isEmpty } }
             clock.advance(60)
         }
         #expect(Self.aboutHeard(lines).isEmpty, "\(stop): \(Self.aboutHeard(lines))")

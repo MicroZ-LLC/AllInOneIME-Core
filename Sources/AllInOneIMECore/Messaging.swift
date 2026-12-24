@@ -1,13 +1,6 @@
 import Foundation
 
-// Commands that send something (`@imessage`; later `@wechat`, `@slack`): the user picks a recipient
-// in the candidate panel, writes the message (commands inside it run first), and confirms the final
-// text in the panel before anything is sent. Nothing is inserted into the document.
-
-/// Someone a message goes to: a name for the panel and the handle the service sends to (a phone
-/// number or an email address for iMessage).
 public struct Recipient: Hashable, Codable, Sendable {
-    /// As the panel shows it ("张三"); empty for a number or address typed directly.
     public var name: String
     public var handle: String
 
@@ -16,45 +9,33 @@ public struct Recipient: Hashable, Codable, Sendable {
         self.handle = handle
     }
 
-    /// The name, or the handle when there is none.
     public var displayName: String { name.isEmpty ? handle : name }
 }
 
-/// Sends a message (the App target's AppleScript sender for iMessage; stand-ins in the tests).
 public protocol MessageSender: Sendable {
     func send(_ text: String, to recipient: Recipient) async throws
 }
 
 public enum MessageSendError: Error, Equatable, Sendable {
-    /// Not allowed to control the app that sends (Apple events, errAEEventNotPermitted -1743).
     case notPermitted
-    /// The sending app isn't on this Mac.
     case appMissing
-    /// The script failed with this AppleScript / Apple event error number (0: none given).
     case failed(code: Int)
 
-    /// An osascript error message ("… (-1743)") as an error: only its number is kept.
     public static func from(osascriptError message: String) -> MessageSendError {
         let code = errorCode(in: message) ?? 0
         return code == -1743 ? .notPermitted : .failed(code: code)
     }
 
-    /// The number in the last "(…)" of an osascript error message.
     static func errorCode(in message: String) -> Int? {
         guard let open = message.lastIndex(of: "("), let close = message[open...].firstIndex(of: ")") else { return nil }
         return Int(message[message.index(after: open)..<close])
     }
 }
 
-/// Someone in the address book, as the recipient search needs them.
 public struct Contact: Equatable, Sendable {
-    /// "张三", "John Appleseed".
     public var name: String
-    /// Nickname, company: also found by.
     public var otherNames: [String]
-    /// Phone numbers and email addresses, in the card's order.
     public var handles: [String]
-    /// The name in pinyin without spaces ("zhangsan") and its initials ("zs"), for Chinese names.
     let pinyin: String
     let initials: String
 
@@ -65,8 +46,6 @@ public struct Contact: Equatable, Sendable {
         (pinyin, initials) = Self.pinyin(of: name)
     }
 
-    /// The name's syllables in pinyin, joined, and their first letters ("张三" → "zhangsan", "zs").
-    /// Empty without Chinese in the name.
     static func pinyin(of name: String) -> (String, String) {
         guard name.containsHan,
               let latin = name.applyingTransform(.mandarinToLatin, reverse: false)?
@@ -75,8 +54,6 @@ public struct Contact: Equatable, Sendable {
         return (syllables.joined(), String(syllables.compactMap(\.first)))
     }
 
-    /// A contact's name from the parts of a card: "张三" (family name first, no space, when Chinese),
-    /// "John Appleseed"; else the nickname or the company.
     public static func displayName(given: String, family: String, nickname: String = "", organization: String = "") -> String {
         let given = given.trimmingCharacters(in: .whitespaces), family = family.trimmingCharacters(in: .whitespaces)
         if !given.isEmpty || !family.isEmpty {
@@ -87,16 +64,10 @@ public struct Contact: Equatable, Sendable {
     }
 }
 
-/// Finds recipients for what is typed after `@imessage`: names (and their pinyin or its initials),
-/// nicknames, companies, phone digits, email addresses. The ones messaged lately come first.
 public enum RecipientSearch {
     public static let limit = 8
-    /// How many recently messaged handles are kept.
     public static let recentLimit = 8
 
-    /// Up to `limit` recipients for `query` (one per handle), the recent ones first, then by how well
-    /// they match. Nothing typed: the recent ones. A phone number or an email address typed in full is
-    /// offered too when no contact has it.
     public static func results(_ query: String, contacts: [Contact], recent: [String], limit: Int = limit) -> [Recipient] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         func recentRank(_ handle: String) -> Int { recent.firstIndex { sameHandle($0, handle) } ?? Int.max }
@@ -127,8 +98,6 @@ public enum RecipientSearch {
         return Array(out.prefix(limit))
     }
 
-    /// 0 the whole name, 1 its start, 2 its pinyin's or initials' start, 3 a word's start (or a
-    /// nickname's, a company's), 4 inside it or its pinyin. Nil: no match.
     static func nameRank(_ q: String, _ contact: Contact) -> Int? {
         let name = contact.name.lowercased()
         if name.isEmpty { return nil }
@@ -142,8 +111,6 @@ public enum RecipientSearch {
         return nil
     }
 
-    /// 3 an email address starting with it, or a phone number whose digits start with the typed ones;
-    /// 5 inside it. Nil: no match.
     static func handleRank(_ q: String, _ handle: String) -> Int? {
         let handle = handle.lowercased()
         if handle.contains("@") {
@@ -157,15 +124,12 @@ public enum RecipientSearch {
         return number.contains(typed) ? 5 : nil
     }
 
-    /// Digits with the punctuation phone numbers are written with.
     static func looksLikePhone(_ text: String) -> Bool {
         !text.isEmpty && text.allSatisfy { $0.isASCII && ($0.isNumber || "+-() .".contains($0)) } && text.contains(where: \.isNumber)
     }
 
     static func digits(_ text: String) -> String { String(text.filter { $0.isASCII && $0.isNumber }) }
 
-    /// The query as a handle to send to, if it is one: an email address, or a phone number with at
-    /// least five digits.
     public static func typedHandle(_ query: String) -> String? {
         let text = query.trimmingCharacters(in: .whitespaces)
         if !text.contains(" "), let at = text.firstIndex(of: "@"), at != text.startIndex,
@@ -176,8 +140,6 @@ public enum RecipientSearch {
         return nil
     }
 
-    /// The same address (ignoring case), or the same phone number (the same digits, or one ending in the
-    /// other's, so "+86 138 0000 1111" is "13800001111").
     public static func sameHandle(_ a: String, _ b: String) -> Bool {
         if a.contains("@") || b.contains("@") { return a.lowercased() == b.lowercased() }
         let x = digits(a), y = digits(b)
@@ -186,15 +148,12 @@ public enum RecipientSearch {
         return min(x.count, y.count) >= 7 && (x.hasSuffix(y) || y.hasSuffix(x))
     }
 
-    /// The recent handles after sending to `handle`: it first, at most `recentLimit`.
     public static func remember(_ handle: String, in recent: [String]) -> [String] {
         Array(([handle] + recent.filter { !sameHandle($0, handle) }).prefix(recentLimit))
     }
 }
 
 extension CommandPipeline {
-    /// A stream that gives `text` back as it is: the outer step of a send command, whose text is sent
-    /// as written once the commands inside it have run.
     public static func unchanged(_ text: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             continuation.yield(ConversionUpdate(result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,

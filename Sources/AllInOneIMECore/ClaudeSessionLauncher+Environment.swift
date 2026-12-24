@@ -1,7 +1,5 @@
 import Foundation
 
-/// A `ClaudeSessionLauncher` that merges per-launch environment overrides (such as `AntigravityBackend.environment(for:)`
-/// setting `ALLINONEIME_SESSION=antigravity-offline` when web tools are off).
 public protocol ClaudeSessionEnvironmentLauncher: ClaudeSessionLauncher {
     func start(_ arguments: [String], in directory: URL, extraEnvironment: [String: String],
                output: @escaping @Sendable (Data) -> Void,

@@ -1,10 +1,7 @@
 import Foundation
 
 extension AIConfig {
-    /// What the preview says, in the interface language: the labels Settings uses, values as Settings shows them, and the
-    /// reasons a part is refused.
     public struct Text: Sendable {
-        /// The interface language's code (`InterfaceLanguage`): "zh-Hans", "en", …
         public var language: String
 
         public var chinese: Bool {
@@ -16,12 +13,9 @@ extension AIConfig {
 
         public init(language: String) { self.language = language }
 
-        /// As the app's `tr`: the Chinese, the English, or the catalog's translation of the English.
         func tr(_ zh: UIString, _ en: UIString, key: String? = nil) -> String {
             InterfaceText.text(zh, en, key: key, language: language)
         }
-
-        // MARK: Labels
 
         public func label(_ setting: Setting) -> String {
             switch setting {
@@ -55,7 +49,6 @@ extension AIConfig {
             }
         }
 
-        /// "按 App · 微信 · 这个 App 里不用 AI" / "Apps · WeChat · No AI in this app".
         public func appLabel(_ app: String, _ field: AppField) -> String {
             let name: String
             switch field {
@@ -65,7 +58,6 @@ extension AIConfig {
             return tr("按 App · ", "Apps · ") + app + " · " + name
         }
 
-        /// "按 App · 微信 · 开始的输入语言" / "Apps · WeChat · Starts in": an app's field that can't be set here any more.
         public func appLabel(_ app: String, _ field: RemovedAppField) -> String {
             let name: String
             switch field {
@@ -81,15 +73,10 @@ extension AIConfig {
             return "API key" + tr("（\(self.provider(provider))）", " (\(self.provider(provider)))")
         }
 
-        // MARK: Values
-
         var separator: String { tr("、", ", ") }
 
         public func onOff(_ on: Bool) -> String { on ? tr("开", "on") : tr("关", "off") }
 
-        /// After "Remember recent questions: on → off": turned off here, the saved questions stay (so undo is exact);
-        /// Settings' Forget (Windows' Clear) deletes them, as its switch does: on the Mac's AI page (with `@question`'s other
-        /// options, 0.7.5), Windows' General.
         var questionsKept: String {
             Platform.current.terms.device == .mac
                 ? tr("（已存的问题保留；要删除，在设置 → AI 里点「忘掉」）", " (saved questions are kept; Settings → AI → “Forget” deletes them)")
@@ -108,11 +95,10 @@ extension AIConfig {
             layout == .vertical ? tr("竖排", "Vertical") : tr("横排", "Horizontal")
         }
 
-        /// As Settings' label beside the slider: "每秒 16 个字" / "16 a second", "6 秒一个字" / "6 s each".
         public func rate(_ rate: Double) -> String {
-            if rate >= 1 { return tr("每秒 \(Int(rate.rounded())) 个字", "\(Int(rate.rounded())) a second") }
+            if rate >= 1 { return tr("每秒 \(Int(clamping: rate)) 个字", "\(Int(clamping: rate)) a second") }
             let seconds = 1 / rate
-            let shown = seconds < 2 ? String(format: "%.1f", seconds) : String(Int(seconds.rounded()))
+            let shown = seconds < 2 ? String(format: "%.1f", seconds) : String(Int(clamping: seconds))
             return tr("\(shown) 秒一个字", "\(shown) s each")
         }
 
@@ -133,7 +119,6 @@ extension AIConfig {
         var byDefault: String { tr("默认", "default") }
         var profileRegion: String { tr("profile 的区域", "the profile's region") }
 
-        /// What a suggestion row inserts in an app, as Settings names it (`SuggestionsInsert.label`); nil: as everywhere.
         func appInsert(_ insert: SuggestionsInsert?) -> String {
             switch insert {
             case nil: return everywhere
@@ -145,25 +130,17 @@ extension AIConfig {
             }
         }
 
-        /// A style's name in English ("Concise"), as the model is told it and may write it.
-
-        // MARK: Reasons
-
         var notHere: String { tr("请到设置里对应的那一页改", "change it on its own page in Settings") }
         var secretRefused: String { tr("请在设置里填（不会发给 AI）", "enter it in Settings (never sent to the AI)") }
         func enterKey(_ provider: Provider) -> String {
             provider == .hosted ? tr("在设置里登录", "sign in in Settings")
                 : tr("在设置里填（不会发给 AI）", "enter it in Settings (never sent to the AI)", key: "aiConfig.enterKey")
         }
-        /// "Gemini API needs an API key" (AllInOneIME Cloud: a sign-in): the row of a provider without one, in the
-        /// Assistant's preview, a request's or a finding's fix.
         public func needsKey(_ provider: Provider) -> String {
             let name = self.provider(provider)
             return provider == .hosted ? tr("\(name) 需要登录", "\(name) needs a sign-in")
                 : tr("\(name) 需要 API key", "\(name) needs an API key")
         }
-        /// What ⏎ does about it: Settings opens to add the key (it never goes to the AI). `choose`: the provider isn't
-        /// switched to without a key; Settings' key sheet can save it and switch ("Save and Use").
         public func addKey(_ provider: Provider, choose: Bool) -> String {
             if provider == .hosted {
                 return choose ? tr("⏎ 打开设置，在那里选它并登录", "⏎ opens Settings: choose it there and sign in")
@@ -173,14 +150,12 @@ extension AIConfig {
             return choose ? add + tr("，可以在那里换过去", "; you can switch to it there") : add
         }
         var notValid: String { tr("不是有效的值", "not a valid value") }
-        /// A value that looks like a key: refused, never quoted.
         public var secretValue: String { tr("看起来像密钥的值被拒绝了（不显示）", "a value that looks like a key was refused") }
         var someApp: String { tr("一个 App", "an app") }
         var someSetting: String { tr("一项设置", "A setting") }
         func unknownLanguage(_ code: String) -> String { tr("不认识的语言「\(code)」", "unknown language “\(code)”") }
         var atLeastOne: String { tr("至少要有一种", "at least one is needed") }
         func tooMany(_ limit: Int) -> String { tr("最多 \(limit) 种", "at most \(limit)") }
-        /// Where the packs are downloaded: the Mac's General (its input language chips, Settings v2), Windows' Input.
         func needsPack(_ language: Language) -> String {
             Platform.current.terms.device == .mac
                 ? tr("需要\(language.displayName)语言包（在设置 →「常用」里下载）",
@@ -193,7 +168,6 @@ extension AIConfig {
         }
         var outOfRange: String { tr("超出范围", "out of range") }
         var notOffered: String { tr("这台 Mac 上没有这个服务", "not offered on this Mac") }
-        /// The sentence named one provider, the answer chose another.
         func notTheOneNamed(_ named: Provider, chosen: Provider) -> String {
             tr("你要的是 \(provider(named))，不是 \(provider(chosen))", "you asked for \(provider(named)), not \(provider(chosen))")
         }
@@ -207,9 +181,6 @@ extension AIConfig {
                "\(count) more not added: at most \(AIConfig.maxWordsAdded) at a time, each one line of at most \(AIConfig.maxWordLength) characters")
         }
         var unknownApp: String { tr("找不到这个 App", "no such app found") }
-        /// Why an app's field that can't be set here any more is refused: where it starts is learned (the switch key,
-        /// `switchKey`, before typing, in two of its fields in a row: `LearnedStore.corrected`); rewrite styles and typing
-        /// out are set for every app.
         func notPerApp(_ field: RemovedAppField, switchKey: SwitchKey = .shift) -> String {
             switch field {
             case .inputLanguage:
@@ -226,9 +197,6 @@ extension AIConfig {
             tr("有好几个：", "several match: ") + names.prefix(3).joined(separator: separator)
         }
 
-        // MARK: Lines
-
-        /// The one line the panel shows when nothing can be applied.
         public func failure(_ failure: Failure) -> String {
             switch failure {
             case .notUnderstood: return tr("没能把这句话变成设置", "Couldn't turn that into a setting")
@@ -241,7 +209,6 @@ extension AIConfig {
             }
         }
 
-        /// The label of a switch (`Failure.unclearSwitch`).
         func switchLabel(_ key: Key) -> String {
             switch key {
             case let .setting(setting): return label(setting)
@@ -252,51 +219,41 @@ extension AIConfig {
             }
         }
 
-        /// The request was too long for the on-device model's context, and there is no other provider to ask (it is the one
-        /// chosen): `AIConfigService.TooLong`.
         public var tooLongNoProvider: String {
             tr("这句话对本机的 Apple Intelligence 来说太长了：请说得短一些，或者在设置 → AI 里换一个 AI 服务",
                "Too long for Apple Intelligence on this Mac: try a shorter request, or choose another AI provider in Settings → AI")
         }
 
-        /// Too long for the on-device model, and the user's own provider isn't set up (no key, no sign-in, no AWS profile).
         public func tooLong(notSetUp provider: Provider) -> String {
             let name = self.provider(provider)
             return tr("这句话对本机的 Apple Intelligence 来说太长了，\(name) 也还没设置好：请说得短一些，或者在设置 → AI 里设置好 \(name)",
                       "Too long for Apple Intelligence on this Mac, and \(name) isn't set up: try a shorter request, or set up \(name) in Settings → AI")
         }
 
-        /// Too long for the on-device model, and the user's own provider failed too: what it said (`detail`).
         public func tooLong(provider: Provider, failed detail: String) -> String {
             tr("这句话对本机的 Apple Intelligence 来说太长了，改问 \(self.provider(provider)) 也没成功：\(detail)",
                "Too long for Apple Intelligence on this Mac, and \(self.provider(provider)) couldn't answer instead: \(detail)")
         }
 
-        /// Over the preview when the request goes to the user's own provider instead of the on-device model, said as it
-        /// goes (`AIConfigService.ask`'s `sendingInstead`) and with the answer (`AIConfigService.Answer.instead`).
         public func sentInstead(_ provider: Provider) -> String {
             tr("这句话对本机的 Apple Intelligence 来说太长了，已改发给 \(self.provider(provider))",
                "Too long for Apple Intelligence on this Mac: sent to \(self.provider(provider)) instead")
         }
 
-        /// A key typed into the sentence, with nothing else in it: nothing is sent, and the key field opens.
         public var droppedKey: String {
             tr("别在这里打密钥：没有发出去，我打开了填密钥的地方", "Don't type keys here; I opened the key field instead.")
         }
 
-        /// The warning over the preview when a key typed into the sentence was dropped before the request.
         public var droppedKeyPreview: String {
             tr("别在这里打密钥：它没有发出去，⏎ 会打开填密钥的地方", "Don't type keys here: it wasn't sent, and ⏎ opens the key field.")
         }
 
-        /// The confirmation once applied: "Changed 2 settings".
         public func applied(_ count: Int) -> String {
             count == 1 ? tr("已改 1 项", "Changed 1 setting") : tr("已改 \(count) 项", "Changed \(count) settings")
         }
 
         public var undone: String { tr("已撤销刚才的设置修改", "Undone: the settings are as they were") }
 
-        /// After an undo: what it put back, and the settings it left as they are because they changed since.
         public func undone(skipped: [Edit]) -> String {
             guard !skipped.isEmpty else { return undone }
             var labels: [String] = []
@@ -304,7 +261,6 @@ extension AIConfig {
             return tr("已撤销；这些之后又改过，没有动：", "Undone; changed since, left as is: ") + labels.joined(separator: separator)
         }
 
-        /// The label of the setting `edit` changes.
         public func label(for edit: Edit) -> String {
             switch edit {
             case .outputLanguages: return label(.outputLanguages)

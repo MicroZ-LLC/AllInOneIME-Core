@@ -3,8 +3,6 @@ import Foundation
 import ImageIO
 
 extension VisionTextRecognizer {
-    /// `image` with its long side at most `longSide` pixels (never made bigger), as JPEG: ImageIO's thumbnail of it,
-    /// rotated as the image says. Nil when ImageIO can't read it.
     public func downscaled(_ image: Data, longSide: Int) -> PromptImage? {
         Self.jpeg(image, longSide: longSide)
     }

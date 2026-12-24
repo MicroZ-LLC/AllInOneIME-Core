@@ -3,32 +3,19 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-/// #57: with Characters set to Traditional (Hong Kong), what the user typed is taken for Simplified when its telling
-/// characters are Hong Kong's forms that Simplified writes alike: s2hk (OpenCC's Hong Kong variants, HKVariants) gives
-/// 温, 户, 税, 脱, 悦, 卧, 葱 where Taiwan writes 溫, 戶, 稅, 脫, 悅, 臥, 蔥. Made Traditional they change, made
-/// Simplified they don't, so 今日温度好高 counted as Simplified: `@improve`, the rewrite styles and translation asked for
-/// Simplified Chinese. The text is Hong Kong's for a Hong Kong user; Simplified text is still Simplified, and a
-/// Simplified user's 温 is Simplified as before. Through `Config.writtenLanguage` (what every caller asks), the request
-/// the model gets for `@improve` and a style, and through a field's session (`TCAWorld`, TraditionalChineseAcceptanceTests:
-/// pinyin from a `FakeEngine` giving the Hong Kong candidate, the Claude API stubbed, `RAStubProtocol`): `@improve`,
-/// `@translate` into Traditional Chinese, Translate as You Type into Simplified. The Rime side (the candidates the app's own
-/// OpenCC data gives) is Tests/AllInOneIMERimeTests/Issue57RimeTests.swift.
 @Suite(MemorySecrets())
 struct Issue57Tests {
-    /// Hong Kong sentences as s2hk writes them, whose telling characters are only (or mostly) the forms Hong Kong and
-    /// Simplified write alike.
     static let hongKong = [
-        "今日温度好高",  // the issue's: 温
-        "我要交税",  // 税
-        "脱咗件外套",  // 脱
-        "户口",  // 户
-        "我好喜悦",  // 悦
-        "我嘅卧室",  // 卧
-        "葱花",  // 葱
-        "今日温度好高，記得脱咗件外套先",  // 温 and 脱, with 記 that only Traditional writes
+        "今日温度好高",
+        "我要交税",
+        "脱咗件外套",
+        "户口",
+        "我好喜悦",
+        "我嘅卧室",
+        "葱花",
+        "今日温度好高，記得脱咗件外套先",
     ]
 
-    /// Simplified sentences, one with 温 in it.
     static let simplified = ["这个功能太难用了", "今天温度很高，记得多喝水"]
 
     @Test func hongKongFormsTypedAreHongKong() {
@@ -43,15 +30,12 @@ struct Issue57Tests {
         for text in Self.simplified {
             #expect(hongKong.writtenLanguage(of: text) == .chinese, "\(text): \(hongKong.writtenLanguage(of: text).code)")
         }
-        // A Simplified user's 温 is Simplified, as before.
         let simplified = TCA.config(.simplified)
         for text in Self.hongKong.dropLast() {
             #expect(simplified.writtenLanguage(of: text) == .chinese, "\(text): \(simplified.writtenLanguage(of: text).code)")
         }
     }
 
-    /// `@improve` and a rewrite style on 今日温度好高 for a Hong Kong user: the prompt asks for Hong Kong's Traditional
-    /// Chinese, never Simplified.
     @Test func improveAndStylesAskForHongKong() {
         var config = TCA.config(.hongkong, outputs: [.english])
         config.rewriteStyles = ["润色", "口语"]
@@ -62,7 +46,6 @@ struct Issue57Tests {
         }
     }
 
-    /// `@translate` into English and Traditional Chinese: Hong Kong text is in Traditional Chinese already.
     @Test func translateSkipsTraditionalChinese() {
         let config = TCA.config(.hongkong, outputs: [.english, TCA.zhHant])
         let plan = WritingPlan.make(.translate, text: "今日温度好高", config: config)
@@ -70,9 +53,6 @@ struct Issue57Tests {
         #expect(targets == ["en"], "\(targets)")
     }
 
-    // MARK: - In a field
-
-    /// The issue's trigger: Hong Kong's characters, 今日温度好高 typed (the Hong Kong candidate), `@improve`.
     @Test func improveInAFieldAsksForHongKong() async throws {
         let world = TCAWorld(.hongkong)
         world.config.rewriteStyles = ["润色", "口语"]
@@ -95,7 +75,6 @@ struct Issue57Tests {
         }
     }
 
-    /// `@translate` with Traditional Chinese the only output language: the text is in it already, nothing is sent.
     @Test func translateInAFieldSendsNothing() async throws {
         let world = TCAWorld(.hongkong, outputs: [TCA.zhHant])
         await withInterfaceLanguage("en") {
@@ -110,8 +89,6 @@ struct Issue57Tests {
         }
     }
 
-    /// Translate as You Type into Simplified Chinese: Hong Kong text typed is collected, and ⏎ translates it (as Taiwan's
-    /// is), not put in as typed with its Traditional 記 because 温 and 脱 outnumber it.
     @Test func translateAsYouTypeIntoSimplifiedTranslatesIt() async throws {
         let typed = "今日温度好高，記得脱咗件外套先"
         let world = TCAWorld(.hongkong, outputs: [.chinese, .english])

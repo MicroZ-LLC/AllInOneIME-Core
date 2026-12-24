@@ -1,0 +1,129 @@
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+
+@Suite(.serialized)
+struct Quality079QuestionsForgetRound4AcceptanceTests {
+    typealias R1 = Quality079QuestionsForgetAcceptanceTests
+    typealias R3 = Quality079QuestionsForgetRound3AcceptanceTests
+    static let secret = R1.secret
+    static let lastAsked = R3.lastAsked
+
+    enum Between: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        case runWithRememberOff
+        case commitOfARunGoingOn
+        case nothing
+        var testDescription: String { rawValue }
+    }
+
+    enum Window: String, CaseIterable, Sendable, CustomTestStringConvertible {
+        case afterQuestion
+        case afterMark
+        var testDescription: String { rawValue }
+    }
+
+    struct Case: Sendable, CustomTestStringConvertible {
+        let between: Between
+        let window: Window
+        var testDescription: String { "\(between), run at \(window)" }
+        static let all = Between.allCases.flatMap { between in Window.allCases.map { Case(between: between, window: $0) } }
+    }
+
+    @Test(arguments: R3.Older.allCases, Case.all)
+    func anOlderClearDoesNotEndTheSwitchOffBeforeItsOwnClear(_ older: R3.Older, _ c: Case) throws {
+        let m = R1.macs("r4-\(older)-\(c.between)-\(c.window)")
+        let url = m.a.engine.questionsURL
+        let busy = R3.QueueGate()
+        var gates = [busy]
+        defer {
+            for gate in gates { gate.open() }
+            QuestionHistory.fileQueue.sync {}
+            withExtendedLifetime(m.world) {}
+        }
+        switch older {
+        case .clear:
+            m.a.engine.recordQuestionsClear(at: pt(6.2))
+            QuestionHistory.updateLater(at: url) { $0 = QuestionHistory() }
+        case .earlierSwitchOff:
+            m.a.engine.forgetQuestionsSeen()
+            QuestionHistory.updateLater(at: url) { $0 = QuestionHistory() }
+            R1.save(m.a, false, at: pt(6.2))
+            R1.save(m.a, true, at: pt(6.25))
+        }
+        let afterOlderClear = R3.QueueGate()
+        let asked = QuestionHistory.Entry(question: Self.lastAsked, answer: "an answer", date: pt(6.3))
+        QuestionHistory.updateLater(at: url) { $0.record(asked) }
+        let afterQuestion = R3.QueueGate()
+        m.a.engine.forgetQuestionsSeen()
+        let afterMark = R3.QueueGate()
+        QuestionHistory.updateLater(at: url) { $0 = QuestionHistory() }
+        gates += [afterOlderClear, afterQuestion, afterMark]
+        let icloudBefore = R1.icloudData(m.drive)
+
+        var first = "no look between"
+        switch c.between {
+        case .runWithRememberOff, .nothing:
+            R1.save(m.a, false, at: pt(6.9))
+            busy.open()
+            try #require(afterOlderClear.waitReached(), "setup: the questions' file queue never came to the older Clear's end")
+            try #require(R3.questions(R3.data(url)).isEmpty, "setup: A's file after the older Clear: \(R3.questions(R3.data(url)))")
+            if c.between == .runWithRememberOff {
+                let (report, commits) = R3.run(m.a, at: pt(7))
+                first = "a run with Remember off (commits tried: \(commits), \(report.outcome))"
+            }
+        case .commitOfARunGoingOn:
+            var engine = m.a.engine
+            engine.now = { pt(7) }
+            var reached: Bool?
+            var commits: [ICloudSyncEngine.QuestionsCommit] = []
+            engine.beforeQuestionsCommit = { commit in
+                commits.append(commit)
+                guard reached == nil else { return }
+                R1.save(m.a, false, at: pt(6.9))
+                busy.open()
+                reached = afterOlderClear.waitReached() && R3.questions(R3.data(url)).isEmpty
+            }
+            let report = engine.run()
+            try #require(reached == true,
+                         "setup: A's run came to no commit, or the older Clear didn't leave A's file without a question (commits tried: \(commits), \(report.outcome))")
+            first = "a run going on, its first commit after the older Clear (commits tried: \(commits), \(report.outcome))"
+        }
+        try #require(!m.a.config.rememberQuestions, "setup: Remember isn't saved off")
+
+        R1.save(m.a, true, at: pt(7.2))
+        afterOlderClear.open()
+        try #require(afterQuestion.waitReached(), "setup: the questions' file queue never came to the older question's end")
+        if c.window == .afterMark {
+            afterQuestion.open()
+            try #require(afterMark.waitReached(), "setup: the questions' file queue never came to the switch-off's mark")
+        }
+        let fileBefore = R3.data(url)
+        try #require(R3.questions(fileBefore) == [Self.lastAsked], "setup: A's file at \(c.window): \(R3.questions(fileBefore))")
+        let (report, commits) = R3.run(m.a, at: pt(7.5))
+        let fileAfter = R3.data(url), icloudAfter = R1.icloudData(m.drive)
+        for gate in gates { gate.open() }
+        QuestionHistory.fileQueue.sync {}
+        let what = "\(c.window), after \(first)"
+        #expect(fileAfter == fileBefore,
+                "\(what): A's run wrote A's questions file before the switch-off's own clear: \(R3.questions(fileAfter)) (commits tried: \(commits), \(report.outcome))")
+        #expect(icloudAfter == icloudBefore,
+                "\(what): iCloud's questions changed before the switch-off's own clear: \(R3.questions(icloudAfter)) (commits tried: \(commits), \(report.outcome))")
+        #expect(!R3.questions(icloudAfter).contains(Self.lastAsked),
+                "\(what): a question asked before Remember went off went up before the switch-off's own clear")
+
+        #expect(!m.a.questions.contains(Self.lastAsked), "A's file after the switch-off's clear: \(m.a.questions)")
+        m.a.sync(at: pt(8)); m.b.sync(at: pt(8.5)); m.a.sync(at: pt(9))
+        for (mac, list) in [("A", m.a.questions), ("B", m.b.questions), ("iCloud", R1.icloudQuestions(m.drive))] {
+            #expect(!list.contains(Self.lastAsked) && !list.contains(Self.secret),
+                    "\(what): \(mac) has a question A had before Remember went off: \(list)")
+        }
+        m.a.ask("Asked after on", at: pt(10))
+        m.a.sync(at: pt(11)); m.b.sync(at: pt(12)); m.b.sync(at: pt(12.5)); m.a.sync(at: pt(13))
+        for (mac, list) in [("A", m.a.questions), ("B", m.b.questions), ("iCloud", R1.icloudQuestions(m.drive))] {
+            #expect(list.contains("Asked after on"), "\(what): \(mac): Remember on, the question asked is missing: \(list)")
+            #expect(!list.contains(Self.lastAsked) && !list.contains(Self.secret),
+                    "\(what): \(mac): a question from before Remember went off is back: \(list)")
+        }
+    }
+}

@@ -3,10 +3,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// Script extensions where things are unusual: links, permissions changing, processes that don't stop, names that
-/// clash inside a bundle, what a list row may open, and the rules for status lines and background runs.
 struct ExtensionRobustnessTests {
-    // MARK: - Folders and files
 
     @Test func linksAreFollowed() throws {
         let real = ScriptFolder(), other = ScriptFolder(), folder = ScriptFolder()
@@ -15,7 +12,6 @@ struct ExtensionRobustnessTests {
         other.add("kit/extension.json", #"{"schemaVersion": 1, "name": "kit", "commands": [{"script": "k.sh"}]}"#)
         other.add("kit/k.sh", "#!/bin/bash\n")
         let fm = FileManager.default
-        // A folder that is a link, a script and a bundle that are links, and a link to nothing.
         let linkedFolder = folder.url.appendingPathComponent("scripts")
         try fm.createSymbolicLink(at: linkedFolder, withDestinationURL: real.url)
         try fm.createSymbolicLink(at: folder.url.appendingPathComponent("linked.sh"), withDestinationURL: other.url.appendingPathComponent("linked.sh"))
@@ -28,8 +24,6 @@ struct ExtensionRobustnessTests {
         #expect(index.skipped == [.init(file: folder.url.appendingPathComponent("gone.sh"), problem: .brokenLink)])
     }
 
-    /// An entry of the extension sources' status file that isn't an object (a `null`) is skipped and the others read:
-    /// JSONSerialization raises, not throws, when it's asked to write one.
     @Test func aNullInTheSourcesStatusFileIsSkipped() throws {
         let file = TestScratch.temporary("sources-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
@@ -45,8 +39,7 @@ struct ExtensionRobustnessTests {
         let file = folder.add("plain.sh", "# @allinoneime.schemaVersion 1\necho plain\n", executable: false)
         let cache = ExtensionCache()
         #expect(folder.load(cache: cache).skipped.map(\.problem) == [.notRunnable])
-        // chmod +x changes neither the size nor the date: it's seen all the same.
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        try RunnableFile.make(file)
         let index = folder.load(cache: cache)
         #expect(index.skipped.isEmpty && index.commands.first?.launch == ["/bin/sh", file.path])
     }
@@ -117,15 +110,9 @@ struct ExtensionRobustnessTests {
         #expect(context.environment(for: plain, base: [:])["ALLINONEIME_QUERY"] == "me, s3cr3t")
     }
 
-    // MARK: - Processes
-
-    /// Whether process `pid` has ended: gone, or dead and not yet reaped. What a killed script started is reaped by the
-    /// system's first process, which on the Mac (launchd) does it at once; in a container whose first process isn't an
-    /// init (GitHub's job containers run `tail -f /dev/null`) nothing ever does, and it stays a zombie (`ps`'s Z).
     static func ended(_ pid: pid_t) -> Bool {
         guard kill(pid, 0) == 0 else { return true }
         #if os(Linux)
-        // /proc/<pid>/stat: "pid (name) state …", the name in brackets maybe with spaces or brackets of its own.
         guard let stat = try? String(contentsOfFile: "/proc/\(pid)/stat", encoding: .utf8),
               let close = stat.lastIndex(of: ")") else { return false }
         return stat[close...].dropFirst().trimmingCharacters(in: .whitespaces).hasPrefix("Z")
@@ -134,7 +121,6 @@ struct ExtensionRobustnessTests {
         #endif
     }
 
-    /// A script that ignores SIGTERM, and what it started, are killed soon after its timeout.
     @Test func aStoppedScriptsChildrenGoToo() async throws {
         let folder = ScriptFolder()
         let pids = folder.url.appendingPathComponent("pids")
@@ -148,16 +134,12 @@ struct ExtensionRobustnessTests {
         } catch {
             failure = error as? CommandRunner.RunError
         }
-        // 1 s, then 0.5 s to SIGKILL (about 1.6 s). A busy test run can take ten times that or more (`Timing`): the
-        // bound is against the script's child, which would hold it up for a minute if it weren't killed.
         #expect(failure == .timedOut(1))
         #expect(Date().timeIntervalSince(started) < Timing.wellBeforeLongSleep)
         let child = try #require(pid_t(String(decoding: try Data(contentsOf: pids), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)))
-        // Ended soon, which a busy test run can hold up (`Timing`).
         #expect(await Timing.eventually { Self.ended(child) }, "the script's child \(child) is still running")
     }
 
-    /// When the input method quits (`CommandRunner.stopAll`), a running program's group goes, children and all.
     @Test func quittingStopsWhatsRunning() async throws {
         let folder = ScriptFolder()
         let pids = folder.url.appendingPathComponent("pids")
@@ -166,24 +148,19 @@ struct ExtensionRobustnessTests {
         let task = Task {
             for try await _ in CommandRunner.run(command, arguments: [], environment: ["PATH": "/usr/bin:/bin"]) {}
         }
-        // Started and its child's pid written, which a busy test run can take seconds to get to (`Timing`).
         var found: pid_t?
         _ = await Timing.eventually {
             found = (try? Data(contentsOf: pids)).flatMap { pid_t(String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) }
             return found != nil
         }
         let started = try #require(found)
-        // Its group is the script's own (Foundation starts it in one), kept while it runs.
         let leader = getpgid(started)
         #expect(leader > 0 && leader != getpgrp() && CommandRunner.runningGroups.contains(leader))
         let child = started
-        // `stopAll` with only this test's program.
         CommandRunner.stop(CommandRunner.runningPrograms.filter { $0.processIdentifier == leader }, grace: 0.3)
         #expect(await Timing.eventually { Self.ended(child) && Self.ended(leader) })
         _ = try? await task.value
     }
-
-    // MARK: - Status lines and background runs
 
     @Test func statusLinesTakeTurns() {
         func command(_ name: String) -> ScriptCommand {
@@ -195,28 +172,25 @@ struct ExtensionRobustnessTests {
         let now = Date()
         let first = schedule.due(shown, now: now).map(\.id)
         let none = schedule.due(shown, now: now)
-        #expect(first == ["a", "b"] && none.isEmpty)  // two at once
-        // One that fails frees its place: the next due one runs without waiting for another key.
+        #expect(first == ["a", "b"] && none.isEmpty)
         let failed = schedule.finished("a", line: nil, now: now)
         let next = schedule.due(shown, now: now).map(\.id)
         #expect(!failed && next == ["c"])
         let changed = schedule.finished("b", line: "12:04", now: now)
         let cFailed = schedule.finished("c", line: nil, now: now)
         #expect(changed && schedule.text(for: "b") == "12:04" && !cFailed && schedule.text(for: "c") == nil)
-        // Due again after their refresh time, not before.
         let early = schedule.due(shown, now: now.addingTimeInterval(30))
         let later = schedule.due(shown, now: now.addingTimeInterval(61)).map(\.id)
         #expect(early.isEmpty && later == ["a", "b"])
-        // A failure keeps the value before.
         let kept = schedule.finished("b", line: nil, now: now.addingTimeInterval(61))
         #expect(!kept && schedule.text(for: "b") == "12:04")
     }
 
     @Test func roomInTheBackground() {
         #expect(BackgroundRuns.admits("a", running: []))
-        #expect(!BackgroundRuns.admits("a", running: ["a"]))  // not twice
+        #expect(!BackgroundRuns.admits("a", running: ["a"]))
         #expect(BackgroundRuns.admits("e", running: ["a", "b", "c"]))
-        #expect(!BackgroundRuns.admits("e", running: ["a", "b", "c", "d"]))  // four at most
+        #expect(!BackgroundRuns.admits("e", running: ["a", "b", "c", "d"]))
     }
 
     @Test func aNotificationSaysTheDetailToo() {
@@ -224,8 +198,6 @@ struct ExtensionRobustnessTests {
         #expect(ScriptOutput.summary("Deployed", detail: nil).notificationBody == "Deployed")
         #expect(ScriptOutput.text("step 1\ndone").notificationBody == "done")
     }
-
-    // MARK: - What a list row may open
 
     @Test func whatOpenOpens() throws {
         let folder = ScriptFolder()
@@ -251,14 +223,11 @@ struct ExtensionRobustnessTests {
         let c = helpers.composer(folder)
         helpers.typeKeys("@rows ", c)
         _ = try await helpers.runList(c)
-        // Something it can't open: said, and the list stays.
         let refused = c.handleKeyDown(enterKey).effects
         #expect(refused == [.notice("打不开：smb://server/share")] && c.isComposing)
         _ = c.handleKeyDown(downKey)
         #expect(c.handleKeyDown(enterKey).effects.contains(.openLink(file)) && !c.isComposing)
     }
-
-    // MARK: - Lists as you type
 
     @Test func aListSaysWhatsMissing() {
         let folder = ScriptFolder()
@@ -272,17 +241,11 @@ struct ExtensionRobustnessTests {
     @Test func rowsAsYouTypeAreNotNumbered() {
         let items = [ScriptItem(title: "a"), ScriptItem(title: "info", valid: false), ScriptItem(title: "b")]
         #expect(Composer.itemChoicesForPanel(items).map(\.label) == ["", "", ""])
-        #expect(Composer.itemChoices(items).map(\.label) == ["1", "", "2"])  // in level two, where digits pick
+        #expect(Composer.itemChoices(items).map(\.label) == ["1", "", "2"])
     }
 
-    // MARK: - How a file is started
-
-    /// The system's C compiler: cc on the Mac and most systems; a Linux with only the Swift toolchain (swift:6.4's
-    /// image) has its clang alone.
     static let compiler = ["/usr/bin/cc", "/usr/bin/clang"].first { FileManager.default.isExecutableFile(atPath: $0) }
 
-    /// A compiled program in a bundle runs as itself, as a shell would run it. (Compiled here: macOS kills a copy
-    /// of one of its own programs, like /bin/echo, run from elsewhere.)
     @Test(.enabled(if: ExtensionRobustnessTests.compiler != nil, "no C compiler"))
     func aCompiledProgramRunsAsItself() async throws {
         let folder = ScriptFolder()
@@ -306,8 +269,6 @@ struct ExtensionRobustnessTests {
         #expect(text == "from echo")
     }
 
-    /// A text script: without "#!", /bin/sh runs it (as a shell does when the system can't); with a byte order mark
-    /// before its "#!" (which the system then doesn't read), the program on that line does.
     @Test func textScriptsWithoutAReadableShebangLine() async throws {
         let folder = ScriptFolder()
         let plain = folder.add("plain.sh", "# @allinoneime.schemaVersion 1\n# @allinoneime.input none\necho plain\n")
@@ -322,12 +283,10 @@ struct ExtensionRobustnessTests {
             }
         }
         #expect(outputs == ["plain", "bash"])
-        // Neither executable nor with a "#!" line: nothing to run it with.
         #expect(ScriptCommand.launch(for: plain, firstLine: "echo", executable: false) == nil)
         #expect(ScriptCommand.launch(for: plain, firstLine: "", executable: true, binary: true) == [plain.path])
     }
 
-    /// Quick programs are never left among the running ones, whichever ends first: the program or its start.
     @Test func quickProgramsArentLeftRunning() async throws {
         let folder = ScriptFolder()
         folder.add("quick.sh", script(["input none"], "echo $$"))
@@ -348,13 +307,12 @@ struct ExtensionRobustnessTests {
         #expect(CommandRunner.runningGroups.isDisjoint(with: groups))
     }
 
-    /// What `open` refuses: anything opening would run.
     @Test func openDoesntRunAnything() throws {
         let folder = ScriptFolder()
         func url(_ path: String) -> URL? { ScriptItem(title: "x", arg: path, action: .open).openURL }
         let script = folder.add("tool.sh", "echo\n", executable: false)
         let python = folder.add("tool.py", "print()\n", executable: false)
-        let runme = folder.add("runme", "echo\n")  // executable, no extension
+        let runme = folder.add("runme", "echo\n")
         let notes = folder.add("notes.txt", "x", executable: false)
         let app = folder.url.appendingPathComponent("Tool.app"), workflow = folder.url.appendingPathComponent("Do.workflow")
         for bundle in [app, workflow] { try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true) }
