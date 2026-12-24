@@ -53,6 +53,16 @@ enum CloudAutocomplete {
                                  chunks: [Data(#"{"error":{"type":"\#(type)","message":"no"}}"#.utf8)])
     }
 
+    static func fails(_ code: URLError.Code, after text: String? = nil) -> StubURLProtocol.Response {
+        let chunks = text.map { [Data("data: {\"text\":\"\($0)\"}\n\n".utf8)] } ?? []
+        return StubURLProtocol.Response(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: chunks, failure: code)
+    }
+
+    static func failsInTheStream() -> StubURLProtocol.Response {
+        StubURLProtocol.Response(status: 200, headers: ["Content-Type": "text/event-stream"],
+                                 chunks: [Data("data: {\"error\":{\"type\":\"overloaded_error\",\"message\":\"no\"}}\n\n".utf8)])
+    }
+
     static func converter(_ stub: StubHTTP, key: String?, model: ContinuingModel, config: @escaping @Sendable () -> Config) -> Converter {
         Converter(client: BedrockClient(session: stub.session()), loadConfig: config,
                   loadCredentials: { _ in throw ProviderError.missingKey(.bedrock) },
@@ -73,6 +83,7 @@ final class CloudAutocompleteRig {
     let stub = StubHTTP()
     let config: Locked<Config>
     let key: Locked<String?>
+    let ownKey = Locked<String?>(initialState: nil)
     let model: ContinuingModel
     let clock = ESClock()
     let secureInput = Locked(initialState: false)
@@ -87,13 +98,13 @@ final class CloudAutocompleteRig {
         self.key = Locked(initialState: key)
         model = ContinuingModel(apple) { _ in " from this Mac." }
         stub.register(host: CloudAutocomplete.host, answers)
-        let (box, held, clock, secureInput, reader) = (config, self.key, clock, secureInput, reader)
+        let (box, held, own, clock, secureInput, reader) = (config, self.key, ownKey, clock, secureInput, reader)
         reader.gives(AutocompleteChatRig.friday)
         reader.apps.withLock { $0 = [ESRig.chatApp] }
         let converter = Converter(
             client: BedrockClient(session: stub.session()), loadConfig: { box.withLock { $0 } },
             loadCredentials: { _ in throw ProviderError.missingKey(.bedrock) },
-            loadKey: { provider, _ in provider == .hosted ? held.withLock { $0 } : nil }, loadJargon: { _ in [] }, appleModel: model,
+            loadKey: { provider, _ in (provider == .hosted ? held : own).withLock { $0 } }, loadJargon: { _ in [] }, appleModel: model,
             hasAWSProfile: { _ in false })
         var services = SessionServices(converter: converter, loadSettings: { box.withLock { $0 } })
         let engine = FakeEngine()
