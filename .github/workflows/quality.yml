@@ -98,12 +98,27 @@ jobs:
   core-test-macos:
     # The core's tests on macOS, where it uses Apple's frameworks (JavaScriptCore, FoundationModels, the keychain), with
     # the rest of `make test`: its build for iOS (check-ios) and in release (Scripts/check-core-standalone.sh
-    # --release).
-    name: "Quality gate: core-test (macOS)"
+    # --release). In three parts at the same time: in one job they took 59 minutes, and a slower machine was stopped at
+    # the limit with 95% of the tests done. The second part of the tests skips exactly what the first one runs, so no
+    # test is left out, whatever its name.
+    name: "Quality gate: core-test (macOS, ${{ matrix.part }})"
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: xcode-27
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: tests A-M
+            slug: tests-1
+            run: Scripts/test.sh --filter "$FIRST_PART"
+          - part: the other tests
+            slug: tests-2
+            run: Scripts/test.sh --skip "$FIRST_PART"
+          - part: iOS and release builds
+            slug: builds
+            run: make check-ios release
     env:
       # GitHub's machines have few cores (Scripts/test.sh). With 16 at once, 3 to 8 tests a run missed their time limits.
       SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
@@ -112,6 +127,7 @@ jobs:
       # (Scripts/hosted-runner-skips.txt) and the macOS shell's mac-test runs them on the Mac mini, their bounds as
       # written.
       ALLINONEIME_CI_HOSTED: "1"
+      FIRST_PART: 'AllInOneIMECoreTests\.[A-M]'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -119,21 +135,23 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .build
-          key: core-test-macos-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
-          restore-keys: core-test-macos-${{ hashFiles('Package.resolved') }}-
+          key: core-test-macos-${{ matrix.slug }}-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            core-test-macos-${{ matrix.slug }}-${{ hashFiles('Package.resolved') }}-
+            core-test-macos-${{ hashFiles('Package.resolved') }}-
       # Offline: GitHub's machine has no key or account of ours (no secret is given to this job), and Scripts/test.sh
       # points AWS's files at nothing.
-      - name: make test, offline
+      - name: This part of make test, offline
         run: |
           # The tests that failed under load and passed alone (Scripts/retry-failed-tests.sh); kept below.
           export FLAKY_TESTS_FILE="$RUNNER_TEMP/flaky-tests/flaky-tests.txt"
           mkdir -p "${FLAKY_TESTS_FILE%/*}" && echo "FLAKY_TESTS_FILE=$FLAKY_TESTS_FILE" >> "$GITHUB_ENV"
-          make test
+          ${{ matrix.run }}
       - name: Keep the flaky tests' names (an artifact; a health report can count them)
         if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: flaky-tests-core-macos-${{ github.run_attempt }}
+          name: flaky-tests-core-macos-${{ matrix.slug }}-${{ github.run_attempt }}
           path: ${{ env.FLAKY_TESTS_FILE }}
           if-no-files-found: ignore
           retention-days: 35
