@@ -1,17 +1,17 @@
 import Foundation
 
 extension SettingsSchema {
-    func triggered(_ text: String) -> String { config.triggered(text) }
+    func triggered(_ text: String) -> String { config.triggered(text, terms: terms) }
 
-    static func customCommandsFooter(_ config: Config) -> String {
-        if let chord = config.magicChord { return MagicKeyText.customCommandsFooter(chord: chord, language: UIText.language) }
+    var customCommandsFooter: String {
+        if let chord = config.magicChord { return MagicKeyText.customCommandsFooter(chord: chord, language: UIText.language, terms: terms) }
         return tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
                   "Once saved, type @ and its name at the start of any text field, like @improve.")
             .replacingOccurrences(of: "@", with: config.commandTrigger)
     }
 
-    static func aiCommandsHelp(_ config: Config) -> String {
-        if let chord = config.magicChord { return MagicKeyText.aiCommandsHelp(chord: chord, language: UIText.language) }
+    var aiCommandsHelp: String {
+        if let chord = config.magicChord { return MagicKeyText.aiCommandsHelp(chord: chord, language: UIText.language, terms: terms) }
         return UIText.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
                                    "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed."))
     }
@@ -22,7 +22,7 @@ extension SettingsSchema {
     mutating func aiCommands() -> [Field] {
         var fields: [Field] = []
         var list = Field(id: Self.aiCommandsField, kind: .items, label: triggered(tr("AI 命令", "AI commands")),
-                         help: Self.aiCommandsHelp(config))
+                         help: aiCommandsHelp)
         list.actions = [SettingsAction.add]
         list.schema = Self.aiCommandSchema()
         let trigger = config.commandPrefix, language = UIText.language
