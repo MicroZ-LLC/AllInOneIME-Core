@@ -354,8 +354,11 @@ struct AIChoiceTests {
             #expect((try? mac.set("provider", to: .string("gemini")).get()) != nil)
             #expect(try Config.load(from: folder.appendingPathComponent("config-mac.json")).ai == .provider(.gemini))
             let windows = try service(#"{"provider": "anthropic"}"#, platform: .windows)
-            #expect(windows.document().field("provider")?.choices?.contains { $0.value == .string("claudeSession") } == false)
-            #expect((try? windows.set("provider", to: .string("claudeSession")).get()) == nil)
+            let offered = windows.document().field("provider")?.choices?.compactMap(\.value.string) ?? []
+            #expect(offered.filter { $0.hasSuffix("Session") } == ["claudeSession", "codexSession"])
+            #expect((try? windows.set("provider", to: .string("claudeSession")).get()) != nil)
+            #expect((try? windows.set("provider", to: .string("kiroSession")).get()) == nil)
+            #expect(try Config.load(from: folder.appendingPathComponent("config-windows.json")).ai == .cli(.claude))
         }
     }
 }

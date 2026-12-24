@@ -3,7 +3,8 @@ import Foundation
 extension UIText {
     public static func actionKeyNote(_ key: ActionKey, terms: PlatformTerms = Platform.current.terms,
                                      chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key), trigger: commandTrigger, chord: chord)
+        triggered(terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key), trigger: commandTrigger, chord: chord,
+                  terms: terms)
     }
 
     private static func macActionKeyNote(_ key: ActionKey) -> String {
@@ -122,13 +123,15 @@ extension UIText {
                  "The program runs on this PC: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust.")
     }
 
-    public static func showInCommandList(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger, chord: chord)
+    public static func showInCommandList(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord,
+                                         terms: PlatformTerms = Platform.current.terms) -> String {
+        triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger, chord: chord, terms: terms)
     }
 
-    public static func showInCommandListHelp(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord) -> String {
+    public static func showInCommandListHelp(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord,
+                                         terms: PlatformTerms = Platform.current.terms) -> String {
         triggered(tr("关掉后，它不在 @ 命令列表里，打 @ 加它的名字也只是普通文字；它的建议照常出现。",
-                     "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger, chord: chord)
+                     "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger, chord: chord, terms: terms)
     }
 
     public static func clipboardHistoryHelp(terms: PlatformTerms = Platform.current.terms) -> String {
