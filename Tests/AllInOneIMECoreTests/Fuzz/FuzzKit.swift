@@ -94,10 +94,16 @@ enum Fuzz {
         }
     }
 
+    #if os(Windows)
+    private static let readableAndWritable = _S_IREAD | _S_IWRITE
+    #else
+    private static let readableAndWritable: mode_t = 0o666
+    #endif
+
     static func run(_ name: String, seed: UInt64, count: Int, run: Int32,
                     _ body: (_ generator: inout SplitMix64, _ index: Int, _ findings: Findings) throws -> Void) rethrows {
         fflush(nil)
-        let descriptor = open(file(name, "stderr", run: run).path, O_WRONLY | O_CREAT | O_TRUNC, 0o666)
+        let descriptor = open(file(name, "stderr", run: run).path, O_WRONLY | O_CREAT | O_TRUNC, readableAndWritable)
         if descriptor >= 0, descriptor != STDERR_FILENO {
             dup2(descriptor, STDERR_FILENO)
             close(descriptor)

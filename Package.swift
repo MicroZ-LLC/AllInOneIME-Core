@@ -97,7 +97,8 @@ if let tests = package.targets.first(where: { $0.name == "AllInOneIMECoreTests" 
     #if os(Windows)
     tests.exclude += ["ExtensionTests.swift", "ExtensionRobustnessTests.swift", "ExtensionComposerTests.swift",
                       "ClickPickTests.swift", "ExtensionExamplesTests.swift", "Acceptance/QuestionHistoryAcceptanceTests.swift",
-                      "Acceptance/ExtensionCompletionsAcceptanceTests.swift", "ExtensionCompletionsReadingTests.swift"]
+                      "Acceptance/ExtensionCompletionsAcceptanceTests.swift", "ExtensionCompletionsReadingTests.swift",
+                      "URLSessionRaceTests.swift"]
     #endif
 }
 #endif
