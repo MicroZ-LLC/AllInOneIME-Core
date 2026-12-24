@@ -122,7 +122,7 @@ extension Composer {
         return rows[first..<min(first + Self.oneAtRowsShown, rows.count)]
     }
 
-    func openSettings() -> [Effect] {
+    public func openSettings() -> [Effect] {
         guard oneAt != nil else { return [] }
         guard selection == nil, !selectionUnread, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
         guard !selectionPending else {
