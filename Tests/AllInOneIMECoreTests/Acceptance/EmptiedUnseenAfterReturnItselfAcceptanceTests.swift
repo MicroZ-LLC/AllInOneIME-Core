@@ -175,4 +175,17 @@ struct EmptiedUnseenAfterReturnItselfAcceptanceTests {
             }
         }
     }
+
+    @Test(arguments: Box.reads, Box.Way.keys)
+    func aKeyThatGoesBackOverANewLineLeavesTheTextWhereItWas(field: Magic.Field, way: Box.Way) throws {
+        for (key, told, caret) in [(AfterReturn.kept[0], Box.sent, nil), (AfterReturn.kept[1], Box.sent + "\n", 8)] as [(Box.Named, String, Int?)] {
+            let typist = try AfterReturn.returned(field, by: way)
+            typist.host.document = Box.sent + "\n"
+            try AfterReturn.press(key, in: typist)
+            (typist.host.document, typist.host.caretOffset) = (told, caret)
+            typist.magicKey()
+            #expect(typist.rig.idle && typist.host.document == Box.sent + "@" + told.dropFirst(Box.sent.count),
+                    "\(field): \(way.rawValue), a line break is told, \(key.name) back behind the text, @: \(typist.state)")
+        }
+    }
 }
