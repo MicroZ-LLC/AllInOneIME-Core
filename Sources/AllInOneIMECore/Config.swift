@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Config: Codable, Equatable, Sendable {
-    public var provider: Provider { didSet { if provider != oldValue { cloudAutocompleteMac = nil } } }
+    public var provider: Provider
     public var awsProfile: String
     public var region: String?
     public var modelId: String

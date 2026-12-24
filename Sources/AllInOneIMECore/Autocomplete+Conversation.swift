@@ -11,7 +11,7 @@ extension Autocomplete {
     static let conversationTags = ["<conversation>", "</conversation>", "<me>", "</me>", "<them>", "</them>"]
 
     public static func sendsMessages(_ config: Config) -> Bool {
-        config.agentPageContext && Features.frontContext && offersCloud(config.provider)
+        config.agentPageContext && Features.frontContext
     }
 }
 

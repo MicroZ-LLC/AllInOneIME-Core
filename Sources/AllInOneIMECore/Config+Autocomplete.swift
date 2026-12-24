@@ -5,26 +5,17 @@ extension Config {
         cloudAutocompleteMac != nil && cloudAutocompleteMac == Platform.current.machineID
     }
 
-    var autocompleteAgreed: Bool { autocomplete && (provider != .hosted || cloudAutocompleteAllowed) }
+    var autocompleteAgreed: Bool { autocomplete && cloudAutocompleteAllowed }
 
     public mutating func turnAutocomplete(_ on: Bool) {
         autocomplete = on
-        cloudAutocompleteMac = on && provider == .hosted ? Platform.current.machineID : nil
+        cloudAutocompleteMac = on ? Platform.current.machineID : nil
     }
 
-    func keepingCloudAutocomplete(from old: Config) -> Config {
-        guard provider != old.provider else { return self }
+    public var autocompleteConfig: Config {
         var config = self
-        config.cloudAutocompleteMac = nil
+        config.provider = .hosted
         return config
-    }
-
-    public func autocompleteConfig(ready: (Provider) -> Bool, apple: @autoclosure () -> AppleModelAvailability) -> Config? {
-        provider == .hosted ? self : fastConfig(ready: ready, apple: apple())
-    }
-
-    public func autocompleteConfig(_ facts: AIFacts) -> Config? {
-        autocompleteConfig(ready: { facts.isReady($0, config: self) }, apple: facts.apple)
     }
 
     static func decodeAutocomplete(_ c: KeyedDecodingContainer<CodingKeys>, default d: Config) -> (Bool, String?) {

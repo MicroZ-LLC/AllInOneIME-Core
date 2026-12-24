@@ -2,7 +2,6 @@ import Foundation
 
 extension Autocomplete {
     public enum Reason: Equatable, Sendable, CaseIterable {
-        case noFasterAI
         case signIn
         case turnOnAgain
         case usedUp
@@ -30,9 +29,7 @@ extension Autocomplete {
         }
     }
 
-    public static func switchState(_ config: Config, asks: Config?, signedIn: Bool, cloud: CloudState = CloudState()) -> SwitchState {
-        guard let asks else { return SwitchState(on: false, available: false, reason: .noFasterAI) }
-        guard asks.provider == .hosted else { return SwitchState(on: config.autocomplete, available: true, reason: nil) }
+    public static func switchState(_ config: Config, signedIn: Bool, cloud: CloudState = CloudState()) -> SwitchState {
         guard signedIn, !cloud.signedOut else { return SwitchState(on: false, available: true, reason: .signIn) }
         guard config.autocomplete else { return SwitchState(on: false, available: true, reason: nil) }
         guard config.cloudAutocompleteAllowed else { return SwitchState(on: false, available: true, reason: .turnOnAgain) }
@@ -86,20 +83,14 @@ extension AutocompleteStore {
 }
 
 extension Converter {
-    public func autocompleteConfig(_ config: Config, readingKeys: Bool = true, asksOnDevice: Bool = true) -> Config? {
-        config.provider == .hosted ? config : fastConfig(config, readingKeys: readingKeys, asksOnDevice: asksOnDevice)
-    }
-
     func autocompleteSettings(app: String?) throws -> FastRoute {
         let config = try Self.settings(try loadConfig(), app: app)
-        guard let asks = autocompleteConfig(config) else { return FastRoute(config: config, slow: true) }
-        guard asks.provider != .hosted || asks.cloudAutocompleteAllowed else { throw CancellationError() }
-        return FastRoute(config: asks)
+        guard config.cloudAutocompleteAllowed else { throw CancellationError() }
+        return FastRoute(config: config.autocompleteConfig)
     }
 
     func autocompleteRoute(app: String?) -> Autocomplete.Route? {
-        guard let config = try? Self.settings(loadConfig(), app: app), let asks = autocompleteConfig(config),
-              asks.provider != .hosted || isReady(.hosted, config: asks) else { return nil }
-        return Autocomplete.route(asks)
+        guard let config = try? Self.settings(loadConfig(), app: app), isReady(.hosted, config: config) else { return nil }
+        return .cloud(.hosted)
     }
 }

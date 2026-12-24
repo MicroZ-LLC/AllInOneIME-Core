@@ -598,7 +598,7 @@ public enum ICloudSync {
                 continue
             }
             if key == commandsKey { next.unconfirmedCommands = next.unconfirmed(after: current) }
-            current = next.keepingCloudAutocomplete(from: current)
+            current = next
             applied.append(key)
         }
         if applied.contains(englishWordsKey) || applied.contains(addedEnglishWordsKey) {

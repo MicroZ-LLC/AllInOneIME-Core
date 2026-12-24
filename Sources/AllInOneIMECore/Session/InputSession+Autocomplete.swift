@@ -34,7 +34,6 @@ struct AutocompleteField {
     var told: FieldText?
     var readsForAnswer = false
     var typedFromLineStart = false
-    var failureSaid = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
@@ -77,9 +76,6 @@ extension InputSession {
         tasks.cancel(.autocomplete)
         let config = services.loadSettings()
         autocompleteTakeSettings(config)
-        guard autocompleteMayRun(), autocompleteRoute(config) == .onDevice,
-              services.autocomplete.prewarmDue(at: services.uptime()) else { return }
-        services.converter.prewarmOnDevice()
     }
 
     func autocompleteTakeSettings(_ config: Config) {
@@ -185,10 +181,6 @@ extension InputSession {
             autocompleteEnded(.dismissed)
         }
         guard !inserted.isEmpty, autocompleteMayRun() else { return }
-        if !autocomplete.warmed {
-            autocomplete.warmed = true
-            if case .cloud = autocompleteRoute(services.loadSettings()) { warmModel() }
-        }
         if let kept = autocompleteKeptAtOnce() {
             autocomplete.pauseStarted = now
             log.notice("autocomplete: a kept suggestion up on the key")
@@ -247,7 +239,7 @@ extension InputSession {
     }
 
     func autocompleteSchedulePause() {
-        let base = (autocompleteRoute(services.loadSettings()) ?? .onDevice).pause
+        let base = (autocompleteRoute(services.loadSettings()) ?? .cloud(.hosted)).pause
         autocomplete.pause += 1
         autocomplete.pauseStarted = services.uptime()
         emit(.startTimer(.autocomplete(autocomplete.pause), after: services.autocomplete.pause(base, in: app)))
@@ -257,17 +249,6 @@ extension InputSession {
         guard token == autocomplete.pause, autocomplete.suggestion == nil else { return }
         if autocomplete.promise.waited, autocompleteMayShow() { return promiseReadField() }
         guard autocompleteMayRun() else { return }
-        if autocompleteRoute(services.loadSettings()) == .onDevice {
-            let availability = services.converter.onDeviceAvailability
-            guard availability == .available else {
-                if services.autocomplete.once("unavailable") {
-                    log.notice("autocomplete: the on-device model isn't available (\(availability.rawValue)); nothing read")
-                    say(AutocompleteMessages(language: UIText.language).unavailable(UIText.describe(AppleModelError.unavailable(availability))),
-                        long: true)
-                }
-                return
-            }
-        }
         (autocomplete.reading, autocomplete.readsForAnswer) = (token, false)
         emit(.readField(id: token, focus: fieldSession))
     }
@@ -316,13 +297,6 @@ extension InputSession {
         case let .failure(error):
             services.autocomplete.count { $0.failed += 1 }
             log.notice("autocomplete \(request): no suggestion (\(errorKind(error)))")
-            let messages = AutocompleteMessages(language: UIText.language)
-            if case AppleModelError.unavailable = error {
-                if services.autocomplete.once("unavailable") { say(messages.unavailable(UIText.describe(error)), long: true) }
-            } else if case let .cloud(provider) = autocompleteRoute(services.loadSettings()), provider != .hosted, !autocomplete.failureSaid {
-                autocomplete.failureSaid = true
-                say(messages.noAnswer(from: provider.displayName, UIText.describe(error)), long: true)
-            }
         case let .success(answer):
             if answer.inputTokens != nil || answer.outputTokens != nil {
                 services.autocomplete.count {

@@ -7,15 +7,9 @@ public enum AutocompleteUpdate: Sendable {
 
 extension InputSession {
     func autocompleteRoute(_ config: Config) -> Autocomplete.Route? {
-        guard Self.autocompleteRouteIsLookedUp(config) else { return Autocomplete.route(config) }
-        guard let route = autocomplete.fastRoute ?? nil else { return nil }
-        guard route == .cloud(.hosted) else { return route }
-        return config.cloudAutocompleteAllowed && services.autocomplete.cloudIsOpen(uptime: services.uptime()) ? route : nil
-    }
-
-    private static func autocompleteRouteIsLookedUp(_ config: Config) -> Bool {
-        if case .cli = config.ai { return true }
-        return config.provider == .hosted
+        guard config.cloudAutocompleteAllowed, let route = autocomplete.fastRoute ?? nil,
+              services.autocomplete.cloudIsOpen(uptime: services.uptime()) else { return nil }
+        return route
     }
 
     func autocompleteTakesMessages() -> Bool { autocompleteMessagesSource() != nil }
@@ -44,7 +38,7 @@ extension InputSession {
 
     func autocompleteLookUpRoute(_ config: Config) {
         autocomplete.routeLookup += 1
-        guard autocomplete.active, Self.autocompleteRouteIsLookedUp(config) else {
+        guard autocomplete.active, config.cloudAutocompleteAllowed else {
             autocomplete.fastRoute = nil
             return
         }
@@ -57,7 +51,7 @@ extension InputSession {
     func autocompleteUpdate(_ update: AutocompleteUpdate) {
         switch update {
         case let .answered(result, request):
-            if case let .failure(error) = result, services.loadSettings().provider == .hosted {
+            if case let .failure(error) = result {
                 services.autocomplete.cloudFailed(error, uptime: services.uptime())
             }
             autocompleteAnswered(result, request: request)
@@ -65,9 +59,7 @@ extension InputSession {
             guard lookup == autocomplete.routeLookup else { return }
             autocomplete.fastRoute = .some(route)
             if route == nil {
-                log.notice("autocomplete: no AI ready for it (none faster than the CLI chosen, or not signed in); off")
-            } else if route == .onDevice, autocompleteMayRun(), services.autocomplete.prewarmDue(at: services.uptime()) {
-                services.converter.prewarmOnDevice()
+                log.notice("autocomplete: not signed in to AllInOneIME; off")
             }
         }
     }
