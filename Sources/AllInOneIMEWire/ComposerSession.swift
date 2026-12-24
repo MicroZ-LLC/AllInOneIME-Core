@@ -9,6 +9,15 @@ public protocol WireHost: AnyObject, Sendable {
     func sessionClosed(_ session: ComposerSession)
     func sessionFocused(_ session: ComposerSession)
     func fieldChanged(in session: ComposerSession)
+    func fieldLeft(in session: ComposerSession)
+    func readClipboardList(id: Int, in session: ComposerSession)
+    func pasteImage(id: String, in session: ComposerSession)
+    func readKeptImage(id: String, paste: Int, in session: ComposerSession)
+    func runsWhatIsTyped(_ session: ComposerSession) -> Bool
+    func usesSelection(_ session: ComposerSession) -> Bool
+    func offersClipboardList(in session: ComposerSession) -> Bool
+    func pressPaste(in session: ComposerSession) -> Bool
+    func pastesWithAnotherKey(_ session: ComposerSession) -> Bool
 }
 
 extension WireHost {
@@ -17,6 +26,17 @@ extension WireHost {
     public func sessionClosed(_ session: ComposerSession) {}
     public func sessionFocused(_ session: ComposerSession) {}
     public func fieldChanged(in session: ComposerSession) {}
+    public func fieldLeft(in session: ComposerSession) {}
+    public func readClipboardList(id: Int, in session: ComposerSession) {}
+    public func pasteImage(id: String, in session: ComposerSession) {}
+    public func readKeptImage(id: String, paste: Int, in session: ComposerSession) {
+        session.feed { $0.pasted(ClipboardContent.none, id: paste) }
+    }
+    public func offersClipboardList(in session: ComposerSession) -> Bool { true }
+    public func pressPaste(in session: ComposerSession) -> Bool { false }
+    public func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { false }
+    public func runsWhatIsTyped(_ session: ComposerSession) -> Bool { ComposerSession.isTerminal(session.field.process) }
+    public func usesSelection(_ session: ComposerSession) -> Bool { true }
 }
 
 public struct WirePeer: Equatable, Sendable {
@@ -59,6 +79,11 @@ public final class ComposerSession: @unchecked Sendable {
     var pushOutputs: ([Output]) -> Void = { _ in }
     let log: @Sendable (String) -> Void
 
+    public var makeClipboardList: ((ComposerSession) -> ClipboardList?)?
+    var clipboardList: ClipboardList?
+    var clipboardNow: String?
+    var pastePassesUntil: TimeInterval = 0
+
     private var panelShown = false
     private var secureNoticeShown = false
     private var alive = true
@@ -77,7 +102,7 @@ public final class ComposerSession: @unchecked Sendable {
         self.field = field
         composer.modifierRoles = .windows
         composer.readSelection = { [unowned self] in
-            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty else { return nil }
+            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty, self.host.usesSelection(self) else { return nil }
             return Composer.Selection(text: context.selText, range: context.selection)
         }
         composer.characterBeforeCaret = { [weak self] in
@@ -95,7 +120,10 @@ public final class ComposerSession: @unchecked Sendable {
             let wasSecure = field.secure
             field = newField
             applyIdentity()
-            if newField.secure, !wasSecure, isFocused, composer.isComposing { outputs = map(composer.passwordFieldTakesOver(), from: .async) }
+            if newField.secure, !wasSecure, isFocused {
+                outputs = clipboardLeft()
+                if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
+            }
             if isFocused { host.fieldChanged(in: self) }
         }
         focusSerial = serial
@@ -110,8 +138,9 @@ public final class ComposerSession: @unchecked Sendable {
 
     func blur() -> [Output] {
         guard isFocused else { return [] }
-        let outputs = map(composer.leaveField(), from: .async) + hidePanel()
+        let outputs = clipboardLeft() + map(composer.leaveField(), from: .async) + hidePanel()
         isFocused = false
+        host.fieldLeft(in: self)
         return outputs
     }
 
@@ -129,8 +158,8 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func endComposition(reason: String) -> [Output] {
-        guard reason == "timeout" else { return map(composer.leaveField(), from: .async) + hidePanel() }
-        return map(composer.appTookMarkedText(), from: .async) + hidePanel()
+        let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
+        return clipboardLeft() + map(effects, from: .async) + hidePanel()
     }
 
     func applied(context: WireContext?) {
@@ -153,7 +182,8 @@ public final class ComposerSession: @unchecked Sendable {
         }
         var gate: [Output] = []
         if field.secure {
-            if composer.isComposing { gate = map(composer.passwordFieldTakesOver(), from: .key) }
+            gate = clipboardLeft()
+            if composer.isComposing { gate += map(composer.passwordFieldTakesOver(), from: .key) }
             if !secureNoticeShown, !key.text.isEmpty {
                 secureNoticeShown = true
                 host.perform(.notice(Self.secureNotice), in: self)
@@ -166,6 +196,9 @@ public final class ComposerSession: @unchecked Sendable {
             gate += map(composer.selectionMoved(), from: .key)
         }
         let event = key.event(modifiers: key.modifiers.subtracting(.sides))
+        let list = clipboardKey(event)
+        gate += list.outputs
+        if let handled = list.handled { return (handled, gate) }
         let response = composer.handleKeyDown(event)
         return (response.handled, gate + map(response.effects, from: .key))
     }
@@ -205,7 +238,10 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     public func choose(row: Int) {
-        feed(from: .click) { $0.pickClicked(row) }
+        enqueue { [self] in
+            guard alive else { return }
+            if !clipboardPicked(row) { run(from: .click) { $0.pickClicked(row) } }
+        }
     }
 
     func map(_ effects: [Composer.Effect], from origin: Origin) -> [Output] {
@@ -213,17 +249,15 @@ public final class ComposerSession: @unchecked Sendable {
         for effect in effects {
             switch effect {
             case .updateMarkedText:
-                if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panel(shown: composer.wantsPanel || composing) }
-            case let .commit(text), let .replaceSelection(text, _):
-                outputs.append(.commit(text: text))
+                if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panelNow() }
+            case let .commit(text), let .replaceSelection(text, _), let .typeOut(text):
+                outputs.append(.commit(text: intoField(text)))
             case let .commitAfterKey(text):
-                outputs.append(.commit(text: text, afterKey: true))
-            case let .typeOut(text):
-                outputs.append(.commit(text: text))
+                outputs.append(.commit(text: intoField(text), afterKey: true))
             case .showPanel:
                 outputs += panel(shown: true)
             case .hidePanel:
-                outputs += panel(shown: composing)
+                outputs += panel(shown: composing || clipboardShown)
             default:
                 if let refusal = refusal(of: effect, from: origin) {
                     outputs += refuse(effect, refusal, from: origin)
@@ -236,6 +270,19 @@ public final class ComposerSession: @unchecked Sendable {
             }
         }
         return outputs
+    }
+
+    func panelNow() -> [Output] { panel(shown: composer.wantsPanel || composing || clipboardShown) }
+
+    func send(_ outputs: [Output]) {
+        guard !outputs.isEmpty, isFocused else { return }
+        pushOutputs(outputs)
+    }
+
+    func whenAlive(_ body: @escaping @Sendable () -> Void) {
+        enqueue { [self] in
+            if alive { body() }
+        }
     }
 
     private func hidePanel() -> [Output] {

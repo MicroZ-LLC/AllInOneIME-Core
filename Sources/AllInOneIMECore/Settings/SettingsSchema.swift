@@ -209,11 +209,11 @@ struct SettingsSchema {
             store.config.suggestionsInsert = value.string.flatMap(SuggestionsInsert.init(rawValue:))
         }
         add(toggle("clipboardHistory", tr("剪贴板历史", "Clipboard history"), UIText.clipboardHistoryHelp(terms: terms),
-                   config.clipboardHistoryOn, platforms: [.mac]), to: &fields) { store.config.clipboardHistory = Self.bool($0) ? nil : false }
+                   config.clipboardHistoryOn, platforms: [.mac, .windows]), to: &fields) { store.config.clipboardHistory = Self.bool($0) ? nil : false }
         if config.clipboardHistoryOn {
             var limit = integer("clipboardHistoryLimit", UIText.clipboardHistoryLimitLabel, value: config.clipboardHistoryKept,
                                 in: Config.clipboardHistoryLimits, step: 1)
-            limit.platforms = [.mac]
+            limit.platforms = [.mac, .windows]
             add(limit, to: &fields) { value in
                 let kept = min(max(Self.int(value), Config.clipboardHistoryLimits.lowerBound), Config.clipboardHistoryLimits.upperBound)
                 store.config.clipboardHistoryLimit = kept == Config.defaultClipboardHistoryLimit ? nil : kept

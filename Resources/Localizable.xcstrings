@@ -26218,6 +26218,194 @@
         }
       }
     },
+    "Ctrl+V again pastes · %@ insert · Esc close" : {
+      "comment" : "Ctrl+V 再按一次直接粘贴 · %@ 放进去 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V erneut fügt direkt ein · %@ einfügen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V otra vez pega · %@ insertar · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V à nouveau pour coller · %@ insérer · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V もう一度押すと貼り付け · %@ 挿入 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 다시 누르면 붙여넣기 · %@ 입력 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V de novo cola · %@ inserir · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 再按一次直接貼上 · %@ 插入 · Esc 關閉"
+          }
+        }
+      }
+    },
+    "Ctrl+V again pastes · %@ insert · type to filter · Esc close" : {
+      "comment" : "Ctrl+V 再按一次直接粘贴 · %@ 放进去 · 打字筛选 · Esc 关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V erneut fügt direkt ein · %@ einfügen · tippen zum Filtern · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V otra vez pega · %@ insertar · escribe para filtrar · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V à nouveau pour coller · %@ insérer · tapez pour filtrer · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V もう一度押すと貼り付け · %@ 挿入 · 入力で絞り込み · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 다시 누르면 붙여넣기 · %@ 입력 · 입력으로 필터링 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V de novo cola · %@ inserir · digite para filtrar · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 再按一次直接貼上 · %@ 插入 · 打字篩選 · Esc 關閉"
+          }
+        }
+      }
+    },
+    "Ctrl+V again pastes as usual · Kept on this PC only; turn it off in Settings → Common" : {
+      "comment" : "Ctrl+V 再按一次直接粘贴 · 只存在这台电脑上，在设置 →「常用」里可以关掉",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V erneut fügt direkt ein · Nur auf diesem PC; ausschalten: Einstellungen → Häufig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V otra vez pega · Solo se guarda en este PC; desactívalo en Ajustes → Frecuentes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V à nouveau pour coller · Reste sur ce PC ; désactivable dans Réglages → Courants"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V もう一度押すと貼り付け · この PC だけに保存（設定 → よく使う項目 でオフ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 다시 누르면 붙여넣기 · 이 PC에만 보관됩니다. 설정 → 자주 쓰는 항목에서 끌 수 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V de novo cola · Guardado só neste PC; desative em Ajustes → Frequentes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 再按一次直接貼上 · 只存在這台電腦上，在設定 →「常用」裡可以關掉"
+          }
+        }
+      }
+    },
+    "Ctrl+V lists the text and images you copied lately to put one back in; press it twice to paste as usual. Kept on this PC only, never what a password manager hides; turning it off deletes it." : {
+      "comment" : "按 Ctrl+V 列出最近复制的文字和图片，选一条放进去；连按两次 Ctrl+V 就是平常的粘贴。只存在这台电脑上，不记密码管理器隐藏的内容；关掉就清空。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V zeigt zuletzt kopierte Texte und Bilder, um etwas davon wieder einzufügen; zweimal gedrückt fügt es wie gewohnt ein. Nur auf diesem PC gespeichert, nie was ein Passwortmanager verbirgt; Ausschalten löscht alles."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V muestra los textos e imágenes copiados hace poco para volver a poner uno; púlsalo dos veces para pegar como siempre. Solo se guarda en este PC, nunca lo que oculta un gestor de contraseñas; al desactivarlo se borra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V liste les textes et images copiés récemment pour en réinsérer un ; appuyez deux fois pour coller comme d’habitude. Gardé sur ce PC seulement, jamais ce qu’un gestionnaire de mots de passe masque ; le désactiver efface tout."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V で最近コピーしたテキストと画像を一覧し、選んで入れます。2回押すといつもどおり貼り付けます。この PC にだけ保存し、パスワードマネージャーが隠すものは保存しません。オフにすると消えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V를 누르면 최근 복사한 텍스트와 이미지가 나와 골라 넣을 수 있고, 두 번 누르면 평소처럼 붙여넣습니다. 이 PC에만 보관하며 암호 관리자가 숨긴 것은 보관하지 않습니다. 끄면 지워집니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V lista os textos e imagens copiados há pouco para inserir um deles; pressione duas vezes para colar como sempre. Guardado só neste PC, nunca o que um gerenciador de senhas oculta; desativar apaga tudo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 Ctrl+V 列出最近複製的文字和圖片，選一則放進去；連按兩次 Ctrl+V 就是平常的貼上。只存在這台電腦上，不記密碼管理程式隱藏的內容；關掉就清空。"
+          }
+        }
+      }
+    },
     "Custom" : {
       "comment" : "自定义",
       "localizations" : {

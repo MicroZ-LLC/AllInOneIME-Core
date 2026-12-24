@@ -132,8 +132,14 @@ extension UIText {
     }
 
     public static func clipboardHistoryHelp(terms: PlatformTerms = Platform.current.terms) -> String {
-        tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
+        if terms.device == .pc { return clipboardHistoryHelpOnPC }
+        return tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
            "\(terms.paste) lists the text and images you copied lately to put one back in; never what a password manager hides.")
+    }
+
+    private static var clipboardHistoryHelpOnPC: String {
+        tr("按 Ctrl+V 列出最近复制的文字和图片，选一条放进去；连按两次 Ctrl+V 就是平常的粘贴。只存在这台电脑上，不记密码管理器隐藏的内容；关掉就清空。",
+           "Ctrl+V lists the text and images you copied lately to put one back in; press it twice to paste as usual. Kept on this PC only, never what a password manager hides; turning it off deletes it.")
     }
 
     public static var clipboardHistoryLimitLabel: String { tr("保留最近几条", "Keep the last") }

@@ -1,0 +1,157 @@
+import AllInOneIMECore
+@testable import AllInOneIMEWire
+import Foundation
+import Testing
+
+struct ComposerClipboardListTests {
+    enum Refusal: CaseIterable { case secureField, untrustedPeer, background, hostSaysNo, settingOff }
+
+    @Test func controlVAsksTheHostAndShowsTheList() {
+        let app = ClipboardApp()
+        #expect(app.controlV() && app.host.asked.count == 1 && !app.session.clipboardShown)
+        app.answer("copied just now")
+        #expect(app.session.clipboardShown && app.host.panelShown && app.outputs == [.panel(shown: true)], "\(app.outputs)")
+        #expect(app.session.clipboardPanel()?.rows.compactMap(\.fullText) == ["copied just now", "gamma", "beta"])
+    }
+
+    @Test(arguments: Refusal.allCases)
+    func whereTheListIsNotOfferedTheKeyGoesToTheApp(refusal: Refusal) {
+        let peer = refusal == .untrustedPeer ? WirePeer(integrity: .low) : .trustedClient
+        let app = ClipboardApp(secure: refusal == .secureField, peer: peer, on: refusal != .settingOff)
+        app.host.foreground = refusal != .background
+        app.host.offers = refusal != .hostSaysNo
+        #expect(!app.controlV() && app.host.asked.isEmpty)
+        #expect(!app.session.clipboardShown && !app.host.panelShown && app.outputs.isEmpty, "\(app.outputs)")
+    }
+
+    @Test(arguments: [(0, true, []), (0, false, ["gamma"]), (1, true, ["beta"])] as [(Int, Bool, [String])], [false, true])
+    func aChosenTextGoesInAndTheClipboardsOwnIsPasted(choice: (row: Int, appPastes: Bool, committed: [String]), byKey: Bool) {
+        let app = ClipboardApp()
+        app.host.takesPaste = choice.appPastes
+        #expect(app.open())
+        if byKey {
+            for _ in 0..<choice.row { app.press(WireKey(vk: 0x28, scan: 0x50, extended: true)) }
+            #expect(app.enter())
+        } else {
+            app.session.choose(row: choice.row)
+        }
+        #expect(app.commits == choice.committed && app.host.pastesPressed == (choice.row == 0 ? 1 : 0), "\(app.outputs)")
+        #expect(!app.session.clipboardShown && !app.host.panelShown && app.outputs.contains(.panel(shown: false)))
+    }
+
+    @Test(arguments: [false, true])
+    func thePasteKeyPressedForTheAppDoesNotOpenTheListAgain(forAnImage: Bool) {
+        let app = ClipboardApp()
+        #expect(app.open())
+        app.session.choose(row: forAnImage ? 2 : 0)
+        if forAnImage { app.session.pasteImageNow() }
+        #expect(app.host.pastesPressed == 1 && !app.controlV() && app.host.asked.count == 1 && !app.session.clipboardShown)
+        #expect(app.controlV() && app.host.asked.count == 2, "the next one is the person's")
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func controlVAgainPastesOnceAndClosesTheList(runsText: Bool, pastesWithItsOwnKey: Bool) {
+        let app = ClipboardApp()
+        (app.host.runsText, app.host.pastesWithItsOwnKey) = (runsText, pastesWithItsOwnKey)
+        #expect(app.open())
+        let handled = app.controlV()
+        #expect(app.host.pastesPressed == (pastesWithItsOwnKey ? 1 : 0) && handled == pastesWithItsOwnKey, "the key itself, or the app's own")
+        #expect(app.commits.isEmpty && !app.session.clipboardShown && !app.host.panelShown)
+    }
+
+    @Test(arguments: [("echo one\necho two", "echo one echo two"), ("echo one\r\n\r\necho two\r\n", "echo one echo two"),
+                      ("echo one\u{2028}echo two", "echo one echo two"), ("make test\n", "make test"), ("make test", "make test")], [0, 1])
+    func whereTypingRunsCommandsATextGoesInAsOneLine(text: (copied: String, line: String), row: Int) {
+        let app = ClipboardApp(row == 0 ? [text.copied, "beta"] : ["gamma", text.copied])
+        app.host.runsText = true
+        #expect(app.open(clipboard: row == 0 ? text.copied : "gamma"))
+        app.session.choose(row: row)
+        #expect(app.commits == [text.line] && app.host.pastesPressed == 0, "\(app.commits)")
+        let elsewhere = ClipboardApp(["gamma", text.copied])
+        #expect(elsewhere.open())
+        elsewhere.session.choose(row: 1)
+        #expect(elsewhere.commits == [text.copied], "\(elsewhere.commits)")
+    }
+
+    @Test(arguments: ["WindowsTerminal.exe", "notepad.exe"],
+          [.commit("ls\nrm notes\n"), .commitAfterKey("ls\nrm notes\n"), .typeOut("ls\nrm notes\n"),
+           .replaceSelection("ls\nrm notes\n", Composer.Selection(text: "x", range: nil))] as [Composer.Effect])
+    func aCommandsResultRunsNothingInATerminal(process: String, effect: Composer.Effect) {
+        let session = ClipboardApp.session(TestHost(), process: process)
+        var pushed: [Output] = []
+        session.pushOutputs = { pushed += $0 }
+        _ = session.focus(serial: 1, field: nil)
+        session.feed { _ in [effect] }
+        let texts = pushed.compactMap { if case let .commit(text, _, _, _) = $0 { text } else { nil } }
+        #expect(texts == [process == "notepad.exe" ? "ls\nrm notes\n" : "ls rm notes"], "\(pushed)")
+    }
+
+    @Test func aChosenImageIsTheHostsToPaste() {
+        let app = ClipboardApp()
+        #expect(app.open())
+        app.session.choose(row: 2)
+        #expect(app.host.images == ["abc123"] && app.host.imagesForCommand.isEmpty && app.commits.isEmpty)
+        #expect(!app.session.clipboardShown && !app.host.panelShown)
+    }
+
+    @Test func aCommandGetsTheChosenImage() throws {
+        let app = ClipboardApp()
+        app.type("@improve ")
+        #expect(app.open())
+        app.session.choose(row: 2)
+        #expect(app.host.images.isEmpty && app.host.imagesForCommand.map(\.id) == ["abc123"] && app.commits.isEmpty)
+        let paste = try #require(app.host.imagesForCommand.first?.paste)
+        app.session.feed { $0.pasted(.image(Data([0x89, 0x50, 0x4E, 0x47])), id: paste) }
+        #expect(app.host.effects.contains { ComposerSession.kind(of: $0) == "recognizeText" }, "\(app.host.effects)")
+    }
+
+    @Test func aCommandGetsTheChosenTextAndControlVAgainPastesIntoIt() {
+        let app = ClipboardApp()
+        app.type("@improve ")
+        #expect(app.open() && app.host.panelShown)
+        app.session.choose(row: 1)
+        #expect(app.session.composer.draft == "@improve beta" && app.commits.isEmpty && app.host.pastesPressed == 0, "\(app.session.composer.draft)")
+        #expect(app.host.panelShown && !app.session.clipboardShown, "the command's own panel is back")
+        #expect(app.open() && app.controlV() && !app.session.clipboardShown)
+        #expect(app.host.effects.contains { ComposerSession.kind(of: $0) == "readClipboard" } && app.host.pastesPressed == 0, "\(app.host.effects)")
+    }
+
+    @Test(arguments: [false, true])
+    func leavingTheFieldClosesTheListAndTellsTheHost(beforeItIsShown: Bool) {
+        let app = ClipboardApp()
+        #expect(beforeItIsShown ? app.controlV() : app.open())
+        let last = app.session.blur()
+        #expect(app.host.fieldsLeft == 1 && !app.session.clipboardShown && !app.host.panelShown)
+        #expect(last == (beforeItIsShown ? [] : [.panel(shown: false)]), "\(last)")
+        let before = app.outputs
+        app.answer("gamma")
+        app.session.choose(row: 0)
+        #expect(!app.session.clipboardShown && !app.host.panelShown && app.outputs == before && app.host.pastesPressed == 0)
+    }
+
+    @Test func aFieldThatTurnsSecureHasNoList() {
+        let app = ClipboardApp()
+        #expect(app.open())
+        app.focus(WireField(app: "win:notepad.exe", process: "notepad.exe", secure: true, scopes: [31], layout: "00000409"))
+        #expect(!app.session.clipboardShown && !app.host.panelShown)
+        app.session.choose(row: 1)
+        #expect(app.commits.isEmpty, "\(app.commits)")
+    }
+
+    @Test(arguments: ["timeout", "terminated"])
+    func aListWhoseCompositionEndedTakesNoKeysUnseen(reason: String) {
+        let app = ClipboardApp()
+        #expect(app.open())
+        _ = app.session.endComposition(reason: reason)
+        let seen = app.host.panelShown
+        #expect(app.session.clipboardShown == seen && app.enter() == seen, "Return is the app's where no list is seen: \(app.outputs)")
+    }
+
+    @Test(arguments: [true, false])
+    func aCommandGetsTheSelectedTextOnlyWhereTheHostUsesIt(used: Bool) {
+        let app = ClipboardApp()
+        app.host.readsSelection = used
+        app.type("@", context: WireContext(sel: [0, 8], before: "", selText: "selected"))
+        #expect(app.session.composer.draft == "@" && app.session.composer.selection?.text == (used ? "selected" : nil))
+    }
+}
