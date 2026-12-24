@@ -22,7 +22,7 @@ struct SettingsSchema {
     var recentApps: [String] = []
     var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
     var hosted: HostedSettings?
-    var (chinesePack, updates): (LanguagePackSettings?, UpdateSettings?)
+    var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?)
     var notesFolder: URL?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
@@ -555,7 +555,7 @@ struct SettingsSchema {
                                   detail: UIText.describe(refused), actions: [SettingsAction.delete])
         }
         add(list, to: &fields)
-        return fields
+        return fields + commandShelfFields()
     }
 
     static func commandSchema(_ terms: PlatformTerms) -> [Field] {

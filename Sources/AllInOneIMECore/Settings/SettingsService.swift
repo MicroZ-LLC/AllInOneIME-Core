@@ -5,12 +5,12 @@ import FoundationNetworking
 
 public final class SettingsService: @unchecked Sendable {
     public let platform: SettingsPlatform
-    private let store: SettingsStore
+    let store: SettingsStore
     private let lock = NSRecursiveLock()
     private var observation: SettingsStore.Observation?
     var revisionValue: UInt64 = 1
     private var tests: [String: SettingsStore.TestStatus] = [:]
-    private var libraryEntries: [PluginIndex.Entry]?
+    var libraryEntries: [PluginIndex.Entry]?
     private var codingEntries: [CodingPackIndex.Entry]?
     public let codingLibrary: CodingPackLibrary
     private var runs: [Run: Running] = [:]
@@ -68,7 +68,7 @@ public final class SettingsService: @unchecked Sendable {
             }
         }
     }
-    private let library: PluginLibrary
+    let library: PluginLibrary
     private let secrets: APIKeys.Keychain?
     private let addedApps = SettingsSchema.AddedApps()
     private let extensionCache = ExtensionCache()
@@ -226,8 +226,8 @@ public final class SettingsService: @unchecked Sendable {
 
     private func performing(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
         if let problem = check(action) { return .failure(problem) }
-        guard Self.takesAWhile(action) else { return now(action) }
-        return await running(action)
+        if let tried = await commandTryOut(action) { return tried }
+        return Self.takesAWhile(action) ? await running(action) : now(action)
     }
 
     private func running(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
@@ -269,7 +269,7 @@ public final class SettingsService: @unchecked Sendable {
     }
 
     private func cancel(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
-        if stop(field: action.field, where: { action.item == nil || $0 == action.item }) { revisionValue += 1 }
+        if stopTrial(action.field) || stop(field: action.field, where: { action.item == nil || $0 == action.item }) { revisionValue += 1 }
         return .success(SettingsActionOutcome())
     }
 
@@ -340,7 +340,7 @@ public final class SettingsService: @unchecked Sendable {
 
     private var language: String { interfaceLanguage(locked { store.config }) }
 
-    private func locked<T>(_ body: () -> T) -> T {
+    func locked<T>(_ body: () -> T) -> T {
         lock.lock()
         defer { lock.unlock() }
         return body()
@@ -687,7 +687,7 @@ public final class SettingsService: @unchecked Sendable {
         if store.config.ai == .provider(.hosted), keySource(.hosted) != .none {
             builder.hosted?.loadOnce { [weak self] in self?.statusesChanged() }
         }
-        builder.addedApps = addedApps
+        (builder.addedApps, builder.commandShelf) = (addedApps, commandShelf)
         builder.extensions = ExtensionStore.load(ExtensionStore.folders(store.config, found: []), cache: extensionCache)
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
         (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (suggestionStatuses(), codingLibrary.store, codingEntries)

@@ -654,7 +654,7 @@ given and sends back what the user did. It opens no sessions.
 | `extensions` | `extensions.folders` (an item per folder), `extensions.installed`: an item per bundle (`bundle:<name>`) or script, its fields `extensions.on.<id>` (its switch; a bundle's commands' too, `<bundle>/<command>`) and a bundle's preferences `extensions.preference.<bundle>.<name>` (a password is a `secret`) |
 | `search` | `search.key` |
 | `notes` | `notes.destination`, `notes.folder`, `notes.notionToken`, `notes.notion` |
-| `commands` | `commands.custom` (the custom commands but those of type `prompt`, which are in `ai.commands`) |
+| `commands` | `commands.custom` (the custom commands but those of type `prompt`, which are in `ai.commands`), `commands.shelf` (only with an engine that sets `SettingsService.commandShelf`, Windows': the Commands page, an item per command, its `value` what the engine and its window agree on) |
 | `advanced` | `configFile` |
 
 - **The Mac's window** lays these settings, and some the document doesn't have (`autocomplete`, `questionContinueIn`,
@@ -732,6 +732,7 @@ given and sends back what the user did. It opens no sessions.
 | `remove` | `plugins.installed` | `item` | removes the plugin |
 | `save` | `commands.custom` | `value` (the command's definition, as `config.json` has it and the field's `schema` describes; `argv` may be the command line as typed), `item` (its name before; none for a new one) | saves it with the command editor's rules: a name taken, an empty prompt … are `badValue` |
 | `delete` | `commands.custom` | `item` | deletes the command |
+| `test` | `commands.shelf`'s items that name it (an engine that draws the Commands page itself) | `item`; `value`: what is typed after the command | runs the plugin once, opening and inserting nothing: what it gives is the `message`. A later one, on any item, stops it, and so does `cancel`; the document doesn't show it as running |
 | `test` | `commands.custom`'s items (the Mac's document) | `item`; `value`: the sample (the text after the command, or the selection), or `{"sample": …, "confirmed": true}` | runs the command once on the sample as the action key would, with its limits, inserting and opening nothing: what it gives (a program's output, a link's address, a snippet's text, the AI's answer) is the `message` ("✓ …") and the item's `detail`; an AI instruction without `confirmed` is answered `confirm`, nothing sent |
 | `add` | `apps.profiles`, `extensions.folders`, `ai.commands` | `value`: the app (its program, "notepad.exe", or its id), the folder's path, a new prompt command's `{"name", "summary", "prompt"}`; or `item`: a deleted preset | an app listed with its own fields (saved once one is set), a folder read for extensions, a prompt command, a preset added back |
 | `restore` | `ai.commands` | `item`: an edited preset (`preset:improve`) | its entry of `presetCommands` removed: the default again |
