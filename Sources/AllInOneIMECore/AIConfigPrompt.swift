@@ -82,7 +82,7 @@ public enum AIConfigPrompt {
     static func system(_ context: Context, compact: Bool, refining: Bool, scope: Scope = .everything) -> String {
         let switchKey = context.config.switchKey == .capsLock ? "Caps Lock" : "Shift"
         var text = """
-            You change the settings of AllInOneIME, an input method on a Mac, as the user describes them. Reply with JSON \
+            You change the settings of AllInOneIME, an input method on a \(Platform.current.terms.computer), as the user describes them. Reply with JSON \
             only, no Markdown and nothing else, in exactly this shape:
             {"changes": [{"key": "<setting>", "value": <JSON value>}], "note": "<optional, one short sentence in the user's language>"}
 
