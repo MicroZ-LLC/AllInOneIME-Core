@@ -25,11 +25,13 @@ extension InputSession {
 
     func followSentText(_ key: KeyEvent, typedBefore: Character?) {
         guard key.isReturn else {
-            lastTyped.caretOffsetRead.sentText = key.movesOrDeletes ? sentTextStillTold() : nil
+            lastTyped.caretOffsetRead.sentText = key.movesOrDeletes || key.isUpOrDown && sentTextIsElsewhere ? sentTextStillTold() : nil
             return
         }
         lastTyped.caretOffsetRead.sentText = sentText(typedBefore: typedBefore)
     }
+
+    private var sentTextIsElsewhere: Bool { (keyContext?.field ?? field).app != lastTyped.caretOffsetRead.sentText?.app }
 
     private func sentTextStillTold() -> SentText? {
         guard let sent = lastTyped.caretOffsetRead.sentText, let context = keyContext else { return nil }
@@ -58,6 +60,8 @@ extension InputSession {
 
 private extension KeyEvent {
     var isReturn: Bool { key == .enter || key == .keypadEnter }
+
+    var isUpOrDown: Bool { key == .arrow(.up) || key == .arrow(.down) }
 
     var movesOrDeletes: Bool {
         switch key {
