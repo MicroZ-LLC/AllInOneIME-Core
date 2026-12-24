@@ -29,6 +29,7 @@ struct AutocompleteField {
     var askedAt: TimeInterval = 0
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
+    var keyAt: TimeInterval = 0
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
@@ -37,6 +38,8 @@ struct AutocompleteField {
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
+    static let stillBeforeRead: TimeInterval = 1
+    static let keyMargin: TimeInterval = 0.05
     var keyOpen = false
     var fastRoute: Autocomplete.Route??
     var routeLookup = 0
@@ -97,7 +100,7 @@ extension InputSession {
 
     func autocompleteBeforeKey(_ event: KeyEvent) -> Bool? {
         if autocomplete.keyOpen { autocomplete.known = nil }
-        autocomplete.keyOpen = true
+        (autocomplete.keyOpen, autocomplete.keyAt) = (true, services.uptime())
         autocomplete.told = autocomplete.active ? autocompleteTextTold() : nil
         guard autocomplete.active || autocomplete.suggestion != nil || autocomplete.taken != nil else { return nil }
         let now = services.uptime()
@@ -240,7 +243,7 @@ extension InputSession {
             return nil
         }
         guard let request = Autocomplete.context(known.text) else { return nil }
-        return services.autocomplete.kept(for: request, in: app)
+        return autocompleteKept(for: request)
     }
 
     func autocompleteSchedulePause() {
@@ -286,11 +289,15 @@ extension InputSession {
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : ($0, now, now) }
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
         let line = text ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
+        guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
+            autocompleteForgetTyped()
+            return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
+        }
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
         guard !readsForAnswer, autocompleteMayRun(),
               let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }
-        if let kept = services.autocomplete.kept(for: request, in: app) {
+        if let kept = autocompleteKept(for: request) {
             autocompleteShow(kept.rest, kept: kept.entry, fromCache: true)
             return
         }
@@ -299,7 +306,7 @@ extension InputSession {
         autocomplete.askedAt = services.uptime()
         services.autocomplete.count { $0.asked += 1 }
         log.notice("autocomplete \(id): asked (\(request.before.count) + \(request.after.count) characters)")
-        tasks.autocomplete(request, app: app, id: id, converter: services.converter)
+        tasks.autocomplete(request, app: app, id: id, converter: services.converter, messages: autocompleteMessagesReader())
     }
 
     func autocompleteAnswered(_ result: Result<Autocomplete.Answer, any Error>, request: Int) {
@@ -329,12 +336,15 @@ extension InputSession {
             }
             let asked = autocomplete.request ?? Autocomplete.Context(before: answer.before)
             let kept = Autocomplete.Cache.Entry(text, for: asked, in: app)
-            guard services.autocomplete.keep(kept) else {
+            guard services.autocomplete.keep(kept, forLater: answer.messages == 0 && !autocompleteTakesMessages()) else {
                 log.notice("autocomplete \(request): the suggestion waved away again")
                 return
             }
             guard autocomplete.suggestion == nil, autocompleteMayRun() else { return }
             let waited = services.uptime() - autocomplete.askedAt
+            guard !autocompleteUserMoved(within: waited) else {
+                return log.notice("autocomplete \(request): a click, a scroll or a key since it was asked; not shown")
+            }
             guard waited <= answer.route.late else {
                 services.autocomplete.count { $0.late += 1 }
                 log.notice("autocomplete \(request): too late (\(Int(waited * 1000)) ms)")

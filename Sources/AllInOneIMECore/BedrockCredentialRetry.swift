@@ -45,12 +45,29 @@ extension ChatClient {
                     } else {
                         resolved = try await loadCredentials(config.awsProfile)
                     }
+                    try Task.checkCancellation()
                 } catch let error as BedrockError where error.isInvalidModel {
                     throw BedrockError.modelNotInRegion(model: modelId, region: region)
                 } catch {
                     throw CredentialMask(resolved.credentials.accessKeyId, resolved.credentials.sessionToken).hiding(error)
                 }
             }
+        }
+    }
+}
+
+extension Converter {
+    func credentialsReady(for fast: FastRoute) async throws -> CredentialLoader {
+        guard !fast.slow, fast.config.provider == .bedrock else { return loadCredentials }
+        let (load, profile) = (loadCredentials, fast.config.awsProfile)
+        let ready = Locked(initialState: Optional(try await load(profile)))
+        return { asked in
+            let kept = asked == profile ? ready.withLock { held in
+                defer { held = nil }
+                return held
+            } : nil
+            if let kept { return kept }
+            return try await load(asked)
         }
     }
 }

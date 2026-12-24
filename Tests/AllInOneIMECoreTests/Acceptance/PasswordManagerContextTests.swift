@@ -178,7 +178,7 @@ fileprivate enum PMContext {
         let host = host(app: app, terminal: terminal, field: field, model: model, page: page)
         keys.press(host)
         let shown = Seen(draft: host.composer.draft, command: host.composer.draftCommand?.name, marked: host.marked,
-                         selection: host.composer.selection?.text, panel: host.panel.map { ProcessWideNames.leftOut(of: $0) }, notice: host.noticeAlone,
+                         selection: host.composer.selection?.text, panel: host.comparablePanel, notice: host.noticeAlone,
                          selectionReads: host.selectionReads.count, requests: [])
         var seen = shown
         seen.requests = requests(host, model, expected: keys.requests)

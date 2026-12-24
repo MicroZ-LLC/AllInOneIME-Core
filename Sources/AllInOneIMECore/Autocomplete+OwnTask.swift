@@ -10,7 +10,7 @@ extension Autocomplete {
     static func thinksAloudInATag(_ raw: String, before: String) -> Bool {
         guard !opens(raw), !before.contains("<") else { return false }
         let text = raw.drop { $0.isWhitespace }
-        guard text.first == "<", !tags.contains(where: text.hasPrefix) else { return false }
+        guard text.first == "<", !tags.contains(where: { text.hasPrefix($0) && !conversationTags.contains($0) }) else { return false }
         return text.dropFirst().first?.isLetter == true
     }
 

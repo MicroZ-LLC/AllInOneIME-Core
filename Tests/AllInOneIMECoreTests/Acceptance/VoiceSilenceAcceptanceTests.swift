@@ -48,7 +48,7 @@ struct VoiceSilenceAcceptanceTests {
                 "silent \(silent.host.platformActions), tapped \(tapped.host.platformActions)")
         #expect(silent.host.composer.voice == tapped.host.composer.voice, "\(silent.host.composer.voice)")
         #expect(silent.host.composer.actsAfterVoice == tapped.host.composer.actsAfterVoice && !silent.host.composer.actsAfterVoice)
-        #expect(silent.host.panel == tapped.host.panel, "the panels differ")
+        #expect(silent.host.comparablePanel == tapped.host.comparablePanel, "the panels differ")
         for (rig, clock) in [(silent, silentClock), (tapped, tappedClock)] {
             clock.advance(1)
             rig.host.send(.voice(.finished("hello world", id: id)))
@@ -191,7 +191,7 @@ extension VoiceSilenceAcceptanceTests {
         #expect(silent.host.composer.voice == escaped.host.composer.voice && silent.host.composer.voice == .off)
         #expect(silent.host.document == escaped.host.document && silent.host.composer.draft == escaped.host.composer.draft,
                 "silent \(silent.host.composer.draft), Esc \(escaped.host.composer.draft)")
-        #expect(silent.host.panel == escaped.host.panel, "the panels differ")
+        #expect(silent.host.comparablePanel == escaped.host.comparablePanel, "the panels differ")
         #expect(silent.noticesAlone(since: start) == escaped.noticesAlone(since: start)
                     && silent.noticesAlone(since: start).isEmpty, "\(silent.noticesAlone(since: start))")
     }

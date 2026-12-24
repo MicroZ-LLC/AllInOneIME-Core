@@ -26,37 +26,6 @@ public enum Autocomplete {
         provider != .apple && provider != .hosted
     }
 
-    public struct Words: Sendable {
-        let words: InterfaceWords
-
-        public init(language: String) { words = InterfaceWords(language: language) }
-
-        public func model(_ config: Config, onDeviceAvailable: @autoclosure () -> Bool = true) -> String {
-            guard case let .cloud(provider) = route(config) else {
-                return words.tr("本机 Apple Intelligence", "Apple Intelligence on this Mac") + (onDeviceAvailable() ? "" : words.tr("，不可用", ", not available"))
-            }
-            let model = (provider == .bedrock ? config.modelId : config.settings(for: provider).model ?? "")
-                .trimmingCharacters(in: .whitespaces)
-            return model.isEmpty ? provider.displayName : provider.displayName + " · " + model
-        }
-
-        public func destination(_ config: Config) -> String? {
-            switch route(config) {
-            case .cloud:
-                let name = model(config)
-                return config.redaction.enabled
-                    ? words.tr("每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 \(name)，先去掉隐藏词",
-                               "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to \(name), hidden words removed")
-                    : words.tr("每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 \(name)",
-                               "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to \(name)")
-            case .onDevice:
-                guard config.provider == .hosted else { return nil }
-                return words.tr("用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快",
-                                "Uses Apple Intelligence; set your own AI provider for faster suggestions")
-            }
-        }
-    }
-
     public static func isOn(in app: String?, config: Config, stopped: Bool) -> Bool {
         if let own = config.profile(for: app)?.autocomplete { return own }
         return config.autocomplete && !stopped && !isCodeEditor(app)
@@ -88,10 +57,12 @@ public enum Autocomplete {
     public struct Context: Equatable, Sendable {
         public var before: String
         public var after: String
+        public var messages: [ChatTranscript.Message]
 
-        public init(before: String, after: String = "") {
+        public init(before: String, after: String = "", messages: [ChatTranscript.Message] = []) {
             self.before = before
             self.after = after
+            self.messages = messages
         }
     }
 
@@ -168,7 +139,7 @@ public enum Autocomplete {
         return line
     }
 
-    static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"]
+    static let tags = [opening, closing, "<after>", "</after>", "<before>", "</before>", "<caret>", "```"] + conversationTags
 
     static func cut(_ text: String) -> String {
         var out = text
@@ -584,11 +555,11 @@ public final class AutocompleteStore: @unchecked Sendable {
     }
 
     @discardableResult
-    public func keep(_ entry: Autocomplete.Cache.Entry) -> Bool {
+    public func keep(_ entry: Autocomplete.Cache.Entry, forLater: Bool = true) -> Bool {
         state.withLock { state in
             guard !state.cache.isRejected(entry.text, for: Autocomplete.Context(before: entry.before, after: entry.after),
                                           in: entry.app) else { return false }
-            state.cache.add(entry)
+            if forLater { state.cache.add(entry) }
             return true
         }
     }
@@ -639,13 +610,15 @@ extension Autocomplete {
         public var route: Route
         public var inputTokens: Int?
         public var outputTokens: Int?
+        public var messages: Int
 
-        public init(text: String?, before: String, route: Route, inputTokens: Int? = nil, outputTokens: Int? = nil) {
+        public init(text: String?, before: String, route: Route, inputTokens: Int? = nil, outputTokens: Int? = nil, messages: Int = 0) {
             self.text = text
             self.before = before
             self.route = route
             self.inputTokens = inputTokens
             self.outputTokens = outputTokens
+            self.messages = messages
         }
     }
 }
@@ -717,8 +690,8 @@ extension Autocomplete {
 }
 
 extension Converter {
-    public func autocomplete(_ context: Autocomplete.Context, app: String?) async throws -> Autocomplete.Answer {
-        let fast = try fastSettings(app: app)
+    public func autocomplete(_ context: Autocomplete.Context, app: String?, asked first: Config? = nil) async throws -> Autocomplete.Answer {
+        let (fast, credentials) = try await autocompleteReady(app: app, asked: first)
         guard !fast.slow else { throw AppleModelError.unavailable(client.apple.availability) }
         var config = fast.config
         let route = Autocomplete.route(config)
@@ -728,15 +701,13 @@ extension Converter {
             config.provider = .apple
         }
         config.timeoutSeconds = Autocomplete.timeout
-        let verdict = Egress.check([context.before, context.after], to: .provider, settings: config.redaction)
-        let (hidden, redaction) = (verdict.sent([context.before, context.after]) ?? ["", ""], verdict.restore)
-        let sent = Autocomplete.Context(before: hidden[0], after: hidden[1])
+        let (sent, redaction) = Autocomplete.outgoing(context, config: config)
         var request = Prompt.autocompleteRequest(sent, app: app, onDevice: route == .onDevice, chinese: config.typedChinese)
         if route != .onDevice { Autocomplete.quick(&request, config: &config) }
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
-        var text = ""
-        var inputTokens: Int?, outputTokens: Int?
-        for try await event in client.stream(body, config: config, loadCredentials: loadCredentials, loadKey: loadKey) {
+        var text = "", inputTokens: Int?, outputTokens: Int?
+        try Task.checkCancellation()
+        for try await event in client.stream(body, config: config, loadCredentials: credentials, loadKey: loadKey) {
             switch event {
             case let .textDelta(delta): text += delta
             case let .textReplaced(whole): text = whole
@@ -746,10 +717,11 @@ extension Converter {
             if Autocomplete.isEnough(text, inForm: route != .onDevice, before: sent.before) { break }
         }
         try Task.checkCancellation()
-        let restored = Autocomplete.trimmed(text, before: sent.before, after: sent.after, onDevice: route == .onDevice).map { redaction?.restore($0) ?? $0 }
+        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before, onDevice: route == .onDevice) { redaction?.restore($0) ?? $0 }
         let shown = restored.flatMap { AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil }
         return Autocomplete.Answer(text: shown, before: context.before, route: route,
-                                   inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens)
+                                   inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,
+                                   messages: sent.messages.count)
     }
 
     public var onDeviceAvailability: AppleModelAvailability { client.apple.availability }

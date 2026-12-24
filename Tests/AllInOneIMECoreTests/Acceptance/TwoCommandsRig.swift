@@ -96,8 +96,8 @@ struct TwoCommandsRig {
     var opensByChord: Bool { rig.world.config.magicChord != nil }
 
     var state: State {
-        State(draft: composer.draft, panel: host.panel, document: host.document, selection: host.selection, phase: composer.phase,
-              requests: rig.requests, notice: host.noticeAlone)
+        State(draft: composer.draft, panel: host.comparablePanel, document: host.document,
+              selection: host.selection, phase: composer.phase, requests: rig.requests, notice: host.noticeAlone)
     }
 
     var hint: String? { if case let .hint(text)? = host.panel?.status { text } else { nil } }

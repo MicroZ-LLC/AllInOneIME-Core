@@ -81,13 +81,13 @@ struct SelectionReadCommandAcceptanceTests {
                 after.host.answerFieldReads()
                 after.type(typed)
                 start.press(after)
-                after.quiet(0.4)
+                after.quietOnceAnswered(0.4)
                 let during = Rig(told: told, selected: false)
                 during.type(typed)
                 start.press(during)
                 during.expectStillReading("\(start) \(typed)")
                 during.host.answerFieldReads()
-                during.quiet(0.4)
+                during.quietOnceAnswered(0.4)
                 #expect(during.state == after.state, "\(start) \(typed): \(during.state) / \(after.state)")
                 if typed == "improve " { #expect(during.requests.isEmpty && during.host.panel?.detail != nil, "the notice: \(during.shown)") }
             }
