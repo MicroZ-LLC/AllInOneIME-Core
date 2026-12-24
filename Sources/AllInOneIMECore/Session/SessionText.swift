@@ -21,7 +21,7 @@ public enum SessionText {
         func shown(_ text: String) -> String { CandidateParser.stripControls(text, removing: true) }
         if result.webURL != nil { return (shown(result.name), t.tr("在浏览器中打开", "open in the browser", key: "openRow.inBrowser")) }
         let folder = abbreviatingHome((result.path as NSString).deletingLastPathComponent)
-        var place = terms.isApp(result.path) ? t.tr("应用", "app")
+        var place = terms.isApp(result.path) || result.path == OneAt.windowsSettingsPath ? t.tr("应用", "app")
             : result.isFolder && !folder.hasSuffix("/") ? folder + "/" : folder
         if result.reveals { place += " · " + revealWord(t, terms: terms) }
         return (shown(InterfaceLanguage.isSimplifiedChinese(language) ? result.chineseName ?? result.name : result.name),

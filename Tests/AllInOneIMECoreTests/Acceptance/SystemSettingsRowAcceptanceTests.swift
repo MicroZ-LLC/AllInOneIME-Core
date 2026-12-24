@@ -3,9 +3,11 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
+@Suite(MacTerms())
 struct SystemSettingsRowAcceptanceTests {
     static let editor = "com.example.editor"
     static let systemID = "com.apple.systempreferences"
+    static var onMac: Bool { Platform.current.terms.device == .mac }
 
     static func app(_ name: String) -> SearchResult {
         var result = SearchResult(name: name, path: "/Applications/\(name).app")
@@ -49,6 +51,7 @@ struct SystemSettingsRowAcceptanceTests {
 
     func isSystemSettings(_ action: OneAt.Action?) -> Bool {
         guard case let .open(result) = action else { return false }
+        guard Self.onMac else { return result.bundleID == nil && result.path == "ms-settings:" }
         return result.bundleID == Self.systemID && result.path.hasSuffix("/System Settings.app")
     }
 
@@ -76,16 +79,10 @@ struct SystemSettingsRowAcceptanceTests {
         #expect(host.composer.oneAtHighlighted == 0, "\(note)", sourceLocation: sourceLocation)
     }
 
-    func expectNoSystemSettings(_ host: FakeHost, first: OneAt.Action, _ note: String,
-                                sourceLocation: SourceLocation = #_sourceLocation) {
-        let rows = host.composer.oneAtRows
-        #expect(rows.first == first, "\(note): \(rows.map(\.id))", sourceLocation: sourceLocation)
-        #expect(!rows.contains(where: isSystemSettings), "\(note): \(rows.map(\.id))", sourceLocation: sourceLocation)
-    }
-
     func expectOnlySystemSettingsOpened(_ host: FakeHost, document: String = "hello\n", _ note: String,
                                         sourceLocation: SourceLocation = #_sourceLocation) {
-        #expect(host.opened.count == 1 && host.opened.first?.hasSuffix("/System Settings.app") == true,
+        let right = Self.onMac ? host.opened.first?.hasSuffix("/System Settings.app") == true : host.opened == ["ms-settings:"]
+        #expect(host.opened.count == 1 && right,
                 "\(note): \(host.opened)", sourceLocation: sourceLocation)
         #expect(host.settingsOpened.isEmpty, "\(note): \(host.settingsOpened)", sourceLocation: sourceLocation)
         expectNothingLeft(host, document: document, note, sourceLocation: sourceLocation)
@@ -124,6 +121,15 @@ struct SystemSettingsRowAcceptanceTests {
         case .click: host.send(.pick(visible))
         case .optionNumber: host.press(Self.optionNumber(visible))
         }
+    }
+
+    func rowsAsRanked(_ typed: String, custom: [String] = [], usage: CommandUsage = CommandUsage(),
+                      instant: [SearchResult] = []) -> [OneAt.Action] {
+        let standIn = Command(name: "settings", kind: .settings, custom: CustomCommand(name: "settings", type: .prompt, prompt: "x"))
+        let host = host(custom: custom, usage: usage, instant: instant)
+        host.composer.commands = host.composer.commands.map { $0 == .settings ? standIn : $0 }
+        host.type("@" + typed)
+        return host.composer.oneAtRows.map { $0 == .command(standIn) ? .command(.settings) : $0 }
     }
 
     @Test func theBareListHasSystemSettingsWhereOurCommandWas() async throws {
@@ -251,6 +257,7 @@ struct SystemSettingsRowAcceptanceTests {
     }
 
     static var systemApp: SearchResult {
+        guard onMac else { return SearchResult(name: "System Settings", path: "ms-settings:") }
         var result = SearchResult(name: "System Settings", path: "/System/Applications/System Settings.app")
         result.bundleID = systemID
         return result
@@ -293,12 +300,8 @@ struct SystemSettingsRowAcceptanceTests {
                                   ("stats used", Self.usage("stats")), ("setup used", Self.usage("setup"))] {
                 for (index, instant) in apps.enumerated() {
                     let note = "\(typed), \(note), apps \(index)"
-                    let before = try Self.onPC {
-                        let host = host(custom: ["setup"], usage: usage, instant: instant)
-                        host.type("@" + typed)
-                        try #require(host.composer.oneAtRows.contains(.command(.settings)), "\(note)")
-                        return host.composer.oneAtRows
-                    }
+                    let before = rowsAsRanked(typed, custom: ["setup"], usage: usage, instant: instant)
+                    try #require(before.contains(.command(.settings)), "\(note)")
                     let host = host(custom: ["setup"], usage: usage, instant: instant)
                     host.type("@" + typed)
                     #expect(ids(host.composer.oneAtRows) == withOneSystemRow(before), "\(note)")
@@ -345,11 +348,7 @@ struct SystemSettingsRowAcceptanceTests {
     func textThatFindsOurCommandButIsNoStartOfASettingsWordLeavesItAsItIs(_ typed: String) async throws {
         try await withInterfaceLanguage("en") {
             for instant in [[], [Self.systemApp]] {
-                let before = Self.onPC {
-                    let host = host(instant: instant)
-                    host.type("@" + typed)
-                    return host.composer.oneAtRows
-                }
+                let before = rowsAsRanked(typed, instant: instant)
                 let host = host(instant: instant)
                 host.type("@" + typed)
                 let rows = host.composer.oneAtRows
@@ -391,24 +390,5 @@ struct SystemSettingsRowAcceptanceTests {
                                              instant: { _ in [app] }))
         #expect(rows.first == .open(app), "\(rows.map(\.id))")
         #expect(!rows.contains(where: isSystemSettings), "\(rows.map(\.id))")
-    }
-
-    @Test func aDeviceThatIsNotAMacKeepsOurCommand() async {
-        await withInterfaceLanguage("en") {
-            Self.onPC {
-                let bare = host()
-                bare.type("@")
-                #expect(bare.composer.oneAtRows == commandsForNothingTyped(bare), "\(bare.composer.oneAtRows.map(\.id))")
-                #expect(bare.composer.oneAtRows.contains(.command(.settings)))
-
-                for typed in ["", "s", "se", "set", "settings"] {
-                    let host = host(usage: Self.usage("settings"))
-                    host.type("@" + typed)
-                    expectNoSystemSettings(host, first: .command(.settings), typed)
-                    host.press(FakeHost.enter)
-                    expectOnlyOurSettingsOpened(host, typed)
-                }
-            }
-        }
     }
 }
