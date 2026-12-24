@@ -9,7 +9,7 @@ import AllInOneIMETestSupport
 struct AutocompleteChatSent {
     let answer: Autocomplete.Answer?
     let requests: [URLRequest]
-    let onDevice: [AppleModelRequest]
+    let otherAIs: [String]
 
     var body: String { RedactionTests.body(requests.last) }
     var path: String { requests.last?.url?.path ?? "" }
@@ -36,7 +36,7 @@ enum AutocompleteChatSend {
         config.openai = ProviderSettings(model: "es-model", baseURL: "https://chat-openai.example/v1")
         config.redaction = RedactionSettings(enabled: hiding, customWords: words)
         config.agentPageContext = true
-        config.autocomplete = true
+        config.autocompleteOnHere()
         config.yourName = yourName
         change(&config)
         return config
@@ -44,18 +44,24 @@ enum AutocompleteChatSend {
 
     static func send(_ context: Autocomplete.Context, config: Config = config(), app: String? = ESRig.chatApp,
                      answer: String = "") async -> AutocompleteChatSent {
-        let stub = StubHTTP()
-        stub.register(host: "chat-anthropic.example", StubURLProtocol.Response(
-            status: 200, headers: ["Content-Type": "text/event-stream"], chunks: [RedactionTests.claudeAnswer(answer)]))
+        let stub = StubHTTP(), others = Locked<[String]>(initialState: [])
+        stub.register(host: CloudAutocomplete.host, CloudAutocomplete.answers(answer))
         let model = ContinuingModel { _ in answer }
         let converter = Converter(
             client: BedrockClient(session: stub.session()), loadConfig: { config },
-            loadCredentials: { _ in
-                AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: "AKIDTEST", secretAccessKey: "secret"), region: nil)
+            loadCredentials: { profile in
+                others.withLock { $0.append("AWS credentials of \(profile)") }
+                return AWSSharedConfig.Resolved(credentials: AWSCredentials(accessKeyId: ESRig.providerKey, secretAccessKey: ESRig.providerKey), region: nil)
             },
-            loadKey: { _, _ in ESRig.providerKey }, loadJargon: { _ in [] }, appleModel: model, hasAWSProfile: { _ in false })
+            loadKey: { provider, _ in
+                if provider == .hosted { return CloudAutocomplete.session }
+                others.withLock { $0.append("the key of \(provider)") }
+                return ESRig.providerKey
+            },
+            loadJargon: { _ in [] }, appleModel: model, hasAWSProfile: { _ in true })
         let result = try? await converter.autocomplete(context, app: app)
-        return AutocompleteChatSent(answer: result, requests: stub.allRequests, onDevice: model.requests)
+        return AutocompleteChatSent(answer: result, requests: stub.allRequests,
+                                    otherAIs: others.withLock { $0 } + model.requests.map { "this Mac's model: \($0.prompt)" })
     }
 
     static func json(_ body: String) -> [String: Any] {

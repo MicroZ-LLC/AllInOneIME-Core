@@ -168,7 +168,7 @@ struct Issue72Tests {
     func autocompleteIsntResetByAFileThatDoesntParse(_ breakage: Breakage) async throws {
         try await withInterfaceLanguage("en") {
             var config = Self.userSettings
-            config.autocomplete = true
+            config.autocompleteOnHere()
             config.learnsEnglishWords = false
             config.provider = .anthropic
             let file = try File(config)

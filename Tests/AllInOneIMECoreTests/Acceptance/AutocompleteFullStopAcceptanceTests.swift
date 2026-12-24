@@ -114,12 +114,7 @@ struct AutocompleteFullStopAcceptanceTests {
 
     @Test(arguments: twoSentences)
     func aShortWordOrANumberAtTheEndOfASentenceStillEndsIt(_ said: Said, _ next: String) async throws {
-        try await Form.expectOnDeviceToo(said.answer + next, said.answer, before: said.before)
-    }
-
-    @Test(arguments: all)
-    func onTheDeviceItComesWholeToo(_ said: Said) async throws {
-        #expect(try await Form.offeredOnDevice(said.answer, before: said.before) == said.answer)
+        try await Form.expectWithTheMarksAndWithout(said.answer + next, said.answer, before: said.before)
     }
 
     @Test(arguments: [Said("那我们就约在", "明天下午三点见。"), Said("这个时间你", "可以吗？"), Said("收到你的消息，", "太好了！"), pauses[0]])

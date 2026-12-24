@@ -11,7 +11,7 @@ struct InlineAnswerSessionTests {
 
     struct Rig {
         var host: FakeHost
-        var model: ContinuingModel
+        var model: CloudModel
         var clock: Uptime
         var store: AutocompleteStore
 
@@ -38,10 +38,10 @@ struct InlineAnswerSessionTests {
         config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         change(&config)
-        let fixed = config, model = ContinuingModel { _ in " and more." }, clock = Uptime(), store = AutocompleteStore()
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+        let fixed = config, model = CloudModel { _ in " and more." }, clock = Uptime(), store = AutocompleteStore()
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         let engine = FakeEngine()
         engine.dictionary.merge(pinyin) { $1 }
         services.levelOne = { .engine(engine) }
@@ -54,6 +54,7 @@ struct InlineAnswerSessionTests {
         let host = FakeHost(services: services)
         host.appTypesKeys = true
         host.readsWhatIsWanted = wantedOnly
+        host.waitsForTheCloud()
         return Rig(host: host, model: model, clock: clock, store: store)
     }
 
@@ -189,9 +190,9 @@ struct InlineAnswerSessionTests {
         }
     }
 
-    @Test func noFasterAINeeded() async {
+    @Test func noYesToTheCloudNeeded() async {
         await withInterfaceLanguage("en") {
-            let r = rig { $0.ai = .cli(.claude) }
+            let r = rig { $0.cloudAutocompleteMac = nil }
             r.start()
             #expect(!r.host.session.autocompleteMayRun())
             r.host.type("3+5=")

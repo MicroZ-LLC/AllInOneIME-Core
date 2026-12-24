@@ -30,7 +30,7 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
             Self.drive(path, rig, sentinel.planted, typed: sentinel.planted)
             let sinks = rig.sinks()
             let sink = ["agent": "terminal", "learnedWords": "learned word", "note": "HTTP \(NotionAPI.host) body"][path.rawValue]
-                ?? "HTTP \(rig.providerHost) body"
+                ?? rig.requestSink(path)
             #expect(sinks.any(sink, holds: sentinel.value), "\(path): an ordinary field's text didn't reach \(sink): \(sinks.entries.map(\.sink))")
         }
     }

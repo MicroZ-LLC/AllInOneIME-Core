@@ -7,7 +7,7 @@ extension SessionTasks {
             do {
                 var context = context, asked: Config?
                 if let messages {
-                    asked = try converter.fastSettings(app: app).config
+                    asked = try converter.autocompleteSettings(app: app).config
                     context.messages = try await Self.lastMessages(messages, id: id)
                 }
                 let answer = try await converter.autocomplete(context, app: app, asked: asked)

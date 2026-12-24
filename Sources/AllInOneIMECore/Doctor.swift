@@ -30,7 +30,7 @@ public enum Doctor {
         case openPrivacy(PrivacyPane)
         case downloadPack(Language)
         case repairConfig([AIConfig.Change])
-        case resaveConfig
+        case resaveConfig, turnOnAutocomplete
         case openKeyField(Provider)
         case copyCommand(String)
         case openAppleIntelligenceSettings
@@ -197,8 +197,8 @@ public enum Doctor {
             let text = AIConfig.Text(language: t.language)
             out.append(Finding(area: .provider, status: .ok, title: t.tr("AI：", "AI: ") + agent.displayName,
                                detail: fast.map { t.tr("要快的用 \(text.provider($0))", "what has to be fast uses \(text.provider($0))") }
-                                   ?? t.tr("没有更快的 AI：续写关闭", "no faster AI: autocomplete is off")))
-            return out
+                                   ?? t.tr("没有更快的 AI：改写、翻译也走它，会慢一些", "no faster AI: rewriting and translating use it too, more slowly")))
+            return out + autocomplete(facts, config, t)
         }
         let name = AIConfig.Text(language: t.language).provider(config.provider)
         let label = t.tr("AI 服务：", "AI provider: ") + name
@@ -247,7 +247,7 @@ public enum Doctor {
                                    fix: fixable ? .openAppleIntelligenceSettings : nil))
             }
         }
-        return out
+        return out + autocomplete(facts, config, t)
     }
 
     static func bedrockProfile(_ facts: Facts, config: Config, label: String, _ t: Words) -> [Finding] {
@@ -299,8 +299,8 @@ public enum Doctor {
                 named(t.tr("@agent 和 @reply 带不上 Chrome 里的网页", "@agent and @reply can't take the Chrome page along")),
                 t.tr("续写的灰字可能超出输入框", "autocomplete's gray text can run past the field's edge"),
                 t.tr("不会从你打的字里学英文词", "English words aren't learned from what you type"),
-                t.tr("少数密码框认不出来：续写可能把你在里面打的字发给 AI 服务，建议也可能出现在里面",
-                     "a few password fields aren't recognized: autocomplete may send what you type in them to your AI provider, and suggestions may show there"),
+                t.tr("少数密码框认不出来：续写可能把你在里面打的字发给 AllInOneIME Cloud，建议也可能出现在里面",
+                     "a few password fields aren't recognized: autocomplete may send what you type in them to AllInOneIME Cloud, and suggestions may show there"),
             ]
             let detail = [t.tr("这些会受影响：", "what doesn't work fully:")] + without.map { "• " + $0 }
                 + [t.tr("如果系统设置 → 隐私与安全性 → 辅助功能里 AllInOneIME 已经打开，先关掉再打开（macOS 可能还留着上一个版本的权限）",
@@ -704,17 +704,16 @@ extension Doctor {
             case .resaveConfig:
                 action(t.tr("去掉 config.json 里重复的语言（别的不动）",
                             "Remove the repeated languages from config.json (nothing else changes)"), .resaveConfig)
-            case .enableInputMethod:
-                action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
-            case let .openPrivacy(pane):
-                action(pane.label(t), .openPrivacy(pane))
+            case .enableInputMethod: action(t.tr("重新启用 AllInOneIME 输入法", "Enable the AllInOneIME input method again"), .enableInputMethod)
+            case let .openPrivacy(pane): action(pane.label(t), .openPrivacy(pane))
             case let .downloadPack(language):
                 action(t.tr("下载\(language.displayName)语言包", "Download the \(language.name(in: t.language)) language pack"),
                        .downloadPack(language))
             case .openAppleIntelligenceSettings:
                 action(t.tr("打开系统设置 → Apple 智能与 Siri", "Open System Settings → Apple Intelligence & Siri"), .openAppleIntelligenceSettings)
-            case .checkForUpdates:
-                action(t.tr("检查更新", "Check for updates"), .checkForUpdates)
+            case .turnOnAutocomplete:
+                rows += [AIConfig.checkAutocomplete(.bool(true), in: working, text: AIConfig.Text(language: env.language))].compactMap { $0 }
+            case .checkForUpdates: action(t.tr("检查更新", "Check for updates"), .checkForUpdates)
             case let .copyCommand(command):
                 action(t.tr("复制命令到剪贴板，在终端里运行：\(command)", "Copy the command to run in Terminal: \(command)"), .copyCommand(command))
             case let .openKeyField(provider):

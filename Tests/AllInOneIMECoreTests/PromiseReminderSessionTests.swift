@@ -20,7 +20,7 @@ struct PromiseReminderSessionTests {
 
     struct Rig {
         var host: FakeHost
-        var model: ContinuingModel
+        var model: CloudModel
         var clock: Uptime
         var store: AutocompleteStore
         var added: Added
@@ -49,10 +49,10 @@ struct PromiseReminderSessionTests {
         config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         change(&config)
-        let fixed = config, model = ContinuingModel { _ in " and more." }, clock = Uptime(), store = AutocompleteStore(), added = Added(fails: fails)
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+        let fixed = config, model = CloudModel { _ in " and more." }, clock = Uptime(), store = AutocompleteStore(), added = Added(fails: fails)
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         services.uptime = { clock.now }
         services.buttonUsedWithin = { _ in false }
         services.pointerUsedWithin = { _ in false }
@@ -66,6 +66,7 @@ struct PromiseReminderSessionTests {
         host.appTypesKeys = true
         host.readsWhatIsWanted = wantedOnly
         host.document = document
+        host.waitsForTheCloud()
         host.focus()
         return Rig(host: host, model: model, clock: clock, store: store, added: added)
     }
@@ -180,13 +181,13 @@ struct PromiseReminderSessionTests {
         }
     }
 
-    @Test func noFasterAINeeded() async {
+    @Test func noYesToTheCloudNeeded() async {
         await inEnglish {
-            let r = rig { $0.ai = .cli(.claude) }
+            let r = rig { $0.cloudAutocompleteMac = nil }
             #expect(!r.host.session.autocompleteMayRun())
             r.write(Self.sentence)
             #expect(r.host.offer != nil)
-            let part = rig("I'll send you the quote ", wantedOnly: true) { $0.ai = .cli(.claude) }
+            let part = rig("I'll send you the quote ", wantedOnly: true) { $0.cloudAutocompleteMac = nil }
             part.write("to check tomorrow")
             #expect(part.host.offer != nil, "the field's own text counts")
         }

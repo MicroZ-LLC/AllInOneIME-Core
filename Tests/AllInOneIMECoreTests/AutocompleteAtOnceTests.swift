@@ -12,21 +12,21 @@ struct AutocompleteAtOnceTests {
     static let backspace = KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}")
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
 
-    func field(pointer: Pointer = Pointer()) -> (host: FakeHost, model: ContinuingModel, clock: Uptime) {
+    func field(pointer: Pointer = Pointer()) -> (host: FakeHost, model: CloudModel, clock: Uptime) {
         var config = Config.default
         config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         let fixed = config
-        let model = ContinuingModel { prompt in
+        let model = CloudModel { prompt in
             let before = prompt.components(separatedBy: "</before>")[0].replacingOccurrences(of: "<before>", with: "")
             let sentence = "See you tomorrow at noon."
             return before.hasPrefix("See you") ? String(sentence.dropFirst(before.count)) : " and more."
         }
         let clock = Uptime()
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         let engine = FakeEngine()
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
@@ -34,6 +34,7 @@ struct AutocompleteAtOnceTests {
         services.pointerUsedWithin = { _ in pointer.used }
         let host = FakeHost(services: services)
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
         return (host, model, clock)
     }
