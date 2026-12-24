@@ -4,6 +4,7 @@ public struct SentText: Equatable, Sendable {
     static let latestTyped = 8
     var app: String?
     var last: Set<Character>
+    var typed: Character?
     var at: Int
 
     func isStillTold(_ told: Character?, at caret: Range<Int>?, in app: String?) -> Bool {
@@ -34,7 +35,8 @@ extension InputSession {
         guard (context.field ?? field).app == sent.app else { return sent }
         guard case let .text(before) = context.beforeCaret, let last = before.last, let caret = context.selectedRange,
               tellsSentText(last, in: context) else { return nil }
-        return SentText(app: sent.app, last: [last], at: caret.lowerBound)
+        guard last == sent.typed ?? last else { return sent }
+        return SentText(app: sent.app, last: [last], typed: last, at: caret.lowerBound)
     }
 
     private func sentText(typedBefore: Character?) -> SentText? {
@@ -43,7 +45,7 @@ extension InputSession {
         let told: Character? = if case let .text(before) = context.beforeCaret { before.last } else { nil }
         let last = Set([typedBefore, told].compactMap { $0 }.filter { !Composer.opensList(after: $0) })
         guard services.emptiedUnseen(app), !last.isEmpty else { return nil }
-        return SentText(app: app, last: last, at: caret.lowerBound)
+        return SentText(app: app, last: last, typed: typedBefore, at: caret.lowerBound)
     }
 
     func tellsSentText(_ told: Character?, in context: FieldContext) -> Bool {
