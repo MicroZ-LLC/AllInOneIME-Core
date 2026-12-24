@@ -30,7 +30,7 @@ public enum ICloudSync {
     public static let neverSynced: Set<String> = [
         "extensionSources", "extensionFolders", "hiddenExtensionFolders", "findRaycastScripts", "disabledExtensions",
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
-        "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName", "autocomplete",
+        "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName", "autocomplete", "cloudAutocompleteMac",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
         "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles", "magicChord",
     ]
@@ -598,7 +598,7 @@ public enum ICloudSync {
                 continue
             }
             if key == commandsKey { next.unconfirmedCommands = next.unconfirmed(after: current) }
-            current = next
+            current = next.keepingCloudAutocomplete(from: current)
             applied.append(key)
         }
         if applied.contains(englishWordsKey) || applied.contains(addedEnglishWordsKey) {

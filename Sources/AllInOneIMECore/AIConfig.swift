@@ -264,6 +264,7 @@ public enum AIConfig {
         for edit in edits {
             let before = inverse(of: edit, in: config)
             applyOne(edit, to: &config)
+            agree(to: edit, in: &config)
             out.append((before, inverse(of: edit, in: config)))
         }
         return out.reversed()
@@ -297,7 +298,7 @@ public enum AIConfig {
         case let .model(provider, model): setModel(model, of: provider, in: &config)
         case let .baseURL(url): config.openai.baseURL = url
         case let .iCloudSync(on): config.iCloudSync.enabled = on
-        case let .autocomplete(on): config.autocomplete = on
+        case let .autocomplete(on): (config.autocomplete, config.cloudAutocompleteMac) = (on, nil)
         }
     }
 
@@ -323,7 +324,7 @@ public enum AIConfig {
         case let .model(provider, _): return .model(provider, storedModel(of: provider, in: config))
         case .baseURL: return .baseURL(config.openai.baseURL)
         case .iCloudSync: return .iCloudSync(config.iCloudSync.enabled)
-        case .autocomplete: return .autocomplete(config.autocomplete)
+        case let .autocomplete(on): return .autocomplete(on ? config.autocompleteAgreed : config.autocomplete)
         }
     }
 

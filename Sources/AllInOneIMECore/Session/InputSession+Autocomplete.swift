@@ -319,7 +319,7 @@ extension InputSession {
             let messages = AutocompleteMessages(language: UIText.language)
             if case AppleModelError.unavailable = error {
                 if services.autocomplete.once("unavailable") { say(messages.unavailable(UIText.describe(error)), long: true) }
-            } else if case let .cloud(provider) = autocompleteRoute(services.loadSettings()), !autocomplete.failureSaid {
+            } else if case let .cloud(provider) = autocompleteRoute(services.loadSettings()), provider != .hosted, !autocomplete.failureSaid {
                 autocomplete.failureSaid = true
                 say(messages.noAnswer(from: provider.displayName, UIText.describe(error)), long: true)
             }

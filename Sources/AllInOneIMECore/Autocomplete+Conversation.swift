@@ -143,9 +143,9 @@ extension Autocomplete {
 
 extension Converter {
     func autocompleteReady(app: String?, asked first: Config?) async throws -> (fast: FastRoute, credentials: CredentialLoader) {
-        let asked = try fastSettings(app: app)
+        let asked = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, first ?? asked.config, now: asked.config)
-        let credentials = try await credentialsReady(for: asked), fast = try fastSettings(app: app)
+        let credentials = try await credentialsReady(for: asked), fast = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, asked.config, now: fast.config)
         return (fast, credentials)
     }

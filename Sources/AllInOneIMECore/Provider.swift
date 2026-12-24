@@ -160,7 +160,7 @@ public struct ChatClient: Sendable {
     public typealias CredentialLoader = @Sendable (_ profile: String) async throws -> AWSSharedConfig.Resolved
     public typealias KeyLoader = @Sendable (_ provider: Provider, _ host: String) throws -> String?
 
-    public func stream(_ body: ConverseRequest, config: Config, loadCredentials: @escaping CredentialLoader,
+    public func stream(_ body: ConverseRequest, config: Config, hostedPath: HostedService.Path = .chat, loadCredentials: @escaping CredentialLoader,
                        loadKey: KeyLoader) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         do {
             switch config.provider {
@@ -177,7 +177,7 @@ public struct ChatClient: Sendable {
                 }
                 let maxTokens = body.inferenceConfig.maxTokens ?? config.maxTokens
                 let request = try HTTPProviders.makeRequest(body, provider: provider, settings: settings, key: key,
-                                                            maxTokens: maxTokens, timeout: config.timeoutSeconds)
+                                                            maxTokens: maxTokens, timeout: config.timeoutSeconds, hostedPath: hostedPath)
                 let warmth = bedrock.warmth
                 warmth.sending(to: request.url)
                 let (session, streaming) = (session, bedrock.streaming)

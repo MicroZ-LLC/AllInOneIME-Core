@@ -230,10 +230,10 @@ extension Config {
 }
 
 extension AIChoice {
-    public static func fallbackNote(_ fast: Provider?) -> String {
-        let note: String
-        if fast == .hosted {
-            let name = AIChoice.provider(.hosted).name
+    public static func fallbackNote(_ fast: Provider?, autocomplete reason: Autocomplete.Reason? = nil) -> String {
+        var note: String
+        if let fast, reason == .signIn || reason == .turnOnAgain {
+            let name = AIChoice.provider(fast).name
             note = tr("改写、翻译这些要快的，自动用「\(name)」。", "What has to be fast (rewriting, translating) uses \(name).")
         } else if let fast {
             let name = AIChoice.provider(fast).name
@@ -242,6 +242,11 @@ extension AIChoice {
         } else {
             note = tr("没有更快的 AI：续写关闭，改写、翻译也走 CLI，会慢一些。",
                       "With no faster AI, autocomplete is off, and rewriting and translating go to the CLI too, more slowly.")
+        }
+        if let reason, reason != .noFasterAI {
+            let text = AIConfig.Text(language: UIText.language)
+            note += " " + text.autocompleteLabel + text.tr("：", ": ") + Autocomplete.Words(language: UIText.language).reason(reason)
+                + text.tr("。", ". ").trimmingCharacters(in: .whitespaces)
         }
         return UIText.triggered(note)
     }

@@ -17865,6 +17865,53 @@
         }
       }
     },
+    "Autocomplete now uses AllInOneIME Cloud; turn it on again" : {
+      "comment" : "续写现在用 AllInOneIME Cloud，请重新打开",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autovervollständigen nutzt jetzt AllInOneIME Cloud; schalte es wieder ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autocompletar ahora usa AllInOneIME Cloud; vuelve a activarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La complétion automatique utilise désormais AllInOneIME Cloud ; réactivez-la"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オートコンプリートはAllInOneIME Cloudを使うようになりました。もう一度オンにしてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 완성은 이제 AllInOneIME Cloud를 사용합니다. 다시 켜세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O autocompletar agora usa o AllInOneIME Cloud; ative-o de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "續寫現在使用 AllInOneIME Cloud，請重新開啟"
+          }
+        }
+      }
+    },
     "Autocomplete stopped in %@" : {
       "comment" : "续写在「%@」里停下了",
       "localizations" : {
@@ -57892,6 +57939,53 @@
         }
       }
     },
+    "Sign in to AllInOneIME to use it" : {
+      "comment" : "登录 AllInOneIME 后才能用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich bei AllInOneIME an, um es zu nutzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en AllInOneIME para usarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous à AllInOneIME pour l’utiliser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使うにはAllInOneIMEにサインインしてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용하려면 AllInOneIME에 로그인하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie sessão no AllInOneIME para usar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入 AllInOneIME 後才能使用"
+          }
+        }
+      }
+    },
     "signed in" : {
       "comment" : "已登录",
       "localizations" : {
@@ -68505,6 +68599,53 @@
         }
       }
     },
+    "Today's suggestions are used up" : {
+      "comment" : "今天的续写次数用完了",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Vorschläge für heute sind aufgebraucht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las sugerencias de hoy se han agotado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les suggestions du jour sont épuisées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日の候補は使い切りました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘의 제안을 모두 사용했습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As sugestões de hoje acabaram"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的續寫次數用完了"
+          }
+        }
+      }
+    },
     "Token" : {
       "comment" : "令牌",
       "localizations" : {
@@ -71816,6 +71957,7 @@
     },
     "Uses Apple Intelligence; set your own AI provider for faster suggestions" : {
       "comment" : "用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -73000,6 +73142,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 上還不能切到程式碼輸入：這裡的設定先儲存著。"
+          }
+        }
+      }
+    },
+    "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)" : {
+      "comment" : "选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit einer CLI und ohne schnellere KI läuft Autovervollständigen nicht (Einstellungen → KI)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con una CLI elegida y sin una IA más rápida, autocompletar no funciona (Ajustes → IA)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec une CLI choisie et sans IA plus rapide, la complétion automatique ne fonctionne pas (Réglages → IA)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLIを選んでいて、より速いAIがないときは、オートコンプリートは動きません（設定 → AI）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CLI를 골랐고 더 빠른 AI가 없으면 자동 완성은 작동하지 않습니다(설정 → AI)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com uma CLI escolhida e sem IA mais rápida, o autocompletar não funciona (Ajustes → IA)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選了 CLI、又沒有更快的 AI 時，續寫不會執行（設定 →「AI」）"
           }
         }
       }

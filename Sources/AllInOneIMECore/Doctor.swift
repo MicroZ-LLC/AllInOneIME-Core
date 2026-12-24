@@ -198,7 +198,7 @@ public enum Doctor {
             out.append(Finding(area: .provider, status: .ok, title: t.tr("AI：", "AI: ") + agent.displayName,
                                detail: fast.map { t.tr("要快的用 \(text.provider($0))", "what has to be fast uses \(text.provider($0))") }
                                    ?? t.tr("没有更快的 AI：续写关闭", "no faster AI: autocomplete is off")))
-            return out
+            return out + autocomplete(facts, config, t)
         }
         let name = AIConfig.Text(language: t.language).provider(config.provider)
         let label = t.tr("AI 服务：", "AI provider: ") + name
@@ -247,7 +247,7 @@ public enum Doctor {
                                    fix: fixable ? .openAppleIntelligenceSettings : nil))
             }
         }
-        return out
+        return out + autocomplete(facts, config, t)
     }
 
     static func bedrockProfile(_ facts: Facts, config: Config, label: String, _ t: Words) -> [Finding] {

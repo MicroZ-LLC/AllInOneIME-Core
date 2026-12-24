@@ -10,6 +10,7 @@ extension Autocomplete {
             guard case let .cloud(provider) = route(config) else {
                 return words.tr("本机 Apple Intelligence", "Apple Intelligence on this Mac") + (onDeviceAvailable() ? "" : words.tr("，不可用", ", not available"))
             }
+            if provider == .hosted { return provider.displayName }
             let model = (provider == .bedrock ? config.modelId : config.settings(for: provider).model ?? "")
                 .trimmingCharacters(in: .whitespaces)
             return model.isEmpty ? provider.displayName : provider.displayName + " · " + model
@@ -34,15 +35,43 @@ extension Autocomplete {
                 if config.redaction.enabled { lines.append(words.tr("隐藏词会先去掉", "Hidden words are removed first")) }
                 return lines
             case .onDevice:
-                guard config.provider == .hosted else { return [] }
-                return [words.tr("用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快",
-                                 "Uses Apple Intelligence; set your own AI provider for faster suggestions")]
+                return []
+            }
+        }
+
+        public func reason(_ reason: Reason) -> String {
+            switch reason {
+            case .noFasterAI:
+                return words.tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
+                                "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)")
+            case .signIn:
+                return words.tr("登录 AllInOneIME 后才能用", "Sign in to AllInOneIME to use it")
+            case .turnOnAgain:
+                return words.tr("续写现在用 AllInOneIME Cloud，请重新打开", "Autocomplete now uses AllInOneIME Cloud; turn it on again")
+            case .usedUp:
+                return words.tr("今天的续写次数用完了", "Today's suggestions are used up")
             }
         }
     }
 }
 
 extension AIConfig {
+    static func checkAutocomplete(_ value: JSONValue, in config: Config, text: Text) -> Row? {
+        let (label, path) = (text.autocompleteLabel, Key.autocomplete.path)
+        guard case let .bool(on) = value else { return Row(key: path, label: label, status: .refused(text.notValid)) }
+        guard on ? !config.autocompleteAgreed : config.autocomplete else { return nil }
+        let destination = on ? Autocomplete.Words(language: text.language).destination(config) : nil
+        return Row(key: path, label: label, old: text.onOff(!on),
+                   new: text.onOff(on) + (destination.map { text.tr("。", ". ") + $0 } ?? ""), status: .change, edit: .autocomplete(on))
+    }
+
+    static func agree(to edit: Edit, in config: inout Config) {
+        switch edit {
+        case .autocomplete(true), .provider(.hosted): if config.autocomplete { config.turnAutocomplete(true) }
+        default: break
+        }
+    }
+
     static func autocompleteNote(with provider: Provider, in config: Config, text: Text) -> String {
         guard config.autocomplete else { return "" }
         var next = config
