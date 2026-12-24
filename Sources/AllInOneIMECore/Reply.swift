@@ -269,10 +269,8 @@ extension Prompt {
 
     public static func replyMessageWithLayers(_ message: PromptText, page: PageContext) -> PromptText {
         var out = message
-        let latest = page.latestMail()
-        if let names = yourNameWithLayers(latest.yourName, asReply: true) { out.append(PromptText("\n").appending(names)) }
-        if latest.isYours != false { out.text += "\n" + (latest.isYours == nil ? replyToLatest(in: "page") : replyFollowUp(in: "page")) }
-        out.text += "\n<page>\n"
+        if let names = yourNameWithLayers(page.yourName, asReply: true) { out.append(PromptText("\n").appending(names)) }
+        out.text += "\n" + replyToLatest(in: "page") + "\n<page>\n"
         out.append(page.layersWithRanges(separator: "\n"))
         out.text += "\n</page>"
         return out

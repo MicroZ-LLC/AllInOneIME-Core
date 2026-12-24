@@ -168,12 +168,7 @@ extension Composer {
         if case let .front(.ready(read))? = attachment {
             (context.yourName, context.followUp) = (read.yourName, read.latestIsYours)
             context.windowIsConversation = read.isConversation
-            if case var .page(page) = read.source {
-                page.yourName = read.yourName
-                let latest = page.latestMail()
-                (context.yourName, context.followUp) = (latest.yourName, latest.isYours == true)
-                context.asksWhoWroteLatest = latest.isYours == nil
-            }
+            if case .page = read.source { context.asksWhoWroteLatest = !read.latestIsYours }
         }
         if let screen { context.followUp = screen.transcript.latestIsYours }
         if context.isEmpty, !(pageContextApplies() && !replyState.frontRefused) { return .consumed([.notice(messages.reply.hint)]) }
