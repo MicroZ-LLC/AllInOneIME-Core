@@ -59,17 +59,33 @@ struct CloudAutocompleteRequestAcceptanceTests {
         #expect(sent.body.contains("[ITEM_1]") && sent.body.contains("[EMAIL_1]"))
     }
 
-    @Test func r5_theLargestRequestFitsWhatTheServiceTakes() async throws {
-        let long = String(repeating: "word and ", count: 200)
-        let messages = (0..<4).map { ChatTranscript.Message(speaker: .unknown, text: "Alex Chen 10:0\($0) AM " + String(long.prefix(680))) }
-        let context = Autocomplete.Context(before: "zoe@example.org " + String(long.prefix(1484)), after: "\n" + String(long.prefix(198)),
+    struct Large: Sendable, CustomTestStringConvertible {
+        var testDescription: String
+        var text: String
+        var message: String
+        var count = 1
+    }
+
+    static let largest = [
+        Large(testDescription: "words", text: "word and ", message: String(repeating: "word and ", count: 78)),
+        Large(testDescription: "Chinese", text: "我们明天", message: String(repeating: "我们明天", count: 175)),
+        Large(testDescription: "emoji", text: "😀 ok ", message: String(repeating: "😀 ok ", count: 140)),
+        Large(testDescription: "markup in the messages", text: "word and ", message: String(repeating: "<b> & </b> ", count: 63)),
+        Large(testDescription: "nothing but signs in the messages", text: "word and ", message: String(repeating: "&", count: 700)),
+        Large(testDescription: "many short messages", text: "word and ", message: "ok", count: 233),
+    ]
+
+    @Test(arguments: largest, [ESRig.chatApp, "com.apple.mail"])
+    func r5_theLargestRequestFitsWhatTheServiceTakes(_ item: Large, app: String) async throws {
+        let long = String(repeating: item.text, count: 400)
+        let messages = (0..<item.count).map { _ in ChatTranscript.Message(speaker: .them, text: item.message) }
+        let context = Autocomplete.Context(before: "zoe@example.org " + String(long.prefix(1484)), after: "\n" + String(long.prefix(199)),
                                            messages: messages)
-        for (before, app) in [(context, ESRig.chatApp), (context, "com.apple.mail")] {
-            let sent = try await Self.send(before, app: app) { $0.redaction = RedactionSettings(enabled: true, customWords: ["Zorquil"]) }
-            let characters = CloudAutocomplete.texts(AutocompleteChatSend.json(sent.body)).reduce(0) { $0 + $1.utf16.count }
-            #expect(characters <= 4000, "\(app): \(characters) characters; the service refuses more than 4,000")
-            #expect(sent.body.contains("word"), "the caret's text goes along")
-        }
+        #expect(context.before.count == Autocomplete.beforeLimit && context.after.count == Autocomplete.afterLimit, "the premise")
+        let sent = try await Self.send(context, app: app) { $0.redaction = RedactionSettings(enabled: true, customWords: ["Zorquil"]) }
+        let characters = CloudAutocomplete.texts(AutocompleteChatSend.json(sent.body)).reduce(0) { $0 + $1.utf16.count }
+        #expect(characters <= 8000, "\(characters) characters; the service refuses more than 8,000")
+        #expect(sent.body.contains("<before>") && sent.body.contains("<conversation>") && sent.body.contains("[EMAIL_1]"), "\(sent.body)")
     }
 
     @Test func r5_inAChatTheLastMessagesGoAlong() async {

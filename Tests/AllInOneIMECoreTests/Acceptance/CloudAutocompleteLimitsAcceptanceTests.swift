@@ -90,7 +90,7 @@ struct CloudAutocompleteLimitsAcceptanceTests {
         }
     }
 
-    @Test(arguments: [404, 500, 502, 503])
+    @Test(arguments: [400, 404, 429, 500, 502, 503])
     func r6_whileTheServiceHasTroubleItWaitsAMinute(_ status: Int) async {
         await withInterfaceLanguage("en") {
             CloudAutocomplete.onMac {
@@ -108,7 +108,7 @@ struct CloudAutocompleteLimitsAcceptanceTests {
         }
     }
 
-    @Test(arguments: [400, 408, 429])
+    @Test(arguments: [403, 408, 413])
     func r6_noOtherRefusalIsSaidWhileTheUserTypes(_ status: Int) async {
         await withInterfaceLanguage("en") {
             CloudAutocomplete.onMac {
