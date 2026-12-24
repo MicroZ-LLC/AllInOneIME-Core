@@ -30,9 +30,8 @@ public enum Doctor {
         case openPrivacy(PrivacyPane)
         case downloadPack(Language)
         case repairConfig([AIConfig.Change])
-        case resaveConfig
+        case resaveConfig, turnOnAutocomplete
         case openKeyField(Provider)
-        case turnOnAutocomplete
         case copyCommand(String)
         case openAppleIntelligenceSettings
         case checkForUpdates
