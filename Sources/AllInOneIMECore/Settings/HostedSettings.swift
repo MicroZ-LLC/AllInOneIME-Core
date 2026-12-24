@@ -42,8 +42,8 @@ public final class HostedSettings: Sendable {
             state.withLock { $0 = State(account: account) }
             return nil
         } catch {
-            let text = UIText.describe(error)
-            state.withLock { ($0.error, $0.loading) = (text, false) }
+            let (text, stopped) = (UIText.describe(error), Task.isCancelled)
+            state.withLock { ($0.error, $0.loading) = (stopped ? $0.error : text, false) }
             return text
         }
     }

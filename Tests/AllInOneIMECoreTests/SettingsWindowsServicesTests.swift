@@ -89,6 +89,99 @@ struct SettingsHostedTests {
     }
 }
 
+final class HostedServerStub: URLProtocol, @unchecked Sendable {
+    enum Reply: Sendable { case waits, fails, answers }
+
+    static let state = Locked<(reply: Reply, asked: Int)>(initialState: (.waits, 0))
+    static var asked: Int { state.withLock { $0.asked } }
+
+    static func session(_ reply: Reply) -> URLSession {
+        state.withLock { $0 = (reply, 0) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [HostedServerStub.self]
+        return URLSession(configuration: configuration)
+    }
+
+    static func now(_ reply: Reply) { state.withLock { $0.reply = reply } }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let reply = Self.state.withLock { state -> Reply in
+            state.asked += 1
+            return state.reply
+        }
+        guard reply != .waits else { return }
+        guard reply == .answers, let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [:]) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(#"{"freeLimit": 200, "freeRemaining": 149, "credits": 0, "plan": "free"}"#.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+@Suite(.serialized, MemorySecrets())
+struct SettingsHostedRefreshTests {
+    func signedIn(_ session: URLSession) async throws -> (SettingsRig, HostedSettings) {
+        let rig = try HostedRig()
+        try #require(await rig.settings.perform("hosted.account", "signIn") == nil)
+        let hosted = HostedSettings(browser: { _, _ in throw URLError(.cancelled) }, open: { _ in }, session: session)
+        rig.settings.service.hosted = hosted
+        return (rig.settings, hosted)
+    }
+
+    func eventually(_ holds: () -> Bool) async throws -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while !holds() {
+            guard Date() < deadline else { return false }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return true
+    }
+
+    @Test func aCancelledRefreshLeavesNoErrorAndTheNextLookLoadsTheAccount() async throws {
+        let session = HostedServerStub.session(.waits)
+        defer { session.invalidateAndCancel() }
+        let (rig, hosted) = try await signedIn(session)
+        _ = rig.service.document()
+        try #require(try await eventually { HostedServerStub.asked == 1 })
+        let run = Task { await rig.perform("hosted.usage", "refresh") }
+        try #require(try await eventually { HostedServerStub.asked == 2 })
+        #expect(hosted.shown.loading)
+        #expect(SettingsRig.problem(rig.service.performNow(SettingsAction(field: "hosted.usage", name: "cancel"))) == nil)
+        #expect(await run.value?.code == .cancelled)
+        #expect(try await eventually { !hosted.shown.loading })
+        #expect(hosted.shown.error == nil && hosted.shown.account == nil)
+        HostedServerStub.now(.answers)
+        #expect(rig.field("hosted.usage")?.status == nil)
+        #expect(try await eventually { rig.field("hosted.usage")?.help?.contains("149") == true })
+        #expect(HostedServerStub.asked == 3 && rig.field("hosted.usage")?.status == nil)
+    }
+
+    @Test func aFailedRefreshShowsItsErrorAndACancelledOneKeepsIt() async throws {
+        let session = HostedServerStub.session(.fails)
+        defer { session.invalidateAndCancel() }
+        let (rig, hosted) = try await signedIn(session)
+        let problem = try #require(await rig.perform("hosted.usage", "refresh"))
+        #expect(problem.code == .failed && !problem.message.isEmpty)
+        #expect(try await eventually { !hosted.shown.loading && HostedServerStub.asked == 2 })
+        #expect(rig.field("hosted.usage")?.status == problem.message)
+        HostedServerStub.now(.waits)
+        try APIKeys.save("a.session.token", for: .hosted)
+        let refresh = Task { await hosted.refresh() }
+        try #require(try await eventually { HostedServerStub.asked == 3 })
+        refresh.cancel()
+        _ = await refresh.value
+        #expect(!hosted.shown.loading && rig.field("hosted.usage")?.status == problem.message)
+    }
+}
+
 enum NoAWSFiles {
     static let environment: [String: String] = {
         let none = TestScratch.temporary("no-aws-\(UUID().uuidString)").path
