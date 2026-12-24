@@ -48,6 +48,7 @@ enum EmptiedUnseen {
         static let kinds: [Way] = [.enter, .click, .focus]
 
         var testDescription: String { rawValue }
+        var isReturn: Bool { key != nil }
 
         var key: KeyEvent? {
             switch self {
@@ -140,6 +141,12 @@ enum EmptiedUnseen {
 
     static func opened(_ typist: Typist, over text: String) -> Bool {
         typist.listOpen && typist.host.document == text
+    }
+
+    static func expect(opens: Bool, _ typist: Typist, _ trigger: String, _ input: Language = .english, over text: String,
+                       _ said: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(opens ? opened(typist, over: text) : typedItself(typist, trigger, input, after: text),
+                "\(said), \(trigger), the list wanted \(opens): \(typist.state)", sourceLocation: sourceLocation)
     }
 
     static func typedItself(_ typist: Typist, _ trigger: String, _ input: Language = .english, after text: String) -> Bool {

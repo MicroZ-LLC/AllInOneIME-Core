@@ -43,7 +43,7 @@ struct EmptiedUnseenAcceptanceTests {
     }
 
     @Test(arguments: Box.reads, Box.Way.allCases)
-    func withoutTheAnswerZeroTheMagicKeyTypesItsOwnCharacter(field: Magic.Field, way: Box.Way) throws {
+    func withoutTheAnswerZeroOnlyAReturnThatGotNoAnswerOpensTheList(field: Magic.Field, way: Box.Way) throws {
         let answers: [[Int?]] = [[], [nil], [Box.sent.count]]
         for input in Magic.inputs {
             for trigger in Magic.allTriggers {
@@ -52,8 +52,8 @@ struct EmptiedUnseenAcceptanceTests {
                     let ask = try Box.asked(by: way, in: typist)
                     for offset in told { Box.answer(offset, ask, in: typist) }
                     typist.magicKey()
-                    #expect(Box.typedItself(typist, trigger, input, after: Box.text(in: input)),
-                            "\(field), \(input): \(way.rawValue), the answers \(told), \(trigger): \(typist.state)")
+                    Box.expect(opens: way.isReturn && told.isEmpty, typist, trigger, input, over: Box.text(in: input),
+                               "\(field), \(input): \(way.rawValue), the answers \(told)")
                 }
             }
         }

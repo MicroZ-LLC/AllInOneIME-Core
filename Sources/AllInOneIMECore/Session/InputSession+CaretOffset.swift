@@ -36,7 +36,9 @@ extension InputSession {
             || lastTyped.deletedJustNow(now: ProcessInfo.processInfo.systemUptime, moved: mouseMovedCaret) {
             (context.selectedRange, context.selection) = (told.lowerBound..<told.lowerBound, nil)
         }
-        if caretOffsetNow(keyCounted: false) == 0, let text = context.text { context.text = FieldText(before: "", after: text.after) }
+        if let text = context.text, caretOffsetNow(keyCounted: false) == 0 || tellsSentText(text.before.last, in: context) {
+            context.text = FieldText(before: "", after: text.after)
+        }
         return context
     }
 

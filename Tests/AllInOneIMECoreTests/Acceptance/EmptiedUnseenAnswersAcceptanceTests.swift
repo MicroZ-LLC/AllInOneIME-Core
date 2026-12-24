@@ -67,7 +67,7 @@ struct EmptiedUnseenAnswersAcceptanceTests {
     }
 
     @Test(arguments: Box.reads, AppKey.allCases)
-    func aKeyThatGoesToTheAppAsksAnewAndOnlyTheNewAnswerCounts(field: Magic.Field, key: AppKey) throws {
+    func aKeyThatGoesToTheAppAsksAnewAndTheOlderAnswerCountsForNothing(field: Magic.Field, key: AppKey) throws {
         for (way, trigger) in Self.waysAndTriggers {
             for answerFirst in [true, false] {
                 func pressed() throws -> (typist: Box.Typist, ask: Box.Ask) {
@@ -85,7 +85,7 @@ struct EmptiedUnseenAnswersAcceptanceTests {
                 let said = "\(field): \(way.rawValue), \(order)"
                 let (older, _) = try pressed()
                 older.magicKey()
-                #expect(Box.typedItself(older, trigger, after: Box.sent), "\(said), \(trigger): \(older.state)")
+                Box.expect(opens: way.isReturn && key != .tab, older, trigger, over: Box.sent, said)
 
                 let (newer, ask) = try pressed()
                 Box.answer(0, ask, in: newer)
@@ -101,7 +101,8 @@ struct EmptiedUnseenAnswersAcceptanceTests {
             let typist = try Box.written(field, trigger: trigger, before: way)
             let ask = try Box.asked(by: way, in: typist)
             typist.magicKey()
-            try #require(Box.typedItself(typist, trigger, after: Box.sent), "the premise (no answer yet): \(field): \(typist.state)")
+            try #require(way.isReturn ? Box.opened(typist, over: Box.sent) : Box.typedItself(typist, trigger, after: Box.sent),
+                         "the premise (no answer yet): \(field): \(typist.state)")
             let (state, outputs) = (typist.state, typist.host.outputs.count)
             Box.answer(0, ask, in: typist)
             #expect(typist.state == state && typist.host.outputs.count == outputs,
@@ -126,8 +127,8 @@ struct EmptiedUnseenAnswersAcceptanceTests {
                                   ("a focus that never was", { _, last in (last.id, last.focus + 1) })]
                 as [(String, (Box.Ask, Box.Ask) -> Box.Ask)] {
                 let typist = try afterAnswer(wrong)
-                #expect(Box.typedItself(typist, trigger, after: Box.sent),
-                        "\(field): \(way.rawValue), the app came back, the answer 0 for \(what), \(trigger): \(typist.state)")
+                Box.expect(opens: way.isReturn, typist, trigger, over: Box.sent,
+                           "\(field): \(way.rawValue), the app came back, the answer 0 for \(what)")
             }
             let right = try afterAnswer { _, last in last }
             #expect(Box.opened(right, over: Box.sent),
@@ -150,7 +151,7 @@ struct EmptiedUnseenAnswersAcceptanceTests {
     }
 
     @Test(arguments: Box.reads, Box.Way.allCases)
-    func withinHalfASecondAfterAPasteTheAnswerZeroIsNotBelieved(field: Magic.Field, way: Box.Way) throws {
+    func withinHalfASecondAfterAPasteTheAnswerZeroIsNotBelievedAndOnlyAReturnOpensTheList(field: Magic.Field, way: Box.Way) throws {
         for (name, paste) in Pastes.pastes {
             for trigger in Magic.allTriggers {
                 let (typist, at) = try afterAPaste(paste, field, trigger: trigger)
@@ -158,8 +159,8 @@ struct EmptiedUnseenAnswersAcceptanceTests {
                 try #require(ProcessInfo.processInfo.systemUptime - at < LastTyped.pasteWindow, "the premise: the machine was held up")
                 Box.answer(0, ask, in: typist)
                 typist.magicKey()
-                #expect(Box.typedItself(typist, trigger, after: Self.pasted),
-                        "\(field): \(name), \(way.rawValue) at once, the answer 0, \(trigger): \(typist.state)")
+                Box.expect(opens: way.isReturn, typist, trigger, over: Self.pasted,
+                           "\(field): \(name), \(way.rawValue) at once, the answer 0")
             }
         }
     }
@@ -174,8 +175,8 @@ struct EmptiedUnseenAnswersAcceptanceTests {
 
         Box.answer(0, ask, in: typist)
         typist.magicKey()
-        #expect(Box.typedItself(typist, "@", after: Self.pasted),
-                "\(field): ⌘V, \(way.rawValue) at once, the answer 0 after \(Self.pasteWindowPassed) s: \(typist.state)")
+        Box.expect(opens: way.isReturn, typist, "@", over: Self.pasted,
+                   "\(field): ⌘V, \(way.rawValue) at once, the answer 0 after \(Self.pasteWindowPassed) s")
 
         Box.answer(0, try Box.asked(by: way, in: later), in: later)
         later.magicKey()

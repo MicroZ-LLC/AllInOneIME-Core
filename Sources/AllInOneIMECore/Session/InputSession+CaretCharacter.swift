@@ -80,6 +80,7 @@ extension InputSession {
     func lastTypedAnswered(_ key: KeyEvent, _ response: Composer.Response, told: FieldContext.BeforeCaret) {
         let put = response.effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }
         let inserted = put.isEmpty ? nil : put.joined()
+        let typedBefore = lastTyped.runEnd ?? lastTyped.insertedCharacter
         lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
                            told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
@@ -88,7 +89,9 @@ extension InputSession {
             askBeforeRun(composing: response.handled && inserted == nil && composer.isComposing)
         }
         guard !response.handled, inserted == nil else { return }
-        if key.printableText == nil { askCaretOffset(after: key) } else { lastTyped.caretOffsetRead.textPutIn() }
+        guard key.printableText == nil else { return lastTyped.caretOffsetRead.textPutIn() }
+        askCaretOffset(after: key)
+        followSentText(key, typedBefore: typedBefore)
     }
 
     func passPasteKeyToApp() {
@@ -156,6 +159,7 @@ extension InputSession {
         case .unknown: return rememberedBeforeTrigger()
         case .nothing: return nil
         case let .text(before):
+            if tellsSentText(before.last, in: context) { return nil }
             let believed = believed(before.last, unknown: nil)
             if let last = before.last, believed == last, !Composer.opensList(after: last),
                !putInBySession(last), !pasteJustSeen, emptyByAccessibility() { return nil }

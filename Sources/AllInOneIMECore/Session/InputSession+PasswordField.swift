@@ -73,7 +73,7 @@ extension InputSession {
     public func fieldWants(forModifiers change: ModifierChange, given context: FieldContext) -> FieldContext.Parts {
         guard context.read.contains(.secure), !context.secure, !field.secure, composer.draftCommand == .reply,
               composer.actionKey == .optionTap, !(context.field ?? field).textStaysHere else { return [.secure] }
-        if fieldMayBeRead(given: context) { return [.secure, .text] }
+        if fieldMayBeRead(given: context) { return [.secure, .text, .selectedRange] }
         return passwordField(for: context) == nil ? [.secure, .passwordField] : [.secure]
     }
 

@@ -27,6 +27,7 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
         ("⇧←", KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}", modifiers: .shift)),
         ("↖", KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")), ("↘", KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")),
     ]
+    static let leavingTheReturn: Set<String> = ["⌫", "⌘⌫", "←", "→", "⎋"]
     static let presses: [Press] = Magic.inputs.flatMap { input -> [Press] in
         let keys: [Press] = between.map { (trigger: "@", input: input, key: $0) }
         return keys + Magic.allTriggers.filter { $0 != "@" }.map { (trigger: $0, input: input, key: backspace) }
@@ -164,14 +165,14 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
                 let asks = try keys.map { try asksOnceMore($0, in: typist, said) }
                 if zero, let last = asks.last { Box.answer(0, last, in: typist) }
                 typist.magicKey()
-                #expect(zero ? Box.opened(typist, over: Box.sent) : Box.typedItself(typist, "@", after: Box.sent),
-                        "\(said), the answer 0 to the last \(zero), @: \(typist.state)")
+                let sent = way.isReturn && keys.allSatisfy { Self.leavingTheReturn.contains($0.name) }
+                Box.expect(opens: zero || sent, typist, "@", over: Box.sent, "\(said), the answer 0 to the last \(zero)")
             }
         }
     }
 
     @Test(arguments: Box.reads, Box.Way.kinds)
-    func withoutAZeroForTheNewestQuestionTheMagicKeyTypesItsOwnCharacter(field: Magic.Field, way: Box.Way) throws {
+    func withoutAZeroForTheNewestQuestionOnlyAReturnThatGotNoAnswerOpensTheList(field: Magic.Field, way: Box.Way) throws {
         for (trigger, input, key) in Self.presses {
             for told in trigger == "@" && input == .english ? Self.notZero : [[]] {
                 let typist = try Box.emptied(field, trigger: trigger, input: input, by: way)
@@ -179,8 +180,8 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
                 let ask = try asksOnceMore(key, in: typist, said)
                 for offset in told { Box.answer(offset, ask, in: typist) }
                 typist.magicKey()
-                #expect(Box.typedItself(typist, trigger, input, after: Box.text(in: input)),
-                        "\(said), \(key.name), the answers \(told), \(trigger): \(typist.state)")
+                let sent = way.isReturn && told.isEmpty && Self.leavingTheReturn.contains(key.name)
+                Box.expect(opens: sent, typist, trigger, input, over: Box.text(in: input), "\(said), \(key.name), the answers \(told)")
             }
         }
     }
@@ -194,8 +195,8 @@ struct EmptiedUnseenKeysBetweenAcceptanceTests {
             try asksOnceMore(key, in: late, said)
             Box.answer(0, older, in: late)
             late.magicKey()
-            #expect(Box.typedItself(late, trigger, after: Box.sent),
-                    "\(said), \(key.name), then the answer 0 to the question before it, \(trigger): \(late.state)")
+            Box.expect(opens: way.isReturn && Self.leavingTheReturn.contains(key.name), late, trigger, over: Box.sent,
+                       "\(said), \(key.name), then the answer 0 to the question before it")
 
             for offset in [nil, Box.sent.count] {
                 let newest = try Box.written(field, trigger: trigger, before: way)

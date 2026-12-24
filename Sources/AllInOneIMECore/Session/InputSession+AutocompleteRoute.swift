@@ -15,7 +15,7 @@ extension InputSession {
 
     func autocompleteMessagesReader() -> Autocomplete.MessagesReader? {
         guard autocompleteMayRun(), passwordField == .no, !fieldTextStaysHere, !secureInputActive(),
-              !caretMayHaveMoved(within: AutocompleteField.stillBeforeRead) else { return nil }
+              !caretMayHaveMoved(within: max(AutocompleteField.stillBeforeRead, services.uptime() - autocomplete.keyAt)) else { return nil }
         return autocompleteMessagesSource()
     }
 
