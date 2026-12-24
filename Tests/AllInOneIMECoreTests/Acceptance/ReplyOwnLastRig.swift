@@ -74,7 +74,7 @@ enum ReplyOwnLastRig {
         }
 
         func bodies(_ prompt: PromptText, setting: Int? = nil, hiding: [String]? = nil, effort: String = "",
-                    app: String = "com.google.Chrome") async -> [String] {
+                    app: String = "com.google.Chrome", turns: [Refinement.Turn] = []) async -> [String] {
             let config = AutocompleteChatSend.config(words: hiding ?? [], hiding: hiding != nil) {
                 $0.provider = provider
                 ($0.anthropic.effort, $0.gemini.effort, $0.openai.effort) = (effort, effort, effort)
@@ -91,7 +91,7 @@ enum ReplyOwnLastRig {
                 },
                 loadKey: { _, _ in ESRig.providerKey }, loadJargon: { _ in [] }, hasAWSProfile: { _ in false })
             _ = await AppleAcceptance.outcome(
-                converter.generate(.reply, input: prompt.text, app: app, escapedLayers: prompt.escapedLayers), limit: .seconds(60))
+                converter.generate(.reply, input: prompt.text, app: app, turns: turns, escapedLayers: prompt.escapedLayers), limit: .seconds(60))
             return stub.allRequests.map { RedactionTests.body($0) }
         }
     }
