@@ -77,6 +77,15 @@ apps) the session asks after Return, after a click and at the focus (`readCaretO
 `SessionEvent.caretOffset`: 0 when the field is empty now, nil when it is not, and it may answer more than once. The magic
 key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used.
 
+Such an app may give no answer at all (Chrome with its accessibility tree off), so the session also remembers what a
+Return may have sent (`InputSession+SentText.swift`): the last character and where the caret was. While the field still
+tells that same character at that same place, the text is taken as sent and the magic key opens its list. ← → ⌫ and Esc
+keep the memory as long as the field still tells the sent text; any other key ends it, ↑ and ↓ only in the same app. An
+answer of nil or more than 0 ends it too, so a shell sends one only when it has really read the field: nil because
+nothing could be read turns this off. For it `fieldWants` asks for `.selectedRange` and `.beforeCaret` on Return, and
+while something is remembered on ← → ⌫ and Esc, and for `.selectedRange` on the other keys; never in a password field
+or during secure input. It asks for `.selectedRange` on an Option key as well, while `@reply` is being written.
+
 `FieldInfo` comes with the focus: the app (its own settings: `AppProfile`), whether it's a terminal (it runs every line
 it is given and pastes on ⌘V itself), whether it's a password field. Once the shell has said what it says of the focus
 itself (the Mac: Translate as You Type on, in an app that translates always), it calls `tellBuiltinRenames()`: a custom
