@@ -94,10 +94,11 @@ public final class ClipboardStore: @unchecked Sendable {
     public func record(_ image: CopiedImage, at date: Date, limit: Int, generation: Int) -> Bool {
         guard image.png.count <= ClipboardHistoryImage.maxBytes, self.generation == generation else { return false }
         let id = Self.id(image)
-        let saved = writes.sync { save(image, id: id) }
-        guard saved else { return false }
-        let kept = ClipboardHistoryImage(id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
-        return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, generation: generation)
+        return writes.sync {
+            guard save(image, id: id) else { return false }
+            let kept = ClipboardHistoryImage(id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
+            return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, generation: generation)
+        }
     }
 
     public func isNewest(_ image: CopiedImage) -> Bool { items.first?.image?.id == Self.id(image) }
