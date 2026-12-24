@@ -15,23 +15,29 @@ public struct SentText: Equatable, Sendable {
 extension InputSession {
     func sentTextWants(for key: KeyEvent, context: FieldContext) -> FieldContext.Parts {
         let field = context.field ?? field
-        guard key.isReturn, !composer.isComposing, !field.secure, !field.textStaysHere, services.emptiedUnseen(field.app) else { return [] }
-        return [.selectedRange, .beforeCaret]
+        let sent = lastTyped.caretOffsetRead.sentText != nil
+        guard key.isReturn || sent, !field.secure, !field.textStaysHere, services.emptiedUnseen(field.app) else { return [] }
+        return !composer.isComposing && (key.isReturn || key.movesOrDeletes) ? [.selectedRange, .beforeCaret] : sent ? .selectedRange : []
     }
 
     func followSentText(_ key: KeyEvent, typedBefore: Character?) {
         guard key.isReturn else {
-            if !key.movesOrDeletes { lastTyped.caretOffsetRead.sentText = nil }
+            if !key.movesOrDeletes || !stillTellsSentText() { lastTyped.caretOffsetRead.sentText = nil }
             return
         }
         lastTyped.caretOffsetRead.sentText = sentText(typedBefore: typedBefore)
     }
 
+    private func stillTellsSentText() -> Bool {
+        guard let context = keyContext, case let .text(before) = context.beforeCaret else { return false }
+        return tellsSentText(before.last, in: context)
+    }
+
     private func sentText(typedBefore: Character?) -> SentText? {
-        guard let context = keyContext, context.read.contains(.beforeCaret), case let .text(before) = context.beforeCaret,
-              let caret = context.selectedRange, caret.isEmpty else { return nil }
+        guard let context = keyContext, context.read.contains(.beforeCaret), let caret = context.selectedRange, caret.isEmpty else { return nil }
         let app = (context.field ?? field).app
-        let last = Set([typedBefore, before.last].compactMap { $0 }.filter { !Composer.opensList(after: $0) })
+        let told: Character? = if case let .text(before) = context.beforeCaret { before.last } else { nil }
+        let last = Set([typedBefore, told].compactMap { $0 }.filter { !Composer.opensList(after: $0) })
         guard services.emptiedUnseen(app), !last.isEmpty else { return nil }
         return SentText(app: app, last: last, at: caret.lowerBound)
     }

@@ -43,7 +43,7 @@ public struct CaretOffsetRead: Equatable, Sendable {
 
     public mutating func textPutIn() { (told, asksOn, sentText) = (nil, false, nil) }
 
-    func toldFilled(focus: Int) -> Bool { told == nil && answeredAt > askedAt && focus == self.focus }
+    func toldFilled(focus: Int) -> Bool { told != 0 && answeredAt > askedAt && focus == self.focus }
 
     public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, sinceAnswer: Bool = false,
                         moved: (TimeInterval) -> Bool) -> Int? {
