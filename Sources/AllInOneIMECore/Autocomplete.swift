@@ -692,7 +692,7 @@ extension Autocomplete {
 
 extension Converter {
     public func autocomplete(_ context: Autocomplete.Context, app: String?, asked first: Config? = nil) async throws -> Autocomplete.Answer {
-        let (fast, credentials) = try await autocompleteReady(app: app, asked: first)
+        let (fast, credentials, key) = try await autocompleteReady(app: app, asked: first)
         guard !fast.slow else { throw AppleModelError.unavailable(client.apple.availability) }
         var config = fast.config
         let route = Autocomplete.route(config)
@@ -708,7 +708,7 @@ extension Converter {
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
         var text = "", inputTokens: Int?, outputTokens: Int?
         try Task.checkCancellation()
-        for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: loadKey) {
+        for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: key) {
             switch event {
             case let .textDelta(delta): text += delta
             case let .textReplaced(whole): text = whole

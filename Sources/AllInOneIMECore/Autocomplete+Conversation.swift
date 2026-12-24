@@ -142,13 +142,20 @@ extension Autocomplete {
 }
 
 extension Converter {
-    func autocompleteReady(app: String?, asked first: Config?) async throws -> (fast: FastRoute, credentials: CredentialLoader) {
+    func autocompleteReady(app: String?, asked first: Config?) async throws
+        -> (fast: FastRoute, credentials: CredentialLoader, key: ChatClient.KeyLoader) {
         let asked = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, first ?? asked.config, now: asked.config)
         let credentials = try await credentialsReady(for: asked)
-        if asked.config.provider == .hosted, !isReady(.hosted, config: asked.config) { throw ProviderError.signedOut }
+        let (load, hosted) = (loadKey, asked.config.provider == .hosted ? try hostedKey(asked.config) : nil)
         let fast = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, asked.config, now: fast.config)
-        return (fast, credentials)
+        return (fast, credentials, { provider, host in try hosted.flatMap { provider == .hosted ? $0 : nil } ?? load(provider, host) })
+    }
+
+    private func hostedKey(_ config: Config) throws -> String {
+        guard let host = HTTPProviders.host(of: config.settings(for: .hosted)), let key = try loadKey(.hosted, host),
+              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ProviderError.signedOut }
+        return key
     }
 }
