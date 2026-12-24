@@ -315,8 +315,7 @@ extension AIConfig {
         let keyed: [Provider] = [.anthropic, .gemini, .openai, .hosted]
         let switched = working.provider != config.provider ? working.provider : nil
         if let target = switched, keyed.contains(target), !env.hasKey(target) {
-            rows.removeAll { $0.edit == .provider(target) }
-            rows = namingWhereAutocompleteGoes(rows, config: config, text: text)
+            rows = namingWhereAutocompleteGoes(rows.filter { $0.edit != .provider(target) }, config: config, text: text)
             rows.append(Row(key: Setting.provider.path, label: text.needsKey(target), new: text.addKey(target, choose: true),
                             status: .needsKey(target)))
             return (rows, unchanged, unclear)
