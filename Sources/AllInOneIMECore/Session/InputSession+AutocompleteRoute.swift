@@ -11,6 +11,30 @@ extension InputSession {
         return autocomplete.fastRoute ?? nil
     }
 
+    func autocompleteTakesMessages() -> Bool { autocompleteMessagesSource() != nil }
+
+    func autocompleteMessagesReader() -> Autocomplete.MessagesReader? {
+        guard autocompleteMayRun(), passwordField == .no, !fieldTextStaysHere, !secureInputActive(),
+              !caretMayHaveMoved(within: AutocompleteField.stillBeforeRead) else { return nil }
+        return autocompleteMessagesSource()
+    }
+
+    private func autocompleteMessagesSource() -> Autocomplete.MessagesReader? {
+        let config = services.loadSettings()
+        guard config.autocomplete, config.agentPageContext, Features.frontContext, case .cloud = autocompleteRoute(config),
+              AppClass(app: app) == .chat, !currentField.tellsNoField, passwordField != .unknown else { return nil }
+        return services.recentMessages(app)
+    }
+
+    func autocompleteKept(for request: Autocomplete.Context) -> (rest: String, entry: Autocomplete.Cache.Entry)? {
+        guard let kept = services.autocomplete.kept(for: request, in: app), !autocompleteTakesMessages() else { return nil }
+        return kept
+    }
+
+    func autocompleteUserMoved(within seconds: TimeInterval) -> Bool {
+        caretMayHaveMoved(within: seconds) || services.keyPressedWithin(seconds)
+    }
+
     func autocompleteLookUpRoute(_ config: Config) {
         autocomplete.routeLookup += 1
         guard autocomplete.active, case .cli = config.ai else {

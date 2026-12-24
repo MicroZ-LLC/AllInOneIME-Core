@@ -40,7 +40,7 @@ enum MessageDates {
         "lunch", "dinner", "call", "let's", "see", "明天", "后天", "今晚", "明早", "明晚", "下周", "开会",
     ]
 
-    private static let longestTime = 8
+    static let longestTime = 8
 
     static func note(on messages: String) -> String? {
         days(in: messages).contains { $0 != .unstated } ? nil : undatedNote(on: messages)
@@ -152,7 +152,7 @@ enum MessageDates {
             && !ownTimeWords.contains(bare) && !AutoLanguage.timeWords.contains(bare) && !isTime(bare)
     }
 
-    private static func openingClockTime(_ words: ArraySlice<String>) -> String? {
+    static func openingClockTime(_ words: ArraySlice<String>) -> String? {
         words.indices.reversed().lazy.map { words[...$0].joined(separator: " ") }.first { text in
             guard let clock = clock.range(in: text), isTime(text) else { return false }
             let stamp = String(text[clock.lowerBound...])

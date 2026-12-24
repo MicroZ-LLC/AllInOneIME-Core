@@ -31,7 +31,7 @@ struct TeamsAtDeletedTextAcceptanceTests {
                     empty.pressMagicKey()
                     let said = "\(field), \(trigger): \(rig.typist.state)"
                     #expect(rig.typist.listOpen && rig.selected == nil && !rig.composer.selectionPending, "\(said)")
-                    #expect(rig.host.panel == empty.host.panel, "\(said)\n\(String(describing: rig.host.panel))\n\(String(describing: empty.host.panel))")
+                    #expect(rig.host.comparablePanel == empty.host.comparablePanel, "\(said)\n\(String(describing: rig.host.panel))\n\(String(describing: empty.host.panel))")
                 }
             }
         }

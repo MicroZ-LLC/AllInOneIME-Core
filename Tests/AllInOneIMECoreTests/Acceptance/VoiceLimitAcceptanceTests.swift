@@ -74,7 +74,7 @@ extension VoiceLimitAcceptanceTests {
                     && ended.host.composer.voice == .finishing(id: id, text: heard), "\(ended.host.composer.voice)")
         #expect(ended.host.composer.actsAfterVoice == tapped.host.composer.actsAfterVoice
                     && !ended.host.composer.actsAfterVoice, "set to send once recognized")
-        #expect(ended.host.panel == tapped.host.panel, "the panels differ")
+        #expect(ended.host.comparablePanel == tapped.host.comparablePanel, "the panels differ")
         for (rig, clock) in [(ended, endedClock), (tapped, tappedClock)] {
             clock.advance(1)
             rig.host.send(.voice(.finished(heard, id: id)))

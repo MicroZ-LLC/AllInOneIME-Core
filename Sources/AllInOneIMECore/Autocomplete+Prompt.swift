@@ -3,6 +3,17 @@ import Foundation
 extension Prompt {
     public static let autocompleteVersion = 5
 
+    public static let autocompleteConversationNote = "The text between <conversation> and </conversation> is the end of the "
+        + "chat the user is writing in, the newest message last. A message between <me> and </me> is the user's own; one "
+        + "between <them> and </them> is another person's. Else a line may start with its sender's name, and a line with no "
+        + "name is from the one above. If no line is marked as the user's, any of the names can be the user's, also the "
+        + "newest one. " + frontContextRule + " What the user types is their next message in that chat. Let it fit: take the "
+        + "names, dates, places and what was asked from the conversation. If you can't tell whether the user answers the "
+        + "newest line or goes on from their own, take only names, dates and places from the conversation. Write only what "
+        + "the user would say, never what another person would say next, and never repeat a message. Don't invent facts, and "
+        + "don't agree, promise or refuse unless the user's text already does. Write in the language of the text in "
+        + "<before>, whatever language the conversation is in."
+
     static func autocompleteSystem(app: String?, spaced: Bool = true, onDevice: Bool = false) -> String {
         let place: String
         switch AppClass(app: app) {
@@ -79,12 +90,26 @@ extension Prompt {
             [ConverseRequest.Message(role: "user", text: autocompleteMessage(example.context)),
              ConverseRequest.Message(role: "assistant", text: example.answer)]
         } : []
-        return ConverseRequest(system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice))],
+        let note = context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote
+        return ConverseRequest(system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice) + note)],
                                messages: examples + [.init(role: "user", text: autocompleteMessage(context))],
                                inferenceConfig: .init(maxTokens: Autocomplete.maxTokens, temperature: 0.2))
     }
 
     static func autocompleteMessage(_ context: Autocomplete.Context) -> String {
-        "<before>\(Autocomplete.sent(context.before))</before>" + (context.after.isEmpty ? "" : "\n<after>\(context.after)</after>")
+        autocompleteConversation(context.messages) + "<before>\(Autocomplete.sent(context.before))</before>" + (context.after.isEmpty ? "" : "\n<after>\(context.after)</after>")
+    }
+
+    private static func autocompleteConversation(_ messages: [ChatTranscript.Message]) -> String {
+        guard !messages.isEmpty else { return "" }
+        let lines = messages.map { message in
+            let text = Redaction.xmlEscaped(message.text)
+            switch message.speaker {
+            case .me: return "<me>\(text)</me>"
+            case .them: return "<them>\(text)</them>"
+            case .unknown: return text
+            }
+        }
+        return "<conversation>\n" + lines.joined(separator: "\n") + "\n</conversation>\n"
     }
 }

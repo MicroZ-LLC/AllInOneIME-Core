@@ -26828,6 +26828,7 @@
     },
     "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to %@" : {
       "comment" : "每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 %@",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26875,6 +26876,7 @@
     },
     "Each pause sends the caret's line and up to 200 characters before it in the same language (and 200 after) to %@, hidden words removed" : {
       "comment" : "每次停顿会把光标所在行和它前面同一语言的最多 200 字（和光标后 200 字）发给 %@，先去掉隐藏词",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26916,6 +26918,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每次停頓會把游標所在行和它前面同一語言的最多 200 字（和游標後 200 字）傳給 %@，先去掉隱藏的詞"
+          }
+        }
+      }
+    },
+    "Each pause sends the text near the caret to %@" : {
+      "comment" : "每次停顿会把光标附近的文字发给 %@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei jeder Pause geht der Text um die Einfügemarke an %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada pausa envía a %@ el texto cercano al cursor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque pause envoie à %@ le texte proche du curseur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手を止めるたびに、カーソル付近のテキストを%@に送ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "멈출 때마다 커서 근처의 텍스트를 %@에 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada pausa envia o texto próximo ao cursor para %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次停頓會把游標附近的文字傳給 %@"
           }
         }
       }
@@ -30763,6 +30812,53 @@
         }
       }
     },
+    "Hidden words are removed first" : {
+      "comment" : "隐藏词会先去掉",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verborgene Wörter werden vorher entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las palabras ocultas se quitan antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mots masqués sont retirés avant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隠す単語は先に取り除きます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "숨긴 단어는 먼저 뺍니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As palavras ocultas são removidas antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏的詞會先去掉"
+          }
+        }
+      }
+    },
     "Hide" : {
       "comment" : "隐藏",
       "localizations" : {
@@ -32175,6 +32271,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不分大小寫"
+          }
+        }
+      }
+    },
+    "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included" : {
+      "comment" : "在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Chat-Apps, die es lesen kann, etwa Slack und WhatsApp, gehen auch die letzten Nachrichten mit, auch die von anderen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En las apps de chat que puede leer, como Slack y WhatsApp, también se envían los últimos mensajes, incluidos los de otras personas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans les apps de discussion qu’il peut lire, comme Slack et WhatsApp, les derniers messages partent aussi, y compris ceux des autres"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SlackやWhatsAppなど、読み取れるチャットアプリでは、ほかの人のものも含めて直近のメッセージも送ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slack, WhatsApp처럼 읽을 수 있는 채팅 앱에서는 다른 사람의 것을 포함해 최근 메시지도 함께 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nos apps de conversa que ele consegue ler, como Slack e WhatsApp, as últimas mensagens também são enviadas, inclusive as de outras pessoas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在讀得到訊息的聊天 App（如 Slack、WhatsApp）裡，最近的幾則訊息也一起傳，包括別人傳的"
           }
         }
       }
