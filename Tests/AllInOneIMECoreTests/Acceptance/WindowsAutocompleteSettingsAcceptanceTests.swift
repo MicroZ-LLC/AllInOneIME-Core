@@ -39,6 +39,36 @@ struct WindowsAutocompleteSettingsAcceptanceTests {
         }
 
         func saved() throws -> Data { try Data(contentsOf: settings.url) }
+
+        private static let browser: HostedSettings.Browser = { page, accept in
+            let state = URLComponents(url: page, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value ?? ""
+            let back = try #require(URL(string: "\(HostedService.redirectURI)?code=c0de&state=\(state)"))
+            #expect(accept(back))
+        }
+
+        func signInLeavesTheConfig(as text: String, noticed: Bool) {
+            let (url, browse) = (settings.url, Self.browser)
+            settings.service.hosted = HostedSettings(browser: { [weak service = settings.service] page, accept in
+                try Data(text.utf8).write(to: url)
+                if noticed { _ = service?.document() }
+                try await browse(page, accept)
+            }, open: { _ in }, session: hosted.http.session())
+        }
+    }
+
+    static let broken = #"{"uiLanguage": "en", "provider": "#
+
+    static func whileUnwritable(_ folder: URL, _ body: () async throws -> Void) async throws {
+        #if os(Windows)
+        let restore = try #require(denyWrites(in: folder))
+        defer { restore() }
+        #else
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        guard !FileManager.default.isWritableFile(atPath: folder.path) else { return }
+        #endif
+        #expect(throws: (any Error).self) { try Data().write(to: folder.appendingPathComponent("probe.txt")) }
+        try await body()
     }
 
     @Test(arguments: [(true, true), (true, false), (false, true), (false, false)])
@@ -179,6 +209,52 @@ struct WindowsAutocompleteSettingsAcceptanceTests {
             #expect(rig.settings.set("autocomplete", .bool(true))?.message == Self.signIn)
             #expect(await rig.settings.perform("autocomplete", "signIn") == nil)
             #expect(try rig.isOn() && rig.shown().status == nil)
+        }
+    }
+
+    @Test func aSignInWhoseSwitchCannotBeSavedFailsWithTheReasonAndStaysOff() async throws {
+        try await WindowsPC.whileOnIt {
+            let rig = try Rig()
+            let before = try rig.saved()
+            try await Self.whileUnwritable(rig.settings.url.deletingLastPathComponent()) {
+                let problem = try #require(await rig.settings.perform("autocomplete", "signIn"))
+                #expect(problem.code == .failed && problem.field == "autocomplete", "\(problem)")
+                #expect(problem.message.contains("Couldn't save"), "\(problem.message)")
+                #expect(try rig.shown().value == .bool(false) && rig.saved() == before)
+            }
+            #expect(try rig.shown().value == .bool(false) && !rig.settings.config().autocomplete)
+            #expect(rig.settings.set("autocomplete", .bool(true)) == nil)
+            #expect(try rig.isOn(), "signed in, it can be turned on once the file can be written")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func aSignInThatFindsTheConfigUnreadableFailsAndLeavesTheFile(noticed: Bool) async throws {
+        try await WindowsPC.whileOnIt {
+            let rig = try Rig()
+            let before = try rig.saved()
+            rig.signInLeavesTheConfig(as: Self.broken, noticed: noticed)
+            let problem = try #require(await rig.settings.perform("autocomplete", "signIn"))
+            #expect(problem.field == "autocomplete" && !problem.message.isEmpty, "\(problem)")
+            #expect(try rig.saved() == Data(Self.broken.utf8))
+            #expect(rig.settings.field("autocomplete")?.value != .bool(true))
+            #expect(try rig.saved() == Data(Self.broken.utf8), "looking changes nothing either")
+            try before.write(to: rig.settings.url)
+            #expect(try rig.shown().value == .bool(false) && rig.saved() == before)
+        }
+    }
+
+    @Test func anOrdinarySignInWithNothingToChangeNeedsNoSave() async throws {
+        try await WindowsPC.whileOnIt {
+            let rig = try Rig()
+            try await Self.whileUnwritable(rig.settings.url.deletingLastPathComponent()) {
+                #expect(await rig.settings.perform("hosted.account", "signIn") == nil)
+                #expect(rig.settings.field("hosted.account")?.actions == ["signOut"])
+            }
+            let other = try Rig()
+            other.signInLeavesTheConfig(as: Self.broken, noticed: true)
+            #expect(await other.settings.perform("hosted.account", "signIn") == nil)
+            #expect(try other.saved() == Data(Self.broken.utf8))
         }
     }
 }
