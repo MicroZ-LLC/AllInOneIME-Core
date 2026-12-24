@@ -39,11 +39,10 @@ public struct CaretOffsetRead: Equatable, Sendable {
     public mutating func answer(_ offset: Int?, id: Int, focus: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard id == self.id, focus == self.focus, keys == keysAtAsk else { return }
         (told, answeredAt) = (offset, time)
+        if offset != 0 { sentText = nil }
     }
 
     public mutating func textPutIn() { (told, asksOn, sentText) = (nil, false, nil) }
-
-    func toldFilled(focus: Int) -> Bool { told != 0 && answeredAt > askedAt && focus == self.focus }
 
     public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, sinceAnswer: Bool = false,
                         moved: (TimeInterval) -> Bool) -> Int? {
