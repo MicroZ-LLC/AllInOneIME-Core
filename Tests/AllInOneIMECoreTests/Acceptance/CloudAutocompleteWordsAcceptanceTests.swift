@@ -60,9 +60,11 @@ struct CloudAutocompleteWordsAcceptanceTests {
     @Test func r2_whileNobodyIsSignedInTheNoteGivesAppleOnlyTheOtherTwo() async {
         let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(.apple, autocomplete: .signIn), AIChoice.provider(.apple).name) }
         #expect(english.0.contains("(rewriting, translating) uses \(english.1)"), "\(english.0)")
-        #expect(english.0.contains(CloudAutocomplete.signIn) && !english.0.contains("translating, autocomplete"), "\(english.0)")
+        #expect(!english.0.contains(CloudAutocomplete.signIn) && !english.0.contains("utocomplete"), "\(english.0)")
         let chinese = await withInterfaceLanguage("zh") { AIChoice.fallbackNote(.apple, autocomplete: .signIn) }
-        #expect(chinese.contains("改写、翻译这些要快的") && chinese.contains("登录 AllInOneIME 后才能用"), "\(chinese)")
+        #expect(chinese.contains("改写、翻译这些要快的") && !chinese.contains("登录") && !chinese.contains("续写"), "\(chinese)")
+        let slow = await withInterfaceLanguage("en") { AIChoice.fallbackNote(nil, autocomplete: .signIn) }
+        #expect(slow == "With no faster AI, rewriting and translating go to the CLI, more slowly.")
     }
 
     static func doctor(_ config: Config, signedIn: Bool, chinese: Bool = false) -> String {
@@ -86,7 +88,8 @@ struct CloudAutocompleteWordsAcceptanceTests {
             #expect(signedOut.contains(CloudAutocomplete.signIn), "\(signedOut)")
             #expect(Self.doctor(config(), signedIn: false, chinese: true).contains("登录 AllInOneIME 后才能用"))
             let notAgreed = Self.doctor(config { $0.cloudAutocompleteMac = nil }, signedIn: true)
-            #expect(notAgreed.contains(CloudAutocomplete.turnOnAgain) && !notAgreed.contains(CloudAutocomplete.signIn), "\(notAgreed)")
+            #expect(notAgreed.contains("Now uses AllInOneIME Cloud. Each pause sends the text near the caret to AllInOneIME Cloud"), "\(notAgreed)")
+            #expect(!notAgreed.contains(CloudAutocomplete.turnOnAgain) && !notAgreed.contains(CloudAutocomplete.signIn), "\(notAgreed)")
             for fine in [Self.doctor(config(), signedIn: true), Self.doctor(config { $0.turnAutocomplete(false) }, signedIn: false)] {
                 #expect(!fine.contains(CloudAutocomplete.signIn) && !fine.contains(CloudAutocomplete.turnOnAgain), "\(fine)")
             }
