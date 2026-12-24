@@ -92,7 +92,18 @@ struct AutocompleteRepairCredentialsAcceptanceTests {
         }
     }
 
-    @Test(arguments: [Provider.apple, .hosted], [true, false])
+    @Test(arguments: [true, false])
+    func r2a_changedToTheCloudWithoutAYesNothingLeavesThisMac(sessionIsTold: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let held = try AutocompleteCredentialsRig()
+            held.pauseEndsAndCredentialsAreAwaited()
+            Self.change(held, sessionIsTold: sessionIsTold) { $0.provider = .hosted }
+            held.credentials.arrive()
+            #expect(held.nothingGoes() && held.model.requests.isEmpty && held.rig.host.ghost == nil)
+        }
+    }
+
+    @Test(arguments: [Provider.apple], [true, false])
     func r2a_withAServiceOnThisMacNothingLeavesItAndNoMessageIsUsed(_ provider: Provider, sessionIsTold: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let held = try AutocompleteCredentialsRig()

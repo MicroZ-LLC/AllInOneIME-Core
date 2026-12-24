@@ -5,16 +5,8 @@ import Testing
 
 struct Cleanup079FalseTextAcceptanceTests {
 
-    @Test func withAllInOneIMECloudTheFastAITheNoteDoesNotNameAutocomplete() async throws {
-        try #require(!Autocomplete.offersCloud(.hosted), "the premise: autocomplete never asks AllInOneIME Cloud")
-        let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(.hosted), AIChoice.provider(.hosted).name) }
-        #expect(english.0 == "What has to be fast (rewriting, translating) uses \(english.1).", "\(english.0)")
-        let chinese = await withInterfaceLanguage("zh") { (AIChoice.fallbackNote(.hosted), AIChoice.provider(.hosted).name) }
-        #expect(chinese.0 == "改写、翻译这些要快的，自动用「\(chinese.1)」。", "\(chinese.0)")
-    }
-
-    @Test(arguments: [Provider.anthropic, .gemini, .openai, .bedrock, .apple])
-    func withAnotherFastAITheNoteIsAsToday(_ fast: Provider) async {
+    @Test(arguments: Provider.allCases)
+    func withAnyFastAITheNoteNamesAutocomplete(_ fast: Provider) async {
         let english = await withInterfaceLanguage("en") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }
         #expect(english.0 == "What has to be fast (rewriting, translating, autocomplete) uses \(english.1).", "\(fast): \(english.0)")
         let chinese = await withInterfaceLanguage("zh") { (AIChoice.fallbackNote(fast), AIChoice.provider(fast).name) }

@@ -85,10 +85,11 @@ struct AutocompleteRouteTests {
         }
     }
 
-    @Test func cloudPickedWithNoOnDeviceModelSendsNothing() async {
+    @Test func cloudPickedAndNotAgreedToSendsNothing() async {
         await withInterfaceLanguage("en") {
-            let model = ContinuingModel(.appleIntelligenceNotEnabled) { _ in " tomorrow." }
+            let model = ContinuingModel { _ in " tomorrow." }
             let (host, clock) = field(model: model, key: "token") { $0.provider = .hosted }
+            routeLookedUp(host)
             host.type("See you")
             pauseEnds(host, clock)
             #expect(host.fieldReads == 0 && model.requests.isEmpty)
@@ -96,19 +97,20 @@ struct AutocompleteRouteTests {
         }
     }
 
-    @Test func aCLIWithCloudAsTheFallbackNeverSendsAutocompleteThere() async throws {
+    @Test func aCLIWithCloudAsTheFallbackAndNobodySignedInSendsNothing() async throws {
         await withInterfaceLanguage("en") {
-            let model = ContinuingModel(.appleIntelligenceNotEnabled) { _ in " tomorrow." }
-            let (host, clock) = field(model: model, key: "token") {
+            let model = ContinuingModel { _ in " tomorrow." }
+            let (host, clock) = field(model: model, key: nil) {
                 $0.provider = .hosted
                 $0.questionBackend = .claudeSession
             }
             routeLookedUp(host)
             host.type("See you")
             pauseEnds(host, clock)
-            #expect(host.fieldReads == 0 && model.requests.isEmpty)
+            #expect(host.fieldReads == 0 && model.requests.isEmpty && host.ghost == nil)
             #expect(StubURLProtocol.requests(host: HostedService.host ?? "").isEmpty)
         }
+        let model = ContinuingModel { _ in " tomorrow." }
         let converter = Converter(client: BedrockClient(session: StubURLProtocol.session()),
                                   loadConfig: {
                                       var config = Config.default
@@ -116,12 +118,11 @@ struct AutocompleteRouteTests {
                                       config.questionBackend = .claudeSession
                                       return config
                                   },
-                                  loadKey: { _, _ in "token" }, loadJargon: { _ in [] },
-                                  appleModel: ContinuingModel(.appleIntelligenceNotEnabled))
-        await #expect(throws: AppleModelError.unavailable(.appleIntelligenceNotEnabled)) {
+                                  loadKey: { _, _ in nil }, loadJargon: { _ in [] }, appleModel: model)
+        await #expect(throws: (any Error).self) {
             _ = try await converter.autocomplete(Autocomplete.Context(before: "See you"), app: nil)
         }
-        #expect(StubURLProtocol.requests(host: HostedService.host ?? "").isEmpty)
+        #expect(model.requests.isEmpty && StubURLProtocol.requests(host: HostedService.host ?? "").isEmpty)
     }
 
     @Test func nothingIsAskedWithoutTyping() async {

@@ -52,7 +52,7 @@ enum AutocompleteChatRecorded {
         awsProfile region modelId maxTokens temperature timeoutSeconds rewriteStyles outputLanguage outputLanguages \
         inputLanguages defaultInput codingLanguage improveTranslates voiceInputOn voiceLimitMinutes jargonFile \
         actionKey commandTrigger uiLanguage customCommands presetCommands claudeInBackground agent agentCommand \
-        agentPageContext yourName extensionFolders findRaycastScripts hiddenExtensionFolders disabledExtensions \
+        agentPageContext yourName cloudAutocompleteMac extensionFolders findRaycastScripts hiddenExtensionFolders disabledExtensions \
         hiddenFromCommandList addonCommands extensionPreferences menuBarIcon typeOut typeOutRate typeOutVaries \
         typeOutMistakes typeOutSpeed fuzzyPinyin chineseCharacters pinyinScheme shapeCode keyboardLayouts \
         candidateLayout keyHints textReplacements switchKey magicChord englishWords addedEnglishWords \

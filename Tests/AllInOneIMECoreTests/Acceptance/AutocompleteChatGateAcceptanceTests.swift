@@ -151,12 +151,9 @@ struct AutocompleteChatGateAcceptanceTests {
         }
     }
 
-    enum Local: String, CaseIterable, Sendable { case apple, hosted }
-
-    @Test(arguments: Local.allCases)
-    func p8_withAppleIntelligenceOrTheCloudNothingIsReadAndNothingGoesToTheNetwork(_ local: Local) async {
+    @Test func p8_withAppleIntelligenceNothingIsReadAndNothingGoesToTheNetwork() async {
         await withInterfaceLanguage("en") {
-            let rig = AutocompleteChatRig { $0.provider = local == .apple ? .apple : .hosted }
+            let rig = AutocompleteChatRig { $0.provider = .apple }
             let model = ContinuingModel { _ in " tomorrow at noon." }
             let config = rig.es.config
             rig.host.session.services.converter = Converter(
@@ -231,7 +228,7 @@ struct AutocompleteChatGateAcceptanceTests {
     }
 
     @Test func p24_theLineInPrivacyStandsOnlyWhileMessagesCanGo() {
-        let ways: [(Provider, Bool)] = [(.anthropic, true), (.gemini, true), (.openai, true), (.bedrock, true), (.apple, false), (.hosted, false)]
+        let ways: [(Provider, Bool)] = [(.anthropic, true), (.gemini, true), (.openai, true), (.bedrock, true), (.apple, false), (.hosted, true)]
         for (provider, sends) in ways {
             #expect(Autocomplete.sendsMessages(AutocompleteChatSend.config { $0.provider = provider }) == sends, "\(provider)")
             #expect(!Autocomplete.sendsMessages(AutocompleteChatSend.config { ($0.provider, $0.agentPageContext) = (provider, false) }))

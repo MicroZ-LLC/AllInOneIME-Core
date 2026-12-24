@@ -67,10 +67,6 @@ struct AutocompleteChatWordsAcceptanceTests {
         config.provider = .apple
         #expect(english.destination(config) == nil && chinese.destination(config) == nil)
         #expect(english.destinationLines(config).isEmpty && chinese.destinationLines(config).isEmpty)
-        config.provider = .hosted
-        #expect(english.destination(config) == "Uses Apple Intelligence; set your own AI provider for faster suggestions")
-        #expect(chinese.destination(config) == "用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快")
-        #expect(english.destinationLines(config).count == 1 && chinese.destinationLines(config).count == 1)
     }
 
     @Test(arguments: texts)
@@ -83,7 +79,7 @@ struct AutocompleteChatWordsAcceptanceTests {
             == [(chinese ? "续写（Beta）：关 → 开。" : "Autocomplete (Beta): off → on. ") + item.text])
     }
 
-    @Test func p30_theConfigFileHasNoNewKey() throws {
+    @Test func p30_theConfigFilesOnlyNewKeyIsTheCloudsMarker() throws {
         #expect(Config.CodingKeys.allCases.map(\.rawValue).sorted() == AutocompleteChatRecorded.configKeys.sorted())
         let old = try JSONDecoder().decode(Config.self, from: Data(#"{"autocomplete":true,"provider":"anthropic"}"#.utf8))
         let encoder = JSONEncoder()

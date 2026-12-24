@@ -301,13 +301,11 @@ struct AutocompleteTests {
     @Test func itAsksTheProviderTheCommandsUse() {
         var config = Config.default
         #expect(Autocomplete.route(config) == .cloud(.bedrock))
-        for provider in [Provider.anthropic, .gemini, .openai] {
+        for provider in [Provider.anthropic, .gemini, .openai, .hosted] {
             config.provider = provider
             #expect(Autocomplete.route(config) == .cloud(provider), "\(provider)")
         }
         config.provider = .apple
-        #expect(Autocomplete.route(config) == .onDevice)
-        config.provider = .hosted
         #expect(Autocomplete.route(config) == .onDevice)
         #expect(Autocomplete.Route.onDevice.pause == 0.35 && Autocomplete.Route.cloud(.anthropic).pause == 0.5)
     }
@@ -353,21 +351,21 @@ struct AutocompleteTests {
         #expect(asked.withLock { $0 } == 0)
     }
 
-    @Test func allInOneIMECloudIsNeverAsked() async throws {
+    @Test func allInOneIMECloudIsNeverAskedBeforeTheUserAgreed() async throws {
         var config = Config.default
         config.provider = .hosted
-        #expect(Autocomplete.route(config) == .onDevice)
+        #expect(Autocomplete.route(config) == .cloud(.hosted) && !config.cloudAutocompleteAllowed)
         let model = ContinuingModel { _ in " tomorrow at noon." }
-        let fixed = config
-        let keyAsked = Locked(initialState: false)
-        let converter = Converter(loadConfig: { fixed }, loadKey: { _, _ in keyAsked.withLock { $0 = true }; return "token" },
+        let fixed = config, stub = StubHTTP()
+        let converter = Converter(client: BedrockClient(session: stub.session()), loadConfig: { fixed }, loadKey: { _, _ in "token" },
                                   loadJargon: { _ in [] }, appleModel: model)
-        let answer = try await converter.autocomplete(Autocomplete.Context(before: "See you"), app: nil)
-        #expect(answer.route == .onDevice && answer.text == " tomorrow at noon." && model.requests.count == 1)
-        #expect(!keyAsked.withLock { $0 })
+        await #expect(throws: (any Error).self) {
+            try await converter.autocomplete(Autocomplete.Context(before: "See you"), app: nil)
+        }
+        #expect(stub.allRequests.isEmpty && model.requests.isEmpty)
         let on = try AIConfig.parse(#"{"changes": [{"key": "autocomplete", "value": true}]}"#)
         #expect(AIConfig.check(on, config: config, environment: Self.assistant([.hosted, .bedrock])).rows.map { $0.text(chinese: false) }
-            == ["Autocomplete (Beta): off → on. Uses Apple Intelligence; set your own AI provider for faster suggestions"])
+            == ["Autocomplete (Beta): off → on. Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."])
     }
 
     static func stubbed(_ config: Config, model: ContinuingModel, key: String? = "test-key") -> Converter {
@@ -606,15 +604,15 @@ struct AutocompleteTests {
         config.openai = ProviderSettings(baseURL: "https://api.deepseek.com/v1")
         #expect(words.model(config) == "OpenAI-compatible API")
         config.provider = .hosted
-        #expect(words.model(config) == "Apple Intelligence on this Mac")
-        #expect(words.destination(config) == "Uses Apple Intelligence; set your own AI provider for faster suggestions")
+        #expect(words.model(config) == "AllInOneIME Cloud")
+        #expect(words.destination(config) == "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
         config.provider = .apple
         #expect(words.model(config) == "Apple Intelligence on this Mac" && words.destination(config) == nil)
         #expect(words.model(config, onDeviceAvailable: false) == "Apple Intelligence on this Mac, not available")
         let chinese = Autocomplete.Words(language: "zh-Hans")
         config.provider = .hosted
-        #expect(chinese.model(config) == "本机 Apple Intelligence"
-                && chinese.destination(config) == "用的是 Apple Intelligence；设置自己的 AI 服务，灰字来得更快")
+        #expect(chinese.model(config) == "AllInOneIME Cloud"
+                && chinese.destination(config)?.hasPrefix("每次停顿会把光标附近的文字发给 AllInOneIME Cloud。") == true)
     }
 
     @Test func theModelsNameAsksForTheOnDeviceModelOnlyWhereItIsAsked() {
