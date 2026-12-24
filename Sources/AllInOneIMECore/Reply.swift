@@ -164,6 +164,12 @@ extension Prompt {
             + "who the user is: reply to it."
     }
 
+    private static let replyToLatestRoom = 2000
+
+    private static func asksWhoWroteLatest(_ input: String) -> Bool {
+        ["page", "window"].contains { input.contains(replyToLatest(in: $0)) }
+    }
+
     private static let replyParts: [(tag: String, meaning: String)] = [
         ("selected_text", "text they selected"), ("their_message", "a message they copied"),
         ("screenshot", "the conversation as read from a screenshot"),
@@ -317,7 +323,8 @@ extension Prompt {
             messages.append(.init(role: "user", text: refineMessage(turn.instruction)))
         }
         let room = appClass == .mail ? 2048 : 1024
-        let maxTokens = config.maxTokens == Config.default.maxTokens ? max(config.maxTokens, room) : config.maxTokens
+        let limit = config.maxTokens == Config.default.maxTokens ? max(config.maxTokens, room) : config.maxTokens
+        let maxTokens = asksWhoWroteLatest(input) ? max(limit, replyToLatestRoom) : limit
         return ConverseRequest(system: [.init(system)], messages: messages,
                                inferenceConfig: .init(maxTokens: maxTokens, temperature: config.temperature))
     }
