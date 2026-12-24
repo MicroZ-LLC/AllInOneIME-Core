@@ -57,7 +57,9 @@ extension InputSession {
     func autocompleteUpdate(_ update: AutocompleteUpdate) {
         switch update {
         case let .answered(result, request):
-            if case let .failure(error) = result { services.autocomplete.cloudFailed(error, uptime: services.uptime()) }
+            if case let .failure(error) = result, services.loadSettings().provider == .hosted {
+                services.autocomplete.cloudFailed(error, uptime: services.uptime())
+            }
             autocompleteAnswered(result, request: request)
         case let .routed(route, lookup):
             guard lookup == autocomplete.routeLookup else { return }

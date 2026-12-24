@@ -65,6 +65,12 @@ extension AIConfig {
                    new: text.onOff(on) + (destination.map { text.tr("。", ". ") + $0 } ?? ""), status: .change, edit: .autocomplete(on))
     }
 
+    static func namingWhereAutocompleteGoes(_ rows: [Row], config: Config, text: Text) -> [Row] {
+        var written = config
+        apply(rows.compactMap(\.edit).filter { $0 != .autocomplete(true) }, to: &written)
+        return rows.compactMap { $0.edit == .autocomplete(true) ? checkAutocomplete(.bool(true), in: written, text: text) : $0 }
+    }
+
     static func agree(to edit: Edit, in config: inout Config) {
         switch edit {
         case .autocomplete(true), .provider(.hosted): if config.autocomplete { config.turnAutocomplete(true) }

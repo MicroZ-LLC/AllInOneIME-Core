@@ -57,9 +57,9 @@ extension Autocomplete {
             switch error {
             case ProviderError.signedOut: signedOut = true
             case ProviderError.quotaExhausted: usedUpOn = Self.dayUTC(now)
-            case ProviderError.http(.hosted, _, _, _), ProviderError.refused(.hosted):
-                troubleUntil = uptime + Self.trouble
-            default: break
+            case is CancellationError: break
+            case let error as URLError where error.code == .cancelled: break
+            default: troubleUntil = uptime + Self.trouble
             }
         }
 
