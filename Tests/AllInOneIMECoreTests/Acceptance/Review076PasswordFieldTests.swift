@@ -251,24 +251,25 @@ struct Review076KeyWithoutActivateTests {
     @Test(arguments: Review076Field.passwordManagers)
     func autocompleteStaysOffInAPasswordManagerTheSessionWasNotToldOf(_ app: String) async throws {
         try await withInterfaceLanguage("en") {
-            func rig() -> (FakeHost, Review076Model) {
+            func rig() -> (FakeHost, CloudModel) {
                 var config = Config.default
                 config.provider = .apple
                 config.uiLanguage = "en"
                 config.setOrder([Language.english])
                 config.setOrder([OutputLanguage.english, .chinese])
-                config.autocomplete = true
+                config.autocompleteOnHere()
                 let fixed = config
-                let model = Review076Model()
-                var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+                let model = CloudModel()
+                var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
                 services.levelOne = { .engine(FakeEngine()) }
                 let host = FakeHost(services: services)
                 host.app = Review076Field.editor
+                host.waitsForTheCloud()
                 host.focus()
                 return (host, model)
             }
             func pauses(_ host: FakeHost) -> [TimerID] { host.timers.filter { if case .autocomplete = $0 { true } else { false } } }
-            func pauseEnds(_ host: FakeHost, _ model: Review076Model, expected: Bool) {
+            func pauseEnds(_ host: FakeHost, _ model: CloudModel, expected: Bool) {
                 host.fireTimers { if case .autocomplete = $0 { true } else { false } }
                 host.settle(timeout: expected ? FakeHost.patience : 0.5) { expected && !model.requests.isEmpty }
             }
@@ -285,7 +286,7 @@ struct Review076KeyWithoutActivateTests {
             #expect(host.session.autocomplete.typed.text.isEmpty, "\(app): what was typed there is kept for autocomplete")
             pauseEnds(host, model, expected: false)
             #expect(host.fieldReads == 0, "\(app): the field was read \(host.fieldReads) times")
-            #expect(model.requests.isEmpty, "\(app): the AI was asked: \(model.texts)")
+            #expect(model.requests.isEmpty, "\(app): the AI was asked: \(model.prompts)")
         }
     }
 

@@ -193,23 +193,6 @@ struct WarmingTests {
         }
     }
 
-    @Test func autocompletesFirstKeyOpensTheConnection() async {
-        await withInterfaceLanguage("en") {
-            let server = "generativelanguage.googleapis.com"
-            http.register(host: server, StubURLProtocol.Response(status: 404, headers: [:], chunks: []))
-            let settings = Settings(.gemini)
-            settings.config.autocomplete = true
-            let host = host(settings, session: http.session(),
-                            converter: converter(settings, succeededAt: ["https://\(server):443"]))
-            host.appTypesKeys = true
-            host.type("H")
-            #expect(host.settle { http.requests(host: server).count == 1 })
-            host.type("ello")
-            answer(host)
-            #expect(http.requests(host: server).count == 1)
-        }
-    }
-
     @Test func oneAtOpensTheConnectionOnlyForTextOrASelection() async {
         await withInterfaceLanguage("en") {
             let server = "api.anthropic.com"

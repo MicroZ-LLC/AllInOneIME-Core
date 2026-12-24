@@ -17,7 +17,7 @@ struct AutocompleteRepeatedTextAcceptanceTests {
 
     static func expect(_ repeated: String, _ said: Said, sourceLocation: SourceLocation = #_sourceLocation) async throws {
         let answer = repeated + said.answer
-        try await Form.expectOnDeviceToo(answer, said.answer, before: said.before, sourceLocation: sourceLocation)
+        try await Form.expectWithTheMarksAndWithout(answer, said.answer, before: said.before, sourceLocation: sourceLocation)
         try await Form.expect(Form.opening + answer, said.answer, before: said.before, sourceLocation: sourceLocation)
     }
 
@@ -28,7 +28,7 @@ struct AutocompleteRepeatedTextAcceptanceTests {
 
     @Test(arguments: repeated)
     func theRepeatedTextAloneOffersNothing(_ said: Said) async throws {
-        for end in ["", "\n"] { try await Form.expectOnDeviceToo(said.before + end, nil, before: said.before) }
+        for end in ["", "\n"] { try await Form.expectWithTheMarksAndWithout(said.before + end, nil, before: said.before) }
     }
 
     @Test func theLastPartOfALongTextCountsAsRepeatedToo() async throws {
@@ -45,7 +45,7 @@ struct AutocompleteRepeatedTextAcceptanceTests {
 
     @Test(arguments: long)
     func behindTheRepeatedTextTheLimitIsAsEver(_ said: Said, _ shown: String) async throws {
-        try await Form.expectOnDeviceToo(said.before + said.answer, shown, before: said.before)
+        try await Form.expectWithTheMarksAndWithout(said.before + said.answer, shown, before: said.before)
         let pieces = [Form.opening, said.before] + said.answer.map(String.init)
         #expect(try await Form.offered(pieces, before: said.before, stop: "refusal") == shown)
     }
@@ -108,7 +108,7 @@ struct AutocompleteRepeatedTextAcceptanceTests {
     @Test func aRepeatedTextInQuotesIsPassedOver() async throws {
         for (said, open, close) in [(Self.repeated[0], "\"", "\""), (Self.repeated[1], "“", "”"), (Self.repeated[3], "「", "」")] {
             for answer in [open + said.before + said.answer + close, open + said.before + close + said.answer] {
-                try await Form.expectOnDeviceToo(answer, said.answer, before: said.before)
+                try await Form.expectWithTheMarksAndWithout(answer, said.answer, before: said.before)
             }
         }
     }

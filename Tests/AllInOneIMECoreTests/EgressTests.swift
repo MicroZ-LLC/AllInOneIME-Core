@@ -100,13 +100,9 @@ struct EgressTests {
     }
 
     @Test func autocompleteHidesAPhraseAcrossTheCaretAndPutsItBack() async throws {
-        let model = ContinuingModel { prompt in prompt.contains("[ITEM_1]") ? " about [ITEM_1] soon." : " nowhere." }
-        var config = Config.default
-        config.provider = .apple
-        config.redaction = Self.words
-        let fixed = config
-        let converter = Converter(loadConfig: { fixed }, appleModel: model)
-        let answer = try await converter.autocomplete(Autocomplete.Context(before: "Write Zorquil ", after: "\nVexmar later"), app: nil)
+        let model = CloudModel { prompt in prompt.contains("[ITEM_1]") ? " about [ITEM_1] soon." : " nowhere." }
+        let config = AutocompleteTests.configOn { $0.redaction = Self.words }
+        let answer = try await model.converter { config }.autocomplete(Autocomplete.Context(before: "Write Zorquil ", after: "\nVexmar later"), app: nil)
         let prompt = try #require(model.requests.first?.prompt)
         #expect(!prompt.localizedCaseInsensitiveContains("Zorquil") && !prompt.localizedCaseInsensitiveContains("Vexmar"), "\(prompt)")
         #expect(prompt.contains("<before>Write [ITEM_1]</before>"), "\(prompt)")

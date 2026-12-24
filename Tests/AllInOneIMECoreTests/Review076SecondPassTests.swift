@@ -251,28 +251,29 @@ struct Review076PasswordManagerKeysTests {
 
 @Suite(.serialized)
 struct Review076AutocompleteToldLaterTests {
-    private func rig() -> (FakeHost, ContinuingModel, Uptime) {
+    private func rig() -> (FakeHost, CloudModel, Uptime) {
         var config = Config.default
         config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         let fixed = config
-        let model = ContinuingModel(answer: { _ in "ld of wonders." })
+        let model = CloudModel(answer: { _ in "ld of wonders." })
         let clock = Uptime()
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: model), loadSettings: { fixed })
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         services.levelOne = { .engine(FakeEngine()) }
         services.uptime = { clock.now }
         services.autocomplete = AutocompleteStore()
         let host = FakeHost(services: services)
         host.app = SecondPass.editor
         host.appTypesKeys = true
+        host.waitsForTheCloud()
         host.focus()
         return (host, model, clock)
     }
 
-    private func askThen(_ host: FakeHost, _ model: ContinuingModel, _ clock: Uptime, _ told: () -> Void) throws -> Autocomplete.Context {
+    private func askThen(_ host: FakeHost, _ model: CloudModel, _ clock: Uptime, _ told: () -> Void) throws -> Autocomplete.Context {
         host.type("Hello wor")
         clock.advance(1)
         host.fireTimers { if case .autocomplete = $0 { true } else { false } }

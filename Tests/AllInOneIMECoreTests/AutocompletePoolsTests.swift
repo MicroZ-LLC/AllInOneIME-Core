@@ -147,12 +147,8 @@ struct AutocompletePoolsTests {
     @Test(.bug(id: "AC-13", "a sentence already in the text before the caret is shown again"))
     func aCopyFromAnotherPoolIsStillACopy() async throws {
         func ask(_ before: String, answer: String) async throws -> (shown: String?, prompt: String?) {
-            let model = ContinuingModel { _ in answer }
-            var config = Config.default
-            config.provider = .apple
-            let fixed = config
-            let converter = Converter(loadConfig: { fixed }, loadJargon: { _ in [] }, appleModel: model)
-            let result = try await converter.autocomplete(Autocomplete.Context(before: before), app: nil)
+            let model = CloudModel { _ in answer }, config = AutocompleteTests.configOn()
+            let result = try await model.converter { config }.autocomplete(Autocomplete.Context(before: before), app: nil)
             return (result.text, model.requests.first?.prompt)
         }
         let english = try await ask(Self.mail + "\n\n好的，我", answer: " I will review them and get back to you by Friday.")
@@ -169,18 +165,10 @@ struct AutocompletePoolsTests {
         #expect(fresh.shown == "明天下午给你回复。")
     }
 
-    @Test func theProviderGetsThePoolWithHiddenWordsRemoved() async throws {
-        let host = "autocomplete-pools.test"
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"],
-                                                    chunks: AutocompleteTests.claudeEvents))
-        var config = Config.default
-        config.provider = .anthropic
-        config.anthropic = ProviderSettings(baseURL: "https://\(host)")
-        config.redaction = RedactionSettings(enabled: true)
+    @Test func theCloudGetsThePoolWithHiddenWordsRemoved() async throws {
+        let model = CloudModel(), config = AutocompleteTests.configOn { $0.redaction = RedactionSettings(enabled: true) }
         let before = "我们明天开会。\nPlease write to ann@example.com today.\n记得带伞。\nI will also cc"
-        _ = try await AutocompleteTests.stubbed(config, model: ContinuingModel()).autocomplete(Autocomplete.Context(before: before), app: nil)
-        let body = try AutocompleteTests.sent(to: host)
-        let messages = try #require(body["messages"] as? [[String: Any]])
-        #expect(messages.last?["content"] as? String == "<before>Please write to [EMAIL_1] today.\nI will also cc</before>")
+        _ = try await model.converter { config }.autocomplete(Autocomplete.Context(before: before), app: nil)
+        #expect(model.prompts == ["<before>Please write to [EMAIL_1] today.\nI will also cc</before>"])
     }
 }

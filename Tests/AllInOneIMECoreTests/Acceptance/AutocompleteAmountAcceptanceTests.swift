@@ -18,12 +18,12 @@ struct AutocompleteAmountAcceptanceTests {
 
     @Test(arguments: behindAWord + behindASign)
     func aNumberOrAnAmountGetsItsSpace(_ said: Said) async throws {
-        for space in ["", " "] { try await Form.expectOnDeviceToo(space + said.answer, " " + said.answer, before: said.before) }
+        for space in ["", " "] { try await Form.expectWithTheMarksAndWithout(space + said.answer, " " + said.answer, before: said.before) }
     }
 
     @Test(arguments: [Said("Please print it on a", "4 paper."), Said("This is v", "2.0 of the plan.")])
     func behindOneLetterANumberGoesRightOn(_ said: Said) async throws {
-        try await Form.expectOnDeviceToo(said.answer, said.answer, before: said.before)
+        try await Form.expectWithTheMarksAndWithout(said.answer, said.answer, before: said.before)
     }
 
     @Test func inAFieldTheSpaceGoesInToo() async {

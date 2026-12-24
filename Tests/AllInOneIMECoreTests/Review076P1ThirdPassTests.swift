@@ -94,11 +94,10 @@ struct Review076StaleFieldReadTests {
         config.useSelection = true
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
-        config.autocomplete = true
+        config.autocompleteOnHere()
         let fixed = config
-        let clock = Uptime()
-        var services = SessionServices(converter: Converter(loadConfig: { fixed }, appleModel: ContinuingModel(answer: { _ in "ld." })),
-                                       loadSettings: { fixed })
+        let model = CloudModel { _ in "ld." }, clock = Uptime()
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         services.levelOne = { .engine(FakeEngine()) }
         services.uptime = { clock.now }
         services.autocomplete = AutocompleteStore()
@@ -106,6 +105,7 @@ struct Review076StaleFieldReadTests {
         host.app = ThirdPass.editor
         host.appTypesKeys = true
         host.fieldReadsWait = true
+        host.waitsForTheCloud()
         host.focus()
         return (host, clock)
     }

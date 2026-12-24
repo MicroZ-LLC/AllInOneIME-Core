@@ -16,6 +16,7 @@ public struct Platform: Sendable {
     public var clock: any WallClock
     public var terms: PlatformTerms
     public var userLanguages: any UserLanguages
+    public var machineID: String?
 
     public init(secrets: SecretStore = Platform.systemSecrets, scripts: any ScriptEngine = Platform.systemScripts,
                 onDeviceModel: any OnDeviceModel = Platform.systemOnDeviceModel,

@@ -40,14 +40,12 @@ final class HostRun {
         self.scenario = scenario
         self.profile = profile
         let language: Language = scenario.language == .chinese ? .chinese : .english
-        let config = (try? HostScenarioSettings.config(startingIn: language, set: scenario.settings))
-            ?? Config.default
+        let config = SilentCloud.agreed((try? HostScenarioSettings.config(startingIn: language, set: scenario.settings)) ?? .default)
         let settings = HostSettings(config)
         self.settings = settings
         let clock = HostClock()
         self.clock = clock
-        var services = SessionServices(converter: Converter(loadConfig: { settings.config }, appleModel: HostScenarioSettings.SilentModel()),
-                                       loadSettings: { settings.config })
+        var services = SessionServices(converter: SilentCloud.converter { settings.config }, loadSettings: { settings.config })
         let engine = FakeEngine()
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
@@ -57,6 +55,12 @@ final class HostRun {
         host.app = profile.app
         host.terminal = profile.terminal
         host.caretOffset = 0
+        host.afterSettings = { host in
+            let field = host.session.autocomplete
+            guard field.active, settings.config.cloudAutocompleteAllowed else { return }
+            let route = host.session.services.converter.autocompleteRoute(app: host.app)
+            host.session.autocompleteUpdate(.routed(route, lookup: field.routeLookup))
+        }
         self.host = host
         field = HostField(host: host, profile: profile)
         host.reading = FakeHost.FieldReads(context: { [weak self] in self?.reader.everything() ?? FieldContext() },

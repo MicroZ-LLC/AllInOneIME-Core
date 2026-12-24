@@ -24,30 +24,12 @@ struct AutocompleteFormRequestAcceptanceTests {
         #expect(request.messages.map { $0.content.map(\.text) } == [["<before>\(draft)</before>"]])
     }
 
-    static func texts(in value: Any) -> [String] {
-        switch value {
-        case let text as String: [text]
-        case let list as [Any]: list.flatMap(texts)
-        case let object as [String: Any]: object.values.flatMap(texts)
-        default: []
-        }
-    }
-
-    @Test(arguments: [Provider.anthropic, .openai, .gemini, .bedrock])
-    func everyProviderIsAskedForThem(_ provider: Provider) async throws {
-        let region = "form-asked"
-        let host = provider == .bedrock ? "bedrock-runtime.\(region).amazonaws.com" : "form-asked-\(provider.rawValue).example"
-        StubURLProtocol.register(host: host, .init(status: 200, headers: ["Content-Type": "text/event-stream"], chunks: []))
-        var config = Config.default
-        config.provider = provider
-        let settings = ProviderSettings(model: "small", baseURL: "https://\(host)")
-        (config.anthropic, config.openai, config.gemini) = (settings, settings, settings)
-        (config.modelId, config.region, config.awsProfile) = ("amazon.nova-lite-v1:0", region, "test")
-        let model = ContinuingModel { _ in " never asked." }
-        _ = try? await AutocompleteTests.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: Form.before), app: nil)
-        let sent = Self.texts(in: try AutocompleteTests.sent(to: host))
-        #expect(sent.contains { Self.asksForTheForm($0) }, "\(sent)")
-        #expect(sent.contains("<before>\(Form.before)</before>") && model.requests.isEmpty)
+    @Test(arguments: Provider.allCases)
+    func theCloudIsAskedForThem(_ provider: Provider) async throws {
+        let model = CloudModel { _ in " never asked." }, config = AutocompleteTests.configOn(provider)
+        _ = try await model.converter { config }.autocomplete(Autocomplete.Context(before: Form.before), app: nil)
+        #expect(model.requests.count == 1 && model.requests.allSatisfy { Self.asksForTheForm($0.system) }, "\(model.requests.map(\.system))")
+        #expect(model.prompts == ["<before>\(Form.before)</before>"] && model.onDevice.requests.isEmpty)
     }
 
     static func onDevice(_ place: String, _ start: String) -> String {
@@ -81,12 +63,9 @@ struct AutocompleteFormRequestAcceptanceTests {
         }
     }
 
-    @Test func theOnDeviceModelsPlainWordsAreOffered() async throws {
-        var config = Config.default
-        config.provider = .apple
-        let model = ContinuingModel { _ in "next Wednesday? I can bring the slides." }
-        let answer = try await AutocompleteTests.stubbed(config, model: model).autocomplete(Autocomplete.Context(before: Form.before), app: nil)
-        #expect(answer.route == .onDevice && answer.text == Form.sentence)
-        #expect(model.requests.count == 1 && !String(describing: model.requests).contains("continuation"), "\(model.requests)")
+    @Test func plainWordsWithoutTheMarksAreOffered() async throws {
+        let model = CloudModel { _ in "next Wednesday? I can bring the slides." }, config = AutocompleteTests.configOn()
+        let answer = try await model.converter { config }.autocomplete(Autocomplete.Context(before: Form.before), app: nil)
+        #expect(answer.route == .cloud(.hosted) && answer.text == Form.sentence && model.requests.count == 1)
     }
 }

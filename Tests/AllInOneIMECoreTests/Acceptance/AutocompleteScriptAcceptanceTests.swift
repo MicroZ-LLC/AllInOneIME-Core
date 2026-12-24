@@ -20,7 +20,6 @@ struct AutocompleteScriptAcceptanceTests {
     @Test(arguments: korean)
     func aKoreanAnswerKeepsTheSpaceInFront(_ said: Said) async throws {
         try await Self.expect(said, said.answer)
-        #expect(try await Form.offeredOnDevice(said.answer, before: said.before) == said.answer)
     }
 
     @Test func theRestOfAKoreanWordGoesRightBehindIt() async throws {

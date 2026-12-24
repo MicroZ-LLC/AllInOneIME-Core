@@ -620,18 +620,13 @@ struct TraditionalChineseAcceptanceTests {
         #expect(try await replyLanguage(.taiwan, message: "What time does the meeting start tomorrow?") == "English")
     }
 
-    @Test func s5_autocompleteExamplesFollowTheVariant() async throws {
+    @Test func s5_autocompleteExamplesFollowTheVariant() {
         for characters in [ChineseCharacters.taiwan, .hongkong, .simplified] {
-            var config = TCA.config(characters)
-            config.provider = .apple
-            let fixed = config
-            let model = StubAppleModel(answer: ["一起去吃飯吧"])
-            let converter = Converter(loadConfig: { fixed }, appleModel: model)
             let before = characters.isTraditional ? "今天晚上我們" : "今天晚上我们"
-            _ = try? await converter.autocomplete(Autocomplete.Context(before: before), app: "com.example.editor")
-            let request = try #require(model.requests.last, "\(characters): the model wasn't asked")
-            let examples = request.examples.flatMap { [$0.prompt, $0.response] }.filter(TCA.han)
-            #expect(!examples.isEmpty, "\(characters): Chinese examples after Chinese: \(request.examples)")
+            let request = Prompt.autocompleteRequest(Autocomplete.Context(before: before), app: "com.example.editor", onDevice: true,
+                                                     chinese: characters)
+            let examples = request.messages.dropLast().flatMap { $0.content.compactMap(\.text) }.filter(TCA.han)
+            #expect(!examples.isEmpty, "\(characters): Chinese examples after Chinese: \(request.messages)")
             for text in examples {
                 if characters.isTraditional {
                     #expect(TCA.simplified(in: text).isEmpty, "\(characters): an example in Simplified characters: \(text)")

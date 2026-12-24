@@ -191,13 +191,13 @@ struct AIChoiceTests {
 
     @Test func theNoteUnderACLISaysWhereWhatIsFastGoes() async {
         await withInterfaceLanguage("zh") {
-            #expect(AIChoice.fallbackNote(.apple) == "改写、翻译、续写这些要快的，自动用「Apple 本机」。")
+            #expect(AIChoice.fallbackNote(.apple) == "改写、翻译这些要快的，自动用「Apple 本机」。")
             #expect(!AIChoice.fallbackNote(.apple).contains("@question") && !AIChoice.fallbackNote(nil).contains("@question"))
-            #expect(AIChoice.fallbackNote(nil).contains("续写关闭"))
+            #expect(AIChoice.fallbackNote(nil) == "没有更快的 AI：改写、翻译走 CLI，会慢一些。")
         }
         await withInterfaceLanguage("en") {
             #expect(AIChoice.fallbackNote(.anthropic).hasSuffix("uses Claude API."))
-            #expect(AIChoice.fallbackNote(nil).contains("autocomplete is off"))
+            #expect(AIChoice.fallbackNote(nil) == "With no faster AI, rewriting and translating go to the CLI, more slowly.")
         }
     }
 
@@ -239,11 +239,9 @@ struct AIChoiceTests {
         #expect(route.config.provider == .apple && !route.slow && route.config.questionBackend == .claudeSession)
         _ = try await final(onDevice.convert("hello there", mode: .improve))
         #expect(apple.requests.count == 1 && fake.processes.isEmpty)
-        _ = try? await onDevice.autocomplete(Autocomplete.Context(before: "I think we", after: ""), app: nil)
-        #expect(apple.requests.count == 2 && fake.processes.isEmpty)
     }
 
-    @Test func withNoFastAIWritingGoesToTheCLIsSessionAndAutocompleteIsOff() async throws {
+    @Test func withNoFastAIWritingGoesToTheCLIsSession() async throws {
         var config = Config.default
         config.ai = .provider(.openai)
         config.ai = .cli(.claude)
@@ -251,9 +249,6 @@ struct AIChoiceTests {
         let apple = StubAppleModel(.appleIntelligenceNotEnabled, answer: ["never"])
         let converter = converter(config, fake, apple: apple)
         #expect(converter.fast(config).slow && converter.fast(config).model == "session:claude")
-        await #expect(throws: AppleModelError.unavailable(.appleIntelligenceNotEnabled)) {
-            _ = try await converter.autocomplete(Autocomplete.Context(before: "I think we", after: ""), app: nil)
-        }
         #expect(fake.processes.isEmpty && apple.requests.isEmpty)
         let stream = converter.convert("hello there", mode: .improve)
         #expect(await Timing.eventually { fake.last?.messages.count == 1 })

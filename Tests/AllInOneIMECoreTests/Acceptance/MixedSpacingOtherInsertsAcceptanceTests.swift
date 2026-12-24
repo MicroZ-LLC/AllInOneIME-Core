@@ -22,7 +22,7 @@ private final class Desk {
         world.config.inputLanguages = [.chinese, .english]
         world.config.defaultInput = .chinese
         world.config.provider = .apple
-        world.config.autocomplete = true
+        world.config.autocompleteOnHere()
         world.config.magicChord = magicChord
         world.config.customCommands = [CustomCommand(name: "praise", type: .snippet, text: "很好。"),
                                        CustomCommand(name: "stop", type: .snippet, text: "{selection}。")]
@@ -32,9 +32,8 @@ private final class Desk {
         let engine = FakeEngine()
         engine.dictionary = ["women": ["我们"], "yong": ["用"], "de": ["的"], "bedrock": ["Bedrock"]]
         let world = world, clock = clock
-        let model = ContinuingModel { _ in "很好。" }
-        var services = SessionServices(converter: Converter(loadConfig: { world.config }, appleModel: model),
-                                       loadSettings: { world.config })
+        let model = CloudModel { _ in "很好。" }
+        var services = SessionServices(converter: model.converter { world.config }, loadSettings: { world.config })
         services.levelOne = { .engine(engine) }
         services.uptime = { clock.now }
         services.pointerUsedWithin = { _ in false }
@@ -45,6 +44,7 @@ private final class Desk {
         host.app = AutoLanguageApps.chat
         host.appTypesKeys = true
         host.keepClipboardHistory()
+        host.waitsForTheCloud()
         host.focus()
     }
 

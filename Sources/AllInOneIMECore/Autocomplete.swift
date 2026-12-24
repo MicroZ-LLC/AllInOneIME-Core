@@ -23,7 +23,7 @@ public enum Autocomplete {
     }
 
     public static func offersCloud(_ provider: Provider) -> Bool {
-        provider != .apple && provider != .hosted
+        provider != .apple
     }
 
     public static func isOn(in app: String?, config: Config, stopped: Bool) -> Bool {
@@ -487,6 +487,7 @@ public final class AutocompleteStore: @unchecked Sendable {
     private static let writes = DispatchQueue(label: "com.allinoneime.autocomplete.store", qos: .utility)
 
     private let state: Locked<State>
+    let cloudGate = Locked(initialState: Autocomplete.CloudGate())
     private let defaults: any KeyValueStore
     private let delay: TimeInterval
 
@@ -691,7 +692,7 @@ extension Autocomplete {
 
 extension Converter {
     public func autocomplete(_ context: Autocomplete.Context, app: String?, asked first: Config? = nil) async throws -> Autocomplete.Answer {
-        let (fast, credentials) = try await autocompleteReady(app: app, asked: first)
+        let (fast, credentials, key) = try await autocompleteReady(app: app, asked: first)
         guard !fast.slow else { throw AppleModelError.unavailable(client.apple.availability) }
         var config = fast.config
         let route = Autocomplete.route(config)
@@ -707,7 +708,7 @@ extension Converter {
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
         var text = "", inputTokens: Int?, outputTokens: Int?
         try Task.checkCancellation()
-        for try await event in client.stream(body, config: config, loadCredentials: credentials, loadKey: loadKey) {
+        for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: key) {
             switch event {
             case let .textDelta(delta): text += delta
             case let .textReplaced(whole): text = whole
@@ -733,15 +734,6 @@ extension Converter {
 }
 
 extension AIConfig {
-    static func checkAutocomplete(_ value: JSONValue, in config: Config, text: Text) -> Row? {
-        let (label, path) = (text.autocompleteLabel, Key.autocomplete.path)
-        guard case let .bool(on) = value else { return Row(key: path, label: label, status: .refused(text.notValid)) }
-        guard on != config.autocomplete else { return nil }
-        let destination = on ? Autocomplete.Words(language: text.language).destination(config) : nil
-        return Row(key: path, label: label, old: text.onOff(config.autocomplete),
-                   new: text.onOff(on) + (destination.map { text.tr("。", ". ") + $0 } ?? ""), status: .change, edit: .autocomplete(on))
-    }
-
     static let autocompleteNames = [
         "autocompl", "auto compl", "续写", "續寫", "补全", "補全", "自动完成", "自動完成", "自动联想", "自動聯想", "オートコンプリート", "補完",
         "자동 완성", "자동완성", "이어 쓰기", "autovervollständig", "vervollständig", "complétion", "saisie semi",

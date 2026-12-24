@@ -10,7 +10,7 @@ struct AutocompleteFastConfigTests {
         return config
     }
 
-    @Test func aProviderChosenIsWhatAutocompleteAsks() {
+    @Test func aProviderChosenIsItsOwnFastOne() {
         for provider in Provider.allCases {
             let chosen = config(.provider(provider), provider: provider)
             #expect(chosen.fastConfig(ready: { _ in false }, apple: .unsupportedSystem) == chosen)
@@ -22,8 +22,7 @@ struct AutocompleteFastConfigTests {
         let keyed = try #require(cli.fastConfig(ready: { $0 == .anthropic }, apple: .unsupportedSystem))
         #expect(keyed.provider == .anthropic && keyed.ai == .cli(.claude))
         let apple = try #require(cli.fastConfig(ready: { _ in false }, apple: .available))
-        #expect(apple.provider == .apple && Autocomplete.route(apple) == .onDevice)
-        #expect(Autocomplete.Words(language: "en").model(apple) == "Apple Intelligence on this Mac")
+        #expect(apple.provider == .apple)
         #expect(cli.fastConfig(ready: { _ in false }, apple: .appleIntelligenceNotEnabled) == nil)
         #expect(cli.fastConfig(AIFacts()) == nil)
         #expect(cli.fastConfig(AIFacts(keys: [.anthropic: .saved(ending: nil)]))?.provider == .anthropic)
@@ -38,7 +37,7 @@ struct AutocompleteFastConfigTests {
         #expect(converter(key: nil, apple: .available).fastConfig(cli)?.provider == .apple)
         #expect(converter(key: "sk-ant-EXAMPLE", apple: .available).fastConfig(cli)?.provider == .anthropic)
         let none = converter(key: nil, apple: .deviceNotEligible)
-        #expect(none.fast(cli).slow && none.fastConfig(cli) == nil, "the field's route and the switch disagree")
+        #expect(none.fast(cli).slow && none.fastConfig(cli) == nil, "the two ways to ask disagree")
         let provider = config(.provider(.gemini), provider: .gemini)
         #expect(none.fastConfig(provider) == provider)
     }

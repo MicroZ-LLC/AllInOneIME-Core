@@ -24,16 +24,7 @@ struct AutocompleteChatRequestAcceptanceTests {
         let sent = await AutocompleteChatSend.send(item.context, config: item.config, app: item.app)
         let recorded = try #require(AutocompleteChatRecorded.requests[item.name])
         #expect(sent.requests.count == 1 && sent.path == recorded.path)
-        let body = AutocompleteChatToday.normal(sent.body)
-        #expect((item.name == "bedrock" ? AutocompleteChatToday.normal(AutocompleteChatToday.sorted(sent.body)) : body) == recorded.body)
-    }
-
-    @Test func r10_theOnDeviceRequestIsTheOneSentBeforeThisFeature() async throws {
-        let item = AutocompleteChatToday.onDevice
-        let sent = await AutocompleteChatSend.send(item.context, config: item.config, app: item.app)
-        let request = try #require(sent.onDevice.first)
-        #expect(sent.requests.isEmpty && sent.onDevice.count == 1)
-        #expect(request.instructions == AutocompleteChatRecorded.onDeviceInstructions && request.prompt == "<before>\(Self.draft)</before>")
+        #expect(AutocompleteChatToday.normal(sent.body) == recorded.body)
     }
 
     @Test func r10_theAnswersLimitHasRoomForTheWordsAndForTheMarksAroundThem() async {
@@ -41,11 +32,9 @@ struct AutocompleteChatRequestAcceptanceTests {
         #expect(Autocomplete.maxTokens == words + marks)
         for messages in [[], AutocompleteChatRig.friday] {
             let context = Autocomplete.Context(before: Self.draft, messages: messages)
-            for (provider, room) in [(Provider.openai, 0), (.anthropic, HTTPProviders.thinkingHeadroom)] {
-                let sent = await AutocompleteChatSend.send(context, config: AutocompleteChatSend.config { $0.provider = provider })
-                let limit = AutocompleteChatSend.json(sent.body)["max_tokens"] as? Int
-                #expect(limit == words + marks + room, "\(provider), \(messages.count) messages: \(String(describing: limit))")
-            }
+            let sent = await AutocompleteChatSend.send(context)
+            let limit = (AutocompleteChatSend.json(sent.body)["inferenceConfig"] as? [String: Any])?["maxTokens"] as? Int
+            #expect(limit == words + marks, "\(messages.count) messages: \(String(describing: limit))")
         }
     }
 
@@ -69,7 +58,7 @@ struct AutocompleteChatRequestAcceptanceTests {
             today[key] = nil
         }
         #expect(NSDictionary(dictionary: body).isEqual(to: today) || "\(body.sorted { $0.key < $1.key })" == "\(today.sorted { $0.key < $1.key })")
-        #expect(body.keys.contains("max_tokens") && sent.answer?.messages == 3)
+        #expect(body.keys.contains("inferenceConfig") && sent.answer?.messages == 3)
     }
 
     static func numbered(_ index: Int, length: Int) -> String {
