@@ -15,11 +15,12 @@ struct ClipboardListTests {
         KeyEvent(key: .character, usage: 0x19, characters: letter, charactersIgnoringModifiers: letter, modifiers: modifiers, isRepeat: isRepeat)
     }
 
-    func list(_ items: [ClipboardHistoryItem] = kept, on: Bool = true) -> ClipboardList {
+    func list(_ items: [ClipboardHistoryItem] = kept, on: Bool = true,
+              deliver: @escaping @Sendable (SessionEvent) -> Void = { _ in }) -> ClipboardList {
         var config = Config.default
         config.clipboardHistory = on ? nil : false
         let services = ClipboardHistoryServices(state: { .recording }, items: { items }, canPassPasteKey: { true }, now: { Self.now })
-        return ClipboardList(services: services, loadSettings: { [config] in config }, deliver: { _ in })
+        return ClipboardList(services: services, loadSettings: { [config] in config }, deliver: deliver)
     }
 
     func ask(_ list: ClipboardList, inCommand: Bool = false) throws -> Int {
@@ -29,8 +30,9 @@ struct ClipboardListTests {
         return try #require(ids.first)
     }
 
-    func shown(_ items: [ClipboardHistoryItem] = kept, inCommand: Bool = false) throws -> ClipboardList {
-        let list = list(items)
+    func shown(_ items: [ClipboardHistoryItem] = kept, inCommand: Bool = false,
+               deliver: @escaping @Sendable (SessionEvent) -> Void = { _ in }) throws -> ClipboardList {
+        let list = list(items, deliver: deliver)
         let id = try ask(list, inCommand: inCommand)
         _ = list.received(.clipboard(items.first.map { .text($0.text) } ?? .none, id: id))
         try #require(list.shown && list.active)

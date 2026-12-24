@@ -1,4 +1,4 @@
-import AllInOneIMECore
+@testable import AllInOneIMECore
 @testable import AllInOneIMEWire
 import Foundation
 
@@ -35,12 +35,39 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     }
 }
 
+final class ClipboardAnswers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [SessionEvent] = []
+
+    func add(_ event: SessionEvent) {
+        lock.lock()
+        events.append(event)
+        lock.unlock()
+    }
+
+    private func answer(to filter: String) -> SessionEvent? {
+        lock.lock()
+        defer { lock.unlock() }
+        return events.first { if case .task(_, .clipboardFiltered(_, filter)) = $0 { true } else { false } }
+    }
+
+    func found(_ filter: String) async -> SessionEvent? {
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if let event = answer(to: filter) { return event }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return nil
+    }
+}
+
 final class ClipboardApp {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     static let shot = ClipboardHistoryImage(id: "abc123", width: 640, height: 480, bytes: 2_048)
 
     let host: ClipboardHost
     let session: ComposerSession
+    let answers = ClipboardAnswers()
     private(set) var outputs: [Output] = []
     private var time: UInt64 = 1000
 
@@ -48,16 +75,21 @@ final class ClipboardApp {
         outputs.compactMap { if case let .commit(text, _, _, _) = $0 { text } else { nil } }
     }
 
-    init(_ texts: [String] = ["gamma", "beta"], secure: Bool = false, peer: WirePeer = .trustedClient, on: Bool = true) {
+    init(_ texts: [String] = ["gamma", "beta"], process: String = "notepad.exe", secure: Bool = false,
+         peer: WirePeer = .trustedClient, on: Bool = true) {
         host = ClipboardHost()
-        session = Self.session(host, process: "notepad.exe", secure: secure, peer: peer)
+        session = Self.session(host, process: process, secure: secure, peer: peer)
         var items = texts.enumerated().map { ClipboardHistoryItem(text: $1, copiedAt: Self.now - Double($0) * 60) }
         items.append(ClipboardHistoryItem(image: Self.shot, copiedAt: Self.now - 600))
         var config = Config.default
         config.clipboardHistory = on ? nil : false
-        session.makeClipboardList = { [items, config] _ in
+        var windows = Platform.current
+        windows.terms = .windows
+        session.makeClipboardList = { [items, config, windows, answers] _ in
             let services = ClipboardHistoryServices(state: { .recording }, items: { items }, canPassPasteKey: { true }, now: { Self.now })
-            return ClipboardList(services: services, loadSettings: { config }, deliver: { _ in })
+            return Platform.$override.withValue(windows) {
+                ClipboardList(services: services, loadSettings: { config }, deliver: { answers.add($0) })
+            }
         }
         session.pushOutputs = { [unowned self] in outputs += $0 }
         _ = session.focus(serial: 1, field: nil)
@@ -81,6 +113,18 @@ final class ClipboardApp {
     @discardableResult
     func controlV() -> Bool {
         press(WireKey(vk: 0x56, scan: 0x2F, text: "\u{16}", textIgnoringModifiers: "v", modifiers: [.control, .leftControl]))
+    }
+
+    func control(down: Bool) {
+        time += 100
+        let key = WireKey(vk: 0x11, scan: 0x1D, modifiers: down ? [.control, .leftControl] : [])
+        let frame = KeyFrame(sid: 1, t: time, key: key)
+        outputs += (down ? session.keyDown(frame) : session.keyUp(frame)).outputs
+    }
+
+    func tapControl() {
+        control(down: true)
+        control(down: false)
     }
 
     @discardableResult

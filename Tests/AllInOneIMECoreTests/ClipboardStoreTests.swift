@@ -140,6 +140,9 @@ struct ClipboardStoreTests {
         #expect(store.items.isEmpty)
         #expect(copy("new", 1, to: store) && copy(image(1), 2, to: store))
         store.waitForWrites()
+        let aside = files().filter { $0.hasPrefix("clipboard-history-unreadable-") }
+        #expect(aside.count == 1, "moved aside: \(files())")
+        if let text { #expect(try Data(contentsOf: folder.appendingPathComponent(#require(aside.first))) == Data(text.utf8)) }
         #expect(opened().items == store.items && store.items.count == 2, "\(files())")
     }
 

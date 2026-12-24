@@ -218,7 +218,7 @@ extension InputSession {
         clipboardHandOn(held)
     }
 
-    private func clipboardFoundNow() {
+    func clipboardFoundNow() {
         let filter = clipboard.filter
         guard let found = clipboard.index.map({ $0.rowsNow(filter) }) ?? [] else { return clipboardNotFoundInTime() }
         tasks.cancel(.clipboardFilter)
@@ -236,6 +236,7 @@ extension InputSession {
     private func clipboardHandOn(_ held: [(event: KeyEvent, context: FieldContext)]) {
         guard !held.isEmpty else { return }
         log.notice("clipboard history: \(held.count) keys typed after ⏎ handed on")
+        if !clipboard.shown, let take = services.clipboardHistory.takesHeldKeys { return take(held.map(\.event)) }
         for (event, context) in held {
             let told = FieldContext(read: context.read.intersection([.secure]), field: context.field, secure: context.secure)
             if !keyHandedOn(event, told), let text = event.printableText { emit(.commit(text)) }

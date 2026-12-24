@@ -211,7 +211,9 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func flagsChanged(_ key: ReadKey, t: UInt64) -> [Output] {
         guard !field.secure else { return [] }
-        return map(composer.handleFlagsChanged(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000), from: .key)
+        let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
+        if let outputs = clipboardModifiers(change) { return outputs }
+        return map(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp), from: .key)
     }
 
     public enum Origin: Sendable { case key, click, async }

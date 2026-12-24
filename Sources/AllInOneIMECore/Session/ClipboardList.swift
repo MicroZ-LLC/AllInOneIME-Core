@@ -8,6 +8,7 @@ public final class ClipboardList {
         case pasteIntoApp
         case pasteItself
         case notice(String)
+        case key(KeyEvent)
         case redraw
     }
 
@@ -18,14 +19,21 @@ public final class ClipboardList {
 
     public static let opensWith: Modifiers = .control
 
+    private final class Held {
+        var keys: [KeyEvent] = []
+    }
+
     private let session: InputSession
+    private let held = Held()
     private var inCommand = false
 
     public init(services history: ClipboardHistoryServices, loadSettings: @escaping () -> Config,
                 deliver: @escaping @Sendable (SessionEvent) -> Void) {
         var services = SessionServices(loadSettings: loadSettings)
         services.clipboardHistory = history
+        services.clipboardHistory.takesHeldKeys = { [held] in held.keys += $0 }
         session = InputSession(services: services, deliver: deliver)
+        session.composer.modifierRoles = Platform.current.terms.roles
     }
 
     public var shown: Bool { session.clipboardShown }
@@ -36,9 +44,15 @@ public final class ClipboardList {
             && event.charactersIgnoringModifiers.lowercased() == "v"
     }
 
-    public func key(_ event: KeyEvent, inCommand command: Bool) -> Response {
+    public func key(_ event: KeyEvent, inCommand command: Bool, appTakesKeys: Bool = true) -> Response {
+        session.composer.appTakesKeysAfterInsert = appTakesKeys
         if Self.opens(event), event.isRepeat { return Response(handled: active ? true : nil, actions: []) }
-        if Self.opens(event) { return active ? pasteAgain() : open(inCommand: command) }
+        if Self.opens(event) {
+            guard session.clipboard.putOnFound else { return active ? pasteAgain() : open(inCommand: command) }
+            let found = collect { session.clipboardFoundNow() }
+            let response = active ? pasteAgain() : Response(handled: nil, actions: [])
+            return Response(handled: response.handled, actions: found + response.actions)
+        }
         guard active else { return Response(handled: nil, actions: []) }
         let event = Self.withoutHeldControl(event)
         if inCommand, !Self.movesInCommand(event) {
@@ -47,6 +61,12 @@ public final class ClipboardList {
         var handled: Bool?
         let actions = collect { handled = session.clipboardBeforeKey(event, FieldContext()) }
         return Response(handled: handled, actions: actions)
+    }
+
+    public func modifiers(_ change: ModifierChange) -> [Action]? {
+        var taken: Bool?
+        let actions = collect { taken = session.clipboardOptionTap(change) }
+        return taken == nil ? nil : actions
     }
 
     public func received(_ event: SessionEvent) -> [Action] {
@@ -75,6 +95,7 @@ public final class ClipboardList {
     private func open(inCommand command: Bool) -> Response {
         guard session.services.loadSettings().clipboardHistoryOn else { return Response(handled: nil, actions: []) }
         (inCommand, session.notice) = (command, nil)
+        session.composer.modifierChangesMissed()
         session.clipboard.reads += 1
         let id = -session.clipboard.reads
         session.clipboard.reading = (id, false)
@@ -103,7 +124,8 @@ public final class ClipboardList {
     private func collect(_ body: () -> Void) -> [Action] { actions(session.collect(body)) }
 
     private func actions(_ outputs: [SessionOutput]) -> [Action] {
-        outputs.compactMap { [inCommand] output in
+        defer { held.keys = [] }
+        return outputs.compactMap { [inCommand] output in
             switch output {
             case let .commit(text): .put(text)
             case let .platform(.pasteImage(id)): .putImage(id: id)
@@ -112,6 +134,6 @@ public final class ClipboardList {
             case .panel: .redraw
             default: nil
             }
-        }
+        } + held.keys.map(Action.key)
     }
 }
