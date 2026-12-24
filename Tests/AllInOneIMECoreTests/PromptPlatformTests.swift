@@ -28,7 +28,6 @@ struct PromptPlatformTests {
             Prompt.commandSystem(Command(name: "brief", kind: .generate, custom: CustomCommand(name: "brief", type: .prompt, prompt: "Be brief.")))
         },
         Sent("edit command", names: edit) { Prompt.commandSystem(.edit) },
-        Sent("edit", names: edit) { Prompt.editSystem() },
         Sent("user guide", names: guide) { Prompt.userGuide("EXCERPTS") },
         Sent("question with the user guide", names: insert, guide) {
             Prompt.commandRequest(.question, input: "how do I add a language", config: .default, guide: "EXCERPTS").system.map(\.text).joined()
