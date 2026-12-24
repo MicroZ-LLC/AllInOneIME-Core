@@ -26,7 +26,7 @@ struct SystemSettingsRowAcceptanceTests {
     }
 
     func host(custom: [String] = [], usage: CommandUsage = CommandUsage(), instant: [SearchResult] = [], noAI: Bool = false,
-              chinese: Bool = false) -> FakeHost {
+              chinese: Bool = false, kept: Locked<CommandUsage>? = nil) -> FakeHost {
         let engine = FakeEngine()
         var config = Config.default
         config.uiLanguage = "en"
@@ -37,7 +37,8 @@ struct SystemSettingsRowAcceptanceTests {
         services.levelOne = { .engine(engine) }
         services.programInstalled = { _ in true }
         services.instantResults = { _, _ in instant }
-        services.loadCommandUsage = { usage }
+        services.loadCommandUsage = { kept?.withLock { $0 } ?? usage }
+        services.saveCommandUsage = { saved in kept?.withLock { $0 = saved } }
         let host = FakeHost(services: services)
         host.app = Self.editor
         host.document = "hello\n"
@@ -183,7 +184,7 @@ struct SystemSettingsRowAcceptanceTests {
         try await withInterfaceLanguage("en") {
             let host = host()
             host.type("@s")
-            #expect(host.composer.oneAtRows.first == .command(.settings))
+            expectInOurPlaceOnly(host, 0, "one letter")
             host.press(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
             #expect(host.composer.draft == "@")
             try expectSystemSettingsInOurPlace(host.composer.oneAtRows, commands: commandsForNothingTyped(host), "deleted")
@@ -238,25 +239,138 @@ struct SystemSettingsRowAcceptanceTests {
         }
     }
 
+    func expectInOurPlaceOnly(_ host: FakeHost, _ place: Int, _ note: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        let rows = host.composer.oneAtRows
+        #expect(rows.indices.contains(place) && isSystemSettings(rows[place]), "\(note): \(rows.map(\.id))", sourceLocation: sourceLocation)
+        #expect(rows.filter(isSystemSettings).count == 1, "\(note): \(rows.map(\.id))", sourceLocation: sourceLocation)
+        #expect(!rows.contains(.command(.settings)), "\(note): \(rows.map(\.id))", sourceLocation: sourceLocation)
+        #expect(host.composer.oneAtHighlighted == 0, "\(note)", sourceLocation: sourceLocation)
+        let texts = host.panel?.rows.map(\.text) ?? []
+        #expect(!texts.contains("settings") && !texts.contains("AllInOneIME Settings"), "\(note): \(texts)", sourceLocation: sourceLocation)
+        if place == 0 { #expect(texts.first == "Open System Settings", "\(note): \(texts)", sourceLocation: sourceLocation) }
+    }
+
+    static var systemApp: SearchResult {
+        var result = SearchResult(name: "System Settings", path: "/System/Applications/System Settings.app")
+        result.bundleID = systemID
+        return result
+    }
+
+    func withOneSystemRow(_ rows: [OneAt.Action]) -> [String] {
+        func stands(_ action: OneAt.Action) -> Bool { action == .command(.settings) || isSystemSettings(action) }
+        guard let place = rows.firstIndex(where: stands) else { return rows.map(\.id) }
+        return rows[..<place].map(\.id) + ["system"] + rows[place...].filter { !stands($0) }.map(\.id)
+    }
+
+    func ids(_ rows: [OneAt.Action]) -> [String] { rows.map { isSystemSettings($0) ? "system" : $0.id } }
+
+    @Test(arguments: [("s", false), ("se", false), ("S", false), ("Se", false), ("s", true), ("se", true)])
+    func fewerLettersPinNothing(_ typed: String, chinese: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            for way in Way.allCases {
+                let host = host(chinese: chinese)
+                host.type("@" + typed)
+                expectInOurPlaceOnly(host, 0, "\(typed) \(way)")
+                take(0, way, in: host)
+                expectOnlySystemSettingsOpened(host, "\(typed) \(way)")
+                #expect(abs(host.composer.commandUsage.score("settings") - 1) < 0.01, "\(typed) \(way)")
+                #expect(host.composer.commandUsage.score("open") == 0, "\(typed) \(way)")
+            }
+
+            let gear = host(chinese: chinese)
+            gear.type("@" + typed)
+            try #require(gear.panel?.showsSettings == true)
+            gear.send(.openSettings)
+            expectOnlyOurSettingsOpened(gear, typed)
+        }
+    }
+
     @Test(arguments: ["s", "se"])
-    func fewerLettersPinNothing(_ typed: String) async {
-        await withInterfaceLanguage("en") {
-            let host = host()
-            host.type("@" + typed)
-            expectNoSystemSettings(host, first: .command(.settings), typed)
-            host.press(FakeHost.enter)
-            expectOnlyOurSettingsOpened(host, typed)
+    func withFewerLettersTheOtherRowsStayInTheirOrder(_ typed: String) async throws {
+        try await withInterfaceLanguage("en") {
+            let slack = Self.app("Slack"), apps: [[SearchResult]] = [[], [slack], [Self.systemApp, slack], [slack, Self.systemApp]]
+            for (note, usage) in [("unused", CommandUsage()), ("settings used", Self.usage("settings")),
+                                  ("stats used", Self.usage("stats")), ("setup used", Self.usage("setup"))] {
+                for (index, instant) in apps.enumerated() {
+                    let note = "\(typed), \(note), apps \(index)"
+                    let before = try Self.onPC {
+                        let host = host(custom: ["setup"], usage: usage, instant: instant)
+                        host.type("@" + typed)
+                        try #require(host.composer.oneAtRows.contains(.command(.settings)), "\(note)")
+                        return host.composer.oneAtRows
+                    }
+                    let host = host(custom: ["setup"], usage: usage, instant: instant)
+                    host.type("@" + typed)
+                    #expect(ids(host.composer.oneAtRows) == withOneSystemRow(before), "\(note)")
+                    let place = try #require(host.composer.oneAtRows.firstIndex(where: isSystemSettings), "\(note)")
+                    expectInOurPlaceOnly(host, place, note)
+                }
+            }
+        }
+    }
+
+    @Test(arguments: ["s", "se"])
+    func spotlightsSystemSettingsAboveOrBelowOurCommandMakesOneRow(_ typed: String) {
+        let system = OneAt.Action.open(Self.systemApp), ours = OneAt.Action.command(.settings)
+        let slack = OneAt.Action.open(Self.app("Slack")), stats = OneAt.Action.command(.stats), ask = OneAt.Action.write(.question)
+        let input = OneAt.Input(text: typed, letters: typed, commands: Command.builtins)
+        for (rows, wanted) in [([stats, system, slack, ours, ask], [stats.id, "system", slack.id, ask.id]),
+                               ([stats, ours, slack, system, ask], [stats.id, "system", slack.id, ask.id]),
+                               ([system, stats, ours], ["system", stats.id]), ([ours, stats, system], ["system", stats.id]),
+                               ([slack, stats, ours], [slack.id, stats.id, "system"]), ([slack, ours], [slack.id, "system"])] {
+            #expect(ids(OneAt.pinningSettings(rows, input)) == wanted, "\(rows.map(\.id))")
+        }
+    }
+
+    @Test func openingItWithOneLetterMakesItClimb() async throws {
+        try await withInterfaceLanguage("en") {
+            var usage = CommandUsage()
+            usage.record("stats", in: Self.editor)
+            let host = host(kept: Locked(initialState: usage))
+            host.type("@s")
+            #expect(host.composer.oneAtRows.first == .command(.stats), "\(host.composer.oneAtRows.map(\.id))")
+            host.press(FakeHost.escape)
+            for _ in 0..<2 {
+                host.document = "hello\n"
+                host.type("@s")
+                let row = try #require(host.composer.oneAtRows.firstIndex(where: isSystemSettings))
+                take(row, .enter, in: host)
+            }
+            host.type("@s")
+            expectInOurPlaceOnly(host, 0, "used twice")
+        }
+    }
+
+    @Test(arguments: ["tting", "ings", "etti"])
+    func textThatFindsOurCommandButIsNoStartOfASettingsWordLeavesItAsItIs(_ typed: String) async throws {
+        try await withInterfaceLanguage("en") {
+            for instant in [[], [Self.systemApp]] {
+                let before = Self.onPC {
+                    let host = host(instant: instant)
+                    host.type("@" + typed)
+                    return host.composer.oneAtRows
+                }
+                let host = host(instant: instant)
+                host.type("@" + typed)
+                let rows = host.composer.oneAtRows
+                try #require(rows.contains(.command(.settings)), "\(typed): \(rows.map(\.id))")
+                #expect(rows == before, "\(typed): \(rows.map(\.id))")
+                #expect(rows.filter(isSystemSettings).count == instant.count, "\(typed): \(rows.map(\.id))")
+            }
         }
     }
 
     @Test func aCommandOfTheUsersThatIsFirstStaysFirst() async throws {
         try await withInterfaceLanguage("en") {
-            for (name, typed, usage) in [("set", "set", CommandUsage()), ("setup", "set", Self.usage("setup"))] {
+            for (name, typed, usage) in [("set", "set", CommandUsage()), ("setup", "set", Self.usage("setup")),
+                                         ("setup", "se", Self.usage("setup")), ("setup", "s", Self.usage("setup"))] {
                 let host = host(custom: [name], usage: usage)
                 host.type("@" + typed)
                 let own = try #require(host.composer.commands.first { $0.name == name })
-                expectNoSystemSettings(host, first: .command(own), name)
-                #expect(host.composer.oneAtRows.dropFirst().first == .command(.settings), "\(host.composer.oneAtRows.map(\.id))")
+                #expect(host.composer.oneAtRows.first == .command(own), "\(typed): \(host.composer.oneAtRows.map(\.id))")
+                expectInOurPlaceOnly(host, 1, "\(name), \(typed)")
+                take(1, .enter, in: host)
+                expectOnlySystemSettingsOpened(host, "\(name), \(typed)")
             }
         }
     }
@@ -287,7 +401,7 @@ struct SystemSettingsRowAcceptanceTests {
                 #expect(bare.composer.oneAtRows == commandsForNothingTyped(bare), "\(bare.composer.oneAtRows.map(\.id))")
                 #expect(bare.composer.oneAtRows.contains(.command(.settings)))
 
-                for typed in ["", "set", "settings"] {
+                for typed in ["", "s", "se", "set", "settings"] {
                     let host = host(usage: Self.usage("settings"))
                     host.type("@" + typed)
                     expectNoSystemSettings(host, first: .command(.settings), typed)
