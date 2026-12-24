@@ -25,50 +25,43 @@ struct ReplyLatestMailHiddenAcceptanceTests {
         }
     }
 
-    static func lines(of user: String) throws -> (user: String, header: String) {
+    static func header(of user: String) throws -> String {
         let lines = user.components(separatedBy: "\n")
-        let line = try #require(lines.first { $0.hasPrefix("The user is: ") }, "the user isn't named: \(user)")
-        let to = try #require(lines.lastIndex(of: "to Ann"), "no header: \(user)")
-        return (line, lines[to - 1])
+        return lines[try #require(lines.lastIndex(of: "to Ann"), "no header: \(user)") - 1]
     }
 
-    @Test(arguments: Mail.Way.allCases, ["alex@example.com", "Alex@Example.com"])
-    func theAddressOfTheUserIsHiddenInTheLineThatNamesThem(_ way: Mail.Way, _ written: String) async throws {
-        let page = Mail.mail(Mail.ann + "\nAlex Example <\(written)>\nto Ann\n" + Rig.body)
-        let bodies = await Rig.Service.anthropic.bodies(try Mail.ask(page, way).prompt, hiding: [])
+    static func line(of user: String) -> String? { user.components(separatedBy: "\n").first { $0.hasPrefix("The user is: ") } }
+
+    static func page(_ name: String = "Alex Example", _ address: String = address) -> PageContext {
+        Mail.mail(Mail.ann + "\n\(name) <\(address)>\nto Ann\n" + Rig.body)
+    }
+
+    @Test(arguments: Mail.Way.allCases, [address, "Alex@Example.com"])
+    func theAddressesOfThePageAreHiddenInEveryRequest(_ way: Mail.Way, _ written: String) async throws {
+        let prompt = try Mail.ask(Self.page("Alex Example", written), way).prompt
+        let bodies = await Rig.Service.anthropic.bodies(prompt, setting: 1000, hiding: [])
         Self.expectHidden([Self.address, "ann@example.com"], in: bodies, requests: 2)
-        for user in Self.users(in: bodies) {
-            let (line, header) = try Self.lines(of: user), hidden = Self.placeholders(in: line)
-            #expect(hidden.count == 1 && hidden == Self.placeholders(in: header), "\(line)\n\(header)")
-            #expect(line.contains("Alex Example"), "\(line)")
+        for (user, body) in zip(Self.users(in: bodies), bodies) {
+            #expect(try Self.placeholders(in: Self.header(of: user)).count == 1, "\(user)")
+            #expect(try Self.line(of: user) == nil && Rig.times(Mail.rule(way), in: user) == 1, "\(user)")
+            #expect(Rig.Service.anthropic.limit(in: body) == 2000)
         }
     }
 
     @Test(arguments: Mail.Way.allCases, ["Alex Example", "Alex & Co"])
-    func aHiddenWordThatIsTheUsersNameIsHiddenInThatLineToo(_ way: Mail.Way, _ name: String) async throws {
-        let page = Mail.mail(Mail.ann + "\n\(name) <\(Self.address)>\nto Ann\n" + Rig.body)
-        for names in ["", name] {
-            let bodies = await Rig.Service.anthropic.bodies(try Mail.ask(page, way, names: names).prompt, hiding: [name])
+    func theUsersNameAndAddressFromTheSettingsAreHiddenAsInThePage(_ way: Mail.Way, _ name: String) async throws {
+        let prompt = try Mail.ask(Self.page(name), way, names: "\(name), \(Self.address)").prompt
+        for turns in [[], Rig.turns(["shorter", "write to \(Self.address)"])] {
+            let bodies = await Rig.Service.anthropic.bodies(prompt, hiding: [name], turns: turns)
             Self.expectHidden([Self.address, name, MessageDaysAcceptanceTests.escaped(name)], in: bodies, requests: 2)
             for user in Self.users(in: bodies) {
-                let (line, header) = try Self.lines(of: user), hidden = Self.placeholders(in: line)
-                #expect(hidden.count == 2 && hidden == Self.placeholders(in: header), "\(line)\n\(header)")
+                let line = try #require(Self.line(of: user), "the user isn't named: \(user)"), hidden = Self.placeholders(in: line)
+                #expect(try hidden.count == 2 && hidden == Self.placeholders(in: Self.header(of: user)), "\(user)")
             }
         }
     }
 
-    @Test(arguments: Mail.Way.allCases)
-    func aRefinementHidesThemInEveryMessage(_ way: Mail.Way) async throws {
-        let prompt = try Mail.ask(Mail.mail(Mail.ann + "\n" + Mail.own), way).prompt
-        let bodies = await Rig.Service.anthropic.bodies(prompt, hiding: ["Alex Example"], turns: Rig.turns(["shorter", "write to \(Self.address)"]))
-        Self.expectHidden([Self.address, "Alex Example"], in: bodies, requests: 2)
-        for user in Self.users(in: bodies) {
-            let (line, header) = try Self.lines(of: user)
-            #expect(Self.placeholders(in: line).count == 2 && Self.placeholders(in: line) == Self.placeholders(in: header), "\(line)\n\(header)")
-        }
-    }
-
-    @Test func neitherNameNorAddressIsLogged() async throws {
+    @Test func noNameOrAddressOfThePageIsLogged() async throws {
         let (name, address) = ("Zanthor Quill", "zanthor@example.com"), heard = Locked<[String]>(initialState: [])
         let stop = CoreLog.listen { line in heard.withLock { $0.append(line) } }
         defer { stop() }
@@ -78,7 +71,7 @@ struct ReplyLatestMailHiddenAcceptanceTests {
             context: FrontContext(app: "Google Chrome", source: .page(page)),
             chip: "Page: Hi - \(address) - Mail · this thread", app: FrontContextOffAcceptanceTests.chrome)
         let sent = try #require(await YourNameAcceptanceTests.send(taking, config: YourNameAcceptanceTests.config(nil)), "nothing was sent")
-        #expect(sent.prompt.contains(ScreenshotFollowUpTests.sentence("window")) && sent.prompt.contains(address), "the premise: \(sent.prompt)")
+        #expect(sent.prompt.contains(Rig.asks) && sent.prompt.contains(address), "the premise: \(sent.prompt)")
         let lines = heard.withLock { $0 }
         #expect(lines.contains { $0.contains("@reply") }, "the premise: the log is heard")
         for line in lines { #expect(!line.lowercased().contains("zanthor") && !line.contains("Quill"), "\(line)") }
