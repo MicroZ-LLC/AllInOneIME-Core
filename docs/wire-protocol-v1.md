@@ -77,7 +77,10 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **Version:** `welcome.version` is the highest version both sides speak. From then on, every frame's `v` equals it.
 - **No common version:** the engine replies `{"type":"error","code":"unsupportedVersion","versions":[2,3]}` and closes. The DLL stays passive until a different `enginePid` appears.
 - **Capabilities:** optional features each side supports. Section 9 lists the v1 set.
-- **Limits:** the engine may raise `contextBefore` (up to 256) and `selection` here.
+- **Limits:** the engine may raise `contextBefore` (up to 256) and `selection` here. Two more are there only when the
+  engine offers autocomplete: `contextAfter` (up to 200: how much of the text after the caret `ctx.after` has) and
+  `readBefore` (how much `ctx.before` has in the answer to a read, §7). Without them the DLL sends no `after`, and the
+  engine asks for no read.
 
 ### 2.5 Keepalive, restart, reconnect
 
@@ -213,6 +216,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 |---|---|
 | `sel` | the document selection `[start, end]` in absolute ACP; omitted when unknown |
 | `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (the start-of-line check for the Magic key; while a key combination, `magicChord`, is set it is the only Magic key and needs no `before`); 32 units covers the longest common clusters. |
+| `after` | up to `limits.contextAfter` UTF-16 units after the selection's end. Empty (`""`): nothing follows. Omitted when the document can't say (a transitory context, a failed read) or the engine gave no `contextAfter`: the engine then doesn't know what follows. |
 | `selText` | sent only for a non-empty selection, capped at `limits.selection` |
 | `selTruncated` | true if `selText` was cut off |
 | `comp` | the length of our composition as the document has it now; omitted with no composition |
@@ -312,6 +316,9 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 
 - The reader thread posts each `apply` to the TSF thread. That thread calls `RequestEditSession(tid, s, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE)` on the session's context.
 - After `DoEditSession`, it replies `applied` with the new `ctx`.
+- **A read:** an `apply` without `outputs` changes nothing and asks what the field holds now. Its `applied` has `before`
+  up to `limits.readBefore` units long. The engine sends one after a key the app took itself, to see the character
+  arrive before it shows a suggestion, and sends none unless `welcome` had `readBefore`.
 - **Refusals:** it replies `ok:false` with a `reason`:
   - `notFocused`: the session isn't focused, or `focus` isn't the current serial;
   - `gone`: the context was popped;
@@ -353,7 +360,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 | Forged keys typing `@run …`, `@open`, `@agent` or link commands (sandbox escape, exfiltration) | `untrusted` sessions get only level-one typing (Rime, Hangul, Latin) and AI rewrite/translate of their own text. Everything that runs, opens, searches files, reads the clipboard, recalls history or sends is refused with a notice. For every client, privileged effects also require the client's process to own the foreground window when the key arrives. |
 | A fake `app` to pick another app's profile | The engine derives `app` itself (§4). |
 | Oversized or malformed frames | Size caps (§2.2). JSON depth ≤ 16. Invalid UTF-8 → `badFrame` and the connection closes. |
-| Oversized fields | `text` ≤ 64 units, `before` ≤ 256, `selText` ≤ `limits.selection`, `app` ≤ 256, `scopes` ≤ 32 entries. Anything over → `badMessage`. |
+| Oversized fields | `text` ≤ 64 units, `before` ≤ 256 (in the answer to a read ≤ `limits.readBefore`), `after` ≤ 200, `selText` ≤ `limits.selection`, `app` ≤ 256, `scopes` ≤ 32 entries. Anything over → `badMessage`. |
 | Floods and exhaustion | ≤ 64 sessions per connection, ≤ 64 connections per process, ≤ 256 in total. ≤ 200 keys/s per connection (over that: `limit`, `handled:false`, no work done). New connections rate-limited per process. |
 | Lying in `applied` | It only affects that client's own document. |
 | Pipe squatting (a fake engine logging every key) | The DLL's server check (§2.1). |
@@ -369,7 +376,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - the DLL silently ignores unknown types from the engine.
 - **v1 capabilities:**
   - client: `allowForeground`, `settings` (§12);
-  - engine: `keyUps`, `limits.contextBefore`, `limits.selection`, `settings` (§12).
+  - engine: `keyUps`, `limits.contextBefore`, `limits.selection`, `limits.contextAfter`, `limits.readBefore`, `settings` (§12).
 - **v2:** breaking changes only. The client sends `versions:[1,2]`. The engine keeps one decoder and encoder per version, both mapping to the same internal model, and speaks the current version and the one before it: a DLL left in a long-running app after an update still connects.
 
 ## 10. Golden transcript (`WireGoldens/notepad-improve.jsonl`)
@@ -443,14 +450,18 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 
 **Files:**
 
-- `WireMessages.swift`: Codable `ClientMessage` and `EngineMessage` enums (with `.unknown(type)` for types not known), `WireKey`, `WireField` (§4's FieldInfo) and `WireContext` (§5.1's FieldContext), named apart from the core's session types, `Output`.
+- `WireMessages.swift`: Codable `ClientMessage` and `EngineMessage` enums (with `.unknown(type)` for types not known), `WireKey`, `WireField` (§4's FieldInfo), `Output`.
   - Reuses `Key` and `Modifiers`' existing Codable forms.
   - The encoder uses `.sortedKeys` and omits defaults.
+- `WireContext.swift`: `WireContext` (§5.1's FieldContext) and `WireLimits` (§2.4), named apart from the core's session types.
 - `WireFrame.swift`: the length prefix, the limits and the checks.
 - `WireServer.swift`: independent of the transport.
   - API: `receive(_ body: Data, on: ConnectionID) -> [Data]`, plus a `push` closure.
   - It owns the connections, the sessions, trust, the rate limits and one serial queue per connection.
   - Errors are listed in §3.
+- `ComposerSession+Autocomplete.swift`: suggestions after the caret (`AutocompleteLine`, the core's). The gray text is the
+  engine's own window, so it never crosses the pipe: `panel` `shown` asks for the caret, Tab's text is a `commit`.
+- `WireHost.swift`: `WireHost`, what the engine does for a session, and `WirePeer`, who the client is.
 - `ComposerSession.swift`: the adapter used until `InputSession` (plan step 8) exists.
   - Builds a `KeyEvent(key:usage:…)` from `WindowsKeyCodes`.
   - Sets `readSelection` and `characterBeforeCaret` from `ctx`, `secureInputActive` from `field.secure`, and `appTakesKeysAfterInsert` from a list of terminals.
@@ -727,6 +738,7 @@ given and sends back what the user did. It opens no sessions.
 | `install` | `plugins.library` | `item` (a plugin's name) | installs or updates it |
 | `install` | `chinesePack` | — | downloads the data Chinese is typed with |
 | `signIn`, `refresh` | `hosted.account`, `hosted.usage` | — | signs in to AllInOneIME Cloud in the browser; asks it for the account and what is used |
+| `signIn` | `autocomplete`, while it needs the sign-in (its `status` says so; `settingsSet` to `true` is then `failed`) | — | signs in as `hosted.account`'s does, then switches autocomplete on |
 | `signOut` | `hosted.account` | — | signs out |
 | `check`, `update` | `update` (an engine that updates itself) | — | looks for a new version now; downloads the one there is and installs it (the engine is then started again) |
 | `remove` | `plugins.installed` | `item` | removes the plugin |
@@ -738,7 +750,7 @@ given and sends back what the user did. It opens no sessions.
 | `restore` | `ai.commands` | `item`: an edited preset (`preset:improve`) | its entry of `presetCommands` removed: the default again |
 | `remove` | `apps.profiles`, `extensions.folders` | `item` | the app's settings, the folder |
 | `hide`, `show` | `extensions.folders` | `item` | a folder the Mac found (Spotlight), hidden or shown again |
-| `cancel` | a field with `test`, `browse`, `install`, `check` or `update` (and `item`, an install's plugin) | — | stops what runs there (§12.5, "Takes a while") |
+| `cancel` | a field with `test`, `browse`, `install`, `signIn`, `check` or `update` (and `item`, an install's plugin) | — | stops what runs there (§12.5, "Takes a while") |
 
 - An action must be in the field's `actions` (or its item's).
 - **Done at once:** `setKey`, `removeKey`, `remove`, `save`, `delete`, `add`, `restore`, `hide`, `show`,

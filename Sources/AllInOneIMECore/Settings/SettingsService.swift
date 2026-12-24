@@ -262,8 +262,8 @@ public final class SettingsService: @unchecked Sendable {
         case SettingsAction.test: return await test(action, config: config)
         case SettingsAction.browse: return await browse(action)
         case SettingsAction.signIn, SettingsAction.refresh:
-            let failure = await hosted?.perform(action)
-            return Task.isCancelled ? .failure(Self.cancelled(action.field)) : Self.done(action, failure: failure ?? nil)
+            let failure = await account(action)
+            return Task.isCancelled ? .failure(Self.cancelled(action.field)) : Self.done(action, failure: failure)
         default: return await install(action)
         }
     }
@@ -306,7 +306,7 @@ public final class SettingsService: @unchecked Sendable {
         case SettingsAction.signOut, SettingsAction.subscribe, SettingsAction.manageSubscription:
             return changing {
                 revisionValue += 1
-                return Self.done(action, failure: hosted?.performNow(action) ?? nil)
+                return Self.done(action, failure: accountNow(action))
             }
         default: return .failure(Self.problem(.notChangeable, action.field))
         }
@@ -687,7 +687,7 @@ public final class SettingsService: @unchecked Sendable {
         if store.config.ai == .provider(.hosted), keySource(.hosted) != .none {
             builder.hosted?.loadOnce { [weak self] in self?.statusesChanged() }
         }
-        (builder.addedApps, builder.commandShelf) = (addedApps, commandShelf)
+        (builder.addedApps, builder.commandShelf, builder.autocomplete) = (addedApps, commandShelf, autocomplete)
         builder.extensions = ExtensionStore.load(ExtensionStore.folders(store.config, found: []), cache: extensionCache)
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
         (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (suggestionStatuses(), codingLibrary.store, codingEntries)

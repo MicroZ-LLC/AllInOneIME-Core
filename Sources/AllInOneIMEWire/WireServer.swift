@@ -304,12 +304,13 @@ public final class WireServer: @unchecked Sendable {
             return []
 
         case let .applied(re, ok, reason, ctx):
-            if let ctx, let problem = check(ctx) { return error(.badMessage, problem) }
-            guard let sent = connection.unacked.removeValue(forKey: re) else { return [] }
-            connection.unackedBytes -= sent.bytes
+            let sent = connection.unacked.removeValue(forKey: re)
+            connection.unackedBytes -= sent?.bytes ?? 0
+            if let ctx, let problem = check(ctx, read: sent?.read == true) { return error(.badMessage, problem) }
+            guard let sent else { return [] }
             if !ok { environment.log("connection \(connection.id): apply \(re) refused: \((reason ?? "-").prefix(16))") }
             guard let session = connection.sessions[sent.sid]?.session else { return [] }
-            session.applied(context: ctx)
+            session.applied(context: ctx, read: sent.read ? re : nil)
             if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
                let held = connection.held.removeValue(forKey: sent.sid) {
                 send(held, for: session, on: connection)
@@ -459,6 +460,10 @@ public final class WireServer: @unchecked Sendable {
         session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
             self.pushApply(outputs, for: session, on: connection)
         }
+        session.askField = { [weak self, weak session, weak connection] in
+            guard let self, let session, let connection, connection.focused == session.sid, session.isFocused else { return nil }
+            return send([], for: session, on: connection)
+        }
         return session
     }
 
@@ -473,19 +478,20 @@ public final class WireServer: @unchecked Sendable {
         send(outputs, for: session, on: connection)
     }
 
-    private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
-        guard connection.isOpen else { return }
+    @discardableResult private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
+        guard connection.isOpen else { return nil }
         let frame = connection.frame(.apply(sid: session.sid, focus: session.focusSerial, outputs: outputs))
-        guard let data = encode(frame) else { return }
-        connection.unacked[frame.id] = (session.sid, data.count)
+        guard let data = encode(frame) else { return nil }
+        connection.unacked[frame.id] = (session.sid, data.count, outputs.isEmpty)
         connection.unackedBytes += data.count
         guard connection.unacked.count <= configuration.unackedFrames, connection.unackedBytes <= configuration.unackedBytes else {
             environment.log("connection \(connection.id): \(connection.unacked.count) pushes unacknowledged: dropped")
             shut(connection)
             drop(connection.id)
-            return
+            return nil
         }
         push(connection.id, data)
+        return frame.id
     }
 
     private func shut(_ connection: Connection) {
@@ -494,38 +500,6 @@ public final class WireServer: @unchecked Sendable {
         connection.sessions = [:]
         connection.focused = nil
         connection.held = [:]
-    }
-
-    static func check(_ hello: Hello) -> String? {
-        if hello.client.utf16.count > FieldLimits.app || hello.capabilities.count > FieldLimits.scopes {
-            return "hello over its limits"
-        }
-        return nil
-    }
-
-    static func check(_ field: WireField) -> String? {
-        if field.app.utf16.count > FieldLimits.app { return "field.app over \(FieldLimits.app) units" }
-        if field.process.utf16.count > FieldLimits.app { return "field.process over \(FieldLimits.app) units" }
-        if field.layout.utf16.count > FieldLimits.app { return "field.layout over \(FieldLimits.app) units" }
-        if field.scopes.count > FieldLimits.scopes { return "field.scopes over \(FieldLimits.scopes) entries" }
-        return nil
-    }
-
-    func check(_ frame: KeyFrame) -> String? {
-        if frame.key.text.utf16.count > FieldLimits.keyText { return "key.text over \(FieldLimits.keyText) units" }
-        if (frame.key.textIgnoringModifiers?.utf16.count ?? 0) > FieldLimits.keyText {
-            return "key.textIgnoringModifiers over \(FieldLimits.keyText) units"
-        }
-        return frame.ctx.flatMap(check)
-    }
-
-    func check(_ ctx: WireContext) -> String? {
-        if ctx.before.utf16.count > FieldLimits.before { return "ctx.before over \(FieldLimits.before) units" }
-        if ctx.selText.utf16.count > configuration.limits.selection {
-            return "ctx.selText over \(configuration.limits.selection) units"
-        }
-        if let sel = ctx.sel, sel.count != 2 { return "ctx.sel isn't [start, end]" }
-        return nil
     }
 
     static func describe(_ error: DecodingError) -> String {
@@ -670,7 +644,7 @@ final class Connection: @unchecked Sendable {
     var sessions: [UInt32: SessionRecord] = [:]
     var focused: UInt32?
     var keyTimes: [Double] = []
-    var unacked: [UInt32: (sid: UInt32, bytes: Int)] = [:]
+    var unacked: [UInt32: (sid: UInt32, bytes: Int, read: Bool)] = [:]
     var unackedBytes = 0
     var held: [UInt32: [Output]] = [:]
     private var lastID: UInt32 = 0

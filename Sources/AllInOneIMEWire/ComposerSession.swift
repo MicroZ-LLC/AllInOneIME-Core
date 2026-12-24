@@ -1,68 +1,6 @@
 import AllInOneIMECore
 import Foundation
 
-public protocol WireHost: AnyObject, Sendable {
-    func perform(_ effect: Composer.Effect, in session: ComposerSession)
-    func panel(shown: Bool, in session: ComposerSession)
-    func caretMoved(in session: ComposerSession)
-    func ownsForeground(_ peer: WirePeer) -> Bool
-    func sessionClosed(_ session: ComposerSession)
-    func sessionFocused(_ session: ComposerSession)
-    func fieldChanged(in session: ComposerSession)
-    func fieldLeft(in session: ComposerSession)
-    func readClipboardList(id: Int, in session: ComposerSession)
-    func pasteImage(id: String, in session: ComposerSession)
-    func readKeptImage(id: String, paste: Int, in session: ComposerSession)
-    func runsWhatIsTyped(_ session: ComposerSession) -> Bool
-    func usesSelection(_ session: ComposerSession) -> Bool
-    func offersClipboardList(in session: ComposerSession) -> Bool
-    func pressPaste(in session: ComposerSession) -> Bool
-    func pastesWithAnotherKey(_ session: ComposerSession) -> Bool
-}
-
-extension WireHost {
-    public func caretMoved(in session: ComposerSession) {}
-    public func ownsForeground(_ peer: WirePeer) -> Bool { true }
-    public func sessionClosed(_ session: ComposerSession) {}
-    public func sessionFocused(_ session: ComposerSession) {}
-    public func fieldChanged(in session: ComposerSession) {}
-    public func fieldLeft(in session: ComposerSession) {}
-    public func readClipboardList(id: Int, in session: ComposerSession) {}
-    public func pasteImage(id: String, in session: ComposerSession) {}
-    public func readKeptImage(id: String, paste: Int, in session: ComposerSession) {
-        session.feed { $0.pasted(ClipboardContent.none, id: paste) }
-    }
-    public func offersClipboardList(in session: ComposerSession) -> Bool { true }
-    public func pressPaste(in session: ComposerSession) -> Bool { false }
-    public func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { false }
-    public func runsWhatIsTyped(_ session: ComposerSession) -> Bool { ComposerSession.isTerminal(session.field.process) }
-    public func usesSelection(_ session: ComposerSession) -> Bool { true }
-}
-
-public struct WirePeer: Equatable, Sendable {
-    public enum Integrity: Int, Comparable, Sendable {
-        case untrusted, low, medium, high, system
-        public static func < (a: Integrity, b: Integrity) -> Bool { a.rawValue < b.rawValue }
-    }
-
-    public var pid: UInt32?
-    public var process: String?
-    public var app: String?
-    public var integrity: Integrity
-    public var appContainer: Bool
-
-    public init(pid: UInt32? = nil, process: String? = nil, app: String? = nil, integrity: Integrity = .untrusted,
-                appContainer: Bool = false) {
-        self.pid = pid
-        self.process = process
-        self.app = app
-        self.integrity = integrity
-        self.appContainer = appContainer
-    }
-
-    public var trusted: Bool { integrity >= .medium && !appContainer }
-}
-
 public final class ComposerSession: @unchecked Sendable {
     public let sid: UInt32
     public let peer: WirePeer
@@ -77,12 +15,16 @@ public final class ComposerSession: @unchecked Sendable {
     let host: WireHost
     let enqueue: @Sendable (@escaping @Sendable () -> Void) -> Void
     var pushOutputs: ([Output]) -> Void = { _ in }
+    var askField: () -> UInt32? = { nil }
     let log: @Sendable (String) -> Void
 
     public var makeClipboardList: ((ComposerSession) -> ClipboardList?)?
     var clipboardList: ClipboardList?
     var clipboardNow: String?
     var pastePassesUntil: TimeInterval = 0
+
+    public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?
+    var suggesting = Suggesting()
 
     private var panelShown = false
     private var secureNoticeShown = false
@@ -120,8 +62,9 @@ public final class ComposerSession: @unchecked Sendable {
             let wasSecure = field.secure
             field = newField
             applyIdentity()
+            if isFocused { outputs += autocompleteFocused() }
             if newField.secure, !wasSecure, isFocused {
-                outputs = clipboardLeft()
+                outputs += clipboardLeft()
                 if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
             }
             if isFocused { host.fieldChanged(in: self) }
@@ -132,13 +75,14 @@ public final class ComposerSession: @unchecked Sendable {
             secureNoticeShown = false
             context = nil
             host.sessionFocused(self)
+            outputs += autocompleteFocused()
         }
         return outputs
     }
 
     func blur() -> [Output] {
         guard isFocused else { return [] }
-        let outputs = clipboardLeft() + map(composer.leaveField(), from: .async) + hidePanel()
+        let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
         isFocused = false
         host.fieldLeft(in: self)
         return outputs
@@ -152,6 +96,7 @@ public final class ComposerSession: @unchecked Sendable {
             default: host.perform(effect, in: self)
             }
         }
+        autocompleteClosed()
         alive = false
         isFocused = false
         host.sessionClosed(self)
@@ -159,16 +104,18 @@ public final class ComposerSession: @unchecked Sendable {
 
     func endComposition(reason: String) -> [Output] {
         let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
-        return clipboardLeft() + map(effects, from: .async) + hidePanel()
+        return clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
     }
 
-    func applied(context: WireContext?) {
+    func applied(context: WireContext?, read: UInt32? = nil) {
         if let context { self.context = context }
+        if let read { autocompleteRead(context, answering: read) }
     }
 
     func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool) {
         caret = (rect, hwnd, exact)
         host.caretMoved(in: self)
+        autocompleteCaretMoved()
     }
 
     func keyDown(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
@@ -198,9 +145,13 @@ public final class ComposerSession: @unchecked Sendable {
         let event = key.event(modifiers: key.modifiers.subtracting(.sides))
         let list = clipboardKey(event)
         gate += list.outputs
-        if let handled = list.handled { return (handled, gate) }
+        if let handled = list.handled { return (handled, gate + autocompleteLeft()) }
+        let suggestion = autocompleteBeforeKey(event)
+        gate += suggestion.outputs
+        if suggestion.handled { return (true, gate) }
         let response = composer.handleKeyDown(event)
-        return (response.handled, gate + map(response.effects, from: .key))
+        gate += map(response.effects, from: .key)
+        return (response.handled, gate + autocompleteAfterKey(event, response))
     }
 
     func keyUp(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
@@ -297,6 +248,10 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func panel(shown: Bool) -> [Output] {
         host.panel(shown: shown, in: self)
+        return tellPanel(shown || suggesting.up)
+    }
+
+    func tellPanel(_ shown: Bool) -> [Output] {
         guard shown != panelShown else { return [] }
         panelShown = shown
         if !shown { caret = nil }

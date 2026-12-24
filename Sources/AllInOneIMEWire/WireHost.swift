@@ -1,0 +1,68 @@
+import AllInOneIMECore
+import Foundation
+
+public protocol WireHost: AnyObject, Sendable {
+    func perform(_ effect: Composer.Effect, in session: ComposerSession)
+    func panel(shown: Bool, in session: ComposerSession)
+    func caretMoved(in session: ComposerSession)
+    func ownsForeground(_ peer: WirePeer) -> Bool
+    func sessionClosed(_ session: ComposerSession)
+    func sessionFocused(_ session: ComposerSession)
+    func fieldChanged(in session: ComposerSession)
+    func fieldLeft(in session: ComposerSession)
+    func readClipboardList(id: Int, in session: ComposerSession)
+    func pasteImage(id: String, in session: ComposerSession)
+    func readKeptImage(id: String, paste: Int, in session: ComposerSession)
+    func runsWhatIsTyped(_ session: ComposerSession) -> Bool
+    func usesSelection(_ session: ComposerSession) -> Bool
+    func offersClipboardList(in session: ComposerSession) -> Bool
+    func pressPaste(in session: ComposerSession) -> Bool
+    func pastesWithAnotherKey(_ session: ComposerSession) -> Bool
+    func ghostChanged(in session: ComposerSession)
+    func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
+}
+
+extension WireHost {
+    public func caretMoved(in session: ComposerSession) {}
+    public func ownsForeground(_ peer: WirePeer) -> Bool { true }
+    public func sessionClosed(_ session: ComposerSession) {}
+    public func sessionFocused(_ session: ComposerSession) {}
+    public func fieldChanged(in session: ComposerSession) {}
+    public func fieldLeft(in session: ComposerSession) {}
+    public func readClipboardList(id: Int, in session: ComposerSession) {}
+    public func pasteImage(id: String, in session: ComposerSession) {}
+    public func readKeptImage(id: String, paste: Int, in session: ComposerSession) {
+        session.feed { $0.pasted(ClipboardContent.none, id: paste) }
+    }
+    public func offersClipboardList(in session: ComposerSession) -> Bool { true }
+    public func pressPaste(in session: ComposerSession) -> Bool { false }
+    public func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { false }
+    public func runsWhatIsTyped(_ session: ComposerSession) -> Bool { ComposerSession.isTerminal(session.field.process) }
+    public func usesSelection(_ session: ComposerSession) -> Bool { true }
+    public func ghostChanged(in session: ComposerSession) {}
+    public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
+}
+
+public struct WirePeer: Equatable, Sendable {
+    public enum Integrity: Int, Comparable, Sendable {
+        case untrusted, low, medium, high, system
+        public static func < (a: Integrity, b: Integrity) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    public var pid: UInt32?
+    public var process: String?
+    public var app: String?
+    public var integrity: Integrity
+    public var appContainer: Bool
+
+    public init(pid: UInt32? = nil, process: String? = nil, app: String? = nil, integrity: Integrity = .untrusted,
+                appContainer: Bool = false) {
+        self.pid = pid
+        self.process = process
+        self.app = app
+        self.integrity = integrity
+        self.appContainer = appContainer
+    }
+
+    public var trusted: Bool { integrity >= .medium && !appContainer }
+}

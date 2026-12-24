@@ -15,6 +15,7 @@ extension SettingsService {
         var updates: UpdateSettings?
         var notesFolder: URL?
         var commandShelf: CommandShelfSettings?
+        var autocomplete: AutocompleteSettings?
         var trial: Running?
         var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? = { nil }
         var loadCredentials: Converter.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0, forceRefresh: true) }

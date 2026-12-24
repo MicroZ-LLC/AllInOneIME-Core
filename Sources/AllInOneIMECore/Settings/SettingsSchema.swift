@@ -22,7 +22,7 @@ struct SettingsSchema {
     var recentApps: [String] = []
     var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
     var hosted: HostedSettings?
-    var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?)
+    var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?), autocomplete: AutocompleteSettings?
     var notesFolder: URL?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
@@ -53,7 +53,7 @@ struct SettingsSchema {
 
     mutating func sections() -> [SettingsDocument.Section] {
         [
-            SettingsDocument.Section(id: "general", title: tr("通用", "General"), fields: general()),
+            SettingsDocument.Section(id: "general", title: tr("通用", "General"), fields: general() + autocompleteFields()),
             SettingsDocument.Section(id: "input", title: tr("输入", "Input"), fields: input()),
             SettingsDocument.Section(id: "writing", title: tr("翻译与改写", "Translate & Rewrite"), fields: aiCommands() + writing()),
             SettingsDocument.Section(id: "provider", title: tr("AI 服务", "AI Provider"), fields: provider()),
