@@ -120,6 +120,7 @@ struct WireAutocompleteAcceptanceTests {
 
     enum Nowhere: CaseIterable {
         case password, passwordScope, privateWindow, readOnly, lowIntegrity, appContainer, terminal
+        case passwordManager, packagedPasswordManager, passwordManagerWithoutApp
 
         var peer: WirePeer {
             switch self {
@@ -130,10 +131,20 @@ struct WireAutocompleteAcceptanceTests {
         }
 
         var field: WireField {
-            let process = self == .terminal ? "WindowsTerminal.exe" : "notepad.exe"
+            let (app, process) = program
             let scopes = self == .passwordScope ? [31] : self == .privateWindow ? [61] : [0]
-            return WireField(app: "win:" + process.lowercased(), process: process, secure: self == .password, readOnly: self == .readOnly,
-                             scopes: scopes, layout: "00000409")
+            return WireField(app: app, process: process, secure: self == .password, readOnly: self == .readOnly, scopes: scopes,
+                             layout: "00000409")
+        }
+
+        private var program: (app: String, process: String) {
+            switch self {
+            case .terminal: ("win:windowsterminal.exe", "WindowsTerminal.exe")
+            case .passwordManager: ("win:keepassxc.exe", "KeePassXC.exe")
+            case .packagedPasswordManager: ("win:8bitSolutionsLLC.bitwardendesktop_h4e712dmw3xyy!bitwardendesktop", "Bitwarden.exe")
+            case .passwordManagerWithoutApp: ("", "KeePassXC.exe")
+            default: ("win:notepad.exe", "notepad.exe")
+            }
         }
     }
 
@@ -228,7 +239,8 @@ struct WireAutocompleteCloudAcceptanceTests {
         try await whileOnThisPC {
             let cloud = ScriptedCloud(), app = try WireAutocompleteApp(cloud: cloud)
             app.before = Self.start + String(repeating: "More of the same goes here. ", count: 30)
-            #expect(try await app.settle { cloud.signInLookups > 0 })
+            let lookedUp = try await app.settle { cloud.signInLookups > 0 }
+            #expect(lookedUp)
             _ = try await app.settle(0.2) { false }
             try app.type("Sounds good, see you")
             #expect(app.reads.isEmpty && app.ghost == nil && cloud.asked.isEmpty)
@@ -241,10 +253,26 @@ struct WireAutocompleteCloudAcceptanceTests {
         }
     }
 
+    @Test func signedInWordsTypedInAPackagedPasswordManagerAreNotSent() async throws {
+        try await whileOnThisPC {
+            let cloud = ScriptedCloud()
+            let field = WireAutocompleteAcceptanceTests.Nowhere.packagedPasswordManager.field
+            let app = try WireAutocompleteApp(cloud: cloud, field: field)
+            _ = try await app.settle(1) { cloud.signInLookups > 0 }
+            _ = try await app.settle(0.2) { false }
+            try app.type("Sounds good, see you")
+            app.pass(5)
+            _ = try await app.settle(0.5) { !cloud.asked.isEmpty }
+            #expect(cloud.asked.isEmpty && app.reads.isEmpty && app.ghost == nil && app.panels.isEmpty, "\(app.reads.count) reads")
+            #expect(try !app.pressTab() && app.commits.isEmpty)
+        }
+    }
+
     @Test func signedOutPlainWordsOfferNothingAndNothingIsSent() async throws {
         try await whileOnThisPC {
             let cloud = ScriptedCloud(signedIn: false), app = try WireAutocompleteApp(cloud: cloud)
-            #expect(try await app.settle { cloud.signInLookups > 0 })
+            let lookedUp = try await app.settle { cloud.signInLookups > 0 }
+            #expect(lookedUp)
             try app.type("Sounds good, see you")
             app.pass(5)
             _ = try await app.settle(0.3) { !cloud.asked.isEmpty }
