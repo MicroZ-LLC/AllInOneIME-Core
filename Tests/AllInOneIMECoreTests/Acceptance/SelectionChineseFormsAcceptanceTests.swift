@@ -267,3 +267,67 @@ private func expectSetUpBeforeAndClearedAfter(_ engine: some LoggingEngine, _ co
         #expect(engine.calls.filter { $0.isLetters } == [.typed("nihao"), .typed("ni'hao")])
     }
 }
+
+@Suite(.serialized) struct SelectionChineseLineBreaksAcceptanceTests {
+    private func field(_ selected: String, in document: String) -> FakeHost {
+        var config = chineseConfig()
+        config.uiLanguage = "en"
+        config.commandTrigger = "@"
+        let fixed = config
+        var services = SessionServices(loadSettings: { fixed })
+        services.levelOne = {
+            let engine = FakeEngine()
+            engine.dictionary["nihao"] = ["你好"]
+            return .engine(engine)
+        }
+        let host = FakeHost(services: services)
+        host.document = document
+        let range = (document as NSString).range(of: selected)
+        host.selection = range.location..<(range.location + range.length)
+        host.focus()
+        host.composer.setInputMode(.english)
+        host.press(FakeHost.at)
+        return host
+    }
+
+    @Test(arguments: ["nihao\n", "nihao\r\n", "\nnihao", "\r\nnihao", "\nnihao\n", " nihao \n", "nihao\r\n  ", "\n  nihao"])
+    func lineBreaksAroundAreTrimmed(text: String) throws {
+        let value = try #require(selection(text), "\(text.debugDescription)")
+        #expect(value.typed == "nihao", "\(text.debugDescription)")
+    }
+
+    @Test(arguments: ["nihao\nma\n", "nihao\r\nma\r\n", "\nnihao\nma", "nihao \n ma", "\n", "\r\n", " \n ", "banana\n", "xian\n"])
+    func aLineBreakInTheMiddleOrNoPinyinIsStillNotTaken(text: String) {
+        #expect(selection(text) == nil, "\(text.debugDescription)")
+    }
+
+    @Test(arguments: [("nihao\n", "你好\n"), ("nihao\r\n", "你好\r\n"), ("\nnihao", "\n你好"), ("\r\nnihao", "\r\n你好"),
+                      (" nihao \n", " 你好 \n"), ("\r\n  nihao\n", "\r\n  你好\n")])
+    func lineBreaksAroundTheSelectionStay(selected: String, kept: String) {
+        let result = PinyinSelection.keepingBlanks(of: selected, around: "你好")
+        #expect(result == kept, "\(result.debugDescription)")
+    }
+
+    @Test(arguments: [("nihao\n", "a\nnihao\nb", "a\n你好\nb"), ("nihao\r\n", "a\r\nnihao\r\nb", "a\r\n你好\r\nb"),
+                      ("\nnihao", "a\nnihao\nb", "a\n你好\nb"), ("  nihao \n", "a\n  nihao \nb", "a\n  你好 \nb")])
+    func aWholeLineIsReplacedAndTheLinesStayApart(selected: String, document: String, replaced: String) async {
+        await withInterfaceLanguage("en") {
+            let host = field(selected, in: document)
+            let texts = host.panel?.rows.map(\.text) ?? []
+            #expect(texts.first == "Turn into Chinese: 你好", "\(selected.debugDescription): \(texts)")
+            guard texts.first == "Turn into Chinese: 你好" else { return }
+            host.press(FakeHost.enter)
+            #expect(host.settle(timeout: 5) { host.document == replaced }, "\(host.document.debugDescription)")
+        }
+    }
+
+    @Test(arguments: ["nihao\nma\n", "nihao\r\nma"])
+    func twoLinesGetNoRow(selected: String) async {
+        await withInterfaceLanguage("en") {
+            let host = field(selected, in: selected)
+            let texts = host.panel?.rows.map(\.text) ?? []
+            #expect(!texts.isEmpty && !texts.contains { $0.hasPrefix("Turn into Chinese") }, "\(texts)")
+            #expect(host.document == selected)
+        }
+    }
+}

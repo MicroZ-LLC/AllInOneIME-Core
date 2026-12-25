@@ -445,7 +445,7 @@ private let optionSpaceKey = KeyEvent(keyCode: VirtualKey.space, characters: " "
     }
 
     @Test(arguments: [("zh-Hant", "轉成中文：%@", "取代"), ("ja", "中国語に変換：%@", "置き換え"), ("ko", "중국어로 변환: %@", "바꾸기"),
-                      ("de", "In Chinesisch umwandeln: %@", "ersetzen"), ("fr", "Convertir en chinois : %@", "remplacer"),
+                      ("de", "In Chinesisch umwandeln: %@", "ersetzen"), ("fr", "Convertir en chinois\u{A0}: %@", "remplacer"),
                       ("es", "Convertir a chino: %@", "reemplazar"), ("pt-BR", "Converter para chinês: %@", "substituir")])
     func theCatalogHasBothStrings(language: String, turn: String, replace: String) {
         #expect(CatalogLookupForTests.tables[language]?["Turn into Chinese: %@"] == turn, "\(language)")
