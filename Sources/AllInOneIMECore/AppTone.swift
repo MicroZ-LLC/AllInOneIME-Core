@@ -37,9 +37,24 @@ public enum AppClass: Equatable, Sendable {
         "com.readdle.spark",
     ]
 
+    static let chatPrograms: Set<String> = [
+        "wechat.exe", "weixin.exe", "wxwork.exe", "qq.exe", "tim.exe", "discord.exe", "slack.exe", "teams.exe", "ms-teams.exe",
+        "telegram.exe", "whatsapp.exe", "whatsapp.root.exe", "signal.exe", "line.exe", "feishu.exe", "lark.exe", "dingtalk.exe",
+        "element.exe", "mattermost.exe", "skype.exe", "msteams_8wekyb3d8bbwe", "5319275a.whatsappdesktop_cv1g1gvanyjgm",
+        "91750d7e.slack_8she8kybcnzg4", "telegrammessengerllp.telegramdesktop_t4vj0pshhgkwm",
+    ]
+    static let mailPrograms: Set<String> = [
+        "outlook.exe", "olk.exe", "thunderbird.exe", "foxmail.exe", "hxoutlook.exe", "microsoft.outlookforwindows_8wekyb3d8bbwe",
+    ]
+
     public init(app: String?) {
         let id = app?.lowercased() ?? ""
-        self = Self.chatApps.contains(id) ? .chat : Self.mailApps.contains(id) ? .mail : .other
+        if id.hasPrefix("win:") {
+            let program = String(id.dropFirst(4).prefix { $0 != "!" })
+            self = Self.chatPrograms.contains(program) ? .chat : Self.mailPrograms.contains(program) ? .mail : .other
+        } else {
+            self = Self.chatApps.contains(id) ? .chat : Self.mailApps.contains(id) ? .mail : .other
+        }
     }
 
     public var tone: AppTone {

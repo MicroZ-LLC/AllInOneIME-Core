@@ -136,14 +136,14 @@ struct SettingsWithWordsAcceptanceTests {
         }
     }
 
-    @Test(arguments: [MagicKey.at, .tilde], Words.allCases)
-    func whereThereIsNoMacItIsOurSettings(key: MagicKey, words: Words) async throws {
+    @Test(arguments: MagicKey.allCases, Words.allCases)
+    func onAPCItOpensTheSystemsSettingsAndStatsTheWeeksNumbers(key: MagicKey, words: Words) async throws {
         try await withInterfaceLanguage("en") {
             try Rows.onPC {
                 for nameInPinyin in words.namesInPinyin {
                     let settings = try hostWith("settings", words, key, nameInPinyin: nameInPinyin)
                     settings.press(FakeHost.enter)
-                    expectOpened(settings, ours: [nil], "\(key) \(words), name in pinyin mode \(nameInPinyin)")
+                    expectOpened(settings, system: ["ms-settings:"], "\(key) \(words), name in pinyin mode \(nameInPinyin)")
                 }
 
                 let stats = try hostWith("stats", words, key)

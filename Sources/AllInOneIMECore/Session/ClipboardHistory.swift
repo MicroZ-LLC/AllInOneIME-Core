@@ -50,6 +50,7 @@ public struct ClipboardHistoryServices {
     public var imageData: (String) -> Data?
     public var imageFile: (String) -> URL?
     public var clipboardIsNewest: () -> Bool
+    var takesHeldKeys: (([KeyEvent]) -> Void)?
 
     public init(state: @escaping () -> ClipboardHistoryState = { .unavailable }, items: @escaping () -> [ClipboardHistoryItem] = { [] },
                 canPassPasteKey: @escaping () -> Bool = { false }, firstShowing: @escaping () -> Bool = { false },

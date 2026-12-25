@@ -49,6 +49,9 @@ public struct LanguagePackLibrary: Sendable {
     public var appVersion: String
     public var store: LanguagePackStore
     public var allowsLocalHTTP: Bool
+    public var unpacker: Unpacker?
+
+    public typealias Unpacker = @Sendable (_ archive: URL, _ folder: URL, _ isStopped: @Sendable () -> Bool) throws -> Void
 
     public init(baseURL: URL = LanguagePackLibrary.defaultBaseURL, publicKey: Data = LanguagePackLibrary.publicKey,
                 configuration: URLSessionConfiguration? = nil, appVersion: String = AppVersion.string,
@@ -143,7 +146,7 @@ public struct LanguagePackLibrary: Sendable {
 
         let unpacked = work.appendingPathComponent("data", isDirectory: true)
         try fm.createDirectory(at: unpacked, withIntermediateDirectories: false)
-        try await Self.unpackUnlessCancelled(archive, into: unpacked)
+        try await Self.unpackUnlessCancelled(archive, into: unpacked, with: unpacker)
         try? fm.removeItem(at: archive)
         try Self.stopIfCancelled()
         let size = LanguagePackStore.sizeOfFolder(unpacked)
@@ -179,18 +182,21 @@ public struct LanguagePackLibrary: Sendable {
         }
     }
 
-    static func unpackUnlessCancelled(_ archive: URL, into folder: URL) async throws {
+    static func unpackUnlessCancelled(_ archive: URL, into folder: URL, with unpacker: Unpacker? = nil) async throws {
         let processes = Platform.current.processes
         let cancellation = ProcessOutput.Cancellation()
+        let stopped = Locked(initialState: false)
         let unpacked: Result<Void, Error> = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 Thread.detachNewThread {
                     continuation.resume(returning: Result {
+                        if let unpacker { return try unpacker(archive, folder) { stopped.withLock { $0 } } }
                         try unpack(archive, into: folder, processes: processes, cancellation: cancellation)
                     })
                 }
             }
         } onCancel: {
+            stopped.withLock { $0 = true }
             cancellation.cancel()
         }
         try stopIfCancelled()

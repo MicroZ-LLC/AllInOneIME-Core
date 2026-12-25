@@ -225,7 +225,7 @@ struct SettingsGearAcceptanceTests {
         return host
     }
 
-    @Test(arguments: Barred.allCases)
+    @Test(MacTerms(), arguments: Barred.allCases)
     func theGearAndReturnBehaveAsTheSettingsCommandThere(_ kind: Barred) async {
         await withInterfaceLanguage("en") {
             let command = barred(kind)

@@ -1,5 +1,8 @@
 import AllInOneIMECore
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 extension RimeService {
     static let endsAtExit: Void = { _ = atexit { RimeService.endAtExit() } }()
@@ -30,8 +33,24 @@ extension RimeService {
         switch exitState.withLock({ $0 }) {
         case .ended: return
         case .timedOut, .ending: _exit(0)
-        case .running: shutDown(exitOnTimeout: true)
+        case .running:
+            guard !otherThreadsAreGone else {
+                exitState.withLock { $0 = .ended }
+                return
+            }
+            shutDown(exitOnTimeout: true)
         }
+    }
+
+    private static var otherThreadsAreGone: Bool {
+        #if os(Windows)
+        guard let system = "ntdll.dll".withCString(encodedAs: UTF16.self, { GetModuleHandleW($0) }),
+              let found = GetProcAddress(system, "RtlDllShutdownInProgress") else { return false }
+        typealias Question = @convention(c) () -> UInt8
+        return unsafeBitCast(found, to: Question.self)() != 0
+        #else
+        return false
+        #endif
     }
 
     private static func shutDown(exitOnTimeout: Bool) {

@@ -348,9 +348,10 @@ extension UIText {
 
     public static func triggered(_ text: String) -> String { triggered(text, trigger: commandTrigger, chord: magicChord) }
 
-    static func triggered(_ text: String, trigger: String, chord: KeyShortcut?) -> String {
+    static func triggered(_ text: String, trigger: String, chord: KeyShortcut?,
+                          terms: PlatformTerms = Platform.current.terms) -> String {
         guard let chord else { return triggered(text, trigger: trigger) }
-        return triggered(PanelPresenter.withTrigger(text, ""), trigger: MagicChord.name(chord, language: language))
+        return triggered(PanelPresenter.withTrigger(text, ""), trigger: MagicChord.name(chord, language: language, terms: terms))
     }
 
     public static func triggered(_ text: String, trigger: String) -> String {

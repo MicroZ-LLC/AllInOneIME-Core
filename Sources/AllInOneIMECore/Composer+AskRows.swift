@@ -125,7 +125,7 @@ extension Composer {
         return replyState.ahead.read?.context
     }
 
-    static let aheadFor: TimeInterval = 10
+    public static let aheadFor: TimeInterval = 10
 
     var aheadFresh: Bool {
         guard let read = replyState.ahead.read else { return false }

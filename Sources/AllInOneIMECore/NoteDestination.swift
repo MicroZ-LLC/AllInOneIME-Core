@@ -120,6 +120,11 @@ public struct NoteSettings: Codable, Equatable, Sendable {
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
     }
 
+    public func withoutNotesApp(keptIn folder: URL) -> NoteSettings {
+        guard destination == .notes || destination == .folder && folderURL == nil else { return self }
+        return NoteSettings(destination: .folder, folder: folderURL == nil ? folder.path : self.folder, notion: notion)
+    }
+
     enum CodingKeys: String, CodingKey { case destination, folder, notion }
 
     public init(from decoder: Decoder) throws {

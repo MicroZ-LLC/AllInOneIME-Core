@@ -21,7 +21,7 @@ public enum SessionText {
         func shown(_ text: String) -> String { CandidateParser.stripControls(text, removing: true) }
         if result.webURL != nil { return (shown(result.name), t.tr("在浏览器中打开", "open in the browser", key: "openRow.inBrowser")) }
         let folder = abbreviatingHome((result.path as NSString).deletingLastPathComponent)
-        var place = terms.isApp(result.path) ? t.tr("应用", "app")
+        var place = terms.isApp(result.path) || result.path == OneAt.windowsSettingsPath ? t.tr("应用", "app")
             : result.isFolder && !folder.hasSuffix("/") ? folder + "/" : folder
         if result.reveals { place += " · " + revealWord(t, terms: terms) }
         return (shown(InterfaceLanguage.isSimplifiedChinese(language) ? result.chineseName ?? result.name : result.name),
@@ -80,6 +80,11 @@ public enum SessionText {
     public static func hasTranslationTarget(for input: String, config: Config) -> Bool {
         let own = config.writtenLanguage(of: input)
         return config.outputLanguages.contains { !$0.isSame(as: own) }
+    }
+
+    public static func noTranslationTarget(_ terms: PlatformTerms) -> String {
+        let (enter, page) = (terms.enter, terms.device == .mac ? tr("常用", "Common") : tr("翻译与改写", "Translate & Rewrite"))
+        return tr("还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
     }
 
     public static func draftHint(_ composer: Composer, config: Config, language: String,
@@ -143,10 +148,12 @@ public enum SessionText {
             let lines = text.lineCount
             switch terms.device {
             case .mac:
-                return [t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this Mac)"),
+                return [lines == 1 ? t.tr("截图 · 1 行（本机识别）", "Screenshot · 1 line (read on this Mac)")
+                            : t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this Mac)"),
                         t.tr("图片不会离开这台 Mac，只发送认出的文字", "The image stays on this Mac; only its text is sent")]
             case .pc:
-                return [t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this PC)"),
+                return [lines == 1 ? t.tr("截图 · 1 行（本机识别）", "Screenshot · 1 line (read on this PC)")
+                            : t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this PC)"),
                         t.tr("图片不会离开这台电脑，只发送认出的文字", "The image stays on this PC; only its text is sent")]
             }
         case let .copiedText(message)?:
@@ -262,6 +269,7 @@ extension SessionText {
     static func screenshotSent(_ text: ScreenText, language: String) -> String {
         let t = InterfaceWords(language: language)
         let lines = text.lineCount
+        guard lines != 1 else { return t.tr("截图 · 1 行 · 图片和认出的文字一起发给 AI", "Screenshot · 1 line · its image and text go to the AI") }
         return lines == 0 ? t.tr("截图（没有文字）· 图片发给 AI", "Screenshot (no text) · its image goes to the AI")
             : t.tr("截图 · \(lines) 行 · 图片和认出的文字一起发给 AI", "Screenshot · \(lines) lines · its image and text go to the AI")
     }
@@ -272,7 +280,9 @@ extension SessionText {
         case .screenshot(.recognizing)?: return [composer.messages.reply.reading]
         case let .screenshot(.ready(text))? where composer.sendsFollowUpImage: return [screenshotSent(text, language: language)]
         case let .screenshot(.ready(text))?:
-            return [t.tr("截图 · \(text.lineCount) 行 · 只发送认出的文字", "Screenshot · \(text.lineCount) lines · only its text is sent")]
+            let lines = text.lineCount
+            return [lines == 1 ? t.tr("截图 · 1 行 · 只发送认出的文字", "Screenshot · 1 line · only its text is sent")
+                        : t.tr("截图 · \(lines) 行 · 只发送认出的文字", "Screenshot · \(lines) lines · only its text is sent")]
         case .copiedText?, .front?, nil: return []
         }
     }
