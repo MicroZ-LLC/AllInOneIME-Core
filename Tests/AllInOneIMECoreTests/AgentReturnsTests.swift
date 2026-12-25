@@ -173,6 +173,31 @@ struct AgentReturnsTests {
         #expect(AgentSession(sessionId: "x", state: "done").succeeded && !AgentSession(sessionId: "x", state: "failed").succeeded)
     }
 
+    static let caretMoves: [(String?, FieldPlace, Bool, Range<Int>?, AgentField.CaretMove)] = [
+        ("Meeting at ten", ann, false, 0..<0, .to(14)),
+        ("Meeting at ten\n", ann, false, 0..<0, .to(14)),
+        ("会议十点 👍\n\u{FEFF}", ann, false, 0..<0, .to(7)),
+        ("One\nTwo\n", ann, false, 0..<0, .to(7)),
+        ("Meeting at ten", ann, false, 14..<14, .stays),
+        ("xMeeting at ten", ann, false, 1..<1, .stays),
+        ("Meeting at ten", ann, false, 0..<14, .stays),
+        ("Meeting at ten", ann, false, nil, .notYet),
+        ("\n", ann, false, 0..<0, .notYet),
+        (nil, ann, false, 0..<0, .notYet),
+        ("Lunch?", general, false, 0..<0, .stays),
+        ("Meeting at ten", ann, true, 0..<0, .stays),
+    ]
+
+    @Test(arguments: caretMoves)
+    func theCaretGoesBehindTheResultUnlessTheUserMovedIt(
+        text: String?, place: FieldPlace, secure: Bool, selected: Range<Int>?, wanted: AgentField.CaretMove
+    ) {
+        for front in [true, false] {
+            let now = AgentField(app: Self.slack, place: place, text: text, secure: secure, inFront: front, selected: selected)
+            #expect(now.caretMove(sincePutIn: Self.field("", front: front)) == wanted, "\(text ?? "nil"), \(String(describing: selected))")
+        }
+    }
+
     @Test(arguments: ["com.tencent.xinWeChat", "com.google.Chrome", "com.apple.Notes"])
     func onlyAnAppWhoseFieldNamesItsChat(_ app: String) {
         #expect(AgentPlace(app: app, place: Self.ann) == nil && AgentPlace(app: Self.slack, place: FieldPlace(window: "Slack")) == nil)

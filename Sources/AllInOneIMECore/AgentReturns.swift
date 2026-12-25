@@ -41,14 +41,27 @@ public struct AgentField: Equatable, Sendable {
     public var secure: Bool
     public var inFront: Bool
     public var composing: Bool
+    public var selected: Range<Int>?
 
-    public init(app: String, place: FieldPlace?, text: String?, secure: Bool = false, inFront: Bool, composing: Bool = false) {
+    public init(app: String, place: FieldPlace?, text: String?, secure: Bool = false, inFront: Bool, composing: Bool = false,
+                selected: Range<Int>? = nil) {
         self.app = app
         self.place = place
         self.text = text
         self.secure = secure
         self.inFront = inFront
         self.composing = composing
+        self.selected = selected
+    }
+
+    public enum CaretMove: Equatable, Sendable { case stays, notYet, to(Int) }
+
+    public func caretMove(sincePutIn box: AgentField) -> CaretMove {
+        guard !secure, AgentPlace(app: box.app, place: box.place)?.isSame(as: place) == true else { return .stays }
+        guard let text, let selected, !isEmpty else { return .notYet }
+        guard selected == 0..<0 else { return .stays }
+        let unseenAtTheEnd = text.reversed().prefix { Self.isEmpty(String($0)) }
+        return .to(text.utf16.count - String(unseenAtTheEnd).utf16.count)
     }
 
     public static func isEmpty(_ text: String) -> Bool {
