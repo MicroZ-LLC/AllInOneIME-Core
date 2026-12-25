@@ -1,7 +1,7 @@
 import Foundation
 
 public struct PinyinSelection: Equatable, Sendable {
-    public static let maxLetters = 60
+    public static let maxLetters = 100
     public static let commonPinyin: Set<String> = Set((
         "anguiding baba boke buchu buda bugan buran bushi chandi chufa conger dada dade dailing dali daren daying dele "
         + "duole faming faner fanying fuze ganga ganggang geming guanche guding guige hainan haole haoma helide heping jiner "
@@ -35,9 +35,20 @@ public struct PinyinSelection: Equatable, Sendable {
     }
 
     public static func isEnglish(_ word: String, dictionary: EnglishDictionary?, known: Set<String> = []) -> Bool {
-        if known.contains(word) || Autocomplete.shortWords.contains(word) || dictionary?.contains(word) == true { return true }
-        return RedactionWords.isEnglish(word) && !commonPinyin.contains(word)
+        if known.contains(word) || Autocomplete.everydayWords.contains(word) || dictionary?.contains(word) == true { return true }
+        return (RedactionWords.isEnglish(word) || isInflectedEnglish(word)) && !commonPinyin.contains(word)
     }
+
+    private static func isInflectedEnglish(_ word: String) -> Bool {
+        inflections.contains { ending, base in
+            word.hasSuffix(ending) && word.count > ending.count + 2 && RedactionWords.english.contains(word.dropLast(ending.count) + base)
+        }
+    }
+
+    private static let inflections = [
+        (ending: "ier", base: "y"), (ending: "iest", base: "y"), (ending: "men", base: "man"),
+        (ending: "ise", base: "ize"), (ending: "ises", base: "ize"), (ending: "ised", base: "ize"), (ending: "ising", base: "ize"),
+    ]
 
     public static func keepingBlanks(of selected: String, around chinese: String) -> String {
         let blank: (Character) -> Bool = { $0.unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) }

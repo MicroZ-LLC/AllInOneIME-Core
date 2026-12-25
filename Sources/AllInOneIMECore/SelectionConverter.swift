@@ -32,7 +32,7 @@ public final class SelectionConverter {
         engine.setAsciiMode(false)
         engine.setRemovedCandidates(removed)
         engine.clearComposition()
-        for letter in selection.typed.utf8 { _ = engine.processKey(Int32(letter), mask: 0) }
+        engine.type(selection.typed)
         let found = engine.snapshot().candidates.first { selection.accepts($0.text) }?.text
         engine.clearComposition()
         _ = engine.takeCommit()
