@@ -66,6 +66,13 @@ struct NetworkErrorTextTests {
         }
     }
 
+    @Test(arguments: ["en", "zh-Hans", "fr"], failures)
+    func theChineseDescriptionIsChineseInEveryInterfaceLanguage(language: String, failure: Failure) {
+        for error in failure.asTheSystemTellsIt {
+            #expect(UIText.$scopedLanguage.withValue(language) { UIText.chineseDescription(error) } == failure.simplifiedChinese)
+        }
+    }
+
     @Test(arguments: StringCatalogCheck.languages, failures)
     func aFailedRequestIsDescribedInTheInterfacesOwnLanguage(language: String, failure: Failure) {
         let translation = Self.translation(of: failure.english, in: language)

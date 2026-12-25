@@ -160,7 +160,9 @@ extension UIText {
     }
 
     public static func chineseDescription(_ error: Error) -> String {
-        if let error = error as? URLError { return describe(error) ?? error.localizedDescription }
+        if let error = error as? URLError {
+            return $scopedLanguage.withValue("zh-Hans") { describe(error) } ?? error.localizedDescription
+        }
         return (error as? LocalizedError)?.errorDescription ?? String(describing: error)
     }
 }
