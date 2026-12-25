@@ -30,15 +30,16 @@ extension RimeService {
     public static var endedBeforeExit: Bool { exitState.withLock { $0 == .ended } }
 
     private static func endAtExit() {
+        guard !otherThreadsAreGone else {
+            switch exitState.withLockIfFree({ $0 }) {
+            case .running?, .ended?: return
+            case .ending?, .timedOut?, nil: _exit(0)
+            }
+        }
         switch exitState.withLock({ $0 }) {
         case .ended: return
         case .timedOut, .ending: _exit(0)
-        case .running:
-            guard !otherThreadsAreGone else {
-                exitState.withLock { $0 = .ended }
-                return
-            }
-            shutDown(exitOnTimeout: true)
+        case .running: shutDown(exitOnTimeout: true)
         }
     }
 
