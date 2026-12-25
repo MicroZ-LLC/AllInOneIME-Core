@@ -21,6 +21,7 @@ public enum SessionEvent: Sendable {
     case passwordField(Bool?, focus: Int)
     case beforeRun(String?, id: Int, focus: Int)
     case caretOffset(Int?, id: Int, focus: Int)
+    case textPutInWithoutKey
     case conversation(ConversationRead, focus: Int)
     case selection(Composer.Selection?, id: Int)
     case task(TaskID, TaskUpdate)

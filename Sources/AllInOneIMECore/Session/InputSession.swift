@@ -152,8 +152,7 @@ public final class InputSession {
                 releasePage()
                 fieldLeft()
                 lastTyped.blurred(app: field.app, keeping: services.staleAfterBackspace(field.app))
-            case .commit, .cancel, .pointerDown:
-                leftByCommitCancelOrClick(event)
+            case .commit, .cancel, .pointerDown: leftByCommitCancelOrClick(event)
             case let .pick(row):
                 if rowPicked(row) { return }
                 let rows = panelModel().rows
@@ -182,6 +181,7 @@ public final class InputSession {
             case let .passwordField(told, focus): passwordFieldTold(told, focus: focus)
             case let .beforeRun(text, id, focus): beforeRunRead(text, id: id, focus: focus)
             case let .caretOffset(offset, id, focus): caretOffsetTold(offset, id: id, focus: focus)
+            case .textPutInWithoutKey: textPutInWithoutKey()
             case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 guard id == selectionReading, composer.selectionPending else { return }

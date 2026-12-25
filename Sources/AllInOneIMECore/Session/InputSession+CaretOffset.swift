@@ -23,6 +23,13 @@ extension InputSession {
         lastTyped.caretOffsetRead.answer(offset, id: id, focus: focus)
     }
 
+    func textPutInWithoutKey() {
+        followOurInsert()
+        lastTyped.forget()
+        lastTyped.caretOffsetRead.textPutIn()
+        askCaretOffset(atFocus: true)
+    }
+
     func caretOffsetNow(keyCounted: Bool = true, sinceAnswer: Bool = false) -> Int? {
         guard caretOffsetIsAsked else { return nil }
         return lastTyped.caretOffsetRead.current(focus: fieldSession, now: ProcessInfo.processInfo.systemUptime,
