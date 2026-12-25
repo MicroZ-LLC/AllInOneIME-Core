@@ -281,6 +281,7 @@ extension Composer {
             return .consumed()
         }
         guard isQuestionChat, phase == .choosing, modifiers == primary, isReturn else { return nil }
+        guard !handoffShown.isEmpty else { return .consumed() }
         handoffRequested = true
         return .consumed([.showPanel])
     }

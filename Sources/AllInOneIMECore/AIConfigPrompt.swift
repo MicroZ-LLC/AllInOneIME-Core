@@ -82,7 +82,7 @@ public enum AIConfigPrompt {
     static func system(_ context: Context, compact: Bool, refining: Bool, scope: Scope = .everything) -> String {
         let switchKey = context.config.switchKey == .capsLock ? "Caps Lock" : "Shift"
         var text = """
-            You change the settings of AllInOneIME, an input method on a Mac, as the user describes them. Reply with JSON \
+            You change the settings of AllInOneIME, an input method on a \(Platform.current.terms.computer), as the user describes them. Reply with JSON \
             only, no Markdown and nothing else, in exactly this shape:
             {"changes": [{"key": "<setting>", "value": <JSON value>}], "note": "<optional, one short sentence in the user's language>"}
 
@@ -160,7 +160,7 @@ public enum AIConfigPrompt {
             (.typing, line(AIConfig.Key.autocomplete.path, "true or false: Autocomplete (auto complete, 续写, 自动补全, 自动联想): after a pause in typing, the rest of the sentence in gray after the caret, Tab inserts it",
                            nil, json(config.autocompleteAgreed))),
             (.selection, line("useSelection", "true or false: commands work on the selected text", nil, json(config.useSelection))),
-            (.questions, line("rememberQuestions", "true or false: @question keeps recent questions on this Mac", nil, json(config.rememberQuestions))),
+            (.questions, line("rememberQuestions", "true or false: @question keeps recent questions on this \(Platform.current.terms.computer)", nil, json(config.rememberQuestions))),
             (.privacy, line("redaction.enabled", "true or false: hide sensitive information from the AI before sending", nil, json(config.redaction.enabled))),
         ]
         let detectors: [(String, Bool, String)] = [
