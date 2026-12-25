@@ -116,7 +116,7 @@ struct AgentReturnsTests {
 
     static let boxes: [(String?, String, Bool)] = [
         ("One\n\nTwo\n\u{FEFF}", "One\nTwo", true), ("xIt broke.", "It broke.", true), ("• one\n• two", "- one\n- two", true),
-        ("👍\n", "👍", true), ("Lunch?", "It broke.", false), ("\n", "It broke.", false), ("\n", "👍", false), (nil, "It broke.", false),
+        ("👍\n", "👍", true), ("Yes, see you then", "Yes.", false), ("👍👍👍👍👍", "👍", false), ("Lunch?", "It broke.", false), ("\n", "It broke.", false), ("\n", "👍", false), (nil, "It broke.", false),
     ]
 
     @Test(arguments: boxes)
@@ -304,7 +304,8 @@ struct AgentReturnsTests {
         #expect(!returns.isEmpty)
         returns.state.expire(now: Self.start + 86_401)
         #expect(returns.isEmpty)
-        #expect(AgentSession(sessionId: "x", state: "done").succeeded && !AgentSession(sessionId: "x", state: "failed").succeeded)
+        for state in ["done", "exited"] { #expect(AgentSession(sessionId: "x", state: state).succeeded, "\(state)") }
+        for state in ["failed", "stopped", "working"] { #expect(!AgentSession(sessionId: "x", state: state).succeeded, "\(state)") }
     }
 
     static let caretMoves: [(String?, FieldPlace, Bool, Range<Int>?, AgentField.CaretMove)] = [

@@ -85,8 +85,11 @@ public struct AgentField: Equatable, Sendable {
     public func holds(_ result: String) -> Bool {
         guard !secure, let text else { return false }
         let letters = Self.letters(result)
-        return letters.isEmpty ? Self.lines(text).contains(Self.lines(result)) : Self.letters(text).contains(letters)
+        let (there, wanted) = letters.isEmpty ? (Self.lines(text), Self.lines(result)) : (Self.letters(text), letters)
+        return there.contains(wanted) && there.count - wanted.count <= Self.mostTypedMeanwhile
     }
+
+    private static let mostTypedMeanwhile = 3
 
     private static func letters(_ text: String) -> String { text.filter(\.isLetter) }
 
@@ -283,5 +286,5 @@ public struct AgentReturns: Sendable {
 }
 
 extension AgentSession {
-    public var succeeded: Bool { ["done", "completed", "finished"].contains(state?.lowercased() ?? "") }
+    public var succeeded: Bool { progress == .done && !isCutShort }
 }
