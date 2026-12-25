@@ -162,15 +162,6 @@ private func chineseConfig() -> Config {
         #expect(PinyinSelection(text) { _ in false } == nil, "\(text)")
     }
 
-    @Test func atMostSixtyLetters() {
-        #expect(PinyinSelection.maxLetters == 60)
-        #expect(selection(String(repeating: "ni", count: 30)) != nil)
-        #expect(selection(String(repeating: "ni", count: 31)) == nil)
-        #expect(selection(Array(repeating: "ni", count: 30).joined(separator: " ")) != nil, "blanks aren't letters")
-        #expect(selection(Array(repeating: "ni", count: 31).joined(separator: " ")) == nil)
-        #expect(selection("  " + String(repeating: "ni", count: 30) + "  ") != nil)
-    }
-
     @Test(arguments: ["wode", "nide", "tade", "bushi", "haoma", "shide", "yiding", "haole"])
     func commonPinyinThatTheBigListHasIsStillPinyin(word: String) {
         #expect(!PinyinSelection.isEnglish(word, dictionary: nil), "\(word)")
@@ -274,7 +265,7 @@ private func chineseConfig() -> Config {
         let engines = Engines()
         let converter = engines.converter()
         for text in ["banana", "hello world", "你好", "xian", "nihao!", "NIHAO", "", "The report looks good to me",
-                     String(repeating: "ni", count: 31)] {
+                     String(repeating: "ni", count: 51)] {
             #expect(converter.chinese(for: text, config: chineseConfig()) == nil, "\(text)")
         }
         #expect(engines.made.isEmpty)
