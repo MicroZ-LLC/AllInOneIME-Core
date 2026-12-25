@@ -135,12 +135,13 @@ struct AgentReturnsEndingsAcceptanceTests {
         #expect(desk.text(in: Desk.ann) == "For Ann." && desk.puts.count == 2)
     }
 
-    @Test(arguments: 0..<200)
-    func whateverTheUserDoesNothingOfTheirsIsLostAndEveryResultArrivesOnce(seed: Int) throws {
-        var walk = AgentReturnsWalk(seed: UInt64(seed))
-        for _ in 0..<60 { try walk.step() }
+    @Test(arguments: 0..<200, [Desk.Naming.byName, .notAtAll])
+    func whateverTheUserDoesNothingOfTheirsIsLostAndEveryResultArrivesOnce(seed: Int, naming: Desk.Naming) throws {
+        var walk = AgentReturnsWalk(seed: UInt64(seed), naming: naming)
+        for _ in 0..<80 { try walk.step() }
         walk.endOfTheDay()
         let desk = walk.desk
+        #expect(desk.triesInUse.isEmpty && desk.notified.isEmpty, "\(walk.steps)")
         #expect(desk.overwritten.isEmpty, "\(walk.steps)")
         for put in desk.puts { #expect(walk.askedIn[put.text] == put.chat, "\(put): \(walk.steps)") }
         #expect(desk.puts.map(\.text).sorted() == walk.askedIn.keys.sorted(), "\(walk.steps)")
@@ -153,16 +154,20 @@ struct AgentReturnsWalk {
     var askedIn: [String: FieldPlace] = [:]
     var steps: [String] = []
     private var working: [String] = []
+    private var over: [String] = []
     private var random: SplitMix64
     private let chats = [AgentReturnsDesk.ann, AgentReturnsDesk.anna, AgentReturnsDesk.plans]
     private var seenText = ""
 
-    init(seed: UInt64) { random = SplitMix64(seed: seed) }
+    init(seed: UInt64, naming: AgentReturnsDesk.Naming) {
+        random = SplitMix64(seed: seed)
+        desk.naming = naming
+    }
 
     private var inSlack: Bool { desk.front == AgentReturnsDesk.slack }
 
     mutating func step() throws {
-        switch Int.random(in: 0..<9, using: &random) {
+        switch Int.random(in: 0..<12, using: &random) {
         case 0 where inSlack: note("types") { $0.type("word ") }
         case 1 where inSlack: empty("sends")
         case 2 where inSlack: empty("deletes")
@@ -172,11 +177,15 @@ struct AgentReturnsWalk {
         case 6: look()
         case 7 where !working.isEmpty: finish(working.remove(at: Int.random(in: 0..<working.count, using: &random)))
         case 8 where inSlack && askedIn.count < 5: try ask()
+        case 9: use(desk.use == .quiet ? AgentReturnsDesk.atTheKeys.randomElement(using: &random) ?? .both : .quiet)
+        case 10: news()
+        case 11: reportAgain()
         default: return
         }
     }
 
     mutating func endOfTheDay() {
+        use(.quiet)
         if !inSlack { note("comes back") { $0.comeBack() } }
         for id in working { finish(id) }
         working = []
@@ -217,7 +226,23 @@ struct AgentReturnsWalk {
 
     private mutating func finish(_ id: String) {
         note("\(id) is done") { $0.finish(id, "Result of \(id).") }
+        over.append(id)
         if inSlack { seenText = desk.text }
+    }
+
+    private mutating func reportAgain() {
+        guard let id = over.randomElement(using: &random) else { return }
+        let succeeded = Bool.random(using: &random)
+        note("\(id) is done again") { $0.finish(id, "Something else about \(id).", succeeded: succeeded) }
+        if inSlack { seenText = desk.text }
+    }
+
+    private mutating func use(_ use: AgentReturnsDesk.Use) { note("\(use) at the keys") { $0.use = use } }
+
+    private mutating func news() {
+        let mark = AgentReturnsDesk.marks.randomElement(using: &random) ?? ""
+        let unread = desk.naming == .byName ? AgentReturnsDesk.unreadCounts.randomElement(using: &random) ?? "" : ""
+        note("the title says \((mark + unread).debugDescription)") { ($0.mark, $0.unread) = (mark, unread) }
     }
 
     private mutating func ask() throws {
