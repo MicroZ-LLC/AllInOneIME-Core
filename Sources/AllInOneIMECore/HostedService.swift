@@ -136,8 +136,13 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         do {
             return try account(try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
         } catch ProviderError.signedOut {
-            tokenLock.withLock { if APIKeys.keychainKey(.hosted) == token { try? APIKeys.remove(.hosted) } }
-            return nil
+            let signedInAgain = tokenLock.withLock {
+                let stored = APIKeys.keychainKey(.hosted)
+                guard stored == token else { return stored != nil }
+                try? APIKeys.remove(.hosted)
+                return false
+            }
+            return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
         }
     }
 
