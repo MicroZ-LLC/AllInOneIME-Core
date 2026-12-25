@@ -114,6 +114,16 @@ struct AgentReturnsTests {
         }
     }
 
+    @Test func aKeyTypedSinceTheBoxWasSeenEmptyKeepsItForTheUser() throws {
+        let returns = try Self.finished()
+        returns.state.typed(in: "com.apple.Notes")
+        #expect(returns.state.wasEmptyWhenLeft("a"), "typed elsewhere")
+        returns.state.typed(in: Self.slack)
+        returns.state.left(Self.field(""))
+        #expect(returns.draft(for: Self.field("")) == nil, "the read on leaving may be older than the key")
+        #expect(returns.draft(for: Self.field("", front: true)) != nil)
+    }
+
     @Test func aDraftStillBeingTypedWhenLeavingKeepsTheBoxForTheUser() throws {
         let returns = try Self.finished()
         #expect(returns.draft(for: Self.field("", front: true, composing: true)) == nil)

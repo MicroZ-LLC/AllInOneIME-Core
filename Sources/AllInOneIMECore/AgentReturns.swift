@@ -138,6 +138,10 @@ public struct AgentReturns: Sendable {
         for index in here(field) { entries[index].emptyWhenLeft = false }
     }
 
+    public mutating func typed(in app: String) {
+        for index in entries.indices where entries[index].place.app == app { entries[index].emptyWhenLeft = false }
+    }
+
     public mutating func draft(for field: AgentField) -> Draft? {
         if field.inFront { sawInFront(field) }
         guard !field.secure, !field.composing, field.text != nil else { return nil }
