@@ -92,6 +92,16 @@ struct AgentReturnsTests {
         #expect(replaced.state.takeGivenUp() == [Self.reply])
     }
 
+    @Test func textThatShowsUpAfterThePutWithNobodyAtTheKeysIsTheReply() throws {
+        for (text, isIn) in [(":thumbsup: It timed out", true), ("\n", false), (nil, false)] as [(String?, Bool)] {
+            let returns = try Self.unseen()
+            returns.state.saw(Self.field(text))
+            #expect(!returns.state.isPut("a"))
+            returns.state.saw(Self.field(text), untouchedSincePut: true)
+            #expect(returns.state.isPut("a") == isIn, "\(text ?? "nil")")
+        }
+    }
+
     @Test func aReplySeenInItsBoxAndSentAtOnceDoesNotComeBack() throws {
         let returns = try Self.unseen()
         returns.state.saw(Self.field("Lunch?"))
@@ -116,8 +126,8 @@ struct AgentReturnsTests {
     }
 
     static let boxes: [(String?, String, Bool)] = [
-        ("One\n\nTwo\n\u{FEFF}", "One\nTwo", true), ("xIt broke.", "It broke.", true), ("• one\n• two", "- one\n- two", true),
-        ("one\ntwo", "1. one\n2) two", true), ("Meet at 10", "Meet at 11", false), ("1.5 kg", "2.5 kg", false), ("-", "-", true),
+        ("One\n\nTwo\n\u{FEFF}", "One\nTwo", true), ("xIt broke.", "It broke.", false), ("• one\n• two", "- one\n- two", true),
+        ("one\ntwo", "1. one\n2) two", true), ("Meet at 10", "Meet at 11", false), ("Meet at 100", "Meet at 10", false), ("1.5 kg", "2.5 kg", false), ("-", "-", true),
         ("👍\n", "👍", true), ("Yes, see you then", "Yes.", false), ("👍👍👍👍👍", "👍", false), ("Lunch?", "It broke.", false), ("\n", "It broke.", false), ("\n", "👍", false), (nil, "It broke.", false),
     ]
 
@@ -165,7 +175,7 @@ struct AgentReturnsTests {
         let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
         var returns = AgentReturns()
         returns.asked("token", at: place, now: Self.start)
-        returns.found("token", in: .unknown)
+        returns.found("token", in: AgentPane(holders: []))
         returns.began("a", asked: "token", at: place, now: Self.start + 1)
         let kept = returns.ended("a", reply: "Done.", succeeded: true)
         #expect(!kept && returns.isEmpty, "the usual notification tells it")
@@ -209,15 +219,28 @@ struct AgentReturnsTests {
     }
 
     static let otherWorkspaces = [("Acme - 2025", "Acme - 2026"), ("Acme - 24", "Acme"), ("Acme - 2025 team", "Acme - 2026 team"),
-                                  ("Acme - 2nd", "Acme"), ("Acme", "Acme 2"), ("3 Pines", "4 Pines"), ("Acme - 5", "Acme - 6")]
+                                  ("Acme - 2nd", "Acme"), ("Acme - 2 West", "Acme - 3 East"),
+                                  ("Acme - 2 West", "Acme"), ("Acme", "Acme 2"), ("3 Pines", "4 Pines"), ("Acme - 5", "Acme - 6")]
 
     @Test(arguments: otherWorkspaces)
     func aNumberInTheNameOfAWorkspaceTellsItApart(one: String, other: String) throws {
-        for unread in ["", " - 3 new items", " - 12 个新项目", " - 3条新消息", " - 99+ new items"] {
-            let place = try #require(AgentPlace(app: Self.slack, place: FieldPlace(window: "general - \(one) - Slack", label: "Message general")))
-            #expect(!place.isSame(as: FieldPlace(window: "general - \(other)\(unread) - Slack", label: "Message general")), "\(other)\(unread)")
-            #expect(place.isSame(as: FieldPlace(window: "general - \(one)\(unread) - Slack", label: "Message general")), "\(one)\(unread)")
+        let label = "Message general"
+        for (unread, told) in [("", false), ("", true), (" - 3 new items", false), (" - 3 new items", true), (" - 12 个新项目", true)] {
+            let (here, there) = (Self.pane(in: told ? one : nil), Self.pane(in: told ? other : nil))
+            let place = try #require(AgentPlace(app: Self.slack, place: FieldPlace(window: "general - \(one) - Slack", label: label), pane: here))
+            #expect(!place.isSame(as: FieldPlace(window: "general - \(other)\(unread) - Slack", label: label), in: there), "\(other)\(unread)")
+            #expect(place.isSame(as: FieldPlace(window: "general - \(one)\(unread) - Slack", label: label), in: here), "\(one)\(unread)")
         }
+    }
+
+    static func pane(in workspace: String?) -> AgentPane {
+        AgentPane(holders: [.init(classes: [AgentPane.chatBox]), .init(classes: ["p-client_workspace_wrapper"], label: workspace)])
+    }
+
+    @Test func aWorkspaceSlackDoesNotNameIsToldByTheWholeTitle() throws {
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.pane(in: "Elsewhere")))
+        #expect(place.isSame(as: Self.ann, in: Self.pane(in: nil)))
+        #expect(!place.isSame(as: FieldPlace(window: "Ann (DM) - Team - 3 个新项目 - Slack", label: "Message Ann"), in: Self.pane(in: "Team")))
     }
 
     @Test func whatTheUserWroteStays() throws {

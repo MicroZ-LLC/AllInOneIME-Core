@@ -3,13 +3,14 @@ import Foundation
 public struct AgentPlace: Equatable, Sendable {
     public let app: String
     public let place: FieldPlace
-    public var pane = AgentPane.chat
+    public var pane: AgentPane
 
-    public init?(app: String?, place: FieldPlace?) {
+    public init?(app: String?, place: FieldPlace?, pane: AgentPane = .chat) {
         guard let app, let place, FieldPlace.chatAppsWhoseFieldNamesTheChat.contains(app.lowercased()),
               FieldPlace.tellsConversationsApart(place, app: app) else { return nil }
         self.app = app
         self.place = place
+        self.pane = pane
     }
 
     static let request = """
@@ -26,24 +27,29 @@ public struct AgentPlace: Equatable, Sendable {
 
     static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
 
-    public func isSame(as now: FieldPlace?) -> Bool {
-        guard let now, now.label == place.label, let window = now.window, let asked = place.window else { return false }
-        return Self.chat(window) == Self.chat(asked)
+    func holds(_ field: AgentField) -> Bool {
+        field.app == app && pane.isSame(as: field.pane) && isSame(as: field.place, in: field.pane)
     }
 
-    private static func chat(_ window: String) -> [String] {
-        let marks = CharacterSet(charactersIn: "!*•● ")
-        var parts = window.trimmingCharacters(in: marks).components(separatedBy: " - ")
+    public func isSame(as now: FieldPlace?, in nowPane: AgentPane = .chat) -> Bool {
+        guard let now, now.label == place.label, let window = now.window.map(Self.unmarked), let asked = place.window.map(Self.unmarked)
+        else { return false }
+        if let chat = nowPane.chat(in: window), let askedChat = pane.chat(in: asked) {
+            return chat == askedChat && nowPane.workspace == pane.workspace
+        }
+        return Self.withoutNewItems(window) == Self.withoutNewItems(asked)
+    }
+
+    private static func unmarked(_ window: String) -> String { window.trimmingCharacters(in: CharacterSet(charactersIn: "!*•● ")) }
+
+    private static func withoutNewItems(_ window: String) -> String {
+        var parts = window.components(separatedBy: " - ")
         let beforeTheApp = parts.count - 2
-        if beforeTheApp >= 2, isUnreadCount(parts[beforeTheApp]) { parts.remove(at: beforeTheApp) }
-        return parts
-    }
-
-    private static func isUnreadCount(_ part: String) -> Bool {
-        let count = part.prefix(while: \.isNumber)
-        let words = part.dropFirst(count.count).drop { $0 == "+" }
-        guard (1...3).contains(count.count), let first = words.first else { return false }
-        return first.isWhitespace && words.contains(where: \.isLetter) || first.isLetter && !first.isASCII
+        guard beforeTheApp >= 2 else { return window }
+        let words = parts[beforeTheApp].split(separator: " ")
+        guard words.count == 3, words[0].allSatisfy(\.isNumber), words[1] == "new", ["item", "items"].contains(words[2]) else { return window }
+        parts.remove(at: beforeTheApp)
+        return parts.joined(separator: " - ")
     }
 }
 
@@ -76,7 +82,7 @@ public struct AgentField: Equatable, Sendable {
     public enum CaretMove: Equatable, Sendable { case stays, notYet, to(Int) }
 
     public func caretMove(sincePutIn box: AgentField) -> CaretMove {
-        guard !secure, pane == box.pane, AgentPlace(app: box.app, place: box.place)?.isSame(as: place) == true else { return .stays }
+        guard !secure, AgentPlace(app: box.app, place: box.place, pane: box.pane)?.holds(self) == true else { return .stays }
         guard let text, let selected, !isEmpty else { return .notYet }
         guard selected == 0..<0 else { return .stays }
         return .to(Self.written(in: text).utf16.count)
@@ -94,11 +100,8 @@ public struct AgentField: Equatable, Sendable {
 
     public func holds(_ result: String) -> Bool {
         guard !secure, let text else { return false }
-        let (there, wanted) = (Self.words(text), Self.words(result))
-        return !wanted.isEmpty && there.contains(wanted) && there.count - wanted.count <= Self.mostTypedMeanwhile
+        return Self.words(text) == Self.words(result)
     }
-
-    private static let mostTypedMeanwhile = 3
 
     private static func words(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline).map { line in
@@ -186,7 +189,7 @@ public struct AgentReturns: Sendable {
     public mutating func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
         let text = reply?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard succeeded, !text.isEmpty, text.count <= Self.longest, entries[index].place.pane != .unknown else {
+        guard succeeded, !text.isEmpty, text.count <= Self.longest, entries[index].place.pane.kind != .unknown else {
             entries.remove(at: index)
             return false
         }
@@ -220,11 +223,7 @@ public struct AgentReturns: Sendable {
     public func wasEmptyWhenLeft(_ id: String) -> Bool { entries.first { $0.id == id }?.emptyWhenLeft ?? false }
 
     private func here(_ field: AgentField) -> [Int] {
-        guard field.pane != .unknown else { return [] }
-        return entries.indices.filter { index in
-            let place = entries[index].place
-            return place.app == field.app && place.pane == field.pane && place.isSame(as: field.place)
-        }
+        entries.indices.filter { entries[$0].place.holds(field) }
     }
 
     public mutating func sawInFront(_ field: AgentField) {
@@ -281,9 +280,10 @@ public struct AgentReturns: Sendable {
         return nil
     }
 
-    public mutating func saw(_ field: AgentField) {
+    public mutating func saw(_ field: AgentField, untouchedSincePut: Bool = false) {
         for index in here(field) where isTaken(entries[index], by: field) {
-            guard let text = entries[index].unseen, field.holds(text) else { continue }
+            let isOurs = untouchedSincePut && field.text != nil && !field.isEmpty
+            guard let text = entries[index].unseen, isOurs || field.holds(text) else { continue }
             entries[index].stage = .put(Putting(text: text, seen: true, again: false))
         }
     }
