@@ -35,10 +35,10 @@ struct PatchDatesTests {
         let patch = try source("rime_ice.custom.yaml", FuzzyPinyin.marker + "\npatch:\n", at: base + 0.7)
         try compiled("rime_ice.schema.yaml", recording: "rime_ice.custom", recorded, at: base + 0.4)
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: nil)
-        #expect(try date(patch) == base + 1)
+        #expect(try date(patch) == base + 1.5)
         #expect(FileManager.default.fileExists(atPath: build.appendingPathComponent("rime_ice.schema.yaml").path))
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: nil)
-        #expect(try date(patch) == base + 1)
+        #expect(try date(patch) == base + 1.5)
     }
 
     @Test func oneLibrimeCompiledOrSeesChangedIsLeftAlone() throws {
@@ -66,14 +66,14 @@ struct PatchDatesTests {
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: Date(timeIntervalSince1970: base + 0.5))
         #expect(try date(patch) == base + 0.3)
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: Date(timeIntervalSince1970: base + 0.1))
-        #expect(try date(patch) == base + 1)
+        #expect(try date(patch) == base + 1.5)
 
         let list = try source("default.custom.yaml", PinyinScheme.schemaListPatch(["rime_ice", "bopomofo"]), at: base + 0.2)
         try compiled("default.yaml", recording: "default.custom", recorded, at: base + 0.4)
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: nil)
         #expect(try date(list) == base + 0.2)
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: nil, all: true)
-        #expect(try date(list) == base + 1)
+        #expect(try date(list) == base + 1.5)
     }
 
     @Test func writingThePatchLeavesWhatLibrimeCompiled() throws {

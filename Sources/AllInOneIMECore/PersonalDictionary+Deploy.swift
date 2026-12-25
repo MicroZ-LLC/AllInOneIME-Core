@@ -25,7 +25,7 @@ extension PersonalDictionaryStore {
             guard head == Data((marker + "\n").utf8) else { continue }
             let second = written.timeIntervalSince1970.rounded(.down)
             guard second == Double(recorded), all || written > min(builtAt, since ?? builtAt) else { continue }
-            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: second + 1)], ofItemAtPath: source.path)
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: second + 1.5)], ofItemAtPath: source.path)
         }
     }
 
@@ -34,7 +34,7 @@ extension PersonalDictionaryStore {
         defer { try? handle.close() }
         let head = String(decoding: (try? handle.read(upToCount: 16 * 1024)) ?? Data(), as: UTF8.self)
         var section = ""
-        for line in head.split(separator: "\n") {
+        for line in head.split(whereSeparator: \.isNewline) {
             let indent = line.prefix(while: { $0 == " " }).count
             let content = line.trimmingCharacters(in: .whitespaces)
             switch indent {
