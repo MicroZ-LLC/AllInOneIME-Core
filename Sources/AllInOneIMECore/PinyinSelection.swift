@@ -12,7 +12,7 @@ public struct PinyinSelection: Equatable, Sendable {
     public let syllables: ClosedRange<Int>
 
     public init?(_ text: String, isEnglish: (String) -> Bool) {
-        var letters = Array(text.trimmingCharacters(in: .whitespaces))
+        var letters = Array(text.trimmingCharacters(in: .whitespacesAndNewlines))
         guard let first = letters.first else { return nil }
         if first.isASCII, first.isUppercase { letters[0] = Character(first.lowercased()) }
         let words = letters.split(separator: " ", omittingEmptySubsequences: false)
@@ -51,7 +51,7 @@ public struct PinyinSelection: Equatable, Sendable {
     ]
 
     public static func keepingBlanks(of selected: String, around chinese: String) -> String {
-        let blank: (Character) -> Bool = { $0.unicodeScalars.allSatisfy(CharacterSet.whitespaces.contains) }
+        let blank: (Character) -> Bool = { $0.unicodeScalars.allSatisfy(CharacterSet.whitespacesAndNewlines.contains) }
         let before = selected.prefix(while: blank)
         let after = selected.dropFirst(before.count).reversed().prefix(while: blank).reversed()
         return before + chinese + String(after)
