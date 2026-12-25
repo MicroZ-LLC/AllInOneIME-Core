@@ -1,6 +1,5 @@
 import AllInOneIMETestSupport
 import Foundation
-import Synchronization
 import Testing
 @testable import AllInOneIMECore
 
@@ -142,7 +141,7 @@ struct AgentReturnsTests {
     }
 
     private final class Box: Sendable {
-        private let texts = Mutex<[String]>([])
+        private let texts = Locked(initialState: [String]())
         var all: [String] { texts.withLock { $0 } }
         func add(_ text: String) { texts.withLock { $0.append(text) } }
     }
