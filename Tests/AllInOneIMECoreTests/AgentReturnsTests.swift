@@ -6,11 +6,12 @@ struct AgentReturnsTests {
     static let slack = "com.tinyspeck.slackmacgap"
     static let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")
     static let general = FieldPlace(window: "general (Channel) - Team - Slack", label: "Message #general")
+    static let team = AgentPane.chat(in: "Team")
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     static func field(_ text: String?, _ place: FieldPlace? = ann, front: Bool = false, secure: Bool = false, composing: Bool = false,
                       justUsed: Bool = false, justTyped: Bool = false) -> AgentField {
-        AgentField(app: slack, place: place, text: text, secure: secure, inFront: front, composing: composing, justUsed: justUsed,
+        AgentField(app: slack, place: place, pane: team, text: text, secure: secure, inFront: front, composing: composing, justUsed: justUsed,
                    justTyped: justTyped)
     }
 
@@ -18,7 +19,7 @@ struct AgentReturnsTests {
         var state = AgentReturns()
         var isEmpty: Bool { state.isEmpty }
         func began(_ id: String, now: Date = AgentReturnsTests.start) throws {
-            state.began(id, at: try #require(AgentPlace(app: slack, place: ann)), now: now)
+            state.began(id, at: try #require(AgentPlace(app: slack, place: ann, pane: team)), now: now)
         }
         func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool { state.ended(id, reply: reply, succeeded: succeeded) }
         func draft(for field: AgentField) -> AgentReturns.Draft? { state.draft(for: field) }
@@ -80,6 +81,17 @@ struct AgentReturnsTests {
         #expect(elsewhere.draft(for: Self.field("", front: true)) == Self.reply)
     }
 
+    @Test func aKeyPressedWhileTheReplyIsBeingPutCounts() throws {
+        for press in [{ $0.typed(in: Self.slack) }, { $0.used(Self.slack) }] as [(inout AgentReturns) -> Void] {
+            let returns = try Self.finished()
+            let draft = returns.draft(for: Self.field("", front: true))
+            press(&returns.state)
+            try returns.put(draft, wrote: true, seen: false)
+            #expect(returns.draft(for: Self.field("", front: true)) == nil && returns.isEmpty, "they may have sent it")
+            #expect(returns.state.takeGivenUp() == [Self.reply])
+        }
+    }
+
     @Test func aReplyFoundInItsBoxLaterIsIn() throws {
         for front in [true, false] {
             let returns = try Self.unseen()
@@ -114,7 +126,8 @@ struct AgentReturnsTests {
     @Test func aFailedWriteIsTriedAgainUnlessTheBoxTookItAfterAll() throws {
         let returns = try Self.finished()
         try returns.put(returns.draft(for: Self.field("")), wrote: false)
-        #expect(!returns.state.isPut("a") && returns.draft(for: Self.field("")) != nil)
+        #expect(!returns.state.isPut("a") && returns.draft(for: Self.field("")) == nil, "the empty read behind may be older than the write")
+        #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
         #expect(returns.draft(for: Self.field("It timed out.")) == nil && returns.state.isPut("a"))
         #expect(returns.draft(for: Self.field("", front: true)) == nil && returns.isEmpty, "not put twice")
     }
@@ -128,6 +141,7 @@ struct AgentReturnsTests {
     static let boxes: [(String?, String, Bool)] = [
         ("One\n\nTwo\n\u{FEFF}", "One\nTwo", true), ("xIt broke.", "It broke.", false), ("• one\n• two", "- one\n- two", true),
         ("one\ntwo", "1. one\n2) two", true), ("Meet at 10", "Meet at 11", false), ("Meet at 100", "Meet at 10", false), ("1.5 kg", "2.5 kg", false), ("-", "-", true),
+        ("2025. Revenue increased", "2026. Revenue increased", false), ("1. one", "1) one", true), ("- one", "1. one", true),
         ("now here", "nowhere", false), ("nowhere", "now here", false), ("now  here ", "now here", true), ("now\nhere", "now here", false),
         ("👍\n", "👍", true), ("Yes, see you then", "Yes.", false), ("👍👍👍👍👍", "👍", false), ("Lunch?", "It broke.", false), ("\n", "It broke.", false), ("\n", "👍", false), (nil, "It broke.", false),
     ]
@@ -156,7 +170,8 @@ struct AgentReturnsTests {
         #expect(seen.isEmpty && seen.state.takeGivenUp().isEmpty)
     }
 
-    static let threads = [AgentPane.thread("C024BE91L-1766690000.000100"), .thread("C024BE91L-1766690000.000200"), .chat, .unknown]
+    static let threads = [AgentPane.thread("C024BE91L-1766690000.000100", in: "Team"), .thread("C024BE91L-1766690000.000200", in: "Team"),
+                          .thread("C024BE91L-1766690000.000100", in: "Other"), team, .unknown]
 
     @Test func aReplyAskedInAThreadGoesBackToThatThreadOnly() throws {
         let returns = Kept()
@@ -173,7 +188,7 @@ struct AgentReturnsTests {
     }
 
     @Test func aBoxThatIsNeitherAChatsNorAThreadsIsNotKept() throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.team))
         var returns = AgentReturns()
         returns.asked("token", at: place, now: Self.start)
         returns.found("token", in: AgentPane(holders: []))
@@ -183,9 +198,9 @@ struct AgentReturnsTests {
     }
 
     static let panes: [([AgentPane.Holder], AgentPane)] = [
-        ([.init(classes: ["ql-container"]), .init(classes: ["p-workspace__input", "p-workspace__input--message_pane"])], .chat),
+        ([.init(classes: ["ql-container"]), .init(classes: ["p-workspace__input", "p-workspace__input--message_pane"])], team),
         ([.init(classes: ["p-threads_footer__input"]), .init(id: "C024BE91L-1766690000.000100-thread-list-Thread_input")],
-         .thread("C024BE91L-1766690000.000100")),
+         .thread("C024BE91L-1766690000.000100", in: "Team")),
         ([.init(classes: ["p-threads_footer__input"]), .init(id: "C024BE91L")], .unknown),
         ([.init(classes: ["p-threads_footer__input"]), .init(id: "-thread-list-Thread_input")], .unknown),
         ([.init(id: "C024BE91L-1766690000.000100-thread-list-Thread_input", classes: ["p-workspace__input--message_pane"])], .unknown),
@@ -195,7 +210,10 @@ struct AgentReturnsTests {
 
     @Test(arguments: panes)
     func aBoxIsToldByWhatHoldsIt(holders: [AgentPane.Holder], pane: AgentPane) {
-        #expect(AgentPane(holders: holders) == pane)
+        #expect(AgentPane(holders: holders + [.init(classes: ["p-client_workspace_wrapper"], label: "Team")]) == pane)
+        for untold in [[], [.init(classes: ["p-client_workspace_wrapper"], label: "")]] as [[AgentPane.Holder]] {
+            #expect(AgentPane(holders: holders + untold) == .unknown)
+        }
     }
 
     @Test func theInstructionAddedForClaudeIsNotPartOfTheQuestion() {
@@ -212,18 +230,24 @@ struct AgentReturnsTests {
         #expect(returns.draft(for: Self.field("", front: true)) != nil)
     }
 
+    static func place(_ window: String, _ label: String = "Message Ann", in workspace: String?) throws -> AgentPlace {
+        try #require(AgentPlace(app: slack, place: FieldPlace(window: window, label: label), pane: pane(in: workspace)))
+    }
+
+    static func pane(in workspace: String?) -> AgentPane {
+        AgentPane(holders: [.init(classes: [AgentPane.chatBox]), .init(classes: ["p-client_workspace_wrapper"], label: workspace)])
+    }
+
     @Test(arguments: ["Ann (DM) - Team - 3 new items - Slack", "! Ann (DM) - Team - 1 new item - Slack", "* Ann (DM) - Team - Slack"])
     func unreadMarksInTheTitleAreTheSameConversation(_ title: String) throws {
-        let (pane, marked) = (Self.pane(in: "Team"), FieldPlace(window: title, label: "Message Ann"))
-        #expect(try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: pane)).isSame(as: marked, in: pane))
-        #expect(try #require(AgentPlace(app: Self.slack, place: marked, pane: pane)).isSame(as: Self.ann, in: pane))
+        let (marked, unmarked) = (try Self.place(title, in: "Team"), try Self.place("Ann (DM) - Team - Slack", in: "Team"))
+        #expect(marked.isSame(as: unmarked) && unmarked.isSame(as: marked))
     }
 
     @Test func aChatWhoseNameHoldsTheWorkspacesIsNotAnother() throws {
-        let (pane, label) = (Self.pane(in: "Acme"), "Message general")
-        let place = try #require(AgentPlace(app: Self.slack, place: FieldPlace(window: "x - Acme - y - Acme - Slack", label: label), pane: pane))
-        #expect(!place.isSame(as: FieldPlace(window: "x - Acme - Slack", label: label), in: pane))
-        #expect(place.isSame(as: FieldPlace(window: "x - Acme - y - Acme - 1 new item - Slack", label: label), in: pane))
+        let place = try Self.place("x - Acme - y - Acme - Slack", in: "Acme")
+        #expect(try !place.isSame(as: Self.place("x - Acme - Slack", in: "Acme")))
+        #expect(try place.isSame(as: Self.place("x - Acme - y - Acme - 1 new item - Slack", in: "Acme")))
     }
 
     static let otherWorkspaces = [("Acme - 2025", "Acme - 2026"), ("Acme - 24", "Acme"), ("Acme - 2025 team", "Acme - 2026 team"),
@@ -232,27 +256,22 @@ struct AgentReturnsTests {
 
     @Test(arguments: otherWorkspaces)
     func aNumberInTheNameOfAWorkspaceTellsItApart(one: String, other: String) throws {
-        let label = "Message general"
-        for (unread, told) in [("", false), ("", true), (" - 3 new items", true), (" - 12 个新项目", true)] {
-            let (here, there) = (Self.pane(in: told ? one : nil), Self.pane(in: told ? other : nil))
-            let place = try #require(AgentPlace(app: Self.slack, place: FieldPlace(window: "general - \(one) - Slack", label: label), pane: here))
-            #expect(!place.isSame(as: FieldPlace(window: "general - \(other)\(unread) - Slack", label: label), in: there), "\(other)\(unread)")
-            #expect(place.isSame(as: FieldPlace(window: "general - \(one)\(unread) - Slack", label: label), in: here), "\(one)\(unread)")
+        let place = try Self.place("general - \(one) - Slack", in: one)
+        for unread in ["", " - 3 new items", " - 12 个新项目"] {
+            #expect(try !place.isSame(as: Self.place("general - \(other)\(unread) - Slack", in: other)), "\(other)\(unread)")
+            #expect(try place.isSame(as: Self.place("general - \(one)\(unread) - Slack", in: one)), "\(one)\(unread)")
         }
+        #expect(try !place.isSame(as: Self.place("general - \(one) - Slack", in: other)), "the same title in another workspace")
     }
 
-    static func pane(in workspace: String?) -> AgentPane {
-        AgentPane(holders: [.init(classes: [AgentPane.chatBox]), .init(classes: ["p-client_workspace_wrapper"], label: workspace)])
-    }
-
-    @Test func aWorkspaceSlackDoesNotNameIsToldByTheWholeTitle() throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.pane(in: "Elsewhere")))
-        #expect(place.isSame(as: Self.ann, in: Self.pane(in: nil)))
-        #expect(!place.isSame(as: FieldPlace(window: "Ann (DM) - Team - 3 个新项目 - Slack", label: "Message Ann"), in: Self.pane(in: "Team")))
-        for new in ["3 new items", "1 new item"] {
-            let other = FieldPlace(window: "Ann (DM) - Team - \(new) - Slack", label: "Message Ann")
-            #expect(!place.isSame(as: other, in: Self.pane(in: nil)), "it may be the workspace's name")
-        }
+    @Test(arguments: [nil, ""])
+    func aWorkspaceSlackDoesNotNameIsNoPlaceToPutAResult(name: String?) throws {
+        let (told, untold) = (try Self.place("Ann (DM) - Team - Slack", in: "Team"), try Self.place("Ann (DM) - Team - Slack", in: name))
+        #expect(!told.isSame(as: untold) && !untold.isSame(as: told) && !untold.isSame(as: untold))
+        var returns = AgentReturns()
+        returns.began("a", at: untold, now: Self.start)
+        let kept = returns.ended("a", reply: "Done.", succeeded: true)
+        #expect(!kept && returns.isEmpty, "the usual notification tells it")
     }
 
     @Test func whatTheUserWroteStays() throws {
@@ -265,6 +284,13 @@ struct AgentReturnsTests {
         #expect(returns.draft(for: Self.field("", front: true)) != nil)
     }
 
+    @Test func textSeenFromBehindKeepsTheBoxForTheUser() throws {
+        let returns = try Self.finished()
+        #expect(returns.draft(for: Self.field("my own note")) == nil)
+        #expect(returns.draft(for: Self.field("")) == nil, "the empty read may be older than the note")
+        #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
+    }
+
     @Test func aFieldNeverSeenInFrontIsNotWrittenOutOfSight() throws {
         let returns = Kept()
         try returns.began("a")
@@ -272,7 +298,7 @@ struct AgentReturnsTests {
     }
 
     @Test func leavingBeforeTheTaskHasStartedStillLetsItInOutOfSight() throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.team))
         var returns = AgentReturns()
         returns.asked("token", at: place, now: Self.start)
         returns.sawInFront(Self.field("", front: true))
@@ -284,7 +310,7 @@ struct AgentReturnsTests {
     }
 
     @Test func whatWasTypedJustBeforeLeavingStays() throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.team))
         for typed in [Self.field("my own note"), Self.field(nil)] {
             var returns = AgentReturns()
             returns.asked("token", at: place, now: Self.start)
@@ -347,7 +373,7 @@ struct AgentReturnsTests {
     }
 
     @Test func aTaskThatNeverStartedIsForgottenSoon() throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.team))
         var returns = AgentReturns()
         returns.asked("token", at: place, now: Self.start)
         returns.expire(now: Self.start + 119)
@@ -405,7 +431,7 @@ struct AgentReturnsTests {
         text: String?, place: FieldPlace, secure: Bool, selected: Range<Int>?, wanted: AgentField.CaretMove
     ) {
         for front in [true, false] {
-            let now = AgentField(app: Self.slack, place: place, text: text, secure: secure, inFront: front, selected: selected)
+            let now = AgentField(app: Self.slack, place: place, pane: Self.team, text: text, secure: secure, inFront: front, selected: selected)
             #expect(now.caretMove(sincePutIn: Self.field("", front: front)) == wanted, "\(text ?? "nil"), \(String(describing: selected))")
         }
     }

@@ -4,13 +4,20 @@ public struct AgentPane: Equatable, Sendable {
     enum Kind: Equatable, Sendable { case chat, thread(String), unknown }
 
     let kind: Kind
-    var workspace: String?
+    let workspace: String
 
-    public static let chat = AgentPane(kind: .chat)
-    public static let unknown = AgentPane(kind: .unknown)
-    public static func thread(_ id: String) -> AgentPane { AgentPane(kind: .thread(id)) }
+    public static let unknown = AgentPane(kind: .unknown, workspace: "")
+    public static func chat(in workspace: String) -> AgentPane { AgentPane(kind: .chat, workspace: workspace) }
+    public static func thread(_ id: String, in workspace: String) -> AgentPane { AgentPane(kind: .thread(id), workspace: workspace) }
 
-    private init(kind: Kind) { self.kind = kind }
+    private init(kind: Kind, workspace: String) {
+        self.kind = Self.isBlank(workspace) ? .unknown : kind
+        self.workspace = self.kind == .unknown ? "" : workspace
+    }
+
+    private static func isBlank(_ name: String) -> Bool {
+        name.unicodeScalars.allSatisfy { $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }
+    }
 
     public struct Holder: Equatable, Sendable {
         public var id: String
@@ -35,18 +42,17 @@ public struct AgentPane: Equatable, Sendable {
     public init(holders: [Holder]) {
         let classes = Set(holders.flatMap(\.classes))
         let thread = holders.map(\.id).first { $0.hasSuffix(Self.threadInput) && $0.count > Self.threadInput.count }
+        let workspace = holders.first(where: \.isWorkspace)?.label ?? ""
         switch (classes.contains(Self.chatBox), classes.contains(Self.threadBox), thread) {
-        case (true, false, nil): kind = .chat
-        case let (false, true, thread?): kind = .thread(String(thread.dropLast(Self.threadInput.count)))
-        default: kind = .unknown
+        case (true, false, nil): self = .chat(in: workspace)
+        case let (false, true, thread?): self = .thread(String(thread.dropLast(Self.threadInput.count)), in: workspace)
+        default: self = .unknown
         }
-        workspace = holders.first(where: \.isWorkspace)?.label.flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    func isSame(as other: AgentPane) -> Bool { kind == other.kind && kind != .unknown }
+    func isSame(as other: AgentPane) -> Bool { self == other && kind != .unknown }
 
-    func chat(in window: String) -> String? {
-        guard let workspace, let end = window.range(of: " - \(workspace) - ", options: .backwards) else { return nil }
-        return String(window[..<end.lowerBound])
+    func chat(in window: String) -> String {
+        window.range(of: " - \(workspace) - ", options: .backwards).map { String(window[..<$0.lowerBound]) } ?? window
     }
 }
