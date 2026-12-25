@@ -12,14 +12,20 @@ struct HostedAccountTokenTests {
         let secrets = APIKeys.keychain
         let account = Provider.hosted.rawValue
         try APIKeys.save("v1.first.mac", for: .hosted)
-        let http = StubHTTP()
-        http.register(host: "hosted.test", StubURLProtocol.Response(status: 401, headers: [:], chunks: [Data("{}".utf8)]))
-        http.answers { _, _ in
-            if signedInAgain { _ = secrets.write(account, "v1.second.mac", "", "", nil, nil) }
-            return false
+        let http = StubHTTP(), asked = Locked(initialState: 0)
+        http.answers { _, loading in
+            let first = asked.withLock { count -> Bool in
+                count += 1
+                return count == 1
+            }
+            if first, signedInAgain { _ = secrets.write(account, "v1.second.mac", "", "", nil, nil) }
+            loading.load(StubURLProtocol.Response(status: first ? 401 : 200, headers: [:], chunks: [Data((first
+                ? "{}" : #"{"email": "li@example.com", "freeLimit": 200, "freeRemaining": 150, "credits": 0, "plan": "free"}"#).utf8)]))
+            return true
         }
-        #expect(try await HostedAccount.current(baseURL: "https://hosted.test", session: http.session()) == nil)
-        #expect(http.allRequests.count == 1)
+        let found = try await HostedAccount.current(baseURL: "https://hosted.test", session: http.session())
+        #expect(found?.email == (signedInAgain ? "li@example.com" : nil))
+        #expect(asked.withLock { $0 } == (signedInAgain ? 2 : 1))
         #expect(secrets.read(account) == (signedInAgain ? "v1.second.mac" : nil))
     }
 
