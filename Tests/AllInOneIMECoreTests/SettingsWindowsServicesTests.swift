@@ -181,6 +181,22 @@ struct SettingsHostedRefreshTests {
         #expect(!hosted.shown.loading && rig.field("hosted.usage")?.status == problem.message)
     }
 
+    @Test func anAnswerAskedForBeforeTheSignOutIsNotShown() async throws {
+        let http = StubHTTP(), held = Locked<StubURLProtocol?>(initialState: nil)
+        http.answers { _, loading in
+            held.withLock { $0 = loading }
+            return true
+        }
+        let (rig, hosted) = try await signedIn(http.session())
+        _ = rig.service.document()
+        try #require(try await eventually { held.withLock { $0 } != nil })
+        #expect(await rig.perform("hosted.account", "signOut") == nil)
+        let revision = rig.service.revision
+        held.withLock { $0 }?.load(HostedRig.answer(#"{"email": "old@example.com", "freeLimit": 200, "freeRemaining": 9, "credits": 0, "plan": "free"}"#))
+        #expect(try await eventually { rig.service.revision > revision })
+        #expect(hosted.shown.account == nil && rig.field("hosted.account")?.actions == ["signIn"])
+    }
+
     @Test func anEndedSignInWhoseTokenCantBeRemovedIsAskedAboutOnce() async throws {
         let session = HostedServerStub.session(.refuses)
         defer { session.invalidateAndCancel() }

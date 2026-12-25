@@ -11,6 +11,7 @@ public final class HostedSettings: Sendable {
         var error: String?
         var loading = false
         var loaded = false
+        var signIns = 0
     }
 
     private let state = Locked(initialState: State())
@@ -38,13 +39,14 @@ public final class HostedSettings: Sendable {
     }
 
     func refresh() async -> String? {
+        let signIns = shown.signIns
         do {
             let account = try await HostedAccount.current(session: session)
-            state.withLock { $0 = State(account: account, loaded: true) }
+            state.withLock { if $0.signIns == signIns { $0 = State(account: account, loaded: true, signIns: signIns) } }
             return nil
         } catch {
             let (text, stopped) = (UIText.describe(error), Task.isCancelled)
-            state.withLock { ($0.error, $0.loading) = (stopped ? $0.error : text, false) }
+            state.withLock { if $0.signIns == signIns { ($0.error, $0.loading) = (stopped ? $0.error : text, false) } }
             return text
         }
     }
@@ -62,12 +64,12 @@ public final class HostedSettings: Sendable {
         let idToken = try await signIn.idToken(for: code, session: session)
         try Task.checkCancellation()
         let account = try await HostedAccount.signIn(idToken: idToken, session: session)
-        state.withLock { $0 = State(account: account, loaded: true) }
+        state.withLock { $0 = State(account: account, loaded: true, signIns: $0.signIns + 1) }
     }
 
     func signOut() throws {
         try HostedAccount.signOut()
-        state.withLock { $0 = State() }
+        state.withLock { $0 = State(signIns: $0.signIns + 1) }
     }
 
     struct NoAnswer: LocalizedError, InterfaceDescribedError {

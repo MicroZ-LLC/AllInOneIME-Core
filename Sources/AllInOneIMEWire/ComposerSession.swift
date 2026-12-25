@@ -21,6 +21,8 @@ public final class ComposerSession: @unchecked Sendable {
     public var makeClipboardList: ((ComposerSession) -> ClipboardList?)?
     var clipboardList: ClipboardList?
     var clipboardNow: String?
+    var clipboardAsked: (id: Int, version: UInt32?)?
+    var clipboardVersion: UInt32?
     var pastePassesUntil: TimeInterval = 0
 
     public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?

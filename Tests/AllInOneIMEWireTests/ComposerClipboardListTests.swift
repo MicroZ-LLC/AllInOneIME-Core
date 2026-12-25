@@ -39,6 +39,35 @@ struct ComposerClipboardListTests {
         #expect(!app.session.clipboardShown && !app.host.panelShown && app.outputs.contains(.panel(shown: false)))
     }
 
+    @Test(arguments: [8, nil] as [UInt32?])
+    func theClipboardsOwnTextGoesInAsShownWhenAnotherProgramChangedTheClipboard(version: UInt32?) {
+        let app = ClipboardApp()
+        #expect(app.open())
+        app.host.version = version
+        app.session.choose(row: 0)
+        #expect(app.commits == ["gamma"] && app.host.pastesPressed == 0, "\(app.outputs)")
+    }
+
+    @Test func aChangeWhileTheClipboardIsReadCountsToo() {
+        let app = ClipboardApp()
+        #expect(app.controlV())
+        app.host.version = 8
+        app.answer("gamma")
+        app.session.choose(row: 0)
+        #expect(app.commits == ["gamma"] && app.host.pastesPressed == 0, "\(app.outputs)")
+    }
+
+    @Test(arguments: [false, true])
+    func theClipboardsOwnImageIsPastedOnlyWhileItIsThere(changed: Bool) throws {
+        let app = ClipboardApp()
+        #expect(app.controlV())
+        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        #expect(app.session.clipboardShown)
+        app.host.hasImage = !changed
+        app.session.choose(row: 0)
+        #expect(app.commits.isEmpty && app.host.pastesPressed == (changed ? 0 : 1), "\(app.outputs)")
+    }
+
     @Test(arguments: [false, true])
     func thePasteKeyPressedForTheAppDoesNotOpenTheListAgain(forAnImage: Bool) {
         let app = ClipboardApp()

@@ -9,6 +9,8 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     var pastesWithItsOwnKey = false
     var runsText = false
     var readsSelection = true
+    var version: UInt32? = 7
+    var hasImage = true
     private(set) var asked: [Int] = []
     private(set) var pastesPressed = 0
     private(set) var images: [String] = []
@@ -22,6 +24,8 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     func ownsForeground(_ peer: WirePeer) -> Bool { foreground }
     func fieldLeft(in session: ComposerSession) { fieldsLeft += 1 }
     func readClipboardList(id: Int, in session: ComposerSession) { asked.append(id) }
+    func clipboardVersion() -> UInt32? { version }
+    func clipboardHasImage() -> Bool { hasImage }
     func pasteImage(id: String, in session: ComposerSession) { images.append(id) }
     func readKeptImage(id: String, paste: Int, in session: ComposerSession) { imagesForCommand.append((id, paste)) }
     func runsWhatIsTyped(_ session: ComposerSession) -> Bool { runsText }

@@ -11,6 +11,8 @@ public protocol WireHost: AnyObject, Sendable {
     func fieldChanged(in session: ComposerSession)
     func fieldLeft(in session: ComposerSession)
     func readClipboardList(id: Int, in session: ComposerSession)
+    func clipboardVersion() -> UInt32?
+    func clipboardHasImage() -> Bool
     func pasteImage(id: String, in session: ComposerSession)
     func readKeptImage(id: String, paste: Int, in session: ComposerSession)
     func runsWhatIsTyped(_ session: ComposerSession) -> Bool
@@ -30,6 +32,8 @@ extension WireHost {
     public func fieldChanged(in session: ComposerSession) {}
     public func fieldLeft(in session: ComposerSession) {}
     public func readClipboardList(id: Int, in session: ComposerSession) {}
+    public func clipboardVersion() -> UInt32? { nil }
+    public func clipboardHasImage() -> Bool { false }
     public func pasteImage(id: String, in session: ComposerSession) {}
     public func readKeptImage(id: String, paste: Int, in session: ComposerSession) {
         session.feed { $0.pasted(ClipboardContent.none, id: paste) }

@@ -9,7 +9,10 @@ extension ComposerSession {
     public func clipboardReceived(_ event: SessionEvent) {
         whenAlive { [self] in
             guard let list = clipboardList else { return }
-            if case let .clipboard(content, _) = event { clipboardNow = if case let .text(text) = content { text } else { nil } }
+            if case let .clipboard(content, id) = event {
+                clipboardNow = if case let .text(text) = content { text } else { nil }
+                clipboardVersion = clipboardAsked?.id == id ? clipboardAsked?.version : nil
+            }
             send(clipboardActions(list.received(event), from: .async))
         }
     }
@@ -93,13 +96,14 @@ extension ComposerSession {
         for action in actions {
             switch action {
             case let .read(id):
+                clipboardAsked = (id, host.clipboardVersion())
                 host.readClipboardList(id: id, in: self)
             case let .put(text):
                 outputs += clipboardPut(text, typedOn: typedOn, from: origin)
             case let .putImage(id):
                 outputs += clipboardPutImage(id, from: origin)
             case .pasteIntoApp:
-                _ = pastesItself()
+                _ = host.clipboardHasImage() && pastesItself()
             case .pasteItself:
                 outputs += map(composer.pasteAnywhere(nil) ?? [], from: origin)
             case let .notice(text):
@@ -125,10 +129,15 @@ extension ComposerSession {
         }
     }
 
+    private var clipboardIsAsShown: Bool {
+        guard let clipboardVersion else { return false }
+        return host.clipboardVersion() == clipboardVersion
+    }
+
     private func clipboardPut(_ text: String, typedOn: Bool, from origin: Origin) -> [Output] {
         if clipboardGoesInCommand, let effects = composer.pasteAnywhere(.text(text)) { return map(effects, from: origin) }
         if host.runsWhatIsTyped(self) { return [.commit(text: intoField(text))] }
-        return !typedOn && text == clipboardNow && pastesItself() ? [] : [.commit(text: text)]
+        return !typedOn && text == clipboardNow && clipboardIsAsShown && pastesItself() ? [] : [.commit(text: text)]
     }
 
     func intoField(_ text: String) -> String {
