@@ -125,11 +125,11 @@ public final class ClipboardList {
 
     private func actions(_ outputs: [SessionOutput]) -> [Action] {
         defer { held.keys = [] }
-        return outputs.compactMap { [inCommand] output in
+        return outputs.compactMap { output in
             switch output {
             case let .commit(text): .put(text)
             case let .platform(.pasteImage(id)): .putImage(id: id)
-            case .platform(.passPasteKey): inCommand ? .pasteItself : .pasteIntoApp
+            case .platform(.passPasteKey): .pasteIntoApp
             case let .notice(text): .notice(text)
             case .panel: .redraw
             default: nil

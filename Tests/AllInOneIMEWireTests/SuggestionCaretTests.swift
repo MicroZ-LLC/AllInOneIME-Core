@@ -44,6 +44,7 @@ struct SuggestionCaretTests {
                              deliver: { [weak session] event in answers.add(event, to: session) })
         }
         app.before = String(repeating: "More of the same goes here. ", count: 30)
+        try app.send(.blur(sid: 1))
         try app.focus()
         try #require(try await app.settle { cloud.signInLookups > 0 })
         _ = try await app.settle(0.2) { false }
