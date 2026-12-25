@@ -87,6 +87,58 @@ struct AgentReturnsTests {
         #expect(returns.ended("a", reply: "Done.", succeeded: true) && returns.draft(for: Self.field("")) == nil)
     }
 
+    @Test func leavingBeforeTheTaskHasStartedStillLetsItInOutOfSight() throws {
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        var returns = AgentReturns()
+        returns.asked("token", at: place, now: Self.start)
+        returns.sawInFront(Self.field("", front: true))
+        returns.left(Self.field(""))
+        returns.began("a", asked: "token", at: place, now: Self.start + 1)
+        #expect(returns.ids == ["a"] && returns.wasEmptyWhenLeft("a"))
+        let (ended, draft) = (returns.ended("a", reply: "Done.", succeeded: true), returns.draft(for: Self.field("")))
+        #expect(ended && draft?.text == "Done.")
+    }
+
+    @Test func whatWasTypedJustBeforeLeavingStays() throws {
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        for typed in [Self.field("my own note"), Self.field(nil)] {
+            var returns = AgentReturns()
+            returns.asked("token", at: place, now: Self.start)
+            returns.sawInFront(Self.field("", front: true))
+            returns.left(typed)
+            returns.began("a", asked: "token", at: place, now: Self.start + 1)
+            let ended = returns.ended("a", reply: "Done.", succeeded: true)
+            let (behind, inFront) = (returns.draft(for: Self.field("")), returns.draft(for: Self.field("", front: true)))
+            #expect(ended && behind == nil, "an empty read out of sight may be old")
+            #expect(inFront != nil)
+        }
+    }
+
+    @Test func aDraftStillBeingTypedWhenLeavingKeepsTheBoxForTheUser() throws {
+        let returns = try Self.finished()
+        #expect(returns.draft(for: Self.field("", front: true, composing: true)) == nil)
+        #expect(returns.draft(for: Self.field("")) == nil)
+    }
+
+    @Test func leavingAnEmptyBoxNeverSeenInFrontProvesNothing() throws {
+        let returns = Kept()
+        try returns.began("a")
+        returns.state.left(Self.field(""))
+        #expect(returns.ended("a", reply: "Done.", succeeded: true) && returns.draft(for: Self.field("")) == nil)
+    }
+
+    @Test func aTaskThatNeverStartedIsForgottenSoon() throws {
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
+        var returns = AgentReturns()
+        returns.asked("token", at: place, now: Self.start)
+        returns.expire(now: Self.start + 119)
+        #expect(!returns.isEmpty)
+        returns.expire(now: Self.start + 121)
+        #expect(returns.isEmpty)
+        returns.began("a", asked: "token", at: place, now: Self.start + 122)
+        #expect(returns.ids == ["a"] && !returns.wasEmptyWhenLeft("a"), "a slow start still counts, unseen")
+    }
+
     @Test func twoRepliesDoNotReplaceEachOther() throws {
         let returns = try Self.finished(["a": "First.", "b": "Second."])
         try returns.put(returns.draft(for: Self.field("")), wrote: true)
@@ -122,13 +174,14 @@ struct AgentReturnsTests {
         world.config.claudeInBackground = true
         let rig = KRRig(world, app: Self.slack)
         let (sent, kept) = (Box(), Box())
-        var places: [AgentPlace] = []
+        var (places, composing): ([AgentPlace], [Bool]) = ([], [])
         rig.host.session.services.startAgent = { prompt in
             sent.add(prompt)
             return "9b90f24f"
         }
         rig.host.session.services.keepAgentPlace = { place in
             places.append(place)
+            composing.append(rig.host.composer.isComposing)
             return { id in kept.add(id) }
         }
         rig.host.type("@agent why did it fail")
@@ -138,6 +191,7 @@ struct AgentReturnsTests {
         let prompt = try #require(sent.all.first)
         #expect(prompt.contains("why did it fail") && prompt.contains(AgentPlace.request) == told)
         #expect(places.map(\.place) == (told ? [Self.ann] : []) && kept.all == (told ? ["9b90f24f"] : []))
+        #expect(!composing.contains(true) && !rig.host.composer.isComposing, "the box is looked at right after asking")
     }
 
     private final class Box: Sendable {

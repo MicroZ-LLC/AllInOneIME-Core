@@ -65,16 +65,19 @@ public struct AgentReturns: Sendable {
     }
 
     static let life: TimeInterval = 24 * 3600
+    static let longestStart: TimeInterval = 120
     static let longest = 4000
 
-    private enum Stage: Equatable { case working, ready(String), put(String, again: Bool) }
+    private enum Stage: Equatable { case asked, working, ready(String), put(String, again: Bool) }
 
     private struct Entry {
-        let id: String
+        var id: String
         let place: AgentPlace
-        let since: Date
+        var since: Date
         var stage = Stage.working
         var emptyWhenLeft = false
+
+        var life: TimeInterval { stage == .asked ? AgentReturns.longestStart : AgentReturns.life }
     }
 
     private var entries: [Entry] = []
@@ -85,8 +88,16 @@ public struct AgentReturns: Sendable {
     public var apps: Set<String> { Set(entries.map(\.place.app)) }
     public var ids: Set<String> { Set(entries.map(\.id)) }
 
-    public mutating func began(_ id: String, at place: AgentPlace, now: Date) {
-        entries.append(Entry(id: id, place: place, since: now))
+    public mutating func asked(_ token: String, at place: AgentPlace, now: Date) {
+        entries.append(Entry(id: token, place: place, since: now, stage: .asked))
+    }
+
+    public mutating func began(_ id: String, asked token: String? = nil, at place: AgentPlace, now: Date) {
+        var entry = Entry(id: id, place: place, since: now)
+        if let index = entries.firstIndex(where: { $0.id == token && $0.stage == .asked }) {
+            entry.emptyWhenLeft = entries.remove(at: index).emptyWhenLeft
+        }
+        entries.append(entry)
     }
 
     public mutating func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool {
@@ -103,7 +114,7 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func expire(now: Date) {
-        entries.removeAll { now.timeIntervalSince($0.since) > Self.life }
+        entries.removeAll { now.timeIntervalSince($0.since) > $0.life }
     }
 
     public func isPut(_ id: String) -> Bool {
@@ -111,12 +122,26 @@ public struct AgentReturns: Sendable {
         return true
     }
 
+    public func wasEmptyWhenLeft(_ id: String) -> Bool { entries.first { $0.id == id }?.emptyWhenLeft ?? false }
+
+    private func here(_ field: AgentField) -> [Int] {
+        entries.indices.filter { entries[$0].place.app == field.app && entries[$0].place.isSame(as: field.place) }
+    }
+
+    public mutating func sawInFront(_ field: AgentField) {
+        guard !field.secure, field.text != nil else { return }
+        for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing }
+    }
+
+    public mutating func left(_ field: AgentField) {
+        guard !field.isEmpty else { return }
+        for index in here(field) { entries[index].emptyWhenLeft = false }
+    }
+
     public mutating func draft(for field: AgentField) -> Draft? {
+        if field.inFront { sawInFront(field) }
         guard !field.secure, !field.composing, field.text != nil else { return nil }
-        let here = entries.indices.filter { entries[$0].place.app == field.app && entries[$0].place.isSame(as: field.place) }
-        if field.inFront {
-            for index in here { entries[index].emptyWhenLeft = field.isEmpty }
-        }
+        let here = here(field)
         if let index = here.first(where: { if case .put = entries[$0].stage { return true } else { return false } }) {
             return checked(index, in: field)
         }
