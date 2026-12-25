@@ -20,7 +20,7 @@ struct SelectionNeedsPermissionTests {
         let host = FakeHost(services: services)
         host.readsWhatIsWanted = true
         host.cannotTellPasswordField = true
-        host.document = "hello there"
+        host.document = selected ? "hello there" : ""
         host.selection = selected ? 0..<11 : nil
         app.map { host.app = $0 }
         host.focus()

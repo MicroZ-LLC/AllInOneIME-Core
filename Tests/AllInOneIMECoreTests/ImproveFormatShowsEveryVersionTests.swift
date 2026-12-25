@@ -16,13 +16,19 @@ struct ImproveFormatShowsEveryVersionTests {
     }
 
     @Test func aNumberInThePromptIsTheNumberInTheFormat() throws {
-        #expect(try format("Fix it. Give 4 versions.").count == 4)
-        #expect(try format("改一下。给 1 种说法。").count == 1)
+        #expect(try format("Fix it.\nGive 4 versions.").count == 4)
+        #expect(try format("改一下。\n给 1 种说法。").count == 1)
         #expect(try format("Give 8 versions.").count == AICommand.limit)
     }
 
     @Test func aPromptWithoutANumberKeepsTheFormatOfTwo() throws {
         #expect(try format("Make it warmer.").count == 2)
         #expect(try format("Give 0 versions.").count == 2)
+    }
+
+    @Test(arguments: ["短句给 1 种说法，长句给 3 种说法。", "Give 3 versions at most.", "Don't Give 3 versions, just one.",
+                      "Short texts:\nGive 1 versions.\nLong ones:\nGive 3 versions."])
+    func aNumberWithAConditionIsLeftToTheInstructions(_ prompt: String) throws {
+        #expect(try format(prompt).count == 2)
     }
 }

@@ -2,18 +2,20 @@ import Foundation
 
 extension AICommand {
     static func versionsAsked(by prompt: String) -> Int? {
-        for pattern in [#"\bGive (\d) versions\b"#, #"给\s?(\d)\s?种说法"#, #"給\s?(\d)\s?種說法"#] {
-            guard let found = prompt.range(of: pattern, options: .regularExpression) else { continue }
-            return prompt[found].first(where: \.isNumber)?.wholeNumberValue.flatMap { $0 > 0 ? min($0, limit) : nil }
+        let ownLines = prompt.components(separatedBy: .newlines).compactMap { line -> Int? in
+            guard line.range(of: #"^\s*(Give \d versions|给\s?\d\s?种说法|給\s?\d\s?種說法)[.:。：]?\s*$"#, options: .regularExpression) != nil
+            else { return nil }
+            return line.first(where: \.isNumber)?.wholeNumberValue
         }
-        return nil
+        guard ownLines.count == 1, let asked = ownLines.first, asked > 0 else { return nil }
+        return min(asked, limit)
     }
 
     static func answerFormat(_ spec: Spec, label: String) -> String {
         let tag = QuestionChat.Drafts.tag, separator = QuestionChat.Drafts.separator
         let places = ["first", "second", "third", "fourth", "fifth", "sixth"].prefix(spec.versionsAsked ?? 2)
         let slots = places.map { "label: <a short label for the \($0) version>\n<the \($0) version>" }.joined(separator: "\n\(separator)\n")
-        let count = spec.versionsAsked.map { $0 == 1 ? "Give the 1 version" : "Give all \($0) versions" }
+        let count = spec.versionsAsked.map { $0 == 1 ? "Give the 1 version the instructions ask for" : "Give all \($0) versions the instructions ask for" }
             ?? "Give as many versions as the instructions ask for (one when they ask for one result), at most \(limit)"
         return """
             Reply with the versions only, in one block and nothing else:
@@ -28,8 +30,9 @@ extension AICommand {
     }
 
     static func usesJargon(_ config: Config) -> Bool {
-        config.improveAsksForJargon
-            || config.preset(.improve, language: promptLanguage).prompt == PresetCommand.improve.defaultPrompt(language: promptLanguage)
+        let prompt = config.preset(.improve, language: promptLanguage).prompt
+        return config.improveAsksForJargon
+            || [promptLanguage, "zh-Hans"].contains { prompt == PresetCommand.improve.defaultPrompt(language: $0) }
     }
 
     static func jargonPart(_ spec: Spec) -> String {

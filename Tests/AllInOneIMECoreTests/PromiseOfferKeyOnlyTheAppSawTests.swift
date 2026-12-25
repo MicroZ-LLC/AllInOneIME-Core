@@ -12,8 +12,8 @@ extension PromiseReminderSessionTests {
             #expect(r.offers.count == 1, "the premise: \(r.offers)")
             r.clock.advance(0.5)
             pressed.withLock { $0 = clock.now }
-            for _ in 0..<3 {
-                r.clock.advance(0.5)
+            for _ in 0..<4 {
+                r.clock.advance(0.6)
                 r.host.fireTimers()
             }
             #expect(!r.take(), "Tab is the app's")

@@ -34,7 +34,7 @@ extension AutocompleteTests {
             timePasses(r, 0.5)
             #expect(r.host.ghost != nil, "nothing pressed: it stays")
             keys.last = r.clock.now
-            for _ in 0..<3 { timePasses(r, 0.5) }
+            for _ in 0..<4 { timePasses(r, 0.6) }
             #expect(r.host.ghost == nil, "still up after ⌘Z")
             #expect(!r.host.press(FakeHost.tab), "Tab is the app's")
         }
@@ -45,7 +45,7 @@ extension AutocompleteTests {
             let (r, keys) = afterTab()
             r.clock.advance(0.5)
             keys.last = r.clock.now
-            r.clock.advance(0.02)
+            r.clock.advance(0.3)
             r.host.fireTimers()
             #expect(r.host.ghost != nil)
             #expect(r.host.press(FakeHost.tab), "taken")

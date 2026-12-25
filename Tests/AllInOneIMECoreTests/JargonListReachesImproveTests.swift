@@ -24,6 +24,12 @@ struct JargonListReachesImproveTests {
         #expect(system(.improve, config, terms).contains("Where the instructions ask for jargon"))
     }
 
+    @Test func theChineseDefaultPromptGetsThemToo() {
+        var config = Config.default
+        config.presetCommands = ["improve": PresetOverride(prompt: PresetCommand.improve.defaultPrompt(language: "zh-Hans"))]
+        #expect(system(.improve, config, terms).contains("PRFAQ"))
+    }
+
     @Test func aPromptOfTheUsersOwnThatDoesNotAskForJargonGetsNone() {
         var config = Config.default
         config.presetCommands = ["improve": PresetOverride(prompt: "Make this clearer.")]

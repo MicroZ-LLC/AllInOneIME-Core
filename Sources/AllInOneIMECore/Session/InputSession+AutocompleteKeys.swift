@@ -1,7 +1,7 @@
 import Foundation
 
 extension InputSession {
-    private static let firstLook: TimeInterval = 0.3, slowestLook: TimeInterval = 2, stillOnItsWay: TimeInterval = 0.15
+    private static let firstLook: TimeInterval = 0.3, slowestLook: TimeInterval = 2, stillOnItsWay: TimeInterval = 0.5
 
     func autocompleteWatchKeys() {
         guard let suggestion = autocomplete.suggestion else { return }
@@ -17,6 +17,6 @@ extension InputSession {
             return autocompleteWatchKeys()
         }
         log.notice("autocomplete: a key only the app saw; the suggestion taken down")
-        autocompleteLeft(.unseen)
+        autocompleteLeft(.ignored)
     }
 }
