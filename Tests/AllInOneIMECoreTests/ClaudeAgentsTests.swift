@@ -24,6 +24,18 @@ struct ClaudeAgentsTests {
         #expect(ClaudeAgents.openArguments(done, isRunning: false) == (["--resume", "9b90f24f-f73c-49db"], "/Users/me"))
     }
 
+    @Test(arguments: [("en", "Claude didn't finish: ", "Claude is done: "), ("zh-Hans", "Claude 没做完：", "Claude 完成了：")])
+    func aTaskThatFailedOrWasStoppedIsNotToldAsDone(language: String, cutShort: String, done: String) async {
+        await withInterfaceLanguage(language) {
+            for state in ["failed", "error", "cancelled", "killed", "Stopped"] {
+                #expect(AgentSession(sessionId: "x", state: state).endedTitle(asked: "sum it up") == cutShort + "sum it up", "\(state)")
+            }
+            for state in ["done", "completed", "finished", "exited"] {
+                #expect(AgentSession(sessionId: "x", name: "Sums", state: state).endedTitle(asked: "sum it up") == done + "Sums", "\(state)")
+            }
+        }
+    }
+
     @Test func theLastReplyFromTheTranscript() throws {
         let root = TestScratch.temporary("projects-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
