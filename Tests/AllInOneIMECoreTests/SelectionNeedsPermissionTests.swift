@@ -7,11 +7,12 @@ import AllInOneIMETestSupport
 struct SelectionNeedsPermissionTests {
     private static let hint = "Can't read the selected text: allow AllInOneIME in System Settings → Privacy & Security → Accessibility"
 
-    private func field(allowed: Bool, selected: Bool = true, useSelection: Bool = true) -> FakeHost {
+    private func field(allowed: Bool, selected: Bool = true, useSelection: Bool = true, noAIIn app: String? = nil) -> FakeHost {
         var config = Config.default
         config.uiLanguage = "en"
         config.setOrder([Language.english])
         config.useSelection = useSelection
+        if let app { config.appProfiles = [app: AppProfile(noAI: true)] }
         let fixed = config
         var services = SessionServices(loadSettings: { fixed })
         services.levelOne = { .engine(FakeEngine()) }
@@ -21,6 +22,7 @@ struct SelectionNeedsPermissionTests {
         host.cannotTellPasswordField = true
         host.document = "hello there"
         host.selection = selected ? 0..<11 : nil
+        app.map { host.app = $0 }
         host.focus()
         host.composer.setInputMode(.english)
         host.press(FakeHost.at)
@@ -60,6 +62,17 @@ struct SelectionNeedsPermissionTests {
                 host.press(FakeHost.enter)
                 #expect(notice(host) != Self.hint)
             }
+        }
+    }
+
+    @Test func anAppWithNoAIIsNotAskedForAPermissionThatWouldNotHelp() async {
+        await withInterfaceLanguage("en") {
+            let host = field(allowed: false, noAIIn: "com.example.bank")
+            host.type("translate")
+            host.press(FakeHost.tab)
+            #expect(notice(host) != Self.hint)
+            host.press(FakeHost.enter)
+            #expect(notice(host) != Self.hint)
         }
     }
 }

@@ -181,9 +181,9 @@ public final class Converter: Sendable {
                 shortened: shortened, note: note, answeredBy: answeredBy))
             return
         }
+        let stream = self.stream(protected, route, drafts: ai)
         let drafts = command == .question || ai
-        let versions = turns.isEmpty && !again ? spec?.versionsAsked : nil
-        let (text, firstToken, stopReason) = try await readVersions(versions, { self.stream(protected, route, drafts: ai) }, since: started) { text, firstToken in
+        let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started) { text, firstToken in
             continuation.yield(ConversionUpdate(
                 result: Self.commandResult(text, drafts: drafts, unfenced: ai, complete: false, redaction: redaction), rawText: text,
                 isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
@@ -192,7 +192,7 @@ public final class Converter: Sendable {
         try Task.checkCancellation()
         let final = Self.whole(text, ai: ai, stopReason: stopReason)
             .map { Self.commandResult($0, drafts: drafts, unfenced: ai, complete: true, redaction: redaction) } ?? .empty
-        if !final.isEmpty, stopReason != "max_tokens", !AICommand.fallsShort(of: versions, in: text), !AnswerTags.isTagsOnly(text, request: AnswerTags.request(command, input: rawInput, turns: turns)) { cache.withLock { $0.set(key, final) } }
+        if !final.isEmpty, stopReason != "max_tokens", !AnswerTags.isTagsOnly(text, request: AnswerTags.request(command, input: rawInput, turns: turns)) { cache.withLock { $0.set(key, final) } }
         continuation.yield(ConversionUpdate(
             result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
             hidden: hidden, shortened: shortened, note: note, answeredBy: answeredBy))

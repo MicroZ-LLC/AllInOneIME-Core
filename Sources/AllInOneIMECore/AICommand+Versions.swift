@@ -4,21 +4,32 @@ extension AICommand {
     static func versionsAsked(by prompt: String) -> Int? {
         for pattern in [#"\bGive (\d) versions\b"#, #"给\s?(\d)\s?种说法"#, #"給\s?(\d)\s?種說法"#] {
             guard let found = prompt.range(of: pattern, options: .regularExpression) else { continue }
-            return prompt[found].first(where: \.isNumber)?.wholeNumberValue
+            return prompt[found].first(where: \.isNumber)?.wholeNumberValue.flatMap { $0 > 0 ? min($0, limit) : nil }
         }
         return nil
     }
 
-    static func versionsGiven(in text: String) -> Int { round(question: "", written: text, complete: true).versions.count }
-
-    static func fallsShort(of versions: Int?, in text: String) -> Bool {
-        guard let versions else { return false }
-        let given = versionsGiven(in: text)
-        return given < versions && (given > 1 || writesABlock(text))
+    static func answerFormat(_ spec: Spec, label: String) -> String {
+        let tag = QuestionChat.Drafts.tag, separator = QuestionChat.Drafts.separator
+        let places = ["first", "second", "third", "fourth", "fifth", "sixth"].prefix(spec.versionsAsked ?? 2)
+        let slots = places.map { "label: <a short label for the \($0) version>\n<the \($0) version>" }.joined(separator: "\n\(separator)\n")
+        let count = spec.versionsAsked.map { $0 == 1 ? "Give the 1 version" : "Give all \($0) versions" }
+            ?? "Give as many versions as the instructions ask for (one when they ask for one result), at most \(limit)"
+        return """
+            Reply with the versions only, in one block and nothing else:
+            ```\(tag)
+            \(slots)
+            ```
+            \(count). Start \
+            each with a line "label: " and a label of one to three words in \(label) saying how it differs. Each version is \
+            complete and can be inserted as it is: no quotes, Markdown or explanations, and no line that is only \
+            \(separator). Keep names, numbers, URLs and code as they are.
+            """
     }
 
-    private static func writesABlock(_ text: String) -> Bool {
-        !QuestionChat.Drafts.scan(QuestionChat.Drafts.lines(text), limit: limit, complete: true).blocks.isEmpty
+    static func usesJargon(_ config: Config) -> Bool {
+        config.improveAsksForJargon
+            || config.preset(.improve, language: promptLanguage).prompt == PresetCommand.improve.defaultPrompt(language: promptLanguage)
     }
 
     static func jargonPart(_ spec: Spec) -> String {

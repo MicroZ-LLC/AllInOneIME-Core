@@ -23,4 +23,10 @@ struct JargonListReachesImproveTests {
         config.presetCommands = ["improve": PresetOverride(prompt: "Make it corporate jargon.")]
         #expect(system(.improve, config, terms).contains("Where the instructions ask for jargon"))
     }
+
+    @Test func aPromptOfTheUsersOwnThatDoesNotAskForJargonGetsNone() {
+        var config = Config.default
+        config.presetCommands = ["improve": PresetOverride(prompt: "Make this clearer.")]
+        #expect(!system(.improve, config, terms).contains("PRFAQ"))
+    }
 }

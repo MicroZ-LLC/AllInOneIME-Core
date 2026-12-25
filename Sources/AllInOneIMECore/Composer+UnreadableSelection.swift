@@ -2,7 +2,8 @@ import Foundation
 
 extension Composer {
     private func selectionIsUnreadable(for command: Command) -> Bool {
-        selectionInTheWay && !selectionPending && Self.usesSelection(command) && selectionNeedsPermission()
+        selectionInTheWay && !selectionPending && Self.usesSelection(command)
+            && !(command.usesAI && aiRefusal() != nil) && selectionNeedsPermission()
     }
 
     func nothingToWorkOn(for command: Command) -> String {
