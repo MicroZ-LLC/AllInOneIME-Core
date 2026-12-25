@@ -23,6 +23,29 @@ extension InputSession {
             emit(.startTimer(.reportDraft(id), after: seconds))
         case let .copyScreenshot(panel):
             emit(.platform(.reportPicture(.copy(panel: panel && services.reportTrace.pictureKept))))
+        case let .send(message, id):
+            sendReport(message, id: id)
+        }
+    }
+
+    private func sendReport(_ message: ReportMessage, id: Int) {
+        guard !nothingLeavesDevice() else {
+            log.notice("@reportissue: not sent while secure input is on")
+            perform(composer.reportNotSent(id: id, refused: true))
+            return say(composer.messages.secureInputCommand)
+        }
+        log.notice("@reportissue: sending (\(message.body.count) chars)")
+        tasks.sendReport(message, id: id, with: services.sendReport)
+    }
+
+    func reportAnswered(sent: Bool, id: Int) {
+        log.notice("@reportissue: \(sent ? "sent" : "not sent")")
+        let inPanel = composer.isSendingReport(id: id)
+        perform(sent ? composer.reportSent(id: id) : composer.reportNotSent(id: id))
+        if sent {
+            say(tr("已发送，谢谢你的反馈", "Sent. Thank you for the report"))
+        } else if !inPanel {
+            say(tr("报告没有发出去，请再试一次", "The report wasn't sent. Please try again"), long: true)
         }
     }
 

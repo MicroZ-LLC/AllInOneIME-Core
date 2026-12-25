@@ -2405,6 +2405,53 @@
         }
       }
     },
+    "(nothing written)" : {
+      "comment" : "（没有写说明）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(nichts geschrieben)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(nada escrito)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(rien d’écrit)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（説明なし）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(설명 없음)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(nada escrito)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（沒有寫說明）"
+          }
+        }
+      }
+    },
     "(without streaming: this service didn't answer a streamed request)" : {
       "comment" : "（没有用流式：这个服务对流式请求没有回答）",
       "localizations" : {
@@ -2454,6 +2501,7 @@
     },
     "(write the title on GitHub)" : {
       "comment" : "（标题在 GitHub 上写）",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3532,6 +3580,194 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "# @improve 的提示詞裡提到「黑話」時，模型會優先用這裡的詞。"
+          }
+        }
+      }
+    },
+    "%@ copy · Esc back" : {
+      "comment" : "%@ 复制 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kopieren · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ copiar · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ copier · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ コピー · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 복사 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ copiar · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 拷貝 · Esc 返回"
+          }
+        }
+      }
+    },
+    "%@ send · ↑↓ another way · Esc back" : {
+      "comment" : "%@ 发送 · ↑↓ 选别的方式 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ senden · ↑↓ anderer Weg · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enviar · ↑↓ otra forma · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envoyer · ↑↓ autre moyen · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 送信 · ↑↓ 別の方法 · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 보내기 · ↑↓ 다른 방법 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enviar · ↑↓ outra forma · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 傳送 · ↑↓ 選其他方式 · Esc 返回"
+          }
+        }
+      }
+    },
+    "%@ sends it once written · Esc back" : {
+      "comment" : "写好后按 %@ 发送 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sendet, sobald fertig · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lo envía cuando esté listo · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ l’envoie une fois rédigé · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 作成後に送信 · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 작성되면 보내기 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envia quando pronto · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寫好後按 %@ 傳送 · Esc 返回"
+          }
+        }
+      }
+    },
+    "%@ sends this only to us, not in public, with no screenshot. Sent along:" : {
+      "comment" : "按 %@ 只发给我们，不公开，不带截图。会一起发送：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sendet dies nur an uns, nicht öffentlich und ohne Bildschirmfoto. Mitgesendet:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envía esto solo a nosotros, no en público y sin captura de pantalla. También se envía:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envoie ceci seulement à nous, pas en public, sans capture d’écran. Également envoyé :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を押すと、公開せず、スクリーンショットなしで私たちだけに送信します。あわせて送信される情報："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 누르면 공개되지 않고 스크린샷 없이 저희에게만 전송됩니다. 함께 전송되는 정보:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envia isto só para nós, não em público e sem captura de tela. Também é enviado:"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@ 只傳送給我們，不公開，不附截圖。會一併傳送："
           }
         }
       }
@@ -21414,6 +21650,7 @@
     },
     "check, then open a new issue on GitHub" : {
       "comment" : "看一下再在 GitHub 上新建问题",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -21502,6 +21739,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認後傳送"
+          }
+        }
+      }
+    },
+    "check, then send it to us" : {
+      "comment" : "看一下再发给我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "prüfen, dann an uns senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revisar y enviárnoslo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vérifier, puis nous l’envoyer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認してから私たちに送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인 후 저희에게 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conferir e enviar para nós"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看一下再傳送給我們"
           }
         }
       }
@@ -24748,6 +25032,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷貝回覆"
+          }
+        }
+      }
+    },
+    "Copy the report" : {
+      "comment" : "复制报告",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bericht kopieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar el informe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le rapport"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レポートをコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보고서 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar o relatório"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝報告"
           }
         }
       }
@@ -33788,6 +34119,53 @@
         }
       }
     },
+    "It wasn't sent. Check the network and press %@ to try again, or use a way below." : {
+      "comment" : "没有发出去。检查网络后按 %@ 再试，或用下面的方式。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet. Prüfe das Netzwerk und drücke %@, um es erneut zu versuchen, oder nutze einen Weg unten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha enviado. Comprueba la red y pulsa %@ para reintentarlo, o usa una de las opciones de abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi a échoué. Vérifiez le réseau et appuyez sur %@ pour réessayer, ou choisissez un moyen ci-dessous."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できませんでした。ネットワークを確認して %@ で再試行するか、下の方法を使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전송되지 않았습니다. 네트워크를 확인하고 %@ 키로 다시 시도하거나 아래 방법을 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi enviado. Verifique a rede e pressione %@ para tentar de novo, ou use uma das opções abaixo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有傳送成功。檢查網路後按 %@ 再試，或使用下面的方式。"
+          }
+        }
+      }
+    },
     "it's learned: in this app, switch with Caps Lock before typing, twice in a row" : {
       "comment" : "这是学出来的：在这个 App 里打字前用大写锁定键切换，连续两次就记住",
       "localizations" : {
@@ -37162,6 +37540,53 @@
         }
       }
     },
+    "needs a GitHub account" : {
+      "comment" : "要有 GitHub 账号",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "erfordert ein GitHub-Konto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "requiere una cuenta de GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nécessite un compte GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubアカウントが必要"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 계정 필요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "requer uma conta do GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 GitHub 帳號"
+          }
+        }
+      }
+    },
     "Needs a newer AllInOneIME (protocol %@; this one speaks %@)" : {
       "comment" : "要更新版的 AllInOneIME（协议版本 %@，这一版支持 %@）",
       "localizations" : {
@@ -37636,6 +38061,7 @@
     },
     "new issue on GitHub" : {
       "comment" : "在 GitHub 上新建问题",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41501,8 +41927,56 @@
         }
       }
     },
+    "Nothing is sent to us until you press %@" : {
+      "comment" : "按 %@ 之前不会发给我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wird an uns gesendet, bevor du %@ drückst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se nos envía nada hasta que pulses %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne nous est envoyé tant que vous n’appuyez pas sur %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を押すまで私たちには何も送信されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 누르기 전에는 저희에게 아무것도 전송되지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é enviado para nós até você pressionar %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@ 之前不會傳送給我們"
+          }
+        }
+      }
+    },
     "Nothing is sent until you click Submit on GitHub" : {
       "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41550,6 +42024,7 @@
     },
     "Nothing is sent until you click Submit on GitHub. Also filled in:" : {
       "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送。会一起填进去：",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47178,6 +47653,53 @@
         }
       }
     },
+    "Post it publicly on GitHub" : {
+      "comment" : "在 GitHub 上公开提交",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffentlich auf GitHub melden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicarlo en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le publier sur GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで公開投稿する"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에 공개로 올리기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publicar no GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 上公開提交"
+          }
+        }
+      }
+    },
     "Prefix" : {
       "comment" : "前缀",
       "localizations" : {
@@ -51096,8 +51618,56 @@
         }
       }
     },
+    "Report a problem to us, with your versions and settings" : {
+      "comment" : "报告问题：发给我们，附上版本等信息",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uns ein Problem melden, mit deinen Versionen und Einstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informarnos de un problema, con tus versiones y ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous signaler un problème, avec vos versions et réglages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョンと設定を添えて私たちに問題を報告"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전과 설정 정보를 담아 저희에게 문제 보고"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatar um problema para nós, com suas versões e ajustes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向我們回報問題，附上你的版本和設定"
+          }
+        }
+      }
+    },
     "Report an issue on GitHub, with your versions and settings" : {
       "comment" : "报告问题：在 GitHub 上新建问题，附上版本等信息",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -55767,6 +56337,53 @@
         }
       }
     },
+    "send" : {
+      "comment" : "发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "envoyer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enviar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳送"
+          }
+        }
+      }
+    },
     "Send an iMessage: pick someone, write, confirm" : {
       "comment" : "发 iMessage：选联系人，写好后确认再发",
       "localizations" : {
@@ -56050,6 +56667,147 @@
         }
       }
     },
+    "send to us" : {
+      "comment" : "发给我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "an uns senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enviárnoslo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nous l’envoyer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "私たちに送信"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저희에게 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enviar para nós"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳送給我們"
+          }
+        }
+      }
+    },
+    "Sending…" : {
+      "comment" : "正在发送…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gesendet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在傳送…"
+          }
+        }
+      }
+    },
+    "Sending… · Esc back, it goes on in the background" : {
+      "comment" : "正在发送… · Esc 返回，在后台继续发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gesendet… · Esc zurück, läuft im Hintergrund weiter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando… · Esc volver, continúa en segundo plano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi… · Esc retour, l’envoi continue en arrière-plan"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信中… · Esc 戻る（バックグラウンドで続行）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보내는 중… · Esc 뒤로, 백그라운드에서 계속됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando… · Esc voltar, continua em segundo plano"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在傳送… · Esc 返回，在背景繼續傳送"
+          }
+        }
+      }
+    },
     "Sends once recognized · Esc cancel" : {
       "comment" : "识别完就发送 · Esc 取消",
       "localizations" : {
@@ -56281,6 +57039,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已傳送給 "
+          }
+        }
+      }
+    },
+    "Sent. Thank you for the report" : {
+      "comment" : "已发送，谢谢你的反馈",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet. Danke für den Bericht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado. Gracias por el informe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé. Merci pour votre rapport"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信しました。ご報告ありがとうございます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보냈습니다. 알려 주셔서 감사합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado. Obrigado pelo relato"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已傳送，謝謝你的回報"
           }
         }
       }
@@ -67137,6 +67942,53 @@
         }
       }
     },
+    "The report wasn't sent. Please try again" : {
+      "comment" : "报告没有发出去，请再试一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht wurde nicht gesendet. Bitte versuche es erneut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha enviado el informe. Inténtalo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport n’a pas été envoyé. Veuillez réessayer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レポートを送信できませんでした。もう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보고서가 전송되지 않았습니다. 다시 시도하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório não foi enviado. Tente de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "報告沒有傳送成功，請再試一次"
+          }
+        }
+      }
+    },
     "The Rime user folder has your own rime_ice.custom.yaml; no files were changed. Back it up and move it aside before importing, or attach your dictionary in Rime manually to keep those settings." : {
       "comment" : "Rime 用户目录里有你自己的 rime_ice.custom.yaml，未改动任何文件。请先备份并移开它，再导入；需要保留其中的设置时，请在 Rime 中手动挂载词库。",
       "localizations" : {
@@ -68595,6 +69447,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要記下歷史，請允許「從其他App貼上」"
+          }
+        }
+      }
+    },
+    "To say what went wrong: type %@ and a sentence" : {
+      "comment" : "想说明哪里不对：打 %@ 再写一句话",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um zu sagen, was schiefging: %@ und einen Satz tippen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para contar qué falló: escribe %@ y una frase"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour dire ce qui n’a pas marché : tapez %@ et une phrase"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何が起きたかを伝えるには：%@ に続けて一文を入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무엇이 잘못됐는지 알리려면: %@ 뒤에 한 문장을 입력하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para dizer o que deu errado: digite %@ e uma frase"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想說明哪裡不對：輸入 %@ 再寫一句話"
+          }
+        }
+      }
+    },
+    "to send it another way" : {
+      "comment" : "用别的方式发给我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um ihn anders zu senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "para enviarlo de otra forma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pour l’envoyer autrement"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の方法で送る場合"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 방법으로 보내려면"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "para enviar de outra forma"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用其他方式傳送給我們"
           }
         }
       }

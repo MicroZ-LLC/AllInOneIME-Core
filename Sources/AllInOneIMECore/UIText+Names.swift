@@ -71,7 +71,7 @@ extension InterfaceWords {
         case .reminder: return tr("加到提醒事项，时间直接写在里面", "Add to Reminders; write the time in it")
         case .js: return tr("运行 JavaScript，结果可以直接上屏", "Run JavaScript; insert the result")
         case .imessage: return tr("发 iMessage：选联系人，写好后确认再发", "Send an iMessage: pick someone, write, confirm")
-        case .reportIssue: return tr("报告问题：在 GitHub 上新建问题，附上版本等信息", "Report an issue on GitHub, with your versions and settings")
+        case .reportIssue: return tr("报告问题：发给我们，附上版本等信息", "Report a problem to us, with your versions and settings")
         case .stats: return WeekStatsWords(language: language).commandSummary
         default: return ""
         }
@@ -147,7 +147,7 @@ extension InterfaceWords {
         case .reminder: return tr("看一下再加到提醒事项", "check, then add to Reminders")
         case .js: return tr("运行 JavaScript", "run JavaScript")
         case .imessage: return tr("确认后发送", "check, then send")
-        case .reportIssue: return tr("看一下再在 GitHub 上新建问题", "check, then open a new issue on GitHub")
+        case .reportIssue: return tr("看一下再发给我们", "check, then send it to us")
         case .stats: return WeekStatsWords(language: language).openStats
         default: return ""
         }
