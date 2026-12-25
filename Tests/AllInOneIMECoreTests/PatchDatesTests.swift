@@ -16,12 +16,12 @@ struct PatchDatesTests {
         return url
     }
 
-    func compiled(_ name: String, recording id: String, _ time: Int, at: TimeInterval) throws {
+    func compiled(_ name: String, recording id: String, _ time: Int, at: TimeInterval, lineEnd: String = "\n") throws {
         try FileManager.default.createDirectory(at: build, withIntermediateDirectories: true)
         let text = "__build_info:\n  rime_version: 1.16.1\n  timestamps:\n    default: 1794369321\n    \(id): \(time)\n"
             + "    rime_ice.schema: 1794369320\nschema:\n  schema_id: x\n"
         let url = build.appendingPathComponent(name)
-        try Data(text.utf8).write(to: url)
+        try Data(text.replacingOccurrences(of: "\n", with: lineEnd).utf8).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: at)], ofItemAtPath: url.path)
     }
 
@@ -29,11 +29,12 @@ struct PatchDatesTests {
         try #require(FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date).timeIntervalSince1970
     }
 
-    @Test func aPatchWrittenInTheSecondLibrimeRecordedIsDatedTheNext() throws {
+    @Test(arguments: ["\n", "\r\n"])
+    func aPatchWrittenInTheSecondLibrimeRecordedIsDatedTheNext(lineEnd: String) throws {
         defer { try? FileManager.default.removeItem(at: user) }
         let base = TimeInterval(recorded)
         let patch = try source("rime_ice.custom.yaml", FuzzyPinyin.marker + "\npatch:\n", at: base + 0.7)
-        try compiled("rime_ice.schema.yaml", recording: "rime_ice.custom", recorded, at: base + 0.4)
+        try compiled("rime_ice.schema.yaml", recording: "rime_ice.custom", recorded, at: base + 0.4, lineEnd: lineEnd)
         try PersonalDictionaryStore.datePatches(userDirectory: user, since: nil)
         #expect(try date(patch) == base + 1.5)
         #expect(FileManager.default.fileExists(atPath: build.appendingPathComponent("rime_ice.schema.yaml").path))
@@ -91,9 +92,10 @@ struct PatchDatesTests {
         }
     }
 
-    @Test func theTimeLibrimeRecordedIsRead() throws {
+    @Test(arguments: ["\n", "\r\n"])
+    func theTimeLibrimeRecordedIsRead(lineEnd: String) throws {
         defer { try? FileManager.default.removeItem(at: user) }
-        try compiled("rime_ice.schema.yaml", recording: "rime_ice.custom", 42, at: 0)
+        try compiled("rime_ice.schema.yaml", recording: "rime_ice.custom", 42, at: 0, lineEnd: lineEnd)
         let url = build.appendingPathComponent("rime_ice.schema.yaml")
         #expect(PersonalDictionaryStore.recordedTime(of: "rime_ice.custom", in: url) == 42)
         #expect(PersonalDictionaryStore.recordedTime(of: "rime_ice.schema", in: url) == 1_794_369_320)
