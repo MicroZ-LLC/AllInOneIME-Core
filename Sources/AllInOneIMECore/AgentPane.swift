@@ -46,7 +46,7 @@ public struct AgentPane: Equatable, Sendable {
     func isSame(as other: AgentPane) -> Bool { kind == other.kind && kind != .unknown }
 
     func chat(in window: String) -> String? {
-        guard let workspace, let end = window.range(of: " - \(workspace) - ") else { return nil }
+        guard let workspace, let end = window.range(of: " - \(workspace) - ", options: .backwards) else { return nil }
         return String(window[..<end.lowerBound])
     }
 }

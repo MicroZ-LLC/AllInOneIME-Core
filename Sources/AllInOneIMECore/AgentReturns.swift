@@ -27,30 +27,23 @@ public struct AgentPlace: Equatable, Sendable {
 
     static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
 
-    func holds(_ field: AgentField) -> Bool {
-        field.app == app && pane.isSame(as: field.pane) && isSame(as: field.place, in: field.pane)
+    func holds(_ field: AgentField) -> Bool { isSame(app: field.app, place: field.place, pane: field.pane) }
+
+    func isSame(as other: AgentPlace) -> Bool { isSame(app: other.app, place: other.place, pane: other.pane) }
+
+    private func isSame(app other: String, place now: FieldPlace?, pane nowPane: AgentPane) -> Bool {
+        other == app && pane.isSame(as: nowPane) && isSame(as: now, in: nowPane)
     }
 
     public func isSame(as now: FieldPlace?, in nowPane: AgentPane = .chat) -> Bool {
         guard let now, now.label == place.label, let window = now.window.map(Self.unmarked), let asked = place.window.map(Self.unmarked)
         else { return false }
-        if let chat = nowPane.chat(in: window), let askedChat = pane.chat(in: asked) {
-            return chat == askedChat && nowPane.workspace == pane.workspace
-        }
-        return Self.withoutNewItems(window) == Self.withoutNewItems(asked)
+        if let workspace = nowPane.workspace, let askedWorkspace = pane.workspace, workspace != askedWorkspace { return false }
+        if let chat = nowPane.chat(in: window), let askedChat = pane.chat(in: asked) { return chat == askedChat }
+        return window == asked
     }
 
     private static func unmarked(_ window: String) -> String { window.trimmingCharacters(in: CharacterSet(charactersIn: "!*•● ")) }
-
-    private static func withoutNewItems(_ window: String) -> String {
-        var parts = window.components(separatedBy: " - ")
-        let beforeTheApp = parts.count - 2
-        guard beforeTheApp >= 2 else { return window }
-        let words = parts[beforeTheApp].split(separator: " ")
-        guard words.count == 3, words[0].allSatisfy(\.isNumber), words[1] == "new", ["item", "items"].contains(words[2]) else { return window }
-        parts.remove(at: beforeTheApp)
-        return parts.joined(separator: " - ")
-    }
 }
 
 public struct AgentField: Equatable, Sendable {
@@ -97,16 +90,20 @@ public struct AgentField: Equatable, Sendable {
     }
 
     var isEmpty: Bool { text.map(Self.isEmpty) ?? false }
+    var isInUse: Bool { justUsed || justTyped }
 
     public func holds(_ result: String) -> Bool {
         guard !secure, let text else { return false }
-        return Self.words(text) == Self.words(result)
+        return Self.lines(text) == Self.lines(result)
     }
 
-    private static func words(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline).map { line in
-            withoutListMark(line).filter { !$0.isWhitespace && !isEmpty(String($0)) }
-        }.joined()
+    private static func lines(_ text: String) -> [[String]] {
+        visible(text).split(whereSeparator: \.isNewline)
+            .map { withoutListMark($0).split(whereSeparator: \.isWhitespace).map(String.init) }.filter { !$0.isEmpty }
+    }
+
+    private static func visible(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
     }
 
     private static func withoutListMark(_ line: Substring) -> Substring {
@@ -188,6 +185,7 @@ public struct AgentReturns: Sendable {
 
     public mutating func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
+        guard entries[index].stage == .working else { return true }
         let text = reply?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard succeeded, !text.isEmpty, text.count <= Self.longest, entries[index].place.pane.kind != .unknown else {
             entries.remove(at: index)
@@ -254,7 +252,7 @@ public struct AgentReturns: Sendable {
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)
         if let index = here.first(where: { isTaken(entries[$0], by: field) }) { return checked(index, in: field) }
-        guard field.isEmpty, !field.justUsed, let index = here.first(where: { isReady(entries[$0]) }),
+        guard field.isEmpty, !field.isInUse, let index = here.first(where: { isReady(entries[$0]) }),
               entries[index].emptyWhenLeft, case let .ready(text) = entries[index].stage else { return nil }
         return Draft(id: entries[index].id, text: text)
     }
@@ -275,7 +273,7 @@ public struct AgentReturns: Sendable {
     private mutating func checked(_ index: Int, in field: AgentField) -> Draft? {
         saw(field)
         guard field.inFront, case let .put(put) = entries[index].stage else { return nil }
-        if field.isEmpty, put.mayBeRepeated { return field.justUsed ? nil : Draft(id: entries[index].id, text: put.text) }
+        if field.isEmpty, put.mayBeRepeated { return field.isInUse ? nil : Draft(id: entries[index].id, text: put.text) }
         giveUp(entries.remove(at: index))
         return nil
     }
@@ -297,7 +295,7 @@ public struct AgentReturns: Sendable {
             return
         }
         entries[index].stage = .put(Putting(text: draft.text, seen: wrote && seen, again: again))
-        for other in entries.indices where other != index && entries[other].place == entries[index].place {
+        for other in entries.indices where other != index && entries[other].place.isSame(as: entries[index].place) {
             entries[other].emptyWhenLeft = false
         }
     }
