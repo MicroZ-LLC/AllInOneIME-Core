@@ -44,6 +44,7 @@ public struct EngineSnapshot: Equatable, Sendable {
 
 public protocol PinyinEngine: AnyObject {
     func processKey(_ keycode: Int32, mask: Int32) -> Bool
+    func type(_ letters: String)
     func takeCommit() -> String?
     func snapshot() -> EngineSnapshot
     func selectCandidate(onPage index: Int) -> Bool
@@ -62,6 +63,9 @@ public protocol PinyinEngine: AnyObject {
 }
 
 extension PinyinEngine {
+    public func type(_ letters: String) {
+        for letter in letters.utf8 { _ = processKey(Int32(letter), mask: 0) }
+    }
     public var language: Language { .chinese }
     public func apart(_ text: String) -> String { text }
     public func placeCaret(atLetter letter: Int) -> Bool { false }

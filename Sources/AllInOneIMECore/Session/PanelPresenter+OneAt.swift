@@ -87,6 +87,9 @@ extension PanelPresenter {
             return Row(label: "", text: t.tr("提醒：\(when) \(reminder.title)", "Reminder: \(when) \(reminder.title)"),
                        comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
                        action: t.tr("加到提醒事项", "add to Reminders"))
+        case let .chinese(chinese):
+            return Row(label: "", text: t.tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)"), comment: "", kind: .candidate,
+                       icon: IconToken(.scriptInsert, color: .blue), action: t.tr("替换", "replace"))
         case .askFront, .write(.question):
             return askRow(action, composer)
         case let .write(command):
