@@ -9,8 +9,9 @@ struct AgentReturnsTests {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     static func field(_ text: String?, _ place: FieldPlace? = ann, front: Bool = false, secure: Bool = false, composing: Bool = false,
-                      justUsed: Bool = false) -> AgentField {
-        AgentField(app: slack, place: place, text: text, secure: secure, inFront: front, composing: composing, justUsed: justUsed)
+                      justUsed: Bool = false, justTyped: Bool = false) -> AgentField {
+        AgentField(app: slack, place: place, text: text, secure: secure, inFront: front, composing: composing, justUsed: justUsed,
+                   justTyped: justTyped)
     }
 
     final class Kept {
@@ -116,6 +117,7 @@ struct AgentReturnsTests {
 
     static let boxes: [(String?, String, Bool)] = [
         ("One\n\nTwo\n\u{FEFF}", "One\nTwo", true), ("xIt broke.", "It broke.", true), ("• one\n• two", "- one\n- two", true),
+        ("one\ntwo", "1. one\n2) two", true), ("Meet at 10", "Meet at 11", false), ("1.5 kg", "2.5 kg", false), ("-", "-", true),
         ("👍\n", "👍", true), ("Yes, see you then", "Yes.", false), ("👍👍👍👍👍", "👍", false), ("Lunch?", "It broke.", false), ("\n", "It broke.", false), ("\n", "👍", false), (nil, "It broke.", false),
     ]
 
@@ -203,6 +205,19 @@ struct AgentReturnsTests {
     func unreadMarksInTheTitleAreTheSameConversation(_ title: String) throws {
         let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
         #expect(place.isSame(as: FieldPlace(window: title, label: "Message Ann")))
+        #expect(try #require(AgentPlace(app: Self.slack, place: FieldPlace(window: title, label: "Message Ann"))).isSame(as: Self.ann))
+    }
+
+    static let otherWorkspaces = [("Acme - 2025", "Acme - 2026"), ("Acme - 24", "Acme"), ("Acme - 2025 team", "Acme - 2026 team"),
+                                  ("Acme - 2nd", "Acme"), ("Acme", "Acme 2"), ("3 Pines", "4 Pines"), ("Acme - 5", "Acme - 6")]
+
+    @Test(arguments: otherWorkspaces)
+    func aNumberInTheNameOfAWorkspaceTellsItApart(one: String, other: String) throws {
+        for unread in ["", " - 3 new items", " - 12 个新项目", " - 3条新消息", " - 99+ new items"] {
+            let place = try #require(AgentPlace(app: Self.slack, place: FieldPlace(window: "general - \(one) - Slack", label: "Message general")))
+            #expect(!place.isSame(as: FieldPlace(window: "general - \(other)\(unread) - Slack", label: "Message general")), "\(other)\(unread)")
+            #expect(place.isSame(as: FieldPlace(window: "general - \(one)\(unread) - Slack", label: "Message general")), "\(one)\(unread)")
+        }
     }
 
     @Test func whatTheUserWroteStays() throws {
@@ -258,6 +273,15 @@ struct AgentReturnsTests {
         #expect(returns.draft(for: Self.field("", front: true)) != nil)
     }
 
+    @Test func anEmptyReadRightAfterAKeyDoesNotSayTheBoxIsEmpty() throws {
+        let returns = try Self.finished()
+        returns.state.typed(in: Self.slack)
+        #expect(returns.draft(for: Self.field("", front: true, justUsed: true, justTyped: true)) == nil)
+        returns.state.left(Self.field(""))
+        #expect(!returns.state.wasEmptyWhenLeft("a") && returns.draft(for: Self.field("")) == nil, "both reads may be older than the key")
+        #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
+    }
+
     @Test func aDraftStillBeingTypedWhenLeavingKeepsTheBoxForTheUser() throws {
         let returns = try Self.finished()
         #expect(returns.draft(for: Self.field("", front: true, composing: true)) == nil)
@@ -280,7 +304,8 @@ struct AgentReturnsTests {
         returns.expire(now: Self.start + 121)
         #expect(returns.isEmpty)
         returns.began("a", asked: "token", at: place, now: Self.start + 122)
-        #expect(returns.ids == ["a"] && !returns.wasEmptyWhenLeft("a"), "a slow start still counts, unseen")
+        let kept = returns.ended("a", reply: "Done.", succeeded: true)
+        #expect(!kept && returns.isEmpty, "which box it was is no longer known: the usual notification tells it")
     }
 
     @Test func twoRepliesDoNotReplaceEachOther() throws {

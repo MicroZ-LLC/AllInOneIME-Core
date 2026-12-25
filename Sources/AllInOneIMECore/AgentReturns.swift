@@ -33,9 +33,17 @@ public struct AgentPlace: Equatable, Sendable {
 
     private static func chat(_ window: String) -> [String] {
         let marks = CharacterSet(charactersIn: "!*•● ")
-        return window.trimmingCharacters(in: marks).components(separatedBy: " - ").enumerated().filter { index, part in
-            index < 2 || part.first?.isNumber != true
-        }.map(\.element)
+        var parts = window.trimmingCharacters(in: marks).components(separatedBy: " - ")
+        let beforeTheApp = parts.count - 2
+        if beforeTheApp >= 2, isUnreadCount(parts[beforeTheApp]) { parts.remove(at: beforeTheApp) }
+        return parts
+    }
+
+    private static func isUnreadCount(_ part: String) -> Bool {
+        let count = part.prefix(while: \.isNumber)
+        let words = part.dropFirst(count.count).drop { $0 == "+" }
+        guard (1...3).contains(count.count), let first = words.first else { return false }
+        return first.isWhitespace && words.contains(where: \.isLetter) || first.isLetter && !first.isASCII
     }
 }
 
@@ -48,10 +56,11 @@ public struct AgentField: Equatable, Sendable {
     public var inFront: Bool
     public var composing: Bool
     public var justUsed: Bool
+    public var justTyped: Bool
     public var selected: Range<Int>?
 
     public init(app: String, place: FieldPlace?, pane: AgentPane = .chat, text: String?, secure: Bool = false, inFront: Bool,
-                composing: Bool = false, justUsed: Bool = false, selected: Range<Int>? = nil) {
+                composing: Bool = false, justUsed: Bool = false, justTyped: Bool = false, selected: Range<Int>? = nil) {
         self.app = app
         self.place = place
         self.pane = pane
@@ -60,6 +69,7 @@ public struct AgentField: Equatable, Sendable {
         self.inFront = inFront
         self.composing = composing
         self.justUsed = justUsed
+        self.justTyped = justTyped
         self.selected = selected
     }
 
@@ -84,18 +94,24 @@ public struct AgentField: Equatable, Sendable {
 
     public func holds(_ result: String) -> Bool {
         guard !secure, let text else { return false }
-        let letters = Self.letters(result)
-        let (there, wanted) = letters.isEmpty ? (Self.lines(text), Self.lines(result)) : (Self.letters(text), letters)
-        return there.contains(wanted) && there.count - wanted.count <= Self.mostTypedMeanwhile
+        let (there, wanted) = (Self.words(text), Self.words(result))
+        return !wanted.isEmpty && there.contains(wanted) && there.count - wanted.count <= Self.mostTypedMeanwhile
     }
 
     private static let mostTypedMeanwhile = 3
 
-    private static func letters(_ text: String) -> String { text.filter(\.isLetter) }
+    private static func words(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).map { line in
+            withoutListMark(line).filter { !$0.isWhitespace && !isEmpty(String($0)) }
+        }.joined()
+    }
 
-    private static func lines(_ text: String) -> String {
-        text.unicodeScalars.split { CharacterSet.newlines.contains($0) || $0.properties.isDefaultIgnorableCodePoint }
-            .map(String.init).joined(separator: "\n")
+    private static func withoutListMark(_ line: Substring) -> Substring {
+        let line = line.drop(while: \.isWhitespace)
+        let number = line.prefix(while: \.isNumber)
+        let mark = number.isEmpty ? line.prefix { "-*•◦▪".contains($0) } : line.dropFirst(number.count).prefix { ".)".contains($0) }
+        let rest = line.dropFirst(number.count + mark.count)
+        return mark.count == 1 && rest.first?.isWhitespace == true ? rest : line
     }
 }
 
@@ -157,6 +173,8 @@ public struct AgentReturns: Sendable {
         if let index = entries.firstIndex(where: { $0.id == token && $0.stage == .asked }) {
             let asked = entries.remove(at: index)
             (entry.place, entry.emptyWhenLeft) = (asked.place, asked.emptyWhenLeft)
+        } else if token != nil {
+            entry.place.pane = .unknown
         }
         entries.append(entry)
     }
@@ -210,7 +228,7 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func sawInFront(_ field: AgentField) {
-        guard !field.secure, field.text != nil else { return }
+        guard !field.secure, field.text != nil, !(field.isEmpty && field.justTyped) else { return }
         for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing }
     }
 
