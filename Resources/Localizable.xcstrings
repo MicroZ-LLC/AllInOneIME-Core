@@ -2123,6 +2123,53 @@
         }
       }
     },
+    "Claude is on it; the result comes back to this box" : {
+      "comment" : "已交给 Claude，做完会放回这个输入框",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude ist dran; das Ergebnis kommt in dieses Feld zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude está en ello; el resultado vuelve a este cuadro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude s’en occupe ; le résultat reviendra dans ce champ"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude に任せました。結果はこの入力欄に戻ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude에게 맡겼습니다. 결과는 이 입력란에 다시 들어옵니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude está cuidando disso; o resultado volta para esta caixa"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已交給 Claude，做完會放回這個輸入框"
+          }
+        }
+      }
+    },
     "“%@” can't be used any more. Type another symbol, for example %@." : {
       "comment" : "「%@」不能再用了。请输入别的符号，如 %@。",
       "localizations" : {

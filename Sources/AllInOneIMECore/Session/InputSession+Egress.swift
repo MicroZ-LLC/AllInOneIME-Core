@@ -21,9 +21,11 @@ extension InputSession {
     func runAgent(_ prompt: String, inBackground: Bool) {
         let (focus, withheld) = (fieldSession, composer.messages.secureInputTerminal)
         if inBackground {
+            let returned = AgentPlace(app: app, place: composer.replyState.kept.ticket?.place).flatMap(services.keepAgentPlace)
             withPage(prompt) { [weak self] prompt, page in
                 self?.leaving(prompt, from: focus, withheld: withheld) { [weak self] sent, verdict in
                     guard let self else { return }
+                    if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
                     self.tasks.startAgent(sent, page: verdict.hiddenCount > 0 ? nil : page, with: self.services.startAgent)
                     self.sayHidden(verdict)
@@ -49,6 +51,17 @@ extension InputSession {
                 }
             }
         }
+    }
+
+    private func runReturningAgent(_ sent: String, page: String?, verdict: Egress.Verdict, _ returned: @escaping @Sendable (String) -> Void) {
+        let start = services.startAgent
+        say(AgentPlace.started + (page.map(UIText.withPage) ?? ""))
+        tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
+            let id = try await start(prompt)
+            returned(id)
+            return id
+        }
+        sayHidden(verdict)
     }
 
     func launch(_ command: CustomCommand, on input: String) {

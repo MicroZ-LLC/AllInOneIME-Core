@@ -62,6 +62,7 @@ public struct SessionServices {
     public var launchInTerminal: ([String]) throws -> Void = { _ in throw SessionServicesError.unsupported }
     public var programInstalled: @Sendable (String) -> Bool = { _ in false }
     public var startAgent: @Sendable (String) async throws -> String = { _ in throw SessionServicesError.unsupported }
+    public var keepAgentPlace: (AgentPlace) -> (@Sendable (_ id: String) -> Void)? = { _ in nil }
     public var listAgents: @Sendable () async throws -> [(session: AgentSession, reply: String?)] = { [] }
     public var lastAgents: () -> [(session: AgentSession, reply: String?)]? = { nil }
     public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
