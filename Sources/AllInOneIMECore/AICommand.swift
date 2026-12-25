@@ -24,7 +24,7 @@ public enum AICommand {
                 .joined(separator: "\u{1F}")
         }
 
-        var expected: Int { min(max(targets.count, 3) + (prompts.count > 1 ? 3 : 0), limit) }
+        var expected: Int { min(max(targets.count, versionsAsked ?? 0, 3) + (prompts.count > 1 ? 3 : 0), limit) }
     }
 
     public static func spec(_ mode: WritingMode, text: String, config: Config, language: String = UIText.language,

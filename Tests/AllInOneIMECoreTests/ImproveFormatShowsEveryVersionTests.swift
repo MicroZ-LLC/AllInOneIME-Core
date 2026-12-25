@@ -33,4 +33,16 @@ struct ImproveFormatShowsEveryVersionTests {
     func aNumberWithAConditionIsLeftToTheInstructions(_ prompt: String) throws {
         #expect(try format(prompt).count == 2)
     }
+
+    @Test func moreVersionsGetMoreRoomInTheAnswer() {
+        let text = String(repeating: "这个功能太难用了。", count: 60)
+        func room(_ prompt: String) -> Int? {
+            var config = Config.default
+            config.presetCommands = ["improve": PresetOverride(prompt: prompt)]
+            return AICommand.request(AICommand.spec(WritingMode.improve, text: text, config: config), input: text, config: config).inferenceConfig.maxTokens
+        }
+        let three = room("Polish it.\nGive 3 versions."), six = room("Polish it.\nGive 6 versions.")
+        #expect(room("Polish it.") == three)
+        #expect((six ?? 0) > (three ?? 0), "\(String(describing: three)) \(String(describing: six))")
+    }
 }
