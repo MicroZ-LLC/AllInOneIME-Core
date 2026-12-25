@@ -7,14 +7,14 @@ struct SettingsRig {
     let service: SettingsService
     let url: URL
 
-    init(_ members: String = "", platform: SettingsPlatform = .windows) throws {
+    init(_ members: String = "", platform: SettingsPlatform = .windows, secrets: APIKeys.Keychain = .inMemory()) throws {
         let folder = TestScratch.temporary("settings-rig-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         url = folder.appendingPathComponent("config.json")
         let own = #""uiLanguage": "en", "extensionFolders": []"#
         try Data("{\(members.isEmpty ? own : own + ", " + members)}".utf8).write(to: url)
         let library = PluginLibrary(directory: folder.appendingPathComponent("plugins", isDirectory: true))
-        service = SettingsService(store: SettingsStore(configURL: url), platform: platform, library: library, secrets: .inMemory())
+        service = SettingsService(store: SettingsStore(configURL: url), platform: platform, library: library, secrets: secrets)
         service.extensionSourcesFolder = folder.appendingPathComponent("sources", isDirectory: true)
         service.keySource = { _ in .none }
     }

@@ -10,6 +10,7 @@ public final class HostedSettings: Sendable {
         var account: HostedAccount?
         var error: String?
         var loading = false
+        var loaded = false
     }
 
     private let state = Locked(initialState: State())
@@ -25,7 +26,7 @@ public final class HostedSettings: Sendable {
 
     func loadOnce(changed: @escaping @Sendable () -> Void) {
         let starts = state.withLock { state -> Bool in
-            guard state.account == nil, state.error == nil, !state.loading else { return false }
+            guard !state.loaded, state.error == nil, !state.loading else { return false }
             state.loading = true
             return true
         }
@@ -39,7 +40,7 @@ public final class HostedSettings: Sendable {
     func refresh() async -> String? {
         do {
             let account = try await HostedAccount.current(session: session)
-            state.withLock { $0 = State(account: account) }
+            state.withLock { $0 = State(account: account, loaded: true) }
             return nil
         } catch {
             let (text, stopped) = (UIText.describe(error), Task.isCancelled)
@@ -61,7 +62,7 @@ public final class HostedSettings: Sendable {
         let idToken = try await signIn.idToken(for: code, session: session)
         try Task.checkCancellation()
         let account = try await HostedAccount.signIn(idToken: idToken, session: session)
-        state.withLock { $0 = State(account: account) }
+        state.withLock { $0 = State(account: account, loaded: true) }
     }
 
     func signOut() throws {

@@ -11,8 +11,8 @@ struct HostedRig {
     let http = StubHTTP()
     let settings: SettingsRig
 
-    init(_ members: String = config, code: String? = "c0de", remaining: [Int] = [150]) throws {
-        settings = try SettingsRig(members)
+    init(_ members: String = config, code: String? = "c0de", remaining: [Int] = [150], secrets: APIKeys.Keychain = .inMemory()) throws {
+        settings = try SettingsRig(members, secrets: secrets)
         settings.service.keySource = { APIKeys.source($0) }
         http.register(host: HostedService.authDomain, Self.answer(#"{"id_token": "an-id-token"}"#))
         let accounts = remaining.map { left in
@@ -90,7 +90,7 @@ struct SettingsHostedTests {
 }
 
 final class HostedServerStub: URLProtocol, @unchecked Sendable {
-    enum Reply: Sendable { case waits, fails, answers }
+    enum Reply: Sendable { case waits, fails, refuses, answers }
 
     static let state = Locked<(reply: Reply, asked: Int)>(initialState: (.waits, 0))
     static var asked: Int { state.withLock { $0.asked } }
@@ -113,8 +113,8 @@ final class HostedServerStub: URLProtocol, @unchecked Sendable {
             return state.reply
         }
         guard reply != .waits else { return }
-        guard reply == .answers, let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [:]) else {
+        guard reply != .fails, let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: reply == .refuses ? 401 : 200, httpVersion: "HTTP/1.1", headerFields: [:]) else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
@@ -128,8 +128,8 @@ final class HostedServerStub: URLProtocol, @unchecked Sendable {
 
 @Suite(.serialized, MemorySecrets())
 struct SettingsHostedRefreshTests {
-    func signedIn(_ session: URLSession) async throws -> (SettingsRig, HostedSettings) {
-        let rig = try HostedRig()
+    func signedIn(_ session: URLSession, secrets: APIKeys.Keychain = .inMemory()) async throws -> (SettingsRig, HostedSettings) {
+        let rig = try HostedRig(secrets: secrets)
         try #require(await rig.settings.perform("hosted.account", "signIn") == nil)
         let hosted = HostedSettings(browser: { _, _ in throw URLError(.cancelled) }, open: { _ in }, session: session)
         rig.settings.service.hosted = hosted
@@ -179,6 +179,20 @@ struct SettingsHostedRefreshTests {
         refresh.cancel()
         _ = await refresh.value
         #expect(!hosted.shown.loading && rig.field("hosted.usage")?.status == problem.message)
+    }
+
+    @Test func anEndedSignInWhoseTokenCantBeRemovedIsAskedAboutOnce() async throws {
+        let session = HostedServerStub.session(.refuses)
+        defer { session.invalidateAndCancel() }
+        var secrets = APIKeys.Keychain.inMemory()
+        secrets.delete = { _ in .failed(5) }
+        let (rig, hosted) = try await signedIn(session, secrets: secrets)
+        _ = rig.service.document()
+        try #require(try await eventually { HostedServerStub.asked >= 1 && !hosted.shown.loading })
+        #expect(rig.field("hosted.account")?.actions == ["signOut"] && hosted.shown.account == nil)
+        #expect(!hosted.shown.loading)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(HostedServerStub.asked == 1)
     }
 }
 
