@@ -8,7 +8,10 @@ struct AgentReturnsWordsAcceptanceTests {
 
     static let nearlyTheSame = [("now here", "nowhere"), ("It is now here.", "It is nowhere."), ("We are all ready", "We are already"),
                                 ("10 0 people", "100 people"), ("now\nhere", "now here"), ("now\nhere", "nowhere"),
-                                ("- now here\n- done", "- nowhere\n- done"), ("nowhere near", "nowhere"), ("Meet at 10", "Meet at 11")]
+                                ("- now here\n- done", "- nowhere\n- done"), ("nowhere near", "nowhere"), ("Meet at 10", "Meet at 11"),
+                                ("2025. Revenue increased", "2026. Revenue increased"), ("1. one", "2. one"), ("10) Yes", "1) Yes"),
+                                ("1. one\n2. two", "1. one\n3. two"), ("Then:\n\n2025. - up", "Then:\n\n2026. - up"),
+                                ("Years:\n2025. \nThat's all", "Years:\n2026. \nThat's all")]
 
     @Test(arguments: nearlyTheSame)
     func wordsLikeAResultThatNeverGotInAreTheUsersAndItIsTold(one: String, other: String) throws {
@@ -52,7 +55,9 @@ struct AgentReturnsWordsAcceptanceTests {
         ("nowhere", "\u{FEFF}nowhere\n"), ("It is done", "\u{FEFF}It \u{200B}is do\u{2060}ne\u{200B}\n"), ("It is done", "It \u{200B} is done"),
         ("Thanks \u{2764}\u{FE0F}", "Thanks \u{2764}"), ("Thanks \u{2764}", "Thanks \u{2764}\u{FE0F}"),
         ("- one\n- two", "• one\n• two"), ("- one\n- two", "one\ntwo"), ("- one\n- two", "\u{FEFF}• one\n\u{FEFF}• two\n"),
-        ("* one\n  * two", "• one\n    ◦ two"), ("1. one\n2. two", "one\ntwo"),
+        ("* one\n  * two", "• one\n    ◦ two"), ("1. one\n2. two", "one\ntwo"), ("one\ntwo", "1. one\n2. two"), ("one", "• one"),
+        ("1. one\n2. two", "1. one\ntwo"), ("1. one\n2. two", "1) one\n2) two"), ("2025. Revenue increased", "Revenue increased"),
+        ("2025. Revenue increased", "2025.  Revenue increased\n"),
         ("First:\n\n- now here\n- then there", "First:\n•  now here\n\n•  then there\n"),
     ]
 

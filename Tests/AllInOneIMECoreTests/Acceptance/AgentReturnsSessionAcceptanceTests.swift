@@ -185,8 +185,11 @@ struct AgentReturnsSessionAcceptanceTests {
         ["", "\n", "\n\u{FEFF}"].map { (result, result + $0) }
     }
 
-    private func box(_ text: String?, _ selected: Range<Int>?, place: FieldPlace = ann, inFront: Bool = true) -> AgentField {
-        AgentField(app: Self.slack, place: place, text: text, inFront: inFront, selected: selected)
+    static let acme = AgentPane.chat(in: "Acme")
+
+    private func box(_ text: String?, _ selected: Range<Int>?, place: FieldPlace = ann, pane: AgentPane = acme,
+                     inFront: Bool = true) -> AgentField {
+        AgentField(app: Self.slack, place: place, pane: pane, text: text, inFront: inFront, selected: selected)
     }
 
     @Test(arguments: caretBoxes)
@@ -213,6 +216,17 @@ struct AgentReturnsSessionAcceptanceTests {
         #expect(box(result, 0..<0, place: AgentReturnsDesk.plans).caretMove(sincePutIn: before) == .stays, "another conversation")
         for unread in [box(nil, 0..<0), box("\n", 0..<0), box(result, nil)] {
             if case .to = unread.caretMove(sincePutIn: before) { Issue.record("moved without knowing where: \(unread)") }
+        }
+    }
+
+    static let notTheSame: [(AgentPane, AgentPane)] = [(acme, .unknown), (.unknown, acme), (.unknown, .unknown), (acme, .chat(in: "")),
+                                                       (acme, .chat(in: "Globex")), (acme, .thread("C1-1.1", in: "Acme"))]
+
+    @Test(arguments: notTheSame)
+    func theCaretStaysWhereTheWorkspaceIsNotToldToBeTheSame(whenPut: AgentPane, now: AgentPane) {
+        let before = box("\n", 0..<0, pane: whenPut)
+        for inFront in [true, false] {
+            #expect(box(Self.results[0], 0..<0, pane: now, inFront: inFront).caretMove(sincePutIn: before) == .stays)
         }
     }
 }

@@ -4,7 +4,11 @@ import Testing
 
 final class AgentReturnsDesk {
     enum Writing: Equatable { case takes, refuses, loses, shows(String) }
-    enum Naming: CaseIterable { case byName, blank, notAtAll }
+    enum Naming: CaseIterable {
+        case byName, blank, notAtAll, withoutItsHolder
+
+        static let untold: [Naming] = [.blank, .notAtAll, .withoutItsHolder]
+    }
     enum Use { case quiet, typing, using, both }
 
     struct Put: Equatable {
@@ -45,6 +49,7 @@ final class AgentReturnsDesk {
     private(set) var puts: [Put] = []
     private(set) var tries: [String] = []
     private(set) var triesInUse: [String] = []
+    private(set) var triesWithoutAName: [String] = []
     private(set) var notified: [String] = []
 
     static func chat(_ name: String, label: String, in workspace: String = "Acme") -> FieldPlace {
@@ -60,13 +65,14 @@ final class AgentReturnsDesk {
 
     private var workspace: String? {
         let title = open?.window?.components(separatedBy: " - ") ?? []
-        guard naming != .notAtAll, title.count > 2 else { return nil }
+        guard naming == .byName || naming == .blank, title.count > 2 else { return nil }
         return naming == .blank ? "" : title[1..<(title.count - 1)].joined(separator: " - ")
     }
 
     private var pane: AgentPane {
-        AgentPane(holders: [.init(classes: ["p-workspace__input", "p-workspace__input--message_pane"]),
-                            .init(classes: ["p-client_workspace_wrapper"], label: workspace)])
+        let box = AgentPane.Holder(classes: ["p-workspace__input", "p-workspace__input--message_pane"])
+        let wrapper = AgentPane.Holder(classes: ["p-client_workspace_wrapper"], label: workspace)
+        return AgentPane(holders: naming == .withoutItsHolder ? [box] : [box, wrapper])
     }
 
     private var titled: FieldPlace? {
@@ -88,6 +94,7 @@ final class AgentReturnsDesk {
         guard let draft = returns.draft(for: seen) else { return }
         tries.append(draft.text)
         if use != .quiet { triesInUse.append(draft.text) }
+        if naming != .byName { triesWithoutAName.append(draft.text) }
         switch writing {
         case .takes: write(draft.text, shown: draft.text)
         case let .shows(shown): write(draft.text, shown: shown)
@@ -126,6 +133,8 @@ final class AgentReturnsDesk {
         returns.typed(in: front)
     }
 
+    func appears(_ words: String) { texts[Self.key(open)] = text + words }
+
     func emptyTheBox() { texts[Self.key(open)] = "" }
 
     func leave(for app: String = notes, told: String? = nil) {
@@ -146,9 +155,9 @@ struct AgentReturnsBoxAcceptanceTests {
     static let result = "It broke because the disk was full."
     static let own = "I'll look at it tomorrow"
 
-    static func asked(emptyBox: String = "\n", naming: Desk.Naming = .byName) throws -> Desk {
+    static func asked(emptyBox: String = "\n") throws -> Desk {
         let desk = Desk()
-        (desk.emptyBox, desk.naming) = (emptyBox, naming)
+        desk.emptyBox = emptyBox
         try desk.ask("a")
         #expect(desk.puts.isEmpty, "nothing goes in before the task is done")
         return desk
@@ -179,7 +188,7 @@ struct AgentReturnsBoxAcceptanceTests {
         try desk.ask("a", startsLater: true)
         desk.leave()
         desk.now += 5
-        desk.begins("a", at: try #require(AgentPlace(app: Desk.slack, place: Desk.ann)))
+        desk.begins("a", at: try #require(AgentPlace(app: Desk.slack, place: Desk.ann, pane: .chat(in: "Acme"))))
         desk.finish("a", Self.result)
         #expect(desk.text == Self.result && desk.front == Desk.notes)
     }
@@ -243,8 +252,8 @@ struct AgentReturnsBoxAcceptanceTests {
     @Test(arguments: AgentReturnsDesk.others, AgentReturnsDesk.Naming.allCases)
     func anotherConversationGetsNothing(other: FieldPlace, naming: Desk.Naming) throws {
         for behind in [false, true] {
-            let desk = try Self.asked(naming: naming)
-            desk.open = other
+            let desk = try Self.asked()
+            (desk.open, desk.naming) = (other, naming)
             desk.look()
             if behind { desk.leave() }
             #expect(desk.finish("a", Self.result))
@@ -252,6 +261,7 @@ struct AgentReturnsBoxAcceptanceTests {
             #expect(desk.puts.isEmpty && !desk.returns.isPut("a"), "\(other.window ?? ""), behind: \(behind)")
             desk.comeBack(to: other)
             #expect(desk.puts.isEmpty, "\(other.window ?? ""), behind: \(behind)")
+            desk.naming = .byName
             desk.comeBack(to: Desk.ann)
             #expect(desk.text(in: Desk.ann) == Self.result && desk.text(in: other).isEmpty && desk.puts.count == 1)
         }
@@ -295,7 +305,7 @@ struct AgentReturnsBoxAcceptanceTests {
         desk.look()
         #expect(desk.puts.isEmpty)
         for text in ["", nil] as [String?] {
-            let field = AgentField(app: Desk.slack, place: Desk.ann, text: text, secure: true, inFront: inFront)
+            let field = AgentField(app: Desk.slack, place: Desk.ann, pane: .chat(in: "Acme"), text: text, secure: true, inFront: inFront)
             #expect(desk.returns.draft(for: field) == nil)
         }
         desk.secure = false
