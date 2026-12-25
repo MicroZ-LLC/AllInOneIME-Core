@@ -7,8 +7,10 @@ final class HeldAnswers: @unchecked Sendable {
     private let lock = NSLock()
     private var holds = false
     private var events: [SessionEvent] = []
+    private var passed = 0
 
     var count: Int { lock.withLock { events.count } }
+    var passedOn: Int { lock.withLock { passed } }
 
     func hold() { lock.withLock { holds = true } }
 
@@ -17,7 +19,9 @@ final class HeldAnswers: @unchecked Sendable {
             if holds { events.append(event) }
             return !holds
         }
-        if now { session?.autocompleteReceived(event) }
+        guard now else { return }
+        session?.autocompleteReceived(event)
+        lock.withLock { passed += 1 }
     }
 
     func release(to session: ComposerSession?) {
@@ -46,8 +50,7 @@ struct SuggestionCaretTests {
         app.before = String(repeating: "More of the same goes here. ", count: 30)
         try app.send(.blur(sid: 1))
         try app.focus()
-        try #require(try await app.settle { cloud.signInLookups > 0 })
-        _ = try await app.settle(0.2) { false }
+        try #require(try await app.settle { cloud.signInLookups > 0 && answers.passedOn > 0 }, "\(cloud.signInLookups) sign-in lookups")
         try app.type("Sounds good, see you")
         answers.hold()
         app.pass(2)
@@ -62,7 +65,6 @@ struct SuggestionCaretTests {
         try await Platform.$override.withValue(platform) {
             let answers = HeldAnswers(), app = try await asked(ScriptedCloud(), answers)
             if elsewhere { app.before = "Dear all," }
-            try app.reportCaret()
             answers.release(to: app.host.session)
             _ = try await app.settle(0.3) { false }
             app.pass(1)

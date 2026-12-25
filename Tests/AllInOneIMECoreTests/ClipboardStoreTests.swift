@@ -114,6 +114,8 @@ struct ClipboardStoreTests {
         try FileManager.default.removeItem(at: url)
         try FileManager.default.createDirectory(at: url.appendingPathComponent("in-the-way"), withIntermediateDirectories: true)
         copy("newer", 2, to: store, limit: 1)
+        copy(image(2), 2.2, to: store, limit: 1)
+        copy("newer", 2.5, to: store, limit: 1)
         copy("newer", 3, to: store, limit: 1)
         store.waitForWrites()
         #expect(store.items.map(\.text) == ["newer"] && imageFiles().count == 2, "\(files())")

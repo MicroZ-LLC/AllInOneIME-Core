@@ -103,7 +103,10 @@ extension ComposerSession {
             case let .putImage(id):
                 outputs += clipboardPutImage(id, from: origin)
             case .pasteIntoApp:
-                guard clipboardIsAsShown else { continue }
+                guard clipboardIsAsShown else {
+                    outputs += clipboardActions(clipboardList?.opensAgain(inCommand: clipboardGoesInCommand) ?? [], from: origin)
+                    continue
+                }
                 if clipboardGoesInCommand, let effects = composer.pasteAnywhere(nil) {
                     outputs += map(effects, from: origin)
                 } else {

@@ -92,6 +92,8 @@ public final class ClipboardList {
         return session.clipboardPanel()
     }
 
+    public func opensAgain(inCommand command: Bool) -> [Action] { open(inCommand: command).actions }
+
     private func open(inCommand command: Bool) -> Response {
         guard session.services.loadSettings().clipboardHistoryOn else { return Response(handled: nil, actions: []) }
         (inCommand, session.notice) = (command, nil)

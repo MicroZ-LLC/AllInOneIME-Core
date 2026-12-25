@@ -37,7 +37,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var generation = 0
         var unreadLimit: Int?
         var emptying = 0
-        var unsaved = false
+        var savedImages: Set<String> = []
     }
 
     public static var defaultURL: URL { CorePaths.dataDir.appendingPathComponent("clipboard-history.json") }
@@ -79,6 +79,7 @@ public final class ClipboardStore: @unchecked Sendable {
             let newer = state.items
             state.items = Array((newer + read.filter { old in !newer.contains { Self.same($0, old) } }).prefix(limit))
             state.noteShown = state.noteShown || file.noteShown == true
+            state.savedImages = Self.images(state.items)
         }
         removeUnusedImages()
     }
@@ -164,6 +165,8 @@ public final class ClipboardStore: @unchecked Sendable {
         return added
     }
 
+    private static func images(_ items: [ClipboardHistoryItem]) -> Set<String> { Set(items.compactMap { $0.image?.id }) }
+
     private static func same(_ a: ClipboardHistoryItem, _ b: ClipboardHistoryItem) -> Bool {
         a.image?.id == b.image?.id && a.text == b.text
     }
@@ -215,11 +218,8 @@ public final class ClipboardStore: @unchecked Sendable {
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-            } catch {
-                state.withLock { $0.unsaved = true }
-                return failed("save", error)
-            }
-            state.withLock { $0.unsaved = false }
+                state.withLock { $0.savedImages = Self.images(items) }
+            } catch { failed("save", error) }
             deleteUnusedImages()
         }
     }
@@ -235,12 +235,12 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ $0.unreadLimit == nil && !$0.unsaved }) { deleteUnusedImages() } }
+        writes.async { [self] in if state.withLock({ $0.unreadLimit == nil }) { deleteUnusedImages() } }
     }
 
     private func deleteUnusedImages() {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: imagesURL.path)) ?? []
-        let kept = Set(items.compactMap { $0.image?.id })
+        let kept = state.withLock { Self.images($0.items).union($0.savedImages) }
         for name in names where !kept.contains(String(name.prefix(64))) {
             do { try FileManager.default.removeItem(at: imagesURL.appendingPathComponent(name)) } catch { failed("delete an image", error) }
         }

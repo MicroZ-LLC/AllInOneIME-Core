@@ -9,7 +9,6 @@ struct Suggesting {
     var turn = 0
     var reading: Int?
     var asked: UInt32?
-    var caretMoved = false
 
     static let looks: [TimeInterval] = [0.015, 0.02, 0.03, 0.05, 0.08, 0.12]
 }
@@ -27,7 +26,7 @@ extension ComposerSession {
     public func autocompleteReceived(_ event: SessionEvent) {
         whenAlive { [self] in
             guard let line = suggesting.line else { return }
-            send(autocompleteActions(line.received(event), confirmed: !suggesting.caretMoved))
+            send(autocompleteActions(line.received(event), asksNow: true))
         }
     }
 
@@ -85,7 +84,7 @@ extension ComposerSession {
     }
 
     func autocompleteCaretMoved() {
-        guard suggesting.up else { return suggesting.caretMoved = true }
+        guard suggesting.up else { return }
         lookAtField()
     }
 
@@ -94,7 +93,7 @@ extension ComposerSession {
         suggesting.asked = nil
         let field = context.flatMap { _ in autocompleteField() }
         if let id = suggesting.reading {
-            (suggesting.reading, suggesting.caretMoved) = (nil, false)
+            suggesting.reading = nil
             return send(autocompleteActions(line.read(field, id: id), confirmed: true))
         }
         guard suggesting.text != nil else { return }
@@ -134,14 +133,20 @@ extension ComposerSession {
         suggesting.asked = askField()
     }
 
-    private func autocompleteActions(_ actions: [AutocompleteLine.Action], confirmed: Bool = false) -> [Output] {
+    private func autocompleteActions(_ actions: [AutocompleteLine.Action], confirmed: Bool = false, asksNow: Bool = false) -> [Output] {
         var outputs: [Output] = []
         for action in actions {
             switch action {
             case let .show(text):
                 suggesting.text = text
                 suggesting.confirming = 0
-                if confirmed { outputs += autocompleteStands() } else { lookAgain() }
+                if confirmed || asksNow && suggesting.up {
+                    outputs += autocompleteStands()
+                } else if asksNow {
+                    lookAtField()
+                } else {
+                    lookAgain()
+                }
             case .hide:
                 suggesting.text = nil
                 guard suggesting.up else { continue }

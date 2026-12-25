@@ -66,6 +66,11 @@ struct ComposerClipboardListTests {
         if changed { app.host.version = 8 }
         app.session.choose(row: 0)
         #expect(app.commits.isEmpty && app.host.pastesPressed == (changed ? 0 : 1), "\(app.outputs)")
+        #expect(app.host.asked.count == (changed ? 2 : 1), "the list opens again with what is there now")
+        guard changed else { return }
+        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        app.session.choose(row: 0)
+        #expect(app.commits.isEmpty && app.host.pastesPressed == 1 && !app.session.clipboardShown, "\(app.outputs)")
     }
 
     @Test(arguments: [false, true])
@@ -79,6 +84,7 @@ struct ComposerClipboardListTests {
         app.session.choose(row: 0)
         let reads = app.host.effects.filter { ComposerSession.kind(of: $0) == "readClipboard" }.count
         #expect(reads == (changed ? 0 : 1) && app.host.pastesPressed == 0 && app.commits.isEmpty, "\(app.host.effects)")
+        #expect(app.host.asked.count == (changed ? 2 : 1))
     }
 
     @Test(arguments: [false, true])
