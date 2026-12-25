@@ -63,9 +63,22 @@ struct ComposerClipboardListTests {
         #expect(app.controlV())
         app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
         #expect(app.session.clipboardShown)
-        app.host.hasImage = !changed
+        if changed { app.host.version = 8 }
         app.session.choose(row: 0)
         #expect(app.commits.isEmpty && app.host.pastesPressed == (changed ? 0 : 1), "\(app.outputs)")
+    }
+
+    @Test(arguments: [false, true])
+    func aCommandTakesTheClipboardsOwnImageOnlyWhileItIsThere(changed: Bool) throws {
+        let app = ClipboardApp()
+        app.type("@improve ")
+        #expect(app.controlV())
+        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        #expect(app.session.clipboardShown)
+        if changed { app.host.version = 8 }
+        app.session.choose(row: 0)
+        let reads = app.host.effects.filter { ComposerSession.kind(of: $0) == "readClipboard" }.count
+        #expect(reads == (changed ? 0 : 1) && app.host.pastesPressed == 0 && app.commits.isEmpty, "\(app.host.effects)")
     }
 
     @Test(arguments: [false, true])

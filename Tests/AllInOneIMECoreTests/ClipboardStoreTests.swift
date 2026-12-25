@@ -106,6 +106,25 @@ struct ClipboardStoreTests {
         #expect(opened().items == store.items)
     }
 
+    @Test func aListThatCouldNotBeSavedKeepsTheImagesOfTheOneThatWas() throws {
+        let store = opened()
+        copy(image(1), 1, to: store)
+        store.waitForWrites()
+        let (id, saved) = (try #require(store.items.first?.image?.id), try Data(contentsOf: url))
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("in-the-way"), withIntermediateDirectories: true)
+        copy("newer", 2, to: store, limit: 1)
+        copy("newer", 3, to: store, limit: 1)
+        store.waitForWrites()
+        #expect(store.items.map(\.text) == ["newer"] && imageFiles().count == 2, "\(files())")
+        try FileManager.default.removeItem(at: url)
+        try saved.write(to: url)
+        #expect(opened().items.first?.image?.id == id)
+        copy("newest", 4, to: store, limit: 1)
+        store.waitForWrites()
+        #expect(imageFiles().isEmpty && opened().items.map(\.text) == ["newest"], "\(files())")
+    }
+
     @Test func emptyingItDeletesItsFiles() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("damaged, with a copied text".utf8).write(to: url)

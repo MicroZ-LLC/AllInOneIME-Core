@@ -9,6 +9,7 @@ struct Suggesting {
     var turn = 0
     var reading: Int?
     var asked: UInt32?
+    var caretMoved = false
 
     static let looks: [TimeInterval] = [0.015, 0.02, 0.03, 0.05, 0.08, 0.12]
 }
@@ -26,7 +27,7 @@ extension ComposerSession {
     public func autocompleteReceived(_ event: SessionEvent) {
         whenAlive { [self] in
             guard let line = suggesting.line else { return }
-            send(autocompleteActions(line.received(event), confirmed: true))
+            send(autocompleteActions(line.received(event), confirmed: !suggesting.caretMoved))
         }
     }
 
@@ -84,7 +85,7 @@ extension ComposerSession {
     }
 
     func autocompleteCaretMoved() {
-        guard suggesting.up else { return }
+        guard suggesting.up else { return suggesting.caretMoved = true }
         lookAtField()
     }
 
@@ -93,7 +94,7 @@ extension ComposerSession {
         suggesting.asked = nil
         let field = context.flatMap { _ in autocompleteField() }
         if let id = suggesting.reading {
-            suggesting.reading = nil
+            (suggesting.reading, suggesting.caretMoved) = (nil, false)
             return send(autocompleteActions(line.read(field, id: id), confirmed: true))
         }
         guard suggesting.text != nil else { return }

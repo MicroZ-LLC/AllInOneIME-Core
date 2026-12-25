@@ -103,7 +103,7 @@ extension ComposerSession {
             case let .putImage(id):
                 outputs += clipboardPutImage(id, from: origin)
             case .pasteIntoApp:
-                _ = host.clipboardHasImage() && pastesItself()
+                _ = clipboardIsAsShown && pastesItself()
             case .pasteItself:
                 outputs += map(composer.pasteAnywhere(nil) ?? [], from: origin)
             case let .notice(text):

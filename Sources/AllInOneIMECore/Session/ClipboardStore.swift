@@ -37,6 +37,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var generation = 0
         var unreadLimit: Int?
         var emptying = 0
+        var unsaved = false
     }
 
     public static var defaultURL: URL { CorePaths.dataDir.appendingPathComponent("clipboard-history.json") }
@@ -214,7 +215,11 @@ public final class ClipboardStore: @unchecked Sendable {
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-            } catch { failed("save", error) }
+            } catch {
+                state.withLock { $0.unsaved = true }
+                return failed("save", error)
+            }
+            state.withLock { $0.unsaved = false }
             deleteUnusedImages()
         }
     }
@@ -230,7 +235,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ $0.unreadLimit == nil }) { deleteUnusedImages() } }
+        writes.async { [self] in if state.withLock({ $0.unreadLimit == nil && !$0.unsaved }) { deleteUnusedImages() } }
     }
 
     private func deleteUnusedImages() {
