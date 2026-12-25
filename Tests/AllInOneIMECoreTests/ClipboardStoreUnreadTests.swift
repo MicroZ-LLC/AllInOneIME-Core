@@ -110,6 +110,27 @@ struct ClipboardStoreUnreadTests {
         try expectAll(["newer", "new"], then: old, in: store)
     }
 
+    #if !os(Windows)
+    @Test func aFileReadLateWhoseNextSaveFailsKeepsItsImages() throws {
+        let old = kept.opened(limit: 2)
+        kept.copy(kept.image(1), 1, to: old, limit: 2)
+        kept.copy("one", 2, to: old, limit: 2)
+        old.waitForWrites()
+        let store = ClipboardStore(url: kept.url)
+        guard try whileUnreadable(.noAccess, { store.load(limit: 2) }) else { return }
+        let saved = try Data(contentsOf: kept.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: kept.folder.path)
+        kept.copy("new", 3, to: store, limit: 2)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kept.folder.path)
+        #expect(try Data(contentsOf: kept.url) == saved && store.items.map(\.text) == ["new", "one"], "\(store.items)")
+        #expect(kept.imageFiles().count == 2 && kept.opened(limit: 2).items.count == 2, "\(kept.files())")
+        kept.copy("newer", 4, to: store, limit: 2)
+        store.waitForWrites()
+        #expect(kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+    #endif
+
     @Test(arguments: Hindrance.allCases)
     func whatCouldNotBeReadStaysAwayOnceEmptied(hindrance: Hindrance) throws {
         _ = before()

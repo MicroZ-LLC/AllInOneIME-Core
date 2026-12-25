@@ -79,7 +79,7 @@ public final class ClipboardStore: @unchecked Sendable {
             let newer = state.items
             state.items = Array((newer + read.filter { old in !newer.contains { Self.same($0, old) } }).prefix(limit))
             state.noteShown = state.noteShown || file.noteShown == true
-            state.savedImages = Self.images(state.items)
+            state.savedImages = Self.images(read)
         }
         removeUnusedImages()
     }
@@ -122,6 +122,7 @@ public final class ClipboardStore: @unchecked Sendable {
         state.withLock { $0 = State(generation: $0.generation + 1, emptying: $0.emptying + 1) }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
+            state.withLock { $0.savedImages = [] }
             let folder = url.deletingLastPathComponent()
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             let aside = names.filter { $0.hasPrefix(asidePrefix) }.map { folder.appendingPathComponent($0) }
