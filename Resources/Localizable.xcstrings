@@ -19668,6 +19668,53 @@
         }
       }
     },
+    "Better long sentences" : {
+      "comment" : "长句更准",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bessere lange Sätze"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejores frases largas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meilleures phrases longues"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長文の精度を上げる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "긴 문장 정확도 향상"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frases longas melhores"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長句更準"
+          }
+        }
+      }
+    },
     "Between %@ and %@" : {
       "comment" : "要在 %@ 到 %@ 之间",
       "localizations" : {
@@ -45294,6 +45341,53 @@
         }
       }
     },
+    "Optional download, about 366 MB. Long pinyin comes out right more often; it runs on this Mac only." : {
+      "comment" : "可选下载，约 366 MB。整句拼音更常一次打对；只在这台 Mac 上用，不联网。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionaler Download, etwa 366 MB. Langes Pinyin wird öfter richtig umgewandelt; läuft nur auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga opcional, unos 366 MB. El pinyin largo se convierte bien más a menudo; funciona solo en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement facultatif, environ 366 Mo. Le pinyin long est plus souvent bien converti ; tout se passe sur ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任意のダウンロード（約366 MB）。長いピンインが正しく変換されやすくなります。この Mac 上だけで動作します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 다운로드, 약 366 MB. 긴 병음이 더 자주 정확하게 변환되며, 이 Mac에서만 작동합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download opcional, cerca de 366 MB. Pinyin longo sai certo com mais frequência; roda somente neste Mac."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可選下載，約 366 MB。整句拼音更常一次打對；只在這台 Mac 上使用，不連網。"
+          }
+        }
+      }
+    },
     "Or press fn and ⌃ together and let go to talk hands-free; again to stop." : {
       "comment" : "或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。",
       "localizations" : {
@@ -51567,6 +51661,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已移除"
+          }
+        }
+      }
+    },
+    "replace" : {
+      "comment" : "替换",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "reemplazar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "remplacer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "바꾸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "substituir"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代"
           }
         }
       }
@@ -71060,6 +71201,53 @@
         }
       }
     },
+    "Turn into Chinese: %@" : {
+      "comment" : "转成中文：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Chinesisch umwandeln: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir a chino: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en chinois : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国語に変換：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중국어로 변환: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converter para chinês: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉成中文：%@"
+          }
+        }
+      }
+    },
     "turn it on in System Settings → Apple Intelligence & Siri" : {
       "comment" : "在系统设置 → Apple 智能与 Siri 里打开",
       "localizations" : {
@@ -76209,6 +76397,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你自己的 AI 指示"
+          }
+        }
+      }
+    },
+    "Your own %@ was left as is, so this isn't in use" : {
+      "comment" : "你自己的 %@ 没有改动，模型没有启用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine eigene %@ wurde nicht geändert, daher ist das Modell nicht in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu propio %@ no se ha modificado, así que el modelo no se usa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre propre %@ n'a pas été modifié : le modèle n'est donc pas utilisé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ご自身の %@ は変更していないため、モデルは使われていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 만든 %@은 그대로 두었으므로 모델은 사용되지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu próprio %@ não foi alterado, então o modelo não está em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的 %@ 沒有改動，模型沒有啟用"
           }
         }
       }

@@ -365,17 +365,8 @@ public final class Composer {
     public var launchesChecked: ((_ command: CustomCommand, _ input: String) -> Void)?
     public var noteLeavesDevice = false
     public var aiRefusal: () -> String? = { nil }
-    public struct Selection: Equatable, Sendable {
-        public var text: String
-        public var range: Range<Int>?
-
-        public init(text: String, range: Range<Int>? = nil) {
-            self.text = text
-            self.range = range
-        }
-    }
-
     public internal(set) var selection: Selection?
+    public var selectionChinese = SelectionChinese()
     public var readSelection: () -> Selection? = { nil }
     public var characterBeforeCaret: () -> Character? = { nil }
     public var tellsBeforeCaret: () -> Bool = { true }
