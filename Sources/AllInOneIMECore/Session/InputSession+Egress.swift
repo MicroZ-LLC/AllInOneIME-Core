@@ -23,7 +23,7 @@ extension InputSession {
         if inBackground {
             let returned = AgentPlace(app: app, place: composer.replyState.kept.ticket?.place).flatMap(services.keepAgentPlace)
             withPage(prompt) { [weak self] prompt, page in
-                self?.leaving(prompt, from: focus, withheld: withheld) { [weak self] sent, verdict in
+                self?.leaving(prompt, to: returned == nil ? .handOff : .handOffThatComesBack, from: focus, withheld: withheld) { [weak self] sent, verdict in
                     guard let self else { return }
                     if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
@@ -54,10 +54,11 @@ extension InputSession {
     }
 
     private func runReturningAgent(_ sent: String, page: String?, verdict: Egress.Verdict, _ returned: @escaping @Sendable (String) -> Void) {
-        let start = services.startAgent
+        let (start, showHidden, hidden) = (services.startAgent, services.showInAgentReply, verdict.restore)
         say(AgentPlace.started + (page.map(UIText.withPage) ?? ""))
         tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
             let id = try await start(prompt)
+            if let hidden { showHidden(id, hidden) }
             returned(id)
             return id
         }
@@ -84,8 +85,9 @@ extension InputSession {
         }
     }
 
-    func leaving(_ text: String, from focus: Int, withheld: String, _ go: @escaping (String, Egress.Verdict) -> Void) {
-        checkWaiters[tasks.check([text], to: .handOff, settings: egressSettings())] = { [weak self] verdict in
+    func leaving(_ text: String, to sink: Egress.Sink = .handOff, from focus: Int, withheld: String,
+                 _ go: @escaping (String, Egress.Verdict) -> Void) {
+        checkWaiters[tasks.check([text], to: sink, settings: egressSettings())] = { [weak self] verdict in
             guard let self else { return }
             guard !self.launchWithheld(focus) else {
                 self.log.notice("launch: not started: its field was told a password field")
