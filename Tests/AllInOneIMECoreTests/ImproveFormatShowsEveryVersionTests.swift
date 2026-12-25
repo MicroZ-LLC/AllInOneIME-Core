@@ -18,6 +18,8 @@ struct ImproveFormatShowsEveryVersionTests {
     @Test func aNumberInThePromptIsTheNumberInTheFormat() throws {
         #expect(try format("Fix it.\nGive 4 versions.").count == 4)
         #expect(try format("改一下。\n给 1 种说法。").count == 1)
+        #expect(try format("Give 1 version.").count == 1)
+        #expect(try format("Give 10 versions.").count == AICommand.limit)
         #expect(try format("Give 8 versions.").count == AICommand.limit)
     }
 

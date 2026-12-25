@@ -40,6 +40,16 @@ extension AutocompleteTests {
         }
     }
 
+    @Test func anUndoRightAfterTheNextSuggestionShowsTakesItDownToo() async {
+        await withInterfaceLanguage("en") {
+            let (r, keys) = afterTab()
+            r.clock.advance(0.02)
+            keys.last = r.clock.now
+            for _ in 0..<4 { timePasses(r, 0.6) }
+            #expect(r.host.ghost == nil, "still up after ⌘Z")
+        }
+    }
+
     @Test func aKeyOnItsWayToTheInputMethodLeavesTheSuggestionUp() async {
         await withInterfaceLanguage("en") {
             let (r, keys) = afterTab()

@@ -5,6 +5,15 @@ import Testing
 struct Cleanup079JargonTemplateLanguageAcceptanceTests {
     static let today = """
         # AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。
+        # @improve 用默认提示词，或提示词里提到「黑话」时，这里的词会发给 AI，模型会优先用它们。
+        # 例：
+        # bandwidth：精力、时间
+        # 抓手：着力点
+
+        """
+
+    static let shippedBefore = """
+        # AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。
         # @improve 的提示词里提到「黑话」时，模型会优先用这里的词。
         # 例：
         # bandwidth：精力、时间
@@ -31,6 +40,20 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
         let line = try #require(Self.instruction(template), "no line names the command: \(template)")
         #expect(line.contains(";improve") && !line.contains("@"), "the line doesn't name ;improve: \(line)")
         #expect(!Self.hasChinese(line), "the English template's instruction is in Chinese: \(line)")
+    }
+
+    @Test(arguments: ["@", ";"])
+    func inEnglishTheInstructionSaysTheTermsGoToTheAIWithTheDefaultPrompt(_ trigger: String) throws {
+        let line = try #require(Self.instruction(Self.template("en", trigger)))
+        #expect(line == "# These terms go to the AI with \(trigger)improve's default prompt, or with one that mentions jargon; the model prefers them.")
+        #expect(line.contains("AI") && line.contains("default prompt"), "the disclosure is gone: \(line)")
+    }
+
+    @Test(arguments: ["@", ";"])
+    func inSimplifiedChineseTheInstructionSaysTheTermsGoToTheAIWithTheDefaultPrompt(_ trigger: String) throws {
+        let line = try #require(Self.instruction(Self.template("zh-Hans", trigger)))
+        #expect(line.contains("\(trigger)improve"), "the line doesn't name \(trigger)improve: \(line)")
+        #expect(line.contains("发给 AI") && line.contains("默认提示词"), "the disclosure is gone: \(line)")
     }
 
     @Test func inGermanWithASemicolonTheInstructionIsTheCatalogsGerman() throws {
@@ -65,12 +88,13 @@ struct Cleanup079JargonTemplateLanguageAcceptanceTests {
         #expect(lines.allSatisfy { $0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }, "\(language): a line that isn't a comment: \(lines)")
     }
 
-    @Test func anExistingListIsNeverRewritten() throws {
+    @Test(arguments: [shippedBefore, today])
+    func anExistingListIsNeverRewritten(_ template: String) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cleanup079-jargon-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("jargon.txt")
-        let mine = Data((Self.today + "bandwidth：精力、时间\n").utf8)
+        let mine = Data((template + "bandwidth：精力、时间\n").utf8)
         try mine.write(to: url)
         let old = Date(timeIntervalSince1970: 1_700_000_000)
         try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: url.path)

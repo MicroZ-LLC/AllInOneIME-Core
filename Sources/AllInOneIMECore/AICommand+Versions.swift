@@ -3,9 +3,9 @@ import Foundation
 extension AICommand {
     static func versionsAsked(by prompt: String) -> Int? {
         let ownLines = prompt.components(separatedBy: .newlines).compactMap { line -> Int? in
-            guard line.range(of: #"^\s*(Give \d versions|给\s?\d\s?种说法|給\s?\d\s?種說法)[.:。：]?\s*$"#, options: .regularExpression) != nil
+            guard line.range(of: #"^\s*(Give [0-9]{1,3} versions?|给\s?[0-9]{1,3}\s?种说法|給\s?[0-9]{1,3}\s?種說法)[.:。：]?\s*$"#, options: .regularExpression) != nil
             else { return nil }
-            return line.first(where: \.isNumber)?.wholeNumberValue
+            return Int(line.filter(\.isNumber))
         }
         guard ownLines.count == 1, let asked = ownLines.first, asked > 0 else { return nil }
         return min(asked, limit)

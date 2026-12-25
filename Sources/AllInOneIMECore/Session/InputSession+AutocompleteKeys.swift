@@ -12,7 +12,7 @@ extension InputSession {
 
     func autocompleteLookForKeys(_ watch: Int) {
         guard watch == autocomplete.keyWatch, let suggestion = autocomplete.suggestion else { return }
-        let sinceSeen = services.uptime() - max(suggestion.shownAt, autocomplete.keyAt) - AutocompleteField.keyMargin
+        let sinceSeen = services.uptime() - max(suggestion.shownAt, autocomplete.keyAt + AutocompleteField.keyMargin)
         guard sinceSeen > 0, services.keyPressedWithin(sinceSeen), !services.keyPressedWithin(Self.stillOnItsWay) else {
             return autocompleteWatchKeys()
         }
