@@ -242,7 +242,7 @@ struct ConverterTests {
                 && bodies.last?.contains("Target language") == false)
     }
 
-    @Test func jargonListIsReadOnlyWithTheStyleAndPartOfTheCacheKey() async throws {
+    @Test func jargonListIsReadForEveryImproveAndPartOfTheCacheKey() async throws {
         let region = "us-test-6"
         StubURLProtocol.register(host: host(region), .init(
             status: 200, headers: [:], chunks: [Data(try fixture("bedrock-converse-stream"))]))
@@ -258,10 +258,10 @@ struct ConverterTests {
             },
             loadJargon: { _ in state.withLock { $0.reads += 1; return $0.list } })
         _ = try await collect(converter.convert("我今天有点不舒服"))
-        #expect(state.withLock { $0.reads } == 0)
+        #expect(state.withLock { $0.reads } == 1)
         state.withLock { $0.config.rewriteStyles = ["黑话"] }
         let first = try await collect(converter.convert("我今天有点不舒服"))
-        #expect(first.last?.fromCache == false && state.withLock { $0.reads } == 1)
+        #expect(first.last?.fromCache == false && state.withLock { $0.reads } == 2)
         let again = try await collect(converter.convert("我今天有点不舒服"))
         #expect(again.last?.fromCache == true)
         state.withLock { $0.list = [JargonEntry(term: "LP")] }

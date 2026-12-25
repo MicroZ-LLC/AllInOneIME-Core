@@ -78,7 +78,7 @@ extension UIText {
         case let error as URLError:
             switch error.code {
             case .timedOut: return "The request timed out"
-            case .notConnectedToInternet, .networkConnectionLost: return "No network connection"
+            case .notConnectedToInternet, .networkConnectionLost: return Self.networkGone(error.code)
             case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "Can't reach the AI service"
             default: return error.localizedDescription
             }
@@ -147,11 +147,16 @@ extension UIText {
         }
     }
 
+    private static func networkGone(_ code: URLError.Code) -> String {
+        code == .networkConnectionLost ? "The connection was lost before the answer finished: try again" : "No network connection"
+    }
+
     public static func chineseDescription(_ error: Error) -> String {
         if let urlError = error as? URLError {
             switch urlError.code {
             case .timedOut: return "请求超时"
-            case .notConnectedToInternet, .networkConnectionLost: return "网络连接失败"
+            case .notConnectedToInternet: return "网络连接失败"
+            case .networkConnectionLost: return "连接中断，结果没有收完：请再试一次"
             case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "无法连接 AI 服务"
             default: return urlError.localizedDescription
             }

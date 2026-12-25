@@ -19950,6 +19950,53 @@
         }
       }
     },
+    "Can't read the selected text: allow AllInOneIME in System Settings → Privacy & Security → Accessibility" : {
+      "comment" : "读不到选中的文字：请在系统设置 → 隐私与安全性 → 辅助功能里允许 AllInOneIME",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der markierte Text lässt sich nicht lesen: Erlaube AllInOneIME in Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el texto seleccionado: permite AllInOneIME en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le texte sélectionné : autorisez AllInOneIME dans Réglages Système → Confidentialité et sécurité → Accessibilité"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したテキストを読み取れません：システム設定 → プライバシーとセキュリティ → アクセシビリティでAllInOneIMEを許可してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 텍스트를 읽을 수 없습니다: 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 AllInOneIME를 허용하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler o texto selecionado: permita o AllInOneIME em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到選取的文字：請在系統設定 → 隱私權與安全性 → 輔助使用裡允許 AllInOneIME"
+          }
+        }
+      }
+    },
     "Can't read this app" : {
       "comment" : "读不到当前应用",
       "localizations" : {
