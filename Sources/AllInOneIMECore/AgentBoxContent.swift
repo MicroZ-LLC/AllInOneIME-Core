@@ -33,22 +33,27 @@ public struct AgentBoxContent: Equatable, Sendable {
 
     public func told(_ value: String) -> String {
         let shown = Part.holder(parts).shown
-        return Self.showsNoWords(value) && !AgentField.isEmpty(shown) ? shown : value
+        if Self.showsNoWords(value), !AgentField.isEmpty(shown) { return shown }
+        let left = Self.placeholders(in: shown) - Self.placeholders(in: value)
+        return value + String(repeating: Self.image, count: max(0, left))
     }
 
-    public static func showsNoWords(_ value: String) -> Bool { value.allSatisfy { $0.isWhitespace || AgentField.isEmpty(String($0)) } }
+    public static func isLeftOut(of value: String) -> Bool { showsNoWords(value) || value.contains(where: \.isNewline) }
+
+    private static func showsNoWords(_ value: String) -> Bool { value.allSatisfy { $0.isWhitespace || AgentField.isEmpty(String($0)) } }
+
+    private static func placeholders(in text: String) -> Int { text.lazy.filter { String($0) == image }.count }
 
     public static func written(_ text: String) -> String {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: lineThatIsOneParagraph)
         return lines.last.map(isShownAsImage) == true ? lines + " " : lines
     }
 
-    static func images(in text: String) -> Int { text.lazy.filter(isShownAsImage).count }
-
-    static func imagesInOrder(_ shown: String, in written: String) -> Bool {
-        var left = written.filter(isShownAsImage)[...]
-        return shown.lazy.filter(isShownAsImage).allSatisfy { seen in
-            guard let next = left.firstIndex(where: { $0 == seen || String(seen) == image }) else { return false }
+    static func hasImages(of written: String, in shown: String) -> Bool {
+        let (ours, there) = (written.filter(isShownAsImage), shown.filter(isShownAsImage))
+        var left = ours[...]
+        return there.count == ours.count && there.lazy.filter { String($0) != image }.allSatisfy { seen in
+            guard let next = left.firstIndex(of: seen) else { return false }
             left = left[left.index(after: next)...]
             return true
         }

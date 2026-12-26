@@ -87,9 +87,8 @@ public struct AgentField: Equatable, Sendable {
     var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
     public func holds(_ result: String) -> Bool {
-        guard !secure, let text, AgentBoxContent.imagesInOrder(Self.visible(text), in: Self.visible(result)) else { return false }
+        guard !secure, let text, !isEmpty, AgentBoxContent.hasImages(of: Self.visible(result), in: Self.visible(text)) else { return false }
         let (there, ours) = (Self.lines(text), Self.lines(result))
-        guard !ours.isEmpty else { return there.isEmpty && AgentBoxContent.images(in: text) == AgentBoxContent.images(in: result) }
         return there.count == ours.count && zip(there, ours).allSatisfy { $0.isSame(as: $1) }
     }
 
