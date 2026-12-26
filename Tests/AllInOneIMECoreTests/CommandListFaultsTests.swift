@@ -68,23 +68,35 @@ struct CommandListFaultsTests {
         }
     }
 
-    @Test func aReportWithNothingWrittenNamesNoProblem() throws {
-        let diagnostics = IssueDraftTests().diagnostics
-        let empty = IssueDraft.template(sentence: "", context: IssueDraftTests().context, diagnostics: diagnostics)
-        let written = try #require(IssueDraft.written(IssueDraftTests.answer, onto: empty))
-        #expect(written.title.isEmpty)
-        let body = try #require(written.written)
-        #expect(body.contains("The reporter didn't say what went wrong.") && body.contains("1. Type four letters of pinyin.\n2. Press ⇧⏎."))
-        #expect(!body.contains("the panel stayed on screen") && !body.contains("The panel closes"))
-        #expect(IssueDraft.written("Title: Crash\n\n### What happened\n\nIt crashed.", onto: empty) == nil, "the facts alone")
+    @Test func pageKeysTurnTheCommandListInsideACommandToo() {
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.setInputMode(.english)
+        for key in "@question " { _ = composer.handleKeyDown(key == "@" ? FakeHost.at : key == " " ? FakeHost.space : k(String(key))) }
+        _ = composer.handleKeyDown(FakeHost.at)
+        let draft = composer.draft, last = composer.paletteMatches.count - 1
+        #expect(composer.oneAt == nil && last > Composer.paletteRows, "\(draft): \(last)")
+        _ = composer.handleKeyDown(Self.pageDown)
+        #expect(composer.paletteHighlighted == Composer.paletteRows && composer.draft == draft)
+        for _ in 0..<5 { _ = composer.handleKeyDown(Self.pageDown) }
+        #expect(composer.paletteHighlighted == last && composer.paletteVisible.last == composer.paletteMatches.last)
+        for _ in 0..<5 { _ = composer.handleKeyDown(Self.pageUp) }
+        #expect(composer.paletteHighlighted == 0 && composer.draft == draft)
     }
 
-    @Test(arguments: ["**What you expected**", "  ### What you expected", "What you expected:", "- The panel should close"])
-    func onlyTheNumberedStepsAreKeptOfAReportWithNothingWritten(next: String) throws {
-        let empty = IssueDraft.template(sentence: "", context: IssueDraft.Context(), diagnostics: IssueDraftTests().diagnostics)
-        let answer = "Title: x\n\n### What happened\n\nIt hung.\n\n### Steps to reproduce\n\n1. Type pinyin.\n\n2. Press ⏎.\n\n\(next)\n\nIt closes."
-        let body = try #require(IssueDraft.written(answer, onto: empty)?.written)
-        #expect(body.hasSuffix("1. Type pinyin.\n2. Press ⏎."), "\(body)")
+    @Test func aReportWithNothingWrittenNamesNoProblem() async throws {
+        try await withInterfaceLanguage("en") {
+            let invented = "Title: Input method crashes\n\n### What happened\n\nIt hung.\n\n### Steps to reproduce\n\n1. See the crash."
+            let rig = ReportDraftRig(answer: .draft(invented))
+            rig.type("ab")
+            rig.press(FakeHost.escape)
+            rig.report()
+            #expect(rig.settle())
+            let issue = try #require(rig.composer.pendingIssue)
+            #expect(issue.title.isEmpty && issue.written == nil && !issue.trace.isEmpty)
+            let text = issue.message.body
+            #expect(!text.contains("crash") && !text.contains("hung") && text.contains(issue.trace[0]), "\(text)")
+            #expect(rig.host.panel?.rows.first?.text == "(nothing written)")
+        }
     }
 
     @Test func whileTheReportIsWrittenThePanelNamesNoProblemEither() async {

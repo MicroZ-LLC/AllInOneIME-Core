@@ -26,26 +26,10 @@ public enum IssueDraft {
 
     public static func written(_ answer: String, onto report: IssueReport) -> IssueReport? {
         let parsed = parse(answer)
-        guard !parsed.body.isEmpty else { return nil }
-        guard !report.sentence.isEmpty else { return undescribed(stepsIn: parsed.body, onto: report) }
+        guard !parsed.body.isEmpty, !report.sentence.isEmpty else { return nil }
         var written = report
         written.title = String(IssueReport.oneLine(parsed.title.isEmpty ? report.title : parsed.title).prefix(maxTitleLength))
         written.written = parsed.body
-        return written
-    }
-
-    private static let stepsHeading = "### Steps to reproduce"
-
-    private static func undescribed(stepsIn body: String, onto report: IssueReport) -> IssueReport? {
-        guard let heading = body.range(of: stepsHeading) else { return nil }
-        let steps = body[heading.upperBound...].split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .prefix { $0.range(of: "^[0-9]+[.)] ", options: .regularExpression) != nil }
-            .joined(separator: "\n")
-        guard !steps.isEmpty else { return nil }
-        var written = report
-        written.written = "### What happened\n\nThe reporter didn't say what went wrong.\n\n### The last steps before the report\n\n" + steps
         return written
     }
 
@@ -134,7 +118,7 @@ public enum IssueDraft {
 
         <one or two sentences>
 
-        \(stepsHeading)
+        ### Steps to reproduce
 
         1. <a step>
 
@@ -145,8 +129,7 @@ public enum IssueDraft {
         Write the steps from the event trace: it lists, oldest first, how many seconds before the report each event \
         was, and only kinds of events (a key's class such as "letter", never which letter; a candidate's place; a \
         command's kind), never the text. Name the app by its bundle id only when it matters. Don't invent what the \
-        facts don't say: where something isn't known, say so briefly. When the user wrote nothing, nobody said that \
-        anything went wrong: don't name a problem, only list the last steps. No other sections, no preamble, no closing remarks.
+        facts don't say: where something isn't known, say so briefly. No other sections, no preamble, no closing remarks.
         """
 
     public static func prompt(for report: IssueReport) -> String {
@@ -164,8 +147,7 @@ public enum IssueDraft {
     }
 
     public static func preview(_ answer: String, onto report: IssueReport) -> (title: String, lines: [String]) {
-        guard report.sentence.isEmpty else { return preview(answer) }
-        return ("", written(answer, onto: report)?.written.map { firstLines(of: $0) } ?? [])
+        report.sentence.isEmpty ? ("", []) : preview(answer)
     }
 
     public static func firstLines(of body: String, limit: Int = 3) -> [String] {
