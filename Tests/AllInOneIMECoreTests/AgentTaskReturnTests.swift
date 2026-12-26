@@ -58,6 +58,7 @@ struct AgentTaskReturnTests {
             let plain = AgentTaskList.groups(Self.rows(returning: 0, others: 6))
             #expect(plain.map(\.title) == ["Back to the message box", "Other background tasks"])
             #expect(plain.map(\.rows.count) == [0, 6])
+            #expect(plain.map(\.heading) == ["Back to the message box", "Other background tasks · 6"], "one row is out of sight")
             #expect(plain.first?.emptyLine == "Use @agent in a Slack message box, and its result goes back there")
             let allReturn = AgentTaskList.groups(Self.rows(returning: 2, others: 0))
             #expect(allReturn.map(\.rows.count) == [2, 0] && allReturn.last?.emptyLine == "None right now")
@@ -76,6 +77,7 @@ struct AgentTaskReturnTests {
         #expect(AgentTaskList.groups(rows, matching: "build").map(\.kind) == [.others])
         #expect(AgentTaskList.groups(rows, matching: "reply 1").map { $0.rows.map(\.id) } == [["r1"]])
         #expect(AgentTaskList.groups(rows, matching: "nothing").isEmpty)
+        #expect(AgentTaskList.groups(Self.rows(returning: 0, others: 6), matching: "build").map(\.kind) == [.others], "every task matches")
         #expect(AgentTaskList.groups(rows, matching: " ").map(\.kind) == [.returning, .others])
     }
 }

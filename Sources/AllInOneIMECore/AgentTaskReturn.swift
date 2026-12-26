@@ -54,9 +54,11 @@ extension AgentTaskList {
             }
         }
 
+        public var heading: String { rows.count > shown ? "\(title) · \(rows.count)" : title }
+
         public var emptyLine: String {
             switch kind {
-            case .returning: return tr("在 Slack 的消息框里用 @agent，结果会放回那个消息框", "Use @agent in a Slack message box, and its result goes back there")
+            case .returning: return tr("在 Slack 的输入框里用 @agent，结果会放回那个输入框", "Use @agent in a Slack message box, and its result goes back there")
             case .others: return tr("现在没有", "None right now")
             }
         }
@@ -69,7 +71,7 @@ extension AgentTaskList {
         let returningShown = min(returning.count, max(shown - others.count, returningShownAtLeast))
         let groups = [Group(kind: .returning, rows: returning, shown: returningShown),
                       Group(kind: .others, rows: others, shown: min(others.count, shown - returningShown))]
-        return found.count == rows.count ? groups : groups.filter { !$0.rows.isEmpty }
+        return query.allSatisfy(\.isWhitespace) ? groups : groups.filter { !$0.rows.isEmpty }
     }
 
     private static let returningShownAtLeast = 2
