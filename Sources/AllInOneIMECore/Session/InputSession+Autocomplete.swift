@@ -301,8 +301,8 @@ extension InputSession {
         case let .success(answer):
             if answer.inputTokens != nil || answer.outputTokens != nil {
                 services.autocomplete.count {
-                    $0.cloudInputTokens += answer.inputTokens ?? 0
-                    $0.cloudOutputTokens += answer.outputTokens ?? 0
+                    $0.cloudInputTokens = $0.cloudInputTokens.saturatingAdding(answer.inputTokens ?? 0)
+                    $0.cloudOutputTokens = $0.cloudOutputTokens.saturatingAdding(answer.outputTokens ?? 0)
                 }
             }
             guard let text = answer.text else {
