@@ -354,7 +354,7 @@ public final class Composer {
     var paletteHighlight = 0 {
         didSet { if paletteHighlight == 0 { paletteTop = 0 } }
     }
-    private var paletteTop = 0
+    var paletteTop = 0
     public static let paletteRows = 5
     private var pendingPaste: Int?
     private var pasteCounter = 0
@@ -801,13 +801,6 @@ public final class Composer {
     public var paletteVisible: ArraySlice<Command> {
         let all = paletteMatches, first = paletteFirstVisible
         return all[first..<min(first + Self.paletteRows, all.count)]
-    }
-
-    func movePaletteHighlight(by steps: Int) {
-        let count = paletteMatches.count
-        guard count > 0 else { return }
-        paletteHighlight = (paletteHighlighted + steps % count + count) % count
-        paletteTop = paletteFirstVisible
     }
 
     public var recipientQuery: String? {
@@ -1620,6 +1613,9 @@ public final class Composer {
         case .arrow(.up), .arrow(.down):
             movePaletteHighlight(by: event.key == .arrow(.up) ? -1 : 1)
             return .consumed([.showPanel])
+        case .pageUp where plain, .pageDown where plain:
+            movePaletteHighlight(by: event.key == .pageUp ? -Self.paletteRows : Self.paletteRows, wraps: false)
+            return .consumed([.showPanel])
         default:
             break
         }
@@ -1655,7 +1651,7 @@ public final class Composer {
             let effects = startAction().effects
             return phase == .idle ? effects : [.updateMarkedText, .showPanel] + effects
         }
-        if run, command.script?.input == ScriptCommand.Input.none || command.kind == .report, !nested {
+        if run, !nested, command.script?.input == ScriptCommand.Input.none || [.report, .agents].contains(command.kind) {
             draft = "\(commandTrigger)\(command.name) "
             paletteHighlight = 0
             setLevelOnePhase()

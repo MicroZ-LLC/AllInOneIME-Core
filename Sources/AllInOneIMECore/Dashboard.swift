@@ -180,14 +180,17 @@ public struct AgentTaskRow: Equatable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var progress: AgentSession.Progress
+    public var isCutShort: Bool
     public var started: Date?
     public var reply: String?
     public var returns: AgentTaskReturn?
 
-    public init(id: String, title: String, progress: AgentSession.Progress, started: Date?, reply: String?, returns: AgentTaskReturn? = nil) {
+    public init(id: String, title: String, progress: AgentSession.Progress, isCutShort: Bool = false, started: Date?, reply: String?,
+                returns: AgentTaskReturn? = nil) {
         self.id = id
         self.title = title
         self.progress = progress
+        self.isCutShort = isCutShort
         self.started = started
         self.reply = reply
         self.returns = returns
@@ -223,7 +226,7 @@ public enum AgentTaskList {
         returningFirst(newest(sessions)) { returns($0.shortID) }.map { session in
             let title = [session.name, prompt(session.shortID)].lazy.compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
             return AgentTaskRow(id: session.shortID, title: title ?? session.shortID, progress: session.progress,
-                                started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
+                                isCutShort: session.isCutShort, started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
         }
     }
 

@@ -146,11 +146,10 @@ public struct PanelPresenter {
                 case let .file(path) where path.hasPrefix(SearchResult.agentPrefix):
                     let task = composer.searchResults.first { $0.path == path }
                     let preview = (task?.note ?? task?.detail ?? "").replacingOccurrences(of: "\n", with: " ")
-                    let marks: [(String, AgentSession.Progress)] = [("✓ ", .done), ("⚠︎ ", .needsYou), ("… ", .working)]
-                    let state = marks.first { choice.text.hasPrefix($0.0) }
-                    return Row(label: choice.label, text: state.map { String(choice.text.dropFirst($0.0.count)) } ?? choice.text,
+                    let state = AgentTaskMark.allCases.first { choice.text.hasPrefix($0.rawValue + " ") }
+                    return Row(label: choice.label, text: state.map { String(choice.text.dropFirst($0.rawValue.count + 1)) } ?? choice.text,
                                comment: preview.count > 60 ? String(preview.prefix(60)) + "…" : preview, kind: .candidate,
-                               icon: state.map { IconToken.progress($0.1) })
+                               icon: state?.icon)
                 case .send:
                     let to = composer.messageRecipient.map { $0.name.isEmpty ? $0.handle : "\($0.name)（\($0.handle)）" } ?? ""
                     return Row(label: enter,

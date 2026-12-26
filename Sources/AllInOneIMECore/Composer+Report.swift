@@ -79,7 +79,7 @@ extension Composer {
     var reportChoices: [Choice] {
         guard let issue = pendingIssue else { return [] }
         if case .translating = phase {
-            let title = report.progress == .sending ? issue.title : IssueDraft.preview(result.versions.first?.text ?? "").title
+            let title = report.progress == .sending ? issue.title : IssueDraft.preview(result.versions.first?.text ?? "", onto: issue).title
             return [Choice(label: "⏎", kind: .sendReport, text: title, isComplete: false)]
         }
         let send = Choice(label: "⏎", kind: .sendReport, text: issue.title, isComplete: true)
