@@ -8,7 +8,7 @@ struct ReportDraftPrivacyAcceptanceTests {
     static let secrets = ["secretword123", "secretword", "nihao", "你好", "拟好", "jintian", "今天", "金天",
                           "clipsecret456", "olderclip789", "zebra"]
 
-    private func typedSecrets(answers: [ReportDraftAnswer], app: String = ReportDraftRig.app,
+    private func typedSecrets(answers: [ReportDraftAnswer], app: String = ReportDraftRig.app, sending: Bool = false,
                               change: @escaping (inout Config) -> Void = { _ in })
         -> (rig: ReportDraftRig, before: Int, trace: [String]) {
         let rig = ReportDraftRig(app: app, answers: answers) {
@@ -42,7 +42,7 @@ struct ReportDraftPrivacyAcceptanceTests {
         rig.report("it broke")
         rig.settle()
         let trace = rig.composer.pendingIssue?.trace ?? []
-        rig.open()
+        if sending { rig.send() } else { rig.open() }
         for kind in ["letter", "digit", "candidate", "commit"] {
             #expect(typing.contains { $0.localizedCaseInsensitiveContains(kind) }, "no \(kind) in the trace after the typing: \(typing)")
         }
@@ -55,6 +55,7 @@ struct ReportDraftPrivacyAcceptanceTests {
         places += rig.requestBodies.dropFirst(before).map { ("request", $0) }
             + rig.requestTexts.dropFirst(before).map { ("request (read)", $0) }
         places += rig.issuePages.map { ("page", $0) } + rig.issuePages.map { ("page (decoded)", $0.removingPercentEncoding ?? $0) }
+        places += rig.service.texts.map { ("report sent to us", $0) }
         places.append(("report's trace", trace.joined(separator: "\n")))
         return places
     }
@@ -85,6 +86,18 @@ struct ReportDraftPrivacyAcceptanceTests {
             let (rig, before, trace) = typedSecrets(answers: [.draft("A polite line."), .httpError(500)])
             #expect(rig.issuePages.count == 1 && !trace.isEmpty, "\(rig.host.opened)")
             expectNoSecrets(rig, before: before, trace: trace, "the template")
+        }
+    }
+
+    @Test func s6_typedTextCandidatesAndClipboardAreNeverInTheReportSentToUs() async throws {
+        try await withInterfaceLanguage("en") {
+            for answer in [ReportDraftAnswer.draft(ReportDraftRig.draft), .httpError(500)] {
+                let (rig, before, trace) = typedSecrets(answers: [.draft("A polite line."), answer], sending: true)
+                let body = try #require(rig.service.messages.first?.body, "⏎ sent nothing: \(answer)")
+                #expect(rig.service.messages.count == 1 && rig.host.opened.isEmpty, "\(rig.service.messages.count), \(rig.host.opened)")
+                #expect(!trace.isEmpty && body.localizedCaseInsensitiveContains("candidate picked"), "no trace in what was sent: \(body)")
+                expectNoSecrets(rig, before: before, trace: trace, "sent to us, \(answer)")
+            }
         }
     }
 
@@ -198,6 +211,7 @@ struct ReportDraftPrivacyAcceptanceTests {
             rig.report("it broke")
             rig.settle()
             rig.open()
+            #expect(rig.service.messages.isEmpty, "GitHub's row sent the report to us too")
             #expect(rig.requests.count == 1)
             #expect(rig.requests.allSatisfy { $0.url?.host == rig.providerHost }, "\(rig.requests.map { $0.url?.absoluteString ?? "-" })")
             #expect(rig.http.allRequests.map { $0.url?.host } == [rig.providerHost],

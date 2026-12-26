@@ -81,8 +81,9 @@ struct DXSurfaces {
     var trace: [String] = []
     var prompt: [String] = []
     var url: [String] = []
+    var sent: [String] = []
 
-    var all: [String: [String]] { ["log": log, "trace": trace, "prompt": prompt, "url": url] }
+    var all: [String: [String]] { ["log": log, "trace": trace, "prompt": prompt, "url": url, "sent": sent] }
 
     static func report(trace: [String]) -> (prompt: String, url: String) {
         let diagnostics = IssueReport.Diagnostics(config: .default, appVersion: "0.7.9", macOS: "26.1", architecture: "arm64",

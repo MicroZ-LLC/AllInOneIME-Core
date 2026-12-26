@@ -95,7 +95,7 @@ public final class Composer {
             case send
             case shown
             case item(ScriptItem)
-            case issue(URL)
+            case issue(URL), sendReport, copyReport
 
             public var isRewrite: Bool {
                 if case .rewrite = self { return true }
@@ -2505,7 +2505,7 @@ public final class Composer {
     public static func picks(_ choice: Choice) -> Bool {
         guard choice.isComplete else { return false }
         switch choice.kind {
-        case .issue: return true
+        case .issue, .sendReport, .copyReport: return true
         case .shown: return false
         case let .item(item): return item.valid
         default: return !choice.text.isEmpty
@@ -2515,7 +2515,7 @@ public final class Composer {
     func commitChoice(at index: Int) -> [Effect] {
         let all = choices
         guard all.indices.contains(index), all[index].isComplete else { return [] }
-        if case let .issue(url) = all[index].kind, let command = activeCommand { return openReport(url, command) }
+        if let command = activeCommand, command.kind == .report { return commitReport(all[index], command) }
         guard !all[index].text.isEmpty else { return [] }
         if all[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
         if case let .file(path) = all[index].kind { return finish(committing: "") + [opening(path)] }

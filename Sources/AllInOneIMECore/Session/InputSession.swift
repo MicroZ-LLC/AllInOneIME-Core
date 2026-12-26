@@ -1007,12 +1007,12 @@ public final class InputSession {
             perform(composer.receiveRecipients(found, note: note, for: query))
         case let .page(context): pageRead(context, from: id)
         case let .checked(verdict): checkWaiters.removeValue(forKey: id)?(verdict)
-        case let .notice(text):
+        case let .notice(text), let .agentFailed(text):
             say(text)
         case let .agentStarted(page):
             say(composer.messages.startedInBackground + UIText.withPage(page))
-        case let .agentFailed(message):
-            say(message)
+        case let .reportAnswered(outcome, request):
+            reportAnswered(outcome, id: request)
         case let .sent(recipient):
             services.saveRecentHandles(RecipientSearch.remember(recipient.handle, in: services.loadRecentHandles()))
             say(tr("已发送给 ", "Sent to ") + recipient.displayName)

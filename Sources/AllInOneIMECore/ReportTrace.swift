@@ -178,6 +178,8 @@ public final class ReportTraceRecorder: Sendable {
 
     private let state = Locked(initialState: State())
 
+    let unsent = UnsentReport()
+
     public static let shared = ReportTraceRecorder()
 
     public init() {}
@@ -188,7 +190,10 @@ public final class ReportTraceRecorder: Sendable {
         state.withLock { $0.trace.record(event, at: time) }
     }
 
-    public func clear() { state.withLock { $0 = State() } }
+    public func clear() {
+        state.withLock { $0 = State() }
+        unsent.drop()
+    }
 
     func panel(shown: Bool, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
