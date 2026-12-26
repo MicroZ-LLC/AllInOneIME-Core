@@ -1,14 +1,11 @@
 import Foundation
 
 extension SessionTasks {
-    public func sendReport(_ message: ReportMessage, id: Int, with send: @escaping ReportDelivery.Send) {
+    func sendReport(_ report: IssueReport, id: Int, keepingUnsentIn unsent: UnsentReport, with send: @escaping ReportDelivery.Send) {
         start(nil) { post in
-            do {
-                try await send(message)
-                post(.reportAnswered(sent: true, request: id))
-            } catch {
-                post(.reportAnswered(sent: false, request: id))
-            }
+            let outcome = await ReportDelivery.outcome(of: report.message, with: send)
+            if outcome != .sent { unsent.keep(report) }
+            post(.reportAnswered(outcome, request: id))
         }
     }
 }

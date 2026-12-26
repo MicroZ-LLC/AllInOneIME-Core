@@ -11,8 +11,11 @@ final class SentReports: @unchecked Sendable {
     private var messages: [ReportMessage] = []
     private var answers: [Bool]
     private var held: Bool
+    private let failure: any Error
 
-    init(answers: [Bool] = [], held: Bool = false) { (self.answers, self.held) = (answers, held) }
+    init(answers: [Bool] = [], held: Bool = false, failure: any Error = SessionServicesError.unsupported) {
+        (self.answers, self.held, self.failure) = (answers, held, failure)
+    }
 
     var all: [ReportMessage] { lock.withLock { messages } }
     func release() { lock.withLock { held = false } }
@@ -23,7 +26,7 @@ final class SentReports: @unchecked Sendable {
             return answers.isEmpty ? true : answers.removeFirst()
         }
         while lock.withLock({ held }) { try await Task.sleep(for: .milliseconds(5)) }
-        if !succeeds { throw SessionServicesError.unsupported }
+        if !succeeds { throw failure }
     }
 }
 
@@ -85,18 +88,57 @@ struct ReportDeliverySessionTests {
             host.press(escKey)
             #expect(host.composer.draft == "@reportissue panel stuck")
             sent.release()
-            let told = succeeds ? "Sent. Thank you for the report" : "The report wasn't sent. Please try again"
+            let told = succeeds ? "Sent. Thank you for the report" : "The report wasn't sent, but it's kept: type @reportissue to send it again"
             #expect(host.settle { host.session.notice == told }, "\(String(describing: host.session.notice))")
             #expect(host.composer.draft == "@reportissue panel stuck")
         }
     }
 
-    @Test func nothingIsSentDuringSecureInput() {
-        let sent = SentReports(), host = Self.host(sent)
+    @Test func aReportThatFailedAfterTheFieldWasLeftIsThereNextTime() {
+        let sent = SentReports(answers: [false, true], held: true), host = Self.host(sent)
+        host.press(enterKey)
+        #expect(host.settle { sent.all.count == 1 })
+        host.press(escKey)
+        sent.release()
+        #expect(host.settle { host.session.notice?.contains("it's kept") == true })
+        host.press(enterKey)
+        #expect(host.panel?.rows.map(\.text) == ["panel stuck", "Copy the report", "Post it publicly on GitHub"])
+        host.press(enterKey)
+        #expect(host.settle { host.composer.phase == .idle })
+        #expect(sent.all.count == 2 && sent.all.first == sent.all.last)
+        host.type("@reportissue")
+        host.press(enterKey)
+        #expect(host.panel?.rows.count == 2)
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func nothingLeavesDuringSecureInputWhicheverWayIsChosen(row: Int) {
+        let sent = SentReports(answers: [false]), host = Self.host(sent)
+        host.press(enterKey)
+        #expect(host.settle { host.composer.phase == .choosing })
+        for _ in 0..<row { host.press(downKey) }
         host.secure = true
         host.press(enterKey)
         host.settle(timeout: 0.3) { false }
-        #expect(sent.all.isEmpty)
+        #expect(sent.all.count == 1 && host.copied.isEmpty && host.opened.isEmpty && host.platformActions.isEmpty)
+    }
+
+    @Test func theLineAboveTheRowsIsTheChosenRowsOwn() {
+        let host = Self.host(SentReports())
+        guard case let .list(ours, _) = host.panel?.status else { Issue.record("no list"); return }
+        host.press(downKey)
+        guard case let .list(gitHub, items) = host.panel?.status else { Issue.record("no list"); return }
+        #expect(ours.contains("only to us") && ours.contains("no screenshot"))
+        #expect(gitHub.contains("everyone can see it") && !gitHub.contains("only to us") && !items.isEmpty)
+    }
+
+    @Test func aFullDaySaysSoRatherThanBlamingTheNetwork() {
+        let sent = SentReports(answers: [false], failure: ProviderError.http(provider: .hosted, status: 429, type: nil, message: ""))
+        let host = Self.host(sent)
+        host.press(enterKey)
+        #expect(host.settle { host.composer.phase == .choosing })
+        guard case let .error(text) = host.panel?.status else { Issue.record("no error"); return }
+        #expect(text.contains("too many reports today") && !text.contains("network"))
     }
 }
 
@@ -119,6 +161,15 @@ struct ReportMessageTests {
         #expect(report.message.body.hasSuffix("…"))
     }
 
+    @Test func lettersUnderPilesOfMarksAreCutWithoutACrash() {
+        let piled = String(repeating: "a" + String(repeating: "\u{301}", count: 12), count: 100)
+        let one = "a" + String(repeating: "\u{301}", count: 400)
+        for title in [piled, one] {
+            let cut = ReportMessage(title: title, body: "x").title
+            #expect(cut.utf16.count <= IssueReport.maxTitleLength && cut.hasSuffix("…"))
+        }
+    }
+
     @Test func itIsPostedWithNoSignInAndARefusalIsAnError() async throws {
         let http = StubHTTP(), host = "report-\(UUID().uuidString.prefix(8).lowercased()).test"
         let json = ["Content-Type": "application/json"]
@@ -130,8 +181,9 @@ struct ReportMessageTests {
         #expect(request.url?.path == "/report" && request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
         #expect(try JSONDecoder().decode(ReportMessage.self, from: Data(RedactionTests.body(request).utf8)) == message)
-        await #expect(throws: (any Error).self) {
-            try await ReportDelivery.send(message, baseURL: "https://\(host)", session: http.session())
+        let refused = await ReportDelivery.outcome(of: message) {
+            try await ReportDelivery.send($0, baseURL: "https://\(host)", session: http.session())
         }
+        #expect(refused == .tooManyToday)
     }
 }

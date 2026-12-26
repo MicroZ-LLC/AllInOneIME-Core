@@ -4,15 +4,27 @@ public struct ReportHooks {
     public var context: (_ typed: Bool) -> IssueDraft.Context = { _ in IssueDraft.Context() }
     public var usesAI: () -> Bool = { false }
     public var screenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
+    var unsentReports = UnsentReport()
     var progress = ReportProgress.ready
 
     public init() {}
+}
+
+final class UnsentReport: Sendable {
+    private let report = Locked<IssueReport?>(initialState: nil)
+
+    var kept: IssueReport? { report.withLock { $0 } }
+    func keep(_ unsent: IssueReport) { report.withLock { $0 = unsent } }
+    func drop() { report.withLock { $0 = nil } }
 }
 
 enum ReportProgress: Equatable, Sendable {
     case ready
     case sending
     case failed
+    case tooManyToday
+
+    var isFailure: Bool { self == .failed || self == .tooManyToday }
 }
 
 public enum ReportScreenshot: Equatable, Sendable {
@@ -26,7 +38,7 @@ extension Composer {
     public enum ReportStep: Equatable, Sendable {
         case deadline(id: Int, seconds: TimeInterval)
         case copyScreenshot(panel: Bool)
-        case send(ReportMessage, id: Int)
+        case send(IssueReport, id: Int)
     }
 
     func startReport(_ command: Command, sentence: String) -> Response {
@@ -36,6 +48,13 @@ extension Composer {
         searchResults = []
         highlightOverride = nil
         activeCommand = command
+        if let unsent = report.unsentReports.kept, sentence.isEmpty || sentence == unsent.sentence {
+            report.unsentReports.drop()
+            pendingIssue = unsent
+            report.progress = .failed
+            phase = .choosing
+            return .consumed([.updateMarkedText, .showPanel])
+        }
         let context = report.context(!draft.isEmpty)
         let template = IssueDraft.template(sentence: sentence, context: context, diagnostics: issueDiagnostics())
         pendingIssue = template
@@ -63,7 +82,7 @@ extension Composer {
         let send = Choice(label: "⏎", kind: .sendReport, text: issue.title, isComplete: true)
         let copy = Choice(label: "", kind: .copyReport, text: "", isComplete: true)
         let github = Choice(label: "", kind: .issue(issue.url), text: "", isComplete: true)
-        return report.progress == .failed ? [send, copy, github] : [send, github]
+        return report.progress.isFailure ? [send, copy, github] : [send, github]
     }
 
     func receiveReport(_ newResult: ConversionResult, isFinal: Bool) -> [Effect] {
@@ -89,13 +108,15 @@ extension Composer {
 
     func commitReport(_ choice: Choice, _ command: Command) -> [Effect] {
         guard let issue = pendingIssue else { return [] }
+        guard !secureInputActive() else { return [.notice(messages.secureInputCommand), .showPanel] }
+        report.unsentReports.drop()
         switch choice.kind {
         case .sendReport:
             requestCounter += 1
             report.progress = .sending
             highlightOverride = nil
             phase = .translating(id: requestCounter)
-            return [.showPanel, .report(.send(issue.message, id: requestCounter))]
+            return [.showPanel, .report(.send(issue, id: requestCounter))]
         case .copyReport:
             return finish(committing: "") + [.copy(issue.title + "\n\n" + issue.message.body), .notice(messages.copied), used(command)]
         case let .issue(url):
@@ -115,9 +136,9 @@ extension Composer {
         return finish(committing: "") + [used(command)]
     }
 
-    func reportNotSent(id: Int, refused: Bool = false) -> [Effect] {
+    func reportNotSent(id: Int, tooMany: Bool) -> [Effect] {
         guard isSendingReport(id: id) else { return [] }
-        report.progress = refused ? .ready : .failed
+        report.progress = tooMany ? .tooManyToday : .failed
         phase = .choosing
         return [.showPanel]
     }

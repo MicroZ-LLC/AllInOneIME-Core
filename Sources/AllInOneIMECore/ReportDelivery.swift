@@ -16,9 +16,9 @@ public struct ReportMessage: Codable, Equatable, Sendable {
 
     private static func cut(_ text: String, to limit: Int) -> String {
         guard text.utf16.count > limit else { return text }
-        var kept = String(text.prefix(limit - 1))
-        while kept.utf16.count > limit - 1 { kept.removeLast(max(1, (kept.utf16.count - limit) / 8)) }
-        return kept + "…"
+        var end = text.utf16.index(text.startIndex, offsetBy: limit - 1)
+        while end > text.startIndex, String.Index(end, within: text) == nil { end = text.utf16.index(before: end) }
+        return text[..<end] + "…"
     }
 }
 
@@ -29,6 +29,12 @@ extension IssueReport {
     }
 }
 
+public enum ReportOutcome: Equatable, Sendable {
+    case sent
+    case notSent
+    case tooManyToday
+}
+
 public enum ReportDelivery {
     public typealias Send = @Sendable (ReportMessage) async throws -> Void
 
@@ -36,5 +42,18 @@ public enum ReportDelivery {
                             session: URLSession = .shared) async throws {
         _ = try await HostedAccount.call("/report", method: "POST", body: try JSONEncoder().encode(message), token: nil,
                                          baseURL: baseURL, session: session)
+    }
+
+    public static func outcome(of message: ReportMessage, with send: Send) async -> ReportOutcome {
+        do {
+            try await send(message)
+            return .sent
+        } catch let ProviderError.http(_, status, _, _) where status == 429 {
+            return .tooManyToday
+        } catch ProviderError.quotaExhausted {
+            return .tooManyToday
+        } catch {
+            return .notSent
+        }
     }
 }

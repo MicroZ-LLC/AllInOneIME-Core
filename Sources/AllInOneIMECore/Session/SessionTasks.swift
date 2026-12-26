@@ -34,7 +34,7 @@ public enum TaskUpdate: Sendable {
     case agentFailed(String)
     case checked(Egress.Verdict)
     case sent(Recipient)
-    case reportAnswered(sent: Bool, request: Int)
+    case reportAnswered(ReportOutcome, request: Int)
     case saved(SaveOutcome)
     case recognized(ScreenText?, image: PromptImage?, request: Int)
     case recognitionFailed(any Error, request: Int)

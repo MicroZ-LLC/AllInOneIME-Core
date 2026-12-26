@@ -1014,8 +1014,8 @@ public final class InputSession {
             say(text)
         case let .agentStarted(page):
             say(composer.messages.startedInBackground + UIText.withPage(page))
-        case let .reportAnswered(sent, request):
-            reportAnswered(sent: sent, id: request)
+        case let .reportAnswered(outcome, request):
+            reportAnswered(outcome, id: request)
         case let .sent(recipient):
             services.saveRecentHandles(RecipientSearch.remember(recipient.handle, in: services.loadRecentHandles()))
             say(tr("已发送给 ", "Sent to ") + recipient.displayName)

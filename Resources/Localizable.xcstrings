@@ -3631,6 +3631,53 @@
         }
       }
     },
+    "%@ opens GitHub; once you submit it there, everyone can see it. Filled in:" : {
+      "comment" : "按 %@ 打开 GitHub，在那里提交后所有人都能看到。会一起填上：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ öffnet GitHub; sobald du dort absendest, ist es für alle sichtbar. Ausgefüllt:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ abre GitHub; cuando lo envíes allí, todos podrán verlo. Ya rellenado:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ouvre GitHub ; une fois envoyé là-bas, tout le monde peut le voir. Prérempli :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ でGitHubを開きます。そこで送信すると誰でも見られます。入力済みの内容："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키로 GitHub를 엽니다. 거기서 제출하면 누구나 볼 수 있습니다. 채워진 내용:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ abre o GitHub; depois de enviado lá, todos podem ver. Já preenchido:"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@ 開啟 GitHub，在那裡提交後所有人都看得到。會一併填入："
+          }
+        }
+      }
+    },
     "%@ send · ↑↓ another way · Esc back" : {
       "comment" : "%@ 发送 · ↑↓ 选别的方式 · Esc 返回",
       "localizations" : {
@@ -3679,7 +3726,7 @@
       }
     },
     "%@ sends it once written · Esc back" : {
-      "comment" : "写好后按 %@ 发送 · Esc 返回",
+      "comment" : "%@ 写好后发送 · Esc 返回",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3720,7 +3767,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "寫好後按 %@ 傳送 · Esc 返回"
+            "value" : "%@ 寫好後傳送 · Esc 返回"
           }
         }
       }
@@ -34209,6 +34256,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有傳送成功。檢查網路後按 %@ 再試，或使用下面的方式。"
+          }
+        }
+      }
+    },
+    "It wasn't sent. Press %@ to copy the report and send it another way." : {
+      "comment" : "没有发出去。按 %@ 复制报告，用别的方式发给我们。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet. Drücke %@, um den Bericht zu kopieren und anders zu senden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha enviado. Pulsa %@ para copiar el informe y enviarlo de otra forma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi a échoué. Appuyez sur %@ pour copier le rapport et l’envoyer autrement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できませんでした。%@ でレポートをコピーし、別の方法で送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전송되지 않았습니다. %@ 키로 보고서를 복사해 다른 방법으로 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi enviado. Pressione %@ para copiar o relatório e enviar de outra forma."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有傳送成功。按 %@ 拷貝報告，用其他方式傳送給我們。"
+          }
+        }
+      }
+    },
+    "It wasn't sent: too many reports today. Send it tomorrow, or use a way below." : {
+      "comment" : "没有发出去：今天收到的报告太多了。请明天再发，或用下面的方式。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: heute zu viele Berichte. Sende ihn morgen oder nutze einen Weg unten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha enviado: demasiados informes hoy. Envíalo mañana o usa una de las opciones de abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : trop de rapports aujourd’hui. Envoyez-le demain, ou choisissez un moyen ci-dessous."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できませんでした。今日はレポートが多すぎます。明日送るか、下の方法を使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전송되지 않았습니다. 오늘 보고서가 너무 많습니다. 내일 보내거나 아래 방법을 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi enviado: relatórios demais hoje. Envie amanhã ou use uma das opções abaixo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有傳送成功：今天收到的報告太多了。請明天再傳送，或使用下面的方式。"
           }
         }
       }
@@ -68083,49 +68224,49 @@
         }
       }
     },
-    "The report wasn't sent. Please try again" : {
-      "comment" : "报告没有发出去，请再试一次",
+    "The report wasn't sent, but it's kept: type %@ to send it again" : {
+      "comment" : "报告没有发出去，还留着：打 %@ 可以再发",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Bericht wurde nicht gesendet. Bitte versuche es erneut"
+            "value" : "Der Bericht wurde nicht gesendet, bleibt aber erhalten: %@ tippen, um ihn erneut zu senden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha enviado el informe. Inténtalo de nuevo"
+            "value" : "No se ha enviado el informe, pero se conserva: escribe %@ para enviarlo de nuevo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le rapport n’a pas été envoyé. Veuillez réessayer"
+            "value" : "Le rapport n’a pas été envoyé, mais il est conservé : tapez %@ pour le renvoyer"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レポートを送信できませんでした。もう一度お試しください"
+            "value" : "レポートは送信できませんでしたが、保存されています。%@ と入力すると再送信できます"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "보고서가 전송되지 않았습니다. 다시 시도하세요"
+            "value" : "보고서가 전송되지 않았지만 보관되어 있습니다. %@ 입력 후 다시 보낼 수 있습니다"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O relatório não foi enviado. Tente de novo"
+            "value" : "O relatório não foi enviado, mas foi mantido: digite %@ para enviar de novo"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "報告沒有傳送成功，請再試一次"
+            "value" : "報告沒有傳送成功，還留著：輸入 %@ 可以再傳送"
           }
         }
       }
