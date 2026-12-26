@@ -45,7 +45,7 @@ struct AgentBoxContentTests {
             #expect(!AgentField.isEmpty(AgentBoxContent(parts: [.holder([.image])]).told(value)), "the user's emoji would be written over")
             #expect(AgentBoxContent(parts: [.holder([])]).told(value) == value)
         }
-        #expect(AgentBoxContent(parts: [.holder([.text("Hi "), .image])]).told("Hi \n") == "Hi \n\u{FFFC}")
+        #expect(AgentBoxContent(parts: [.holder([.text("Hi "), .image])]).told("Hi \n") == "Hi\u{FFFC} ")
         #expect(AgentBoxContent(parts: [.holder([.image, .image])]).told("\n\n") == "\u{FFFC}\u{FFFC}")
     }
 
@@ -77,39 +77,55 @@ struct AgentBoxContentTests {
         #expect(AgentBoxContent.isLeftOut(of: value) == leftOut)
     }
 
-    static let shown: [(value: String, images: Int, result: String, holds: Bool)] = [
-        ("好的 \n\n第二行 \n", 2, "好的 🎉\n第二行 👍🏽", true),
-        ("I \n it", 1, "I 👍 it", true),
-        ("Fixed \n\n and sent\none", 1, "Fixed ❤️ and sent\n\none", true),
-        ("Approved \n", 1, "Approved 👎", true),
-        ("Approved", 0, "Approved 👎", false),
-        ("Approved\n", 0, "Approved 👎", false),
-        ("Approved \n", 1, "Approved", false),
-        ("I \n it", 0, "I 👍 it", false),
-        ("Done \n\n", 2, "Done 👍", false),
-        ("\u{FFFC}", 1, "👍", true),
-        ("\n\n", 2, "👍", false),
-        ("\n", 0, "👍", false),
-        ("Room 12", 0, "Room 13", false),
-        ("I \n it", 1, "I it too", false),
-        ("Done ", 0, "Done 👍 now", false),
-        ("👎", 0, "👍", false),
-        ("Approved 👎", 0, "Approved 👍", false),
-        ("Approved 👍", 0, "Approved 👍", true),
-        ("Done 👍👎", 0, "Done 👍", false),
-        ("\n done 👎", 1, "👍 done 👎", true),
-        ("\n done 👍", 1, "👎 done 😀", false),
-        ("Pair \n", 1, "Pair 👩‍💻", true),
-        ("\n", 1, "👨‍👩‍👧‍👦", true),
-        ("Pair \n\n", 2, "Pair 👩‍💻", false),
-        ("Pair 👩‍💻", 0, "Pair 👩‍💻", true),
-        ("Pair 👩", 0, "Pair 👩‍💻", false),
-        ("好了 ❤", 0, "好了 ❤️", true),
+    static let shown: [(value: String, parts: String, result: String, holds: Bool)] = [
+        ("好的 \n\n第二行 \n", "好的 *\n第二行 *", "好的 🎉\n第二行 👍🏽", true),
+        ("I \n it", "I * it", "I 👍 it", true),
+        ("Fixed \n\n and sent\none", "Fixed *\n and sent\n\none", "Fixed ❤️ and sent\n\none", false),
+        ("Fixed \n and sent\none", "Fixed * and sent\n\none", "Fixed ❤️ and sent\n\none", true),
+        ("one\n\n\ntwo", "one\n*\ntwo", "one\n🎉\ntwo", true),
+        ("good\njob", "good*job", "good👍job", true),
+        ("good\njob", "good*job", "good job 👍", false),
+        ("Approved \n", "Approved *", "Approved 👎", true),
+        ("\n Approved", "* Approved", "Approved 👎", false),
+        ("Yes \n No \n", "Yes * No *", "👍 Yes 👎 No", false),
+        ("\n Yes \n No", "* Yes * No", "👍 Yes 👎 No", true),
+        ("Approved", "Approved", "Approved 👎", false),
+        ("Approved\n", "Approved\n", "Approved 👎", false),
+        ("Approved \n", "Approved *", "Approved", false),
+        ("I \n it", "I \n it", "I 👍 it", false),
+        ("Done \n\n", "Done **", "Done 👍", false),
+        ("• \n done\n• \n failed", "• * done\n• * failed", "- ✅ done\n- ❌ failed", true),
+        ("\n done", "* done", "- ✅ done", false),
+        ("\u{FFFC}", "*", "👍", true),
+        ("\n\n", "**", "👍", false),
+        ("\n", "", "👍", false),
+        ("Room 12", "Room 12", "Room 13", false),
+        ("I \n it", "I * it", "I it too", false),
+        ("Done ", "Done ", "Done 👍 now", false),
+        ("👎", "👎", "👍", false),
+        ("Approved 👎", "Approved 👎", "Approved 👍", false),
+        ("Approved 👍", "Approved 👍", "Approved 👍", true),
+        ("Done 👍👎", "Done 👍👎", "Done 👍", false),
+        ("\n done 👎", "* done 👎", "👍 done 👎", true),
+        ("\n done 👍", "* done 👍", "👎 done 😀", false),
+        ("Pair \n", "Pair *", "Pair 👩‍💻", true),
+        ("\n", "*", "👨‍👩‍👧‍👦", true),
+        ("Pair \n\n", "Pair **", "Pair 👩‍💻", false),
+        ("Pair 👩‍💻", "Pair 👩‍💻", "Pair 👩‍💻", true),
+        ("Pair 👩", "Pair 👩", "Pair 👩‍💻", false),
+        ("好了 ❤", "好了 ❤", "好了 ❤️", true),
     ]
 
+    static func parts(_ shown: String) -> [Part] {
+        shown.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line in
+            let texts = line.split(separator: "*", omittingEmptySubsequences: false).map { Part.text(String($0)) }
+            return .holder(texts.dropFirst().reduce(into: [texts[0]]) { $0 += [.image, $1] })
+        }
+    }
+
     @Test(arguments: shown)
-    func aResultWithEmojiIsSeenInItsBox(value: String, images: Int, result: String, holds: Bool) {
-        let parts = AgentBoxContent(parts: [.holder(Array(repeating: .image, count: images))])
-        #expect(Self.box(value: parts.told(value)).holds(result) == holds)
+    func aResultWithEmojiIsSeenInItsBox(value: String, parts: String, result: String, holds: Bool) {
+        let told = AgentBoxContent(parts: Self.parts(parts)).told(value)
+        #expect(Self.box(value: told).holds(result) == holds, "\(told.debugDescription)")
     }
 }

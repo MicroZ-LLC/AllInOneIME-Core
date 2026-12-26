@@ -112,7 +112,8 @@ public struct AgentField: Equatable, Sendable {
     }
 
     private static func lines(_ text: String) -> [Line] {
-        visible(text).split { $0.isNewline || AgentBoxContent.isShownAsImage($0) }.map(Line.init).filter { !$0.words.isEmpty }
+        String(visible(text).map { AgentBoxContent.isShownAsImage($0) ? " " : $0 }).split(whereSeparator: \.isNewline).map(Line.init)
+            .filter { !$0.words.isEmpty }
     }
 
     static func visible(_ text: String) -> String {
@@ -186,7 +187,9 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func found(_ asked: String, in pane: AgentPane) {
-        for index in entries.indices where [entries[index].id, entries[index].token].contains(asked) { entries[index].place.pane = pane }
+        for index in entries.indices where [entries[index].id, entries[index].token].contains(asked) && entries[index].place.pane != pane {
+            (entries[index].place.pane, entries[index].emptyWhenLeft) = (pane, false)
+        }
     }
 
     public mutating func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool {
@@ -312,17 +315,16 @@ public struct AgentReturns: Sendable {
 
     public mutating func put(_ draft: Draft, wrote: Bool, seen: Bool = true) {
         guard let index = entries.firstIndex(where: { $0.id == draft.id }) else { return }
+        let place = entries[index].place
+        for other in inPane(place.pane, of: place.app) { entries[other].emptyWhenLeft = false }
         var again = false
         if case .put = entries[index].stage { again = true }
         guard wrote || again else {
             entries[index].refusals += 1
-            entries[index].emptyWhenLeft = false
             if entries[index].refusals == Self.mostRefusals { giveUp(entries.remove(at: index)) }
             return
         }
         entries[index].stage = .put(Putting(text: draft.text, seen: wrote && seen, again: again))
-        let place = entries[index].place
-        for other in inPane(place.pane, of: place.app) { entries[other].emptyWhenLeft = false }
     }
 }
 

@@ -34,33 +34,52 @@ public struct AgentBoxContent: Equatable, Sendable {
     public func told(_ value: String) -> String {
         let shown = Part.holder(parts).shown
         if Self.showsNoWords(value), !AgentField.isEmpty(shown) { return shown }
-        let left = Self.placeholders(in: shown) - Self.placeholders(in: value)
-        return value + String(repeating: Self.image, count: max(0, left))
+        guard !value.contains(Self.image) else { return value }
+        return Self.put(Self.images(in: shown).filter { $0.image == Self.image }.map(\.lettersBefore), in: value)
+    }
+
+    private static func put(_ places: [Int], in value: String) -> String {
+        var (told, letters, breaksForImages, left) = ("", 0, 0, places[...])
+        for character in value {
+            let here = left.prefix { $0 == letters }.count
+            told += String(repeating: image, count: here)
+            (left, breaksForImages) = (left.dropFirst(here), breaksForImages + here)
+            if character.isNewline, breaksForImages > 0 {
+                breaksForImages -= 1
+                continue
+            }
+            told.append(character)
+            if isLetter(character) { (letters, breaksForImages) = (letters + 1, 0) }
+        }
+        return told + String(repeating: image, count: left.count)
     }
 
     public static func isLeftOut(of value: String) -> Bool { showsNoWords(value) || value.contains(where: \.isNewline) }
 
     private static func showsNoWords(_ value: String) -> Bool { value.allSatisfy { $0.isWhitespace || AgentField.isEmpty(String($0)) } }
 
-    private static func placeholders(in text: String) -> Int { text.lazy.filter { String($0) == image }.count }
-
     public static func written(_ text: String) -> String {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: lineThatIsOneParagraph)
         return lines.last.map(isShownAsImage) == true ? lines + " " : lines
     }
 
-    private static func images(in text: String) -> [String] {
-        text.filter(isShownAsImage).map { AgentField.visible(String($0)) }
+    private static func images(in text: String) -> [(lettersBefore: Int, image: String)] {
+        var letters = 0
+        return text.compactMap { character in
+            letters += isLetter(character) ? 1 : 0
+            return isShownAsImage(character) ? (letters, AgentField.visible(String(character))) : nil
+        }
     }
 
     static func hasImages(of written: String, in shown: String) -> Bool {
         let (ours, there) = (images(in: written), images(in: shown))
-        var left = ours[...]
-        return there.count == ours.count && there.lazy.filter { $0 != image }.allSatisfy { seen in
-            guard let next = left.firstIndex(of: seen) else { return false }
-            left = left[left.index(after: next)...]
-            return true
+        return there.count == ours.count && zip(there, ours).allSatisfy { seen, own in
+            seen.lettersBefore == own.lettersBefore && (seen.image == image || seen.image == own.image)
         }
+    }
+
+    private static func isLetter(_ character: Character) -> Bool {
+        !character.isWhitespace && !isShownAsImage(character) && !AgentField.isEmpty(String(character))
     }
 
     static func isShownAsImage(_ character: Character) -> Bool {

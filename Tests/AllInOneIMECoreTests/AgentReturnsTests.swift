@@ -168,7 +168,7 @@ struct AgentReturnsTests {
 
     static let boxes: [(String?, String, Bool)] = [
         ("One\n\nTwo\n\u{FEFF}", "One\nTwo", true), ("xIt broke.", "It broke.", false), ("• one\n• two", "- one\n- two", true),
-        ("one\ntwo", "1. one\n2) two", true), ("Meet at 10", "Meet at 11", false), ("Meet at 100", "Meet at 10", false), ("1.5 kg", "2.5 kg", false), ("-", "-", true),
+        ("one\ntwo", "1. one\n2) two", true), ("Meet at 10", "Meet at 11", false), ("Meet at 100", "Meet at 10", false), ("1.5 kg", "2.5 kg", false), ("-", "-", true), (" ", "-", false),
         ("2025. Revenue increased", "2026. Revenue increased", false), ("1. one", "1) one", true), ("- one", "1. one", true),
         ("now here", "nowhere", false), ("nowhere", "now here", false), ("now  here ", "now here", true), ("now\nhere", "now here", false),
         ("👍\n", "👍", true), ("Yes, see you then", "Yes.", false), ("👍👍👍👍👍", "👍", false), ("Lunch?", "It broke.", false), ("\n", "It broke.", false), ("\n", "👍", false), (nil, "It broke.", false),
@@ -316,6 +316,19 @@ struct AgentReturnsTests {
         #expect(returns.draft(for: Self.field("", renamed, front: true)) == nil && !returns.state.wasEmptyWhenLeft("a"), "not the box it was asked in")
         let unread = try Self.finished()
         #expect(unread.draft(for: Self.field(nil, front: true)) == nil && !unread.state.wasEmptyWhenLeft("a"), "nobody knows what it holds")
+    }
+
+    @Test func aRefusedWriteThatMayStillComeInIsNotWrittenOverByAnotherResult() throws {
+        let returns = try Self.finished(["a": "It timed out.", "b": "It works now."])
+        for _ in 0..<AgentReturns.mostRefusals {
+            #expect(returns.state.wasEmptyWhenLeft("a") && returns.state.wasEmptyWhenLeft("b"))
+            let draft = returns.draft(for: Self.field(""))
+            #expect(draft == Self.reply)
+            try returns.put(draft, wrote: false)
+            #expect(returns.draft(for: Self.field("")) == nil && !returns.state.wasEmptyWhenLeft("b"), "the first may show up late")
+            #expect(returns.draft(for: Self.field("", front: true, justUsed: true)) == nil)
+        }
+        #expect(returns.state.ids == ["b"])
     }
 
     @Test func theBoxTheUserAskedInIsNotOpening() throws {
