@@ -58,8 +58,8 @@ extension InputSession {
         say(AgentPlace.started + (page.map(UIText.withPage) ?? ""))
         tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
             let id = try await start(prompt)
-            if let hidden { showHidden(id, hidden) }
             returned(id)
+            if let hidden { showHidden(id, hidden) }
             return id
         }
         sayHidden(verdict)

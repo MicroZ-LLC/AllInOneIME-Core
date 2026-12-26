@@ -32,12 +32,9 @@ public struct AgentPlace: Equatable, Sendable {
     func isSame(as other: AgentPlace) -> Bool { isSame(app: other.app, place: other.place, pane: other.pane) }
 
     private func isSame(app other: String, place now: FieldPlace?, pane nowPane: AgentPane) -> Bool {
-        guard other == app, pane.isSame(as: nowPane), let now, now.label == place.label, let window = now.window, let asked = place.window
-        else { return false }
-        return pane.chat(in: Self.unmarked(window)) == pane.chat(in: Self.unmarked(asked))
+        guard other == app, pane.isSame(as: nowPane), let now else { return false }
+        return now.label == place.label && FieldPlace.tellsConversationsApart(now, app: app)
     }
-
-    private static func unmarked(_ window: String) -> String { window.trimmingCharacters(in: CharacterSet(charactersIn: "!*•● ")) }
 }
 
 public struct AgentField: Equatable, Sendable {
@@ -85,6 +82,7 @@ public struct AgentField: Equatable, Sendable {
 
     var isEmpty: Bool { text.map(Self.isEmpty) ?? false }
     var isInUse: Bool { justUsed || justTyped }
+    var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
     public func holds(_ result: String) -> Bool {
         guard !secure, let text else { return false }
@@ -129,6 +127,7 @@ public struct AgentReturns: Sendable {
     static let life: TimeInterval = 24 * 3600
     static let longestStart: TimeInterval = 120
     static let longest = 4000
+    static let mostRefusals = 3
 
     private struct Putting: Equatable {
         let text: String
@@ -140,11 +139,12 @@ public struct AgentReturns: Sendable {
 
     private struct Entry {
         var id: String
+        var token: String?
         var place: AgentPlace
         let since: Date
         var stage = Stage.working
         var emptyWhenLeft = false
-        var wasRefused = false
+        var refusals = 0
         var usedSinceDraft = false
 
         var unseen: String? {
@@ -175,22 +175,22 @@ public struct AgentReturns: Sendable {
         var entry = Entry(id: id, place: place, since: now)
         if let index = entries.firstIndex(where: { $0.id == token && $0.stage == .asked }) {
             let asked = entries.remove(at: index)
-            (entry.place, entry.emptyWhenLeft) = (asked.place, asked.emptyWhenLeft)
+            (entry.token, entry.place, entry.emptyWhenLeft) = (token, asked.place, asked.emptyWhenLeft)
         } else if token != nil {
             entry.place.pane = .unknown
         }
         entries.append(entry)
     }
 
-    public mutating func found(_ id: String, in pane: AgentPane) {
-        for index in entries.indices where entries[index].id == id { entries[index].place.pane = pane }
+    public mutating func found(_ asked: String, in pane: AgentPane) {
+        for index in entries.indices where [entries[index].id, entries[index].token].contains(asked) { entries[index].place.pane = pane }
     }
 
     public mutating func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
         guard entries[index].stage == .working else { return true }
         let text = reply?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard succeeded, !text.isEmpty, text.count <= Self.longest, entries[index].place.pane.kind != .unknown else {
+        guard succeeded, !text.isEmpty, text.count <= Self.longest, entries[index].place.pane != .unknown else {
             entries.remove(at: index)
             return false
         }
@@ -234,7 +234,7 @@ public struct AgentReturns: Sendable {
 
     public mutating func left(_ field: AgentField) {
         guard !field.isEmpty else { return }
-        for index in field.pane == .unknown ? inApp(field.app) : here(field) { entries[index].emptyWhenLeft = false }
+        for index in field.tellsItsConversation ? here(field) : inApp(field.app) { entries[index].emptyWhenLeft = false }
     }
 
     private func inApp(_ app: String) -> [Int] { entries.indices.filter { entries[$0].place.app == app } }
@@ -256,7 +256,7 @@ public struct AgentReturns: Sendable {
 
     private mutating func indexToPut(in field: AgentField) -> Int? {
         if field.inFront { sawInFront(field) }
-        if field.text != nil, !field.inFront || field.pane == .unknown { left(field) }
+        if field.text != nil, !field.inFront || !field.tellsItsConversation { left(field) }
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)
         if let index = here.first(where: { isTaken(entries[$0], by: field) }) { return checked(index, in: field) }
@@ -273,7 +273,7 @@ public struct AgentReturns: Sendable {
     private func isTaken(_ entry: Entry, by field: AgentField) -> Bool {
         switch entry.stage {
         case .put: return true
-        case let .ready(text): return entry.wasRefused && field.holds(text)
+        case let .ready(text): return entry.refusals > 0 && field.holds(text)
         case .asked, .working: return false
         }
     }
@@ -299,7 +299,9 @@ public struct AgentReturns: Sendable {
         var again = false
         if case .put = entries[index].stage { again = true }
         guard wrote || again else {
-            (entries[index].wasRefused, entries[index].emptyWhenLeft) = (true, false)
+            entries[index].refusals += 1
+            entries[index].emptyWhenLeft = false
+            if entries[index].refusals == Self.mostRefusals { giveUp(entries.remove(at: index)) }
             return
         }
         entries[index].stage = .put(Putting(text: draft.text, seen: wrote && seen, again: again))

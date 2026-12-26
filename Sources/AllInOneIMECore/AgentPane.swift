@@ -1,58 +1,70 @@
 import Foundation
 
 public struct AgentPane: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case chat, thread(String), unknown }
+    private let conversation: String?
 
-    let kind: Kind
-    let workspace: String
+    public static let unknown = AgentPane(conversation: nil)
 
-    public static let unknown = AgentPane(kind: .unknown, workspace: "")
-    public static func chat(in workspace: String) -> AgentPane { AgentPane(kind: .chat, workspace: workspace) }
-    public static func thread(_ id: String, in workspace: String) -> AgentPane { AgentPane(kind: .thread(id), workspace: workspace) }
-
-    private init(kind: Kind, workspace: String) {
-        self.kind = Self.isBlank(workspace) ? .unknown : kind
-        self.workspace = self.kind == .unknown ? "" : workspace
+    public static func chat(_ channel: String, in team: String) -> AgentPane {
+        isID(channel, startingWith: channelLetters) ? within(team, channel) : .unknown
     }
 
-    private static func isBlank(_ name: String) -> Bool {
-        name.unicodeScalars.allSatisfy { $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }
+    public static func thread(_ id: String, in team: String) -> AgentPane {
+        let parts = id.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 2, isID(String(parts[0]), startingWith: channelLetters), isTimestamp(parts[1]) else { return .unknown }
+        return within(team, id)
     }
+
+    private static func within(_ team: String, _ id: String) -> AgentPane {
+        isID(team, startingWith: teamLetters) ? AgentPane(conversation: "\(team)/\(id)") : .unknown
+    }
+
+    private init(conversation: String?) { self.conversation = conversation }
 
     public struct Holder: Equatable, Sendable {
         public var id: String
         public var classes: [String]
-        public var label: String?
+        public var page: URL?
 
-        public init(id: String = "", classes: [String] = [], label: String? = nil) {
+        public init(id: String = "", classes: [String] = [], page: URL? = nil) {
             self.id = id
             self.classes = classes
-            self.label = label
+            self.page = page
         }
-
-        public var isWorkspace: Bool { classes.contains(AgentPane.workspaceHolder) }
     }
 
-    public static let holdersToRead = 16
-    static let chatBox = "p-workspace__input--message_pane"
-    static let threadBox = "p-threads_footer__input"
-    static let threadInput = "-thread-list-Thread_input"
-    static let workspaceHolder = "p-client_workspace_wrapper"
+    public static let holdersToRead = 24
+    private static let chatBox = "p-workspace__input--message_pane"
+    private static let threadBox = "p-threads_footer__input"
+    private static let threadInput = "-thread-list-Thread_input"
+    private static let teamLetters: Set<Character> = ["T", "E"]
+    private static let channelLetters: Set<Character> = ["C", "D", "G"]
 
     public init(holders: [Holder]) {
         let classes = Set(holders.flatMap(\.classes))
-        let thread = holders.map(\.id).first { $0.hasSuffix(Self.threadInput) && $0.count > Self.threadInput.count }
-        let workspace = holders.first(where: \.isWorkspace)?.label ?? ""
-        switch (classes.contains(Self.chatBox), classes.contains(Self.threadBox), thread) {
-        case (true, false, nil): self = .chat(in: workspace)
-        case let (false, true, thread?): self = .thread(String(thread.dropLast(Self.threadInput.count)), in: workspace)
+        let thread = holders.map(\.id).first { $0.hasSuffix(Self.threadInput) }.map { String($0.dropLast(Self.threadInput.count)) }
+        let page = holders.compactMap(\.page).first.flatMap(Self.teamAndChannel)
+        switch (classes.contains(Self.chatBox), classes.contains(Self.threadBox), thread, page) {
+        case let (true, false, nil, page?): self = .chat(page.channel, in: page.team)
+        case let (false, true, thread?, page?): self = .thread(thread, in: page.team)
         default: self = .unknown
         }
     }
 
-    func isSame(as other: AgentPane) -> Bool { self == other && kind != .unknown }
-
-    func chat(in window: String) -> String {
-        window.range(of: " - \(workspace) - ", options: .backwards).map { String(window[..<$0.lowerBound]) } ?? window
+    private static func teamAndChannel(_ page: URL) -> (team: String, channel: String)? {
+        let path = page.pathComponents
+        guard page.scheme == "https", page.host == "app.slack.com", path.count >= 3, path[1] == "client" else { return nil }
+        return (path[2], path.count > 3 ? path[3] : "")
     }
+
+    private static func isID(_ text: String, startingWith letters: Set<Character>) -> Bool {
+        text.count >= 6 && text.first.map(letters.contains) == true && text.allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber) }
+    }
+
+    private static func isTimestamp(_ text: Substring) -> Bool {
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 2 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
+    }
+
+    func isSame(as other: AgentPane) -> Bool { self == other && self != .unknown }
 }
