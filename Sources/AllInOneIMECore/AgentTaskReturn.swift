@@ -66,11 +66,10 @@ extension AgentTaskList {
 
         public var heading: String { rows.count > shown ? "\(title) · \(rows.count)" : title }
 
-        public var emptyLine: String {
-            switch kind {
-            case .returning: return tr("在 Slack 的输入框里用 @agent，结果会放回那个输入框", "Use @agent in a Slack message box, and its result goes back there")
-            case .others: return tr("现在没有", "None right now")
-            }
+        public func emptyLine(agentRunsInBackground: Bool) -> String {
+            kind == .returning && agentRunsInBackground
+                ? tr("在 Slack 的输入框里用 @agent，结果会放回那个输入框", "Use @agent in a Slack message box, and its result goes back there")
+                : tr("现在没有", "None right now")
         }
     }
 

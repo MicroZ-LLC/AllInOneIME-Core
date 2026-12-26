@@ -459,7 +459,7 @@ public final class InputSession {
         agent = config.agent
         agentCommand = config.agentCommand
         agentPageContext = config.agentPageContext
-        composer.claudeInBackground = config.claudeInBackground && config.agent.supportsBackground
+        composer.claudeInBackground = config.agentRunsInBackground
         UIText.agentName = config.agent.displayName(custom: config.agentCommand)
         nameAgent()
     }

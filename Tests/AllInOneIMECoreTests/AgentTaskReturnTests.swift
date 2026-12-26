@@ -39,7 +39,8 @@ struct AgentTaskReturnTests {
     static let dmLink = "slack://channel?team=T024BE7LD&id=D024BE91L"
     static let links: [(pane: AgentPane, link: String?)] = [
         (dm, dmLink),
-        (.thread("C024BE91L-1766690000.000100", in: "T024BE7LD"), "slack://channel?team=T024BE7LD&id=C024BE91L"),
+        (.thread("C024BE91L-1766690000.000100", in: "T024BE7LD"),
+         "slack://channel?team=T024BE7LD&id=C024BE91L&message=1766690000.000100&thread_ts=1766690000.000100"),
         (.unknown, nil),
     ]
 
@@ -62,6 +63,15 @@ struct AgentTaskReturnTests {
         #expect(Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.goesBack) }) == ["a": true, "b": true, "c": false, "d": false])
         let listed = SessionTasks.agentRows(sessions.map { ($0, nil) }, spots: ["a", "b", "c"])
         #expect(listed.map(\.goesBack) == [true, true, false, false], "@tasks and the panel lead to the same place")
+    }
+
+    @Test func claudeAloneRunsInTheBackgroundAndOnlyWhenItMay() {
+        var config = Config()
+        #expect(config.agentRunsInBackground)
+        config.agent = .gemini
+        #expect(!config.agentRunsInBackground)
+        (config.agent, config.claudeInBackground) = (.claude, false)
+        #expect(!config.agentRunsInBackground)
     }
 
     @Test func tasksThatComeBackAreAGroupOfTheirOwnAboveTheOthers() async throws {
@@ -89,9 +99,10 @@ struct AgentTaskReturnTests {
             #expect(plain.map(\.title) == ["Back to the message box", "Other background tasks"])
             #expect(plain.map(\.rows.count) == [0, 6])
             #expect(plain.map(\.heading) == ["Back to the message box", "Other background tasks · 6"], "one row is out of sight")
-            #expect(plain.first?.emptyLine == "Use @agent in a Slack message box, and its result goes back there")
+            #expect(plain.first?.emptyLine(agentRunsInBackground: true) == "Use @agent in a Slack message box, and its result goes back there")
+            #expect(plain.first?.emptyLine(agentRunsInBackground: false) == "None right now", "opened in Terminal, no result comes back")
             let allReturn = AgentTaskList.groups(Self.rows(returning: 2, others: 0))
-            #expect(allReturn.map(\.rows.count) == [2, 0] && allReturn.last?.emptyLine == "None right now")
+            #expect(allReturn.map(\.rows.count) == [2, 0] && allReturn.last?.emptyLine(agentRunsInBackground: true) == "None right now")
             #expect(AgentTaskList.groups([]).isEmpty, "no task at all: the panel's own line says how to start one")
         }
     }
