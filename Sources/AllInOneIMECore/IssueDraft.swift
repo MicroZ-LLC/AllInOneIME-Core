@@ -109,7 +109,7 @@ public enum IssueDraft {
     }
 
     public static let system = """
-        You write a bug report for AllInOneIME, a macOS input method, from what its user wrote (one sentence in any \
+        You write a bug report for AllInOneIME, an input method, from what its user wrote (one sentence in any \
         language, or nothing) and the facts the input method collected. Reply in English, in exactly this form and \
         nothing else:
         Title: <what went wrong, one line, at most 80 characters>

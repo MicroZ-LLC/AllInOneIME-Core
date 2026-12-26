@@ -18,7 +18,7 @@ extension AIConfigPrompt {
     static func magicKeyLine(_ config: Config, compact: Bool) -> (part: Part, text: String) {
         let symbols = Config.commandTriggers.map { AIConfig.JSONValue.string($0).json }.joined(separator: ", ")
         return (.magicKey, "commandTrigger: the magic key, one symbol: typed at the start of a line, it opens the command list"
-                    + "; it replaces a key combination (magicChord, such as ⌥Space), which is set in Settings only"
+                    + "; it replaces a key combination (magicChord, such as \(Platform.current.terms.shortcut(.option, "Space"))), which is set in Settings only"
                     + (compact ? "" : " — one of \(symbols)") + " — now "
                     + (config.magicChord.map { "the key combination \(MagicChord.name($0, language: "en"))" } ?? AIConfig.JSONValue.string(config.commandTrigger).json))
     }

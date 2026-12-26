@@ -112,7 +112,7 @@ public struct IssueReport: Equatable, Sendable {
         let d = diagnostics
         var lines: [String] = [
             "AllInOneIME: \(d.appVersion)",
-            "macOS: \(d.macOS) (\(d.architecture))",
+            "\(Platform.current.terms.systemName): \(d.macOS) (\(d.architecture))",
             "Interface language: \(d.interfaceLanguage)",
             "Input languages: " + (d.inputLanguages.isEmpty ? "-" : d.inputLanguages.joined(separator: ", ")),
             "Language packs: " + (d.languagePacks.isEmpty ? "none" : d.languagePacks.joined(separator: ", ")),

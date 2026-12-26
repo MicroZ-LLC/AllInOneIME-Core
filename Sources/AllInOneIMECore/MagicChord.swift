@@ -57,6 +57,14 @@ public enum MagicChord {
     }
 
     private static func parts(_ chord: KeyShortcut, language: String, spoken: Bool) -> [String] {
+        let terms = Platform.current.terms
+        guard terms.keyStyle == .symbols else {
+            let kinds = terms.roles.swappingPrimary(chord.modifiers.intersection(KeyShortcut.kinds))
+            let held = [Key.ModifierKind.control, .option, .shift, .command].filter { kinds.contains(Modifiers.kind($0)) }
+            let named = key(of: chord) == .character ? label(chord, language: language, spoken: true)
+                : terms.key(of: chord, space: InterfaceWords(language: language).tr("空格", "Space"))
+            return held.map { terms.name($0) + "+" } + [named]
+        }
         let symbols = symbols(chord.modifiers.intersection(KeyShortcut.kinds))
         return [symbols, label(chord, language: language, spoken: spoken)].filter { !$0.isEmpty }
     }
