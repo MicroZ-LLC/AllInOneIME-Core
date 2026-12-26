@@ -253,6 +253,42 @@ struct AgentReturnsTests {
         #expect(AgentPlace.question(in: "why did it fail") == "why did it fail")
     }
 
+    @Test func aRefusedResultThatMayHaveBeenSentIsToldAndNotPutAgain() throws {
+        var returns = try Self.finished().state
+        let first = returns.draft(for: Self.field("", front: true))
+        let draft = try #require(first)
+        returns.put(draft, wrote: false)
+        returns.used(Self.slack)
+        let (again, told) = (returns.draft(for: Self.field("", front: true)), returns.takeGivenUp())
+        #expect(again == nil && returns.isEmpty && told == [draft], "it may have gone in all the same")
+    }
+
+    @Test func aSecondAnnsBoxUnderThisAnnsAddressGetsNothing() throws {
+        var (returns, boxes) = (try Self.finished().state, AgentBoxesSeen<String>(settling: 1))
+        let looks: [(AgentPane, TimeInterval, puts: Bool)] = [(Self.annChat, 0, false), (Self.annChat, 1, true), (Self.others[0], 2, false),
+                                                              (Self.annChat, 3, false), (Self.annChat, 3.5, false), (Self.annChat, 4, true)]
+        for (pane, uptime, puts) in looks {
+            var field = AgentField(app: Self.slack, place: Self.ann, pane: pane, text: "", inFront: true)
+            boxes.startLook()
+            field.justOpened = boxes.hasJustOpened("box", as: field, at: uptime)
+            let draft = returns.draft(for: field)
+            #expect((draft != nil) == puts, "the address may be ahead of the box, at \(uptime)")
+        }
+    }
+
+    @Test func aBoxNotSeenInALookOpensAnew() {
+        var boxes = AgentBoxesSeen<String>(settling: 1)
+        let field = AgentField(app: Self.slack, place: Self.ann, pane: Self.annChat, text: "", inFront: true)
+        let opened = boxes.hasJustOpened("box", as: field, at: 0)
+        boxes.startLook()
+        let stayed = boxes.hasJustOpened("box", as: field, at: 5)
+        let other = boxes.hasJustOpened("another box", as: field, at: 5)
+        boxes.startLook()
+        boxes.startLook()
+        let returned = boxes.hasJustOpened("box", as: field, at: 9)
+        #expect(opened && !stayed && other && returned)
+    }
+
     @Test func itWaitsForItsConversation() throws {
         let returns = try Self.finished()
         for place in [Self.general, FieldPlace(window: Self.ann.window, label: Self.general.label), nil] {

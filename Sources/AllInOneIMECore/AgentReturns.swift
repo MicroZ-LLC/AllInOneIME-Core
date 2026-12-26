@@ -47,10 +47,11 @@ public struct AgentField: Equatable, Sendable {
     public var composing: Bool
     public var justUsed: Bool
     public var justTyped: Bool
+    public var justOpened: Bool
     public var selected: Range<Int>?
 
     public init(app: String, place: FieldPlace?, pane: AgentPane = .unknown, text: String?, secure: Bool = false, inFront: Bool,
-                composing: Bool = false, justUsed: Bool = false, justTyped: Bool = false, selected: Range<Int>? = nil) {
+                composing: Bool = false, justUsed: Bool = false, justTyped: Bool = false, justOpened: Bool = false, selected: Range<Int>? = nil) {
         self.app = app
         self.place = place
         self.pane = pane
@@ -60,6 +61,7 @@ public struct AgentField: Equatable, Sendable {
         self.composing = composing
         self.justUsed = justUsed
         self.justTyped = justTyped
+        self.justOpened = justOpened
         self.selected = selected
     }
 
@@ -81,7 +83,7 @@ public struct AgentField: Equatable, Sendable {
     }
 
     var isEmpty: Bool { text.map(Self.isEmpty) ?? false }
-    var isInUse: Bool { justUsed || justTyped }
+    var isInUse: Bool { justUsed || justTyped || justOpened }
     var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
     public func holds(_ result: String) -> Bool {
@@ -146,6 +148,7 @@ public struct AgentReturns: Sendable {
         var emptyWhenLeft = false
         var refusals = 0
         var usedSinceDraft = false
+        var mayBeSentSinceDraft = false
 
         var unseen: String? {
             switch stage {
@@ -240,17 +243,16 @@ public struct AgentReturns: Sendable {
     private func inApp(_ app: String) -> [Int] { entries.indices.filter { entries[$0].place.app == app } }
 
     public mutating func typed(in app: String) {
-        for index in inApp(app) { entries[index].emptyWhenLeft = false }
-        used(app)
+        for index in inApp(app) { (entries[index].emptyWhenLeft, entries[index].usedSinceDraft) = (false, true) }
     }
 
     public mutating func used(_ app: String) {
-        for index in inApp(app) { entries[index].usedSinceDraft = true }
+        for index in inApp(app) { (entries[index].usedSinceDraft, entries[index].mayBeSentSinceDraft) = (true, true) }
     }
 
     public mutating func draft(for field: AgentField) -> Draft? {
         guard let index = indexToPut(in: field), let text = entries[index].unseen else { return nil }
-        entries[index].usedSinceDraft = false
+        (entries[index].usedSinceDraft, entries[index].mayBeSentSinceDraft) = (false, false)
         return Draft(id: entries[index].id, text: text)
     }
 
@@ -262,7 +264,9 @@ public struct AgentReturns: Sendable {
         if let index = here.first(where: { isTaken(entries[$0], by: field) }) { return checked(index, in: field) }
         guard field.isEmpty, !field.isInUse, let index = here.first(where: { isReady(entries[$0]) }), entries[index].emptyWhenLeft
         else { return nil }
-        return index
+        guard entries[index].refusals > 0, entries[index].mayBeSentSinceDraft else { return index }
+        giveUp(entries.remove(at: index))
+        return nil
     }
 
     private func isReady(_ entry: Entry) -> Bool {
