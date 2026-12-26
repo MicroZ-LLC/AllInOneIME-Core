@@ -29,6 +29,19 @@ struct HostedAccountTokenTests {
         #expect(secrets.read(account) == (signedInAgain ? "v1.second.mac" : nil))
     }
 
+    @Test func aSignInWhoseAccountCantBeReadKeepsTheOldToken() async throws {
+        try APIKeys.save("v1.first.mac", for: .hosted)
+        let http = StubHTTP()
+        http.answers { _, loading in
+            loading.load(StubURLProtocol.Response(status: 200, headers: [:], chunks: [Data(#"{"token": "v1.second.mac"}"#.utf8)]))
+            return true
+        }
+        await #expect(throws: (any Error).self) {
+            try await HostedAccount.signIn(idToken: "an-id-token", baseURL: "https://hosted.test", session: http.session())
+        }
+        #expect(APIKeys.keychain.read(Provider.hosted.rawValue) == "v1.first.mac")
+    }
+
     @Test func aSignInWhileTheOldTokenIsBeingRemovedKeepsItsToken() async throws {
         let kept = APIKeys.keychain
         let account = Provider.hosted.rawValue

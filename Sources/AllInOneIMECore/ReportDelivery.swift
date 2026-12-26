@@ -44,6 +44,16 @@ public enum ReportDelivery {
                                          baseURL: baseURL, session: session)
     }
 
+    public static func deliver(_ report: IssueReport, keepingUnsentIn unsent: UnsentReport, with send: Send) async -> ReportOutcome {
+        let outcome = await outcome(of: report.message, with: send)
+        if outcome == .sent {
+            unsent.drop(report)
+        } else {
+            unsent.keep(report)
+        }
+        return outcome
+    }
+
     public static func outcome(of message: ReportMessage, with send: Send) async -> ReportOutcome {
         do {
             try await send(message)

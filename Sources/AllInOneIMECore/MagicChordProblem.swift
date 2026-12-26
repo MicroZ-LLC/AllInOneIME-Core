@@ -4,12 +4,16 @@ public enum MagicChordProblem: Equatable, Sendable {
     case notAKey, escape, noModifier, twoModifiers, editingKey, shiftTypes, pasteAnywhere, panelKey, menuShortcut, optionTypes, switchesApps, actionKey
 
     public func message(_ chord: KeyShortcut, language: String) -> String {
-        reason(chord, language: language)
+        message(chord, language: language, terms: Platform.current.terms)
     }
 
-    private func reason(_ chord: KeyShortcut, language: String) -> String {
+    public func message(_ chord: KeyShortcut, language: String, terms: PlatformTerms) -> String {
+        reason(chord, language: language, terms: terms)
+    }
+
+    private func reason(_ chord: KeyShortcut, language: String, terms: PlatformTerms) -> String {
         let t = InterfaceWords(language: language)
-        let name = MagicChord.name(chord, language: language)
+        let name = MagicChord.name(chord, language: language, terms: terms)
         switch self {
         case .notAKey:
             return t.tr("要按住一个修饰键再按一个键。", "Hold one modifier and press one key.")

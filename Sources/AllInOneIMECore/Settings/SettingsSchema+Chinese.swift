@@ -3,8 +3,11 @@ import Foundation
 extension SettingsSchema {
     mutating func chineseTyping(_ fields: inout [Field], characters chinese: ChineseCharacters) {
         let store = store
-        add(choice("pinyinScheme", UIText.pinyinSchemeLabel, UIText.pinyinSchemeHelp, value: .string(config.typedPinyin.rawValue),
-                   choices: PinyinScheme.allCases.map { (Choice($0.rawValue, $0.name(in: UIText.language)), nil) }, platforms: [.mac]),
+        add(choice("pinyinScheme", UIText.pinyinSchemeLabel,
+                   platform == .mac ? UIText.pinyinSchemeHelp : tr("全拼（nihao）· 双拼（小鹤：nihc）", "Full pinyin (nihao) · Shuangpin (Xiaohe: nihc)"),
+                   value: .string(config.typedPinyin.rawValue),
+                   choices: PinyinScheme.allCases.map { (Choice($0.rawValue, $0.name(in: UIText.language)), $0.isPinyin ? nil : [.mac]) },
+                   platforms: [.mac, .windows]),
             to: &fields) { value in
             store.setPinyinScheme(PinyinScheme(setting: value.string))
         }

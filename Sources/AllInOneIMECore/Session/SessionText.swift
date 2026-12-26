@@ -21,7 +21,7 @@ public enum SessionText {
         func shown(_ text: String) -> String { CandidateParser.stripControls(text, removing: true) }
         if result.webURL != nil { return (shown(result.name), t.tr("在浏览器中打开", "open in the browser", key: "openRow.inBrowser")) }
         let folder = abbreviatingHome((result.path as NSString).deletingLastPathComponent)
-        var place = terms.isApp(result.path) ? t.tr("应用", "app")
+        var place = terms.isApp(result.path) || result.path == OneAt.windowsSettingsPath ? t.tr("应用", "app")
             : result.isFolder && !folder.hasSuffix("/") ? folder + "/" : folder
         if result.reveals { place += " · " + revealWord(t, terms: terms) }
         return (shown(InterfaceLanguage.isSimplifiedChinese(language) ? result.chineseName ?? result.name : result.name),
@@ -80,6 +80,11 @@ public enum SessionText {
     public static func hasTranslationTarget(for input: String, config: Config) -> Bool {
         let own = config.writtenLanguage(of: input)
         return config.outputLanguages.contains { !$0.isSame(as: own) }
+    }
+
+    public static func noTranslationTarget(_ terms: PlatformTerms) -> String {
+        let (enter, page) = (terms.enter, terms.device == .mac ? tr("常用", "Common") : tr("翻译与改写", "Translate & Rewrite"))
+        return tr("还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
     }
 
     public static func draftHint(_ composer: Composer, config: Config, language: String,
