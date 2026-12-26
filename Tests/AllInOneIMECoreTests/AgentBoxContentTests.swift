@@ -24,6 +24,37 @@ struct AgentBoxContentTests {
         AgentField(app: "com.tinyspeck.slackmacgap", place: nil, text: value, inFront: true)
     }
 
+    final class Element: Sendable {
+        let kind: AgentBoxContent.Kind?
+        let inside: [Element]?
+
+        init(_ kind: AgentBoxContent.Kind?, _ inside: [Element]? = []) { (self.kind, self.inside) = (kind, inside) }
+
+        static func content(_ lines: [Element]?) -> AgentBoxContent? {
+            AgentBoxContent(of: Element(.holder, lines), kind: \.kind, inside: \.inside)
+        }
+    }
+
+    @Test func aBoxIsReadLineByLine() {
+        let lines = [Element(.holder, [Element(.text("ok ")), Element(.image)]), Element(.holder)]
+        #expect(Element.content(lines) == AgentBoxContent(parts: [.holder([.text("ok "), .image]), .holder([])]))
+        #expect(Element.content([]) == AgentBoxContent(parts: []))
+    }
+
+    static let halfRead: [[Element]?] = [
+        nil,
+        [Element(.holder), Element(.holder, nil)],
+        [Element(.holder, [Element(nil)])],
+        [Element(.text("ok"), nil), Element(nil)],
+        (0...AgentBoxContent.mostParts).map { _ in Element(.holder) },
+        [Element(.holder, (0..<AgentBoxContent.mostParts).map { _ in Element(.image) })],
+    ]
+
+    @Test(arguments: halfRead)
+    func aBoxThatCouldNotBeReadWhollyIsNotTold(lines: [Element]?) {
+        #expect(Element.content(lines) == nil, "a draft that wasn't read would be taken for an empty box")
+    }
+
     static let ends: [([Part], Int?)] = [
         ([.holder([.text("one")]), .holder([.text("two")]), .holder([.text("three")])], 11),
         ([.holder([.text("one")]), .holder([.text("two")]), .holder([]), .holder([.text("three")])], 12),
@@ -102,7 +133,13 @@ struct AgentBoxContentTests {
         ("I \n it", "I \n it", "I 👍 it", false),
         ("Done \n\n", "Done **", "Done 👍", false),
         ("• \n done\n• \n failed", "• * done\n• * failed", "- ✅ done\n- ❌ failed", true),
-        ("\n done", "* done", "- ✅ done", false),
+        ("\n done", "* done", "- ✅ done", true),
+        ("Done \n", "Done *", "1. Done 👍", true),
+        ("2. Done \n", "2. Done *", "1. Done 👍", false),
+        ("one \n\ntwo \n", "one *\ntwo *", "1. one 👍\n2. two 👎", true),
+        ("1. \n\n Done", "1. * Done", "👍 1. Done", false),
+        ("• \n", "• *", "- ✅", true),
+        ("▪ done", "▪ done", "- done", true),
         ("\u{FFFC}", "*", "👍", true),
         ("\n\n", "**", "👍", false),
         ("\n", "", "👍", false),

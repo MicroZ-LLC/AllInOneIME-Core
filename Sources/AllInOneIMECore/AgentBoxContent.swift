@@ -15,26 +15,52 @@ public struct AgentBoxContent: Equatable, Sendable {
         var shown: String {
             switch self {
             case let .text(text): return text
-            case .image: return AgentBoxContent.image
+            case .image: return String(AgentBoxContent.image)
             case let .holder(parts): return parts.map(\.shown).joined()
             }
         }
     }
 
-    public static let mostParts = 1000
-    static let image = "\u{FFFC}"
+    public enum Kind: Equatable, Sendable { case text(String), image, holder }
+
+    static let mostParts = 1000
+    static let image: Character = "\u{FFFC}"
     private static let lineThatIsOneParagraph = "\u{2028}"
 
     public let parts: [Part]
 
-    public init(parts: [Part]) { self.parts = parts }
+    init(parts: [Part]) { self.parts = parts }
+
+    public init?<Element>(of box: Element, kind: (Element) -> Kind?, inside: (Element) -> [Element]?) {
+        var left = Self.mostParts
+        guard let parts = Self.parts(of: box, left: &left, kind: kind, inside: inside) else { return nil }
+        self.init(parts: parts)
+    }
+
+    private static func parts<Element>(of holder: Element, left: inout Int, kind: (Element) -> Kind?,
+                                       inside: (Element) -> [Element]?) -> [Part]? {
+        guard let elements = inside(holder), elements.count <= left else { return nil }
+        left -= elements.count
+        var parts: [Part] = []
+        for element in elements {
+            switch kind(element) {
+            case nil: return nil
+            case let .text(text): parts.append(.text(text))
+            case .image: parts.append(.image)
+            case .holder:
+                guard let held = Self.parts(of: element, left: &left, kind: kind, inside: inside) else { return nil }
+                parts.append(.holder(held))
+            }
+        }
+        return parts
+    }
 
     public var end: Int? { parts.isEmpty ? nil : Part.holder(parts).caretStops }
 
     public func told(_ value: String) -> String {
         let lines = parts.map(\.shown).joined(separator: "\n")
         if Self.showsNoWords(value), !AgentField.isEmpty(lines) { return lines }
-        let images = lines.filter { String($0) == Self.image }
+        let images = lines.filter { $0 == Self.image }
         guard !images.isEmpty else { return value }
         return lines.filter(Self.isLetter) == value.filter(Self.isLetter) ? lines : value + images
     }
@@ -48,37 +74,11 @@ public struct AgentBoxContent: Equatable, Sendable {
         return lines.last.map(isShownAsImage) == true ? lines + " " : lines
     }
 
-    private struct Image {
-        let line: Int
-        let lettersBefore: Int
-        let image: String
-    }
-
-    private static func images(in text: String) -> [Image] {
-        var (images, letters): ([Image], Int) = ([], 0)
-        let lines = text.split(whereSeparator: \.isNewline).filter { !showsNoWords(String($0)) }
-        for (line, words) in lines.enumerated() {
-            for character in words {
-                if isLetter(character) { letters += 1 }
-                guard isShownAsImage(character) else { continue }
-                images.append(Image(line: line, lettersBefore: letters, image: AgentField.visible(String(character))))
-            }
-        }
-        return images
-    }
-
-    static func hasImages(of written: String, in shown: String) -> Bool {
-        let (ours, there) = (images(in: written), images(in: shown))
-        return there.count == ours.count && zip(there, ours).allSatisfy { seen, own in
-            (seen.line, seen.lettersBefore) == (own.line, own.lettersBefore) && (seen.image == image || seen.image == own.image)
-        }
-    }
-
     private static func isLetter(_ character: Character) -> Bool {
         !character.isWhitespace && !isShownAsImage(character) && !AgentField.isEmpty(String(character))
     }
 
     static func isShownAsImage(_ character: Character) -> Bool {
-        String(character) == image || character.unicodeScalars.contains { $0.properties.isEmoji && !$0.isASCII || $0 == "\u{20E3}" }
+        character == image || !AgentBoxLine.bullets.contains(character) && character.unicodeScalars.contains { $0.properties.isEmoji && !$0.isASCII || $0 == "\u{20E3}" }
     }
 }

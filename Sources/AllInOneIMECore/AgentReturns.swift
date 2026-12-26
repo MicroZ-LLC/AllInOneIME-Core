@@ -87,33 +87,9 @@ public struct AgentField: Equatable, Sendable {
     var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
     public func holds(_ result: String) -> Bool {
-        guard !secure, let text, !isEmpty, AgentBoxContent.hasImages(of: result, in: text) else { return false }
-        let (there, ours) = (Self.lines(text), Self.lines(result))
-        return there.count == ours.count && zip(there, ours).allSatisfy { $0.isSame(as: $1) }
-    }
-
-    private struct Line {
-        var number: Substring?
-        var words: [Substring]
-
-        init(_ line: Substring) {
-            let line = line.drop(while: \.isWhitespace)
-            let digits = line.prefix(while: \.isNumber)
-            let mark = digits.isEmpty ? line.prefix { "-*•◦▪".contains($0) } : line.dropFirst(digits.count).prefix { ".)".contains($0) }
-            let rest = line.dropFirst(digits.count + mark.count)
-            let listed = mark.count == 1 && rest.first?.isWhitespace == true ? rest.split(whereSeparator: \.isWhitespace) : []
-            number = listed.isEmpty || digits.isEmpty ? nil : digits
-            words = listed.isEmpty ? line.split(whereSeparator: \.isWhitespace) : listed
-        }
-
-        func isSame(as other: Line) -> Bool {
-            words == other.words && (number == nil || other.number == nil || number == other.number)
-        }
-    }
-
-    private static func lines(_ text: String) -> [Line] {
-        String(visible(text).map { AgentBoxContent.isShownAsImage($0) ? " " : $0 }).split(whereSeparator: \.isNewline).map(Line.init)
-            .filter { !$0.words.isEmpty }
+        guard !secure, let text, !isEmpty else { return false }
+        let (there, ours) = (AgentBoxLine.lines(of: text), AgentBoxLine.lines(of: result))
+        return there.count == ours.count && zip(there, ours).allSatisfy { $0.shows($1) }
     }
 
     static func visible(_ text: String) -> String {
