@@ -217,12 +217,17 @@ public struct AgentReturns: Sendable {
     }
 
     private mutating func isNoLongerFree(_ field: AgentField) {
-        for index in inPane(field) { entries[index].emptyWhenLeft = false }
+        for index in mayBe(field) { entries[index].emptyWhenLeft = false }
+    }
+
+    private func mayBe(_ field: AgentField) -> [Int] {
+        guard !field.tellsItsConversation else { return inPane(field) }
+        let isOnlyOpening = field.isEmpty && !field.justTyped && !field.composing
+        return inApp(field.app).filter { !isOnlyOpening || entries[$0].place.place.label == field.place?.label }
     }
 
     public mutating func left(_ field: AgentField) {
-        guard !field.isEmpty else { return }
-        for index in field.tellsItsConversation ? inPane(field) : inApp(field.app) { entries[index].emptyWhenLeft = false }
+        if !field.isEmpty { isNoLongerFree(field) }
     }
 
     private func inPane(_ field: AgentField) -> [Int] { inPane(field.pane, of: field.app) }
@@ -249,7 +254,7 @@ public struct AgentReturns: Sendable {
 
     private mutating func indexToPut(in field: AgentField) -> Int? {
         if field.inFront { sawInFront(field) } else if field.justOpened { isNoLongerFree(field) }
-        if field.text != nil, !field.inFront || !field.tellsItsConversation { left(field) }
+        if field.inFront ? !field.tellsItsConversation : field.text != nil { left(field) }
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)
         if let index = here.first(where: { isTaken(entries[$0], by: field) }) { return checked(index, in: field) }

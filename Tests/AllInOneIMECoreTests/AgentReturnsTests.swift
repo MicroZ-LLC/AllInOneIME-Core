@@ -481,6 +481,22 @@ struct AgentReturnsTests {
         #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
     }
 
+    @Test func aBoxInFrontThatCannotBeToldTakesThePermissionBackUnlessItIsQuietAndEmpty() throws {
+        let inUse: [(inout AgentField) -> Void] = [{ $0.justTyped = true }, { $0.composing = true }, { $0.justOpened = true }, { $0.text = nil }]
+        for use in inUse {
+            let returns = try Self.finished()
+            var untold = AgentField(app: Self.slack, place: Self.ann, text: "", inFront: true)
+            use(&untold)
+            #expect(returns.draft(for: untold) == nil)
+            returns.state.left(Self.field(""))
+            #expect(returns.draft(for: Self.field("")) == nil, "both empty reads may be older than the user's words")
+            #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
+        }
+        let quiet = try Self.finished()
+        #expect(quiet.draft(for: AgentField(app: Self.slack, place: Self.ann, text: "", inFront: true)) == nil)
+        #expect(quiet.draft(for: Self.field("")) == Self.reply)
+    }
+
     @Test(arguments: [(true, false), (false, true), (true, true)])
     func aBoxInUseGetsNothingNorASecondTry(justUsed: Bool, justTyped: Bool) throws {
         for returns in [try Self.finished(), try Self.unseen()] {
