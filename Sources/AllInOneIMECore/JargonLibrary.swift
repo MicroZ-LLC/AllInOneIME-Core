@@ -24,8 +24,8 @@ public enum JargonLibrary {
     public static var template: String {
         let header = tr("# AllInOneIME 黑话库：每行一个词，后面可以加解释，用「：」「=」或 Tab 隔开。# 开头的行会被忽略。",
                         "# AllInOneIME jargon list: one term per line, optionally followed by its meaning after \":\", \"=\" or Tab. Lines starting with # are ignored.")
-        let instruction = UIText.triggered(tr("# @improve 的提示词里提到「黑话」时，模型会优先用这里的词。",
-                                              "# When @improve's prompt mentions jargon, the model prefers the terms in this list."))
+        let instruction = UIText.triggered(tr("# @improve 用默认提示词，或提示词里提到「黑话」时，这里的词会发给 AI，模型会优先用它们。",
+                                              "# These terms go to the AI with @improve's default prompt, or with one that mentions jargon; the model prefers them."))
         let heading = tr("# 例：", "# Examples:")
         let first = tr("# bandwidth：精力、时间", "# bandwidth: time and energy")
         let second = tr("# 抓手：着力点", "# low-hanging fruit: the easy wins")

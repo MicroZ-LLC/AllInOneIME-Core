@@ -3489,49 +3489,49 @@
         }
       }
     },
-    "# When @improve's prompt mentions jargon, the model prefers the terms in this list." : {
-      "comment" : "# @improve 的提示词里提到「黑话」时，模型会优先用这里的词。",
+    "# These terms go to the AI with @improve's default prompt, or with one that mentions jargon; the model prefers them." : {
+      "comment" : "# @improve 用默认提示词，或提示词里提到「黑话」时，这里的词会发给 AI，模型会优先用它们。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# Wenn der Prompt von @improve Jargon erwähnt, verwendet das Modell bevorzugt die Begriffe dieser Liste."
+            "value" : "# Diese Begriffe gehen mit dem Standard-Prompt von @improve an die KI, oder mit einem, der Jargon erwähnt; das Modell bevorzugt sie."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# Cuando el prompt de @improve menciona jerga, el modelo prefiere los términos de esta lista."
+            "value" : "# Estos términos se envían a la IA con el prompt predeterminado de @improve, o con uno que mencione jerga; el modelo los prefiere."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# Quand le prompt de @improve mentionne du jargon, le modèle privilégie les termes de cette liste."
+            "value" : "# Ces termes sont envoyés à l’IA avec le prompt par défaut de @improve, ou avec un prompt qui mentionne du jargon ; le modèle les privilégie."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# @improve のプロンプトが業界用語に触れるとき、モデルはこのリストの用語を優先して使います。"
+            "value" : "# これらの用語は、@improve のプロンプトが既定のとき、または業界用語に触れるときに AI に送られ、モデルが優先して使います。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# @improve의 프롬프트가 전문 용어를 언급하면 모델이 이 목록의 용어를 우선해서 씁니다."
+            "value" : "# 이 용어들은 @improve의 기본 프롬프트나 전문 용어를 언급하는 프롬프트와 함께 AI로 전송되며, 모델이 우선해서 씁니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# Quando o prompt do @improve menciona jargão, o modelo prefere os termos desta lista."
+            "value" : "# Estes termos vão para a IA com o prompt padrão do @improve, ou com um que mencione jargão; o modelo dá preferência a eles."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "# @improve 的提示詞裡提到「黑話」時，模型會優先用這裡的詞。"
+            "value" : "# @improve 用預設提示詞，或提示詞裡提到「黑話」時，這裡的詞會傳給 AI，模型會優先用它們。"
           }
         }
       }
@@ -19993,6 +19993,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連線到 %@"
+          }
+        }
+      }
+    },
+    "Can't read the selected text: allow AllInOneIME in System Settings → Privacy & Security → Accessibility" : {
+      "comment" : "读不到选中的文字：请在系统设置 → 隐私与安全性 → 辅助功能里允许 AllInOneIME",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der markierte Text lässt sich nicht lesen: Erlaube AllInOneIME in Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el texto seleccionado: permite AllInOneIME en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le texte sélectionné : autorisez AllInOneIME dans Réglages Système → Confidentialité et sécurité → Accessibilité"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したテキストを読み取れません：システム設定 → プライバシーとセキュリティ → アクセシビリティでAllInOneIMEを許可してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 텍스트를 읽을 수 없습니다: 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 AllInOneIME를 허용하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler o texto selecionado: permita o AllInOneIME em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀不到選取的文字：請在系統設定 → 隱私權與安全性 → 輔助使用裡允許 AllInOneIME"
           }
         }
       }
@@ -64018,6 +64065,53 @@
         }
       }
     },
+    "The connection was lost before the answer finished: try again" : {
+      "comment" : "连接中断，结果没有收完：请再试一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verbindung brach ab, bevor die Antwort fertig war: Versuch es noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión antes de que terminara la respuesta: inténtalo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été perdue avant la fin de la réponse : réessayez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答が終わる前に接続が切れました：もう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답변이 끝나기 전에 연결이 끊어졌습니다: 다시 시도하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conexão caiu antes de a resposta terminar: tente de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷，結果沒有收完：請再試一次"
+          }
+        }
+      }
+    },
     "The connection works" : {
       "comment" : "连接正常",
       "localizations" : {
@@ -67752,49 +67846,49 @@
         }
       }
     },
-    "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning." : {
-      "comment" : "@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
+    "Your terms for @improve, sent to the AI with its default prompt or one that asks for jargon: a text file, one term per line, optionally with its meaning." : {
+      "comment" : "@improve 用的词表，用默认提示词或提示词要黑话时会发给 AI：文本文件，每行一个词，可以加解释。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Begriffe, die @improve verwendet, wenn sein Prompt Jargon verlangt: eine Textdatei, ein Begriff pro Zeile, optional mit Bedeutung."
+            "value" : "Deine Begriffe für @improve, die mit dem Standard-Prompt oder einem, der Jargon verlangt, an die KI gehen: eine Textdatei, ein Begriff pro Zeile, optional mit Bedeutung."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los términos que usa @improve cuando su prompt pide jerga: un archivo de texto, un término por línea, con su significado si quieres."
+            "value" : "Tus términos para @improve, que se envían a la IA con su prompt predeterminado o con uno que pida jerga: un archivo de texto, un término por línea, con su significado si quieres."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les termes qu’utilise @improve quand son prompt demande du jargon : un fichier texte, un terme par ligne, éventuellement avec son sens."
+            "value" : "Vos termes pour @improve, envoyés à l’IA avec son prompt par défaut ou un prompt qui demande du jargon : un fichier texte, un terme par ligne, éventuellement avec son sens."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@improve のプロンプトが業界用語を求めるときに使う用語：テキストファイル、1 行に 1 語、意味を添えても構いません。"
+            "value" : "@improve で使う用語。既定のプロンプトか、業界用語を求めるプロンプトのときに AI に送られます：テキストファイル、1 行に 1 語、意味を添えても構いません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@improve의 프롬프트가 전문 용어를 요청할 때 쓰는 용어: 텍스트 파일, 한 줄에 하나, 뜻을 덧붙여도 됩니다."
+            "value" : "@improve에 쓰는 용어로, 기본 프롬프트나 전문 용어를 요청하는 프롬프트와 함께 AI로 전송됩니다: 텍스트 파일, 한 줄에 하나, 뜻을 덧붙여도 됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os termos que o @improve usa quando o prompt pede jargão: um arquivo de texto, um termo por linha, com o significado se quiser."
+            "value" : "Os seus termos para o @improve, enviados à IA com o prompt padrão ou com um que peça jargão: um arquivo de texto, um termo por linha, com o significado se quiser."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@improve 的提示詞要黑話時用的詞表：文字檔，每行一個詞，可以加解釋。"
+            "value" : "@improve 用的詞表，用預設提示詞或提示詞要黑話時會傳給 AI：文字檔，每行一個詞，可以加解釋。"
           }
         }
       }

@@ -887,8 +887,8 @@ public final class InputSession {
             perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
         case let .voiceSilence(id): voiceSilenceElapsed(id)
         case let .voiceLimit(id): voiceLimitReached(id)
-        case let .autocomplete(token):
-            autocompletePaused(token)
+        case let .autocomplete(token): autocompletePaused(token)
+        case let .autocompleteKeys(watch): autocompleteLookForKeys(watch)
         case let .suggestions(timer):
             suggestionsTimer(timer)
         case let .autoLanguage(token):
