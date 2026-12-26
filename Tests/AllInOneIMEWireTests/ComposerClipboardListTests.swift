@@ -83,7 +83,7 @@ struct ComposerClipboardListTests {
     }
 
     @Test(arguments: ["stays", "left", "another field", "password"])
-    func aKeptImageIsPastedOnlyWhereItWasChosen(focus: String) {
+    func aKeptImageIsPastedOnlyWhereItWasChosen(focus: String) throws {
         let app = ClipboardApp()
         #expect(app.open())
         app.session.choose(row: 2)
@@ -94,8 +94,22 @@ struct ComposerClipboardListTests {
         case "password": app.outputsOf { $0.focus(serial: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", secure: true, scopes: [0], layout: "00000409")) }
         default: break
         }
-        app.session.pasteImageNow()
+        app.session.pasteImageNow(try #require(app.host.imagePastes.last))
         #expect(app.host.pastesPressed == (focus == "stays" ? 1 : 0))
+    }
+
+    @Test func ofTwoImagesChosenInTwoFieldsOnlyTheSecondIsPasted() throws {
+        let app = ClipboardApp()
+        #expect(app.open())
+        app.session.choose(row: 2)
+        app.outputsOf { $0.focus(serial: 2, field: nil) }
+        #expect(app.open())
+        app.session.choose(row: 2)
+        try #require(app.host.imagePastes.count == 2)
+        app.session.pasteImageNow(app.host.imagePastes[0])
+        #expect(app.host.pastesPressed == 0)
+        app.session.pasteImageNow(app.host.imagePastes[1])
+        #expect(app.host.pastesPressed == 1)
     }
 
     @Test func aFieldThatWasLeftLeavesNoneOfItsTextBehind() {
@@ -137,11 +151,11 @@ struct ComposerClipboardListTests {
     }
 
     @Test(arguments: [false, true])
-    func thePasteKeyPressedForTheAppDoesNotOpenTheListAgain(forAnImage: Bool) {
+    func thePasteKeyPressedForTheAppDoesNotOpenTheListAgain(forAnImage: Bool) throws {
         let app = ClipboardApp()
         #expect(app.open())
         app.session.choose(row: forAnImage ? 2 : 0)
-        if forAnImage { app.session.pasteImageNow() }
+        if forAnImage { app.session.pasteImageNow(try #require(app.host.imagePastes.last)) }
         #expect(app.host.pastesPressed == 1 && !app.controlV() && app.host.asked.count == 1 && !app.session.clipboardShown)
         #expect(app.controlV() && app.host.asked.count == 2, "the next one is the person's")
     }

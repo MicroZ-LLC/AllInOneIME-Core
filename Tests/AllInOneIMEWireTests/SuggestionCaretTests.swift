@@ -60,6 +60,19 @@ struct SuggestionCaretTests {
         return app
     }
 
+    @Test(arguments: [false, true])
+    func aReadAnsweredAfterTheFieldWasLeftIsDropped(backAgain: Bool) throws {
+        let app = try WireAutocompleteApp()
+        app.answersReads = false
+        try app.type("3+5=")
+        app.pass(0.1)
+        let read = try #require(app.reads.last)
+        try app.send(.blur(sid: 1))
+        if backAgain { try app.focus() }
+        try app.applied(read, WireContext(sel: [4, 4], before: "3+5=", after: ""))
+        #expect(app.host.session?.context == nil && app.ghost == nil)
+    }
+
     @Test(arguments: ["stays", "other text", "the same text further on"])
     func anAnswerThatComesAfterTheCaretMovedIsShownOnlyWhereItWasAskedFor(caret: String) async throws {
         var platform = Platform.current

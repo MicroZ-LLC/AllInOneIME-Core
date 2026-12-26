@@ -13,6 +13,7 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     private(set) var asked: [Int] = []
     private(set) var pastesPressed = 0
     private(set) var images: [String] = []
+    private(set) var imagePastes: [Int] = []
     private(set) var imagesForCommand: [(id: String, paste: Int)] = []
     private(set) var fieldsLeft = 0
     private(set) var panelShown = false
@@ -24,7 +25,11 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     func fieldLeft(in session: ComposerSession) { fieldsLeft += 1 }
     func readClipboardList(id: Int, in session: ComposerSession) { asked.append(id) }
     func clipboardVersion() -> UInt32? { version }
-    func pasteImage(id: String, in session: ComposerSession) { images.append(id) }
+    func pasteImage(id: String, paste: Int, in session: ComposerSession) {
+        images.append(id)
+        imagePastes.append(paste)
+    }
+
     func readKeptImage(id: String, paste: Int, in session: ComposerSession) { imagesForCommand.append((id, paste)) }
     func runsWhatIsTyped(_ session: ComposerSession) -> Bool { runsText }
     func usesSelection(_ session: ComposerSession) -> Bool { readsSelection }

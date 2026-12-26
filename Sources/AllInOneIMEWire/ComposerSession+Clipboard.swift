@@ -25,9 +25,9 @@ extension ComposerSession {
         }
     }
 
-    public func pasteImageNow() {
+    public func pasteImageNow(_ paste: Int) {
         whenAlive { [self] in
-            guard isFocused, focusSerial == imageFocus, !field.secure else { return }
+            guard isFocused, imagePaste == (paste, focusSerial), !field.secure else { return }
             _ = pastesItself()
         }
     }
@@ -133,8 +133,8 @@ extension ComposerSession {
 
     private func clipboardPutImage(_ id: String, from origin: Origin) -> [Output] {
         guard clipboardGoesInCommand, let effects = composer.pasteAnywhere(nil) else {
-            imageFocus = focusSerial
-            host.pasteImage(id: id, in: self)
+            imagePaste = (imagePaste.number + 1, focusSerial)
+            host.pasteImage(id: id, paste: imagePaste.number, in: self)
             return []
         }
         return effects.flatMap { effect -> [Output] in

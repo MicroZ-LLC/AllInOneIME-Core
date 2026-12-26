@@ -23,7 +23,7 @@ public final class ComposerSession: @unchecked Sendable {
     var clipboardNow: String?
     var clipboardAsked: (id: Int, version: UInt32?)?
     var clipboardVersion: UInt32?
-    var imageFocus: UInt32?
+    var imagePaste: (number: Int, focus: UInt32) = (0, 0)
     var pastePassesUntil: TimeInterval = 0
 
     public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?
@@ -73,6 +73,7 @@ public final class ComposerSession: @unchecked Sendable {
             }
             if isFocused { host.fieldChanged(in: self) }
         }
+        if serial != focusSerial { context = nil }
         focusSerial = serial
         if !isFocused {
             isFocused = true
@@ -111,7 +112,8 @@ public final class ComposerSession: @unchecked Sendable {
         return clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
     }
 
-    func applied(context: WireContext?, read: UInt32? = nil) {
+    func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
+        guard isFocused, focus == focusSerial else { return }
         if let context { self.context = context }
         if let read { autocompleteRead(context, answering: read) }
     }

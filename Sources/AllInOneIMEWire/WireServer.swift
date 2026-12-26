@@ -310,7 +310,7 @@ public final class WireServer: @unchecked Sendable {
             guard let sent else { return [] }
             if !ok { environment.log("connection \(connection.id): apply \(re) refused: \((reason ?? "-").prefix(16))") }
             guard let session = connection.sessions[sent.sid]?.session else { return [] }
-            session.applied(context: ctx, read: sent.read ? re : nil)
+            session.applied(context: ctx, focus: sent.focus, read: sent.read ? re : nil)
             if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
                let held = connection.held.removeValue(forKey: sent.sid) {
                 send(held, for: session, on: connection)
@@ -482,7 +482,7 @@ public final class WireServer: @unchecked Sendable {
         guard connection.isOpen else { return nil }
         let frame = connection.frame(.apply(sid: session.sid, focus: session.focusSerial, outputs: outputs))
         guard let data = encode(frame) else { return nil }
-        connection.unacked[frame.id] = (session.sid, data.count, outputs.isEmpty)
+        connection.unacked[frame.id] = (session.sid, data.count, outputs.isEmpty, session.focusSerial)
         connection.unackedBytes += data.count
         guard connection.unacked.count <= configuration.unackedFrames, connection.unackedBytes <= configuration.unackedBytes else {
             environment.log("connection \(connection.id): \(connection.unacked.count) pushes unacknowledged: dropped")
@@ -644,7 +644,7 @@ final class Connection: @unchecked Sendable {
     var sessions: [UInt32: SessionRecord] = [:]
     var focused: UInt32?
     var keyTimes: [Double] = []
-    var unacked: [UInt32: (sid: UInt32, bytes: Int, read: Bool)] = [:]
+    var unacked: [UInt32: (sid: UInt32, bytes: Int, read: Bool, focus: UInt32)] = [:]
     var unackedBytes = 0
     var held: [UInt32: [Output]] = [:]
     private var lastID: UInt32 = 0

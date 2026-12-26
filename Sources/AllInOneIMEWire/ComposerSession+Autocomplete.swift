@@ -47,7 +47,7 @@ extension ComposerSession {
     func autocompleteLeft() -> [Output] {
         guard let line = suggesting.line else { return [] }
         suggesting.turn += 1
-        suggesting.reading = nil
+        (suggesting.reading, suggesting.asked) = (nil, nil)
         return autocompleteActions(line.leave())
     }
 
