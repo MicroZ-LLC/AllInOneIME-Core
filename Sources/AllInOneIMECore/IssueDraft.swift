@@ -38,8 +38,11 @@ public enum IssueDraft {
 
     private static func undescribed(stepsIn body: String, onto report: IssueReport) -> IssueReport? {
         guard let heading = body.range(of: stepsHeading) else { return nil }
-        let rest = body[heading.upperBound...]
-        let steps = rest[..<(rest.range(of: "\n#")?.lowerBound ?? rest.endIndex)].trimmingCharacters(in: .whitespacesAndNewlines)
+        let steps = body[heading.upperBound...].split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .prefix { $0.range(of: "^[0-9]+[.)] ", options: .regularExpression) != nil }
+            .joined(separator: "\n")
         guard !steps.isEmpty else { return nil }
         var written = report
         written.written = "### What happened\n\nThe reporter didn't say what went wrong.\n\n### The last steps before the report\n\n" + steps

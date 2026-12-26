@@ -79,6 +79,14 @@ struct CommandListFaultsTests {
         #expect(IssueDraft.written("Title: Crash\n\n### What happened\n\nIt crashed.", onto: empty) == nil, "the facts alone")
     }
 
+    @Test(arguments: ["**What you expected**", "  ### What you expected", "What you expected:", "- The panel should close"])
+    func onlyTheNumberedStepsAreKeptOfAReportWithNothingWritten(next: String) throws {
+        let empty = IssueDraft.template(sentence: "", context: IssueDraft.Context(), diagnostics: IssueDraftTests().diagnostics)
+        let answer = "Title: x\n\n### What happened\n\nIt hung.\n\n### Steps to reproduce\n\n1. Type pinyin.\n\n2. Press ⏎.\n\n\(next)\n\nIt closes."
+        let body = try #require(IssueDraft.written(answer, onto: empty)?.written)
+        #expect(body.hasSuffix("1. Type pinyin.\n2. Press ⏎."), "\(body)")
+    }
+
     @Test func whileTheReportIsWrittenThePanelNamesNoProblemEither() async {
         await withInterfaceLanguage("en") {
             let composer = Composer(engine: FakeEngine(), actionKey: .enter)
