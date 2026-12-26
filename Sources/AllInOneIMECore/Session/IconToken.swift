@@ -187,6 +187,8 @@ extension IconToken {
         return IconToken(glyph, color: Color.named(custom.color) ?? fallback)
     }
 
+    public static let cutShort = IconToken(.symbol("xmark", fallback: .needsYou), color: .red)
+
     public static func progress(_ progress: AgentSession.Progress) -> IconToken {
         switch progress {
         case .done: return IconToken(.done, color: .green)

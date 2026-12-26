@@ -160,6 +160,11 @@ extension Composer {
         replyState.ahead.picked = nil
     }
 
+    private func turnOneAtPage(by pages: Int) -> [Effect] {
+        moveOneAtHighlight(by: pages * Self.oneAtRowsShown, wraps: false)
+        return [.showPanel]
+    }
+
     func handleOneAtKey(_ event: KeyEvent, composing: Bool) -> Response? {
         guard oneAt != nil else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock)
@@ -178,6 +183,8 @@ extension Composer {
             guard plain else { return nil }
             moveOneAtHighlight(by: event.key == .arrow(.up) ? -1 : 1)
             return .consumed([.showPanel])
+        case .pageUp where plain, .pageDown where plain:
+            return .consumed(turnOneAtPage(by: event.key == .pageUp ? -1 : 1))
         case .escape:
             if selection != nil { return .consumed(finish(committing: "", selection: .kept)) }
             if oneAtStatsHighlighted { return .consumed(finish(committing: "")) }

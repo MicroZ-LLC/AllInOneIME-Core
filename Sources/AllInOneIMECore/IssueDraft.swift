@@ -26,7 +26,7 @@ public enum IssueDraft {
 
     public static func written(_ answer: String, onto report: IssueReport) -> IssueReport? {
         let parsed = parse(answer)
-        guard !parsed.body.isEmpty else { return nil }
+        guard !parsed.body.isEmpty, !report.sentence.isEmpty else { return nil }
         var written = report
         written.title = String(IssueReport.oneLine(parsed.title.isEmpty ? report.title : parsed.title).prefix(maxTitleLength))
         written.written = parsed.body
@@ -144,6 +144,10 @@ public enum IssueDraft {
     public static func preview(_ answer: String, lines limit: Int = 3) -> (title: String, lines: [String]) {
         let parsed = parse(answer)
         return (IssueReport.oneLine(parsed.title), firstLines(of: parsed.body, limit: limit))
+    }
+
+    public static func preview(_ answer: String, onto report: IssueReport) -> (title: String, lines: [String]) {
+        report.sentence.isEmpty ? ("", []) : preview(answer)
     }
 
     public static func firstLines(of body: String, limit: Int = 3) -> [String] {
