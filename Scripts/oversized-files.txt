@@ -20,7 +20,7 @@
 785 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
 1137 Sources/AllInOneIMECore/Session/InputSession.swift
 432 Sources/AllInOneIMECore/Session/PanelPresenter.swift
-459 Sources/AllInOneIMECore/Session/SessionTasks.swift
+453 Sources/AllInOneIMECore/Session/SessionTasks.swift
 686 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 697 Sources/AllInOneIMECore/Settings/SettingsService.swift
 415 Sources/AllInOneIMECore/Settings/SettingsStore.swift

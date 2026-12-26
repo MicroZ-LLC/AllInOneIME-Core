@@ -182,13 +182,15 @@ public struct AgentTaskRow: Equatable, Sendable, Identifiable {
     public var progress: AgentSession.Progress
     public var started: Date?
     public var reply: String?
+    public var returns: AgentTaskReturn?
 
-    public init(id: String, title: String, progress: AgentSession.Progress, started: Date?, reply: String?) {
+    public init(id: String, title: String, progress: AgentSession.Progress, started: Date?, reply: String?, returns: AgentTaskReturn? = nil) {
         self.id = id
         self.title = title
         self.progress = progress
         self.started = started
         self.reply = reply
+        self.returns = returns
     }
 }
 
@@ -216,11 +218,12 @@ public enum AgentTaskList {
     }
 
     public static func rows(_ sessions: [AgentSession], replies: [String: String],
-                            prompt: (String) -> String? = { _ in nil }) -> [AgentTaskRow] {
-        newest(sessions).map { session in
+                            prompt: (String) -> String? = { _ in nil },
+                            returns: (String) -> AgentTaskReturn? = { _ in nil }) -> [AgentTaskRow] {
+        returningFirst(newest(sessions)) { returns($0.shortID) }.map { session in
             let title = [session.name, prompt(session.shortID)].lazy.compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
             return AgentTaskRow(id: session.shortID, title: title ?? session.shortID, progress: session.progress,
-                                started: started(session), reply: replies[session.sessionId])
+                                started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
         }
     }
 

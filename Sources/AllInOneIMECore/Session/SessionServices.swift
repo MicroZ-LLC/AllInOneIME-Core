@@ -66,6 +66,7 @@ public struct SessionServices {
     public var showInAgentReply: @Sendable (_ id: String, _ hidden: Redaction) -> Void = { _, _ in }
     public var listAgents: @Sendable () async throws -> [(session: AgentSession, reply: String?)] = { [] }
     public var lastAgents: () -> [(session: AgentSession, reply: String?)]? = { nil }
+    public var agentReturns: () -> [String: AgentTaskReturn] = { [:] }
     public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
         CommandRunner.run(command, input: input)
     }

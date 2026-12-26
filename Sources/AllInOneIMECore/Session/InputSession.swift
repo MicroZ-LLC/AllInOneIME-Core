@@ -806,9 +806,9 @@ public final class InputSession {
                 emit(.openSettings(place))
             case let .listAgents(id):
                 if let last = services.lastAgents(), !last.isEmpty {
-                    perform(composer.receiveSearch(SessionTasks.agentRows(last), id: id, ahead: true))
+                    perform(composer.receiveSearch(SessionTasks.agentRows(last, returns: services.agentReturns()), id: id, ahead: true))
                 }
-                tasks.listAgents(id: id, with: services.listAgents)
+                tasks.listAgents(id: id, returns: services.agentReturns(), with: services.listAgents)
             case let .runInTerminal(prompt):
                 runAgent(prompt, inBackground: false)
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)

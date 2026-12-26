@@ -144,8 +144,8 @@ public struct PanelPresenter {
                     return Row(label: choice.label, text: SessionText.preview(choice.text),
                                comment: choice.detail.map { SessionText.preview($0) } ?? "", kind: .candidate, pickable: item.valid)
                 case let .file(path) where path.hasPrefix(SearchResult.agentPrefix):
-                    let reply = composer.searchResults.first { $0.path == path }?.detail ?? ""
-                    let preview = reply.replacingOccurrences(of: "\n", with: " ")
+                    let task = composer.searchResults.first { $0.path == path }
+                    let preview = (task?.note ?? task?.detail ?? "").replacingOccurrences(of: "\n", with: " ")
                     let marks: [(String, AgentSession.Progress)] = [("✓ ", .done), ("⚠︎ ", .needsYou), ("… ", .working)]
                     let state = marks.first { choice.text.hasPrefix($0.0) }
                     return Row(label: choice.label, text: state.map { String(choice.text.dropFirst($0.0.count)) } ?? choice.text,

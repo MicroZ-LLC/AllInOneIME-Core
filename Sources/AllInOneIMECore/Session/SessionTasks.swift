@@ -308,24 +308,17 @@ public final class SessionTasks {
         }
     }
 
-    public func listAgents(id: Int, with list: @escaping @Sendable () async throws -> [(session: AgentSession, reply: String?)]) {
+    public func listAgents(id: Int, returns: [String: AgentTaskReturn] = [:],
+                           with list: @escaping @Sendable () async throws -> [(session: AgentSession, reply: String?)]) {
         start(.request) { post in
             let results: [SearchResult]
             do {
-                results = Self.agentRows(try await list())
+                results = Self.agentRows(try await list(), returns: returns)
             } catch {
                 post(.failed(DescribedError(message: UIText.describe(error)), request: id))
                 return
             }
             post(.searched(results, request: id))
-        }
-    }
-
-    public static func agentRows(_ agents: [(session: AgentSession, reply: String?)]) -> [SearchResult] {
-        agents.map { session, reply in
-            let mark = session.progress == .done ? "✓" : session.progress == .needsYou ? "⚠︎" : "…"
-            return SearchResult(name: "\(mark) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
-                                detail: reply)
         }
     }
 
