@@ -66,7 +66,7 @@ struct AgentTaskReturnTests {
     }
 
     @Test func claudeAloneRunsInTheBackgroundAndOnlyWhenItMay() {
-        var config = Config()
+        var config = Config.default
         #expect(config.agentRunsInBackground)
         config.agent = .gemini
         #expect(!config.agentRunsInBackground)
