@@ -1,6 +1,16 @@
 import Foundation
 
 extension Composer {
+    public struct Selection: Equatable, Sendable {
+        public var text: String
+        public var range: Range<Int>?
+
+        public init(text: String, range: Range<Int>? = nil) {
+            self.text = text
+            self.range = range
+        }
+    }
+
     enum ParkedForSelection: Equatable {
         case key(KeyEvent)
         case actionKeyTap
@@ -156,7 +166,7 @@ extension Composer {
         }
         switch parkedOnRow {
         case .command?, .write?, .edit?, .askFront?, .lastResult?: return true
-        case .value?, .open?, .reminder?, .insert?, nil: return false
+        case .chinese?, .value?, .open?, .reminder?, .insert?, nil: return false
         }
     }
 

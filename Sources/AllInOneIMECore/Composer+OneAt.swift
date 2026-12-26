@@ -52,6 +52,7 @@ extension Composer {
             rows = OneAt.openingSystemSettings(all.map(OneAt.Action.command), language: key.language)
         }
         if let kept, !rows.isEmpty { rows.insert(.lastResult(kept), at: 1) }
+        rows = chineseFirst(rows, text: text, letters: letters)
         if !sameText {
             oneAtReset()
         } else if oneAtHighlightMoved, let id = oneAtHighlightedID,
@@ -302,6 +303,8 @@ extension Composer {
             return complete([command], at: 0, run: run) + pasteAttachedScreenshot(for: command)
         case let .value(value):
             return finish(committing: value)
+        case let .chinese(chinese):
+            return replaceSelection(with: chinese)
         case let .open(result):
             let standsForSettings = action.isSystemSettings && (oneAt?.text.count ?? 3) < 3
             return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]

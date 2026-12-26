@@ -11,8 +11,9 @@ struct LanguagePackSwitch: Sendable {
             try await putOnTrial(prepared, types: types, now: now)
         } else {
             try Self.stopIfCancelled()
-            try store.finish(pack, temporary: prepared.folder, record: prepared.record, replacingOnly: asUpgrade)
+            let installed = try store.finish(pack, temporary: prepared.folder, record: prepared.record, replacingOnly: asUpgrade)
             await Self.uninterrupted { await shell.reload() }
+            return installed
         }
         return prepared.record
     }
@@ -159,7 +160,7 @@ extension LanguagePackStore {
 
     func swapThroughSpare(_ folder: URL, record: LanguagePackRecord, pack: LanguagePack) throws {
         discardSpare(pack)
-        try Self.write(record, into: folder)
+        try Self.write(record, of: pack, into: folder)
         try FileManager.default.moveItem(at: folder, to: spare(pack))
         do {
             try swapWithInstalled(spare(pack), pack: pack)

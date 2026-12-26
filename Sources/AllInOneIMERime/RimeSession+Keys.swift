@@ -32,4 +32,10 @@ extension RimeSession {
         typedDigit = false
         _ = api.pointee.process_key(id, RimeKey.returnKey, 0)
     }
+
+    public func type(_ letters: String) {
+        guard enter() else { return }
+        defer { leave() }
+        _ = letters.withCString { api.pointee.set_input(id, $0) }
+    }
 }

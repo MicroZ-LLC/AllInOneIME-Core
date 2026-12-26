@@ -115,8 +115,7 @@ public struct LanguagePackLibrary: Sendable {
         defer { prepared.discard() }
         try Self.stopIfCancelled()
         if installed != nil, store.installed(pack) == nil { throw LanguagePackError.removed(pack.id) }
-        try store.finish(pack, temporary: prepared.folder, record: prepared.record, replacingOnly: installed != nil)
-        return prepared.record
+        return try store.finish(pack, temporary: prepared.folder, record: prepared.record, replacingOnly: installed != nil)
     }
 
     func prepare(_ entry: LanguagePackIndex.Entry, pack: LanguagePack,

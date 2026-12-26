@@ -70,6 +70,7 @@ public struct LanguagePackRecord: Codable, Equatable, Sendable {
     public var version: String
     public var source: Source
     public var sha256: String?
+    public var size: Int64?
 
     public init(id: String, version: String, source: Source, sha256: String? = nil) {
         self.id = id
@@ -149,7 +150,8 @@ public struct LanguagePackStore: Sendable {
         let folder = folder(pack)
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("install.json")),
               let record = try? JSONDecoder().decode(LanguagePackRecord.self, from: data), record.id == pack.id,
-              pack.requiredFiles.allSatisfy({ FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) })
+              pack.requiredFiles.allSatisfy({ FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }),
+              pack.sizeCheckedFile.map({ RecordedSize.matches(folder.appendingPathComponent($0)) }) ?? true
         else { return nil }
         return record
     }
@@ -201,20 +203,29 @@ public struct LanguagePackStore: Sendable {
         let manifest = LanguagePackManifest(id: pack.id, version: version, upstream: nil)
         try JSONEncoder().encode(manifest).write(to: temporary.appendingPathComponent("pack.json"))
         let record = LanguagePackRecord(id: pack.id, version: version, source: .app)
-        try finish(pack, temporary: temporary, record: record)
+        return try finish(pack, temporary: temporary, record: record)
+    }
+
+    @discardableResult
+    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord,
+                replacingOnly: Bool = false) throws -> LanguagePackRecord {
+        try Self.validate(temporary, pack: pack)
+        let record = try Self.write(record, of: pack, into: temporary)
+        guard replacingOnly else {
+            try PluginLibrary.moveIntoPlace(temporary, folder(pack))
+            return record
+        }
+        try swapWithInstalled(temporary, pack: pack)
+        try? FileManager.default.removeItem(at: temporary)
         return record
     }
 
-    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord, replacingOnly: Bool = false) throws {
-        try Self.validate(temporary, pack: pack)
-        try Self.write(record, into: temporary)
-        guard replacingOnly else { return try PluginLibrary.moveIntoPlace(temporary, folder(pack)) }
-        try swapWithInstalled(temporary, pack: pack)
-        try? FileManager.default.removeItem(at: temporary)
-    }
-
-    static func write(_ record: LanguagePackRecord, into temporary: URL) throws {
+    @discardableResult
+    static func write(_ record: LanguagePackRecord, of pack: LanguagePack, into temporary: URL) throws -> LanguagePackRecord {
+        var record = record
+        record.size = pack.sizeCheckedFile.flatMap { RecordedSize.of(temporary.appendingPathComponent($0)) }
         try JSONEncoder().encode(record).write(to: temporary.appendingPathComponent("install.json"))
+        return record
     }
 
     func swapWithInstalled(_ other: URL, pack: LanguagePack) throws {
