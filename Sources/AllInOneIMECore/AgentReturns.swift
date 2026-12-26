@@ -187,8 +187,8 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func found(_ asked: String, in pane: AgentPane) {
-        for index in entries.indices where [entries[index].id, entries[index].token].contains(asked) && entries[index].place.pane != pane {
-            (entries[index].place.pane, entries[index].emptyWhenLeft) = (pane, false)
+        for index in entries.indices where [entries[index].id, entries[index].token].contains(asked) && entries[index].place.pane == .unknown {
+            entries[index].place.pane = pane
         }
     }
 

@@ -18,8 +18,8 @@ struct AgentReturnsTests {
     final class Kept {
         var state = AgentReturns()
         var isEmpty: Bool { state.isEmpty }
-        func began(_ id: String, now: Date = AgentReturnsTests.start) throws {
-            state.began(id, at: try #require(AgentPlace(app: slack, place: ann, pane: annChat)), now: now)
+        func began(_ id: String, in pane: AgentPane = annChat, now: Date = AgentReturnsTests.start) throws {
+            state.began(id, at: try #require(AgentPlace(app: slack, place: ann, pane: pane)), now: now)
         }
         func ended(_ id: String, reply: String?, succeeded: Bool) -> Bool { state.ended(id, reply: reply, succeeded: succeeded) }
         func draft(for field: AgentField) -> AgentReturns.Draft? { state.draft(for: field) }
@@ -203,8 +203,7 @@ struct AgentReturnsTests {
 
     @Test func aReplyAskedInAThreadGoesBackToThatThreadOnly() throws {
         let returns = Kept()
-        try returns.began("a")
-        returns.state.found("a", in: Self.threads[0])
+        try returns.began("a", in: Self.threads[0])
         #expect(returns.ended("a", reply: Self.reply.text, succeeded: true))
         for pane in Self.threads.dropFirst() {
             #expect(returns.draft(for: AgentField(app: Self.slack, place: Self.ann, pane: pane, text: "", inFront: true)) == nil, "\(pane)")
@@ -215,8 +214,20 @@ struct AgentReturnsTests {
             .caretMove(sincePutIn: same) == .stays)
     }
 
+    @Test(arguments: [true, false])
+    func aLaterLookupDoesNotSendTheReplyToAnotherConversation(isDone: Bool) throws {
+        let returns = Kept()
+        try returns.began("a")
+        if !isDone { returns.state.found("a", in: Self.threads[0]) }
+        #expect(returns.ended("a", reply: Self.reply.text, succeeded: true))
+        if isDone { returns.state.found("a", in: Self.threads[0]) }
+        let other = AgentField(app: Self.slack, place: Self.ann, pane: Self.threads[0], text: "", inFront: true)
+        #expect(returns.draft(for: other) == nil)
+        #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
+    }
+
     @Test func aBoxThatIsNeitherAChatsNorAThreadsIsNotKept() throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.annChat))
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann))
         var returns = AgentReturns()
         returns.asked("token", at: place, now: Self.start)
         returns.found("token", in: AgentPane(holders: []))
