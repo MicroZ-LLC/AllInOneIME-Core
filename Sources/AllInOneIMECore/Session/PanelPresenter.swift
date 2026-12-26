@@ -164,7 +164,7 @@ public struct PanelPresenter {
                 case let .reminder(reminder):
                     return Row(label: choice.label, text: SessionText.preview(choice.text),
                                comment: t.when(reminder), kind: .candidate)
-                case .issue:
+                case .issue, .sendReport, .copyReport:
                     return reportRow(choice, composer)
                 }
             }

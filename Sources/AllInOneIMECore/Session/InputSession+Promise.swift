@@ -88,6 +88,7 @@ extension InputSession {
         autocomplete.suggestion = AutocompleteField.Suggestion(text: label, shownAt: services.uptime(), promise: found)
         log.notice("autocomplete: a reminder offered for a promise")
         emit(.offer(SessionOffer(kind: .reminder, text: label)))
+        autocompleteWatchKeys()
     }
 
     func promiseTaken(_ promise: PromiseReminder.Found) -> Bool {

@@ -30,6 +30,7 @@ struct AutocompleteField {
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
     var keyAt: TimeInterval = 0
+    var keyWatch = 0
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
@@ -300,8 +301,8 @@ extension InputSession {
         case let .success(answer):
             if answer.inputTokens != nil || answer.outputTokens != nil {
                 services.autocomplete.count {
-                    $0.cloudInputTokens += answer.inputTokens ?? 0
-                    $0.cloudOutputTokens += answer.outputTokens ?? 0
+                    $0.cloudInputTokens = $0.cloudInputTokens.saturatingAdding(answer.inputTokens ?? 0)
+                    $0.cloudOutputTokens = $0.cloudOutputTokens.saturatingAdding(answer.outputTokens ?? 0)
                 }
             }
             guard let text = answer.text else {
@@ -334,6 +335,7 @@ extension InputSession {
         let waited = now - autocomplete.pauseStarted
         services.autocomplete.count { $0.shown(text, after: waited, fromCache: fromCache) }
         emit(.ghost(text))
+        autocompleteWatchKeys()
     }
 
     func autocompleteNotShown(_ text: String) {

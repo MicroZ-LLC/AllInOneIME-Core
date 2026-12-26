@@ -119,6 +119,7 @@ public struct SessionServices {
     public var reportTrace = ReportTraceRecorder()
     public var recentProblems: () -> [String] = { [] }
     public var reportScreenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
+    public var sendReport: ReportDelivery.Send = { _ in throw SessionServicesError.unsupported }
 
     public init(converter: Converter = Converter(), loadSettings: @escaping () -> Config = { .default }) {
         self.converter = converter

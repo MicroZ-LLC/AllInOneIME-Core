@@ -502,9 +502,9 @@ public final class AWSCredentialResolver: Sendable {
     static func describe(_ error: URLError) -> String {
         switch error.code {
         case .timedOut: return "the request timed out"
-        case .notConnectedToInternet, .networkConnectionLost: return "no network connection"
+        case .notConnectedToInternet: return "no network connection"
         case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "can't reach the server"
-        default: return "network error \(error.code.rawValue)"
+        default: return error.code == .networkConnectionLost ? "the connection was lost" : "network error \(error.code.rawValue)"
         }
     }
 

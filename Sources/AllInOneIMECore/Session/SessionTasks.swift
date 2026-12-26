@@ -34,6 +34,7 @@ public enum TaskUpdate: Sendable {
     case agentFailed(String)
     case checked(Egress.Verdict)
     case sent(Recipient)
+    case reportAnswered(ReportOutcome, request: Int)
     case saved(SaveOutcome)
     case recognized(ScreenText?, image: PromptImage?, request: Int)
     case recognitionFailed(any Error, request: Int)
@@ -311,14 +312,11 @@ public final class SessionTasks {
     public func listAgents(id: Int, returns: [String: AgentTaskReturn] = [:],
                            with list: @escaping @Sendable () async throws -> [(session: AgentSession, reply: String?)]) {
         start(.request) { post in
-            let results: [SearchResult]
             do {
-                results = Self.agentRows(try await list(), returns: returns)
+                post(.searched(Self.agentRows(try await list(), returns: returns), request: id))
             } catch {
                 post(.failed(DescribedError(message: UIText.describe(error)), request: id))
-                return
             }
-            post(.searched(results, request: id))
         }
     }
 

@@ -95,7 +95,7 @@ public final class Composer {
             case send
             case shown
             case item(ScriptItem)
-            case issue(URL)
+            case issue(URL), sendReport, copyReport
 
             public var isRewrite: Bool {
                 if case .rewrite = self { return true }
@@ -466,6 +466,7 @@ public final class Composer {
     public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    var selectionNeedsPermission: () -> Bool = { false }
     public var fnKeyAction: () -> FnKeyAction? = { nil }
     public var modifierRoles = ModifierRoles.mac
     var optionTap = OptionTap()
@@ -1643,8 +1644,7 @@ public final class Composer {
 
     func complete(_ matches: [Command], at index: Int? = nil, run: Bool = false) -> [Effect] {
         let command = matches[index ?? paletteHighlighted]
-        let palette = self.palette
-        let nested = palette != nil
+        let palette = self.palette, nested = palette != nil
         if command.kind == .settings, !nested {
             return finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)]
         }
@@ -1671,7 +1671,7 @@ public final class Composer {
             nestedLatinFrom = draft.count
         }
         setLevelOnePhase()
-        return [.updateMarkedText, .showPanel]
+        return [.updateMarkedText, .showPanel] + unreadableSelectionTold(for: command)
     }
 
     static func abbreviatingHome(_ path: String) -> String {
@@ -2065,7 +2065,7 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         if command.kind == .report { return startReport(command, sentence: input) }
-        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
+        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(nothingToWorkOn(for: command))]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {
@@ -2505,7 +2505,7 @@ public final class Composer {
     public static func picks(_ choice: Choice) -> Bool {
         guard choice.isComplete else { return false }
         switch choice.kind {
-        case .issue: return true
+        case .issue, .sendReport, .copyReport: return true
         case .shown: return false
         case let .item(item): return item.valid
         default: return !choice.text.isEmpty
@@ -2515,7 +2515,7 @@ public final class Composer {
     func commitChoice(at index: Int) -> [Effect] {
         let all = choices
         guard all.indices.contains(index), all[index].isComplete else { return [] }
-        if case let .issue(url) = all[index].kind, let command = activeCommand { return openReport(url, command) }
+        if let command = activeCommand, command.kind == .report { return commitReport(all[index], command) }
         guard !all[index].text.isEmpty else { return [] }
         if all[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
         if case let .file(path) = all[index].kind { return finish(committing: "") + [opening(path)] }
