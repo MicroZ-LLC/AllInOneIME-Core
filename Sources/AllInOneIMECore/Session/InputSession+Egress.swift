@@ -22,13 +22,14 @@ extension InputSession {
         let (focus, withheld) = (fieldSession, composer.messages.secureInputTerminal)
         if inBackground {
             let returned = AgentPlace(app: app, place: composer.replyState.kept.ticket?.place).flatMap(services.keepAgentPlace)
+            let start = startingAgentFromHere()
             say(returned == nil ? composer.messages.startedInBackground : AgentPlace.started)
             withPage(prompt) { [weak self] prompt, page in
                 self?.leaving(prompt, to: returned == nil ? .handOff : .handOffThatComesBack, from: focus, withheld: withheld) { [weak self] sent, verdict in
                     guard let self else { return }
-                    if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, returned) }
+                    if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, start, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
-                    self.tasks.startAgent(sent, page: verdict.hiddenCount > 0 ? nil : page, with: self.services.startAgent)
+                    self.tasks.startAgent(sent, page: verdict.hiddenCount > 0 ? nil : page, with: start)
                     self.sayHidden(verdict)
                 }
             }
@@ -59,8 +60,19 @@ extension InputSession {
         return startsAgent ? effects.filter { $0 != .notice(composer.messages.startedInBackground) } : effects
     }
 
-    private func runReturningAgent(_ sent: String, page: String?, verdict: Egress.Verdict, _ returned: @escaping @Sendable (String) -> Void) {
-        let (start, showHidden, hidden) = (services.startAgent, services.showInAgentReply, verdict.restore)
+    private func startingAgentFromHere() -> @Sendable (String) async throws -> String {
+        let (start, started) = (services.startAgent, services.markAgentSpot())
+        return { prompt in
+            let id = try await start(prompt)
+            started(id)
+            return id
+        }
+    }
+
+    private func runReturningAgent(_ sent: String, page: String?, verdict: Egress.Verdict,
+                                   _ start: @escaping @Sendable (String) async throws -> String,
+                                   _ returned: @escaping @Sendable (String) -> Void) {
+        let (showHidden, hidden) = (services.showInAgentReply, verdict.restore)
         if let page { say(AgentPlace.started + UIText.withPage(page)) }
         tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
             let id = try await start(prompt)

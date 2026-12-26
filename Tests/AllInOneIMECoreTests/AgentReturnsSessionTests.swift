@@ -73,6 +73,29 @@ struct AgentReturnsSessionTests {
         #expect(said == [comesBack ? AgentPlace.started : rig.host.composer.messages.startedInBackground])
     }
 
+    @Test(arguments: [("com.apple.Notes", true), ("com.apple.Notes", false), (AgentReturnsTests.slack, true)])
+    func theSpotIsMarkedAsItIsAskedWhateverTheApp(app: String, starts: Bool) async throws {
+        let world = KRWorld(language: "en")
+        world.config.claudeInBackground = true
+        let rig = KRRig(world, app: app)
+        let told = Box()
+        rig.host.session.services.startAgent = { _ in
+            told.add("started")
+            guard starts else { throw SessionServicesError.unsupported }
+            return "9b90f24f"
+        }
+        rig.host.session.services.keepAgentPlace = { _ in { _ in } }
+        rig.host.session.services.markAgentSpot = {
+            told.add("marked")
+            return { id in told.add(id) }
+        }
+        rig.host.type("@agent why did it fail")
+        rig.host.fieldTold(FieldTicket(element: 1, place: AgentReturnsTests.ann))
+        rig.host.press(FakeHost.enter)
+        #expect(await rig.host.settled { told.all.count == (starts ? 3 : 2) })
+        #expect(told.all == ["marked", "started"] + (starts ? ["9b90f24f"] : []), "the user may be elsewhere by the time it has started")
+    }
+
     private final class Box: Sendable {
         private let texts = Locked(initialState: [String]())
         var all: [String] { texts.withLock { $0 } }

@@ -30,8 +30,38 @@ struct AgentTaskReturnTests {
         await withInterfaceLanguage("en") {
             #expect(ann.line == "Comes back to \u{201C}Ann\u{201D}" && ann.waiting.line == "Done; waits for you in \u{201C}Ann\u{201D}")
             #expect(unnamed.line == "Comes back to its message box" && unnamed.waiting.line == "Done; waits for you at its message box")
-            #expect(AgentTaskReturn.putIn.line == "Back in its message box")
+            #expect(ann.putIn.line == "Back in \u{201C}Ann\u{201D}" && unnamed.putIn.line == "Back in its message box")
+            #expect(AgentTaskReturn.putIn.line == "Back in its message box", "after a restart the chat's name is gone")
         }
+    }
+
+    static let dm = AgentPane.chat("D024BE91L", in: "T024BE7LD")
+    static let dmLink = "slack://channel?team=T024BE7LD&id=D024BE91L"
+    static let links: [(pane: AgentPane, link: String?)] = [
+        (dm, dmLink),
+        (.thread("C024BE91L-1766690000.000100", in: "T024BE7LD"), "slack://channel?team=T024BE7LD&id=C024BE91L"),
+        (.unknown, nil),
+    ]
+
+    @Test(arguments: links)
+    func aChatHasALinkThatSurvivesARestart(pane: AgentPane, link: String?) throws {
+        #expect(pane.link?.absoluteString == link)
+        #expect(try JSONDecoder().decode(AgentPane.self, from: JSONEncoder().encode(pane)) == pane)
+    }
+
+    @Test(arguments: ["", "D024BE91L", "T024BE7LD/", "T024BE7LD/D024BE91L/x", "T024BE7LD/D024BE91L&x=1", "team/D024BE91L", "T024BE7LD/C024BE91L-1"])
+    func savedTextThatIsNoChatOpensNothing(saved: String) throws {
+        #expect(try JSONDecoder().decode(AgentPane.self, from: JSONEncoder().encode(saved)) == .unknown)
+    }
+
+    @Test func aTaskGoesBackToWhereItWasAskedUnlessClaudeWaitsForAnAnswer() {
+        let sessions = [("a", "working"), ("b", "done"), ("c", "blocked"), ("d", "done")].map { id, state in
+            AgentSession(id: id, sessionId: id + "-session", name: id, state: state)
+        }
+        let rows = AgentTaskList.rows(sessions, replies: [:], askedIn: { $0 == "d" ? nil : "com.apple.Notes" })
+        #expect(Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.goesBack) }) == ["a": true, "b": true, "c": false, "d": false])
+        let listed = SessionTasks.agentRows(sessions.map { ($0, nil) }, spots: ["a", "b", "c"])
+        #expect(listed.map(\.goesBack) == [true, true, false, false], "@tasks and the panel lead to the same place")
     }
 
     @Test func tasksThatComeBackAreAGroupOfTheirOwnAboveTheOthers() async throws {

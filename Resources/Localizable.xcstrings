@@ -2170,6 +2170,53 @@
         }
       }
     },
+    "Back in “%@”" : {
+      "comment" : "已放回「%@」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder in „%@“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en «%@»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De retour dans « %@ »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に戻しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”에 다시 넣었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De volta em “%@”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放回「%@」"
+          }
+        }
+      }
+    },
     "Back to the message box" : {
       "comment" : "放回输入框",
       "localizations" : {
@@ -5561,6 +5608,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 項正常"
+          }
+        }
+      }
+    },
+    "%@ go back to where you asked · digits pick · %@ copy the reply · Esc back" : {
+      "comment" : "%@ 回到原处 · 数字选择 · %@ 复制回复 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ zurück zur Stelle, an der du gefragt hast · Ziffern wählen · %2$@ Antwort kopieren · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ volver a donde lo pediste · números elegir · %2$@ copiar la respuesta · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ revenir là où vous l’avez demandé · chiffres choisir · %2$@ copier la réponse · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 頼んだ場所に戻る · 数字で選択 · %2$@ 返信をコピー · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 요청한 곳으로 돌아가기 · 숫자 선택 · %2$@ 응답 복사 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ voltar aonde você pediu · números escolhem · %2$@ copiar a resposta · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 回到原處 · 數字 選取 · %2$@ 拷貝回覆 · Esc 返回"
           }
         }
       }
@@ -31897,6 +31991,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為指令命名"
+          }
+        }
+      }
+    },
+    "go back to where you asked" : {
+      "comment" : "回到原处",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zurück zur Stelle, an der du gefragt hast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volver a donde lo pediste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revenir là où vous l’avez demandé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頼んだ場所に戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청한 곳으로 돌아가기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "voltar aonde você pediu"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到原處"
           }
         }
       }
