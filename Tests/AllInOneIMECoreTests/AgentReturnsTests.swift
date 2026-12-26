@@ -471,9 +471,10 @@ struct AgentReturnsTests {
         #expect(returns.draft(for: Self.field("", front: true)) != nil)
     }
 
-    @Test func anEmptyReadRightAfterAKeyDoesNotSayTheBoxIsEmpty() throws {
+    @Test(arguments: [true, false])
+    func anEmptyReadRightAfterAKeyDoesNotSayTheBoxIsEmpty(keyIsTold: Bool) throws {
         let returns = try Self.finished()
-        returns.state.typed(in: Self.slack)
+        if keyIsTold { returns.state.typed(in: Self.slack) }
         #expect(returns.draft(for: Self.field("", front: true, justUsed: true, justTyped: true)) == nil)
         returns.state.left(Self.field(""))
         #expect(!returns.state.wasEmptyWhenLeft("a") && returns.draft(for: Self.field("")) == nil, "both reads may be older than the key")
