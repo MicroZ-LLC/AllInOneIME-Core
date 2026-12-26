@@ -105,6 +105,7 @@ struct ReportDeliverySessionTests {
         host.press(escKey)
         host.press(enterKey)
         #expect(host.panel?.rows.map(\.text) == ["panel stuck", "Copy the report", "Post it publicly on GitHub"])
+        #expect(host.panel?.note?.contains("type @reportissue and a sentence") == true)
         guard case let .list(told, items) = host.panel?.status else { Issue.record("no list"); return }
         #expect(told.contains("wasn't sent last time") && !items.isEmpty)
         host.press(enterKey)
@@ -134,6 +135,14 @@ struct ReportDeliverySessionTests {
         guard case let .list(gitHub, items) = host.panel?.status else { Issue.record("no list"); return }
         #expect(ours.contains("only to us") && ours.contains("no screenshot"))
         #expect(gitHub.contains("everyone can see it") && !gitHub.contains("only to us") && !items.isEmpty)
+    }
+
+    @Test func whileTheAIWritesOnlyTheReportIsSaidNotToBeSent() {
+        var composer = Composer()
+        composer.report.usesAI = { true }
+        _ = composer.reportIssue()
+        let note = PanelPresenter(config: .default, language: "en").model(for: composer).note
+        #expect(note?.contains("sent to us as a report until") == true, "\(String(describing: note))")
     }
 
     @Test func aFullDaySaysSoRatherThanBlamingTheNetwork() {
