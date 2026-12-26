@@ -40,17 +40,39 @@ extension AgentPlace {
 
 extension AgentTaskList {
     public struct Group: Equatable, Sendable, Identifiable {
-        public let title: String?
+        public enum Kind: Equatable, Sendable { case returning, others }
+
+        public let kind: Kind
         public let rows: [AgentTaskRow]
-        public var id: String { title ?? "" }
+        public let shown: Int
+        public var id: Kind { kind }
+
+        public var title: String {
+            switch kind {
+            case .returning: return tr("放回输入框", "Back to the message box")
+            case .others: return tr("其他后台任务", "Other background tasks")
+            }
+        }
+
+        public var emptyLine: String {
+            switch kind {
+            case .returning: return tr("在 Slack 的消息框里用 @agent，结果会放回那个消息框", "Use @agent in a Slack message box, and its result goes back there")
+            case .others: return tr("现在没有", "None right now")
+            }
+        }
     }
 
-    public static func groups(_ rows: [AgentTaskRow]) -> [Group] {
-        let (returning, others) = (rows.filter { $0.returns != nil }, rows.filter { $0.returns == nil })
-        guard !returning.isEmpty else { return rows.isEmpty ? [] : [Group(title: nil, rows: rows)] }
-        return [Group(title: tr("放回输入框", "Back to the message box"), rows: returning),
-                Group(title: tr("其他后台任务", "Other background tasks"), rows: others)].filter { !$0.rows.isEmpty }
+    public static func groups(_ rows: [AgentTaskRow], matching query: String = "") -> [Group] {
+        let found = matching(rows, query)
+        guard !found.isEmpty else { return [] }
+        let (returning, others) = (found.filter { $0.returns != nil }, found.filter { $0.returns == nil })
+        let returningShown = min(returning.count, max(shown - others.count, returningShownAtLeast))
+        let groups = [Group(kind: .returning, rows: returning, shown: returningShown),
+                      Group(kind: .others, rows: others, shown: min(others.count, shown - returningShown))]
+        return found.count == rows.count ? groups : groups.filter { !$0.rows.isEmpty }
     }
+
+    private static let returningShownAtLeast = 2
 
     static func returningFirst<Task>(_ tasks: [Task], _ returns: (Task) -> AgentTaskReturn?) -> [Task] {
         tasks.filter { returns($0) != nil } + tasks.filter { returns($0) == nil }

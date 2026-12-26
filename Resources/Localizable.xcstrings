@@ -41554,6 +41554,53 @@
         }
       }
     },
+    "None right now" : {
+      "comment" : "现在没有",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade keine"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna por ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune pour le moment"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma no momento"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有"
+          }
+        }
+      }
+    },
     "Not a Notion link" : {
       "comment" : "不是 Notion 链接",
       "localizations" : {
@@ -74451,6 +74498,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新：不自動檢查"
+          }
+        }
+      }
+    },
+    "Use @agent in a Slack message box, and its result goes back there" : {
+      "comment" : "在 Slack 的消息框里用 @agent，结果会放回那个消息框",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit @agent in einem Slack-Nachrichtenfeld kommt das Ergebnis dorthin zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa @agent en un cuadro de mensaje de Slack y el resultado volverá ahí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez @agent dans un champ de message Slack et le résultat y reviendra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackの入力欄で@agentを使うと、結果がその入力欄に戻ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slack 입력란에서 @agent를 쓰면 결과가 그 입력란으로 돌아갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use @agent em uma caixa de mensagem do Slack e o resultado volta para lá"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Slack 的輸入框裡用 @agent，結果會放回那個輸入框"
           }
         }
       }
