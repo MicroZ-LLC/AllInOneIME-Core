@@ -56,6 +56,23 @@ struct AgentBoxContentTests {
         for blank in ["", "\n", "\u{FEFF}"] { #expect(AgentBoxContent(parts: [.holder([.text(blank)])]).told("\n") == "\n") }
     }
 
+    static let alone: [(result: String, value: String, parts: [Part])] = [
+        ("👍", " ", [.holder([.image, .text(" ")])]),
+        ("👍", "\n ", [.holder([.image, .text(" ")])]),
+        ("👍\n🎉", "\n\n ", [.holder([.image, .text("\n"), .image, .text(" ")])]),
+    ]
+
+    @Test(arguments: alone)
+    func aResultThatIsOnlyEmojiIsSeenInItsBox(result: String, value: String, parts: [Part]) {
+        #expect(AgentBoxContent.written(result).hasSuffix(" ") && AgentBoxContent.showsNoWords(value))
+        #expect(Self.box(value: AgentBoxContent(parts: parts).told(value)).holds(result))
+    }
+
+    @Test func aSpaceIsStillTheUsers() {
+        for parts in [[], [Part.holder([.text(" ")])]] { #expect(!AgentField.isEmpty(AgentBoxContent(parts: parts).told(" "))) }
+        #expect(!AgentBoxContent.showsNoWords("ok ") && AgentBoxContent.showsNoWords("") && AgentBoxContent.showsNoWords("\u{FEFF}\n"))
+    }
+
     static let shown: [(value: String, result: String, holds: Bool)] = [
         ("好的 \n\n第二行 \n", "好的 🎉\n第二行 👍🏽", true),
         ("I \n it", "I 👍 it", true),

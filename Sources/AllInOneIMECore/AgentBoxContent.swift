@@ -33,8 +33,10 @@ public struct AgentBoxContent: Equatable, Sendable {
 
     public func told(_ value: String) -> String {
         let shown = Part.holder(parts).shown
-        return AgentField.isEmpty(value) && !AgentField.isEmpty(shown) ? shown : value
+        return Self.showsNoWords(value) && !AgentField.isEmpty(shown) ? shown : value
     }
+
+    public static func showsNoWords(_ value: String) -> Bool { value.allSatisfy { $0.isWhitespace || AgentField.isEmpty(String($0)) } }
 
     public static func written(_ text: String) -> String {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: lineThatIsOneParagraph)
