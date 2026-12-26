@@ -60,6 +60,18 @@ struct EngineStartGuardTests {
         #expect(mac.crashAtStart() == .skipped)
     }
 
+    @Test func startingAgainBeforeTheFirstStartWorkedIsNoCrash() {
+        let mac = FakeMac()
+        let launched = mac.launch()
+        for _ in 0..<4 { #expect(launched.begin(identity: "1.0") == .normal) }
+        launched.endedOnPurpose()
+        #expect(mac.kept.withLock { $0 } == nil)
+        let crashed = mac.launch()
+        for _ in 0..<4 { _ = crashed.begin(identity: "1.0") }
+        #expect(mac.crashAtStart() == .normal)
+        #expect(mac.crashAtStart() == .rebuilding)
+    }
+
     @Test func quittingWhileSkippedStaysSkipped() {
         let mac = FakeMac()
         for _ in 0..<3 { _ = mac.crashAtStart() }
