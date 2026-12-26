@@ -17,7 +17,7 @@ public struct ReportMessage: Codable, Equatable, Sendable {
     private static func cut(_ text: String, to limit: Int) -> String {
         guard text.utf16.count > limit else { return text }
         var end = text.utf16.index(text.startIndex, offsetBy: limit - 1)
-        while end > text.startIndex, String.Index(end, within: text) == nil { end = text.utf16.index(before: end) }
+        while String.Index(end, within: text.unicodeScalars) == nil { end = text.utf16.index(before: end) }
         return text[..<end] + "…"
     }
 }

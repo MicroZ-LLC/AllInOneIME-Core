@@ -16,6 +16,7 @@ final class UnsentReport: Sendable {
     var kept: IssueReport? { report.withLock { $0 } }
     func keep(_ unsent: IssueReport) { report.withLock { $0 = unsent } }
     func drop() { report.withLock { $0 = nil } }
+    func drop(_ settled: IssueReport) { report.withLock { if $0?.message == settled.message { $0 = nil } } }
 }
 
 enum ReportProgress: Equatable, Sendable {
@@ -23,8 +24,9 @@ enum ReportProgress: Equatable, Sendable {
     case sending
     case failed
     case tooManyToday
+    case keptUnsent
 
-    var isFailure: Bool { self == .failed || self == .tooManyToday }
+    var isFailure: Bool { [.failed, .tooManyToday, .keptUnsent].contains(self) }
 }
 
 public enum ReportScreenshot: Equatable, Sendable {
@@ -49,9 +51,8 @@ extension Composer {
         highlightOverride = nil
         activeCommand = command
         if let unsent = report.unsentReports.kept, sentence.isEmpty || sentence == unsent.sentence {
-            report.unsentReports.drop()
             pendingIssue = unsent
-            report.progress = .failed
+            report.progress = .keptUnsent
             phase = .choosing
             return .consumed([.updateMarkedText, .showPanel])
         }
@@ -109,7 +110,7 @@ extension Composer {
     func commitReport(_ choice: Choice, _ command: Command) -> [Effect] {
         guard let issue = pendingIssue else { return [] }
         guard !secureInputActive() else { return [.notice(messages.secureInputCommand), .showPanel] }
-        report.unsentReports.drop()
+        report.unsentReports.drop(issue)
         switch choice.kind {
         case .sendReport:
             requestCounter += 1

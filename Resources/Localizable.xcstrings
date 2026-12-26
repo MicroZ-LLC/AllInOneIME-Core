@@ -34213,6 +34213,53 @@
         }
       }
     },
+    "It wasn't sent last time. %@ sends it again, only to us, with no screenshot. Sent along:" : {
+      "comment" : "上次没有发出去。按 %@ 再发，只发给我们，不公开，不带截图。会一起发送：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim letzten Mal nicht gesendet. %@ sendet es erneut, nur an uns, ohne Bildschirmfoto. Mitgesendet:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última vez no se envió. %@ lo envía de nuevo, solo a nosotros, sin captura de pantalla. También se envía:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi avait échoué. %@ le renvoie, seulement à nous, sans capture d’écran. Également envoyé :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回は送信できませんでした。%@ で再送信します。私たちだけに、スクリーンショットなしで送信されます。あわせて送信される情報："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지난번에 전송되지 않았습니다. %@ 키를 누르면 스크린샷 없이 저희에게만 다시 전송됩니다. 함께 전송되는 정보:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi enviado da última vez. %@ envia de novo, só para nós, sem captura de tela. Também é enviado:"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次沒有傳送成功。按 %@ 再傳送，只傳給我們，不公開，不附截圖。會一併傳送："
+          }
+        }
+      }
+    },
     "It wasn't sent. Check the network and press %@ to try again, or use a way below." : {
       "comment" : "没有发出去。检查网络后按 %@ 再试，或用下面的方式。",
       "localizations" : {
@@ -79318,6 +79365,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會打開 %@"
+          }
+        }
+      }
+    },
+    "… and %@ more lines" : {
+      "comment" : "…还有 %@ 行",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… und %@ weitere Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… y %@ líneas más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… et %@ lignes de plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…ほか %@ 行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… 외 %@줄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… e mais %@ linhas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "…還有 %@ 行"
           }
         }
       }

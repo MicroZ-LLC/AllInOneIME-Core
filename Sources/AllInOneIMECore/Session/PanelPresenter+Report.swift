@@ -50,8 +50,7 @@ extension PanelPresenter {
 
     private func chosenReportWay(_ model: inout PanelModel, _ composer: Composer, _ issue: IssueReport, _ back: PanelModel.Hint) {
         let enter = terms.enter, choices = composer.choices
-        let unseen = issue.written.map { IssueDraft.firstLines(of: $0, limit: .max).dropFirst(3) } ?? []
-        let sentAlong = Array(unseen) + issue.filledIn(t)
+        let sentAlong = linesBelowTheRow(issue) + issue.filledIn(t)
         switch choices.indices.contains(composer.highlighted) ? choices[composer.highlighted].kind : .sendReport {
         case .issue:
             model.status = .list(t.tr("按 \(enter) 打开 GitHub，在那里提交后所有人都能看到。会一起填上：",
@@ -76,12 +75,22 @@ extension PanelPresenter {
         model.footer += model.note.map { " · " + $0 } ?? ""
     }
 
+    private func linesBelowTheRow(_ issue: IssueReport) -> [String] {
+        let lines = issue.written.map { IssueDraft.firstLines(of: $0, limit: .max).dropFirst(3) } ?? []
+        let shown = 20
+        guard lines.count > shown else { return Array(lines) }
+        return lines.prefix(shown) + [t.tr("…还有 \(lines.count - shown) 行", "… and \(lines.count - shown) more lines")]
+    }
+
     private func sendStatus(_ progress: ReportProgress, _ sentAlong: [String]) -> PanelModel.Status {
         let enter = terms.enter
         switch progress {
         case .failed:
             return .error(t.tr("没有发出去。检查网络后按 \(enter) 再试，或用下面的方式。",
                                "It wasn't sent. Check the network and press \(enter) to try again, or use a way below."))
+        case .keptUnsent:
+            return .list(t.tr("上次没有发出去。按 \(enter) 再发，只发给我们，不公开，不带截图。会一起发送：",
+                              "It wasn't sent last time. \(enter) sends it again, only to us, with no screenshot. Sent along:"), items: sentAlong)
         case .tooManyToday:
             return .error(t.tr("没有发出去：今天收到的报告太多了。请明天再发，或用下面的方式。",
                                "It wasn't sent: too many reports today. Send it tomorrow, or use a way below."))

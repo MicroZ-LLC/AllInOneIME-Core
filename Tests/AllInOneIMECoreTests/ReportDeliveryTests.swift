@@ -102,7 +102,11 @@ struct ReportDeliverySessionTests {
         sent.release()
         #expect(host.settle { host.session.notice?.contains("it's kept") == true })
         host.press(enterKey)
+        host.press(escKey)
+        host.press(enterKey)
         #expect(host.panel?.rows.map(\.text) == ["panel stuck", "Copy the report", "Post it publicly on GitHub"])
+        guard case let .list(told, items) = host.panel?.status else { Issue.record("no list"); return }
+        #expect(told.contains("wasn't sent last time") && !items.isEmpty)
         host.press(enterKey)
         #expect(host.settle { host.composer.phase == .idle })
         #expect(sent.all.count == 2 && sent.all.first == sent.all.last)
@@ -116,10 +120,10 @@ struct ReportDeliverySessionTests {
         let sent = SentReports(answers: [false]), host = Self.host(sent)
         host.press(enterKey)
         #expect(host.settle { host.composer.phase == .choosing })
-        for _ in 0..<row { host.press(downKey) }
-        host.secure = true
-        host.press(enterKey)
+        host.session.services.secureInputActive = { true }
+        host.send(.pick(row))
         host.settle(timeout: 0.3) { false }
+        #expect(host.panel?.rows.count == 3)
         #expect(sent.all.count == 1 && host.copied.isEmpty && host.opened.isEmpty && host.platformActions.isEmpty)
     }
 
