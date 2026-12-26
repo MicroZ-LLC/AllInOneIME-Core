@@ -138,6 +138,15 @@ struct EngineStartGuardTests {
         #expect(mac.crashAtStart() == .normal)
     }
 
+    @Test func startingAgainDuringARetryDoesntTurnTheEngineOff() {
+        let mac = FakeMac()
+        for _ in 0..<3 { _ = mac.crashAtStart() }
+        let retried = mac.launch()
+        #expect(retried.begin(identity: "1.0", askedByUser: true) == .rebuilding)
+        #expect(retried.begin(identity: "1.0") == .rebuilding)
+        #expect(mac.crashAtStart() == .skipped)
+    }
+
     @Test func aRetryThatCrashesIsSkippedAtTheNextLaunch() {
         let mac = FakeMac()
         for _ in 0..<3 { _ = mac.crashAtStart() }

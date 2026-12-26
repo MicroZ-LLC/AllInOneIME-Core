@@ -26,6 +26,10 @@ public final class EngineStartGuard: Sendable {
     private enum Attempt {
         case none
         case underWay(before: Record?)
+
+        var isUnderWay: Bool {
+            if case .underWay = self { true } else { false }
+        }
     }
 
     private let load: @Sendable () -> Data?
@@ -45,7 +49,7 @@ public final class EngineStartGuard: Sendable {
             let now = now()
             let before = recordBefore(attempt).flatMap { $0.identity == identity ? $0 : nil }
             let crashes = min(max(before?.unfinishedStarts ?? 0, 0), Self.crashesBeforeSkipping)
-            if !askedByUser, crashes >= Self.crashesBeforeSkipping, let last = before?.lastStart, Self.isRecent(last, now: now) { return .skipped }
+            if !askedByUser, !attempt.isUnderWay, crashes >= Self.crashesBeforeSkipping, let last = before?.lastStart, Self.isRecent(last, now: now) { return .skipped }
             let begun = Record(identity: identity, unfinishedStarts: crashes + 1, lastStart: now)
             write(begun)
             attempt = .underWay(before: before)
