@@ -41645,6 +41645,53 @@
         }
       }
     },
+    "Nothing is sent to us as a report until you press %@" : {
+      "comment" : "按 %@ 之前，报告不会发给我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht wird erst an uns gesendet, wenn du %@ drückst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El informe no se nos envía hasta que pulses %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport ne nous est pas envoyé tant que vous n’appuyez pas sur %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を押すまで、レポートは私たちに送信されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 키를 누르기 전에는 보고서가 저희에게 전송되지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório só é enviado para nós quando você pressiona %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@ 之前，報告不會傳送給我們"
+          }
+        }
+      }
+    },
     "Nothing is sent until you click Submit on GitHub" : {
       "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送",
       "extractionState" : "stale",
@@ -78854,6 +78901,7 @@
     },
     "Nothing is sent to us until you press %@" : {
       "comment" : "按 %@ 之前不会发给我们",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
