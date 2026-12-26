@@ -331,6 +331,13 @@ struct AgentReturnsTests {
         #expect(returns.state.ids == ["b"])
     }
 
+    @Test(arguments: ["", " \n", "\u{200D}", "\u{FEFF}\n\u{200B} \u{2060}"])
+    func aReplyWithNothingToSeeIsNotADraft(reply: String) throws {
+        let returns = Kept()
+        try returns.began("a")
+        #expect(!returns.ended("a", reply: reply, succeeded: true) && returns.isEmpty, "the usual notification tells it")
+    }
+
     @Test func theBoxTheUserAskedInIsNotOpening() throws {
         var boxes = AgentBoxesSeen<String>(settling: 1)
         let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.annChat))

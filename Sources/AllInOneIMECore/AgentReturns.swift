@@ -196,7 +196,7 @@ public struct AgentReturns: Sendable {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return false }
         guard entries[index].stage == .working else { return true }
         let text = reply?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard succeeded, !text.isEmpty, text.count <= Self.longest, entries[index].place.pane != .unknown else {
+        guard succeeded, !AgentBoxContent.showsNoWords(text), text.count <= Self.longest, entries[index].place.pane != .unknown else {
             entries.remove(at: index)
             return false
         }
