@@ -93,6 +93,19 @@ struct EngineStartGuardTests {
         #expect(mac.crashAtStart() == .rebuilding)
     }
 
+    @Test func givingUpIsKnownWithoutStartingWhateverTheVersion() {
+        let mac = FakeMac()
+        #expect(!mac.launch().hasGivenUp)
+        for _ in 0..<2 { _ = mac.crashAtStart() }
+        #expect(!mac.launch().hasGivenUp)
+        _ = mac.crashAtStart()
+        #expect(mac.launch().hasGivenUp)
+        let retried = mac.launch()
+        _ = retried.begin(identity: "1.0", askedByUser: true)
+        retried.worked()
+        #expect(!mac.launch().hasGivenUp)
+    }
+
     @Test func aDamagedRecordIsIgnored() {
         let mac = FakeMac()
         mac.kept.withLock { $0 = Data("{".utf8) }

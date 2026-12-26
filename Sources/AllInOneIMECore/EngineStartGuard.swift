@@ -43,7 +43,7 @@ public final class EngineStartGuard: Sendable {
     public func begin(identity: String, askedByUser: Bool = false) -> Start {
         attempt.withLock { attempt in
             let now = now()
-            let before = load().flatMap { try? JSONDecoder().decode(Record.self, from: $0) }.flatMap { $0.identity == identity ? $0 : nil }
+            let before = kept().flatMap { $0.identity == identity ? $0 : nil }
             let crashes = min(max(before?.unfinishedStarts ?? 0, 0), Self.crashesBeforeSkipping)
             if !askedByUser, crashes >= Self.crashesBeforeSkipping, let last = before?.lastStart, Self.isRecent(last, now: now) { return .skipped }
             let begun = Record(identity: identity, unfinishedStarts: crashes + 1, lastStart: now)
@@ -67,6 +67,14 @@ public final class EngineStartGuard: Sendable {
             attempt = .none
             write(before)
         }
+    }
+
+    public var hasGivenUp: Bool {
+        attempt.withLock { _ in (kept()?.unfinishedStarts ?? 0) >= Self.crashesBeforeSkipping }
+    }
+
+    private func kept() -> Record? {
+        load().flatMap { try? JSONDecoder().decode(Record.self, from: $0) }
     }
 
     private static func isRecent(_ date: Date, now: Date) -> Bool {
