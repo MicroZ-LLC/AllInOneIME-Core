@@ -139,6 +139,11 @@ extension Composer {
         return finish(committing: "") + [used(command)]
     }
 
+    public func reportRefused(_ refused: IssueReport, id: Int) -> [Effect] {
+        report.unsentReports.keep(refused)
+        return reportNotSent(id: id, tooMany: false)
+    }
+
     public func reportNotSent(id: Int, tooMany: Bool) -> [Effect] {
         guard isSendingReport(id: id) else { return [] }
         report.progress = tooMany ? .tooManyToday : .failed

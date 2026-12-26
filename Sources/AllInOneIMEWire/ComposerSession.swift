@@ -294,6 +294,8 @@ public final class ComposerSession: @unchecked Sendable {
             return map(composer.recognitionFailed(notice, id: id), from: origin)
         case let .startVoice(id, _):
             return map(composer.voiceFailed(notice, id: id), from: origin)
+        case let .report(.send(report, id)):
+            return map(composer.reportRefused(report, id: id), from: origin)
         default:
             return []
         }
