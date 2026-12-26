@@ -84,10 +84,10 @@ struct AgentReturnsBehindAcceptanceTests {
 
     enum Look: CaseIterable { case inFront, asSlackIsLeft, fromBehind }
 
-    @Test(arguments: Look.allCases, Desk.Naming.untold)
-    func textSeenWhileTheNameIsNotToldMayBeTheUsersInThatBox(look: Look, naming: Desk.Naming) throws {
+    @Test(arguments: Look.allCases, Desk.Telling.untold)
+    func textInABoxThatCannotBeToldMayBeTheUsersInTheAskedOne(look: Look, telling: Desk.Telling) throws {
         let desk = try Box.asked()
-        desk.naming = naming
+        desk.telling = telling
         desk.appears(Box.own)
         if look == .inFront { desk.look() }
         desk.leave(told: look == .asSlackIsLeft ? nil : "")
@@ -96,7 +96,7 @@ struct AgentReturnsBehindAcceptanceTests {
             desk.look()
         }
         desk.toldBehind = ""
-        desk.naming = .byName
+        desk.telling = .everything
         #expect(desk.finish("a", Box.result))
         expectItWaitsUntilTheBoxIsSeenEmptyInFront(desk, telling: "")
     }

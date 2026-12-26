@@ -66,6 +66,39 @@ struct AgentReturnsOnceAcceptanceTests {
         }
     }
 
+    @Test func aBoxThatKeepsRefusingIsGivenUpAfterAFewTriesAndTheResultTold() throws {
+        for behind in [false, true] {
+            let desk = try Box.asked()
+            desk.writing = .refuses
+            if behind { desk.leave() }
+            #expect(desk.finish("a", Box.result))
+            #expect(desk.tries.count == 1 && desk.notified.isEmpty && desk.returns.ids == ["a"], "one refusal isn't the end")
+            for _ in 0..<10 {
+                desk.comeBack()
+                guard behind else { continue }
+                desk.leave()
+                desk.look()
+            }
+            #expect((2...5).contains(desk.tries.count), "\(desk.tries.count) tries, behind: \(behind)")
+            #expect(desk.notified == [Box.result] && desk.returns.isEmpty, "told once, behind: \(behind)")
+            desk.writing = .takes
+            desk.comeBack()
+            #expect(desk.puts.isEmpty && desk.text.isEmpty && desk.notified.count == 1, "what was told isn't put too")
+        }
+    }
+
+    @Test func aResultGivenUpDoesNotTakeTheNextOneWithIt() throws {
+        let desk = Desk()
+        for id in ["a", "b"] { try desk.ask(id) }
+        desk.writing = .refuses
+        for id in ["a", "b"] { #expect(desk.finish(id, "Result of \(id).")) }
+        for _ in 0..<20 where desk.notified.isEmpty { desk.look() }
+        #expect(desk.notified.count == 1 && desk.returns.ids.count == 1)
+        desk.writing = .takes
+        desk.look()
+        #expect(desk.puts.count == 1 && (desk.notified + desk.puts.map(\.text)).sorted() == ["Result of a.", "Result of b."])
+    }
+
     struct Report: Sendable, CustomTestStringConvertible {
         var reply: String?
         var succeeded = true

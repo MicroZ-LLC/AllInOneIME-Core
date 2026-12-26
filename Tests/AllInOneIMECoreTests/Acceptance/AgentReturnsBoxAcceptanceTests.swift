@@ -4,87 +4,117 @@ import Testing
 
 final class AgentReturnsDesk {
     enum Writing: Equatable { case takes, refuses, loses, shows(String) }
-    enum Naming: CaseIterable {
-        case byName, blank, notAtAll, withoutItsHolder
+    enum Telling: CaseIterable {
+        case everything, noAddress, anotherSite, noNumber, noBox, noTitle, noLabel, noPlace
 
-        static let untold: [Naming] = [.blank, .notAtAll, .withoutItsHolder]
+        static let untoldNumber: [Telling] = [.noAddress, .anotherSite, .noNumber, .noBox]
+        static let untold = untoldNumber + [.noTitle, .noLabel, .noPlace]
     }
     enum Use { case quiet, typing, using, both }
 
+    struct Chat: Hashable, Sendable {
+        var name: String
+        var label: String
+        var team = "T024BE7LD"
+        var channel: String
+        var thread: String?
+
+        var address: String { "https://app.slack.com/client/\(team)/\(channel)" + (thread.map { "/thread/\($0)" } ?? "") }
+        var place: FieldPlace { place(titled: AgentReturnsDesk.titles[0]) }
+        var pane: AgentPane { AgentPane(holders: box + [AgentPane.Holder(page: URL(string: address))]) }
+
+        var box: [AgentPane.Holder] {
+            guard let thread else { return [.init(classes: ["p-workspace__input", "p-workspace__input--message_pane"])] }
+            return [.init(id: "\(thread)-thread-list-Thread_input"), .init(classes: ["p-threads_footer__input"])]
+        }
+
+        func place(titled title: String) -> FieldPlace {
+            FieldPlace(window: title.replacingOccurrences(of: "{chat}", with: name), label: label)
+        }
+    }
+
     struct Put: Equatable {
         var text: String
-        var chat: FieldPlace
+        var chat: Chat
         var before: String
     }
 
     static let slack = "com.tinyspeck.slackmacgap"
     static let notes = "com.apple.Notes"
     static let start = Date(timeIntervalSince1970: 1_900_000_000)
-    static let ann = chat("Ann (DM)", label: "Message Ann")
-    static let anna = chat("Anna (DM)", label: "Message Anna")
-    static let plans = chat("plans (Channel)", label: "Message #plans")
-    static let plansThread = chat("plans (Channel)", label: "Reply to thread in plans")
-    static let annElsewhere = chat("Ann (DM)", label: "Message Ann", in: "Globex")
-    static let others = [anna, plans, plansThread, annElsewhere]
+    static let ann = Chat(name: "Ann (DM)", label: "Message Ann", channel: "D024BE91L")
+    static let secondAnn = Chat(name: "Ann (DM)", label: "Message Ann", channel: "D024BE92M")
+    static let annElsewhere = Chat(name: "Ann (DM)", label: "Message Ann", team: "T024BE8MF", channel: "D024BE91L")
+    static let annRelabelled = Chat(name: "Ann (DM)", label: "Message Ann Lee", channel: "D024BE91L")
+    static let anna = Chat(name: "Anna (DM)", label: "Message Anna", channel: "D024BE93N")
+    static let plans = Chat(name: "plans (Channel)", label: "Message #plans", channel: "C024BE91L")
+    static let plansThread = thread("C024BE91L-1766690000.000100")
+    static let secondThread = thread("C024BE91L-1766690000.000200")
+    static let others = [secondAnn, annElsewhere, annRelabelled, anna, plans, plansThread]
     static let atTheKeys: [Use] = [.typing, .using, .both]
-    static let marks = ["", "* ", "! "]
-    static let unreadCounts = ["", " - 1 new item", " - 3 new items", " - 12 new items", " - 3 个新项目"]
-    private static let appName = " - Slack"
+    static let titles = ["{chat} - Acme - Slack", "* {chat} - Acme - Slack", "! {chat} - Acme - 1 new item - Slack",
+                         "{chat} - Acme - 12 new items - Slack", "{chat} - Acme - 3 个新项目 - Slack", "{chat} - Globex - Slack",
+                         "Ann (DM) - Acme - Slack", "plans (Channel) - Acme - Slack", "Slack"]
+
+    private static func thread(_ id: String) -> Chat {
+        Chat(name: "plans (Channel)", label: "Reply to thread in plans", channel: "C024BE91L", thread: id)
+    }
 
     var returns = AgentReturns()
     var front = slack
-    var open: FieldPlace? = ann
+    var open = ann
     var toldBehind: String?
     var composing = false
     var secure = false
     var writing = Writing.takes
     var now = start
     var emptyBox = "\n"
-    var naming = Naming.byName
-    var titleOfBefore: String?
-    var mark = ""
-    var unread = ""
+    var telling = Telling.everything
+    var title = titles[0]
+    var addressAlreadyAt: Chat?
     var use = Use.quiet
-    private var texts: [String: String] = [:]
+    private var texts: [Chat: String] = [:]
     private(set) var puts: [Put] = []
     private(set) var tries: [String] = []
     private(set) var triesInUse: [String] = []
-    private(set) var triesWithoutAName: [String] = []
+    private(set) var triesUntold: [String] = []
     private(set) var notified: [String] = []
-
-    static func chat(_ name: String, label: String, in workspace: String = "Acme") -> FieldPlace {
-        FieldPlace(window: "\(name) - \(workspace)\(appName)", label: label)
-    }
-
-    private static func key(_ chat: FieldPlace?) -> String { "\(chat?.window ?? "")|\(chat?.label ?? "")" }
 
     var text: String { text(in: open) }
     var overwritten: [String] { puts.map(\.before).filter { !$0.isEmpty } }
 
-    func text(in chat: FieldPlace?) -> String { texts[Self.key(chat)] ?? "" }
+    func text(in chat: Chat) -> String { texts[chat] ?? "" }
 
-    private var workspace: String? {
-        let title = open?.window?.components(separatedBy: " - ") ?? []
-        guard naming == .byName || naming == .blank, title.count > 2 else { return nil }
-        return naming == .blank ? "" : title[1..<(title.count - 1)].joined(separator: " - ")
+    private var page: URL? {
+        let address = (addressAlreadyAt ?? open).address
+        switch telling {
+        case .noAddress: return nil
+        case .anotherSite: return URL(string: address.replacingOccurrences(of: "app.slack.com", with: "chat.example.com"))
+        case .noNumber: return URL(string: "https://app.slack.com/client" + (open.thread == nil ? "/\(open.team)/later" : ""))
+        default: return URL(string: address)
+        }
     }
 
     private var pane: AgentPane {
-        let box = AgentPane.Holder(classes: ["p-workspace__input", "p-workspace__input--message_pane"])
-        let wrapper = AgentPane.Holder(classes: ["p-client_workspace_wrapper"], label: workspace)
-        return AgentPane(holders: naming == .withoutItsHolder ? [box] : [box, wrapper])
+        let box = telling == .noBox ? [] : open.box
+        return AgentPane(holders: box + [AgentPane.Holder(page: page)])
     }
 
-    private var titled: FieldPlace? {
-        guard var place = open, let window = titleOfBefore ?? place.window, window.hasSuffix(Self.appName) else { return open }
-        place.window = "\(mark)\(window.dropLast(Self.appName.count))\(unread)\(Self.appName)"
+    private var place: FieldPlace? {
+        var place = open.place(titled: title)
+        switch telling {
+        case .noPlace: return nil
+        case .noTitle: place.window = nil
+        case .noLabel: place.label = nil
+        default: break
+        }
         return place
     }
 
     var seen: AgentField {
         let real = text.isEmpty ? emptyBox : text
         let told = front == Self.slack ? real : toldBehind ?? real
-        return AgentField(app: Self.slack, place: secure ? nil : titled, pane: secure ? .unknown : pane, text: secure ? nil : told,
+        return AgentField(app: Self.slack, place: secure ? nil : place, pane: secure ? .unknown : pane, text: secure ? nil : told,
                           secure: secure, inFront: front == Self.slack, composing: front == Self.slack && composing,
                           justUsed: use == .using || use == .both, justTyped: use == .typing || use == .both)
     }
@@ -94,7 +124,7 @@ final class AgentReturnsDesk {
         guard let draft = returns.draft(for: seen) else { return }
         tries.append(draft.text)
         if use != .quiet { triesInUse.append(draft.text) }
-        if naming != .byName { triesWithoutAName.append(draft.text) }
+        if telling != .everything { triesUntold.append(draft.text) }
         switch writing {
         case .takes: write(draft.text, shown: draft.text)
         case let .shows(shown): write(draft.text, shown: shown)
@@ -104,16 +134,25 @@ final class AgentReturnsDesk {
     }
 
     private func write(_ result: String, shown: String) {
-        puts.append(Put(text: result, chat: open ?? FieldPlace(), before: text))
-        texts[Self.key(open)] = shown
+        puts.append(Put(text: result, chat: open, before: text))
+        texts[open] = shown
     }
 
     func ask(_ id: String, startsLater: Bool = false) throws {
-        let place = try #require(AgentPlace(app: Self.slack, place: titled, pane: .unknown))
-        returns.asked("token of \(id)", at: place, now: now)
+        let place = try asks(id)
+        finds(id)
+        if !startsLater { begins(id, at: place) }
+    }
+
+    func asks(_ id: String) throws -> AgentPlace {
+        let asked = try #require(AgentPlace(app: Self.slack, place: place, pane: .unknown))
+        returns.asked("token of \(id)", at: asked, now: now)
+        return asked
+    }
+
+    func finds(_ id: String) {
         returns.found("token of \(id)", in: pane)
         look()
-        if !startsLater { begins(id, at: place) }
     }
 
     func begins(_ id: String, at place: AgentPlace) {
@@ -129,20 +168,20 @@ final class AgentReturnsDesk {
     }
 
     func type(_ words: String) {
-        texts[Self.key(open)] = text + words
+        texts[open] = text + words
         returns.typed(in: front)
     }
 
-    func appears(_ words: String) { texts[Self.key(open)] = text + words }
+    func appears(_ words: String) { texts[open] = text + words }
 
-    func emptyTheBox() { texts[Self.key(open)] = "" }
+    func emptyTheBox() { texts[open] = "" }
 
     func leave(for app: String = notes, told: String? = nil) {
         (front, toldBehind) = (app, told)
         returns.left(seen)
     }
 
-    func comeBack(to chat: FieldPlace? = nil) {
+    func comeBack(to chat: Chat? = nil) {
         (front, toldBehind) = (Self.slack, nil)
         if let chat { open = chat }
         look()
@@ -188,7 +227,7 @@ struct AgentReturnsBoxAcceptanceTests {
         try desk.ask("a", startsLater: true)
         desk.leave()
         desk.now += 5
-        desk.begins("a", at: try #require(AgentPlace(app: Desk.slack, place: Desk.ann, pane: .chat(in: "Acme"))))
+        desk.begins("a", at: try #require(AgentPlace(app: Desk.slack, place: Desk.ann.place, pane: Desk.ann.pane)))
         desk.finish("a", Self.result)
         #expect(desk.text == Self.result && desk.front == Desk.notes)
     }
@@ -249,51 +288,40 @@ struct AgentReturnsBoxAcceptanceTests {
         #expect(desk.text == Self.result)
     }
 
-    @Test(arguments: AgentReturnsDesk.others, AgentReturnsDesk.Naming.allCases)
-    func anotherConversationGetsNothing(other: FieldPlace, naming: Desk.Naming) throws {
+    @Test(arguments: Desk.others, Desk.Telling.allCases)
+    func anotherConversationGetsNothing(other: Desk.Chat, telling: Desk.Telling) throws {
         for behind in [false, true] {
             let desk = try Self.asked()
-            (desk.open, desk.naming) = (other, naming)
+            (desk.open, desk.telling) = (other, telling)
             desk.look()
             if behind { desk.leave() }
             #expect(desk.finish("a", Self.result))
             desk.look()
-            #expect(desk.puts.isEmpty && !desk.returns.isPut("a"), "\(other.window ?? ""), behind: \(behind)")
+            #expect(desk.puts.isEmpty && !desk.returns.isPut("a"), "\(other), behind: \(behind)")
             desk.comeBack(to: other)
-            #expect(desk.puts.isEmpty, "\(other.window ?? ""), behind: \(behind)")
-            desk.naming = .byName
+            #expect(desk.puts.isEmpty, "\(other), behind: \(behind)")
+            desk.telling = .everything
             desk.comeBack(to: Desk.ann)
             #expect(desk.text(in: Desk.ann) == Self.result && desk.text(in: other).isEmpty && desk.puts.count == 1)
         }
     }
 
-    @Test(arguments: [nil, FieldPlace(), FieldPlace(window: ann.window), FieldPlace(label: ann.label), FieldPlace(window: "Slack", label: ann.label)])
-    func aBoxThatCannotBeToldForSureGetsNothing(place: FieldPlace?) throws {
+    static let title = AgentReturnsDesk.ann.place.window
+    static let label = AgentReturnsDesk.ann.label
+
+    @Test(arguments: [nil, FieldPlace(), FieldPlace(window: title), FieldPlace(label: label), FieldPlace(window: "", label: label),
+                      FieldPlace(window: title, label: "")])
+    func aBoxWithoutATitleOrALabelGetsNothing(place: FieldPlace?) throws {
         let desk = try Self.asked()
-        desk.open = place
-        desk.finish("a", Self.result)
-        desk.leave()
-        desk.look()
-        #expect(desk.puts.isEmpty)
-    }
-
-    static let ann = AgentReturnsDesk.ann
-
-    @Test(arguments: [("", " - 1 new item"), ("", " - 12 new items"), ("", " - 3 个新项目"), ("* ", ""), ("! ", " - 2 new items")])
-    func newMessagesElsewhereDoNotMakeItAnotherConversation(mark: String, unread: String) throws {
-        let (quiet, marked, later) = (("", ""), (mark, unread), ("", " - 7 new items"))
-        for (asked, now) in [(quiet, marked), (marked, quiet), (marked, later)] {
-            for behind in [false, true] {
-                let desk = Desk()
-                (desk.mark, desk.unread) = asked
-                try desk.ask("a")
-                if behind { desk.leave() }
-                (desk.mark, desk.unread) = now
-                desk.look()
-                desk.finish("a", Self.result)
-                #expect(desk.text == Self.result, "asked with \(asked), now \(now), behind: \(behind)")
-            }
+        desk.open = Desk.plans
+        #expect(desk.finish("a", Self.result))
+        for inFront in [true, false] {
+            let field = AgentField(app: Desk.slack, place: place, pane: Desk.ann.pane, text: "\n", inFront: inFront)
+            #expect(desk.returns.draft(for: field) == nil, "in front: \(inFront)")
         }
+        #expect(desk.returns.ids == ["a"] && !desk.returns.isPut("a"), "it waits")
+        desk.comeBack(to: Desk.ann)
+        #expect(desk.text == Self.result)
     }
 
     @Test(arguments: [true, false])
@@ -305,7 +333,7 @@ struct AgentReturnsBoxAcceptanceTests {
         desk.look()
         #expect(desk.puts.isEmpty)
         for text in ["", nil] as [String?] {
-            let field = AgentField(app: Desk.slack, place: Desk.ann, pane: .chat(in: "Acme"), text: text, secure: true, inFront: inFront)
+            let field = AgentField(app: Desk.slack, place: Desk.ann.place, pane: Desk.ann.pane, text: text, secure: true, inFront: inFront)
             #expect(desk.returns.draft(for: field) == nil)
         }
         desk.secure = false

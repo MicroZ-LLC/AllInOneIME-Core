@@ -9,7 +9,7 @@ struct AgentReturnsSessionAcceptanceTests {
     typealias Magic = TeamsAt.Magic
 
     static let slack = AgentReturnsDesk.slack
-    static let ann = AgentReturnsDesk.ann
+    static let ann = AgentReturnsDesk.ann.place
     static let question = "why did the build fail"
     static let otherApps = ["com.tencent.xinWeChat", "com.microsoft.teams2", "com.electron.lark", "com.google.Chrome", "com.apple.MobileSMS",
                             "com.hnc.Discord", "com.apple.Notes", "com.example.editor"]
@@ -185,9 +185,9 @@ struct AgentReturnsSessionAcceptanceTests {
         ["", "\n", "\n\u{FEFF}"].map { (result, result + $0) }
     }
 
-    static let acme = AgentPane.chat(in: "Acme")
+    static let annsPane = AgentReturnsDesk.ann.pane
 
-    private func box(_ text: String?, _ selected: Range<Int>?, place: FieldPlace = ann, pane: AgentPane = acme,
+    private func box(_ text: String?, _ selected: Range<Int>?, place: FieldPlace = ann, pane: AgentPane = annsPane,
                      inFront: Bool = true) -> AgentField {
         AgentField(app: Self.slack, place: place, pane: pane, text: text, inFront: inFront, selected: selected)
     }
@@ -213,17 +213,24 @@ struct AgentReturnsSessionAcceptanceTests {
             #expect(box(result, selected).caretMove(sincePutIn: before) == .stays, "\(selected)")
         }
         #expect(box("So: " + result, 4..<4).caretMove(sincePutIn: before) == .stays, "they typed in front of it")
-        #expect(box(result, 0..<0, place: AgentReturnsDesk.plans).caretMove(sincePutIn: before) == .stays, "another conversation")
+        #expect(box(result, 0..<0, place: AgentReturnsDesk.plans.place).caretMove(sincePutIn: before) == .stays, "another conversation")
         for unread in [box(nil, 0..<0), box("\n", 0..<0), box(result, nil)] {
             if case .to = unread.caretMove(sincePutIn: before) { Issue.record("moved without knowing where: \(unread)") }
         }
     }
 
-    static let notTheSame: [(AgentPane, AgentPane)] = [(acme, .unknown), (.unknown, acme), (.unknown, .unknown), (acme, .chat(in: "")),
-                                                       (acme, .chat(in: "Globex")), (acme, .thread("C1-1.1", in: "Acme"))]
+    @Test(arguments: AgentReturnsDesk.titles)
+    func theCaretGoesBehindTheResultWhateverTheTitleSaysByThen(title: String) {
+        let now = box(Self.results[0], 0..<0, place: AgentReturnsDesk.ann.place(titled: title))
+        #expect(now.caretMove(sincePutIn: box("\n", 0..<0)) == .to(Self.results[0].utf16.count))
+    }
+
+    static let notTheSame: [(AgentPane, AgentPane)] = [(annsPane, .unknown), (.unknown, annsPane), (.unknown, .unknown),
+                                                       (annsPane, AgentReturnsDesk.secondAnn.pane), (annsPane, AgentReturnsDesk.annElsewhere.pane),
+                                                       (annsPane, AgentReturnsDesk.plansThread.pane)]
 
     @Test(arguments: notTheSame)
-    func theCaretStaysWhereTheWorkspaceIsNotToldToBeTheSame(whenPut: AgentPane, now: AgentPane) {
+    func theCaretStaysWhereTheConversationIsNotToldToBeTheSame(whenPut: AgentPane, now: AgentPane) {
         let before = box("\n", 0..<0, pane: whenPut)
         for inFront in [true, false] {
             #expect(box(Self.results[0], 0..<0, pane: now, inFront: inFront).caretMove(sincePutIn: before) == .stays)
