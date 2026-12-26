@@ -49,6 +49,13 @@ struct AgentBoxContentTests {
         #expect(AgentBoxContent(parts: [.holder([.image, .image])]).told("\n\n") == "\u{FFFC}\u{FFFC}")
     }
 
+    @Test func aBoxWhoseTextIsOnlyInItsPartsIsNotEmpty() {
+        let draft = AgentBoxContent(parts: [.holder([.text("my "), .holder([.text("draft")]), .image]), .holder([])])
+        for value in ["", "\n\n"] { #expect(draft.told(value) == "my draft\u{FFFC}", "the user's draft would be written over") }
+        #expect(draft.told("my draft") == "my draft")
+        for blank in ["", "\n", "\u{FEFF}"] { #expect(AgentBoxContent(parts: [.holder([.text(blank)])]).told("\n") == "\n") }
+    }
+
     static let shown: [(value: String, result: String, holds: Bool)] = [
         ("好的 \n\n第二行 \n", "好的 🎉\n第二行 👍🏽", true),
         ("I \n it", "I 👍 it", true),

@@ -232,8 +232,13 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func sawInFront(_ field: AgentField) {
+        guard !field.justOpened else { return opened(field) }
         guard !field.secure, field.text != nil, !(field.isEmpty && field.justTyped) else { return }
-        for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing && !field.justOpened }
+        for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing }
+    }
+
+    private mutating func opened(_ field: AgentField) {
+        for index in here(field) { entries[index].emptyWhenLeft = false }
     }
 
     public mutating func left(_ field: AgentField) {
@@ -258,7 +263,7 @@ public struct AgentReturns: Sendable {
     }
 
     private mutating func indexToPut(in field: AgentField) -> Int? {
-        if field.inFront { sawInFront(field) }
+        if field.inFront { sawInFront(field) } else if field.justOpened { opened(field) }
         if field.text != nil, !field.inFront || !field.tellsItsConversation { left(field) }
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)

@@ -12,11 +12,11 @@ public struct AgentBoxContent: Equatable, Sendable {
             }
         }
 
-        var images: Int {
+        var shown: String {
             switch self {
-            case .text: return 0
-            case .image: return 1
-            case let .holder(parts): return parts.reduce(0) { $0 + $1.images }
+            case let .text(text): return text
+            case .image: return AgentBoxContent.image
+            case let .holder(parts): return parts.map(\.shown).joined()
             }
         }
     }
@@ -32,8 +32,8 @@ public struct AgentBoxContent: Equatable, Sendable {
     public var end: Int? { parts.isEmpty ? nil : Part.holder(parts).caretStops }
 
     public func told(_ value: String) -> String {
-        let images = Part.holder(parts).images
-        return AgentField.isEmpty(value) && images > 0 ? String(repeating: Self.image, count: images) : value
+        let shown = Part.holder(parts).shown
+        return AgentField.isEmpty(value) && !AgentField.isEmpty(shown) ? shown : value
     }
 
     public static func written(_ text: String) -> String {

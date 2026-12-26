@@ -291,6 +291,20 @@ struct AgentReturnsTests {
         }
     }
 
+    @Test func aBoxThatOpensAgainBehindGetsNothingUntilItIsSeenInFront() throws {
+        let returns = try Self.finished()
+        #expect(returns.state.wasEmptyWhenLeft("a"))
+        var opening = Self.field("")
+        opening.justOpened = true
+        #expect(returns.draft(for: opening) == nil && !returns.state.wasEmptyWhenLeft("a"))
+        #expect(returns.draft(for: Self.field("")) == nil, "it may hold a draft that isn't shown yet")
+        #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
+        let searching = try Self.finished()
+        var search = AgentField(app: Self.slack, place: nil, text: "", inFront: true)
+        search.justOpened = true
+        #expect(searching.draft(for: search) == nil && searching.state.wasEmptyWhenLeft("a"), "another box says nothing of this one")
+    }
+
     @Test func theBoxTheUserAskedInIsNotOpening() throws {
         var boxes = AgentBoxesSeen<String>(settling: 1)
         let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.annChat))
