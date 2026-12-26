@@ -279,7 +279,7 @@ struct IssueDraftTests {
         var model = presenter.model(for: c)
         #expect(model.rows.first?.text == "Candidate panel stays open after ⇧⏎ in a text editor" && model.rows.first?.isComplete == false)
         #expect(model.rows.first?.secondLine?.contains("What happened") == true)
-        #expect(model.note == "Nothing is sent to us until you press ⏎")
+        #expect(model.note == "Nothing is sent to us as a report until you press ⏎")
         if case .loading = model.status {} else { Issue.record("\(model.status)") }
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.answer)]), isFinal: true, id: id)
         model = presenter.model(for: c)

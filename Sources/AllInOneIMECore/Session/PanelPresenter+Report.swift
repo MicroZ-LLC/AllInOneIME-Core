@@ -40,7 +40,7 @@ extension PanelPresenter {
                 return
             }
             model.status = .loading(t.tr("\(modelName) 在写问题报告…", "\(modelName) is writing the report…"))
-            model.note = t.tr("按 \(enter) 之前不会发给我们", "Nothing is sent to us until you press \(enter)")
+            model.note = t.tr("按 \(enter) 之前，报告不会发给我们", "Nothing is sent to us as a report until you press \(enter)")
             model.footer = t.tr("\(enter) 写好后发送 · Esc 返回", "\(enter) sends it once written · Esc back")
             return
         }
@@ -65,7 +65,7 @@ extension PanelPresenter {
             model.footer = t.tr("\(enter) 复制 · Esc 返回", "\(enter) copy · Esc back")
         default:
             model.status = sendStatus(composer.report.progress, sentAlong)
-            if issue.sentence.isEmpty {
+            if issue.sentence.isEmpty || composer.report.progress == .keptUnsent {
                 let command = composer.commandTrigger + Command.reportIssue.name
                 model.note = t.tr("想说明哪里不对：打 \(command) 再写一句话", "To say what went wrong: type \(command) and a sentence")
             }
