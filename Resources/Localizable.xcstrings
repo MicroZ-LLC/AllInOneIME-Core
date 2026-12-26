@@ -23892,7 +23892,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revient dans « %@ »"
+            "value" : "Revient dans « %@ »"
           }
         },
         "ja" : {
@@ -27457,7 +27457,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Terminé ; vous attend dans son champ de message"
+            "value" : "Terminé ; vous attend dans son champ de message"
           }
         },
         "ja" : {
@@ -27504,7 +27504,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Terminé ; vous attend dans « %@ »"
+            "value" : "Terminé ; vous attend dans « %@ »"
           }
         },
         "ja" : {
