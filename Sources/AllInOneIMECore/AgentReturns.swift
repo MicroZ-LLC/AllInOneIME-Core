@@ -89,6 +89,7 @@ public struct AgentField: Equatable, Sendable {
     public func holds(_ result: String) -> Bool {
         guard !secure, let text else { return false }
         let (there, ours) = (Self.lines(text), Self.lines(result))
+        guard !ours.isEmpty else { return there.isEmpty && AgentBoxContent.images(in: text) == AgentBoxContent.images(in: result) }
         return there.count == ours.count && zip(there, ours).allSatisfy { $0.isSame(as: $1) }
     }
 
@@ -112,7 +113,7 @@ public struct AgentField: Equatable, Sendable {
     }
 
     private static func lines(_ text: String) -> [Line] {
-        visible(text).split(whereSeparator: \.isNewline).map(Line.init).filter { !$0.words.isEmpty }
+        visible(text).split { $0.isNewline || AgentBoxContent.isShownAsImage($0) }.map(Line.init).filter { !$0.words.isEmpty }
     }
 
     private static func visible(_ text: String) -> String {
