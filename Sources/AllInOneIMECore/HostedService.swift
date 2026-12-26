@@ -127,8 +127,10 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         let object = try await call("/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
                                     session: session)
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
+        let account = try account(object, token: token)
+        try Task.checkCancellation()
         try tokenLock.withLock { try APIKeys.save(token, for: .hosted) }
-        return try account(object, token: token)
+        return account
     }
 
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {

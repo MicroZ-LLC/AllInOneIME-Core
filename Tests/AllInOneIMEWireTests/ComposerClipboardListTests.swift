@@ -73,6 +73,39 @@ struct ComposerClipboardListTests {
         #expect(app.session.clipboardAsked == nil)
     }
 
+    @Test func theListOpensAgainOnlyWhereItMayOpen() throws {
+        let app = ClipboardApp()
+        #expect(app.controlV())
+        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        (app.host.version, app.host.offers) = (8, false)
+        app.session.choose(row: 0)
+        #expect(app.host.asked.count == 1 && !app.session.clipboardShown && app.host.pastesPressed == 0 && app.commits.isEmpty)
+    }
+
+    @Test(arguments: ["stays", "left", "another field", "password"])
+    func aKeptImageIsPastedOnlyWhereItWasChosen(focus: String) {
+        let app = ClipboardApp()
+        #expect(app.open())
+        app.session.choose(row: 2)
+        #expect(app.host.images == ["abc123"] && app.host.pastesPressed == 0)
+        switch focus {
+        case "left": _ = app.session.blur()
+        case "another field": app.outputsOf { $0.focus(serial: 2, field: nil) }
+        case "password": app.outputsOf { $0.focus(serial: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", secure: true, scopes: [0], layout: "00000409")) }
+        default: break
+        }
+        app.session.pasteImageNow()
+        #expect(app.host.pastesPressed == (focus == "stays" ? 1 : 0))
+    }
+
+    @Test func aFieldThatWasLeftLeavesNoneOfItsTextBehind() {
+        let app = ClipboardApp()
+        app.type("a", context: WireContext(sel: [5, 5], before: "Dear ", after: "all"))
+        #expect(app.session.context?.before == "Dear ")
+        _ = app.session.blur()
+        #expect(app.session.context == nil)
+    }
+
     @Test(arguments: [false, true])
     func theClipboardsOwnImageIsPastedOnlyWhileItIsThere(changed: Bool) throws {
         let app = ClipboardApp()

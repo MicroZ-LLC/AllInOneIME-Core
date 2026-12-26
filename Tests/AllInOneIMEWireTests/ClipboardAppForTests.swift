@@ -140,6 +140,8 @@ final class ClipboardApp {
         }
     }
 
+    func outputsOf(_ body: (ComposerSession) -> [Output]) { outputs += body(session) }
+
     func focus(_ field: WireField) { outputs += session.focus(serial: 2, field: field) }
 
     func answer(_ clipboard: String) {

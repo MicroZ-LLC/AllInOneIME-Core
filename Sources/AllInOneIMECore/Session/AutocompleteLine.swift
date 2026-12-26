@@ -83,6 +83,7 @@ public final class AutocompleteLine {
         collect {
             (place, earlier) = (nil, nil)
             session.autocompleteLeft(.unseen)
+            (session.keyContext, session.autocomplete.request, session.autocomplete.told) = (nil, nil, nil)
         }
     }
 

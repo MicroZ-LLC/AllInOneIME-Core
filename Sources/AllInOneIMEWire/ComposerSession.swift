@@ -23,6 +23,7 @@ public final class ComposerSession: @unchecked Sendable {
     var clipboardNow: String?
     var clipboardAsked: (id: Int, version: UInt32?)?
     var clipboardVersion: UInt32?
+    var imageFocus: UInt32?
     var pastePassesUntil: TimeInterval = 0
 
     public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?
@@ -63,6 +64,7 @@ public final class ComposerSession: @unchecked Sendable {
         if let newField {
             let wasSecure = field.secure
             field = newField
+            if newField.keepsNothing { context = nil }
             applyIdentity()
             if isFocused { outputs += autocompleteFocused() }
             if newField.secure, !wasSecure, isFocused {
@@ -85,7 +87,7 @@ public final class ComposerSession: @unchecked Sendable {
     func blur() -> [Output] {
         guard isFocused else { return [] }
         let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
-        isFocused = false
+        (isFocused, context) = (false, nil)
         host.fieldLeft(in: self)
         return outputs
     }
@@ -100,7 +102,7 @@ public final class ComposerSession: @unchecked Sendable {
         }
         autocompleteClosed()
         alive = false
-        isFocused = false
+        (isFocused, context) = (false, nil)
         host.sessionClosed(self)
     }
 
