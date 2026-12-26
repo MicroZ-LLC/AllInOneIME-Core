@@ -579,7 +579,7 @@ public struct SearchResult: Equatable, Sendable {
     public var matchedContent: Bool
     public var chineseName: String?
     public var reveals: Bool
-    public var bundleID: String?
+    public var bundleID: String?, note: String?
 
     public init(name: String, path: String, isFolder: Bool = false, detail: String? = nil, matchedContent: Bool = false,
                 chineseName: String? = nil, reveals: Bool = false) {

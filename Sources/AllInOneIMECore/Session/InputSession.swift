@@ -149,8 +149,7 @@ public final class InputSession {
                 releasePage()
                 fieldLeft()
                 lastTyped.blurred(app: field.app, keeping: services.staleAfterBackspace(field.app))
-            case .commit, .cancel, .pointerDown:
-                leftByCommitCancelOrClick(event)
+            case .commit, .cancel, .pointerDown: leftByCommitCancelOrClick(event)
             case let .pick(row):
                 if rowPicked(row) { return }
                 let rows = panelModel().rows
@@ -179,6 +178,7 @@ public final class InputSession {
             case let .passwordField(told, focus): passwordFieldTold(told, focus: focus)
             case let .beforeRun(text, id, focus): beforeRunRead(text, id: id, focus: focus)
             case let .caretOffset(offset, id, focus): caretOffsetTold(offset, id: id, focus: focus)
+            case .textPutInWithoutKey: textPutInWithoutKey()
             case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 guard id == selectionReading, composer.selectionPending else { return }
@@ -704,7 +704,7 @@ public final class InputSession {
             prewarmQuestionSession()
             followPerformed(effects)
         }
-        for effect in effects {
+        for effect in agentStartToldOnce(effects) {
             switch effect {
             case .updateMarkedText:
                 break
@@ -803,9 +803,9 @@ public final class InputSession {
                 emit(.openSettings(place))
             case let .listAgents(id):
                 if let last = services.lastAgents(), !last.isEmpty {
-                    perform(composer.receiveSearch(SessionTasks.agentRows(last), id: id, ahead: true))
+                    perform(composer.receiveSearch(SessionTasks.agentRows(last, returns: services.agentReturns()), id: id, ahead: true))
                 }
-                tasks.listAgents(id: id, with: services.listAgents)
+                tasks.listAgents(id: id, returns: services.agentReturns(), with: services.listAgents)
             case let .runInTerminal(prompt):
                 runAgent(prompt, inBackground: false)
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)

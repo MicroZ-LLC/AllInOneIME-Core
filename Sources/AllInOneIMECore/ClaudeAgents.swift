@@ -96,6 +96,14 @@ public struct AgentSession: Codable, Equatable, Sendable {
         default: return .needsYou
         }
     }
+
+    public var isCutShort: Bool {
+        ["failed", "error", "errored", "cancelled", "canceled", "killed", "stopped"].contains(state?.lowercased() ?? "")
+    }
+
+    public func endedTitle(asked prompt: String) -> String {
+        (isCutShort ? tr("Claude 没做完：", "Claude didn't finish: ") : tr("Claude 完成了：", "Claude is done: ")) + (name ?? prompt)
+    }
 }
 
 public struct AgentWatch: Codable, Equatable, Sendable {

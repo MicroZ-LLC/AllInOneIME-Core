@@ -4,6 +4,7 @@ public enum Egress {
     public enum Sink: Sendable {
         case provider
         case handOff
+        case handOffThatComesBack
     }
 
     public enum Verdict: Sendable {
@@ -37,7 +38,7 @@ public enum Egress {
         guard var redaction = Redaction(settings) else { return .asIs }
         let hidden = hide(texts, with: &redaction)
         guard !redaction.hidden.isEmpty else { return .asIs }
-        return .hidden(hidden, count: redaction.count, restore: sink == .provider ? redaction : nil)
+        return .hidden(hidden, count: redaction.count, restore: sink == .handOff ? nil : redaction)
     }
 
     static func check(_ texts: [String], settings: RedactionSettings?, secret: Bool = false,
@@ -61,7 +62,7 @@ public enum Egress {
         let composed = compose { redaction.hide($0) }
         let hidden = redaction.hide(composed)
         guard !redaction.hidden.isEmpty else { return .asIs }
-        return .hidden([hidden], count: redaction.count, restore: sink == .provider ? redaction : nil)
+        return .hidden([hidden], count: redaction.count, restore: sink == .handOff ? nil : redaction)
     }
 
     static func hide(_ texts: [String], with redaction: inout Redaction) -> [String] {

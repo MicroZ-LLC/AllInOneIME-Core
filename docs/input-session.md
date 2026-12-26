@@ -75,7 +75,9 @@ A page can take the text out of its field by itself (a chat that has just sent t
 telling the old text before the caret. In an app of that kind (`SessionServices.emptiedUnseen`: browsers and Electron
 apps) the session asks after Return, after a click and at the focus (`readCaretOffset`), and the shell answers with
 `SessionEvent.caretOffset`: 0 when the field is empty now, nil when it is not, and it may answer more than once. The magic
-key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used.
+key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used. Where the
+shell itself puts text into the field that has the focus without a key (the Mac: a task's result, back in the box it was
+asked in), it says so with `SessionEvent.textPutInWithoutKey`: what was known of the field ends, and the session asks again.
 
 Such an app may give no answer at all (Chrome with its accessibility tree off), so the session also remembers what a
 Return may have sent (`InputSession+SentText.swift`): the last character and where the caret was. While the field still

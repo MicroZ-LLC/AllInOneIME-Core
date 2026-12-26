@@ -21,9 +21,12 @@ extension InputSession {
     func runAgent(_ prompt: String, inBackground: Bool) {
         let (focus, withheld) = (fieldSession, composer.messages.secureInputTerminal)
         if inBackground {
+            let returned = AgentPlace(app: app, place: composer.replyState.kept.ticket?.place).flatMap(services.keepAgentPlace)
+            say(returned == nil ? composer.messages.startedInBackground : AgentPlace.started)
             withPage(prompt) { [weak self] prompt, page in
-                self?.leaving(prompt, from: focus, withheld: withheld) { [weak self] sent, verdict in
+                self?.leaving(prompt, to: returned == nil ? .handOff : .handOffThatComesBack, from: focus, withheld: withheld) { [weak self] sent, verdict in
                     guard let self else { return }
+                    if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
                     self.tasks.startAgent(sent, page: verdict.hiddenCount > 0 ? nil : page, with: self.services.startAgent)
                     self.sayHidden(verdict)
@@ -51,6 +54,23 @@ extension InputSession {
         }
     }
 
+    func agentStartToldOnce(_ effects: [Composer.Effect]) -> [Composer.Effect] {
+        let startsAgent = effects.contains { if case .startBackgroundAgent = $0 { true } else { false } }
+        return startsAgent ? effects.filter { $0 != .notice(composer.messages.startedInBackground) } : effects
+    }
+
+    private func runReturningAgent(_ sent: String, page: String?, verdict: Egress.Verdict, _ returned: @escaping @Sendable (String) -> Void) {
+        let (start, showHidden, hidden) = (services.startAgent, services.showInAgentReply, verdict.restore)
+        if let page { say(AgentPlace.started + UIText.withPage(page)) }
+        tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
+            let id = try await start(prompt)
+            returned(id)
+            if let hidden { showHidden(id, hidden) }
+            return id
+        }
+        sayHidden(verdict)
+    }
+
     func launch(_ command: CustomCommand, on input: String) {
         leaving(command.substituted(input), from: fieldSession, withheld: composer.messages.secureInputCommand) { [weak self] sent, verdict in
             guard let self, self.launchInTerminal(command.arguments(for: sent)) else { return }
@@ -71,8 +91,9 @@ extension InputSession {
         }
     }
 
-    func leaving(_ text: String, from focus: Int, withheld: String, _ go: @escaping (String, Egress.Verdict) -> Void) {
-        checkWaiters[tasks.check([text], to: .handOff, settings: egressSettings())] = { [weak self] verdict in
+    func leaving(_ text: String, to sink: Egress.Sink = .handOff, from focus: Int, withheld: String,
+                 _ go: @escaping (String, Egress.Verdict) -> Void) {
+        checkWaiters[tasks.check([text], to: sink, settings: egressSettings())] = { [weak self] verdict in
             guard let self else { return }
             guard !self.launchWithheld(focus) else {
                 self.log.notice("launch: not started: its field was told a password field")

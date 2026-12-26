@@ -30,6 +30,8 @@ struct EgressTests {
     @Test func aHandOffKeepsItsPlaceholdersAndAPasswordFieldSendsNothing() {
         let handOff = Egress.check(["run it with Zorquil Vexmar"], to: .handOff, settings: Self.words)
         #expect(handOff.sent([]) == ["run it with [ITEM_1]"] && handOff.restore == nil && handOff.hiddenCount == 1)
+        let back = Egress.check(["run it with Zorquil Vexmar"], to: .handOffThatComesBack, settings: Self.words)
+        #expect(back.sent([]) == handOff.sent([]) && back.restore?.restore("[ITEM_1] ran") == "Zorquil Vexmar ran")
         let refused = Egress.check(["run it"], to: .handOff, settings: Self.words, secret: true)
         #expect(refused.sent(["run it"]) == nil && refused.hiddenCount == 0)
     }
