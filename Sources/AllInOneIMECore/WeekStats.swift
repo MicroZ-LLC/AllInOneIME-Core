@@ -378,39 +378,18 @@ public final class WeekStats: @unchecked Sendable {
                 commands = try container.decodeIfPresent([String: [String: Runs]].self, forKey: .commands) ?? [:]
             } catch {
                 for (id, runs) in try container.decode([String: EarlierRuns].self, forKey: .commands) {
-                    commands[runs.source, default: [:]][id, default: Runs()].add(Runs(runs: runs.runs, ai: runs.ai))
+                    commands[runs.source, default: [:]][id, default: Runs()].add(runs.runs)
                 }
             }
             earlier = try container.decodeIfPresent([String: Runs].self, forKey: .earlier) ?? [:]
             apps = try container.decodeIfPresent([String].self, forKey: .apps) ?? []
-            clipboardPastes = max(try container.decodeIfPresent(Int.self, forKey: .clipboardPastes) ?? 0, 0)
-            charactersTyped = min(max(try container.decodeIfPresent(Int.self, forKey: .charactersTyped) ?? 0, 0), Int(Int32.max))
+            clipboardPastes = WeekStats.heldCount(try container.decodeIfPresent(Int.self, forKey: .clipboardPastes) ?? 0)
+            charactersTyped = WeekStats.heldCount(try container.decodeIfPresent(Int.self, forKey: .charactersTyped) ?? 0)
         }
 
         var runCount: Int {
             let named = commands.values.reduce(0) { sum, runs in runs.values.reduce(sum) { $0 + $1.runs } }
             return earlier.values.reduce(named) { $0 + $1.runs }
-        }
-    }
-
-    private struct EarlierRuns: Decodable {
-        var source: String
-        var runs: Int
-        var ai: Int
-    }
-
-    private struct Runs: Codable {
-        var runs = 0
-        var ai = 0
-
-        mutating func add(usedAI: Bool) {
-            runs += 1
-            if usedAI { ai += 1 }
-        }
-
-        mutating func add(_ other: Runs) {
-            runs += other.runs
-            ai += other.ai
         }
     }
 }
