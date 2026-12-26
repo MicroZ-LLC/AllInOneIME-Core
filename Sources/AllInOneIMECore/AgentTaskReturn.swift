@@ -88,7 +88,7 @@ enum AgentTaskMark: String, CaseIterable {
 }
 
 extension AgentTaskRow {
-    public var line: String? { returns?.line ?? (isCutShort ? AgentTaskMark.cutShortLine(reply) : reply) }
+    public var line: String? { isCutShort ? AgentTaskMark.cutShortLine(reply) : returns?.line ?? reply }
 }
 
 extension SessionTasks {
@@ -97,7 +97,7 @@ extension SessionTasks {
         AgentTaskList.returningFirst(agents) { returns[$0.session.shortID] }.map { session, reply in
             var row = SearchResult(name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
                                    detail: reply)
-            row.note = returns[session.shortID]?.line ?? (session.isCutShort ? AgentTaskMark.cutShortLine(reply) : nil)
+            row.note = session.isCutShort ? AgentTaskMark.cutShortLine(reply) : returns[session.shortID]?.line
             return row
         }
     }

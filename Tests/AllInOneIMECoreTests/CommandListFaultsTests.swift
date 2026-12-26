@@ -109,4 +109,33 @@ struct CommandListFaultsTests {
             #expect(composer.choices.map(\.text) == [""])
         }
     }
+
+    @Test func aFailedTaskWhoseAnswerWasToComeBackSaysItFailed() async throws {
+        try await withInterfaceLanguage("en") {
+            let place = try #require(AgentPlace(app: "com.tinyspeck.slackmacgap", place: FieldPlace(window: "Ann (DM) - Acme - Slack", label: "Message")))
+            let rows = SessionTasks.agentRows([(Self.failed, nil), (Self.done, "Hello.")],
+                                              returns: ["a": AgentTaskReturn(to: place), "c": AgentTaskReturn(to: place)])
+            #expect(rows.map(\.note) == ["Didn't finish", AgentTaskReturn(to: place).line])
+        }
+    }
+
+    func improved(_ original: String, _ versions: [String]) -> Composer {
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.setInputMode(.english)
+        composer.commands = Command.catalog([])
+        for key in "@improve " + original { _ = composer.handleKeyDown(key == "@" ? FakeHost.at : key == " " ? FakeHost.space : k(String(key))) }
+        _ = composer.handleKeyDown(enterKey)
+        let answer = "```drafts\n" + versions.joined(separator: "\n---\n") + "\n```"
+        _ = composer.receive(ConversionResult(versions: [CandidateLine(answer)]), isFinal: true, id: 1)
+        return composer
+    }
+
+    @Test func improveKeepsAVersionThatOnlyFixesPunctuationOrCase() {
+        let versions = ["Hello.", "Good day.", "Hi."]
+        #expect(improved("hello", versions).choices.filter { $0.kind == .version }.map(\.text) == versions)
+    }
+
+    @Test func improveDropsAnExactCopyAndARepeat() {
+        #expect(improved("hello", ["hello", "Good day.", "Good day!"]).choices.filter { $0.kind == .version }.map(\.text) == ["Good day."])
+    }
 }

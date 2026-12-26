@@ -288,6 +288,10 @@ public struct AgentReplyCache: Equatable, Sendable {
     }
 
     static func lastReply(tailOf file: URL, bytes: Int) -> String? {
+        tail(of: file, bytes: bytes).flatMap(ClaudeAgents.lastReply(in:))
+    }
+
+    static func tail(of file: URL, bytes: Int) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
         guard let end = try? handle.seekToEnd() else { return nil }
@@ -297,6 +301,6 @@ public struct AgentReplyCache: Equatable, Sendable {
             guard let newline = tail.firstIndex(of: UInt8(ascii: "\n")) else { return nil }
             tail = tail[tail.index(after: newline)...]
         }
-        return ClaudeAgents.lastReply(in: String(decoding: tail, as: UTF8.self))
+        return String(decoding: tail, as: UTF8.self)
     }
 }
