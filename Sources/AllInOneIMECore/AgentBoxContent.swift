@@ -60,10 +60,21 @@ public struct AgentBoxContent: Equatable, Sendable {
     public func told(_ value: String) -> String {
         let lines = parts.map(\.shown).joined(separator: "\n")
         if Self.showsNoWords(value), !AgentField.isEmpty(lines) { return lines }
-        let images = lines.filter { $0 == Self.image }
-        guard !images.isEmpty else { return value }
-        return lines.filter(Self.isLetter) == value.filter(Self.isLetter) ? lines : value + images
+        guard lines.contains(Self.image) else { return value }
+        let (named, shown) = (Array(value).filter(Self.isNamed), Array(lines).filter(Self.isShownAsImage))
+        if lines.filter(Self.isLetter) == value.filter(Self.isLetter) {
+            if named == shown.filter(Self.isNamed) { return lines }
+            if named.count == shown.count { return Self.naming(lines, named) }
+        }
+        return value + shown.filter { $0 == Self.image }
     }
+
+    private static func naming(_ lines: String, _ pictures: [Character]) -> String {
+        var left = pictures[...]
+        return String(lines.map { isShownAsImage($0) ? left.popFirst() ?? $0 : $0 })
+    }
+
+    private static func isNamed(_ character: Character) -> Bool { isShownAsImage(character) && character != image }
 
     public static func isLeftOut(of value: String) -> Bool { showsNoWords(value) || value.contains(where: \.isNewline) }
 

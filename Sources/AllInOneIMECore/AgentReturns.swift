@@ -83,6 +83,7 @@ public struct AgentField: Equatable, Sendable {
     }
 
     var isEmpty: Bool { text.map(Self.isEmpty) ?? false }
+    var mayHoldMoreThanItTells: Bool { justOpened || justTyped || composing }
     var isInUse: Bool { justUsed || justTyped || justOpened }
     var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
@@ -210,13 +211,12 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func sawInFront(_ field: AgentField) {
-        guard !field.justOpened, !field.justTyped else { return mayHoldMoreThanItTells(field) }
+        guard !field.mayHoldMoreThanItTells else { return isNoLongerFree(field) }
         guard !field.secure else { return }
-        let isFree = field.isEmpty && !field.composing
-        for index in inPane(field) { entries[index].emptyWhenLeft = isFree && entries[index].place.holds(field) }
+        for index in inPane(field) { entries[index].emptyWhenLeft = field.isEmpty && entries[index].place.holds(field) }
     }
 
-    private mutating func mayHoldMoreThanItTells(_ field: AgentField) {
+    private mutating func isNoLongerFree(_ field: AgentField) {
         for index in inPane(field) { entries[index].emptyWhenLeft = false }
     }
 
@@ -248,7 +248,7 @@ public struct AgentReturns: Sendable {
     }
 
     private mutating func indexToPut(in field: AgentField) -> Int? {
-        if field.inFront { sawInFront(field) } else if field.justOpened { mayHoldMoreThanItTells(field) }
+        if field.inFront { sawInFront(field) } else if field.justOpened { isNoLongerFree(field) }
         if field.text != nil, !field.inFront || !field.tellsItsConversation { left(field) }
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)
