@@ -133,11 +133,11 @@ struct CommandListFaultsTests {
     }
 
     @Test func improveKeepsAVersionThatOnlyFixesPunctuationOrCase() {
-        let versions = ["Hello.", "Good day.", "Hi."]
-        #expect(improved("hello", versions).choices.filter { $0.kind == .version }.map(\.text) == versions)
+        let versions = ["Let's go now?", "Shall we go?", "We can leave now."]
+        #expect(improved("lets go now", versions).choices.filter { $0.kind == .version }.map(\.text) == versions)
     }
 
-    @Test func improveDropsAnExactCopyAndARepeat() {
-        #expect(improved("hello", ["hello", "Good day.", "Good day!"]).choices.filter { $0.kind == .version }.map(\.text) == ["Good day."])
+    @Test func improveDropsACopyWithAtMostAFullStopAddedAndARepeat() {
+        #expect(improved("hello", ["hello", "hello.", "Good day.", "Good day!"]).choices.filter { $0.kind == .version }.map(\.text) == ["Good day."])
     }
 }
