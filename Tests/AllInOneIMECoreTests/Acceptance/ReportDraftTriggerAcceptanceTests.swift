@@ -22,7 +22,7 @@ struct ReportDraftTriggerAcceptanceTests {
             #expect(rig.requestTexts.count == 1 && rig.requestTexts.first?.contains("the candidate panel flickers") == true,
                     "the AI wasn't asked with the sentence: \(rig.requestTexts)")
             rig.open()
-            #expect(rig.issuePages.count == 1, "⏎ didn't open the new-issue page: \(rig.host.opened)")
+            #expect(rig.issuePages.count == 1, "⏎ on GitHub's row didn't open the new-issue page: \(rig.host.opened)")
         }
     }
 
@@ -46,7 +46,7 @@ struct ReportDraftTriggerAcceptanceTests {
             rig.settle()
             #expect(rig.requests.count == 1, "the AI wasn't asked to draft a report with no sentence")
             rig.open()
-            #expect(rig.issuePages.count == 1, "⏎ didn't open the new-issue page: \(rig.host.opened)")
+            #expect(rig.issuePages.count == 1, "⏎ on GitHub's row didn't open the new-issue page: \(rig.host.opened)")
         }
     }
 
@@ -72,7 +72,7 @@ struct ReportDraftTriggerAcceptanceTests {
             #expect(system(menu) != nil && system(menu) == system(typed), "the menu's request isn't the command's")
             #expect(menu.composer.pendingIssue?.title == typed.composer.pendingIssue?.title, "a different draft")
             menu.open()
-            #expect(menu.issuePages.count == 1, "⏎ didn't open the menu's report: \(menu.host.opened)")
+            #expect(menu.issuePages.count == 1, "⏎ on GitHub's row didn't open the menu's report: \(menu.host.opened)")
         }
     }
 }
