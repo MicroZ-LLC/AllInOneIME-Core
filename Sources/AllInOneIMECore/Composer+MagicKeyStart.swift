@@ -24,6 +24,7 @@ extension Composer {
         paletteHighlight = 0
         oneAtReset()
         oneAtCache = nil
+        selectionChinese.read = nil
         setLevelOnePhase()
         draftOpenedByChord = byChord
         return .consumed([.updateMarkedText, .showPanel])

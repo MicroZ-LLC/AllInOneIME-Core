@@ -99,7 +99,9 @@ extension UIText {
     private static func describe(_ error: URLError) -> String? {
         switch error.code {
         case .timedOut: return tr("请求超时", "The request timed out")
-        case .notConnectedToInternet, .networkConnectionLost: return tr("网络连接失败", "No network connection")
+        case .notConnectedToInternet: return tr("网络连接失败", "No network connection")
+        case .networkConnectionLost:
+            return tr("连接中断，结果没有收完：请再试一次", "The connection was lost before the answer finished: try again")
         case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return tr("无法连接 AI 服务", "Can't reach the AI service")
         #if canImport(FoundationNetworking)
         case .unknown, .badServerResponse:

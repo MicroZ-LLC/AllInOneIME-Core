@@ -330,13 +330,13 @@ public struct PersonalDictionaryStore: Sendable {
         if state.dictionaries.isEmpty {
             let text = fuzzy == nil && ending == nil ? nil
                 : (fuzzy ?? FuzzyPinyin.marker + "\npatch:\n") + (ending ?? "")
-            return withRemovedFilter(text)
+            return withRemovedFilter(SentenceModel.added(to: text, sharedData: schema.deletingLastPathComponent()))
         }
         let header = FuzzyPinyin.marker + "\n" + Self.patchDictionaries + "\n"
         var text = fuzzy.map { header + $0.dropFirst(FuzzyPinyin.marker.count + 1) } ?? header + "patch:\n"
         text += "  translator/dictionary: \(Self.dictionaryName)\n  translator/user_dict: rime_ice\n"
         text += ending ?? ""
-        return withRemovedFilter(text)
+        return withRemovedFilter(SentenceModel.added(to: text, sharedData: schema.deletingLastPathComponent()))
     }
 
     private func withRemovedFilter(_ text: String?) -> String? {

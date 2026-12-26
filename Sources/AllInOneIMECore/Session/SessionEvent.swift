@@ -132,6 +132,7 @@ public enum TimerID: Hashable, Sendable {
     case voiceSilence(Int)
     case voiceLimit(Int)
     case autocomplete(Int)
+    case autocompleteKeys(Int)
     case suggestions(SuggestionsTimer)
     case autoLanguage(Int)
     case reportDraft(Int)

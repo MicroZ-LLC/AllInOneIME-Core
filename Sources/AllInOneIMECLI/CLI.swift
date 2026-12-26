@@ -32,7 +32,7 @@ let usage = """
       --output CODES   translation languages in order, comma-separated: en, zh, zh-Hant, ja, ko, fr, …
       --mode MODE      improve (polish), translate, or both (default)
       --prompt TEXT    @improve's prompt (default: as in Settings → AI → AI commands)
-      --jargon FILE    your own jargon list, for a prompt that asks for jargon (one term per line, optional "：meaning")
+      --jargon FILE    your own jargon list, sent with the default prompt or one that asks for jargon (one term per line, optional "：meaning")
       --raw            also print the raw model output
       --bench          convert built-in samples in one process and report latency
       --dump FILE      save the raw event-stream response bytes to FILE (test fixtures; Bedrock)

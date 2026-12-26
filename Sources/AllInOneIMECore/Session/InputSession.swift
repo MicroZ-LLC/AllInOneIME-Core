@@ -122,11 +122,8 @@ public final class InputSession {
         composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
         connectSelectionFacts()
-        composer.instantRecipients = { [weak self] query in
-            guard let self, let contacts = services.cachedContacts() else { return nil }
-            let found = RecipientSearch.results(query, contacts: contacts, recent: services.loadRecentHandles())
-            return (found, SessionTasks.recipientNote(found, query: query, contacts: contacts, language: UIText.language))
-        }
+        composer.instantRecipients = { [weak self] in self?.instantRecipients($0) }
+        connectSelectionChinese()
     }
 
     public func handle(_ event: SessionEvent) -> SessionResponse {
@@ -890,8 +887,8 @@ public final class InputSession {
             perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
         case let .voiceSilence(id): voiceSilenceElapsed(id)
         case let .voiceLimit(id): voiceLimitReached(id)
-        case let .autocomplete(token):
-            autocompletePaused(token)
+        case let .autocomplete(token): autocompletePaused(token)
+        case let .autocompleteKeys(watch): autocompleteLookForKeys(watch)
         case let .suggestions(timer):
             suggestionsTimer(timer)
         case let .autoLanguage(token):
