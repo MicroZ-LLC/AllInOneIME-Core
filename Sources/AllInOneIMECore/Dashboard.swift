@@ -180,15 +180,18 @@ public struct AgentTaskRow: Equatable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var progress: AgentSession.Progress
+    public var isCutShort: Bool
     public var started: Date?
     public var reply: String?
     public var returns: AgentTaskReturn?
     public var askedIn: String?
 
-    public init(id: String, title: String, progress: AgentSession.Progress, started: Date?, reply: String?, returns: AgentTaskReturn? = nil) {
+    public init(id: String, title: String, progress: AgentSession.Progress, isCutShort: Bool = false, started: Date?, reply: String?,
+                returns: AgentTaskReturn? = nil) {
         self.id = id
         self.title = title
         self.progress = progress
+        self.isCutShort = isCutShort
         self.started = started
         self.reply = reply
         self.returns = returns
@@ -224,7 +227,7 @@ public enum AgentTaskList {
                             askedIn: (String) -> String? = { _ in nil }) -> [AgentTaskRow] {
         returningFirst(newest(sessions)) { returns($0.shortID) }.map { session in
             let title = [session.name, prompt(session.shortID)].lazy.compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
-            var row = AgentTaskRow(id: session.shortID, title: title ?? session.shortID, progress: session.progress,
+            var row = AgentTaskRow(id: session.shortID, title: title ?? session.shortID, progress: session.progress, isCutShort: session.isCutShort,
                                    started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
             row.askedIn = askedIn(session.shortID)
             return row
@@ -289,6 +292,10 @@ public struct AgentReplyCache: Equatable, Sendable {
     }
 
     static func lastReply(tailOf file: URL, bytes: Int) -> String? {
+        tail(of: file, bytes: bytes).flatMap(ClaudeAgents.lastReply(in:))
+    }
+
+    static func tail(of file: URL, bytes: Int) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
         guard let end = try? handle.seekToEnd() else { return nil }
@@ -298,6 +305,6 @@ public struct AgentReplyCache: Equatable, Sendable {
             guard let newline = tail.firstIndex(of: UInt8(ascii: "\n")) else { return nil }
             tail = tail[tail.index(after: newline)...]
         }
-        return ClaudeAgents.lastReply(in: String(decoding: tail, as: UTF8.self))
+        return String(decoding: tail, as: UTF8.self)
     }
 }

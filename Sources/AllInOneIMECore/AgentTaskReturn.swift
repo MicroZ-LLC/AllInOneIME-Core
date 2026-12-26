@@ -90,14 +90,47 @@ extension AgentTaskList {
     }
 }
 
+enum AgentTaskMark: String, CaseIterable {
+    case done = "✓"
+    case cutShort = "✕"
+    case needsYou = "⚠︎"
+    case working = "…"
+
+    init(_ session: AgentSession) {
+        switch session.progress {
+        case .done: self = session.isCutShort ? .cutShort : .done
+        case .needsYou: self = .needsYou
+        case .working: self = .working
+        }
+    }
+
+    var icon: IconToken {
+        switch self {
+        case .done: return .progress(.done)
+        case .cutShort: return .cutShort
+        case .needsYou: return .progress(.needsYou)
+        case .working: return .progress(.working)
+        }
+    }
+
+    static func cutShortLine(_ reply: String?) -> String {
+        let told = tr("没做完", "Didn't finish")
+        guard let reply, !reply.isEmpty else { return told }
+        return told + " · " + reply
+    }
+}
+
+extension AgentTaskRow {
+    public var line: String? { isCutShort ? AgentTaskMark.cutShortLine(reply) : returns?.line ?? reply }
+}
+
 extension SessionTasks {
     public static func agentRows(_ agents: [(session: AgentSession, reply: String?)],
                                  returns: [String: AgentTaskReturn] = [:], spots: Set<String> = []) -> [SearchResult] {
         AgentTaskList.returningFirst(agents) { returns[$0.session.shortID] }.map { session, reply in
-            let mark = session.progress == .done ? "✓" : session.progress == .needsYou ? "⚠︎" : "…"
-            var row = SearchResult(name: "\(mark) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
+            var row = SearchResult(name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
                                    detail: reply)
-            row.note = returns[session.shortID]?.line
+            row.note = session.isCutShort ? AgentTaskMark.cutShortLine(reply) : returns[session.shortID]?.line
             row.goesBack = spots.contains(session.shortID) && !session.progress.isAnsweredInTerminal
             return row
         }

@@ -17,13 +17,13 @@ extension PanelPresenter {
     private func sendReportRow(_ choice: Composer.Choice, _ composer: Composer) -> PanelModel.Row {
         let sending = composer.report.progress == .sending
         let lines: [String]
-        if case .translating = composer.phase, !sending {
-            lines = IssueDraft.preview(composer.result.versions.first?.text ?? "").lines
+        if case .translating = composer.phase, !sending, let issue = composer.pendingIssue {
+            lines = IssueDraft.preview(composer.result.versions.first?.text ?? "", onto: issue).lines
         } else {
             lines = composer.pendingIssue?.written.map { IssueDraft.firstLines(of: $0) } ?? []
         }
         let text = !choice.text.isEmpty ? choice.text
-            : choice.isComplete || sending ? t.tr("（没有写说明）", "(nothing written)") : t.tr("正在写标题…", "Writing the title…")
+            : choice.isComplete || sending || composer.pendingIssue?.sentence.isEmpty == true ? t.tr("（没有写说明）", "(nothing written)") : t.tr("正在写标题…", "Writing the title…")
         return PanelModel.Row(label: terms.enter, text: text, comment: t.tr("发给我们", "send to us"),
                               kind: .translation, isComplete: choice.isComplete, icon: composer.activeCommand.map(IconToken.command),
                               secondLine: lines.isEmpty ? nil : lines.joined(separator: " · "))
