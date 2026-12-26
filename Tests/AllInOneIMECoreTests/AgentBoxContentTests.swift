@@ -99,6 +99,11 @@ struct AgentBoxContentTests {
         ("Done 👍👎", 0, "Done 👍", false),
         ("\n done 👎", 1, "👍 done 👎", true),
         ("\n done 👍", 1, "👎 done 😀", false),
+        ("Pair \n", 1, "Pair 👩‍💻", true),
+        ("\n", 1, "👨‍👩‍👧‍👦", true),
+        ("Pair \n\n", 2, "Pair 👩‍💻", false),
+        ("Pair 👩‍💻", 0, "Pair 👩‍💻", true),
+        ("Pair 👩", 0, "Pair 👩‍💻", false),
         ("好了 ❤", 0, "好了 ❤️", true),
     ]
 

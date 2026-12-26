@@ -49,10 +49,14 @@ public struct AgentBoxContent: Equatable, Sendable {
         return lines.last.map(isShownAsImage) == true ? lines + " " : lines
     }
 
+    private static func images(in text: String) -> [String] {
+        text.filter(isShownAsImage).map { AgentField.visible(String($0)) }
+    }
+
     static func hasImages(of written: String, in shown: String) -> Bool {
-        let (ours, there) = (written.filter(isShownAsImage), shown.filter(isShownAsImage))
+        let (ours, there) = (images(in: written), images(in: shown))
         var left = ours[...]
-        return there.count == ours.count && there.lazy.filter { String($0) != image }.allSatisfy { seen in
+        return there.count == ours.count && there.lazy.filter { $0 != image }.allSatisfy { seen in
             guard let next = left.firstIndex(of: seen) else { return false }
             left = left[left.index(after: next)...]
             return true

@@ -305,6 +305,19 @@ struct AgentReturnsTests {
         #expect(searching.draft(for: search) == nil && searching.state.wasEmptyWhenLeft("a"), "another box says nothing of this one")
     }
 
+    @Test func aBoxUnderAnotherNameIsStillTheSameConversations() throws {
+        let renamed = FieldPlace(window: Self.ann.window, label: "Message Ann Lee")
+        for front in [true, false] {
+            let returns = try Self.finished()
+            #expect(returns.draft(for: Self.field("my own words", renamed, front: front)) == nil && !returns.state.wasEmptyWhenLeft("a"))
+            #expect(returns.draft(for: Self.field("")) == nil, "the empty read may be older than the user's words")
+        }
+        let returns = try Self.finished()
+        #expect(returns.draft(for: Self.field("", renamed, front: true)) == nil && !returns.state.wasEmptyWhenLeft("a"), "not the box it was asked in")
+        let unread = try Self.finished()
+        #expect(unread.draft(for: Self.field(nil, front: true)) == nil && !unread.state.wasEmptyWhenLeft("a"), "nobody knows what it holds")
+    }
+
     @Test func theBoxTheUserAskedInIsNotOpening() throws {
         var boxes = AgentBoxesSeen<String>(settling: 1)
         let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.annChat))

@@ -87,7 +87,7 @@ public struct AgentField: Equatable, Sendable {
     var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
     public func holds(_ result: String) -> Bool {
-        guard !secure, let text, !isEmpty, AgentBoxContent.hasImages(of: Self.visible(result), in: Self.visible(text)) else { return false }
+        guard !secure, let text, !isEmpty, AgentBoxContent.hasImages(of: result, in: text) else { return false }
         let (there, ours) = (Self.lines(text), Self.lines(result))
         return there.count == ours.count && zip(there, ours).allSatisfy { $0.isSame(as: $1) }
     }
@@ -115,7 +115,7 @@ public struct AgentField: Equatable, Sendable {
         visible(text).split { $0.isNewline || AgentBoxContent.isShownAsImage($0) }.map(Line.init).filter { !$0.words.isEmpty }
     }
 
-    private static func visible(_ text: String) -> String {
+    static func visible(_ text: String) -> String {
         String(String.UnicodeScalarView(text.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
     }
 }
@@ -232,17 +232,24 @@ public struct AgentReturns: Sendable {
 
     public mutating func sawInFront(_ field: AgentField) {
         guard !field.justOpened else { return opened(field) }
-        guard !field.secure, field.text != nil, !(field.isEmpty && field.justTyped) else { return }
-        for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing }
+        guard !field.secure, !(field.isEmpty && field.justTyped) else { return }
+        let isFree = field.isEmpty && !field.composing
+        for index in inPane(field) { entries[index].emptyWhenLeft = isFree && entries[index].place.holds(field) }
     }
 
     private mutating func opened(_ field: AgentField) {
-        for index in here(field) { entries[index].emptyWhenLeft = false }
+        for index in inPane(field) { entries[index].emptyWhenLeft = false }
     }
 
     public mutating func left(_ field: AgentField) {
         guard !field.isEmpty else { return }
-        for index in field.tellsItsConversation ? here(field) : inApp(field.app) { entries[index].emptyWhenLeft = false }
+        for index in field.tellsItsConversation ? inPane(field) : inApp(field.app) { entries[index].emptyWhenLeft = false }
+    }
+
+    private func inPane(_ field: AgentField) -> [Int] { inPane(field.pane, of: field.app) }
+
+    private func inPane(_ pane: AgentPane, of app: String) -> [Int] {
+        inApp(app).filter { entries[$0].place.pane.isSame(as: pane) }
     }
 
     private func inApp(_ app: String) -> [Int] { entries.indices.filter { entries[$0].place.app == app } }
@@ -314,9 +321,8 @@ public struct AgentReturns: Sendable {
             return
         }
         entries[index].stage = .put(Putting(text: draft.text, seen: wrote && seen, again: again))
-        for other in entries.indices where other != index && entries[other].place.isSame(as: entries[index].place) {
-            entries[other].emptyWhenLeft = false
-        }
+        let place = entries[index].place
+        for other in inPane(place.pane, of: place.app) { entries[other].emptyWhenLeft = false }
     }
 }
 
