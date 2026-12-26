@@ -704,7 +704,7 @@ public final class InputSession {
             prewarmQuestionSession()
             followPerformed(effects)
         }
-        for effect in effects {
+        for effect in agentStartToldOnce(effects) {
             switch effect {
             case .updateMarkedText:
                 break

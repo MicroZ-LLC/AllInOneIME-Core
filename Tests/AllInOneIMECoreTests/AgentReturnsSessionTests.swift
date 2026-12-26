@@ -52,6 +52,27 @@ struct AgentReturnsSessionTests {
         #expect(!composing.contains(true) && !rig.host.composer.isComposing, "the box is looked at right after asking")
     }
 
+    @Test(arguments: [true, false])
+    func onlyWhatWillHappenIsPromised(_ comesBack: Bool) async throws {
+        let world = KRWorld(language: "en")
+        world.config.claudeInBackground = true
+        let rig = KRRig(world, app: AgentReturnsTests.slack)
+        let sent = Box()
+        let back: @Sendable (String) -> Void = { _ in }
+        rig.host.session.services.startAgent = { prompt in
+            sent.add(prompt)
+            return "9b90f24f"
+        }
+        rig.host.session.services.keepAgentPlace = { _ in comesBack ? back : nil }
+        rig.host.type("@agent why did it fail")
+        rig.host.fieldTold(FieldTicket(element: 1, place: AgentReturnsTests.ann))
+        let before = rig.host.outputs.count
+        rig.host.press(FakeHost.enter)
+        #expect(await rig.host.settled { !sent.all.isEmpty })
+        let said = rig.host.outputs.dropFirst(before).compactMap { if case let .notice(text) = $0 { text } else { nil } }
+        #expect(said == [comesBack ? AgentPlace.started : rig.host.composer.messages.startedInBackground])
+    }
+
     private final class Box: Sendable {
         private let texts = Locked(initialState: [String]())
         var all: [String] { texts.withLock { $0 } }
