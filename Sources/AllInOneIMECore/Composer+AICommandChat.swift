@@ -19,8 +19,8 @@ extension Composer {
     }
 
     private static func isUnchanged(_ version: String, from original: String) -> Bool {
-        let fullStops = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".。"))
-        return version.trimmingCharacters(in: fullStops) == original.trimmingCharacters(in: fullStops)
+        let written = version.trimmingCharacters(in: .whitespacesAndNewlines), typed = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [typed, typed + ".", typed + "。"].contains(written)
     }
 
     func aiChatMemo(_ source: ChatMemo.Source, _ written: [QuestionChat.Round], original: String, complete: Bool) -> ChatMemo {
