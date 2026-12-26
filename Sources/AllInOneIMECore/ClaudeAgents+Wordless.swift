@@ -16,8 +16,8 @@ extension ClaudeAgents {
 
     static func endsWithoutWords(_ transcript: String) -> Bool {
         for line in transcript.split(separator: "\n").reversed() {
-            guard let entry = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
-                  let type = entry["type"] as? String, ["user", "assistant"].contains(type) else { continue }
+            guard let entry = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any] else { return false }
+            guard let type = entry["type"] as? String, ["user", "assistant"].contains(type) else { continue }
             guard type == "assistant", let message = entry["message"] as? [String: Any],
                   message["stop_reason"] as? String == "end_turn", let reply = lastReply(in: String(line)) else { return false }
             return !reply.contains { ($0.isLetter || $0.isNumber) && !$0.unicodeScalars.contains("\u{FE0F}") }
