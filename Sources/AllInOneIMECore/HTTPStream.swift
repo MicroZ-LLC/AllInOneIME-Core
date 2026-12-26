@@ -47,10 +47,21 @@ public enum HTTPStream {
         task.delegate = receiver
         return Prepared(receiver: receiver, task: task)
         #else
-        let own = URLSession(configuration: session.configuration, delegate: receiver, delegateQueue: nil)
+        let own = URLSession(configuration: configuration(of: session, for: request), delegate: receiver, delegateQueue: nil)
         return Prepared(receiver: receiver, task: own.dataTask(with: request), own: own)
         #endif
     }
+
+    #if !canImport(Darwin)
+    static let unsetTimeout: TimeInterval = 60
+
+    static func configuration(of session: URLSession, for request: URLRequest) -> URLSessionConfiguration {
+        guard request.timeoutInterval > 0, request.timeoutInterval != unsetTimeout,
+              let own = session.configuration.copy() as? URLSessionConfiguration else { return session.configuration }
+        own.timeoutIntervalForRequest = request.timeoutInterval.rounded(.up)
+        return own
+    }
+    #endif
 
     final class Prepared: @unchecked Sendable {
         private let receiver: Receiver

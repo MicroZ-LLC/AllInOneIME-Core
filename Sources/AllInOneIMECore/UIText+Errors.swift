@@ -44,8 +44,11 @@ extension UIText {
             case let .missingModel(p): return tr("\(nameInErrors(p)) 还没有设置模型", "No model set for the \(nameInErrors(p))")
             case let .invalidBaseURL(url): return tr("Base URL 无效：\(url)", "Invalid base URL: \(url)")
             case let .insecureBaseURL(url):
-                return tr("不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
-                          "Not sent over http:// to the internet (only to this Mac or the local network): \(url)")
+                return Platform.current.terms.device == .mac
+                    ? tr("不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
+                         "Not sent over http:// to the internet (only to this Mac or the local network): \(url)")
+                    : tr("不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
+                         "Not sent over http:// to the internet (only to this PC or the local network): \(url)")
             case let .keyForAnotherHost(p, saved):
                 return tr("\(nameInErrors(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
                           "The \(nameInErrors(p)) API key was saved for \(saved), not this base URL: save the key again for it")
@@ -72,16 +75,11 @@ extension UIText {
             }
         }
         if let error = error as? AppleModelError { return describe(error) }
+        if let error = error as? URLError, let words = describe(error) { return words }
         if chinese, let error = error as? PluginLibraryError { return chineseOnly(describeInChinese(error)) }
         guard !chinese else { return chineseOnly(chineseDescription(error)) }
         switch error {
-        case let error as URLError:
-            switch error.code {
-            case .timedOut: return "The request timed out"
-            case .notConnectedToInternet, .networkConnectionLost: return Self.networkGone(error.code)
-            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "Can't reach the AI service"
-            default: return error.localizedDescription
-            }
+        case let error as URLError: return error.localizedDescription
         case let AWSConfigError.profileNotFound(profile):
             return "AWS profile '\(profile)' not found (~/.aws/credentials, ~/.aws/config)"
         case let AWSConfigError.unsupportedProfile(profile, kind):
@@ -95,6 +93,22 @@ extension UIText {
         case let ConfigError.malformed(path, detail): return "The config file is malformed (\(path)): \(detail)"
         default:
             return (error as? LocalizedError)?.errorDescription ?? "\(error)"
+        }
+    }
+
+    private static func describe(_ error: URLError) -> String? {
+        switch error.code {
+        case .timedOut: return tr("请求超时", "The request timed out")
+        case .notConnectedToInternet: return tr("网络连接失败", "No network connection")
+        case .networkConnectionLost:
+            return tr("连接中断，结果没有收完：请再试一次", "The connection was lost before the answer finished: try again")
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return tr("无法连接 AI 服务", "Can't reach the AI service")
+        #if canImport(FoundationNetworking)
+        case .unknown, .badServerResponse:
+            let detail = error.localizedDescription
+            return tr("网络连接失败：\(detail)", "Network error: \(detail)")
+        #endif
+        default: return nil
         }
     }
 
@@ -147,20 +161,9 @@ extension UIText {
         }
     }
 
-    private static func networkGone(_ code: URLError.Code) -> String {
-        code == .networkConnectionLost
-            ? tr("连接中断，结果没有收完：请再试一次", "The connection was lost before the answer finished: try again") : "No network connection"
-    }
-
     public static func chineseDescription(_ error: Error) -> String {
-        if let urlError = error as? URLError {
-            switch urlError.code {
-            case .timedOut: return "请求超时"
-            case .notConnectedToInternet: return "网络连接失败"
-            case .networkConnectionLost: return "连接中断，结果没有收完：请再试一次"
-            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "无法连接 AI 服务"
-            default: return urlError.localizedDescription
-            }
+        if let error = error as? URLError {
+            return $scopedLanguage.withValue("zh-Hans") { describe(error) } ?? error.localizedDescription
         }
         return (error as? LocalizedError)?.errorDescription ?? String(describing: error)
     }

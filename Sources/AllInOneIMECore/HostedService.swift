@@ -127,7 +127,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         let object = try await call("/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
                                     session: session)
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
-        try APIKeys.save(token, for: .hosted)
+        try tokenLock.withLock { try APIKeys.save(token, for: .hosted) }
         return try account(object, token: token)
     }
 
@@ -136,12 +136,19 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         do {
             return try account(try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
         } catch ProviderError.signedOut {
-            try? APIKeys.remove(.hosted)
-            return nil
+            let signedInAgain = tokenLock.withLock {
+                let stored = APIKeys.keychainKey(.hosted)
+                guard stored == token else { return stored != nil }
+                try? APIKeys.remove(.hosted)
+                return false
+            }
+            return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
         }
     }
 
-    public static func signOut() throws { try APIKeys.remove(.hosted) }
+    public static func signOut() throws { try tokenLock.withLock { try APIKeys.remove(.hosted) } }
+
+    private static let tokenLock = NSLock()
 
     static func account(_ object: [String: Any], token: String) throws -> HostedAccount {
         let data = try JSONSerialization.data(withJSONObject: object)

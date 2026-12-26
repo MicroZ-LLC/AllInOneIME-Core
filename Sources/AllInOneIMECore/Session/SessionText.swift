@@ -143,10 +143,12 @@ public enum SessionText {
             let lines = text.lineCount
             switch terms.device {
             case .mac:
-                return [t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this Mac)"),
+                return [lines == 1 ? t.tr("截图 · 1 行（本机识别）", "Screenshot · 1 line (read on this Mac)")
+                            : t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this Mac)"),
                         t.tr("图片不会离开这台 Mac，只发送认出的文字", "The image stays on this Mac; only its text is sent")]
             case .pc:
-                return [t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this PC)"),
+                return [lines == 1 ? t.tr("截图 · 1 行（本机识别）", "Screenshot · 1 line (read on this PC)")
+                            : t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this PC)"),
                         t.tr("图片不会离开这台电脑，只发送认出的文字", "The image stays on this PC; only its text is sent")]
             }
         case let .copiedText(message)?:
@@ -262,6 +264,7 @@ extension SessionText {
     static func screenshotSent(_ text: ScreenText, language: String) -> String {
         let t = InterfaceWords(language: language)
         let lines = text.lineCount
+        guard lines != 1 else { return t.tr("截图 · 1 行 · 图片和认出的文字一起发给 AI", "Screenshot · 1 line · its image and text go to the AI") }
         return lines == 0 ? t.tr("截图（没有文字）· 图片发给 AI", "Screenshot (no text) · its image goes to the AI")
             : t.tr("截图 · \(lines) 行 · 图片和认出的文字一起发给 AI", "Screenshot · \(lines) lines · its image and text go to the AI")
     }
@@ -272,7 +275,9 @@ extension SessionText {
         case .screenshot(.recognizing)?: return [composer.messages.reply.reading]
         case let .screenshot(.ready(text))? where composer.sendsFollowUpImage: return [screenshotSent(text, language: language)]
         case let .screenshot(.ready(text))?:
-            return [t.tr("截图 · \(text.lineCount) 行 · 只发送认出的文字", "Screenshot · \(text.lineCount) lines · only its text is sent")]
+            let lines = text.lineCount
+            return [lines == 1 ? t.tr("截图 · 1 行 · 只发送认出的文字", "Screenshot · 1 line · only its text is sent")
+                        : t.tr("截图 · \(lines) 行 · 只发送认出的文字", "Screenshot · \(lines) lines · only its text is sent")]
         case .copiedText?, .front?, nil: return []
         }
     }
