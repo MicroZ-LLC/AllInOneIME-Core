@@ -29,16 +29,16 @@ public enum MagicChord {
         return isActionKey(chord, actionKey) ? .actionKey : nil
     }
 
-    public static func keys(_ chord: KeyShortcut, language: String) -> [String] {
-        parts(chord, language: language, spoken: false)
+    public static func keys(_ chord: KeyShortcut, language: String, terms: PlatformTerms = Platform.current.terms) -> [String] {
+        parts(chord, language: language, spoken: false, terms: terms)
     }
 
-    public static func name(_ chord: KeyShortcut, language: String) -> String {
-        keys(chord, language: language).joined()
+    public static func name(_ chord: KeyShortcut, language: String, terms: PlatformTerms = Platform.current.terms) -> String {
+        keys(chord, language: language, terms: terms).joined()
     }
 
-    public static func spokenName(_ chord: KeyShortcut, language: String) -> String {
-        parts(chord, language: language, spoken: true).joined()
+    public static func spokenName(_ chord: KeyShortcut, language: String, terms: PlatformTerms = Platform.current.terms) -> String {
+        parts(chord, language: language, spoken: true, terms: terms).joined()
     }
 
     public static func isRecommended(_ chord: KeyShortcut?) -> Bool {
@@ -56,8 +56,7 @@ public enum MagicChord {
         return takers.isEmpty ? .free : .taken(takers)
     }
 
-    private static func parts(_ chord: KeyShortcut, language: String, spoken: Bool) -> [String] {
-        let terms = Platform.current.terms
+    private static func parts(_ chord: KeyShortcut, language: String, spoken: Bool, terms: PlatformTerms) -> [String] {
         guard terms.keyStyle == .symbols else {
             let kinds = terms.roles.swappingPrimary(chord.modifiers.intersection(KeyShortcut.kinds))
             let held = [Key.ModifierKind.control, .option, .shift, .command].filter { kinds.contains(Modifiers.kind($0)) }

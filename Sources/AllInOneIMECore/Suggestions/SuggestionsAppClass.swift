@@ -27,11 +27,9 @@ public enum SuggestionsAppClass: Equatable, Sendable {
         "com.operasoftware.opera", "im.riot.app", "mattermost.desktop", "org.zulip.zulip-electron", "chat.rocket",
         "com.alibaba.dingtalkmac", "com.skype.skype",
     ]
-    static let chatPrograms: Set<String> = [
-        "chrome.exe", "msedge.exe", "brave.exe", "arc.exe", "vivaldi.exe", "opera.exe", "slack.exe", "discord.exe", "teams.exe",
-        "ms-teams.exe", "wechat.exe", "weixin.exe", "telegram.exe", "signal.exe", "whatsapp.exe", "element.exe",
-        "mattermost.exe", "feishu.exe", "lark.exe", "dingtalk.exe", "skype.exe",
-    ]
+    static let chatPrograms = AppClass.chatPrograms.union([
+        "chrome.exe", "msedge.exe", "brave.exe", "arc.exe", "vivaldi.exe", "opera.exe",
+    ])
 
     static func isLauncher(_ id: String) -> Bool {
         matches(id, launchers, launcherPrograms)
@@ -46,7 +44,7 @@ public enum SuggestionsAppClass: Equatable, Sendable {
     }
 
     private static func matches(_ id: String, _ prefixes: [String], _ programs: Set<String>) -> Bool {
-        if id.hasPrefix("win:") { return programs.contains(String(id.dropFirst(4))) }
+        if id.hasPrefix("win:") { return programs.contains(String(id.dropFirst(4).prefix { $0 != "!" })) }
         return prefixes.contains { prefix in
             id.hasPrefix(prefix) && (prefix.hasSuffix(".") || id == prefix || id.hasPrefix(prefix + "."))
         }

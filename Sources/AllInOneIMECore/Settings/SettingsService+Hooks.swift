@@ -1,0 +1,97 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+extension SettingsService {
+    struct Hooks {
+        var changed: @Sendable (UInt64) -> Void = { _ in }
+        var keySource: @Sendable (Provider) -> APIKeys.Source = { APIKeys.source($0) }
+        var pluginsChanged: @Sendable () -> Void = {}
+        var suggestionStatuses: @Sendable () -> [CompletionSourceStatus] = { [] }
+        var recentApps: @Sendable () -> [String] = { [] }
+        var hosted: HostedSettings?
+        var chinesePack: LanguagePackSettings?
+        var updates: UpdateSettings?
+        var notesFolder: URL?
+        var commandShelf: CommandShelfSettings?
+        var autocomplete: AutocompleteSettings?
+        var trial: Running?
+        var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? = { nil }
+        var loadCredentials: Converter.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0, forceRefresh: true) }
+        var notionSession: URLSession = NotionAPI.session
+        var extensionSourcesFolder = ExtensionSources.directory
+        var commandTestAI: CommandTrial.Asker?
+        var actionStarts: @Sendable () async -> Void = {}
+        var interfaceLanguage: @Sendable (Config) -> String = { config in
+            InterfaceLanguage.code(forSetting: config.uiLanguage, shipped: UIText.shipped) ?? UIText.systemLanguage
+        }
+        var notified: UInt64 = 1
+    }
+
+    public var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? {
+        get { hooks.withLock { $0.sessionAvailability } }
+        set { hooks.withLock { $0.sessionAvailability = newValue } }
+    }
+    public var chinesePack: LanguagePackSettings? {
+        get { hooks.withLock { $0.chinesePack } }
+        set { hooks.withLock { $0.chinesePack = newValue } }
+    }
+    public var updates: UpdateSettings? {
+        get { hooks.withLock { $0.updates } }
+        set { hooks.withLock { $0.updates = newValue } }
+    }
+    public var hosted: HostedSettings? {
+        get { hooks.withLock { $0.hosted } }
+        set { hooks.withLock { $0.hosted = newValue } }
+    }
+    public var notesFolder: URL? {
+        get { hooks.withLock { $0.notesFolder } }
+        set { hooks.withLock { $0.notesFolder = newValue } }
+    }
+
+    public var commandShelf: CommandShelfSettings? {
+        get { hooks.withLock { $0.commandShelf } }
+        set { hooks.withLock { $0.commandShelf = newValue } }
+    }
+
+    public func statusesChanged() { changing { revisionValue += 1 } }
+
+    func downloadAction(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
+        let failure: String?
+        switch action.field {
+        case SettingsSchema.chinesePackField: failure = await chinesePack?.install() ?? nil
+        case SettingsSchema.updateField: failure = await updates?.perform(action.name) ?? nil
+        default: return nil
+        }
+        return Task.isCancelled ? .failure(Self.cancelled(action.field)) : Self.done(action, failure: failure)
+    }
+
+    func commandTryOut(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
+        guard action.field == CommandShelfSettings.field, action.name == SettingsAction.test, let commandShelf else { return nil }
+        let (config, entries) = locked { (store.config, libraryEntries) }
+        let (running, contents) = (Running(), CommandShelfSettings.Contents(config: config, entries: entries, library: library))
+        replaceTrial(with: running)?.stop(Self.cancelled(action.field))
+        running.task = Task { running.answer(await commandShelf.perform(action, contents)) }
+        let result = await withTaskCancellationHandler { await running.outcome } onCancel: { running.stop(Self.cancelled(action.field)) }
+        hooks.withLock { if $0.trial === running { $0.trial = nil } }
+        return result
+    }
+
+    func stopTrial(_ field: String) -> Bool {
+        guard field == CommandShelfSettings.field, let trial = replaceTrial(with: nil) else { return false }
+        trial.stop(Self.cancelled(field))
+        return true
+    }
+
+    private func replaceTrial(with running: Running?) -> Running? {
+        hooks.withLock { hooks in
+            defer { hooks.trial = running }
+            return hooks.trial
+        }
+    }
+
+    static func done(_ action: SettingsAction, failure: String?) -> Result<SettingsActionOutcome, SettingsProblem> {
+        failure.map { .failure(SettingsProblem(.failed, field: action.field, message: $0)) } ?? .success(SettingsActionOutcome())
+    }
+}

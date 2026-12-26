@@ -1,7 +1,8 @@
 import Foundation
 
 extension SettingsSchema {
-    mutating func updates(_ fields: inout [Field]) {
+    mutating func updateFields(_ fields: inout [Field]) {
+        if platform == .windows, let updates { return add(updates, to: &fields) }
         let store = store
         add(toggle("checkForUpdates", tr("自动检查更新", "Check for updates automatically"),
                    tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句。",
