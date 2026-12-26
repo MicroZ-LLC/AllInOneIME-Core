@@ -71,6 +71,8 @@ struct CommandListFaultsTests {
     @Test func pageKeysTurnTheCommandListInsideACommandToo() {
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.setInputMode(.english)
+        let words = ["ant", "bee", "cat", "dog", "elk", "fox", "gnu", "hen"]
+        composer.commands = Command.catalog(words.map { CustomCommand(name: $0, type: .run, argv: [$0, "{input}"]) })
         for key in "@question " { _ = composer.handleKeyDown(key == "@" ? FakeHost.at : key == " " ? FakeHost.space : k(String(key))) }
         _ = composer.handleKeyDown(FakeHost.at)
         let draft = composer.draft, last = composer.paletteMatches.count - 1
