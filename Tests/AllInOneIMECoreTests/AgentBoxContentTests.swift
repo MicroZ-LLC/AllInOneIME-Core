@@ -59,6 +59,13 @@ struct AgentBoxContentTests {
         ("Room 12", "Room 13", false),
         ("I \n it", "I it too", false),
         ("Done ", "Done 👍 now", false),
+        ("👎", "👍", false),
+        ("Approved 👎", "Approved 👍", false),
+        ("Approved 👍", "Approved 👍", true),
+        ("Done 👍👎", "Done 👍", false),
+        ("\u{FFFC} done 👎", "👍 done 👎", true),
+        ("\u{FFFC} done 👍", "👍 done 👎", false),
+        ("好了 ❤", "好了 ❤️", true),
     ]
 
     @Test(arguments: shown)

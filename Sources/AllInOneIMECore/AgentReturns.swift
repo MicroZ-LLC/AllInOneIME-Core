@@ -87,7 +87,7 @@ public struct AgentField: Equatable, Sendable {
     var tellsItsConversation: Bool { pane != .unknown && AgentPlace(app: app, place: place, pane: pane) != nil }
 
     public func holds(_ result: String) -> Bool {
-        guard !secure, let text else { return false }
+        guard !secure, let text, AgentBoxContent.imagesInOrder(Self.visible(text), in: Self.visible(result)) else { return false }
         let (there, ours) = (Self.lines(text), Self.lines(result))
         guard !ours.isEmpty else { return there.isEmpty && AgentBoxContent.images(in: text) == AgentBoxContent.images(in: result) }
         return there.count == ours.count && zip(there, ours).allSatisfy { $0.isSame(as: $1) }
@@ -233,7 +233,7 @@ public struct AgentReturns: Sendable {
 
     public mutating func sawInFront(_ field: AgentField) {
         guard !field.secure, field.text != nil, !(field.isEmpty && field.justTyped) else { return }
-        for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing }
+        for index in here(field) { entries[index].emptyWhenLeft = field.isEmpty && !field.composing && !field.justOpened }
     }
 
     public mutating func left(_ field: AgentField) {

@@ -43,6 +43,15 @@ public struct AgentBoxContent: Equatable, Sendable {
 
     static func images(in text: String) -> Int { text.lazy.filter(isShownAsImage).count }
 
+    static func imagesInOrder(_ shown: String, in written: String) -> Bool {
+        var left = written.filter(isShownAsImage)[...]
+        return shown.lazy.filter(isShownAsImage).allSatisfy { seen in
+            guard let next = left.firstIndex(where: { $0 == seen || String(seen) == image }) else { return false }
+            left = left[left.index(after: next)...]
+            return true
+        }
+    }
+
     static func isShownAsImage(_ character: Character) -> Bool {
         String(character) == image || character.unicodeScalars.contains { $0.properties.isEmoji && !$0.isASCII || $0 == "\u{20E3}" }
     }

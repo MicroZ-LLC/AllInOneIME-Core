@@ -24,6 +24,11 @@ public struct AgentBoxesSeen<Box: Equatable & Sendable>: Sendable {
         for index in seen.indices { seen[index].inThisLook = false }
     }
 
+    public mutating func wasTypedIn(_ box: Box, at place: AgentPlace) {
+        seen.removeAll { $0.box == box }
+        seen.append(Seen(box: box, app: place.app, label: place.place.label, pane: place.pane, since: -.infinity))
+    }
+
     public mutating func hasJustOpened(_ box: Box, as field: AgentField, at uptime: TimeInterval) -> Bool {
         let since = seen.first { $0.isSame(as: field, in: box) }?.since ?? uptime
         seen.removeAll { $0.box == box }

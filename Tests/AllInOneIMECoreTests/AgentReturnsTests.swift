@@ -276,6 +276,34 @@ struct AgentReturnsTests {
         }
     }
 
+    @Test func aBoxLeftWhileItWasStillOpeningGetsNothingBehind() throws {
+        for wasEmptyBefore in [true, false] {
+            let returns = Kept()
+            try returns.began("a")
+            if wasEmptyBefore { #expect(returns.draft(for: Self.field("", front: true)) == nil && returns.state.wasEmptyWhenLeft("a")) }
+            var opening = Self.field("", front: true)
+            opening.justOpened = true
+            #expect(returns.draft(for: opening) == nil && !returns.state.wasEmptyWhenLeft("a"), "a draft kept there may not be shown yet")
+            returns.state.left(Self.field(""))
+            #expect(returns.ended("a", reply: "It timed out.", succeeded: true))
+            #expect(returns.draft(for: Self.field("")) == nil, "behind, an empty read may be old")
+            #expect(returns.draft(for: Self.field("", front: true)) == Self.reply)
+        }
+    }
+
+    @Test func theBoxTheUserAskedInIsNotOpening() throws {
+        var boxes = AgentBoxesSeen<String>(settling: 1)
+        let place = try #require(AgentPlace(app: Self.slack, place: Self.ann, pane: Self.annChat))
+        boxes.wasTypedIn("box", at: place)
+        boxes.startLook()
+        let asked = boxes.hasJustOpened("box", as: Self.field("", front: true), at: 0)
+        var elsewhere = Self.field("", front: true)
+        elsewhere.pane = Self.others[0]
+        boxes.startLook()
+        let (moved, back) = (boxes.hasJustOpened("box", as: elsewhere, at: 1), boxes.hasJustOpened("box", as: Self.field("", front: true), at: 2))
+        #expect(!asked && moved && back)
+    }
+
     @Test func aBoxNotSeenInALookOpensAnew() {
         var boxes = AgentBoxesSeen<String>(settling: 1)
         let field = AgentField(app: Self.slack, place: Self.ann, pane: Self.annChat, text: "", inFront: true)
