@@ -45,21 +45,21 @@ struct AgentBoxContentTests {
             #expect(!AgentField.isEmpty(AgentBoxContent(parts: [.holder([.image])]).told(value)), "the user's emoji would be written over")
             #expect(AgentBoxContent(parts: [.holder([])]).told(value) == value)
         }
-        #expect(AgentBoxContent(parts: [.holder([.text("Hi "), .image])]).told("Hi \n") == "Hi\u{FFFC} ")
+        #expect(AgentBoxContent(parts: [.holder([.text("Hi "), .image])]).told("Hi \n") == "Hi \u{FFFC}")
         #expect(AgentBoxContent(parts: [.holder([.image, .image])]).told("\n\n") == "\u{FFFC}\u{FFFC}")
     }
 
     @Test func aBoxWhoseTextIsOnlyInItsPartsIsNotEmpty() {
         let draft = AgentBoxContent(parts: [.holder([.text("my "), .holder([.text("draft")]), .image]), .holder([])])
-        for value in ["", "\n\n"] { #expect(draft.told(value) == "my draft\u{FFFC}", "the user's draft would be written over") }
-        #expect(draft.told("my draft") == "my draft\u{FFFC}")
+        for value in ["", "\n\n"] { #expect(draft.told(value) == "my draft\u{FFFC}\n", "the user's draft would be written over") }
+        #expect(draft.told("my draft") == "my draft\u{FFFC}\n")
         for blank in ["", "\n", "\u{FEFF}"] { #expect(AgentBoxContent(parts: [.holder([.text(blank)])]).told("\n") == "\n") }
     }
 
     static let alone: [(result: String, value: String, parts: [Part])] = [
         ("👍", " ", [.holder([.image, .text(" ")])]),
         ("👍", "\n ", [.holder([.image, .text(" ")])]),
-        ("👍\n🎉", "\n\n ", [.holder([.image, .text("\n"), .image, .text(" ")])]),
+        ("👍\n🎉", "\n\n\n ", [.holder([.image]), .holder([.image, .text(" ")])]),
     ]
 
     @Test(arguments: alone)
@@ -85,6 +85,13 @@ struct AgentBoxContentTests {
         ("one\n\n\ntwo", "one\n*\ntwo", "one\n🎉\ntwo", true),
         ("good\njob", "good*job", "good👍job", true),
         ("good\njob", "good*job", "good job 👍", false),
+        ("good \n\n job", "good * job", "good 👍 job", true),
+        ("Yes \n\nNo", "Yes *\nNo", "Yes 👍\nNo", true),
+        ("Yes\n\n No", "Yes\n* No", "Yes 👍\nNo", false),
+        ("Yes\n\n No", "Yes\n* No", "Yes\n\n👍 No", true),
+        ("Yes\n\n\nNo", "Yes\n*\nNo", "Yes 👍\nNo", false),
+        ("Done:\n\n a\n\n b", "Done:\n* a\n* b", "Done:\n✅ a\n✅ b", true),
+        ("Yes\nNo", "Yes *", "Yes\nNo", false),
         ("Approved \n", "Approved *", "Approved 👎", true),
         ("\n Approved", "* Approved", "Approved 👎", false),
         ("Yes \n No \n", "Yes * No *", "👍 Yes 👎 No", false),

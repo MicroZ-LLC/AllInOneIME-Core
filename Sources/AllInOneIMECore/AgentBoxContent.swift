@@ -32,26 +32,11 @@ public struct AgentBoxContent: Equatable, Sendable {
     public var end: Int? { parts.isEmpty ? nil : Part.holder(parts).caretStops }
 
     public func told(_ value: String) -> String {
-        let shown = Part.holder(parts).shown
-        if Self.showsNoWords(value), !AgentField.isEmpty(shown) { return shown }
-        guard !value.contains(Self.image) else { return value }
-        return Self.put(Self.images(in: shown).filter { $0.image == Self.image }.map(\.lettersBefore), in: value)
-    }
-
-    private static func put(_ places: [Int], in value: String) -> String {
-        var (told, letters, breaksForImages, left) = ("", 0, 0, places[...])
-        for character in value {
-            let here = left.prefix { $0 == letters }.count
-            told += String(repeating: image, count: here)
-            (left, breaksForImages) = (left.dropFirst(here), breaksForImages + here)
-            if character.isNewline, breaksForImages > 0 {
-                breaksForImages -= 1
-                continue
-            }
-            told.append(character)
-            if isLetter(character) { (letters, breaksForImages) = (letters + 1, 0) }
-        }
-        return told + String(repeating: image, count: left.count)
+        let lines = parts.map(\.shown).joined(separator: "\n")
+        if Self.showsNoWords(value), !AgentField.isEmpty(lines) { return lines }
+        let images = lines.filter { String($0) == Self.image }
+        guard !images.isEmpty else { return value }
+        return lines.filter(Self.isLetter) == value.filter(Self.isLetter) ? lines : value + images
     }
 
     public static func isLeftOut(of value: String) -> Bool { showsNoWords(value) || value.contains(where: \.isNewline) }
@@ -63,18 +48,29 @@ public struct AgentBoxContent: Equatable, Sendable {
         return lines.last.map(isShownAsImage) == true ? lines + " " : lines
     }
 
-    private static func images(in text: String) -> [(lettersBefore: Int, image: String)] {
-        var letters = 0
-        return text.compactMap { character in
-            letters += isLetter(character) ? 1 : 0
-            return isShownAsImage(character) ? (letters, AgentField.visible(String(character))) : nil
+    private struct Image {
+        let line: Int
+        let lettersBefore: Int
+        let image: String
+    }
+
+    private static func images(in text: String) -> [Image] {
+        var (images, letters): ([Image], Int) = ([], 0)
+        let lines = text.split(whereSeparator: \.isNewline).filter { !showsNoWords(String($0)) }
+        for (line, words) in lines.enumerated() {
+            for character in words {
+                if isLetter(character) { letters += 1 }
+                guard isShownAsImage(character) else { continue }
+                images.append(Image(line: line, lettersBefore: letters, image: AgentField.visible(String(character))))
+            }
         }
+        return images
     }
 
     static func hasImages(of written: String, in shown: String) -> Bool {
         let (ours, there) = (images(in: written), images(in: shown))
         return there.count == ours.count && zip(there, ours).allSatisfy { seen, own in
-            seen.lettersBefore == own.lettersBefore && (seen.image == image || seen.image == own.image)
+            (seen.line, seen.lettersBefore) == (own.line, own.lettersBefore) && (seen.image == image || seen.image == own.image)
         }
     }
 
