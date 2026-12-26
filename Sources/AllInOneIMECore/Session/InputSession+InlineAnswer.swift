@@ -100,6 +100,7 @@ extension InputSession {
             mayBeUnfinished: found.mayBeUnfinished)
         log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
         emit(.ghost(found.answer.text))
+        autocompleteWatchKeys()
         return true
     }
 

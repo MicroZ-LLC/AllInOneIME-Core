@@ -37,7 +37,8 @@ struct NetworkErrorTextTests {
     static let failures = [
         Failure(code: .timedOut, english: "The request timed out", simplifiedChinese: "请求超时"),
         Failure(code: .notConnectedToInternet, english: "No network connection", simplifiedChinese: "网络连接失败"),
-        Failure(code: .networkConnectionLost, english: "No network connection", simplifiedChinese: "网络连接失败"),
+        Failure(code: .networkConnectionLost, english: "The connection was lost before the answer finished: try again",
+                simplifiedChinese: "连接中断，结果没有收完：请再试一次"),
         Failure(code: .cannotFindHost, english: "Can't reach the AI service", simplifiedChinese: "无法连接 AI 服务"),
         Failure(code: .cannotConnectToHost, english: "Can't reach the AI service", simplifiedChinese: "无法连接 AI 服务"),
         Failure(code: .dnsLookupFailed, english: "Can't reach the AI service", simplifiedChinese: "无法连接 AI 服务"),

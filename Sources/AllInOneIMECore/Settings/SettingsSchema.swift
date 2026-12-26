@@ -319,8 +319,8 @@ struct SettingsSchema {
         let improve = toggle("improveTranslates", triggered(tr("@improve 同时翻译", "@improve also translates")), nil, true)
         if config.improveTranslates { add(improve, to: &fields) { store.config.improveTranslates = Self.bool($0) } }
         var jargon = text("jargonFile", tr("黑话库", "Jargon list"),
-                          triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
-                                              "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")),
+                          triggered(tr("@improve 用的词表，用默认提示词或提示词要黑话时会发给 AI：文本文件，每行一个词，可以加解释。",
+                                              "Your terms for @improve, sent to the AI with its default prompt or one that asks for jargon: a text file, one term per line, optionally with its meaning.")),
                           value: config.jargonFile, placeholder: defaultJargonFile)
         jargon.picker = .file
         add(jargon, to: &fields) { value in

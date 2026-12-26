@@ -98,13 +98,20 @@ extension InputSession {
     func connectSelectionFacts() {
         composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
         composer.selectionRangeTold = { [weak self] in self.map { $0.selectionRangeToldWithKey() } ?? false }
+        composer.selectionNeedsPermission = { [weak self] in self?.selectionNeedsPermission() ?? false }
         composer.selectionToldIsTheFirstCharacter = { [weak self] in self?.keyContext?.selectedRange == 0..<1 }
+    }
+
+    private func selectionNeedsPermission() -> Bool {
+        !services.frontContextAllowed() && usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere
+            && passwordField != .yes && !secureInputActive()
     }
 
     func selectionRangeToldWithKey() -> Bool? { currentField.terminal ? false : keyContext?.selectedRange.map { !$0.isEmpty } }
 
     func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
-        passwordField(for: context) == .unknown && readTellsField && currentField.chromiumBrowser
+        guard passwordField(for: context) == .unknown, !secureInputActive() else { return false }
+        return !services.frontContextAllowed() || readTellsField && currentField.chromiumBrowser
     }
 
     func usable(_ selected: Composer.Selection?) -> Composer.Selection? {

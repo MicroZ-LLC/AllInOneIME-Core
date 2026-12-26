@@ -466,6 +466,7 @@ public final class Composer {
     public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    var selectionNeedsPermission: () -> Bool = { false }
     public var fnKeyAction: () -> FnKeyAction? = { nil }
     public var modifierRoles = ModifierRoles.mac
     var optionTap = OptionTap()
@@ -1643,8 +1644,7 @@ public final class Composer {
 
     func complete(_ matches: [Command], at index: Int? = nil, run: Bool = false) -> [Effect] {
         let command = matches[index ?? paletteHighlighted]
-        let palette = self.palette
-        let nested = palette != nil
+        let palette = self.palette, nested = palette != nil
         if command.kind == .settings, !nested {
             return finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)]
         }
@@ -1671,7 +1671,7 @@ public final class Composer {
             nestedLatinFrom = draft.count
         }
         setLevelOnePhase()
-        return [.updateMarkedText, .showPanel]
+        return [.updateMarkedText, .showPanel] + unreadableSelectionTold(for: command)
     }
 
     static func abbreviatingHome(_ path: String) -> String {
@@ -2065,7 +2065,7 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         if command.kind == .report { return startReport(command, sentence: input) }
-        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
+        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(nothingToWorkOn(for: command))]) }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {

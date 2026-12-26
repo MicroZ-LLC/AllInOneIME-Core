@@ -30,6 +30,7 @@ struct AutocompleteField {
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
     var keyAt: TimeInterval = 0
+    var keyWatch = 0
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
@@ -334,6 +335,7 @@ extension InputSession {
         let waited = now - autocomplete.pauseStarted
         services.autocomplete.count { $0.shown(text, after: waited, fromCache: fromCache) }
         emit(.ghost(text))
+        autocompleteWatchKeys()
     }
 
     func autocompleteNotShown(_ text: String) {
