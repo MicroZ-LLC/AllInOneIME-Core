@@ -1,0 +1,170 @@
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+#if os(Windows)
+import WinSDK
+#endif
+
+struct ClipboardStoreUnreadTests {
+    struct HeldFiles: FileOps {
+        let started = DispatchSemaphore(value: 0)
+        let released = DispatchSemaphore(value: 0)
+
+        func swap(_ source: URL, into destination: URL, exists: Bool) throws {
+            try SystemFileOps().swap(source, into: destination, exists: exists)
+        }
+
+        func recoverInterruptedSwaps(in folder: URL) { SystemFileOps().recoverInterruptedSwaps(in: folder) }
+        func modificationDate(atPath path: String) -> Date? { SystemFileOps().modificationDate(atPath: path) }
+        func trash(_ url: URL) throws { try SystemFileOps().trash(url) }
+        func isQuarantined(_ url: URL) -> Bool { SystemFileOps().isQuarantined(url) }
+
+        func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws {
+            started.signal()
+            _ = released.wait(timeout: .now() + 60)
+            try SystemFileOps().writePrivate(data, to: url, stagingIn: staging)
+        }
+    }
+
+    enum Hindrance: CaseIterable {
+        #if os(Windows)
+        case openedAlone, partLocked
+        #else
+        case noAccess
+        #endif
+    }
+
+    let kept = ClipboardStoreTests()
+
+    #if os(Windows)
+    func hinder(_ hindrance: Hindrance) -> HANDLE? {
+        let share = hindrance == .openedAlone ? 0 : DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        let handle = kept.url.path.withCString(encodedAs: UTF16.self) {
+            CreateFileW($0, GENERIC_READ, share, nil, DWORD(OPEN_EXISTING), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
+        }
+        guard let handle, handle != INVALID_HANDLE_VALUE else { return nil }
+        var start = OVERLAPPED()
+        if hindrance == .openedAlone || LockFileEx(handle, DWORD(LOCKFILE_EXCLUSIVE_LOCK), 0, 1, 0, &start) { return handle }
+        CloseHandle(handle)
+        return nil
+    }
+    #endif
+
+    func whileUnreadable(_ hindrance: Hindrance, _ body: () throws -> Void) throws -> Bool {
+        #if os(Windows)
+        guard let handle = hinder(hindrance) else {
+            Issue.record("couldn't hold the history's file: \(GetLastError())")
+            return false
+        }
+        defer { CloseHandle(handle) }
+        #else
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: kept.url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: kept.url.path) }
+        #endif
+        guard (try? Data(contentsOf: kept.url)) == nil else { return false }
+        try body()
+        return true
+    }
+
+    func before() -> [ClipboardHistoryItem] {
+        let store = kept.opened()
+        kept.copy("one", 1, to: store)
+        kept.copy(kept.image(1), 2, to: store)
+        store.waitForWrites()
+        return store.items
+    }
+
+    func expectAll(_ texts: [String], then old: [ClipboardHistoryItem], in store: ClipboardStore) throws {
+        store.waitForWrites()
+        #expect(store.items.map(\.text) == texts + old.map(\.text) && Array(store.items.dropFirst(texts.count)) == old, "\(store.items)")
+        #expect(kept.opened().items == store.items, "\(kept.files())")
+        let id = try #require(old.first?.image?.id)
+        #expect(try Data(contentsOf: #require(store.imageFile(id))) == kept.image(1).png)
+        #expect(!kept.files().contains { $0.contains("unreadable") }, "\(kept.files())")
+    }
+
+    @Test(arguments: Hindrance.allCases)
+    func aFileThatCouldNotBeReadIsReadBeforeTheNextWrite(hindrance: Hindrance) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        guard try whileUnreadable(hindrance, {
+            store.load(limit: 20)
+            store.waitForWrites()
+            #expect(store.items.isEmpty && kept.imageFiles().count == 2, "\(kept.files())")
+        }) else { return }
+        kept.copy("new", 3, to: store)
+        try expectAll(["new"], then: old, in: store)
+    }
+
+    @Test(arguments: Hindrance.allCases)
+    func aFileStillUnreadableAtTheNextWriteLosesNothing(hindrance: Hindrance) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        guard try whileUnreadable(hindrance, {
+            store.load(limit: 20)
+            kept.copy("new", 3, to: store)
+            store.waitForWrites()
+            #expect(store.items.map(\.text) == ["new"])
+            #expect(kept.imageFiles().count == 2 && !kept.files().contains { $0.contains("unreadable") }, "\(kept.files())")
+        }) else { return }
+        kept.copy("newer", 4, to: store)
+        try expectAll(["newer", "new"], then: old, in: store)
+    }
+
+    #if !os(Windows)
+    @Test func aFileReadLateWhoseNextSaveFailsKeepsItsImages() throws {
+        let old = kept.opened(limit: 2)
+        kept.copy(kept.image(1), 1, to: old, limit: 2)
+        kept.copy("one", 2, to: old, limit: 2)
+        old.waitForWrites()
+        let store = ClipboardStore(url: kept.url)
+        guard try whileUnreadable(.noAccess, { store.load(limit: 2) }) else { return }
+        let saved = try Data(contentsOf: kept.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: kept.folder.path)
+        kept.copy("new", 3, to: store, limit: 2)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kept.folder.path)
+        #expect(try Data(contentsOf: kept.url) == saved && store.items.map(\.text) == ["new", "one"], "\(store.items)")
+        #expect(kept.imageFiles().count == 2 && kept.opened(limit: 2).items.count == 2, "\(kept.files())")
+        kept.copy("newer", 4, to: store, limit: 2)
+        store.waitForWrites()
+        #expect(kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+    #endif
+
+    @Test(arguments: Hindrance.allCases)
+    func whatCouldNotBeReadStaysAwayOnceEmptied(hindrance: Hindrance) throws {
+        _ = before()
+        let store = ClipboardStore(url: kept.url)
+        guard try whileUnreadable(hindrance, { store.load(limit: 20) }) else { return }
+        store.clear()
+        #expect(kept.files().isEmpty, "\(kept.files())")
+        kept.copy("after", 3, to: store)
+        store.waitForWrites()
+        #expect(store.items.map(\.text) == ["after"] && kept.opened().items == store.items, "\(store.items)")
+    }
+
+    @Test func aFileReadWhileTheHistoryIsBeingEmptiedDoesNotComeBack() async {
+        _ = before()
+        let (store, held, emptied) = (ClipboardStore(url: kept.url), HeldFiles(), DispatchSemaphore(value: 0))
+        var platform = Platform.current
+        platform.files = held
+        let (slow, image) = (platform, kept.image(2))
+        Thread.detachNewThread {
+            Platform.$override.withValue(slow) { _ = store.record(image, at: ClipboardStoreTests.start, limit: 20, generation: 0) }
+        }
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "an image is being written")
+        Thread.detachNewThread {
+            store.clear()
+            emptied.signal()
+        }
+        #expect(await Timing.eventually { store.generation == 1 }, "emptying waits for the image")
+        store.load(limit: 20)
+        for _ in 0..<4 { held.released.signal() }
+        #expect(await Timing.eventually { emptied.wait(timeout: .now()) == .success })
+        store.waitForWrites()
+        #expect(store.items.isEmpty && kept.files().isEmpty, "\(store.items) \(kept.files())")
+        kept.copy("after", 3, to: store)
+        store.waitForWrites()
+        #expect(kept.opened().items.map(\.text) == ["after"], "\(kept.opened().items)")
+    }
+}

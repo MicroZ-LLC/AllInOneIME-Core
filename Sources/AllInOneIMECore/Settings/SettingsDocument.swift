@@ -193,6 +193,8 @@ public struct SettingsAction: Equatable, Sendable {
     public static let test = "test"
     public static let browse = "browse"
     public static let install = "install"
+    public static let check = "check"
+    public static let update = "update"
     public static let remove = "remove"
     public static let save = "save"
     public static let delete = "delete"

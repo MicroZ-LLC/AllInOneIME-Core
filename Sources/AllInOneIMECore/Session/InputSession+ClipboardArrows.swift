@@ -29,9 +29,28 @@ extension InputSession {
     }
 
     func clipboardFooter(rows: Int, selecting: Bool, in t: InterfaceWords) -> String {
+        Self.shiftNamed(clipboardFooterInSymbols(rows: rows, selecting: selecting, in: t))
+    }
+
+    static func shiftNamed(_ footer: String, terms: PlatformTerms = Platform.current.terms) -> String {
+        guard terms.keyStyle == .names else { return footer }
+        return footer.replacingOccurrences(of: "⇧↑⇧↓", with: terms.shortcut(.shift, "↑↓"))
+            .replacingOccurrences(of: "⇧↓", with: terms.shortcut(.shift, "↓"))
+    }
+
+    private func clipboardFooterInSymbols(rows: Int, selecting: Bool, in t: InterfaceWords) -> String {
         let terms = Platform.current.terms
         let (enter, backspace) = (terms.enter, terms.backspace)
         let filtered = !clipboard.filter.isEmpty, paged = ListPage.turns(rows)
+        if clipboard.first, terms.device == .pc {
+            return t.tr("Ctrl+V 再按一次直接粘贴 · 只存在这台电脑上，在设置 →「常用」里可以关掉",
+                        "Ctrl+V again pastes as usual · Kept on this PC only; turn it off in Settings → Common")
+        }
+        if terms.device == .pc, rows > 0, !selecting, !filtered {
+            return clipboardFilters
+                ? t.tr("Ctrl+V 再按一次直接粘贴 · \(enter) 放进去 · 打字筛选 · Esc 关闭", "Ctrl+V again pastes · \(enter) insert · type to filter · Esc close")
+                : t.tr("Ctrl+V 再按一次直接粘贴 · \(enter) 放进去 · Esc 关闭", "Ctrl+V again pastes · \(enter) insert · Esc close")
+        }
         if clipboard.first {
             return t.tr("只存在这台 Mac 上；在设置 →「常用」→「剪贴板历史」里可以关掉",
                         "Kept on this Mac only; turn it off in Settings → Common → Clipboard history")

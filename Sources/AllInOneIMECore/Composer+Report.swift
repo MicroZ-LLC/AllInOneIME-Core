@@ -4,14 +4,16 @@ public struct ReportHooks {
     public var context: (_ typed: Bool) -> IssueDraft.Context = { _ in IssueDraft.Context() }
     public var usesAI: () -> Bool = { false }
     public var screenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
-    var unsentReports = UnsentReport()
+    public var unsentReports = UnsentReport()
     var progress = ReportProgress.ready
 
     public init() {}
 }
 
-final class UnsentReport: Sendable {
+public final class UnsentReport: Sendable {
     private let report = Locked<IssueReport?>(initialState: nil)
+
+    public init() {}
 
     var kept: IssueReport? { report.withLock { $0 } }
     func keep(_ unsent: IssueReport) { report.withLock { $0 = unsent } }
@@ -127,17 +129,22 @@ extension Composer {
         }
     }
 
-    func isSendingReport(id: Int) -> Bool {
+    public func isSendingReport(id: Int) -> Bool {
         phase == .translating(id: id) && activeCommand?.kind == .report && report.progress == .sending
     }
 
-    func reportSent(id: Int) -> [Effect] {
+    public func reportSent(id: Int) -> [Effect] {
         guard isSendingReport(id: id), let command = activeCommand else { return [] }
         phase = .choosing
         return finish(committing: "") + [used(command)]
     }
 
-    func reportNotSent(id: Int, tooMany: Bool) -> [Effect] {
+    public func reportRefused(_ refused: IssueReport, id: Int) -> [Effect] {
+        report.unsentReports.keep(refused)
+        return reportNotSent(id: id, tooMany: false)
+    }
+
+    public func reportNotSent(id: Int, tooMany: Bool) -> [Effect] {
         guard isSendingReport(id: id) else { return [] }
         report.progress = tooMany ? .tooManyToday : .failed
         phase = .choosing

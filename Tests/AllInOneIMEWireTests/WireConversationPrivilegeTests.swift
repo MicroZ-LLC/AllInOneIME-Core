@@ -57,6 +57,21 @@ struct WireConversationPrivilegeTests {
         #expect(!session.composer.phase.isTranslating, "\(session.composer.phase)")
     }
 
+    @Test(arguments: [WirePeer.Integrity.untrusted, .medium])
+    func aReportThatMayNotBeSentIsKeptAndThePanelSaysSo(integrity: WirePeer.Integrity) throws {
+        let engine = TestEngine()
+        let session = try openSession(in: engine, peer: WirePeer(pid: 9999, integrity: integrity))
+        press(letters("reportissue") + [tab] + letters("flickers") + [enter], in: session)
+        #expect(session.composer.phase == .choosing, "\(session.composer.phase)")
+        press([enter], in: session)
+        if integrity == .medium {
+            #expect(session.composer.report.progress == .sending && session.composer.report.unsentReports.kept == nil)
+        } else {
+            #expect(session.composer.phase == .choosing && session.composer.report.progress == .failed)
+            #expect(session.composer.report.unsentReports.kept?.sentence == "flickers")
+        }
+    }
+
     @Test func aTrustedClientsFollowUpStillRuns() throws {
         let (round1, after, _) = try followUp(peer: WirePeer(pid: 4242, integrity: .medium))
         #expect(round1.contains { $0.hasSuffix("startConversion") }, "\(round1)")

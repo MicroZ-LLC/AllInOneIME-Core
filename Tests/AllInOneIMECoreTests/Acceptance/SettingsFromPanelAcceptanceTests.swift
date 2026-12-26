@@ -4,6 +4,7 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEText
 
+@Suite(MacTerms())
 struct SettingsFromPanelAcceptanceTests {
     static let editor = "com.example.editor"
     static let systemID = "com.apple.systempreferences"
@@ -126,7 +127,9 @@ struct SettingsFromPanelAcceptanceTests {
 
     @Test func theInterfaceLanguagesNamesListSystemSettingsFirst() async throws {
         let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
-            try SettingsFromPanelAcceptanceTests.checkInterfaceNames()
+            var platform = Platform.current
+            platform.terms = .mac
+            try Platform.$override.withValue(platform) { try SettingsFromPanelAcceptanceTests.checkInterfaceNames() }
         }
         let output = String(decoding: try #require(result).standardOutputContent, as: UTF8.self)
         let failures = output.split(separator: "\n").filter { $0.hasPrefix("FAIL") }

@@ -3,7 +3,8 @@ import Foundation
 extension UIText {
     public static func actionKeyNote(_ key: ActionKey, terms: PlatformTerms = Platform.current.terms,
                                      chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key), trigger: commandTrigger, chord: chord)
+        triggered(terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key), trigger: commandTrigger, chord: chord,
+                  terms: terms)
     }
 
     private static func macActionKeyNote(_ key: ActionKey) -> String {
@@ -58,6 +59,8 @@ extension UIText {
             "action.test": tr("测试", "Test"),
             "action.browse": tr("打开插件库", "Open the Library"),
             "action.install": tr("安装", "Install"),
+            "action.check": tr("检查更新", "Check for updates"),
+            "action.update": tr("更新", "Update"),
             "action.remove": tr("移除", "Remove"),
             "action.save": tr("新建…", "New…"),
             "action.save.item": tr("编辑…", "Edit…"),
@@ -66,6 +69,11 @@ extension UIText {
             "action.hide": tr("隐藏", "Hide"),
             "action.show": tr("显示", "Show"),
             "action.cancel": tr("取消", "Cancel"),
+            "action.signIn": tr("登录", "Sign In"),
+            "action.signOut": tr("退出", "Sign Out"),
+            "action.refresh": tr("刷新", "Refresh"),
+            "action.subscribe": tr("订阅：$3/月 3000 次", "Subscribe: $3/month for 3000"),
+            "action.manageSubscription": tr("管理订阅", "Manage Subscription"),
             "confirm.removeKey": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.delete": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.removeItem": tr("移除「{name}」？", "Remove “{name}”?", key: "confirm.removeItem"),
@@ -115,18 +123,26 @@ extension UIText {
                  "The program runs on this PC: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust.")
     }
 
-    public static func showInCommandList(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger, chord: chord)
+    public static func showInCommandList(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord,
+                                         terms: PlatformTerms = Platform.current.terms) -> String {
+        triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger, chord: chord, terms: terms)
     }
 
-    public static func showInCommandListHelp(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord) -> String {
+    public static func showInCommandListHelp(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord,
+                                         terms: PlatformTerms = Platform.current.terms) -> String {
         triggered(tr("关掉后，它不在 @ 命令列表里，打 @ 加它的名字也只是普通文字；它的建议照常出现。",
-                     "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger, chord: chord)
+                     "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger, chord: chord, terms: terms)
     }
 
     public static func clipboardHistoryHelp(terms: PlatformTerms = Platform.current.terms) -> String {
-        tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
+        if terms.device == .pc { return clipboardHistoryHelpOnPC }
+        return tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
            "\(terms.paste) lists the text and images you copied lately to put one back in; never what a password manager hides.")
+    }
+
+    private static var clipboardHistoryHelpOnPC: String {
+        tr("按 Ctrl+V 列出最近复制的文字和图片，选一条放进去；连按两次 Ctrl+V 就是平常的粘贴。只存在这台电脑上，不记密码管理器隐藏的内容；关掉就清空。",
+           "Ctrl+V lists the text and images you copied lately to put one back in; press it twice to paste as usual. Kept on this PC only, never what a password manager hides; turning it off deletes it.")
     }
 
     public static var clipboardHistoryLimitLabel: String { tr("保留最近几条", "Keep the last") }
