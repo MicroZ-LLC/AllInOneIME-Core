@@ -2,6 +2,7 @@ import Foundation
 
 extension InputSession {
     func connectReport() {
+        composer.report.unsentReports = services.reportTrace.unsent
         composer.report.context = { [weak self] typed in
             guard let self else { return IssueDraft.Context() }
             let trace = services.reportTrace.trace.lines(at: services.uptime(), beforeTrigger: typed)
@@ -23,7 +24,23 @@ extension InputSession {
             emit(.startTimer(.reportDraft(id), after: seconds))
         case let .copyScreenshot(panel):
             emit(.platform(.reportPicture(.copy(panel: panel && services.reportTrace.pictureKept))))
+        case let .send(report, id):
+            log.notice("@reportissue: sending (\(report.message.body.count) chars)")
+            tasks.sendReport(report, id: id, keepingUnsentIn: services.reportTrace.unsent, with: services.sendReport)
         }
+    }
+
+    func reportAnswered(_ outcome: ReportOutcome, id: Int) {
+        log.notice("@reportissue: \(String(describing: outcome))")
+        guard outcome != .sent else {
+            perform(composer.reportSent(id: id))
+            return say(tr("已发送，谢谢你的反馈", "Sent. Thank you for the report"))
+        }
+        guard !composer.isSendingReport(id: id) else {
+            return perform(composer.reportNotSent(id: id, tooMany: outcome == .tooManyToday))
+        }
+        let command = composer.commandTrigger + Command.reportIssue.name
+        say(tr("报告没有发出去，还留着：打 \(command) 可以再发", "The report wasn't sent, but it's kept: type \(command) to send it again"), long: true)
     }
 
     func reportDraftTimedOut(_ id: Int) {
@@ -44,7 +61,7 @@ extension InputSession {
     var traceState: TraceState {
         var asking = false
         if case .translating = composer.phase {
-            asking = composer.activeCommand.map { $0.usesAI || $0.kind == .report } ?? true
+            asking = composer.activeCommand.map { $0.usesAI || ($0.kind == .report && composer.report.progress != .sending) } ?? true
         }
         return TraceState(drafting: !composer.draft.isEmpty, composing: composer.isComposing, command: composer.draftCommand,
                           candidates: composer.isLevelTwo ? 0 : composer.engineState.candidates.count,

@@ -5,6 +5,11 @@ public struct IssueReport: Equatable, Sendable {
     public static let maxURLLength = 6000
     public static let maxTitleLength = 200
 
+    private static let whatHappened = "<!-- What did you type or do, and what went wrong? A screenshot helps. -->"
+    private static let howToSeeItAgain = "<!-- What to do to see it again. -->"
+    private static let whatWasExpected = "<!-- What should have happened instead? -->"
+    static let placeholders = [whatHappened, howToSeeItAgain, whatWasExpected]
+
     public struct Diagnostics: Equatable, Sendable {
         public var appVersion: String
         public var macOS: String
@@ -142,10 +147,10 @@ public struct IssueReport: Equatable, Sendable {
         var sections: [String]
         if written == nil {
             sections = [
-                "### What happened\n\n" + (text.isEmpty ? "<!-- What did you type or do, and what went wrong? A screenshot helps. -->" : text),
-                "### Steps to reproduce\n\n" + (trace.isEmpty ? "<!-- What to do to see it again. -->"
+                "### What happened\n\n" + (text.isEmpty ? Self.whatHappened : text),
+                "### Steps to reproduce\n\n" + (trace.isEmpty ? Self.howToSeeItAgain
                     : trace.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")),
-                "### What you expected\n\n<!-- What should have happened instead? -->",
+                "### What you expected\n\n" + Self.whatWasExpected,
             ]
         } else {
             sections = [text]

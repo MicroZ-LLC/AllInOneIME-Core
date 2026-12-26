@@ -211,7 +211,9 @@ struct IssueDraftTests {
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.answer)]), isFinal: true, id: id)
         let issue = try #require(c.pendingIssue)
         #expect(c.phase == .choosing && issue.title == "Candidate panel stays open after ⇧⏎ in a text editor" && issue.written != nil)
-        #expect(c.choices == [Composer.Choice(label: "⏎", kind: .issue(issue.url), text: issue.title, isComplete: true)])
+        #expect(c.choices == [Composer.Choice(label: "⏎", kind: .sendReport, text: issue.title, isComplete: true),
+                              Composer.Choice(label: "", kind: .issue(issue.url), text: "", isComplete: true)])
+        _ = c.handleKeyDown(downKey)
         #expect(c.reportTimedOut(id: id).isEmpty)
         let opened = c.handleKeyDown(enterKey).effects
         let copy = try #require(opened.firstIndex(of: .report(.copyScreenshot(panel: true))))
@@ -231,7 +233,7 @@ struct IssueDraftTests {
             #expect(c.pendingIssue?.title == "panel stuck" && c.pendingIssue?.written == nil && c.choices.first?.isComplete == true)
             #expect(!effects.contains { if case .notice = $0 { return true } else { return false } })
             #expect(c.receive(ConversionResult(versions: [CandidateLine(Self.answer)]), isFinal: true, id: id).isEmpty)
-            #expect(c.handleKeyDown(enterKey).effects.contains { if case .openLink = $0 { return true } else { return false } })
+            #expect(c.handleKeyDown(enterKey).effects.contains { if case .report(.send) = $0 { return true } else { return false } })
         }
     }
 
@@ -257,6 +259,7 @@ struct IssueDraftTests {
         let c = composer(ai: false)
         let effects = c.reportIssue()
         #expect(effects.contains(.showPanel) && c.phase == .choosing && c.pendingIssue?.title == "" && c.activeCommand == .reportIssue)
+        _ = c.handleKeyDown(downKey)
         let opened = c.handleKeyDown(enterKey).effects
         #expect(opened.contains(.report(.copyScreenshot(panel: false))) && c.phase == .idle)
         _ = c.reportIssue()
@@ -266,7 +269,7 @@ struct IssueDraftTests {
         #expect(c.reportIssue().contains(.notice(c.messages.secureInputCommand)) && c.pendingIssue == nil)
     }
 
-    @Test func thePanelShowsTheDraftAndSaysNothingIsSent() throws {
+    @Test func thePanelShowsTheDraftAndSaysWhatIsSent() throws {
         let presenter = PanelPresenter(config: .default, language: "en", terms: .mac)
         let c = composer(ai: true, screenshot: .panel)
         type("@reportissue x", c)
@@ -276,22 +279,29 @@ struct IssueDraftTests {
         var model = presenter.model(for: c)
         #expect(model.rows.first?.text == "Candidate panel stays open after ⇧⏎ in a text editor" && model.rows.first?.isComplete == false)
         #expect(model.rows.first?.secondLine?.contains("What happened") == true)
-        #expect(model.note == "Nothing is sent until you click Submit on GitHub")
+        #expect(model.note == "Nothing is sent to us until you press ⏎")
         if case .loading = model.status {} else { Issue.record("\(model.status)") }
         _ = c.receive(ConversionResult(versions: [CandidateLine(Self.answer)]), isFinal: true, id: id)
         model = presenter.model(for: c)
         #expect(model.rows.first?.isComplete == true && model.rows.first?.label == "⏎")
         guard case let .list(title, items) = model.status else { throw ReportTestFailure.noList }
-        #expect(title.hasPrefix("Nothing is sent until you click Submit on GitHub") && items.contains("AllInOneIME: 0.7.8")
+        #expect(title.hasPrefix("⏎ sends this only to us, not in public, with no screenshot") && items.contains("AllInOneIME: 0.7.8")
                 && items.contains("Front app: com.example.editor") && items.contains { $0.hasPrefix("Event trace: 4 lines") })
+        #expect(model.note == nil && !model.footer.contains("Screenshot"))
+        _ = c.handleKeyDown(downKey)
+        model = presenter.model(for: c)
         #expect(model.note == "Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)")
         #expect(model.footer.hasSuffix("Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)"))
         let denied = composer(ai: false, screenshot: .notAllowed)
         _ = denied.reportIssue()
+        _ = denied.handleKeyDown(downKey)
         #expect(presenter.model(for: denied).note == "No screenshot: screen recording isn't allowed")
         let none = composer(ai: false)
         _ = none.reportIssue()
-        #expect(presenter.model(for: none).note == nil && presenter.model(for: none).rows.first?.text == "(write the title on GitHub)")
+        #expect(presenter.model(for: none).note == "To say what went wrong: type @reportissue and a sentence")
+        #expect(presenter.model(for: none).rows.first?.text == "(nothing written)")
+        _ = none.handleKeyDown(downKey)
+        #expect(presenter.model(for: none).note == nil)
     }
 
     enum ReportTestFailure: Error { case notAsked, noList }
@@ -337,6 +347,7 @@ struct IssueDraftSessionTests {
         #expect(request.prompt.contains("letter ×6") && request.prompt.contains("⇧⏎") && request.prompt.contains("Recent problems"))
         let issue = try #require(host.composer.pendingIssue)
         #expect(issue.title == "Candidate panel stays open after ⇧⏎ in a text editor")
+        host.press(downKey)
         host.press(enterKey)
         let page = try #require(host.opened.last)
         #expect(page.hasPrefix(IssueReport.newIssueAddress))
@@ -364,6 +375,7 @@ struct IssueDraftSessionTests {
         host.press(enterKey)
         let id = try #require(requestID(host))
         host.fireTimers { $0 == .reportDraft(id) }
+        host.press(downKey)
         #expect(host.panel?.note == "Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)")
         host.press(enterKey)
         #expect(host.platformActions.last == .reportPicture(.copy(panel: true)))
@@ -373,6 +385,7 @@ struct IssueDraftSessionTests {
         let menuID = try #require(requestID(host))
         #expect(started.contains(.startTimer(.reportDraft(menuID), after: IssueDraft.timeout)))
         host.send(.timer(.reportDraft(menuID)))
+        host.press(downKey)
         host.press(enterKey)
         #expect(host.platformActions.last == .reportPicture(.copy(panel: false)))
     }

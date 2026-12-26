@@ -13,6 +13,32 @@ final class ReportDraftClock: @unchecked Sendable {
     func advance(_ seconds: TimeInterval) { lock.withLock { value += seconds } }
 }
 
+final class ReportDraftService: @unchecked Sendable {
+    struct Refused: Error {}
+
+    private let lock = NSLock()
+    private var received: [ReportMessage] = []
+    private var refusals: Int
+    private var held: Bool
+
+    init(refusals: Int = 0, held: Bool = false) { (self.refusals, self.held) = (refusals, held) }
+
+    var messages: [ReportMessage] { lock.withLock { received } }
+    var texts: [String] { messages.map { $0.title + "\n" + $0.body } }
+    func answer() { lock.withLock { held = false } }
+
+    func take(_ message: ReportMessage) async throws {
+        let refused = lock.withLock {
+            received.append(message)
+            guard refusals > 0 else { return false }
+            refusals -= 1
+            return true
+        }
+        while lock.withLock({ held }) { try await Task.sleep(for: .milliseconds(5)) }
+        if refused { throw Refused() }
+    }
+}
+
 enum ReportDraftAnswer {
     case draft(String)
     case httpError(Int)
@@ -26,6 +52,7 @@ struct ReportDraftRig {
     let clock: ReportDraftClock
     let providerHost: String
     let config: Config
+    let service: ReportDraftService
 
     static let app = "com.example.notes"
     static let draft = """
@@ -47,14 +74,15 @@ struct ReportDraftRig {
 
     init(_ name: String = #function, app: String? = ReportDraftRig.app, answer: ReportDraftAnswer = .draft(ReportDraftRig.draft),
          problems: [String] = [], screenshot: ReportScreenshot = .none, english: Bool = true, uiLanguage: String = "en",
-         change: (inout Config) -> Void = { _ in }) {
+         service: ReportDraftService = ReportDraftService(), change: (inout Config) -> Void = { _ in }) {
         self.init(name, app: app, answers: [answer], problems: problems, screenshot: screenshot, english: english,
-                  uiLanguage: uiLanguage, change: change)
+                  uiLanguage: uiLanguage, service: service, change: change)
     }
 
     init(_ name: String = #function, app: String? = ReportDraftRig.app, answers: [ReportDraftAnswer],
          problems: [String] = [], screenshot: ReportScreenshot = .none, english: Bool = true, uiLanguage: String = "en",
-         change: (inout Config) -> Void = { _ in }) {
+         service: ReportDraftService = ReportDraftService(), change: (inout Config) -> Void = { _ in }) {
+        self.service = service
         providerHost = "report-draft-\(UUID().uuidString.prefix(8).lowercased()).test"
         if answers.contains(where: { if case .unanswered = $0 { true } else { false } }) {
             http.register(host: providerHost, [])
@@ -81,6 +109,7 @@ struct ReportDraftRig {
         services.uptime = { clock.now }
         services.recentProblems = { problems }
         services.reportScreenshot = { _ in screenshot }
+        services.sendReport = { try await service.take($0) }
         let engine = FakeEngine()
         self.engine = engine
         services.levelOne = { .engine(engine) }
@@ -138,7 +167,26 @@ struct ReportDraftRig {
         }
     }
 
-    func open() { host.press(FakeHost.enter) }
+    static func chooseGitHub(_ host: FakeHost) {
+        let last = (host.panel?.rows.count ?? 0) - 1
+        for _ in 0..<max(last, 0) where host.panel?.highlighted != last { host.press(FakeHost.down) }
+        let row = host.panel?.rows.last
+        #expect(last > 0 && host.panel?.highlighted == last && row?.text.contains("GitHub") == true,
+                "GitHub's row isn't the last one, chosen with ↓: \(host.panel?.rows.map(\.text) ?? [])")
+    }
+
+    func chooseGitHub() { Self.chooseGitHub(host) }
+
+    func open() {
+        chooseGitHub()
+        host.press(FakeHost.enter)
+    }
+
+    @discardableResult
+    func send() -> Bool {
+        host.press(FakeHost.enter)
+        return settle()
+    }
 
     var requests: [URLRequest] { http.requests(host: providerHost) }
     var requestBodies: [String] { requests.map { RedactionTests.body($0) } }
