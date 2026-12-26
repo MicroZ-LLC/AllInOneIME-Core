@@ -146,6 +146,7 @@ public final class AutocompleteLine {
     private static func typed(_ text: String, in field: Field) -> Field { Field(before: field.before + text, after: field.after) }
 
     private static func same(_ a: Field, _ b: Field) -> Bool {
+        if let one = a.selection, let other = b.selection, one != other { return false }
         let (one, other) = (plain(a.before), plain(b.before))
         let shorter = min(one.utf16.count, other.utf16.count)
         guard one == other || shorter >= comparedUnits && (one.hasSuffix(other) || other.hasSuffix(one)) else { return false }

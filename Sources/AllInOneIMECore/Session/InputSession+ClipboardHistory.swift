@@ -82,8 +82,7 @@ extension InputSession {
         case .image:
             if !(items.first?.image != nil && history.clipboardIsNewest()) { rows.append(.image) }
         case let .text(text):
-            if text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength,
-               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, items.first?.text != text {
+            if ClipboardHistoryItem.keeps(text), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, items.first?.text != text {
                 rows.append(.text(text, copiedAt: nil))
                 current = text
             }

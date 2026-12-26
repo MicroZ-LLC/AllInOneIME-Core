@@ -87,7 +87,7 @@ public final class ClipboardStore: @unchecked Sendable {
     @discardableResult
     public func record(_ text: String, at date: Date, limit: Int) -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength
+              ClipboardHistoryItem.keeps(text)
         else { return false }
         return insert(ClipboardHistoryItem(text: text, copiedAt: date), limit: limit)
     }

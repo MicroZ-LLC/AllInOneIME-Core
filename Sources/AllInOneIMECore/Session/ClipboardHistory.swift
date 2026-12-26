@@ -17,6 +17,8 @@ public struct ClipboardHistoryImage: Equatable, Hashable, Sendable {
 public struct ClipboardHistoryItem: Equatable, Hashable, Sendable {
     public static let maxLength = 100_000
 
+    public static func keeps(_ text: String) -> Bool { text.utf16.count <= maxLength * 4 && text.count <= maxLength }
+
     public var text: String
     public var image: ClipboardHistoryImage?
     public var copiedAt: Date

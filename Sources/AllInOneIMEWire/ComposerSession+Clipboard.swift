@@ -10,8 +10,9 @@ extension ComposerSession {
         whenAlive { [self] in
             guard let list = clipboardList else { return }
             if case let .clipboard(content, id) = event {
-                clipboardNow = if case let .text(text) = content { text } else { nil }
-                clipboardVersion = clipboardAsked?.id == id ? clipboardAsked?.version : nil
+                let asked = clipboardAsked?.id == id ? clipboardAsked : nil
+                clipboardNow = if asked != nil, case let .text(text) = content, ClipboardHistoryItem.keeps(text) { text } else { nil }
+                clipboardVersion = asked?.version
             }
             send(clipboardActions(list.received(event), from: .async))
         }
@@ -122,6 +123,7 @@ extension ComposerSession {
                 break
             }
         }
+        if clipboardList?.active != true { (clipboardNow, clipboardAsked, clipboardVersion) = (nil, nil, nil) }
         return actions.contains(.redraw) ? outputs + panelNow() : outputs
     }
 

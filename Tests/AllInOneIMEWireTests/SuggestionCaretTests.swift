@@ -34,6 +34,8 @@ final class HeldAnswers: @unchecked Sendable {
 }
 
 struct SuggestionCaretTests {
+    static let sentence = "More of the same goes here. "
+
     func asked(_ cloud: ScriptedCloud, _ answers: HeldAnswers) async throws -> WireAutocompleteApp {
         let app = try WireAutocompleteApp(offers: false)
         let session = try #require(app.host.session)
@@ -47,7 +49,7 @@ struct SuggestionCaretTests {
             AutocompleteLine(store: store, converter: converter, loadSettings: { made }, uptime: { clock.now },
                              deliver: { [weak session] event in answers.add(event, to: session) })
         }
-        app.before = String(repeating: "More of the same goes here. ", count: 30)
+        app.before = String(repeating: Self.sentence, count: 30)
         try app.send(.blur(sid: 1))
         try app.focus()
         try #require(try await app.settle { cloud.signInLookups > 0 && answers.passedOn > 0 }, "\(cloud.signInLookups) sign-in lookups")
@@ -58,18 +60,22 @@ struct SuggestionCaretTests {
         return app
     }
 
-    @Test(arguments: [false, true])
-    func anAnswerThatComesAfterTheCaretMovedIsShownOnlyWhereItWasAskedFor(elsewhere: Bool) async throws {
+    @Test(arguments: ["stays", "other text", "the same text further on"])
+    func anAnswerThatComesAfterTheCaretMovedIsShownOnlyWhereItWasAskedFor(caret: String) async throws {
         var platform = Platform.current
         platform.machineID = ScriptedCloud.pc
         try await Platform.$override.withValue(platform) {
             let answers = HeldAnswers(), app = try await asked(ScriptedCloud(), answers)
-            if elsewhere { app.before = "Dear all," }
+            switch caret {
+            case "other text": app.before = "Dear all,"
+            case "the same text further on": app.before = String(repeating: Self.sentence, count: 3) + app.before
+            default: break
+            }
             answers.release(to: app.host.session)
             _ = try await app.settle(0.3) { false }
             app.pass(1)
-            #expect(app.host.ghosts == (elsewhere ? [] : [" tomorrow at noon."]), "\(app.host.ghosts)")
-            #expect(app.ghost == (elsewhere ? nil : " tomorrow at noon."))
+            #expect(app.host.ghosts == (caret == "stays" ? [" tomorrow at noon."] : []), "\(app.host.ghosts)")
+            #expect(app.ghost == (caret == "stays" ? " tomorrow at noon." : nil))
         }
     }
 }

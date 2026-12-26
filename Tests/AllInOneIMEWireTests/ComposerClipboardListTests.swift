@@ -57,6 +57,22 @@ struct ComposerClipboardListTests {
         #expect(app.commits == ["gamma"] && app.host.pastesPressed == 0, "\(app.outputs)")
     }
 
+    @Test(arguments: ["pick", "hide", "blur", "late", "long"])
+    func whatIsOnTheClipboardIsKeptOnlyWhileTheListIsShown(how: String) {
+        let app = ClipboardApp()
+        #expect(app.controlV())
+        if how == "late" { _ = app.session.blur() }
+        app.answer(how == "long" ? String(repeating: "a", count: ClipboardHistoryItem.maxLength + 1) : "gamma")
+        #expect(app.session.clipboardNow == (how == "late" || how == "long" ? nil : "gamma"))
+        switch how {
+        case "pick": app.session.choose(row: 0)
+        case "hide": app.press(WireKey(vk: 0x1B, scan: 0x01, text: "\u{1B}"))
+        default: _ = app.session.blur()
+        }
+        #expect(!app.session.clipboardShown && app.session.clipboardNow == nil && app.session.clipboardVersion == nil)
+        #expect(app.session.clipboardAsked == nil)
+    }
+
     @Test(arguments: [false, true])
     func theClipboardsOwnImageIsPastedOnlyWhileItIsThere(changed: Bool) throws {
         let app = ClipboardApp()
