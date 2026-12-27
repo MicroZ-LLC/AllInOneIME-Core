@@ -143,7 +143,7 @@ extension InterfaceWords {
         case .reply: return tr("写三条回复", "write three replies")
         case .agent:
             let agent = config.agent.displayName(custom: config.agentCommand)
-            if config.claudeInBackground && config.agent.supportsBackground {
+            if config.agentRunsInBackground {
                 return tr("交给 \(agent) 在后台做", "hand it to \(agent) in the background")
             }
             return terms.terminal == .terminalApp

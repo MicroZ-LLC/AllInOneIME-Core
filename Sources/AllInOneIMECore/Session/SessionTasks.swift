@@ -331,12 +331,12 @@ public final class SessionTasks {
     }
 
     public func listAgents(
-        id: Int, returns: [String: AgentTaskReturn] = [:],
+        id: Int, returns: [String: AgentTaskReturn] = [:], spots: Set<String> = [],
         with list: @escaping @Sendable () async throws -> [(session: AgentSession, reply: String?)]
     ) {
         start(.request) { post in
             do {
-                post(.searched(Self.agentRows(try await list(), returns: returns), request: id))
+                post(.searched(Self.agentRows(try await list(), returns: returns, spots: spots), request: id))
             } catch {
                 post(.failed(DescribedError(message: UIText.describe(error)), request: id))
             }

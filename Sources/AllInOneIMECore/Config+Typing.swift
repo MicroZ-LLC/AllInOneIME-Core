@@ -10,7 +10,17 @@ public extension Config {
     func typedLanguage(_ language: Language) -> OutputLanguage { OutputLanguage(language, chinese: typedChinese) }
 
     func writtenLanguage(of text: String) -> OutputLanguage {
-        OutputLanguage.of(text, language: language(of: text), chinese: typedChinese)
+        let language = language(of: text)
+        if language == .chinese, readsKanjiAsJapanese, KanjiText.fitsJapanese(text) { return .japanese }
+        return OutputLanguage.of(text, language: language, chinese: typedChinese)
+    }
+
+    var readsKanjiAsJapanese: Bool {
+        guard !inputLanguages.contains(.chinese) else { return false }
+        func isJapanese(_ code: String) -> Bool { InterfaceLanguage.Tag(code).language == "ja" }
+        if let uiLanguage, isJapanese(uiLanguage) { return true }
+        guard uiLanguage.map({ InterfaceLanguage.Tag($0).language != "zh" }) ?? true else { return false }
+        return Platform.current.userLanguages.preferred.first.map(isJapanese) ?? false
     }
 
     var typedShapeCode: ShapeCode? { ShapeCode(setting: shapeCode) }

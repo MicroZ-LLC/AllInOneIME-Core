@@ -57,6 +57,7 @@ extension InputSession {
         log.notice("a switch away from the input the app starts in by itself: told")
         say(text, lasting: max(Self.switchHintLasts, SessionText.noticeDuration(text, long: false)))
         switchHint.shown = text
+        startingCorrection.hinted = true
     }
 
     func endSwitchHint() {

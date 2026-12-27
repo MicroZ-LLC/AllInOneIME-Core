@@ -251,7 +251,7 @@ extension Composer {
         }
         if event.key == .backspace, modifiers.isEmpty, chatHighlight != nil {
             highlightOverride = nil
-            let typing = !refineText.isEmpty || (engine?.snapshot().isComposing ?? false)
+            let typing = !refineText.isEmpty || !hangul.isEmpty || (engine?.snapshot().isComposing ?? false)
             return typing ? nil : .consumed([.showPanel])
         }
         if event.key == .escape, refineLine != nil {
