@@ -72,6 +72,8 @@ struct AgentEndingsTests {
         #expect(Self.told(&watch, first, after: 20) == "" && Self.told(&watch, working, after: 30) == "")
         #expect(!watch.allWaiting && Self.told(&watch, first, after: 40) == "", "the same reply is told twice")
         #expect(Self.told(&watch, second, after: 50) == "done", "answered between two looks, the next question isn't told")
+        let answered = try await Self.session("blocked", [Self.said("Morning or afternoon?", turn: "t2"), Self.asked], status: "busy")
+        #expect(Self.told(&watch, answered, after: 55) == "", "an answer just given is taken for a prompt")
         #expect(Self.told(&watch, prompt, after: 60) == "needs you" && Self.told(&watch, prompt, after: 70) == "")
         #expect(Self.told(&watch, third, after: 80) == "done" && watch.tasks.first?.toldTurn == "t3", "after a prompt, the reply isn't told")
         watch = try JSONDecoder().decode(AgentWatch.self, from: JSONEncoder().encode(watch))
@@ -83,14 +85,18 @@ struct AgentEndingsTests {
         #expect(try JSONDecoder().decode(AgentWatch.self, from: Data(saved.utf8)).tasks.map(\.id) == ["aaaa1111"])
     }
 
-    @Test func theTurnToldIsFoundAgain() async throws {
+    @Test(arguments: [
+        ([said("Which Friday?")], false), ([said("Which Friday?"), note], false), ([said("Which Friday?"), "{\"type\":\"sys"], false),
+        ([said("Which Friday?"), asked], true), ([said("Which Friday?"), said("The next one.", turn: "t2"), note], true), ([], false),
+    ])
+    func aSessionHasGoneOnOnceSomebodySaidMore(transcript: [String], hasGoneOn: Bool) throws {
         let root = TestScratch.temporary("projects-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = root.appendingPathComponent("agent", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data([Self.said("Which Friday?", turn: "t7"), Self.note].joined(separator: "\n").utf8).write(to: folder.appendingPathComponent("a.jsonl"))
-        #expect(ClaudeAgents.lastTurn(of: AgentSession(sessionId: "a"), root: root) == "t7")
-        #expect(ClaudeAgents.lastTurn(of: AgentSession(sessionId: "b"), root: root) == nil)
+        try Data(transcript.joined(separator: "\n").utf8).write(to: folder.appendingPathComponent("a.jsonl"))
+        #expect(ClaudeAgents.hasGoneOn(AgentSession(sessionId: "a"), after: "t1", root: root) == hasGoneOn)
+        #expect(!ClaudeAgents.hasGoneOn(AgentSession(sessionId: "b"), after: "t1", root: root))
     }
 
     @Test func aQuestionLetGoIsNotPutInItsBoxAnyMore() throws {

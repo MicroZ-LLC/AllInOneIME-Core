@@ -156,8 +156,12 @@ public struct AgentWatch: Codable, Equatable, Sendable {
                 (task.toldWaiting, task.toldTurn, task.restsOnReply) = (true, turn, true)
                 if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
             case .needsYou:
-                if !task.toldWaiting || task.restsOnReply == true { events.append(.needsYou(task, session)) }
-                (task.toldWaiting, task.restsOnReply) = (true, nil)
+                let restsOnReply = task.toldWaiting && task.restsOnReply == true
+                if restsOnReply ? session.status == "waiting" : !task.toldWaiting {
+                    events.append(.needsYou(task, session))
+                    task.restsOnReply = nil
+                }
+                task.toldWaiting = true
                 if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
             case .working:
                 task.toldWaiting = false

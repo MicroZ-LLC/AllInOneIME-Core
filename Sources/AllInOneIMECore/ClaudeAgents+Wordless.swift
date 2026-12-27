@@ -7,9 +7,17 @@ extension ClaudeAgents {
         }.value
     }
 
-    public static func lastTurn(of session: AgentSession, root: URL = projectsRoot) -> String? {
-        guard let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root) else { return nil }
-        return AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes).flatMap(ending)?.turn
+    public static func hasGoneOn(_ session: AgentSession, after turn: String, root: URL = projectsRoot) -> Bool {
+        guard let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root),
+            let tail = AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes)
+        else { return false }
+        for line in tail.split(separator: "\n").reversed() {
+            guard let entry = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
+                let type = entry["type"] as? String, ["user", "assistant"].contains(type)
+            else { continue }
+            return entry["uuid"] as? String ?? "" != turn
+        }
+        return false
     }
 
     private static func asItsTranscriptTells(_ session: AgentSession, root: URL) -> AgentSession {
