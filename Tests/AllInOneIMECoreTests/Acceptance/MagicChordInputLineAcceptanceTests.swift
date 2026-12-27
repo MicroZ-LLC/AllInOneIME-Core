@@ -150,10 +150,13 @@ struct MagicChordInputLineAcceptanceTests {
             host.composer.setInputMode(.korean)
             host.press(Chord.chordKey)
             #expect(host.composer.inputLanguage == .korean, "the premise: Korean input: \(host.composer.inputLanguage)")
-            host.type("gks")
-            Self.expectLine("gks", host, "the list takes a command's letters")
-            for _ in 0..<3 { host.press(backspaceKey) }
-            host.type("improve ")
+            for letter in "gks" { host.press(KoreanAfterTheMagicKeyRig.key(letter)) }
+            Self.expectLine("한", host, "letters that begin no command's name are Hangul")
+            for left in ["하", "ㅎ", ""] {
+                host.press(backspaceKey)
+                Self.expectLine(left, host, "a jamo taken back")
+            }
+            for letter in "improve " { host.press(KoreanAfterTheMagicKeyRig.key(letter)) }
             for (code, letter, shown) in [(UInt16(0x05), "g", "improve › ㅎ"), (0x28, "k", "improve › 하"), (0x01, "s", "improve › 한")] {
                 host.press(KeyEvent(keyCode: code, characters: letter))
                 Self.expectLine(shown, host, "Korean \(letter)")
