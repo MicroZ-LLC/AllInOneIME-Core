@@ -33,7 +33,7 @@ extension ReminderParser {
             "\\b(?:today|tomorrow|tonight|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|(?:next|this) (?:week|month|year|weekend)|in [0-9]+|on the|"
             + "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.? [0-9]+)\\b"
         let chinese =
-            "[明后後今昨][天早晚]|[聽听]日|上午|下午|中午|[早晚]上|凌晨|傍晚|[周週][一二三四五六]|[上下本每][周週月]|[每毎]天|每日|[礼禮]拜|星期"
+            "[明后後今昨][天早晚]|[聽听]日|上午|下午|中午|[早晚]上|凌晨|傍晚|[周週][一二三四五六日天]|[上下本每][周週月]|[上下這这][個个]月|[每毎]天|每日|[礼禮]拜|星期"
             + "|[0-9一二三四五六七八九十][點点号號时]"
         return source.range(of: english, options: [.regularExpression, .caseInsensitive]) != nil
             || source.range(of: chinese, options: .regularExpression) != nil

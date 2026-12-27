@@ -26,7 +26,7 @@ struct SpokenReminderTests {
         "夜1時に就寝": "就寝|12/27 1:0", "내일저녁8시 약속": "약속|12/27 20:0", "3時10分前に集合": "集合|12/27 14:50",
         "지난주 금요일 회의록": "회의록|12/18", "先月5日の請求書": "請求書|11/5", "土曜 10時 ジム": "ジム|1/2 10:0",
         "明日の夜 飲み会": "飲み会|12/27 18:0", "3日後に会議 10時": "会議|12/29 10:0", "明晩8時に食事": "食事|12/27 20:0",
-        "월요일마다 9시 회의": "월요일마다 9시 회의|12/28 9:0|repeats", "매일유업 내일 3시 미팅": "매일유업 미팅|12/27 15:0",
+        "월요일마다 9시 회의": "월요일마다 9시 회의|12/28 9:0|repeats", "매일유업 내일 3시 미팅": "매일유업 미팅|12/27 15:0", "내일 3-4시 강남": "강남|12/27 15:0",
     ])
     func timesAreReadWhole(text: String, expected: String) throws {
         #expect(try parse(text) == expected)
@@ -46,5 +46,9 @@ struct SpokenReminderTests {
         #expect(try parse("明天下午3:30和さくら吃饭", detector: ["明天下午3:30": tomorrow]) == "和さくら吃饭|12/27 15:30")
         let morning = DateComponents(year: 2026, month: 12, day: 27, hour: 9, minute: 30)
         #expect(try parse("明天上午9時半打電話俾媽媽", detector: ["明天上午9时半": morning]) == "打電話俾媽媽|12/27 9:30")
+        let nextMonth = DateComponents(year: 2027, month: 1, day: 28, hour: 10)
+        #expect(try parse("下個月28日10時跟さくら見面", detector: ["下个月28日10时": nextMonth]) == "跟さくら見面|1/28 10:0")
+        let sunday = DateComponents(year: 2026, month: 12, day: 27, hour: 21)
+        #expect(try parse("週日21時跟さくら吃飯", detector: ["周日21时": sunday]) == "跟さくら吃飯|12/27 21:0")
     }
 }

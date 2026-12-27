@@ -46,7 +46,7 @@ extension SpokenTimes {
 
     static let japanese: SpokenTimes = {
         let n = "(?:[0-9]{1,2}|[〇零一二三四五六七八九十]{1,3})", start = "(?<![0-9〇零一二三四五六七八九十第])"
-        let part = "午前|午後|早朝|明け方|未明|今朝|朝|お?昼|夕方|今夜|今晩|夜中|深夜|夜|晩|[AP]M"
+        let part = "午前|午後|早朝|明け方|未明|今朝|朝|お?昼|夕方|今夜|今晩|夜中|深夜|(?<!平安)夜|晩|[AP]M"
         let hour = "時(?![間代点期給差短限計刻報停的預帰])", half = "半(?![分数導期額年日])"
         let tail = "\\s*(?:から|[〜～~\\-–])\\s*(?:(?:\(part))の?)?\\s*(?:\(n)\(hour)(?:\(half)|\(n)分)?|[0-9]{1,2}:[0-9]{2})"
         let end = japaneseEnd, kanji = "[〇零一二三四五六七八九十]{1,3}"
@@ -112,9 +112,9 @@ extension SpokenTimes {
                 groups: ["hours", "n", "unit", "w", "unit3", "name", "plus"]),
             dates: koreanDates(n, start: start, word: word),
             clocks: ReminderPattern(
-                "(?:(?<part>\(part))\\s*)?(?:(?:\(start)(?<hour>\(n))|(?:(?<=[가-힣]{2})|\(word))(?<native>\(native)))\\s*\(stop)"
+                "(?:(?<part>\(part))\\s*)?(?:(?:\(start)(?<hour>\(n))(?:\\s*[-~〜～]\\s*\(n)(?=\\s*시))?|(?:(?<=[가-힣]{2})|\(word))(?<native>\(native)))\\s*\(stop)"
                     + "(?:\\s*(?<half>반)(?=[^가-힣]|$|[까부에의쯤경은는])|\\s*(?<minute>\(n))\\s*분(?!\\s*(?:뒤|후))(?:\\s*(?<before>전)(?=[^가-힣]|$|에))?)?"
-                    + "|\(digitClock)|\(word)(?<noon>정오|자정))(?:\(tail))?" + koreanEnd + "(?=[^가-힣]|$|와|과|이랑|하고|회의|미팅|약속)"
+                    + "|\(digitClock)|\(word)(?<noon>정오|자정))(?:\(tail))?" + koreanEnd + "(?=[^가-힣]|$|와|과|나|이랑|하고|회의|미팅|약속)"
                     + "|\(word)(?<alone>오늘\\s*밤)" + koreanEnd + "(?=[^가-힣]|$)",
                 groups: ["part", "hour", "native", "half", "minute", "before", "h", "m", "after", "h12", "after12", "noon", "alone"]),
             attached: ReminderPattern("^\\s*(?<alone>오전|오후|아침|점심|저녁|밤)" + koreanEnd + "(?=\\s|$)", groups: ["alone"]),

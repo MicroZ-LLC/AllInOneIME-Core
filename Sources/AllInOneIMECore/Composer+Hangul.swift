@@ -24,9 +24,9 @@ extension Composer {
         return commands.contains { $0.name.hasPrefix(letters) }
     }
 
-    private func staysInLetters(_ letters: String) -> Bool {
-        startsCommandName(letters) || letters.contains(".") && SearchResult.web(letters) != nil
-    }
+    private func staysInLetters(_ letters: String) -> Bool { startsCommandName(letters) || isWebAddress(letters) }
+
+    private func isWebAddress(_ letters: String) -> Bool { letters.contains(".") && SearchResult.web(letters) != nil }
 
     private var typesCommandName: Bool {
         guard draftStartsWithTrigger, draftCommand == nil else { return false }
@@ -119,7 +119,9 @@ extension Composer {
 
     func settleHangulWord(evenAsName: Bool = false) {
         defer { hangulWord = nil }
-        guard let word = hangulWord, let shown = hangulWordShown ?? (evenAsName && oneAt != nil ? word.text(hangul.tables) : nil) else {
+        guard let word = hangulWord,
+            let shown = hangulWordShown ?? (evenAsName && oneAt != nil && !isWebAddress(word.letters) ? word.text(hangul.tables) : nil)
+        else {
             return
         }
         draft = commandTrigger + shown

@@ -56,5 +56,6 @@ struct HangulWordTests {
         let c = composer("github.com")
         #expect(c.oneAt?.text == "github.com")
         #expect(composer("dusck.").oneAt?.text == "연차.")
+        #expect(composer("github.com dkssud").markedText.hasSuffix("github.com 안녕"))
     }
 }
