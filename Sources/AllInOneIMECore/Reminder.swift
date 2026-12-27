@@ -315,8 +315,7 @@ public struct ReminderParser: Sendable {
             return calendar.isDate(day, inSameDayAs: now) ? all.first { $0 > now } ?? all.last : all.first
         }
         let today = calendar.startOfDay(for: now)
-        if let next = candidates(on: today).first(where: { $0 > now }) { return next }
-        return (1...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }.flatMap(candidates).first { $0 > now }
+        return (-1...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }.flatMap(candidates).first { $0 > now }
     }
 
     private func detected(in source: String, now: Date, weekdays: [Phrase]) -> [Phrase] {

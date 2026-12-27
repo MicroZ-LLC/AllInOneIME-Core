@@ -20,7 +20,7 @@
 654 Sources/AllInOneIMECore/ICloudSync.swift
 684 Sources/AllInOneIMECore/PersonalDictionary.swift
 416 Sources/AllInOneIMECore/Redaction.swift
-1211 Sources/AllInOneIMECore/Reminder.swift
+1210 Sources/AllInOneIMECore/Reminder.swift
 492 Sources/AllInOneIMECore/ScriptCommand.swift
 831 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
 1180 Sources/AllInOneIMECore/Session/InputSession.swift

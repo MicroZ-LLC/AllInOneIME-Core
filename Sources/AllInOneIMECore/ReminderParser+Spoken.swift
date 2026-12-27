@@ -19,7 +19,8 @@ extension ReminderParser {
         let mayBeJapanese = !korean && KanjiText.saysJapanese(source)
         guard korean || mayBeJapanese || KanjiText.fitsJapanese(source), !Self.saysDayInAnotherLanguage(source),
             let spoken = spoken(text, source, korean ? .korean : .japanese, now: now),
-            spoken.inOwnLetters || korean && !source.containsHan && !source.contains(where: { $0.isASCII && $0.isLetter })
+            spoken.inOwnLetters
+                || (korean ? !source.containsHan : mayBeJapanese && KanjiText.fitsJapanese(source)) && !Self.saysLatinWords(source)
         else { return written(text, now: now) }
         if spoken.namesDay, korean || mayBeJapanese { return spoken.draft }
         let written = written(text, now: now)
@@ -27,6 +28,11 @@ extension ReminderParser {
         if spoken.namesDay || !(korean || mayBeJapanese) { return written.hasTime || !spoken.draft.hasTime ? written : spoken.draft }
         let ahead = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)).day ?? 0
         return (0...1).contains(ahead) ? spoken.draft : written
+    }
+
+    private static func saysLatinWords(_ source: String) -> Bool {
+        source.replacingOccurrences(of: "[ap]\\.?m\\.?(?![a-z])", with: "", options: [.regularExpression, .caseInsensitive])
+            .contains { $0.isASCII && $0.isLetter }
     }
 
     private static func saysDayInAnotherLanguage(_ source: String) -> Bool {
@@ -110,11 +116,15 @@ extension ReminderParser {
     private func afterAWhile(in source: String, _ words: SpokenTimes, now: Date) -> (Phrase, [Range<String.Index>])? {
         for found in words.durations.all(in: source) {
             let unit = (found["unit"] ?? found["unit2"] ?? found["unit3"]).map { words.units[$0] ?? .month } ?? .day
-            var amount = (found["n"] ?? found["w"] ?? found["name"]).flatMap(words.number).map(Double.init) ?? 0
+            var amount = (found["n"] ?? found["sino"] ?? found["w"] ?? found["name"]).flatMap(words.number).map(Double.init) ?? 0
             if found["half"] != nil || found["plus"] != nil { amount += 0.5 }
-            if let hours = found["hours"].flatMap(words.number) {
+            if let hours = (found["hours"] ?? found["nativehours"]).flatMap(words.number) {
                 guard unit == .minute else { continue }
                 amount += Double(60 * hours)
+            }
+            if let days = (found["days"] ?? found["dayname"]).flatMap(words.number) {
+                guard unit == .minute || unit == .hour else { continue }
+                amount += Double(24 * days * (unit == .minute ? 60 : 1))
             }
             guard amount > 0, amount <= 10_000, amount == amount.rounded() || unit == .hour else { continue }
             var phrase = reading(of: Duration(range: found.range, amount: amount, unit: unit), now: now)
@@ -161,8 +171,8 @@ extension ReminderParser {
                 let isOver = Self.end(of: part).map { $0 <= calendar.component(.hour, from: now) } ?? false
                 return Phrase(range: found.range, day: today, time: isOver ? nil : Time(hour: hour, minute: 0), part: isOver ? nil : part)
             }
-            if let time = time(of: found, words) {
-                let isLate = found["part"].flatMap(words.part) == "晚上" && time.hour < 5
+            if let time = time(of: found, words).map({ start(at: $0, written: found, words) }) {
+                let isLate = ["晚上", "半夜"].contains(found["part"].flatMap(words.part)) && time.hour < 5
                 let isToday = found["part"].map { SpokenTimes.todaysParts.contains($0.filter { !$0.isWhitespace }) } ?? false
                 return Phrase(range: found.range, day: isToday ? today : nil, time: time, part: isLate ? Self.lateNight : nil)
             }
@@ -172,19 +182,39 @@ extension ReminderParser {
 
     private func time(of found: ReminderPattern.Found, _ words: SpokenTimes) -> Time? {
         if let noon = found["noon"] { return Time(hour: noon == "자정" ? 24 : 12, minute: 0) }
-        guard let hour = (found["hour"] ?? found["native"] ?? found["h"] ?? found["h12"]).flatMap(words.number), hour <= 29 else {
-            return nil
-        }
+        guard let hour = Self.digits(of: found).flatMap(words.number), hour <= 29 else { return nil }
         let written = found["half"] != nil ? 30 : (found["minute"] ?? found["m"]).flatMap(words.number) ?? 0
         guard written < 60 else { return nil }
         let (minute, earlier) = found["before"] == nil ? (written, 0) : (0, written)
-        guard let part = (found["part"] ?? found["after"] ?? found["after12"]).flatMap(words.part) else {
-            let digits = found["hour"] ?? found["h"] ?? ""
-            let has24Hours =
-                digits.count > 1 && "0〇零".contains(digits.prefix(1)) && found["rangeafter"]?.lowercased().hasPrefix("p") != true
-            return Time(hour: hour, minute: minute, ambiguous: (1...12).contains(hour) && !has24Hours, minutesEarlier: earlier)
+        guard let part = Self.halfOfDay(of: found).flatMap(words.part) else {
+            return Time(
+                hour: hour, minute: minute, ambiguous: (1...12).contains(hour) && !Self.has24Hours(found), minutesEarlier: earlier)
         }
         return Self.hour(hour, said: part).map { Time(hour: $0, minute: minute, minutesEarlier: earlier) }
+    }
+
+    private static func digits(of found: ReminderPattern.Found) -> String? {
+        found["hour"] ?? found["native"] ?? found["h"] ?? found["h12"] ?? found["bare"]
+    }
+
+    private static func halfOfDay(of found: ReminderPattern.Found) -> String? {
+        found["part"] ?? found["afterhour"] ?? found["after"] ?? found["after12"]
+    }
+
+    private static func has24Hours(_ found: ReminderPattern.Found) -> Bool {
+        let digits = digits(of: found) ?? ""
+        return digits.count > 1 && "0〇零".contains(digits.prefix(1))
+    }
+
+    private func start(at time: Time, written found: ReminderPattern.Found, _ words: SpokenTimes) -> Time {
+        guard Self.halfOfDay(of: found) == nil, (1...12).contains(time.hour), let tail = found["tail"],
+            let last = words.clocks.all(in: tail).first ?? words.clocks.all(in: tail + words.hourWord).first,
+            let end = self.time(of: last, words), !end.ambiguous,
+            time.ambiguous || Self.halfOfDay(of: last) != nil
+        else { return time }
+        let readings = [time.hour % 12, time.hour % 12 + 12].map { 60 * $0 + time.minute }, until = 60 * end.hour + end.minute
+        guard let minutes = readings.last(where: { $0 < until }) ?? readings.last(where: { $0 < until + 24 * 60 }) else { return time }
+        return Time(hour: minutes / 60, minute: minutes % 60, minutesEarlier: time.minutesEarlier)
     }
 
     private static func hour(_ hour: Int, said part: String) -> Int? {
@@ -193,7 +223,7 @@ extension ReminderParser {
         case "下午": return hour <= 12 ? hour % 12 + 12 : hour
         case "晚上" where (1...4).contains(hour): return hour
         case "中午" where (1...5).contains(hour): return hour + 12
-        case "凌晨" where (9...11).contains(hour): return hour + 12
+        case "凌晨" where (9...11).contains(hour), "半夜" where (9...11).contains(hour): return hour + 12
         default: return Self.hour(hour, in: part)
         }
     }
