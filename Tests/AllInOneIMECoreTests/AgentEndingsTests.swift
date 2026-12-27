@@ -15,7 +15,8 @@ struct AgentEndingsTests {
     static let note = #"{"type":"system","subtype":"turn_duration"}"#
 
     static func session(
-        _ state: String, _ transcript: [String], status: String? = "idle", id: String = "aaaa1111"
+        _ state: String, _ transcript: [String], status: String? = "idle", watchedBy watch: AgentWatch = AgentWatch(),
+        id: String = "aaaa1111"
     ) async throws -> AgentSession {
         let root = TestScratch.temporary("projects-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -23,7 +24,8 @@ struct AgentEndingsTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(transcript.joined(separator: "\n").utf8).write(to: folder.appendingPathComponent(id + ".jsonl"))
         let listed = try JSONEncoder().encode([AgentSession(id: id, sessionId: id, name: "Friday", status: status, state: state)])
-        return try #require(await ClaudeAgents.currentSessions(from: String(decoding: listed, as: UTF8.self), root: root).first)
+        let output = String(decoding: listed, as: UTF8.self)
+        return try #require(await ClaudeAgents.currentSessions(from: output, watchedBy: watch, root: root).first)
     }
 
     @Test(arguments: ["idle", nil] as [String?])
@@ -81,6 +83,22 @@ struct AgentEndingsTests {
         #expect(Self.told(&watch, third, after: 80) == "done" && watch.tasks.first?.toldTurn == "t3", "after a prompt, the reply isn't told")
         watch = try JSONDecoder().decode(AgentWatch.self, from: JSONEncoder().encode(watch))
         #expect(Self.told(&watch, third, after: 90) == "" && Self.told(&watch, done, after: 100) == "done" && watch.isEmpty)
+    }
+
+    @Test(arguments: ["done", "stopped"])
+    func aReplyToldIsNotToldAgainOnceClaudeCodeCallsTheTaskEnded(state: String) async throws {
+        let reply = Self.said("Which Friday?")
+        var watch = AgentWatch()
+        watch.add(.init(id: "aaaa1111", prompt: "ask", started: Date(timeIntervalSince1970: 1_800_000_000)))
+        let ended = try await Self.session(state, [reply, Self.note], watchedBy: watch)
+        var untold = watch
+        #expect(Self.told(&untold, ended, after: 10) == "done" && untold.isEmpty, "a task nobody was told of ends in silence")
+        #expect(try await Self.told(&watch, Self.session("blocked", [reply]), after: 10) == "done")
+        let goneOn = try await Self.session(state, [reply, Self.asked, Self.said("On Friday, then.", turn: "t2")], watchedBy: watch)
+        var other = watch
+        #expect(Self.told(&other, goneOn, after: 20) == "done" && other.isEmpty, "what follows the reply isn't told")
+        let same = try await Self.session(state, [reply, Self.note], watchedBy: watch)
+        #expect(Self.told(&watch, same, after: 20) == "" && watch.isEmpty, "the same reply is told twice")
     }
 
     @Test func aWatchSavedBeforeIsStillRead() throws {

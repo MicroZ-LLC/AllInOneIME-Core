@@ -1,9 +1,14 @@
 import Foundation
 
 extension ClaudeAgents {
-    public static func currentSessions(from output: String, root: URL = projectsRoot) async -> [AgentSession] {
+    public static func currentSessions(
+        from output: String, watchedBy watch: AgentWatch = AgentWatch(), root: URL = projectsRoot
+    ) async -> [AgentSession] {
         await Task.detached(priority: .userInitiated) {
-            sessions(from: Data(output.utf8)).map { asItsTranscriptTells($0, root: root) }
+            sessions(from: Data(output.utf8)).map { session in
+                let told = watch.tasks.first { $0.isDone(by: session) }?.toldTurn
+                return asItsTranscriptTells(session, told: told, root: root)
+            }
         }.value
     }
 
@@ -20,7 +25,12 @@ extension ClaudeAgents {
         return false
     }
 
-    private static func asItsTranscriptTells(_ session: AgentSession, root: URL) -> AgentSession {
+    private static func asItsTranscriptTells(_ session: AgentSession, told: String?, root: URL) -> AgentSession {
+        if let told, session.progress == .done, !hasGoneOn(session, after: told, root: root) {
+            var ended = session
+            ended.lastTurn = told
+            return ended
+        }
         guard session.mayHaveEndedItsTurn,
             let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root),
             let ending = AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes).flatMap(ending),
