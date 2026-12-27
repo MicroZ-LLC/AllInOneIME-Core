@@ -29,15 +29,15 @@ struct SpokenTimes: Sendable {
     }
 
     func part(_ written: String) -> String? {
-        let written = written.filter { !$0.isWhitespace }.uppercased()
+        let written = written.filter { !$0.isWhitespace && $0 != "." }.uppercased()
         return parts[written] ?? parts[String(written.drop { $0 == "お" })]
     }
 
     static let slashDate =
         "(?<![0-9/.])(?:(?<slashyear>[0-9]{4})[/-])?(?<slashmonth>[0-9]{1,2})(?:/|(?<=[0-9]{4}-[0-9]{1,2})-)(?<slashday>[0-9]{1,2})(?![0-9/])"
     static let digitClock =
-        "(?<![0-9:/.])(?<h>[0-9]{1,2}):(?<m>[0-9]{2})(?![0-9:])(?:\\s*(?<after>[ap]m)(?![a-z]))?"
-        + "|(?<![0-9:/.])(?<h12>[0-9]{1,2})\\s*(?<after12>[ap]m)(?![a-z])"
+        "(?<![0-9:/.])(?<h>[0-9]{1,2}):(?<m>[0-9]{2})(?![0-9:])(?:\\s*(?<after>[ap]\\.?m\\.?)(?![a-z0-9]))?"
+        + "|(?<![0-9:/.])(?<h12>[0-9]{1,2})\\s*(?<after12>[ap]\\.?m\\.?)(?![a-z0-9])"
 }
 
 extension SpokenTimes {
@@ -48,7 +48,8 @@ extension SpokenTimes {
         let n = "(?:[0-9]{1,2}|[〇零一二三四五六七八九十]{1,3})", start = "(?<![0-9〇零一二三四五六七八九十第])"
         let part = "午前|午後|早朝|明け方|未明|今朝|朝|お?昼|夕方|今夜|今晩|夜中|深夜|(?<!平安|昨)夜|晩|[AP]M"
         let hour = "時(?![間代点期給差短限計刻報停的預帰])", half = "半(?![分数導期額年日])"
-        let tail = "\\s*(?:から|[〜～~\\-–])\\s*(?:(?:\(part))の?)?\\s*(?:\(n)\(hour)(?:\(half)|\(n)分)?|[0-9]{1,2}:[0-9]{2})"
+        let tail =
+            "\\s*(?:から|[〜～~\\-–])\\s*(?:(?:\(part))の?)?\\s*(?:\(n)\(hour)(?:\(half)|\(n)分)?|[0-9]{1,2}:[0-9]{2}(?:\\s*(?<rangeafter>[ap]\\.?m\\.?)(?![a-z0-9]))?)"
         let end = japaneseEnd, kanji = "[〇零一二三四五六七八九十]{1,3}"
         let clockHour = "\(start)[0-9]{1,2}|(?<=午前|午後|朝|昼|夕方|夜|晩|の)\(kanji)|\(start)\(kanji)(?=時(?:[\\s半にのまかは、0-9〇零一二三四五六七八九十]|$))"
         return SpokenTimes(
@@ -61,7 +62,7 @@ extension SpokenTimes {
             clocks: ReminderPattern(
                 "(?:(?<part>\(part))の?\\s*)?(?:(?<hour>\(clockHour))\\s*\(hour)(?:\\s*(?<half>\(half))|\\s*(?<minute>\(n))\\s*分(?!後)(?<before>前(?!後))?)?"
                     + "|\(digitClock)|(?<noon>正午))(?:\(tail))?" + end + "|(?<alone>今夜|今晩|今朝)" + end,
-                groups: ["part", "hour", "half", "minute", "before", "h", "m", "after", "h12", "after12", "noon", "alone"]),
+                groups: ["part", "hour", "half", "minute", "before", "h", "m", "after", "h12", "after12", "rangeafter", "noon", "alone"]),
             attached: ReminderPattern(
                 "^\\s*(?<alone>朝|お?昼|夕方|夜|晩|午前中|午前|午後)(?=[\\sにのまか、]|$)" + end, groups: ["alone"]),
             repeats: ReminderPattern("毎(?:週|日(?!新聞)|月|年|朝|晩|夜)", groups: []),
@@ -103,7 +104,8 @@ extension SpokenTimes {
         let n = "[0-9]{1,2}", start = "(?<![0-9])", word = "(?<![가-힣])", stop = "시(?!간|즌|리즈|나리오|험|작|선)"
         let part = "오전|오후|아침|점심|저녁|오늘\\s*밤|밤|새벽|낮|[AP]M"
         let hour = "(?:\(start)(?:\(n))|(?:\(native)))\\s*\(stop)"
-        let tail = "\\s*(?:부터|에서|[〜～~\\-–])\\s*(?:(?:\(part))\\s*)?(?:\(hour)(?:\\s*반|\\s*\(n)\\s*분)?|\(n):[0-9]{2})"
+        let tail =
+            "\\s*(?:부터|에서|[〜～~\\-–])\\s*(?:(?:\(part))\\s*)?(?:\(hour)(?:\\s*반|\\s*\(n)\\s*분)?|\(n):[0-9]{2}(?:\\s*(?<rangeafter>[ap]\\.?m\\.?)(?![a-z0-9]))?)"
         return SpokenTimes(
             letters: ReminderPattern("[가-힣]", groups: []),
             durations: ReminderPattern(
@@ -114,9 +116,13 @@ extension SpokenTimes {
             clocks: ReminderPattern(
                 "(?:(?<part>\(part))\\s*)?(?:(?:\(start)(?<hour>\(n))(?:\\s*[-~〜～]\\s*\(n)(?=\\s*시))?|(?:(?<=[가-힣]{2})|\(word))(?<native>\(native)))\\s*\(stop)"
                     + "(?:\\s*(?<half>반)(?=[^가-힣]|$|[까부에의쯤경은는])|\\s*(?<minute>\(n))\\s*분(?!\\s*(?:뒤|후))(?:\\s*(?<before>전)(?=[^가-힣]|$|에))?)?"
-                    + "|\(digitClock)|\(word)(?<noon>정오|자정))(?:\(tail))?" + koreanEnd + "(?=[^가-힣]|$|와|과|나|이랑|하고|회의|미팅|약속)"
+                    + "|\(digitClock)|\(word)(?<noon>정오|자정))(?:\(tail))?" + koreanEnd
+                    + "(?:(?=[^가-힣]|$|와|과|나|이랑|하고|회의|미팅|약속)|(?<=[ap]m|m\\.))"
                     + "|\(word)(?<alone>오늘\\s*밤)" + koreanEnd + "(?=[^가-힣]|$)",
-                groups: ["part", "hour", "native", "half", "minute", "before", "h", "m", "after", "h12", "after12", "noon", "alone"]),
+                groups: [
+                    "part", "hour", "native", "half", "minute", "before", "h", "m", "after", "h12", "after12", "rangeafter", "noon",
+                    "alone",
+                ]),
             attached: ReminderPattern("^\\s*(?<alone>오전|오후|아침|점심|저녁|밤)" + koreanEnd + "(?=\\s|$)", groups: ["alone"]),
             repeats: ReminderPattern("\(word)매(?:주|일|달|월|년)(?=[\\s0-9]|$)|(?:요일|날|주말)마다", groups: []),
             weekdays: Array("월화수목금토일"),
