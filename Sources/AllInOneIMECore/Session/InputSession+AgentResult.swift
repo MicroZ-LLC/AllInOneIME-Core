@@ -25,6 +25,8 @@ extension InputSession {
         }
     }
 
+    public func hideAgentResult() -> [SessionOutput] { collect { agentResultHide() } }
+
     private var agentResultMayShow: Bool {
         keptDraft == nil && !composer.isComposing && !composer.wantsPanel && composer.voice == .off
             && !clipboard.shown && clipboard.reading == nil && !fieldIsPrivate(unknown: false)

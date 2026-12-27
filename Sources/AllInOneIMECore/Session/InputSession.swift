@@ -1229,7 +1229,7 @@ public final class InputSession {
         emit(.panel(shownPanel()))
     }
 
-    func shownPanel() -> PanelModel? {
+    public func shownPanel() -> PanelModel? {
         composer.wantsPanel || clipboard.shown ? panelModel() : suggestionsShownPanel()
     }
 

@@ -79,6 +79,19 @@ struct AgentResultSessionTests {
         #expect(host.press(FakeHost.enter) && host.document == Self.result.text)
     }
 
+    @Test func theAppCanCloseItAndLeavesOtherPanelsAlone() {
+        let host = host()
+        host.showAgentResult(Self.result)
+        #expect(host.session.shownPanel() == host.panel && host.panel != nil)
+        host.hideAgentResult()
+        #expect(host.panel == nil && host.session.shownPanel() == nil && !host.session.agentResultShown)
+        #expect(!host.press(FakeHost.enter) && host.document.isEmpty, "Return puts in what isn't shown any more")
+        host.type("ni")
+        let typing = host.panel
+        host.hideAgentResult()
+        #expect(typing != nil && host.panel == typing)
+    }
+
     @Test func typingOnClosesItAndTypes() {
         let host = host { $0.setOrder([Language.english]) }
         host.appTypesKeys = true

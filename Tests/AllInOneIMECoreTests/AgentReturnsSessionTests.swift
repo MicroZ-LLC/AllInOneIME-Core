@@ -6,7 +6,7 @@ import Testing
 @Suite(.serialized)
 struct AgentReturnsSessionTests {
     @Test(arguments: [true, false])
-    func whatWasHiddenFromClaudeIsShownAgainInTheBox(inSlack: Bool) async throws {
+    func whatWasHiddenFromClaudeIsKeptForItsResultWhateverTheApp(inSlack: Bool) async throws {
         let world = KRWorld(language: "en")
         world.config.claudeInBackground = true
         world.config.redaction = RedactionSettings(enabled: true)
@@ -21,9 +21,9 @@ struct AgentReturnsSessionTests {
         rig.host.type("@agent is ann@example.com right")
         rig.host.fieldTold(FieldTicket(element: 1, place: AgentReturnsTests.ann))
         rig.host.press(FakeHost.enter)
-        #expect(await rig.host.settled { !sent.all.isEmpty && (!inSlack || shown.all.count == 2) })
+        #expect(await rig.host.settled { !sent.all.isEmpty && shown.all.count == (inSlack ? 2 : 1) })
         #expect(sent.all.first?.hasPrefix("is [EMAIL_1] right") == true, "\(sent.all)")
-        #expect(shown.all == (inSlack ? ["kept", "9b90f24f: Ask ann@example.com."] : []))
+        #expect(shown.all == ["9b90f24f: Ask ann@example.com."] + (inSlack ? ["kept"] : []))
     }
 
     @Test(arguments: [true, false])
