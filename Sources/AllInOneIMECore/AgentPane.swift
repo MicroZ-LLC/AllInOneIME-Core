@@ -71,7 +71,7 @@ public struct AgentPane: Equatable, Sendable {
     public var link: URL? {
         guard let (team, id) = conversation.flatMap(Self.teamAndID) else { return nil }
         let parts = id.split(separator: "-").map(String.init)
-        let thread = parts.dropFirst().flatMap { [URLQueryItem(name: "message", value: $0), URLQueryItem(name: "thread_ts", value: $0)] }
+        let thread = parts.dropFirst().map { URLQueryItem(name: "thread_ts", value: $0) }
         var link = URLComponents()
         (link.scheme, link.host) = ("slack", "channel")
         link.queryItems = [URLQueryItem(name: "team", value: team), URLQueryItem(name: "id", value: parts.first)] + thread

@@ -40,7 +40,7 @@ struct AgentTaskReturnTests {
     static let links: [(pane: AgentPane, link: String?)] = [
         (dm, dmLink),
         (.thread("C024BE91L-1766690000.000100", in: "T024BE7LD"),
-         "slack://channel?team=T024BE7LD&id=C024BE91L&message=1766690000.000100&thread_ts=1766690000.000100"),
+         "slack://channel?team=T024BE7LD&id=C024BE91L&thread_ts=1766690000.000100"),
         (.unknown, nil),
     ]
 
