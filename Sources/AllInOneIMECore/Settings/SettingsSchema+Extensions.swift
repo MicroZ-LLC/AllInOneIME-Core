@@ -175,8 +175,8 @@ extension SettingsSchema {
                 field.status = CompletionSource.scriptChanged
             } else if holds, config.suggestions == false {
                 field.status = tr(
-                    "建议关着，这些补全不会出现：在「更多设置」→「建议」里打开。",
-                    "Suggestions are off, so these completions don't show: turn them on in More Settings → Suggestions.")
+                    "建议关着，这些补全不会出现：在「命令库」→「插件」里打开。",
+                    "Suggestions are off, so these completions don't show: turn them on in Commands → Plugins.")
             } else if holds, let status = suggestionStatuses.first(where: { $0.plugin == key.plugin && $0.source == key.source }) {
                 field.status = status.summary()
             }

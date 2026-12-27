@@ -801,49 +801,49 @@
         }
       }
     },
-    " (fix it in the file, Settings → More Settings → Advanced; it's never deleted for you)" : {
-      "comment" : "（打开设置 →「更多设置」→「高级」→ 配置文件修正它；不会自动删除）",
+    " (fix it in the file, Settings → General; it's never deleted for you)" : {
+      "comment" : "（打开设置 →「通用」→ 配置文件修正它；不会自动删除）",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (in der Datei korrigieren, Einstellungen → Weitere Einstellungen → Erweitert; wird nie automatisch gelöscht)"
+            "value" : " (in der Datei korrigieren, Einstellungen → Allgemein; wird nie automatisch gelöscht)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (corrígelo en el archivo, Ajustes → Más ajustes → Avanzado; nunca se elimina automáticamente)"
+            "value" : " (corrígelo en el archivo, Ajustes → General; nunca se elimina automáticamente)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (corrigez-le dans le fichier, Réglages → Autres réglages → Avancé ; il n’est jamais supprimé à votre place)"
+            "value" : " (corrigez-le dans le fichier, Réglages → Général ; il n’est jamais supprimé à votre place)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（設定 → その他の設定 → 詳細で設定ファイルを修正してください。自動では削除されません）"
+            "value" : "（設定 → 一般で設定ファイルを修正してください。自動では削除されません）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (설정 → 추가 설정 → 고급에서 파일을 직접 수정하세요. 자동으로 삭제되지 않습니다)"
+            "value" : " (설정 → 일반에서 파일을 직접 수정하세요. 자동으로 삭제되지 않습니다)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (corrija no arquivo, em Ajustes → Mais ajustes → Avançado; ele nunca é apagado automaticamente)"
+            "value" : " (corrija no arquivo, em Ajustes → Geral; ele nunca é apagado automaticamente)"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（請到設定 → 更多設定 → 進階打開設定檔修正；不會自動刪除）"
+            "value" : "（請到設定 → 一般打開設定檔修正；不會自動刪除）"
           }
         }
       }
@@ -14869,56 +14869,8 @@
         }
       }
     },
-    "AI is off in this app: nothing was sent (Settings → More Settings → Privacy)" : {
-      "comment" : "这个 App 里关了 AI，没有发给 AI（设置 →「更多设置」→「隐私」）",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KI ist in dieser App aus: nichts wurde gesendet (Einstellungen → Weitere Einstellungen → Datenschutz)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La IA está desactivada en esta app: no se envió nada (Ajustes → Más ajustes → Privacidad)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’IA est désactivée dans cette app : rien n’a été envoyé (Réglages → Autres réglages → Confidentialité)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このAppではAIがオフです：何も送信しませんでした（設定 → その他の設定 → プライバシー）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 앱에서는 AI가 꺼져 있음: 아무것도 보내지 않았습니다 (설정 → 추가 설정 → 개인정보 보호)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A IA está desativada neste app: nada foi enviado (Ajustes → Mais ajustes → Privacidade)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 App 中已關閉 AI：未傳送任何內容（設定 → 更多設定 → 隱私權）"
-          }
-        }
-      }
-    },
     "AI is off in this app: nothing was sent (Settings → Privacy)" : {
-      "comment" : "这个 App 里关了 AI，没有发给 AI（设置 → 隐私）",
-      "extractionState" : "stale",
+      "comment" : "这个 App 里关了 AI，没有发给 AI（设置 →「隐私」）",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18437,56 +18389,8 @@
         }
       }
     },
-    "Autocomplete wasn't used in %@, so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)" : {
-      "comment" : "续写在「%@」里没用上，已在这个 App 里停下（可以在设置 →「更多设置」→「隐私」→「学到的内容…」里撤销）",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autovervollständigen wurde in %@ nicht genutzt und ist dort jetzt aus (Einstellungen → Weitere Einstellungen → Datenschutz → Gelerntes … kann das rückgängig machen)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar no se usó en %@, así que se detuvo ahí (Ajustes → Más ajustes → Privacidad → Aprendido… puede deshacerlo)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La complétion automatique n’a pas servi dans %@ : elle s’y est arrêtée (Réglages → Autres réglages → Confidentialité → Appris… peut l’annuler)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ではオートコンプリートが使われなかったため、このAppでは止めました（設定 → その他の設定 → プライバシー →「学習した内容…」で元に戻せます）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에서 자동 완성을 쓰지 않아 이 앱에서는 멈췄습니다 (설정 → 추가 설정 → 개인정보 보호 → ‘학습한 내용…’에서 되돌릴 수 있음)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar não foi usado em %@, então parou lá (Ajustes → Mais ajustes → Privacidade → Aprendido… pode desfazer isso)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "續寫在「%@」中沒用上，已在這個 App 中停下（可以在設定 → 更多設定 → 隱私權 →「學到的內容⋯」裡復原）"
-          }
-        }
-      }
-    },
     "Autocomplete wasn't used in %@, so it stopped there (Settings → Privacy → Learned… can undo it)" : {
-      "comment" : "续写在「%@」里没用上，已在这个 App 里停下（可以在设置 → 隐私 →「学到的内容…」里撤销）",
-      "extractionState" : "stale",
+      "comment" : "续写在「%@」里没用上，已在这个 App 里停下（可以在设置 →「隐私」→「学到的内容…」里撤销）",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45103,8 +45007,7 @@
       }
     },
     "only chosen in Settings → General" : {
-      "comment" : "只能在设置 → 通用里选",
-      "extractionState" : "stale",
+      "comment" : "只能在设置 →「通用」里选",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45146,53 +45049,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只能在設定 → 一般中選擇"
-          }
-        }
-      }
-    },
-    "only chosen in Settings → More Settings → Interface and sync" : {
-      "comment" : "只能在设置 →「更多设置」→「界面与同步」里选",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nur in Einstellungen → Weitere Einstellungen → Oberfläche und Synchronisierung wählbar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "solo se elige en Ajustes → Más ajustes → Interfaz y sincronización"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "à choisir uniquement dans Réglages → Autres réglages → Interface et synchronisation"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 → その他の設定 → 表示と同期でのみ選択できます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정 → 추가 설정 → 인터페이스와 동기화에서만 선택 가능"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "escolhido apenas em Ajustes → Mais ajustes → Interface e sincronização"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只能在設定 → 更多設定 → 介面與同步中選擇"
           }
         }
       }
@@ -58647,8 +58503,7 @@
       }
     },
     "Settings → General → Sync Now" : {
-      "comment" : "在设置 → 通用里点「立即同步」",
-      "extractionState" : "stale",
+      "comment" : "在设置 →「通用」里点「立即同步」",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -58695,8 +58550,7 @@
       }
     },
     "Settings → General turns it on" : {
-      "comment" : "在设置 → 通用里打开",
-      "extractionState" : "stale",
+      "comment" : "在设置 →「通用」里打开",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -58738,100 +58592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在設定 → 一般中開啟"
-          }
-        }
-      }
-    },
-    "Settings → More Settings → Interface and sync → Sync Now" : {
-      "comment" : "在设置 →「更多设置」→「界面与同步」里点「立即同步」",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen → Weitere Einstellungen → Oberfläche und Synchronisierung → Jetzt synchronisieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes → Más ajustes → Interfaz y sincronización → Sincronizar ahora"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réglages → Autres réglages → Interface et synchronisation → Synchroniser maintenant"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 → その他の設定 → 表示と同期 →「今すぐ同期」"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정 → 추가 설정 → 인터페이스와 동기화 → 지금 동기화"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes → Mais ajustes → Interface e sincronização → Sincronizar Agora"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 → 更多設定 → 介面與同步 → 立即同步"
-          }
-        }
-      }
-    },
-    "Settings → More Settings → Interface and sync turns it on" : {
-      "comment" : "在设置 →「更多设置」→「界面与同步」里打开",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Einstellungen → Weitere Einstellungen → Oberfläche und Synchronisierung einschalten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actívalo en Ajustes → Más ajustes → Interfaz y sincronización"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réglages → Autres réglages → Interface et synchronisation permet de l’activer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 → その他の設定 → 表示と同期でオンにできます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정 → 추가 설정 → 인터페이스와 동기화에서 켜기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ative em Ajustes → Mais ajustes → Interface e sincronização"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在設定 → 更多設定 → 介面與同步中開啟"
           }
         }
       }
@@ -63067,49 +62827,49 @@
         }
       }
     },
-    "Suggestions are off, so Code shows no rows: turn them on in More Settings → Suggestions." : {
-      "comment" : "建议关着，代码输入不会列出什么：在「更多设置」→「建议」里打开。",
+    "Suggestions are off, so Code shows no rows: turn them on in Commands → Plugins." : {
+      "comment" : "建议关着，代码输入不会列出什么：在「命令库」→「插件」里打开。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorschläge sind aus, daher zeigt Code keine Zeilen: Schalte sie unter „Weitere Einstellungen → Vorschläge“ ein."
+            "value" : "Vorschläge sind aus, daher zeigt Code keine Zeilen: Schalte sie unter „Befehle → Plug-ins“ ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las sugerencias están desactivadas, así que Código no muestra filas: actívalas en Más ajustes → Sugerencias."
+            "value" : "Las sugerencias están desactivadas, así que Código no muestra filas: actívalas en Comandos → Plugins."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les suggestions sont désactivées, Code n’affiche donc aucune ligne : activez-les dans Autres réglages → Suggestions."
+            "value" : "Les suggestions sont désactivées, Code n’affiche donc aucune ligne : activez-les dans Commandes → Plug-ins."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "候補がオフなので、コード入力でも何も表示されません。「その他の設定」→「サジェスト」でオンにしてください。"
+            "value" : "候補がオフなので、コード入力でも何も表示されません。「コマンド」→「プラグイン」でオンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제안이 꺼져 있어 코드 입력에서도 아무것도 표시되지 않습니다. 추가 설정 → 제안에서 켜세요."
+            "value" : "제안이 꺼져 있어 코드 입력에서도 아무것도 표시되지 않습니다. 명령 → 플러그인에서 켜세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As sugestões estão desativadas, então Código não mostra linhas: ative-as em Mais ajustes → Sugestões."
+            "value" : "As sugestões estão desativadas, então Código não mostra linhas: ative-as em Comandos → Plug-ins."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議關著，程式碼輸入不會列出什麼：在「更多設定」→「建議」裡打開。"
+            "value" : "建議關著，程式碼輸入不會列出什麼：在「指令」→「外掛」裡打開。"
           }
         }
       }
@@ -63210,49 +62970,49 @@
         }
       }
     },
-    "Suggestions are off, so these completions don't show: turn them on in More Settings → Suggestions." : {
-      "comment" : "建议关着，这些补全不会出现：在「更多设置」→「建议」里打开。",
+    "Suggestions are off, so these completions don't show: turn them on in Commands → Plugins." : {
+      "comment" : "建议关着，这些补全不会出现：在「命令库」→「插件」里打开。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorschläge sind aus, daher erscheinen diese Vervollständigungen nicht: Schalte sie unter „Weitere Einstellungen → Vorschläge“ ein."
+            "value" : "Vorschläge sind aus, daher erscheinen diese Vervollständigungen nicht: Schalte sie unter „Befehle → Plug-ins“ ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El interruptor Sugerencias está desactivado, así que estas no aparecen: actívalo en Más ajustes → Sugerencias."
+            "value" : "El interruptor Sugerencias está desactivado, así que estas no aparecen: actívalo en Comandos → Plugins."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les suggestions sont désactivées, ces complétions ne s’affichent donc pas : activez-les dans Autres réglages → Suggestions."
+            "value" : "Les suggestions sont désactivées, ces complétions ne s’affichent donc pas : activez-les dans Commandes → Plug-ins."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "候補がオフなので、この補完は表示されません。「その他の設定」→「サジェスト」でオンにしてください。"
+            "value" : "候補がオフなので、この補完は表示されません。「コマンド」→「プラグイン」でオンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제안이 꺼져 있어 이 자동 완성은 표시되지 않습니다. 추가 설정 → 제안에서 켜세요."
+            "value" : "제안이 꺼져 있어 이 자동 완성은 표시되지 않습니다. 명령 → 플러그인에서 켜세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O interruptor Sugestões está desativado, então estas não aparecem: ative-o em Mais ajustes → Sugestões."
+            "value" : "O interruptor Sugestões está desativado, então estas não aparecem: ative-o em Comandos → Plug-ins."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議關著，這些補全不會出現：在「更多設定」→「建議」裡打開。"
+            "value" : "建議關著，這些補全不會出現：在「指令」→「外掛」裡打開。"
           }
         }
       }
@@ -63305,49 +63065,49 @@
         }
       }
     },
-    "Suggestions are off, so this source doesn't show: turn them on in More Settings → Suggestions." : {
-      "comment" : "建议关着，这个来源不会出现：在「更多设置」→「建议」里打开。",
+    "Suggestions are off, so this source doesn't show: turn them on in Commands → Plugins." : {
+      "comment" : "建议关着，这个来源不会出现：在「命令库」→「插件」里打开。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorschläge sind aus, daher erscheint diese Quelle nicht: Schalte sie unter „Weitere Einstellungen → Vorschläge“ ein."
+            "value" : "Vorschläge sind aus, daher erscheint diese Quelle nicht: Schalte sie unter „Befehle → Plug-ins“ ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El interruptor Sugerencias está desactivado, así que esta fuente no aparece: actívalo en Más ajustes → Sugerencias."
+            "value" : "El interruptor Sugerencias está desactivado, así que esta fuente no aparece: actívalo en Comandos → Plugins."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les suggestions sont désactivées, cette source ne s’affiche donc pas : activez-les dans Autres réglages → Suggestions."
+            "value" : "Les suggestions sont désactivées, cette source ne s’affiche donc pas : activez-les dans Commandes → Plug-ins."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "候補がオフなので、このソースは表示されません。「その他の設定」→「サジェスト」でオンにしてください。"
+            "value" : "候補がオフなので、このソースは表示されません。「コマンド」→「プラグイン」でオンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제안이 꺼져 있어 이 소스는 표시되지 않습니다. 추가 설정 → 제안에서 켜세요."
+            "value" : "제안이 꺼져 있어 이 소스는 표시되지 않습니다. 명령 → 플러그인에서 켜세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O interruptor Sugestões está desativado, então esta fonte não aparece: ative-o em Mais ajustes → Sugestões."
+            "value" : "O interruptor Sugestões está desativado, então esta fonte não aparece: ative-o em Comandos → Plug-ins."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議關著，這個來源不會出現：在「更多設定」→「建議」裡打開。"
+            "value" : "建議關著，這個來源不會出現：在「指令」→「外掛」裡打開。"
           }
         }
       }
@@ -75171,49 +74931,49 @@
         }
       }
     },
-    "What a row inserts: Settings → More Settings → Suggestions" : {
-      "comment" : "建议的行插入什么：设置 →「更多设置」→「建议」",
+    "What a row inserts: Settings → Commands → Plugins" : {
+      "comment" : "建议的行插入什么：设置 →「命令库」→「插件」",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Was eine Vorschlagszeile einfügt: Einstellungen → Weitere Einstellungen → Vorschläge"
+            "value" : "Was eine Vorschlagszeile einfügt: Einstellungen → Befehle → Plug-ins"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que inserta una fila de sugerencias: Ajustes → Más ajustes → Sugerencias"
+            "value" : "Lo que inserta una fila de sugerencias: Ajustes → Comandos → Plugins"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce qu’insère une ligne de suggestion : Réglages → Autres réglages → Suggestions"
+            "value" : "Ce qu’insère une ligne de suggestion : Réglages → Commandes → Plug-ins"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "候補の行が挿入する内容：設定 → その他の設定 → サジェスト"
+            "value" : "候補の行が挿入する内容：設定 → コマンド → プラグイン"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제안 행이 삽입하는 내용: 설정 → 추가 설정 → 제안"
+            "value" : "제안 행이 삽입하는 내용: 설정 → 명령 → 플러그인"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que uma linha de sugestão insere: Ajustes → Mais ajustes → Sugestões"
+            "value" : "O que uma linha de sugestão insere: Ajustes → Comandos → Plug-ins"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "建議的行插入什麼：設定 →「更多設定」→「建議」"
+            "value" : "建議的行插入什麼：設定 →「指令」→「外掛」"
           }
         }
       }

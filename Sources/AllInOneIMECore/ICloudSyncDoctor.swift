@@ -21,7 +21,7 @@ extension Doctor {
             return [
                 Finding(
                     area: .iCloudSync, status: .ok, title: t.tr("没有开「通过 iCloud 同步」", "Sync through iCloud is off"),
-                    detail: t.tr("在设置 →「更多设置」→「界面与同步」里打开", "Settings → More Settings → Interface and sync turns it on"))
+                    detail: t.tr("在设置 →「通用」里打开", "Settings → General turns it on"))
             ]
         }
         guard sync.available else {
@@ -55,7 +55,7 @@ extension Doctor {
             out.append(
                 Finding(
                     area: .iCloudSync, status: .warning, title: t.tr("还没有通过 iCloud 同步过", "Not synced through iCloud yet"),
-                    detail: t.tr("在设置 →「更多设置」→「界面与同步」里点「立即同步」", "Settings → More Settings → Interface and sync → Sync Now")))
+                    detail: t.tr("在设置 →「通用」里点「立即同步」", "Settings → General → Sync Now")))
         }
         if !sync.refused.isEmpty {
             let list = sync.refused.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value.text(language: t.language)))" }
@@ -96,5 +96,5 @@ extension AIConfig {
 
 extension AIConfig.Text {
     public var iCloudSyncLabel: String { tr("通过 iCloud 同步", "Sync through iCloud") }
-    var syncOnlyInSettings: String { tr("只能在设置 →「更多设置」→「界面与同步」里选", "only chosen in Settings → More Settings → Interface and sync") }
+    var syncOnlyInSettings: String { tr("只能在设置 →「通用」里选", "only chosen in Settings → General") }
 }

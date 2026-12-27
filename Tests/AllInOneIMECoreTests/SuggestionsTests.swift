@@ -540,9 +540,9 @@ struct SuggestionsTests {
                 #expect(try Config.load(from: url).suggestions == false)
                 #expect(service.document().field("suggestions")?.value == .bool(false))
                 #expect(service.document().field("codingLanguage")?.status
-                        == "Suggestions are off, so Code shows no rows: turn them on in More Settings → Suggestions.")
+                        == "Suggestions are off, so Code shows no rows: turn them on in Commands → Plugins.")
                 #expect(service.document().field("plugins.completion.github.issues")?.status
-                        == "Suggestions are off, so these completions don't show: turn them on in More Settings → Suggestions.")
+                        == "Suggestions are off, so these completions don't show: turn them on in Commands → Plugins.")
                 #expect((try? service.set("suggestions", to: .bool(true)).get()) != nil)
                 #expect(try Config.load(from: url).suggestions == nil)
             }

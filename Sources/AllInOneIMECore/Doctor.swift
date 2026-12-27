@@ -470,8 +470,8 @@ public enum Doctor {
                     area: .config, status: .problem, title: t.tr("config.json 读不了", "config.json can't be read"),
                     detail: error
                         + t.tr(
-                            "（打开设置 →「更多设置」→「高级」→ 配置文件修正它；不会自动删除）",
-                            " (fix it in the file, Settings → More Settings → Advanced; it's never deleted for you)"))
+                            "（打开设置 →「通用」→ 配置文件修正它；不会自动删除）",
+                            " (fix it in the file, Settings → General; it's never deleted for you)"))
             ]
         }
         guard let config else { return [] }
