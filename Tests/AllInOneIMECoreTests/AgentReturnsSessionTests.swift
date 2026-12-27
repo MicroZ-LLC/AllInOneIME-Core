@@ -6,7 +6,7 @@ import Testing
 @Suite(.serialized)
 struct AgentReturnsSessionTests {
     @Test(arguments: [true, false])
-    func whatWasHiddenFromClaudeIsShownAgainInTheBox(inSlack: Bool) async throws {
+    func whatWasHiddenFromClaudeIsKeptForItsResultWhateverTheApp(inSlack: Bool) async throws {
         let world = KRWorld(language: "en")
         world.config.claudeInBackground = true
         world.config.redaction = RedactionSettings(enabled: true)
@@ -21,9 +21,9 @@ struct AgentReturnsSessionTests {
         rig.host.type("@agent is ann@example.com right")
         rig.host.fieldTold(FieldTicket(element: 1, place: AgentReturnsTests.ann))
         rig.host.press(FakeHost.enter)
-        #expect(await rig.host.settled { !sent.all.isEmpty && (!inSlack || shown.all.count == 2) })
+        #expect(await rig.host.settled { !sent.all.isEmpty && shown.all.count == (inSlack ? 2 : 1) })
         #expect(sent.all.first?.hasPrefix("is [EMAIL_1] right") == true, "\(sent.all)")
-        #expect(shown.all == (inSlack ? ["kept", "9b90f24f: Ask ann@example.com."] : []))
+        #expect(shown.all == (inSlack ? ["kept"] : []) + ["9b90f24f: Ask ann@example.com."])
     }
 
     @Test(arguments: [true, false])
@@ -71,6 +71,29 @@ struct AgentReturnsSessionTests {
         #expect(await rig.host.settled { !sent.all.isEmpty })
         let said = rig.host.outputs.dropFirst(before).compactMap { if case let .notice(text) = $0 { text } else { nil } }
         #expect(said == [comesBack ? AgentPlace.started : rig.host.composer.messages.startedInBackground])
+    }
+
+    @Test(arguments: [("com.apple.Notes", true), ("com.apple.Notes", false), (AgentReturnsTests.slack, true)])
+    func theSpotIsMarkedAsItIsAskedWhateverTheApp(app: String, starts: Bool) async throws {
+        let world = KRWorld(language: "en")
+        world.config.claudeInBackground = true
+        let rig = KRRig(world, app: app)
+        let told = Box()
+        rig.host.session.services.startAgent = { _ in
+            told.add("started")
+            guard starts else { throw SessionServicesError.unsupported }
+            return "9b90f24f"
+        }
+        rig.host.session.services.keepAgentPlace = { _ in { _ in } }
+        rig.host.session.services.markAgentSpot = {
+            told.add("marked")
+            return { id in told.add(id) }
+        }
+        rig.host.type("@agent why did it fail")
+        rig.host.fieldTold(FieldTicket(element: 1, place: AgentReturnsTests.ann))
+        rig.host.press(FakeHost.enter)
+        #expect(await rig.host.settled { told.all.count == (starts ? 3 : 2) })
+        #expect(told.all == ["marked", "started"] + (starts ? ["9b90f24f"] : []), "the user may be elsewhere by the time it has started")
     }
 
     private final class Box: Sendable {

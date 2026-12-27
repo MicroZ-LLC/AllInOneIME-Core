@@ -12,7 +12,7 @@ extension InputSession {
             return dropKeptDraft()
         }
         autocompleteLeft(.ignored)
-        clipboardLeft()
+        caretPanelsHide()
         if case .cancel = event { return perform(composer.appTookMarkedText()) }
         if case .pointerDown = event { perform(composer.leaveField(.pointer)) } else { perform(composer.leaveField()) }
         suggestionsClicked()
@@ -20,6 +20,7 @@ extension InputSession {
 
     func followPreedit() {
         followResult(outputs)
+        agentResultMakesWay()
         guard keptDraft == nil, SessionText.panelInput(composer) != preeditShown else { return }
         showPanel()
     }

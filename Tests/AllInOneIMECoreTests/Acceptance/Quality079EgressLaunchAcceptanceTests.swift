@@ -154,8 +154,8 @@ struct Quality079EgressLaunchAcceptanceTests {
     }
 
     @Test(arguments: Launch.allCases)
-    func aSlowCheckDoesNotHoldTheKey(_ launch: Launch) async {
-        await withInterfaceLanguage("en") {
+    func aSlowCheckDoesNotHoldTheKey(_ launch: Launch) async throws {
+        try await withInterfaceLanguage("en") {
             let (word, control) = ("Zorquil" + ESSentinel.letters(6), Review.control())
             let (words, prompt, cost) = Self.slowCheck(word: word, control: control)
             #expect(cost >= 0.15 && prompt.count <= Composer.maxPasteLength,
@@ -177,7 +177,8 @@ struct Quality079EgressLaunchAcceptanceTests {
             let sent = Egress.check([prompt], to: .handOff, settings: RedactionSettings(enabled: true, customWords: words))
                 .sent([prompt])?.first ?? ""
             #expect(sent.contains("[ITEM_1]") && !sent.contains(word), "the word isn't hidden in the prompt (the case is wrong)")
-            #expect(launched == [launch.expected(sent)], "\(launch): not what went before: \(launched.map { $0.prefix(120) })")
+            let behind = try launch == .agentInBackground ? "\n\n" + AgentReturnsSessionAcceptanceTests.paragraphElsewhere() : ""
+            #expect(launched == [launch.expected(sent) + behind], "\(launch): not what went before: \(launched.map { $0.prefix(120) })")
         }
     }
 }

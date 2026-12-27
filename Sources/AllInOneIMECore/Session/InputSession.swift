@@ -48,6 +48,7 @@ public final class InputSession {
     var autocomplete = AutocompleteField()
     var suggesting = SuggestionsField()
     var clipboard = ClipboardHistoryField()
+    var agentResult: AgentResult?
     var weekStatsRuns = WeekStatsRuns()
     public var clipboardPanelAllowed = true
     var passwordField: PasswordField?
@@ -189,15 +190,14 @@ public final class InputSession {
                 guard tasks.isCurrent(id) else { return }
                 received(update, from: id)
             case let .timer(id): timer(id)
-            case let .voice(update):
-                voiceHeard(update)
+            case let .voice(update): voiceHeard(update)
             case .configChanged:
                 settingsChanged()
             case let .ghostNotShown(text):
                 autocompleteNotShown(text)
             case .close:
                 closedKeptDraftAndAutocomplete()
-                clipboardLeft()
+                caretPanelsHide()
                 suggestionsLeft()
                 learnTypedInEnglish(englishModeWords.leftField())
                 tasks.close()
@@ -475,7 +475,7 @@ public final class InputSession {
         agent = config.agent
         agentCommand = config.agentCommand
         agentPageContext = config.agentPageContext
-        composer.claudeInBackground = config.claudeInBackground && config.agent.supportsBackground
+        composer.claudeInBackground = config.agentRunsInBackground
         UIText.agentName = config.agent.displayName(custom: config.agentCommand)
         nameAgent()
     }
@@ -611,7 +611,7 @@ public final class InputSession {
             }
             lastTyped.forget()
             englishModeWords = EnglishModeWords()
-            clipboardHide()
+            caretPanelsHide()
             suggestionsSecure()
             return false
         }
@@ -829,11 +829,7 @@ public final class InputSession {
                 emit(.openSettings(nil))
             case let .openSettingsAt(place):
                 emit(.openSettings(place))
-            case let .listAgents(id):
-                if let last = services.lastAgents(), !last.isEmpty {
-                    perform(composer.receiveSearch(SessionTasks.agentRows(last, returns: services.agentReturns()), id: id, ahead: true))
-                }
-                tasks.listAgents(id: id, returns: services.agentReturns(), with: services.listAgents)
+            case let .listAgents(id): listAgents(id)
             case let .runInTerminal(prompt):
                 runAgent(prompt, inBackground: false)
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
@@ -1223,7 +1219,7 @@ public final class InputSession {
     }
 
     private func suggestionsShownPanel() -> PanelModel? {
-        guard suggesting.shown && !composer.wantsPanel else { return nil }
+        guard suggesting.shown && !composer.wantsPanel else { return agentResultPanel() }
         return suggestionsPanel()
     }
 
@@ -1232,7 +1228,7 @@ public final class InputSession {
         emit(.panel(shownPanel()))
     }
 
-    func shownPanel() -> PanelModel? {
+    public func shownPanel() -> PanelModel? {
         composer.wantsPanel || clipboard.shown ? panelModel() : suggestionsShownPanel()
     }
 

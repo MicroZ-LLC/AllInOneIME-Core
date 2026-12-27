@@ -67,4 +67,34 @@ public struct AgentPane: Equatable, Sendable {
     }
 
     func isSame(as other: AgentPane) -> Bool { self == other && self != .unknown }
+
+    public var link: URL? {
+        guard let (team, id) = conversation.flatMap(Self.teamAndID) else { return nil }
+        let parts = id.split(separator: "-").map(String.init)
+        let thread = parts.dropFirst().map { URLQueryItem(name: "thread_ts", value: $0) }
+        var link = URLComponents()
+        (link.scheme, link.host) = ("slack", "channel")
+        link.queryItems = [URLQueryItem(name: "team", value: team), URLQueryItem(name: "id", value: parts.first)] + thread
+        return link.url
+    }
+
+    private static func teamAndID(_ conversation: String) -> (team: String, id: String)? {
+        let parts = conversation.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+}
+
+extension AgentPane: Codable {
+    public init(from decoder: any Decoder) throws {
+        guard let (team, id) = Self.teamAndID(try decoder.singleValueContainer().decode(String.self)) else {
+            self = .unknown
+            return
+        }
+        self = id.contains("-") ? .thread(id, in: team) : .chat(id, in: team)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(conversation ?? "")
+    }
 }
