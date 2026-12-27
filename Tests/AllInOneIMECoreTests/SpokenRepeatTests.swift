@@ -98,7 +98,7 @@ struct SpokenRepeatTests {
     @Test(arguments: [
         "내년 10월 20일 이사": "이사|2027/10/20", "来年10月20日に引っ越し": "引っ越し|2027/10/20", "来年の10月20日に引っ越し": "引っ越し|2027/10/20", "올해 10월 20일 이사": "이사|2026/10/20",
         "今年の10月20日に引っ越し": "引っ越し|2026/10/20", "내후년 3월 2일 이사": "이사|2028/3/2", "再来年3月2日に引っ越し": "引っ越し|2028/3/2", "내년 10월 20일 오후 3시 이사": "이사|2027/10/20",
-        "来年1月5日に旅行": "旅行|2027/1/5", "내년 1/5 여행": "여행|2027/1/5", "来年1/5の15時に旅行": "旅行|2027/1/5", "내달 5일 월세": "월세|2026/2/5",
+        "来年1月5日に旅行": "旅行|2027/1/5", "내년 1/5 오후 3시 여행": "여행|2027/1/5", "来年1/5の15時に旅行": "旅行|2027/1/5", "내달 5일 월세": "월세|2026/2/5",
     ])
     func aNamedYearIsTheYear(text: String, expected: String) throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -106,5 +106,21 @@ struct SpokenRepeatTests {
         let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 3, hour: 10)))
         let draft = ReminderParser(calendar: calendar) { _ in [] }.parse(text, now: now), due = try #require(draft.due)
         #expect("\(draft.title)|\(due.year ?? 0)/\(due.month ?? 0)/\(due.day ?? 0)" == expected)
+    }
+
+    @Test(arguments: [
+        "올해 3/4 분기 보고서 작성", "내년 1/4 분기 계획 세우기", "올해 1/3 정도 남은 예산 확인", "今年1/3の予算を見直す", "来年1/4半期の計画を作る", "今年1/3的預算要重做", "今年1/2的目標", "今年2/3的時間過去了",
+    ])
+    func aFractionIsNoDate(text: String) throws { #expect(try parse(text) == "-|once") }
+
+    @Test(arguments: [
+        "今年4月1日から毎月1日の午前9時に家賃": "1/1 9:0", "올해 9월 25일부터 매월 25일 오전 9시 월급": "1/25 9:0", "올해 10월 20일부터 매일 아침 7시 약": "12/27 7:0",
+        "올해 3월 2일부터 매주 월요일 오전 9시 회의": "12/28 9:0", "今年3月2日から毎週月曜の午前9時に会議": "12/28 9:0", "올해 12월 30일부터 매일 아침 7시 약": "12/30 7:0",
+        "올해 3/4 분기 보고서 내일 오후 3시": "올해 3/4 분기 보고서|12/27 15:0|once", "今年の1/2の目標を明日9時に確認する": "今年の1/2の目標を確認する|12/27 9:0|once",
+    ])
+    func aDayOfThisYearThatIsPastIsNotTheNextOne(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test func everyOtherSundayAndWednesday() throws {
+        #expect(try parse("隔週日・水の午前9時に掃除", day: 27) == "1/6 9:0")
     }
 }

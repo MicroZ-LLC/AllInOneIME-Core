@@ -58,7 +58,7 @@ extension ReminderParser {
             "\\b(?:today|tomorrow|tonight|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|(?:next|this) (?:week|month|year|weekend)|in [0-9]+|on the|"
             + "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.? [0-9]+)\\b"
         let chinese =
-            "[明后後今昨][天早晚]|[聽听]日|上午|下午|中午|[早晚]上|凌晨|傍晚|[周週][一二三四五六]|(?<![今来先毎々])[周週][日天](?!曜)|[明后後]年|[上下本每][周週月]|[上下這这][個个]月|[每毎]天|每日|[礼禮]拜|星期"
+            "[明后後今昨][天早晚]|[聽听]日|上午|下午|中午|[早晚]上|凌晨|傍晚|[周週][一二三四五六]|(?<![今来先毎々])[周週][日天](?![曜・])|[明后後]年|[上下本每][周週月]|[上下這这][個个]月|[每毎]天|每日|[礼禮]拜|星期"
             + "|[0-9一二三四五六七八九十]时"
         let count = "[0-9一二三四五六七八九十](?:[號号](?![館室車線棟機店艇])|[點点](?!\\p{Hiragana}|\\p{Katakana}))"
         if source.range(of: chinese, options: .regularExpression) != nil { return true }
@@ -181,7 +181,7 @@ extension ReminderParser {
             return Day(
                 phrase: Phrase(range: found.range, day: day), later: days.dropFirst().first, skipsToday: namesWeekday,
                 repeats: SpokenTimes.repeatingDayGroups.contains { found[$0] != nil },
-                needsClock: found["slashday"] != nil && found["slashname"] == nil)
+                needsClock: found["slashday"] != nil)
         }
         return nil
     }
