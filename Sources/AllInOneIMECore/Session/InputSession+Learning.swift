@@ -28,11 +28,14 @@ extension InputSession {
 
     func learningSwitched(from before: Input) {
         autoLanguageSwitched(from: before)
-        guard startingCorrection.started != nil, composer.input != before else { return }
-        startingCorrection.switchedTo = composer.input
+        guard composer.input != before else { return }
+        let firstInField = startingCorrection.started == before && startingCorrection.switchedTo == nil
+        if startingCorrection.started != nil { startingCorrection.switchedTo = composer.input }
+        followSwitchForHint(from: before, firstInField: firstInField)
     }
 
     func learningTyped(_ key: KeyEvent) -> String? {
+        endSwitchHint()
         guard let started = startingCorrection.started, key.printableText != nil || key.isDeadKey else { return nil }
         let switched = startingCorrection.switchedTo
         startingCorrection = StartingCorrection()

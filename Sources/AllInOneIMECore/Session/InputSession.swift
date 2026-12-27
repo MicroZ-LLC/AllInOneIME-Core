@@ -41,7 +41,7 @@ public final class InputSession {
     private var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
     var appliedDefaultInput: Input?, inputOfLostEngine: (input: Input, applied: Input?)?
-    var startingCorrection = StartingCorrection()
+    var startingCorrection = StartingCorrection(), switchHint = SwitchHint()
     var deadKeys = DeadKeyComposer()
     var lastTyped = LastTyped()
     var autoLanguage = AutoLanguageField()
@@ -916,10 +916,9 @@ public final class InputSession {
         case let .voiceLimit(id): voiceLimitReached(id)
         case let .autocomplete(token): autocompletePaused(token)
         case let .autocompleteKeys(watch): autocompleteLookForKeys(watch)
-        case let .suggestions(timer):
-            suggestionsTimer(timer)
-        case let .autoLanguage(token):
-            autoLanguageTimer(token)
+        case let .suggestions(timer): suggestionsTimer(timer)
+        case let .autoLanguage(token): autoLanguageTimer(token)
+        case let .switchHint(token): switchHintDue(token)
         case let .reportDraft(id): reportDraftTimedOut(id)
         }
     }
