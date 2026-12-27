@@ -44,7 +44,8 @@ extension InputSession {
         guard token == switchHint.token, let start = switchHint.startsIn else { return }
         switchHint.startsIn = nil
         guard switchHint.fieldSession == fieldSession, startingCorrection.switchedTo == composer.input, let app = field.app,
-            !nothingLeavesDevice(), !composer.isComposing, shownPanel() == nil
+            !nothingLeavesDevice(), !composer.isComposing, shownPanel() == nil,
+            services.learned.takeSwitchHint(in: app)
         else { return }
         let settings = services.loadSettings()
         let coding = settings.codingLanguage.map { CodingLanguagePack.title(of: $0) }
@@ -53,7 +54,6 @@ extension InputSession {
         }
         let text = SwitchHintMessages(language: UIText.language)
             .notNeeded(switchedTo: name(composer.input), startsIn: name(start), key: settings.switchKey)
-        services.learned.switchHintShown(in: app)
         log.notice("a switch away from the input the app starts in by itself: told")
         say(text, lasting: max(Self.switchHintLasts, SessionText.noticeDuration(text, long: false)))
         switchHint.shown = text

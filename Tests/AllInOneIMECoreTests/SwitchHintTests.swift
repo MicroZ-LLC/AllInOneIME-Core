@@ -95,6 +95,17 @@ struct SwitchHintTests {
         }
     }
 
+    @Test func twoHintsDueAtOnceStayWithinTheThree() async {
+        await inEnglish { world in
+            for _ in 1...2 { #expect(world.learned.takeSwitchHint(in: weChat)) }
+            let hosts = [world.field(), world.field()]
+            for host in hosts { host.tapShift() }
+            for host in hosts { host.hintDue() }
+            #expect(hosts.map { $0.hint != nil } == [true, false])
+            #expect(!world.learned.takeSwitchHint(in: weChat))
+        }
+    }
+
     @Test func aHintNotSeenIsNotCounted() async {
         await inEnglish { world in
             for _ in 1...4 {

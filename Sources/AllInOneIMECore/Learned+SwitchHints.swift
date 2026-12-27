@@ -8,8 +8,15 @@ extension LearnedStore {
         return contents.withLock { ($0.switchHints[app.lowercased()] ?? 0) < Self.switchHintsPerApp }
     }
 
-    func switchHintShown(in app: String) {
-        contents.withLock { $0.switchHints[app.lowercased(), default: 0] += 1 }
-        keepSoon()
+    func takeSwitchHint(in app: String) -> Bool {
+        guard !app.isEmpty, learnsStartingInputs else { return false }
+        let taken = contents.withLock { contents -> Bool in
+            let shown = contents.switchHints[app.lowercased()] ?? 0
+            guard shown < Self.switchHintsPerApp else { return false }
+            contents.switchHints[app.lowercased()] = shown + 1
+            return true
+        }
+        if taken { keepSoon() }
+        return taken
     }
 }
