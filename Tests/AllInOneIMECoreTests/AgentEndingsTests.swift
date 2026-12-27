@@ -74,6 +74,7 @@ struct AgentEndingsTests {
         #expect(Self.told(&watch, second, after: 50) == "done", "answered between two looks, the next question isn't told")
         let answered = try await Self.session("blocked", [Self.said("Morning or afternoon?", turn: "t2"), Self.asked], status: "busy")
         #expect(Self.told(&watch, answered, after: 55) == "", "an answer just given is taken for a prompt")
+        #expect(Self.told(&watch, working, after: 56) == "" && Self.told(&watch, answered, after: 57) == "", "so is one Claude works on")
         #expect(Self.told(&watch, prompt, after: 60) == "needs you" && Self.told(&watch, prompt, after: 70) == "")
         #expect(Self.told(&watch, third, after: 80) == "done" && watch.tasks.first?.toldTurn == "t3", "after a prompt, the reply isn't told")
         watch = try JSONDecoder().decode(AgentWatch.self, from: JSONEncoder().encode(watch))
