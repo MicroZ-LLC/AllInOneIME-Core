@@ -235,8 +235,8 @@ extension UIText {
     public static var japaneseInputNote: String {
         triggered(
             tr(
-                "这里还不能打日语：先用 macOS 自带的日语输入法打，再切到 AllInOneIME，选中文字用 @improve 或 @translate。",
-                "Japanese can't be typed here yet: type it with macOS's own Japanese input, then switch to AllInOneIME, select the text and use @improve or @translate."
+                "还不能打日语。先用 macOS 自带的输入法打，再选中文字用 @improve 或 @translate。",
+                "Japanese can't be typed yet. Type it with macOS's own input, then select it and use @improve or @translate."
             ))
     }
 

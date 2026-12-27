@@ -345,7 +345,7 @@ extension Composer {
     }
 
     private func editOneAt() -> [Effect] {
-        settleHangulWord()
+        _ = finishHangul()
         if let improve = Command.preset(.improve, in: commands) { return writeOneAt(improve) }
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
@@ -362,7 +362,7 @@ extension Composer {
 
     func writeOneAt(_ command: Command) -> [Effect] {
         (replyState.ahead.done, replyState.frontDone) = (true, true)
-        settleHangulWord()
+        _ = finishHangul()
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)
@@ -374,7 +374,7 @@ extension Composer {
     }
 
     func finishOneAsTyped() -> [Effect] {
-        settleHangulWord()
+        _ = finishHangul()
         if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.apart(engine.rawInput)) }
         let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)

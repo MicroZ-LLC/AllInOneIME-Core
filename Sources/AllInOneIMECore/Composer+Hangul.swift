@@ -2,17 +2,18 @@ import Foundation
 
 struct HangulWord: Equatable {
     var letters = ""
-    var jamo: [Character] = []
+    var keys: [Character] = []
 
     func text(_ tables: HangulTables) -> String {
         var hangul = HangulComposer(tables: tables)
-        return jamo.map { hangul.feed($0) }.joined() + hangul.flush()
+        let jamo = Set(tables.initials + tables.medials + tables.finals)
+        return keys.map { jamo.contains($0) ? hangul.feed($0) : hangul.flush() + String($0) }.joined() + hangul.flush()
     }
 }
 
 extension Composer {
     var hangulWordShown: String? {
-        guard let word = hangulWord, !isLevelTwo, draft == commandTrigger + word.letters, !startsCommandName(word.letters) else {
+        guard let word = hangulWord, !isLevelTwo, draft == commandTrigger + word.letters, !staysInLetters(word.letters) else {
             return nil
         }
         return word.text(hangul.tables)
@@ -21,6 +22,10 @@ extension Composer {
     func startsCommandName(_ letters: String) -> Bool {
         let letters = letters.lowercased()
         return commands.contains { $0.name.hasPrefix(letters) }
+    }
+
+    private func staysInLetters(_ letters: String) -> Bool {
+        startsCommandName(letters) || letters.contains(".") && SearchResult.web(letters) != nil
     }
 
     private var typesCommandName: Bool {
@@ -68,32 +73,55 @@ extension Composer {
             hangulWord = nil
             return nil
         }
-        let before = draft, after = String(draft.dropFirst(commandTrigger.count))
+        let after = String(draft.dropFirst(commandTrigger.count))
         if after != hangulWord?.letters ?? "" || cursorTailCount > 0 { hangulWord = nil }
-        if let jamo = jamo(of: event), after.isEmpty || hangulWord != nil {
-            let word = hangulWord ?? HangulWord(), response = handleOtherKeyDown(event)
-            guard draft.count == before.count + 1, draft.hasPrefix(before) else { return response }
-            hangulWord = HangulWord(letters: String(draft.dropFirst(commandTrigger.count)), jamo: word.jamo + [jamo])
-            return response
-        }
+        if let key = jamo(of: event) ?? otherKeyOfWord(event), after.isEmpty || hangulWord != nil { return typeIntoHangulWord(key, event) }
         guard let word = hangulWord else { return nil }
-        if event.key == .backspace {
-            let response = handleOtherKeyDown(event)
-            guard draft == String(before.dropLast()) else { return response }
-            hangulWord = HangulWord(letters: String(word.letters.dropLast()), jamo: word.jamo.dropLast())
-            return response
-        }
-        if let text = event.printableText, !isActionKey(event), !endsCommandName(word.letters, with: text) { settleHangulWord() }
+        if event.key == .backspace, event.modifiers.subtracting(.capsLock).isEmpty { return takeBackFromHangulWord(event) }
+        if endsHangulWord(event, word) { settleHangulWord(evenAsName: event.key == .space) }
         return nil
     }
 
-    private func endsCommandName(_ letters: String, with text: String) -> Bool {
-        text == " " ? commands.contains { $0.name == letters.lowercased() } : startsCommandName(letters + text)
+    private func otherKeyOfWord(_ event: KeyEvent) -> Character? {
+        guard hangulWord != nil, event.key != .space, event.modifiers.subtracting(.capsLock).isSubset(of: .shift),
+            let text = event.printableText,
+            text.count == 1, let key = text.first, key.isASCII, key != triggerCharacter
+        else { return nil }
+        return key
     }
 
-    func settleHangulWord() {
+    private func typeIntoHangulWord(_ key: Character, _ event: KeyEvent) -> Response {
+        let before = draft, word = hangulWord ?? HangulWord(), response = handleOtherKeyDown(event)
+        guard draft.count == before.count + 1, draft.hasPrefix(before) else {
+            hangulWord = nil
+            return response
+        }
+        hangulWord = HangulWord(letters: String(draft.dropFirst(commandTrigger.count)), keys: word.keys + [key])
+        return response
+    }
+
+    private func takeBackFromHangulWord(_ event: KeyEvent) -> Response {
+        let before = draft, response = handleOtherKeyDown(event)
+        if let word = hangulWord, draft == String(before.dropLast()) {
+            hangulWord = HangulWord(letters: String(word.letters.dropLast()), keys: word.keys.dropLast())
+        }
+        return response
+    }
+
+    private func endsHangulWord(_ event: KeyEvent, _ word: HangulWord) -> Bool {
+        switch event.key {
+        case .space: return !isActionKey(event) && !commands.contains { $0.name == word.letters.lowercased() }
+        case .arrow(.left), .arrow(.right), .home, .end, .forwardDelete, .backspace: return true
+        default:
+            return event.printableText != nil && !isActionKey(event) && event.modifiers.isDisjoint(with: [.option, .command, .control])
+        }
+    }
+
+    func settleHangulWord(evenAsName: Bool = false) {
         defer { hangulWord = nil }
-        guard let shown = hangulWordShown else { return }
+        guard let word = hangulWord, let shown = hangulWordShown ?? (evenAsName && oneAt != nil ? word.text(hangul.tables) : nil) else {
+            return
+        }
         draft = commandTrigger + shown
     }
 

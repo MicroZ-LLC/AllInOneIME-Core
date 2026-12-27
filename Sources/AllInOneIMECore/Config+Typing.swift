@@ -17,8 +17,10 @@ public extension Config {
 
     var readsKanjiAsJapanese: Bool {
         guard !inputLanguages.contains(.chinese) else { return false }
-        let first = uiLanguage ?? Platform.current.userLanguages.preferred.first ?? ""
-        return InterfaceLanguage.Tag(first).language == "ja"
+        func isJapanese(_ code: String) -> Bool { InterfaceLanguage.Tag(code).language == "ja" }
+        if let uiLanguage, isJapanese(uiLanguage) { return true }
+        guard uiLanguage.map({ InterfaceLanguage.Tag($0).language != "zh" }) ?? true else { return false }
+        return Platform.current.userLanguages.preferred.first.map(isJapanese) ?? false
     }
 
     var typedShapeCode: ShapeCode? { ShapeCode(setting: shapeCode) }
