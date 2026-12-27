@@ -117,7 +117,7 @@ extension SpokenTimes {
                 "(?:(?<part>\(part))\\s*)?(?:(?:\(start)(?<hour>\(n))(?:\\s*[-~〜～]\\s*\(n)(?=\\s*시))?|(?:(?<=[가-힣]{2})|\(word))(?<native>\(native)))\\s*\(stop)"
                     + "(?:\\s*(?<half>반)(?=[^가-힣]|$|[까부에의쯤경은는])|\\s*(?<minute>\(n))\\s*분(?!\\s*(?:뒤|후))(?:\\s*(?<before>전)(?=[^가-힣]|$|에))?)?"
                     + "|\(digitClock)|\(word)(?<noon>정오|자정))(?:\(tail))?" + koreanEnd
-                    + "(?:(?=[^가-힣]|$|와|과|나|이랑|하고|회의|미팅|약속)|(?<=[ap]m|m\\.))"
+                    + "(?:(?=[^가-힣]|$|와|과|나|이랑|하고|회의|미팅|약속)|(?<=[ap]m|\\.m|m\\.))"
                     + "|\(word)(?<alone>오늘\\s*밤)" + koreanEnd + "(?=[^가-힣]|$)",
                 groups: [
                     "part", "hour", "native", "half", "minute", "before", "h", "m", "after", "h12", "after12", "rangeafter", "noon",

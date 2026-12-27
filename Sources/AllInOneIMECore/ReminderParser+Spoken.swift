@@ -70,7 +70,7 @@ extension ReminderParser {
         String(
             text.map { character in
                 guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first,
-                    (0xFF0F...0xFF1A).contains(scalar.value),
+                    (0xFF0F...0xFF1A).contains(scalar.value) || (0xFF21...0xFF5A).contains(scalar.value),
                     let ascii = UnicodeScalar(scalar.value - 0xFEE0)
                 else { return character }
                 return Character(ascii)
@@ -180,7 +180,8 @@ extension ReminderParser {
         let (minute, earlier) = found["before"] == nil ? (written, 0) : (0, written)
         guard let part = (found["part"] ?? found["after"] ?? found["after12"]).flatMap(words.part) else {
             let digits = found["hour"] ?? found["h"] ?? ""
-            let has24Hours = digits.count > 1 && "0〇零".contains(digits.prefix(1)) && found["rangeafter"] == nil
+            let has24Hours =
+                digits.count > 1 && "0〇零".contains(digits.prefix(1)) && found["rangeafter"]?.lowercased().hasPrefix("p") != true
             return Time(hour: hour, minute: minute, ambiguous: (1...12).contains(hour) && !has24Hours, minutesEarlier: earlier)
         }
         return Self.hour(hour, said: part).map { Time(hour: $0, minute: minute, minutesEarlier: earlier) }
@@ -191,6 +192,7 @@ extension ReminderParser {
         case "午前": return hour <= 12 ? hour % 12 : hour
         case "下午": return hour <= 12 ? hour % 12 + 12 : hour
         case "晚上" where (1...4).contains(hour): return hour
+        case "中午" where (1...5).contains(hour): return hour + 12
         case "凌晨" where (9...11).contains(hour): return hour + 12
         default: return Self.hour(hour, in: part)
         }
