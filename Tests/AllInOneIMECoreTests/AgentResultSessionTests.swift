@@ -187,7 +187,7 @@ struct AgentResultSessionTests {
             for (text, told) in [(lines, "4 more lines not shown · 14 in all"), (words, "Not all shown · 1003 chars")] {
                 let host = host()
                 let panel = try #require(shown(AgentResult(title: "Notes", text: text), in: host))
-                #expect(panel.detail == "Notes · " + told, "\(panel.detail ?? "-")")
+                #expect(panel.detail == told + " · Notes", "a long title hides how much more there is: \(panel.detail ?? "-")")
                 #expect(panel.rows[0].text.hasSuffix("…") && panel.rows[0].text.count <= AgentResultSessionTests.mostShown)
                 #expect(host.press(FakeHost.enter) && host.document == text)
             }

@@ -7,20 +7,26 @@ extension ClaudeAgents {
         }.value
     }
 
+    public static func lastTurn(of session: AgentSession, root: URL = projectsRoot) -> String? {
+        guard let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root) else { return nil }
+        return AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes).flatMap(ending)?.turn
+    }
+
     private static func asItsTranscriptTells(_ session: AgentSession, root: URL) -> AgentSession {
         guard session.mayHaveEndedItsTurn,
             let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root),
-            let tail = AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes),
-            let ending = ending(of: tail)
+            let ending = AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes).flatMap(ending),
+            session.progress == .needsYou || !ending.hasWords
         else { return session }
-        switch (session.progress, ending) {
-        case (.working, .withoutWords): return session.marked(AgentSession.doneState)
-        case (.needsYou, .inWords): return session.marked(AgentSession.repliedState)
-        default: return session
-        }
+        var ended = session
+        (ended.state, ended.openTurn) = ("done", session.progress == .needsYou ? ending.turn : nil)
+        return ended
     }
 
-    enum Ending: Equatable { case inWords, withoutWords }
+    struct Ending: Equatable {
+        let turn: String
+        let hasWords: Bool
+    }
 
     static func ending(of transcript: String) -> Ending? {
         for line in transcript.split(separator: "\n").reversed() {
@@ -30,29 +36,18 @@ extension ClaudeAgents {
                 message["stop_reason"] as? String == "end_turn", let reply = lastReply(in: String(line))
             else { return nil }
             let hasWords = reply.contains { ($0.isLetter || $0.isNumber) && !$0.unicodeScalars.contains("\u{FE0F}") }
-            return hasWords ? .inWords : .withoutWords
+            return Ending(turn: entry["uuid"] as? String ?? "", hasWords: hasWords)
         }
         return nil
     }
 }
 
 extension AgentSession {
-    static let doneState = "done"
-    static let repliedState = "replied"
-
     fileprivate var mayHaveEndedItsTurn: Bool {
         switch progress {
         case .working: return status == "idle"
         case .needsYou: return status == nil || status == "idle"
-        case .done, .replied: return false
+        case .done: return false
         }
     }
-
-    fileprivate func marked(_ state: String) -> AgentSession {
-        var session = self
-        session.state = state
-        return session
-    }
-
-    public var takenAsResult: AgentSession { progress == .replied ? marked(Self.doneState) : self }
 }

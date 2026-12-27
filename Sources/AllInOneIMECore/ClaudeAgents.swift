@@ -68,6 +68,7 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var state: String?
     public var startedAt: Double?
     public var cwd: String?
+    public var openTurn: String?
 
     public init(
         id: String? = nil, pid: Int? = nil, sessionId: String, name: String? = nil, kind: String? = "background",
@@ -87,10 +88,7 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var shortID: String { id ?? String(sessionId.prefix(8)) }
 
     public enum Progress: Equatable, Sendable {
-        case working, done, needsYou, replied
-
-        public var waitsForYou: Bool { self == .needsYou || self == .replied }
-        public var hasReply: Bool { self == .done || self == .replied }
+        case working, done, needsYou
     }
 
     public var progress: Progress {
@@ -98,7 +96,6 @@ public struct AgentSession: Codable, Equatable, Sendable {
         case "done", "completed", "finished", "failed", "error", "errored", "cancelled", "canceled", "killed", "stopped",
             "exited":
             return .done
-        case Self.repliedState: return .replied
         case "working", "running", "starting", "queued", nil: return .working
         default: return .needsYou
         }
@@ -119,6 +116,8 @@ public struct AgentWatch: Codable, Equatable, Sendable {
         public var prompt: String
         public var started: Date
         public var toldWaiting = false
+        public var toldTurn: String?
+        public var restsOnReply: Bool?
 
         public init(id: String, prompt: String, started: Date = Platform.current.clock.now) {
             self.id = id
@@ -152,10 +151,13 @@ public struct AgentWatch: Codable, Equatable, Sendable {
             }
             switch session.progress {
             case .done:
-                events.append(.done(task, session))
-            case .needsYou, .replied:
-                if !task.toldWaiting { events.append(.needsYou(task, session)) }
-                task.toldWaiting = true
+                if session.openTurn == nil || session.openTurn != task.toldTurn { events.append(.done(task, session)) }
+                guard let turn = session.openTurn else { continue }
+                (task.toldWaiting, task.toldTurn, task.restsOnReply) = (true, turn, true)
+                if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
+            case .needsYou:
+                if !task.toldWaiting || task.restsOnReply == true { events.append(.needsYou(task, session)) }
+                (task.toldWaiting, task.restsOnReply) = (true, nil)
                 if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
             case .working:
                 task.toldWaiting = false

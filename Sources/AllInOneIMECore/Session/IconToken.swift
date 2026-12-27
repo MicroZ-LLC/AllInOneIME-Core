@@ -203,7 +203,7 @@ extension IconToken {
         switch progress {
         case .done: return IconToken(.done, color: .green)
         case .working: return IconToken(.working, color: .orange)
-        case .needsYou, .replied: return IconToken(.needsYou, color: .yellow)
+        case .needsYou: return IconToken(.needsYou, color: .yellow)
         }
     }
 }

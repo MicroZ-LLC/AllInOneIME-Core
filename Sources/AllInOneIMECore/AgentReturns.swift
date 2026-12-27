@@ -187,6 +187,8 @@ public struct AgentReturns: Sendable {
         return true
     }
 
+    public mutating func letGo(_ id: String) { entries.removeAll { $0.id == id } }
+
     public mutating func expire(now: Date) {
         for entry in entries where now.timeIntervalSince(entry.since) > entry.life { giveUp(entry) }
         entries.removeAll { now.timeIntervalSince($0.since) > $0.life }

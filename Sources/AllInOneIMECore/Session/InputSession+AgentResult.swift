@@ -44,7 +44,7 @@ extension InputSession {
             PanelModel(
                 rows: [PanelModel.Row(label: "", text: shown, kind: .candidate)], highlighted: 0,
                 footer: t.tr("\(enter) 放进去 · Esc 收起", "\(enter) insert · Esc close"),
-                detail: notice ?? [title, rest].compactMap(\.self).joined(separator: " · ")))
+                detail: notice ?? [rest, title].compactMap(\.self).joined(separator: " · ")))
     }
 
     static let agentTitleLength = 40
